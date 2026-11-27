@@ -1,0 +1,53 @@
+# Local development stack: Postgres + the sync server + a SAMPLE sign-in provider (Dex).
+# No .env needed:   docker compose -f docker-compose.dev.yml up --build
+#
+# Sign in as owner@example.test, reviewer@example.test or viewer@example.test, password "password".
+# In the desktop app (Settings > Workspace server) use:
+#   Server URL   http://localhost:8787
+#   Issuer       http://localhost:5556/dex
+#   Client ID    forensic-harness-desktop
+#
+# Everything here uses fixed, public credentials. Do not deploy it; use docker-compose.yml for that.
+name: forensic-harness-dev
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: harness
+      POSTGRES_USER: harness
+      POSTGRES_PASSWORD: dev-only-password
+    volumes:
+      - dev-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U harness -d harness"]
+      interval: 2s
+      retries: 30
+
+  dex:
+    image: ghcr.io/dexidp/dex:v2.41.1
+    command: ["dex", "serve", "/etc/dex/config.yaml"]
+    volumes:
+      - ./dev/dex.yaml:/etc/dex/config.yaml:ro
+    ports:
+      - "127.0.0.1:5556:5556"
+
+  server:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+      dex:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgres://harness:dev-only-password@db:5432/harness
+      # Tokens name the issuer as the browser sees it; the keys are fetched over the compose network.
+      OIDC_ISSUER: http://localhost:5556/dex
+      OIDC_JWKS_URI: http://dex:5556/dex/keys
+      OIDC_AUDIENCE: forensic-harness-desktop
+      BOOTSTRAP_OWNER_EMAIL: owner@example.test
+    ports:
+      - "127.0.0.1:8787:8787"
+
+volumes:
+  dev-db:

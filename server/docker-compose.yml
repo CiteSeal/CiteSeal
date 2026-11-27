@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: harness
+      POSTGRES_USER: harness
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - harness-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U harness -d harness"]
+      interval: 3s
+      retries: 20
+
+  server:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://harness:${POSTGRES_PASSWORD}@db:5432/harness
+      OIDC_ISSUER: ${OIDC_ISSUER:?set OIDC_ISSUER in .env}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:?set OIDC_AUDIENCE in .env}
+      OIDC_EMAIL_CLAIMS: ${OIDC_EMAIL_CLAIMS:-email,preferred_username}
+      BOOTSTRAP_OWNER_EMAIL: ${BOOTSTRAP_OWNER_EMAIL:-}
+      BREAK_GLASS_TOKEN_SHA256: ${BREAK_GLASS_TOKEN_SHA256:-}
+    ports:
+      # Bound to localhost: put a TLS-terminating reverse proxy in front before exposing it to the team.
+      - "127.0.0.1:${PORT:-8787}:8787"
+
+volumes:
+  harness-db:

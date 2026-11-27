@@ -1,0 +1,12 @@
+import { contextBridge, ipcRenderer } from 'electron';
+
+// Sandboxed preloads cannot import project modules at runtime, so the bridge is generic:
+// the renderer names a method and the main process checks it against its own list.
+contextBridge.exposeInMainWorld('bridge', {
+  invoke: (method: string, ...args: unknown[]) => ipcRenderer.invoke(`api:${method}`, ...args),
+  onAgentEvent: (handler: (event: unknown) => void) => {
+    const listener = (_e: unknown, event: unknown) => handler(event);
+    ipcRenderer.on('agent-event', listener);
+    return () => { ipcRenderer.removeListener('agent-event', listener); };
+  },
+});

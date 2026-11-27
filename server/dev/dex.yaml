@@ -1,0 +1,36 @@
+# SAMPLE SIGN-IN PROVIDER FOR LOCAL DEVELOPMENT ONLY.
+# Dex with three fixed accounts that all use the password "password".
+# Never point a real workspace at this; use your organisation's identity provider instead.
+issuer: http://localhost:5556/dex
+
+storage:
+  type: memory
+
+web:
+  http: 0.0.0.0:5556
+
+oauth2:
+  skipApprovalScreen: true
+
+staticClients:
+  - id: forensic-harness-desktop
+    name: Forensic AI Harness (dev)
+    public: true
+    redirectURIs:
+      - http://localhost:47823/oauth/callback
+
+enablePasswordDB: true
+staticPasswords:
+  # bcrypt of "password"
+  - email: owner@example.test
+    username: Olive Owner
+    userID: 00000000-0000-4000-8000-000000000001
+    hash: "$2a$10$2b2cU8CPhOTaGrs1HRQuAueS7JTT5ZHsHSzYiFPm1leZck7Mc8T4W"
+  - email: reviewer@example.test
+    username: Ravi Reviewer
+    userID: 00000000-0000-4000-8000-000000000002
+    hash: "$2a$10$2b2cU8CPhOTaGrs1HRQuAueS7JTT5ZHsHSzYiFPm1leZck7Mc8T4W"
+  - email: viewer@example.test
+    username: Vera Viewer
+    userID: 00000000-0000-4000-8000-000000000003
+    hash: "$2a$10$2b2cU8CPhOTaGrs1HRQuAueS7JTT5ZHsHSzYiFPm1leZck7Mc8T4W"

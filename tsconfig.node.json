@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "target": "ES2023", "module": "ESNext", "moduleResolution": "Bundler", "lib": ["ES2023"],
+    "strict": true, "skipLibCheck": true, "noEmit": true, "esModuleInterop": true,
+    "resolveJsonModule": true, "types": ["node"], "composite": false
+  },
+  "include": ["src/main", "src/preload", "src/shared", "tests", "tests-e2e", "electron.vite.config.ts"]
+}

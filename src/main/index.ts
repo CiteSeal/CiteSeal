@@ -1,0 +1,87 @@
+import path from 'node:path';
+import { app, BrowserWindow, dialog, ipcMain, safeStorage, shell } from 'electron';
+import { API_METHODS, type AgentEvent } from '../shared/types';
+import { createApi } from './api';
+import { AuditLog } from './audit';
+import { EvidenceStore } from './evidence';
+import { FileSecretStore } from './secrets';
+import { Store } from './store';
+
+let win: BrowserWindow | null = null;
+
+function createWindow(): void {
+  win = new BrowserWindow({
+    width: 1320,
+    height: 860,
+    minWidth: 980,
+    minHeight: 620,
+    title: 'Forensic AI Harness',
+    titleBarStyle: 'hiddenInset',
+    webPreferences: {
+      preload: path.join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  // The renderer only ever shows the app itself; anything else opens in the system browser.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//.test(url)) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (event) => event.preventDefault());
+
+  if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL);
+  else void win.loadFile(path.join(__dirname, '../renderer/index.html'));
+  win.on('closed', () => { win = null; });
+}
+
+void app.whenReady().then(() => {
+  const dataDir = process.env.FORENSIC_HARNESS_DATA_DIR ?? path.join(app.getPath('userData'), 'data');
+  if (!safeStorage.isEncryptionAvailable()) {
+    dialog.showErrorBox(
+      'Secure storage unavailable',
+      'The operating system keychain is not available, so API keys and cloud sign-ins cannot be stored safely. The app will quit.',
+    );
+    app.quit();
+    return;
+  }
+  const store = new Store(dataDir);
+  const audit = new AuditLog(path.join(dataDir, 'audit.jsonl'));
+  const secrets = new FileSecretStore(path.join(dataDir, 'secrets.json'), {
+    encrypt: (plain) => safeStorage.encryptString(plain),
+    decrypt: (data) => safeStorage.decryptString(data),
+  });
+  const evidence = new EvidenceStore(dataDir, store, audit);
+
+  const api = createApi({
+    store, secrets, audit, evidence,
+    openUrl: (url) => shell.openExternal(url),
+    emit: (event: AgentEvent) => win?.webContents.send('agent-event', event),
+    chooseSavePath: async (defaultName) => {
+      const r = await dialog.showSaveDialog({ defaultPath: defaultName, filters: [{ name: 'JSON', extensions: ['json'] }] });
+      return r.canceled ? null : (r.filePath ?? null);
+    },
+  });
+
+  for (const method of API_METHODS) {
+    ipcMain.handle(`api:${method}`, async (_event, ...args: unknown[]) => {
+      try {
+        const fn = api[method] as (...a: unknown[]) => Promise<unknown>;
+        return { ok: true, value: await fn(...args) };
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : String(err) };
+      }
+    });
+  }
+
+  audit.append({ actor: 'system', projectId: null, action: 'app.start', detail: { version: app.getVersion() } });
+  createWindow();
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});

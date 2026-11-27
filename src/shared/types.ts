@@ -1,0 +1,323 @@
+// Domain types shared by the main process, the preload bridge and the renderer.
+
+export type CloudProvider = 'dropbox' | 'onedrive' | 'box';
+export const CLOUD_PROVIDERS: CloudProvider[] = ['dropbox', 'onedrive', 'box'];
+export const CLOUD_LABEL: Record<CloudProvider, string> = {
+  dropbox: 'Dropbox',
+  onedrive: 'OneDrive',
+  box: 'Box',
+};
+
+export type Role = 'owner' | 'reviewer' | 'viewer';
+
+export interface Member {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  /** Only set for members that come from a workspace server: invited people have not signed in yet. */
+  status?: 'active' | 'invited';
+}
+
+export interface Workspace {
+  name: string;
+  members: Member[];
+  /** The local profile acting in this copy of the app. There is no sign-in yet. */
+  currentMemberId: string;
+}
+
+// ---------- AI model providers ----------
+
+export type ModelKind = 'anthropic' | 'openai-compatible';
+export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+
+export interface ModelProfile {
+  id: string;
+  name: string;
+  kind: ModelKind;
+  model: string;
+  /** Required for openai-compatible; optional gateway override for anthropic. */
+  baseUrl?: string;
+  effort?: Effort;
+  /**
+   * What the workspace owner attests about this endpoint's data handling
+   * (for example "ZDR agreement signed 2026-10" or "self-hosted, on-prem").
+   * The app records it with every model call; it cannot verify it.
+   */
+  dataPolicy: string;
+  /** Computed: whether an API key is stored for this profile. */
+  hasKey?: boolean;
+}
+
+export interface CloudAppConfig {
+  dropbox: { clientId: string };
+  onedrive: { clientId: string; tenant: string };
+  box: { clientId: string; hasSecret?: boolean };
+}
+
+/** Connection to a self-hosted workspace server. Empty strings mean "not configured". */
+export interface SyncConfig {
+  serverUrl: string;
+  /** OpenID Connect issuer of the organisation's identity provider. */
+  issuer: string;
+  clientId: string;
+}
+
+export interface SyncState {
+  signedIn: boolean;
+  /** local = not signed in; online = in step with the server; offline = showing the last copy fetched. */
+  status: 'local' | 'online' | 'offline' | 'error';
+  message?: string;
+  /** Audit events recorded on this computer and not yet accepted by the server. */
+  pendingAuditEvents: number;
+}
+
+export interface Settings {
+  modelProfiles: ModelProfile[];
+  defaultModelProfileId: string | null;
+  cloud: CloudAppConfig;
+  sync: SyncConfig;
+}
+
+// ---------- Cloud storage ----------
+
+export interface CloudEntry {
+  /** Opaque provider reference; pass it back unchanged. */
+  ref: string;
+  kind: 'file' | 'folder';
+  name: string;
+  /** Display path from the drive root, starting with "/". */
+  path: string;
+  size?: number;
+  modifiedAt?: string;
+  /** Provider's identifier for this exact content version (rev, cTag, file_version id). */
+  version?: string;
+  providerHash?: { algo: string; value: string };
+  /** Refs of every ancestor folder, when the provider reports them (Box). */
+  ancestorRefs?: string[];
+}
+
+export interface CloudPage {
+  entries: CloudEntry[];
+  nextCursor?: string;
+}
+
+export interface Connection {
+  id: string;
+  provider: CloudProvider;
+  /** Account label reported by the provider (usually the email). */
+  label: string;
+  addedBy: string;
+  addedAt: string;
+}
+
+export interface Source {
+  id: string;
+  connectionId: string;
+  provider: CloudProvider;
+  /** Folder the review is confined to; null means the whole drive. */
+  root: CloudEntry | null;
+  addedBy: string;
+  addedAt: string;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string;
+  createdAt: string;
+  createdBy: string;
+  memberIds: string[];
+  sources: Source[];
+}
+
+// ---------- Evidence ----------
+
+export interface EvidenceRecord {
+  id: string;
+  projectId: string;
+  sourceId: string;
+  provider: CloudProvider;
+  fileRef: string;
+  name: string;
+  path: string;
+  version: string | null;
+  size: number;
+  sha256: string;
+  providerHash: { algo: string; value: string } | null;
+  /** true = recomputed and matched; false is never stored (acquisition fails); null = provider gave no hash we can recompute. */
+  providerHashVerified: boolean | null;
+  modifiedAt: string | null;
+  acquiredAt: string;
+  acquiredBy: string;
+}
+
+export interface Citation {
+  evidenceId: string;
+  page: number;
+  quote: string;
+  fileName: string;
+  filePath: string;
+  sha256: string;
+  version: string | null;
+  unit: 'page' | 'section';
+}
+
+export type Severity = 'info' | 'low' | 'medium' | 'high';
+export type FindingStatus = 'proposed' | 'confirmed' | 'rejected';
+
+export interface Finding {
+  id: string;
+  projectId: string;
+  chatId: string;
+  title: string;
+  summary: string;
+  severity: Severity;
+  citations: Citation[];
+  status: FindingStatus;
+  createdAt: string;
+  /** Model profile + model that proposed it. */
+  proposedBy: string;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+}
+
+export interface AuditEntry {
+  seq: number;
+  ts: string;
+  /** Member id, or "agent" for actions the model initiated. */
+  actor: string;
+  projectId: string | null;
+  action: string;
+  detail: Record<string, unknown>;
+  prevHash: string;
+  hash: string;
+}
+
+export interface AuditVerification {
+  ok: boolean;
+  count: number;
+  brokenAtSeq?: number;
+  reason?: string;
+}
+
+// ---------- Conversation (provider-neutral) ----------
+
+export interface ToolCall {
+  id: string;
+  name: string;
+  input: unknown;
+}
+
+export interface ToolResult {
+  id: string;
+  name: string;
+  content: string;
+  isError: boolean;
+}
+
+export type Turn =
+  | { role: 'user'; text: string; by: string; at: string }
+  | {
+      role: 'assistant';
+      text: string;
+      toolCalls: ToolCall[];
+      profileId: string;
+      model: string;
+      at: string;
+      note?: string;
+      /** Provider-native content, replayed verbatim when the same profile continues the chat. */
+      raw?: unknown;
+    }
+  | { role: 'tool'; results: ToolResult[] };
+
+export interface ChatMeta {
+  id: string;
+  projectId: string;
+  title: string;
+  createdAt: string;
+  createdBy: string;
+  modelProfileId: string;
+}
+
+export interface Chat extends ChatMeta {
+  turns: Turn[];
+}
+
+export type AgentEvent =
+  | { chatId: string; type: 'text'; delta: string }
+  | { chatId: string; type: 'tool_start'; call: ToolCall }
+  | { chatId: string; type: 'tool_end'; result: ToolResult }
+  | { chatId: string; type: 'turn_saved' }
+  | { chatId: string; type: 'done' }
+  | { chatId: string; type: 'error'; message: string };
+
+// ---------- IPC contract ----------
+
+export interface AppState {
+  workspace: Workspace;
+  settings: Settings;
+  connections: Connection[];
+  projects: Project[];
+  oauthRedirectUri: string;
+  dataDir: string;
+  sync: SyncState;
+}
+
+export interface SettingsPatch {
+  cloud?: {
+    dropbox?: { clientId: string };
+    onedrive?: { clientId: string; tenant: string };
+    box?: { clientId: string; clientSecret?: string };
+  };
+  defaultModelProfileId?: string | null;
+}
+
+export interface Api {
+  getState(): Promise<AppState>;
+  updateWorkspace(patch: { name?: string; currentMemberId?: string }): Promise<void>;
+  saveMember(member: Omit<Member, 'id'> & { id?: string }): Promise<void>;
+  removeMember(id: string): Promise<void>;
+
+  saveSettings(patch: SettingsPatch): Promise<void>;
+  saveModelProfile(profile: Omit<ModelProfile, 'id' | 'hasKey'> & { id?: string }, apiKey?: string): Promise<void>;
+  removeModelProfile(id: string): Promise<void>;
+
+  saveSyncConfig(config: SyncConfig): Promise<void>;
+  syncSignIn(): Promise<void>;
+  syncSignOut(): Promise<void>;
+
+  connectCloud(provider: CloudProvider): Promise<Connection>;
+  removeConnection(id: string): Promise<void>;
+  listCloudFolder(connectionId: string, folderRef: string | null, cursor?: string): Promise<CloudPage>;
+
+  createProject(input: { name: string; description: string }): Promise<Project>;
+  updateProject(id: string, patch: { name?: string; description?: string; memberIds?: string[] }): Promise<void>;
+  addSource(projectId: string, connectionId: string, root: CloudEntry | null): Promise<void>;
+  removeSource(projectId: string, sourceId: string): Promise<void>;
+
+  listChats(projectId: string): Promise<ChatMeta[]>;
+  createChat(projectId: string, modelProfileId: string): Promise<ChatMeta>;
+  getChat(chatId: string): Promise<Chat>;
+  sendMessage(chatId: string, text: string): Promise<void>;
+  cancelRun(chatId: string): Promise<void>;
+
+  listFindings(projectId: string): Promise<Finding[]>;
+  setFindingStatus(findingId: string, status: FindingStatus): Promise<void>;
+  listEvidence(projectId: string): Promise<EvidenceRecord[]>;
+  verifyEvidence(projectId: string): Promise<{ checked: number; failed: string[] }>;
+  listAudit(projectId: string | null, limit: number): Promise<AuditEntry[]>;
+  verifyAudit(): Promise<AuditVerification>;
+  exportProject(projectId: string): Promise<string | null>;
+}
+
+export const API_METHODS: (keyof Api)[] = [
+  'getState', 'updateWorkspace', 'saveMember', 'removeMember',
+  'saveSettings', 'saveModelProfile', 'removeModelProfile',
+  'saveSyncConfig', 'syncSignIn', 'syncSignOut',
+  'connectCloud', 'removeConnection', 'listCloudFolder',
+  'createProject', 'updateProject', 'addSource', 'removeSource',
+  'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun',
+  'listFindings', 'setFindingStatus', 'listEvidence', 'verifyEvidence',
+  'listAudit', 'verifyAudit', 'exportProject',
+];

@@ -1,0 +1,136 @@
+import Anthropic from '@anthropic-ai/sdk';
+import type { ModelProfile, Turn } from '../../shared/types';
+import type { ModelProvider, ModelRequest, ModelResponse } from './types';
+
+type MessageParam = Anthropic.Beta.BetaMessageParam;
+type ContentBlockParam = Anthropic.Beta.BetaContentBlockParam;
+
+const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
+/** Models whose safety classifiers can decline a request and that accept server-side fallbacks. */
+const SUPPORTS_FALLBACK = /^claude-(fable-5|mythos-5|opus-5|sonnet-5-5)/;
+
+export function toAnthropicMessages(turns: Turn[], profileId: string): MessageParam[] {
+  const out: MessageParam[] = [];
+  for (const turn of turns) {
+    if (turn.role === 'user') {
+      out.push({ role: 'user', content: turn.text });
+    } else if (turn.role === 'assistant') {
+      // Thinking blocks are only valid in the conversation and model family that produced them,
+      // so native content is replayed untouched for the same profile and rebuilt otherwise.
+      if (turn.raw && turn.profileId === profileId) {
+        out.push({ role: 'assistant', content: turn.raw as ContentBlockParam[] });
+        continue;
+      }
+      const blocks: ContentBlockParam[] = [];
+      if (turn.text) blocks.push({ type: 'text', text: turn.text });
+      for (const call of turn.toolCalls) {
+        blocks.push({ type: 'tool_use', id: call.id, name: call.name, input: call.input });
+      }
+      if (blocks.length > 0) out.push({ role: 'assistant', content: blocks });
+    } else {
+      out.push({
+        role: 'user',
+        content: turn.results.map((r) => ({
+          type: 'tool_result' as const,
+          tool_use_id: r.id,
+          content: r.content,
+          is_error: r.isError,
+        })),
+      });
+    }
+  }
+  return out;
+}
+
+export class AnthropicProvider implements ModelProvider {
+  private readonly client: Anthropic;
+
+  constructor(private readonly profile: ModelProfile, apiKey: string | null) {
+    // With no stored key the SDK resolves credentials from the environment or an `ant auth login` profile.
+    this.client = new Anthropic({
+      ...(apiKey ? { apiKey } : {}),
+      ...(this.profile.baseUrl ? { baseURL: this.profile.baseUrl } : {}),
+    });
+  }
+
+  async run(req: ModelRequest): Promise<ModelResponse> {
+    const { profile } = this;
+    // Fallbacks are skipped behind a custom gateway, which may not pass the beta through.
+    const useFallback = SUPPORTS_FALLBACK.test(profile.model) && !profile.baseUrl;
+
+    for (let attempt = 0; ; attempt++) {
+      const stream = this.client.beta.messages.stream(
+        {
+          model: profile.model,
+          max_tokens: 64000,
+          system: req.system,
+          messages: toAnthropicMessages(req.turns, profile.id),
+          tools: req.tools.map((t) => ({
+            name: t.name,
+            description: t.description,
+            input_schema: t.inputSchema as Anthropic.Beta.BetaTool['input_schema'],
+            eager_input_streaming: true,
+          })),
+          cache_control: { type: 'ephemeral' },
+          ...(profile.effort ? { output_config: { effort: profile.effort } } : {}),
+          ...(useFallback ? { betas: [FALLBACK_BETA], fallbacks: 'default' as const } : {}),
+        },
+        { signal: req.signal },
+      );
+      stream.on('text', (delta) => req.onText(delta));
+
+      let message: Anthropic.Beta.BetaMessage;
+      try {
+        message = await stream.finalMessage();
+      } catch (err) {
+        // A tool input that could not be parsed, or a dropped connection, is worth re-issuing;
+        // API errors (auth, rate limit, bad request, user abort) are not.
+        if (err instanceof Anthropic.APIError || req.signal.aborted || attempt >= 2) throw err;
+        continue;
+      }
+
+      const text = message.content
+        .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')
+        .map((b) => b.text)
+        .join('');
+      const toolCalls = message.content
+        .filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use')
+        .map((b) => ({ id: b.id, name: b.name, input: b.input }));
+
+      let stop: ModelResponse['stop'] = 'end';
+      let note: string | undefined;
+      if (message.stop_reason === 'refusal') {
+        stop = 'refusal';
+        const category = message.stop_details?.category;
+        note = `The model declined this request${category ? ` (${category})` : ''}.`;
+      } else if (message.stop_reason === 'max_tokens') {
+        stop = 'max_tokens';
+      } else if (toolCalls.length > 0) {
+        stop = 'tool_use';
+      }
+      if (message.model !== profile.model) {
+        note = [note, `Served by fallback model ${message.model}.`].filter(Boolean).join(' ');
+      }
+
+      return {
+        text,
+        toolCalls,
+        stop,
+        servedModel: message.model,
+        note,
+        usage: { inputTokens: message.usage.input_tokens, outputTokens: message.usage.output_tokens },
+        raw: message.content,
+      };
+    }
+  }
+}
+
+export function describeAnthropicError(err: unknown): string | null {
+  if (err instanceof Anthropic.AuthenticationError) return 'The Anthropic API key was rejected. Check it in Settings.';
+  if (err instanceof Anthropic.PermissionDeniedError) return `Anthropic denied access to this model: ${err.message}`;
+  if (err instanceof Anthropic.NotFoundError) return `Anthropic does not recognise this model id: ${err.message}`;
+  if (err instanceof Anthropic.RateLimitError) return 'Anthropic rate limit reached. Wait a moment and try again.';
+  if (err instanceof Anthropic.APIConnectionError) return 'Could not reach the Anthropic API. Check the network connection.';
+  if (err instanceof Anthropic.APIError) return `Anthropic API error ${err.status ?? ''}: ${err.message}`;
+  return null;
+}

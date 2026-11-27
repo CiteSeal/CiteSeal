@@ -1,0 +1,157 @@
+import { describe, expect, it } from 'vitest';
+import { runAgentTurn } from '../src/main/agent/loop';
+import { createTools } from '../src/main/agent/tools';
+import type { ModelProvider, ModelRequest, ModelResponse } from '../src/main/models/types';
+import type { AgentEvent, ModelProfile, ToolCall } from '../src/shared/types';
+import { fixture } from './helpers';
+
+const profile: ModelProfile = { id: 'model_1', name: 'Scripted', kind: 'openai-compatible', model: 'test-model', baseUrl: 'http://localhost:1/v1', dataPolicy: 'self-hosted' };
+
+function setup() {
+  const f = fixture();
+  const tools = createTools({
+    project: f.project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'Scripted / test-model',
+    store: f.store, evidence: f.evidence, audit: f.audit, connectorFor: () => f.drive,
+  });
+  const tool = (name: string) => tools.find((t) => t.spec.name === name)!;
+  return { ...f, tools, tool };
+}
+
+describe('agent tools', () => {
+  it('exposes JSON-schema tool specs', () => {
+    const { tools } = setup();
+    expect(tools.map((t) => t.spec.name)).toEqual([
+      'list_sources', 'list_folder', 'search_files', 'open_document', 'read_pages', 'search_document', 'record_finding', 'list_findings',
+    ]);
+    for (const t of tools) expect(t.spec.inputSchema.type).toBe('object');
+  });
+
+  it('confines listing and search to the source folder', async () => {
+    const { tool } = setup();
+    const listing = JSON.parse(await tool('list_folder').execute({ source_id: 'src_1' }));
+    expect(listing.entries.map((e: { name: string }) => e.name).sort()).toEqual(['contract.txt', 'notes.md']);
+    const hits = JSON.parse(await tool('search_files').execute({ source_id: 'src_1', query: 'secret' }));
+    expect(hits.matches).toEqual([]);
+    await expect(tool('list_folder').execute({ source_id: 'src_1', folder_id: '/Private' })).rejects.toThrow(/outside the folder/);
+    await expect(tool('open_document').execute({ source_id: 'src_1', file_id: '/Private/secret.txt' })).rejects.toThrow(/outside the folder/);
+  });
+
+  it('rejects malformed input before running', async () => {
+    const { tool, drive } = setup();
+    await expect(tool('open_document').execute({ source_id: 'src_1' })).rejects.toThrow(/Invalid input/);
+    await expect(tool('open_document').execute({ INVALID_JSON: '{"source_id": "src' })).rejects.toThrow(/Invalid input/);
+    expect(drive.downloads).toBe(0);
+  });
+
+  it('records a finding only when every quote appears verbatim on the cited page', async () => {
+    const { tool, store, audit } = setup();
+    const opened = await tool('open_document').execute({ source_id: 'src_1', file_id: '/Case/contract.txt' });
+    const head = JSON.parse(opened.split('\n')[0]);
+    expect(head).toMatchObject({ name: 'contract.txt', unit: 'section', total: 1 });
+
+    const base = { title: 'Auto-renewal', summary: 'Renews yearly.', severity: 'medium' };
+    await expect(
+      tool('record_finding').execute({ ...base, citations: [{ evidence_id: head.evidence_id, page: 1, quote: 'renews automatically for successive two-year terms' }] }),
+    ).rejects.toThrow(/does not appear verbatim/);
+    await expect(
+      tool('record_finding').execute({ ...base, citations: [{ evidence_id: head.evidence_id, page: 4, quote: 'renews automatically' }] }),
+    ).rejects.toThrow(/does not exist/);
+    expect(store.db.findings).toHaveLength(0);
+    expect(audit.readAll().filter((e) => e.action === 'finding.rejected_unverified')).toHaveLength(2);
+
+    // Whitespace differences (line wraps) are tolerated; wording is not.
+    const out = JSON.parse(await tool('record_finding').execute({
+      ...base, citations: [{ evidence_id: head.evidence_id, page: 1, quote: 'renews automatically for   successive\none-year terms' }],
+    }));
+    expect(out.status).toBe('proposed');
+    expect(store.db.findings[0].citations[0]).toMatchObject({ sha256: head.sha256, page: 1, fileName: 'contract.txt', version: 'v1' });
+  });
+});
+
+/** A provider that replays a fixed script, so the loop can be tested without a model. */
+function scripted(steps: ((req: ModelRequest) => Partial<ModelResponse>)[]): ModelProvider & { requests: ModelRequest[] } {
+  const requests: ModelRequest[] = [];
+  return {
+    requests,
+    async run(req) {
+      requests.push({ ...req, turns: structuredClone(req.turns) });
+      const step = steps[requests.length - 1](req);
+      if (step.text) req.onText(step.text);
+      const toolCalls = step.toolCalls ?? [];
+      return { text: '', toolCalls, stop: toolCalls.length ? 'tool_use' : 'end', servedModel: 'test-model', ...step };
+    },
+  };
+}
+
+describe('agent loop', () => {
+  it('runs tools, feeds results back, saves the transcript and audits every step', async () => {
+    const f = setup();
+    let evidenceId = '';
+    const call = (id: string, name: string, input: unknown): ToolCall => ({ id, name, input });
+    const provider = scripted([
+      () => ({ text: 'Looking.', toolCalls: [call('t1', 'list_folder', { source_id: 'src_1' }), call('t2', 'open_document', { source_id: 'src_1', file_id: '/Case/contract.txt' })] }),
+      (req) => {
+        const last = req.turns[req.turns.length - 1];
+        if (last.role !== 'tool') throw new Error('expected tool results');
+        expect(last.results.map((r) => r.id)).toEqual(['t1', 't2']); // both results in one turn
+        evidenceId = JSON.parse(last.results[1].content.split('\n')[0]).evidence_id;
+        return { toolCalls: [
+          call('t3', 'record_finding', { title: 'Termination', summary: '90 days.', severity: 'low', citations: [{ evidence_id: evidenceId, page: 1, quote: 'Either party may terminate on 90 days notice.' }] }),
+          call('t4', 'no_such_tool', {}),
+        ] };
+      },
+      () => ({ text: 'One finding recorded.' }),
+    ]);
+    const events: AgentEvent[] = [];
+    const chat = f.store.loadChat('chat_1');
+    await runAgentTurn({
+      chat, project: f.project, profile, provider, tools: f.tools, userText: 'Check termination terms', memberId: 'mem_1',
+      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: (e) => events.push(e),
+    });
+
+    expect(provider.requests).toHaveLength(3);
+    expect(provider.requests[0].system).toContain('Test case');
+    const saved = f.store.loadChat('chat_1');
+    expect(saved.title).toBe('Check termination terms');
+    expect(saved.turns.map((t) => t.role)).toEqual(['user', 'assistant', 'tool', 'assistant', 'tool', 'assistant']);
+    const second = saved.turns[4];
+    expect(second.role === 'tool' && second.results.map((r) => r.isError)).toEqual([false, true]);
+    expect(f.store.db.findings).toHaveLength(1);
+    expect(events.filter((e) => e.type === 'tool_start')).toHaveLength(4);
+
+    const actions = f.audit.readAll().map((e) => e.action);
+    expect(actions).toEqual([
+      'chat.user_message', 'model.response', 'agent.tool_call', 'evidence.acquire', 'agent.tool_call',
+      'model.response', 'finding.record', 'agent.tool_call', 'agent.tool_call', 'model.response',
+    ]);
+    const modelEntry = f.audit.readAll().find((e) => e.action === 'model.response')!;
+    expect(modelEntry.detail).toMatchObject({ profile: 'Scripted', servedModel: 'test-model', endpoint: 'http://localhost:1/v1', dataPolicy: 'self-hosted' });
+    expect(f.audit.verify().ok).toBe(true);
+  });
+
+  it('never runs the tools of a refused turn', async () => {
+    const f = setup();
+    const provider = scripted([() => ({ stop: 'refusal', note: 'declined', toolCalls: [{ id: 't1', name: 'open_document', input: { source_id: 'src_1', file_id: '/Case/contract.txt' } }] })]);
+    await runAgentTurn({
+      chat: f.store.loadChat('chat_1'), project: f.project, profile, provider, tools: f.tools, userText: 'x', memberId: 'mem_1',
+      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: () => {},
+    });
+    expect(f.drive.downloads).toBe(0);
+    expect(provider.requests).toHaveLength(1);
+  });
+
+  it('answers truncated tool calls with errors instead of executing them', async () => {
+    const f = setup();
+    const provider = scripted([
+      () => ({ stop: 'max_tokens', toolCalls: [{ id: 't1', name: 'open_document', input: { source_id: 'src_1', file_id: '/Case/contract.txt' } }] }),
+      () => ({ text: 'done' }),
+    ]);
+    await runAgentTurn({
+      chat: f.store.loadChat('chat_1'), project: f.project, profile, provider, tools: f.tools, userText: 'x', memberId: 'mem_1',
+      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: () => {},
+    });
+    expect(f.drive.downloads).toBe(0);
+    const t = f.store.loadChat('chat_1').turns[2];
+    expect(t.role === 'tool' && t.results[0].isError).toBe(true);
+  });
+});
