@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ACCESS_LABEL, ACCESS_TEXT, accessOf, missingKey, usableModel } from '../../shared/providers';
-import type { Chat, ChatMeta, ModelProfile, Project, ProviderModels, ToolCall, ToolResult } from '../../shared/types';
+import { ASK_TOOL, type AskQuestion, type Chat, type ChatMeta, type ModelProfile, type Project, type ProviderModels, type ToolCall, type ToolResult } from '../../shared/types';
 import { api, onAgentEvent } from './api';
 import type { Ctx } from './App';
 import type { Section } from './Settings';
 import { Empty, errorText, fmtDate, Icon, Markdown } from './ui';
 
 const TOOL_LABEL: Record<string, string> = {
+  [ASK_TOOL]: 'Asked you',
   list_sources: 'Listed sources',
   list_folder: 'Listed folder',
   search_files: 'Searched files',
@@ -74,6 +75,76 @@ function ToolRow({ call, result, running }: { call: ToolCall; result?: ToolResul
         )}
       </div>
     </details>
+  );
+}
+
+const askQuestions = (call: ToolCall): AskQuestion[] => {
+  const list = (call.input as { questions?: unknown } | null)?.questions;
+  return Array.isArray(list) ? (list as AskQuestion[]).filter((q) => q && typeof q.question === 'string' && Array.isArray(q.options)) : [];
+};
+
+/**
+ * Questions the reviewer model has put to the person. While they are open, each takes clicks on
+ * its choices, words of the person's own, or both; the answers go back as an ordinary message,
+ * so they are in the transcript and the audit log like anything else the person says.
+ */
+function AskCard({ call, open, onAnswer }: { call: ToolCall; open: boolean; onAnswer(text: string): void }) {
+  const questions = askQuestions(call);
+  const [picked, setPicked] = useState<Record<number, string[]>>({});
+  const [own, setOwn] = useState<Record<number, string>>({});
+  const answerOf = (i: number) => [...(picked[i] ?? []), ...(own[i]?.trim() ? [own[i].trim()] : [])];
+  const answered = questions.filter((_, i) => answerOf(i).length > 0).length;
+  const pick = (i: number, label: string, several: boolean) =>
+    setPicked((p) => {
+      const now = p[i] ?? [];
+      return { ...p, [i]: now.includes(label) ? now.filter((l) => l !== label) : several ? [...now, label] : [label] };
+    });
+  const submit = () =>
+    onAnswer(questions.map((q, i) => `${q.question}\n→ ${answerOf(i).join('; ') || 'No preference. Use your judgement and tell me what you assumed.'}`).join('\n\n'));
+
+  if (questions.length === 0) return null;
+  return (
+    <div className={`ask${open ? '' : ' closed'}`}>
+      <div className="ask-head">
+        <Icon name="chat" size={15} />
+        <strong>{questions.length === 1 ? 'A question for you' : `${questions.length} questions for you`}</strong>
+        {open && questions.length > 1 && <span className="muted small">{answered} of {questions.length} answered</span>}
+      </div>
+      {questions.map((q, i) => (
+        <fieldset key={i} className="ask-q" disabled={!open}>
+          <legend>{questions.length > 1 && <span className="ask-n">{i + 1}</span>}{q.question}</legend>
+          {q.why && <div className="muted small">{q.why}</div>}
+          {open ? (
+            <>
+              <div className="ask-options">
+                {q.options.map((o) => {
+                  const on = (picked[i] ?? []).includes(o.label);
+                  return (
+                    <button key={o.label} type="button" className={`ask-option${on ? ' on' : ''}`} aria-pressed={on} onClick={() => pick(i, o.label, Boolean(q.allow_several))}>
+                      <span className="ask-label">{o.label}</span>
+                      {o.description && <span className="ask-desc">{o.description}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+              <input
+                className="ask-own" value={own[i] ?? ''} onChange={(e) => setOwn((s) => ({ ...s, [i]: e.target.value }))}
+                placeholder={q.allow_several ? 'Choose any that apply, or answer in your own words' : 'Or answer in your own words'}
+                aria-label={`Your own answer to: ${q.question}`}
+              />
+            </>
+          ) : (
+            <div className="ask-options listed">{q.options.map((o) => <span key={o.label} className="muted small">{o.label}</span>)}</div>
+          )}
+        </fieldset>
+      ))}
+      {open && (
+        <div className="ask-foot">
+          <span className="muted small">Questions you leave empty are left to the reviewer model's judgement. You can also just type a reply below.</span>
+          <button className="primary" disabled={answered === 0} onClick={submit}>{answered < questions.length && answered > 0 ? `Send ${answered} answer${answered === 1 ? '' : 's'}` : 'Send answers'}</button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -359,6 +430,12 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
     }
   };
 
+  /** Answers to the reviewer model's questions go back as a message of the person's own. */
+  const answer = async (text: string) => {
+    if (!chatId || isRunning) return;
+    if (await sendTo(chatId, text)) void loadChat(chatId);
+  };
+
   const chatProfile = chat ? profileOf(chat.modelProfileId) : undefined;
   // Opening a review shows the model it is set to answer with.
   const openModel = chat && !composing ? chat.modelProfileId : null;
@@ -461,7 +538,9 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
                   return (
                     <div key={i} className="turn assistant">
                       {t.text && <Markdown text={t.text} />}
-                      {t.toolCalls.map((c) => <ToolRow key={c.id} call={c} result={results.get(c.id)} running={isRunning && liveCall?.id === c.id} />)}
+                      {t.toolCalls.map((c) => c.name === ASK_TOOL && results.get(c.id) && !results.get(c.id)!.isError
+                        ? <AskCard key={c.id} call={c} open={!readOnly && !theirs && !isRunning && i === chat.turns.length - 2} onAnswer={(text) => void answer(text)} />
+                        : <ToolRow key={c.id} call={c} result={results.get(c.id)} running={isRunning && liveCall?.id === c.id} />)}
                       {t.note && <div className="note">{t.note}</div>}
                     </div>
                   );

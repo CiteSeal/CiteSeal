@@ -5,7 +5,7 @@ import type {
   AgentEvent, Api, AppState, AuditEntry, AuditVerification, Chat, ChatMeta, Connection, Disclosure, EvidenceRecord, Finding,
   ImageRef, Member, ModelProfile, Project, ProviderModels, Role, Source, SyncState, ViewedDocument,
 } from '../shared/types';
-import { accessOf, missingKey } from '../shared/providers';
+import { accessOf, missingKey, usableModel } from '../shared/providers';
 import { CLOUD_LABEL } from '../shared/types';
 import { runAgentTurn } from './agent/loop';
 import { createTools } from './agent/tools';
@@ -208,6 +208,17 @@ export function createApi(deps: ApiDeps): Api {
     if (!roles.includes(m.role)) throw new Error(`This needs the ${roles.join(' or ')} role; you are a ${m.role}.`);
     return m;
   };
+  // Someone who already has a project, a usable model or a workspace is past the welcome, whether
+  // or not they ever saw it. Decided once at start, so setting things up inside the welcome does not end it early.
+  if (db.settings.onboarded === undefined) {
+    const settled = sync.signedIn || db.projects.length > 0 || Boolean(db.localBackup) ||
+      db.settings.modelProfiles.some((p) => usableModel({ ...p, hasKey: secrets.has(modelKeyName(p.id)) }));
+    if (settled) {
+      db.settings.onboarded = true;
+      store.save();
+    }
+  }
+
   // The store still holds a team's workspace but this computer's connection to it is gone (its saved
   // session could not be read, say). Put the local workspace back instead of showing a team it cannot reach.
   if (!sync.signedIn && db.localBackup) leaveTeam();
@@ -329,6 +340,7 @@ export function createApi(deps: ApiDeps): Api {
           deviceCode: share.code(),
         },
         demoDrive: Boolean(deps.demoDrive),
+        firstRun: !db.settings.onboarded,
       };
     },
 
@@ -498,6 +510,24 @@ export function createApi(deps: ApiDeps): Api {
       audit.append({ actor: me().id, projectId: null, action: 'app.sign_out', detail: { server: sync.session?.serverUrl } });
       await share.flush().catch(() => {});
       leaveTeam();
+    },
+
+    async setProfile(profile) {
+      const m = me();
+      const name = profile.name.trim();
+      const email = profile.email.trim();
+      if (!name) throw new Error('Enter your name.');
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('That does not look like an email address.');
+      // On a team server the name belongs to the server's list; this computer's own profile is what changes here.
+      if (remote()) return;
+      Object.assign(m, { name, email });
+      store.save();
+      audit.append({ actor: m.id, projectId: null, action: 'member.update', detail: { memberId: m.id, self: true } });
+    },
+
+    async finishWelcome() {
+      db.settings.onboarded = true;
+      store.save();
     },
 
     async inviteMember(input) {

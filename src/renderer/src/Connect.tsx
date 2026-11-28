@@ -5,10 +5,11 @@ import {
 } from '../../shared/types';
 import {
   type Access, ACCESS_LABEL, ACCESS_TEXT, accessOf, POLICIES_REVIEWED, presetOf, PROVIDER_PRESETS, type ProviderPreset,
+  type Region, REGION_LABEL, regionOf, TIERS, type Zdr, ZDR_LABEL, ZDR_TEXT, zdrOf,
 } from '../../shared/providers';
 import { api } from './api';
 import type { Ctx } from './App';
-import { CopyValue, errorText, Field, Icon, InfoTip } from './ui';
+import { CopyValue, errorText, Field, Flag, Icon, InfoTip } from './ui';
 
 // ---------- AI models ----------
 
@@ -28,11 +29,21 @@ function AccessBadge({ access }: { access: Access }) {
   return <span className={`badge access-${access}`} title={ACCESS_TEXT[access]}>{ACCESS_LABEL[access]}</span>;
 }
 
+function ZdrBadge({ zdr }: { zdr?: Zdr }) {
+  return zdr ? <span className={`badge keep-case zdr-${zdr}`} title={ZDR_TEXT[zdr]}>{ZDR_LABEL[zdr]}</span> : null;
+}
+
+function RegionFlag({ region }: { region?: Region }) {
+  return region ? <Flag region={region} label={`Processed in: ${REGION_LABEL[region]}`} /> : null;
+}
+
 /** What a provider says about the data it receives, with links to read it in full. */
-function PolicyBox({ preset, access }: { preset: ProviderPreset; access: Access }) {
+function PolicyBox({ preset, access, region, zdr }: { preset: ProviderPreset; access: Access; region?: Region; zdr?: Zdr }) {
   return (
     <div className="policy-box stack tight">
       <div className="row"><AccessBadge access={access} /> <span>{ACCESS_TEXT[access]}</span></div>
+      {zdr && <div className="row"><ZdrBadge zdr={zdr} /> <span>{ZDR_TEXT[zdr]}</span></div>}
+      {region && <div className="row"><RegionFlag region={region} /> <span>The provider says requests are processed in {region === 'CN' || region === 'SG' ? '' : 'the '}{REGION_LABEL[region]}.</span></div>}
       <div>{preset.policy}</div>
       <div>
         {preset.termsUrl && <a href={preset.termsUrl} target="_blank" rel="noreferrer">Terms of use <Icon name="external" size={12} /></a>}
@@ -113,7 +124,7 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
               <div className="mono muted">{p.model} · {p.kind === 'anthropic' ? (p.baseUrl ?? 'api.anthropic.com') : p.baseUrl}</div>
               <div className="muted small">
                 {p.hasKey ? 'API key stored in the OS keychain' : p.kind === 'anthropic' ? 'No key stored; uses ANTHROPIC_API_KEY from the environment' : 'No API key'}
-                {' · '}<AccessBadge access={accessOf(p)} />
+                {' · '}<AccessBadge access={accessOf(p)} /> <ZdrBadge zdr={zdrOf(p)} /> <RegionFlag region={regionOf(p)} />
                 {p.zdrOnly && ' · zero-retention hosts only'}
                 {p.dataPolicy && ` · ${p.dataPolicy}`}
               </div>
@@ -137,16 +148,18 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
       {!draft && (
         <>
           {modelProfiles.length > 0 && <div className="field-label">Add another</div>}
-          {(['hosted', 'self-hosted'] as const).map((group) => (
-            <div key={group} className="stack tight">
-              <div className="hint">{group === 'hosted' ? 'Hosted providers' : 'On your own hardware or network'}</div>
+          {TIERS.map((tier) => (
+            <div key={tier.id} className="stack tight">
+              <div className="tier-head"><strong>{tier.label}</strong> <span className="muted">{tier.text}</span></div>
               <div className="choices three">
-                {PROVIDER_PRESETS.filter((p) => p.group === group).map((p) => (
+                {PROVIDER_PRESETS.filter((p) => p.tier === tier.id).map((p) => (
                   <button key={p.id} className="choice" onClick={() => edit(blankFor(p), p)}>
                     <span className="choice-title">
+                      <RegionFlag region={p.region ?? p.regions?.[0].region} />
                       {p.label}
-                      {p.id !== 'custom' && <AccessBadge access={p.access} />}
-                      <InfoTip inert text={`${p.id === 'custom' ? '' : `${ACCESS_LABEL[p.access]} provider. `}${p.policy}`} />
+                      {p.id !== 'custom' && p.access === 'private' && <AccessBadge access={p.access} />}
+                      <ZdrBadge zdr={p.zdr} />
+                      <InfoTip inert text={`${p.id === 'custom' ? '' : `${ACCESS_LABEL[p.access]} provider. `}${p.zdr ? `${ZDR_TEXT[p.zdr]} ` : ''}${p.policy}`} />
                     </span>
                     <span className="choice-text">{p.text}</span>
                   </button>
@@ -161,7 +174,7 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
         <div className="panel stack">
           <h3>{draft.id ? `Edit ${draft.name}` : `Connect ${preset.id === 'custom' ? 'an endpoint' : preset.label}`}</h3>
           {preset.caution && <div className="banner">{preset.caution}</div>}
-          <PolicyBox preset={preset} access={accessOf(draft)} />
+          <PolicyBox preset={preset} access={accessOf(draft)} region={regionOf(draft)} zdr={zdrOf(draft)} />
           {draft.kind === 'openai-compatible' && (
             <div className={preset.regions ? 'grid2' : ''}>
               {preset.regions && (

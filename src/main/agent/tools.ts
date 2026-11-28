@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { type Citation, type CloudEntry, type EvidenceRecord, type Finding, HIGHLIGHT_COLORS, type ImageRef, type Project, type Source } from '../../shared/types';
+import { ASK_TOOL, type Citation, type CloudEntry, type EvidenceRecord, type Finding, HIGHLIGHT_COLORS, type ImageRef, type Project, type Source } from '../../shared/types';
 import { clock } from '../../shared/time';
 import { CLOUD_LABEL } from '../../shared/types';
 import type { AuditLog } from '../audit';
@@ -656,6 +656,29 @@ export function createTools(ctx: ToolContext): AgentTool[] {
         const { pages } = await evidence.text(frozen);
         return { evidence_id: frozen.id, name: frozen.name, sha256: frozen.sha256, pages: pages.length, made_from: rec.name };
       },
+    ),
+
+    defineTool(
+      ASK_TOOL,
+      'Put questions to the reviewer and wait for their answers. The questions appear on their screen as a form: each ' +
+        'has choices to click and a box for an answer in their own words. Calling this ends your turn; their answers ' +
+        'arrive as the next message. Use it before starting a review to pin down exactly what they want, and again ' +
+        'whenever a decision is theirs to make. Ask up to six questions in one call, the most consequential first. ' +
+        'Each question must be specific and answerable, with two to six choices that are real alternatives; put the ' +
+        'one you would recommend first and say why in its description. Do not add a choice for "other": the form ' +
+        'always has one. Do not ask what the documents or earlier answers already tell you. Call it on its own, ' +
+        'not together with other tools.',
+      z.object({
+        questions: z.array(z.object({
+          question: z.string().min(3).max(400),
+          why: z.string().max(300).optional().describe('One line on what the answer changes about the work.'),
+          options: z.array(z.object({ label: z.string().min(1).max(80), description: z.string().max(240).optional() })).min(2).max(6),
+          allow_several: z.boolean().optional().describe('True when more than one choice can apply.'),
+        })).min(1).max(6),
+      }),
+      async ({ questions }) =>
+        `${questions.length === 1 ? 'The question is' : `${questions.length} questions are`} on the reviewer's screen. Your turn ends here. ` +
+        'Their answers come in the next message; do not answer for them or carry on with the work until then.',
     ),
 
     defineTool(

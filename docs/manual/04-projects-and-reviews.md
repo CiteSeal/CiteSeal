@@ -41,6 +41,22 @@ Pick one of the suggested questions in the middle of the screen or type your own
 - "Build a timeline of the dated events in these documents, citing the page for each."
 - "Flag anything that is inconsistent between documents: amounts, dates, names or signatures."
 
+## Questions from the reviewer
+
+Before it starts reading, and whenever a decision is yours to make, the reviewer asks you questions: what the
+review is for, which folders, people and dates are in scope, what counts as a finding, how deep to go, how you want
+the answer. Expect several rounds at the start of a review. The more it knows, the less it guesses.
+
+The questions appear as a form in the review. For each one, click a choice (or several, where the question allows
+it), type an answer in your own words, or both, then press **Send answers**. A question you leave empty is left to
+the reviewer's judgement, and it will tell you what it assumed. You can also ignore the form and type a reply in
+the message box.
+
+Your answers are sent as a message of yours, so they are part of the review and the audit log. To cut the
+questions short, tell the reviewer to use its own judgement; it will carry on and state its assumptions.
+
+In a teammate's review you see the questions but cannot answer them.
+
 ## Adding files
 
 Press **+** in the message box to add files from this computer to the project. They are copied into the app's own

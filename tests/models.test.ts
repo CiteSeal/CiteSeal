@@ -102,17 +102,43 @@ describe('provider presets and model lookup', () => {
   });
 
   it('asks OpenRouter for zero-retention hosts only when the profile says so', async () => {
-    const body = async (zdrOnly?: boolean) => {
+    const body = async (zdrOnly?: boolean, baseUrl = 'https://openrouter.ai/api/v1') => {
       const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response('data: [DONE]\n\n', { status: 200 }));
       vi.stubGlobal('fetch', fetchMock);
       const provider = new OpenAICompatProvider(
-        { id: 'p', name: 'OpenRouter', kind: 'openai-compatible', model: 'qwen/x', baseUrl: 'https://openrouter.ai/api/v1', dataPolicy: '', zdrOnly }, 'k',
+        { id: 'p', name: 'OpenRouter', kind: 'openai-compatible', model: 'qwen/x', baseUrl, dataPolicy: '', zdrOnly }, 'k',
       );
       await provider.run({ system: '', turns: [], tools: [], signal: new AbortController().signal, onText: () => {} });
-      return JSON.parse(fetchMock.mock.calls[0][1].body as string) as { provider?: unknown };
+      return JSON.parse(fetchMock.mock.calls[0][1].body as string) as { provider?: unknown; store?: unknown };
     };
-    expect((await body(true)).provider).toEqual({ zdr: true });
-    expect(await body()).not.toHaveProperty('provider');
+    expect((await body(true)).provider).toEqual({ data_collection: 'deny', zdr: true });
+    // Without the switch, hosts that store or train on data are still ruled out.
+    expect((await body()).provider).toEqual({ data_collection: 'deny' });
+    // Each provider gets only the settings it understands: others refuse unknown fields.
+    expect(await body(true, 'https://api.openai.com/v1')).toMatchObject({ store: false });
+    expect(await body(true, 'https://api.openai.com/v1')).not.toHaveProperty('provider');
+    const groq = await body(true, 'https://api.groq.com/openai/v1');
+    expect(groq).not.toHaveProperty('provider');
+    expect(groq).not.toHaveProperty('store');
+  });
+
+  it('lists zero-retention hosts first, then US frontier models, Europe, Chinese model makers, own hardware', async () => {
+    const { PROVIDER_PRESETS, TIERS, regionOf, zdrOf } = await import('../src/shared/providers');
+    const tierOf = (id: string) => PROVIDER_PRESETS.find((p) => p.id === id)!.tier;
+    expect(TIERS.map((t) => t.id)).toEqual(['zdr', 'frontier', 'eu', 'china', 'own']);
+    expect(PROVIDER_PRESETS.filter((p) => p.tier === 'zdr').map((p) => p.id)).toEqual(['fireworks', 'cerebras', 'groq', 'together', 'openrouter']);
+    for (const p of PROVIDER_PRESETS.filter((x) => x.tier === 'zdr')) expect(['default', 'setting']).toContain(p.zdr);
+    expect(['anthropic', 'openai', 'gemini', 'azure-openai'].map(tierOf)).toEqual(['frontier', 'frontier', 'frontier', 'frontier']);
+    expect(tierOf('mistral')).toBe('eu');
+    expect(['zai', 'zai-coding', 'qwen', 'qwen-token', 'deepseek', 'moonshot'].map(tierOf)).toEqual(Array(6).fill('china'));
+    // The flag follows the region the address belongs to, and nothing private gets one.
+    expect(regionOf({ kind: 'openai-compatible', baseUrl: 'https://dashscope-us.aliyuncs.com/compatible-mode/v1' })).toBe('US');
+    expect(regionOf({ kind: 'openai-compatible', baseUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1' })).toBe('SG');
+    expect(regionOf({ kind: 'openai-compatible', baseUrl: 'https://api.mistral.ai/v1' })).toBe('EU');
+    expect(regionOf({ kind: 'anthropic' })).toBe('US');
+    expect(regionOf({ kind: 'openai-compatible', baseUrl: 'http://localhost:11434/v1' })).toBeUndefined();
+    expect(zdrOf({ kind: 'openai-compatible', baseUrl: 'https://api.fireworks.ai/inference/v1' })).toBe('default');
+    expect(zdrOf({ kind: 'openai-compatible', baseUrl: 'https://api.deepseek.com' })).toBeUndefined();
   });
 
   it('classifies where a profile sends data, and says so for every preset', async () => {

@@ -1,4 +1,5 @@
 import type { ModelProfile, ToolCall, Turn } from '../../shared/types';
+import { privacyParams } from '../../shared/providers';
 import { imageKey } from '../forensics/images';
 import { IMAGE_DROPPED, type ModelProvider, type ModelRequest, type ModelResponse } from './types';
 
@@ -99,8 +100,8 @@ export class OpenAICompatProvider implements ModelProvider {
         stream: true,
         stream_options: { include_usage: true },
         messages: toWireMessages(req.system, req.turns, req.images),
-        // OpenRouter: route only to hosts that declare zero data retention, and fail when there is none.
-        ...(this.profile.zdrOnly ? { provider: { zdr: true } } : {}),
+        // Every privacy setting the provider takes on the request, e.g. OpenRouter's zero-retention routing.
+        ...privacyParams(this.profile),
         // Several providers reject an empty tools list outright.
         ...(req.tools.length > 0
           ? {

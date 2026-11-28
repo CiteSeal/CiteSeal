@@ -103,3 +103,29 @@ describe('splash screen', () => {
     expect(html).toContain('prefers-color-scheme: dark');
   });
 });
+
+describe('first run', () => {
+  it('welcomes a new person once, and not someone who is already set up', async () => {
+    const { api, store } = desktop();
+    expect((await api.getState()).firstRun).toBe(true);
+    await expect(api.setProfile({ name: ' ', email: '' })).rejects.toThrow(/name/);
+    await expect(api.setProfile({ name: 'Rhea Reviewer', email: 'not-an-email' })).rejects.toThrow(/email/);
+    await api.setProfile({ name: ' Rhea Reviewer ', email: 'rhea@example.test' });
+    const state = await api.getState();
+    expect(state.workspace.members[0]).toMatchObject({ name: 'Rhea Reviewer', email: 'rhea@example.test', role: 'owner' });
+    // Connecting a model or creating a project part-way through does not close the welcome.
+    await api.saveModelProfile({ name: 'Local', kind: 'openai-compatible', model: 'llama', baseUrl: 'http://localhost:11434/v1', dataPolicy: '' });
+    await api.createProject({ name: 'P', description: '' });
+    expect((await api.getState()).firstRun).toBe(true);
+    await api.finishWelcome();
+    expect((await api.getState()).firstRun).toBe(false);
+
+    // The same data opened again: still done. And a store from before the welcome existed, with a project in it, never sees it.
+    delete store.db.settings.onboarded;
+    const again = createApi({
+      store, audit: new AuditLog(path.join(store.dataDir, 'audit.jsonl')), secrets: new MemorySecretStore(),
+      evidence: new EvidenceStore(store.dataDir, store, new AuditLog(path.join(store.dataDir, 'audit.jsonl'))), openUrl: async () => {}, emit: () => {}, chooseSavePath: async () => null,
+    });
+    expect((await again.getState()).firstRun).toBe(false);
+  });
+});

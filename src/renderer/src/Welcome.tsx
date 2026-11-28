@@ -1,0 +1,175 @@
+import { useState } from 'react';
+import { usableModel } from '../../shared/providers';
+import { api } from './api';
+import type { Ctx } from './App';
+import { CloudSetup, ModelSetup } from './Connect';
+import { errorText, Field, Icon, Logo } from './ui';
+
+/**
+ * The first thing a new person sees: who they are, whether they work alone or with a team, which
+ * AI reads their documents, and where the documents are. Every step after the name can be left
+ * for later, and the whole thing can be skipped; it is never shown again once it has been.
+ */
+
+const STEPS = ['You', 'Where you work', 'AI model', 'Documents'] as const;
+/** Where people sign up to hear about the hosted service. They enter their own details there; the app sends nothing. */
+const CLOUD_URL = 'https://citeseal.org/cloud';
+
+export function Welcome({ ctx }: { ctx: Ctx }) {
+  const { state } = ctx;
+  const me = state.workspace.members.find((m) => m.id === state.workspace.currentMemberId);
+  const [step, setStep] = useState(0);
+  const [name, setName] = useState(me && me.name !== 'Owner' ? me.name : '');
+  const [email, setEmail] = useState(me?.email ?? '');
+  const [mode, setMode] = useState<'local' | 'team' | null>(state.sync.signedIn ? 'team' : null);
+  const [link, setLink] = useState('');
+  const [serverUrl, setServerUrl] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [asked, setAsked] = useState(false);
+
+  const finish = () => void ctx.act(() => api.finishWelcome());
+  const next = () => (step === STEPS.length - 1 ? finish() : setStep(step + 1));
+
+  const saveProfile = async () => {
+    setBusy(true);
+    if (await ctx.act(() => api.setProfile({ name, email }))) setStep(1);
+    setBusy(false);
+  };
+  const join = async (how: 'link' | 'sso') => {
+    setBusy(true);
+    try {
+      await (how === 'link' ? api.syncJoin(link, name) : api.syncJoinSso(serverUrl));
+      await ctx.refresh();
+      setStep(2);
+    } catch (err) {
+      ctx.notify(errorText(err));
+    }
+    setBusy(false);
+  };
+
+  const hasModel = state.settings.modelProfiles.some(usableModel);
+  const hasCloud = state.connections.length > 0;
+
+  return (
+    <div className="welcome">
+      <div className="drag-region" />
+      <div className="welcome-card">
+        <header className="welcome-head">
+          <span className="welcome-mark"><Logo /></span>
+          <ol className="welcome-steps" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
+            {STEPS.map((s, i) => <li key={s} className={i === step ? 'now' : i < step ? 'done' : ''} aria-current={i === step ? 'step' : undefined}>{s}</li>)}
+          </ol>
+          <button className="link" onClick={finish}>Skip setup</button>
+        </header>
+
+        {step === 0 && (
+          <form className="welcome-body" onSubmit={(e) => { e.preventDefault(); void saveProfile(); }}>
+            <h1 className="display">Welcome to Cite<b>Seal</b></h1>
+            <p className="lede">
+              An AI reviewer reads your documents and puts nothing on record unless it can quote the page, word for word.
+              First, who is doing the reviewing?
+            </p>
+            <Field label="Your name" hint="Written next to everything you do in the audit log.">
+              <input value={name} onChange={(e) => setName(e.target.value)} autoFocus autoComplete="name" />
+            </Field>
+            <Field label="Email address (optional)" hint="Kept on this computer to identify you in exports and to teammates. The app does not send it anywhere or sign you up for anything.">
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+            </Field>
+            <div className="welcome-foot">
+              <span />
+              <button className="primary" disabled={busy || !name.trim()}>Continue <Icon name="arrow" size={14} /></button>
+            </div>
+          </form>
+        )}
+
+        {step === 1 && (
+          <div className="welcome-body">
+            <h1 className="display">Where will you work, {name.trim().split(/\s+/)[0]}?</h1>
+            <p className="lede">You can change this at any time. Your documents stay where they are either way.</p>
+            <div className="choices">
+              <button className={`choice${mode === 'local' ? ' selected' : ''}`} aria-pressed={mode === 'local'} onClick={() => setMode('local')}>
+                <span className="choice-title">On this computer</span>
+                <span className="choice-text">Your projects, findings and logs are kept here and nowhere else. Nothing to sign in to.</span>
+              </button>
+              <button className={`choice${mode === 'team' ? ' selected' : ''}`} aria-pressed={mode === 'team'} onClick={() => setMode('team')}>
+                <span className="choice-title">With a team workspace</span>
+                <span className="choice-text">Share projects with colleagues through a server your organisation runs. What it stores is encrypted and it cannot read it.</span>
+              </button>
+            </div>
+
+            {mode === 'team' && !state.sync.signedIn && (
+              <div className="card stack">
+                <Field label="Invite link" hint="Sent to you by whoever runs the workspace. It works once.">
+                  <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://review.example.org/join#…" autoFocus />
+                </Field>
+                <div className="row end">
+                  <button className="primary" disabled={busy || !link.trim()} onClick={() => void join('link')}>{busy ? 'Joining…' : 'Join the workspace'}</button>
+                </div>
+                <details className="more">
+                  <summary>Sign in with your organisation's account instead</summary>
+                  <div className="row">
+                    <input value={serverUrl} onChange={(e) => setServerUrl(e.target.value)} placeholder="https://review.example.org" aria-label="Workspace server address" />
+                    <button disabled={busy || !serverUrl.trim()} onClick={() => void join('sso')}>Sign in</button>
+                  </div>
+                </details>
+                <span className="hint">No invite yet? Carry on working on this computer and join later under Settings › Workspace server.</span>
+              </div>
+            )}
+            {state.sync.signedIn && <div className="banner good">You are connected to {state.sync.team}.</div>}
+
+            <aside className="cloud-note">
+              <div>
+                <strong>CiteSeal Cloud is on its way.</strong>
+                <p>
+                  A team workspace that we run, so nobody on your team has to look after a server. Same encryption: we
+                  could not read your projects either.
+                </p>
+              </div>
+              {asked
+                ? <span className="muted small">The sign-up page is open in your browser.</span>
+                : <a className="button" href={CLOUD_URL} target="_blank" rel="noreferrer" onClick={() => setAsked(true)}>Tell me when it's ready <Icon name="external" size={13} /></a>}
+            </aside>
+
+            <div className="welcome-foot">
+              <button onClick={() => setStep(0)}>Back</button>
+              <button className="primary" disabled={mode === null || (mode === 'team' && !state.sync.signedIn && link.trim() !== '')} onClick={next}>
+                {mode === 'team' && !state.sync.signedIn ? 'Continue without joining' : 'Continue'} <Icon name="arrow" size={14} />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="welcome-body">
+            <h1 className="display">Choose the AI that reads your documents</h1>
+            <p className="lede">
+              What the reviewer reads is sent to the model you pick, with your own key. Each provider is marked private or
+              public; the <em>i</em> shows what it says it does with your data. To keep everything on this computer,
+              choose Ollama or LM Studio.
+            </p>
+            <ModelSetup ctx={ctx} />
+            <div className="welcome-foot">
+              <button onClick={() => setStep(1)}>Back</button>
+              <button className={hasModel ? 'primary' : ''} onClick={next}>{hasModel ? 'Continue' : 'I\'ll do this later'} <Icon name="arrow" size={14} /></button>
+            </div>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="welcome-body">
+            <h1 className="display">Where are your documents?</h1>
+            <p className="lede">
+              The app only ever reads them. If they are in Dropbox, OneDrive or Box, connect it here. If they are on this
+              computer there is nothing to connect: you will pick the folder when you create a project.
+            </p>
+            <CloudSetup ctx={ctx} />
+            <div className="welcome-foot">
+              <button onClick={() => setStep(2)}>Back</button>
+              <button className="primary" onClick={finish}>{hasCloud ? 'Finish' : 'My documents are on this computer'} <Icon name="arrow" size={14} /></button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

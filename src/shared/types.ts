@@ -105,6 +105,8 @@ export interface Settings {
   keepCopies?: boolean;
   cloud: CloudAppConfig;
   sync: SyncConfig;
+  /** Set once the welcome has been finished or skipped, so it is shown only on a first run. */
+  onboarded?: boolean;
 }
 
 // ---------- Cloud storage ----------
@@ -420,6 +422,15 @@ export interface ToolResult {
   images?: ImageRef[];
 }
 
+/** The tool the reviewer model uses to put questions to the person. Its turn ends when it is called. */
+export const ASK_TOOL = 'ask_reviewer';
+export interface AskQuestion {
+  question: string;
+  why?: string;
+  options: { label: string; description?: string }[];
+  allow_several?: boolean;
+}
+
 export type Turn =
   | { role: 'user'; text: string; by: string; at: string }
   | {
@@ -477,6 +488,8 @@ export interface AppState {
   sync: SyncState;
   /** Development only: cloud connections are served from a folder on this computer instead of a real provider. */
   demoDrive: boolean;
+  /** True on a first run: nothing is set up and the welcome has not been finished or skipped. */
+  firstRun: boolean;
 }
 
 export interface ModelTestResult {
@@ -527,6 +540,10 @@ export interface Api {
   /** Join by signing in with the organisation's identity provider, where the server offers it. */
   syncJoinSso(serverUrl: string): Promise<void>;
   syncSignOut(): Promise<void>;
+  /** Set the name and email this person is known by on this computer. */
+  setProfile(profile: { name: string; email: string }): Promise<void>;
+  /** Mark the welcome as done, so it is not shown again. */
+  finishWelcome(): Promise<void>;
   /** Owners: add a person. Returns the one-time link to send them. */
   inviteMember(input: { name: string; email: string; role: Role }): Promise<string>;
   /** A one-time link that adds another computer for a member (yourself by default). */
@@ -587,7 +604,7 @@ export interface Api {
 export const API_METHODS: (keyof Api)[] = [
   'getState', 'updateWorkspace', 'saveMember', 'removeMember',
   'saveSettings', 'saveModelProfile', 'testModelProfile', 'listEndpointModels', 'removeModelProfile',
-  'syncJoin', 'syncJoinSso', 'syncSignOut', 'inviteMember', 'inviteComputer', 'listComputers', 'setComputerVerified', 'notifyTyping',
+  'syncJoin', 'syncJoinSso', 'syncSignOut', 'setProfile', 'finishWelcome', 'inviteMember', 'inviteComputer', 'listComputers', 'setComputerVerified', 'notifyTyping',
   'connectCloud', 'removeConnection', 'listCloudFolder',
   'createProject', 'updateProject', 'addSource', 'addLocalFolder', 'removeSource',
   'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun',

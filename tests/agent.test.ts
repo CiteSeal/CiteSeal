@@ -30,6 +30,7 @@ describe('agent tools', () => {
       'list_file_labels',
       'highlight_passage',
       'freeze_document',
+      'ask_reviewer',
       'search_project',
     ]);
     for (const t of tools) expect(t.spec.inputSchema.type).toBe('object');
@@ -140,6 +141,34 @@ describe('agent loop', () => {
     const modelEntry = f.audit.readAll().find((e) => e.action === 'model.response')!;
     expect(modelEntry.detail).toMatchObject({ profile: 'Scripted', servedModel: 'test-model', endpoint: 'http://localhost:1/v1', dataPolicy: 'self-hosted' });
     expect(f.audit.verify().ok).toBe(true);
+  });
+
+  it('stops and waits once it has put questions to the reviewer', async () => {
+    const f = setup();
+    const questions = [{ question: 'Which years matter?', options: [{ label: '2019 to 2021' }, { label: 'Everything' }] }];
+    const provider = scripted([
+      () => ({ text: 'Before I start:', toolCalls: [{ id: 't1', name: 'ask_reviewer', input: { questions } }] }),
+      () => ({ text: 'Understood: 2019 to 2021.' }),
+    ]);
+    const run = (userText: string) => runAgentTurn({
+      chat: f.store.loadChat('chat_1'), project: f.project, profile, provider, tools: f.tools, userText, memberId: 'mem_1',
+      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: () => {},
+    });
+    await run('Review the contracts');
+    // One model call: the answer has to come from the person, not from another call.
+    expect(provider.requests).toHaveLength(1);
+    expect(provider.requests[0].system).toContain('ask_reviewer');
+    const waiting = f.store.loadChat('chat_1').turns;
+    expect(waiting.map((t) => t.role)).toEqual(['user', 'assistant', 'tool']);
+    await run('Which years matter?\n→ 2019 to 2021');
+    expect(f.store.loadChat('chat_1').turns.map((t) => t.role)).toEqual(['user', 'assistant', 'tool', 'user', 'assistant']);
+    // A question without real choices is refused, and the model carries on in the same turn.
+    const bad = scripted([() => ({ toolCalls: [{ id: 't9', name: 'ask_reviewer', input: { questions: [{ question: 'Ok?', options: [] }] } }] }), () => ({ text: 'x' })]);
+    await runAgentTurn({
+      chat: f.store.loadChat('chat_1'), project: f.project, profile, provider: bad, tools: f.tools, userText: 'go', memberId: 'mem_1',
+      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: () => {},
+    });
+    expect(bad.requests).toHaveLength(2);
   });
 
   it('never runs the tools of a refused turn', async () => {

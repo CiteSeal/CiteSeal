@@ -1,11 +1,11 @@
-import { usableModel } from '../../shared/providers';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { CLOUD_LABEL, type Project, type Source } from '../../shared/types';
+import { missingKey, usableModel } from '../../shared/providers';
+import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ChatMeta, CLOUD_LABEL, type Finding, type Project, type Source } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
 import { CloudSetup, ModelSetup } from './Connect';
 import { describeChoice, FolderBrowser, type FolderChoice } from './Folders';
-import { errorText, Field, Icon, type IconName } from './ui';
+import { errorText, Field, fmtDate, Icon, type IconName } from './ui';
 
 /** One place a project's documents live, as shown in lists. */
 export function describeSource(s: Source): string {
@@ -123,18 +123,105 @@ function Step(props: {
   );
 }
 
+interface ProjectStats { chats: ChatMeta[]; findings: Finding[]; evidence: number }
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** The one thing about a project that most needs a person, if anything does. */
+function attention(p: Project, s: ProjectStats | undefined): { text: string; tone: 'warn' | 'todo' | 'ok' } {
+  if (p.keyState === 'waiting') return { text: 'Waiting for a teammate\'s computer to pass on the key', tone: 'warn' };
+  if (p.sources.length === 0) return { text: 'No documents yet', tone: 'todo' };
+  if (!s) return { text: '', tone: 'ok' };
+  const proposed = s.findings.filter((f) => f.status === 'proposed').length;
+  if (proposed > 0) return { text: `${plural(proposed, 'finding')} waiting for your decision`, tone: 'warn' };
+  if (s.chats.length === 0) return { text: 'No review started', tone: 'todo' };
+  return { text: 'Nothing waiting', tone: 'ok' };
+}
+
+/** Home once setup is behind you: where every project stands, and what in each needs a person. */
+function Overview({ ctx, stats, openProject }: { ctx: Ctx; stats: Record<string, ProjectStats>; openProject(id: string): void }) {
+  const { projects, workspace, settings } = ctx.state;
+  const [creating, setCreating] = useState(false);
+  const all = Object.values(stats);
+  const waiting = all.reduce((n, s) => n + s.findings.filter((f) => f.status === 'proposed').length, 0);
+  const models = settings.modelProfiles.filter(usableModel);
+  const keyless = settings.modelProfiles.filter(missingKey);
+  // The project touched most recently comes first.
+  const latest = (p: Project) => (stats[p.id]?.chats ?? []).reduce((d, c) => (c.createdAt > d ? c.createdAt : d), p.createdAt);
+  const ordered = [...projects].sort((a, b) => latest(b).localeCompare(latest(a)));
+
+  return (
+    <>
+      <header className="home-head">
+        <h1 className="display">{workspace.name}</h1>
+        <p className="lede">
+          {plural(projects.length, 'project')}
+          {' · '}{waiting > 0 ? `${plural(waiting, 'finding')} waiting for a decision` : 'no findings waiting for a decision'}
+          {' · '}{models.length > 0 ? `reviewing with ${models.map((m) => m.name).join(', ')}` : 'no AI model ready'}
+        </p>
+      </header>
+      {keyless.length > 0 && (
+        <div className="banner">{keyless.map((m) => m.name).join(', ')} {keyless.length === 1 ? 'has' : 'have'} no API key on this computer. Add it under Settings › AI models.</div>
+      )}
+      <div className="overview">
+        {ordered.map((p) => {
+          const s = stats[p.id];
+          const need = attention(p, s);
+          const count = (status: Finding['status']) => s?.findings.filter((f) => f.status === status).length ?? 0;
+          const last = s?.chats.length ? [...s.chats].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] : undefined;
+          return (
+            <button key={p.id} className="project-card" onClick={() => openProject(p.id)}>
+              <span className="project-card-head">
+                <strong>{p.name}</strong>
+                {need.text && <span className={`need ${need.tone}`}>{need.text}</span>}
+                <Icon name="arrow" size={15} />
+              </span>
+              {p.description && <span className="project-card-about">{p.description}</span>}
+              <span className="project-facts">
+                <span><b>Documents</b>{p.sources.length === 0 ? 'None added' : p.sources.map(describeSource).join(' · ')}</span>
+                <span><b>Reviews</b>{s ? (last ? `${s.chats.length} · latest ${fmtDate(last.createdAt)}` : 'None') : '…'}</span>
+                <span><b>Findings</b>{s ? (s.findings.length === 0 ? 'None' : `${count('proposed')} to decide · ${count('confirmed')} confirmed · ${count('rejected')} rejected`) : '…'}</span>
+                <span><b>Evidence</b>{s ? (s.evidence === 0 ? 'Nothing opened' : `${plural(s.evidence, 'file')} on record`) : '…'}</span>
+              </span>
+              {last && <span className="project-card-last">Latest review: {last.title || 'Untitled'}</span>}
+            </button>
+          );
+        })}
+      </div>
+      {creating
+        ? <div className="panel"><ProjectCreator ctx={ctx} onCreated={(id) => { setCreating(false); openProject(id); }} onCancel={() => setCreating(false)} /></div>
+        : <div><button onClick={() => setCreating(true)}><Icon name="plus" size={14} /> New project</button></div>}
+    </>
+  );
+}
+
+/** After setup the four steps stay within reach, folded away under the project list. */
+function SetupFold({ children }: { children: ReactNode }) {
+  return (
+    <details className="more setup-fold">
+      <summary>Setup: add another AI model or folder</summary>
+      <div className="stack">{children}</div>
+    </details>
+  );
+}
+
 export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
   const { ctx } = props;
   const { settings, projects, workspace } = ctx.state;
   const me = workspace.members.find((m) => m.id === workspace.currentMemberId);
   const isOwner = me?.role === 'owner';
-  const [reviewed, setReviewed] = useState(false);
+  const [stats, setStats] = useState<Record<string, ProjectStats>>({});
+  const reviewed = Object.values(stats).some((s) => s.chats.length > 0);
 
   const projectIds = projects.map((p) => p.id).join(',');
   useEffect(() => {
     let live = true;
-    void Promise.all(projects.map((p) => api.listChats(p.id).catch(() => [])))
-      .then((lists) => { if (live) setReviewed(lists.some((l) => l.length > 0)); });
+    void Promise.all(projects.map(async (p) => {
+      const [chats, findings, evidence] = await Promise.all([
+        api.listChats(p.id).catch(() => []), api.listFindings(p.id).catch(() => []), api.listEvidence(p.id).catch(() => []),
+      ]);
+      return [p.id, { chats, findings, evidence: evidence.length }] as const;
+    })).then((rows) => { if (live) setStats(Object.fromEntries(rows)); });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectIds]);
@@ -168,25 +255,26 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
   const toggle = (s: StepId) => setOpen(current === s ? null : s);
   const count = order.filter((s) => done[s]).length;
   const allDone = count === order.length;
-
+  const Steps = allDone ? SetupFold : Fragment;
 
   return (
     <div className="scroll">
       <div className="home">
-        <header className="home-head">
-          <div className="eyebrow">{allDone ? workspace.name : 'Getting started'}</div>
-          <h1 className="display">{allDone ? 'Your review workspace is ready' : 'Set up your review workspace'}</h1>
-          <p className="lede">
-            {allDone
-              ? 'Open a project to continue, or add another model, project or folder below.'
-              : 'Four steps: choose the AI that reads your documents, create a project, point it at the documents, and ask your first question.'}
-          </p>
-          <div className="progress" role="img" aria-label={`${count} of ${order.length} steps done`}>
-            {order.map((s) => <span key={s} className={done[s] ? 'on' : ''} />)}
-            <span className="progress-text">{count} of {order.length} done</span>
-          </div>
-        </header>
+        {allDone ? <Overview ctx={ctx} stats={stats} openProject={props.openProject} /> : (
+          <header className="home-head">
+            <div className="eyebrow">Getting started</div>
+            <h1 className="display">Set up your review workspace</h1>
+            <p className="lede">
+              Four steps: choose the AI that reads your documents, create a project, point it at the documents, and ask your first question.
+            </p>
+            <div className="progress" role="img" aria-label={`${count} of ${order.length} steps done`}>
+              {order.map((s) => <span key={s} className={done[s] ? 'on' : ''} />)}
+              <span className="progress-text">{count} of {order.length} done</span>
+            </div>
+          </header>
+        )}
 
+        <Steps>
         {!isOwner && !done.model && (
           <div className="banner">Only a workspace owner can add AI models. Ask an owner to finish the first step.</div>
         )}
@@ -263,6 +351,7 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
             <p className="muted">Finish the steps above first: this needs an AI model and a project with documents.</p>
           )}
         </Step>
+        </Steps>
 
         <aside className="assurances">
           <div><Icon name="eye" size={18} /><div><strong>Read-only</strong><p>The app requests read-only access and blocks every request that could change a file.</p></div></div>

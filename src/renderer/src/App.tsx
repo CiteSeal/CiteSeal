@@ -5,6 +5,7 @@ import { api } from './api';
 import { ProjectView } from './Project';
 import { type Section, SettingsModal } from './Settings';
 import { Home, ProjectCreator } from './Setup';
+import { Welcome } from './Welcome';
 import { errorText, Field, Icon, Logo, Modal } from './ui';
 
 export interface Ctx {
@@ -63,6 +64,20 @@ export function App() {
   const setupDone = [
     state.settings.modelProfiles.some(usableModel), state.projects.length > 0, state.projects.some((p) => p.sources.length > 0),
   ].filter(Boolean).length;
+
+  if (state.firstRun) {
+    return (
+      <>
+        <Welcome ctx={ctx} />
+        {toast && (
+          <div className={`toast ${toast.kind}`} role="alert">
+            <span>{toast.message}</span>
+            <button className="ghost" aria-label="Dismiss" onClick={() => setToast(null)}>✕</button>
+          </div>
+        )}
+      </>
+    );
+  }
 
   return (
     <div className="app">

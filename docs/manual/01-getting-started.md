@@ -13,10 +13,34 @@ The app stores its data (projects, evidence copies, audit log, encrypted keys) i
 computer. It needs the operating system's keychain to store API keys and cloud sign-ins, and quits with a message if
 the keychain is unavailable.
 
+## The welcome
+
+The first time the app opens it asks four things. Only your name is required; every other step can be left for
+later, and **Skip setup** goes straight to the app. The welcome is shown once.
+
+1. **You.** Your name, and optionally your email address. Both are kept on this computer and used to label what you
+   do in the audit log and in exports. The app does not send them anywhere.
+2. **Where you work.** On this computer alone, or with a team workspace (paste the invite link you were sent). You
+   can join a workspace later from Settings.
+3. **AI model.** Connect the model that will read your documents ([chapter 2](02-ai-models.md)).
+4. **Documents.** Connect Dropbox, OneDrive or Box if your documents are there
+   ([chapter 3](03-cloud-storage.md)). If they are on this computer there is nothing to connect.
+
+The second step also mentions **CiteSeal Cloud**, a hosted workspace that is not available yet. **Tell me when it's
+ready** opens a sign-up page in your browser; the app itself sends nothing.
+
 ## The Home screen
 
-Home walks you through four steps and ticks each one off. You can come back to it at any time from **Home** in the
-sidebar.
+Until setup is finished, Home walks you through four steps and ticks each one off.
+
+Once all four are done, Home shows where every project stands instead, most recently used first. Each project
+lists its documents, how many reviews it has and when the latest started, its findings (to decide, confirmed,
+rejected) and how many files are on record as evidence. A label on the right names the one thing that needs you:
+findings waiting for your decision, no documents yet, or no review started. Click a project to open it. A notice
+appears above the list if a connected AI model has no API key on this computer.
+
+The four steps stay available under **Setup: add another AI model or folder** below the list, and **New project**
+creates one from here.
 
 ![Home screen with the four setup steps](../screens/setup.png)
 

@@ -9,17 +9,40 @@ Go to **Settings > AI models** (or the first step on Home), choose a provider, f
 
 ![Provider picker](../screens/providers.png)
 
-| Provider | Notes |
-|---|---|
-| Anthropic (Claude) | Needs an API key. The default choice. |
-| OpenAI, Azure OpenAI, Google Gemini, Mistral, DeepSeek, Moonshot, Groq | Need an API key. |
-| Z.ai | Two entries: the regular API and the coding plan. The coding plan is meant for coding tools; check its terms before using it for document review. |
-| Qwen (Alibaba Model Studio) | Choose a region; your documents go to that region. |
-| Qwen Token Plan | For a Qwen Token Plan subscription key, which uses its own address. Check that the plan's terms allow document review. |
-| Fireworks, Together AI, Cerebras | US hosts of open models, including Qwen and GLM families. Each offers or states zero data retention; confirm it for your account. |
-| OpenRouter | A relay to many models. Your documents pass through OpenRouter and then the model's own provider. Has a **Zero-retention hosts only** switch, on by default. |
-| Ollama, LM Studio | Models running on your own computer. No key, nothing leaves the machine. |
-| Custom | Any endpoint that speaks the OpenAI chat format: an internal gateway, vLLM and so on. |
+The picker lists providers in five groups, most protective of your documents first:
+
+| Group | Providers | Notes |
+|---|---|---|
+| Zero data retention | Fireworks, Cerebras, Groq, Together AI, OpenRouter | US hosts of open models, including the Qwen, GLM, DeepSeek and Kimi families. Fireworks and Cerebras state they keep nothing by default. Groq and Together AI have a switch on your account with them; turn it on there, because the app cannot. OpenRouter is a relay with a **Zero-retention hosts only** switch, on by default. |
+| Frontier models, US | Claude (Anthropic), OpenAI, Google Gemini, Azure OpenAI | Prompts are kept for a limited time for abuse monitoring. Zero retention only by agreement with the provider (Gemini offers none on its developer API). |
+| Europe | Mistral | Processed in the EU. Zero retention on request. |
+| Chinese model makers | Z.ai, Z.ai Coding Plan, Qwen, Qwen Token Plan, DeepSeek, Moonshot (Kimi) | Check where each processes data. Qwen lets you choose a region; your documents go to that region. The two subscription plans are sold for other uses; check their terms allow document review. For sensitive material, prefer the same model on a zero-retention host. |
+| Your own hardware or network | Ollama, LM Studio, Other endpoint | Nothing is sent to a third party. "Other endpoint" is anything that speaks the OpenAI chat format: an internal gateway, vLLM and so on. |
+
+### Tags and flags
+
+- **ZDR** (green): the provider states it keeps no prompts or outputs by default.
+- **ZDR setting** (green): zero retention is a switch on your own account with the provider. Until you turn it on,
+  the provider's standard retention applies.
+- **ZDR on request** (grey): only for customers the provider approves. Without that, prompts are kept for a time.
+- **A flag** (United States, European Union, Singapore or China) shows where the provider says it processes
+  requests. No flag means it depends on your account (Azure, a Qwen Token Plan) or is your own hardware. Qwen's
+  flag follows the region you choose. OpenRouter is a US company, but the host it passes a request to may be
+  elsewhere.
+
+The same tag and flag appear beside each model you have connected.
+
+### Privacy settings the app sends for you
+
+Where a provider accepts a privacy setting on the request itself, the app always sends it:
+
+- **OpenAI:** asks that the conversation is not stored in your account's dashboard (`store: false`).
+- **OpenRouter:** never routes to a host that stores or trains on data (`data_collection: deny`), and with
+  **Zero-retention hosts only** on, only to hosts that declare zero retention (`zdr: true`). Some models, mostly free
+  ones, become unavailable as a result.
+
+Other providers decide retention by account, not by request, so there is nothing for the app to send. Each model
+call in the audit log records the settings that were sent and the region.
 
 ### Private or public
 
@@ -63,8 +86,9 @@ If the material is sensitive, choose an endpoint that neither keeps your prompts
 separate promises, and where the data is processed is a third; check each one.
 
 - **Run the model yourself** (Ollama, LM Studio, your own server). Nothing leaves your network.
-- **Use a host that states zero retention**, such as Fireworks, Together AI or Cerebras, or a provider you have a
-  zero-retention agreement with. Check that the exact model you want is covered.
+- **Use a host from the Zero data retention group.** Fireworks and Cerebras state it by default; for Groq and
+  Together AI, switch it on in your account with them first. Or use a provider you have a zero-retention agreement
+  with. Check that the exact model you want is covered.
 - **OpenRouter with "Zero-retention hosts only" on.** Every request is refused unless a host that declares zero
   retention can serve the model, so some models are unavailable. The switch relies on what each host declares.
   When it is on, each model call in the audit log is marked as having asked for it.
