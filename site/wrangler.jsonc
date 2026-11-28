@@ -1,0 +1,14 @@
+{
+  // The public website, served by Cloudflare Workers as static files. No Worker code runs.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "citeseal-site",
+  "compatibility_date": "2026-11-01",
+  // Keep the workers.dev address answering as well as the domain.
+  "workers_dev": true,
+  "routes": [{ "pattern": "citeseal.org", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}
