@@ -3,6 +3,7 @@ import {
   type AuditEntry, type AuditVerification, CLOUD_LABEL, type EvidenceRecord, type Finding,
   type Project,
 } from '../../shared/types';
+import { ACCESS_LABEL } from '../../shared/providers';
 import { clock } from '../../shared/time';
 import { api } from './api';
 import type { Ctx } from './App';
@@ -185,7 +186,8 @@ function EvidenceTab({ ctx, project }: { ctx: Ctx; project: Project }) {
       <div className="row between">
         <p className="muted">
           Every document the reviewer opens is copied here read-only and identified by its SHA-256. Stored copies are
-          re-hashed each time they are read.
+          re-hashed each time they are read. "Sent to" lists the AI models that received each document's content, from
+          the calls logged on this computer.
         </p>
         <button
           onClick={async () => {
@@ -219,7 +221,7 @@ function EvidenceTab({ ctx, project }: { ctx: Ctx; project: Project }) {
       ) : (
         <table>
           <thead>
-            <tr><th>Document</th><th>Source</th><th>SHA-256</th><th>Provider hash</th><th>Version</th><th>Acquired</th>{shared && <th>By</th>}</tr>
+            <tr><th>Document</th><th>Source</th><th>SHA-256</th><th>Provider hash</th><th>Version</th><th>Acquired</th><th>Sent to</th>{shared && <th>By</th>}</tr>
           </thead>
           <tbody>
             {records.map((r) => (
@@ -240,6 +242,15 @@ function EvidenceTab({ ctx, project }: { ctx: Ctx; project: Project }) {
                 </td>
                 <td className="mono small">{r.version ?? '—'}</td>
                 <td className="small">{fmtDate(r.acquiredAt)}</td>
+                <td className="small">
+                  {(r.sentTo ?? []).length === 0 && <span className="muted">not sent</span>}
+                  {(r.sentTo ?? []).map((d) => (
+                    <div key={`${d.profile} ${d.endpoint}`} title={`${d.endpoint}\n${d.calls} model call${d.calls === 1 ? '' : 's'}, last ${fmtDate(d.lastAt)}`}>
+                      {d.profile} <span className={`badge access-${d.access}`}>{ACCESS_LABEL[d.access].toLowerCase()}</span>
+                      {d.picture && <span className="muted"> + picture</span>}
+                    </div>
+                  ))}
+                </td>
                 {shared && (
                   <td className="small">
                     {who(r.acquiredBy)}

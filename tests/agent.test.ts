@@ -124,9 +124,13 @@ describe('agent loop', () => {
 
     const actions = f.audit.readAll().map((e) => e.action);
     expect(actions).toEqual([
-      'chat.user_message', 'model.response', 'agent.tool_call', 'evidence.acquire', 'agent.tool_call',
-      'model.response', 'finding.record', 'agent.tool_call', 'agent.tool_call', 'model.response',
+      'chat.user_message', 'model.request', 'model.response', 'agent.tool_call', 'evidence.acquire', 'agent.tool_call',
+      'model.request', 'model.response', 'finding.record', 'agent.tool_call', 'agent.tool_call', 'model.request', 'model.response',
     ]);
+    // Each call is logged before it is made, with the documents whose content it carries.
+    const requests = f.audit.readAll().filter((e) => e.action === 'model.request').map((e) => e.detail as { access: string; evidenceSent: string[] });
+    expect(requests[0]).toMatchObject({ access: 'private', evidenceSent: [] });
+    expect(requests[2].evidenceSent).toEqual([f.store.db.evidence[0].id]);
     const modelEntry = f.audit.readAll().find((e) => e.action === 'model.response')!;
     expect(modelEntry.detail).toMatchObject({ profile: 'Scripted', servedModel: 'test-model', endpoint: 'http://localhost:1/v1', dataPolicy: 'self-hosted' });
     expect(f.audit.verify().ok).toBe(true);

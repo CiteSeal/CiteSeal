@@ -99,6 +99,8 @@ export class OpenAICompatProvider implements ModelProvider {
         stream: true,
         stream_options: { include_usage: true },
         messages: toWireMessages(req.system, req.turns, req.images),
+        // OpenRouter: route only to hosts that declare zero data retention, and fail when there is none.
+        ...(this.profile.zdrOnly ? { provider: { zdr: true } } : {}),
         // Several providers reject an empty tools list outright.
         ...(req.tools.length > 0
           ? {

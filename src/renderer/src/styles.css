@@ -288,3 +288,18 @@ h1.display { margin: 0; }
 .chips button { font-family: ui-monospace, 'SF Mono', Menlo, monospace; }
 .chips button.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .choices.three .choice { padding: 10px 12px; }
+
+label.check { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: var(--muted); cursor: pointer; }
+label.check input { margin-top: 3px; flex: none; }
+label.check strong { color: var(--text); }
+
+.tip { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; flex: none; border: 1px solid var(--muted); border-radius: 50%; font: italic 600 11px/1 Georgia, serif; color: var(--muted); cursor: help; vertical-align: middle; }
+.tip:hover, .tip:focus { color: var(--text); border-color: var(--text); outline: none; }
+.tip-body { display: none; position: absolute; z-index: 40; top: 22px; left: -12px; width: 300px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); box-shadow: 0 8px 24px rgba(0,0,0,.35); font: normal 400 12.5px/1.45 system-ui, sans-serif; color: var(--text); text-align: left; white-space: normal; cursor: default; }
+.tip:hover .tip-body, .tip:focus .tip-body { display: block; }
+.choices .choice:nth-child(3n) .tip-body { left: auto; right: -12px; }
+.choice-title { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.badge.access-private { color: var(--accent); border-color: var(--accent); }
+.badge.access-public, .badge.access-unknown { color: #d9a441; border-color: #d9a441; }
+.policy-box { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; font-size: 13px; line-height: 1.5; }
+.policy-box a { color: var(--accent); margin-right: 14px; }

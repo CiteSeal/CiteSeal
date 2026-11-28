@@ -108,3 +108,12 @@ export function fmtSize(bytes: number | undefined): string {
 }
 
 export const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+/** A small "i" that shows a note on hover or focus. */
+export function InfoTip({ text, inert }: { text: string; inert?: boolean }) {
+  return (
+    <span className="tip" role="note" aria-label={text} tabIndex={inert ? undefined : 0}>
+      i<span className="tip-body">{text}</span>
+    </span>
+  );
+}

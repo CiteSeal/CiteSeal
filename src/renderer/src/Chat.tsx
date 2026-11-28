@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ACCESS_LABEL, accessOf } from '../../shared/providers';
 import type { Chat, ChatMeta, Project, ToolCall, ToolResult } from '../../shared/types';
 import { api, onAgentEvent } from './api';
 import type { Ctx } from './App';
@@ -90,6 +91,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
   const [profileId, setProfileId] = useState(
     (usable(ctx.state.settings.defaultModelProfileId) ?? profiles.find((p) => usable(p.id)) ?? profiles[0])?.id ?? '',
   );
+  const picked = profiles.find((p) => p.id === profileId);
   const [draft, setDraft] = useState('');
   const [running, setRunning] = useState<Set<string>>(new Set());
   const [streamText, setStreamText] = useState('');
@@ -267,12 +269,20 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
                   <label className="row model-pick">
                     <Icon name="ai" size={14} />
                     <select value={profileId} onChange={(e) => setProfileId(e.target.value)} aria-label="AI model for this review">
-                      {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                      {profiles.map((p) => <option key={p.id} value={p.id}>{p.name} · {ACCESS_LABEL[accessOf(p)].toLowerCase()}</option>)}
                     </select>
                   </label>
                   <button className="primary" disabled={!draft.trim() || !profileId} onClick={() => void begin()}>Start review <Icon name="arrow" size={14} /></button>
                 </div>
               </div>
+              {picked && (
+                <div className="hint">
+                  <span className={`badge access-${accessOf(picked)}`}>{ACCESS_LABEL[accessOf(picked)]}</span>{' '}
+                  {accessOf(picked) === 'private'
+                    ? `${picked.name} runs on hardware you control. What the reviewer reads stays there.`
+                    : `Everything the reviewer reads in this review, and any picture it looks at, is sent to ${picked.name}. Each call is logged, and the Evidence tab shows which documents went where.`}
+                </div>
+              )}
               <div className="field-label">Or start from one of these</div>
               <div className="starters">
                 {STARTERS.map((s) => <button key={s} onClick={() => setDraft(s)}>{s}</button>)}

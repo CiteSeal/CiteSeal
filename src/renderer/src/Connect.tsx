@@ -3,10 +3,12 @@ import {
   CLOUD_LABEL, CLOUD_PROVIDERS, type CloudProvider, type Effort, type ModelProfile,
   type ModelTestResult,
 } from '../../shared/types';
-import { PROVIDER_PRESETS, type ProviderPreset } from '../../shared/providers';
+import {
+  type Access, ACCESS_LABEL, ACCESS_TEXT, accessOf, POLICIES_REVIEWED, presetOf, PROVIDER_PRESETS, type ProviderPreset,
+} from '../../shared/providers';
 import { api } from './api';
 import type { Ctx } from './App';
-import { CopyValue, errorText, Field, Icon } from './ui';
+import { CopyValue, errorText, Field, Icon, InfoTip } from './ui';
 
 // ---------- AI models ----------
 
@@ -19,14 +21,29 @@ const blankFor = (preset: ProviderPreset): ProfileDraft => ({
   baseUrl: preset.kind === 'anthropic' ? undefined : (preset.regions?.[0].baseUrl ?? preset.baseUrl ?? ''),
   effort: preset.kind === 'anthropic' ? 'high' : undefined,
   dataPolicy: '',
+  ...(preset.zdrOption ? { zdrOnly: true } : {}),
 });
 
-/** The preset a saved profile most likely came from, so editing shows the same hints. */
-const presetOf = (p: ProfileDraft): ProviderPreset => {
-  if (p.kind === 'anthropic') return PROVIDER_PRESETS[0];
-  const match = PROVIDER_PRESETS.find((x) => x.baseUrl === p.baseUrl || x.regions?.some((r) => r.baseUrl === p.baseUrl));
-  return match ?? PROVIDER_PRESETS.find((x) => x.id === 'custom')!;
-};
+function AccessBadge({ access }: { access: Access }) {
+  return <span className={`badge access-${access}`} title={ACCESS_TEXT[access]}>{ACCESS_LABEL[access]}</span>;
+}
+
+/** What a provider says about the data it receives, with links to read it in full. */
+function PolicyBox({ preset, access }: { preset: ProviderPreset; access: Access }) {
+  return (
+    <div className="policy-box stack tight">
+      <div className="row"><AccessBadge access={access} /> <span>{ACCESS_TEXT[access]}</span></div>
+      <div>{preset.policy}</div>
+      <div>
+        {preset.termsUrl && <a href={preset.termsUrl} target="_blank" rel="noreferrer">Terms of use <Icon name="external" size={12} /></a>}
+        {preset.policyUrl && <a href={preset.policyUrl} target="_blank" rel="noreferrer">Data handling <Icon name="external" size={12} /></a>}
+        {(preset.termsUrl || preset.policyUrl) && (
+          <span className="muted small">Summary last checked {POLICIES_REVIEWED}. The provider's own pages are what count.</span>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function ModelSetup({ ctx }: { ctx: Ctx }) {
   const { modelProfiles, defaultModelProfileId } = ctx.state.settings;
@@ -96,6 +113,8 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
               <div className="mono muted">{p.model} · {p.kind === 'anthropic' ? (p.baseUrl ?? 'api.anthropic.com') : p.baseUrl}</div>
               <div className="muted small">
                 {p.hasKey ? 'API key stored in the OS keychain' : p.kind === 'anthropic' ? 'No key stored; uses ANTHROPIC_API_KEY from the environment' : 'No API key'}
+                {' · '}<AccessBadge access={accessOf(p)} />
+                {p.zdrOnly && ' · zero-retention hosts only'}
                 {p.dataPolicy && ` · ${p.dataPolicy}`}
               </div>
               {t === 'running' && <div className="test-line">Sending a test request…</div>}
@@ -124,7 +143,11 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
               <div className="choices three">
                 {PROVIDER_PRESETS.filter((p) => p.group === group).map((p) => (
                   <button key={p.id} className="choice" onClick={() => edit(blankFor(p), p)}>
-                    <span className="choice-title">{p.label}</span>
+                    <span className="choice-title">
+                      {p.label}
+                      {p.id !== 'custom' && <AccessBadge access={p.access} />}
+                      <InfoTip inert text={`${p.id === 'custom' ? '' : `${ACCESS_LABEL[p.access]} provider. `}${p.policy}`} />
+                    </span>
                     <span className="choice-text">{p.text}</span>
                   </button>
                 ))}
@@ -138,6 +161,7 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
         <div className="panel stack">
           <h3>{draft.id ? `Edit ${draft.name}` : `Connect ${preset.id === 'custom' ? 'an endpoint' : preset.label}`}</h3>
           {preset.caution && <div className="banner">{preset.caution}</div>}
+          <PolicyBox preset={preset} access={accessOf(draft)} />
           {draft.kind === 'openai-compatible' && (
             <div className={preset.regions ? 'grid2' : ''}>
               {preset.regions && (
@@ -175,6 +199,16 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
                 </div>
               )}
             </Field>
+          )}
+          {preset.zdrOption && (
+            <label className="check">
+              <input type="checkbox" checked={Boolean(draft.zdrOnly)} onChange={(e) => set({ zdrOnly: e.target.checked })} />
+              <span>
+                <strong>Zero-retention hosts only.</strong> Every request is refused unless a host that declares it keeps
+                no prompts or outputs can serve the model. Some models will be unavailable. This relies on what each
+                host declares; OpenRouter does not guarantee it.
+              </span>
+            </label>
           )}
           <Field
             label="Data-handling note"

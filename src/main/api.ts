@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import type {
-  AgentEvent, Api, AppState, AuditEntry, AuditVerification, Chat, ChatMeta, Connection, EvidenceRecord, Finding,
+  AgentEvent, Api, AppState, AuditEntry, AuditVerification, Chat, ChatMeta, Connection, Disclosure, EvidenceRecord, Finding,
   ImageRef, Member, ModelProfile, Project, Role, Source, SyncState,
 } from '../shared/types';
 import { CLOUD_LABEL } from '../shared/types';
@@ -313,6 +313,7 @@ export function createApi(deps: ApiDeps): Api {
         baseUrl: input.baseUrl?.trim() || undefined,
         effort: input.kind === 'anthropic' ? input.effort : undefined,
         dataPolicy: input.dataPolicy.trim(),
+        zdrOnly: input.kind === 'openai-compatible' && input.zdrOnly ? true : undefined,
       };
       if (!clean.model) throw new Error('Enter a model id.');
       let id = input.id;
@@ -692,17 +693,34 @@ export function createApi(deps: ApiDeps): Api {
 
     async listEvidence(projectId) {
       projectFor(projectId, false);
+      // Which endpoints each document went to, from the model calls logged on this computer.
+      const sent = new Map<string, Map<string, Disclosure>>();
+      for (const e of audit.readAll()) {
+        if (e.action !== 'model.request' || e.projectId !== projectId) continue;
+        const d = e.detail as { profile: string; endpoint: string; access: Disclosure['access']; evidenceSent?: string[]; picturesSent?: string[] };
+        for (const id of new Set([...(d.evidenceSent ?? []), ...(d.picturesSent ?? [])])) {
+          const byEndpoint = sent.get(id) ?? new Map<string, Disclosure>();
+          sent.set(id, byEndpoint);
+          const key = `${d.profile}\n${d.endpoint}`;
+          const row = byEndpoint.get(key) ?? { profile: d.profile, endpoint: d.endpoint, access: d.access, calls: 0, picture: false, lastAt: e.ts };
+          row.calls += 1;
+          row.picture ||= Boolean(d.picturesSent?.includes(id));
+          row.lastAt = e.ts;
+          byEndpoint.set(key, row);
+        }
+      }
+      const withSent = (r: EvidenceRecord): EvidenceRecord => ({ ...r, sentTo: [...(sent.get(r.id)?.values() ?? [])] });
       if (remote()) {
         try {
           await drainShared();
           const shared = await sync.request<EvidenceRecord[]>('GET', `/projects/${projectId}/evidence`);
           const local = new Set(db.evidence.map((e) => e.id));
-          return shared.map((e) => ({ ...e, onThisDevice: local.has(e.id) }));
+          return shared.map((e) => withSent({ ...e, onThisDevice: local.has(e.id) }));
         } catch (err) {
           if (!(err instanceof SyncOfflineError)) throw err; // offline: this computer's records only
         }
       }
-      return db.evidence.filter((e) => e.projectId === projectId).sort((a, b) => b.acquiredAt.localeCompare(a.acquiredAt));
+      return db.evidence.filter((e) => e.projectId === projectId).sort((a, b) => b.acquiredAt.localeCompare(a.acquiredAt)).map(withSent);
     },
 
     async verifyEvidence(projectId) {

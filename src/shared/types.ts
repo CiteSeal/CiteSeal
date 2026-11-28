@@ -48,6 +48,11 @@ export interface ModelProfile {
    * The app records it with every model call; it cannot verify it.
    */
   dataPolicy: string;
+  /**
+   * OpenRouter only: every request asks to be routed solely to hosts with a zero-data-retention
+   * policy, and fails when none serves the model. It rests on what each host declares.
+   */
+  zdrOnly?: boolean;
   /** Computed: whether an API key is stored for this profile. */
   hasKey?: boolean;
 }
@@ -140,6 +145,18 @@ export interface Project {
 
 // ---------- Evidence ----------
 
+/** One model endpoint that received a document's content. */
+export interface Disclosure {
+  profile: string;
+  endpoint: string;
+  access: 'private' | 'public' | 'unknown';
+  /** Model calls that included the document's text or details. */
+  calls: number;
+  /** A picture of it (the image, a scanned page, a video frame) was sent as well. */
+  picture: boolean;
+  lastAt: string;
+}
+
 export interface EvidenceRecord {
   id: string;
   projectId: string;
@@ -161,6 +178,8 @@ export interface EvidenceRecord {
   onThisDevice?: boolean;
   /** Shared workspaces only: another acquisition of the same file version produced a different hash. */
   hashConflict?: boolean;
+  /** Computed from the audit log on this computer: which model endpoints this document's content was sent to. */
+  sentTo?: Disclosure[];
 }
 
 export interface Citation {

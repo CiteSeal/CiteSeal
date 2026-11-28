@@ -101,6 +101,50 @@ describe('provider presets and model lookup', () => {
     await expect(listModels('https://host.example/v1', null, fake)).rejects.toThrow(/401/);
   });
 
+  it('asks OpenRouter for zero-retention hosts only when the profile says so', async () => {
+    const body = async (zdrOnly?: boolean) => {
+      const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response('data: [DONE]\n\n', { status: 200 }));
+      vi.stubGlobal('fetch', fetchMock);
+      const provider = new OpenAICompatProvider(
+        { id: 'p', name: 'OpenRouter', kind: 'openai-compatible', model: 'qwen/x', baseUrl: 'https://openrouter.ai/api/v1', dataPolicy: '', zdrOnly }, 'k',
+      );
+      await provider.run({ system: '', turns: [], tools: [], signal: new AbortController().signal, onText: () => {} });
+      return JSON.parse(fetchMock.mock.calls[0][1].body as string) as { provider?: unknown };
+    };
+    expect((await body(true)).provider).toEqual({ zdr: true });
+    expect(await body()).not.toHaveProperty('provider');
+  });
+
+  it('classifies where a profile sends data, and says so for every preset', async () => {
+    const { PROVIDER_PRESETS, accessOf } = await import('../src/shared/providers');
+    for (const p of PROVIDER_PRESETS) {
+      expect(p.policy.length).toBeGreaterThan(20);
+      if (p.access === 'public') expect(p.termsUrl).toMatch(/^https:\/\//);
+    }
+    const compat = (baseUrl: string) => accessOf({ kind: 'openai-compatible', baseUrl });
+    expect(compat('http://localhost:11434/v1')).toBe('private');
+    expect(compat('http://10.2.3.4:8000/v1')).toBe('private');
+    expect(compat('https://api.z.ai/api/coding/paas/v4')).toBe('public');
+    expect(compat('https://openrouter.ai/api/v1')).toBe('public');
+    // An address the app has never heard of is not assumed to be safe.
+    expect(compat('https://llm.example.com/v1')).toBe('unknown');
+    expect(accessOf({ kind: 'anthropic' })).toBe('public');
+  });
+
+  it('counts what a model call discloses', async () => {
+    const { disclosure } = await import('../src/main/agent/loop');
+    const d = disclosure('SYS', [
+      { role: 'user', text: 'hello', memberId: 'm', at: '' },
+      { role: 'tool', results: [
+        { id: 't1', name: 'open_document', content: '{"evidence_id":"ev_0123456789abcdef"}\ntext', isError: false },
+        { id: 't2', name: 'compare_documents', content: '{"a":{"evidence_id":"ev_aaaaaaaaaaaaaaaa"},"b":{"evidence_id":"ev_0123456789abcdef"}}', isError: false },
+      ] },
+    ] as never, new Map([['ev_bbbbbbbbbbbbbbbb#@6', {}]]));
+    expect(d.evidenceSent).toEqual(['ev_0123456789abcdef', 'ev_aaaaaaaaaaaaaaaa']);
+    expect(d.picturesSent).toEqual(['ev_bbbbbbbbbbbbbbbb']);
+    expect(d.charsSent).toBeGreaterThan(100);
+  });
+
   it('every preset has a usable address', async () => {
     const { PROVIDER_PRESETS } = await import('../src/shared/providers');
     const ids = PROVIDER_PRESETS.map((p) => p.id);

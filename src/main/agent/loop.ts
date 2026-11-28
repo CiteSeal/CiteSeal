@@ -1,5 +1,6 @@
 import type { AgentEvent, Chat, ImageRef, ModelProfile, Project, ToolResult, Turn } from '../../shared/types';
 import type { AuditLog } from '../audit';
+import { accessOf } from '../../shared/providers';
 import { imageKey, type ModelImage } from '../forensics/images';
 import type { ModelProvider } from '../models/types';
 import type { Store } from '../store';
@@ -24,6 +25,27 @@ async function recentImages(turns: Turn[], load: ((ref: ImageRef) => Promise<Mod
     }
   }
   return images;
+}
+
+/**
+ * What one model call discloses: every call carries the whole conversation, so every document the
+ * reviewer has read so far in this review goes to the endpoint again.
+ */
+export function disclosure(system: string, turns: Turn[], images: Map<string, unknown>) {
+  const evidence = new Set<string>();
+  let chars = system.length;
+  for (const t of turns) {
+    if (t.role === 'tool') {
+      for (const r of t.results) {
+        chars += r.content.length;
+        for (const id of r.content.match(/\bev_[0-9a-f]{8,}\b/g) ?? []) evidence.add(id);
+      }
+    } else {
+      chars += t.text.length;
+    }
+  }
+  const pictures = [...new Set([...images.keys()].map((k) => k.split('#')[0]))];
+  return { charsSent: chars, evidenceSent: [...evidence].sort(), picturesSent: pictures.sort() };
 }
 
 export function systemPrompt(project: Project): string {
@@ -91,8 +113,18 @@ export async function runAgentTurn(args: RunArgs): Promise<void> {
   const byName = new Map(tools.map((t) => [t.spec.name, t]));
 
   for (let call = 0; call < MAX_MODEL_CALLS; call++) {
+    const images = await recentImages(chat.turns, args.loadImage);
+    // Written before the call: the data has left this computer whether or not a reply comes back.
+    audit.append({
+      actor, projectId: project.id, action: 'model.request',
+      detail: {
+        chatId: chat.id, profile: profile.name, requestedModel: profile.model, endpoint: profile.baseUrl ?? 'api.anthropic.com',
+        access: accessOf(profile), dataPolicy: profile.dataPolicy, ...(profile.zdrOnly ? { zdrOnlyRequested: true } : {}),
+        ...disclosure(system, chat.turns, images),
+      },
+    });
     const res = await provider.run({
-      system, turns: chat.turns, tools: specs, signal, images: await recentImages(chat.turns, args.loadImage),
+      system, turns: chat.turns, tools: specs, signal, images,
       onText: (delta) => emit({ chatId: chat.id, type: 'text', delta }),
     });
 
@@ -105,8 +137,8 @@ export async function runAgentTurn(args: RunArgs): Promise<void> {
       actor, projectId: project.id, action: 'model.response',
       detail: {
         chatId: chat.id, profile: profile.name, kind: profile.kind, requestedModel: profile.model,
-        servedModel: res.servedModel, endpoint: profile.baseUrl ?? 'api.anthropic.com',
-        dataPolicy: profile.dataPolicy, stop: res.stop, textSha256: sha256Hex(res.text),
+        servedModel: res.servedModel, endpoint: profile.baseUrl ?? 'api.anthropic.com', access: accessOf(profile),
+        dataPolicy: profile.dataPolicy, ...(profile.zdrOnly ? { zdrOnlyRequested: true } : {}), stop: res.stop, textSha256: sha256Hex(res.text),
         toolCalls: res.toolCalls.map((c) => c.name), usage: res.usage,
       },
     });
