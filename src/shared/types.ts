@@ -212,6 +212,51 @@ export interface FileLink {
 
 export interface FileIndex { files: FileNote[]; links: FileLink[] }
 
+// ---------- Highlights and comments ----------
+
+export const HIGHLIGHT_COLORS = ['yellow', 'green', 'blue', 'pink'] as const;
+export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
+
+/**
+ * A highlighted passage, with an optional comment. It is anchored by the page and the exact words,
+ * not by coordinates, so it holds for any rendering of the same document.
+ */
+export interface Annotation {
+  id: string;
+  projectId: string;
+  /** The document that was marked: an original PDF, or a frozen copy. */
+  evidenceId: string;
+  sha256: string;
+  page: number;
+  /** The highlighted words exactly as they appear on the page. */
+  quote: string;
+  color: HighlightColor;
+  comment: string;
+  /**
+   * When the marked document is a copy made from another one: the original, and where the same
+   * words are in it. A comment on a frozen copy is a comment on the document it was made from.
+   */
+  origin?: { evidenceId: string; name: string; unit?: 'page' | 'section' | 'frame'; page?: number };
+  /** A member id, or "agent:<member id>" when the reviewer made it. */
+  by: string;
+  at: string;
+  updatedAt?: string;
+}
+
+/** What the document viewer needs to show one document. */
+export interface ViewedDocument {
+  record: EvidenceRecord;
+  /** "pdf" can be shown and marked up; "text" must be frozen first; "other" cannot be shown. */
+  kind: 'pdf' | 'text' | 'other';
+  /** Base64 of the PDF, when kind is "pdf". */
+  pdf?: string;
+  /** The frozen copy already made from this document, if there is one. */
+  frozenId?: string;
+  annotations: Annotation[];
+  /** Passages findings quote from this document, shown alongside the highlights. */
+  citations: { findingId: string; title: string; status: FindingStatus; page: number; quote: string }[];
+}
+
 // ---------- Evidence ----------
 
 /** One model endpoint that received a document's content. */
@@ -253,7 +298,14 @@ export interface EvidenceRecord {
    * Set on a document the app made from another one, such as the plain-text version of a file read
    * by OCR. Opening a derived document also counts as opening the one it came from.
    */
-  derivedFrom?: { evidenceId: string; sha256: string; method: 'ocr-text'; engine: string };
+  derivedFrom?: {
+    evidenceId: string; sha256: string;
+    /** "ocr-text": the text OCR read from it. "frozen-pdf": a PDF made from its text, fixed so it can be marked up. */
+    method: 'ocr-text' | 'frozen-pdf';
+    engine: string;
+  };
+  /** Computed: highlights and comments on this document, counting those made on copies derived from it. */
+  annotations?: number;
   /** Computed from the audit log on this computer: how often the document was opened, directly or through a derived document. */
   opened?: { count: number; lastAt: string; lastBy: string; lastModel?: string };
   /** Computed from the audit log on this computer: which model endpoints this document's content was sent to. */
@@ -479,6 +531,12 @@ export interface Api {
   setFindingStatus(findingId: string, status: FindingStatus): Promise<void>;
   listEvidence(projectId: string): Promise<EvidenceRecord[]>;
   verifyEvidence(projectId: string): Promise<{ checked: number; failed: string[]; unreachable: number }>;
+  /** Open a document in the viewer. Recorded as an access, like any other reading of it. */
+  viewDocument(projectId: string, evidenceId: string): Promise<ViewedDocument>;
+  /** Make a fixed PDF from a text document so it can be highlighted and commented on. Returns the new record's id. */
+  freezeDocument(projectId: string, evidenceId: string): Promise<string>;
+  saveAnnotation(projectId: string, input: { id?: string; evidenceId: string; page: number; quote: string; color: HighlightColor; comment: string }): Promise<Annotation>;
+  removeAnnotation(projectId: string, annotationId: string): Promise<void>;
   listFileIndex(projectId: string): Promise<FileIndex>;
   /** Set a file's labels by hand. Fields left out are unchanged; an empty string clears one. */
   saveFileNote(projectId: string, key: string, patch: { category?: string; tags?: string[]; authoredAt?: string; authoredBasis?: string }): Promise<void>;
@@ -502,6 +560,7 @@ export const API_METHODS: (keyof Api)[] = [
   'createProject', 'updateProject', 'addSource', 'addLocalFolder', 'removeSource',
   'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun',
   'listFindings', 'setFindingStatus', 'listEvidence', 'verifyEvidence',
+  'viewDocument', 'freezeDocument', 'saveAnnotation', 'removeAnnotation',
   'listFileIndex', 'saveFileNote', 'removeFileLink', 'uploadFiles', 'setChatModel', 'listProviderModels',
   'listAudit', 'verifyAudit', 'exportProject',
 ];

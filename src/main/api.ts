@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type {
   AgentEvent, Api, AppState, AuditEntry, AuditVerification, Chat, ChatMeta, Connection, Disclosure, EvidenceRecord, Finding,
-  ImageRef, Member, ModelProfile, Project, ProviderModels, Role, Source, SyncState,
+  ImageRef, Member, ModelProfile, Project, ProviderModels, Role, Source, SyncState, ViewedDocument,
 } from '../shared/types';
 import { accessOf, missingKey } from '../shared/providers';
 import { CLOUD_LABEL } from '../shared/types';
@@ -15,7 +15,10 @@ import { FolderDrive } from './connectors/demo';
 import type { EvidenceStore } from './evidence';
 import { createModelProvider, describeModelError, type ModelProvider, modelKeyName } from './models';
 import { evidenceImage, type PrepareImage } from './forensics/images';
+import { annotationsFor, removeAnnotation, saveAnnotation } from './annotations';
 import { noteFile } from './fileindex';
+import { type Freezer, frozenHtml } from './forensics/freeze';
+import { detectType } from './forensics/metadata';
 import { chatModels, listAnthropicModels, listModels } from './models/openaiCompat';
 import { authorize, endpointsFor, OAUTH_REDIRECT_URI, TokenManager } from './oauth';
 import { createPublicIpLookup, publicIpUrl } from './publicIp';
@@ -36,6 +39,8 @@ export interface ApiDeps {
   chooseSavePath(defaultName: string): Promise<string | null>;
   /** Asks the person to pick a folder on this computer. Null when they cancel. */
   chooseFolder?(): Promise<string | null>;
+  /** Prints a page to PDF, for frozen copies. Absent where there is no print engine (tests). */
+  freeze?: Freezer;
   /** Asks the person to pick files on this computer. Empty when they cancel. */
   chooseFiles?(): Promise<string[]>;
   /** Injected in tests; defaults to a client for the server named in settings. */
@@ -254,6 +259,19 @@ export function createApi(deps: ApiDeps): Api {
     } catch {
       return null;
     }
+  };
+
+  /** Make the frozen PDF of a document, or return the one already made. */
+  const freeze = async (rec: EvidenceRecord, actor: string): Promise<EvidenceRecord> => {
+    const done = evidence.frozenOf(rec);
+    if (done) return done;
+    if (rec.derivedFrom?.method === 'frozen-pdf') return rec;
+    if (!deps.freeze) throw new Error('Frozen copies cannot be made in this session.');
+    const text = await evidence.text(rec);
+    if (text.pages.every((p) => p.trim() === '')) throw new Error(`"${rec.name}" has no text to freeze.`);
+    const madeAt = now();
+    const bytes = await deps.freeze(frozenHtml(rec, text, madeAt), `${rec.name} · frozen copy · original SHA-256 ${rec.sha256.slice(0, 16)}…`);
+    return evidence.addFrozen(rec, bytes, actor, 'CiteSeal print to PDF');
   };
 
   /** The folder that holds a project's uploaded files, as a source the reviewer can read. Created on first use. */
@@ -657,6 +675,47 @@ export function createApi(deps: ApiDeps): Api {
       return names;
     },
 
+    async viewDocument(projectId, evidenceId) {
+      const { member } = projectFor(projectId, false);
+      // Looking at a document is an access like any other, by a person this time.
+      const record = evidence.open(evidenceId, projectId, { actor: member.id, via: 'viewer', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() });
+      await evidence.ensure(record);
+      const bytes = evidence.readVerified(record);
+      let kind: ViewedDocument['kind'] = 'other';
+      if (detectType(bytes) === 'pdf') kind = 'pdf';
+      else if (await evidence.text(record).then((t) => t.pages.some((p) => p.trim() !== ''), () => false)) kind = 'text';
+      const out: ViewedDocument = {
+        record, kind,
+        ...(kind === 'pdf' ? { pdf: bytes.toString('base64') } : {}),
+        ...(evidence.frozenOf(record) ? { frozenId: evidence.frozenOf(record)!.id } : {}),
+        annotations: annotationsFor(store, projectId, record.id),
+        citations: db.findings.filter((f) => f.projectId === projectId).flatMap((f) =>
+          f.citations.filter((c) => c.evidenceId === record.id).map((c) => ({ findingId: f.id, title: f.title, status: f.status, page: c.page, quote: c.quote }))),
+      };
+      if (runs.size === 0) evidence.releaseWorkingCopies();
+      return out;
+    },
+
+    async freezeDocument(projectId, evidenceId) {
+      const { member } = projectFor(projectId, true);
+      const record = evidence.open(evidenceId, projectId, { actor: member.id, via: 'freeze', user: { id: member.id, name: member.name } });
+      const frozen = await freeze(record, member.id);
+      if (runs.size === 0) evidence.releaseWorkingCopies();
+      return frozen.id;
+    },
+
+    async saveAnnotation(projectId, input) {
+      const { project, member } = projectFor(projectId, true);
+      const saved = await saveAnnotation({ store, audit, evidence }, project, input, { actor: member.id, via: 'annotate', user: { id: member.id, name: member.name } });
+      if (runs.size === 0) evidence.releaseWorkingCopies();
+      return saved;
+    },
+
+    async removeAnnotation(projectId, annotationId) {
+      const { project, member } = projectFor(projectId, true);
+      removeAnnotation({ store, audit }, project, annotationId, member.id);
+    },
+
     async listFileIndex(projectId) {
       projectFor(projectId, false);
       await refreshMirror();
@@ -802,6 +861,7 @@ export function createApi(deps: ApiDeps): Api {
       const tools = createTools({
         project, chatId, memberId: member.id, modelLabel: `${profile.name} / ${profile.model}`,
         store, evidence, audit, connectorFor, loadImage, access,
+        ...(deps.freeze ? { freeze: (rec: EvidenceRecord) => freeze(rec, `agent:${member.id}`) } : {}),
       });
       if (share.isShared(project.id)) share.publishLive(project.id, { kind: 'start', chatId, text });
       // Runs in the background; progress reaches the renderer as events.
@@ -898,6 +958,7 @@ export function createApi(deps: ApiDeps): Api {
       return records.sort((a, b) => b.acquiredAt.localeCompare(a.acquiredAt)).map((r) => ({
         ...r, sentTo: [...(sent.get(r.id)?.values() ?? [])], ...(opened.has(r.id) ? { opened: opened.get(r.id) } : {}),
         kept: evidence.isKept(r),
+        annotations: annotationsFor(store, projectId, r.id).length,
         ...(r.version !== null && !r.derivedFrom && (hashes.get(versionKey(r))?.size ?? 0) > 1 ? { hashConflict: true } : {}),
       }));
     },

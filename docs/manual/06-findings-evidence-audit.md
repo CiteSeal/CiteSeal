@@ -83,6 +83,39 @@ covers every member's calls, because the project's log is shared.
 The stored copy is re-checked against its fingerprint every time it is read, so a damaged or altered copy is
 caught. If the file later changes in the cloud, opening it again creates a new record; the earlier one is kept.
 
+## Opening, highlighting and commenting on a document
+
+Click a document's name on the **Evidence** tab, or the file name under any finding's quote, to open it in the
+viewer. Opening it is recorded like any other access.
+
+![A frozen copy with a highlighted passage and its comment](../screens/citeseal/viewer-highlight-dark.png)
+
+- **Highlight:** select words on the page and pick a colour.
+- **Comment:** type in the box that appears beside the page. It saves when you click away.
+- **Change or remove:** each highlight has colour dots and a Remove button. Removing a highlight leaves a record
+  in the audit log of what it said.
+- **Quoted in findings:** passages that findings quote are underlined on the page and listed in the side panel,
+  with a seal on those a person has confirmed.
+
+A highlight is tied to the page and the exact words, and is refused if those words are not on that page. That is
+the same rule a finding's quote is held to, and it applies to highlights the AI reviewer makes too.
+
+### Frozen copies of text documents
+
+A text document (plain text, Word, source code, a transcript) has no fixed pages: it flows differently wherever it
+is opened, so there is nothing stable to point a highlight at. **Freeze it to highlight and comment** makes a PDF
+of its text that never changes.
+
+- The frozen copy is evidence in its own right, with its own fingerprint, listed under the original with a "↳".
+- Its first page says which file it was made from, with that file's fingerprint, and that it shows the text only.
+  **The original remains the evidence**; the frozen copy is a working surface.
+- **Comments made on the frozen copy belong to the original too.** Open the original and they are listed there,
+  with where the same words are in it ("section 3 here · page 2 of the copy"). The Evidence tab counts them on
+  both, and opening or marking the copy is logged as an access to the original.
+- A frozen copy is always kept on the computer that made it, whatever the "keep sealed copies" setting says,
+  because it cannot be made again byte for byte. Teammates see its record and its comments, and can freeze their
+  own copy to view the pages.
+
 ## Audit log
 
 The **Audit log** tab shows what happened in the project: who did what, every step the reviewer took, what was sent

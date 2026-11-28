@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Citation, CloudEntry, Finding, ImageRef, Project, Source } from '../../shared/types';
+import { type Citation, type CloudEntry, type EvidenceRecord, type Finding, HIGHLIGHT_COLORS, type ImageRef, type Project, type Source } from '../../shared/types';
 import { clock } from '../../shared/time';
 import { CLOUD_LABEL } from '../../shared/types';
 import type { AuditLog } from '../audit';
@@ -10,6 +10,7 @@ import { normalizeForMatch, quoteAppears, VIDEO_EXT } from '../extract';
 import { compareTexts, extractFacts, FACT_KINDS } from '../forensics/analysis';
 import { type ModelImage, sheetTimes } from '../forensics/images';
 import { inspectMetadata } from '../forensics/metadata';
+import { saveAnnotation } from '../annotations';
 import { linkFiles, noteFile } from '../fileindex';
 import type { ToolSpec } from '../models/types';
 import type { Store } from '../store';
@@ -33,6 +34,8 @@ export interface ToolContext {
   publishFinding?(finding: Finding): Promise<void>;
   /** Recorded with every document the tools open: who it is for, which model, and from which computer. */
   access?: Pick<AccessInfo, 'user' | 'model' | 'client'>;
+  /** Makes the frozen PDF of a document. Absent where there is no print engine. */
+  freeze?(rec: EvidenceRecord): Promise<EvidenceRecord>;
   /** Loads a picture from the evidence store for the model. Absent where pictures cannot be shown. */
   loadImage?(ref: ImageRef): Promise<ModelImage>;
 }
@@ -612,6 +615,43 @@ export function createTools(ctx: ToolContext): AgentTool[] {
           })),
           links: store.db.fileLinks.filter((l) => l.projectId === project.id).map((l) => ({ from: pathOf.get(l.from), relation: l.relation, to: pathOf.get(l.to), note: l.note ?? null })),
         };
+      },
+    ),
+
+    defineTool(
+      'highlight_passage',
+      'Highlight a passage in a document for the reviewers, with a comment saying why it matters. They see it marked ' +
+        'on the page when they open the document. The words must be copied exactly from the page: the highlight is ' +
+        'refused if they are not there. Use it to point at the places worth a person\'s attention; use record_finding ' +
+        'for a conclusion. A text document (plain text, Word, code) has no fixed pages to mark, so freeze it first ' +
+        'with freeze_document and highlight the frozen copy; the highlight is then shown against the original too.',
+      z.object({
+        evidence_id: z.string(),
+        page: z.number().int().min(1),
+        quote: z.string().min(2).max(2000),
+        comment: z.string().max(2000).optional(),
+        color: z.enum(HIGHLIGHT_COLORS).optional(),
+      }),
+      async ({ evidence_id, page, quote, comment, color }) => {
+        const a = await saveAnnotation({ store, audit, evidence }, project, { evidenceId: evidence_id, page, quote, comment, color },
+          { actor: agentActor, via: 'highlight_passage', chatId: ctx.chatId, ...ctx.access });
+        return { highlight_id: a.id, page: a.page, ...(a.origin ? { also_shown_on: a.origin.name, ...(a.origin.page ? { there_at: `${a.origin.unit} ${a.origin.page}` } : {}) } : {}) };
+      },
+    ),
+
+    defineTool(
+      'freeze_document',
+      'Make a fixed PDF copy of a text document (plain text, Word, source code, a transcript) so that it has stable ' +
+        'pages to highlight and comment on. Returns the frozen copy\'s evidence_id; read it with read_pages to get its ' +
+        'page numbers. The copy holds the text only and says on its first page which file it was made from. Opening ' +
+        'or marking the copy is recorded against the original. Not needed for a file that is already a PDF.',
+      z.object({ evidence_id: z.string() }),
+      async ({ evidence_id }) => {
+        const rec = await open(evidence_id, 'freeze_document');
+        if (!ctx.freeze) throw new Error('Frozen copies cannot be made in this session.');
+        const frozen = await ctx.freeze(rec);
+        const { pages } = await evidence.text(frozen);
+        return { evidence_id: frozen.id, name: frozen.name, sha256: frozen.sha256, pages: pages.length, made_from: rec.name };
       },
     ),
   ];

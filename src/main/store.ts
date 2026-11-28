@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type {
-  Chat, ChatMeta, Connection, EvidenceRecord, FileLink, FileNote, Finding, Project, Settings, Workspace,
+  Annotation, Chat, ChatMeta, Connection, EvidenceRecord, FileLink, FileNote, Finding, Project, Settings, Workspace,
 } from '../shared/types';
 import { atomicWrite, newId, readJson } from './util';
 
@@ -15,6 +15,7 @@ export interface Db {
   chats: ChatMeta[];
   fileNotes: FileNote[];
   fileLinks: FileLink[];
+  annotations: Annotation[];
   /** Log entries waiting to be accepted by the workspace server, already encrypted. */
   outbox: OutboxEvent[];
   /** Conversation ids not yet copied to the workspace server. */
@@ -64,6 +65,7 @@ function defaults(): Db {
     chats: [],
     fileNotes: [],
     fileLinks: [],
+    annotations: [],
     outbox: [],
     dirtyChats: [],
     devices: [],

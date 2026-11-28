@@ -21,6 +21,8 @@ const TOOL_LABEL: Record<string, string> = {
   extract_facts: 'Extracted dates and amounts',
   view_image: 'Looked at picture',
   video_overview: 'Looked through video',
+  highlight_passage: 'Highlighted a passage',
+  freeze_document: 'Froze a copy',
   label_files: 'Labelled files',
   link_files: 'Linked files',
   list_file_labels: 'Listed file labels',

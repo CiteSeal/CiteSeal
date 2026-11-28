@@ -9,6 +9,7 @@ import { api } from './api';
 import type { Ctx } from './App';
 import { ReviewTab } from './Chat';
 import { FilesTab } from './Files';
+import { DocumentViewer } from './Viewer';
 import { AddDocuments } from './Setup';
 import type { Section } from './Settings';
 import { Empty, errorText, fmtDate, fmtSize, Icon, Modal, SealCheck, shortHash } from './ui';
@@ -18,11 +19,21 @@ type Tab = (typeof TABS)[number];
 
 export function ProjectView({ ctx, project, openSettings }: { ctx: Ctx; project: Project; openSettings(at: Section): void }) {
   const [tab, setTab] = useState<Tab>(project.sources.length === 0 ? 'Sources' : 'Review');
+  /** The document open in the viewer, over whichever tab is showing. */
+  const [viewing, setViewing] = useState<{ evidenceId: string; page?: number } | null>(null);
+  const openDocument = (evidenceId: string, page?: number) => setViewing({ evidenceId, page });
+  useEffect(() => setViewing(null), [project.id]);
   const me = ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId);
   const readOnly = me?.role === 'viewer';
 
   return (
     <div className="project">
+      {viewing && (
+        <DocumentViewer
+          ctx={ctx} project={project} evidenceId={viewing.evidenceId} page={viewing.page} readOnly={readOnly}
+          onClose={() => setViewing(null)} onOpen={openDocument}
+        />
+      )}
       {project.keyState === 'waiting' && (
         <div className="banner">
           This project has been shared with you, but this computer does not have its key yet. It arrives when a teammate
@@ -61,10 +72,10 @@ export function ProjectView({ ctx, project, openSettings }: { ctx: Ctx; project:
       </div>
       <div className="tab-body">
         {tab === 'Review' && <ReviewTab ctx={ctx} project={project} readOnly={readOnly} openSettings={openSettings} goSources={() => setTab('Sources')} />}
-        {tab === 'Findings' && <FindingsTab ctx={ctx} project={project} readOnly={readOnly} />}
+        {tab === 'Findings' && <FindingsTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} />}
         {tab === 'Files' && <FilesTab ctx={ctx} project={project} readOnly={readOnly} />}
         {tab === 'Sources' && <SourcesTab ctx={ctx} project={project} readOnly={readOnly} />}
-        {tab === 'Evidence' && <EvidenceTab ctx={ctx} project={project} />}
+        {tab === 'Evidence' && <EvidenceTab ctx={ctx} project={project} openDocument={openDocument} />}
         {tab === 'Audit log' && <AuditTab ctx={ctx} project={project} />}
         {tab === 'Team' && <TeamTab ctx={ctx} project={project} />}
       </div>
@@ -84,7 +95,7 @@ function useLoader<T>(load: () => Promise<T>, notify: Ctx['notify']): [T | null,
 
 // ---------- Findings ----------
 
-function FindingsTab({ ctx, project, readOnly }: { ctx: Ctx; project: Project; readOnly: boolean }) {
+function FindingsTab({ ctx, project, readOnly, openDocument }: { ctx: Ctx; project: Project; readOnly: boolean; openDocument(evidenceId: string, page?: number): void }) {
   const [findings, reload] = useLoader<Finding[]>(() => api.listFindings(project.id), ctx.notify);
   const name = (id: string | null) => ctx.state.workspace.members.find((m) => m.id === id)?.name ?? '—';
   const [sealed, setSealed] = useState<string | null>(null);
@@ -122,7 +133,7 @@ function FindingsTab({ ctx, project, readOnly }: { ctx: Ctx; project: Project; r
               <div className="quote">“{c.quote}”</div>
               <div className="cite-meta">
                 <span className="cite-checked" title="This quote was checked word for word against the stored page when the finding was recorded."><SealCheck size={13} /></span>
-                {c.fileName} · {c.unit} {c.page}{c.atSeconds !== undefined && <> at {clock(c.atSeconds)}</>} · <span className="mono" title={c.sha256}>SHA-256 {shortHash(c.sha256)}</span>
+                <button className="doc-link" title="Open the document at this passage" onClick={() => openDocument(c.evidenceId, c.page)}>{c.fileName}</button> · {c.unit} {c.page}{c.atSeconds !== undefined && <> at {clock(c.atSeconds)}</>} · <span className="mono" title={c.sha256}>SHA-256 {shortHash(c.sha256)}</span>
                 {c.version && <> · version <span className="mono">{c.version}</span></>}
                 {c.ocr && <> · <span className="badge status-proposed keep-case" title="This text was read from a picture by OCR. Check it against the original before relying on it.">read by OCR</span></>}
               </div>
@@ -195,7 +206,7 @@ function SourcesTab({ ctx, project, readOnly }: { ctx: Ctx; project: Project; re
 
 // ---------- Evidence ----------
 
-function EvidenceTab({ ctx, project }: { ctx: Ctx; project: Project }) {
+function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Project; openDocument(evidenceId: string, page?: number): void }) {
   const [records, reload] = useLoader<EvidenceRecord[]>(() => api.listEvidence(project.id), ctx.notify);
   const [check, setCheck] = useState<{ checked: number; failed: string[]; unreachable: number } | null>(null);
   const keep = ctx.state.settings.keepCopies === true;
@@ -269,11 +280,12 @@ function EvidenceTab({ ctx, project }: { ctx: Ctx; project: Project }) {
             {ordered.map((r) => (
               <tr key={r.id} className={check?.failed.includes(r.id) || r.hashConflict ? 'bad-row' : ''}>
                 <td className={r.derivedFrom ? 'derived' : ''}>
-                  <div>{r.derivedFrom && '↳ '}{r.name}</div>
+                  <div>{r.derivedFrom && '↳ '}<button className="doc-link" title="Open, highlight and comment" onClick={() => openDocument(r.id)}>{r.name}</button></div>
                   <div className="muted small">
                     {r.derivedFrom
-                      ? `Text version made by OCR (${r.derivedFrom.engine}) · ${fmtSize(r.size)}`
+                      ? `${r.derivedFrom.method === 'frozen-pdf' ? 'Frozen copy for highlighting' : `Text version made by OCR (${r.derivedFrom.engine})`} · ${fmtSize(r.size)}`
                       : `${r.path} · ${fmtSize(r.size)}`}
+                    {(r.annotations ?? 0) > 0 && ` · ${r.annotations} highlight${r.annotations === 1 ? '' : 's'}`}
                   </div>
                 </td>
                 <td>{r.derivedFrom ? <span className="muted">made by the app</span> : CLOUD_LABEL[r.provider]}</td>

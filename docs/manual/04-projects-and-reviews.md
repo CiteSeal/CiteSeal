@@ -71,6 +71,8 @@ Each review is listed on the left with its model and start time. Reviews are kep
 | List what has been acquired and spot identical copies | Listed evidence |
 | Look at a picture, a scanned page or a moment of a video | Looked at picture |
 | See frames spread across a video | Looked through video |
+| Highlight a passage in a document, with a comment | Highlighted a passage |
+| Make a fixed PDF copy of a text document so it can be marked up | Froze a copy |
 | Label files with a category, tags and the date they were written | Labelled files |
 | Record how two files relate | Linked files |
 | Record a finding with quotes | Recorded finding |

@@ -13,6 +13,9 @@
 - **Files over 200 MB** are not acquired.
 - **Verify OneDrive for Business fingerprints.** That service reports a fingerprint type the app records but does
   not yet recompute; the app's own SHA-256 is still computed and checked.
+- **Highlighting pictures, scans without text, or video.** Highlights need selectable text. A scanned PDF can be
+  viewed but only its OCR text version can be quoted.
+- **Reproducing a document's layout in a frozen copy.** It carries the text only.
 - **Several people writing in one review.** A review belongs to the person who started it; teammates watch it live.
 - **Instant updates of everything.** Typing and a reviewer's answer arrive live. New projects, findings and people arrive within about 20 seconds, or as soon as you act.
 - **Re-keying a project when someone is removed.** They keep the key their computer already had.

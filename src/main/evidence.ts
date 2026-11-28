@@ -93,6 +93,9 @@ export class EvidenceStore {
   async ensure(rec: EvidenceRecord): Promise<void> {
     if (this.hasCopy(rec)) return;
     const parent = this.parentOf(rec);
+    if (parent && rec.derivedFrom?.method === 'frozen-pdf') {
+      throw new Error(`The frozen copy "${rec.name}" is kept on the computer that made it and is not on this one. Freeze "${parent.name}" here to make your own.`);
+    }
     if (parent) {
       // A text version was made here from the original, so it is made again the same way.
       const text = await this.text(parent);
@@ -154,6 +157,41 @@ export class EvidenceStore {
   /** Whether this computer holds the bytes. A record shared by a teammate describes a file their computer holds. */
   hasCopy(rec: EvidenceRecord): boolean {
     return fs.existsSync(this.blobPath(rec.sha256));
+  }
+
+  /** The frozen PDF made from a document, when there is one. */
+  frozenOf(rec: EvidenceRecord): EvidenceRecord | undefined {
+    return this.store.db.evidence.find((e) => e.derivedFrom?.evidenceId === rec.id && e.derivedFrom.method === 'frozen-pdf');
+  }
+
+  /**
+   * Record a PDF made from a document's text as evidence of its own, linked to the original. Unlike
+   * a working copy it is always kept: it is what people mark up, and it cannot be made again
+   * byte for byte.
+   */
+  addFrozen(parent: EvidenceRecord, bytes: Buffer, actor: string, engine: string): EvidenceRecord {
+    const existing = this.frozenOf(parent);
+    if (existing) return existing;
+    const sha256 = sha256Hex(bytes);
+    this.putBytes(sha256, bytes, true);
+    const frozen: EvidenceRecord = {
+      id: newId('ev'), projectId: parent.projectId, sourceId: parent.sourceId, provider: parent.provider,
+      fileRef: `derived:${parent.id}:frozen-pdf`, name: `${parent.name}.frozen.pdf`, path: `${parent.path}.frozen.pdf`, version: parent.version,
+      size: bytes.length, sha256, providerHash: null, providerHashVerified: null, modifiedAt: null,
+      acquiredAt: now(), acquiredBy: actor,
+      derivedFrom: { evidenceId: parent.id, sha256: parent.sha256, method: 'frozen-pdf', engine },
+    };
+    this.store.db.evidence.push(frozen);
+    this.store.save();
+    this.audit.append({
+      actor, projectId: parent.projectId, action: 'evidence.derive',
+      detail: {
+        evidenceId: frozen.id, name: frozen.name, sha256, size: frozen.size, method: 'frozen-pdf', engine,
+        parentEvidenceId: parent.id, parentSha256: parent.sha256,
+      },
+    });
+    this.onAcquire?.(frozen);
+    return frozen;
   }
 
   parentOf(rec: EvidenceRecord): EvidenceRecord | undefined {
@@ -320,7 +358,9 @@ export class EvidenceStore {
   /** Extracted text is derived from the verified bytes and cached beside them. */
   async text(rec: EvidenceRecord): Promise<ExtractedText> {
     // A text version reads as the document it was made from, page for page, once its own copy checks out.
-    const parent = this.parentOf(rec);
+    // A text version reads as its original, page for page. A frozen PDF is read as the PDF it is,
+    // because its pages are not the original's.
+    const parent = rec.derivedFrom?.method === 'ocr-text' ? this.parentOf(rec) : undefined;
     if (parent) {
       await this.ensure(rec);
       this.readVerified(rec);

@@ -9,6 +9,7 @@ import { EvidenceStore } from './evidence';
 import { localOcr, stopOcr } from './forensics/ocr';
 import { createVideoOpener, registerFrameScheme } from './frames';
 import { FileSecretStore } from './secrets';
+import { printToPdf } from './print';
 import { showSplash, type Splash } from './splash';
 import { Store } from './store';
 
@@ -114,6 +115,7 @@ void app.whenReady().then(() => {
       const r = await dialog.showOpenDialog({ title: 'Choose the folder to review', properties: ['openDirectory'] });
       return r.canceled ? null : (r.filePaths[0] ?? null);
     },
+    freeze: printToPdf,
     chooseFiles: async () => {
       // Development only: lets an automated run add files without the system dialog.
       if (!app.isPackaged && process.env.CITESEAL_PICK_FILES) return process.env.CITESEAL_PICK_FILES.split(path.delimiter);

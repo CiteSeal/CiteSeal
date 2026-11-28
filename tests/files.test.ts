@@ -227,3 +227,91 @@ describe('choosing among a provider\'s models', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('highlights, comments and frozen copies', () => {
+  const AGREEMENT = 'MASTER SERVICES AGREEMENT between Acme Corp and Northwind Logistics Ltd, dated 3 March 2022.\n\n' +
+    '4. Term. This Agreement renews automatically for successive one-year terms unless either party gives written notice at least 90 days before the end of the then-current term.\n\n' +
+    '7. Fees. Acme shall pay Northwind a monthly fee of 48,500 USD.\n';
+  // A real frozen copy of that text, made once by the app's own print engine.
+  const frozenPdf = fs.readFileSync(path.join(__dirname, 'fixtures', 'frozen.pdf'));
+
+  const setup = async () => {
+    const dir = tempDir();
+    const store = new Store(dir);
+    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
+    const evidence = new EvidenceStore(dir, store, audit);
+    const fx = fixture();
+    fx.drive.put('/Case/Master services agreement.txt', AGREEMENT);
+    let printed = 0;
+    const api = createApi({
+      store, audit, secrets: new MemorySecretStore(), evidence, openUrl: async () => {}, emit: () => {}, chooseSavePath: async () => null,
+      connectorFor: () => fx.drive, publicIp: async () => null, clientInfo: () => ({ ip: ['10.0.0.9'], host: 'laptop' }),
+      freeze: async (html) => { printed += 1; expect(html).toContain('renews automatically'); return frozenPdf; },
+    });
+    store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
+    const project = await api.createProject({ name: 'P', description: '' });
+    await api.addSource(project.id, 'conn_1', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
+    const source = store.db.projects[0].sources[0];
+    const original = await evidence.acquire({ projectId: project.id, source, connector: fx.drive, fileRef: '/Case/Master services agreement.txt', actor: store.db.workspace.currentMemberId });
+    return { api, store, audit, evidence, project, original, printed: () => printed };
+  };
+
+  it('freezes a text document into a PDF that is kept, linked to the original, and made only once', async () => {
+    const { api, store, evidence, project, original, printed } = await setup();
+    const before = await api.viewDocument(project.id, original.id);
+    expect(before).toMatchObject({ kind: 'text', annotations: [] });
+    expect(before.pdf).toBeUndefined();
+
+    const frozenId = await api.freezeDocument(project.id, original.id);
+    expect(await api.freezeDocument(project.id, original.id)).toBe(frozenId);
+    expect(printed()).toBe(1);
+    const frozen = store.db.evidence.find((e) => e.id === frozenId)!;
+    expect(frozen).toMatchObject({ name: 'Master services agreement.txt.frozen.pdf', derivedFrom: { evidenceId: original.id, sha256: original.sha256, method: 'frozen-pdf' } });
+    // Unlike a working copy, the frozen PDF stays: it is what gets marked up.
+    evidence.releaseWorkingCopies();
+    expect(evidence.isKept(frozen)).toBe(true);
+    const view = await api.viewDocument(project.id, frozenId);
+    expect(view.kind).toBe('pdf');
+    expect(Buffer.from(view.pdf!, 'base64').subarray(0, 5).toString()).toBe('%PDF-');
+    expect((await api.viewDocument(project.id, original.id)).frozenId).toBe(frozenId);
+  });
+
+  it('accepts a highlight only on words that are really on the page, and records it against the original as well', async () => {
+    const { api, audit, project, original } = await setup();
+    const frozenId = await api.freezeDocument(project.id, original.id);
+    await expect(api.saveAnnotation(project.id, { evidenceId: frozenId, page: 1, quote: 'renews automatically for successive five-year terms', color: 'yellow', comment: '' }))
+      .rejects.toThrow(/do not appear on page 1/);
+    await expect(api.saveAnnotation(project.id, { evidenceId: frozenId, page: 9, quote: 'renews automatically', color: 'yellow', comment: '' })).rejects.toThrow(/no page 9/);
+
+    // Selected across a line break in the viewer: spacing differs, the words do not.
+    const saved = await api.saveAnnotation(project.id, { evidenceId: frozenId, page: 1, quote: 'renews automatically for  successive\none-year terms', color: 'green', comment: 'The renewal term.' });
+    expect(saved).toMatchObject({ evidenceId: frozenId, page: 1, color: 'green', comment: 'The renewal term.', origin: { evidenceId: original.id, name: 'Master services agreement.txt', unit: 'section', page: 1 } });
+
+    // Opening the original shows the comment made on its copy, and the Evidence list counts it on both.
+    const onOriginal = await api.viewDocument(project.id, original.id);
+    expect(onOriginal.annotations.map((a) => a.id)).toEqual([saved.id]);
+    const listed = Object.fromEntries((await api.listEvidence(project.id)).map((r) => [r.id, r.annotations]));
+    expect([listed[original.id], listed[frozenId]]).toEqual([1, 1]);
+    // Marking the copy was logged as touching the original.
+    const touches = audit.readAll().filter((e) => e.action === 'evidence.access' && e.detail.via === 'annotate').map((e) => [e.detail.evidenceId, e.detail.throughDerivative ?? null]);
+    expect(touches).toEqual(expect.arrayContaining([[frozenId, null], [original.id, frozenId]]));
+
+    const edited = await api.saveAnnotation(project.id, { id: saved.id, evidenceId: frozenId, page: 1, quote: saved.quote, color: 'pink', comment: 'Checked with counsel.' });
+    expect(edited).toMatchObject({ id: saved.id, color: 'pink', comment: 'Checked with counsel.', at: saved.at });
+    expect(edited.updatedAt).toBeDefined();
+    await api.removeAnnotation(project.id, saved.id);
+    expect((await api.viewDocument(project.id, frozenId)).annotations).toEqual([]);
+    // What was said stays in the log after the highlight is removed.
+    expect(audit.readAll().find((e) => e.action === 'annotation.remove')?.detail).toMatchObject({ comment: 'Checked with counsel.', quote: saved.quote });
+  });
+
+  it('shows the passages findings quote alongside the highlights', async () => {
+    const { api, store, project, original } = await setup();
+    store.db.findings.push({
+      id: 'fnd_1', projectId: project.id, chatId: 'c', title: 'Auto-renewal', summary: 's', severity: 'medium', status: 'confirmed', createdAt: '', proposedBy: 'm',
+      reviewedBy: null, reviewedAt: null,
+      citations: [{ evidenceId: original.id, page: 1, quote: 'renews automatically', fileName: original.name, filePath: original.path, sha256: original.sha256, version: null, unit: 'section' }],
+    });
+    expect((await api.viewDocument(project.id, original.id)).citations).toEqual([{ findingId: 'fnd_1', title: 'Auto-renewal', status: 'confirmed', page: 1, quote: 'renews automatically' }]);
+  });
+});

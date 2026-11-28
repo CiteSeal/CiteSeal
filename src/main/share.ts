@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type {
-  AgentEvent, AuditEntry, Chat, ChatMeta, Computer, EvidenceRecord, FileLink, FileNote, Finding, Member, Project, Role, Source,
+  AgentEvent, Annotation, AuditEntry, Chat, ChatMeta, Computer, EvidenceRecord, FileLink, FileNote, Finding, Member, Project, Role, Source,
 } from '../shared/types';
 import type { AuditLog } from './audit';
 import {
@@ -48,6 +48,8 @@ interface Attachment {
   fileNote?: FileNote;
   fileLink?: FileLink;
   fileLinkRemoved?: string;
+  annotation?: Annotation;
+  annotationRemoved?: string;
 }
 interface Payload { v: 1; entry: ReplicaLine['entry']; attach?: Attachment }
 
@@ -122,6 +124,12 @@ export function createShare(deps: ShareDeps) {
 
   const attachmentFor = (entry: AuditEntry): Attachment | undefined => {
     const d = entry.detail as { evidenceId?: string; findingId?: string; key?: string; linkId?: string };
+    const ann = entry.detail as { annotationId?: string };
+    if (entry.action === 'annotation.save') {
+      const annotation = db.annotations.find((a) => a.id === ann.annotationId);
+      return annotation ? { annotation } : undefined;
+    }
+    if (entry.action === 'annotation.remove' && ann.annotationId) return { annotationRemoved: ann.annotationId };
     if (entry.action === 'file.label') {
       const fileNote = db.fileNotes.find((n) => n.projectId === entry.projectId && n.key === d.key);
       return fileNote ? { fileNote } : undefined;
@@ -212,6 +220,10 @@ export function createShare(deps: ShareDeps) {
     if (attach.evidence && attach.evidence.projectId === projectId && !db.evidence.some((e) => e.id === attach.evidence!.id)) {
       db.evidence.push(attach.evidence);
     }
+    if (attach.annotation && attach.annotation.projectId === projectId) {
+      db.annotations = [...db.annotations.filter((a) => a.id !== attach.annotation!.id), attach.annotation];
+    }
+    if (attach.annotationRemoved) db.annotations = db.annotations.filter((a) => !(a.projectId === projectId && a.id === attach.annotationRemoved));
     if (attach.fileNote && attach.fileNote.projectId === projectId) {
       db.fileNotes = [...db.fileNotes.filter((n) => !(n.projectId === projectId && n.key === attach.fileNote!.key)), attach.fileNote];
     }
