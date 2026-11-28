@@ -4,7 +4,8 @@ import type { EvidenceRecord, Source } from '../shared/types';
 import type { AuditLog } from './audit';
 import type { Connector } from './connectors/types';
 import { MAX_DOWNLOAD_BYTES } from './connectors/types';
-import { type ExtractedText, extractPages } from './extract';
+import { type ExtractedText, type ExtractOptions, extractPages } from './extract';
+import type { VideoOpener } from './forensics/video';
 import type { Store } from './store';
 import { atomicWrite, newId, now, readJson, sha256Hex } from './util';
 
@@ -20,6 +21,10 @@ export class EvidenceStore {
   private readonly dir: string;
   /** Called once for each newly created record (not for reuse of a stored copy). */
   onAcquire: ((rec: EvidenceRecord) => void) | null = null;
+  /** Reads text in images and scanned pages. Set by the app; absent in most tests. */
+  ocr: ExtractOptions['ocr'];
+  /** Decodes videos into still pictures. Set by the app; absent in most tests. */
+  video: VideoOpener | undefined;
 
   constructor(dataDir: string, private readonly store: Store, private readonly audit: AuditLog) {
     this.dir = path.join(dataDir, 'evidence');
@@ -135,12 +140,31 @@ export class EvidenceStore {
   /** Extracted text is derived from the verified bytes and cached beside them. */
   async text(rec: EvidenceRecord): Promise<ExtractedText> {
     const cacheFile = `${this.blobPath(rec.sha256)}.text.json`;
-    const cached = readJson<(ExtractedText & { name: string }) | null>(cacheFile, null);
+    const cached = readJson<(ExtractedText & { name: string; v?: number }) | null>(cacheFile, null);
     const ext = path.extname(rec.name).toLowerCase();
-    if (cached && path.extname(cached.name).toLowerCase() === ext) return { unit: cached.unit, pages: cached.pages };
-    const extracted = await extractPages(this.readVerified(rec), rec.name);
-    atomicWrite(cacheFile, JSON.stringify({ ...extracted, name: rec.name }));
+    // v2 added OCR; older cache entries may hold empty pages for scans.
+    if (cached?.v === 2 && path.extname(cached.name).toLowerCase() === ext) {
+      return {
+        unit: cached.unit, pages: cached.pages,
+        ...(cached.ocr ? { ocr: cached.ocr } : {}), ...(cached.times ? { times: cached.times } : {}),
+      };
+    }
+    const extracted = await extractPages(this.readVerified(rec), rec.name, { ocr: this.ocr, video: this.video });
+    atomicWrite(cacheFile, JSON.stringify({ ...extracted, name: rec.name, v: 2 }));
     return extracted;
+  }
+
+  /**
+   * Something worked out from the verified bytes that is costly to make again, such as a still
+   * from a video. Kept beside the stored copy so the same picture is shown every time it is cited.
+   */
+  async derived(rec: EvidenceRecord, key: string, make: (bytes: Buffer) => Promise<Buffer>): Promise<Buffer> {
+    const file = `${this.blobPath(rec.sha256)}.${key}`;
+    const bytes = this.readVerified(rec);
+    if (fs.existsSync(file)) return fs.readFileSync(file);
+    const made = await make(bytes);
+    atomicWrite(file, made);
+    return made;
   }
 
   verifyAll(projectId: string): { checked: number; failed: string[] } {

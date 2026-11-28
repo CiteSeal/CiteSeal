@@ -3,6 +3,7 @@ import {
   type AuditEntry, type AuditVerification, CLOUD_LABEL, type EvidenceRecord, type Finding,
   type Project,
 } from '../../shared/types';
+import { clock } from '../../shared/time';
 import { api } from './api';
 import type { Ctx } from './App';
 import { ReviewTab } from './Chat';
@@ -98,8 +99,9 @@ function FindingsTab({ ctx, project, readOnly }: { ctx: Ctx; project: Project; r
             <blockquote key={i} className="citation">
               <div className="quote">“{c.quote}”</div>
               <div className="cite-meta">
-                {c.fileName} · {c.unit} {c.page} · <span className="mono" title={c.sha256}>SHA-256 {shortHash(c.sha256)}</span>
+                {c.fileName} · {c.unit} {c.page}{c.atSeconds !== undefined && <> at {clock(c.atSeconds)}</>} · <span className="mono" title={c.sha256}>SHA-256 {shortHash(c.sha256)}</span>
                 {c.version && <> · version <span className="mono">{c.version}</span></>}
+                {c.ocr && <> · <span className="badge status-proposed" title="This text was read from a picture by OCR. Check it against the original before relying on it.">read by OCR</span></>}
               </div>
             </blockquote>
           ))}

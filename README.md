@@ -2,6 +2,8 @@
 
 A desktop app (Electron) in which a team creates review projects, points them at folders in Dropbox, OneDrive or Box, and has an AI reviewer read the documents and propose findings with verbatim citations.
 
+**Using the app?** Read the [user manual](docs/manual/README.md). It lives in this repository and is updated with the app.
+
 ## Run
 
 ```bash
@@ -89,7 +91,7 @@ npm run test:e2e          # from the repo root; needs a FRESH dev stack (down -v
 
 - Without a workspace server, team members are local profiles with no sign-in.
 - A local workspace is not uploaded when you sign in to a server; it is set aside and restored on sign-out.
-- Text extraction covers PDF, DOCX and plain-text formats. Scanned PDFs (no text layer), spreadsheets and images are acquired and hashed but not readable by the reviewer.
+- Spreadsheets, archives, audio and older Office formats are acquired and hashed but not readable by the reviewer. See "Forensic tools" below for pictures, scans and video.
 
 ## Trying it without a cloud account
 
@@ -101,3 +103,35 @@ FORENSIC_HARNESS_DEMO_DRIVE=/path/to/some/documents npm run dev
 ```
 
 "Connecting" a provider then opens that folder with no sign-in. The setting is ignored in a packaged build.
+
+## Forensic tools
+
+Besides browsing and reading, the AI reviewer can:
+
+| Tool | What it does |
+|---|---|
+| `inspect_metadata` | Reads what a file records about itself: authors, software, embedded dates, PDF save history and signatures, tracked changes in Word files, camera, capture time, editor and GPS in photographs, recording time, codecs and encoder in MP4/MOV video. Flags content that does not match the file extension. |
+| `compare_documents` | Lists the passages that appear in only one of two documents, with page numbers. |
+| `extract_facts` | Pulls out dates, amounts, email addresses, phone numbers and web addresses with their pages. |
+| `list_evidence` | Lists acquired files with their hashes and groups byte-identical copies. |
+| `view_image` | Shows the model a photograph, a screenshot, a scanned PDF page, or one moment of a video. |
+| `video_overview` | Shows the model one sheet of frames spread across a video, or across part of it, each labelled with its time. |
+
+Photographs and scans of documents are read by OCR on this computer (English only; the recogniser and its data ship
+with the app). Text read that way is marked, and a finding that quotes it carries a "read by OCR" label.
+
+**Video.** Frames are decoded on this computer by the video decoder built into the app, in a hidden page with no
+network access, so no extra software is needed. MP4, MOV and WebM files using H.264, VP8, VP9 or AV1 work; HEVC
+depends on the computer, and AVI does not. Opening a video samples a frame about once a second (40 at most), reads
+the writing in each by OCR, and makes it searchable and citable by frame number and time. That suits screen
+recordings and filmed documents. Frames between samples are not seen, and sound is not examined.
+
+**Handwriting.** OCR does not read handwriting reliably. Pages where OCR was unsure are flagged, and the reviewer is
+told to look at the picture and transcribe it itself, marking words it cannot make out. We tried a local handwriting
+model (TrOCR, through `@huggingface/transformers`) and did not include it: it reads one line at a time, and on test
+lines it changed a year and added words that were not there, with no measure of confidence. That is the wrong way to
+fail in this application.
+
+Not covered yet: sound in videos, a reading of handwriting that can be cited, languages other than English for OCR,
+HEIC photographs, and pixel-level tamper analysis of images.
+

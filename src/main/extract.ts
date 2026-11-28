@@ -1,10 +1,45 @@
 import path from 'node:path';
+import { spreadTimes, type VideoOpener, withVideo } from './forensics/video';
 
 export interface ExtractedText {
-  /** "page" for paginated formats (PDF); "section" for formats we split ourselves. */
-  unit: 'page' | 'section';
+  /** "page" for paginated formats (PDF); "section" for formats we split ourselves; "frame" for stills sampled from a video. */
+  unit: 'page' | 'section' | 'frame';
   /** pages[0] is page/section 1. */
   pages: string[];
+  /**
+   * Pages whose text was read from an image by OCR rather than taken from the file, with the
+   * recogniser's confidence (0-100). OCR can misread characters, so these pages are flagged wherever
+   * they are quoted.
+   */
+  ocr?: Record<number, number>;
+  /** Videos only: times[i] is the moment, in seconds, that pages[i] was sampled at. */
+  times?: number[];
+}
+
+export interface ExtractOptions {
+  /** Reads the text in a PNG or JPEG. Without it, images and scanned pages are not readable. */
+  ocr?(image: Buffer): Promise<{ text: string; confidence: number }>;
+  /** Decodes videos into still pictures. Without it, the text shown in a video is not readable. */
+  video?: VideoOpener;
+}
+
+export const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif']);
+export const VIDEO_EXT = new Set(['.mp4', '.mov', '.m4v', '.mkv', '.webm', '.avi']);
+/** A PDF page with less text than this is treated as a scan. */
+const SCAN_TEXT_CHARS = 20;
+const MAX_OCR_PAGES = 300;
+/** Videos are sampled for on-screen text at most this often and this many times. */
+const VIDEO_TEXT_GAP_SECONDS = 1;
+const VIDEO_TEXT_FRAMES = 40;
+/** Footage with no writing in it still yields a few stray characters; below this confidence they are dropped. */
+const VIDEO_TEXT_MIN_CONFIDENCE = 35;
+
+/** The largest picture painted on a PDF page: for a scanned document, the scan itself. */
+export async function pdfPageImage(bytes: Buffer, page: number): Promise<Buffer | null> {
+  const { extractImages } = await import('unpdf');
+  const images = await extractImages(new Uint8Array(bytes), page, { format: 'png' } as never);
+  const best = images.sort((a, b) => b.width * b.height - a.width * a.height)[0];
+  return best && best.width * best.height >= 200 * 200 ? Buffer.from(best.data) : null;
 }
 
 export class UnsupportedDocument extends Error {}
@@ -33,13 +68,62 @@ export function splitSections(text: string): string[] {
   return sections;
 }
 
-export async function extractPages(bytes: Buffer, fileName: string): Promise<ExtractedText> {
+export async function extractPages(bytes: Buffer, fileName: string, options: ExtractOptions = {}): Promise<ExtractedText> {
   const ext = path.extname(fileName).toLowerCase();
 
   if (ext === '.pdf') {
     const { extractText } = await import('unpdf');
     const { text } = await extractText(new Uint8Array(bytes), { mergePages: false });
-    return { unit: 'page', pages: text };
+    const ocr: Record<number, number> = {};
+    if (options.ocr) {
+      let done = 0;
+      for (let i = 0; i < text.length && done < MAX_OCR_PAGES; i++) {
+        if (text[i].trim().length >= SCAN_TEXT_CHARS) continue;
+        const image = await pdfPageImage(bytes, i + 1).catch(() => null);
+        if (!image) continue;
+        const read = await options.ocr(image);
+        done += 1;
+        if (read.text.length > text[i].trim().length) {
+          text[i] = read.text;
+          ocr[i + 1] = read.confidence;
+        }
+      }
+    }
+    return { unit: 'page', pages: text, ...(Object.keys(ocr).length > 0 ? { ocr } : {}) };
+  }
+
+  if (IMAGE_EXT.has(ext)) {
+    if (!options.ocr) throw new UnsupportedDocument('Reading text from images is not available here.');
+    let read: { text: string; confidence: number };
+    try {
+      read = await options.ocr(bytes);
+    } catch (err) {
+      throw new UnsupportedDocument(`The image could not be read for text (${(err as Error).message}). Use inspect_metadata or view_image instead.`);
+    }
+    return { unit: 'page', pages: [read.text], ocr: { 1: read.confidence } };
+  }
+
+  if (VIDEO_EXT.has(ext)) {
+    const { video, ocr } = options;
+    if (!video || !ocr) {
+      throw new UnsupportedDocument('This is a video. It was acquired and hashed, and inspect_metadata reports its recording details, but its pictures cannot be examined here.');
+    }
+    let sampled;
+    try {
+      sampled = await withVideo(video, bytes, fileName, async (v) =>
+        v.frames(spreadTimes(0, v.info.duration, VIDEO_TEXT_FRAMES, VIDEO_TEXT_GAP_SECONDS), 1280));
+    } catch (err) {
+      throw new UnsupportedDocument((err as Error).message);
+    }
+    const pages: string[] = [];
+    const confidence: Record<number, number> = {};
+    for (const [i, frame] of sampled.entries()) {
+      const read = await ocr(frame.jpeg).catch(() => ({ text: '', confidence: 0 }));
+      const text = read.confidence >= VIDEO_TEXT_MIN_CONFIDENCE && read.text.replace(/\s/g, '').length >= 4 ? read.text : '';
+      pages.push(text);
+      if (text) confidence[i + 1] = read.confidence;
+    }
+    return { unit: 'frame', pages, ocr: confidence, times: sampled.map((f) => f.time) };
   }
 
   if (ext === '.docx') {
@@ -54,7 +138,7 @@ export async function extractPages(bytes: Buffer, fileName: string): Promise<Ext
 
   throw new UnsupportedDocument(
     `Text extraction is not supported for "${ext || 'files without an extension'}". ` +
-      'Supported: PDF, DOCX and plain-text formats. The file was still acquired and hashed.',
+      'Supported: PDF (including scans), DOCX, images, videos and plain-text formats. The file was still acquired and hashed; inspect_metadata still works on it.',
   );
 }
 

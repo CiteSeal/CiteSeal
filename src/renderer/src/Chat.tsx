@@ -14,6 +14,12 @@ const TOOL_LABEL: Record<string, string> = {
   search_document: 'Searched document',
   record_finding: 'Recorded finding',
   list_findings: 'Listed findings',
+  list_evidence: 'Listed evidence',
+  inspect_metadata: 'Inspected metadata',
+  compare_documents: 'Compared documents',
+  extract_facts: 'Extracted dates and amounts',
+  view_image: 'Looked at picture',
+  video_overview: 'Looked through video',
 };
 
 function toolSummary(call: ToolCall, result?: ToolResult): string {
@@ -24,6 +30,11 @@ function toolSummary(call: ToolCall, result?: ToolResult): string {
     try {
       const head = JSON.parse(result.content.split('\n')[0]) as { name: string; unit: string; returned: string; total: number };
       return `${head.name} · ${head.unit}s ${head.returned} of ${head.total}`;
+    } catch { /* fall through */ }
+  }
+  if (result && !result.isError && ['inspect_metadata', 'extract_facts', 'view_image', 'video_overview'].includes(call.name)) {
+    try {
+      return (JSON.parse(result.content) as { name: string }).name;
     } catch { /* fall through */ }
   }
   if (result && !result.isError && call.name === 'list_folder') {

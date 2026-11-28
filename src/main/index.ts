@@ -1,12 +1,16 @@
 import path from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, safeStorage, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, safeStorage, shell } from 'electron';
 import { API_METHODS, type AgentEvent } from '../shared/types';
 import { createApi } from './api';
 import { AuditLog } from './audit';
 import { FolderDrive } from './connectors/demo';
 import { EvidenceStore } from './evidence';
+import { localOcr, stopOcr } from './forensics/ocr';
+import { createVideoOpener, registerFrameScheme } from './frames';
 import { FileSecretStore } from './secrets';
 import { Store } from './store';
+
+registerFrameScheme();
 
 let win: BrowserWindow | null = null;
 
@@ -54,6 +58,9 @@ void app.whenReady().then(() => {
     decrypt: (data) => safeStorage.decryptString(data),
   });
   const evidence = new EvidenceStore(dataDir, store, audit);
+  evidence.ocr = localOcr;
+  evidence.video = createVideoOpener();
+  app.on('will-quit', () => void stopOcr());
 
   // Development only: `FORENSIC_HARNESS_DEMO_DRIVE=<folder> npm run dev` serves that folder in place of
   // Dropbox, OneDrive and Box, so the app can be tried without registering an app with a provider.
@@ -62,6 +69,15 @@ void app.whenReady().then(() => {
 
   const api = createApi({
     store, secrets, audit, evidence,
+    // Models accept pictures up to a limited size; 1568 px on the long side keeps text legible.
+    prepareImage: (bytes) => {
+      const image = nativeImage.createFromBuffer(bytes);
+      if (image.isEmpty()) return null;
+      const { width, height } = image.getSize();
+      const scale = Math.min(1, 1568 / Math.max(width, height));
+      const sized = scale < 1 ? image.resize({ width: Math.round(width * scale), height: Math.round(height * scale), quality: 'best' }) : image;
+      return { mediaType: 'image/jpeg', bytes: sized.toJPEG(88) };
+    },
     ...(demoFolder
       ? {
           demoDrive: true,

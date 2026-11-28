@@ -130,7 +130,7 @@ const findingInput = z.object({
   severity: z.enum(['info', 'low', 'medium', 'high']),
   citations: z.array(z.object({
     evidenceId: z.string(), page: z.number().int().min(1), quote: z.string().min(1), fileName: z.string(),
-    filePath: z.string(), sha256: hash, version: z.string().nullable(), unit: z.enum(['page', 'section']),
+    filePath: z.string(), sha256: hash, version: z.string().nullable(), unit: z.enum(['page', 'section', 'frame']), atSeconds: z.number().min(0).optional(), ocr: z.boolean().optional(),
   })).min(1),
   createdAt: z.iso.datetime(),
   proposedBy: z.string().max(300),

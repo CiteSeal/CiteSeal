@@ -1,0 +1,323 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { createTools } from '../src/main/agent/tools';
+import { extractPages } from '../src/main/extract';
+import { compareTexts, extractFacts } from '../src/main/forensics/analysis';
+import { evidenceImage, imageKey } from '../src/main/forensics/images';
+import { inspectMetadata, parsePdfDate } from '../src/main/forensics/metadata';
+import { localOcr, stopOcr } from '../src/main/forensics/ocr';
+import { spreadTimes, type VideoOpener } from '../src/main/forensics/video';
+import { toAnthropicMessages } from '../src/main/models/anthropic';
+import { toWireMessages } from '../src/main/models/openaiCompat';
+import type { Turn } from '../src/shared/types';
+import { fixture } from './helpers';
+
+const file = (name: string) => fs.readFileSync(path.join(__dirname, 'fixtures', name));
+afterAll(() => stopOcr());
+
+describe('embedded metadata', () => {
+  it('reads camera, times, editing software and GPS from a photograph', async () => {
+    const r = await inspectMetadata(file('photo.jpg'), 'photo.jpg');
+    expect(r.detectedType).toBe('jpeg');
+    expect(r.fields).toMatchObject({ 'Camera make': 'Canon', 'Camera model': 'EOS R6', Software: 'Adobe Photoshop 25.0' });
+    expect(r.fields.Latitude).toBeCloseTo(51.507, 2);
+    expect(r.fields.Longitude).toBeCloseTo(-0.1275, 2);
+    const notes = r.observations.join('\n');
+    expect(notes).toMatch(/editing tool/);
+    expect(notes).toMatch(/modified .* after it was taken/);
+    expect(notes).toMatch(/GPS/);
+  });
+
+  it('says so when a picture has had its metadata removed', async () => {
+    const r = await inspectMetadata(file('stripped.jpg'), 'stripped.jpg');
+    expect(r.fields).toEqual({});
+    expect(r.observations[0]).toMatch(/no embedded metadata/);
+  });
+
+  it('reports authors, tracked changes and comments in a Word file', async () => {
+    const r = await inspectMetadata(file('tracked.docx'), 'tracked.docx');
+    expect(r.fields).toMatchObject({
+      Author: 'Alice Author', 'Last modified by': 'Bob Editor', Revision: '7', Company: 'Acme Corp',
+      'Tracked insertions': 1, 'Tracked deletions': 1, Comments: 1,
+    });
+    expect(r.observations.join('\n')).toMatch(/2 tracked changes/);
+    expect(r.observations.join('\n')).toMatch(/Created by "Alice Author" but last saved by "Bob Editor"/);
+  });
+
+  it('reads a PDF and counts how often it was saved', async () => {
+    const r = await inspectMetadata(file('scan.pdf'), 'scan.pdf');
+    expect(r.fields.Pages).toBe(1);
+    expect(r.fields['Times saved (%%EOF markers)']).toBe(1);
+    expect(r.fields['Digital signature']).toBe(false);
+    expect(parsePdfDate("D:20240131093000+01'00'")).toBe('2024-01-31T09:30:00+01:00');
+  });
+
+  it('reads recording time, duration, tracks and encoder from a video', async () => {
+    const r = await inspectMetadata(file('clip.mp4'), 'clip.mp4');
+    expect(r.detectedType).toBe('mp4');
+    expect(r.fields.Created).toBe('2024-03-14T09:15:00.000Z');
+    expect(r.fields['Duration (seconds)']).toBeCloseTo(2, 0);
+    expect(r.fields.Tracks).toMatch(/video \(avc1\) 320x240/);
+    expect(r.fields.Tracks).toMatch(/audio \(mp4a\)/);
+    expect(r.observations.join('\n')).toMatch(/conversion software/);
+  });
+
+  it('notices content that does not match the file extension', async () => {
+    const r = await inspectMetadata(file('photo.jpg'), 'contract.pdf');
+    expect(r.observations[0]).toMatch(/ends in "\.pdf" but the content is JPEG/);
+  });
+});
+
+describe('reading text from pictures', () => {
+  it('reads a photographed letter on this computer and marks the page as OCR', async () => {
+    const t = await extractPages(file('scan.png'), 'scan.png', { ocr: localOcr });
+    expect(t.pages[0]).toContain('Invoice 1042 is due on 14 March 2024');
+    expect(t.pages[0]).toContain('51,200.00');
+    expect(t.ocr?.[1]).toBeGreaterThan(60);
+  }, 60_000);
+
+  it('reads a scanned PDF page that has no text of its own', async () => {
+    const without = await extractPages(file('scan.pdf'), 'scan.pdf');
+    expect(without.pages[0].trim()).toBe('');
+    const t = await extractPages(file('scan.pdf'), 'scan.pdf', { ocr: localOcr });
+    expect(t.pages[0]).toContain('Northwind Logistics Ltd');
+    expect(t.ocr).toHaveProperty('1');
+  }, 60_000);
+
+});
+
+describe('comparing and mining text', () => {
+  it('finds what changed between two versions and where', () => {
+    const a = ['The fee is 48,500 USD per month.\nEither party may terminate on 90 days notice.', 'Governing law: England.'];
+    const b = ['The fee is 51,200 USD per month.\nEither party may terminate on 90 days notice.', 'Governing law: England.\nThis clause was added later.'];
+    const d = compareTexts(a, b);
+    expect(d.onlyInA).toEqual([{ page: 1, text: 'The fee is 48,500 USD per month.' }]);
+    expect(d.onlyInB).toEqual([
+      { page: 1, text: 'The fee is 51,200 USD per month.' },
+      { page: 2, text: 'This clause was added later.' },
+    ]);
+    expect(d.similarity).toBeGreaterThan(0.5);
+    expect(compareTexts(a, a)).toMatchObject({ similarity: 1, onlyInA: [], onlyInB: [] });
+  });
+
+  it('pulls out dates, amounts and contact details with their pages', () => {
+    const { facts } = extractFacts([
+      'Signed on 3 March 2022. Fee: USD 48,500 monthly.',
+      'Invoice dated 2024-03-14 for $51,200.00. Contact billing@northwind.example or +44 20 7946 0958. See https://northwind.example/pay',
+    ]);
+    const got = facts.map((f) => `${f.kind}:${f.value}@${f.page}`);
+    expect(got).toEqual(expect.arrayContaining([
+      'date:3 March 2022@1', 'amount:USD 48,500@1', 'date:2024-03-14@2', 'amount:$51,200.00@2',
+      'email:billing@northwind.example@2', 'phone:+44 20 7946 0958@2', 'url:https://northwind.example/pay@2',
+    ]));
+    expect(facts.find((f) => f.value === '2024-03-14')?.kind).toBe('date');
+  });
+});
+
+describe('forensic tools in a review', () => {
+  const setup = () => {
+    const fx = fixture();
+    fx.evidence.ocr = localOcr;
+    fx.drive.put('/Case/scan.png', file('scan.png'));
+    fx.drive.put('/Case/photo.jpg', file('photo.jpg'));
+    fx.drive.put('/Case/clip.mp4', file('clip.mp4'));
+    fx.drive.put('/Case/contract-v2.txt', 'This Agreement renews automatically for successive two-year terms.\nEither party may terminate on 90 days notice.');
+    fx.drive.put('/Case/copy of contract.txt', fx.drive.files.get('/Case/contract.txt')!.bytes);
+    const tools = createTools({
+      project: fx.project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'test / model', store: fx.store,
+      evidence: fx.evidence, audit: fx.audit, connectorFor: () => fx.drive,
+      loadImage: (ref) => evidenceImage(fx.evidence, fx.evidence.get(ref.evidenceId, fx.project.id), ref),
+    });
+    const tool = (name: string) => tools.find((t) => t.spec.name === name)!;
+    const open = async (p: string) => {
+      const out = await tool('open_document').execute({ source_id: 'src_1', file_id: p });
+      return (JSON.parse(out.split('\n')[0]) as { evidence_id: string }).evidence_id;
+    };
+    return { ...fx, tool, open };
+  };
+
+  it('records a finding from OCR text and flags it as such', async () => {
+    const { tool, open, store } = setup();
+    const out = await tool('open_document').execute({ source_id: 'src_1', file_id: '/Case/scan.png' });
+    expect(out).toContain('ocr_note');
+    const id = (JSON.parse(out.split('\n')[0]) as { evidence_id: string }).evidence_id;
+    await tool('record_finding').execute({
+      title: 'Invoice due date', summary: 'x', severity: 'low',
+      citations: [{ evidence_id: id, page: 1, quote: 'Invoice 1042 is due on 14 March 2024' }],
+    });
+    expect(store.db.findings[0].citations[0].ocr).toBe(true);
+    void open;
+  }, 60_000);
+
+  it('still acquires a video and reports its metadata', async () => {
+    const { tool } = setup();
+    const opened = JSON.parse(await tool('open_document').execute({ source_id: 'src_1', file_id: '/Case/clip.mp4' })) as { evidence_id: string; text_unavailable: string };
+    expect(opened.text_unavailable).toMatch(/video/);
+    const meta = JSON.parse(await tool('inspect_metadata').execute({ evidence_id: opened.evidence_id })) as { detected_type: string; embedded: Record<string, unknown> };
+    expect(meta.detected_type).toBe('mp4');
+    expect(meta.embedded.Created).toBe('2024-03-14T09:15:00.000Z');
+  });
+
+  it('compares versions, spots identical copies and extracts facts', async () => {
+    const { tool, open } = setup();
+    const v1 = await open('/Case/contract.txt');
+    const v2 = await open('/Case/contract-v2.txt');
+    const copy = await open('/Case/copy of contract.txt');
+    const diff = JSON.parse(await tool('compare_documents').execute({ evidence_id_a: v1, evidence_id_b: v2 })) as { a: { only_here: { text: string }[] }; b: { only_here: { text: string }[] } };
+    expect(diff.a.only_here[0].text).toContain('one-year');
+    expect(diff.b.only_here[0].text).toContain('two-year');
+    expect(JSON.parse(await tool('compare_documents').execute({ evidence_id_a: v1, evidence_id_b: copy }))).toMatchObject({ identical_files: true });
+    const listed = JSON.parse(await tool('list_evidence').execute({})) as { identical_content: { paths: string[] }[] };
+    expect(listed.identical_content[0].paths.sort()).toEqual(['/Case/contract.txt', '/Case/copy of contract.txt']);
+    const facts = JSON.parse(await tool('extract_facts').execute({ evidence_id: v1 })) as { facts: unknown[] };
+    expect(facts.facts).toEqual([]);
+  });
+
+  it('shows a picture to the model through both adapters and refuses a file that is not one', async () => {
+    const { tool, open, evidence, project } = setup();
+    const photo = await open('/Case/photo.jpg').catch(async () => {
+      // A photo with no text still gets an evidence record; find it from the list.
+      const all = JSON.parse(await tool('list_evidence').execute({})) as { documents: { evidence_id: string; name: string }[] };
+      return all.documents.find((d) => d.name === 'photo.jpg')!.evidence_id;
+    });
+    const out = await tool('view_image').run({ evidence_id: photo });
+    expect(out.images).toEqual([{ evidenceId: photo }]);
+    const img = await evidenceImage(evidence, evidence.get(photo, project.id), {});
+    const images = new Map([[`${photo}#`, img]]);
+    const turns: Turn[] = [
+      { role: 'assistant', text: '', toolCalls: [{ id: 't1', name: 'view_image', input: {} }], profileId: 'p', model: 'm', at: '' },
+      { role: 'tool', results: [{ id: 't1', name: 'view_image', content: out.content, isError: false, images: out.images }] },
+    ];
+    const claude = JSON.stringify(toAnthropicMessages(turns, 'p', images));
+    expect(claude).toContain('"media_type":"image/jpeg"');
+    const wire = toWireMessages('s', turns, images);
+    expect(JSON.stringify(wire.at(-1))).toContain('data:image/jpeg;base64,');
+    // Without the bytes to hand, the model is told the picture is gone instead of receiving nothing.
+    expect(JSON.stringify(toAnthropicMessages(turns, 'p'))).toContain('no longer attached');
+    const text = await open('/Case/contract.txt');
+    await expect(tool('view_image').run({ evidence_id: text })).rejects.toThrow(/not a picture/);
+  }, 60_000);
+});
+
+describe('video', () => {
+  /** Stands in for the app's decoder: a 10-second video whose "frames" are just their time as text. */
+  const fakeVideo = (duration = 10) => {
+    const calls = { opened: 0, closed: 0 };
+    const open: VideoOpener = async () => {
+      calls.opened += 1;
+      return {
+        info: { duration, width: 640, height: 360 },
+        frames: async (times) => times.map((time) => ({ time, jpeg: Buffer.from(`frame@${time}`) })),
+        sheet: async (times) => Buffer.from(`sheet@${times.join(',')}`),
+        close: () => { calls.closed += 1; },
+      };
+    };
+    return { open, calls };
+  };
+  /** What is "on screen": a message until second 4, a different one after, and noise at the very end. */
+  const screenOcr = async (image: Buffer) => {
+    const t = Number(image.toString().split('@')[1]);
+    if (t > 9) return { text: 'x~', confidence: 12 };
+    return { text: t < 4 ? 'Transfer 4,250 to Maria Keller today' : 'Delete this chat after reading', confidence: 91 };
+  };
+
+  it('spreads sample times evenly and never past the end', () => {
+    expect(spreadTimes(0, 10, 5)).toEqual([1, 3, 5, 7, 9]);
+    expect(spreadTimes(0, 3, 40, 1)).toEqual([0.5, 1.5, 2.5]);
+    expect(spreadTimes(20, 30, 2)).toEqual([22.5, 27.5]);
+    expect(spreadTimes(0, 0, 5)).toEqual([0]);
+  });
+
+  it('reads the writing on screen frame by frame', async () => {
+    const { open, calls } = fakeVideo();
+    const t = await extractPages(Buffer.from('video'), 'chat.mp4', { video: open, ocr: screenOcr });
+    expect(t.unit).toBe('frame');
+    expect(t.times).toEqual([0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5]);
+    expect(t.pages.map((p, i) => (p ? i + 1 : 0)).filter(Boolean)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(t.pages[4]).toBe('Delete this chat after reading');
+    expect(t.pages[9]).toBe('');
+    expect(calls).toEqual({ opened: 1, closed: 1 });
+  });
+
+  it('says why when a video cannot be decoded', async () => {
+    const open: VideoOpener = async () => { throw new Error('This video could not be decoded on this computer (unsupported format).'); };
+    await expect(extractPages(Buffer.from('x'), 'a.avi', { video: open, ocr: screenOcr })).rejects.toThrow(/could not be decoded/);
+    await expect(extractPages(file('clip.mp4'), 'clip.mp4')).rejects.toThrow(/inspect_metadata/);
+  });
+
+  it('lets a review read, cite and look at a video', async () => {
+    const fx = fixture();
+    const { open, calls } = fakeVideo(2);
+    fx.evidence.video = open;
+    fx.evidence.ocr = screenOcr;
+    fx.drive.put('/Case/clip.mp4', file('clip.mp4'));
+    const tools = createTools({
+      project: fx.project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'test / model', store: fx.store,
+      evidence: fx.evidence, audit: fx.audit, connectorFor: () => fx.drive,
+      loadImage: (ref) => evidenceImage(fx.evidence, fx.evidence.get(ref.evidenceId, fx.project.id), ref),
+    });
+    const tool = (name: string) => tools.find((t) => t.spec.name === name)!;
+
+    const opened = await tool('open_document').execute({ source_id: 'src_1', file_id: '/Case/clip.mp4' });
+    const head = JSON.parse(opened.split('\n')[0]) as { evidence_id: string; unit: string; video_note: string };
+    expect(head.unit).toBe('frame');
+    expect(head.video_note).toMatch(/sound are not examined/);
+    expect(opened).toContain('--- frame 1 (0:00) ---\nTransfer 4,250 to Maria Keller today');
+    expect(opened).not.toContain('--- frame 2');
+
+    await tool('record_finding').execute({
+      title: 'Payment instruction on screen', summary: 'The recording shows a transfer instruction.', severity: 'medium',
+      citations: [{ evidence_id: head.evidence_id, page: 1, quote: 'Transfer 4,250 to Maria Keller' }],
+    });
+    expect(fx.store.db.findings[0].citations[0]).toMatchObject({ unit: 'frame', page: 1, atSeconds: 0.5, ocr: true });
+
+    const before = calls.opened;
+    const look = await tool('view_image').run({ evidence_id: head.evidence_id, at_seconds: 1.25 });
+    expect(look.images).toEqual([{ evidenceId: head.evidence_id, atSeconds: 1.25 }]);
+    expect(JSON.parse(look.content)).toMatchObject({ at: '0:01', at_seconds: 1.25 });
+    const rec = fx.evidence.get(head.evidence_id, fx.project.id);
+    const img = await evidenceImage(fx.evidence, rec, { atSeconds: 1.25 });
+    expect(Buffer.from(img.base64, 'base64').toString()).toBe('frame@1.25');
+    // The frame was kept beside the stored copy, so the second look did not decode the video again.
+    expect(calls.opened).toBe(before + 1);
+    await expect(tool('view_image').run({ evidence_id: head.evidence_id, at_seconds: 99 })).rejects.toThrow(/2\.0 seconds long/);
+
+    const sheet = await tool('video_overview').run({ evidence_id: head.evidence_id, frames: 4 });
+    expect(sheet.images).toEqual([{ evidenceId: head.evidence_id, sheet: { start: 0, end: 2, count: 4 } }]);
+    expect((JSON.parse(sheet.content) as { frames_shown_at_seconds: number[] }).frames_shown_at_seconds).toEqual([0.25, 0.75, 1.25, 1.75]);
+    expect(imageKey(sheet.images![0])).not.toBe(imageKey(look.images![0]));
+  });
+
+  it('lists only what is new on screen in each later frame', async () => {
+    const fx = fixture();
+    fx.evidence.video = fakeVideo().open;
+    fx.evidence.ocr = async (image) => {
+      const t = Number(image.toString().split('@')[1]);
+      return { text: `Chat with D. Okafor\n${t < 4 ? 'Send the 51,200 before Friday.' : 'Delete this thread afterwards.'}\n09:1${Math.floor(t)} AM`, confidence: 95 };
+    };
+    fx.drive.put('/Case/chat.mp4', Buffer.from('not really a video'));
+    const tools = createTools({
+      project: fx.project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'test / model', store: fx.store,
+      evidence: fx.evidence, audit: fx.audit, connectorFor: () => fx.drive,
+    });
+    const out = await tools.find((t) => t.spec.name === 'open_document')!.execute({ source_id: 'src_1', file_id: '/Case/chat.mp4' });
+    expect(out).toContain('--- frame 1 (0:00) ---\nChat with D. Okafor\nSend the 51,200 before Friday.\n09:10 AM');
+    expect(out).toContain('--- frame 2 (0:01) ---\n09:11 AM\n');
+    expect(out).toContain('--- frame 5 (0:04) ---\nDelete this thread afterwards.\n09:14 AM');
+  });
+
+  it('flags text that OCR was unsure of, such as handwriting', async () => {
+    const fx = fixture();
+    fx.evidence.ocr = async () => ({ text: 'l owe Mana Kcller 4,2S0', confidence: 41 });
+    fx.drive.put('/Case/note.png', file('scan.png'));
+    const tools = createTools({
+      project: fx.project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'test / model', store: fx.store,
+      evidence: fx.evidence, audit: fx.audit, connectorFor: () => fx.drive,
+    });
+    const out = await tools.find((t) => t.spec.name === 'open_document')!.execute({ source_id: 'src_1', file_id: '/Case/note.png' });
+    const head = JSON.parse(out.split('\n')[0]) as { low_confidence: number[]; low_confidence_note: string };
+    expect(head.low_confidence).toEqual([1]);
+    expect(head.low_confidence_note).toMatch(/handwriting/);
+  });
+});

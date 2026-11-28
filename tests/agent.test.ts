@@ -21,7 +21,10 @@ describe('agent tools', () => {
   it('exposes JSON-schema tool specs', () => {
     const { tools } = setup();
     expect(tools.map((t) => t.spec.name)).toEqual([
-      'list_sources', 'list_folder', 'search_files', 'open_document', 'read_pages', 'search_document', 'record_finding', 'list_findings',
+      'list_sources', 'list_folder', 'search_files', 'open_document', 'read_pages', 'search_document',
+      'record_finding', 'list_findings', 'list_evidence', 'inspect_metadata', 'compare_documents', 'extract_facts',
+      'view_image',
+      'video_overview',
     ]);
     for (const t of tools) expect(t.spec.inputSchema.type).toBe('object');
   });

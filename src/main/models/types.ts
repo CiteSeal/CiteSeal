@@ -11,6 +11,8 @@ export interface ModelRequest {
   system: string;
   turns: Turn[];
   tools: ToolSpec[];
+  /** Pictures referenced by tool results in turns, keyed by imageKey(). A reference missing here is described in words instead. */
+  images?: Map<string, { mediaType: string; base64: string }>;
   signal: AbortSignal;
   onText(delta: string): void;
 }
@@ -31,3 +33,6 @@ export interface ModelResponse {
 export interface ModelProvider {
   run(req: ModelRequest): Promise<ModelResponse>;
 }
+
+/** Stands in for a picture that is no longer sent with the conversation. */
+export const IMAGE_DROPPED = '[A picture was shown here earlier. It is no longer attached; call view_image again to see it.]';

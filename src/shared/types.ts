@@ -164,7 +164,11 @@ export interface Citation {
   filePath: string;
   sha256: string;
   version: string | null;
-  unit: 'page' | 'section';
+  unit: 'page' | 'section' | 'frame';
+  /** Videos: the moment, in seconds, of the frame the quote was read from. */
+  atSeconds?: number;
+  /** The quoted text was read from an image by OCR, so characters may have been misread. */
+  ocr?: boolean;
 }
 
 export type Severity = 'info' | 'low' | 'medium' | 'high';
@@ -213,11 +217,24 @@ export interface ToolCall {
   input: unknown;
 }
 
+/**
+ * A picture held in the evidence store: an image file, the scan on one page of a PDF, the frame of a
+ * video at one moment, or a sheet of frames spread across part of a video.
+ */
+export interface ImageRef {
+  evidenceId: string;
+  page?: number;
+  atSeconds?: number;
+  sheet?: { start: number; end: number; count: number };
+}
+
 export interface ToolResult {
   id: string;
   name: string;
   content: string;
   isError: boolean;
+  /** Pictures shown to the model with this result. Stored as references; the bytes stay in the evidence store. */
+  images?: ImageRef[];
 }
 
 export type Turn =

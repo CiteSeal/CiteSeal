@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import type {
   AgentEvent, Api, AppState, AuditEntry, AuditVerification, Chat, ChatMeta, Connection, EvidenceRecord, Finding,
-  Member, ModelProfile, Project, Role, SyncState,
+  ImageRef, Member, ModelProfile, Project, Role, SyncState,
 } from '../shared/types';
 import { CLOUD_LABEL } from '../shared/types';
 import { runAgentTurn } from './agent/loop';
@@ -10,6 +10,7 @@ import type { AuditLog } from './audit';
 import { type Connector, createConnector } from './connectors';
 import type { EvidenceStore } from './evidence';
 import { createModelProvider, describeModelError, type ModelProvider, modelKeyName } from './models';
+import { evidenceImage, type PrepareImage } from './forensics/images';
 import { listModels } from './models/openaiCompat';
 import { authorize, endpointsFor, OAUTH_REDIRECT_URI, TokenManager } from './oauth';
 import type { SecretStore } from './secrets';
@@ -33,6 +34,8 @@ export interface ApiDeps {
   modelProviderFor?(profile: ModelProfile): ModelProvider;
   /** Set with connectorFor when the stand-in drive is the development demo folder, so the UI can say so. */
   demoDrive?: boolean;
+  /** Shrinks and re-encodes a picture before it is shown to a model. */
+  prepareImage?: PrepareImage;
 }
 
 const tokenKey = (connectionId: string) => `cloud:${connectionId}:tokens`;
@@ -577,9 +580,10 @@ export function createApi(deps: ApiDeps): Api {
       const provider = deps.modelProviderFor?.(profile) ?? createModelProvider(profile, secrets);
       const controller = new AbortController();
       runs.set(chatId, controller);
+      const loadImage = (ref: ImageRef) => evidenceImage(evidence, evidence.get(ref.evidenceId, project.id), ref, deps.prepareImage);
       const tools = createTools({
         project, chatId, memberId: member.id, modelLabel: `${profile.name} / ${profile.model}`,
-        store, evidence, audit, connectorFor,
+        store, evidence, audit, connectorFor, loadImage,
         publishFinding: remote()
           ? async (finding) => {
               // The server checks each citation against its evidence records, so those go first.
@@ -594,7 +598,7 @@ export function createApi(deps: ApiDeps): Api {
       // Runs in the background; progress reaches the renderer as events.
       void runAgentTurn({
         chat, project, profile, provider, tools, userText: text, memberId: member.id,
-        store, audit, signal: controller.signal, emit: deps.emit,
+        store, audit, signal: controller.signal, emit: deps.emit, loadImage,
       })
         .then(() => deps.emit({ chatId, type: 'done' }))
         .catch((err: unknown) => {

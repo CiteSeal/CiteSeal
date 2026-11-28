@@ -1,11 +1,15 @@
 import { z } from 'zod';
-import type { Citation, CloudEntry, Finding, Project, Source } from '../../shared/types';
+import type { Citation, CloudEntry, Finding, ImageRef, Project, Source } from '../../shared/types';
+import { clock } from '../../shared/time';
 import { CLOUD_LABEL } from '../../shared/types';
 import type { AuditLog } from '../audit';
 import type { Connector } from '../connectors/types';
 import type { EvidenceStore } from '../evidence';
 import { OutOfScopeError } from '../evidence';
-import { normalizeForMatch, quoteAppears } from '../extract';
+import { normalizeForMatch, quoteAppears, VIDEO_EXT } from '../extract';
+import { compareTexts, extractFacts, FACT_KINDS } from '../forensics/analysis';
+import { type ModelImage, sheetTimes } from '../forensics/images';
+import { inspectMetadata } from '../forensics/metadata';
 import type { ToolSpec } from '../models/types';
 import type { Store } from '../store';
 import { newId, now } from '../util';
@@ -26,15 +30,28 @@ export interface ToolContext {
    * If this throws, the finding is not stored and the model is told why.
    */
   publishFinding?(finding: Finding): Promise<void>;
+  /** Loads a picture from the evidence store for the model. Absent where pictures cannot be shown. */
+  loadImage?(ref: ImageRef): Promise<ModelImage>;
 }
+
+export interface ToolOutput { content: string; images?: ImageRef[] }
 
 export interface AgentTool {
   spec: ToolSpec;
   /** Validates the raw model input and runs the tool. Throws on bad input or failure. */
+  run(input: unknown): Promise<ToolOutput>;
+  /** The text of run(), for callers that have no use for pictures. */
   execute(input: unknown): Promise<string>;
 }
 
+/** Returned by a tool that also wants pictures shown to the model. */
+class WithImages {
+  constructor(readonly content: unknown, readonly images: ImageRef[]) {}
+}
+
 const PAGE_CHAR_BUDGET = 60_000;
+/** Below this, OCR text is more likely wrong than right: handwriting, a poor scan, or a picture with little writing. */
+const LOW_OCR_CONFIDENCE = 60;
 
 function defineTool<S extends z.ZodType>(
   name: string,
@@ -43,16 +60,19 @@ function defineTool<S extends z.ZodType>(
   run: (input: z.infer<S>) => Promise<unknown>,
 ): AgentTool {
   const { $schema: _drop, ...inputSchema } = z.toJSONSchema(schema) as Record<string, unknown>;
+  const text = (result: unknown) => (typeof result === 'string' ? result : JSON.stringify(result, null, 1));
+  const runTool = async (raw: unknown): Promise<ToolOutput> => {
+    const parsed = schema.safeParse(raw);
+    if (!parsed.success) {
+      throw new Error(`Invalid input for ${name}: ${z.prettifyError(parsed.error)}`);
+    }
+    const result = await run(parsed.data);
+    return result instanceof WithImages ? { content: text(result.content), images: result.images } : { content: text(result) };
+  };
   return {
     spec: { name, description, inputSchema },
-    async execute(raw) {
-      const parsed = schema.safeParse(raw);
-      if (!parsed.success) {
-        throw new Error(`Invalid input for ${name}: ${z.prettifyError(parsed.error)}`);
-      }
-      const result = await run(parsed.data);
-      return typeof result === 'string' ? result : JSON.stringify(result, null, 1);
-    },
+    run: runTool,
+    execute: async (raw) => (await runTool(raw)).content,
   };
 }
 
@@ -79,7 +99,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
 
   const renderPages = async (evidenceId: string, startPage: number) => {
     const rec = evidence.get(evidenceId, project.id);
-    const { unit, pages } = await evidence.text(rec);
+    const { unit, pages, ocr, times } = await evidence.text(rec);
     if (startPage > pages.length) {
       throw new Error(`start_page ${startPage} is past the end; the document has ${pages.length} ${unit}s.`);
     }
@@ -89,11 +109,21 @@ export function createTools(ctx: ToolContext): AgentTool[] {
     for (; page <= pages.length; page++) {
       const text = pages[page - 1];
       if (parts.length > 0 && used + text.length > PAGE_CHAR_BUDGET) break;
+      if (times) {
+        // Most frames repeat the one before. After the first, a frame lists only the lines that were not
+        // on screen in the previous sample, and is left out when there are none; its number still counts.
+        const before = new Set(page > startPage ? pages[page - 2].split('\n').map((l) => l.trim()) : []);
+        const fresh = text.split('\n').filter((l) => l.trim() !== '' && !before.has(l.trim()));
+        if (fresh.length > 0) parts.push(`--- ${unit} ${page} (${clock(times[page - 1])}) ---\n${fresh.join('\n')}`);
+        used += fresh.join('\n').length;
+        continue;
+      }
       parts.push(`--- ${unit} ${page} ---\n${text}`);
       used += text.length;
     }
     const last = page - 1;
     const empty = pages.every((p) => p.trim() === '');
+    const shaky = Object.entries(ocr ?? {}).filter(([, c]) => c < LOW_OCR_CONFIDENCE).map(([p]) => Number(p));
     const header = {
       evidence_id: rec.id,
       name: rec.name,
@@ -104,7 +134,31 @@ export function createTools(ctx: ToolContext): AgentTool[] {
       total: pages.length,
       returned: `${startPage}-${last}`,
       ...(last < pages.length ? { next_start_page: last + 1 } : {}),
-      ...(empty ? { warning: 'No extractable text. This may be a scanned document that needs OCR; do not cite it.' } : {}),
+      ...(times
+        ? {
+            video_note: `Frames were sampled from this video about every ${times.length > 1 ? (times[1] - times[0]).toFixed(1) : '1'} seconds ` +
+              'and the writing visible in each was read by OCR. After the first frame, each frame lists only the lines that were not on ' +
+              'screen in the frame before, and frames with nothing new are left out; a line stays citable on every frame it is visible in. ' +
+              'Speech and sound are not examined. Use video_overview to see what the video shows and view_image with at_seconds to look at one moment.',
+          }
+        : {}),
+      ...(ocr && Object.keys(ocr).length > 0
+        ? {
+            ocr_pages: Object.fromEntries(Object.entries(ocr).map(([p, c]) => [p, `confidence ${c}%`])),
+            ocr_note: 'These pages are pictures of text, read by OCR. Characters can be misread, especially digits and names. ' +
+              'Quote the text exactly as it appears here, say that it was read by OCR, and use view_image to check anything that matters.',
+          }
+        : {}),
+      ...(shaky.length > 0
+        ? {
+            low_confidence: shaky,
+            low_confidence_note: `OCR was unsure on ${unit} ${shaky.join(', ')}. That usually means handwriting, a poor scan or a picture with little writing. ` +
+              'The text below for those is unreliable: look with view_image and read it yourself before saying what it says.',
+          }
+        : {}),
+      ...(empty
+        ? { warning: `No readable text was found, even with OCR. Do not cite it; use ${times ? 'video_overview, ' : ''}view_image or inspect_metadata.` }
+        : {}),
     };
     return `${JSON.stringify(header)}\n${parts.join('\n')}`;
   };
@@ -168,7 +222,10 @@ export function createTools(ctx: ToolContext): AgentTool[] {
       'open_document',
       'Acquire a file as evidence and start reading it. The file is downloaded read-only, hashed (SHA-256), checked against ' +
         'the provider\'s hash and recorded in the chain-of-custody log. Returns an evidence_id plus the text of the first ' +
-        'pages. Use read_pages with next_start_page to continue. Supported for text: PDF, DOCX and plain-text formats.',
+        'pages. Use read_pages with next_start_page to continue. Text is read from PDF, DOCX and plain-text files; ' +
+        'photographs and scans of documents are read by OCR on this computer, and so is the writing visible in a video ' +
+        '(a screen recording, a filmed document), sampled frame by frame. A file whose text cannot be read (an unknown ' +
+        'format, a video this computer cannot decode) is still acquired and hashed, and the error tells you its evidence_id for inspect_metadata.',
       z.object({ source_id: z.string(), file_id: z.string() }),
       async ({ source_id, file_id }) => {
         const source = sourceById(source_id);
@@ -179,7 +236,14 @@ export function createTools(ctx: ToolContext): AgentTool[] {
           fileRef: file_id,
           actor: agentActor,
         });
-        return renderPages(rec.id, 1);
+        try {
+          return await renderPages(rec.id, 1);
+        } catch (err) {
+          return {
+            evidence_id: rec.id, name: rec.name, path: rec.path, sha256: rec.sha256, size: rec.size,
+            text_unavailable: (err as Error).message,
+          };
+        }
       },
     ),
 
@@ -226,7 +290,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
           .array(
             z.object({
               evidence_id: z.string(),
-              page: z.number().int().min(1).describe('Page or section number as shown in the "--- page N ---" marker.'),
+              page: z.number().int().min(1).describe('Page, section or frame number as shown in the "--- page N ---" marker.'),
               quote: z.string().min(8),
             }),
           )
@@ -238,7 +302,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
         for (const [i, c] of citations.entries()) {
           try {
             const rec = evidence.get(c.evidence_id, project.id);
-            const { unit, pages } = await evidence.text(rec);
+            const { unit, pages, ocr, times } = await evidence.text(rec);
             const pageText = pages[c.page - 1];
             if (pageText === undefined) {
               problems.push(`Citation ${i + 1}: ${unit} ${c.page} does not exist (document has ${pages.length}).`);
@@ -248,6 +312,8 @@ export function createTools(ctx: ToolContext): AgentTool[] {
               verified.push({
                 evidenceId: rec.id, page: c.page, quote: c.quote, fileName: rec.name, filePath: rec.path,
                 sha256: rec.sha256, version: rec.version, unit,
+                ...(times ? { atSeconds: times[c.page - 1] } : {}),
+                ...(ocr?.[c.page] !== undefined ? { ocr: true } : {}),
               });
             }
           } catch (err) {
@@ -294,6 +360,166 @@ export function createTools(ctx: ToolContext): AgentTool[] {
             finding_id: f.id, title: f.title, severity: f.severity, status: f.status,
             documents: [...new Set(f.citations.map((c) => c.fileName))],
           })),
+    ),
+
+    defineTool(
+      'list_evidence',
+      'List every document already acquired in this project with its SHA-256, size, provider version and when it was ' +
+        'acquired. Files with identical content (the same SHA-256 under different names or paths) are grouped as duplicates.',
+      z.object({}),
+      async () => {
+        const records = store.db.evidence.filter((e) => e.projectId === project.id);
+        const byHash = new Map<string, string[]>();
+        for (const r of records) byHash.set(r.sha256, [...new Set([...(byHash.get(r.sha256) ?? []), r.path])]);
+        return {
+          documents: records.map((r) => ({
+            evidence_id: r.id, name: r.name, path: r.path, sha256: r.sha256, size: r.size, version: r.version,
+            cloud_modified: r.modifiedAt, acquired: r.acquiredAt,
+          })),
+          identical_content: [...byHash.entries()].filter(([, paths]) => paths.length > 1).map(([sha256, paths]) => ({ sha256, paths })),
+        };
+      },
+    ),
+
+    defineTool(
+      'inspect_metadata',
+      'Read what a file says about itself: author, creating software, embedded creation and modification dates, PDF save ' +
+        'history and signatures, tracked changes and comments in Word files, camera, capture time, editing software and GPS ' +
+        'position in photographs, and recording time, duration, codecs and encoder in videos. Also reports whether the ' +
+        'content matches the file extension. Works on any acquired file, including ones whose text cannot be read. ' +
+        'Embedded metadata can be edited or removed, so treat it as a lead to corroborate, not as proof.',
+      z.object({ evidence_id: z.string() }),
+      async ({ evidence_id }) => {
+        const rec = evidence.get(evidence_id, project.id);
+        const report = await inspectMetadata(evidence.readVerified(rec), rec.name);
+        return {
+          evidence_id: rec.id, name: rec.name, sha256: rec.sha256, size: rec.size,
+          cloud_storage: { provider: CLOUD_LABEL[rec.provider], path: rec.path, version: rec.version, modified: rec.modifiedAt },
+          detected_type: report.detectedType,
+          embedded: report.fields,
+          observations: report.observations,
+        };
+      },
+    ),
+
+    defineTool(
+      'compare_documents',
+      'Compare the text of two acquired documents, for example two versions of a contract or a draft and a signed copy. ' +
+        'Returns how similar they are and the passages that appear in only one of them, each with its page number. ' +
+        'Read the pages named before drawing conclusions; record a finding with quotes from both documents.',
+      z.object({ evidence_id_a: z.string(), evidence_id_b: z.string() }),
+      async ({ evidence_id_a, evidence_id_b }) => {
+        const a = evidence.get(evidence_id_a, project.id);
+        const b = evidence.get(evidence_id_b, project.id);
+        if (a.sha256 === b.sha256) return { identical_files: true, sha256: a.sha256, note: 'The two files are byte-for-byte identical.' };
+        const [ta, tb] = [await evidence.text(a), await evidence.text(b)];
+        const diff = compareTexts(ta.pages, tb.pages);
+        const side = (rec: typeof a, unit: string, list: typeof diff.onlyInA) => ({
+          evidence_id: rec.id, name: rec.name, sha256: rec.sha256, only_here: list.map((p) => ({ [unit]: p.page, text: p.text })),
+        });
+        return {
+          identical_files: false,
+          identical_text: diff.onlyInA.length === 0 && diff.onlyInB.length === 0,
+          similarity_percent: Math.round(diff.similarity * 100),
+          a: side(a, ta.unit, diff.onlyInA),
+          b: side(b, tb.unit, diff.onlyInB),
+          ...(diff.truncated ? { note: 'More differences exist than are listed. Read the documents for the rest.' } : {}),
+          ...(ta.ocr || tb.ocr ? { ocr_note: 'At least one side was read by OCR, so small differences may be misread characters rather than real changes.' } : {}),
+        };
+      },
+    ),
+
+    defineTool(
+      'extract_facts',
+      'Pull every date, money amount, email address, phone number and web address out of an acquired document, each with ' +
+        'its page and the surrounding words. Useful for building timelines and for spotting amounts or dates that disagree ' +
+        'between documents. This is pattern matching, so check a value on its page before citing it.',
+      z.object({ evidence_id: z.string(), kinds: z.array(z.enum(FACT_KINDS)).optional() }),
+      async ({ evidence_id, kinds }) => {
+        const rec = evidence.get(evidence_id, project.id);
+        const { unit, pages, ocr } = await evidence.text(rec);
+        const { facts, truncated } = extractFacts(pages, kinds ?? FACT_KINDS);
+        return {
+          evidence_id: rec.id, name: rec.name, unit,
+          facts: facts.map((f) => ({ kind: f.kind, value: f.value, [unit]: f.page, context: f.context })),
+          ...(truncated ? { note: 'Only the first 200 are listed.' } : {}),
+          ...(ocr ? { ocr_note: 'Some of this text was read by OCR; digits in dates and amounts are the characters most often misread.' } : {}),
+        };
+      },
+    ),
+
+    defineTool(
+      'view_image',
+      'Look at a picture yourself: a photograph or screenshot acquired with open_document, the scan on one page of a ' +
+        'PDF, or one moment of a video. Use it to describe what a picture shows, to read handwriting, to check OCR text ' +
+        'against the original, and to look for signs of alteration such as mismatched fonts, misaligned text, erased areas ' +
+        'or a pasted signature. The picture is sent to the model endpoint this review runs on. Describe only what is ' +
+        'visible; what you see is your observation, not a verified quote.',
+      z.object({
+        evidence_id: z.string(),
+        page: z.number().int().min(1).optional().describe('For a PDF: which page. Omit for an image file.'),
+        at_seconds: z.number().min(0).optional().describe('For a video: the moment to look at, in seconds from the start.'),
+      }),
+      async ({ evidence_id, page, at_seconds }) => {
+        const rec = evidence.get(evidence_id, project.id);
+        if (!ctx.loadImage) throw new Error('Pictures cannot be shown to the model in this session.');
+        const isVideo = VIDEO_EXT.has(rec.name.slice(rec.name.lastIndexOf('.')).toLowerCase());
+        const ref: ImageRef = {
+          evidenceId: rec.id,
+          ...(isVideo ? { atSeconds: at_seconds ?? 0 } : page ? { page } : {}),
+        };
+        await ctx.loadImage(ref);
+        return new WithImages(
+          {
+            evidence_id: rec.id, name: rec.name, sha256: rec.sha256,
+            ...(ref.page ? { page: ref.page } : {}),
+            ...(ref.atSeconds !== undefined ? { at: clock(ref.atSeconds), at_seconds: ref.atSeconds } : {}),
+            note: 'The picture follows.',
+          },
+          [ref],
+        );
+      },
+    ),
+
+    defineTool(
+      'video_overview',
+      'See what a video shows: one picture with frames spread evenly across the video (or across the part between ' +
+        'start_seconds and end_seconds), each labelled with its time. Use it first on any video, then narrow the range to ' +
+        'look closer at a part, or use view_image with at_seconds for one moment at full size. The picture is sent to the ' +
+        'model endpoint this review runs on. Frames between the ones shown are not seen, and sound is not examined, so ' +
+        'say which moments you looked at.',
+      z.object({
+        evidence_id: z.string(),
+        start_seconds: z.number().min(0).optional(),
+        end_seconds: z.number().min(0).optional(),
+        frames: z.number().int().min(2).max(16).optional().describe('How many frames to show. Default 12.'),
+      }),
+      async ({ evidence_id, start_seconds, end_seconds, frames }) => {
+        const rec = evidence.get(evidence_id, project.id);
+        if (!ctx.loadImage) throw new Error('Pictures cannot be shown to the model in this session.');
+        const report = await inspectMetadata(evidence.readVerified(rec), rec.name);
+        const known = Number(report.fields['Duration (seconds)']);
+        const text = await evidence.text(rec).catch(() => null);
+        // The container's own duration when it states one; otherwise the span the text samples covered.
+        const duration = known > 0 ? known : text?.times?.length ? text.times[text.times.length - 1] + 1 : 0;
+        if (!(duration > 0) && end_seconds === undefined) {
+          throw new Error('The length of this video is not recorded in the file. Pass end_seconds to say how far to look.');
+        }
+        const start = Math.min(start_seconds ?? 0, Math.max(0, duration - 0.1));
+        const end = Math.max(start + 0.1, duration > 0 ? Math.min(end_seconds ?? duration, duration) : end_seconds!);
+        const sheet = { start: Number(start.toFixed(2)), end: Number(end.toFixed(2)), count: frames ?? 12 };
+        const ref: ImageRef = { evidenceId: rec.id, sheet };
+        await ctx.loadImage(ref);
+        return new WithImages(
+          {
+            evidence_id: rec.id, name: rec.name, sha256: rec.sha256,
+            ...(duration > 0 ? { duration: clock(duration), duration_seconds: duration } : {}),
+            frames_shown_at_seconds: sheetTimes(sheet),
+            note: 'The picture follows: frames in reading order, left to right then top to bottom, each labelled with its time.',
+          },
+          [ref],
+        );
+      },
     ),
   ];
 }

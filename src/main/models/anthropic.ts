@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { ModelProfile, Turn } from '../../shared/types';
-import type { ModelProvider, ModelRequest, ModelResponse } from './types';
+import { imageKey } from '../forensics/images';
+import { IMAGE_DROPPED, type ModelProvider, type ModelRequest, type ModelResponse } from './types';
 
 type MessageParam = Anthropic.Beta.BetaMessageParam;
 type ContentBlockParam = Anthropic.Beta.BetaContentBlockParam;
@@ -9,7 +10,7 @@ const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 /** Models whose safety classifiers can decline a request and that accept server-side fallbacks. */
 const SUPPORTS_FALLBACK = /^claude-(fable-5|mythos-5|opus-5|sonnet-5-5)/;
 
-export function toAnthropicMessages(turns: Turn[], profileId: string): MessageParam[] {
+export function toAnthropicMessages(turns: Turn[], profileId: string, images?: ModelRequest['images']): MessageParam[] {
   const out: MessageParam[] = [];
   for (const turn of turns) {
     if (turn.role === 'user') {
@@ -33,7 +34,17 @@ export function toAnthropicMessages(turns: Turn[], profileId: string): MessagePa
         content: turn.results.map((r) => ({
           type: 'tool_result' as const,
           tool_use_id: r.id,
-          content: r.content,
+          content: r.images?.length
+            ? [
+                { type: 'text' as const, text: r.content },
+                ...r.images.map((ref) => {
+                  const img = images?.get(imageKey(ref));
+                  return img
+                    ? { type: 'image' as const, source: { type: 'base64' as const, media_type: img.mediaType as 'image/jpeg', data: img.base64 } }
+                    : { type: 'text' as const, text: IMAGE_DROPPED };
+                }),
+              ]
+            : r.content,
           is_error: r.isError,
         })),
       });
@@ -64,7 +75,7 @@ export class AnthropicProvider implements ModelProvider {
           model: profile.model,
           max_tokens: 64000,
           system: req.system,
-          messages: toAnthropicMessages(req.turns, profile.id),
+          messages: toAnthropicMessages(req.turns, profile.id, req.images),
           tools: req.tools.map((t) => ({
             name: t.name,
             description: t.description,

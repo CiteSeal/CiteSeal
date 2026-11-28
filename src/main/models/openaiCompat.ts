@@ -1,5 +1,6 @@
 import type { ModelProfile, ToolCall, Turn } from '../../shared/types';
-import type { ModelProvider, ModelRequest, ModelResponse } from './types';
+import { imageKey } from '../forensics/images';
+import { IMAGE_DROPPED, type ModelProvider, type ModelRequest, type ModelResponse } from './types';
 
 /**
  * Adapter for any endpoint that speaks the OpenAI Chat Completions wire format:
@@ -7,8 +8,9 @@ import type { ModelProvider, ModelRequest, ModelResponse } from './types';
  * Claude is never routed through this; it uses the Anthropic SDK adapter.
  */
 
+type WirePart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
 type WireMessage =
-  | { role: 'system' | 'user'; content: string }
+  | { role: 'system' | 'user'; content: string | WirePart[] }
   | { role: 'assistant'; content: string | null; tool_calls?: WireToolCall[] }
   | { role: 'tool'; tool_call_id: string; content: string };
 
@@ -18,7 +20,7 @@ interface WireToolCall {
   function: { name: string; arguments: string };
 }
 
-export function toWireMessages(system: string, turns: Turn[]): WireMessage[] {
+export function toWireMessages(system: string, turns: Turn[], images?: ModelRequest['images']): WireMessage[] {
   const out: WireMessage[] = [{ role: 'system', content: system }];
   for (const turn of turns) {
     if (turn.role === 'user') {
@@ -39,8 +41,19 @@ export function toWireMessages(system: string, turns: Turn[]): WireMessage[] {
           : {}),
       });
     } else {
+      // This format has no place for a picture in a tool message, so pictures follow in a user message.
+      const pictures: WirePart[] = [];
       for (const r of turn.results) {
-        out.push({ role: 'tool', tool_call_id: r.id, content: r.isError ? `ERROR: ${r.content}` : r.content });
+        let content = r.isError ? `ERROR: ${r.content}` : r.content;
+        for (const ref of r.images ?? []) {
+          const img = images?.get(imageKey(ref));
+          if (img) pictures.push({ type: 'image_url', image_url: { url: `data:${img.mediaType};base64,${img.base64}` } });
+          else content += `\n${IMAGE_DROPPED}`;
+        }
+        out.push({ role: 'tool', tool_call_id: r.id, content });
+      }
+      if (pictures.length > 0) {
+        out.push({ role: 'user', content: [{ type: 'text', text: 'The picture(s) returned by view_image:' }, ...pictures] });
       }
     }
   }
@@ -85,7 +98,7 @@ export class OpenAICompatProvider implements ModelProvider {
         model: this.profile.model,
         stream: true,
         stream_options: { include_usage: true },
-        messages: toWireMessages(req.system, req.turns),
+        messages: toWireMessages(req.system, req.turns, req.images),
         // Several providers reject an empty tools list outright.
         ...(req.tools.length > 0
           ? {
