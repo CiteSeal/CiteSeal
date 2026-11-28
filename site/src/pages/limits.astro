@@ -1,0 +1,45 @@
+---
+import Base from '../layouts/Base.astro';
+import Close from '../components/Close.astro';
+const limits = [
+  ['Authenticate documents', 'It reports signs worth following up. It cannot establish that a document, signature or picture is genuine.'],
+  ['Listen to audio', 'Neither in audio files nor in videos.'],
+  ['Read spreadsheets, archives or older Office formats', '.doc, .xls and .ppt files are acquired and fingerprinted only.'],
+  ['OCR in languages other than English', 'It also does not read HEIC photographs.'],
+  ['Turn handwriting into quotable text', 'The model reads handwriting by looking at the picture and marks what it cannot make out. That reading cannot be quoted in a finding.'],
+  ['Watch a whole video', 'It samples frames, about one a second and 40 at most. What happens between frames is not seen.'],
+  ['Acquire files over 200 MB', ''],
+  ['Verify OneDrive for Business fingerprints', 'That service reports a fingerprint type the app records but does not yet recompute. The app\'s own SHA-256 is still computed and checked.'],
+  ['Highlight pictures, scans without text, or video', 'Highlights need selectable text.'],
+  ['Let several people write in one review', 'A review belongs to the person who started it. Teammates watch it live.'],
+  ['Re-key a project when someone is removed', 'They keep the key their computer already had.'],
+];
+---
+<Base
+  title="Limits"
+  description="What CiteSeal does not do: a plain list, kept current with the app."
+  heading="What CiteSeal does not do"
+  lede="A tool you will rely on in a review should say where it stops. This list is taken from the manual and changes with the app."
+>
+  <section class="section">
+    <div class="wrap">
+      <h2>The app does not</h2>
+      <dl class="ledger">
+        {limits.map(([t, d]) => (<div><dt>{t}</dt><dd>{d}</dd></div>))}
+      </dl>
+      <p style="margin-top: 2rem"><a href="/manual/limits-and-troubleshooting/">Limits and troubleshooting in the manual</a></p>
+    </div>
+  </section>
+
+  <section class="section on-paper2">
+    <div class="wrap">
+      <h2>Where the project stands</h2>
+      <dl class="ledger">
+        <div><dt>No installer yet</dt><dd>The app runs from its source code and needs Node.js. It uses the operating system's keychain to store API keys and cloud sign-ins.</dd></div>
+        <div><dt>The reviewer is an AI model</dt><dd>Nothing it says is verified except the quotes in a finding. A person confirms or rejects each one.</dd></div>
+        <div><dt>Document content goes to the model you choose</dt><dd>Text, and pictures when the reviewer looks at one, are sent to that model's endpoint. Choose an endpoint whose data handling suits the material.</dd></div>
+      </dl>
+    </div>
+  </section>
+  <Close title="Still the right tool for your review?" />
+</Base>

@@ -1,0 +1,22 @@
+---
+import { render } from 'astro:content';
+import Manual from '../../layouts/Manual.astro';
+import { chapters } from '../../lib/manual';
+
+export async function getStaticPaths() {
+  const list = await chapters();
+  return list.map((c, i) => ({
+    params: { slug: c.slug },
+    props: { chapter: c, prev: list[i - 1], next: list[i + 1] },
+  }));
+}
+const { chapter, prev, next } = Astro.props;
+const { Content } = await render(chapter.entry);
+---
+<Manual title={chapter.title} current={chapter.slug}>
+  <Content />
+  <nav class="pager" aria-label="Chapters">
+    {prev && <a href={`/manual/${prev.slug}/`}><span>Previous</span>{prev.title}</a>}
+    {next && <a href={`/manual/${next.slug}/`}><span>Next</span>{next.title}</a>}
+  </nav>
+</Manual>

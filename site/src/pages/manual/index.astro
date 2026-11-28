@@ -1,0 +1,7 @@
+---
+import { render } from 'astro:content';
+import Manual from '../../layouts/Manual.astro';
+import { manualIndex } from '../../lib/manual';
+const { Content } = await render(await manualIndex());
+---
+<Manual title="User manual"><Content /></Manual>

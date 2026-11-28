@@ -1,0 +1,102 @@
+---
+import Base from '../layouts/Base.astro';
+import Close from '../components/Close.astro';
+---
+<Base
+  title="Teams"
+  description="Share review projects across computers through a workspace server that stores only ciphertext and holds no key that can read it."
+  heading="Share a review without handing anyone the contents"
+  lede="A team shares projects through a workspace server that someone in your organisation runs. The server only passes things along: it holds no key that can read what it stores."
+>
+  <section class="section">
+    <div class="wrap">
+      <h2>What is shared, and what never leaves a computer</h2>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Shared with the project's members, encrypted</th><th>Stays on each computer</th></tr></thead>
+          <tbody>
+            <tr><td>The project's name, description and cloud folders</td><td>AI model settings and API keys</td></tr>
+            <tr><td>Findings and who reviewed them</td><td>Cloud sign-ins</td></tr>
+            <tr><td>Evidence records: file, version, fingerprint, who acquired it</td><td>The copies of the documents</td></tr>
+            <tr><td>The project's audit log, including every document access and model call</td><td>Your computer's private keys</td></tr>
+            <tr><td>Reviews, read-only to teammates</td><td></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="section-intro">
+        Each reviewer uses their own cloud account and their own AI model. A shared project names a provider and
+        a folder; everyone needs their own access to it.
+      </p>
+    </div>
+  </section>
+
+  <section class="section on-paper2">
+    <div class="wrap">
+      <h2>How the server is kept out</h2>
+      <dl class="ledger">
+        <div>
+          <dt>Keys stay on the computers</dt>
+          <dd>Each computer makes its own signing and key-agreement keys; the private halves never leave it. A project key is made by the computer that creates the project and reaches other members wrapped to their public keys.</dd>
+        </div>
+        <div>
+          <dt>No passwords</dt>
+          <dd>People join with a one-time invite link that expires after seven days. From then on each computer proves who it is by signing every request. Single sign-on with your identity provider is optional.</dd>
+        </div>
+        <div>
+          <dt>Verification codes</dt>
+          <dd>Every computer has a 12-digit code derived from its public keys. Before a project is shared with a computer, a teammate confirms that code over a channel they trust. That is what stops anyone, including whoever runs the server, from slipping in a computer of their own.</dd>
+        </div>
+        <div>
+          <dt>The app checks the server</dt>
+          <dd>Every entry received is checked against a chain and must decrypt with the project's key. If the server changed, dropped or reordered anything, the app says so and accepts nothing further.</dd>
+        </div>
+        <div>
+          <dt>What the operator can see</dt>
+          <dd>Team and member names, roles, who is in which project, when entries arrive and how large they are. Not their content.</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <h2>Roles</h2>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>A person can</th><th>Owner</th><th>Reviewer</th><th>Viewer</th></tr></thead>
+          <tbody>
+            <tr><td>Read projects they belong to, with their findings, evidence and reviews</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>Start reviews, confirm or reject findings</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+            <tr><td>Connect their own cloud account, create a project</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+            <tr><td>Add, change or remove people; choose who is on a project</td><td>Yes</td><td>No</td><td>No</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="section-intro">
+        Teammates can watch a review live as it happens. Only the person who started a review can write in it.
+      </p>
+    </div>
+  </section>
+
+  <section class="section on-night">
+    <div class="wrap split even">
+      <div>
+        <h2>Running the server</h2>
+        <p class="section-intro">
+          A small Linux machine with Docker is enough to start. One script starts the database, the server and
+          a web server that obtains its own HTTPS certificate, then prints a one-time owner invite link.
+        </p>
+        <p><a href="/manual/running-a-server/">Running a workspace server in the manual</a></p>
+      </div>
+      <div>
+        <h3>Know before you rely on it</h3>
+        <ul class="ruled" style="border-color: #3a3a37">
+          <li style="border-color: #3a3a37">If every computer in a project is lost, that project's shared data cannot be recovered by anyone. Keep two members in every project that matters.</li>
+          <li style="border-color: #3a3a37">Removing someone stops them receiving anything new. They keep the key their computer already had; re-keying is not built yet.</li>
+          <li style="border-color: #3a3a37">Shared projects use cloud folders only. A folder on one person's computer cannot be shared.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+  <Close title="Setting this up for a team?" />
+</Base>

@@ -153,3 +153,36 @@ HEIC photographs, and pixel-level tamper analysis of images.
 ## Licence
 
 CiteSeal is free software under the [GNU Affero General Public License, version 3](LICENSE). You may use, study, change and share it. If you run a changed version as a service for other people, you must make your changes available to them under the same licence.
+
+## Website (`site/`)
+
+The public site for citeseal.org is an Astro project. It publishes the user manual straight from `docs/manual/`
+and takes its screenshots from `docs/screens/`, so a manual change shows up on the site at the next build.
+
+```bash
+cd site
+npm install
+npm run dev        # http://localhost:4321
+npm run build      # static output in site/dist
+```
+
+- The address early-access requests go to is `CONTACT_EMAIL` in `site/src/site.ts`.
+- Links between manual chapters are rewritten by `site/src/lib/remark-manual.mjs`; a new chapter file named
+  `NN-title.md` appears on the site as `/manual/title/` without further work.
+- Marketing pages must not claim more than this README and the manual do. `PRODUCT.md` records that rule.
+
+## Packaging
+
+```bash
+npm run dist       # builds the app, then installers for this platform, into dist/
+```
+
+`electron-builder.yml` holds the packaging settings: DMG and ZIP on macOS (arm64 and x64), an NSIS installer on
+Windows, AppImage and .deb on Linux. The OCR packages are unpacked from the archive because their worker thread
+loads code and language data from disk.
+
+`.github/workflows/build.yml` runs typecheck and tests, then packages on all three platforms and uploads the
+installers as workflow artifacts. Pushing a tag such as `v0.1.0` also creates a draft GitHub release with them.
+The builds are **unsigned**: macOS and Windows will warn before opening them. To sign, add the certificates as
+repository secrets (`CSC_LINK`, `CSC_KEY_PASSWORD`, and Apple notarisation credentials for macOS) and remove
+`CSC_IDENTITY_AUTO_DISCOVERY` from the workflow.

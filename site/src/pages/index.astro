@@ -1,0 +1,147 @@
+---
+import Base from '../layouts/Base.astro';
+import QuoteCheck from '../components/QuoteCheck.astro';
+import ChainDemo from '../components/ChainDemo.astro';
+import Shot from '../components/Shot.astro';
+import Close from '../components/Close.astro';
+import findings from '../../../docs/screens/citeseal/findings-confirmed-light.png';
+import review from '../../../docs/screens/citeseal/review-light.png';
+---
+<Base
+  title="CiteSeal"
+  description="A desktop app for document reviews. An AI reviewer proposes findings; every quotation is checked word for word against the stored document, and a person confirms or rejects each one."
+>
+  <section slot="hero" class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <h1>Every quote, checked against the page it came from.</h1>
+        <p class="lede">
+          CiteSeal is a desktop app for document reviews. An AI reviewer reads the folders you point it at and
+          proposes findings. A finding is stored only if each quotation is on the cited page, word for word.
+          Then a person confirms or rejects it.
+        </p>
+        <div class="actions">
+          <a class="btn" href="/early-access/">Request early access</a>
+          <a class="btn quiet" href="/how-it-works/">See how it works</a>
+        </div>
+      </div>
+      <div class="hero-demo"><QuoteCheck /></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap split flip">
+      <div>
+        <h2>The AI proposes. A person decides.</h2>
+        <p class="section-intro">
+          Every finding starts as <span class="chip proposed">proposed</span>. Someone on your team reads the
+          quote against the document and presses Confirm or Reject. Who decided, and when, is recorded, and a
+          decision can be reopened.
+        </p>
+        <p class="section-intro">
+          The check tells you the quoted words are in the document as acquired. It does not tell you the summary
+          is a fair reading of them. That judgement stays with a person.
+        </p>
+      </div>
+      <Shot
+        src={findings}
+        alt="The Findings tab: one finding confirmed by the owner, two still proposed, each with its quote, file, page and SHA-256 fingerprint."
+        caption="Under each quote: the file, the page, the file's SHA-256 fingerprint and its version at the source. A quote read by OCR says so."
+      />
+    </div>
+  </section>
+
+  <section class="section on-paper2">
+    <div class="wrap">
+      <h2>What the app holds itself to</h2>
+      <dl class="ledger">
+        <div>
+          <dt>It cannot change your files.</dt>
+          <dd>It only reads local folders, asks Dropbox, OneDrive and Box for read-only access, and has no way to write, move or delete.</dd>
+        </div>
+        <div>
+          <dt>It stays in the folder you chose.</dt>
+          <dd>A project source is one folder. Listing, searching and reading outside it are refused, and the reviewer cannot browse the web.</dd>
+        </div>
+        <div>
+          <dt>Every document is fingerprinted.</dt>
+          <dd>Each file the reviewer opens gets a SHA-256 fingerprint, compared with the one the provider reports where the app can recompute it. If the file later changes at its source, the app says so and records the new version separately.</dd>
+        </div>
+        <div>
+          <dt>Every read is recorded.</dt>
+          <dd>Who the review ran for, which model read the document and at what address, and which computer it happened on.</dd>
+        </div>
+        <div>
+          <dt>Limits are stated, not hidden.</dt>
+          <dd>It does not authenticate documents, listen to audio or read spreadsheets. <a href="/limits/">The full list of what it does not do.</a></dd>
+        </div>
+      </dl>
+      <p style="margin-top: 2rem"><a href="/evidence/">How the evidence record works, in detail</a></p>
+    </div>
+  </section>
+
+  <section class="section on-night">
+    <div class="wrap">
+      <h2>A log you can check yourself</h2>
+      <p class="section-intro">
+        The audit log records what people did, every step the reviewer took, and what was sent to which model.
+        Each entry is chained to the one before it, so changing or removing one breaks the chain. Try it.
+      </p>
+      <div style="margin-top: clamp(28px, 4vw, 44px)"><ChainDemo /></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap split">
+      <div>
+        <h2>You choose where the documents go</h2>
+        <p class="section-intro">
+          The reviewer is whichever model you connect. What it reads is sent to that model's endpoint, so the app
+          marks every endpoint and records every call.
+        </p>
+        <ul class="ruled">
+          <li><span class="chip private">private</span>&ensp;A model on your own computer or network, such as Ollama or LM Studio. With a local folder, nothing leaves the machine.</li>
+          <li><span class="chip public">public</span>&ensp;A hosted service, such as Claude or an OpenAI-compatible endpoint. The app does not block it; it records it.</li>
+          <li>The Evidence tab lists, for each document, the models that received its content.</li>
+        </ul>
+      </div>
+      <Shot
+        src={review}
+        alt="A review in progress: the question, then one line for each step the reviewer took, from listing the folder to recording a finding."
+        caption="Each step the reviewer takes is a line you can expand: the folder it listed, the document it opened, the picture it looked at."
+      />
+    </div>
+  </section>
+
+  <section class="section on-paper2">
+    <div class="wrap">
+      <h2>What it can read, and how far to trust it</h2>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Kind of file</th><th>How it is read</th><th>Quotable in a finding</th></tr></thead>
+          <tbody>
+            <tr><td>PDF with text, Word (.docx), email (.eml), plain text, CSV, HTML</td><td>The text is taken from the file.</td><td>Yes</td></tr>
+            <tr><td>Scanned PDF, photograph or screenshot of a document</td><td>Read by OCR on your computer, in English.</td><td>Yes, labelled “read by OCR”</td></tr>
+            <tr><td>Video (MP4, MOV, WebM)</td><td>Frames sampled about once a second; on-screen writing read by OCR.</td><td>On-screen writing, with frame and time</td></tr>
+            <tr><td>Handwriting</td><td>The model looks at the picture and marks what it cannot make out.</td><td>No</td></tr>
+            <tr><td>Spreadsheets, archives, audio</td><td>Acquired and fingerprinted only.</td><td>No</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="margin-top: 1.75rem"><a href="/manual/file-types/">Documents, pictures and video in the manual</a></p>
+    </div>
+  </section>
+
+  <Close />
+</Base>
+
+<style>
+  .hero { padding-block: clamp(28px, 5vw, 64px) clamp(48px, 7vw, 96px); }
+  .hero-grid { display: grid; gap: clamp(32px, 5vw, 56px); align-items: center; }
+  .hero h1 { max-width: 11.5em; }
+  .hero .lede { margin: 1.4rem 0 0; }
+  @media (min-width: 1040px) {
+    .hero-grid { grid-template-columns: minmax(0, 10fr) minmax(0, 11fr); }
+    .hero h1 { font-size: clamp(2.5rem, 4vw, 3.5rem); }
+  }
+</style>

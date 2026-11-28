@@ -1,0 +1,132 @@
+---
+// The mechanism, shown: a finding's quote is compared with the cited page, word for word.
+// Without scripts the matching case is shown in its finished state.
+import Seal from './Seal.astro';
+const before = '4. Term. This Agreement'.split(' ');
+const clause = 'renews automatically for successive one-year terms unless either party gives written notice at least 90 days'.split(' ');
+const after = 'before the end of the then-current term.'.split(' ');
+const DIGEST = 'b418b16eebd4…';
+---
+<div class="qc" data-case="match" data-done>
+  <div class="qc-switch" role="group" aria-label="Choose a quote to check">
+    <button type="button" data-pick="match" aria-pressed="true">A quote that matches</button>
+    <button type="button" data-pick="miss" aria-pressed="false">A quote one word off</button>
+  </div>
+
+  <div class="qc-stage">
+    <figure class="qc-page" aria-label="The stored document">
+      <figcaption><span>Master services agreement.pdf</span><span>page 2</span></figcaption>
+      <p class="qc-dim">3. Services. Northwind shall provide the logistics services set out in Schedule A.</p>
+      <p>
+        {before.map((w) => <span>{w} </span>)}
+        {clause.map((w, i) => <span class="w hit" data-doc={i}>{w} </span>)}
+        {after.map((w) => <span>{w} </span>)}
+      </p>
+      <p class="qc-dim">7. Fees. Acme shall pay Northwind a monthly fee of 48,500 USD.</p>
+    </figure>
+
+    <div class="qc-finding">
+      <p class="qc-label">The reviewer proposes a finding</p>
+      <p class="qc-title">The agreement renews itself unless notice is given</p>
+      <blockquote>
+        {clause.map((w, i) => <span class="w hit" data-quote={i}>{w}{i < clause.length - 1 ? ' ' : ''}</span>)}
+      </blockquote>
+      <p class="qc-meta mono">page 2 · SHA-256 {DIGEST}</p>
+      <div class="qc-verdict" aria-live="polite">
+        <span class="qc-seal"><Seal body="var(--green)" cut="var(--card)" /></span>
+        <p data-verdict>
+          <strong>Every word is on page 2.</strong> The finding is stored as <span class="chip proposed">proposed</span> and waits for a person.
+        </p>
+      </div>
+    </div>
+  </div>
+  <p class="qc-note">An illustration of the check. The agreement and the companies are made up.</p>
+</div>
+
+<style is:global>
+  .qc { color: var(--text); }
+  .qc-switch { display: inline-flex; gap: 4px; padding: 4px; border-radius: 9px; background: var(--ink-deep); border: 1px solid var(--ink-line); }
+  .qc-switch button { font: 600 0.92rem/1 var(--body); color: var(--sky-soft); background: none; border: 0; padding: 10px 14px; border-radius: 6px; cursor: pointer; transition: background 0.2s var(--ease), color 0.2s var(--ease); }
+  .qc-switch button:hover { color: #fff; }
+  .qc-switch button[aria-pressed='true'] { background: var(--paper); color: var(--ink); }
+  .qc-stage { margin-top: 14px; display: grid; gap: 14px; }
+  @media (min-width: 620px) { .qc-stage { grid-template-columns: 1fr 1fr; } }
+  .qc-page, .qc-finding { margin: 0; background: var(--card); border-radius: 8px; padding: 20px 22px 22px; box-shadow: 0 1px 1px rgb(8 16 30 / 20%), 0 24px 44px -20px rgb(8 16 30 / 60%); }
+  .qc-page { font: 0.98rem/1.75 Georgia, 'Times New Roman', serif; }
+  .qc-page figcaption { display: flex; justify-content: space-between; gap: 12px; font: 0.8rem/1.3 var(--body); color: var(--muted); padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+  .qc-page p { margin: 0 0 0.9em; }
+  .qc-page p:last-child { margin-bottom: 0; }
+  .qc-dim { color: #8d897f; }
+  .qc-label { font-size: 0.85rem; color: var(--muted); margin: 0 0 6px; }
+  .qc-title { font: 600 1.18rem/1.3 var(--display); margin: 0 0 12px; }
+  .qc blockquote { margin: 0; padding: 12px 14px; background: var(--paper-2); border-radius: 6px; font: 0.98rem/1.7 Georgia, 'Times New Roman', serif; quotes: '“' '”'; }
+  .qc blockquote::before { content: open-quote; }
+  .qc blockquote::after { content: close-quote; }
+  .qc-meta { margin: 10px 0 0; font-size: 0.78rem; color: var(--muted); }
+  .qc .w { border-radius: 2px; transition: background-color 0.25s var(--ease), color 0.25s var(--ease); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  .qc .w.hit { background: var(--mark); }
+  .qc .w.miss { background: var(--red); color: #fff; }
+  .qc .w.wanted { background: var(--red-soft); box-shadow: inset 0 -2px 0 var(--red); }
+  .qc-verdict { display: grid; grid-template-columns: 46px 1fr; gap: 12px; align-items: center; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); min-height: 86px; }
+  .qc-verdict p { margin: 0; font-size: 0.95rem; line-height: 1.45; }
+  .qc-seal { opacity: 0; transform: scale(1.7) rotate(-18deg); }
+  .qc[data-done] .qc-seal { opacity: 1; transform: none; transition: transform 0.5s var(--ease), opacity 0.2s linear; }
+  .qc[data-done][data-case='miss'] .qc-seal { opacity: 0.16; filter: grayscale(1); }
+  .qc:not([data-done]) [data-verdict] { opacity: 0.45; }
+  .qc-note { margin: 12px 2px 0; font-size: 0.85rem; color: var(--sky-soft); }
+</style>
+
+<script>
+  const QUOTES = {
+    match: 'renews automatically for successive one-year terms unless either party gives written notice at least 90 days',
+    miss: 'renews automatically for successive one-year terms unless either party gives written notice at least 60 days',
+  } as const;
+  const VERDICT = {
+    checking: 'Comparing the quote with page 2…',
+    match: '<strong>Every word is on page 2.</strong> The finding is stored as <span class="chip proposed">proposed</span> and waits for a person.',
+    miss: '<strong>“60” is not on page 2. The page says “90”.</strong> The finding is <span class="chip refused">refused</span> and the refusal is written to the audit log.',
+  };
+
+  for (const root of document.querySelectorAll<HTMLElement>('.qc')) {
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const doc = [...root.querySelectorAll<HTMLElement>('[data-doc]')];
+    const quote = root.querySelector('blockquote')!;
+    const verdict = root.querySelector<HTMLElement>('[data-verdict]')!;
+    let timers: number[] = [];
+
+    const run = (which: keyof typeof QUOTES) => {
+      timers.forEach(clearTimeout);
+      timers = [];
+      root.dataset.case = which;
+      root.removeAttribute('data-done');
+      for (const b of root.querySelectorAll<HTMLElement>('[data-pick]')) b.setAttribute('aria-pressed', String(b.dataset.pick === which));
+      const words = QUOTES[which].split(' ');
+      quote.replaceChildren(...words.map((w, i) => Object.assign(document.createElement('span'), { className: 'w', textContent: i < words.length - 1 ? w + ' ' : w })));
+      const spans = [...quote.children] as HTMLElement[];
+      doc.forEach((d) => (d.className = 'w'));
+      verdict.textContent = VERDICT.checking;
+
+      const step = still ? 0 : 55;
+      const stopAt = words.findIndex((w, i) => doc[i].textContent!.trim() !== w);
+      const last = stopAt === -1 ? words.length : stopAt;
+      for (let i = 0; i < last; i++) {
+        timers.push(window.setTimeout(() => { spans[i].classList.add('hit'); doc[i].classList.add('hit'); }, i * step));
+      }
+      timers.push(window.setTimeout(() => {
+        if (stopAt !== -1) { spans[stopAt].classList.add('miss'); doc[stopAt].classList.add('wanted'); }
+        verdict.innerHTML = VERDICT[which];
+        root.setAttribute('data-done', '');
+      }, last * step + (still ? 0 : 220)));
+    };
+
+    for (const b of root.querySelectorAll<HTMLElement>('[data-pick]')) b.addEventListener('click', () => run(b.dataset.pick as keyof typeof QUOTES));
+
+    // Play the matching case once, when the demo is first on screen.
+    if (!still) {
+      const seen = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) { seen.disconnect(); run('match'); }
+      }, { threshold: 0.4 });
+      seen.observe(root);
+    }
+  }
+</script>

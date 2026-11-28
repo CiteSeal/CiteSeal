@@ -1,0 +1,127 @@
+---
+// A working miniature of a hash-chained log. The browser computes real SHA-256 digests:
+// each entry's digest covers its own text and the digest of the entry before it.
+const entries = [
+  { actor: 'Owner', action: 'review.start', detail: 'Find clauses about renewal or termination' },
+  { actor: 'AI reviewer', action: 'evidence.access', detail: 'Master services agreement.pdf, sha256 b418b16eebd4' },
+  { actor: 'AI reviewer', action: 'model.request', detail: 'private endpoint, 6,900 characters sent' },
+  { actor: 'AI reviewer', action: 'finding.record', detail: 'The agreement renews itself unless notice is given, page 2' },
+  { actor: 'Owner', action: 'finding.review', detail: 'confirmed' },
+];
+---
+<div class="chain">
+  <div class="chain-bar">
+    <button type="button" class="chain-verify" data-verify>Verify chain</button>
+    <button type="button" class="chain-reset" data-reset hidden>Put it back</button>
+    <p class="chain-status" role="status" data-status>Change the wording of any entry, then verify.</p>
+  </div>
+  <ol class="chain-rows">
+    {entries.map((e, i) => (
+      <li data-row>
+        <span class="n mono">{i + 1}</span>
+        <span class="who">{e.actor}</span>
+        <span class="act mono">{e.action}</span>
+        <input class="mono" type="text" value={e.detail} data-original={e.detail} data-key={`${e.actor}|${e.action}`} aria-label={`Detail of entry ${i + 1}`} spellcheck="false" autocomplete="off" />
+        <span class="digest mono" data-digest aria-label="Recorded digest">········</span>
+        <span class="mark" data-mark aria-hidden="true"></span>
+      </li>
+    ))}
+  </ol>
+  <p class="chain-note">
+    This miniature runs in your browser with made-up entries. The app's audit log works on the same principle:
+    entries cannot be edited, each is chained to the one before it, and <strong>Verify chain</strong> recomputes
+    the whole chain.
+  </p>
+</div>
+
+<style>
+  .chain-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+  .chain-verify, .chain-reset { font: 600 0.97rem/1 var(--body); padding: 0.8em 1.15em; border-radius: var(--radius); cursor: pointer; border: 1px solid var(--sky); transition: background 0.2s var(--ease); }
+  .chain-verify { background: var(--sky); color: #0f1a2b; }
+  .chain-verify:hover { background: #a3c2ea; }
+  .chain-reset { background: transparent; color: var(--sky); border-color: #4a4a46; }
+  .chain-reset:hover { border-color: var(--sky); }
+  .chain-status { margin: 0; flex: 1 1 16em; color: var(--on-dark-muted); }
+  .chain-status[data-state='ok'] { color: #8fd0a7; }
+  .chain-status[data-state='broken'] { color: #f0a59b; }
+  .chain-rows { list-style: none; margin: 20px 0 0; padding: 0; border: 1px solid #3a3a37; border-radius: 8px; background: var(--night-2); overflow: hidden; }
+  .chain-rows li { display: grid; grid-template-columns: 1.4em 1fr auto 1.4em; grid-template-areas: 'n who digest mark' '. act act act' '. input input input'; gap: 6px 12px; align-items: center; padding: 14px 16px; border-bottom: 1px solid #3a3a37; transition: background 0.3s var(--ease); }
+  .chain-rows li:last-child { border-bottom: 0; }
+  .n { grid-area: n; color: var(--on-dark-muted); }
+  .who { grid-area: who; font-weight: 600; font-size: 0.95rem; }
+  .act { grid-area: act; font-size: 0.85rem; color: var(--sky); }
+  .digest { grid-area: digest; font-size: 0.8rem; color: var(--on-dark-muted); }
+  .mark { grid-area: mark; width: 18px; height: 18px; border-radius: 50%; }
+  input { grid-area: input; width: 100%; min-width: 0; font-size: 0.85rem; color: var(--on-dark); background: #1f1f1d; border: 1px solid #44443f; border-radius: 5px; padding: 8px 10px; caret-color: var(--sky); }
+  input:hover { border-color: #66665f; }
+  input:focus-visible { outline: 2px solid var(--sky); outline-offset: 1px; border-color: transparent; }
+  li[data-state='ok'] .mark { background: #4fae78 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9.4l2.6 2.6L13 6.6' fill='none' stroke='%231b1b1a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  li[data-state='broken'] { background: #3a2422; }
+  li[data-state='broken'] .mark { background: #e2766a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M6 6l6 6M12 6l-6 6' fill='none' stroke='%231b1b1a' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); }
+  li[data-state='broken'] .digest { color: #f0a59b; }
+  li[data-state='after'] { opacity: 0.55; }
+  @media (min-width: 860px) {
+    .chain-rows li { grid-template-columns: 1.4em 7em 9.5em 1fr 6.5em 1.4em; grid-template-areas: 'n who act input digest mark'; gap: 14px; padding: 10px 16px; }
+  }
+  .chain-note { margin: 16px 0 0; font-size: 0.92rem; color: var(--on-dark-muted); max-width: 46em; }
+  .chain-note strong { color: var(--on-dark); }
+</style>
+
+<script>
+  const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const sha256 = async (text: string) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  for (const root of document.querySelectorAll<HTMLElement>('.chain')) {
+    if (!globalThis.crypto?.subtle) continue;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const rows = [...root.querySelectorAll<HTMLElement>('[data-row]')];
+    const inputs = rows.map((r) => r.querySelector('input')!);
+    const status = root.querySelector<HTMLElement>('[data-status]')!;
+    const reset = root.querySelector<HTMLButtonElement>('[data-reset]')!;
+    const recorded: string[] = [];
+
+    // Seal the chain as first written.
+    const link = (i: number, prev: string) => sha256(`${prev}|${inputs[i].dataset.key}|${inputs[i].value}`);
+    (async () => {
+      let prev = '';
+      for (let i = 0; i < rows.length; i++) {
+        prev = await link(i, prev);
+        recorded.push(prev);
+        rows[i].querySelector('[data-digest]')!.textContent = prev.slice(0, 8);
+      }
+    })();
+
+    const clear = () => rows.forEach((r) => r.removeAttribute('data-state'));
+    const idle = () => { clear(); status.removeAttribute('data-state'); status.textContent = 'Change the wording of any entry, then verify.'; };
+
+    inputs.forEach((input) => input.addEventListener('input', () => {
+      idle();
+      reset.hidden = inputs.every((i) => i.value === i.dataset.original);
+      if (!reset.hidden) status.textContent = 'An entry has been altered. Verify the chain to see whether it shows.';
+    }));
+
+    reset.addEventListener('click', () => { inputs.forEach((i) => (i.value = i.dataset.original!)); reset.hidden = true; idle(); });
+
+    root.querySelector('[data-verify]')!.addEventListener('click', async () => {
+      clear();
+      status.removeAttribute('data-state');
+      status.textContent = 'Recomputing…';
+      for (let i = 0; i < rows.length; i++) {
+        // Each digest is recomputed from the entry as it reads now and the digest recorded before it.
+        const now = await link(i, i ? recorded[i - 1] : '');
+        if (!still) await wait(170);
+        if (now !== recorded[i]) {
+          rows[i].dataset.state = 'broken';
+          rows.slice(i + 1).forEach((r) => (r.dataset.state = 'after'));
+          status.dataset.state = 'broken';
+          status.textContent = `Chain broken at entry ${i + 1}. Treat the log from that entry onward as unreliable.`;
+          return;
+        }
+        rows[i].dataset.state = 'ok';
+      }
+      status.dataset.state = 'ok';
+      status.textContent = `Chain intact: all ${rows.length} entries verify.`;
+    });
+  }
+</script>

@@ -1,4 +1,4 @@
 import { defineConfig } from 'vitest/config';
 
-// The sync server is its own package with its own dependencies and test run (cd server && npm test).
-export default defineConfig({ test: { exclude: ['server/**', 'node_modules/**', 'out/**'] } });
+// The server and the website are their own packages with their own dependencies and test runs.
+export default defineConfig({ test: { exclude: ['server/**', 'site/**', '**/node_modules/**', 'out/**'] } });

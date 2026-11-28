@@ -1,0 +1,43 @@
+# Packaging for the desktop app. `npm run dist` builds installers for the platform it runs on;
+# .github/workflows/build.yml runs it on Windows, macOS and Linux.
+appId: org.citeseal.app
+productName: CiteSeal
+copyright: CiteSeal contributors. Licensed under AGPL-3.0.
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**
+  - package.json
+  - LICENSE
+# OCR runs in a worker thread that loads its code and language data from disk,
+# so these packages must sit outside the archive.
+asarUnpack:
+  - node_modules/tesseract.js/**
+  - node_modules/tesseract.js-core/**
+  - node_modules/@tesseract.js-data/**
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+mac:
+  category: public.app-category.productivity
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+linux:
+  category: Office
+  maintainer: CiteSeal contributors
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+publish: null

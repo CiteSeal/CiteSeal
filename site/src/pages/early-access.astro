@@ -1,0 +1,42 @@
+---
+import Base from '../layouts/Base.astro';
+import { CONTACT_EMAIL, accessLink } from '../site';
+---
+<Base
+  title="Early access"
+  description="CiteSeal is pre-release. Write to us about the reviews you run and we will help you get it running."
+  heading="Request early access"
+  lede="CiteSeal is pre-release. There is no installer yet: the app runs from its source code. Write to us and we will help you get it running on a matter of your own."
+>
+  <section class="section">
+    <div class="wrap split even">
+      <div>
+        <h2>Write to us</h2>
+        <p class="section-intro">
+          The button opens a message in your own email program with a few questions already in it. Nothing is
+          sent from this page.
+        </p>
+        <div class="actions">
+          <a class="btn" href={accessLink()}>Write to {CONTACT_EMAIL}</a>
+        </div>
+        <p class="section-intro" style="font-size: 1rem">
+          Please do not send case documents or anything confidential by email.
+        </p>
+      </div>
+      <div>
+        <h3>It helps us to know</h3>
+        <ul class="ruled">
+          <li>What you review: the kinds of matters and documents.</li>
+          <li>Where the documents are kept: this computer, Dropbox, OneDrive or Box.</li>
+          <li>Which AI model you expect to use, and whether it must run on your own hardware.</li>
+          <li>How many people would work in a project.</li>
+        </ul>
+        <h3 style="margin-top: 2.5rem">Before you write</h3>
+        <ul class="ruled">
+          <li><a href="/limits/">What CiteSeal does not do</a></li>
+          <li><a href="/manual/getting-started/">Getting started in the manual</a></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</Base>

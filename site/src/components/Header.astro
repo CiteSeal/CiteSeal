@@ -1,0 +1,25 @@
+---
+import Seal from './Seal.astro';
+import { NAV } from '../site';
+const path = Astro.url.pathname;
+const current = (href: string) => (path.startsWith(href) ? 'page' : undefined);
+---
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="CiteSeal home">
+      <Seal body="var(--sky)" cut="var(--ink)" />
+      <span>Cite<b>Seal</b></span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      {NAV.map((n) => <a href={n.href} aria-current={current(n.href)}>{n.label}</a>)}
+      <a class="btn" href="/early-access/">Request early access</a>
+    </nav>
+    <details class="menu">
+      <summary>Menu</summary>
+      <nav class="menu-list" aria-label="Main">
+        {NAV.map((n) => <a href={n.href} aria-current={current(n.href)}>{n.label}</a>)}
+        <a class="btn" href="/early-access/">Request early access</a>
+      </nav>
+    </details>
+  </div>
+</header>

@@ -1,0 +1,17 @@
+---
+import { NAV } from '../site';
+---
+<footer class="site-foot on-night">
+  <div class="wrap">
+    <nav aria-label="Footer">
+      {NAV.map((n) => <a href={n.href}>{n.label}</a>)}
+      <a href="/early-access/">Early access</a>
+    </nav>
+    <p class="soft">
+      CiteSeal is pre-release software. The reviewer is an AI model: it proposes findings and a person confirms or
+      rejects each one. The app checks quotations against the stored document; it does not establish that a
+      document is genuine.
+    </p>
+    <p class="soft">This site loads no fonts, scripts or trackers from other servers and sets no cookies.</p>
+  </div>
+</footer>

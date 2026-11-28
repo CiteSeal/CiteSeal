@@ -1,0 +1,28 @@
+---
+import Base from './Base.astro';
+import { chapters } from '../lib/manual';
+interface Props { title: string; current?: string }
+const { title, current } = Astro.props;
+const list = await chapters();
+---
+<Base title={title} description={`${title}. From the CiteSeal user manual.`}>
+  <div class="wrap manual">
+    <details class="manual-nav" open>
+      <summary>User manual</summary>
+      <nav aria-label="Manual chapters">
+        <ol>
+          <li><a href="/manual/" aria-current={current ? undefined : 'page'}><span class="n"></span>Overview</a></li>
+          {list.map((c) => (
+            <li><a href={`/manual/${c.slug}/`} aria-current={c.slug === current ? 'page' : undefined}><span class="n">{c.number}</span>{c.title}</a></li>
+          ))}
+        </ol>
+      </nav>
+    </details>
+    <article class="prose"><slot /></article>
+  </div>
+</Base>
+<script>
+  // On small screens the chapter list starts closed so the chapter itself is first.
+  const nav = document.querySelector<HTMLDetailsElement>('.manual-nav');
+  if (nav && matchMedia('(max-width: 959px)').matches) nav.open = false;
+</script>
