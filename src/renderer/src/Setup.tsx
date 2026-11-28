@@ -1,31 +1,27 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { CLOUD_LABEL, type Project } from '../../shared/types';
+import { CLOUD_LABEL, type Project, type Source } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
 import { CloudSetup, ModelSetup } from './Connect';
 import { describeChoice, FolderBrowser, type FolderChoice } from './Folders';
 import { errorText, Field, Icon, type IconName } from './ui';
 
-/** Name, purpose and review folder in one go, so a new project is ready to review as soon as it exists. */
-export function ProjectCreator(props: { ctx: Ctx; onCreated(projectId: string): void; onCancel?(): void; onConnectCloud(): void }) {
+/** One place a project's documents live, as shown in lists. */
+export function describeSource(s: Source): string {
+  return s.provider === 'local' ? `${CLOUD_LABEL.local} › ${s.localPath ?? 'folder'}` : `${CLOUD_LABEL[s.provider]} › ${s.root?.path ?? 'entire drive'}`;
+}
+
+/** A project starts as a name and a purpose. Its documents are added afterwards. */
+export function ProjectCreator(props: { ctx: Ctx; onCreated(projectId: string): void; onCancel?(): void }) {
   const { ctx } = props;
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [choice, setChoice] = useState<FolderChoice | null>(null);
   const [busy, setBusy] = useState(false);
-  const hasCloud = ctx.state.connections.length > 0;
 
   const create = async () => {
     setBusy(true);
     try {
       const project = await api.createProject({ name, description });
-      if (hasCloud && choice) {
-        try {
-          await api.addSource(project.id, choice.connectionId, choice.folder);
-        } catch (err) {
-          ctx.notify(`The project was created, but the folder could not be added: ${errorText(err)}`);
-        }
-      }
       await ctx.refresh();
       props.onCreated(project.id);
     } catch (err) {
@@ -42,32 +38,71 @@ export function ProjectCreator(props: { ctx: Ctx; onCreated(projectId: string): 
       <Field label="What is this review about?" hint="Given to the AI reviewer as background for every conversation in the project.">
         <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="e.g. Reviewing supplier agreements signed 2021–2024 for renewal and termination terms." />
       </Field>
-      <div className="field">
-        <span className="field-label">Folder to review</span>
-        {hasCloud ? (
-          <>
-            <span className="hint">Open the folder the review should cover. The AI reviewer cannot see anything outside it, and nothing in it is changed.</span>
-            <FolderBrowser ctx={ctx} onChange={setChoice} />
-            <span className="scope"><Icon name="lock" size={14} /> Review scope: {describeChoice(ctx, choice)}</span>
-          </>
-        ) : (
-          <div className="banner row between">
-            <span>No cloud account is connected yet, so there is no folder to choose.</span>
-            <button onClick={props.onConnectCloud}>Connect cloud storage</button>
-          </div>
-        )}
-      </div>
       <div className="row end">
         {props.onCancel && <button onClick={props.onCancel}>Cancel</button>}
-        <button className="primary" disabled={busy || !name.trim()} onClick={() => void create()}>
-          {!hasCloud ? 'Create without a folder' : choice?.folder ? `Create project for “${choice.folder.name}”` : 'Create project for the entire drive'}
-        </button>
+        <button className="primary" disabled={busy || !name.trim()} onClick={() => void create()}>Create project</button>
       </div>
     </div>
   );
 }
 
-type StepId = 'model' | 'cloud' | 'project' | 'review';
+/** Choose where a project's documents are: a folder on this computer, or a folder in cloud storage. */
+export function AddDocuments({ ctx, project, onAdded }: { ctx: Ctx; project: Project; onAdded?(): void }) {
+  const [cloud, setCloud] = useState(false);
+  const [choice, setChoice] = useState<FolderChoice | null>(null);
+  const [busy, setBusy] = useState(false);
+  const shared = ctx.state.sync.signedIn;
+  const hasCloud = ctx.state.connections.length > 0;
+
+  const run = async (add: () => Promise<boolean | void>) => {
+    setBusy(true);
+    try {
+      const added = await add();
+      await ctx.refresh();
+      if (added !== false) {
+        setCloud(false);
+        onAdded?.();
+      }
+    } catch (err) {
+      ctx.notify(errorText(err));
+    }
+    setBusy(false);
+  };
+
+  return (
+    <div className="stack">
+      <div className="choices">
+        <button className="choice" disabled={busy || shared} onClick={() => void run(() => api.addLocalFolder(project.id))}>
+          <span className="choice-title"><Icon name="folder" size={15} /> A folder on this computer</span>
+          <span className="choice-text">
+            {shared
+              ? 'Not available in a shared workspace: your teammates could not open it.'
+              : 'Files are read where they are. Nothing is uploaded, moved or changed.'}
+          </span>
+        </button>
+        <button className={`choice${cloud ? ' selected' : ''}`} aria-pressed={cloud} disabled={busy} onClick={() => setCloud(!cloud)}>
+          <span className="choice-title"><Icon name="cloud" size={15} /> A folder in cloud storage</span>
+          <span className="choice-text">Dropbox, OneDrive or Box. The app asks for read-only access.</span>
+        </button>
+      </div>
+      {cloud && !hasCloud && <CloudSetup ctx={ctx} />}
+      {cloud && hasCloud && (
+        <div className="field">
+          <span className="hint">Open the folder the review should cover. The AI reviewer cannot see anything outside it, and nothing in it is changed.</span>
+          <FolderBrowser ctx={ctx} onChange={setChoice} />
+          <div className="row between">
+            <span className="scope"><Icon name="lock" size={14} /> Review scope: {describeChoice(ctx, choice)}</span>
+            <button className="primary" disabled={busy || !choice} onClick={() => choice && void run(() => api.addSource(project.id, choice.connectionId, choice.folder))}>
+              {choice?.folder ? `Add “${choice.folder.name}”` : 'Add the entire drive'}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+type StepId = 'model' | 'project' | 'documents' | 'review';
 
 function Step(props: {
   n: number; icon: IconName; title: string; status: string; done: boolean; open: boolean; onToggle(): void; children: ReactNode;
@@ -89,7 +124,7 @@ function Step(props: {
 
 export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
   const { ctx } = props;
-  const { settings, connections, projects, workspace } = ctx.state;
+  const { settings, projects, workspace } = ctx.state;
   const me = workspace.members.find((m) => m.id === workspace.currentMemberId);
   const isOwner = me?.role === 'owner';
   const [reviewed, setReviewed] = useState(false);
@@ -107,11 +142,13 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
   const done: Record<StepId, boolean> = {
     // The built-in Claude profile only counts once it has a key to call with.
     model: settings.modelProfiles.some((p) => p.hasKey || p.kind !== 'anthropic'),
-    cloud: connections.length > 0,
-    project: Boolean(ready),
+    project: projects.length > 0,
+    documents: Boolean(ready),
     review: reviewed,
   };
-  const order: StepId[] = ['model', 'cloud', 'project', 'review'];
+  const order: StepId[] = ['model', 'project', 'documents', 'review'];
+  // Documents go to the project still waiting for some, else to the newest one.
+  const target: Project | undefined = projects.find((p) => p.sources.length === 0) ?? projects[projects.length - 1];
   const next = order.find((s) => !done[s]) ?? null;
   const [open, setOpen] = useState<StepId | null | undefined>(undefined);
   // Finishing the step that is open moves on to the next one. The model step stays open instead,
@@ -131,7 +168,6 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
   const count = order.filter((s) => done[s]).length;
   const allDone = count === order.length;
 
-  const cloudNames = [...new Set(connections.map((c) => CLOUD_LABEL[c.provider]))].join(', ');
 
   return (
     <div className="scroll">
@@ -141,8 +177,8 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
           <h1 className="display">{allDone ? 'Your review workspace is ready' : 'Set up your review workspace'}</h1>
           <p className="lede">
             {allDone
-              ? 'Open a project to continue, or add another model, cloud account or project below.'
-              : 'Four steps: choose the AI that reads your documents, connect where they are stored, pick the folder to review, and ask your first question.'}
+              ? 'Open a project to continue, or add another model, project or folder below.'
+              : 'Four steps: choose the AI that reads your documents, create a project, point it at the documents, and ask your first question.'}
           </p>
           <div className="progress" role="img" aria-label={`${count} of ${order.length} steps done`}>
             {order.map((s) => <span key={s} className={done[s] ? 'on' : ''} />)}
@@ -160,7 +196,8 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
         >
           <p className="muted">
             Document text is sent only to the model you connect here, using your own key or endpoint. Every call is
-            written to the audit log with the endpoint that served it.
+            written to the audit log with the endpoint that served it. To keep everything on this computer, choose
+            Ollama or LM Studio here and a folder on this computer in step 3.
           </p>
           <ModelSetup ctx={ctx} />
           {done.model && next && next !== 'model' && (
@@ -169,15 +206,8 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
         </Step>
 
         <Step
-          n={2} icon="cloud" title="Connect cloud storage" done={done.cloud} open={current === 'cloud'} onToggle={() => toggle('cloud')}
-          status={done.cloud ? `${cloudNames} · read-only` : 'Dropbox, OneDrive or Box. The app asks for read-only access.'}
-        >
-          <CloudSetup ctx={ctx} />
-        </Step>
-
-        <Step
-          n={3} icon="folder" title="Create a project" done={done.project} open={current === 'project'} onToggle={() => toggle('project')}
-          status={done.project ? `${projects.length} project${projects.length === 1 ? '' : 's'}` : 'Name the review and choose the folder it covers.'}
+          n={2} icon="folder" title="Create a project" done={done.project} open={current === 'project'} onToggle={() => toggle('project')}
+          status={done.project ? `${projects.length} project${projects.length === 1 ? '' : 's'}` : 'Name the review and say what it is about.'}
         >
           {projects.length > 0 && (
             <div className="stack tight">
@@ -187,7 +217,7 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
                   <div className="item-main">
                     <div><strong>{p.name}</strong></div>
                     <div className="muted small">
-                      {p.sources.length === 0 ? 'No folder yet. Open it to add one.' : p.sources.map((s) => `${CLOUD_LABEL[s.provider]} › ${s.root?.path ?? 'entire drive'}`).join(' · ')}
+                      {p.sources.length === 0 ? 'No documents yet. Add a folder in step 3.' : p.sources.map(describeSource).join(' · ')}
                     </div>
                   </div>
                   <Icon name="arrow" />
@@ -196,7 +226,24 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
               <div className="field-label">New project</div>
             </div>
           )}
-          <ProjectCreator ctx={ctx} onCreated={() => setOpen('review')} onConnectCloud={() => setOpen('cloud')} />
+          <ProjectCreator ctx={ctx} onCreated={() => setOpen('documents')} />
+        </Step>
+
+        <Step
+          n={3} icon="cloud" title="Add documents" done={done.documents} open={current === 'documents'} onToggle={() => toggle('documents')}
+          status={done.documents && ready ? ready.sources.map(describeSource).join(' · ') : 'A folder on this computer, or in Dropbox, OneDrive or Box.'}
+        >
+          {target ? (
+            <>
+              <p className="muted">
+                Where are the documents for <strong>{target.name}</strong>? The reviewer can read only what is inside the
+                folder you choose, and cannot change anything in it. You can add more folders later under Sources.
+              </p>
+              <AddDocuments ctx={ctx} project={target} onAdded={() => setOpen('review')} />
+            </>
+          ) : (
+            <p className="muted">Create a project first; documents are added to a project.</p>
+          )}
         </Step>
 
         <Step
@@ -212,7 +259,7 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
               <button className="primary" onClick={() => props.openProject(ready.id)}>Open “{ready.name}” <Icon name="arrow" size={14} /></button>
             </div>
           ) : (
-            <p className="muted">Finish the steps above first: this needs an AI model and a project with a folder.</p>
+            <p className="muted">Finish the steps above first: this needs an AI model and a project with documents.</p>
           )}
         </Step>
 

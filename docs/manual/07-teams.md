@@ -42,6 +42,7 @@ membership is tied to their account at the identity provider.
 
 Points that follow from this:
 
+- **Shared projects use cloud folders only.** A folder on one person's computer cannot be added.
 - **Each reviewer uses their own cloud account.** A shared source is "this provider, this folder"; you need your own
   access to it.
 - **Only the person who started a review can add to it.** Others can read it.

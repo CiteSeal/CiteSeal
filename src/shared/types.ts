@@ -2,10 +2,13 @@
 
 export type CloudProvider = 'dropbox' | 'onedrive' | 'box';
 export const CLOUD_PROVIDERS: CloudProvider[] = ['dropbox', 'onedrive', 'box'];
-export const CLOUD_LABEL: Record<CloudProvider, string> = {
+/** Where a project's documents can come from: a cloud drive, or a folder on this computer. */
+export type SourceProvider = CloudProvider | 'local';
+export const CLOUD_LABEL: Record<SourceProvider, string> = {
   dropbox: 'Dropbox',
   onedrive: 'OneDrive',
   box: 'Box',
+  local: 'This computer',
 };
 
 export type Role = 'owner' | 'reviewer' | 'viewer';
@@ -104,7 +107,9 @@ export interface CloudPage {
 
 export interface Connection {
   id: string;
-  provider: CloudProvider;
+  provider: SourceProvider;
+  /** For a folder on this computer: its full path. */
+  localPath?: string;
   /** Account label reported by the provider (usually the email). */
   label: string;
   addedBy: string;
@@ -114,8 +119,10 @@ export interface Connection {
 export interface Source {
   id: string;
   connectionId: string;
-  provider: CloudProvider;
-  /** Folder the review is confined to; null means the whole drive. */
+  provider: SourceProvider;
+  /** For a folder on this computer: its full path, for display. */
+  localPath?: string;
+  /** Folder the review is confined to; null means the whole drive (or the whole local folder). */
   root: CloudEntry | null;
   addedBy: string;
   addedAt: string;
@@ -137,7 +144,7 @@ export interface EvidenceRecord {
   id: string;
   projectId: string;
   sourceId: string;
-  provider: CloudProvider;
+  provider: SourceProvider;
   fileRef: string;
   name: string;
   path: string;
@@ -335,6 +342,8 @@ export interface Api {
   createProject(input: { name: string; description: string }): Promise<Project>;
   updateProject(id: string, patch: { name?: string; description?: string; memberIds?: string[] }): Promise<void>;
   addSource(projectId: string, connectionId: string, root: CloudEntry | null): Promise<void>;
+  /** Asks the person to choose a folder on this computer and adds it to the project. False when they cancel. */
+  addLocalFolder(projectId: string): Promise<boolean>;
   removeSource(projectId: string, sourceId: string): Promise<void>;
 
   listChats(projectId: string): Promise<ChatMeta[]>;
@@ -357,7 +366,7 @@ export const API_METHODS: (keyof Api)[] = [
   'saveSettings', 'saveModelProfile', 'testModelProfile', 'listEndpointModels', 'removeModelProfile',
   'saveSyncConfig', 'syncSignIn', 'syncSignOut',
   'connectCloud', 'removeConnection', 'listCloudFolder',
-  'createProject', 'updateProject', 'addSource', 'removeSource',
+  'createProject', 'updateProject', 'addSource', 'addLocalFolder', 'removeSource',
   'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun',
   'listFindings', 'setFindingStatus', 'listEvidence', 'verifyEvidence',
   'listAudit', 'verifyAudit', 'exportProject',

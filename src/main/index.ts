@@ -90,6 +90,12 @@ void app.whenReady().then(() => {
       : {}),
     openUrl: (url) => shell.openExternal(url),
     emit: (event: AgentEvent) => win?.webContents.send('agent-event', event),
+    chooseFolder: async () => {
+      // Development only: lets an automated run pick a folder without the system dialog.
+      if (!app.isPackaged && process.env.FORENSIC_HARNESS_PICK_FOLDER) return process.env.FORENSIC_HARNESS_PICK_FOLDER;
+      const r = await dialog.showOpenDialog({ title: 'Choose the folder to review', properties: ['openDirectory'] });
+      return r.canceled ? null : (r.filePaths[0] ?? null);
+    },
     chooseSavePath: async (defaultName) => {
       const r = await dialog.showSaveDialog({ defaultPath: defaultName, filters: [{ name: 'JSON', extensions: ['json'] }] });
       return r.canceled ? null : (r.filePath ?? null);

@@ -223,7 +223,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
   }
   if (project.sources.length === 0 && chats.length === 0) {
     return (
-      <Empty icon="folder" title="Choose the folder to review" action={!readOnly && <button className="primary" onClick={goSources}>Add a cloud folder</button>}>
+      <Empty icon="folder" title="Choose the folder to review" action={!readOnly && <button className="primary" onClick={goSources}>Add a folder</button>}>
         This project has no folder yet, so the reviewer has nothing to read.
       </Empty>
     );
@@ -335,7 +335,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
                 <textarea
                   rows={3}
                   value={draft}
-                  placeholder={project.sources.length === 0 ? 'Add a cloud folder under Sources first.' : 'Ask a follow-up…'}
+                  placeholder={project.sources.length === 0 ? 'Add a folder under Sources first.' : 'Ask a follow-up…'}
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={onEnter(() => void send())}
                 />

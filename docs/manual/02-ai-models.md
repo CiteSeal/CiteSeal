@@ -15,6 +15,7 @@ Go to **Settings > AI models** (or the first step on Home), choose a provider, f
 | OpenAI, Azure OpenAI, Google Gemini, Mistral, DeepSeek, Moonshot, Groq | Need an API key. |
 | Z.ai | Two entries: the regular API and the coding plan. The coding plan is meant for coding tools; check its terms before using it for document review. |
 | Qwen (Alibaba Model Studio) | Choose a region; your documents go to that region. |
+| Qwen Token Plan | For a Qwen Token Plan subscription key, which uses its own address. Check that the plan's terms allow document review. |
 | OpenRouter | A relay to many models. Your documents pass through OpenRouter and then the model's own provider. |
 | Ollama, LM Studio | Models running on your own computer. No key, nothing leaves the machine. |
 | Custom | Any endpoint that speaks the OpenAI chat format: an internal gateway, vLLM and so on. |

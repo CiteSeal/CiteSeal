@@ -1,17 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { CloudEntry, CloudPage, CloudProvider } from '../../shared/types';
+import type { CloudEntry, CloudPage, SourceProvider } from '../../shared/types';
 import { type Connector, hexDigest, pathWithin } from './types';
 
 /**
- * Development stand-in for a cloud drive: serves a folder on this computer,
- * read-only, through the same interface as the real providers. Never used in a
- * packaged build (see main/index.ts).
+ * A folder on this computer, served read-only through the same interface as
+ * the cloud providers. Used for projects that review local documents, and as
+ * the development stand-in for a cloud drive (see main/index.ts).
  */
 export class FolderDrive implements Connector {
   private readonly root: string;
 
-  constructor(readonly provider: CloudProvider, root: string) {
+  constructor(readonly provider: SourceProvider, root: string) {
     this.root = fs.realpathSync(root);
   }
 
@@ -36,7 +36,7 @@ export class FolderDrive implements Connector {
   }
 
   async account(): Promise<string> {
-    return `Demo folder (${path.basename(this.root)})`;
+    return this.provider === 'local' ? this.root : `Demo folder (${path.basename(this.root)})`;
   }
 
   async list(folder: CloudEntry | null): Promise<CloudPage> {

@@ -53,7 +53,7 @@ export function App() {
   const me = state.workspace.members.find((m) => m.id === state.workspace.currentMemberId);
   const canCreate = me?.role !== 'viewer';
   const setupDone = [
-    state.settings.modelProfiles.some((p) => p.hasKey || p.kind !== 'anthropic'), state.connections.length > 0, state.projects.some((p) => p.sources.length > 0),
+    state.settings.modelProfiles.some((p) => p.hasKey || p.kind !== 'anthropic'), state.projects.length > 0, state.projects.some((p) => p.sources.length > 0),
   ].filter(Boolean).length;
 
   return (
@@ -133,7 +133,6 @@ export function App() {
             ctx={ctx}
             onCancel={() => setShowNew(false)}
             onCreated={(id) => { setProjectId(id); setShowNew(false); }}
-            onConnectCloud={() => { setShowNew(false); setSettingsAt('Cloud storage'); }}
           />
         </Modal>
       )}

@@ -7,9 +7,9 @@ import { clock } from '../../shared/time';
 import { api } from './api';
 import type { Ctx } from './App';
 import { ReviewTab } from './Chat';
-import { FolderPickerModal } from './Folders';
+import { AddDocuments } from './Setup';
 import type { Section } from './Settings';
-import { Empty, errorText, fmtDate, fmtSize, Icon, shortHash } from './ui';
+import { Empty, errorText, fmtDate, fmtSize, Icon, Modal, shortHash } from './ui';
 
 const TABS = ['Review', 'Findings', 'Sources', 'Evidence', 'Audit log', 'Team'] as const;
 type Tab = (typeof TABS)[number];
@@ -47,7 +47,7 @@ export function ProjectView({ ctx, project, openSettings }: { ctx: Ctx; project:
       <div className="tab-body">
         {tab === 'Review' && <ReviewTab ctx={ctx} project={project} readOnly={readOnly} openSettings={openSettings} goSources={() => setTab('Sources')} />}
         {tab === 'Findings' && <FindingsTab ctx={ctx} project={project} readOnly={readOnly} />}
-        {tab === 'Sources' && <SourcesTab ctx={ctx} project={project} readOnly={readOnly} openSettings={openSettings} />}
+        {tab === 'Sources' && <SourcesTab ctx={ctx} project={project} readOnly={readOnly} />}
         {tab === 'Evidence' && <EvidenceTab ctx={ctx} project={project} />}
         {tab === 'Audit log' && <AuditTab ctx={ctx} project={project} />}
         {tab === 'Team' && <TeamTab ctx={ctx} project={project} />}
@@ -126,39 +126,32 @@ function FindingsTab({ ctx, project, readOnly }: { ctx: Ctx; project: Project; r
 
 // ---------- Sources ----------
 
-function SourcesTab({ ctx, project, readOnly, openSettings }: { ctx: Ctx; project: Project; readOnly: boolean; openSettings(at: Section): void }) {
+function SourcesTab({ ctx, project, readOnly }: { ctx: Ctx; project: Project; readOnly: boolean }) {
   const [adding, setAdding] = useState(false);
   const conn = (id: string) => ctx.state.connections.find((c) => c.id === id);
-  const add = () => (ctx.state.connections.length === 0 ? openSettings('Cloud storage') : setAdding(true));
   return (
     <div className="scroll pad-lg stack">
       <div className="row between">
         <p className="muted">
-          The AI reviewer can only list and read files inside these folders. Access is read-only; nothing in the cloud
-          drive is changed.
+          The AI reviewer can only list and read files inside these folders. Access is read-only; nothing in them is
+          changed.
         </p>
-        {!readOnly && project.sources.length > 0 && <button className="primary" onClick={() => add()}>Add cloud folder</button>}
+        {!readOnly && project.sources.length > 0 && <button className="primary" onClick={() => setAdding(true)}>Add a folder</button>}
       </div>
       {project.sources.length === 0 && (
-        <Empty
-          icon="folder" title="Choose the folder to review"
-          action={!readOnly && (
-            <button className="primary" onClick={add}>
-              {ctx.state.connections.length === 0 ? 'Connect cloud storage' : 'Add a cloud folder'}
-            </button>
-          )}
-        >
-          {ctx.state.connections.length === 0
-            ? 'Connect a Dropbox, OneDrive or Box account first, then pick the folder this project covers.'
-            : 'Pick the Dropbox, OneDrive or Box folder this project covers.'}
+        <Empty icon="folder" title="Where are the documents?">
+          {readOnly ? 'No folder has been added to this project yet.' : 'Choose a folder on this computer or in cloud storage for this project to review.'}
         </Empty>
       )}
+      {project.sources.length === 0 && !readOnly && <AddDocuments ctx={ctx} project={project} />}
       {project.sources.map((s) => (
         <div key={s.id} className="item">
           <div className="item-icon"><Icon name="folder" /></div>
           <div className="item-main">
-            <div><strong>{s.root ? s.root.path : 'Entire drive'}</strong></div>
-            <div className="muted">{CLOUD_LABEL[s.provider]} · {conn(s.connectionId)?.label ?? 'connection removed'}</div>
+            <div><strong>{s.provider === 'local' ? s.localPath : s.root ? s.root.path : 'Entire drive'}</strong></div>
+            <div className="muted">
+              {CLOUD_LABEL[s.provider]}{s.provider === 'local' ? ' · nothing is uploaded' : ` · ${conn(s.connectionId)?.label ?? 'connection removed'}`}
+            </div>
             <div className="muted small">Read-only · added {fmtDate(s.addedAt)}</div>
           </div>
           <div className="item-actions">
@@ -167,13 +160,9 @@ function SourcesTab({ ctx, project, readOnly, openSettings }: { ctx: Ctx; projec
         </div>
       ))}
       {adding && (
-        <FolderPickerModal
-          ctx={ctx}
-          onClose={() => setAdding(false)}
-          onPick={async ({ connectionId, folder }) => {
-            if (await ctx.act(() => api.addSource(project.id, connectionId, folder))) setAdding(false);
-          }}
-        />
+        <Modal title="Add a folder" onClose={() => setAdding(false)} wide>
+          <AddDocuments ctx={ctx} project={project} onAdded={() => setAdding(false)} />
+        </Modal>
       )}
     </div>
   );

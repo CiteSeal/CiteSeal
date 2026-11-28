@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import type {
   AgentEvent, Api, AppState, AuditEntry, AuditVerification, Chat, ChatMeta, Connection, EvidenceRecord, Finding,
-  ImageRef, Member, ModelProfile, Project, Role, SyncState,
+  ImageRef, Member, ModelProfile, Project, Role, Source, SyncState,
 } from '../shared/types';
 import { CLOUD_LABEL } from '../shared/types';
 import { runAgentTurn } from './agent/loop';
 import { createTools } from './agent/tools';
 import type { AuditLog } from './audit';
 import { type Connector, createConnector } from './connectors';
+import { FolderDrive } from './connectors/demo';
 import type { EvidenceStore } from './evidence';
 import { createModelProvider, describeModelError, type ModelProvider, modelKeyName } from './models';
 import { evidenceImage, type PrepareImage } from './forensics/images';
@@ -27,6 +28,8 @@ export interface ApiDeps {
   emit(event: AgentEvent): void;
   /** Ask the user where to save; null when cancelled. */
   chooseSavePath(defaultName: string): Promise<string | null>;
+  /** Asks the person to pick a folder on this computer. Null when they cancel. */
+  chooseFolder?(): Promise<string | null>;
   /** Injected in tests; defaults to a client for the server named in settings. */
   sync?: SyncClient;
   /** Test seams: stand-ins for a cloud drive and for a model endpoint. */
@@ -178,6 +181,7 @@ export function createApi(deps: ApiDeps): Api {
     return { project, member };
   };
 
+  const localDrives = new Map<string, FolderDrive>();
   const connectorFor = (connectionId: string): Connector => {
     const conn = db.connections.find((c) => c.id === connectionId);
     if (!conn) {
@@ -185,10 +189,16 @@ export function createApi(deps: ApiDeps): Api {
         ? 'Connect your own account for this source\'s cloud provider in Settings to open it.'
         : 'This cloud connection was removed. Reconnect it in Settings.');
     }
+    if (conn.provider === 'local') {
+      let drive = localDrives.get(conn.id);
+      if (!drive) localDrives.set(conn.id, (drive = new FolderDrive('local', conn.localPath ?? '')));
+      return drive;
+    }
+    const cloud = conn.provider;
     if (deps.connectorFor) return deps.connectorFor(conn);
     let tm = tokenManagers.get(conn.id);
     if (!tm) {
-      tm = new TokenManager(tokenKey(conn.id), secrets, () => endpointsFor(conn.provider, db.settings.cloud, secrets));
+      tm = new TokenManager(tokenKey(conn.id), secrets, () => endpointsFor(cloud, db.settings.cloud, secrets));
       tokenManagers.set(conn.id, tm);
     }
     return createConnector(conn.provider, tm.getToken);
@@ -211,7 +221,8 @@ export function createApi(deps: ApiDeps): Api {
           modelProfiles: db.settings.modelProfiles.map((p) => ({ ...p, hasKey: secrets.has(modelKeyName(p.id)) })),
           cloud: { ...db.settings.cloud, box: { ...db.settings.cloud.box, hasSecret: secrets.has('cloud:box:clientSecret') } },
         },
-        connections: db.connections,
+        // Local folders belong to one project source each; the list of accounts shows cloud sign-ins only.
+        connections: db.connections.filter((c) => c.provider !== 'local'),
         projects: db.projects.filter((p) => canSee(p, m)),
         oauthRedirectUri: OAUTH_REDIRECT_URI,
         dataDir: store.dataDir,
@@ -511,11 +522,36 @@ export function createApi(deps: ApiDeps): Api {
       });
     },
 
+    async addLocalFolder(projectId) {
+      const { project, member } = projectFor(projectId, true);
+      if (remote()) {
+        throw new Error('A folder on this computer cannot be added to a shared workspace, because your teammates could not open it. Add a cloud folder instead.');
+      }
+      const chosen = await deps.chooseFolder?.();
+      if (!chosen) return false;
+      const folder = fs.realpathSync(chosen);
+      if (!fs.statSync(folder).isDirectory()) throw new Error('Choose a folder, not a file.');
+      if (project.sources.some((s) => s.localPath === folder)) throw new Error('That folder is already in this project.');
+      // Each local folder is its own read-only "drive": the reviewer cannot reach anything outside it.
+      const conn: Connection = { id: newId('conn'), provider: 'local', label: folder, localPath: folder, addedBy: member.id, addedAt: now() };
+      db.connections.push(conn);
+      const source: Source = { id: newId('src'), connectionId: conn.id, provider: 'local', root: null, localPath: folder, addedBy: member.id, addedAt: now() };
+      project.sources.push(source);
+      store.save();
+      audit.append({ actor: member.id, projectId, action: 'source.add', detail: { sourceId: source.id, provider: 'local', folder } });
+      return true;
+    },
+
     async removeSource(projectId, sourceId) {
       const { project, member } = projectFor(projectId, true);
       if (remote()) {
         await sync.request('DELETE', `/projects/${projectId}/sources/${sourceId}`);
         return;
+      }
+      const removed = project.sources.find((s) => s.id === sourceId);
+      if (removed?.provider === 'local') {
+        db.connections = db.connections.filter((c) => c.id !== removed.connectionId);
+        localDrives.delete(removed.connectionId);
       }
       project.sources = project.sources.filter((s) => s.id !== sourceId);
       store.save();
@@ -575,7 +611,7 @@ export function createApi(deps: ApiDeps): Api {
       const { project, member } = projectFor(chat.projectId, true);
       if (remote() && chat.createdBy !== member.id) throw new Error('Only the person who started this review can add to it.');
       if (runs.has(chatId)) throw new Error('This chat is already running.');
-      if (project.sources.length === 0) throw new Error('Add a cloud folder under Sources before starting a review.');
+      if (project.sources.length === 0) throw new Error('Add a folder under Sources before starting a review.');
       const profile = profileById(chat.modelProfileId);
       const provider = deps.modelProviderFor?.(profile) ?? createModelProvider(profile, secrets);
       const controller = new AbortController();

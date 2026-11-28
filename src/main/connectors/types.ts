@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { CloudEntry, CloudPage, CloudProvider } from '../../shared/types';
+import type { CloudEntry, CloudPage, CloudProvider, SourceProvider } from '../../shared/types';
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -11,7 +11,7 @@ export interface ConnectorDeps {
 
 /** Every operation here reads. There is deliberately no write, move, rename or delete. */
 export interface Connector {
-  readonly provider: CloudProvider;
+  readonly provider: SourceProvider;
   account(): Promise<string>;
   list(folder: CloudEntry | null, cursor?: string): Promise<CloudPage>;
   stat(ref: string): Promise<CloudEntry>;

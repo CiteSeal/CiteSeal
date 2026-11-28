@@ -166,13 +166,13 @@ export function createTools(ctx: ToolContext): AgentTool[] {
   return [
     defineTool(
       'list_sources',
-      'List the cloud folders this project may review. Call this first to get source_id values.',
+      'List the folders this project may review, in cloud storage or on this computer. Call this first to get source_id values.',
       z.object({}),
       async () =>
         project.sources.map((s) => ({
           source_id: s.id,
           provider: CLOUD_LABEL[s.provider],
-          root_folder: s.root ? s.root.path : '/ (entire drive)',
+          root_folder: s.root ? s.root.path : s.provider === 'local' ? '/ (a folder on this computer)' : '/ (entire drive)',
         })),
     ),
 

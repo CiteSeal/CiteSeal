@@ -1,6 +1,6 @@
 # Forensic AI Harness
 
-A desktop app (Electron) in which a team creates review projects, points them at folders in Dropbox, OneDrive or Box, and has an AI reviewer read the documents and propose findings with verbatim citations.
+A desktop app (Electron) in which a team creates review projects, points them at folders on this computer or in Dropbox, OneDrive or Box, and has an AI reviewer read the documents and propose findings with verbatim citations.
 
 **Using the app?** Read the [user manual](docs/manual/README.md). It lives in this repository and is updated with the app.
 

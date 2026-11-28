@@ -65,6 +65,12 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     caution: 'An API key works only in the region it was created in.',
   },
   {
+    id: 'qwen-token', label: 'Qwen Token Plan', group: 'hosted', kind: 'openai-compatible',
+    text: 'Qwen models on a Token Plan subscription key.', baseUrl: 'https://token-plan.maas.qwencloudapi.com/compatible-mode/v1',
+    modelExample: 'Choose from the list',
+    caution: 'A Token Plan key is separate from a Model Studio API key and is used on this address. Check that the plan\'s terms allow document review before relying on it.',
+  },
+  {
     id: 'mistral', label: 'Mistral', group: 'hosted', kind: 'openai-compatible',
     text: 'Mistral API, hosted in the EU.', baseUrl: 'https://api.mistral.ai/v1', modelExample: 'Choose from the list',
   },

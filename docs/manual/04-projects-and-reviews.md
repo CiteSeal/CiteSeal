@@ -1,7 +1,7 @@
 # 4. Projects and reviews
 
-A **project** is one matter: a name, a description, one or more cloud folders, and the reviews, findings and
-evidence that belong to it.
+A **project** is one matter: a name, a description, one or more folders of documents, and the reviews, findings
+and evidence that belong to it.
 
 ## Creating a project
 
@@ -9,11 +9,14 @@ Press **New** beside Projects in the sidebar, or use the third step on Home.
 
 - **Project name** and **What is this review about?** The description is given to the reviewer, so say what you
   are looking for.
-- **Folder.** Browse your connected storage and pick the folder to review.
+
+The project is created empty. You add its documents next.
 
 ## Sources
 
-The **Sources** tab lists the project's folders. **Add cloud folder** adds another, from any connected provider.
+The **Sources** tab lists the project's folders. A new project offers two choices there: **A folder on this
+computer** or **A folder in cloud storage** (see [chapter 3](03-cloud-storage.md)). **Add a folder** adds another
+of either kind.
 Removing a source stops the reviewer reaching that folder; documents already acquired stay in Evidence.
 
 ## Starting a review
