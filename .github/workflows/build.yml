@@ -27,6 +27,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # tests/team.test.ts drives the real server code, so its dependencies are needed too.
+      - run: npm ci --prefix server
       - run: npm run typecheck
       - run: npm test
 
