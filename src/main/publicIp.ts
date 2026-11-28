@@ -4,24 +4,23 @@
  * ones (10.x, 192.168.x) that many machines share, so this is what identifies
  * where a document was opened from.
  *
- * PLACEHOLDER: no real service is configured yet. Replace the address below, or
- * set FORENSIC_HARNESS_PUBLIC_IP_URL, with a service your organisation runs or
- * trusts. It must answer a GET with either the bare address as text or JSON
- * containing an "ip" field. Until then no request is made and the public
- * address is recorded as unknown.
+ * The default service is icanhazip.com, run by Cloudflare: free, no key, and
+ * it answers with the bare address. It sees that this computer asked, and
+ * nothing else. Set FORENSIC_HARNESS_PUBLIC_IP_URL to another HTTPS service
+ * (one that answers with the address as text, or JSON with an "ip" field), or
+ * to "off" to make no lookup at all.
  */
-export const PUBLIC_IP_API_PLACEHOLDER = 'https://ip-lookup.example/v1/ip';
+export const PUBLIC_IP_API = 'https://icanhazip.com';
 
 const CACHE_MS = 10 * 60 * 1000;
 const IP = /^(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f:]{3,45})$/i;
 
 export function publicIpUrl(env: NodeJS.ProcessEnv = process.env): string | null {
-  const url = env.FORENSIC_HARNESS_PUBLIC_IP_URL?.trim() || PUBLIC_IP_API_PLACEHOLDER;
+  const url = env.FORENSIC_HARNESS_PUBLIC_IP_URL?.trim() || PUBLIC_IP_API;
+  if (/^(off|none|false|0)$/i.test(url)) return null;
   try {
-    const { protocol, hostname } = new URL(url);
-    // Reserved names (RFC 2606) never resolve: that is the placeholder, not a service.
-    if (protocol !== 'https:' || /(^|\.)(example|invalid|test)$/.test(hostname)) return null;
-    return url;
+    // The answer is written to the audit log, so it is only taken over an authenticated connection.
+    return new URL(url).protocol === 'https:' ? url : null;
   } catch {
     return null;
   }

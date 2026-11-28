@@ -305,3 +305,8 @@ label.check strong { color: var(--text); }
 .policy-box a { color: var(--accent); margin-right: 14px; }
 
 td.derived { padding-left: 26px; }
+
+.code-big { font-size: 22px; letter-spacing: 1px; margin: 4px 0 6px; }
+label.computer { padding: 6px 10px; border: 1px solid var(--line); border-radius: 7px; cursor: pointer; }
+
+.typing { padding: 4px 24px 8px; font-size: 12.5px; color: var(--muted); font-style: italic; }

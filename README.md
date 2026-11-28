@@ -27,7 +27,7 @@ npm run typecheck
 - **Read-only access** – OAuth scopes are read-only, connectors implement no write operations, and every request passes through an allowlist of read endpoints (`src/main/connectors/types.ts`).
 - **Scope** – a project source is one folder; listing, search and reads outside it are refused.
 - **Acquisition** – a document is stat'ed, downloaded, SHA-256 hashed, checked against the provider's own hash (Dropbox content hash, Box SHA-1, OneDrive SHA-256/SHA-1), stored read-only under its hash, and re-hashed on every later read. OneDrive for Business reports only `quickXorHash`, which is recorded but not yet recomputed.
-- **Access records** – every read of a document goes through `EvidenceStore.open`, which writes an `evidence.access` entry with the user, the model and its endpoint, and the computer's name and addresses. New code that reads evidence (retrieval, indexing) must use it. The public address comes from a lookup service that is still a **placeholder** (`src/main/publicIp.ts`): set `FORENSIC_HARNESS_PUBLIC_IP_URL` to an HTTPS service that returns the address as text or as JSON with an `ip` field. Until then no request is made and `clientPublicIp` is null.
+- **Access records** – every read of a document goes through `EvidenceStore.open`, which writes an `evidence.access` entry with the user, the model and its endpoint, and the computer's name and addresses. New code that reads evidence (retrieval, indexing) must use it. The public address comes from `https://icanhazip.com` (Cloudflare) by default (`src/main/publicIp.ts`): set `FORENSIC_HARNESS_PUBLIC_IP_URL` to another HTTPS service that returns the address as text or as JSON with an `ip` field, or to `off`. It is skipped for reviews that use a private model and only local folders, and `clientPublicIp` is null whenever it is off or unreachable.
 - **Derived documents** – a file read by OCR gets a plain-text version stored as evidence with `derivedFrom` pointing at the original; opening it also logs an access to the original.
 - **Citations** – a finding is stored only if each quoted passage appears verbatim (ignoring whitespace) on the cited page of the stored text. Findings start as *proposed*; a person confirms or rejects them.
 - **Audit log** – `audit.jsonl` is append-only and hash-chained; it records user actions, every tool call the model made, and which endpoint and model served each response. "Verify chain" recomputes it.
@@ -39,61 +39,72 @@ npm run typecheck
 
 ## Workspace server (`server/`)
 
-A self-hosted server for shared workspaces: sign-in through your identity provider (OpenID Connect), roles enforced server-side, shared members, projects and sources, and the authoritative audit chain.
+A relay that lets a team share projects. It stores **only encrypted project logs and encrypted conversations**, and
+holds no key that can read them: each project has a key that exists only on its members' computers. It also keeps
+an account directory (names, roles, each computer's public keys, who is in which project).
 
-### Try it locally with the sample sign-in provider
-
-```bash
-cd server
-docker compose -f docker-compose.dev.yml up -d --build
-```
-
-This starts Postgres, the server on `http://localhost:8787`, and Dex as a **sample** identity provider with three fixed accounts, all with the password `password`: `owner@example.test`, `reviewer@example.test`, `viewer@example.test`. In the desktop app open Settings > Workspace server and enter:
-
-| Field | Value |
-|---|---|
-| Server URL | `http://localhost:8787` |
-| Identity provider issuer | `http://localhost:5556/dex` |
-| Client ID | `forensic-harness-desktop` |
-
-Sign in as the owner first, then invite the other two under Settings > Team. The dev stack uses public, fixed credentials; never deploy it.
-
-### Deploying for a team
+### Install
 
 ```bash
 cd server
-cp .env.example .env      # tenant, client ID, first owner's email, database password
-docker compose up -d --build
+./install.sh --domain review.example.com     # a small VM in your VPC, reached over HTTPS
+./install.sh --local                         # a trial on this computer, http://localhost:8787
 ```
 
-- **Sign-in** – the server accepts ID tokens from one issuer and one audience. For Entra ID set `OIDC_ISSUER=https://login.microsoftonline.com/<tenant-id>/v2.0` (a multi-tenant issuer is refused) and `OIDC_AUDIENCE` to the app registration's client ID. The registration needs the redirect URI `http://localhost:47823/oauth/callback` under "Mobile and desktop".
-- **Joining** – owners invite by email. The first sign-in with that email binds the membership to the provider's subject ID; after that the email alone is not enough.
-- **First owner** – `BOOTSTRAP_OWNER_EMAIL` is invited as owner when the server starts empty.
-- **Break-glass** – off unless `BREAK_GLASS_TOKEN_SHA256` is set; every attempt is written to the audit log.
-- **Audit** – the server assigns sequence numbers and chain hashes. Clients may report only their own activity (`chat.*`, `model.*`, `agent.*`, `evidence.*`, …); administrative entries can only be written by the server. The table rejects UPDATE and DELETE, and `GET /audit/verify` recomputes the chain.
-- **TLS** – compose binds to localhost; put a TLS reverse proxy in front before the team uses it.
-- **Caller addresses** – audit events from desktops are stamped with the address they arrived from (`serverSeenIp`). Behind a reverse proxy set `TRUST_FORWARDED_FOR=true` so that is the user's address and not the proxy's; leave it unset if clients connect directly, because the header can then be forged.
+The script needs only Docker. It writes `.env` with a random database password, starts Postgres, the server and a
+web server (Caddy) that obtains and renews the HTTPS certificate by itself, and prints a one-time **owner invite
+link**. Paste that link into the desktop app under Settings > Workspace server. For `--domain`, point the name at
+the machine first and leave ports 80 and 443 reachable.
 
-### What the desktop does when signed in
+- **People** join with one-time invite links created in the app (Settings > Team). No passwords, no identity
+  provider. Each computer proves who it is by signing every request with its own key.
+- **Single sign-on is optional.** Set `OIDC_ISSUER` and `OIDC_AUDIENCE` in `.env` and run `./install.sh` again;
+  invited people can then join with your identity provider instead of a link. The app registration needs the
+  redirect URI `http://localhost:47823/oauth/callback` under "Mobile and desktop".
+- **Lost every owner computer?** `docker compose run --rm server node src/index.ts new-owner-invite`.
+- **Back up** the `harness-db` Docker volume. Without the members' computers the backup is unreadable, by design.
 
-- Members, roles, projects and sources come from the server. The local workspace is set aside and comes back on sign-out.
-- A shared source is "provider + folder". Each reviewer opens it with their own connected account for that provider.
-- Audit events recorded on the desktop (model calls, tool calls, evidence acquisition) are queued and forwarded to the server's chain; the Audit log tab shows the server's log. Anything the server refuses for good is written to the local log as `app.sync_rejected`.
-- **Findings** are stored on the server. The server accepts one only if each citation matches an evidence record it holds for the project, and it writes the `finding.record` and `finding.review` audit entries itself. Recording a finding therefore needs the server to be reachable.
-- **Evidence records** (who acquired which file version, and its hashes) are shared; the file copies stay on the acquiring computer. If two computers acquire the same file version and get different SHA-256 hashes, the server logs `evidence.hash_conflict` and the Evidence tab flags both records.
-- **Conversations** are shared read-only: teammates can read a review, but only the person who started it can add to it. Shared transcripts include the document text the reviewer read, so the server's database holds excerpts of reviewed documents. Model profiles and API keys stay on each computer.
+### How it works
+
+- **Keys.** Each computer makes a signing key pair (Ed25519) and a key-agreement pair (X25519); the private halves
+  never leave it. A project key (AES-256-GCM) is made by the computer that creates the project and reaches other
+  computers "wrapped" to their public keys (`src/main/e2e.ts`).
+- **Verification codes.** Before a project key is handed to a computer, a person confirms that computer's
+  12-digit code out of band. The code is derived from its public keys, so a server (or anyone in the middle)
+  cannot substitute a computer of its own.
+- **The log.** A shared project is an ordinary local project whose audit entries are also published, encrypted and
+  signed, and into which teammates' entries are replayed (`src/main/share.ts`). Entries that change what the team
+  sees carry the object with them, so findings, evidence records and the project's name and folders are rebuilt
+  identically on every computer.
+- **What the server guarantees.** Only a member's own computer can add to a project, and the log is served in
+  arrival order with a hash chain the desktops recompute. A server that drops, reorders or alters an entry is
+  caught and nothing from that point is accepted.
+- **What moved to the desktops.** The server cannot read a finding, so it cannot check its quotes. The author's
+  desktop does, as it does locally; teammates accept entries that decrypt with the project key and carry a member
+  computer's signature. Viewers' computers can publish, but nothing they publish changes what the team sees.
+- **Removing someone** stops the server giving them anything new. They keep what they already downloaded; project
+  keys are not yet re-issued on removal.
+- **Live messages.** Typing notices and a reviewer's answer as it is written go from the author's computer, encrypted with the project key, through `POST`/`GET /projects/:id/live` (server-sent events) to teammates who are connected. They are never stored. The hub is in memory in one server process (`LiveHub` in `server/src/app.ts`); several processes need a shared one.
+- **Addresses.** With the log encrypted, the server cannot stamp entries with the caller's address. It tells each
+  computer the address it sees, and the desktop writes that into its own entries (`serverSeenIp`).
+
+### Many teams on one server
+
+Every row carries a team id and every request is scoped to the caller's team, so one deployment can hold many
+separate teams. What a hosted service still needs is in [docs/hosting.md](docs/hosting.md).
 
 ### Tests
 
 ```bash
-cd server && npm test     # server, against in-memory Postgres
-npm run test:e2e          # from the repo root; needs a FRESH dev stack (down -v, then up)
+cd server && npm test     # the server, against in-memory Postgres
+npm test                  # from the repo root: includes tests/team.test.ts, two desktops sharing through the real server code
 ```
 
 ## Known limits
 
 - Without a workspace server, team members are local profiles with no sign-in.
-- A local workspace is not uploaded when you sign in to a server; it is set aside and restored on sign-out.
+- A local workspace is not uploaded when you connect to a server; it is set aside and restored when you disconnect.
+- On a server, a member removed from a project keeps the key they already had; re-keying on removal is not built.
 - Spreadsheets, archives, audio and older Office formats are acquired and hashed but not readable by the reviewer. See "Forensic tools" below for pictures, scans and video.
 
 ## Trying it without a cloud account

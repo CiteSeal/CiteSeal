@@ -40,9 +40,15 @@ log with:
 - the name and network addresses of the computer it happened on.
 
 The **Opened** column counts these and shows the most recent. The addresses recorded are the computer's own
-network addresses and, once a lookup service is configured, its public internet address. No lookup service is set
-up yet (a placeholder is in place), so the public address is recorded as unknown until whoever installs the app
-sets `FORENSIC_HARNESS_PUBLIC_IP_URL` to a service your organisation trusts. In a shared workspace the server also stamps each entry with the
+network addresses and its public internet address. On a workspace server, the entry also records the address the
+server saw the computer calling from.
+
+The public address is found by asking a lookup service, `icanhazip.com`, which is run by Cloudflare. That service
+sees that your computer asked and nothing else: no document, user or project detail is sent. It is asked at most
+once every ten minutes during a review, and if it cannot be reached the address is recorded as unknown and the
+review carries on. It is not asked at all when a review uses a private model and only folders on this computer.
+Whoever installs the app can name a different service, or turn the lookup off, with
+`FORENSIC_HARNESS_PUBLIC_IP_URL` (set it to `off`). In a shared workspace the server also stamps each entry with the
 address the report arrived from, which the desktop cannot alter.
 
 ### Text versions of documents read by OCR
@@ -56,8 +62,8 @@ Opening a text version is always recorded against the original as well, so the o
 audit trail include every use of its text version.
 
 The **Sent to** column shows which AI models received each document's content, marked private or public, and
-whether a picture of it was sent (see [chapter 2](02-ai-models.md#keeping-track-of-what-was-sent)). It reflects
-model calls made from this computer; in a shared workspace, teammates' calls are in the audit log.
+whether a picture of it was sent (see [chapter 2](02-ai-models.md#keeping-track-of-what-was-sent)). In a shared project it
+covers every member's calls, because the project's log is shared.
 
 The stored copy is re-checked against its fingerprint every time it is read, so a damaged or altered copy is
 caught. If the file later changes in the cloud, opening it again creates a new record; the earlier one is kept.

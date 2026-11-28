@@ -23,7 +23,7 @@ export interface AccessInfo {
   /** The model the content is being read for, and where that model runs. */
   model?: { profile: string; model: string; endpoint: string; access: string };
   /** The computer the access was made from. */
-  client?: { ip: string[]; host: string; publicIp?: string | null };
+  client?: { ip: string[]; host: string; publicIp?: string | null; serverSeenIp?: string };
 }
 export class OutOfScopeError extends Error {}
 
@@ -74,13 +74,18 @@ export class EvidenceStore {
           ...(through ? { throughDerivative: through.id, derivativeName: through.name } : {}),
           ...(user ? { userId: user.id, userName: user.name } : {}),
           ...(model ? { modelProfile: model.profile, model: model.model, endpoint: model.endpoint, access: model.access } : {}),
-          ...(client ? { clientIp: client.ip, clientHost: client.host, clientPublicIp: client.publicIp ?? null } : {}),
+          ...(client ? { clientIp: client.ip, clientHost: client.host, clientPublicIp: client.publicIp ?? null, ...(client.serverSeenIp ? { serverSeenIp: client.serverSeenIp } : {}) } : {}),
         },
       });
     log(rec);
     const parent = this.parentOf(rec);
     if (parent) log(parent, rec);
     return rec;
+  }
+
+  /** Whether this computer holds the bytes. A record shared by a teammate describes a file their computer holds. */
+  hasCopy(rec: EvidenceRecord): boolean {
+    return fs.existsSync(this.blobPath(rec.sha256));
   }
 
   parentOf(rec: EvidenceRecord): EvidenceRecord | undefined {
@@ -132,6 +137,9 @@ export class EvidenceStore {
 
   /** Read the stored bytes, re-hashing them so silent corruption or tampering is caught on every use. */
   readVerified(rec: EvidenceRecord): Buffer {
+    if (!this.hasCopy(rec)) {
+      throw new Error(`"${rec.name}" was acquired on a teammate's computer and is not held on this one. Open it with open_document to acquire your own copy.`);
+    }
     const bytes = fs.readFileSync(this.blobPath(rec.sha256));
     if (sha256Hex(bytes) !== rec.sha256) {
       throw new IntegrityError(`Stored copy of "${rec.name}" no longer matches its recorded SHA-256 ${rec.sha256}.`);

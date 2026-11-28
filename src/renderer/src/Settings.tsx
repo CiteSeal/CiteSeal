@@ -1,9 +1,9 @@
-import { useState } from 'react';
-import type { Member, Role } from '../../shared/types';
+import { useCallback, useEffect, useState } from 'react';
+import type { Computer, Member, Role } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
 import { CloudSetup, ModelSetup } from './Connect';
-import { Field, Modal } from './ui';
+import { CopyValue, errorText, Field, fmtDate, Modal } from './ui';
 
 const SECTIONS = ['AI models', 'Cloud storage', 'Workspace server', 'Team'] as const;
 export type Section = (typeof SECTIONS)[number];
@@ -16,7 +16,7 @@ export function SettingsModal({ ctx, onClose, initial }: { ctx: Ctx; onClose(): 
       <div className="tabs">
         {SECTIONS.map((s) => <button key={s} className={s === section ? 'active' : ''} onClick={() => setSection(s)}>{s}</button>)}
       </div>
-      {!isOwner && <div className="banner">Only a workspace owner can change these settings.</div>}
+      {!isOwner && !ctx.state.sync.signedIn && <div className="banner">Only a workspace owner can change these settings.</div>}
       {section === 'AI models' && (
         <>
           <p className="muted">
@@ -37,63 +37,86 @@ export function SettingsModal({ ctx, onClose, initial }: { ctx: Ctx; onClose(): 
 
 function ServerSection({ ctx }: { ctx: Ctx }) {
   const { sync } = ctx.state;
-  const saved = ctx.state.settings.sync;
-  const [serverUrl, setServerUrl] = useState(saved.serverUrl);
-  const [issuer, setIssuer] = useState(saved.issuer);
-  const [clientId, setClientId] = useState(saved.clientId);
-  const [busy, setBusy] = useState(false);
+  const [link, setLink] = useState('');
+  const [name, setName] = useState('');
+  const [serverUrl, setServerUrl] = useState(ctx.state.settings.sync.serverUrl);
+  const [busy, setBusy] = useState<'link' | 'sso' | null>(null);
   const me = ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId);
 
-  const signIn = async () => {
-    setBusy(true);
-    if (await ctx.act(() => api.saveSyncConfig({ serverUrl, issuer, clientId }))) {
-      if (await ctx.act(() => api.syncSignIn())) ctx.notify('Signed in to the workspace server.', 'info');
+  const join = async (how: 'link' | 'sso') => {
+    setBusy(how);
+    if (await ctx.act(() => (how === 'link' ? api.syncJoin(link, name) : api.syncJoinSso(serverUrl)))) {
+      ctx.notify('Connected to the workspace server.', 'info');
     }
-    setBusy(false);
+    setBusy(null);
   };
 
   return (
     <div className="stack">
       <p className="muted">
-        Connect to your organisation's self-hosted workspace server to share projects with your team. You sign in
-        through your identity provider; members, projects, findings, conversations, evidence records and the audit log
-        then live on the server. The document copies themselves stay on each reviewer's computer.
+        Connect to a workspace server to share projects with your team. The server only passes things along: each
+        project's audit log and conversations are encrypted on your computer before they are sent, and only the
+        computers of that project's members hold the key. The server stores no documents, and cannot read what it
+        does store.
       </p>
+      <div className="card row between">
+        <div>
+          <div className="field-label">This computer's verification code</div>
+          <div className="mono code-big">{sync.deviceCode}</div>
+          <span className="hint">
+            Read this to a teammate when they ask for it. They compare it with what their app shows for your computer
+            before sharing a project with it.
+          </span>
+        </div>
+      </div>
       {sync.signedIn ? (
         <div className="card stack">
           <div className="row between">
             <div>
-              <strong>{me?.name || me?.email}</strong> <span className="badge">{me?.role}</span>
-              <div className="mono small">{saved.serverUrl}</div>
+              <strong>{me?.name || me?.email}</strong> <span className="badge">{me?.role}</span> <span className="muted">in {sync.team}</span>
+              <div className="mono small">{sync.server}</div>
               <div className="muted small">
-                {sync.status === 'online' ? 'Connected' : sync.status === 'offline' ? 'Server unreachable' : sync.message}
-                {sync.pendingAuditEvents > 0 && ` · ${sync.pendingAuditEvents} audit events waiting to be sent`}
+                {sync.status === 'online' ? 'Connected' : sync.status === 'offline' ? 'Server unreachable; changes are kept here and sent later' : sync.message}
+                {sync.pendingAuditEvents > 0 && ` · ${sync.pendingAuditEvents} log entries waiting to be sent`}
               </div>
             </div>
-            <button onClick={() => void ctx.act(() => api.syncSignOut())}>Sign out</button>
+            <button onClick={() => void ctx.act(() => api.syncSignOut())}>Disconnect</button>
           </div>
-          <span className="hint">Signing out returns this app to its local workspace, exactly as you left it.</span>
+          <span className="hint">
+            Disconnecting returns this app to its local workspace, exactly as you left it. This computer keeps its keys,
+            so a new invite link brings the same projects back.
+          </span>
         </div>
       ) : (
-        <div className="card stack">
-          <Field label="Server URL" hint="For the sample dev stack: http://localhost:8787">
-            <input value={serverUrl} onChange={(e) => setServerUrl(e.target.value)} placeholder="https://harness.example.org" />
-          </Field>
-          <div className="grid2">
-            <Field label="Identity provider issuer" hint="Entra ID: https://login.microsoftonline.com/<tenant-id>/v2.0 · dev stack: http://localhost:5556/dex">
-              <input value={issuer} onChange={(e) => setIssuer(e.target.value)} />
+        <>
+          <div className="card stack">
+            <h3>Join with an invite link</h3>
+            <Field label="Invite link" hint="Sent to you by a workspace owner. It works once.">
+              <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://review.example.org/join#…" />
             </Field>
-            <Field label="Client ID" hint="The app registration's client ID · dev stack: forensic-harness-desktop">
-              <input value={clientId} onChange={(e) => setClientId(e.target.value)} />
+            <Field label="Your name" hint="Used only if the person who invited you left it blank.">
+              <input value={name} onChange={(e) => setName(e.target.value)} />
             </Field>
+            <div className="row end">
+              <button className="primary" disabled={busy !== null || !link.trim()} onClick={() => void join('link')}>
+                {busy === 'link' ? 'Joining…' : 'Join'}
+              </button>
+            </div>
           </div>
-          <span className="hint">The app registration needs this redirect URI: <span className="mono">{ctx.state.oauthRedirectUri}</span></span>
-          <div className="row end">
-            <button className="primary" disabled={busy || !serverUrl || !issuer || !clientId} onClick={() => void signIn()}>
-              {busy ? 'Waiting for sign-in in your browser…' : 'Sign in'}
-            </button>
-          </div>
-        </div>
+          <details className="more">
+            <summary>Sign in with your organisation's account instead</summary>
+            <div className="card stack">
+              <Field label="Server address" hint="Only for servers set up with single sign-on. An owner must have invited your email address.">
+                <input value={serverUrl} onChange={(e) => setServerUrl(e.target.value)} placeholder="https://review.example.org" />
+              </Field>
+              <div className="row end">
+                <button disabled={busy !== null || !serverUrl.trim()} onClick={() => void join('sso')}>
+                  {busy === 'sso' ? 'Waiting for sign-in in your browser…' : 'Sign in'}
+                </button>
+              </div>
+            </div>
+          </details>
+        </>
       )}
     </div>
   );
@@ -102,57 +125,158 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
 // ---------- Team ----------
 
 function TeamSection({ ctx }: { ctx: Ctx }) {
+  return ctx.state.sync.signedIn ? <SharedTeam ctx={ctx} /> : <LocalTeam ctx={ctx} />;
+}
+
+const ROLE_OPTIONS = (
+  <>
+    <option value="owner">Owner — manages people and settings</option>
+    <option value="reviewer">Reviewer — runs reviews and confirms findings</option>
+    <option value="viewer">Viewer — read-only</option>
+  </>
+);
+
+/** The team on a workspace server: people, their computers, and the invite links that let them in. */
+function SharedTeam({ ctx }: { ctx: Ctx }) {
+  const { workspace, sync } = ctx.state;
+  const isOwner = workspace.members.find((m) => m.id === workspace.currentMemberId)?.role === 'owner';
+  const [computers, setComputers] = useState<Computer[]>([]);
+  const [draft, setDraft] = useState<{ name: string; email: string; role: Role } | null>(null);
+  const [issued, setIssued] = useState<{ what: string; link: string } | null>(null);
+  const load = useCallback(() => void api.listComputers().then(setComputers).catch(() => {}), []);
+  useEffect(load, [load, workspace.members.length]);
+
+  const invite = async () => {
+    if (!draft) return;
+    try {
+      const link = await api.inviteMember(draft);
+      setIssued({ what: `Invite link for ${draft.name}`, link });
+      setDraft(null);
+      await ctx.refresh();
+    } catch (err) {
+      ctx.notify(errorText(err));
+    }
+  };
+  const anotherComputer = async (memberId: string, name: string) => {
+    try {
+      setIssued({ what: `Link to add another computer for ${name}`, link: await api.inviteComputer(memberId) });
+    } catch (err) {
+      ctx.notify(errorText(err));
+    }
+  };
+  const verify = async (c: Computer, verified: boolean) => {
+    if (await ctx.act(() => api.setComputerVerified(c.deviceId, verified))) load();
+  };
+
+  return (
+    <div className="stack">
+      <div className="banner good">
+        This is the team on <span className="mono">{sync.server}</span>. Before a project can be shared with someone,
+        confirm their computer: ask them for the verification code on their Settings › Workspace server screen and
+        tick it here if it matches. That check is what stops anyone, including whoever runs the server, from
+        slipping in a computer of their own.
+      </div>
+      {issued && (
+        <div className="card stack">
+          <strong>{issued.what}</strong>
+          <CopyValue value={issued.link} />
+          <span className="hint">Send it privately. It works once and expires in seven days. Anyone who gets it first can join as that person.</span>
+          <div className="row end"><button onClick={() => setIssued(null)}>Done</button></div>
+        </div>
+      )}
+      {workspace.members.map((m) => {
+        const own = computers.filter((c) => c.memberId === m.id);
+        return (
+          <div key={m.id} className="card stack tight">
+            <div className="row between">
+              <span>
+                <strong>{m.name || m.email}</strong> <span className="muted">{m.email}</span> <span className="badge">{m.role}</span>
+                {m.status === 'invited' && <span className="badge status-proposed">has not joined yet</span>}
+              </span>
+              <div className="row">
+                {(isOwner || m.id === workspace.currentMemberId) && <button onClick={() => void anotherComputer(m.id, m.name)}>Add a computer</button>}
+                {isOwner && (
+                  <select value={m.role} aria-label={`Role of ${m.name}`} onChange={(e) => void ctx.act(() => api.saveMember({ id: m.id, name: m.name, email: m.email, role: e.target.value as Role }))}>
+                    {ROLE_OPTIONS}
+                  </select>
+                )}
+                {isOwner && <button disabled={m.id === workspace.currentMemberId} onClick={() => void ctx.act(() => api.removeMember(m.id))}>Remove</button>}
+              </div>
+            </div>
+            {own.map((c) => (
+              <label key={c.deviceId} className="row between computer">
+                <span>
+                  <span className="mono">{c.code}</span>{' '}
+                  <span className="muted small">{c.thisComputer ? 'this computer' : `computer added ${fmtDate(c.addedAt)}`}</span>
+                </span>
+                {c.thisComputer ? <span className="badge access-private">this computer</span> : (
+                  <span className="row">
+                    <span className={`badge ${c.verified ? 'access-private' : 'access-public'}`}>{c.verified ? 'verified' : 'not verified'}</span>
+                    <input type="checkbox" checked={c.verified} aria-label={`Code matches for ${c.memberName}'s computer`} onChange={(e) => void verify(c, e.target.checked)} />
+                  </span>
+                )}
+              </label>
+            ))}
+          </div>
+        );
+      })}
+      {isOwner && !draft && <div><button onClick={() => setDraft({ name: '', email: '', role: 'reviewer' })}>Invite someone</button></div>}
+      {draft && (
+        <div className="card stack">
+          <div className="grid2">
+            <Field label="Name"><input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
+            <Field label="Email (optional)" hint="Only needed if they will sign in with your organisation's account.">
+              <input value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} />
+            </Field>
+          </div>
+          <Field label="Role">
+            <select value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value as Role })}>{ROLE_OPTIONS}</select>
+          </Field>
+          <div className="row end">
+            <button onClick={() => setDraft(null)}>Cancel</button>
+            <button className="primary" disabled={!draft.name.trim()} onClick={() => void invite()}>Create invite link</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LocalTeam({ ctx }: { ctx: Ctx }) {
   const { workspace } = ctx.state;
   const [name, setName] = useState(workspace.name);
   const [draft, setDraft] = useState<(Omit<Member, 'id'> & { id?: string }) | null>(null);
-  const shared = ctx.state.sync.signedIn;
   return (
     <div className="stack">
       <Field label="Workspace name">
         <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name !== workspace.name && void ctx.act(() => api.updateWorkspace({ name }))} />
       </Field>
-      {shared ? (
-        <div className="banner good">
-          These are the members of the shared workspace on the server. Invite someone by email; they join the first
-          time they sign in with that address through your identity provider.
-        </div>
-      ) : (
-        <div className="banner">
-          Profiles here are local to this computer and are not authenticated: anyone using this copy of the app can
-          switch between them. To share projects with a team, sign in under “Workspace server”.
-        </div>
-      )}
+      <div className="banner">
+        Profiles here are local to this computer and are not authenticated: anyone using this copy of the app can
+        switch between them. To share projects with a team, connect under “Workspace server”.
+      </div>
       {workspace.members.map((m) => (
         <div key={m.id} className="card row between">
-          <span>
-            <strong>{m.name || m.email}</strong> <span className="muted">{m.email}</span> <span className="badge">{m.role}</span>
-            {m.status === 'invited' && <span className="badge status-proposed">invited</span>}
-          </span>
+          <span><strong>{m.name || m.email}</strong> <span className="muted">{m.email}</span> <span className="badge">{m.role}</span></span>
           <div className="row">
             <button onClick={() => setDraft({ ...m })}>Edit</button>
             <button disabled={m.id === workspace.currentMemberId} onClick={() => void ctx.act(() => api.removeMember(m.id))}>Remove</button>
           </div>
         </div>
       ))}
-      {!draft && <div><button onClick={() => setDraft({ name: '', email: '', role: 'reviewer' })}>{shared ? 'Invite member' : 'Add member'}</button></div>}
+      {!draft && <div><button onClick={() => setDraft({ name: '', email: '', role: 'reviewer' })}>Add member</button></div>}
       {draft && (
         <div className="card stack">
           <div className="grid2">
             <Field label="Name"><input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
-            <Field label="Email" hint={shared && draft.id ? 'The email is fixed once someone is invited.' : undefined}>
-              <input value={draft.email} disabled={shared && Boolean(draft.id)} onChange={(e) => setDraft({ ...draft, email: e.target.value })} />
-            </Field>
+            <Field label="Email"><input value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} /></Field>
           </div>
           <Field label="Role">
-            <select value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value as Role })}>
-              <option value="owner">Owner — manages settings, sees every project</option>
-              <option value="reviewer">Reviewer — runs reviews and confirms findings</option>
-              <option value="viewer">Viewer — read-only</option>
-            </select>
+            <select value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value as Role })}>{ROLE_OPTIONS}</select>
           </Field>
           <div className="row end">
             <button onClick={() => setDraft(null)}>Cancel</button>
-            <button className="primary" disabled={shared ? !draft.email.trim() : !draft.name.trim()} onClick={async () => { if (await ctx.act(() => api.saveMember(draft))) setDraft(null); }}>Save</button>
+            <button className="primary" disabled={!draft.name.trim()} onClick={async () => { if (await ctx.act(() => api.saveMember(draft))) setDraft(null); }}>Save</button>
           </div>
         </div>
       )}

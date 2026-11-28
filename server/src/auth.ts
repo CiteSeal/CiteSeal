@@ -1,4 +1,3 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
 import { createRemoteJWKSet, type JWTVerifyGetKey, jwtVerify } from 'jose';
 
 export interface Identity {
@@ -56,12 +55,4 @@ export async function discoverKeys(issuer: string, jwksUri: string | null = null
   const doc = (await res.json()) as { jwks_uri?: string };
   if (!doc.jwks_uri) throw new Error(`OIDC discovery document for ${issuer} has no jwks_uri`);
   return createRemoteJWKSet(new URL(doc.jwks_uri));
-}
-
-export const BREAK_GLASS_PREFIX = 'breakglass:';
-
-export function breakGlassMatches(presented: string, expectedSha256: string): boolean {
-  const got = createHash('sha256').update(presented).digest();
-  const want = Buffer.from(expectedSha256, 'hex');
-  return got.length === want.length && timingSafeEqual(got, want);
 }

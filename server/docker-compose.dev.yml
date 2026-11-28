@@ -1,13 +1,12 @@
-# Local development stack: Postgres + the sync server + a SAMPLE sign-in provider (Dex).
-# No .env needed:   docker compose -f docker-compose.dev.yml up --build
+# Development stack for working on single sign-on: Postgres + the server + a SAMPLE sign-in provider (Dex).
+#   docker compose -f docker-compose.dev.yml up --build
+# For everything else, ./install.sh --local is simpler and needs no sign-in provider.
 #
-# Sign in as owner@example.test, reviewer@example.test or viewer@example.test, password "password".
-# In the desktop app (Settings > Workspace server) use:
-#   Server URL   http://localhost:8787
-#   Issuer       http://localhost:5556/dex
-#   Client ID    forensic-harness-desktop
+# The first owner joins with the link printed in the server's log. Invite reviewer@example.test from
+# Settings > Team; that person can then sign in through Dex (password "password") from
+# Settings > Workspace server > "Sign in with your organisation's account", server http://localhost:8787.
 #
-# Everything here uses fixed, public credentials. Do not deploy it; use docker-compose.yml for that.
+# Everything here uses fixed, public credentials. Do not deploy it.
 name: forensic-harness-dev
 
 services:
@@ -45,7 +44,9 @@ services:
       OIDC_ISSUER: http://localhost:5556/dex
       OIDC_JWKS_URI: http://dex:5556/dex/keys
       OIDC_AUDIENCE: forensic-harness-desktop
-      BOOTSTRAP_OWNER_EMAIL: owner@example.test
+      PUBLIC_URL: http://localhost:8787
+      OWNER_NAME: Owner
+      OWNER_EMAIL: owner@example.test
     ports:
       - "127.0.0.1:8787:8787"
 

@@ -1,10 +1,12 @@
-import type { AuditEntry, CloudEntry, CloudProvider, Member, Role, SyncConfig } from '../shared/types';
-import { authorize, type OAuthEndpoints, tokenRequest } from './oauth';
+import type { Role } from '../shared/types';
+import { type DeviceKeys, deviceIdOf, generateDeviceKeys, requestSigningInput, sign } from './e2e';
+import { authorize, type OAuthEndpoints } from './oauth';
 import type { SecretStore } from './secrets';
-import type { OutboxEvent, Store } from './store';
+import type { Store } from './store';
 
-const TOKEN_KEY = 'sync:tokens';
-const SCOPE = 'openid profile email offline_access';
+const KEYS = 'sync:device';
+const SESSION = 'sync:session';
+const SCOPE = 'openid profile email';
 
 /** The server answered, and said no. */
 export class SyncHttpError extends Error {
@@ -15,71 +17,71 @@ export class SyncHttpError extends Error {
 /** The server (or the identity provider) could not be reached at all. */
 export class SyncOfflineError extends Error {}
 
-export interface RemoteSource {
-  id: string;
-  provider: CloudProvider;
-  root: CloudEntry | null;
-  addedBy: string;
-  addedAt: string;
-}
-export interface RemoteProject {
-  id: string;
-  name: string;
-  description: string;
-  createdBy: string;
-  createdAt: string;
-  memberIds: string[];
-  sources: RemoteSource[];
-}
-export interface RemoteSnapshot {
-  me: { id: string; name: string; email: string; role: Role };
-  members: Member[];
-  projects: RemoteProject[];
+export interface Session {
+  serverUrl: string;
+  memberId: string;
+  deviceId: string;
+  team: string;
 }
 
-interface StoredTokens {
-  idToken: string;
-  refreshToken?: string;
-  /** Epoch ms at which the ID token expires. */
-  expiresAt: number;
+export interface ServerInfo {
+  service: string;
+  protocol: number;
+  team: string | null;
+  sso: { issuer: string; clientId: string } | null;
 }
 
-// Mirrors the server's list of actions a client may report (server/src/app.ts).
-const FORWARDED = /^(chat|model|agent|evidence|finding|connection|app|export)\.[a-z_]+$/;
+interface Joined { memberId: string; deviceId: string; name: string; role: Role; team: string }
 
-// Written by the server itself when the record is created or reviewed there.
-const SERVER_RECORDED = new Set(['finding.record', 'finding.review']);
-
-function idTokenExpiry(idToken: string): number {
+/** Splits "https://host/join#token" into the server address and the one-time token. */
+export function parseInviteLink(link: string): { serverUrl: string; token: string } {
+  let url: URL;
   try {
-    const payload = JSON.parse(Buffer.from(idToken.split('.')[1], 'base64url').toString('utf8')) as { exp?: number };
-    if (typeof payload.exp === 'number') return payload.exp * 1000;
-  } catch { /* fall through */ }
-  throw new Error('The identity provider returned a sign-in token that could not be read.');
+    url = new URL(link.trim());
+  } catch {
+    throw new Error('That is not an invite link. Paste the whole link you were sent, starting with https://');
+  }
+  const token = url.hash.replace(/^#/, '');
+  if (!/^[\w-]{20,}$/.test(token)) throw new Error('The invite link is missing its last part (after the #). Copy the whole link again.');
+  if (url.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(url.hostname)) {
+    throw new Error('The server must use https:// (http:// is accepted only for a server on this computer).');
+  }
+  return { serverUrl: url.origin, token };
 }
 
-/** Sign-in to a workspace server, authenticated requests to it, and the outgoing audit queue. */
+/**
+ * This computer's identity on a workspace server, and requests signed with it.
+ * There is no password or session token: the server knows this computer's
+ * public key and every request carries a signature made with the private one.
+ */
 export class SyncClient {
-  private refreshing: Promise<string> | null = null;
-  private flushing: Promise<void> | null = null;
-
   constructor(
     private readonly store: Store,
     private readonly secrets: SecretStore,
     private readonly fetchFn: typeof fetch = (url, init) => fetch(url, init),
   ) {}
 
-  get config(): SyncConfig {
-    return this.store.db.settings.sync;
+  /** Created the first time it is needed; the private halves never leave this computer. */
+  keys(): DeviceKeys {
+    const stored = this.secrets.get(KEYS);
+    if (stored) return JSON.parse(stored) as DeviceKeys;
+    const fresh = generateDeviceKeys();
+    this.secrets.set(KEYS, JSON.stringify(fresh));
+    return fresh;
   }
 
-  get configured(): boolean {
-    const c = this.config;
-    return Boolean(c.serverUrl && c.issuer && c.clientId);
+  get deviceId(): string {
+    const k = this.keys();
+    return deviceIdOf(k.signPublic, k.dhPublic);
+  }
+
+  get session(): Session | null {
+    const raw = this.secrets.get(SESSION);
+    return raw ? (JSON.parse(raw) as Session) : null;
   }
 
   get signedIn(): boolean {
-    return this.configured && this.secrets.has(TOKEN_KEY);
+    return this.secrets.has(SESSION);
   }
 
   private async net(url: string, init?: RequestInit): Promise<Response> {
@@ -90,135 +92,110 @@ export class SyncClient {
     }
   }
 
-  private async endpoints(): Promise<OAuthEndpoints> {
-    const issuer = this.config.issuer.replace(/\/+$/, '');
-    const res = await this.net(`${issuer}/.well-known/openid-configuration`);
-    if (!res.ok) throw new Error(`The identity provider at ${issuer} did not return its sign-in configuration (${res.status}).`);
-    const doc = (await res.json()) as { authorization_endpoint?: string; token_endpoint?: string };
-    if (!doc.authorization_endpoint || !doc.token_endpoint) throw new Error('The identity provider\'s configuration is incomplete.');
-    return { authorize: doc.authorization_endpoint, token: doc.token_endpoint, scope: SCOPE, clientId: this.config.clientId };
-  }
-
-  private saveTokens(idToken: string, refreshToken: string | undefined): void {
-    const tokens: StoredTokens = { idToken, refreshToken, expiresAt: idTokenExpiry(idToken) };
-    this.secrets.set(TOKEN_KEY, JSON.stringify(tokens));
-  }
-
-  async signIn(openUrl: (url: string) => Promise<void> | void): Promise<void> {
-    if (!this.configured) throw new Error('Enter the server URL, issuer and client ID first.');
-    const tokens = await authorize(await this.endpoints(), openUrl);
-    if (!tokens.idToken) throw new Error('The identity provider did not return an ID token. Check that the app registration allows the openid scope.');
-    this.saveTokens(tokens.idToken, tokens.refreshToken);
-  }
-
-  signOut(): void {
-    this.secrets.delete(TOKEN_KEY);
-  }
-
-  private async idToken(): Promise<string> {
-    const raw = this.secrets.get(TOKEN_KEY);
-    if (!raw) throw new SyncHttpError(401, 'Not signed in to the workspace server.');
-    const tokens = JSON.parse(raw) as StoredTokens;
-    if (tokens.expiresAt - Date.now() > 60_000) return tokens.idToken;
-    if (!tokens.refreshToken) throw new SyncHttpError(401, 'Your sign-in has expired. Sign in again in Settings.');
-    this.refreshing ??= (async () => {
-      const ep = await this.endpoints();
-      let fresh;
-      try {
-        fresh = await tokenRequest(ep, { grant_type: 'refresh_token', refresh_token: tokens.refreshToken!, scope: SCOPE });
-      } catch (err) {
-        if (err instanceof TypeError) throw new SyncOfflineError('Could not reach the identity provider to renew the sign-in.');
-        throw new SyncHttpError(401, 'Your sign-in has expired. Sign in again in Settings.');
-      }
-      if (!fresh.idToken) throw new SyncHttpError(401, 'Your sign-in has expired. Sign in again in Settings.');
-      this.saveTokens(fresh.idToken, fresh.refreshToken ?? tokens.refreshToken);
-      return fresh.idToken;
-    })().finally(() => { this.refreshing = null; });
-    return this.refreshing;
-  }
-
-  async request<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const token = await this.idToken();
-    const res = await this.net(`${this.config.serverUrl.replace(/\/+$/, '')}${path}`, {
-      method,
-      headers: { Authorization: `Bearer ${token}`, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
+  private async read<T>(res: Response): Promise<T> {
     const text = await res.text();
     let json: unknown = null;
     try {
       json = text ? JSON.parse(text) : null;
     } catch { /* non-JSON error body */ }
-    if (!res.ok) {
-      const message = (json as { error?: string } | null)?.error ?? `The workspace server returned ${res.status}.`;
-      throw new SyncHttpError(res.status, message);
-    }
+    if (!res.ok) throw new SyncHttpError(res.status, (json as { error?: string } | null)?.error ?? `The workspace server returned ${res.status}.`);
     return json as T;
   }
 
-  async pull(): Promise<RemoteSnapshot> {
-    const [me, members, projects] = await Promise.all([
-      this.request<RemoteSnapshot['me']>('GET', '/me'),
-      this.request<Member[]>('GET', '/members'),
-      this.request<RemoteProject[]>('GET', '/projects'),
-    ]);
-    return { me, members, projects };
+  private async open<T>(serverUrl: string, method: string, path: string, body?: unknown): Promise<T> {
+    return this.read<T>(await this.net(`${serverUrl}${path}`, {
+      method, headers: body !== undefined ? { 'Content-Type': 'application/json' } : {}, body: body !== undefined ? JSON.stringify(body) : undefined,
+    }));
   }
 
-  // ---------- outgoing audit events ----------
+  async info(serverUrl: string): Promise<ServerInfo> {
+    const info = await this.open<ServerInfo>(serverUrl, 'GET', '/info');
+    if (info?.service !== 'forensic-ai-harness') throw new Error('That address is not a Forensic AI Harness server.');
+    return info;
+  }
 
-  /** Queue a locally recorded audit entry for the server, if it is one clients may report. */
-  enqueue(entry: AuditEntry): void {
-    if (!this.signedIn || !FORWARDED.test(entry.action) || SERVER_RECORDED.has(entry.action)) return;
-    const db = this.store.db;
-    db.outbox.push({
-      // Stable across retries, so the server can drop duplicates.
-      id: `${db.deviceId}-${entry.seq}`,
-      projectId: entry.projectId,
-      action: entry.action,
-      detail: { ...entry.detail, device: db.deviceId, localSeq: entry.seq, localHash: entry.hash },
-      agent: entry.actor.startsWith('agent:'),
-      clientTs: entry.ts,
-    });
+  private start(serverUrl: string, joined: Joined): Session {
+    const session: Session = { serverUrl, memberId: joined.memberId, deviceId: joined.deviceId, team: joined.team };
+    this.secrets.set(SESSION, JSON.stringify(session));
+    this.store.db.settings.sync = { serverUrl };
     this.store.save();
-    void this.flush();
+    return session;
   }
 
-  /** Send queued events in order. Safe to call at any time; overlapping calls share one run. */
-  flush(): Promise<void> {
-    this.flushing ??= this.flushOnce()
-      .catch(() => { /* offline or signed out: the queue is kept and retried on the next call */ })
-      .finally(() => { this.flushing = null; });
-    return this.flushing;
+  /** Join with a one-time invite link. `name` is used if the person who invited you did not give one. */
+  async join(link: string, name: string): Promise<Session> {
+    const { serverUrl, token } = parseInviteLink(link);
+    await this.info(serverUrl);
+    const k = this.keys();
+    const joined = await this.open<Joined>(serverUrl, 'POST', '/join', { invite: token, name: name.trim() || undefined, signPub: k.signPublic, dhPub: k.dhPublic });
+    return this.start(serverUrl, joined);
   }
 
-  private async flushOnce(): Promise<void> {
-    const db = this.store.db;
-    while (this.signedIn && db.outbox.length > 0) {
-      const batch = db.outbox.slice(0, 100);
-      const accepted = new Set<string>();
-      try {
-        await this.request('POST', '/audit/events', { events: batch });
-        for (const ev of batch) accepted.add(ev.id);
-      } catch (err) {
-        if (!(err instanceof SyncHttpError) || err.status === 401 || err.status >= 500) throw err;
-        // One event in the batch was refused (for example its project is no longer shared with this
-        // user). Send them singly so the rest still land, and set the refused ones aside.
-        for (const ev of batch) {
-          try {
-            await this.request('POST', '/audit/events', { events: [ev] });
-          } catch (inner) {
-            if (!(inner instanceof SyncHttpError) || inner.status === 401 || inner.status >= 500) throw inner;
-            this.rejected.push({ event: ev, reason: inner.message });
-          }
-          accepted.add(ev.id);
+  /** Join by signing in with the organisation's identity provider, where the server offers that. */
+  async joinSso(serverUrl: string, openUrl: (url: string) => Promise<void> | void): Promise<Session> {
+    const base = serverUrl.trim().replace(/\/+$/, '');
+    const info = await this.info(base);
+    if (!info.sso) throw new Error('This server does not offer single sign-on. Ask an owner for an invite link.');
+    const issuer = info.sso.issuer.replace(/\/+$/, '');
+    const res = await this.net(`${issuer}/.well-known/openid-configuration`);
+    if (!res.ok) throw new Error(`The identity provider at ${issuer} did not return its sign-in configuration (${res.status}).`);
+    const doc = (await res.json()) as { authorization_endpoint?: string; token_endpoint?: string };
+    if (!doc.authorization_endpoint || !doc.token_endpoint) throw new Error('The identity provider\'s configuration is incomplete.');
+    const endpoints: OAuthEndpoints = { authorize: doc.authorization_endpoint, token: doc.token_endpoint, scope: SCOPE, clientId: info.sso.clientId };
+    const tokens = await authorize(endpoints, openUrl);
+    if (!tokens.idToken) throw new Error('The identity provider did not return an ID token. Check that the app registration allows the openid scope.');
+    const k = this.keys();
+    // The sign-in token is used once, to register this computer's key. It is not kept.
+    const joined = await this.open<Joined>(base, 'POST', '/join/sso', { idToken: tokens.idToken, signPub: k.signPublic, dhPub: k.dhPublic });
+    return this.start(base, joined);
+  }
+
+  /** Stop using the server from this computer. The keys are kept, so rejoining restores access to the same projects. */
+  signOut(): void {
+    this.secrets.delete(SESSION);
+  }
+
+  /**
+   * Hold a server-sent event stream open and hand each event to `onEvent`. Resolves when the server
+   * closes it or `signal` aborts; throws if it could not be opened.
+   */
+  async stream(path: string, onEvent: (event: string, data: string) => void, signal: AbortSignal): Promise<void> {
+    const session = this.session;
+    if (!session) throw new SyncHttpError(401, 'Not connected to a workspace server.');
+    const timestamp = String(Date.now());
+    const signature = sign(this.keys(), requestSigningInput('GET', path, timestamp, ''));
+    const res = await this.net(`${session.serverUrl}${path}`, {
+      headers: { Authorization: `Device ${session.deviceId}:${timestamp}:${signature}`, Accept: 'text/event-stream' }, signal,
+    });
+    if (!res.ok || !res.body) throw new SyncHttpError(res.status, `The live connection was refused (${res.status}).`);
+    const decoder = new TextDecoder();
+    let buffer = '';
+    try {
+      for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+        buffer += decoder.decode(chunk, { stream: true });
+        for (let end = buffer.indexOf('\n\n'); end >= 0; end = buffer.indexOf('\n\n')) {
+          const block = buffer.slice(0, end);
+          buffer = buffer.slice(end + 2);
+          const event = /^event: (.*)$/m.exec(block)?.[1] ?? 'message';
+          const data = block.split('\n').filter((l) => l.startsWith('data: ')).map((l) => l.slice(6)).join('\n');
+          onEvent(event, data);
         }
       }
-      db.outbox = db.outbox.filter((ev) => !accepted.has(ev.id));
-      this.store.save();
+    } catch (err) {
+      if (!signal.aborted) throw err;
     }
   }
 
-  /** Events the server refused for good. They remain in the local audit log. */
-  readonly rejected: { event: OutboxEvent; reason: string }[] = [];
+  async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const session = this.session;
+    if (!session) throw new SyncHttpError(401, 'Not connected to a workspace server.');
+    const text = body !== undefined ? JSON.stringify(body) : '';
+    const timestamp = String(Date.now());
+    const signature = sign(this.keys(), requestSigningInput(method, path, timestamp, method === 'GET' ? '' : text));
+    return this.read<T>(await this.net(`${session.serverUrl}${path}`, {
+      method,
+      headers: { Authorization: `Device ${session.deviceId}:${timestamp}:${signature}`, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      body: body !== undefined ? text : undefined,
+    }));
+  }
 }

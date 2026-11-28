@@ -13,7 +13,9 @@
 - **Files over 200 MB** are not acquired.
 - **Verify OneDrive for Business fingerprints.** That service reports a fingerprint type the app records but does
   not yet recompute; the app's own SHA-256 is still computed and checked.
-- **Live updates between teammates.** Reopen a tab to see what others have added.
+- **Several people writing in one review.** A review belongs to the person who started it; teammates watch it live.
+- **Instant updates of everything.** Typing and a reviewer's answer arrive live. New projects, findings and people arrive within about 20 seconds, or as soon as you act.
+- **Re-keying a project when someone is removed.** They keep the key their computer already had.
 
 ## Troubleshooting
 
@@ -29,4 +31,9 @@
 | "no longer matches its recorded SHA-256" | The stored copy of a document on this computer was damaged or changed. Do not rely on it; acquire the file again and keep the audit entry. |
 | A video "could not be decoded on this computer" | Its encoding is not supported here. Metadata still works; convert a copy outside the app if you need to see frames, and note that the copy is not the original. |
 | "Only the person who started this review can add to it" | In a shared workspace, start your own review instead. |
+| "Verify …'s computer first" when adding someone to a project | Their computer's code has not been confirmed on yours. Ask them for the code under Settings > Workspace server and tick it under Settings > Team. |
+| "has not joined from a computer yet" | They were invited but have not used their link. Add them to the project after they join. |
+| "This invite link is not valid" | It was used already or is more than seven days old. Ask for a new one. |
+| "The server's log for this project does not check out" | What the server sent does not match its own chain. Nothing from it was accepted. Tell whoever runs the server; do not rely on newer shared entries until it is explained. |
+| A shared project says it is waiting for its key | A teammate who has the project needs to verify your computer and open their app. |
 | Verify reports a broken audit chain | An entry was altered or removed outside the app. Treat the log from that entry onward as unreliable and keep the file as it is for examination. |

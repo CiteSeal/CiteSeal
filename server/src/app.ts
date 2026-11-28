@@ -1,32 +1,37 @@
+import { randomBytes } from 'node:crypto';
 import { Hono } from 'hono';
+import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
-import { appendAudit, listAudit, verifyAudit } from './audit.ts';
-import { AuthError, BREAK_GLASS_PREFIX, breakGlassMatches, type Identity, type TokenVerifier } from './auth.ts';
-import { newId } from './chain.ts';
+import { AuthError, type TokenVerifier } from './auth.ts';
 import type { Db, Sql } from './db.ts';
+import {
+  chainHash, deviceIdOf, entrySigningInput, GENESIS_HASH, isKeyOfType, newId, requestSigningInput, sha256Hex, verify, wrapSigningInput,
+} from './relay.ts';
+
+/**
+ * A relay for encrypted project logs and conversations.
+ *
+ * The server knows accounts, their computers' public keys, who is in which
+ * project, and the order in which entries arrived. It never holds a key that
+ * can read an entry or a conversation, so it cannot check what they say; the
+ * desktops do that. What it does guarantee is that only a member's own
+ * computer can add to a project, and that the log it serves is in arrival
+ * order with nothing changed or dropped (a hash chain the desktops recheck).
+ */
 
 type Role = 'owner' | 'reviewer' | 'viewer';
 
 interface Principal {
-  id: string;
+  memberId: string;
+  deviceId: string;
+  teamId: string;
   role: Role;
   name: string;
-  email: string;
-  breakGlass: boolean;
-}
-
-interface MemberRow {
-  id: string;
-  subject: string | null;
-  email: string;
-  name: string;
-  role: Role;
-  created_at: string;
 }
 
 class HttpError extends Error {
-  readonly status: 400 | 401 | 403 | 404 | 409;
-  constructor(status: 400 | 401 | 403 | 404 | 409, message: string) {
+  readonly status: 400 | 401 | 403 | 404 | 409 | 413;
+  constructor(status: 400 | 401 | 403 | 404 | 409 | 413, message: string) {
     super(message);
     this.status = status;
   }
@@ -34,146 +39,113 @@ class HttpError extends Error {
 
 export interface AppDeps {
   db: Db;
-  verifyToken: TokenVerifier;
-  breakGlassSha256: string | null;
+  /** Checks a single sign-on token. Null when the server was set up without SSO. */
+  verifyToken: TokenVerifier | null;
+  /** Told to desktops so they can start an SSO sign-in. */
+  sso: { issuer: string; clientId: string } | null;
+  /** The address people reach the server at, used in invite links. */
+  publicUrl: string;
   /** Read the caller's address from X-Forwarded-For. Only safe behind a reverse proxy that sets it. */
   trustForwardedFor?: boolean;
+  now?: () => Date;
+  /** Shared between server processes when there is more than one. Defaults to one in memory. */
+  live?: LiveHub;
 }
 
-const now = () => new Date().toISOString();
-const memberView = (m: MemberRow) => ({ id: m.id, email: m.email, name: m.name, role: m.role, status: m.subject ? 'active' : 'invited' });
+/**
+ * Live messages (someone is typing, a model's answer as it is written) are passed straight from
+ * one computer to the others that are connected at that moment. They are encrypted like everything
+ * else, never stored, and lost if nobody is listening. This hub lives in one server process; to run
+ * several processes, back it with something they share (Postgres LISTEN/NOTIFY, Redis).
+ */
+export interface LiveMessage { deviceId: string; memberId: string; ciphertext: string; at: string }
+export class LiveHub {
+  private readonly listeners = new Map<string, Set<(m: LiveMessage) => void>>();
+  subscribe(projectId: string, listener: (m: LiveMessage) => void): () => void {
+    const set = this.listeners.get(projectId) ?? new Set();
+    this.listeners.set(projectId, set);
+    set.add(listener);
+    return () => {
+      set.delete(listener);
+      if (set.size === 0) this.listeners.delete(projectId);
+    };
+  }
+  publish(projectId: string, message: LiveMessage): number {
+    const set = this.listeners.get(projectId);
+    for (const listener of set ?? []) listener(message);
+    return set?.size ?? 0;
+  }
+}
 
-/** Create the first owner invitation on an empty server so someone can sign in and invite the rest. */
-export async function ensureBootstrapOwner(db: Db, email: string | null): Promise<boolean> {
-  if (!email) return false;
+const INVITE_DAYS = 7;
+const MAX_LIVE_CHARS = 100_000;
+const LIVE_PING_MS = 20_000;
+const CLOCK_SKEW_MS = 5 * 60 * 1000;
+const MAX_ENTRY_CHARS = 400_000;
+const MAX_CHAT_CHARS = 24_000_000;
+
+interface MemberRow { id: string; team_id: string; name: string; email: string | null; role: Role; subject: string | null; created_at: string }
+interface DeviceRow { id: string; member_id: string; sign_pub: string; dh_pub: string; created_at: string }
+interface EntryRow {
+  project_id: string; seq: string; id: string; device_id: string; member_id: string; ciphertext: string; sig: string;
+  received_at: string; prev_hash: string; hash: string;
+}
+
+const key = z.string().min(40).max(400);
+const blob = (max: number) => z.string().min(1).max(max);
+const wrappedKey = z.object({ deviceId: z.string(), wrapped: blob(2000), sig: blob(200) });
+const joinKeys = z.object({ signPub: key, dhPub: key });
+
+async function log(sql: Sql, teamId: string, actor: string, action: string, detail: Record<string, unknown>, at: string): Promise<void> {
+  await sql.query('INSERT INTO server_log (team_id, at, actor, action, detail) VALUES ($1,$2,$3,$4,$5)', [teamId, at, actor, action, JSON.stringify(detail)]);
+}
+
+export function newInviteToken(): { token: string; hash: string } {
+  const token = randomBytes(32).toString('base64url');
+  return { token, hash: sha256Hex(token) };
+}
+
+/**
+ * On an empty server: create the team and its first owner, and return a one-time link for the
+ * owner's computer. Returns null when the server already has a team.
+ */
+export async function ensureBootstrap(db: Db, opts: { teamName: string; ownerName: string; ownerEmail: string | null }): Promise<string | null> {
   return db.tx(async (sql) => {
-    const count = (await sql.query<{ n: string }>('SELECT count(*) AS n FROM members')).rows[0];
-    if (Number(count.n) > 0) return false;
-    const id = newId('mem');
-    await sql.query('INSERT INTO members (id, email, role, created_at) VALUES ($1, $2, $3, $4)', [id, email, 'owner', now()]);
-    await appendAudit(sql, { actor: 'system', projectId: null, action: 'member.bootstrap', detail: { memberId: id, email, role: 'owner' } });
-    return true;
+    if ((await sql.query('SELECT 1 FROM teams LIMIT 1')).rows.length > 0) return null;
+    const at = new Date().toISOString();
+    const teamId = newId('team');
+    const ownerId = newId('mem');
+    await sql.query('INSERT INTO teams (id, name, created_at) VALUES ($1,$2,$3)', [teamId, opts.teamName, at]);
+    await sql.query('INSERT INTO members (id, team_id, name, email, role, created_at) VALUES ($1,$2,$3,$4,$5,$6)',
+      [ownerId, teamId, opts.ownerName, opts.ownerEmail, 'owner', at]);
+    const { token, hash } = newInviteToken();
+    await sql.query('INSERT INTO invites (token_sha256, member_id, created_by, created_at, expires_at) VALUES ($1,$2,$3,$4,$5)',
+      [hash, ownerId, 'system', at, new Date(Date.now() + 30 * 86_400_000).toISOString()]);
+    await log(sql, teamId, 'system', 'team.create', { ownerId }, at);
+    return token;
   });
 }
 
-/** Map a verified identity to a member, binding an outstanding invitation on first sign-in. */
-async function resolveMember(db: Db, identity: Identity): Promise<MemberRow> {
-  const known = (await db.query<MemberRow>('SELECT * FROM members WHERE subject = $1', [identity.subject])).rows[0];
-  if (known) return known;
+/** A fresh one-time link for an existing owner, for when every owner computer has been lost. Run from the server's shell. */
+export async function newOwnerInvite(db: Db): Promise<string | null> {
   return db.tx(async (sql) => {
-    // Lock the row by email whether or not it is claimed yet: a desktop's first sign-in sends
-    // several requests at once, and the ones that lose the race must find the binding the winner made.
-    const row = (await sql.query<MemberRow>('SELECT * FROM members WHERE email = $1 FOR UPDATE', [identity.email])).rows[0];
-    if (row?.subject === identity.subject) return row;
-    // No invitation, or one already claimed by a different account at the identity provider.
-    if (!row || row.subject !== null) throw new HttpError(403, 'This account has not been invited to the workspace. Ask an owner to add your email.');
-    const name = row.name || identity.name;
-    await sql.query('UPDATE members SET subject = $1, name = $2 WHERE id = $3', [identity.subject, name, row.id]);
-    await appendAudit(sql, { actor: row.id, projectId: null, action: 'member.first_sign_in', detail: { memberId: row.id, subject: identity.subject } });
-    return { ...row, subject: identity.subject, name };
+    const owner = (await sql.query<MemberRow>("SELECT * FROM members WHERE role = 'owner' ORDER BY created_at LIMIT 1")).rows[0];
+    if (!owner) return null;
+    const at = new Date().toISOString();
+    const { token, hash } = newInviteToken();
+    await sql.query('INSERT INTO invites (token_sha256, member_id, created_by, created_at, expires_at) VALUES ($1,$2,$3,$4,$5)',
+      [hash, owner.id, 'server-shell', at, new Date(Date.now() + 86_400_000).toISOString()]);
+    await log(sql, owner.team_id, 'server-shell', 'invite.owner_recovery', { memberId: owner.id }, at);
+    return token;
   });
 }
-
-// Events the desktop may report. Everything the server itself records (members, projects,
-// sources, sign-ins) is excluded so a client cannot forge an administrative entry.
-const CLIENT_ACTION = /^(chat|model|agent|evidence|finding|connection|app|export)\.[a-z_]+$/;
-// Recorded by the server when the record itself is created or reviewed here.
-const SERVER_ONLY_ACTIONS = new Set(['finding.record', 'finding.review', 'evidence.hash_conflict']);
-
-const memberInput = z.object({
-  email: z.string().trim().toLowerCase().pipe(z.email()),
-  name: z.string().trim().max(200).default(''),
-  role: z.enum(['owner', 'reviewer', 'viewer']),
-});
-const memberPatch = z.object({ name: z.string().trim().max(200).optional(), role: z.enum(['owner', 'reviewer', 'viewer']).optional() });
-const projectInput = z.object({ name: z.string().trim().min(1).max(200), description: z.string().trim().max(4000).default('') });
-const projectPatch = z.object({ name: z.string().trim().min(1).max(200).optional(), description: z.string().trim().max(4000).optional() });
-const cloudEntry = z.object({
-  ref: z.string().min(1), kind: z.literal('folder'), name: z.string(), path: z.string(),
-  ancestorRefs: z.array(z.string()).optional(),
-});
-const sourceInput = z.object({ provider: z.enum(['dropbox', 'onedrive', 'box']), root: cloudEntry.nullable() });
-const auditBatch = z.object({
-  events: z.array(z.object({
-    id: z.string().min(8).max(100),
-    projectId: z.string().nullable(),
-    action: z.string().regex(CLIENT_ACTION, 'not an action a client may record')
-      .refine((a) => !SERVER_ONLY_ACTIONS.has(a), 'this action is recorded by the server'),
-    detail: z.record(z.string(), z.unknown()).default({}),
-    /** True when the model initiated the action on the member's behalf. */
-    agent: z.boolean().default(false),
-    clientTs: z.iso.datetime().optional(),
-  })).min(1).max(200),
-});
-
-const hash = z.string().regex(/^[0-9a-f]{64}$/);
-const evidenceInput = z.object({
-  id: z.string().min(8).max(64),
-  sourceId: z.string(),
-  provider: z.enum(['dropbox', 'onedrive', 'box']),
-  fileRef: z.string().min(1),
-  name: z.string(),
-  path: z.string(),
-  version: z.string().nullable(),
-  size: z.number().int().min(0),
-  sha256: hash,
-  providerHash: z.object({ algo: z.string(), value: z.string() }).nullable(),
-  providerHashVerified: z.boolean().nullable(),
-  modifiedAt: z.string().nullable(),
-  acquiredAt: z.iso.datetime(),
-  viaAgent: z.boolean(),
-  device: z.string().min(1).max(64),
-  derivedFrom: z.object({
-    evidenceId: z.string().min(8).max(64), sha256: hash, method: z.enum(['ocr-text']), engine: z.string().max(200),
-  }).optional(),
-});
-const findingInput = z.object({
-  id: z.string().min(8).max(64),
-  chatId: z.string(),
-  title: z.string().min(1).max(200),
-  summary: z.string().min(1).max(20000),
-  severity: z.enum(['info', 'low', 'medium', 'high']),
-  citations: z.array(z.object({
-    evidenceId: z.string(), page: z.number().int().min(1), quote: z.string().min(1), fileName: z.string(),
-    filePath: z.string(), sha256: hash, version: z.string().nullable(), unit: z.enum(['page', 'section', 'frame']), atSeconds: z.number().min(0).optional(), ocr: z.boolean().optional(),
-  })).min(1),
-  createdAt: z.iso.datetime(),
-  proposedBy: z.string().max(300),
-});
-const chatInput = z.object({
-  projectId: z.string(),
-  title: z.string().max(300),
-  createdAt: z.iso.datetime(),
-  modelLabel: z.string().max(300),
-  turns: z.array(z.record(z.string(), z.unknown())),
-});
-
-interface EvidenceRow {
-  id: string; project_id: string; source_id: string; provider: string; file_ref: string; name: string; path: string;
-  version: string | null; size: string; sha256: string; provider_hash: string | null; provider_hash_verified: boolean | null;
-  modified_at: string | null; acquired_at: string; acquired_by: string; via_agent: boolean; device: string;
-  derived_from: string | null;
-}
-interface FindingRow {
-  id: string; project_id: string; chat_id: string; title: string; summary: string; severity: string; citations: string;
-  status: string; created_at: string; proposed_by: string; created_by: string; reviewed_by: string | null; reviewed_at: string | null;
-}
-interface ChatRow {
-  id: string; project_id: string; title: string; created_at: string; created_by: string; model_label: string; turns: string; updated_at: string;
-}
-const findingView = (f: FindingRow) => ({
-  id: f.id, projectId: f.project_id, chatId: f.chat_id, title: f.title, summary: f.summary, severity: f.severity,
-  citations: JSON.parse(f.citations) as unknown[], status: f.status, createdAt: f.created_at, proposedBy: f.proposed_by,
-  createdBy: f.created_by, reviewedBy: f.reviewed_by, reviewedAt: f.reviewed_at,
-});
-const chatMetaView = (c: ChatRow) => ({
-  id: c.id, projectId: c.project_id, title: c.title, createdAt: c.created_at, createdBy: c.created_by,
-  modelLabel: c.model_label, updatedAt: c.updated_at,
-});
 
 export function createApp(deps: AppDeps) {
   const { db } = deps;
+  const now = () => (deps.now?.() ?? new Date());
+  const iso = () => now().toISOString();
   const app = new Hono<{ Variables: { principal: Principal } }>();
+  const live = deps.live ?? new LiveHub();
 
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json({ error: err.message }, err.status);
@@ -183,422 +155,439 @@ export function createApp(deps: AppDeps) {
     return c.json({ error: 'Internal server error' }, 500);
   });
 
+  const inviteLink = (token: string) => `${deps.publicUrl.replace(/\/+$/, '')}/join#${token}`;
+
+  // ---------- open endpoints ----------
+
   app.get('/healthz', async (c) => {
     await db.query('SELECT 1');
     return c.json({ ok: true });
   });
 
-  app.use('*', async (c, next) => {
-    const header = c.req.header('Authorization') ?? '';
-    if (!header.startsWith('Bearer ')) throw new HttpError(401, 'Sign in required.');
-    const token = header.slice(7).trim();
+  app.get('/info', async (c) => {
+    const team = (await db.query<{ name: string }>('SELECT name FROM teams ORDER BY created_at LIMIT 1')).rows[0];
+    return c.json({ service: 'forensic-ai-harness', protocol: 1, team: team?.name ?? null, sso: deps.sso });
+  });
 
-    if (token.startsWith(BREAK_GLASS_PREFIX)) {
-      const ok = deps.breakGlassSha256 !== null && breakGlassMatches(token.slice(BREAK_GLASS_PREFIX.length), deps.breakGlassSha256);
-      // Every use, successful or not, goes on the record: this path bypasses the identity provider.
-      await db.tx((sql) => appendAudit(sql, {
-        actor: 'break-glass', projectId: null, action: ok ? 'auth.break_glass' : 'auth.break_glass_denied',
-        detail: { method: c.req.method, path: c.req.path },
-      }));
-      if (!ok) throw new HttpError(401, 'Break-glass access is disabled or the token is wrong.');
-      c.set('principal', { id: 'break-glass', role: 'owner', name: 'Break-glass owner', email: '', breakGlass: true });
-      return next();
+  // What a person sees if they open an invite link in a browser instead of pasting it into the app.
+  app.get('/join', (c) => c.html(
+    '<!doctype html><meta charset="utf-8"><title>Join the workspace</title>' +
+    '<body style="font:16px/1.5 system-ui;max-width:34rem;margin:4rem auto;padding:0 1rem">' +
+    '<h1 style="font-size:1.4rem">Join this workspace</h1>' +
+    '<p>Copy the whole address of this page, then open <strong>Forensic AI Harness</strong> on your computer, go to ' +
+    '<strong>Settings &rsaquo; Workspace server</strong> and paste it under <strong>Invite link</strong>.</p>' +
+    '<p style="color:#666">The link works once. This page did not receive the secret part of it.</p></body>',
+  ));
+
+  const registerDevice = async (sql: Sql, member: MemberRow, keys: z.infer<typeof joinKeys>, how: string) => {
+    if (!isKeyOfType(keys.signPub, 'ed25519') || !isKeyOfType(keys.dhPub, 'x25519')) throw new HttpError(400, 'The computer\'s public keys are not valid.');
+    const id = deviceIdOf(keys.signPub, keys.dhPub);
+    const existing = (await sql.query<DeviceRow>('SELECT * FROM devices WHERE id = $1', [id])).rows[0];
+    if (existing && existing.member_id !== member.id) throw new HttpError(409, 'This computer is already registered to another member.');
+    if (!existing) {
+      await sql.query('INSERT INTO devices (id, member_id, sign_pub, dh_pub, created_at) VALUES ($1,$2,$3,$4,$5)', [id, member.id, keys.signPub, keys.dhPub, iso()]);
+      await log(sql, member.team_id, member.id, 'device.join', { deviceId: id, how }, iso());
     }
+    const team = (await sql.query<{ name: string }>('SELECT name FROM teams WHERE id = $1', [member.team_id])).rows[0];
+    return { memberId: member.id, deviceId: id, name: member.name, role: member.role, team: team.name };
+  };
 
-    const member = await resolveMember(db, await deps.verifyToken(token));
-    c.set('principal', { id: member.id, role: member.role, name: member.name, email: member.email, breakGlass: false });
+  app.post('/join', async (c) => {
+    const input = joinKeys.extend({ invite: z.string().min(20).max(200), name: z.string().trim().max(200).optional() }).parse(await c.req.json());
+    return c.json(await db.tx(async (sql) => {
+      const invite = (await sql.query<{ member_id: string; expires_at: string; used_at: string | null }>(
+        'SELECT member_id, expires_at, used_at FROM invites WHERE token_sha256 = $1 FOR UPDATE', [sha256Hex(input.invite)])).rows[0];
+      if (!invite || invite.used_at || invite.expires_at < iso()) throw new HttpError(403, 'This invite link is not valid. It may have been used already or have expired; ask for a new one.');
+      const member = (await sql.query<MemberRow>('SELECT * FROM members WHERE id = $1', [invite.member_id])).rows[0];
+      if (!member) throw new HttpError(403, 'This invite link is not valid.');
+      if (input.name && member.name === '') {
+        await sql.query('UPDATE members SET name = $1 WHERE id = $2', [input.name, member.id]);
+        member.name = input.name;
+      }
+      await sql.query('UPDATE invites SET used_at = $1 WHERE token_sha256 = $2', [iso(), sha256Hex(input.invite)]);
+      return registerDevice(sql, member, input, 'invite');
+    }), 201);
+  });
+
+  app.post('/join/sso', async (c) => {
+    if (!deps.verifyToken) throw new HttpError(404, 'This server was not set up for single sign-on. Ask an owner for an invite link.');
+    const input = joinKeys.extend({ idToken: z.string().min(20) }).parse(await c.req.json());
+    const identity = await deps.verifyToken(input.idToken);
+    return c.json(await db.tx(async (sql) => {
+      let member = (await sql.query<MemberRow>('SELECT * FROM members WHERE subject = $1', [identity.subject])).rows[0];
+      if (!member) {
+        // First sign-in: an owner must already have invited this email address.
+        member = (await sql.query<MemberRow>('SELECT * FROM members WHERE lower(email) = $1 AND subject IS NULL', [identity.email])).rows[0];
+        if (!member) throw new HttpError(403, `${identity.email} has not been invited to this workspace. Ask an owner to invite that address.`);
+        await sql.query('UPDATE members SET subject = $1, name = CASE WHEN name = \'\' THEN $2 ELSE name END WHERE id = $3', [identity.subject, identity.name, member.id]);
+        if (member.name === '') member.name = identity.name;
+      }
+      return registerDevice(sql, member, input, 'sso');
+    }), 201);
+  });
+
+  // ---------- everything below is signed by a registered computer ----------
+
+  app.use('*', async (c, next) => {
+    const [scheme, credential] = (c.req.header('Authorization') ?? '').split(' ');
+    const [deviceId, timestamp, signature] = (credential ?? '').split(':');
+    if (scheme !== 'Device' || !deviceId || !timestamp || !signature) throw new HttpError(401, 'This request is not signed by a registered computer.');
+    if (Number(c.req.header('content-length') ?? 0) > MAX_CHAT_CHARS + 1_000_000) throw new HttpError(413, 'Request too large.');
+    const row = (await db.query<DeviceRow & { team_id: string; role: Role; name: string }>(
+      'SELECT d.*, m.team_id, m.role, m.name FROM devices d JOIN members m ON m.id = d.member_id WHERE d.id = $1', [deviceId])).rows[0];
+    if (!row) throw new HttpError(401, 'This computer is not registered with the server, or was removed.');
+    if (Math.abs(now().getTime() - Number(timestamp)) > CLOCK_SKEW_MS) throw new HttpError(401, 'The request is too old or this computer\'s clock is wrong.');
+    const url = new URL(c.req.url);
+    const body = c.req.method === 'GET' ? '' : await c.req.text();
+    if (!verify(row.sign_pub, requestSigningInput(c.req.method, `${url.pathname}${url.search}`, timestamp, body), signature)) {
+      throw new HttpError(401, 'The request signature does not match this computer\'s key.');
+    }
+    c.set('principal', { memberId: row.member_id, deviceId, teamId: row.team_id, role: row.role, name: row.name });
     return next();
   });
 
   const requireRole = (p: Principal, ...roles: Role[]) => {
     if (!roles.includes(p.role)) throw new HttpError(403, `This needs the ${roles.join(' or ')} role; you are a ${p.role}.`);
   };
-  /** Owners see every project; everyone else only those they were added to. */
-  const requireProject = async (sql: Sql, p: Principal, projectId: string, write: boolean) => {
-    if (write) requireRole(p, 'owner', 'reviewer');
-    const project = (await sql.query<{ id: string }>('SELECT id FROM projects WHERE id = $1', [projectId])).rows[0];
-    const member = p.role === 'owner' ||
-      (await sql.query('SELECT 1 FROM project_members WHERE project_id = $1 AND member_id = $2', [projectId, p.id])).rows.length > 0;
-    // Same answer for "missing" and "not yours" so project ids cannot be probed.
-    if (!project || !member) throw new HttpError(404, 'Project not found.');
+
+  /** The project, if it is in the caller's team and the caller is a member of it. */
+  const requireProject = async (sql: Sql, p: Principal, projectId: string, lock = false) => {
+    const project = (await sql.query<{ id: string; team_id: string; created_by: string; created_at: string }>(
+      `SELECT * FROM projects WHERE id = $1 AND team_id = $2${lock ? ' FOR UPDATE' : ''}`, [projectId, p.teamId])).rows[0];
+    const member = project && (await sql.query('SELECT 1 FROM project_members WHERE project_id = $1 AND member_id = $2', [projectId, p.memberId])).rows[0];
+    // The same answer for "no such project" and "not yours", so ids cannot be probed.
+    if (!project || !member) throw new HttpError(404, 'Project not found, or you are not a member of it.');
+    return project;
   };
-  const ownerCount = async (sql: Sql) => Number((await sql.query<{ n: string }>("SELECT count(*) AS n FROM members WHERE role = 'owner'")).rows[0].n);
 
-  // ---------- identity ----------
+  /** Store keys wrapped for computers that belong to members of the project. Each must be signed by the caller's computer. */
+  const storeKeys = async (sql: Sql, p: Principal, projectId: string, keys: z.infer<typeof wrappedKey>[]) => {
+    const signer = (await sql.query<DeviceRow>('SELECT * FROM devices WHERE id = $1', [p.deviceId])).rows[0];
+    for (const k of keys) {
+      const target = (await sql.query<{ member_id: string }>(
+        'SELECT d.member_id FROM devices d JOIN project_members pm ON pm.member_id = d.member_id AND pm.project_id = $1 WHERE d.id = $2', [projectId, k.deviceId])).rows[0];
+      if (!target) throw new HttpError(400, `Computer ${k.deviceId} does not belong to a member of this project.`);
+      if (!verify(signer.sign_pub, wrapSigningInput(projectId, k.deviceId, k.wrapped), k.sig)) throw new HttpError(400, 'A wrapped key is not signed by this computer.');
+      await sql.query(
+        `INSERT INTO project_keys (project_id, device_id, wrapped, wrapped_by, sig, created_at) VALUES ($1,$2,$3,$4,$5,$6)
+         ON CONFLICT (project_id, device_id) DO UPDATE SET wrapped = EXCLUDED.wrapped, wrapped_by = EXCLUDED.wrapped_by, sig = EXCLUDED.sig, created_at = EXCLUDED.created_at`,
+        [projectId, k.deviceId, k.wrapped, p.deviceId, k.sig, iso()]);
+    }
+  };
 
-  app.get('/me', (c) => {
-    const p = c.get('principal');
-    return c.json({ id: p.id, name: p.name, email: p.email, role: p.role, breakGlass: p.breakGlass });
-  });
+  app.get('/me', (c) => c.json(c.get('principal')));
 
-  // ---------- members ----------
+  // ---------- members, computers and invites ----------
 
   app.get('/members', async (c) => {
-    const rows = (await db.query<MemberRow>('SELECT * FROM members ORDER BY created_at, id')).rows;
-    return c.json(rows.map(memberView));
+    const p = c.get('principal');
+    const members = (await db.query<MemberRow>('SELECT * FROM members WHERE team_id = $1 ORDER BY created_at, id', [p.teamId])).rows;
+    const devices = (await db.query<DeviceRow>(
+      'SELECT d.* FROM devices d JOIN members m ON m.id = d.member_id WHERE m.team_id = $1 ORDER BY d.created_at, d.id', [p.teamId])).rows;
+    return c.json(members.map((m) => {
+      const own = devices.filter((d) => d.member_id === m.id);
+      return {
+        id: m.id, name: m.name, email: m.email ?? '', role: m.role, status: own.length > 0 ? 'active' : 'invited',
+        devices: own.map((d) => ({ id: d.id, signPub: d.sign_pub, dhPub: d.dh_pub, createdAt: d.created_at })),
+      };
+    }));
   });
 
-  app.post('/members', async (c) => {
+  /** Invite a new member, or (memberId) get a link that adds another computer for an existing one. */
+  app.post('/invites', async (c) => {
     const p = c.get('principal');
-    requireRole(p, 'owner');
-    const input = memberInput.parse(await c.req.json());
-    const member = await db.tx(async (sql) => {
-      if ((await sql.query('SELECT 1 FROM members WHERE email = $1', [input.email])).rows.length > 0) {
-        throw new HttpError(409, 'A member with this email already exists.');
+    const input = z.union([
+      z.object({ memberId: z.string() }),
+      z.object({ name: z.string().trim().min(1).max(200), email: z.email().optional(), role: z.enum(['owner', 'reviewer', 'viewer']) }),
+    ]).parse(await c.req.json());
+    const result = await db.tx(async (sql) => {
+      let memberId: string;
+      if ('memberId' in input) {
+        // Anyone may add a computer for themselves; adding one for someone else is an owner's call.
+        if (input.memberId !== p.memberId) requireRole(p, 'owner');
+        const m = (await sql.query('SELECT 1 FROM members WHERE id = $1 AND team_id = $2', [input.memberId, p.teamId])).rows[0];
+        if (!m) throw new HttpError(404, 'Member not found.');
+        memberId = input.memberId;
+      } else {
+        requireRole(p, 'owner');
+        const email = input.email?.toLowerCase() ?? null;
+        if (email && (await sql.query('SELECT 1 FROM members WHERE team_id = $1 AND lower(email) = $2', [p.teamId, email])).rows.length > 0) {
+          throw new HttpError(409, 'Someone with that email address is already in this workspace.');
+        }
+        memberId = newId('mem');
+        await sql.query('INSERT INTO members (id, team_id, name, email, role, created_at) VALUES ($1,$2,$3,$4,$5,$6)', [memberId, p.teamId, input.name, email, input.role, iso()]);
+        await log(sql, p.teamId, p.memberId, 'member.invite', { memberId, role: input.role }, iso());
       }
-      const row: MemberRow = { id: newId('mem'), subject: null, email: input.email, name: input.name, role: input.role, created_at: now() };
-      await sql.query('INSERT INTO members (id, email, name, role, created_at) VALUES ($1, $2, $3, $4, $5)', [row.id, row.email, row.name, row.role, row.created_at]);
-      await appendAudit(sql, { actor: p.id, projectId: null, action: 'member.invite', detail: { memberId: row.id, email: row.email, role: row.role } });
-      return row;
+      const { token, hash } = newInviteToken();
+      const expiresAt = new Date(now().getTime() + INVITE_DAYS * 86_400_000).toISOString();
+      await sql.query('INSERT INTO invites (token_sha256, member_id, created_by, created_at, expires_at) VALUES ($1,$2,$3,$4,$5)', [hash, memberId, p.memberId, iso(), expiresAt]);
+      await log(sql, p.teamId, p.memberId, 'invite.create', { memberId }, iso());
+      return { memberId, link: inviteLink(token), expiresAt };
     });
-    return c.json(memberView(member), 201);
+    return c.json(result, 201);
   });
 
   app.patch('/members/:id', async (c) => {
     const p = c.get('principal');
     requireRole(p, 'owner');
-    const patch = memberPatch.parse(await c.req.json());
-    const id = c.req.param('id');
-    const member = await db.tx(async (sql) => {
-      const row = (await sql.query<MemberRow>('SELECT * FROM members WHERE id = $1 FOR UPDATE', [id])).rows[0];
-      if (!row) throw new HttpError(404, 'Member not found.');
-      if (row.role === 'owner' && patch.role && patch.role !== 'owner' && (await ownerCount(sql)) === 1) {
-        throw new HttpError(409, 'A workspace needs at least one owner.');
+    const input = z.object({ name: z.string().trim().min(1).max(200).optional(), role: z.enum(['owner', 'reviewer', 'viewer']).optional() }).parse(await c.req.json());
+    await db.tx(async (sql) => {
+      const m = (await sql.query<MemberRow>('SELECT * FROM members WHERE id = $1 AND team_id = $2 FOR UPDATE', [c.req.param('id'), p.teamId])).rows[0];
+      if (!m) throw new HttpError(404, 'Member not found.');
+      if (m.role === 'owner' && input.role && input.role !== 'owner') {
+        const owners = (await sql.query("SELECT 1 FROM members WHERE team_id = $1 AND role = 'owner'", [p.teamId])).rows.length;
+        if (owners === 1) throw new HttpError(409, 'A workspace needs at least one owner.');
       }
-      const next = { ...row, name: patch.name ?? row.name, role: patch.role ?? row.role };
-      await sql.query('UPDATE members SET name = $1, role = $2 WHERE id = $3', [next.name, next.role, id]);
-      await appendAudit(sql, { actor: p.id, projectId: null, action: 'member.update', detail: { memberId: id, role: next.role, previousRole: row.role } });
-      return next;
+      await sql.query('UPDATE members SET name = $1, role = $2 WHERE id = $3', [input.name ?? m.name, input.role ?? m.role, m.id]);
+      await log(sql, p.teamId, p.memberId, 'member.update', { memberId: m.id, role: input.role ?? m.role }, iso());
     });
-    return c.json(memberView(member));
+    return c.json({ ok: true });
   });
 
+  /** Removes the member, their computers and every project key wrapped for them. They keep what they already downloaded. */
   app.delete('/members/:id', async (c) => {
     const p = c.get('principal');
     requireRole(p, 'owner');
     const id = c.req.param('id');
-    if (id === p.id) throw new HttpError(409, 'You cannot remove yourself. Ask another owner.');
+    if (id === p.memberId) throw new HttpError(409, 'Ask another owner to remove you.');
     await db.tx(async (sql) => {
-      const row = (await sql.query<MemberRow>('SELECT * FROM members WHERE id = $1 FOR UPDATE', [id])).rows[0];
-      if (!row) throw new HttpError(404, 'Member not found.');
-      if (row.role === 'owner' && (await ownerCount(sql)) === 1) throw new HttpError(409, 'A workspace needs at least one owner.');
-      await sql.query('DELETE FROM members WHERE id = $1', [id]);
-      await appendAudit(sql, { actor: p.id, projectId: null, action: 'member.remove', detail: { memberId: id, email: row.email } });
+      const gone = (await sql.query('DELETE FROM members WHERE id = $1 AND team_id = $2 RETURNING id', [id, p.teamId])).rows;
+      if (gone.length === 0) throw new HttpError(404, 'Member not found.');
+      await log(sql, p.teamId, p.memberId, 'member.remove', { memberId: id }, iso());
     });
-    return c.body(null, 204);
+    return c.json({ ok: true });
   });
 
-  // ---------- projects ----------
-
-  const loadProject = async (sql: Sql, id: string) => {
-    const project = (await sql.query<{ id: string; name: string; description: string; created_by: string; created_at: string }>(
-      'SELECT * FROM projects WHERE id = $1', [id])).rows[0];
-    const members = (await sql.query<{ member_id: string }>('SELECT member_id FROM project_members WHERE project_id = $1 ORDER BY member_id', [id])).rows;
-    const sources = (await sql.query<{ id: string; provider: string; root: string | null; added_by: string; added_at: string }>(
-      'SELECT * FROM sources WHERE project_id = $1 ORDER BY added_at, id', [id])).rows;
-    return {
-      id: project.id, name: project.name, description: project.description, createdBy: project.created_by, createdAt: project.created_at,
-      memberIds: members.map((m) => m.member_id),
-      sources: sources.map((s) => ({ id: s.id, provider: s.provider, root: s.root ? JSON.parse(s.root) : null, addedBy: s.added_by, addedAt: s.added_at })),
-    };
-  };
+  // ---------- projects and their keys ----------
 
   app.get('/projects', async (c) => {
     const p = c.get('principal');
-    const ids = p.role === 'owner'
-      ? (await db.query<{ id: string }>('SELECT id FROM projects ORDER BY created_at, id')).rows
-      : (await db.query<{ id: string }>(
-          'SELECT p.id FROM projects p JOIN project_members pm ON pm.project_id = p.id WHERE pm.member_id = $1 ORDER BY p.created_at, p.id', [p.id])).rows;
-    return c.json(await Promise.all(ids.map((r) => loadProject(db, r.id))));
+    const projects = (await db.query<{ id: string; created_by: string; created_at: string }>(
+      `SELECT pr.* FROM projects pr JOIN project_members pm ON pm.project_id = pr.id AND pm.member_id = $1
+       WHERE pr.team_id = $2 ORDER BY pr.created_at, pr.id`, [p.memberId, p.teamId])).rows;
+    const out = [];
+    for (const pr of projects) {
+      const members = (await db.query<{ member_id: string }>('SELECT member_id FROM project_members WHERE project_id = $1 ORDER BY member_id', [pr.id])).rows;
+      const keys = (await db.query<{ device_id: string; wrapped: string; wrapped_by: string; sig: string }>(
+        'SELECT device_id, wrapped, wrapped_by, sig FROM project_keys WHERE project_id = $1', [pr.id])).rows;
+      const mine = keys.find((k) => k.device_id === p.deviceId);
+      const head = (await db.query<{ seq: string }>('SELECT max(seq) AS seq FROM entries WHERE project_id = $1', [pr.id])).rows[0];
+      out.push({
+        id: pr.id, createdBy: pr.created_by, createdAt: pr.created_at, memberIds: members.map((m) => m.member_id),
+        key: mine ? { wrapped: mine.wrapped, wrappedBy: mine.wrapped_by, sig: mine.sig } : null,
+        // So a member's computer can see which teammates' computers still need the key.
+        devicesWithKey: keys.map((k) => k.device_id).sort(),
+        headSeq: Number(head?.seq ?? 0),
+      });
+    }
+    return c.json(out);
   });
 
   app.post('/projects', async (c) => {
     const p = c.get('principal');
     requireRole(p, 'owner', 'reviewer');
-    const input = projectInput.parse(await c.req.json());
-    const project = await db.tx(async (sql) => {
-      const id = newId('proj');
-      await sql.query('INSERT INTO projects (id, name, description, created_by, created_at) VALUES ($1, $2, $3, $4, $5)', [id, input.name, input.description, p.id, now()]);
-      if (!p.breakGlass) await sql.query('INSERT INTO project_members (project_id, member_id) VALUES ($1, $2)', [id, p.id]);
-      await appendAudit(sql, { actor: p.id, projectId: id, action: 'project.create', detail: { name: input.name } });
-      return loadProject(sql, id);
+    const input = z.object({ id: z.string().regex(/^proj_[0-9a-f]{8,40}$/), keys: z.array(wrappedKey).min(1).max(50) }).parse(await c.req.json());
+    await db.tx(async (sql) => {
+      if ((await sql.query('SELECT 1 FROM projects WHERE id = $1', [input.id])).rows.length > 0) throw new HttpError(409, 'A project with this id already exists.');
+      await sql.query('INSERT INTO projects (id, team_id, created_by, created_at) VALUES ($1,$2,$3,$4)', [input.id, p.teamId, p.memberId, iso()]);
+      await sql.query('INSERT INTO project_members (project_id, member_id) VALUES ($1,$2)', [input.id, p.memberId]);
+      if (!input.keys.some((k) => k.deviceId === p.deviceId)) throw new HttpError(400, 'The project key must be wrapped for the computer creating the project.');
+      await storeKeys(sql, p, input.id, input.keys);
+      await log(sql, p.teamId, p.memberId, 'project.create', { projectId: input.id }, iso());
     });
-    return c.json(project, 201);
+    return c.json({ id: input.id }, 201);
   });
 
-  app.get('/projects/:id', async (c) => {
-    await requireProject(db, c.get('principal'), c.req.param('id'), false);
-    return c.json(await loadProject(db, c.req.param('id')));
-  });
-
-  app.patch('/projects/:id', async (c) => {
-    const p = c.get('principal');
-    const id = c.req.param('id');
-    const patch = projectPatch.parse(await c.req.json());
-    return c.json(await db.tx(async (sql) => {
-      await requireProject(sql, p, id, true);
-      await sql.query('UPDATE projects SET name = COALESCE($1, name), description = COALESCE($2, description) WHERE id = $3', [patch.name ?? null, patch.description ?? null, id]);
-      await appendAudit(sql, { actor: p.id, projectId: id, action: 'project.update', detail: { ...patch } });
-      return loadProject(sql, id);
-    }));
-  });
-
+  /** Set who is in a project. Keys for the computers of anyone newly added come in the same request. */
   app.put('/projects/:id/members', async (c) => {
     const p = c.get('principal');
     requireRole(p, 'owner');
-    const id = c.req.param('id');
-    const { memberIds } = z.object({ memberIds: z.array(z.string()).max(500) }).parse(await c.req.json());
-    return c.json(await db.tx(async (sql) => {
-      await requireProject(sql, p, id, false);
-      const wanted = [...new Set(memberIds)];
-      const known = (await sql.query<{ id: string }>('SELECT id FROM members WHERE id = ANY($1)', [wanted])).rows.map((r) => r.id);
-      if (known.length !== wanted.length) throw new HttpError(400, 'One or more member ids do not exist.');
-      await sql.query('DELETE FROM project_members WHERE project_id = $1', [id]);
-      for (const memberId of wanted) await sql.query('INSERT INTO project_members (project_id, member_id) VALUES ($1, $2)', [id, memberId]);
-      await appendAudit(sql, { actor: p.id, projectId: id, action: 'project.set_members', detail: { memberIds: wanted.sort() } });
-      return loadProject(sql, id);
-    }));
-  });
-
-  app.post('/projects/:id/sources', async (c) => {
-    const p = c.get('principal');
-    const id = c.req.param('id');
-    const input = sourceInput.parse(await c.req.json());
-    return c.json(await db.tx(async (sql) => {
-      await requireProject(sql, p, id, true);
-      const sourceId = newId('src');
-      await sql.query('INSERT INTO sources (id, project_id, provider, root, added_by, added_at) VALUES ($1, $2, $3, $4, $5, $6)',
-        [sourceId, id, input.provider, input.root ? JSON.stringify(input.root) : null, p.id, now()]);
-      await appendAudit(sql, { actor: p.id, projectId: id, action: 'source.add', detail: { sourceId, provider: input.provider, root: input.root?.path ?? '/' } });
-      return loadProject(sql, id);
-    }), 201);
-  });
-
-  app.delete('/projects/:id/sources/:sourceId', async (c) => {
-    const p = c.get('principal');
-    const { id, sourceId } = c.req.param();
-    return c.json(await db.tx(async (sql) => {
-      await requireProject(sql, p, id, true);
-      const removed = await sql.query('DELETE FROM sources WHERE id = $1 AND project_id = $2 RETURNING id', [sourceId, id]);
-      if (removed.rows.length === 0) throw new HttpError(404, 'Source not found.');
-      await appendAudit(sql, { actor: p.id, projectId: id, action: 'source.remove', detail: { sourceId } });
-      return loadProject(sql, id);
-    }));
-  });
-
-  // ---------- evidence records ----------
-
-  app.post('/projects/:id/evidence', async (c) => {
-    const p = c.get('principal');
     const projectId = c.req.param('id');
-    const input = evidenceInput.parse(await c.req.json());
-    const result = await db.tx(async (sql) => {
+    const input = z.object({ memberIds: z.array(z.string()).min(1).max(500), keys: z.array(wrappedKey).max(500).default([]) }).parse(await c.req.json());
+    await db.tx(async (sql) => {
       await requireProject(sql, p, projectId, true);
-      const existing = (await sql.query<EvidenceRow>('SELECT * FROM evidence WHERE id = $1', [input.id])).rows[0];
-      if (existing) {
-        // Retried upload of the same record is fine; the same id with different content is not.
-        if (existing.project_id !== projectId || existing.sha256 !== input.sha256) throw new HttpError(409, 'An evidence record with this id already exists with different content.');
-        return { created: false, conflicts: [] as { evidenceId: string; sha256: string; acquiredBy: string }[] };
+      const wanted = [...new Set(input.memberIds)];
+      const known = (await sql.query<{ id: string }>('SELECT id FROM members WHERE team_id = $1 AND id = ANY($2)', [p.teamId, wanted])).rows;
+      if (known.length !== wanted.length) throw new HttpError(400, 'One of those members is not in this workspace.');
+      const before = (await sql.query<{ member_id: string }>('SELECT member_id FROM project_members WHERE project_id = $1', [projectId])).rows.map((r) => r.member_id);
+      const removed = before.filter((id) => !wanted.includes(id));
+      const added = wanted.filter((id) => !before.includes(id));
+      for (const id of added) await sql.query('INSERT INTO project_members (project_id, member_id) VALUES ($1,$2)', [projectId, id]);
+      for (const id of removed) {
+        await sql.query('DELETE FROM project_members WHERE project_id = $1 AND member_id = $2', [projectId, id]);
+        await sql.query('DELETE FROM project_keys WHERE project_id = $1 AND device_id IN (SELECT id FROM devices WHERE member_id = $2)', [projectId, id]);
       }
-      if (input.derivedFrom) {
-        const parent = (await sql.query<{ sha256: string }>('SELECT sha256 FROM evidence WHERE id = $1 AND project_id = $2', [input.derivedFrom.evidenceId, projectId])).rows[0];
-        if (!parent) throw new HttpError(409, `The document this one was made from (${input.derivedFrom.evidenceId}) has not been recorded for this project yet.`);
-        if (parent.sha256 !== input.derivedFrom.sha256) throw new HttpError(400, 'The parent hash does not match the evidence record it names.');
-      }
-      await sql.query(
-        `INSERT INTO evidence (id, project_id, source_id, provider, file_ref, name, path, version, size, sha256, provider_hash,
-           provider_hash_verified, modified_at, acquired_at, acquired_by, via_agent, device, derived_from)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
-        [input.id, projectId, input.sourceId, input.provider, input.fileRef, input.name, input.path, input.version, input.size, input.sha256,
-          input.providerHash ? JSON.stringify(input.providerHash) : null, input.providerHashVerified, input.modifiedAt, input.acquiredAt,
-          p.id, input.viaAgent, input.device, input.derivedFrom ? JSON.stringify(input.derivedFrom) : null],
-      );
-      // Two acquisitions of the same file at the same provider version must hash the same.
-      // If they do not, one of the copies is not what the provider holds.
-      // A derived document is made on each computer, not fetched from the provider, so it is not compared.
-      const others = input.version === null || input.derivedFrom ? [] : (await sql.query<EvidenceRow>(
-        'SELECT * FROM evidence WHERE project_id = $1 AND source_id = $2 AND file_ref = $3 AND version = $4 AND sha256 <> $5 AND derived_from IS NULL',
-        [projectId, input.sourceId, input.fileRef, input.version, input.sha256])).rows;
-      const conflicts = others.map((o) => ({ evidenceId: o.id, sha256: o.sha256, acquiredBy: o.acquired_by }));
-      if (conflicts.length > 0) {
-        await appendAudit(sql, {
-          actor: 'system', projectId, action: 'evidence.hash_conflict',
-          detail: { evidenceId: input.id, path: input.path, version: input.version, sha256: input.sha256, acquiredBy: p.id, conflicts },
-        });
-      }
-      return { created: true, conflicts };
+      await storeKeys(sql, p, projectId, input.keys);
+      await log(sql, p.teamId, p.memberId, 'project.members', { projectId, added, removed }, iso());
     });
-    return c.json(result, result.created ? 201 : 200);
+    return c.json({ ok: true });
   });
 
-  app.get('/projects/:id/evidence', async (c) => {
-    const projectId = c.req.param('id');
-    await requireProject(db, c.get('principal'), projectId, false);
-    const rows = (await db.query<EvidenceRow>('SELECT * FROM evidence WHERE project_id = $1 ORDER BY acquired_at DESC, id', [projectId])).rows;
-    const key = (r: EvidenceRow) => `${r.source_id}\u0000${r.file_ref}\u0000${r.version}`;
-    const hashes = new Map<string, Set<string>>();
-    for (const r of rows) {
-      if (r.version === null || r.derived_from) continue;
-      if (!hashes.has(key(r))) hashes.set(key(r), new Set());
-      hashes.get(key(r))!.add(r.sha256);
-    }
-    return c.json(rows.map((r) => ({
-      id: r.id, projectId: r.project_id, sourceId: r.source_id, provider: r.provider, fileRef: r.file_ref, name: r.name, path: r.path,
-      version: r.version, size: Number(r.size), sha256: r.sha256, providerHash: r.provider_hash ? JSON.parse(r.provider_hash) : null,
-      providerHashVerified: r.provider_hash_verified, modifiedAt: r.modified_at, acquiredAt: r.acquired_at,
-      acquiredBy: r.via_agent ? `agent:${r.acquired_by}` : r.acquired_by, device: r.device,
-      hashConflict: r.version !== null && !r.derived_from && (hashes.get(key(r))?.size ?? 0) > 1,
-      ...(r.derived_from ? { derivedFrom: JSON.parse(r.derived_from) } : {}),
-    })));
-  });
-
-  // ---------- findings ----------
-
-  app.post('/projects/:id/findings', async (c) => {
+  /** Any member's computer may pass the key on to another computer of a project member (a teammate's new laptop, say). */
+  app.post('/projects/:id/keys', async (c) => {
     const p = c.get('principal');
     const projectId = c.req.param('id');
-    const input = findingInput.parse(await c.req.json());
-    const row = await db.tx(async (sql) => {
+    const input = z.object({ keys: z.array(wrappedKey).min(1).max(500) }).parse(await c.req.json());
+    await db.tx(async (sql) => {
       await requireProject(sql, p, projectId, true);
-      const existing = (await sql.query<FindingRow>('SELECT * FROM findings WHERE id = $1', [input.id])).rows[0];
-      if (existing) {
-        if (existing.project_id !== projectId || existing.created_by !== p.id) throw new HttpError(409, 'A finding with this id already exists.');
-        return existing;
-      }
-      // Every citation must point at evidence this project has on record, with the hash that record carries.
-      for (const cite of input.citations) {
-        const ev = (await sql.query<{ sha256: string }>('SELECT sha256 FROM evidence WHERE id = $1 AND project_id = $2', [cite.evidenceId, projectId])).rows[0];
-        if (!ev) throw new HttpError(409, `Citation refers to evidence ${cite.evidenceId}, which has not been recorded for this project yet.`);
-        if (ev.sha256 !== cite.sha256) throw new HttpError(400, `Citation hash does not match the evidence record ${cite.evidenceId}.`);
-      }
-      await sql.query(
-        `INSERT INTO findings (id, project_id, chat_id, title, summary, severity, citations, status, created_at, proposed_by, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,'proposed',$8,$9,$10)`,
-        [input.id, projectId, input.chatId, input.title, input.summary, input.severity, JSON.stringify(input.citations), input.createdAt, input.proposedBy, p.id],
-      );
-      await appendAudit(sql, {
-        actor: `agent:${p.id}`, projectId, action: 'finding.record',
-        detail: {
-          findingId: input.id, chatId: input.chatId, title: input.title, severity: input.severity, model: input.proposedBy,
-          citations: input.citations.map((x) => ({ evidenceId: x.evidenceId, sha256: x.sha256, page: x.page })),
-        },
-      });
-      return (await sql.query<FindingRow>('SELECT * FROM findings WHERE id = $1', [input.id])).rows[0];
+      await storeKeys(sql, p, projectId, input.keys);
     });
-    return c.json(findingView(row), 201);
+    return c.json({ ok: true });
   });
 
-  app.get('/projects/:id/findings', async (c) => {
+  // ---------- the encrypted log ----------
+
+  app.post('/projects/:id/entries', async (c) => {
+    const p = c.get('principal');
     const projectId = c.req.param('id');
-    await requireProject(db, c.get('principal'), projectId, false);
-    const rows = (await db.query<FindingRow>('SELECT * FROM findings WHERE project_id = $1 ORDER BY created_at DESC, id', [projectId])).rows;
-    return c.json(rows.map(findingView));
-  });
-
-  app.put('/findings/:id/status', async (c) => {
-    const p = c.get('principal');
-    const id = c.req.param('id');
-    const { status } = z.object({ status: z.enum(['proposed', 'confirmed', 'rejected']) }).parse(await c.req.json());
-    const row = await db.tx(async (sql) => {
-      const f = (await sql.query<FindingRow>('SELECT * FROM findings WHERE id = $1 FOR UPDATE', [id])).rows[0];
-      if (!f) throw new HttpError(404, 'Finding not found.');
-      await requireProject(sql, p, f.project_id, true);
-      const reviewed = status === 'proposed' ? null : p.id;
-      const at = status === 'proposed' ? null : now();
-      await sql.query('UPDATE findings SET status = $1, reviewed_by = $2, reviewed_at = $3 WHERE id = $4', [status, reviewed, at, id]);
-      await appendAudit(sql, { actor: p.id, projectId: f.project_id, action: 'finding.review', detail: { findingId: id, status, previousStatus: f.status } });
-      return { ...f, status, reviewed_by: reviewed, reviewed_at: at };
-    });
-    return c.json(findingView(row));
-  });
-
-  // ---------- review conversations ----------
-
-  app.get('/projects/:id/chats', async (c) => {
-    const projectId = c.req.param('id');
-    await requireProject(db, c.get('principal'), projectId, false);
-    const rows = (await db.query<ChatRow>('SELECT * FROM chats WHERE project_id = $1 ORDER BY created_at DESC, id', [projectId])).rows;
-    return c.json(rows.map(chatMetaView));
-  });
-
-  app.get('/chats/:id', async (c) => {
-    const row = (await db.query<ChatRow>('SELECT * FROM chats WHERE id = $1', [c.req.param('id')])).rows[0];
-    if (!row) throw new HttpError(404, 'Conversation not found.');
-    await requireProject(db, c.get('principal'), row.project_id, false);
-    return c.json({ ...chatMetaView(row), turns: JSON.parse(row.turns) as unknown[] });
-  });
-
-  /** Create or replace a conversation's shared copy. Only its author may write it. */
-  app.put('/chats/:id', async (c) => {
-    const p = c.get('principal');
-    const id = c.req.param('id');
-    const input = chatInput.parse(await c.req.json());
-    const row = await db.tx(async (sql) => {
-      await requireProject(sql, p, input.projectId, true);
-      const existing = (await sql.query<ChatRow>('SELECT * FROM chats WHERE id = $1 FOR UPDATE', [id])).rows[0];
-      if (existing && (existing.created_by !== p.id || existing.project_id !== input.projectId)) {
-        throw new HttpError(403, 'Only the person who started this review can add to it.');
-      }
-      const turns = JSON.stringify(input.turns);
-      if (existing) {
-        await sql.query('UPDATE chats SET title = $1, turns = $2, updated_at = $3 WHERE id = $4', [input.title, turns, now(), id]);
-      } else {
-        await sql.query('INSERT INTO chats (id, project_id, title, created_at, created_by, model_label, turns, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
-          [id, input.projectId, input.title, input.createdAt, p.id, input.modelLabel, turns, now()]);
-      }
-      return (await sql.query<ChatRow>('SELECT * FROM chats WHERE id = $1', [id])).rows[0];
-    });
-    return c.json(chatMetaView(row));
-  });
-
-  // ---------- audit ----------
-
-  /** Desktop clients report what happened locally (model calls, tool calls, evidence acquisition). */
-  app.post('/audit/events', async (c) => {
-    const p = c.get('principal');
-    const { events } = auditBatch.parse(await c.req.json());
-    // Where the report came from, as the server saw it. The desktop also reports its own addresses,
-    // which it could misstate; this one it cannot.
-    const forwarded = deps.trustForwardedFor ? c.req.header('x-forwarded-for')?.split(',')[0]?.trim() : undefined;
-    const socket = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket?.remoteAddress;
-    const seenIp = forwarded || socket || null;
+    const input = z.object({
+      entries: z.array(z.object({ id: z.string().min(8).max(120), ciphertext: blob(MAX_ENTRY_CHARS), sig: blob(200) })).min(1).max(200),
+    }).parse(await c.req.json());
+    const signer = (await db.query<DeviceRow>('SELECT * FROM devices WHERE id = $1', [p.deviceId])).rows[0];
     const results = await db.tx(async (sql) => {
-      const checked = new Set<string>();
-      const out: { id: string; seq: number; duplicate: boolean }[] = [];
-      for (const ev of events) {
-        if (ev.projectId && !checked.has(ev.projectId)) {
-          await requireProject(sql, p, ev.projectId, false);
-          checked.add(ev.projectId);
+      // The row lock makes arrival order, and so the chain, the same for everyone.
+      await requireProject(sql, p, projectId, true);
+      const last = (await sql.query<EntryRow>('SELECT * FROM entries WHERE project_id = $1 ORDER BY seq DESC LIMIT 1', [projectId])).rows[0];
+      let seq = Number(last?.seq ?? 0);
+      let prev = last?.hash ?? GENESIS_HASH;
+      const out: { id: string; seq: number; hash: string; duplicate: boolean }[] = [];
+      for (const e of input.entries) {
+        const dup = (await sql.query<EntryRow>('SELECT * FROM entries WHERE project_id = $1 AND id = $2', [projectId, e.id])).rows[0];
+        if (dup) {
+          // A retry after a lost reply. The same id with different content is refused.
+          if (dup.ciphertext !== e.ciphertext) throw new HttpError(409, `Entry ${e.id} already exists with different content.`);
+          out.push({ id: e.id, seq: Number(dup.seq), hash: dup.hash, duplicate: true });
+          continue;
         }
-        const { entry, duplicate } = await appendAudit(sql, {
-          // The actor always comes from the verified sign-in, never from the request body.
-          actor: ev.agent ? `agent:${p.id}` : p.id,
-          projectId: ev.projectId,
-          action: ev.action,
-          detail: { ...ev.detail, ...(ev.clientTs ? { clientTs: ev.clientTs } : {}), ...(seenIp ? { serverSeenIp: seenIp } : {}) },
-          clientEventId: `${p.id}:${ev.id}`,
-        });
-        out.push({ id: ev.id, seq: entry.seq, duplicate });
+        if (!verify(signer.sign_pub, entrySigningInput(projectId, e.id, e.ciphertext), e.sig)) throw new HttpError(400, `Entry ${e.id} is not signed by this computer.`);
+        seq += 1;
+        const hash = chainHash(prev, { projectId, seq, id: e.id, deviceId: p.deviceId, ciphertext: e.ciphertext, sig: e.sig });
+        await sql.query(
+          `INSERT INTO entries (project_id, seq, id, device_id, member_id, ciphertext, sig, received_at, prev_hash, hash)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+          [projectId, seq, e.id, p.deviceId, p.memberId, e.ciphertext, e.sig, iso(), prev, hash]);
+        prev = hash;
+        out.push({ id: e.id, seq, hash, duplicate: false });
       }
       return out;
     });
     return c.json({ results }, 201);
   });
 
-  app.get('/audit', async (c) => {
+  app.get('/projects/:id/entries', async (c) => {
     const p = c.get('principal');
-    const q = z.object({
-      projectId: z.string().optional(),
-      after: z.coerce.number().int().min(0).default(0),
-      limit: z.coerce.number().int().min(1).max(1000).default(200),
-      order: z.enum(['asc', 'desc']).default('asc'),
-    }).parse(c.req.query());
-    if (q.projectId) await requireProject(db, p, q.projectId, false);
-    else requireRole(p, 'owner');
-    return c.json(await listAudit(db, { projectId: q.projectId ?? null, afterSeq: q.after, limit: q.limit, newestFirst: q.order === 'desc' }));
+    const projectId = c.req.param('id');
+    const q = z.object({ after: z.coerce.number().int().min(0).default(0), limit: z.coerce.number().int().min(1).max(500).default(200) }).parse(c.req.query());
+    await requireProject(db, p, projectId);
+    const rows = (await db.query<EntryRow>('SELECT * FROM entries WHERE project_id = $1 AND seq > $2 ORDER BY seq LIMIT $3', [projectId, q.after, q.limit])).rows;
+    // The address this computer is calling from, as the server sees it. The desktops record it in
+    // their own (encrypted) entries; the server keeps no readable record of who read what.
+    const forwarded = deps.trustForwardedFor ? c.req.header('x-forwarded-for')?.split(',')[0]?.trim() : undefined;
+    const socket = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket?.remoteAddress;
+    return c.json({
+      seenFrom: forwarded || socket || null,
+      entries: rows.map((r) => ({
+        seq: Number(r.seq), id: r.id, deviceId: r.device_id, memberId: r.member_id, ciphertext: r.ciphertext, sig: r.sig,
+        receivedAt: r.received_at, prevHash: r.prev_hash, hash: r.hash,
+      })),
+    });
   });
 
-  app.get('/audit/verify', async (c) => c.json(await verifyAudit(db)));
+  // ---------- live messages: passed on, never stored ----------
+
+  app.post('/projects/:id/live', async (c) => {
+    const p = c.get('principal');
+    const projectId = c.req.param('id');
+    const input = z.object({ ciphertext: blob(MAX_LIVE_CHARS) }).parse(await c.req.json());
+    await requireProject(db, p, projectId);
+    const delivered = live.publish(projectId, { deviceId: p.deviceId, memberId: p.memberId, ciphertext: input.ciphertext, at: iso() });
+    return c.json({ delivered });
+  });
+
+  /** A stream of the project's live messages for as long as the connection stays open. */
+  app.get('/projects/:id/live', async (c) => {
+    const p = c.get('principal');
+    const projectId = c.req.param('id');
+    await requireProject(db, p, projectId);
+    return streamSSE(c, async (stream) => {
+      const waiting: LiveMessage[] = [];
+      let wake: (() => void) | null = null;
+      const unsubscribe = live.subscribe(projectId, (m) => {
+        // A computer does not need its own messages back.
+        if (m.deviceId === p.deviceId) return;
+        waiting.push(m);
+        wake?.();
+      });
+      let open = true;
+      stream.onAbort(() => { open = false; wake?.(); });
+      await stream.writeSSE({ event: 'ready', data: '{}' });
+      try {
+        while (open) {
+          while (waiting.length > 0) await stream.writeSSE({ event: 'live', data: JSON.stringify(waiting.shift()) });
+          const timedOut = await new Promise<boolean>((resolve) => {
+            const timer = setTimeout(() => resolve(true), LIVE_PING_MS);
+            wake = () => { clearTimeout(timer); resolve(false); };
+          });
+          wake = null;
+          if (!open) break;
+          if (timedOut) {
+            // Someone removed from the project stops receiving at the next ping at the latest.
+            await requireProject(db, p, projectId);
+            await stream.writeSSE({ event: 'ping', data: '{}' });
+          }
+        }
+      } catch { /* membership ended or the connection dropped */ } finally {
+        unsubscribe();
+      }
+    });
+  });
+
+  // ---------- encrypted conversations ----------
+
+  app.put('/chats/:id', async (c) => {
+    const p = c.get('principal');
+    const id = c.req.param('id');
+    const input = z.object({ projectId: z.string(), head: blob(20_000), body: blob(MAX_CHAT_CHARS) }).parse(await c.req.json());
+    await db.tx(async (sql) => {
+      await requireProject(sql, p, input.projectId);
+      if (p.role === 'viewer') throw new HttpError(403, 'Viewers cannot start or add to a review.');
+      const existing = (await sql.query<{ member_id: string; project_id: string }>('SELECT member_id, project_id FROM chats WHERE id = $1 FOR UPDATE', [id])).rows[0];
+      if (existing && (existing.member_id !== p.memberId || existing.project_id !== input.projectId)) {
+        throw new HttpError(403, 'Only the person who started this review can add to it.');
+      }
+      if (existing) await sql.query('UPDATE chats SET head = $1, body = $2, updated_at = $3 WHERE id = $4', [input.head, input.body, iso(), id]);
+      else await sql.query('INSERT INTO chats (id, project_id, member_id, head, body, updated_at) VALUES ($1,$2,$3,$4,$5,$6)', [id, input.projectId, p.memberId, input.head, input.body, iso()]);
+    });
+    return c.json({ ok: true });
+  });
+
+  app.get('/projects/:id/chats', async (c) => {
+    const p = c.get('principal');
+    const projectId = c.req.param('id');
+    await requireProject(db, p, projectId);
+    const rows = (await db.query<{ id: string; member_id: string; head: string; updated_at: string }>(
+      'SELECT id, member_id, head, updated_at FROM chats WHERE project_id = $1 ORDER BY updated_at DESC', [projectId])).rows;
+    return c.json(rows.map((r) => ({ id: r.id, memberId: r.member_id, head: r.head, updatedAt: r.updated_at })));
+  });
+
+  app.get('/chats/:id', async (c) => {
+    const p = c.get('principal');
+    const row = (await db.query<{ id: string; project_id: string; member_id: string; head: string; body: string; updated_at: string }>(
+      'SELECT * FROM chats WHERE id = $1', [c.req.param('id')])).rows[0];
+    if (!row) throw new HttpError(404, 'Conversation not found.');
+    await requireProject(db, p, row.project_id);
+    return c.json({ id: row.id, projectId: row.project_id, memberId: row.member_id, head: row.head, body: row.body, updatedAt: row.updated_at });
+  });
+
+  // ---------- the server's own record of account changes ----------
+
+  app.get('/server-log', async (c) => {
+    const p = c.get('principal');
+    requireRole(p, 'owner');
+    const rows = (await db.query<{ seq: string; at: string; actor: string; action: string; detail: string }>(
+      'SELECT seq, at, actor, action, detail FROM server_log WHERE team_id = $1 ORDER BY seq DESC LIMIT 500', [p.teamId])).rows;
+    return c.json(rows.map((r) => ({ seq: Number(r.seq), at: r.at, actor: r.actor, action: r.action, detail: JSON.parse(r.detail) })));
+  });
 
   return app;
 }

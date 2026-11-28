@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   type AuditEntry, type AuditVerification, CLOUD_LABEL, type EvidenceRecord, type Finding,
-  type Project,
+  type Project, type Member,
 } from '../../shared/types';
 import { ACCESS_LABEL } from '../../shared/providers';
 import { clock } from '../../shared/time';
@@ -22,6 +22,19 @@ export function ProjectView({ ctx, project, openSettings }: { ctx: Ctx; project:
 
   return (
     <div className="project">
+      {project.keyState === 'waiting' && (
+        <div className="banner">
+          This project has been shared with you, but this computer does not have its key yet. It arrives when a teammate
+          who already has the project verifies this computer (they will ask you for the code under Settings › Workspace
+          server) and next opens the app.
+        </div>
+      )}
+      {project.keyState === 'unverified' && (
+        <div className="banner">
+          This project's key came from {project.keyFrom ?? 'a teammate'}'s computer, which you have not verified. Until you do,
+          you are trusting the server that the computer is really theirs. Compare codes with them under Settings › Team.
+        </div>
+      )}
       <header className="project-head">
         <div>
           <h1 className="display">{project.name}</h1>
@@ -336,7 +349,11 @@ function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
 
 function TeamTab({ ctx, project }: { ctx: Ctx; project: Project }) {
   const { members, currentMemberId } = ctx.state.workspace;
+  const shared = ctx.state.sync.signedIn;
   const isOwner = members.find((m) => m.id === currentMemberId)?.role === 'owner';
+  // On this computer alone an owner sees every project. On a server nobody does until they are
+  // added, because seeing a project means holding its key.
+  const always = (m: Member) => !shared && m.role === 'owner';
   const toggle = (id: string) => {
     const next = project.memberIds.includes(id) ? project.memberIds.filter((x) => x !== id) : [...project.memberIds, id];
     void ctx.act(() => api.updateProject(project.id, { memberIds: next }));
@@ -344,16 +361,21 @@ function TeamTab({ ctx, project }: { ctx: Ctx; project: Project }) {
   return (
     <div className="scroll pad-lg stack">
       <p className="muted">
-        Workspace owners see every project. Reviewers and viewers see a project only when they are added here. Viewers
-        can read findings, evidence and the audit log but cannot run reviews or change anything.
+        {shared
+          ? 'Only the people ticked here can open this project: adding someone hands this project\'s key to their computers, which is why their computer must be verified first (Settings › Team). Removing someone stops the server giving them anything new; they keep what their computer already downloaded.'
+          : 'Workspace owners see every project. Reviewers and viewers see a project only when they are added here.'}
+        {' '}Viewers can read findings, evidence and the audit log but cannot run reviews or change anything.
       </p>
       {members.map((m) => (
         <label key={m.id} className="card row between">
-          <span><strong>{m.name}</strong> <span className="muted">{m.email}</span> <span className="badge">{m.role}</span></span>
+          <span>
+            <strong>{m.name}</strong> <span className="muted">{m.email}</span> <span className="badge">{m.role}</span>
+            {m.status === 'invited' && <span className="badge status-proposed">has not joined yet</span>}
+          </span>
           <input
             type="checkbox"
-            disabled={!isOwner || m.role === 'owner'}
-            checked={m.role === 'owner' || project.memberIds.includes(m.id)}
+            disabled={!isOwner || always(m) || (shared && m.id === currentMemberId)}
+            checked={always(m) || project.memberIds.includes(m.id)}
             onChange={() => toggle(m.id)}
           />
         </label>

@@ -13,13 +13,18 @@ export interface Db {
   findings: Finding[];
   evidence: EvidenceRecord[];
   chats: ChatMeta[];
-  /** Identifies this installation in audit events sent to a workspace server. */
-  deviceId: string;
-  /** Audit events waiting to be accepted by the workspace server. */
+  /** Log entries waiting to be accepted by the workspace server, already encrypted. */
   outbox: OutboxEvent[];
-  /** Evidence record ids and conversation ids not yet copied to the workspace server. */
-  pendingEvidence: string[];
+  /** Conversation ids not yet copied to the workspace server. */
   dirtyChats: string[];
+  /** Every computer the workspace server lists, with the public keys it gave for them. */
+  devices: { id: string; memberId: string; signPub: string; dhPub: string; createdAt: string }[];
+  /** Computers whose verification code was confirmed here: device id -> the code that was confirmed. */
+  verified: Record<string, string>;
+  /** How far each shared project's log has been fetched and checked. */
+  replica: Record<string, { seq: number; hash: string }>;
+  /** Which computer passed this one each project's key. */
+  keyFrom: Record<string, string>;
   /** Which of this user's own cloud connections opens each shared source. */
   sourceConnections: Record<string, string>;
   /** The local workspace as it was before signing in to a server; restored on sign-out. */
@@ -28,11 +33,9 @@ export interface Db {
 
 export interface OutboxEvent {
   id: string;
-  projectId: string | null;
-  action: string;
-  detail: Record<string, unknown>;
-  agent: boolean;
-  clientTs: string;
+  projectId: string;
+  ciphertext: string;
+  sig: string;
 }
 
 function defaults(): Db {
@@ -50,17 +53,19 @@ function defaults(): Db {
       ],
       defaultModelProfileId: claudeId,
       cloud: { dropbox: { clientId: '' }, onedrive: { clientId: '', tenant: 'common' }, box: { clientId: '' } },
-      sync: { serverUrl: '', issuer: '', clientId: '' },
+      sync: { serverUrl: '' },
     },
     connections: [],
     projects: [],
     findings: [],
     evidence: [],
     chats: [],
-    deviceId: newId('dev'),
     outbox: [],
-    pendingEvidence: [],
     dirtyChats: [],
+    devices: [],
+    verified: {},
+    replica: {},
+    keyFrom: {},
     sourceConnections: {},
     localBackup: null,
   };
@@ -79,7 +84,9 @@ export class Store {
     const existed = fs.existsSync(this.dbFile);
     this.db = { ...defaults(), ...readJson<Partial<Db>>(this.dbFile, {}) };
     // Databases written before the workspace server existed have no sync settings.
-    this.db.settings.sync ??= { serverUrl: '', issuer: '', clientId: '' };
+    this.db.settings.sync ??= { serverUrl: '' };
+    // Entries queued by an earlier version of the app were not encrypted and cannot be sent as they are.
+    this.db.outbox = this.db.outbox.filter((e) => typeof e.ciphertext === 'string');
     if (!existed) this.save();
   }
 

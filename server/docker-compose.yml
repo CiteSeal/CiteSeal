@@ -1,10 +1,15 @@
+# The workspace server, its database, and a web server that obtains and renews an HTTPS
+# certificate on its own. Normally started by ./install.sh, which writes the .env this reads.
+name: forensic-harness
+
 services:
   db:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: harness
       POSTGRES_USER: harness
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run ./install.sh, or set POSTGRES_PASSWORD in .env}
     volumes:
       - harness-db:/var/lib/postgresql/data
     healthcheck:
@@ -14,20 +19,41 @@ services:
 
   server:
     build: .
+    restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
     environment:
       DATABASE_URL: postgres://harness:${POSTGRES_PASSWORD}@db:5432/harness
-      OIDC_ISSUER: ${OIDC_ISSUER:?set OIDC_ISSUER in .env}
-      OIDC_AUDIENCE: ${OIDC_AUDIENCE:?set OIDC_AUDIENCE in .env}
+      PUBLIC_URL: ${PUBLIC_URL:?run ./install.sh, or set PUBLIC_URL in .env}
+      TEAM_NAME: ${TEAM_NAME:-Review team}
+      OWNER_NAME: ${OWNER_NAME:-}
+      OWNER_EMAIL: ${OWNER_EMAIL:-}
+      # Optional single sign-on. Leave both empty to use invite links only.
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:-}
       OIDC_EMAIL_CLAIMS: ${OIDC_EMAIL_CLAIMS:-email,preferred_username}
-      BOOTSTRAP_OWNER_EMAIL: ${BOOTSTRAP_OWNER_EMAIL:-}
-      BREAK_GLASS_TOKEN_SHA256: ${BREAK_GLASS_TOKEN_SHA256:-}
-      TRUST_FORWARDED_FOR: ${TRUST_FORWARDED_FOR:-}
+      # The web server below is the only way in, and it sets this header itself.
+      TRUST_FORWARDED_FOR: "true"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8787/healthz"]
+      interval: 3s
+      retries: 30
+
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      server:
+        condition: service_healthy
+    # With a domain name as SITE_ADDRESS, Caddy gets a certificate from Let's Encrypt and serves HTTPS.
+    command: ["caddy", "reverse-proxy", "--from", "${SITE_ADDRESS:?run ./install.sh, or set SITE_ADDRESS in .env}", "--to", "server:8787"]
     ports:
-      # Bound to localhost: put a TLS-terminating reverse proxy in front before exposing it to the team.
-      - "127.0.0.1:${PORT:-8787}:8787"
+      - "${BIND:-0.0.0.0}:${HTTP_PORT:-80}:80"
+      - "${BIND:-0.0.0.0}:${HTTPS_PORT:-443}:443"
+    volumes:
+      - caddy-data:/data
 
 volumes:
   harness-db:
+  caddy-data:

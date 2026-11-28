@@ -1,306 +1,285 @@
-import { createHash } from 'node:crypto';
-import { generateKeyPair } from 'jose';
 import { describe, expect, it } from 'vitest';
-import { appendAudit, verifyAudit } from '../src/audit.ts';
+import { ensureBootstrap, newOwnerInvite } from '../src/app.ts';
 import { loadConfig } from '../src/config.ts';
-import { migrate } from '../src/db.ts';
-import { harness, memoryDb } from './helpers.ts';
+import { chainHash, GENESIS_HASH, sha256Hex } from '../src/relay.ts';
+import { harness } from './helpers.ts';
 
-const OWNER = 'owner@example.test';
-const REV = 'rev@example.test';
-const VIEW = 'view@example.test';
+const PROJECT = 'proj_0123456789abcdef';
 
-async function team() {
-  const h = await harness();
-  await h.call(OWNER, 'POST', '/members', { email: 'Rev@Example.test', name: 'Rev', role: 'reviewer' });
-  await h.call(OWNER, 'POST', '/members', { email: VIEW, role: 'viewer' });
-  return h;
-}
-
-describe('sign-in', () => {
-  it('rejects missing, forged, expired, wrong-issuer and wrong-audience tokens', async () => {
+describe('joining', () => {
+  it('lets the first owner in with the bootstrap link, once', async () => {
     const h = await harness();
-    expect((await h.call(null, 'GET', '/me')).status).toBe(401);
-    expect((await h.call({ bearer: 'not-a-jwt' }, 'GET', '/me')).status).toBe(401);
-    const claims = { sub: 'x', email: OWNER };
-    const other = await generateKeyPair('RS256');
-    expect((await h.call({ bearer: await h.token(claims, { key: other.privateKey }) }, 'GET', '/me')).status).toBe(401);
-    expect((await h.call({ bearer: await h.token(claims, { expiresIn: '-10m' }) }, 'GET', '/me')).status).toBe(401);
-    expect((await h.call({ bearer: await h.token(claims, { issuer: 'https://login.example.test/other-tenant/v2.0' }) }, 'GET', '/me')).status).toBe(401);
-    expect((await h.call({ bearer: await h.token(claims, { audience: 'another-app' }) }, 'GET', '/me')).status).toBe(401);
-    expect((await h.call({ bearer: await h.token({ sub: 'x', email: OWNER, email_verified: false }) }, 'GET', '/me')).status).toBe(401);
+    expect(h.owner.joined.status).toBe(201);
+    expect(h.owner.joined.body).toMatchObject({ name: 'Olive Owner', role: 'owner', team: 'Test team', deviceId: h.owner.id });
+    // The link is spent, and an empty server is only bootstrapped once.
+    expect((await h.join(`x#${h.ownerToken}`)).joined.status).toBe(403);
+    expect(await ensureBootstrap(h.db, { teamName: 'Other', ownerName: 'X', ownerEmail: null })).toBeNull();
+    expect((await h.owner.call('GET', '/me')).body).toMatchObject({ role: 'owner', deviceId: h.owner.id });
   });
 
-  it('binds an invitation on first sign-in and refuses people who were not invited', async () => {
+  it('gives each invite to one computer and refuses expired or made-up links', async () => {
     const h = await harness();
-    const me = await h.call(OWNER, 'GET', '/me');
-    expect(me.body).toMatchObject({ email: OWNER, role: 'owner', name: 'owner' });
-    expect((await h.call('stranger@example.test', 'GET', '/me')).status).toBe(403);
-    // Once bound, the membership follows the provider's subject, not whoever later presents the same email.
-    const impostor = await h.token({ sub: 'someone-else', email: OWNER });
-    expect((await h.call({ bearer: impostor }, 'GET', '/me')).status).toBe(403);
-    const log = await h.call(OWNER, 'GET', '/audit');
-    expect(log.body.map((e: { action: string }) => e.action)).toEqual(['member.bootstrap', 'member.first_sign_in']);
+    const invite = await h.owner.call('POST', '/invites', { name: 'Rev', role: 'reviewer' });
+    expect(invite.status).toBe(201);
+    expect(invite.body.link).toMatch(/^https:\/\/review\.example\.test\/join#[\w-]{40,}$/);
+    const rev = await h.join(invite.body.link);
+    expect(rev.joined.body).toMatchObject({ name: 'Rev', role: 'reviewer' });
+    expect((await h.join(invite.body.link)).joined.status).toBe(403);
+    expect((await h.join('x#' + 'A'.repeat(43))).joined.status).toBe(403);
+    const late = await h.owner.call('POST', '/invites', { name: 'Late', role: 'viewer' });
+    h.clock.now += 8 * 86_400_000;
+    expect((await h.join(late.body.link)).joined.status).toBe(403);
   });
 
-  it('handles the burst of parallel requests a desktop sends on first sign-in', async () => {
+  it('adds a second computer for the same person, and only owners can do that for someone else', async () => {
     const h = await harness();
-    const results = await Promise.all(['/me', '/members', '/projects'].map((path) => h.call(OWNER, 'GET', path)));
-    expect(results.map((r) => r.status)).toEqual([200, 200, 200]);
-    const log = await h.call(OWNER, 'GET', '/audit');
-    expect(log.body.filter((e: { action: string }) => e.action === 'member.first_sign_in')).toHaveLength(1);
+    const rev = await h.member('Rev', 'reviewer');
+    const mine = await rev.call('POST', '/invites', { memberId: rev.memberId });
+    const laptop = await h.join(mine.body.link);
+    expect(laptop.memberId).toBe(rev.memberId);
+    expect((await rev.call('POST', '/invites', { memberId: h.owner.memberId })).status).toBe(403);
+    expect((await rev.call('POST', '/invites', { name: 'Friend', role: 'owner' })).status).toBe(403);
+    const members = (await h.owner.call('GET', '/members')).body as { id: string; status: string; devices: { id: string }[] }[];
+    expect(members.find((m) => m.id === rev.memberId)!.devices.map((d) => d.id).sort()).toEqual([rev.id, laptop.id].sort());
   });
 
-  it('falls back to preferred_username when there is no email claim (Entra ID)', async () => {
-    const h = await harness();
-    const t = await h.token({ sub: 'entra-sub', preferred_username: 'Owner@Example.test', name: 'Olive Owner' });
-    expect((await h.call({ bearer: t }, 'GET', '/me')).body).toMatchObject({ email: OWNER, name: 'Olive Owner' });
-  });
-
-  it('keeps break-glass off by default, and audits every attempt when on', async () => {
+  it('joins through single sign-on only for an invited email, and only when SSO is set up', async () => {
     const off = await harness();
-    expect((await off.call({ bearer: 'breakglass:anything' }, 'GET', '/me')).status).toBe(401);
+    const pc = off.newComputer();
+    expect((await pc.raw('POST', '/join/sso', { idToken: 'x'.repeat(30), ...pc.keys })).status).toBe(404);
+    expect((await pc.raw('GET', '/info')).body).toMatchObject({ sso: null, team: 'Test team' });
 
-    const secret = 'correct horse battery staple';
-    const on = await harness({ breakGlassSha256: createHash('sha256').update(secret).digest('hex') });
-    expect((await on.call({ bearer: 'breakglass:wrong' }, 'GET', '/me')).status).toBe(401);
-    expect((await on.call({ bearer: `breakglass:${secret}` }, 'GET', '/me')).body).toMatchObject({ role: 'owner', breakGlass: true });
-    const log = await on.call({ bearer: `breakglass:${secret}` }, 'GET', '/audit');
-    expect(log.body.map((e: { action: string }) => e.action)).toEqual(['member.bootstrap', 'auth.break_glass_denied', 'auth.break_glass', 'auth.break_glass']);
+    const h = await harness({ sso: true });
+    await h.owner.call('POST', '/invites', { name: 'Rev', role: 'reviewer', email: 'Rev@Example.test' });
+    const stranger = h.newComputer();
+    expect((await stranger.raw('POST', '/join/sso', { idToken: await h.idToken('mallory@example.test'), ...stranger.keys })).status).toBe(403);
+    expect((await stranger.raw('POST', '/join/sso', { idToken: await h.idToken('rev@example.test', { audience: 'other' }), ...stranger.keys })).status).toBe(401);
+    const rev = h.newComputer();
+    const joined = await rev.raw('POST', '/join/sso', { idToken: await h.idToken('rev@example.test'), ...rev.keys });
+    expect([joined.status, joined.body.role]).toEqual([201, 'reviewer']);
+    // A second computer signs in the same way and lands on the same member.
+    const second = h.newComputer();
+    expect((await second.raw('POST', '/join/sso', { idToken: await h.idToken('rev@example.test'), ...second.keys })).body.memberId).toBe(joined.body.memberId);
   });
 });
 
-describe('roles', () => {
-  it('lets only owners manage members and protects the last owner', async () => {
-    const h = await team();
-    expect((await h.call(REV, 'POST', '/members', { email: 'x@example.test', role: 'owner' })).status).toBe(403);
-    expect((await h.call(OWNER, 'POST', '/members', { email: REV, role: 'viewer' })).status).toBe(409);
-    expect((await h.call(OWNER, 'POST', '/members', { email: 'nope', role: 'viewer' })).status).toBe(400);
-    const members = (await h.call(REV, 'GET', '/members')).body as { id: string; email: string; status: string }[];
-    // Two invitations can share a creation timestamp, so compare without relying on their order.
-    expect(members.map((m) => [m.email, m.status]).sort()).toEqual([[OWNER, 'active'], [REV, 'active'], [VIEW, 'invited']]);
-    const owner = members.find((m) => m.email === OWNER)!;
-    const invitedViewer = members.find((m) => m.email === VIEW)!;
-    expect((await h.call(OWNER, 'PATCH', `/members/${owner.id}`, { role: 'viewer' })).status).toBe(409);
-    expect((await h.call(OWNER, 'DELETE', `/members/${owner.id}`)).status).toBe(409);
-    expect((await h.call(REV, 'DELETE', `/members/${invitedViewer.id}`)).status).toBe(403);
-    expect((await h.call(OWNER, 'DELETE', `/members/${invitedViewer.id}`)).status).toBe(204);
-    expect((await h.call(VIEW, 'GET', '/me')).status).toBe(403); // removed before ever signing in
-  });
-
-  it('scopes projects to their members and blocks viewers from writing', async () => {
-    const h = await team();
-    const created = await h.call(REV, 'POST', '/projects', { name: 'Acme review', description: 'contracts' });
-    expect(created.status).toBe(201);
-    const id = created.body.id as string;
-    const members = (await h.call(OWNER, 'GET', '/members')).body as { id: string; email: string }[];
-    const idOf = (email: string) => members.find((m) => m.email === email)!.id;
-    expect(created.body.memberIds).toEqual([idOf(REV)]);
-
-    expect((await h.call(VIEW, 'POST', '/projects', { name: 'x' })).status).toBe(403);
-    expect((await h.call(VIEW, 'GET', '/projects')).body).toEqual([]);
-    expect((await h.call(VIEW, 'GET', `/projects/${id}`)).status).toBe(404); // not a member: indistinguishable from missing
-    expect((await h.call(OWNER, 'GET', '/projects')).body).toHaveLength(1); // owners see everything
-
-    expect((await h.call(REV, 'PUT', `/projects/${id}/members`, { memberIds: [idOf(REV), idOf(VIEW)] })).status).toBe(403);
-    expect((await h.call(OWNER, 'PUT', `/projects/${id}/members`, { memberIds: ['mem_missing'] })).status).toBe(400);
-    expect((await h.call(OWNER, 'PUT', `/projects/${id}/members`, { memberIds: [idOf(REV), idOf(VIEW)] })).status).toBe(200);
-
-    expect((await h.call(VIEW, 'GET', `/projects/${id}`)).status).toBe(200);
-    expect((await h.call(VIEW, 'PATCH', `/projects/${id}`, { name: 'hijack' })).status).toBe(403);
-    const root = { ref: 'd_7', kind: 'folder', name: 'Case', path: '/Case' };
-    expect((await h.call(VIEW, 'POST', `/projects/${id}/sources`, { provider: 'box', root })).status).toBe(403);
-    const withSource = await h.call(REV, 'POST', `/projects/${id}/sources`, { provider: 'box', root });
-    expect(withSource.body.sources[0]).toMatchObject({ provider: 'box', root, addedBy: idOf(REV) });
-    expect((await h.call(REV, 'POST', `/projects/${id}/sources`, { provider: 'box', root: { ...root, kind: 'file' } })).status).toBe(400);
-    const removed = await h.call(REV, 'DELETE', `/projects/${id}/sources/${withSource.body.sources[0].id}`);
-    expect(removed.body.sources).toEqual([]);
+describe('request signing', () => {
+  it('refuses unsigned, stale, altered and borrowed requests', async () => {
+    const h = await harness();
+    const rev = await h.member('Rev', 'reviewer');
+    expect((await rev.raw('GET', '/me')).status).toBe(401);
+    expect((await rev.call('GET', '/me', undefined, { at: h.clock.now - 6 * 60_000 })).status).toBe(401);
+    // Signed by the reviewer's key but claiming to be the owner's computer.
+    expect((await rev.call('GET', '/members', undefined, { signAs: h.owner.id })).status).toBe(401);
+    // A signature for one body does not cover another.
+    const ts = String(h.clock.now);
+    const good = await rev.call('POST', '/invites', { memberId: rev.memberId });
+    expect(good.status).toBe(201);
+    const auth = `Device ${rev.id}:${ts}:${rev.sign('request\nPOST\n/invites\n' + ts + '\nwrong')}`;
+    expect((await rev.raw('POST', '/invites', { memberId: rev.memberId }, { Authorization: auth })).status).toBe(401);
+    // A removed member's computer stops working at once.
+    await h.owner.call('DELETE', `/members/${rev.memberId}`);
+    expect((await rev.call('GET', '/me')).status).toBe(401);
   });
 });
 
-describe('audit chain', () => {
-  it('records client events under the signed-in identity, idempotently', async () => {
-    const h = await team();
-    const id = (await h.call(REV, 'POST', '/projects', { name: 'P' })).body.id as string;
-    const revId = (await h.call(REV, 'GET', '/me')).body.id as string;
-    const events = [
-      { id: 'evt-0001', projectId: id, action: 'evidence.acquire', agent: true, detail: { sha256: 'abc', b: 1, a: 2 }, clientTs: '2026-11-27T20:00:00.000Z' },
-      { id: 'evt-0002', projectId: id, action: 'chat.user_message', detail: {} },
-    ];
-    const first = await h.call(REV, 'POST', '/audit/events', { events });
-    expect(first.status).toBe(201);
-    // A retry from an offline queue must not create second entries.
-    const retry = await h.call(REV, 'POST', '/audit/events', { events });
-    expect(retry.body.results).toEqual(first.body.results.map((r: object) => ({ ...r, duplicate: true })));
-
-    const log = (await h.call(REV, 'GET', `/audit?projectId=${id}`)).body as { actor: string; action: string; detail: object }[];
-    expect(log.map((e) => [e.actor, e.action])).toEqual([
-      [revId, 'project.create'], [`agent:${revId}`, 'evidence.acquire'], [revId, 'chat.user_message'],
-    ]);
-    expect(log[1].detail).toEqual({ a: 2, b: 1, sha256: 'abc', clientTs: '2026-11-27T20:00:00.000Z' });
-    expect((await h.call(REV, 'GET', '/audit/verify')).body.ok).toBe(true);
-    const newest = (await h.call(REV, 'GET', `/audit?projectId=${id}&order=desc&limit=2`)).body as { action: string }[];
-    expect(newest.map((e) => e.action)).toEqual(['chat.user_message', 'evidence.acquire']);
-  });
-
-  it('refuses forged administrative actions and events for projects the caller cannot see', async () => {
-    const h = await team();
-    const id = (await h.call(OWNER, 'POST', '/projects', { name: 'Owner only' })).body.id as string;
-    const ev = (action: string, projectId: string | null) => ({ events: [{ id: 'evt-9999', projectId, action, detail: {} }] });
-    expect((await h.call(REV, 'POST', '/audit/events', ev('member.invite', null))).status).toBe(400);
-    expect((await h.call(REV, 'POST', '/audit/events', ev('auth.break_glass', null))).status).toBe(400);
-    expect((await h.call(REV, 'POST', '/audit/events', ev('agent.tool_call', id))).status).toBe(404);
-    expect((await h.call(REV, 'GET', `/audit?projectId=${id}`)).status).toBe(404);
-    expect((await h.call(REV, 'GET', '/audit')).status).toBe(403); // whole-workspace log is owner-only
-  });
-
-  it('keeps one unbroken chain under concurrent appends', async () => {
-    const db = await memoryDb();
-    await migrate(db);
-    await Promise.all(Array.from({ length: 25 }, (_, i) =>
-      db.tx((sql) => appendAudit(sql, { actor: 'a', projectId: null, action: 'app.test', detail: { i } }))));
-    expect(await verifyAudit(db)).toEqual({ ok: true, count: 25 });
-  });
-
-  it('is append-only in the database and detects tampering if the guard is bypassed', async () => {
-    const db = await memoryDb();
-    await migrate(db);
-    for (let i = 0; i < 4; i++) await db.tx((sql) => appendAudit(sql, { actor: 'a', projectId: null, action: 'app.test', detail: { i } }));
-    await expect(db.query("UPDATE audit SET actor = 'b' WHERE seq = 2", [])).rejects.toThrow(/cannot be changed/);
-    await expect(db.query('DELETE FROM audit WHERE seq = 4', [])).rejects.toThrow(/cannot be changed/);
-
-    // Someone with database superuser rights can disable the trigger; the hash chain still exposes the edit.
-    await db.query('ALTER TABLE audit DISABLE TRIGGER audit_no_update');
-    await db.query('DELETE FROM audit WHERE seq = 4', []);
-    expect(await verifyAudit(db)).toMatchObject({ ok: false, brokenAtSeq: 4 }); // truncated tail
-    await db.query(`UPDATE audit SET detail = '{"i":99}' WHERE seq = 2`, []);
-    expect(await verifyAudit(db)).toMatchObject({ ok: false, brokenAtSeq: 2 });
+describe('members', () => {
+  it('lets only owners manage people, and always keeps one owner', async () => {
+    const h = await harness();
+    const rev = await h.member('Rev', 'reviewer');
+    expect((await rev.call('PATCH', `/members/${rev.memberId}`, { role: 'owner' })).status).toBe(403);
+    expect((await h.owner.call('PATCH', `/members/${h.owner.memberId}`, { role: 'viewer' })).status).toBe(409);
+    expect((await h.owner.call('DELETE', `/members/${h.owner.memberId}`)).status).toBe(409);
+    expect((await h.owner.call('PATCH', `/members/${rev.memberId}`, { role: 'owner', name: 'Rev R' })).status).toBe(200);
+    expect((await h.owner.call('PATCH', `/members/${h.owner.memberId}`, { role: 'viewer' })).status).toBe(200);
+    const log = (await rev.call('GET', '/server-log')).body as { action: string }[];
+    expect(log.map((e) => e.action)).toEqual(expect.arrayContaining(['team.create', 'member.invite', 'device.join', 'member.update']));
   });
 });
 
-describe('shared records', () => {
-  const SHA_A = 'a'.repeat(64);
-  const SHA_B = 'b'.repeat(64);
-  const evidence = (id: string, sha256: string, extra: object = {}) => ({
-    id, sourceId: 'src_1', provider: 'box', fileRef: 'f_55', name: 'c.pdf', path: '/Case/c.pdf', version: '900', size: 4, sha256,
-    providerHash: { algo: 'sha1', value: 'abc' }, providerHashVerified: true, modifiedAt: null,
-    acquiredAt: '2026-11-27T20:00:00.000Z', viaAgent: true, device: 'dev_1', ...extra,
-  });
-  const finding = (id: string, evidenceId: string, sha256: string) => ({
-    id, chatId: 'chat_00000001', title: 'Auto-renewal', summary: 'Renews yearly.', severity: 'medium', proposedBy: 'Claude / claude-opus-5-5',
-    createdAt: '2026-11-27T20:01:00.000Z',
-    citations: [{ evidenceId, page: 1, quote: 'renews automatically', fileName: 'c.pdf', filePath: '/Case/c.pdf', sha256, version: '900', unit: 'page' }],
-  });
-  async function shared() {
-    const h = await team();
-    const id = (await h.call(REV, 'POST', '/projects', { name: 'P' })).body.id as string;
-    const members = (await h.call(OWNER, 'GET', '/members')).body as { id: string; email: string }[];
-    await h.call(OWNER, 'PUT', `/projects/${id}/members`, { memberIds: members.map((m) => m.id) });
-    const idOf = (email: string) => members.find((m) => m.email === email)!.id;
-    return { ...h, id, idOf };
+describe('projects and keys', () => {
+  async function team() {
+    const h = await harness();
+    const rev = await h.member('Rev', 'reviewer');
+    const view = await h.member('Vera', 'viewer');
+    return { ...h, rev, view };
   }
 
-  it('records evidence under the signed-in member and flags the same file version hashing differently', async () => {
-    const h = await shared();
-    expect((await h.call(VIEW, 'POST', `/projects/${h.id}/evidence`, evidence('ev_00000001', SHA_A))).status).toBe(403);
-    const first = await h.call(REV, 'POST', `/projects/${h.id}/evidence`, evidence('ev_00000001', SHA_A));
-    expect([first.status, first.body]).toEqual([201, { created: true, conflicts: [] }]);
-    expect((await h.call(REV, 'POST', `/projects/${h.id}/evidence`, evidence('ev_00000001', SHA_A))).status).toBe(200); // retry
-    expect((await h.call(REV, 'POST', `/projects/${h.id}/evidence`, evidence('ev_00000001', SHA_B))).status).toBe(409);
-    // Same hash from a second reviewer: independent confirmation, no conflict.
-    expect((await h.call(OWNER, 'POST', `/projects/${h.id}/evidence`, evidence('ev_00000002', SHA_A, { device: 'dev_2' }))).body.conflicts).toEqual([]);
-    // A different version of the file legitimately hashes differently.
-    expect((await h.call(OWNER, 'POST', `/projects/${h.id}/evidence`, evidence('ev_00000003', SHA_B, { version: '901' }))).body.conflicts).toEqual([]);
-    // Same version, different bytes: someone's copy is wrong.
-    const bad = await h.call(OWNER, 'POST', `/projects/${h.id}/evidence`, evidence('ev_00000004', SHA_B, { device: 'dev_2' }));
-    expect(bad.body.conflicts.map((x: { evidenceId: string }) => x.evidenceId).sort()).toEqual(['ev_00000001', 'ev_00000002']);
-
-    const list = (await h.call(VIEW, 'GET', `/projects/${h.id}/evidence`)).body as { id: string; hashConflict: boolean; acquiredBy: string }[];
-    const byId = Object.fromEntries(list.map((e) => [e.id, e]));
-    expect([byId.ev_00000001.hashConflict, byId.ev_00000003.hashConflict, byId.ev_00000004.hashConflict]).toEqual([true, false, true]);
-    expect(byId.ev_00000001.acquiredBy).toBe(`agent:${h.idOf(REV)}`);
-    const log = (await h.call(OWNER, 'GET', `/audit?projectId=${h.id}`)).body as { action: string; actor: string }[];
-    expect(log.filter((e) => e.action === 'evidence.hash_conflict').map((e) => e.actor)).toEqual(['system']);
+  it('creates a project with the key wrapped for its creator and shows it to members only', async () => {
+    const h = await team();
+    expect((await h.view.call('POST', '/projects', { id: PROJECT, keys: [h.view.wrapFor(PROJECT, h.view.id)] })).status).toBe(403);
+    // The key has to be wrapped for the creating computer, signed by it.
+    expect((await h.rev.call('POST', '/projects', { id: PROJECT, keys: [h.rev.wrapFor(PROJECT, h.owner.id)] })).status).toBe(400);
+    expect((await h.rev.call('POST', '/projects', { id: PROJECT, keys: [{ ...h.rev.wrapFor(PROJECT, h.rev.id), sig: h.owner.wrapFor(PROJECT, h.rev.id).sig }] })).status).toBe(400);
+    expect((await h.rev.call('POST', '/projects', { id: PROJECT, keys: [h.rev.wrapFor(PROJECT, h.rev.id)] })).status).toBe(201);
+    expect((await h.rev.call('POST', '/projects', { id: PROJECT, keys: [h.rev.wrapFor(PROJECT, h.rev.id)] })).status).toBe(409);
+    const mine = (await h.rev.call('GET', '/projects')).body;
+    expect(mine).toMatchObject([{ id: PROJECT, memberIds: [h.rev.memberId], key: { wrapped: `wrapped-for-${h.rev.id}`, wrappedBy: h.rev.id }, headSeq: 0 }]);
+    // Not even the owner sees a project they are not in.
+    expect((await h.owner.call('GET', '/projects')).body).toEqual([]);
+    expect((await h.owner.call('GET', `/projects/${PROJECT}/entries`)).status).toBe(404);
   });
 
-  it('records a derived document against its parent and never treats it as a hash conflict', async () => {
-    const h = await shared();
-    const derived = (id: string, sha256: string, parentSha: string, extra: object = {}) => evidence(id, sha256, {
-      fileRef: 'derived:ev_00000001:ocr-text', name: 'c.pdf.ocr.txt', providerHash: null, providerHashVerified: null,
-      derivedFrom: { evidenceId: 'ev_00000001', sha256: parentSha, method: 'ocr-text', engine: 'tesseract.js 7, English' }, ...extra,
-    });
-    // The parent must be on record first, with the hash the derived document names.
-    expect((await h.call(REV, 'POST', `/projects/${h.id}/evidence`, derived('ev_00000010', SHA_B, SHA_A))).status).toBe(409);
-    await h.call(REV, 'POST', `/projects/${h.id}/evidence`, evidence('ev_00000001', SHA_A));
-    expect((await h.call(REV, 'POST', `/projects/${h.id}/evidence`, derived('ev_00000010', SHA_B, 'c'.repeat(64)))).status).toBe(400);
-    expect((await h.call(REV, 'POST', `/projects/${h.id}/evidence`, derived('ev_00000010', SHA_B, SHA_A))).status).toBe(201);
-    // Another computer's OCR came out differently: that is not a sign of a bad download.
-    const other = await h.call(OWNER, 'POST', `/projects/${h.id}/evidence`, derived('ev_00000011', 'd'.repeat(64), SHA_A, { device: 'dev_2' }));
-    expect(other.body.conflicts).toEqual([]);
-    const list = (await h.call(VIEW, 'GET', `/projects/${h.id}/evidence`)).body as { id: string; hashConflict: boolean; derivedFrom?: { evidenceId: string } }[];
-    const byId = Object.fromEntries(list.map((e) => [e.id, e]));
-    expect(byId.ev_00000010).toMatchObject({ hashConflict: false, derivedFrom: { evidenceId: 'ev_00000001', method: 'ocr-text' } });
-    expect(byId.ev_00000001.derivedFrom).toBeUndefined();
-  });
+  it('adds a member together with their key, and takes the key away when they are removed', async () => {
+    const h = await team();
+    await h.owner.call('POST', '/projects', { id: PROJECT, keys: [h.owner.wrapFor(PROJECT, h.owner.id)] });
+    const everyone = [h.owner.memberId, h.rev.memberId];
+    expect((await h.rev.call('PUT', `/projects/${PROJECT}/members`, { memberIds: everyone })).status).toBe(403);
+    expect((await h.owner.call('PUT', `/projects/${PROJECT}/members`, { memberIds: [h.owner.memberId, 'mem_nobody'] })).status).toBe(400);
+    // A key for a computer whose owner is not in the project is refused.
+    expect((await h.owner.call('PUT', `/projects/${PROJECT}/members`, { memberIds: everyone, keys: [h.owner.wrapFor(PROJECT, h.view.id)] })).status).toBe(400);
+    expect((await h.owner.call('PUT', `/projects/${PROJECT}/members`, { memberIds: everyone, keys: [h.owner.wrapFor(PROJECT, h.rev.id)] })).status).toBe(200);
+    const seen = (await h.rev.call('GET', '/projects')).body[0];
+    expect(seen.key).toMatchObject({ wrappedBy: h.owner.id });
+    expect(seen.devicesWithKey).toEqual([h.owner.id, h.rev.id].sort());
 
-  it('stamps the address a desktop reported from, only from a proxy header it was told to trust', async () => {
-    const event = (id: string) => ({ events: [{ id, projectId: null, action: 'evidence.access', detail: { clientIp: ['10.0.0.9'] } }] });
-    const seen = async (h: Awaited<ReturnType<typeof harness>>) => {
-      await h.call(OWNER, 'POST', '/audit/events', event('evt-ip-0001'), { 'X-Forwarded-For': '203.0.113.7, 10.1.1.1' });
-      const log = (await h.call(OWNER, 'GET', '/audit')).body as { action: string; detail: Record<string, unknown> }[];
-      return log.find((e) => e.action === 'evidence.access')!.detail;
-    };
-    expect(await seen(await harness({ trustForwardedFor: true }))).toMatchObject({ clientIp: ['10.0.0.9'], serverSeenIp: '203.0.113.7' });
-    expect(await seen(await harness())).not.toHaveProperty('serverSeenIp');
-  });
+    // A teammate's new laptop gets the key from any member's computer.
+    const laptop = await h.join((await h.rev.call('POST', '/invites', { memberId: h.rev.memberId })).body.link);
+    expect((await laptop.call('GET', '/projects')).body[0].key).toBeNull();
+    expect((await h.rev.call('POST', `/projects/${PROJECT}/keys`, { keys: [h.rev.wrapFor(PROJECT, laptop.id)] })).status).toBe(200);
+    expect((await laptop.call('GET', '/projects')).body[0].key).toMatchObject({ wrappedBy: h.rev.id });
+    expect((await h.view.call('POST', `/projects/${PROJECT}/keys`, { keys: [h.view.wrapFor(PROJECT, h.view.id)] })).status).toBe(404);
 
-  it('accepts findings only when their citations match recorded evidence, and audits reviews', async () => {
-    const h = await shared();
-    expect((await h.call(REV, 'POST', `/projects/${h.id}/findings`, finding('fnd_0000001', 'ev_00000001', SHA_A))).status).toBe(409); // evidence not recorded
-    await h.call(REV, 'POST', `/projects/${h.id}/evidence`, evidence('ev_00000001', SHA_A));
-    expect((await h.call(REV, 'POST', `/projects/${h.id}/findings`, finding('fnd_0000001', 'ev_00000001', SHA_B))).status).toBe(400); // wrong hash
-    expect((await h.call(VIEW, 'POST', `/projects/${h.id}/findings`, finding('fnd_0000001', 'ev_00000001', SHA_A))).status).toBe(403);
-    const created = await h.call(REV, 'POST', `/projects/${h.id}/findings`, finding('fnd_0000001', 'ev_00000001', SHA_A));
-    expect(created.body).toMatchObject({ status: 'proposed', createdBy: h.idOf(REV), reviewedBy: null });
-
-    expect((await h.call(VIEW, 'PUT', '/findings/fnd_0000001/status', { status: 'confirmed' })).status).toBe(403);
-    const confirmed = await h.call(OWNER, 'PUT', '/findings/fnd_0000001/status', { status: 'confirmed' });
-    expect(confirmed.body).toMatchObject({ status: 'confirmed', reviewedBy: h.idOf(OWNER) });
-    expect((await h.call(VIEW, 'GET', `/projects/${h.id}/findings`)).body[0]).toMatchObject({ id: 'fnd_0000001', status: 'confirmed' });
-
-    // Clients cannot write these two entries themselves.
-    const forged = { events: [{ id: 'evt-forged-1', projectId: h.id, action: 'finding.review', detail: { status: 'confirmed' } }] };
-    expect((await h.call(REV, 'POST', '/audit/events', forged)).status).toBe(400);
-    const log = (await h.call(OWNER, 'GET', `/audit?projectId=${h.id}`)).body as { action: string; actor: string }[];
-    expect(log.filter((e) => e.action.startsWith('finding.')).map((e) => [e.action, e.actor])).toEqual([
-      ['finding.record', `agent:${h.idOf(REV)}`], ['finding.review', h.idOf(OWNER)],
-    ]);
-  });
-
-  it('lets teammates read a conversation but only its author write it', async () => {
-    const h = await shared();
-    const chat = (turns: object[]) => ({ projectId: h.id, title: 'Renewals', createdAt: '2026-11-27T20:00:00.000Z', modelLabel: 'Claude', turns });
-    expect((await h.call(VIEW, 'PUT', '/chats/chat_00000001', chat([]))).status).toBe(403);
-    expect((await h.call(REV, 'PUT', '/chats/chat_00000001', chat([{ role: 'user', text: 'hi' }]))).status).toBe(200);
-    expect((await h.call(REV, 'PUT', '/chats/chat_00000001', chat([{ role: 'user', text: 'hi' }, { role: 'assistant', text: 'hello' }]))).status).toBe(200);
-    expect((await h.call(OWNER, 'PUT', '/chats/chat_00000001', chat([]))).status).toBe(403); // not the author, even as owner
-    const read = await h.call(VIEW, 'GET', '/chats/chat_00000001');
-    expect(read.body).toMatchObject({ createdBy: h.idOf(REV), modelLabel: 'Claude' });
-    expect(read.body.turns).toHaveLength(2);
-    expect((await h.call(VIEW, 'GET', `/projects/${h.id}/chats`)).body.map((c: { title: string }) => c.title)).toEqual(['Renewals']);
-    expect((await h.call('stranger@example.test', 'GET', '/chats/chat_00000001')).status).toBe(403);
+    expect((await h.owner.call('PUT', `/projects/${PROJECT}/members`, { memberIds: [h.owner.memberId] })).status).toBe(200);
+    expect((await h.rev.call('GET', '/projects')).body).toEqual([]);
+    expect((await h.owner.call('GET', '/projects')).body[0].devicesWithKey).toEqual([h.owner.id]);
   });
 });
 
-describe('config', () => {
-  const base = { DATABASE_URL: 'postgres://x', OIDC_AUDIENCE: 'c' };
-  it('requires a single-tenant Entra issuer', () => {
-    expect(() => loadConfig({ ...base, OIDC_ISSUER: 'https://login.microsoftonline.com/common/v2.0' })).toThrow(/one Entra tenant/);
-    const cfg = loadConfig({ ...base, OIDC_ISSUER: 'https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/v2.0/' });
-    expect(cfg).toMatchObject({ oidcIssuer: 'https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/v2.0', breakGlassSha256: null, port: 8787 });
+describe('the encrypted log', () => {
+  async function shared() {
+    const h = await harness();
+    const rev = await h.member('Rev', 'reviewer');
+    const outsider = await h.member('Out', 'reviewer');
+    await h.owner.call('POST', '/projects', { id: PROJECT, keys: [h.owner.wrapFor(PROJECT, h.owner.id)] });
+    await h.owner.call('PUT', `/projects/${PROJECT}/members`, { memberIds: [h.owner.memberId, rev.memberId], keys: [h.owner.wrapFor(PROJECT, rev.id)] });
+    return { ...h, rev, outsider };
+  }
+
+  it('chains entries in arrival order, signed by the computer that wrote them', async () => {
+    const h = await shared();
+    const first = await h.owner.call('POST', `/projects/${PROJECT}/entries`, { entries: [h.owner.entry(PROJECT, 'e-owner-0001', 'CIPHER-A'), h.owner.entry(PROJECT, 'e-owner-0002', 'CIPHER-B')] });
+    expect(first.status).toBe(201);
+    await h.rev.call('POST', `/projects/${PROJECT}/entries`, { entries: [h.rev.entry(PROJECT, 'e-rev-0001', 'CIPHER-C')] });
+
+    const { entries } = (await h.rev.call('GET', `/projects/${PROJECT}/entries?after=0`)).body as { entries: { seq: number; id: string; deviceId: string; memberId: string; ciphertext: string; sig: string; prevHash: string; hash: string }[] };
+    expect(entries.map((e) => [e.seq, e.id, e.deviceId])).toEqual([[1, 'e-owner-0001', h.owner.id], [2, 'e-owner-0002', h.owner.id], [3, 'e-rev-0001', h.rev.id]]);
+    let prev = GENESIS_HASH;
+    for (const e of entries) {
+      expect(e.prevHash).toBe(prev);
+      expect(e.hash).toBe(chainHash(prev, { projectId: PROJECT, ...e }));
+      prev = e.hash;
+    }
+    expect((await h.rev.call('GET', `/projects/${PROJECT}/entries?after=2`)).body.entries.map((e: { seq: number }) => e.seq)).toEqual([3]);
+    expect((await h.owner.call('GET', '/projects')).body[0].headSeq).toBe(3);
   });
-  it('fails fast on missing settings and malformed break-glass digests', () => {
-    expect(() => loadConfig({ OIDC_ISSUER: 'https://idp.example.test' })).toThrow(/DATABASE_URL/);
-    expect(() => loadConfig({ ...base, OIDC_ISSUER: 'https://idp.example.test', BREAK_GLASS_TOKEN_SHA256: 'plaintext-token' })).toThrow(/64-character hex/);
+
+  it('takes a retry without duplicating, and refuses forged or foreign entries', async () => {
+    const h = await shared();
+    const e = h.rev.entry(PROJECT, 'e-rev-0001', 'CIPHER');
+    await h.rev.call('POST', `/projects/${PROJECT}/entries`, { entries: [e] });
+    const again = await h.rev.call('POST', `/projects/${PROJECT}/entries`, { entries: [e] });
+    expect(again.body.results).toMatchObject([{ seq: 1, duplicate: true }]);
+    expect((await h.rev.call('POST', `/projects/${PROJECT}/entries`, { entries: [h.rev.entry(PROJECT, 'e-rev-0001', 'DIFFERENT')] })).status).toBe(409);
+    // Signed by someone else's computer, or for another project.
+    expect((await h.rev.call('POST', `/projects/${PROJECT}/entries`, { entries: [h.owner.entry(PROJECT, 'e-rev-0002', 'X')] })).status).toBe(400);
+    expect((await h.rev.call('POST', `/projects/${PROJECT}/entries`, { entries: [h.rev.entry('proj_other', 'e-rev-0003', 'X')] })).status).toBe(400);
+    expect((await h.outsider.call('POST', `/projects/${PROJECT}/entries`, { entries: [h.outsider.entry(PROJECT, 'e-out-0001', 'X')] })).status).toBe(404);
+    expect((await h.outsider.call('GET', `/projects/${PROJECT}/entries`)).status).toBe(404);
+    // Nothing in the database can be rewritten afterwards.
+    await expect(h.db.query(`UPDATE entries SET ciphertext = 'x' WHERE seq = 1`, [])).rejects.toThrow(/cannot be changed/);
+  });
+
+  it('tells a computer the address it is calling from, only from a proxy header it was told to trust', async () => {
+    const seen = async (trust: boolean) => {
+      const h = await harness({ trustForwardedFor: trust });
+      await h.owner.call('POST', '/projects', { id: PROJECT, keys: [h.owner.wrapFor(PROJECT, h.owner.id)] });
+      return (await h.owner.call('GET', `/projects/${PROJECT}/entries`, undefined, { headers: { 'X-Forwarded-For': '203.0.113.7, 10.1.1.1' } })).body.seenFrom;
+    };
+    expect(await seen(true)).toBe('203.0.113.7');
+    expect(await seen(false)).toBeNull();
+  });
+
+  it('stores conversations as opaque blobs that only their author can replace', async () => {
+    const h = await shared();
+    const put = (who: typeof h.owner, body: string) => who.call('PUT', '/chats/chat_0001', { projectId: PROJECT, head: 'HEAD', body });
+    expect((await put(h.rev, 'BODY-1')).status).toBe(200);
+    expect((await put(h.rev, 'BODY-2')).status).toBe(200);
+    expect((await put(h.owner, 'HIJACK')).status).toBe(403);
+    expect((await put(h.outsider, 'X')).status).toBe(404);
+    expect((await h.owner.call('GET', `/projects/${PROJECT}/chats`)).body).toMatchObject([{ id: 'chat_0001', memberId: h.rev.memberId, head: 'HEAD' }]);
+    expect((await h.owner.call('GET', '/chats/chat_0001')).body).toMatchObject({ body: 'BODY-2', projectId: PROJECT });
+    expect((await h.outsider.call('GET', '/chats/chat_0001')).status).toBe(404);
+  });
+
+  it('holds nothing readable: every stored project value is what the computers sent', async () => {
+    const h = await shared();
+    await h.rev.call('POST', `/projects/${PROJECT}/entries`, { entries: [h.rev.entry(PROJECT, 'e-rev-0001', 'CIPHERTEXT-ONLY')] });
+    const columns = (await h.db.query<{ table_name: string; column_name: string }>(
+      `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name IN ('projects','entries','chats','project_keys')`, [])).rows;
+    // No column exists that could hold a project name, a finding, a file name or a message.
+    expect(columns.map((c) => `${c.table_name}.${c.column_name}`).sort()).toEqual([
+      'chats.body', 'chats.head', 'chats.id', 'chats.member_id', 'chats.project_id', 'chats.updated_at',
+      'entries.ciphertext', 'entries.device_id', 'entries.hash', 'entries.id', 'entries.member_id', 'entries.prev_hash', 'entries.project_id',
+      'entries.received_at', 'entries.seq', 'entries.sig',
+      'project_keys.created_at', 'project_keys.device_id', 'project_keys.project_id', 'project_keys.sig', 'project_keys.wrapped', 'project_keys.wrapped_by',
+      'projects.created_at', 'projects.created_by', 'projects.id', 'projects.team_id',
+    ]);
+  });
+});
+
+describe('setup', () => {
+  it('makes single sign-on optional and refuses half a configuration', () => {
+    const base = { DATABASE_URL: 'postgres://x' };
+    expect(loadConfig(base)).toMatchObject({ oidcIssuer: null, publicUrl: 'http://localhost:8787', trustForwardedFor: false });
+    expect(() => loadConfig({ ...base, OIDC_ISSUER: 'https://idp.example/x' })).toThrow(/both/);
+    expect(() => loadConfig({ ...base, OIDC_ISSUER: 'https://login.microsoftonline.com/common/v2.0', OIDC_AUDIENCE: 'a' })).toThrow(/one Entra tenant/);
+    expect(loadConfig({ ...base, PUBLIC_URL: 'https://review.example.com/', TRUST_FORWARDED_FOR: 'true' })).toMatchObject({ publicUrl: 'https://review.example.com', trustForwardedFor: true });
+  });
+
+  it('issues a recovery link for an owner from the server shell', async () => {
+    const h = await harness();
+    const token = (await newOwnerInvite(h.db))!;
+    const recovered = await h.join(`x#${token}`);
+    expect(recovered.joined.body).toMatchObject({ role: 'owner', memberId: h.owner.memberId });
+  });
+});
+
+describe('live messages', () => {
+  it('passes a message to the other connected members of the project, stores nothing, and keeps outsiders out', async () => {
+    const h = await harness();
+    const rev = await h.member('Rev', 'reviewer');
+    const outsider = await h.member('Out', 'reviewer');
+    await h.owner.call('POST', '/projects', { id: PROJECT, keys: [h.owner.wrapFor(PROJECT, h.owner.id)] });
+    await h.owner.call('PUT', `/projects/${PROJECT}/members`, { memberIds: [h.owner.memberId, rev.memberId], keys: [h.owner.wrapFor(PROJECT, rev.id)] });
+
+    expect((await outsider.call('GET', `/projects/${PROJECT}/live`)).status).toBe(404);
+    expect((await outsider.call('POST', `/projects/${PROJECT}/live`, { ciphertext: 'X' })).status).toBe(404);
+    // Nobody listening: accepted and dropped.
+    expect((await h.owner.call('POST', `/projects/${PROJECT}/live`, { ciphertext: 'LOST' })).body).toEqual({ delivered: 0 });
+
+    const ts = String(h.clock.now);
+    const path = `/projects/${PROJECT}/live`;
+    const res = await h.app.request(path, { headers: { Authorization: `Device ${rev.id}:${ts}:${rev.sign(`request\nGET\n${path}\n${ts}\n${sha256Hex('')}`)}` } });
+    expect(res.headers.get('content-type')).toMatch(/text\/event-stream/);
+    const reader = res.body!.getReader();
+    const decoder = new TextDecoder();
+    let seen = '';
+    const until = async (text: string) => {
+      while (!seen.includes(text)) {
+        const { value, done } = await reader.read();
+        if (done) throw new Error(`stream ended before "${text}"`);
+        seen += decoder.decode(value);
+      }
+    };
+    await until('event: ready');
+    expect((await h.owner.call('POST', path, { ciphertext: 'CIPHER-1' })).body).toEqual({ delivered: 1 });
+    await rev.call('POST', path, { ciphertext: 'OWN-ECHO' });
+    await h.owner.call('POST', path, { ciphertext: 'CIPHER-2' });
+    await until('CIPHER-2');
+    const messages = seen.split('\n').filter((l) => l.startsWith('data: {"deviceId"')).map((l) => JSON.parse(l.slice(6)) as { deviceId: string; memberId: string; ciphertext: string });
+    expect(messages.map((m) => [m.ciphertext, m.deviceId, m.memberId])).toEqual([['CIPHER-1', h.owner.id, h.owner.memberId], ['CIPHER-2', h.owner.id, h.owner.memberId]]);
+    await reader.cancel();
+    expect((await h.db.query('SELECT 1 FROM entries', [])).rows).toEqual([]);
   });
 });

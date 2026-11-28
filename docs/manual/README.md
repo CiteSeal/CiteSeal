@@ -13,6 +13,7 @@ Developer notes are in the [repository README](../../README.md).
 | [6. Findings, evidence and the audit log](06-findings-evidence-audit.md) | Confirm or reject findings, check file integrity, and export a review. |
 | [7. Working as a team](07-teams.md) | Add people, set roles, and share a workspace through a server. |
 | [8. Limits and troubleshooting](08-limits-and-troubleshooting.md) | Find out what the app does not do, or fix a problem. |
+| [9. Running a workspace server](09-running-a-server.md) | Install and look after the server a team shares. |
 
 ## Three things to know before you rely on it
 

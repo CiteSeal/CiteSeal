@@ -1,0 +1,57 @@
+# 9. Running a workspace server
+
+This chapter is for the person who sets up the server a team shares. Using it from the app is in
+[chapter 7](07-teams.md).
+
+## What you need
+
+- A small Linux machine (1 CPU, 1 GB of memory is enough to start) with Docker installed.
+- A name for it, such as `review.example.com`, pointing at the machine, with ports 80 and 443 reachable so the
+  HTTPS certificate can be issued automatically.
+
+## Install
+
+Copy the `server` folder to the machine and run:
+
+```bash
+./install.sh --domain review.example.com --team "Fraud review" --owner "Your name"
+```
+
+The script starts the database, the server and a web server that handles HTTPS on its own, then prints an
+**owner invite link**. Open the app, go to **Settings > Workspace server**, paste the link under **Invite link**
+and press **Join**. You are now the team's first owner. The link works once.
+
+To try it on your own computer first:
+
+```bash
+./install.sh --local
+```
+
+That runs the server at `http://localhost:8787`, reachable from this computer only.
+
+## What the server stores
+
+- **An account list:** names, roles, each computer's public keys, and who is in which project.
+- **Encrypted project logs and conversations.** The server has no key for these. They can only be read on the
+  computers of that project's members.
+- **A log of account changes:** who was invited, who joined, who was added to which project.
+
+It stores no documents, no AI model keys and no cloud sign-ins.
+
+## Looking after it
+
+| Task | How |
+|---|---|
+| Back up | Back up the `harness-db` Docker volume. The backup is unreadable without members' computers, by design. |
+| Update | Replace the `server` folder with the new version and run `./install.sh` again. Data and settings are kept. |
+| Turn on single sign-on | Set `OIDC_ISSUER` and `OIDC_AUDIENCE` in `.env`, run `./install.sh` again. Invite people with their email address; they join with **Sign in with your organisation's account**. |
+| An owner lost every computer | `docker compose run --rm server node src/index.ts new-owner-invite` prints a fresh owner link, valid for a day. |
+| See what is running | `docker compose ps`, and `docker compose logs server` or `docker compose logs web`. |
+
+## Things to know
+
+- **If every computer in a project is lost, that project's shared data cannot be recovered.** The server cannot
+  read it. Keep at least two members, on separate computers, in every project that matters.
+- **Removing someone stops them receiving anything new.** They keep what their computer already downloaded.
+- **The server operator can see** team and member names, roles, project membership, when entries arrive and how
+  large they are. Not their content.

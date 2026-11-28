@@ -46,6 +46,13 @@ export function App() {
   }, [refresh, notify]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+  // On a team server, pick up what teammates did (new projects, findings, people) without waiting for a click.
+  const connected = state?.sync.signedIn ?? false;
+  useEffect(() => {
+    if (!connected) return;
+    const timer = setInterval(() => void api.getState().then(setState).catch(() => {}), 20_000);
+    return () => clearInterval(timer);
+  }, [connected]);
 
   if (!state) return <div className="boot">Loading…</div>;
   const ctx: Ctx = { state, refresh, act, notify };

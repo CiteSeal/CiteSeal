@@ -58,13 +58,14 @@ describe('a project that reviews a folder on this computer', () => {
 });
 
 describe('public address lookup', () => {
-  it('makes no request while only the placeholder is configured', async () => {
-    const { createPublicIpLookup, publicIpUrl, PUBLIC_IP_API_PLACEHOLDER } = await import('../src/main/publicIp');
-    expect(publicIpUrl({})).toBeNull();
-    expect(publicIpUrl({ FORENSIC_HARNESS_PUBLIC_IP_URL: PUBLIC_IP_API_PLACEHOLDER })).toBeNull();
+  it('uses the default service unless another is named, and makes no request when turned off', async () => {
+    const { createPublicIpLookup, publicIpUrl } = await import('../src/main/publicIp');
+    expect(publicIpUrl({})).toBe('https://icanhazip.com');
     expect(publicIpUrl({ FORENSIC_HARNESS_PUBLIC_IP_URL: 'http://ip.corp.net/' })).toBeNull(); // https only
+    const off = publicIpUrl({ FORENSIC_HARNESS_PUBLIC_IP_URL: 'off' });
+    expect(off).toBeNull();
     let calls = 0;
-    const lookup = createPublicIpLookup(publicIpUrl({}), (async () => { calls += 1; return new Response('1.2.3.4'); }) as unknown as typeof fetch);
+    const lookup = createPublicIpLookup(off, (async () => { calls += 1; return new Response('1.2.3.4'); }) as unknown as typeof fetch);
     expect(await lookup()).toBeNull();
     expect(calls).toBe(0);
   });

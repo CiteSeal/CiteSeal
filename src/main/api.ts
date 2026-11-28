@@ -19,7 +19,8 @@ import { authorize, endpointsFor, OAUTH_REDIRECT_URI, TokenManager } from './oau
 import { createPublicIpLookup, publicIpUrl } from './publicIp';
 import type { SecretStore } from './secrets';
 import type { Store } from './store';
-import { type RemoteProject, SyncClient, SyncHttpError, SyncOfflineError } from './sync';
+import { createShare } from './share';
+import { SyncClient, SyncHttpError, SyncOfflineError } from './sync';
 import { newId, now } from './util';
 
 export interface ApiDeps {
@@ -65,13 +66,12 @@ export function createApi(deps: ApiDeps): Api {
   const runs = new Map<string, AbortController>();
 
   // ---------- workspace server ----------
-  // When signed in, the server owns members, projects and sources. They are mirrored into the
-  // local store so the rest of the app (permission checks, the agent loop) reads them the same
-  // way in both modes; every change goes to the server first and the mirror is then refreshed.
+  // When connected, members and roles come from the server, and every project is shared: its audit
+  // log is published encrypted and teammates' entries are replayed into the local store (share.ts).
+  // The rest of the app reads projects, findings and evidence from the local store in both modes.
   const sync = deps.sync ?? new SyncClient(store, secrets);
   let syncStatus: SyncState['status'] = 'local';
   let syncMessage: string | undefined;
-  audit.onAppend = (entry) => sync.enqueue(entry);
   const remote = () => sync.signedIn;
 
   /** Each reviewer opens a shared source with their own account for that provider. */
@@ -80,87 +80,8 @@ export function createApi(deps: ApiDeps): Api {
     if (chosen && db.connections.some((c) => c.id === chosen)) return chosen;
     return db.connections.find((c) => c.provider === provider)?.id ?? '';
   };
-  const toLocalProject = (p: RemoteProject): Project => ({
-    ...p,
-    sources: p.sources.map((s) => ({ ...s, connectionId: resolveConnection(s.id, s.provider) })),
-  });
-  const applySnapshot = (snap: Awaited<ReturnType<SyncClient['pull']>>) => {
-    db.workspace.members = snap.members;
-    db.workspace.currentMemberId = snap.me.id;
-    db.projects = snap.projects.map(toLocalProject);
-    store.save();
-    syncStatus = 'online';
-    syncMessage = undefined;
-  };
-  // Evidence records and conversations are created locally first (reading must not depend on
-  // the network) and copied to the server from these queues.
-  let flushingShared: Promise<void> | null = null;
-  const flushSharedOnce = async (): Promise<void> => {
-    /** Run one upload; true if it is settled (sent, or refused for good), false to retry later. */
-    const settle = async (what: string, send: () => Promise<unknown>): Promise<boolean> => {
-      try {
-        await send();
-        return true;
-      } catch (err) {
-        // Offline, signed out or a server fault: keep it queued. A plain refusal will not improve on retry,
-        // so it is taken off the queue and put on the record instead of being dropped silently.
-        if (!(err instanceof SyncHttpError) || err.status === 401 || err.status >= 500) throw err;
-        audit.append({ actor: 'system', projectId: null, action: 'app.sync_rejected', detail: { what, status: err.status, reason: err.message } });
-        syncMessage = `The server refused ${what}: ${err.message}`;
-        return true;
-      }
-    };
-    for (const id of [...db.pendingEvidence]) {
-      const rec = db.evidence.find((e) => e.id === id);
-      if (rec) {
-        await settle(`evidence record ${rec.id}`, () => sync.request('POST', `/projects/${rec.projectId}/evidence`, {
-          id: rec.id, sourceId: rec.sourceId, provider: rec.provider, fileRef: rec.fileRef, name: rec.name, path: rec.path,
-          version: rec.version, size: rec.size, sha256: rec.sha256, providerHash: rec.providerHash,
-          providerHashVerified: rec.providerHashVerified, modifiedAt: rec.modifiedAt, acquiredAt: rec.acquiredAt,
-          viaAgent: rec.acquiredBy.startsWith('agent:'), device: db.deviceId,
-          ...(rec.derivedFrom ? { derivedFrom: rec.derivedFrom } : {}),
-        }));
-      }
-      db.pendingEvidence = db.pendingEvidence.filter((x) => x !== id);
-      store.save();
-    }
-    for (const id of [...db.dirtyChats]) {
-      if (db.chats.some((c) => c.id === id)) {
-        const chat = store.loadChat(id);
-        await settle(`conversation ${id}`, () => sync.request('PUT', `/chats/${id}`, {
-          projectId: chat.projectId, title: chat.title, createdAt: chat.createdAt, modelLabel: chat.modelLabel ?? '',
-          // Provider-native content (reasoning blocks) is only meaningful to the endpoint that produced it.
-          turns: chat.turns.map((t) => (t.role === 'assistant' ? { ...t, raw: undefined } : t)),
-        }));
-      }
-      db.dirtyChats = db.dirtyChats.filter((x) => x !== id);
-      store.save();
-    }
-  };
-  /** Rejects when the server could not be reached, so callers that need the upload can tell. */
-  const flushShared = (): Promise<void> => {
-    flushingShared ??= flushSharedOnce().finally(() => { flushingShared = null; });
-    return flushingShared;
-  };
-  /**
-   * Upload until both queues are empty. A flush already in progress may have started before the
-   * caller's item was queued, so one await is not enough when the caller depends on that item.
-   */
-  const drainShared = async (): Promise<void> => {
-    while (db.pendingEvidence.length > 0 || db.dirtyChats.length > 0) await flushShared();
-  };
-  const queueChat = (chatId: string) => {
-    if (!remote()) return;
-    if (!db.dirtyChats.includes(chatId)) db.dirtyChats.push(chatId);
-    store.save();
-    void flushShared().catch(() => {});
-  };
-  evidence.onAcquire = (rec) => {
-    if (!remote()) return;
-    db.pendingEvidence.push(rec.id);
-    store.save();
-    void flushShared().catch(() => {});
-  };
+  const share = createShare({ store, secrets, audit, sync, resolveConnection });
+  audit.onAppend = (entry) => share.enqueue(entry);
 
   const refreshMirror = async (): Promise<void> => {
     if (!remote()) {
@@ -169,14 +90,102 @@ export function createApi(deps: ApiDeps): Api {
       return;
     }
     try {
-      applySnapshot(await sync.pull());
-      void sync.flush();
-      void flushShared().catch(() => {});
+      await share.refresh();
+      // An account this person connected after a source was shared now opens it.
+      for (const p of db.projects) for (const src of p.sources) src.connectionId ||= resolveConnection(src.id, src.provider);
+      syncStatus = 'online';
+      syncMessage = undefined;
     } catch (err) {
-      // Keep showing the last copy fetched; changes will be refused until the server answers again.
+      if (err instanceof SyncHttpError && err.status === 401) {
+        // Removed from the workspace, or this computer was: nothing more will be accepted from it.
+        syncStatus = 'error';
+        syncMessage = `The server no longer accepts this computer: ${err.message}`;
+        return;
+      }
+      // Keep showing the last copy fetched; what is recorded meanwhile is sent when the server answers again.
       syncStatus = err instanceof SyncOfflineError ? 'offline' : 'error';
       syncMessage = (err as Error).message;
     }
+  };
+
+  // Live relay to online teammates: what the reviewer writes as it writes it, and who is typing.
+  // Text arrives in many small pieces, so it is gathered and sent a few times a second.
+  const liveText = new Map<string, { text: string; timer: NodeJS.Timeout }>();
+  const projectOfChat = (chatId: string) => db.chats.find((c) => c.id === chatId)?.projectId ?? null;
+  const flushLiveText = (chatId: string) => {
+    const pending = liveText.get(chatId);
+    const projectId = projectOfChat(chatId);
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    liveText.delete(chatId);
+    if (projectId && pending.text) share.publishLive(projectId, { kind: 'event', event: { chatId, type: 'text', delta: pending.text } });
+  };
+  /** Everything the review tells this computer's screen also goes, encrypted, to teammates watching it. */
+  const emit = (ev: AgentEvent): void => {
+    deps.emit(ev);
+    const projectId = projectOfChat(ev.chatId);
+    if (!share.isShared(projectId)) return;
+    if (ev.type === 'text') {
+      const pending = liveText.get(ev.chatId);
+      if (pending) pending.text += ev.delta;
+      else liveText.set(ev.chatId, { text: ev.delta, timer: setTimeout(() => flushLiveText(ev.chatId), 200) });
+      return;
+    }
+    flushLiveText(ev.chatId);
+    if (ev.type === 'tool_start') share.publishLive(projectId, { kind: 'event', event: ev });
+    // The full result reaches teammates with the saved conversation; live, a short excerpt is enough.
+    else if (ev.type === 'tool_end') share.publishLive(projectId, { kind: 'event', event: { ...ev, result: { ...ev.result, content: ev.result.content.slice(0, 2000), images: undefined } } });
+    // Teammates are told to fetch a step once it has actually been saved to the server (see below).
+    else if (ev.type === 'turn_saved') share.queueChat(ev.chatId);
+    // "Done" is passed on once the finished conversation has been saved to the server (below), so
+    // a teammate who fetches it on hearing "done" gets the whole of it.
+  };
+  share.setChatSavedHandler((chatId, final) => {
+    const projectId = projectOfChat(chatId);
+    if (!projectId) return;
+    share.publishLive(projectId, { kind: 'event', event: { chatId, type: 'turn_saved' } });
+    if (final) share.publishLive(projectId, { kind: 'event', event: { chatId, type: 'done' } });
+  });
+  share.setLiveHandler((projectId, from, message) => {
+    if (!db.projects.some((p) => p.id === projectId)) return;
+    if (message.kind === 'typing') deps.emit({ chatId: message.chatId, type: 'typing', by: from.memberId });
+    else if (message.kind === 'start') deps.emit({ chatId: message.chatId, type: 'remote_start', by: from.memberId, text: message.text });
+    // Only the kinds a teammate's computer is meant to send; nothing here can act on this computer's own reviews.
+    else if (['text', 'tool_start', 'tool_end', 'turn_saved', 'done'].includes(message.event.type) && !db.chats.some((c) => c.id === message.event.chatId)) {
+      deps.emit(message.event);
+    }
+  });
+
+  /** A project's audit entries as the team sees them when it is shared, else this computer's own. */
+  const projectLog = (projectId: string): AuditEntry[] =>
+    share.isShared(projectId) ? share.log(projectId) : audit.readAll().filter((e) => e.projectId === projectId);
+
+  /** Switch the local store to the server's team, setting the local workspace aside untouched. */
+  const enterTeam = async (): Promise<void> => {
+    db.localBackup ??= structuredClone({ workspace: db.workspace, projects: db.projects });
+    db.projects = [];
+    store.save();
+    try {
+      await share.refresh();
+    } catch (err) {
+      leaveTeam();
+      throw err;
+    }
+    syncStatus = 'online';
+    syncMessage = undefined;
+    audit.append({ actor: me().id, projectId: null, action: 'app.sign_in', detail: { server: sync.session?.serverUrl, computer: sync.deviceId } });
+  };
+  const leaveTeam = (): void => {
+    sync.signOut();
+    share.syncListeners();
+    if (db.localBackup) {
+      db.workspace = db.localBackup.workspace;
+      db.projects = db.localBackup.projects;
+      db.localBackup = null;
+    }
+    store.save();
+    syncStatus = 'local';
+    syncMessage = undefined;
   };
 
   const me = (): Member => {
@@ -189,6 +198,11 @@ export function createApi(deps: ApiDeps): Api {
     if (!roles.includes(m.role)) throw new Error(`This needs the ${roles.join(' or ')} role; you are a ${m.role}.`);
     return m;
   };
+  /**
+   * AI models, their keys and the cloud app registrations are kept on each computer. On a team
+   * server every person sets up their own; on one shared computer that is the owner's job.
+   */
+  const requireLocalAdmin = () => (remote() ? me() : requireRole('owner'));
   const canSee = (p: Project, m: Member) => m.role === 'owner' || p.memberIds.includes(m.id);
   const projectFor = (id: string, write: boolean): { project: Project; member: Member } => {
     const member = write ? requireRole('owner', 'reviewer') : me();
@@ -243,7 +257,11 @@ export function createApi(deps: ApiDeps): Api {
         projects: db.projects.filter((p) => canSee(p, m)),
         oauthRedirectUri: OAUTH_REDIRECT_URI,
         dataDir: store.dataDir,
-        sync: { signedIn: remote(), status: syncStatus, message: syncMessage, pendingAuditEvents: db.outbox.length },
+        sync: {
+          signedIn: remote(), status: syncStatus, message: syncMessage, pendingAuditEvents: db.outbox.length,
+          ...(remote() ? { server: sync.session!.serverUrl, team: sync.session!.team } : {}),
+          deviceCode: share.code(),
+        },
         demoDrive: Boolean(deps.demoDrive),
       };
     },
@@ -254,7 +272,7 @@ export function createApi(deps: ApiDeps): Api {
         db.workspace.name = patch.name;
       }
       if (patch.currentMemberId !== undefined) {
-        if (remote()) throw new Error('You are signed in to a workspace server; sign out to use local profiles.');
+        if (remote()) throw new Error('You are connected to a workspace server; disconnect to use local profiles.');
         if (!db.workspace.members.some((x) => x.id === patch.currentMemberId)) throw new Error('Unknown member.');
         const from = db.workspace.currentMemberId;
         db.workspace.currentMemberId = patch.currentMemberId;
@@ -266,8 +284,8 @@ export function createApi(deps: ApiDeps): Api {
     async saveMember(input) {
       const actor = requireRole('owner');
       if (remote()) {
-        if (input.id) await sync.request('PATCH', `/members/${input.id}`, { name: input.name, role: input.role });
-        else await sync.request('POST', '/members', { email: input.email, name: input.name, role: input.role });
+        if (!input.id) throw new Error('Invite people with an invite link.');
+        await sync.request('PATCH', `/members/${input.id}`, { name: input.name, role: input.role });
         return;
       }
       if (input.id) {
@@ -301,7 +319,7 @@ export function createApi(deps: ApiDeps): Api {
     },
 
     async saveSettings(patch) {
-      const actor = requireRole('owner');
+      const actor = requireLocalAdmin();
       if (patch.cloud?.dropbox) db.settings.cloud.dropbox = { clientId: patch.cloud.dropbox.clientId.trim() };
       if (patch.cloud?.onedrive) {
         db.settings.cloud.onedrive = {
@@ -319,7 +337,7 @@ export function createApi(deps: ApiDeps): Api {
     },
 
     async saveModelProfile(input, apiKey) {
-      const actor = requireRole('owner');
+      const actor = requireLocalAdmin();
       if (input.kind === 'openai-compatible' && !input.baseUrl?.trim()) {
         throw new Error('An OpenAI-compatible profile needs a base URL, for example https://host/v1.');
       }
@@ -377,7 +395,7 @@ export function createApi(deps: ApiDeps): Api {
     },
 
     async listEndpointModels(input) {
-      requireRole('owner');
+      requireLocalAdmin();
       const baseUrl = input.baseUrl.trim();
       if (!/^https?:\/\//.test(baseUrl)) throw new Error('Enter the base URL first, starting with https:// or http://.');
       const key = input.apiKey?.trim() || (input.profileId ? secrets.get(modelKeyName(input.profileId)) : null);
@@ -385,7 +403,7 @@ export function createApi(deps: ApiDeps): Api {
     },
 
     async removeModelProfile(id) {
-      const actor = requireRole('owner');
+      const actor = requireLocalAdmin();
       db.settings.modelProfiles = db.settings.modelProfiles.filter((p) => p.id !== id);
       if (db.settings.defaultModelProfileId === id) {
         db.settings.defaultModelProfileId = db.settings.modelProfiles[0]?.id ?? null;
@@ -395,50 +413,58 @@ export function createApi(deps: ApiDeps): Api {
       audit.append({ actor: actor.id, projectId: null, action: 'model_profile.remove', detail: { profileId: id } });
     },
 
-    async saveSyncConfig(config) {
-      if (remote()) throw new Error('Sign out of the workspace server before changing its settings.');
-      requireRole('owner');
-      const serverUrl = config.serverUrl.trim().replace(/\/+$/, '');
-      const issuer = config.issuer.trim().replace(/\/+$/, '');
-      for (const [label, value] of [['Server URL', serverUrl], ['Issuer', issuer]] as const) {
-        if (value && !/^https?:\/\//.test(value)) throw new Error(`${label} must start with https:// (or http:// for a local test server).`);
-      }
-      db.settings.sync = { serverUrl, issuer, clientId: config.clientId.trim() };
-      store.save();
+    async syncJoin(link, name) {
+      if (remote()) throw new Error('Disconnect from the current workspace server first.');
+      await sync.join(link, name);
+      await enterTeam();
     },
 
-    async syncSignIn() {
-      if (remote()) return;
-      await sync.signIn(deps.openUrl);
-      let snapshot;
-      try {
-        snapshot = await sync.pull();
-      } catch (err) {
-        // Signed in at the identity provider but not accepted by the server (not invited, wrong
-        // client ID, server down): stay in local mode so nothing is half-switched.
-        sync.signOut();
-        throw err;
-      }
-      // Set the local workspace aside untouched; signing out brings it back.
-      db.localBackup ??= structuredClone({ workspace: db.workspace, projects: db.projects });
-      applySnapshot(snapshot);
-      audit.append({ actor: snapshot.me.id, projectId: null, action: 'app.sign_in', detail: { server: sync.config.serverUrl, issuer: sync.config.issuer } });
+    async syncJoinSso(serverUrl) {
+      if (remote()) throw new Error('Disconnect from the current workspace server first.');
+      if (!/^https?:\/\//.test(serverUrl.trim())) throw new Error('Enter the server address, starting with https://');
+      await sync.joinSso(serverUrl, deps.openUrl);
+      await enterTeam();
     },
 
     async syncSignOut() {
       if (!remote()) return;
-      audit.append({ actor: me().id, projectId: null, action: 'app.sign_out', detail: { server: sync.config.serverUrl } });
-      await sync.flush();
-      await drainShared().catch(() => {});
-      sync.signOut();
-      if (db.localBackup) {
-        db.workspace = db.localBackup.workspace;
-        db.projects = db.localBackup.projects;
-        db.localBackup = null;
+      audit.append({ actor: me().id, projectId: null, action: 'app.sign_out', detail: { server: sync.session?.serverUrl } });
+      await share.flush().catch(() => {});
+      leaveTeam();
+    },
+
+    async inviteMember(input) {
+      requireRole('owner');
+      if (!remote()) throw new Error('Connect to a workspace server to invite people. On this computer alone, add a profile instead.');
+      const email = input.email.trim();
+      const { link } = await sync.request<{ link: string }>('POST', '/invites', { name: input.name.trim(), role: input.role, ...(email ? { email } : {}) });
+      return link;
+    },
+
+    async inviteComputer(memberId) {
+      if (!remote()) throw new Error('Connect to a workspace server first.');
+      const { link } = await sync.request<{ link: string }>('POST', '/invites', { memberId: memberId ?? me().id });
+      return link;
+    },
+
+    async listComputers() {
+      me();
+      return remote() ? share.computers() : [];
+    },
+
+    async notifyTyping(projectId, chatId) {
+      projectFor(projectId, true);
+      if (share.isShared(projectId) && db.chats.some((c) => c.id === chatId && c.projectId === projectId)) {
+        share.publishLive(projectId, { kind: 'typing', chatId });
       }
-      store.save();
-      syncStatus = 'local';
-      syncMessage = undefined;
+    },
+
+    async setComputerVerified(deviceId, verified) {
+      const actor = me();
+      share.setVerified(deviceId, verified);
+      audit.append({ actor: actor.id, projectId: null, action: verified ? 'computer.verify' : 'computer.unverify', detail: { deviceId } });
+      // Projects waiting on this computer's verification can now be shared with it.
+      await refreshMirror();
     },
 
     async connectCloud(provider) {
@@ -459,7 +485,7 @@ export function createApi(deps: ApiDeps): Api {
     },
 
     async removeConnection(id) {
-      const actor = requireRole('owner');
+      const actor = requireLocalAdmin();
       if (db.projects.some((p) => p.sources.some((s) => s.connectionId === id))) {
         throw new Error('This connection is used by a project source. Remove the source first.');
       }
@@ -479,13 +505,9 @@ export function createApi(deps: ApiDeps): Api {
 
     async createProject(input) {
       const actor = requireRole('owner', 'reviewer');
-      if (remote()) {
-        const created = await sync.request<RemoteProject>('POST', '/projects', { name: input.name.trim() || 'Untitled project', description: input.description });
-        await refreshMirror();
-        return toLocalProject(created);
-      }
+      // A shared project is registered with the server first, with its key wrapped for this computer.
       const project: Project = {
-        id: newId('proj'), name: input.name.trim() || 'Untitled project', description: input.description.trim(),
+        id: remote() ? await share.createProject() : newId('proj'), name: input.name.trim() || 'Untitled project', description: input.description.trim(),
         createdAt: now(), createdBy: actor.id, memberIds: [actor.id], sources: [],
       };
       db.projects.push(project);
@@ -496,13 +518,10 @@ export function createApi(deps: ApiDeps): Api {
 
     async updateProject(id, patch) {
       const { project, member } = projectFor(id, true);
-      if (remote()) {
-        if (patch.memberIds !== undefined) requireRole('owner');
-        if (patch.name !== undefined || patch.description !== undefined) {
-          await sync.request('PATCH', `/projects/${id}`, { name: patch.name?.trim() || undefined, description: patch.description });
-        }
-        if (patch.memberIds !== undefined) await sync.request('PUT', `/projects/${id}/members`, { memberIds: patch.memberIds });
-        return;
+      if (remote() && patch.memberIds !== undefined) {
+        requireRole('owner');
+        // The server is told first: it must accept the keys for the new members' computers.
+        await share.setMembers(id, patch.memberIds);
       }
       if (patch.name !== undefined) project.name = patch.name.trim() || project.name;
       if (patch.description !== undefined) project.description = patch.description.trim();
@@ -521,18 +540,12 @@ export function createApi(deps: ApiDeps): Api {
       // Re-stat the chosen folder so the stored scope comes from the provider, not from the renderer.
       const verifiedRoot = root ? await connectorFor(connectionId).stat(root.ref) : null;
       if (verifiedRoot && verifiedRoot.kind !== 'folder') throw new Error('A source must be a folder.');
-      if (remote()) {
-        const before = new Set(project.sources.map((s) => s.id));
-        const updated = await sync.request<RemoteProject>('POST', `/projects/${projectId}/sources`, { provider: conn.provider, root: verifiedRoot });
-        // Remember that this user opens the new source with the account they just browsed.
-        for (const s of updated.sources) if (!before.has(s.id)) db.sourceConnections[s.id] = connectionId;
-        store.save();
-        return;
-      }
       const source = {
         id: newId('src'), connectionId, provider: conn.provider, root: verifiedRoot, addedBy: member.id, addedAt: now(),
       };
       project.sources.push(source);
+      // Teammates open the shared folder with their own account; this is which of mine opens it.
+      if (remote()) db.sourceConnections[source.id] = connectionId;
       store.save();
       audit.append({
         actor: member.id, projectId, action: 'source.add',
@@ -562,10 +575,6 @@ export function createApi(deps: ApiDeps): Api {
 
     async removeSource(projectId, sourceId) {
       const { project, member } = projectFor(projectId, true);
-      if (remote()) {
-        await sync.request('DELETE', `/projects/${projectId}/sources/${sourceId}`);
-        return;
-      }
       const removed = project.sources.find((s) => s.id === sourceId);
       if (removed?.provider === 'local') {
         db.connections = db.connections.filter((c) => c.id !== removed.connectionId);
@@ -582,9 +591,8 @@ export function createApi(deps: ApiDeps): Api {
       let theirs: ChatMeta[] = [];
       if (remote()) {
         try {
-          const shared = await sync.request<(Omit<ChatMeta, 'modelProfileId'>)[]>('GET', `/projects/${projectId}/chats`);
           const local = new Set(mine.map((c) => c.id));
-          theirs = shared.filter((c) => !local.has(c.id)).map((c) => ({ ...c, modelProfileId: '' }));
+          theirs = (await share.listChats(projectId)).filter((c) => !local.has(c.id));
         } catch (err) {
           if (!(err instanceof SyncOfflineError)) throw err; // offline: show this computer's conversations only
         }
@@ -601,7 +609,7 @@ export function createApi(deps: ApiDeps): Api {
       };
       db.chats.push(chat);
       store.save();
-      queueChat(chat.id);
+      share.queueChat(chat.id);
       audit.append({
         actor: member.id, projectId, action: 'chat.create',
         detail: { chatId: chat.id, profile: profile.name, model: profile.model, endpoint: profile.baseUrl ?? 'default' },
@@ -611,11 +619,11 @@ export function createApi(deps: ApiDeps): Api {
 
     async getChat(chatId) {
       if (!db.chats.some((c) => c.id === chatId)) {
-        // A teammate's conversation: read-only, fetched from the server.
+        // A teammate's conversation: read-only, fetched from the server and decrypted here.
         if (!remote()) throw new Error('Conversation not found.');
-        const shared = await sync.request<Omit<Chat, 'modelProfileId'>>('GET', `/chats/${chatId}`);
+        const shared = await share.getChat(chatId);
         projectFor(shared.projectId, false);
-        return { ...shared, modelProfileId: '' };
+        return shared;
       }
       const chat = store.loadChat(chatId);
       projectFor(chat.projectId, false);
@@ -637,42 +645,39 @@ export function createApi(deps: ApiDeps): Api {
       const access = {
         user: { id: member.id, name: member.name },
         model: { profile: profile.name, model: profile.model, endpoint: profile.baseUrl ?? 'api.anthropic.com', access: accessOf(profile) },
-        // Looked up once per message; null until a lookup service is configured (see publicIp.ts).
-        client: { ...(deps.clientInfo ?? clientInfo)(), publicIp: await lookupPublicIp() },
+        // Looked up at most every ten minutes (see publicIp.ts). A review that is entirely on this
+        // computer, local model and local folders, makes no outside request, so it is skipped there.
+        client: {
+          ...(deps.clientInfo ?? clientInfo)(),
+          publicIp: accessOf(profile) === 'private' && project.sources.every((s) => s.provider === 'local') ? null : await lookupPublicIp(),
+          // On a team server: the address the server says this computer last called from.
+          ...(remote() && share.seenFrom() ? { serverSeenIp: share.seenFrom()! } : {}),
+        },
       };
       const loadImage = (ref: ImageRef) => evidenceImage(evidence, evidence.get(ref.evidenceId, project.id), ref, deps.prepareImage);
       const tools = createTools({
         project, chatId, memberId: member.id, modelLabel: `${profile.name} / ${profile.model}`,
         store, evidence, audit, connectorFor, loadImage, access,
-        publishFinding: remote()
-          ? async (finding) => {
-              // The server checks each citation against its evidence records, so those go first.
-              await drainShared();
-              await sync.request('POST', `/projects/${project.id}/findings`, {
-                id: finding.id, chatId: finding.chatId, title: finding.title, summary: finding.summary, severity: finding.severity,
-                citations: finding.citations, createdAt: finding.createdAt, proposedBy: finding.proposedBy,
-              });
-            }
-          : undefined,
       });
+      if (share.isShared(project.id)) share.publishLive(project.id, { kind: 'start', chatId, text });
       // Runs in the background; progress reaches the renderer as events.
       void runAgentTurn({
         chat, project, profile, provider, tools, userText: text, memberId: member.id,
-        store, audit, signal: controller.signal, emit: deps.emit, loadImage, client: access.client,
+        store, audit, signal: controller.signal, emit, loadImage, client: access.client,
       })
-        .then(() => deps.emit({ chatId, type: 'done' }))
+        .then(() => emit({ chatId, type: 'done' }))
         .catch((err: unknown) => {
           if (controller.signal.aborted) {
-            deps.emit({ chatId, type: 'done' });
+            emit({ chatId, type: 'done' });
             return;
           }
           const message = describeModelError(err);
           audit.append({ actor: `agent:${member.id}`, projectId: project.id, action: 'model.error', detail: { chatId, message } });
-          deps.emit({ chatId, type: 'error', message });
+          emit({ chatId, type: 'error', message });
         })
         .finally(() => {
           runs.delete(chatId);
-          queueChat(chatId);
+          share.queueChat(chatId, true);
         });
     },
 
@@ -685,16 +690,8 @@ export function createApi(deps: ApiDeps): Api {
 
     async listFindings(projectId) {
       projectFor(projectId, false);
-      if (remote()) {
-        try {
-          const shared = await sync.request<Finding[]>('GET', `/projects/${projectId}/findings`);
-          // Keep a copy so the reviewer's own tools and offline viewing see the team's findings.
-          db.findings = [...db.findings.filter((f) => f.projectId !== projectId), ...shared];
-          store.save();
-        } catch (err) {
-          if (!(err instanceof SyncOfflineError)) throw err;
-        }
-      }
+      // Teammates' findings arrive through the shared log; fetch what is new before listing.
+      await refreshMirror();
       return db.findings.filter((f) => f.projectId === projectId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     },
 
@@ -702,11 +699,6 @@ export function createApi(deps: ApiDeps): Api {
       const finding = db.findings.find((f) => f.id === findingId);
       if (!finding) throw new Error('Finding not found.');
       const { member } = projectFor(finding.projectId, true);
-      if (remote()) {
-        Object.assign(finding, await sync.request<Finding>('PUT', `/findings/${findingId}/status`, { status }));
-        store.save();
-        return;
-      }
       finding.status = status;
       finding.reviewedBy = status === 'proposed' ? null : member.id;
       finding.reviewedAt = status === 'proposed' ? null : now();
@@ -718,8 +710,10 @@ export function createApi(deps: ApiDeps): Api {
       projectFor(projectId, false);
       // Which endpoints each document went to, from the model calls logged on this computer.
       const sent = new Map<string, Map<string, Disclosure>>();
-      for (const e of audit.readAll()) {
-        if (e.action !== 'model.request' || e.projectId !== projectId) continue;
+      await refreshMirror();
+      const entries = projectLog(projectId);
+      for (const e of entries) {
+        if (e.action !== 'model.request') continue;
         const d = e.detail as { profile: string; endpoint: string; access: Disclosure['access']; evidenceSent?: string[]; picturesSent?: string[] };
         for (const id of new Set([...(d.evidenceSent ?? []), ...(d.picturesSent ?? [])])) {
           const byEndpoint = sent.get(id) ?? new Map<string, Disclosure>();
@@ -735,8 +729,8 @@ export function createApi(deps: ApiDeps): Api {
       // How often each document was opened. An access through a derived document is logged against the original too.
       const opened = new Map<string, NonNullable<EvidenceRecord['opened']>>();
       const names = new Map(db.workspace.members.map((m) => [m.id, m.name]));
-      for (const e of audit.readAll()) {
-        if (e.action !== 'evidence.access' || e.projectId !== projectId) continue;
+      for (const e of entries) {
+        if (e.action !== 'evidence.access') continue;
         const d = e.detail as { evidenceId: string; userName?: string; modelProfile?: string };
         const row = opened.get(d.evidenceId) ?? { count: 0, lastAt: e.ts, lastBy: '' };
         row.count += 1;
@@ -745,20 +739,21 @@ export function createApi(deps: ApiDeps): Api {
         row.lastModel = d.modelProfile;
         opened.set(d.evidenceId, row);
       }
-      const withSent = (r: EvidenceRecord): EvidenceRecord => ({
-        ...r, sentTo: [...(sent.get(r.id)?.values() ?? [])], ...(opened.has(r.id) ? { opened: opened.get(r.id) } : {}),
-      });
-      if (remote()) {
-        try {
-          await drainShared();
-          const shared = await sync.request<EvidenceRecord[]>('GET', `/projects/${projectId}/evidence`);
-          const local = new Set(db.evidence.map((e) => e.id));
-          return shared.map((e) => withSent({ ...e, onThisDevice: local.has(e.id) }));
-        } catch (err) {
-          if (!(err instanceof SyncOfflineError)) throw err; // offline: this computer's records only
-        }
+      const records = db.evidence.filter((e) => e.projectId === projectId);
+      // Two acquisitions of the same file at the same provider version must hash the same. If they do
+      // not, one of the copies is not what the provider holds. Derived documents are made locally, so
+      // they are not compared.
+      const hashes = new Map<string, Set<string>>();
+      const versionKey = (r: EvidenceRecord) => `${r.sourceId}\u0000${r.fileRef}\u0000${r.version}`;
+      for (const r of records) {
+        if (r.version === null || r.derivedFrom) continue;
+        hashes.set(versionKey(r), (hashes.get(versionKey(r)) ?? new Set()).add(r.sha256));
       }
-      return db.evidence.filter((e) => e.projectId === projectId).sort((a, b) => b.acquiredAt.localeCompare(a.acquiredAt)).map(withSent);
+      return records.sort((a, b) => b.acquiredAt.localeCompare(a.acquiredAt)).map((r) => ({
+        ...r, sentTo: [...(sent.get(r.id)?.values() ?? [])], ...(opened.has(r.id) ? { opened: opened.get(r.id) } : {}),
+        ...(remote() ? { onThisDevice: evidence.hasCopy(r) } : {}),
+        ...(r.version !== null && !r.derivedFrom && (hashes.get(versionKey(r))?.size ?? 0) > 1 ? { hashConflict: true } : {}),
+      }));
     },
 
     async verifyEvidence(projectId) {
@@ -771,17 +766,20 @@ export function createApi(deps: ApiDeps): Api {
     async listAudit(projectId, limit) {
       if (projectId) projectFor(projectId, false);
       else requireRole('owner');
-      if (remote()) {
-        const scope = projectId ? `&projectId=${encodeURIComponent(projectId)}` : '';
-        return sync.request<AuditEntry[]>('GET', `/audit?order=desc&limit=${Math.min(limit, 1000)}${scope}`);
+      if (projectId && share.isShared(projectId)) {
+        await refreshMirror();
+        return share.log(projectId).slice(-limit).reverse();
       }
       return audit.list(projectId, limit);
     },
 
     async verifyAudit() {
       me();
-      if (remote()) return sync.request<AuditVerification>('GET', '/audit/verify');
-      return audit.verify();
+      const local = audit.verify();
+      if (!local.ok || !remote()) return local;
+      // Shared projects: recheck the copy of each project's log held here against the server's chain.
+      const shared = share.verifyReplicas();
+      return shared.ok ? { ok: true, count: local.count + shared.count } : { ok: false, count: local.count + shared.count, reason: shared.reason };
     },
 
     async exportProject(projectId) {
@@ -790,24 +788,13 @@ export function createApi(deps: ApiDeps): Api {
       if (!file) return null;
       const memberName = (id: string | null) => db.workspace.members.find((m) => m.id === id)?.name ?? id;
       const shared = remote();
-      let projectAudit: AuditEntry[];
-      if (shared) {
-        // The server's chain is the record for a shared project; page through this project's entries.
-        projectAudit = [];
-        for (let after = 0; ;) {
-          const page = await sync.request<AuditEntry[]>('GET', `/audit?projectId=${encodeURIComponent(projectId)}&after=${after}&limit=1000`);
-          projectAudit.push(...page);
-          if (page.length < 1000) break;
-          after = page[page.length - 1].seq;
-        }
-      } else {
-        projectAudit = audit.readAll().filter((e) => e.projectId === projectId);
-      }
+      await refreshMirror();
+      const projectAudit = projectLog(projectId);
       const bundle = {
         exportedAt: now(),
         exportedBy: member.name,
         workspace: db.workspace.name,
-        recordSource: shared ? `workspace server ${sync.config.serverUrl}` : 'this computer',
+        recordSource: shared ? `shared log, decrypted on this computer (relayed by ${sync.session?.serverUrl})` : 'this computer',
         project,
         findings: (await api.listFindings(projectId)).map((f) => ({ ...f, reviewedByName: memberName(f.reviewedBy) })),
         evidence: await api.listEvidence(projectId),

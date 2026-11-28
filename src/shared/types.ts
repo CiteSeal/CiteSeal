@@ -63,21 +63,35 @@ export interface CloudAppConfig {
   box: { clientId: string; hasSecret?: boolean };
 }
 
-/** Connection to a self-hosted workspace server. Empty strings mean "not configured". */
+/** The workspace server this computer is connected to. An empty string means none. */
 export interface SyncConfig {
   serverUrl: string;
-  /** OpenID Connect issuer of the organisation's identity provider. */
-  issuer: string;
-  clientId: string;
 }
 
 export interface SyncState {
   signedIn: boolean;
-  /** local = not signed in; online = in step with the server; offline = showing the last copy fetched. */
+  /** local = not connected; online = in step with the server; offline = showing the last copy fetched. */
   status: 'local' | 'online' | 'offline' | 'error';
   message?: string;
-  /** Audit events recorded on this computer and not yet accepted by the server. */
+  /** Log entries recorded on this computer and not yet accepted by the server. */
   pendingAuditEvents: number;
+  server?: string;
+  team?: string;
+  /** Twelve digits that identify this computer's keys. A teammate confirms them before sharing a project with it. */
+  deviceCode?: string;
+}
+
+/** A computer registered with the workspace server, as seen from this one. */
+export interface Computer {
+  deviceId: string;
+  memberId: string;
+  memberName: string;
+  /** Read aloud by its user and compared with what is shown here. */
+  code: string;
+  /** Confirmed on this computer. Project keys are only handed to verified computers. */
+  verified: boolean;
+  thisComputer: boolean;
+  addedAt: string;
 }
 
 export interface Settings {
@@ -141,6 +155,13 @@ export interface Project {
   createdBy: string;
   memberIds: string[];
   sources: Source[];
+  /**
+   * Shared projects only. "waiting": no teammate's computer has passed this computer the key yet.
+   * "unverified": the key came from a computer that has not been verified here.
+   */
+  keyState?: 'ok' | 'waiting' | 'unverified';
+  /** Who passed this computer the project key. */
+  keyFrom?: string;
 }
 
 // ---------- Evidence ----------
@@ -307,7 +328,11 @@ export type AgentEvent =
   | { chatId: string; type: 'tool_end'; result: ToolResult }
   | { chatId: string; type: 'turn_saved' }
   | { chatId: string; type: 'done' }
-  | { chatId: string; type: 'error'; message: string };
+  | { chatId: string; type: 'error'; message: string }
+  /** A teammate sent a message in their review; what follows is their reviewer's answer as it is written. */
+  | { chatId: string; type: 'remote_start'; by: string; text: string }
+  /** A teammate is typing in this review. */
+  | { chatId: string; type: 'typing'; by: string };
 
 // ---------- IPC contract ----------
 
@@ -357,9 +382,19 @@ export interface Api {
   listEndpointModels(input: { baseUrl: string; apiKey?: string; profileId?: string }): Promise<string[]>;
   removeModelProfile(id: string): Promise<void>;
 
-  saveSyncConfig(config: SyncConfig): Promise<void>;
-  syncSignIn(): Promise<void>;
+  /** Join a workspace server with a one-time invite link. */
+  syncJoin(link: string, name: string): Promise<void>;
+  /** Join by signing in with the organisation's identity provider, where the server offers it. */
+  syncJoinSso(serverUrl: string): Promise<void>;
   syncSignOut(): Promise<void>;
+  /** Owners: add a person. Returns the one-time link to send them. */
+  inviteMember(input: { name: string; email: string; role: Role }): Promise<string>;
+  /** A one-time link that adds another computer for a member (yourself by default). */
+  inviteComputer(memberId?: string): Promise<string>;
+  listComputers(): Promise<Computer[]>;
+  /** Tell online teammates that this person is typing in a review. Does nothing for a project that is not shared. */
+  notifyTyping(projectId: string, chatId: string): Promise<void>;
+  setComputerVerified(deviceId: string, verified: boolean): Promise<void>;
 
   connectCloud(provider: CloudProvider): Promise<Connection>;
   removeConnection(id: string): Promise<void>;
@@ -390,7 +425,7 @@ export interface Api {
 export const API_METHODS: (keyof Api)[] = [
   'getState', 'updateWorkspace', 'saveMember', 'removeMember',
   'saveSettings', 'saveModelProfile', 'testModelProfile', 'listEndpointModels', 'removeModelProfile',
-  'saveSyncConfig', 'syncSignIn', 'syncSignOut',
+  'syncJoin', 'syncJoinSso', 'syncSignOut', 'inviteMember', 'inviteComputer', 'listComputers', 'setComputerVerified', 'notifyTyping',
   'connectCloud', 'removeConnection', 'listCloudFolder',
   'createProject', 'updateProject', 'addSource', 'addLocalFolder', 'removeSource',
   'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun',

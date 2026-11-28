@@ -92,6 +92,19 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
     (usable(ctx.state.settings.defaultModelProfileId) ?? profiles.find((p) => usable(p.id)) ?? profiles[0])?.id ?? '',
   );
   const picked = profiles.find((p) => p.id === profileId);
+  const [typing, setTyping] = useState<{ chatId: string; by: string; at: number } | null>(null);
+  // "Is typing" fades a few seconds after the last keystroke that was reported.
+  useEffect(() => {
+    if (!typing) return;
+    const timer = setTimeout(() => setTyping((t) => (t === typing ? null : t)), 6000);
+    return () => clearTimeout(timer);
+  }, [typing]);
+  const lastTypingSent = useRef(0);
+  const reportTyping = (id: string | null) => {
+    if (!id || !ctx.state.sync.signedIn || Date.now() - lastTypingSent.current < 2500) return;
+    lastTypingSent.current = Date.now();
+    void api.notifyTyping(project.id, id).catch(() => {});
+  };
   const [draft, setDraft] = useState('');
   const [running, setRunning] = useState<Set<string>>(new Set());
   const [streamText, setStreamText] = useState('');
@@ -136,6 +149,21 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
 
   useEffect(() => onAgentEvent((ev) => {
     const current = ev.chatId === chatIdRef.current;
+    if (ev.type === 'typing') {
+      setTyping({ chatId: ev.chatId, by: ev.by, at: Date.now() });
+      return;
+    }
+    if (ev.type === 'remote_start') {
+      // A teammate asked something in their review: show the question now and their reviewer's answer as it comes.
+      setTyping(null);
+      setRunning((s) => new Set(s).add(ev.chatId));
+      if (current) {
+        setStreamText('');
+        setChat((c) => (c && c.id === ev.chatId ? { ...c, turns: [...c.turns, { role: 'user', text: ev.text, by: ev.by, at: new Date().toISOString() }] } : c));
+      }
+      void loadChats();
+      return;
+    }
     if (ev.type === 'done' || ev.type === 'error') {
       setRunning((s) => { const n = new Set(s); n.delete(ev.chatId); return n; });
       if (ev.type === 'error') notify(ev.message);
@@ -242,7 +270,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
         )}
         {chats.map((c) => (
           <button key={c.id} className={`nav-item${!showStart && c.id === chatId ? ' active' : ''}`} onClick={() => { setComposing(false); setChatId(c.id); }}>
-            <span className="nav-title">{c.title}</span>
+            <span className="nav-title">{running.has(c.id) && c.createdBy !== meId ? '● ' : ''}{c.title}</span>
             <span className="nav-sub">
               {ctx.state.sync.signedIn && c.createdBy !== meId ? `${member(c.createdBy)} · ` : ''}{modelName(c)} · {fmtDate(c.createdAt)}
             </span>
@@ -335,9 +363,11 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
                 </div>
               )}
             </div>
+            {typing && typing.chatId === chat.id && <div className="typing">{member(typing.by)} is typing…</div>}
             {theirs && (
               <div className="composer muted">
                 {member(chat.createdBy)} started this review, so only they can add to it. Start your own with “New review”.
+                {isRunning && ' You are watching their reviewer answer live.'}
               </div>
             )}
             {!readOnly && !theirs && (
@@ -346,7 +376,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
                   rows={3}
                   value={draft}
                   placeholder={project.sources.length === 0 ? 'Add a folder under Sources first.' : 'Ask a follow-up…'}
-                  onChange={(e) => setDraft(e.target.value)}
+                  onChange={(e) => { setDraft(e.target.value); reportTyping(chatId); }}
                   onKeyDown={onEnter(() => void send())}
                 />
                 {isRunning
