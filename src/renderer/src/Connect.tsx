@@ -1,0 +1,380 @@
+import { type ReactNode, useState } from 'react';
+import {
+  CLOUD_LABEL, CLOUD_PROVIDERS, type CloudProvider, type Effort, type ModelProfile,
+  type ModelTestResult,
+} from '../../shared/types';
+import { PROVIDER_PRESETS, type ProviderPreset } from '../../shared/providers';
+import { api } from './api';
+import type { Ctx } from './App';
+import { CopyValue, errorText, Field, Icon } from './ui';
+
+// ---------- AI models ----------
+
+type ProfileDraft = Omit<ModelProfile, 'id' | 'hasKey'> & { id?: string };
+
+const blankFor = (preset: ProviderPreset): ProfileDraft => ({
+  name: preset.id === 'custom' ? '' : preset.kind === 'anthropic' ? 'Claude Opus 5.5' : preset.label,
+  kind: preset.kind,
+  model: preset.model ?? '',
+  baseUrl: preset.kind === 'anthropic' ? undefined : (preset.regions?.[0].baseUrl ?? preset.baseUrl ?? ''),
+  effort: preset.kind === 'anthropic' ? 'high' : undefined,
+  dataPolicy: '',
+});
+
+/** The preset a saved profile most likely came from, so editing shows the same hints. */
+const presetOf = (p: ProfileDraft): ProviderPreset => {
+  if (p.kind === 'anthropic') return PROVIDER_PRESETS[0];
+  const match = PROVIDER_PRESETS.find((x) => x.baseUrl === p.baseUrl || x.regions?.some((r) => r.baseUrl === p.baseUrl));
+  return match ?? PROVIDER_PRESETS.find((x) => x.id === 'custom')!;
+};
+
+export function ModelSetup({ ctx }: { ctx: Ctx }) {
+  const { modelProfiles, defaultModelProfileId } = ctx.state.settings;
+  const [draft, setDraft] = useState<ProfileDraft | null>(null);
+  const [apiKey, setApiKey] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [tests, setTests] = useState<Record<string, ModelTestResult | 'running'>>({});
+  const [preset, setPreset] = useState<ProviderPreset>(PROVIDER_PRESETS[0]);
+  const [models, setModels] = useState<string[] | 'loading' | null>(null);
+  const [modelsError, setModelsError] = useState<string | null>(null);
+  const edit = (d: ProfileDraft | null, from?: ProviderPreset) => {
+    setDraft(d);
+    setApiKey('');
+    setModels(null);
+    setModelsError(null);
+    if (d) setPreset(from ?? presetOf(d));
+  };
+
+  const loadModels = async () => {
+    if (!draft) return;
+    setModels('loading');
+    setModelsError(null);
+    try {
+      const list = await api.listEndpointModels({ baseUrl: draft.baseUrl ?? '', apiKey: apiKey || undefined, profileId: draft.id });
+      setModels(list);
+      if (list.length === 0) setModelsError('The endpoint listed no models. Type the model id instead.');
+    } catch (err) {
+      setModels(null);
+      setModelsError(`${errorText(err)} You can still type the model id.`);
+    }
+  };
+  const set = (patch: Partial<ProfileDraft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
+
+  const test = async (id: string) => {
+    setTests((t) => ({ ...t, [id]: 'running' }));
+    try {
+      const result = await api.testModelProfile(id);
+      setTests((t) => ({ ...t, [id]: result }));
+    } catch (err) {
+      setTests((t) => ({ ...t, [id]: { ok: false, message: errorText(err), ms: 0 } }));
+    }
+  };
+
+  const saveAndTest = async () => {
+    if (!draft) return;
+    setSaving(true);
+    try {
+      const id = await api.saveModelProfile(draft, apiKey || undefined);
+      await ctx.refresh();
+      edit(null);
+      void test(id);
+    } catch (err) {
+      ctx.notify(errorText(err));
+    }
+    setSaving(false);
+  };
+
+  return (
+    <div className="stack">
+      {modelProfiles.map((p) => {
+        const t = tests[p.id];
+        return (
+          <div key={p.id} className="item">
+            <div className="item-icon"><Icon name="ai" /></div>
+            <div className="item-main">
+              <div><strong>{p.name}</strong> {p.id === defaultModelProfileId && modelProfiles.length > 1 && <span className="badge">default</span>}</div>
+              <div className="mono muted">{p.model} · {p.kind === 'anthropic' ? (p.baseUrl ?? 'api.anthropic.com') : p.baseUrl}</div>
+              <div className="muted small">
+                {p.hasKey ? 'API key stored in the OS keychain' : p.kind === 'anthropic' ? 'No key stored; uses ANTHROPIC_API_KEY from the environment' : 'No API key'}
+                {p.dataPolicy && ` · ${p.dataPolicy}`}
+              </div>
+              {t === 'running' && <div className="test-line">Sending a test request…</div>}
+              {t && t !== 'running' && (
+                <div className={`test-line ${t.ok ? 'good' : 'bad'}`}>
+                  {t.ok ? <><Icon name="check" size={14} /> Working. {t.message} answered in {(t.ms / 1000).toFixed(1)} s.</> : `Not working: ${t.message}`}
+                </div>
+              )}
+            </div>
+            <div className="item-actions">
+              <button onClick={() => void test(p.id)} disabled={t === 'running'}>Test</button>
+              {p.id !== defaultModelProfileId && <button onClick={() => void ctx.act(() => api.saveSettings({ defaultModelProfileId: p.id }))}>Make default</button>}
+              <button className={!p.hasKey && p.kind === 'anthropic' ? 'primary' : ''} onClick={() => edit({ ...p })}>{!p.hasKey && p.kind === 'anthropic' ? 'Add API key' : 'Edit'}</button>
+              <button onClick={() => void ctx.act(() => api.removeModelProfile(p.id))}>Remove</button>
+            </div>
+          </div>
+        );
+      })}
+
+      {!draft && (
+        <>
+          {modelProfiles.length > 0 && <div className="field-label">Add another</div>}
+          {(['hosted', 'self-hosted'] as const).map((group) => (
+            <div key={group} className="stack tight">
+              <div className="hint">{group === 'hosted' ? 'Hosted providers' : 'On your own hardware or network'}</div>
+              <div className="choices three">
+                {PROVIDER_PRESETS.filter((p) => p.group === group).map((p) => (
+                  <button key={p.id} className="choice" onClick={() => edit(blankFor(p), p)}>
+                    <span className="choice-title">{p.label}</span>
+                    <span className="choice-text">{p.text}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </>
+      )}
+
+      {draft && (
+        <div className="panel stack">
+          <h3>{draft.id ? `Edit ${draft.name}` : `Connect ${preset.id === 'custom' ? 'an endpoint' : preset.label}`}</h3>
+          {preset.caution && <div className="banner">{preset.caution}</div>}
+          {draft.kind === 'openai-compatible' && (
+            <div className={preset.regions ? 'grid2' : ''}>
+              {preset.regions && (
+                <Field label="Region">
+                  <select value={draft.baseUrl} onChange={(e) => { set({ baseUrl: e.target.value }); setModels(null); }}>
+                    {preset.regions.map((r) => <option key={r.baseUrl} value={r.baseUrl}>{r.label}</option>)}
+                  </select>
+                </Field>
+              )}
+              <Field label="Base URL" hint={preset.id === 'custom' ? 'The part before /chat/completions, e.g. https://llm.internal.example/v1' : undefined}>
+                <input value={draft.baseUrl ?? ''} onChange={(e) => set({ baseUrl: e.target.value })} />
+              </Field>
+            </div>
+          )}
+          <Field
+            label={preset.keyOptional ? 'API key (if the endpoint needs one)' : 'API key'}
+            hint={draft.id ? 'Leave empty to keep the stored key.' : 'Encrypted with this computer\'s keychain. It is sent only to this endpoint.'}
+          >
+            <input autoFocus type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} autoComplete="off" />
+          </Field>
+          {draft.kind === 'openai-compatible' && (
+            <Field label="Model" hint={modelsError ?? 'The model must support tool calling. “Show available models” asks the endpoint what it offers.'}>
+              <div className="row">
+                <input list="endpoint-models" value={draft.model} onChange={(e) => set({ model: e.target.value })} placeholder={preset.modelExample} />
+                <button onClick={() => void loadModels()} disabled={models === 'loading'}>
+                  {models === 'loading' ? 'Asking…' : Array.isArray(models) ? `${models.length} found` : 'Show available models'}
+                </button>
+              </div>
+              <datalist id="endpoint-models">
+                {Array.isArray(models) && models.map((m) => <option key={m} value={m} />)}
+              </datalist>
+              {Array.isArray(models) && models.length > 0 && models.length <= 40 && (
+                <div className="chips">
+                  {models.map((m) => <button key={m} className={`small${draft.model === m ? ' on' : ''}`} onClick={() => set({ model: m })}>{m}</button>)}
+                </div>
+              )}
+            </Field>
+          )}
+          <Field
+            label="Data-handling note"
+            hint="What you have confirmed about this endpoint, e.g. “Zero data retention addendum signed” or “self-hosted, no egress”. It is written to the audit log with every model call. The app cannot verify it."
+          >
+            <input value={draft.dataPolicy} onChange={(e) => set({ dataPolicy: e.target.value })} />
+          </Field>
+          <details className="more">
+            <summary>More options</summary>
+            <div className="stack">
+              <div className="grid2">
+                <Field label="Display name"><input value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="Shown in the model picker" /></Field>
+                {draft.kind === 'anthropic' && (
+                  <Field label="Model id"><input value={draft.model} onChange={(e) => set({ model: e.target.value })} /></Field>
+                )}
+              </div>
+              {draft.kind === 'anthropic' && (
+                <div className="grid2">
+                  <Field label="Gateway URL" hint="Leave empty to call api.anthropic.com directly.">
+                    <input value={draft.baseUrl ?? ''} onChange={(e) => set({ baseUrl: e.target.value })} />
+                  </Field>
+                  <Field label="Effort" hint="How thoroughly the model reasons. Higher costs more.">
+                    <select value={draft.effort ?? ''} onChange={(e) => set({ effort: (e.target.value || undefined) as Effort | undefined })}>
+                      <option value="">Model default</option>
+                      {(['low', 'medium', 'high', 'xhigh', 'max'] as Effort[]).map((x) => <option key={x} value={x}>{x}</option>)}
+                    </select>
+                  </Field>
+                </div>
+              )}
+            </div>
+          </details>
+          <div className="row end">
+            <button onClick={() => edit(null)}>Cancel</button>
+            <button className="primary" disabled={saving} onClick={() => void saveAndTest()}>Save and test</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- Cloud storage ----------
+
+interface Guide {
+  console: { label: string; url: string };
+  /** One-time registration steps; `uri` renders the redirect URI with a copy button. */
+  steps(uri: ReactNode): ReactNode[];
+}
+
+const GUIDE: Record<CloudProvider, Guide> = {
+  dropbox: {
+    console: { label: 'Open the Dropbox App Console', url: 'https://www.dropbox.com/developers/apps' },
+    steps: (uri) => [
+      <>Choose <b>Create app</b>, then <b>Scoped access</b> and <b>Full Dropbox</b>, and give it a name.</>,
+      <>On the <b>Permissions</b> tab tick <span className="mono">files.metadata.read</span> and <span className="mono">files.content.read</span>, then <b>Submit</b>. Leave every write permission unticked.</>,
+      <>On the <b>Settings</b> tab add this redirect URI: {uri}</>,
+      <>Copy the <b>App key</b> from the Settings tab and paste it below.</>,
+    ],
+  },
+  onedrive: {
+    console: { label: 'Open Microsoft Entra admin center', url: 'https://entra.microsoft.com' },
+    steps: (uri) => [
+      <>Go to <b>App registrations</b> and choose <b>New registration</b>.</>,
+      <>Under <b>Redirect URI</b> pick the platform <b>Public client/native (mobile &amp; desktop)</b> and enter: {uri}</>,
+      <>Under <b>API permissions</b> add the Microsoft Graph <b>delegated</b> permissions <span className="mono">Files.Read.All</span> and <span className="mono">User.Read</span>. Add nothing that can write.</>,
+      <>Copy the <b>Application (client) ID</b> from the Overview page and paste it below.</>,
+    ],
+  },
+  box: {
+    console: { label: 'Open the Box Developer Console', url: 'https://app.box.com/developers/console' },
+    steps: (uri) => [
+      <>Choose <b>Create Platform App</b>, then <b>Custom App</b> with <b>User Authentication (OAuth 2.0)</b>.</>,
+      <>On the <b>Configuration</b> tab set the OAuth 2.0 redirect URI to: {uri}</>,
+      <>Under <b>Application Scopes</b> tick only <b>Read all files and folders stored in Box</b>, then save.</>,
+      <>Copy the <b>Client ID</b> and <b>Client Secret</b> and paste them below.</>,
+    ],
+  },
+};
+
+export function CloudSetup({ ctx }: { ctx: Ctx }) {
+  const { cloud } = ctx.state.settings;
+  const { connections, demoDrive } = ctx.state;
+  const [provider, setProvider] = useState<CloudProvider | null>(connections.length === 0 ? null : null);
+  const [dropbox, setDropbox] = useState(cloud.dropbox.clientId);
+  const [onedrive, setOnedrive] = useState(cloud.onedrive.clientId);
+  const [tenant, setTenant] = useState(cloud.onedrive.tenant);
+  const [box, setBox] = useState(cloud.box.clientId);
+  const [boxSecret, setBoxSecret] = useState('');
+  const [connecting, setConnecting] = useState(false);
+
+  const registered: Record<CloudProvider, boolean> = {
+    dropbox: Boolean(dropbox.trim()),
+    onedrive: Boolean(onedrive.trim()),
+    box: Boolean(box.trim()) && (cloud.box.hasSecret || Boolean(boxSecret)),
+  };
+
+  const connect = async (p: CloudProvider) => {
+    setConnecting(true);
+    const saved = demoDrive || await ctx.act(() =>
+      api.saveSettings({
+        cloud:
+          p === 'dropbox' ? { dropbox: { clientId: dropbox } }
+            : p === 'onedrive' ? { onedrive: { clientId: onedrive, tenant } }
+              : { box: { clientId: box, clientSecret: boxSecret || undefined } },
+      }),
+    );
+    if (saved && await ctx.act(() => api.connectCloud(p))) {
+      ctx.notify(`${CLOUD_LABEL[p]} connected.`, 'info');
+      setProvider(null);
+    }
+    setConnecting(false);
+  };
+
+  const uri = <CopyValue value={ctx.state.oauthRedirectUri} />;
+
+  return (
+    <div className="stack">
+      {demoDrive && (
+        <div className="banner">
+          Demo mode: “connecting” a provider opens a folder on this computer instead of a real account. No sign-in happens.
+        </div>
+      )}
+      {connections.map((c) => (
+        <div key={c.id} className="item">
+          <div className="item-icon"><Icon name="cloud" /></div>
+          <div className="item-main">
+            <div><strong>{CLOUD_LABEL[c.provider]}</strong></div>
+            <div className="muted">{c.label}</div>
+            <div className="muted small">Read-only access</div>
+          </div>
+          <div className="item-actions">
+            <button onClick={() => void ctx.act(() => api.removeConnection(c.id))}>Disconnect</button>
+          </div>
+        </div>
+      ))}
+
+      {connections.length > 0 && <div className="field-label">Connect another account</div>}
+      <div className="choices three">
+        {CLOUD_PROVIDERS.map((p) => (
+          <button key={p} className={`choice${provider === p ? ' selected' : ''}`} aria-pressed={provider === p} onClick={() => setProvider(provider === p ? null : p)}>
+            <span className="choice-title">{CLOUD_LABEL[p]}</span>
+            <span className="choice-text">
+              {connections.some((c) => c.provider === p) ? 'Connected' : demoDrive ? 'Demo folder on this computer' : registered[p] ? 'App registered, ready to connect' : 'Needs a one-time app registration'}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {provider && (
+        <div className="panel stack">
+          <h3>Connect {CLOUD_LABEL[provider]}</h3>
+          {!demoDrive && (
+            <>
+              <p className="muted">
+                {CLOUD_LABEL[provider]} only lets an app sign people in after it has been registered. This is done once
+                for your organisation, usually by whoever administers {CLOUD_LABEL[provider]}; everyone else just pastes
+                the same ID. Registering it yourselves means the access is under your control, not ours.
+              </p>
+              <a className="button" href={GUIDE[provider].console.url} target="_blank" rel="noreferrer">
+                {GUIDE[provider].console.label} <Icon name="external" size={14} />
+              </a>
+              <ol className="guide">
+                {GUIDE[provider].steps(uri).map((step, i) => <li key={i}>{step}</li>)}
+              </ol>
+              {provider === 'dropbox' && (
+                <Field label="App key"><input value={dropbox} onChange={(e) => setDropbox(e.target.value)} /></Field>
+              )}
+              {provider === 'onedrive' && (
+                <div className="grid2">
+                  <Field label="Application (client) ID"><input value={onedrive} onChange={(e) => setOnedrive(e.target.value)} /></Field>
+                  <Field label="Tenant" hint="“common”, or your tenant ID to allow only accounts from your organisation.">
+                    <input value={tenant} onChange={(e) => setTenant(e.target.value)} />
+                  </Field>
+                </div>
+              )}
+              {provider === 'box' && (
+                <div className="grid2">
+                  <Field label="Client ID"><input value={box} onChange={(e) => setBox(e.target.value)} /></Field>
+                  <Field label="Client secret" hint={cloud.box.hasSecret ? 'A secret is stored. Enter a new one to replace it.' : 'Encrypted with this computer\'s keychain.'}>
+                    <input type="password" value={boxSecret} onChange={(e) => setBoxSecret(e.target.value)} autoComplete="off" />
+                  </Field>
+                </div>
+              )}
+            </>
+          )}
+          <div className="row between">
+            <span className="muted small">
+              {connecting
+                ? 'Finish signing in in the browser window that just opened. This screen updates by itself.'
+                : 'Your browser opens for you to sign in and approve read-only access.'}
+            </span>
+            <div className="row">
+              <button onClick={() => setProvider(null)} disabled={connecting}>Cancel</button>
+              <button className="primary" disabled={connecting || (!demoDrive && !registered[provider])} onClick={() => void connect(provider)}>
+                {connecting ? 'Waiting for sign-in…' : `Sign in to ${CLOUD_LABEL[provider]}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

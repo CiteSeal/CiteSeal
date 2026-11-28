@@ -86,10 +86,15 @@ export class OpenAICompatProvider implements ModelProvider {
         stream: true,
         stream_options: { include_usage: true },
         messages: toWireMessages(req.system, req.turns),
-        tools: req.tools.map((t) => ({
-          type: 'function',
-          function: { name: t.name, description: t.description, parameters: t.inputSchema },
-        })),
+        // Several providers reject an empty tools list outright.
+        ...(req.tools.length > 0
+          ? {
+              tools: req.tools.map((t) => ({
+                type: 'function',
+                function: { name: t.name, description: t.description, parameters: t.inputSchema },
+              })),
+            }
+          : {}),
       }),
     });
     if (!res.ok || !res.body) {
@@ -166,4 +171,23 @@ export class OpenAICompatProvider implements ModelProvider {
 
     return { text, toolCalls, stop, servedModel, note, usage };
   }
+}
+
+/** The model ids an OpenAI-compatible endpoint lists at GET <base>/models. */
+export async function listModels(baseUrl: string, apiKey: string | null, fetchImpl: typeof fetch = fetch): Promise<string[]> {
+  const headers: Record<string, string> = {};
+  if (apiKey) {
+    headers.Authorization = `Bearer ${apiKey}`;
+    headers['api-key'] = apiKey;
+  }
+  const res = await fetchImpl(`${baseUrl.replace(/\/+$/, '')}/models`, { headers, signal: AbortSignal.timeout(20_000) });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new OpenAICompatError(res.status, `The endpoint returned ${res.status} when asked for its models: ${body.slice(0, 300)}`);
+  }
+  const json = (await res.json()) as { data?: { id?: unknown }[] } | { id?: unknown }[];
+  const rows = Array.isArray(json) ? json : (json.data ?? []);
+  const ids = rows.map((r) => r.id).filter((id): id is string => typeof id === 'string' && id !== '');
+  // Some providers prefix ids with "models/"; the chat endpoint wants the bare id.
+  return [...new Set(ids.map((id) => id.replace(/^models\//, '')))].sort();
 }

@@ -150,6 +150,10 @@ export interface EvidenceRecord {
   modifiedAt: string | null;
   acquiredAt: string;
   acquiredBy: string;
+  /** Shared workspaces only: whether this computer holds the stored copy. */
+  onThisDevice?: boolean;
+  /** Shared workspaces only: another acquisition of the same file version produced a different hash. */
+  hashConflict?: boolean;
 }
 
 export interface Citation {
@@ -237,7 +241,10 @@ export interface ChatMeta {
   title: string;
   createdAt: string;
   createdBy: string;
+  /** Empty for a teammate's conversation: model profiles are per computer. */
   modelProfileId: string;
+  /** "<profile name> · <model id>" at the time the review was started. */
+  modelLabel?: string;
 }
 
 export interface Chat extends ChatMeta {
@@ -262,6 +269,15 @@ export interface AppState {
   oauthRedirectUri: string;
   dataDir: string;
   sync: SyncState;
+  /** Development only: cloud connections are served from a folder on this computer instead of a real provider. */
+  demoDrive: boolean;
+}
+
+export interface ModelTestResult {
+  ok: boolean;
+  /** The model that answered, or the error the endpoint returned. */
+  message: string;
+  ms: number;
 }
 
 export interface SettingsPatch {
@@ -280,7 +296,15 @@ export interface Api {
   removeMember(id: string): Promise<void>;
 
   saveSettings(patch: SettingsPatch): Promise<void>;
-  saveModelProfile(profile: Omit<ModelProfile, 'id' | 'hasKey'> & { id?: string }, apiKey?: string): Promise<void>;
+  /** Returns the id of the saved profile. */
+  saveModelProfile(profile: Omit<ModelProfile, 'id' | 'hasKey'> & { id?: string }, apiKey?: string): Promise<string>;
+  /** Sends one short request to the endpoint to prove the address, key and model id work. */
+  testModelProfile(id: string): Promise<ModelTestResult>;
+  /**
+   * Ask an OpenAI-compatible endpoint which models it offers. With no apiKey, the key stored for
+   * profileId is used. Not every endpoint supports this; it throws when one does not.
+   */
+  listEndpointModels(input: { baseUrl: string; apiKey?: string; profileId?: string }): Promise<string[]>;
   removeModelProfile(id: string): Promise<void>;
 
   saveSyncConfig(config: SyncConfig): Promise<void>;
@@ -313,7 +337,7 @@ export interface Api {
 
 export const API_METHODS: (keyof Api)[] = [
   'getState', 'updateWorkspace', 'saveMember', 'removeMember',
-  'saveSettings', 'saveModelProfile', 'removeModelProfile',
+  'saveSettings', 'saveModelProfile', 'testModelProfile', 'listEndpointModels', 'removeModelProfile',
   'saveSyncConfig', 'syncSignIn', 'syncSignOut',
   'connectCloud', 'removeConnection', 'listCloudFolder',
   'createProject', 'updateProject', 'addSource', 'removeSource',

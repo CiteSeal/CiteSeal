@@ -21,6 +21,11 @@ export interface ToolContext {
   evidence: EvidenceStore;
   audit: AuditLog;
   connectorFor(connectionId: string): Connector;
+  /**
+   * Shared workspaces: copy the finding to the server before it counts as recorded.
+   * If this throws, the finding is not stored and the model is told why.
+   */
+  publishFinding?(finding: Finding): Promise<void>;
 }
 
 export interface AgentTool {
@@ -264,6 +269,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
           citations: verified, status: 'proposed', createdAt: now(), proposedBy: ctx.modelLabel,
           reviewedBy: null, reviewedAt: null,
         };
+        await ctx.publishFinding?.(finding);
         store.db.findings.push(finding);
         store.save();
         audit.append({

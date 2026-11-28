@@ -3,6 +3,7 @@ import { app, BrowserWindow, dialog, ipcMain, safeStorage, shell } from 'electro
 import { API_METHODS, type AgentEvent } from '../shared/types';
 import { createApi } from './api';
 import { AuditLog } from './audit';
+import { FolderDrive } from './connectors/demo';
 import { EvidenceStore } from './evidence';
 import { FileSecretStore } from './secrets';
 import { Store } from './store';
@@ -54,8 +55,23 @@ void app.whenReady().then(() => {
   });
   const evidence = new EvidenceStore(dataDir, store, audit);
 
+  // Development only: `FORENSIC_HARNESS_DEMO_DRIVE=<folder> npm run dev` serves that folder in place of
+  // Dropbox, OneDrive and Box, so the app can be tried without registering an app with a provider.
+  const demoFolder = app.isPackaged ? undefined : process.env.FORENSIC_HARNESS_DEMO_DRIVE;
+  const demoDrives = new Map<string, FolderDrive>();
+
   const api = createApi({
     store, secrets, audit, evidence,
+    ...(demoFolder
+      ? {
+          demoDrive: true,
+          connectorFor: (conn) => {
+            let drive = demoDrives.get(conn.provider);
+            if (!drive) demoDrives.set(conn.provider, (drive = new FolderDrive(conn.provider, demoFolder)));
+            return drive;
+          },
+        }
+      : {}),
     openUrl: (url) => shell.openExternal(url),
     emit: (event: AgentEvent) => win?.webContents.send('agent-event', event),
     chooseSavePath: async (defaultName) => {

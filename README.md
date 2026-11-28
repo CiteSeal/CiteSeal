@@ -73,8 +73,10 @@ docker compose up -d --build
 
 - Members, roles, projects and sources come from the server. The local workspace is set aside and comes back on sign-out.
 - A shared source is "provider + folder". Each reviewer opens it with their own connected account for that provider.
-- Audit events recorded on the desktop (model calls, tool calls, evidence acquisition, findings) are queued and forwarded to the server's chain; the Audit log tab shows the server's log.
-- **Still local to each computer:** findings, conversations and evidence records. Two reviewers on the same project do not yet see each other's findings.
+- Audit events recorded on the desktop (model calls, tool calls, evidence acquisition) are queued and forwarded to the server's chain; the Audit log tab shows the server's log. Anything the server refuses for good is written to the local log as `app.sync_rejected`.
+- **Findings** are stored on the server. The server accepts one only if each citation matches an evidence record it holds for the project, and it writes the `finding.record` and `finding.review` audit entries itself. Recording a finding therefore needs the server to be reachable.
+- **Evidence records** (who acquired which file version, and its hashes) are shared; the file copies stay on the acquiring computer. If two computers acquire the same file version and get different SHA-256 hashes, the server logs `evidence.hash_conflict` and the Evidence tab flags both records.
+- **Conversations** are shared read-only: teammates can read a review, but only the person who started it can add to it. Shared transcripts include the document text the reviewer read, so the server's database holds excerpts of reviewed documents. Model profiles and API keys stay on each computer.
 
 ### Tests
 
@@ -85,5 +87,17 @@ npm run test:e2e          # from the repo root; needs a FRESH dev stack (down -v
 
 ## Known limits
 
-- Without a workspace server, team members are local profiles with no sign-in. With one, members and projects are shared but findings, conversations and evidence records are not yet.
+- Without a workspace server, team members are local profiles with no sign-in.
+- A local workspace is not uploaded when you sign in to a server; it is set aside and restored on sign-out.
 - Text extraction covers PDF, DOCX and plain-text formats. Scanned PDFs (no text layer), spreadsheets and images are acquired and hashed but not readable by the reviewer.
+
+## Trying it without a cloud account
+
+For development, the app can serve a folder on this computer in place of Dropbox, OneDrive and Box, so the whole
+setup flow can be tried before registering an app with a provider:
+
+```bash
+FORENSIC_HARNESS_DEMO_DRIVE=/path/to/some/documents npm run dev
+```
+
+"Connecting" a provider then opens that folder with no sign-in. The setting is ignored in a packaged build.

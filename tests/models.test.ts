@@ -82,3 +82,34 @@ describe('openai-compatible adapter', () => {
     await expect(provider.run({ system: '', turns: [], tools: [], signal: new AbortController().signal, onText: () => {} })).rejects.toThrow(/Private returned 503: model not loaded/);
   });
 });
+
+describe('provider presets and model lookup', () => {
+  it('lists model ids from an OpenAI-compatible endpoint, sending the key and stripping prefixes', async () => {
+    const { listModels } = await import('../src/main/models/openaiCompat');
+    let seen: { url: string; auth?: string } | null = null;
+    const fake = (async (url: string, init?: RequestInit) => {
+      seen = { url, auth: (init?.headers as Record<string, string>).Authorization };
+      return new Response(JSON.stringify({ data: [{ id: 'models/b-model' }, { id: 'a-model' }, { id: 'a-model' }, { nope: 1 }] }));
+    }) as unknown as typeof fetch;
+    expect(await listModels('https://host.example/v1/', 'k', fake)).toEqual(['a-model', 'b-model']);
+    expect(seen).toEqual({ url: 'https://host.example/v1/models', auth: 'Bearer k' });
+  });
+
+  it('reports the status when the endpoint refuses', async () => {
+    const { listModels } = await import('../src/main/models/openaiCompat');
+    const fake = (async () => new Response('bad key', { status: 401 })) as unknown as typeof fetch;
+    await expect(listModels('https://host.example/v1', null, fake)).rejects.toThrow(/401/);
+  });
+
+  it('every preset has a usable address', async () => {
+    const { PROVIDER_PRESETS } = await import('../src/shared/providers');
+    const ids = PROVIDER_PRESETS.map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const p of PROVIDER_PRESETS) {
+      for (const url of [p.baseUrl, ...(p.regions ?? []).map((r) => r.baseUrl)]) {
+        if (url) expect(url).toMatch(/^https?:\/\/[^\s]+[^/]$/);
+      }
+      if (p.kind === 'openai-compatible' && p.id !== 'custom') expect(p.baseUrl ?? p.regions?.[0].baseUrl).toBeTruthy();
+    }
+  });
+});

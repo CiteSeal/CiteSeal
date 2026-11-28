@@ -17,6 +17,9 @@ export interface Db {
   deviceId: string;
   /** Audit events waiting to be accepted by the workspace server. */
   outbox: OutboxEvent[];
+  /** Evidence record ids and conversation ids not yet copied to the workspace server. */
+  pendingEvidence: string[];
+  dirtyChats: string[];
   /** Which of this user's own cloud connections opens each shared source. */
   sourceConnections: Record<string, string>;
   /** The local workspace as it was before signing in to a server; restored on sign-out. */
@@ -56,6 +59,8 @@ function defaults(): Db {
     chats: [],
     deviceId: newId('dev'),
     outbox: [],
+    pendingEvidence: [],
+    dirtyChats: [],
     sourceConnections: {},
     localBackup: null,
   };

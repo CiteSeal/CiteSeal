@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Chat, ChatMeta, Project, ToolCall, ToolResult } from '../../shared/types';
 import { api, onAgentEvent } from './api';
 import type { Ctx } from './App';
-import { Empty, errorText, fmtDate, Markdown } from './ui';
+import type { Section } from './Settings';
+import { Empty, errorText, fmtDate, Icon, Markdown } from './ui';
 
 const TOOL_LABEL: Record<string, string> = {
   list_sources: 'Listed sources',
@@ -58,17 +59,33 @@ function ToolRow({ call, result, running }: { call: ToolCall; result?: ToolResul
   );
 }
 
-export function ReviewTab({ ctx, project, readOnly, openSettings }: { ctx: Ctx; project: Project; readOnly: boolean; openSettings(): void }) {
+const STARTERS = [
+  'List every document in this project with a one-line description of each.',
+  'Find clauses about renewal or termination and record a finding for each, with citations.',
+  'Build a timeline of the dated events in these documents, citing the page for each.',
+  'Flag anything that is inconsistent between documents: amounts, dates, names or signatures.',
+];
+
+export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
+  ctx: Ctx; project: Project; readOnly: boolean; openSettings(at: Section): void; goSources(): void;
+}) {
   const profiles = ctx.state.settings.modelProfiles;
   const { notify } = ctx;
   const [chats, setChats] = useState<ChatMeta[]>([]);
   const [chatId, setChatId] = useState<string | null>(null);
   const [chat, setChat] = useState<Chat | null>(null);
-  const [profileId, setProfileId] = useState(ctx.state.settings.defaultModelProfileId ?? profiles[0]?.id ?? '');
+  // Start on the default model, unless it is the built-in Claude profile that was never given a key.
+  const usable = (id: string | null | undefined) => profiles.find((p) => p.id === id && (p.hasKey || p.kind !== 'anthropic'));
+  const [profileId, setProfileId] = useState(
+    (usable(ctx.state.settings.defaultModelProfileId) ?? profiles.find((p) => usable(p.id)) ?? profiles[0])?.id ?? '',
+  );
   const [draft, setDraft] = useState('');
   const [running, setRunning] = useState<Set<string>>(new Set());
   const [streamText, setStreamText] = useState('');
   const [liveCall, setLiveCall] = useState<ToolCall | null>(null);
+  /** True while the "new review" screen is showing instead of a conversation. */
+  const [composing, setComposing] = useState(false);
+  const loaded = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);
   const chatIdRef = useRef(chatId);
   chatIdRef.current = chatId;
@@ -77,7 +94,11 @@ export function ReviewTab({ ctx, project, readOnly, openSettings }: { ctx: Ctx; 
     try {
       const list = await api.listChats(project.id);
       setChats(list);
-      setChatId((cur) => cur ?? list[0]?.id ?? null);
+      if (!loaded.current) {
+        loaded.current = true;
+        setChatId(list[0]?.id ?? null);
+        setComposing(list.length === 0);
+      }
     } catch (err) {
       notify(errorText(err));
     }
@@ -132,11 +153,30 @@ export function ReviewTab({ ctx, project, readOnly, openSettings }: { ctx: Ctx; 
   const member = (id: string) => ctx.state.workspace.members.find((m) => m.id === id)?.name ?? 'Unknown';
   const profileOf = (id: string) => profiles.find((p) => p.id === id);
 
-  const newChat = async () => {
+  const sendTo = async (id: string, text: string) => {
+    setRunning((s) => new Set(s).add(id));
+    try {
+      await api.sendMessage(id, text);
+      return true;
+    } catch (err) {
+      setRunning((s) => { const n = new Set(s); n.delete(id); return n; });
+      notify(errorText(err));
+      return false;
+    }
+  };
+
+  /** A review is created by its first question, so no empty conversations pile up. */
+  const begin = async () => {
+    const text = draft.trim();
+    if (!text || !profileId) return;
     try {
       const c = await api.createChat(project.id, profileId);
-      await loadChats();
+      setDraft('');
+      setComposing(false);
       setChatId(c.id);
+      await sendTo(c.id, text);
+      await loadChats();
+      void loadChat(c.id);
     } catch (err) {
       notify(errorText(err));
     }
@@ -146,52 +186,96 @@ export function ReviewTab({ ctx, project, readOnly, openSettings }: { ctx: Ctx; 
     const text = draft.trim();
     if (!text || !chatId || isRunning) return;
     setDraft('');
-    setRunning((s) => new Set(s).add(chatId));
-    try {
-      await api.sendMessage(chatId, text);
-    } catch (err) {
-      setRunning((s) => { const n = new Set(s); n.delete(chatId); return n; });
-      setDraft(text);
-      notify(errorText(err));
+    if (!(await sendTo(chatId, text))) setDraft(text);
+    else void loadChat(chatId);
+  };
+
+  const onEnter = (action: () => void) => (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      action();
     }
   };
 
   const chatProfile = chat ? profileOf(chat.modelProfileId) : undefined;
+  const meId = ctx.state.workspace.currentMemberId;
+  /** Model profiles are per computer, so a teammate's conversation only carries the label it was started with. */
+  const modelName = (c: ChatMeta) => c.modelLabel || profileOf(c.modelProfileId)?.name || 'removed model';
+  const theirs = ctx.state.sync.signedIn && chat !== null && chat.createdBy !== meId;
+
+  if (profiles.length === 0 && chats.length === 0) {
+    return (
+      <Empty icon="ai" title="Connect an AI model first" action={!readOnly && <button className="primary" onClick={() => openSettings('AI models')}>Connect an AI model</button>}>
+        A review needs a model to read the documents. Connect Claude or a private endpoint; it takes a minute.
+      </Empty>
+    );
+  }
+  if (project.sources.length === 0 && chats.length === 0) {
+    return (
+      <Empty icon="folder" title="Choose the folder to review" action={!readOnly && <button className="primary" onClick={goSources}>Add a cloud folder</button>}>
+        This project has no folder yet, so the reviewer has nothing to read.
+      </Empty>
+    );
+  }
+  const showStart = !readOnly && (composing || chats.length === 0);
 
   return (
     <div className="review">
       <div className="chat-list">
         {!readOnly && (
-          <div className="new-chat">
-            <select value={profileId} onChange={(e) => setProfileId(e.target.value)} aria-label="AI model for the new review">
-              {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-            <button className="primary" disabled={!profileId} onClick={() => void newChat()}>New review</button>
-          </div>
+          <button className={`new-review${showStart ? ' active' : ''}`} onClick={() => { setComposing(true); setDraft(''); }}>
+            <Icon name="plus" size={14} /> New review
+          </button>
         )}
         {chats.map((c) => (
-          <button key={c.id} className={`nav-item${c.id === chatId ? ' active' : ''}`} onClick={() => setChatId(c.id)}>
+          <button key={c.id} className={`nav-item${!showStart && c.id === chatId ? ' active' : ''}`} onClick={() => { setComposing(false); setChatId(c.id); }}>
             <span className="nav-title">{c.title}</span>
-            <span className="nav-sub">{profileOf(c.modelProfileId)?.name ?? 'removed model'} · {fmtDate(c.createdAt)}</span>
+            <span className="nav-sub">
+              {ctx.state.sync.signedIn && c.createdBy !== meId ? `${member(c.createdBy)} · ` : ''}{modelName(c)} · {fmtDate(c.createdAt)}
+            </span>
           </button>
         ))}
-        {chats.length === 0 && <div className="muted pad">No reviews yet.</div>}
+        {chats.length === 0 && <div className="muted pad small">Reviews you start appear here.</div>}
       </div>
 
       <div className="chat">
-        {!chat ? (
-          <Empty title="Start a review">
-            {profiles.length === 0
-              ? 'Add an AI model in Settings first.'
-              : 'Pick an AI model and choose “New review”. The reviewer can browse and read the project\'s sources, and records findings with exact citations for you to confirm.'}
-            {profiles.length === 0 && <><br /><button onClick={openSettings}>Open Settings</button></>}
-          </Empty>
+        {showStart ? (
+          <div className="scroll">
+            <div className="start">
+              <h2 className="display">What should the reviewer look for?</h2>
+              <p className="muted">
+                It can browse {project.sources.length === 1 ? 'the project folder' : `the ${project.sources.length} project folders`}, open
+                documents and quote them. It cannot change or delete anything.
+              </p>
+              <div className="start-box">
+                <textarea
+                  autoFocus rows={4} value={draft} placeholder="Describe what to find, or ask a question about the documents…"
+                  onChange={(e) => setDraft(e.target.value)} onKeyDown={onEnter(() => void begin())}
+                />
+                <div className="row between">
+                  <label className="row model-pick">
+                    <Icon name="ai" size={14} />
+                    <select value={profileId} onChange={(e) => setProfileId(e.target.value)} aria-label="AI model for this review">
+                      {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </select>
+                  </label>
+                  <button className="primary" disabled={!draft.trim() || !profileId} onClick={() => void begin()}>Start review <Icon name="arrow" size={14} /></button>
+                </div>
+              </div>
+              <div className="field-label">Or start from one of these</div>
+              <div className="starters">
+                {STARTERS.map((s) => <button key={s} onClick={() => setDraft(s)}>{s}</button>)}
+              </div>
+            </div>
+          </div>
+        ) : !chat ? (
+          <Empty icon="chat" title={chats.length === 0 ? 'No reviews yet' : 'Select a review'} />
         ) : (
           <>
             <div className="chat-head">
               <strong>{chat.title}</strong>
               <span className="muted">
-                {chatProfile ? `${chatProfile.name} · ${chatProfile.model}` : 'model removed'}
+                {theirs ? `${member(chat.createdBy)} · ` : ''}{modelName(chat)}
                 {chatProfile?.dataPolicy ? ` · ${chatProfile.dataPolicy}` : ''}
               </span>
             </div>
@@ -230,19 +314,19 @@ export function ReviewTab({ ctx, project, readOnly, openSettings }: { ctx: Ctx; 
                 </div>
               )}
             </div>
-            {!readOnly && (
+            {theirs && (
+              <div className="composer muted">
+                {member(chat.createdBy)} started this review, so only they can add to it. Start your own with “New review”.
+              </div>
+            )}
+            {!readOnly && !theirs && (
               <div className="composer">
                 <textarea
                   rows={3}
                   value={draft}
-                  placeholder={project.sources.length === 0 ? 'Add a cloud folder under Sources first.' : 'Ask the reviewer…'}
+                  placeholder={project.sources.length === 0 ? 'Add a cloud folder under Sources first.' : 'Ask a follow-up…'}
                   onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      void send();
-                    }
-                  }}
+                  onKeyDown={onEnter(() => void send())}
                 />
                 {isRunning
                   ? <button onClick={() => chatId && void api.cancelRun(chatId)}>Stop</button>

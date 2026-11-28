@@ -77,12 +77,14 @@ describe('roles', () => {
     expect((await h.call(OWNER, 'POST', '/members', { email: REV, role: 'viewer' })).status).toBe(409);
     expect((await h.call(OWNER, 'POST', '/members', { email: 'nope', role: 'viewer' })).status).toBe(400);
     const members = (await h.call(REV, 'GET', '/members')).body as { id: string; email: string; status: string }[];
-    expect(members.map((m) => [m.email, m.status])).toEqual([[OWNER, 'active'], [REV, 'active'], [VIEW, 'invited']]);
-    const owner = members[0];
+    // Two invitations can share a creation timestamp, so compare without relying on their order.
+    expect(members.map((m) => [m.email, m.status]).sort()).toEqual([[OWNER, 'active'], [REV, 'active'], [VIEW, 'invited']]);
+    const owner = members.find((m) => m.email === OWNER)!;
+    const invitedViewer = members.find((m) => m.email === VIEW)!;
     expect((await h.call(OWNER, 'PATCH', `/members/${owner.id}`, { role: 'viewer' })).status).toBe(409);
     expect((await h.call(OWNER, 'DELETE', `/members/${owner.id}`)).status).toBe(409);
-    expect((await h.call(REV, 'DELETE', `/members/${members[2].id}`)).status).toBe(403);
-    expect((await h.call(OWNER, 'DELETE', `/members/${members[2].id}`)).status).toBe(204);
+    expect((await h.call(REV, 'DELETE', `/members/${invitedViewer.id}`)).status).toBe(403);
+    expect((await h.call(OWNER, 'DELETE', `/members/${invitedViewer.id}`)).status).toBe(204);
     expect((await h.call(VIEW, 'GET', '/me')).status).toBe(403); // removed before ever signing in
   });
 
@@ -173,6 +175,89 @@ describe('audit chain', () => {
     expect(await verifyAudit(db)).toMatchObject({ ok: false, brokenAtSeq: 4 }); // truncated tail
     await db.query(`UPDATE audit SET detail = '{"i":99}' WHERE seq = 2`, []);
     expect(await verifyAudit(db)).toMatchObject({ ok: false, brokenAtSeq: 2 });
+  });
+});
+
+describe('shared records', () => {
+  const SHA_A = 'a'.repeat(64);
+  const SHA_B = 'b'.repeat(64);
+  const evidence = (id: string, sha256: string, extra: object = {}) => ({
+    id, sourceId: 'src_1', provider: 'box', fileRef: 'f_55', name: 'c.pdf', path: '/Case/c.pdf', version: '900', size: 4, sha256,
+    providerHash: { algo: 'sha1', value: 'abc' }, providerHashVerified: true, modifiedAt: null,
+    acquiredAt: '2026-11-27T20:00:00.000Z', viaAgent: true, device: 'dev_1', ...extra,
+  });
+  const finding = (id: string, evidenceId: string, sha256: string) => ({
+    id, chatId: 'chat_00000001', title: 'Auto-renewal', summary: 'Renews yearly.', severity: 'medium', proposedBy: 'Claude / claude-opus-5-5',
+    createdAt: '2026-11-27T20:01:00.000Z',
+    citations: [{ evidenceId, page: 1, quote: 'renews automatically', fileName: 'c.pdf', filePath: '/Case/c.pdf', sha256, version: '900', unit: 'page' }],
+  });
+  async function shared() {
+    const h = await team();
+    const id = (await h.call(REV, 'POST', '/projects', { name: 'P' })).body.id as string;
+    const members = (await h.call(OWNER, 'GET', '/members')).body as { id: string; email: string }[];
+    await h.call(OWNER, 'PUT', `/projects/${id}/members`, { memberIds: members.map((m) => m.id) });
+    const idOf = (email: string) => members.find((m) => m.email === email)!.id;
+    return { ...h, id, idOf };
+  }
+
+  it('records evidence under the signed-in member and flags the same file version hashing differently', async () => {
+    const h = await shared();
+    expect((await h.call(VIEW, 'POST', `/projects/${h.id}/evidence`, evidence('ev_00000001', SHA_A))).status).toBe(403);
+    const first = await h.call(REV, 'POST', `/projects/${h.id}/evidence`, evidence('ev_00000001', SHA_A));
+    expect([first.status, first.body]).toEqual([201, { created: true, conflicts: [] }]);
+    expect((await h.call(REV, 'POST', `/projects/${h.id}/evidence`, evidence('ev_00000001', SHA_A))).status).toBe(200); // retry
+    expect((await h.call(REV, 'POST', `/projects/${h.id}/evidence`, evidence('ev_00000001', SHA_B))).status).toBe(409);
+    // Same hash from a second reviewer: independent confirmation, no conflict.
+    expect((await h.call(OWNER, 'POST', `/projects/${h.id}/evidence`, evidence('ev_00000002', SHA_A, { device: 'dev_2' }))).body.conflicts).toEqual([]);
+    // A different version of the file legitimately hashes differently.
+    expect((await h.call(OWNER, 'POST', `/projects/${h.id}/evidence`, evidence('ev_00000003', SHA_B, { version: '901' }))).body.conflicts).toEqual([]);
+    // Same version, different bytes: someone's copy is wrong.
+    const bad = await h.call(OWNER, 'POST', `/projects/${h.id}/evidence`, evidence('ev_00000004', SHA_B, { device: 'dev_2' }));
+    expect(bad.body.conflicts.map((x: { evidenceId: string }) => x.evidenceId).sort()).toEqual(['ev_00000001', 'ev_00000002']);
+
+    const list = (await h.call(VIEW, 'GET', `/projects/${h.id}/evidence`)).body as { id: string; hashConflict: boolean; acquiredBy: string }[];
+    const byId = Object.fromEntries(list.map((e) => [e.id, e]));
+    expect([byId.ev_00000001.hashConflict, byId.ev_00000003.hashConflict, byId.ev_00000004.hashConflict]).toEqual([true, false, true]);
+    expect(byId.ev_00000001.acquiredBy).toBe(`agent:${h.idOf(REV)}`);
+    const log = (await h.call(OWNER, 'GET', `/audit?projectId=${h.id}`)).body as { action: string; actor: string }[];
+    expect(log.filter((e) => e.action === 'evidence.hash_conflict').map((e) => e.actor)).toEqual(['system']);
+  });
+
+  it('accepts findings only when their citations match recorded evidence, and audits reviews', async () => {
+    const h = await shared();
+    expect((await h.call(REV, 'POST', `/projects/${h.id}/findings`, finding('fnd_0000001', 'ev_00000001', SHA_A))).status).toBe(409); // evidence not recorded
+    await h.call(REV, 'POST', `/projects/${h.id}/evidence`, evidence('ev_00000001', SHA_A));
+    expect((await h.call(REV, 'POST', `/projects/${h.id}/findings`, finding('fnd_0000001', 'ev_00000001', SHA_B))).status).toBe(400); // wrong hash
+    expect((await h.call(VIEW, 'POST', `/projects/${h.id}/findings`, finding('fnd_0000001', 'ev_00000001', SHA_A))).status).toBe(403);
+    const created = await h.call(REV, 'POST', `/projects/${h.id}/findings`, finding('fnd_0000001', 'ev_00000001', SHA_A));
+    expect(created.body).toMatchObject({ status: 'proposed', createdBy: h.idOf(REV), reviewedBy: null });
+
+    expect((await h.call(VIEW, 'PUT', '/findings/fnd_0000001/status', { status: 'confirmed' })).status).toBe(403);
+    const confirmed = await h.call(OWNER, 'PUT', '/findings/fnd_0000001/status', { status: 'confirmed' });
+    expect(confirmed.body).toMatchObject({ status: 'confirmed', reviewedBy: h.idOf(OWNER) });
+    expect((await h.call(VIEW, 'GET', `/projects/${h.id}/findings`)).body[0]).toMatchObject({ id: 'fnd_0000001', status: 'confirmed' });
+
+    // Clients cannot write these two entries themselves.
+    const forged = { events: [{ id: 'evt-forged-1', projectId: h.id, action: 'finding.review', detail: { status: 'confirmed' } }] };
+    expect((await h.call(REV, 'POST', '/audit/events', forged)).status).toBe(400);
+    const log = (await h.call(OWNER, 'GET', `/audit?projectId=${h.id}`)).body as { action: string; actor: string }[];
+    expect(log.filter((e) => e.action.startsWith('finding.')).map((e) => [e.action, e.actor])).toEqual([
+      ['finding.record', `agent:${h.idOf(REV)}`], ['finding.review', h.idOf(OWNER)],
+    ]);
+  });
+
+  it('lets teammates read a conversation but only its author write it', async () => {
+    const h = await shared();
+    const chat = (turns: object[]) => ({ projectId: h.id, title: 'Renewals', createdAt: '2026-11-27T20:00:00.000Z', modelLabel: 'Claude', turns });
+    expect((await h.call(VIEW, 'PUT', '/chats/chat_00000001', chat([]))).status).toBe(403);
+    expect((await h.call(REV, 'PUT', '/chats/chat_00000001', chat([{ role: 'user', text: 'hi' }]))).status).toBe(200);
+    expect((await h.call(REV, 'PUT', '/chats/chat_00000001', chat([{ role: 'user', text: 'hi' }, { role: 'assistant', text: 'hello' }]))).status).toBe(200);
+    expect((await h.call(OWNER, 'PUT', '/chats/chat_00000001', chat([]))).status).toBe(403); // not the author, even as owner
+    const read = await h.call(VIEW, 'GET', '/chats/chat_00000001');
+    expect(read.body).toMatchObject({ createdBy: h.idOf(REV), modelLabel: 'Claude' });
+    expect(read.body.turns).toHaveLength(2);
+    expect((await h.call(VIEW, 'GET', `/projects/${h.id}/chats`)).body.map((c: { title: string }) => c.title)).toEqual(['Renewals']);
+    expect((await h.call('stranger@example.test', 'GET', '/chats/chat_00000001')).status).toBe(403);
   });
 });
 

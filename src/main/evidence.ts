@@ -18,6 +18,8 @@ export class OutOfScopeError extends Error {}
  */
 export class EvidenceStore {
   private readonly dir: string;
+  /** Called once for each newly created record (not for reuse of a stored copy). */
+  onAcquire: ((rec: EvidenceRecord) => void) | null = null;
 
   constructor(dataDir: string, private readonly store: Store, private readonly audit: AuditLog) {
     this.dir = path.join(dataDir, 'evidence');
@@ -116,6 +118,7 @@ export class EvidenceStore {
         sha256, providerHash: rec.providerHash, providerHashVerified: verified,
       },
     });
+    this.onAcquire?.(rec);
     return rec;
   }
 

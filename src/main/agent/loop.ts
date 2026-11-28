@@ -50,7 +50,10 @@ export async function runAgentTurn(args: RunArgs): Promise<void> {
     emit({ chatId: chat.id, type: 'turn_saved' });
   };
 
-  if (chat.turns.length === 0) chat.title = truncate(args.userText.replace(/\s+/g, ' '), 60);
+  if (chat.turns.length === 0) {
+    const oneLine = args.userText.replace(/\s+/g, ' ').trim();
+    chat.title = oneLine.length <= 70 ? oneLine : `${oneLine.slice(0, 69).trimEnd()}…`;
+  }
   chat.turns.push({ role: 'user', text: args.userText, by: args.memberId, at: now() });
   save();
   audit.append({

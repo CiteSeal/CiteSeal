@@ -47,6 +47,9 @@ interface StoredTokens {
 // Mirrors the server's list of actions a client may report (server/src/app.ts).
 const FORWARDED = /^(chat|model|agent|evidence|finding|connection|app|export)\.[a-z_]+$/;
 
+// Written by the server itself when the record is created or reviewed there.
+const SERVER_RECORDED = new Set(['finding.record', 'finding.review']);
+
 function idTokenExpiry(idToken: string): number {
   try {
     const payload = JSON.parse(Buffer.from(idToken.split('.')[1], 'base64url').toString('utf8')) as { exp?: number };
@@ -166,7 +169,7 @@ export class SyncClient {
 
   /** Queue a locally recorded audit entry for the server, if it is one clients may report. */
   enqueue(entry: AuditEntry): void {
-    if (!this.signedIn || !FORWARDED.test(entry.action)) return;
+    if (!this.signedIn || !FORWARDED.test(entry.action) || SERVER_RECORDED.has(entry.action)) return;
     const db = this.store.db;
     db.outbox.push({
       // Stable across retries, so the server can drop duplicates.

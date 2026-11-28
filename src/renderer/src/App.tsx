@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import type { AppState } from '../../shared/types';
 import { api } from './api';
 import { ProjectView } from './Project';
-import { SettingsModal } from './Settings';
-import { Empty, errorText, Field, Modal } from './ui';
+import { type Section, SettingsModal } from './Settings';
+import { Home, ProjectCreator } from './Setup';
+import { errorText, Field, Icon, Modal } from './ui';
 
 export interface Ctx {
   state: AppState;
@@ -16,7 +17,7 @@ export interface Ctx {
 export function App() {
   const [state, setState] = useState<AppState | null>(null);
   const [projectId, setProjectId] = useState<string | null>(null);
-  const [showSettings, setShowSettings] = useState(false);
+  const [settingsAt, setSettingsAt] = useState<Section | null>(null);
   const [showNew, setShowNew] = useState(false);
   const [toast, setToast] = useState<{ message: string; kind: 'error' | 'info' } | null>(null);
 
@@ -51,15 +52,27 @@ export function App() {
   const project = state.projects.find((p) => p.id === projectId) ?? null;
   const me = state.workspace.members.find((m) => m.id === state.workspace.currentMemberId);
   const canCreate = me?.role !== 'viewer';
+  const setupDone = [
+    state.settings.modelProfiles.some((p) => p.hasKey || p.kind !== 'anthropic'), state.connections.length > 0, state.projects.some((p) => p.sources.length > 0),
+  ].filter(Boolean).length;
 
   return (
     <div className="app">
       <aside className="sidebar">
         <div className="drag-region" />
-        <div className="workspace-name">{state.workspace.name}</div>
+        <div className="brand">
+          <span className="brand-mark"><Icon name="shield" size={18} /></span>
+          <span className="brand-name">{state.workspace.name}</span>
+        </div>
+        <nav className="project-list top">
+          <button className={`nav-item one-line${project ? '' : ' active'}`} onClick={() => setProjectId(null)}>
+            <span className="nav-title"><Icon name="home" /> {setupDone < 3 ? 'Get started' : 'Home'}</span>
+            {setupDone < 3 && <span className="nav-count">{setupDone}/3</span>}
+          </button>
+        </nav>
         <div className="sidebar-heading">
           <span>Projects</span>
-          {canCreate && <button className="ghost small" onClick={() => setShowNew(true)}>+ New</button>}
+          {canCreate && <button className="ghost small" onClick={() => setShowNew(true)} aria-label="New project"><Icon name="plus" size={14} /> New</button>}
         </div>
         <nav className="project-list">
           {state.projects.length === 0 && <div className="muted pad">No projects yet.</div>}
@@ -92,7 +105,7 @@ export function App() {
               </select>
             </Field>
           )}
-          <button onClick={() => setShowSettings(true)}>Settings</button>
+          <button onClick={() => setSettingsAt('AI models')}><Icon name="gear" /> Settings</button>
         </div>
       </aside>
 
@@ -107,28 +120,22 @@ export function App() {
           </div>
         )}
         {project ? (
-          <ProjectView key={project.id} ctx={ctx} project={project} openSettings={() => setShowSettings(true)} />
+          <ProjectView key={project.id} ctx={ctx} project={project} openSettings={setSettingsAt} />
         ) : (
-          <Empty title="Select or create a project">
-            A project groups the cloud folders under review, the conversations with the AI reviewer, the findings it
-            proposes, and the evidence and audit records behind them.
-          </Empty>
+          <Home ctx={ctx} openProject={setProjectId} />
         )}
       </main>
 
-      {showSettings && <SettingsModal ctx={ctx} onClose={() => setShowSettings(false)} />}
+      {settingsAt && <SettingsModal ctx={ctx} initial={settingsAt} onClose={() => setSettingsAt(null)} />}
       {showNew && (
-        <NewProject
-          onClose={() => setShowNew(false)}
-          onCreate={async (name, description) => {
-            let id: string | null = null;
-            const ok = await act(async () => { id = (await api.createProject({ name, description })).id; });
-            if (ok) {
-              setProjectId(id);
-              setShowNew(false);
-            }
-          }}
-        />
+        <Modal title="New project" onClose={() => setShowNew(false)} wide>
+          <ProjectCreator
+            ctx={ctx}
+            onCancel={() => setShowNew(false)}
+            onCreated={(id) => { setProjectId(id); setShowNew(false); }}
+            onConnectCloud={() => { setShowNew(false); setSettingsAt('Cloud storage'); }}
+          />
+        </Modal>
       )}
       {toast && (
         <div className={`toast ${toast.kind}`} role="alert">
@@ -137,24 +144,5 @@ export function App() {
         </div>
       )}
     </div>
-  );
-}
-
-function NewProject(props: { onClose(): void; onCreate(name: string, description: string): void }) {
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  return (
-    <Modal title="New project" onClose={props.onClose}>
-      <Field label="Name">
-        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Acme vendor contracts review" />
-      </Field>
-      <Field label="What is this review about?" hint="Shown to the AI reviewer as context for every conversation in the project.">
-        <textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} />
-      </Field>
-      <div className="row end">
-        <button onClick={props.onClose}>Cancel</button>
-        <button className="primary" disabled={!name.trim()} onClick={() => props.onCreate(name, description)}>Create project</button>
-      </div>
-    </Modal>
   );
 }

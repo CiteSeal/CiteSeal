@@ -1,17 +1,15 @@
 import { useState } from 'react';
-import {
-  CLOUD_LABEL, CLOUD_PROVIDERS, type CloudProvider, type Effort, type Member, type ModelKind, type ModelProfile,
-  type Role,
-} from '../../shared/types';
+import type { Member, Role } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
+import { CloudSetup, ModelSetup } from './Connect';
 import { Field, Modal } from './ui';
 
 const SECTIONS = ['AI models', 'Cloud storage', 'Workspace server', 'Team'] as const;
-type Section = (typeof SECTIONS)[number];
+export type Section = (typeof SECTIONS)[number];
 
-export function SettingsModal({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
-  const [section, setSection] = useState<Section>('AI models');
+export function SettingsModal({ ctx, onClose, initial }: { ctx: Ctx; onClose(): void; initial?: Section }) {
+  const [section, setSection] = useState<Section>(initial ?? 'AI models');
   const isOwner = ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId)?.role === 'owner';
   return (
     <Modal title="Settings" onClose={onClose} wide>
@@ -19,181 +17,19 @@ export function SettingsModal({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
         {SECTIONS.map((s) => <button key={s} className={s === section ? 'active' : ''} onClick={() => setSection(s)}>{s}</button>)}
       </div>
       {!isOwner && <div className="banner">Only a workspace owner can change these settings.</div>}
-      {section === 'AI models' && <ModelsSection ctx={ctx} />}
-      {section === 'Cloud storage' && <CloudSection ctx={ctx} />}
+      {section === 'AI models' && (
+        <>
+          <p className="muted">
+            Each review runs on one of these model endpoints. The endpoint, model and data-handling note are written to
+            the audit log with every model call.
+          </p>
+          <ModelSetup ctx={ctx} />
+        </>
+      )}
+      {section === 'Cloud storage' && <CloudSetup ctx={ctx} />}
       {section === 'Workspace server' && <ServerSection ctx={ctx} />}
       {section === 'Team' && <TeamSection ctx={ctx} />}
     </Modal>
-  );
-}
-
-// ---------- AI models ----------
-
-type ProfileDraft = Omit<ModelProfile, 'id' | 'hasKey'> & { id?: string };
-
-const BLANK: Record<ModelKind, ProfileDraft> = {
-  anthropic: { name: '', kind: 'anthropic', model: 'claude-opus-5-5', effort: 'high', dataPolicy: '' },
-  'openai-compatible': { name: '', kind: 'openai-compatible', model: '', baseUrl: '', dataPolicy: '' },
-};
-
-function ModelsSection({ ctx }: { ctx: Ctx }) {
-  const { modelProfiles, defaultModelProfileId } = ctx.state.settings;
-  const [draft, setDraft] = useState<ProfileDraft | null>(null);
-  const [apiKey, setApiKey] = useState('');
-  const edit = (d: ProfileDraft | null) => { setDraft(d); setApiKey(''); };
-  const set = (patch: Partial<ProfileDraft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
-
-  return (
-    <div className="stack">
-      <p className="muted">
-        Each review runs on one of these model endpoints. Add as many as you need: Claude through the Anthropic API,
-        or any private or self-hosted endpoint that speaks the OpenAI chat-completions format (Azure OpenAI, vLLM,
-        Ollama, an internal gateway). The endpoint, model and data-handling note are written to the audit log with
-        every model call.
-      </p>
-      {modelProfiles.map((p) => (
-        <div key={p.id} className="card row between">
-          <div>
-            <strong>{p.name}</strong> {p.id === defaultModelProfileId && <span className="badge">default</span>}
-            <div className="mono small">{p.model} · {p.kind === 'anthropic' ? (p.baseUrl ?? 'api.anthropic.com') : p.baseUrl}</div>
-            <div className="muted small">
-              {p.hasKey ? 'API key stored' : p.kind === 'anthropic' ? 'No key stored (uses ANTHROPIC_API_KEY or an ant login profile)' : 'No API key stored'}
-              {' · '}
-              {p.dataPolicy ? `Data handling: ${p.dataPolicy}` : 'No data-handling note'}
-            </div>
-          </div>
-          <div className="row">
-            {p.id !== defaultModelProfileId && <button onClick={() => void ctx.act(() => api.saveSettings({ defaultModelProfileId: p.id }))}>Make default</button>}
-            <button onClick={() => edit({ ...p })}>Edit</button>
-            <button onClick={() => void ctx.act(() => api.removeModelProfile(p.id))}>Remove</button>
-          </div>
-        </div>
-      ))}
-      {!draft && (
-        <div className="row">
-          <button onClick={() => edit({ ...BLANK.anthropic })}>Add Claude (Anthropic API)</button>
-          <button onClick={() => edit({ ...BLANK['openai-compatible'] })}>Add OpenAI-compatible endpoint</button>
-        </div>
-      )}
-      {draft && (
-        <div className="card stack">
-          <h3>{draft.id ? 'Edit model' : draft.kind === 'anthropic' ? 'Add Claude' : 'Add OpenAI-compatible endpoint'}</h3>
-          <div className="grid2">
-            <Field label="Display name"><input value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Private Llama (on-prem)" /></Field>
-            <Field label="Model id"><input value={draft.model} onChange={(e) => set({ model: e.target.value })} placeholder={draft.kind === 'anthropic' ? 'claude-opus-5-5' : 'e.g. llama-3.3-70b'} /></Field>
-          </div>
-          <Field
-            label={draft.kind === 'anthropic' ? 'Base URL (optional gateway)' : 'Base URL'}
-            hint={draft.kind === 'anthropic' ? 'Leave empty to call api.anthropic.com directly.' : 'The URL that precedes /chat/completions, e.g. https://llm.internal.example/v1. The model must support tool calling.'}
-          >
-            <input value={draft.baseUrl ?? ''} onChange={(e) => set({ baseUrl: e.target.value })} />
-          </Field>
-          <div className="grid2">
-            <Field label="API key" hint={draft.id ? 'Leave empty to keep the stored key.' : 'Stored encrypted with the OS keychain.'}>
-              <input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} autoComplete="off" />
-            </Field>
-            {draft.kind === 'anthropic' && (
-              <Field label="Effort" hint="How thoroughly the model reasons. Higher costs more.">
-                <select value={draft.effort ?? ''} onChange={(e) => set({ effort: (e.target.value || undefined) as Effort | undefined })}>
-                  <option value="">Model default</option>
-                  {(['low', 'medium', 'high', 'xhigh', 'max'] as Effort[]).map((x) => <option key={x} value={x}>{x}</option>)}
-                </select>
-              </Field>
-            )}
-          </div>
-          <Field label="Data-handling note" hint="What you have confirmed about this endpoint, e.g. “ZDR addendum signed” or “self-hosted, no egress”. Recorded for the audit trail; the app cannot verify it.">
-            <input value={draft.dataPolicy} onChange={(e) => set({ dataPolicy: e.target.value })} />
-          </Field>
-          <div className="row end">
-            <button onClick={() => edit(null)}>Cancel</button>
-            <button
-              className="primary"
-              onClick={async () => { if (await ctx.act(() => api.saveModelProfile(draft, apiKey || undefined))) edit(null); }}
-            >
-              Save
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ---------- Cloud storage ----------
-
-const SETUP_HINT: Record<CloudProvider, string> = {
-  dropbox: 'Create a scoped app at dropbox.com/developers/apps with the files.metadata.read and files.content.read permissions.',
-  onedrive: 'Register an app in Microsoft Entra ID as a “Mobile and desktop” platform with delegated Files.Read.All.',
-  box: 'Create a Custom App (User Authentication, OAuth 2.0) in the Box developer console with only “Read all files and folders”.',
-};
-
-function CloudSection({ ctx }: { ctx: Ctx }) {
-  const { cloud } = ctx.state.settings;
-  const [dropbox, setDropbox] = useState(cloud.dropbox.clientId);
-  const [onedrive, setOnedrive] = useState(cloud.onedrive.clientId);
-  const [tenant, setTenant] = useState(cloud.onedrive.tenant);
-  const [box, setBox] = useState(cloud.box.clientId);
-  const [boxSecret, setBoxSecret] = useState('');
-  const [connecting, setConnecting] = useState<CloudProvider | null>(null);
-
-  const save = (provider: CloudProvider) =>
-    ctx.act(() =>
-      api.saveSettings({
-        cloud:
-          provider === 'dropbox' ? { dropbox: { clientId: dropbox } }
-            : provider === 'onedrive' ? { onedrive: { clientId: onedrive, tenant } }
-              : { box: { clientId: box, clientSecret: boxSecret || undefined } },
-      }),
-    );
-
-  const connect = async (provider: CloudProvider) => {
-    if (!(await save(provider))) return;
-    setConnecting(provider);
-    if (await ctx.act(() => api.connectCloud(provider))) ctx.notify(`${CLOUD_LABEL[provider]} connected.`, 'info');
-    setConnecting(null);
-  };
-
-  return (
-    <div className="stack">
-      <p className="muted">
-        Each provider needs an app registration that your organisation controls. The app requests read-only scopes
-        only. Register this redirect URI with each one: <span className="mono">{ctx.state.oauthRedirectUri}</span>
-      </p>
-      {CLOUD_PROVIDERS.map((provider) => (
-        <div key={provider} className="card stack">
-          <div className="row between">
-            <h3>{CLOUD_LABEL[provider]}</h3>
-            <button className="primary" disabled={connecting !== null} onClick={() => void connect(provider)}>
-              {connecting === provider ? 'Waiting for sign-in in your browser…' : 'Connect account'}
-            </button>
-          </div>
-          <span className="hint">{SETUP_HINT[provider]}</span>
-          {provider === 'dropbox' && (
-            <Field label="App key (client ID)"><input value={dropbox} onChange={(e) => setDropbox(e.target.value)} onBlur={() => void save('dropbox')} /></Field>
-          )}
-          {provider === 'onedrive' && (
-            <div className="grid2">
-              <Field label="Application (client) ID"><input value={onedrive} onChange={(e) => setOnedrive(e.target.value)} onBlur={() => void save('onedrive')} /></Field>
-              <Field label="Tenant" hint="“common”, or your tenant ID to restrict sign-in to your organisation."><input value={tenant} onChange={(e) => setTenant(e.target.value)} onBlur={() => void save('onedrive')} /></Field>
-            </div>
-          )}
-          {provider === 'box' && (
-            <div className="grid2">
-              <Field label="Client ID"><input value={box} onChange={(e) => setBox(e.target.value)} onBlur={() => void save('box')} /></Field>
-              <Field label="Client secret" hint={cloud.box.hasSecret ? 'A secret is stored. Enter a new one to replace it.' : 'Box requires a client secret. Stored encrypted.'}>
-                <input type="password" value={boxSecret} onChange={(e) => setBoxSecret(e.target.value)} autoComplete="off" />
-              </Field>
-            </div>
-          )}
-          {ctx.state.connections.filter((c) => c.provider === provider).map((c) => (
-            <div key={c.id} className="row between conn">
-              <span>✓ {c.label}</span>
-              <button onClick={() => void ctx.act(() => api.removeConnection(c.id))}>Disconnect</button>
-            </div>
-          ))}
-        </div>
-      ))}
-    </div>
   );
 }
 
@@ -220,8 +56,8 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
     <div className="stack">
       <p className="muted">
         Connect to your organisation's self-hosted workspace server to share projects with your team. You sign in
-        through your identity provider; members, roles, projects, sources and the audit log then live on the server.
-        Findings, conversations and evidence records still stay on this computer for now.
+        through your identity provider; members, projects, findings, conversations, evidence records and the audit log
+        then live on the server. The document copies themselves stay on each reviewer's computer.
       </p>
       {sync.signedIn ? (
         <div className="card stack">

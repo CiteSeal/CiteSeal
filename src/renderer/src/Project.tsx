@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  type AuditEntry, type AuditVerification, CLOUD_LABEL, type CloudEntry, type EvidenceRecord, type Finding,
+  type AuditEntry, type AuditVerification, CLOUD_LABEL, type EvidenceRecord, type Finding,
   type Project,
 } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
 import { ReviewTab } from './Chat';
-import { Empty, errorText, fmtDate, fmtSize, Modal, shortHash } from './ui';
+import { FolderPickerModal } from './Folders';
+import type { Section } from './Settings';
+import { Empty, errorText, fmtDate, fmtSize, Icon, shortHash } from './ui';
 
 const TABS = ['Review', 'Findings', 'Sources', 'Evidence', 'Audit log', 'Team'] as const;
 type Tab = (typeof TABS)[number];
 
-export function ProjectView({ ctx, project, openSettings }: { ctx: Ctx; project: Project; openSettings(): void }) {
+export function ProjectView({ ctx, project, openSettings }: { ctx: Ctx; project: Project; openSettings(at: Section): void }) {
   const [tab, setTab] = useState<Tab>(project.sources.length === 0 ? 'Sources' : 'Review');
   const me = ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId);
   const readOnly = me?.role === 'viewer';
@@ -20,7 +22,7 @@ export function ProjectView({ ctx, project, openSettings }: { ctx: Ctx; project:
     <div className="project">
       <header className="project-head">
         <div>
-          <h1>{project.name}</h1>
+          <h1 className="display">{project.name}</h1>
           {project.description && <p className="muted">{project.description}</p>}
         </div>
         <button
@@ -42,7 +44,7 @@ export function ProjectView({ ctx, project, openSettings }: { ctx: Ctx; project:
         ))}
       </div>
       <div className="tab-body">
-        {tab === 'Review' && <ReviewTab ctx={ctx} project={project} readOnly={readOnly} openSettings={openSettings} />}
+        {tab === 'Review' && <ReviewTab ctx={ctx} project={project} readOnly={readOnly} openSettings={openSettings} goSources={() => setTab('Sources')} />}
         {tab === 'Findings' && <FindingsTab ctx={ctx} project={project} readOnly={readOnly} />}
         {tab === 'Sources' && <SourcesTab ctx={ctx} project={project} readOnly={readOnly} openSettings={openSettings} />}
         {tab === 'Evidence' && <EvidenceTab ctx={ctx} project={project} />}
@@ -70,7 +72,7 @@ function FindingsTab({ ctx, project, readOnly }: { ctx: Ctx; project: Project; r
   const name = (id: string | null) => ctx.state.workspace.members.find((m) => m.id === id)?.name ?? '—';
   if (!findings) return null;
   if (findings.length === 0) {
-    return <Empty title="No findings yet">Findings the AI reviewer records appear here as “proposed”. Each one carries verbatim citations for a human to confirm or reject.</Empty>;
+    return <Empty icon="shield" title="No findings yet">Findings the AI reviewer records appear here as “proposed”. Each one carries verbatim citations for a human to confirm or reject.</Empty>;
   }
   const setStatus = async (id: string, status: Finding['status']) => {
     try {
@@ -122,9 +124,10 @@ function FindingsTab({ ctx, project, readOnly }: { ctx: Ctx; project: Project; r
 
 // ---------- Sources ----------
 
-function SourcesTab({ ctx, project, readOnly, openSettings }: { ctx: Ctx; project: Project; readOnly: boolean; openSettings(): void }) {
+function SourcesTab({ ctx, project, readOnly, openSettings }: { ctx: Ctx; project: Project; readOnly: boolean; openSettings(at: Section): void }) {
   const [adding, setAdding] = useState(false);
   const conn = (id: string) => ctx.state.connections.find((c) => c.id === id);
+  const add = () => (ctx.state.connections.length === 0 ? openSettings('Cloud storage') : setAdding(true));
   return (
     <div className="scroll pad-lg stack">
       <div className="row between">
@@ -132,106 +135,45 @@ function SourcesTab({ ctx, project, readOnly, openSettings }: { ctx: Ctx; projec
           The AI reviewer can only list and read files inside these folders. Access is read-only; nothing in the cloud
           drive is changed.
         </p>
-        {!readOnly && <button className="primary" onClick={() => setAdding(true)}>Add cloud folder</button>}
+        {!readOnly && project.sources.length > 0 && <button className="primary" onClick={() => add()}>Add cloud folder</button>}
       </div>
-      {project.sources.length === 0 && <Empty title="No sources yet">Add a Dropbox, OneDrive or Box folder to review.</Empty>}
+      {project.sources.length === 0 && (
+        <Empty
+          icon="folder" title="Choose the folder to review"
+          action={!readOnly && (
+            <button className="primary" onClick={add}>
+              {ctx.state.connections.length === 0 ? 'Connect cloud storage' : 'Add a cloud folder'}
+            </button>
+          )}
+        >
+          {ctx.state.connections.length === 0
+            ? 'Connect a Dropbox, OneDrive or Box account first, then pick the folder this project covers.'
+            : 'Pick the Dropbox, OneDrive or Box folder this project covers.'}
+        </Empty>
+      )}
       {project.sources.map((s) => (
-        <div key={s.id} className="card row between">
-          <div>
-            <strong>{CLOUD_LABEL[s.provider]}</strong> <span className="muted">{conn(s.connectionId)?.label ?? 'connection removed'}</span>
-            <div className="mono">{s.root ? s.root.path : '/ (entire drive)'}</div>
-            <div className="muted small">Added {fmtDate(s.addedAt)}</div>
+        <div key={s.id} className="item">
+          <div className="item-icon"><Icon name="folder" /></div>
+          <div className="item-main">
+            <div><strong>{s.root ? s.root.path : 'Entire drive'}</strong></div>
+            <div className="muted">{CLOUD_LABEL[s.provider]} · {conn(s.connectionId)?.label ?? 'connection removed'}</div>
+            <div className="muted small">Read-only · added {fmtDate(s.addedAt)}</div>
           </div>
-          {!readOnly && <button onClick={() => void ctx.act(() => api.removeSource(project.id, s.id))}>Remove</button>}
+          <div className="item-actions">
+            {!readOnly && <button onClick={() => void ctx.act(() => api.removeSource(project.id, s.id))}>Remove</button>}
+          </div>
         </div>
       ))}
       {adding && (
-        <FolderPicker
+        <FolderPickerModal
           ctx={ctx}
-          openSettings={openSettings}
           onClose={() => setAdding(false)}
-          onPick={async (connectionId, root) => {
-            if (await ctx.act(() => api.addSource(project.id, connectionId, root))) setAdding(false);
+          onPick={async ({ connectionId, folder }) => {
+            if (await ctx.act(() => api.addSource(project.id, connectionId, folder))) setAdding(false);
           }}
         />
       )}
     </div>
-  );
-}
-
-function FolderPicker(props: { ctx: Ctx; openSettings(): void; onClose(): void; onPick(connectionId: string, root: CloudEntry | null): void }) {
-  const { connections } = props.ctx.state;
-  const [connectionId, setConnectionId] = useState(connections[0]?.id ?? '');
-  const [trail, setTrail] = useState<CloudEntry[]>([]);
-  const [entries, setEntries] = useState<CloudEntry[] | null>(null);
-  const [cursor, setCursor] = useState<string | undefined>();
-  const [error, setError] = useState<string | null>(null);
-  const current = trail[trail.length - 1] ?? null;
-
-  const load = useCallback(async (more?: string) => {
-    if (!connectionId) return;
-    setError(null);
-    if (!more) setEntries(null);
-    try {
-      const page = await api.listCloudFolder(connectionId, current?.ref ?? null, more);
-      setEntries((prev) => (more && prev ? [...prev, ...page.entries] : page.entries));
-      setCursor(page.nextCursor);
-    } catch (err) {
-      setError(errorText(err));
-      setEntries([]);
-    }
-  }, [connectionId, current?.ref]);
-
-  useEffect(() => { void load(); }, [load]);
-
-  if (connections.length === 0) {
-    return (
-      <Modal title="Add cloud folder" onClose={props.onClose}>
-        <p>No cloud accounts are connected yet. Connect Dropbox, OneDrive or Box in Settings, then come back here.</p>
-        <div className="row end">
-          <button className="primary" onClick={() => { props.onClose(); props.openSettings(); }}>Open Settings</button>
-        </div>
-      </Modal>
-    );
-  }
-
-  const folders = (entries ?? []).filter((e) => e.kind === 'folder');
-  const files = (entries ?? []).filter((e) => e.kind === 'file');
-  return (
-    <Modal title="Add cloud folder" onClose={props.onClose} wide>
-      <select value={connectionId} onChange={(e) => { setConnectionId(e.target.value); setTrail([]); }} aria-label="Cloud account">
-        {connections.map((c) => <option key={c.id} value={c.id}>{CLOUD_LABEL[c.provider]} — {c.label}</option>)}
-      </select>
-      <div className="crumbs">
-        <button className="link" onClick={() => setTrail([])}>Drive root</button>
-        {trail.map((t, i) => (
-          <span key={t.ref}> / <button className="link" onClick={() => setTrail(trail.slice(0, i + 1))}>{t.name}</button></span>
-        ))}
-      </div>
-      <div className="browser">
-        {entries === null && <div className="muted pad">Loading…</div>}
-        {error && <div className="error pad">{error}</div>}
-        {folders.map((e) => (
-          <button key={e.ref} className="browser-row" onClick={() => setTrail([...trail, e])}>
-            <span>📁 {e.name}</span>
-          </button>
-        ))}
-        {files.map((e) => (
-          <div key={e.ref} className="browser-row file">
-            <span>{e.name}</span>
-            <span className="muted">{fmtSize(e.size)}</span>
-          </div>
-        ))}
-        {entries !== null && !error && entries.length === 0 && <div className="muted pad">This folder is empty.</div>}
-        {cursor && <button className="link pad" onClick={() => void load(cursor)}>Load more</button>}
-      </div>
-      <div className="row end">
-        <button onClick={props.onClose}>Cancel</button>
-        <button className="primary" onClick={() => props.onPick(connectionId, current)}>
-          {current ? `Use “${current.name}”` : 'Use entire drive'}
-        </button>
-      </div>
-    </Modal>
   );
 }
 
@@ -240,7 +182,13 @@ function FolderPicker(props: { ctx: Ctx; openSettings(): void; onClose(): void; 
 function EvidenceTab({ ctx, project }: { ctx: Ctx; project: Project }) {
   const [records, reload] = useLoader<EvidenceRecord[]>(() => api.listEvidence(project.id), ctx.notify);
   const [check, setCheck] = useState<{ checked: number; failed: string[] } | null>(null);
+  const shared = ctx.state.sync.signedIn;
+  const who = (actor: string) => {
+    const name = ctx.state.workspace.members.find((m) => m.id === actor.replace(/^agent:/, ''))?.name ?? 'unknown';
+    return actor.startsWith('agent:') ? `AI reviewer for ${name}` : name;
+  };
   if (!records) return null;
+  const conflicts = records.filter((r) => r.hashConflict).length;
   return (
     <div className="scroll pad-lg stack">
       <div className="row between">
@@ -268,19 +216,29 @@ function EvidenceTab({ ctx, project }: { ctx: Ctx; project: Project }) {
             : `${check.failed.length} of ${check.checked} stored copies no longer match their recorded hash.`}
         </div>
       )}
+      {conflicts > 0 && (
+        <div className="banner bad">
+          {conflicts} records disagree: the same file version was acquired with different SHA-256 hashes on different
+          computers. At least one copy does not match what the provider holds. Re-acquire the file and compare before
+          relying on findings that cite it.
+        </div>
+      )}
       {records.length === 0 ? (
-        <Empty title="No evidence acquired yet" />
+        <Empty icon="hash" title="No documents opened yet">Documents appear here the first time the reviewer opens them.</Empty>
       ) : (
         <table>
           <thead>
-            <tr><th>Document</th><th>Source</th><th>SHA-256</th><th>Provider hash</th><th>Version</th><th>Acquired</th></tr>
+            <tr><th>Document</th><th>Source</th><th>SHA-256</th><th>Provider hash</th><th>Version</th><th>Acquired</th>{shared && <th>By</th>}</tr>
           </thead>
           <tbody>
             {records.map((r) => (
-              <tr key={r.id} className={check?.failed.includes(r.id) ? 'bad-row' : ''}>
+              <tr key={r.id} className={check?.failed.includes(r.id) || r.hashConflict ? 'bad-row' : ''}>
                 <td><div>{r.name}</div><div className="muted small">{r.path} · {fmtSize(r.size)}</div></td>
                 <td>{CLOUD_LABEL[r.provider]}</td>
-                <td className="mono" title={r.sha256}>{shortHash(r.sha256)}</td>
+                <td className="mono" title={r.sha256}>
+                  {shortHash(r.sha256)}
+                  {r.hashConflict && <div><span className="badge status-rejected">hash conflict</span></div>}
+                </td>
                 <td>
                   {r.providerHashVerified === true && <span className="badge status-confirmed">matched</span>}
                   {r.providerHashVerified === null && (
@@ -291,6 +249,12 @@ function EvidenceTab({ ctx, project }: { ctx: Ctx; project: Project }) {
                 </td>
                 <td className="mono small">{r.version ?? '—'}</td>
                 <td className="small">{fmtDate(r.acquiredAt)}</td>
+                {shared && (
+                  <td className="small">
+                    {who(r.acquiredBy)}
+                    {r.onThisDevice === false && <div className="muted">copy held on their computer</div>}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
