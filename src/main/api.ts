@@ -39,6 +39,10 @@ export interface ApiDeps {
   evidence: EvidenceStore;
   openUrl(url: string): Promise<void>;
   emit(event: AgentEvent): void;
+  /** Tell the person about something a teammate did. Absent where there is nothing to show it (tests). */
+  notify?(news: { title: string; body: string }): void;
+  /** What the screen shows may be out of date: a teammate changed something. */
+  changed?(): void;
   /** Ask the user where to save; null when cancelled. */
   chooseSavePath(defaultName: string): Promise<string | null>;
   /** Asks the person to pick a folder on this computer. Null when they cancel. */
@@ -169,6 +173,52 @@ export function createApi(deps: ApiDeps): Api {
     else if (['text', 'tool_start', 'tool_end', 'turn_saved', 'done'].includes(message.event.type) && !db.chats.some((c) => c.id === message.event.chatId)) {
       deps.emit(message.event);
     }
+  });
+
+  // Change notices from the server (where it offers them). Each one only prompts a fetch; what the
+  // person is told is worded here, from what was fetched and decrypted.
+  let reconciling = false;
+  let reconcileAgain: boolean | null = null;
+  const reconcile = async (tell: boolean): Promise<void> => {
+    if (reconciling) {
+      reconcileAgain = (reconcileAgain ?? false) || tell;
+      return;
+    }
+    reconciling = true;
+    try {
+      const before = { projects: new Map(db.projects.map((p) => [p.id, p.name])), devices: new Set(db.devices.map((d) => d.id)) };
+      await refreshMirror();
+      if (tell && syncStatus === 'online') {
+        for (const p of db.projects) {
+          if (before.projects.has(p.id)) continue;
+          deps.notify?.(p.keyState === 'waiting'
+            ? { title: 'You were added to a project', body: 'It opens once a teammate\'s computer has passed on its key.' }
+            : { title: 'You were added to a project', body: p.name });
+        }
+        for (const [id, name] of before.projects) if (!db.projects.some((p) => p.id === id)) deps.notify?.({ title: 'You were removed from a project', body: name });
+        for (const c of share.computers()) {
+          if (before.devices.has(c.deviceId) || c.thisComputer || c.verified) continue;
+          deps.notify?.({ title: 'A new computer joined', body: `Verify ${c.memberName}'s computer in Settings > Team before it can be given a project's key.` });
+        }
+      }
+      deps.changed?.();
+    } finally {
+      reconciling = false;
+      const again = reconcileAgain;
+      reconcileAgain = null;
+      if (again !== null) void reconcile(again);
+    }
+  };
+  share.setEventHooks({
+    reconcile: (tell) => void reconcile(tell),
+    pulled: (_projectId, news) => {
+      for (const n of news) deps.notify?.({ title: n.title, body: n.body });
+      deps.changed?.();
+    },
+    // The same signal a connected teammate's computer sends when it has saved a step.
+    chat: (_projectId, chatId) => {
+      if (!db.chats.some((c) => c.id === chatId)) deps.emit({ chatId, type: 'turn_saved' });
+    },
   });
 
   /** A project's audit entries as the team sees them when it is shared, else this computer's own. */

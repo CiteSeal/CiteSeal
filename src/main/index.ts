@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, nativeImage, safeStorage, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, Notification, safeStorage, shell } from 'electron';
 import { API_METHODS, type AgentEvent } from '../shared/types';
 // The same picture the installers use, so the window, taskbar and dock match them.
 import appIcon from '../../build/icon.png?asset';
@@ -115,6 +115,18 @@ void app.whenReady().then(() => {
       : {}),
     openUrl: (url) => shell.openExternal(url),
     emit: (event: AgentEvent) => win?.webContents.send('agent-event', event),
+    changed: () => win?.webContents.send('state-changed'),
+    notify: (news) => {
+      // Someone looking at the app sees the change itself.
+      if (!Notification.isSupported() || !win || win.isFocused()) return;
+      const note = new Notification({ title: news.title, body: news.body });
+      note.on('click', () => {
+        if (win?.isMinimized()) win.restore();
+        win?.show();
+        win?.focus();
+      });
+      note.show();
+    },
     chooseFolder: async () => {
       // Development only: lets an automated run pick a folder without the system dialog.
       if (!app.isPackaged && process.env.CITESEAL_PICK_FOLDER) return process.env.CITESEAL_PICK_FOLDER;

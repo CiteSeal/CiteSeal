@@ -29,6 +29,8 @@ export interface ServerInfo {
   protocol: number;
   team: string | null;
   sso: { issuer: string; clientId: string } | null;
+  /** Set when the server offers one stream of change notices per computer (GET /events). Absent on servers that do not. */
+  events?: number;
 }
 
 interface Joined { memberId: string; deviceId: string; name: string; role: Role; team: string }

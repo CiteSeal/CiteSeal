@@ -83,6 +83,29 @@ shared as before. A dot beside a session in the list means a teammate's assistan
 
 Only the person who started a session can write in it, so you watch a teammate's session; you cannot add to it.
 
+### Notifications
+
+While you are connected, the app asks the server for teammates' changes every 20 seconds.
+
+A workspace server can also tell your computer the moment something changes. Where it does, the change appears at
+once, and when the app's window is not in front you get a notification from your operating system for:
+
+- a finding a teammate's reviewer proposed, or a finding or note a teammate added
+- a finding a teammate confirmed, rejected or reopened
+- a project you were added to or removed from
+- a new computer that needs verifying before it can be given a project's key
+
+More than three changes in one project at once are reported as one notification with a count. Clicking a
+notification brings the app to the front.
+
+The server's message says only that something changed, and where. It never carries a project's name, a finding or
+a file name, because the server cannot read them. Your computer fetches the change, checks and decrypts it as
+usual, and writes the notification itself.
+
+The server you run yourself ([chapter 8](08-running-a-server.md)) does not send these messages yet, so with it
+there are no notifications and changes appear within 20 seconds. To turn notifications off, use your operating
+system's notification settings for CiteSeal.
+
 ### What is shared and what stays on your computer
 
 | Shared with the project's members, encrypted | Stays on each computer |

@@ -62,6 +62,22 @@ export type LiveMessage =
   | { kind: 'start'; chatId: string; text: string }
   | { kind: 'event'; event: AgentEvent };
 
+/** Something a teammate did, worded on this computer after the entry was fetched and decrypted. */
+export interface TeamNews { projectId: string; title: string; body: string }
+
+/**
+ * What the server's change notices lead to. A notice only says that something changed; it never
+ * carries a name or any content, so each of these fetches the truth from the server again.
+ */
+export interface EventHooks {
+  /** Members, computers, projects or keys may have changed. `tell` is false for the catch-up made on every (re)connect. */
+  reconcile(tell: boolean): void;
+  /** A project's new entries were fetched and applied. */
+  pulled(projectId: string, news: TeamNews[]): void;
+  /** A teammate's conversation was saved again. */
+  chat(projectId: string, chatId: string): void;
+}
+
 export interface ShareDeps {
   store: Store;
   secrets: SecretStore;
@@ -240,7 +256,7 @@ export function createShare(deps: ShareDeps) {
   let seenFrom: string | null = null;
 
   /** Fetch a project's new entries, check them, decrypt them, and apply what teammates did. */
-  const pull = async (projectId: string): Promise<void> => {
+  const pull = async (projectId: string, fromOthers?: ReplicaLine[]): Promise<void> => {
     const key = projectKey(projectId);
     if (!key) return;
     for (;;) {
@@ -271,6 +287,7 @@ export function createShare(deps: ShareDeps) {
         };
         // This computer's own entries were applied when they were made.
         if (e.deviceId !== sync.deviceId && payload.attach) applyAttachment(projectId, line, payload.attach);
+        if (e.deviceId !== sync.deviceId) fromOthers?.push(line);
         lines.push(line);
         prev = { seq: e.seq, hash: e.hash };
       }
@@ -530,16 +547,116 @@ export function createShare(deps: ShareDeps) {
     })();
   };
 
+  // ---------- change notices: one stream per computer, where the server offers it ----------
+  // A notice is a hint that something changed, with ids only. It may be dropped or repeated, so
+  // nothing is taken from it: the entries, projects and members are fetched and checked as always.
+
+  const NEWS_AT_ONCE = 3;
+  /** Words for what teammates did, from entries already checked and decrypted. Findings only; the rest is routine. */
+  const newsFrom = (projectId: string, lines: ReplicaLine[]): TeamNews[] => {
+    const project = db.projects.find((p) => p.id === projectId);
+    if (!project) return [];
+    const nameOf = (id: string) => db.workspace.members.find((m) => m.id === id)?.name || 'A teammate';
+    const items: TeamNews[] = [];
+    for (const line of lines) {
+      const finding = line.attach?.finding;
+      // The same rule as applying it: what a viewer's computer publishes does not change what the team sees.
+      if (!finding || !['owner', 'reviewer'].includes(roleOf(line.memberId) ?? '')) continue;
+      const who = nameOf(line.memberId);
+      let did: string | null = null;
+      if (line.entry.action === 'finding.record') {
+        did = line.entry.actor.startsWith('agent:') ? `${who}'s reviewer proposed a finding` : `${who} added a ${finding.citations.length > 0 ? 'finding' : 'note'}`;
+      } else if (line.entry.action === 'finding.review') {
+        did = finding.status === 'confirmed' ? `${who} confirmed a finding` : finding.status === 'rejected' ? `${who} rejected a finding` : `${who} reopened a finding`;
+      }
+      if (did) items.push({ projectId, title: project.name, body: `${did}: ${finding.title}` });
+    }
+    if (items.length <= NEWS_AT_ONCE) return items;
+    return [{ projectId, title: project.name, body: `${items.length} new findings and decisions from your team.` }];
+  };
+
+  let hooks: EventHooks | null = null;
+  let watching: AbortController | null = null;
+  /** The server this computer last found to offer no notices, so it is not asked again on every refresh. */
+  let noEventsAt: string | null = null;
+
+  const onNotice = (event: string, data: string): void => {
+    if (event === 'ready') return hooks?.reconcile(false);
+    let d: { projectId?: unknown; headSeq?: unknown; chatId?: unknown };
+    try {
+      d = JSON.parse(data || '{}') as typeof d;
+    } catch {
+      return;
+    }
+    const projectId = typeof d.projectId === 'string' ? d.projectId : null;
+    switch (event) {
+      case 'project.head': {
+        if (!projectId) return;
+        // A project this computer cannot read yet: find out why (a key may be waiting for it).
+        if (!projectKey(projectId) || !db.projects.some((p) => p.id === projectId)) return hooks?.reconcile(true);
+        if (!(Number(d.headSeq) > (db.replica[projectId]?.seq ?? 0))) return;
+        const lines: ReplicaLine[] = [];
+        void serial(() => pull(projectId, lines)).then(() => hooks?.pulled(projectId, newsFrom(projectId, lines)), () => { /* offline or a bad log: the next refresh reports it */ });
+        return;
+      }
+      case 'chat.updated':
+        if (projectId && typeof d.chatId === 'string' && projectKey(projectId)) hooks?.chat(projectId, d.chatId);
+        return;
+      case 'project.added': case 'project.removed': case 'key.needed': case 'key.ready': case 'member.joined': case 'member.removed':
+        return hooks?.reconcile(true);
+      default: // "ping", and anything a newer server adds
+    }
+  };
+
+  const watch = (): void => {
+    const serverUrl = sync.session?.serverUrl;
+    if (watching || !serverUrl || noEventsAt === serverUrl) return;
+    const control = new AbortController();
+    watching = control;
+    void (async () => {
+      let offered: boolean | null = null;
+      while (!control.signal.aborted && sync.signedIn) {
+        try {
+          offered ??= Boolean((await sync.info(serverUrl)).events);
+          if (!offered) {
+            noEventsAt = serverUrl;
+            break;
+          }
+          await sync.stream('/events', onNotice, control.signal);
+        } catch (err) {
+          // 401: this computer was removed. 404: the server does not offer notices after all. Either way, stop.
+          if (err instanceof SyncHttpError && (err.status === 401 || err.status === 404)) {
+            if (err.status === 404) noEventsAt = serverUrl;
+            break;
+          }
+        }
+        if (control.signal.aborted) break;
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, 3000);
+          control.signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
+        });
+      }
+      if (watching === control) watching = null;
+    })();
+  };
+
   /** Listen on every project this computer has the key for, and stop for the rest. */
   const syncListeners = (): void => {
     const wanted = new Set(sync.signedIn ? db.projects.filter((p) => projectKey(p.id)).map((p) => p.id) : []);
     for (const [id, control] of listening) if (!wanted.has(id)) control.abort();
     for (const id of wanted) listen(id);
+    if (sync.signedIn) watch();
+    else {
+      watching?.abort();
+      watching = null;
+      noEventsAt = null;
+    }
   };
 
   return {
     publishLive, syncListeners,
     setLiveHandler(handler: typeof onLive): void { onLive = handler; },
+    setEventHooks(h: EventHooks): void { hooks = h; },
     setChatSavedHandler(handler: (chatId: string, final: boolean) => void): void { onChatSaved = handler; },
     isShared, enqueue, flush, refresh, log, verifyReplicas, computers, createProject, setMembers, queueChat, listChats, getChat,
     setVerified(deviceId: string, verified: boolean): void {

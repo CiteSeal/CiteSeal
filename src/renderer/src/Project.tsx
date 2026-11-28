@@ -5,7 +5,7 @@ import {
 } from '../../shared/types';
 import { ACCESS_LABEL } from '../../shared/providers';
 import { clock } from '../../shared/time';
-import { api } from './api';
+import { api, onStateChanged } from './api';
 import type { Ctx } from './App';
 import { ReviewTab } from './Chat';
 import { FilesTab } from './Files';
@@ -135,6 +135,8 @@ function useLoader<T>(load: () => Promise<T>, notify: Ctx['notify']): [T | null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notify]);
   useEffect(reload, [reload]);
+  // A teammate changed something and this computer has fetched it: show it without a click.
+  useEffect(() => onStateChanged(reload), [reload]);
   return [value, reload];
 }
 

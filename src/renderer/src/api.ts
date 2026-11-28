@@ -3,6 +3,7 @@ import type { AgentEvent, Api } from '../../shared/types';
 interface Bridge {
   invoke(method: string, ...args: unknown[]): Promise<{ ok: true; value: unknown } | { ok: false; error: string }>;
   onAgentEvent(handler: (event: AgentEvent) => void): () => void;
+  onStateChanged(handler: () => void): () => void;
 }
 
 declare global {
@@ -18,3 +19,5 @@ export const api = new Proxy({} as Api, {
 });
 
 export const onAgentEvent = (handler: (event: AgentEvent) => void) => window.bridge.onAgentEvent(handler);
+/** The main process fetched something a teammate changed. */
+export const onStateChanged = (handler: () => void) => window.bridge.onStateChanged(handler);

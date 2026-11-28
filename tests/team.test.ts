@@ -60,7 +60,13 @@ async function world() {
   /** What the server is allowed to do to replies on their way back. Used to play a dishonest server. */
   const wire: { tamper: ((path: string, body: string) => string) | null } = { tamper: null };
 
-  const desktop = () => {
+  /** `notices`: this desktop's server also offers the stream of change notices, fed by the test. */
+  const desktop = (opts: { notices?: boolean } = {}) => {
+    const feed = { opened: 0, controller: null as ReadableStreamDefaultController<Uint8Array> | null };
+    /** Send one notice down the open stream, as the hosted server would. */
+    const notice = (event: string, data: unknown) => feed.controller!.enqueue(new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+    const paths: string[] = [];
+    const notes: { title: string; body: string }[] = [];
     const dir = tempDir();
     const store = new Store(dir);
     const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
@@ -71,13 +77,28 @@ async function world() {
     const events: AgentEvent[] = [];
     const fetchFn = (async (url: string, init?: RequestInit) => {
       const u = new URL(url);
+      paths.push(u.pathname);
+      if (opts.notices && u.pathname === '/info') {
+        return Response.json({ ...(await (await server.request('/info')).json() as object), events: 1 });
+      }
+      if (opts.notices && u.pathname === '/events') {
+        feed.opened += 1;
+        const body = new ReadableStream<Uint8Array>({
+          start(c) {
+            feed.controller = c;
+            c.enqueue(new TextEncoder().encode('event: ready\ndata: {}\n\n'));
+          },
+        });
+        init?.signal?.addEventListener('abort', () => { try { feed.controller?.close(); } catch { /* already closed */ } });
+        return new Response(body, { headers: { 'Content-Type': 'text/event-stream' } });
+      }
       const res = await server.request(`${u.pathname}${u.search}`, init);
       if (!wire.tamper) return res;
       return new Response(wire.tamper(u.pathname, await res.text()), { status: res.status, headers: res.headers });
     }) as unknown as typeof fetch;
     const api = createApi({
       store, audit, secrets, evidence, sync: new SyncClient(store, secrets, fetchFn),
-      openUrl: async () => {}, emit: (e) => events.push(e), chooseSavePath: async () => null,
+      openUrl: async () => {}, emit: (e) => events.push(e), chooseSavePath: async () => null, notify: (n) => notes.push(n),
       connectorFor: () => drive, modelProviderFor: () => scriptedReviewer(), publicIp: async () => null,
     });
     store.db.connections.push({ id: 'conn_box', provider: 'box', label: 'me@example.test', addedBy: 'x', addedAt: '' });
@@ -92,7 +113,7 @@ async function world() {
       return chat.id;
     };
     open.push(api);
-    return { api, store, audit, evidence, review, events };
+    return { api, store, audit, evidence, review, events, notice, feed, paths, notes };
   };
   return { db, desktop, link: (token: string) => `${SERVER}/join#${token}`, ownerToken, wire };
 }
@@ -287,5 +308,50 @@ describe('a team sharing a project through the server', () => {
     await olive.api.notifyTyping(project.id, chat.id);
     await new Promise((r) => setTimeout(r, 150));
     expect(vera.events).toEqual([]);
+  }, 60_000);
+
+  it('fetches and words a teammate\'s change as soon as the server sends a notice, and takes nothing from the notice itself', async () => {
+    const w = await world();
+    const olive = w.desktop();
+    const rev = w.desktop({ notices: true });
+    const until = async (ok: () => boolean) => { for (let i = 0; i < 300 && !ok(); i++) await new Promise((r) => setTimeout(r, 10)); };
+
+    await olive.api.syncJoin(w.link(w.ownerToken), '');
+    const me = (await olive.api.getState()).workspace.currentMemberId;
+    const project = await olive.api.createProject({ name: 'Acme vendor contracts', description: '' });
+    await olive.api.addSource(project.id, 'conn_box', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
+    await olive.review(project.id, 'Find renewal clauses.');
+    const [finding] = await olive.api.listFindings(project.id);
+
+    await rev.api.syncJoin(await olive.api.inviteMember({ name: 'Rev Reviewer', email: '', role: 'reviewer' }), '');
+    await until(() => rev.feed.opened === 1);
+    // A server without the stream is never asked for it.
+    expect(olive.paths).not.toContain('/events');
+
+    const revMember = (await olive.api.getState()).workspace.members.find((m) => m.name === 'Rev Reviewer')!;
+    await olive.api.setComputerVerified((await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId, true);
+    await olive.api.updateProject(project.id, { memberIds: [me, revMember.id] });
+
+    // "You were added": the notice names only an id; the project's name comes from its decrypted log.
+    rev.notice('project.added', { projectId: project.id });
+    await until(() => rev.notes.length === 1);
+    expect(rev.notes).toEqual([{ title: 'You were added to a project', body: 'Acme vendor contracts' }]);
+    expect(await rev.api.listFindings(project.id)).toMatchObject([{ title: 'Auto-renewal clause', status: 'proposed' }]);
+
+    // Olive confirms the finding. Rev's computer is told the log moved, fetches it and words the news itself.
+    await olive.api.setFindingStatus(finding.id, 'confirmed');
+    await olive.api.getState();
+    const before = rev.paths.length;
+    rev.notice('project.head', { projectId: project.id, headSeq: 1 });   // behind what this computer has: nothing to fetch
+    rev.notice('something.new', { projectId: project.id });              // a later server's event: ignored
+    rev.notice('project.head', { projectId: project.id, headSeq: 9999, name: 'never trusted' });
+    await until(() => rev.notes.length === 2);
+    expect(rev.notes[1]).toEqual({ title: 'Acme vendor contracts', body: 'Olive Owner confirmed a finding: Auto-renewal clause' });
+    expect(rev.paths.slice(before)).toEqual([`/projects/${project.id}/entries`]);
+    expect(await rev.api.listFindings(project.id)).toMatchObject([{ status: 'confirmed' }]);
+
+    // Every reconnect starts with a catch-up, which tells the person nothing by itself.
+    await rev.api.syncSignOut();
+    expect(rev.notes).toHaveLength(2);
   }, 60_000);
 });

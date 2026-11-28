@@ -1,7 +1,7 @@
 import { usableModel } from '../../shared/providers';
 import { useCallback, useEffect, useState } from 'react';
 import type { AppState } from '../../shared/types';
-import { api } from './api';
+import { api, onStateChanged } from './api';
 import { type Destination, MOD, Palette } from './Palette';
 import { type Jump, ProjectView } from './Project';
 import { type Section, SettingsModal } from './Settings';
@@ -57,8 +57,11 @@ export function App() {
   const connected = state?.sync.signedIn ?? false;
   useEffect(() => {
     if (!connected) return;
-    const timer = setInterval(() => void api.getState().then(setState).catch(() => {}), 20_000);
-    return () => clearInterval(timer);
+    const fetchState = () => void api.getState().then(setState).catch(() => {});
+    const timer = setInterval(fetchState, 20_000);
+    // Where the server sends change notices, the same fetch happens as soon as one arrives.
+    const stop = onStateChanged(fetchState);
+    return () => { clearInterval(timer); stop(); };
   }, [connected]);
 
   const ready = state !== null && !state.firstRun;
