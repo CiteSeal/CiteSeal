@@ -182,7 +182,15 @@ Windows, AppImage and .deb on Linux. The OCR packages are unpacked from the arch
 loads code and language data from disk.
 
 `.github/workflows/build.yml` runs typecheck and tests, then packages on all three platforms and uploads the
-installers as workflow artifacts. Pushing a tag such as `v0.1.0` also creates a draft GitHub release with them.
+installers as workflow artifacts (the jobs live in `package.yml`, which both workflows call).
+
+**Cutting a release.** On GitHub, open Actions > Release > Run workflow and enter a version such as `0.2.0`.
+`.github/workflows/release.yml` then writes that version to `package.json` and pushes the commit to `main`,
+builds the installers from that exact commit on all three platforms, and creates a GitHub release `v0.2.0` with
+the installers and a `SHA256SUMS.txt`. It is a draft by default; publish it on GitHub when you have looked at
+it (the tag is created when the draft is published). If packaging fails, run it again with the same version.
+The website links to the releases page (`RELEASES_URL` in `site/src/site.ts`).
+
 The builds are **unsigned**: macOS and Windows will warn before opening them. To sign, add the certificates as
 repository secrets (`CSC_LINK`, `CSC_KEY_PASSWORD`, and Apple notarisation credentials for macOS) and remove
 `CSC_IDENTITY_AUTO_DISCOVERY` from the workflow.

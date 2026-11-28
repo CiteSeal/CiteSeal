@@ -1,4 +1,5 @@
 ---
+import { RELEASES_URL } from '../site';
 interface Props { title?: string }
 const { title = 'Reviewing documents you will have to stand behind?' } = Astro.props;
 ---
@@ -6,12 +7,12 @@ const { title = 'Reviewing documents you will have to stand behind?' } = Astro.p
   <div class="wrap">
     <h2>{title}</h2>
     <p class="lede">
-      There is no installer yet; the app runs from its source code. Tell us what you review and we will help you
-      get it running.
+      CiteSeal is pre-release. Tell us what you review and we will help you get it running, or look at the builds
+      published on GitHub.
     </p>
     <div class="actions">
       <a class="btn" href="/early-access/">Request early access</a>
-      <a class="btn quiet" href="/manual/">Read the manual</a>
+      <a class="btn quiet" href={RELEASES_URL}>Releases on GitHub</a>
     </div>
   </div>
 </section>

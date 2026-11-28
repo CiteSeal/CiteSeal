@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Close from '../components/Close.astro';
+import { RELEASES_URL } from '../site';
 const limits = [
   ['Authenticate documents', 'It reports signs worth following up. It cannot establish that a document, signature or picture is genuine.'],
   ['Listen to audio', 'Neither in audio files nor in videos.'],
@@ -35,7 +36,7 @@ const limits = [
     <div class="wrap">
       <h2>Where the project stands</h2>
       <dl class="ledger">
-        <div><dt>No installer yet</dt><dd>The app runs from its source code and needs Node.js. It uses the operating system's keychain to store API keys and cloud sign-ins.</dd></div>
+        <div><dt>Pre-release, unsigned builds</dt><dd>Builds are published on the <a href={RELEASES_URL}>releases page on GitHub</a>. They are not signed yet, so macOS and Windows warn before opening them. The app also runs from its source code with Node.js, and uses the operating system's keychain to store API keys and cloud sign-ins.</dd></div>
         <div><dt>The reviewer is an AI model</dt><dd>Nothing it says is verified except the quotes in a finding. A person confirms or rejects each one.</dd></div>
         <div><dt>Document content goes to the model you choose</dt><dd>Text, and pictures when the reviewer looks at one, are sent to that model's endpoint. Choose an endpoint whose data handling suits the material.</dd></div>
       </dl>

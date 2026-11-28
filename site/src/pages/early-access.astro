@@ -1,12 +1,12 @@
 ---
 import Base from '../layouts/Base.astro';
-import { CONTACT_EMAIL, accessLink } from '../site';
+import { CONTACT_EMAIL, RELEASES_URL, REPO_URL, accessLink } from '../site';
 ---
 <Base
   title="Early access"
-  description="CiteSeal is pre-release. Write to us about the reviews you run and we will help you get it running."
+  description="CiteSeal is pre-release. Write to us about the reviews you run, or get a build from the releases page on GitHub."
   heading="Request early access"
-  lede="CiteSeal is pre-release. There is no installer yet: the app runs from its source code. Write to us and we will help you get it running on a matter of your own."
+  lede="CiteSeal is pre-release. Write to us and we will help you get it running on a matter of your own, or take a build from GitHub and try it yourself."
 >
   <section class="section">
     <div class="wrap split even">
@@ -30,6 +30,14 @@ import { CONTACT_EMAIL, accessLink } from '../site';
           <li>Where the documents are kept: this computer, Dropbox, OneDrive or Box.</li>
           <li>Which AI model you expect to use, and whether it must run on your own hardware.</li>
           <li>How many people would work in a project.</li>
+        </ul>
+        <h3 style="margin-top: 2.5rem">Get a build yourself</h3>
+        <ul class="ruled">
+          <li>
+            <a href={RELEASES_URL}>Releases on GitHub</a>: installers for macOS, Windows and Linux, as they are
+            published. They are not signed yet, so your system will warn before opening one.
+          </li>
+          <li><a href={REPO_URL}>The source code</a>, under the AGPL-3.0 licence. The app also runs from source with Node.js.</li>
         </ul>
         <h3 style="margin-top: 2.5rem">Before you write</h3>
         <ul class="ruled">
