@@ -24,6 +24,7 @@ services:
       OIDC_EMAIL_CLAIMS: ${OIDC_EMAIL_CLAIMS:-email,preferred_username}
       BOOTSTRAP_OWNER_EMAIL: ${BOOTSTRAP_OWNER_EMAIL:-}
       BREAK_GLASS_TOKEN_SHA256: ${BREAK_GLASS_TOKEN_SHA256:-}
+      TRUST_FORWARDED_FOR: ${TRUST_FORWARDED_FOR:-}
     ports:
       # Bound to localhost: put a TLS-terminating reverse proxy in front before exposing it to the team.
       - "127.0.0.1:${PORT:-8787}:8787"

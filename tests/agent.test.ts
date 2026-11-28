@@ -124,8 +124,8 @@ describe('agent loop', () => {
 
     const actions = f.audit.readAll().map((e) => e.action);
     expect(actions).toEqual([
-      'chat.user_message', 'model.request', 'model.response', 'agent.tool_call', 'evidence.acquire', 'agent.tool_call',
-      'model.request', 'model.response', 'finding.record', 'agent.tool_call', 'agent.tool_call', 'model.request', 'model.response',
+      'chat.user_message', 'model.request', 'model.response', 'agent.tool_call', 'evidence.acquire', 'evidence.access', 'agent.tool_call',
+      'model.request', 'model.response', 'evidence.access', 'finding.record', 'agent.tool_call', 'agent.tool_call', 'model.request', 'model.response',
     ]);
     // Each call is logged before it is made, with the documents whose content it carries.
     const requests = f.audit.readAll().filter((e) => e.action === 'model.request').map((e) => e.detail as { access: string; evidenceSent: string[] });

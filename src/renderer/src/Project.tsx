@@ -181,12 +181,17 @@ function EvidenceTab({ ctx, project }: { ctx: Ctx; project: Project }) {
   };
   if (!records) return null;
   const conflicts = records.filter((r) => r.hashConflict).length;
+  // A derived document is listed directly under the one it was made from.
+  const children = (id: string) => records.filter((r) => r.derivedFrom?.evidenceId === id);
+  const known = new Set(records.map((r) => r.id));
+  const ordered = records.filter((r) => !r.derivedFrom || !known.has(r.derivedFrom.evidenceId)).flatMap((r) => [r, ...children(r.id)]);
   return (
     <div className="scroll pad-lg stack">
       <div className="row between">
         <p className="muted">
           Every document the reviewer opens is copied here read-only and identified by its SHA-256. Stored copies are
-          re-hashed each time they are read. "Sent to" lists the AI models that received each document's content, from
+          re-hashed each time they are read. A file read by OCR also gets a plain-text version, listed under it; opening
+          that version counts as opening the original. "Sent to" lists the AI models that received each document's content, from
           the calls logged on this computer.
         </p>
         <button
@@ -221,20 +226,27 @@ function EvidenceTab({ ctx, project }: { ctx: Ctx; project: Project }) {
       ) : (
         <table>
           <thead>
-            <tr><th>Document</th><th>Source</th><th>SHA-256</th><th>Provider hash</th><th>Version</th><th>Acquired</th><th>Sent to</th>{shared && <th>By</th>}</tr>
+            <tr><th>Document</th><th>Source</th><th>SHA-256</th><th>Provider hash</th><th>Version</th><th>Acquired</th><th>Opened</th><th>Sent to</th>{shared && <th>By</th>}</tr>
           </thead>
           <tbody>
-            {records.map((r) => (
+            {ordered.map((r) => (
               <tr key={r.id} className={check?.failed.includes(r.id) || r.hashConflict ? 'bad-row' : ''}>
-                <td><div>{r.name}</div><div className="muted small">{r.path} · {fmtSize(r.size)}</div></td>
-                <td>{CLOUD_LABEL[r.provider]}</td>
+                <td className={r.derivedFrom ? 'derived' : ''}>
+                  <div>{r.derivedFrom && '↳ '}{r.name}</div>
+                  <div className="muted small">
+                    {r.derivedFrom
+                      ? `Text version made by OCR (${r.derivedFrom.engine}) · ${fmtSize(r.size)}`
+                      : `${r.path} · ${fmtSize(r.size)}`}
+                  </div>
+                </td>
+                <td>{r.derivedFrom ? <span className="muted">made by the app</span> : CLOUD_LABEL[r.provider]}</td>
                 <td className="mono" title={r.sha256}>
                   {shortHash(r.sha256)}
                   {r.hashConflict && <div><span className="badge status-rejected">hash conflict</span></div>}
                 </td>
                 <td>
                   {r.providerHashVerified === true && <span className="badge status-confirmed">matched</span>}
-                  {r.providerHashVerified === null && (
+                  {r.providerHashVerified === null && !r.derivedFrom && (
                     <span className="badge" title={r.providerHash ? `${r.providerHash.algo} is recorded but not recomputed by this app` : 'The provider reported no hash'}>
                       not checked
                     </span>
@@ -242,6 +254,14 @@ function EvidenceTab({ ctx, project }: { ctx: Ctx; project: Project }) {
                 </td>
                 <td className="mono small">{r.version ?? '—'}</td>
                 <td className="small">{fmtDate(r.acquiredAt)}</td>
+                <td className="small">
+                  {r.opened ? (
+                    <div title={`Last opened ${fmtDate(r.opened.lastAt)} for ${r.opened.lastBy}${r.opened.lastModel ? ` by ${r.opened.lastModel}` : ''}. Opening a text version counts here too. Every access is in the audit log with the user, model and computer address.`}>
+                      {r.opened.count}× · {fmtDate(r.opened.lastAt)}
+                      <div className="muted">{r.opened.lastBy}{r.opened.lastModel ? ` · ${r.opened.lastModel}` : ''}</div>
+                    </div>
+                  ) : <span className="muted">—</span>}
+                </td>
                 <td className="small">
                   {(r.sentTo ?? []).length === 0 && <span className="muted">not sent</span>}
                   {(r.sentTo ?? []).map((d) => (

@@ -22,6 +22,7 @@ const app = createApp({
     emailClaims: config.emailClaims,
   }),
   breakGlassSha256: config.breakGlassSha256,
+  trustForwardedFor: config.trustForwardedFor,
 });
 
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {

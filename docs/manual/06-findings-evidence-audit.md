@@ -29,6 +29,32 @@ The **Evidence** tab lists every document the reviewer has opened. Opening a doc
 4. stores a read-only copy on this computer under that fingerprint;
 5. writes a chain-of-custody entry: who, when, which file, which version.
 
+### Every time a document is opened
+
+Each time the reviewer opens, reads, searches, compares or looks at a document, an entry is written to the audit
+log with:
+
+- the document and its fingerprint, and which tool read it;
+- the person the review is running for;
+- the model and its provider's address, marked private or public;
+- the name and network addresses of the computer it happened on.
+
+The **Opened** column counts these and shows the most recent. The addresses recorded are the computer's own
+network addresses and, once a lookup service is configured, its public internet address. No lookup service is set
+up yet (a placeholder is in place), so the public address is recorded as unknown until whoever installs the app
+sets `FORENSIC_HARNESS_PUBLIC_IP_URL` to a service your organisation trusts. In a shared workspace the server also stamps each entry with the
+address the report arrived from, which the desktop cannot alter.
+
+### Text versions of documents read by OCR
+
+When a document is read by OCR, the app also saves the result as a plain-text file. That file is evidence in its
+own right: it has its own fingerprint, is listed under the original with a "↳", and records which document and
+which recogniser it was made from. It can be opened, searched and quoted like any other document, and quotes from
+it keep the **read by OCR** label.
+
+Opening a text version is always recorded against the original as well, so the original's **Opened** count and
+audit trail include every use of its text version.
+
 The **Sent to** column shows which AI models received each document's content, marked private or public, and
 whether a picture of it was sent (see [chapter 2](02-ai-models.md#keeping-track-of-what-was-sent)). It reflects
 model calls made from this computer; in a shared workspace, teammates' calls are in the audit log.

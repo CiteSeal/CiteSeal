@@ -59,6 +59,7 @@ void app.whenReady().then(() => {
   });
   const evidence = new EvidenceStore(dataDir, store, audit);
   evidence.ocr = localOcr;
+  evidence.ocrEngine = 'tesseract.js 7, English';
   evidence.video = createVideoOpener();
   app.on('will-quit', () => void stopOcr());
 

@@ -56,3 +56,35 @@ describe('a project that reviews a folder on this computer', () => {
     expect((await api.getState()).projects[0].sources).toEqual([]);
   });
 });
+
+describe('public address lookup', () => {
+  it('makes no request while only the placeholder is configured', async () => {
+    const { createPublicIpLookup, publicIpUrl, PUBLIC_IP_API_PLACEHOLDER } = await import('../src/main/publicIp');
+    expect(publicIpUrl({})).toBeNull();
+    expect(publicIpUrl({ FORENSIC_HARNESS_PUBLIC_IP_URL: PUBLIC_IP_API_PLACEHOLDER })).toBeNull();
+    expect(publicIpUrl({ FORENSIC_HARNESS_PUBLIC_IP_URL: 'http://ip.corp.net/' })).toBeNull(); // https only
+    let calls = 0;
+    const lookup = createPublicIpLookup(publicIpUrl({}), (async () => { calls += 1; return new Response('1.2.3.4'); }) as unknown as typeof fetch);
+    expect(await lookup()).toBeNull();
+    expect(calls).toBe(0);
+  });
+
+  it('reads the address from text or JSON, caches it, and never throws', async () => {
+    const { createPublicIpLookup, publicIpUrl } = await import('../src/main/publicIp');
+    const url = publicIpUrl({ FORENSIC_HARNESS_PUBLIC_IP_URL: 'https://ip.corp.net/v1/ip' });
+    expect(url).toBe('https://ip.corp.net/v1/ip');
+    let calls = 0;
+    let clock = 0;
+    const answering = (body: string, status = 200) => (async () => { calls += 1; return new Response(body, { status }); }) as unknown as typeof fetch;
+    const json = createPublicIpLookup(url, answering('{"ip":"203.0.113.7"}'), () => clock);
+    expect(await json()).toBe('203.0.113.7');
+    expect(await json()).toBe('203.0.113.7');
+    expect(calls).toBe(1);
+    clock += 11 * 60 * 1000;
+    await json();
+    expect(calls).toBe(2);
+    expect(await createPublicIpLookup(url, answering('198.51.100.4\n'))()).toBe('198.51.100.4');
+    expect(await createPublicIpLookup(url, answering('<html>blocked</html>'))()).toBeNull();
+    expect(await createPublicIpLookup(url, (async () => { throw new Error('offline'); }) as unknown as typeof fetch)()).toBeNull();
+  });
+});

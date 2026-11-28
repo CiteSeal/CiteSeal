@@ -19,7 +19,9 @@ characters, most often digits and names, so:
 
 - pages read by OCR are marked for the reviewer, and it is told to look at the picture before relying on a name,
   date or amount;
-- a finding that quotes OCR text carries a **read by OCR** label. Check it against the original before confirming.
+- a finding that quotes OCR text carries a **read by OCR** label. Check it against the original before confirming;
+- the OCR result is saved as a plain-text version of the document, listed under the original on the Evidence tab
+  (see [chapter 6](06-findings-evidence-audit.md#text-versions-of-documents-read-by-ocr)).
 
 When OCR was unsure of a page, the reviewer is told the text is unreliable. That usually means handwriting, a poor
 scan or a picture with little writing in it.

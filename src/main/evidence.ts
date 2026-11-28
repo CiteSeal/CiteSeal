@@ -10,6 +10,21 @@ import type { Store } from './store';
 import { atomicWrite, newId, now, readJson, sha256Hex } from './util';
 
 export class IntegrityError extends Error {}
+
+/** Who is opening a document, through what, on whose behalf and from where. Written to the audit log on every access. */
+export interface AccessInfo {
+  /** Audit actor: a member id, or "agent:<member id>" when the model asked. */
+  actor: string;
+  /** The tool or feature that read the document, for example "read_pages". */
+  via: string;
+  chatId?: string;
+  /** The person the access is made for. */
+  user?: { id: string; name: string };
+  /** The model the content is being read for, and where that model runs. */
+  model?: { profile: string; model: string; endpoint: string; access: string };
+  /** The computer the access was made from. */
+  client?: { ip: string[]; host: string; publicIp?: string | null };
+}
 export class OutOfScopeError extends Error {}
 
 /**
@@ -23,6 +38,8 @@ export class EvidenceStore {
   onAcquire: ((rec: EvidenceRecord) => void) | null = null;
   /** Reads text in images and scanned pages. Set by the app; absent in most tests. */
   ocr: ExtractOptions['ocr'];
+  /** Name of the recogniser behind `ocr`, recorded on every text version it produces. */
+  ocrEngine = 'OCR';
   /** Decodes videos into still pictures. Set by the app; absent in most tests. */
   video: VideoOpener | undefined;
 
@@ -39,6 +56,78 @@ export class EvidenceStore {
     const rec = this.store.db.evidence.find((e) => e.id === evidenceId && e.projectId === projectId);
     if (!rec) throw new Error(`No evidence record ${evidenceId} in this project.`);
     return rec;
+  }
+
+  /**
+   * The one way to get at a document's content for a tool, a retrieval step or anything else that
+   * reads it: returns the record and writes who opened it, with which model and from where. Opening
+   * a derived document also records an access to the document it was made from.
+   */
+  open(evidenceId: string, projectId: string, info: AccessInfo): EvidenceRecord {
+    const rec = this.get(evidenceId, projectId);
+    const { actor, via, chatId, user, model, client } = info;
+    const log = (r: EvidenceRecord, through?: EvidenceRecord) =>
+      this.audit.append({
+        actor, projectId, action: 'evidence.access',
+        detail: {
+          evidenceId: r.id, name: r.name, sha256: r.sha256, via, ...(chatId ? { chatId } : {}),
+          ...(through ? { throughDerivative: through.id, derivativeName: through.name } : {}),
+          ...(user ? { userId: user.id, userName: user.name } : {}),
+          ...(model ? { modelProfile: model.profile, model: model.model, endpoint: model.endpoint, access: model.access } : {}),
+          ...(client ? { clientIp: client.ip, clientHost: client.host, clientPublicIp: client.publicIp ?? null } : {}),
+        },
+      });
+    log(rec);
+    const parent = this.parentOf(rec);
+    if (parent) log(parent, rec);
+    return rec;
+  }
+
+  parentOf(rec: EvidenceRecord): EvidenceRecord | undefined {
+    return rec.derivedFrom ? this.store.db.evidence.find((e) => e.id === rec.derivedFrom!.evidenceId) : undefined;
+  }
+
+  /** The plain-text version made from a document that was read by OCR, when there is one. */
+  textVersionOf(rec: EvidenceRecord): EvidenceRecord | undefined {
+    return this.store.db.evidence.find((e) => e.derivedFrom?.evidenceId === rec.id && e.derivedFrom.method === 'ocr-text');
+  }
+
+  /**
+   * A document read by OCR gets a plain-text version, stored and hashed as evidence of its own and
+   * linked to the original. Its content depends only on the original and the recogniser, so two
+   * computers produce the same file.
+   */
+  private ensureTextVersion(rec: EvidenceRecord, text: ExtractedText): void {
+    if (rec.derivedFrom || !text.ocr || Object.keys(text.ocr).length === 0 || this.textVersionOf(rec)) return;
+    const body = text.pages.map((page, i) => {
+      const where = text.times ? `${text.unit} ${i + 1} at ${text.times[i].toFixed(1)} seconds` : `${text.unit} ${i + 1}`;
+      const how = text.ocr![i + 1] !== undefined ? `read by OCR, confidence ${text.ocr![i + 1]}%` : 'text taken from the file';
+      return `--- ${where} (${how}) ---\n${page}`;
+    }).join('\n\n');
+    const bytes = Buffer.from(
+      `Plain-text version of "${rec.name}"\nMade from the file with SHA-256 ${rec.sha256}\nRecogniser: ${this.ocrEngine}\n` +
+        `OCR can misread characters. Check anything that matters against the original.\n\n${body}\n`,
+    );
+    const sha256 = sha256Hex(bytes);
+    const blob = this.blobPath(sha256);
+    if (!fs.existsSync(blob)) atomicWrite(blob, bytes, 0o444);
+    const derived: EvidenceRecord = {
+      id: newId('ev'), projectId: rec.projectId, sourceId: rec.sourceId, provider: rec.provider,
+      fileRef: `derived:${rec.id}:ocr-text`, name: `${rec.name}.ocr.txt`, path: `${rec.path}.ocr.txt`, version: rec.version,
+      size: bytes.length, sha256, providerHash: null, providerHashVerified: null, modifiedAt: null,
+      acquiredAt: now(), acquiredBy: rec.acquiredBy,
+      derivedFrom: { evidenceId: rec.id, sha256: rec.sha256, method: 'ocr-text', engine: this.ocrEngine },
+    };
+    this.store.db.evidence.push(derived);
+    this.store.save();
+    this.audit.append({
+      actor: 'system', projectId: rec.projectId, action: 'evidence.derive',
+      detail: {
+        evidenceId: derived.id, name: derived.name, sha256, size: derived.size, method: 'ocr-text', engine: this.ocrEngine,
+        parentEvidenceId: rec.id, parentSha256: rec.sha256, causedBy: rec.acquiredBy,
+      },
+    });
+    this.onAcquire?.(derived);
   }
 
   /** Read the stored bytes, re-hashing them so silent corruption or tampering is caught on every use. */
@@ -139,18 +228,27 @@ export class EvidenceStore {
 
   /** Extracted text is derived from the verified bytes and cached beside them. */
   async text(rec: EvidenceRecord): Promise<ExtractedText> {
+    // A text version reads as the document it was made from, page for page, once its own copy checks out.
+    const parent = this.parentOf(rec);
+    if (parent) {
+      this.readVerified(rec);
+      return this.text(parent);
+    }
     const cacheFile = `${this.blobPath(rec.sha256)}.text.json`;
     const cached = readJson<(ExtractedText & { name: string; v?: number }) | null>(cacheFile, null);
     const ext = path.extname(rec.name).toLowerCase();
     // v2 added OCR; older cache entries may hold empty pages for scans.
     if (cached?.v === 2 && path.extname(cached.name).toLowerCase() === ext) {
-      return {
+      const text: ExtractedText = {
         unit: cached.unit, pages: cached.pages,
         ...(cached.ocr ? { ocr: cached.ocr } : {}), ...(cached.times ? { times: cached.times } : {}),
       };
+      this.ensureTextVersion(rec, text);
+      return text;
     }
     const extracted = await extractPages(this.readVerified(rec), rec.name, { ocr: this.ocr, video: this.video });
     atomicWrite(cacheFile, JSON.stringify({ ...extracted, name: rec.name, v: 2 }));
+    this.ensureTextVersion(rec, extracted);
     return extracted;
   }
 

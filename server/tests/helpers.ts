@@ -18,7 +18,7 @@ export async function memoryDb(): Promise<Db & { raw: PGlite }> {
   };
 }
 
-export async function harness(opts: { breakGlassSha256?: string } = {}) {
+export async function harness(opts: { breakGlassSha256?: string; trustForwardedFor?: boolean } = {}) {
   const db = await memoryDb();
   await migrate(db);
   await ensureBootstrapOwner(db, 'owner@example.test');
@@ -28,6 +28,7 @@ export async function harness(opts: { breakGlassSha256?: string } = {}) {
     db,
     verifyToken: oidcVerifier({ issuer: ISSUER, audience: AUDIENCE, keys: createLocalJWKSet({ keys: [jwk] }), emailClaims: ['email', 'preferred_username'] }),
     breakGlassSha256: opts.breakGlassSha256 ?? null,
+    trustForwardedFor: opts.trustForwardedFor,
   });
 
   const token = (claims: Record<string, unknown>, o: { issuer?: string; audience?: string; expiresIn?: string; key?: CryptoKey } = {}) =>
@@ -41,7 +42,7 @@ export async function harness(opts: { breakGlassSha256?: string } = {}) {
 
   const tokens = new Map<string, string>();
   /** Call the API as the user with this email (sub is derived from it). Pass a raw bearer with { bearer }. */
-  const call = async (who: string | { bearer: string } | null, method: string, path: string, body?: unknown) => {
+  const call = async (who: string | { bearer: string } | null, method: string, path: string, body?: unknown, extraHeaders: Record<string, string> = {}) => {
     let bearer: string | null = null;
     if (typeof who === 'string') {
       if (!tokens.has(who)) tokens.set(who, await token({ sub: `sub-${who}`, email: who, name: who.split('@')[0] }));
@@ -49,7 +50,7 @@ export async function harness(opts: { breakGlassSha256?: string } = {}) {
     } else if (who) bearer = who.bearer;
     const res = await app.request(path, {
       method,
-      headers: { ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...extraHeaders },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
     const text = await res.text();

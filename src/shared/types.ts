@@ -178,6 +178,13 @@ export interface EvidenceRecord {
   onThisDevice?: boolean;
   /** Shared workspaces only: another acquisition of the same file version produced a different hash. */
   hashConflict?: boolean;
+  /**
+   * Set on a document the app made from another one, such as the plain-text version of a file read
+   * by OCR. Opening a derived document also counts as opening the one it came from.
+   */
+  derivedFrom?: { evidenceId: string; sha256: string; method: 'ocr-text'; engine: string };
+  /** Computed from the audit log on this computer: how often the document was opened, directly or through a derived document. */
+  opened?: { count: number; lastAt: string; lastBy: string; lastModel?: string };
   /** Computed from the audit log on this computer: which model endpoints this document's content was sent to. */
   sentTo?: Disclosure[];
 }

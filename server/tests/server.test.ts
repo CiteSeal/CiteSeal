@@ -223,6 +223,37 @@ describe('shared records', () => {
     expect(log.filter((e) => e.action === 'evidence.hash_conflict').map((e) => e.actor)).toEqual(['system']);
   });
 
+  it('records a derived document against its parent and never treats it as a hash conflict', async () => {
+    const h = await shared();
+    const derived = (id: string, sha256: string, parentSha: string, extra: object = {}) => evidence(id, sha256, {
+      fileRef: 'derived:ev_00000001:ocr-text', name: 'c.pdf.ocr.txt', providerHash: null, providerHashVerified: null,
+      derivedFrom: { evidenceId: 'ev_00000001', sha256: parentSha, method: 'ocr-text', engine: 'tesseract.js 7, English' }, ...extra,
+    });
+    // The parent must be on record first, with the hash the derived document names.
+    expect((await h.call(REV, 'POST', `/projects/${h.id}/evidence`, derived('ev_00000010', SHA_B, SHA_A))).status).toBe(409);
+    await h.call(REV, 'POST', `/projects/${h.id}/evidence`, evidence('ev_00000001', SHA_A));
+    expect((await h.call(REV, 'POST', `/projects/${h.id}/evidence`, derived('ev_00000010', SHA_B, 'c'.repeat(64)))).status).toBe(400);
+    expect((await h.call(REV, 'POST', `/projects/${h.id}/evidence`, derived('ev_00000010', SHA_B, SHA_A))).status).toBe(201);
+    // Another computer's OCR came out differently: that is not a sign of a bad download.
+    const other = await h.call(OWNER, 'POST', `/projects/${h.id}/evidence`, derived('ev_00000011', 'd'.repeat(64), SHA_A, { device: 'dev_2' }));
+    expect(other.body.conflicts).toEqual([]);
+    const list = (await h.call(VIEW, 'GET', `/projects/${h.id}/evidence`)).body as { id: string; hashConflict: boolean; derivedFrom?: { evidenceId: string } }[];
+    const byId = Object.fromEntries(list.map((e) => [e.id, e]));
+    expect(byId.ev_00000010).toMatchObject({ hashConflict: false, derivedFrom: { evidenceId: 'ev_00000001', method: 'ocr-text' } });
+    expect(byId.ev_00000001.derivedFrom).toBeUndefined();
+  });
+
+  it('stamps the address a desktop reported from, only from a proxy header it was told to trust', async () => {
+    const event = (id: string) => ({ events: [{ id, projectId: null, action: 'evidence.access', detail: { clientIp: ['10.0.0.9'] } }] });
+    const seen = async (h: Awaited<ReturnType<typeof harness>>) => {
+      await h.call(OWNER, 'POST', '/audit/events', event('evt-ip-0001'), { 'X-Forwarded-For': '203.0.113.7, 10.1.1.1' });
+      const log = (await h.call(OWNER, 'GET', '/audit')).body as { action: string; detail: Record<string, unknown> }[];
+      return log.find((e) => e.action === 'evidence.access')!.detail;
+    };
+    expect(await seen(await harness({ trustForwardedFor: true }))).toMatchObject({ clientIp: ['10.0.0.9'], serverSeenIp: '203.0.113.7' });
+    expect(await seen(await harness())).not.toHaveProperty('serverSeenIp');
+  });
+
   it('accepts findings only when their citations match recorded evidence, and audits reviews', async () => {
     const h = await shared();
     expect((await h.call(REV, 'POST', `/projects/${h.id}/findings`, finding('fnd_0000001', 'ev_00000001', SHA_A))).status).toBe(409); // evidence not recorded

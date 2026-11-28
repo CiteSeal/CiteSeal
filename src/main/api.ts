@@ -1,8 +1,10 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import type {
   AgentEvent, Api, AppState, AuditEntry, AuditVerification, Chat, ChatMeta, Connection, Disclosure, EvidenceRecord, Finding,
   ImageRef, Member, ModelProfile, Project, Role, Source, SyncState,
 } from '../shared/types';
+import { accessOf } from '../shared/providers';
 import { CLOUD_LABEL } from '../shared/types';
 import { runAgentTurn } from './agent/loop';
 import { createTools } from './agent/tools';
@@ -14,6 +16,7 @@ import { createModelProvider, describeModelError, type ModelProvider, modelKeyNa
 import { evidenceImage, type PrepareImage } from './forensics/images';
 import { listModels } from './models/openaiCompat';
 import { authorize, endpointsFor, OAUTH_REDIRECT_URI, TokenManager } from './oauth';
+import { createPublicIpLookup, publicIpUrl } from './publicIp';
 import type { SecretStore } from './secrets';
 import type { Store } from './store';
 import { type RemoteProject, SyncClient, SyncHttpError, SyncOfflineError } from './sync';
@@ -37,8 +40,20 @@ export interface ApiDeps {
   modelProviderFor?(profile: ModelProfile): ModelProvider;
   /** Set with connectorFor when the stand-in drive is the development demo folder, so the UI can say so. */
   demoDrive?: boolean;
+  /** Looks up this computer's public internet address. Defaults to the configured lookup service. */
+  publicIp?(): Promise<string | null>;
+  /** Overrides how this computer's addresses are read. For tests. */
+  clientInfo?(): { ip: string[]; host: string };
   /** Shrinks and re-encodes a picture before it is shown to a model. */
   prepareImage?: PrepareImage;
+}
+
+/** This computer's name and network addresses, recorded with every document access and model call. */
+export function clientInfo(): { ip: string[]; host: string } {
+  const ip = Object.values(os.networkInterfaces()).flat()
+    .filter((a): a is os.NetworkInterfaceInfo => Boolean(a) && !a!.internal && !a!.address.startsWith('fe80'))
+    .map((a) => a.address);
+  return { ip: [...new Set(ip)].sort(), host: os.hostname() };
 }
 
 const tokenKey = (connectionId: string) => `cloud:${connectionId}:tokens`;
@@ -103,6 +118,7 @@ export function createApi(deps: ApiDeps): Api {
           version: rec.version, size: rec.size, sha256: rec.sha256, providerHash: rec.providerHash,
           providerHashVerified: rec.providerHashVerified, modifiedAt: rec.modifiedAt, acquiredAt: rec.acquiredAt,
           viaAgent: rec.acquiredBy.startsWith('agent:'), device: db.deviceId,
+          ...(rec.derivedFrom ? { derivedFrom: rec.derivedFrom } : {}),
         }));
       }
       db.pendingEvidence = db.pendingEvidence.filter((x) => x !== id);
@@ -181,6 +197,7 @@ export function createApi(deps: ApiDeps): Api {
     return { project, member };
   };
 
+  const lookupPublicIp = deps.publicIp ?? createPublicIpLookup(publicIpUrl());
   const localDrives = new Map<string, FolderDrive>();
   const connectorFor = (connectionId: string): Connector => {
     const conn = db.connections.find((c) => c.id === connectionId);
@@ -617,10 +634,16 @@ export function createApi(deps: ApiDeps): Api {
       const provider = deps.modelProviderFor?.(profile) ?? createModelProvider(profile, secrets);
       const controller = new AbortController();
       runs.set(chatId, controller);
+      const access = {
+        user: { id: member.id, name: member.name },
+        model: { profile: profile.name, model: profile.model, endpoint: profile.baseUrl ?? 'api.anthropic.com', access: accessOf(profile) },
+        // Looked up once per message; null until a lookup service is configured (see publicIp.ts).
+        client: { ...(deps.clientInfo ?? clientInfo)(), publicIp: await lookupPublicIp() },
+      };
       const loadImage = (ref: ImageRef) => evidenceImage(evidence, evidence.get(ref.evidenceId, project.id), ref, deps.prepareImage);
       const tools = createTools({
         project, chatId, memberId: member.id, modelLabel: `${profile.name} / ${profile.model}`,
-        store, evidence, audit, connectorFor, loadImage,
+        store, evidence, audit, connectorFor, loadImage, access,
         publishFinding: remote()
           ? async (finding) => {
               // The server checks each citation against its evidence records, so those go first.
@@ -635,7 +658,7 @@ export function createApi(deps: ApiDeps): Api {
       // Runs in the background; progress reaches the renderer as events.
       void runAgentTurn({
         chat, project, profile, provider, tools, userText: text, memberId: member.id,
-        store, audit, signal: controller.signal, emit: deps.emit, loadImage,
+        store, audit, signal: controller.signal, emit: deps.emit, loadImage, client: access.client,
       })
         .then(() => deps.emit({ chatId, type: 'done' }))
         .catch((err: unknown) => {
@@ -709,7 +732,22 @@ export function createApi(deps: ApiDeps): Api {
           byEndpoint.set(key, row);
         }
       }
-      const withSent = (r: EvidenceRecord): EvidenceRecord => ({ ...r, sentTo: [...(sent.get(r.id)?.values() ?? [])] });
+      // How often each document was opened. An access through a derived document is logged against the original too.
+      const opened = new Map<string, NonNullable<EvidenceRecord['opened']>>();
+      const names = new Map(db.workspace.members.map((m) => [m.id, m.name]));
+      for (const e of audit.readAll()) {
+        if (e.action !== 'evidence.access' || e.projectId !== projectId) continue;
+        const d = e.detail as { evidenceId: string; userName?: string; modelProfile?: string };
+        const row = opened.get(d.evidenceId) ?? { count: 0, lastAt: e.ts, lastBy: '' };
+        row.count += 1;
+        row.lastAt = e.ts;
+        row.lastBy = d.userName ?? names.get(e.actor.replace(/^agent:/, '')) ?? e.actor;
+        row.lastModel = d.modelProfile;
+        opened.set(d.evidenceId, row);
+      }
+      const withSent = (r: EvidenceRecord): EvidenceRecord => ({
+        ...r, sentTo: [...(sent.get(r.id)?.values() ?? [])], ...(opened.has(r.id) ? { opened: opened.get(r.id) } : {}),
+      });
       if (remote()) {
         try {
           await drainShared();

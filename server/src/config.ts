@@ -13,6 +13,8 @@ export interface Config {
   bootstrapOwnerEmail: string | null;
   /** SHA-256 (hex) of the break-glass token; break-glass access is off when unset. */
   breakGlassSha256: string | null;
+  /** True when a reverse proxy in front of the server sets X-Forwarded-For. */
+  trustForwardedFor: boolean;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -38,6 +40,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     oidcJwksUri: env.OIDC_JWKS_URI?.trim() || null,
     emailClaims: (env.OIDC_EMAIL_CLAIMS ?? 'email,preferred_username').split(',').map((s) => s.trim()).filter(Boolean),
     bootstrapOwnerEmail: env.BOOTSTRAP_OWNER_EMAIL?.trim().toLowerCase() || null,
+    trustForwardedFor: /^(1|true|yes)$/i.test(env.TRUST_FORWARDED_FOR?.trim() ?? ''),
     breakGlassSha256: breakGlass,
   };
 }

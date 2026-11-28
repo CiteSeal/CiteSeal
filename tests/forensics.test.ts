@@ -321,3 +321,74 @@ describe('video', () => {
     expect(head.low_confidence_note).toMatch(/handwriting/);
   });
 });
+
+describe('access records and derived documents', () => {
+  const setup = () => {
+    const fx = fixture();
+    fx.evidence.ocr = async () => ({ text: 'Amount payable: USD 51,200.00', confidence: 91 });
+    fx.evidence.ocrEngine = 'test recogniser';
+    fx.drive.put('/Case/notice.png', file('scan.png'));
+    const tools = createTools({
+      project: fx.project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'test / model', store: fx.store,
+      evidence: fx.evidence, audit: fx.audit, connectorFor: () => fx.drive,
+      access: {
+        user: { id: 'mem_1', name: 'Rhea Reviewer' },
+        model: { profile: 'Z.ai', model: 'glm-x', endpoint: 'https://api.z.ai/api/paas/v4', access: 'public' },
+        client: { ip: ['192.168.1.20'], host: 'laptop-7', publicIp: '203.0.113.7' },
+      },
+    });
+    const tool = (name: string) => tools.find((t) => t.spec.name === name)!;
+    const accesses = () => fx.audit.readAll().filter((e) => e.action === 'evidence.access').map((e) => e.detail as Record<string, unknown>);
+    return { ...fx, tool, accesses };
+  };
+
+  it('records the user, their computer, the model and its provider every time a document is opened', async () => {
+    const { tool, accesses } = setup();
+    const opened = await tool('open_document').execute({ source_id: 'src_1', file_id: '/Case/contract.txt' });
+    const id = (JSON.parse(opened.split('\n')[0]) as { evidence_id: string }).evidence_id;
+    await tool('search_document').execute({ evidence_id: id, query: 'renews' });
+    await tool('extract_facts').execute({ evidence_id: id });
+    expect(accesses().map((a) => a.via)).toEqual(['open_document', 'search_document', 'extract_facts']);
+    expect(accesses()[1]).toMatchObject({
+      evidenceId: id, name: 'contract.txt', chatId: 'chat_1', userId: 'mem_1', userName: 'Rhea Reviewer',
+      modelProfile: 'Z.ai', model: 'glm-x', endpoint: 'https://api.z.ai/api/paas/v4', access: 'public',
+      clientIp: ['192.168.1.20'], clientHost: 'laptop-7', clientPublicIp: '203.0.113.7',
+    });
+  });
+
+  it('makes a plain-text version of an OCR document and marks the original when that version is opened', async () => {
+    const { tool, accesses, evidence, store, audit, project } = setup();
+    const opened = await tool('open_document').execute({ source_id: 'src_1', file_id: '/Case/notice.png' });
+    const head = JSON.parse(opened.split('\n')[0]) as { evidence_id: string; text_version: string };
+    const [original, version] = store.db.evidence;
+    expect(head.text_version).toBe(version.id);
+    expect(version).toMatchObject({
+      name: 'notice.png.ocr.txt',
+      derivedFrom: { evidenceId: original.id, sha256: original.sha256, method: 'ocr-text', engine: 'test recogniser' },
+    });
+    const body = evidence.readVerified(version).toString();
+    expect(body).toContain(`SHA-256 ${original.sha256}`);
+    expect(body).toContain('--- page 1 (read by OCR, confidence 91%) ---\nAmount payable: USD 51,200.00');
+    expect(audit.readAll().find((e) => e.action === 'evidence.derive')?.detail).toMatchObject({ evidenceId: version.id, parentEvidenceId: original.id });
+    // Made once, however often the original is read.
+    await tool('read_pages').execute({ evidence_id: original.id, start_page: 1 });
+    expect(store.db.evidence).toHaveLength(2);
+
+    const before = accesses().length;
+    const read = await tool('read_pages').execute({ evidence_id: version.id, start_page: 1 });
+    expect(JSON.parse(read.split('\n')[0])).toMatchObject({ derived_from: original.id, unit: 'page' });
+    expect(read).toContain('Amount payable: USD 51,200.00');
+    expect(accesses().slice(before)).toMatchObject([
+      { evidenceId: version.id, via: 'read_pages' },
+      { evidenceId: original.id, via: 'read_pages', throughDerivative: version.id },
+    ]);
+
+    // A finding can cite the text version, and the quote is still flagged as OCR.
+    await tool('record_finding').execute({
+      title: 'Amount on notice', summary: 'The notice asks for 51,200.', severity: 'low',
+      citations: [{ evidence_id: version.id, page: 1, quote: 'Amount payable: USD 51,200.00' }],
+    });
+    expect(store.db.findings[0].citations[0]).toMatchObject({ evidenceId: version.id, ocr: true });
+    expect(evidence.verifyAll(project.id)).toEqual({ checked: 2, failed: [] });
+  });
+});

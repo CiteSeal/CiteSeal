@@ -36,6 +36,8 @@ export interface AppDeps {
   db: Db;
   verifyToken: TokenVerifier;
   breakGlassSha256: string | null;
+  /** Read the caller's address from X-Forwarded-For. Only safe behind a reverse proxy that sets it. */
+  trustForwardedFor?: boolean;
 }
 
 const now = () => new Date().toISOString();
@@ -121,6 +123,9 @@ const evidenceInput = z.object({
   acquiredAt: z.iso.datetime(),
   viaAgent: z.boolean(),
   device: z.string().min(1).max(64),
+  derivedFrom: z.object({
+    evidenceId: z.string().min(8).max(64), sha256: hash, method: z.enum(['ocr-text']), engine: z.string().max(200),
+  }).optional(),
 });
 const findingInput = z.object({
   id: z.string().min(8).max(64),
@@ -147,6 +152,7 @@ interface EvidenceRow {
   id: string; project_id: string; source_id: string; provider: string; file_ref: string; name: string; path: string;
   version: string | null; size: string; sha256: string; provider_hash: string | null; provider_hash_verified: boolean | null;
   modified_at: string | null; acquired_at: string; acquired_by: string; via_agent: boolean; device: string;
+  derived_from: string | null;
 }
 interface FindingRow {
   id: string; project_id: string; chat_id: string; title: string; summary: string; severity: string; citations: string;
@@ -394,18 +400,24 @@ export function createApp(deps: AppDeps) {
         if (existing.project_id !== projectId || existing.sha256 !== input.sha256) throw new HttpError(409, 'An evidence record with this id already exists with different content.');
         return { created: false, conflicts: [] as { evidenceId: string; sha256: string; acquiredBy: string }[] };
       }
+      if (input.derivedFrom) {
+        const parent = (await sql.query<{ sha256: string }>('SELECT sha256 FROM evidence WHERE id = $1 AND project_id = $2', [input.derivedFrom.evidenceId, projectId])).rows[0];
+        if (!parent) throw new HttpError(409, `The document this one was made from (${input.derivedFrom.evidenceId}) has not been recorded for this project yet.`);
+        if (parent.sha256 !== input.derivedFrom.sha256) throw new HttpError(400, 'The parent hash does not match the evidence record it names.');
+      }
       await sql.query(
         `INSERT INTO evidence (id, project_id, source_id, provider, file_ref, name, path, version, size, sha256, provider_hash,
-           provider_hash_verified, modified_at, acquired_at, acquired_by, via_agent, device)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
+           provider_hash_verified, modified_at, acquired_at, acquired_by, via_agent, device, derived_from)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
         [input.id, projectId, input.sourceId, input.provider, input.fileRef, input.name, input.path, input.version, input.size, input.sha256,
           input.providerHash ? JSON.stringify(input.providerHash) : null, input.providerHashVerified, input.modifiedAt, input.acquiredAt,
-          p.id, input.viaAgent, input.device],
+          p.id, input.viaAgent, input.device, input.derivedFrom ? JSON.stringify(input.derivedFrom) : null],
       );
       // Two acquisitions of the same file at the same provider version must hash the same.
       // If they do not, one of the copies is not what the provider holds.
-      const others = input.version === null ? [] : (await sql.query<EvidenceRow>(
-        'SELECT * FROM evidence WHERE project_id = $1 AND source_id = $2 AND file_ref = $3 AND version = $4 AND sha256 <> $5',
+      // A derived document is made on each computer, not fetched from the provider, so it is not compared.
+      const others = input.version === null || input.derivedFrom ? [] : (await sql.query<EvidenceRow>(
+        'SELECT * FROM evidence WHERE project_id = $1 AND source_id = $2 AND file_ref = $3 AND version = $4 AND sha256 <> $5 AND derived_from IS NULL',
         [projectId, input.sourceId, input.fileRef, input.version, input.sha256])).rows;
       const conflicts = others.map((o) => ({ evidenceId: o.id, sha256: o.sha256, acquiredBy: o.acquired_by }));
       if (conflicts.length > 0) {
@@ -426,7 +438,7 @@ export function createApp(deps: AppDeps) {
     const key = (r: EvidenceRow) => `${r.source_id}\u0000${r.file_ref}\u0000${r.version}`;
     const hashes = new Map<string, Set<string>>();
     for (const r of rows) {
-      if (r.version === null) continue;
+      if (r.version === null || r.derived_from) continue;
       if (!hashes.has(key(r))) hashes.set(key(r), new Set());
       hashes.get(key(r))!.add(r.sha256);
     }
@@ -435,7 +447,8 @@ export function createApp(deps: AppDeps) {
       version: r.version, size: Number(r.size), sha256: r.sha256, providerHash: r.provider_hash ? JSON.parse(r.provider_hash) : null,
       providerHashVerified: r.provider_hash_verified, modifiedAt: r.modified_at, acquiredAt: r.acquired_at,
       acquiredBy: r.via_agent ? `agent:${r.acquired_by}` : r.acquired_by, device: r.device,
-      hashConflict: r.version !== null && (hashes.get(key(r))?.size ?? 0) > 1,
+      hashConflict: r.version !== null && !r.derived_from && (hashes.get(key(r))?.size ?? 0) > 1,
+      ...(r.derived_from ? { derivedFrom: JSON.parse(r.derived_from) } : {}),
     })));
   });
 
@@ -544,6 +557,11 @@ export function createApp(deps: AppDeps) {
   app.post('/audit/events', async (c) => {
     const p = c.get('principal');
     const { events } = auditBatch.parse(await c.req.json());
+    // Where the report came from, as the server saw it. The desktop also reports its own addresses,
+    // which it could misstate; this one it cannot.
+    const forwarded = deps.trustForwardedFor ? c.req.header('x-forwarded-for')?.split(',')[0]?.trim() : undefined;
+    const socket = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket?.remoteAddress;
+    const seenIp = forwarded || socket || null;
     const results = await db.tx(async (sql) => {
       const checked = new Set<string>();
       const out: { id: string; seq: number; duplicate: boolean }[] = [];
@@ -557,7 +575,7 @@ export function createApp(deps: AppDeps) {
           actor: ev.agent ? `agent:${p.id}` : p.id,
           projectId: ev.projectId,
           action: ev.action,
-          detail: ev.clientTs ? { ...ev.detail, clientTs: ev.clientTs } : ev.detail,
+          detail: { ...ev.detail, ...(ev.clientTs ? { clientTs: ev.clientTs } : {}), ...(seenIp ? { serverSeenIp: seenIp } : {}) },
           clientEventId: `${p.id}:${ev.id}`,
         });
         out.push({ id: ev.id, seq: entry.seq, duplicate });

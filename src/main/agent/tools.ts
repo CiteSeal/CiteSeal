@@ -4,7 +4,7 @@ import { clock } from '../../shared/time';
 import { CLOUD_LABEL } from '../../shared/types';
 import type { AuditLog } from '../audit';
 import type { Connector } from '../connectors/types';
-import type { EvidenceStore } from '../evidence';
+import type { AccessInfo, EvidenceStore } from '../evidence';
 import { OutOfScopeError } from '../evidence';
 import { normalizeForMatch, quoteAppears, VIDEO_EXT } from '../extract';
 import { compareTexts, extractFacts, FACT_KINDS } from '../forensics/analysis';
@@ -30,6 +30,8 @@ export interface ToolContext {
    * If this throws, the finding is not stored and the model is told why.
    */
   publishFinding?(finding: Finding): Promise<void>;
+  /** Recorded with every document the tools open: who it is for, which model, and from which computer. */
+  access?: Pick<AccessInfo, 'user' | 'model' | 'client'>;
   /** Loads a picture from the evidence store for the model. Absent where pictures cannot be shown. */
   loadImage?(ref: ImageRef): Promise<ModelImage>;
 }
@@ -97,8 +99,12 @@ export function createTools(ctx: ToolContext): AgentTool[] {
     return source;
   };
 
-  const renderPages = async (evidenceId: string, startPage: number) => {
-    const rec = evidence.get(evidenceId, project.id);
+  /** Every tool reaches a document through here, so every access is logged with who, which model and from where. */
+  const open = (evidenceId: string, via: string) =>
+    evidence.open(evidenceId, project.id, { actor: agentActor, via, chatId: ctx.chatId, ...ctx.access });
+
+  const renderPages = async (evidenceId: string, startPage: number, via: string) => {
+    const rec = open(evidenceId, via);
     const { unit, pages, ocr, times } = await evidence.text(rec);
     if (startPage > pages.length) {
       throw new Error(`start_page ${startPage} is past the end; the document has ${pages.length} ${unit}s.`);
@@ -133,6 +139,8 @@ export function createTools(ctx: ToolContext): AgentTool[] {
       unit,
       total: pages.length,
       returned: `${startPage}-${last}`,
+      ...(rec.derivedFrom ? { derived_from: rec.derivedFrom.evidenceId, derived_note: 'This is the plain-text version of another document, made by OCR. Opening it is recorded against the original as well.' } : {}),
+      ...(evidence.textVersionOf(rec) ? { text_version: evidence.textVersionOf(rec)!.id } : {}),
       ...(last < pages.length ? { next_start_page: last + 1 } : {}),
       ...(times
         ? {
@@ -237,7 +245,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
           actor: agentActor,
         });
         try {
-          return await renderPages(rec.id, 1);
+          return await renderPages(rec.id, 1, 'open_document');
         } catch (err) {
           return {
             evidence_id: rec.id, name: rec.name, path: rec.path, sha256: rec.sha256, size: rec.size,
@@ -251,7 +259,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
       'read_pages',
       'Read more pages of a document already opened with open_document.',
       z.object({ evidence_id: z.string(), start_page: z.number().int().min(1) }),
-      async ({ evidence_id, start_page }) => renderPages(evidence_id, start_page),
+      async ({ evidence_id, start_page }) => renderPages(evidence_id, start_page, 'read_pages'),
     ),
 
     defineTool(
@@ -259,7 +267,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
       'Find where a word or phrase occurs inside an opened document. Case-insensitive. Returns page numbers with a short snippet around each hit.',
       z.object({ evidence_id: z.string(), query: z.string().min(1) }),
       async ({ evidence_id, query }) => {
-        const rec = evidence.get(evidence_id, project.id);
+        const rec = open(evidence_id, 'search_document');
         const { unit, pages } = await evidence.text(rec);
         const needle = normalizeForMatch(query).toLowerCase();
         const hits: { page: number; snippet: string }[] = [];
@@ -301,7 +309,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
         const problems: string[] = [];
         for (const [i, c] of citations.entries()) {
           try {
-            const rec = evidence.get(c.evidence_id, project.id);
+            const rec = open(c.evidence_id, 'record_finding');
             const { unit, pages, ocr, times } = await evidence.text(rec);
             const pageText = pages[c.page - 1];
             if (pageText === undefined) {
@@ -375,6 +383,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
           documents: records.map((r) => ({
             evidence_id: r.id, name: r.name, path: r.path, sha256: r.sha256, size: r.size, version: r.version,
             cloud_modified: r.modifiedAt, acquired: r.acquiredAt,
+            ...(r.derivedFrom ? { derived_from: r.derivedFrom.evidenceId, made_by: `${r.derivedFrom.method} (${r.derivedFrom.engine})` } : {}),
           })),
           identical_content: [...byHash.entries()].filter(([, paths]) => paths.length > 1).map(([sha256, paths]) => ({ sha256, paths })),
         };
@@ -390,7 +399,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
         'Embedded metadata can be edited or removed, so treat it as a lead to corroborate, not as proof.',
       z.object({ evidence_id: z.string() }),
       async ({ evidence_id }) => {
-        const rec = evidence.get(evidence_id, project.id);
+        const rec = open(evidence_id, 'inspect_metadata');
         const report = await inspectMetadata(evidence.readVerified(rec), rec.name);
         return {
           evidence_id: rec.id, name: rec.name, sha256: rec.sha256, size: rec.size,
@@ -409,8 +418,8 @@ export function createTools(ctx: ToolContext): AgentTool[] {
         'Read the pages named before drawing conclusions; record a finding with quotes from both documents.',
       z.object({ evidence_id_a: z.string(), evidence_id_b: z.string() }),
       async ({ evidence_id_a, evidence_id_b }) => {
-        const a = evidence.get(evidence_id_a, project.id);
-        const b = evidence.get(evidence_id_b, project.id);
+        const a = open(evidence_id_a, 'compare_documents');
+        const b = open(evidence_id_b, 'compare_documents');
         if (a.sha256 === b.sha256) return { identical_files: true, sha256: a.sha256, note: 'The two files are byte-for-byte identical.' };
         const [ta, tb] = [await evidence.text(a), await evidence.text(b)];
         const diff = compareTexts(ta.pages, tb.pages);
@@ -436,7 +445,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
         'between documents. This is pattern matching, so check a value on its page before citing it.',
       z.object({ evidence_id: z.string(), kinds: z.array(z.enum(FACT_KINDS)).optional() }),
       async ({ evidence_id, kinds }) => {
-        const rec = evidence.get(evidence_id, project.id);
+        const rec = open(evidence_id, 'extract_facts');
         const { unit, pages, ocr } = await evidence.text(rec);
         const { facts, truncated } = extractFacts(pages, kinds ?? FACT_KINDS);
         return {
@@ -461,7 +470,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
         at_seconds: z.number().min(0).optional().describe('For a video: the moment to look at, in seconds from the start.'),
       }),
       async ({ evidence_id, page, at_seconds }) => {
-        const rec = evidence.get(evidence_id, project.id);
+        const rec = open(evidence_id, 'view_image');
         if (!ctx.loadImage) throw new Error('Pictures cannot be shown to the model in this session.');
         const isVideo = VIDEO_EXT.has(rec.name.slice(rec.name.lastIndexOf('.')).toLowerCase());
         const ref: ImageRef = {
@@ -495,7 +504,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
         frames: z.number().int().min(2).max(16).optional().describe('How many frames to show. Default 12.'),
       }),
       async ({ evidence_id, start_seconds, end_seconds, frames }) => {
-        const rec = evidence.get(evidence_id, project.id);
+        const rec = open(evidence_id, 'video_overview');
         if (!ctx.loadImage) throw new Error('Pictures cannot be shown to the model in this session.');
         const report = await inspectMetadata(evidence.readVerified(rec), rec.name);
         const known = Number(report.fields['Duration (seconds)']);

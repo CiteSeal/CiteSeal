@@ -50,6 +50,8 @@ Points that follow from this:
   were reviewed. Protect it accordingly.
 - **Recording a finding needs the server.** If it cannot be reached, the finding is not stored and the reviewer is
   told.
+- **Addresses are recorded twice.** Each desktop reports its own network addresses with every document access and
+  model call, and the server adds the address the report came from.
 - **Fingerprint conflicts are flagged.** If two people acquire the same file version and get different fingerprints,
   both records are marked on the Evidence tab.
 - **Your local workspace is set aside** while you are signed in and comes back when you sign out. It is not uploaded.

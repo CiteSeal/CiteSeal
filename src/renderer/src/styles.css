@@ -303,3 +303,5 @@ label.check strong { color: var(--text); }
 .badge.access-public, .badge.access-unknown { color: #d9a441; border-color: #d9a441; }
 .policy-box { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; font-size: 13px; line-height: 1.5; }
 .policy-box a { color: var(--accent); margin-right: 14px; }
+
+td.derived { padding-left: 26px; }

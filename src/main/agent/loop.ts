@@ -86,6 +86,8 @@ export interface RunArgs {
   emit(event: AgentEvent): void;
   /** Loads a picture a tool result refers to, so it can be shown to the model. */
   loadImage?(ref: ImageRef): Promise<ModelImage>;
+  /** The computer the review runs on, recorded with every model call. */
+  client?: { ip: string[]; host: string; publicIp?: string | null };
 }
 
 /** One user message through to the model's final answer, running tools in between. */
@@ -121,6 +123,7 @@ export async function runAgentTurn(args: RunArgs): Promise<void> {
         chatId: chat.id, profile: profile.name, requestedModel: profile.model, endpoint: profile.baseUrl ?? 'api.anthropic.com',
         access: accessOf(profile), dataPolicy: profile.dataPolicy, ...(profile.zdrOnly ? { zdrOnlyRequested: true } : {}),
         ...disclosure(system, chat.turns, images),
+        ...(args.client ? { clientIp: args.client.ip, clientHost: args.client.host, clientPublicIp: args.client.publicIp ?? null } : {}),
       },
     });
     const res = await provider.run({
