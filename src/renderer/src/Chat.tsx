@@ -68,7 +68,7 @@ const askQuestions = (call: ToolCall): AskQuestion[] => {
 };
 
 /**
- * Questions the reviewer model has put to the person. While they are open, each takes clicks on
+ * Questions the assistant has put to the person. While they are open, each takes clicks on
  * its choices, words of the person's own, or both; the answers go back as an ordinary message,
  * so they are in the transcript and the audit log like anything else the person says.
  */
@@ -135,7 +135,7 @@ function AskCard({ call, open, reply, onAnswer }: { call: ToolCall; open: boolea
                 return <span key={o.label} className={chosen ? 'ask-chosen' : 'muted small'}>{chosen && <SealCheck size={13} />}{o.label}</span>;
               })}
               {given[i]?.filter((a) => !q.options.some((o) => o.label === a)).map((a) => (
-                <span key={a} className={a.startsWith('No preference.') ? 'muted small' : 'ask-chosen own'}>{a.startsWith('No preference.') ? 'Left to the reviewer' : <><SealCheck size={13} />“{a}”</>}</span>
+                <span key={a} className={a.startsWith('No preference.') ? 'muted small' : 'ask-chosen own'}>{a.startsWith('No preference.') ? 'Left to the assistant' : <><SealCheck size={13} />“{a}”</>}</span>
               ))}
             </div>
           )}
@@ -143,7 +143,7 @@ function AskCard({ call, open, reply, onAnswer }: { call: ToolCall; open: boolea
       ))}
       {open && (
         <div className="ask-foot">
-          <span className="muted small">Questions you leave empty are left to the reviewer model's judgement. You can also just type a reply below.</span>
+          <span className="muted small">Questions you leave empty are left to the assistant's judgement. You can also just type a reply below.</span>
           <button className="primary" disabled={answered === 0} onClick={submit}>{answered < questions.length && answered > 0 ? `Send ${answered} answer${answered === 1 ? '' : 's'}` : 'Send answers'}</button>
         </div>
       )}
@@ -168,7 +168,7 @@ function Composer(props: {
     <div className="composer">
       <div className="composer-box">
         <textarea
-          rows={lines} value={props.value} placeholder={props.placeholder} autoFocus={props.autoFocus} aria-label="Message to the reviewer"
+          rows={lines} value={props.value} placeholder={props.placeholder} autoFocus={props.autoFocus} aria-label="Message to the assistant"
           onChange={(e) => props.onChange(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
@@ -224,8 +224,8 @@ function Composer(props: {
       ) : picked && (
         <div className="composer-note">
           {accessOf(picked) === 'private'
-            ? `${picked.name} runs on hardware you control. What the reviewer reads stays there.`
-            : `What the reviewer reads, and any picture it looks at, is sent to ${picked.name}. Each call is logged; the Evidence tab shows which documents went where.`}
+            ? `${picked.name} runs on hardware you control. What the assistant reads stays there.`
+            : `What the assistant reads, and any picture it looks at, is sent to ${picked.name}. Each call is logged; the Evidence tab shows which documents went where.`}
         </div>
       )}
     </div>
@@ -333,7 +333,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
       return;
     }
     if (ev.type === 'remote_start') {
-      // A teammate asked something in their review: show the question now and their reviewer's answer as it comes.
+      // A teammate asked something in their review: show the question now and their assistant's answer as it comes.
       setTyping(null);
       setRunning((s) => new Set(s).add(ev.chatId));
       if (current) {
@@ -394,7 +394,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
       notify(errorText(err));
     }
   };
-  /** The message as sent: what was typed, plus the names of files just added so the reviewer knows to look at them. */
+  /** The message as sent: what was typed, plus the names of files just added so the assistant knows to look at them. */
   const withAttached = (text: string) =>
     attached.length === 0 ? text : `${text}\n\nI have just added ${attached.length === 1 ? 'this file' : 'these files'} to the project's uploaded files: ${attached.join(', ')}`;
 
@@ -452,7 +452,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
     }
   };
 
-  /** Answers to the reviewer model's questions go back as a message of the person's own. */
+  /** Answers to the assistant's questions go back as a message of the person's own. */
   const answer = async (text: string) => {
     if (!chatId || isRunning) return;
     if (await sendTo(chatId, text)) void loadChat(chatId);
@@ -484,7 +484,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   if (project.sources.length === 0 && chats.length === 0) {
     return (
       <Empty icon="folder" title="Choose the folder to review" action={!readOnly && <button className="primary" onClick={goSources}>Add a folder</button>}>
-        This project has no folder yet, so the reviewer has nothing to read.
+        This project has no folder yet, so the assistant has nothing to read.
       </Empty>
     );
   }
@@ -514,7 +514,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
           <>
             <div className="transcript empty">
               <div className="start">
-                <h2 className="display">What should the reviewer look for?</h2>
+                <h2 className="display">What should the assistant look for?</h2>
                 <p className="muted">
                   It can browse {project.sources.length === 1 ? 'the project folder' : `the ${project.sources.length} project folders`}, open
                   documents, quote them and label them. It cannot change or delete anything.
@@ -579,13 +579,13 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
             </div>
             {/* Said aloud by a screen reader: the answer itself streams in too fast to be read out as it comes. */}
             <div className="sr-only" role="status">
-              {isRunning ? 'The reviewer is working.' : waitingOnYou ? 'The reviewer has questions for you.' : chat.turns.length > 0 ? 'The reviewer has answered.' : ''}
+              {isRunning ? 'The assistant is working.' : waitingOnYou ? 'The assistant has questions for you.' : chat.turns.length > 0 ? 'The assistant has answered.' : ''}
             </div>
             {typing && typing.chatId === chat.id && <div className="typing">{member(typing.by)} is typing…</div>}
             {theirs && (
               <div className="composer-locked muted">
                 {member(chat.createdBy)} started this review, so only they can add to it. Start your own with “New review”.
-                {isRunning && ' You are watching their reviewer answer live.'}
+                {isRunning && ' You are watching their assistant answer live.'}
               </div>
             )}
             {!readOnly && !theirs && (

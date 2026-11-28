@@ -12,7 +12,7 @@ import { atomicWrite, now, readJson } from './util';
  *
  * Documents in cloud storage are never downloaded to be searched. The words are handed to the
  * storage provider's own search, limited to the project's folder, and what comes back is a list
- * of files. A file is fetched only when a person or the reviewer then opens it.
+ * of files. A file is fetched only when a person or the assistant then opens it.
  *
  * Folders on this computer are different: nothing has to be fetched, so each file is read where
  * it is, fingerprinted and recorded as evidence, and the words of each page are kept in an index

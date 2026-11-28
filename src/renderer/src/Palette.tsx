@@ -59,7 +59,7 @@ export function Palette({ ctx, currentProjectId, canCreate, onClose, go }: {
   const [query, setQuery] = useState('');
   const [at, setAt] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  /** What was said in each review, by chat id: the questions and the reviewer's answers, in order. */
+  /** What was said in each review, by chat id: the questions and the assistant's answers, in order. */
   const [said, setSaid] = useState<Map<string, string[]> | null>(null);
   const list = useRef<HTMLDivElement>(null);
 

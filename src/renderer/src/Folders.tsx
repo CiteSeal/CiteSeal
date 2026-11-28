@@ -90,7 +90,7 @@ export function FolderPickerModal(props: { ctx: Ctx; onClose(): void; onPick(cho
   const [choice, setChoice] = useState<FolderChoice | null>(null);
   return (
     <Modal title="Add a cloud folder" onClose={props.onClose} wide>
-      <p className="muted">Open the folder the review should cover. The AI reviewer cannot see anything outside it.</p>
+      <p className="muted">Open the folder the review should cover. The AI assistant cannot see anything outside it.</p>
       <FolderBrowser ctx={props.ctx} onChange={setChoice} />
       <div className="row between">
         <span className="muted small">Review scope: {describeChoice(props.ctx, choice)}</span>

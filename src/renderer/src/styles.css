@@ -379,7 +379,7 @@ label.computer { padding: 6px 10px; border: 1px solid var(--line); border-radius
 input, textarea { caret-color: var(--accent); }
 .badge.keep-case { text-transform: none; }
 
-/* ---- Questions from the reviewer model ---- */
+/* ---- Questions from the assistant ---- */
 .ask { border: 1px solid var(--accent); border-radius: var(--radius); background: var(--panel); padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
 .ask.closed { border-color: var(--line); gap: 8px; padding: 10px 14px; }
 .ask-head { display: flex; align-items: center; gap: 8px; color: var(--accent); }
@@ -406,7 +406,7 @@ input, textarea { caret-color: var(--accent); }
 /* A notice sits above the composer, not over its Send button. */
 .toast { bottom: auto; top: 18px; }
 
-/* Each step the reviewer takes is one row, the same distance from the next whichever turn it belongs to. */
+/* Each step the assistant takes is one row, the same distance from the next whichever turn it belongs to. */
 .turn.assistant + .turn.assistant { margin-top: -8px; }
 .key-missing { display: none; }
 

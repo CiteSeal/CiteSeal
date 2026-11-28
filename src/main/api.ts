@@ -122,7 +122,7 @@ export function createApi(deps: ApiDeps): Api {
     }
   };
 
-  // Live relay to online teammates: what the reviewer writes as it writes it, and who is typing.
+  // Live relay to online teammates: what the assistant writes as it writes it, and who is typing.
   // Text arrives in many small pieces, so it is gathered and sent a few times a second.
   const liveText = new Map<string, { text: string; timer: NodeJS.Timeout }>();
   const projectOfChat = (chatId: string) => db.chats.find((c) => c.id === chatId)?.projectId ?? null;
@@ -292,7 +292,7 @@ export function createApi(deps: ApiDeps): Api {
     return evidence.addFrozen(rec, bytes, actor, 'CiteSeal print to PDF');
   };
 
-  /** The folder that holds a project's uploaded files, as a source the reviewer can read. Created on first use. */
+  /** The folder that holds a project's uploaded files, as a source the assistant can read. Created on first use. */
   const uploadsSource = (project: Project, actor: Member): Source => {
     const existing = project.sources.find((s) => s.uploads);
     if (existing) return existing;
@@ -664,7 +664,7 @@ export function createApi(deps: ApiDeps): Api {
       const folder = fs.realpathSync(chosen);
       if (!fs.statSync(folder).isDirectory()) throw new Error('Choose a folder, not a file.');
       if (project.sources.some((s) => s.localPath === folder)) throw new Error('That folder is already in this project.');
-      // Each local folder is its own read-only "drive": the reviewer cannot reach anything outside it.
+      // Each local folder is its own read-only "drive": the assistant cannot reach anything outside it.
       const conn: Connection = { id: newId('conn'), provider: 'local', label: folder, localPath: folder, addedBy: member.id, addedAt: now() };
       db.connections.push(conn);
       const source: Source = { id: newId('src'), connectionId: conn.id, provider: 'local', root: null, localPath: folder, addedBy: member.id, addedAt: now() };

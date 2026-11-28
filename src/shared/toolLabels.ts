@@ -1,6 +1,6 @@
 import { ASK_TOOL } from './types';
 
-/** What each of the reviewer's tools is called on screen and in the exported report. */
+/** What each of the assistant's tools is called on screen and in the exported report. */
 export const TOOL_LABEL: Record<string, string> = {
   [ASK_TOOL]: 'Asked you',
   list_sources: 'Listed sources',

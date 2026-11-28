@@ -151,7 +151,7 @@ function FindingsTab({ ctx, project, readOnly, openDocument, focus }: { ctx: Ctx
   }, [focus, shownOnce]);
   if (!findings) return null;
   if (findings.length === 0) {
-    return <Empty icon="shield" title="No findings yet">Findings the AI reviewer records appear here as “proposed”. Each one carries verbatim citations for a human to confirm or reject.</Empty>;
+    return <Empty icon="shield" title="No findings yet">Findings the AI assistant records appear here as “proposed”. Each one carries verbatim citations for a human to confirm or reject.</Empty>;
   }
   const setStatus = async (id: string, status: Finding['status']) => {
     try {
@@ -217,7 +217,7 @@ function SourcesTab({ ctx, project, readOnly }: { ctx: Ctx; project: Project; re
     <div className="scroll pad-lg stack">
       <div className="row between">
         <p className="muted">
-          The AI reviewer can only list and read files inside these folders. Access is read-only; nothing in them is
+          The AI assistant can only list and read files inside these folders. Access is read-only; nothing in them is
           changed.
         </p>
         {!readOnly && project.sources.length > 0 && <button className="primary" onClick={() => setAdding(true)}>Add a folder</button>}
@@ -263,7 +263,7 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
   const shared = ctx.state.sync.signedIn;
   const who = (actor: string) => {
     const name = ctx.state.workspace.members.find((m) => m.id === actor.replace(/^agent:/, ''))?.name ?? 'unknown';
-    return actor.startsWith('agent:') ? `AI reviewer for ${name}` : name;
+    return actor.startsWith('agent:') ? `AI assistant for ${name}` : name;
   };
   if (!records) return null;
   const conflicts = records.filter((r) => r.hashConflict).length;
@@ -275,7 +275,7 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
     <div className="scroll pad-lg stack">
       <div className="row between">
         <p className="muted">
-          Every document the reviewer opens is identified by its SHA-256 and recorded here. {keep
+          Every document the assistant opens is identified by its SHA-256 and recorded here. {keep
             ? 'A sealed, read-only copy of each is kept on this computer and re-hashed each time it is read.'
             : 'No copy is kept: a document is held only while it is being read, then deleted, and read again from its source and checked against its fingerprint the next time.'}
           {' '}A file read by OCR also gets a plain-text version, listed under it; opening that version counts as opening
@@ -299,7 +299,7 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
         <input type="checkbox" checked={keep} onChange={(e) => void ctx.act(() => api.saveSettings({ keepCopies: e.target.checked }))} />
         <span>
           <strong>Keep a sealed copy of every document opened.</strong> Off: nothing from a source stays on this computer after a review
-          step, apart from what the reviewer quoted in the conversation. On: each document opened from now on is also
+          step, apart from what the assistant quoted in the conversation. On: each document opened from now on is also
           stored read-only here, so it can still be examined if it is later changed or removed at its source.
         </span>
       </label>
@@ -320,7 +320,7 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
         </div>
       )}
       {records.length === 0 ? (
-        <Empty icon="hash" title="No documents opened yet">Documents appear here the first time the reviewer opens them.</Empty>
+        <Empty icon="hash" title="No documents opened yet">Documents appear here the first time the assistant opens them.</Empty>
       ) : (
         <div className="table-scroll">
         <table>
@@ -396,7 +396,7 @@ function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
   const actorName = (actor: string) => {
     const id = actor.replace(/^agent:/, '');
     const name = ctx.state.workspace.members.find((m) => m.id === id)?.name;
-    if (actor.startsWith('agent:')) return `AI reviewer (for ${name ?? 'unknown'})`;
+    if (actor.startsWith('agent:')) return `AI assistant (for ${name ?? 'unknown'})`;
     return name ?? actor;
   };
   if (!entries) return null;

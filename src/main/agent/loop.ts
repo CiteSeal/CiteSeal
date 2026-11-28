@@ -30,7 +30,7 @@ async function recentImages(turns: Turn[], load: ((ref: ImageRef) => Promise<Mod
 
 /**
  * What one model call discloses: every call carries the whole conversation, so every document the
- * reviewer has read so far in this review goes to the endpoint again.
+ * assistant has read so far in this review goes to the endpoint again.
  */
 export function disclosure(system: string, turns: Turn[], images: Map<string, unknown>) {
   const evidence = new Set<string>();

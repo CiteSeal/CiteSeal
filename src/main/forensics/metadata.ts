@@ -122,7 +122,7 @@ async function office(bytes: Buffer, report: MetadataReport): Promise<void> {
     f['Tracked deletions'] = deletions;
     const comments = (await read('word/comments.xml')).match(/<w:comment\b/g)?.length ?? 0;
     f.Comments = comments;
-    if (insertions + deletions > 0) report.observations.push(`The document still contains ${insertions + deletions} tracked changes. Deleted text is stored in the file and is not part of the text the reviewer read.`);
+    if (insertions + deletions > 0) report.observations.push(`The document still contains ${insertions + deletions} tracked changes. Deleted text is stored in the file and is not part of the text the assistant read.`);
     if (comments > 0) report.observations.push(`The document contains ${comments} comments, which are not part of the extracted text.`);
   }
   const author = f.Author;

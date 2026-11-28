@@ -1,6 +1,6 @@
 # CiteSeal
 
-A desktop app (Electron) in which a team creates review projects, points them at folders on this computer or in Dropbox, OneDrive or Box, and has an AI reviewer read the documents and propose findings with verbatim citations.
+A desktop app (Electron) in which a team creates review projects, points them at folders on this computer or in Dropbox, OneDrive or Box, and has an AI assistant read the documents and propose findings with verbatim citations.
 
 **Using the app?** Read the [user manual](docs/manual/README.md). It lives in this repository and is updated with the app.
 
@@ -100,7 +100,7 @@ Neither path has been run end to end against a real DigitalOcean account yet.
   computer's signature. Viewers' computers can publish, but nothing they publish changes what the team sees.
 - **Removing someone** stops the server giving them anything new. They keep what they already downloaded; project
   keys are not yet re-issued on removal.
-- **Live messages.** Typing notices and a reviewer's answer as it is written go from the author's computer, encrypted with the project key, through `POST`/`GET /projects/:id/live` (server-sent events) to teammates who are connected. They are never stored. The hub is in memory in one server process (`LiveHub` in `server/src/app.ts`); several processes need a shared one.
+- **Live messages.** Typing notices and the assistant's answer as it is written go from the author's computer, encrypted with the project key, through `POST`/`GET /projects/:id/live` (server-sent events) to teammates who are connected. They are never stored. The hub is in memory in one server process (`LiveHub` in `server/src/app.ts`); several processes need a shared one.
 - **Addresses.** With the log encrypted, the server cannot stamp entries with the caller's address. It tells each
   computer the address it sees, and the desktop writes that into its own entries (`serverSeenIp`).
 
@@ -121,7 +121,7 @@ npm test                  # from the repo root: includes tests/team.test.ts, two
 - Without a workspace server, team members are local profiles with no sign-in.
 - A local workspace is not uploaded when you connect to a server; it is set aside and restored when you disconnect.
 - On a server, a member removed from a project keeps the key they already had; re-keying on removal is not built.
-- Spreadsheets, archives, audio and older Office formats are acquired and hashed but not readable by the reviewer. See "Forensic tools" below for pictures, scans and video.
+- Spreadsheets, archives, audio and older Office formats are acquired and hashed but not readable by the assistant. See "Forensic tools" below for pictures, scans and video.
 
 ## Trying it without a cloud account
 
@@ -136,7 +136,7 @@ CITESEAL_DEMO_DRIVE=/path/to/some/documents npm run dev
 
 ## Forensic tools
 
-Besides browsing and reading, the AI reviewer can:
+Besides browsing and reading, the AI assistant can:
 
 | Tool | What it does |
 |---|---|
@@ -156,7 +156,7 @@ depends on the computer, and AVI does not. Opening a video samples a frame about
 the writing in each by OCR, and makes it searchable and citable by frame number and time. That suits screen
 recordings and filmed documents. Frames between samples are not seen, and sound is not examined.
 
-**Handwriting.** OCR does not read handwriting reliably. Pages where OCR was unsure are flagged, and the reviewer is
+**Handwriting.** OCR does not read handwriting reliably. Pages where OCR was unsure are flagged, and the assistant is
 told to look at the picture and transcribe it itself, marking words it cannot make out. We tried a local handwriting
 model (TrOCR, through `@huggingface/transformers`) and did not include it: it reads one line at a time, and on test
 lines it changed a year and added words that were not there, with no measure of confidence. That is the wrong way to

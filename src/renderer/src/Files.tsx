@@ -38,7 +38,7 @@ export function FilesTab({ ctx, project, readOnly, openDocument, search }: {
       <div className="row between">
         <p className="muted">
           {index.files.length === 0
-            ? 'Search every document in the project, or ask the reviewer to label and link the files.'
+            ? 'Search every document in the project, or ask the assistant to label and link the files.'
             : `${index.files.length} file${index.files.length === 1 ? '' : 's'} labelled, ${index.links.length} link${index.links.length === 1 ? '' : 's'}. Labels are kept with the project; nothing is written to the files or where they are stored.`}
         </p>
         <TabList label="View" className="segmented" tabs={VIEWS} value={shown} onChange={setView} />
@@ -46,7 +46,7 @@ export function FilesTab({ ctx, project, readOnly, openDocument, search }: {
       {shown === 'Search' && <FileSearch ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} initial={search} />}
       {shown !== 'Search' && index.files.length === 0 && (
         <Empty icon="file" title="No files labelled yet">
-          Ask the reviewer to organise the files, for example: “Label every file with a category, its language and the
+          Ask the assistant to organise the files, for example: “Label every file with a category, its language and the
           date it was written, and link the files that belong together.” The labels appear here as a list, a graph and a timeline.
         </Empty>
       )}
@@ -328,7 +328,7 @@ function FileGraph({ ctx, project, index, readOnly, reload }: { ctx: Ctx; projec
   if (index.links.length === 0) {
     return (
       <Empty icon="file" title="No links between files yet">
-        Ask the reviewer how the documents relate, for example: “Link each attachment to the email it came with, and
+        Ask the assistant how the documents relate, for example: “Link each attachment to the email it came with, and
         each later version of a contract to the one before it.”
       </Empty>
     );
@@ -392,7 +392,7 @@ function FileTimeline({ index }: { index: FileIndex }) {
   if (dated.length === 0) {
     return (
       <Empty icon="file" title="No document has a date yet">
-        Ask the reviewer: “Work out when each document was written and label it with that date.” The timeline uses the
+        Ask the assistant: “Work out when each document was written and label it with that date.” The timeline uses the
         date on or in each document, not when its file was created.
       </Empty>
     );

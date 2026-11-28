@@ -9,7 +9,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
 ---
 <Base
   title="How it works"
-  description="From an empty window to a reviewed finding: connect a model, point a project at folders, ask the reviewer, then confirm or reject what it proposes."
+  description="From an empty window to a reviewed finding: connect a model, point a project at folders, ask the assistant, then confirm or reject what it proposes."
   heading="From a folder of documents to findings a person has checked"
   lede="A review in CiteSeal has five parts. The app does the reading and the record keeping; your team does the deciding."
 >
@@ -20,7 +20,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
           <div>
             <h2>Connect an AI model</h2>
             <p>
-              The reviewer is whichever model you connect: Claude, another hosted provider, any endpoint that
+              The assistant is whichever model you connect: Claude, another hosted provider, any endpoint that
               speaks the OpenAI chat format, or a model running on your own computer through Ollama or LM Studio.
               The model must be able to call tools.
             </p>
@@ -42,7 +42,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
               folders. A folder can be on this computer or in Dropbox, OneDrive or Box, connected read-only
               through an app registration your organisation owns.
             </p>
-            <p>The reviewer can list, search and read inside those folders and nowhere else.</p>
+            <p>The assistant can list, search and read inside those folders and nowhere else.</p>
           </div>
           <div>
             <h3>Where a folder can be</h3>
@@ -57,10 +57,10 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
       <li>
         <div class="split even">
           <div>
-            <h2>Ask the reviewer</h2>
+            <h2>Ask the assistant</h2>
             <p>
               Ask in plain words: “Find clauses about renewal or termination and record a finding for each, with
-              citations.” Each step the reviewer takes appears as a line you can expand.
+              citations.” Each step the assistant takes appears as a line you can expand.
             </p>
             <p>
               Besides reading, it can inspect a file's metadata, compare two documents, pull out dates and
@@ -68,7 +68,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
               <strong>Treat its reply as a lead and the finding as the record.</strong>
             </p>
           </div>
-          <Shot src={review} alt="A review: the question and the reviewer's steps, ending with a recorded finding." />
+          <Shot src={review} alt="A review: the question and the assistant's steps, ending with a recorded finding." />
         </div>
       </li>
       <li>
@@ -107,7 +107,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
             </p>
           </div>
           <div>
-            <h3>What the reviewer cannot do</h3>
+            <h3>What the assistant cannot do</h3>
             <ul class="ruled">
               <li>Change, move or delete anything.</li>
               <li>Reach outside the project's folders.</li>

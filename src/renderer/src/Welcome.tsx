@@ -66,7 +66,7 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
           <form className="welcome-body" onSubmit={(e) => { e.preventDefault(); void saveProfile(); }}>
             <h1 className="display">Welcome to Cite<b>Seal</b></h1>
             <p className="lede">
-              An AI reviewer reads your documents and puts nothing on record unless it can quote the page, word for word.
+              An AI assistant reads your documents and puts nothing on record unless it can quote the page, word for word.
               First, who is doing the reviewing?
             </p>
             <Field label="Your name" hint="Written next to everything you do in the audit log.">
@@ -143,7 +143,7 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
           <div className="welcome-body">
             <h1 className="display">Choose the AI that reads your documents</h1>
             <p className="lede">
-              What the reviewer reads is sent to the model you pick, with your own key. Each provider is marked private or
+              What the assistant reads is sent to the model you pick, with your own key. Each provider is marked private or
               public; the <em>i</em> shows what it says it does with your data. To keep everything on this computer,
               choose Ollama or LM Studio.
             </p>

@@ -72,14 +72,14 @@ Open a teammate's review while they are working and you see it as it happens:
 
 - **"… is typing"** while they write their next message.
 - **Their question** the moment they send it.
-- **Their reviewer's answer as it is written**, including each document it opens.
+- **Their assistant's answer as it is written**, including each document it opens.
 
-![A teammate's reviewer answering, seen live from another computer](../screens/live-answer.png)
+![A teammate's assistant answering, seen live from another computer](../screens/live-answer.png)
 
 The model's answer goes to the person who asked first, straight from the model to their computer. Their app then
 encrypts it with the project's key and passes it through the server to teammates who are online. The server
 cannot read it and does not keep it. Nothing is lost if you were not online: the finished review is saved and
-shared as before. A dot beside a review in the list means a teammate's reviewer is answering in it now.
+shared as before. A dot beside a review in the list means a teammate's assistant is answering in it now.
 
 Only the person who started a review can write in it, so you watch a teammate's review; you cannot add to it.
 

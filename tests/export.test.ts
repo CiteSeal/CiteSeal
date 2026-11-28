@@ -121,7 +121,7 @@ describe('the report page', () => {
     expect(html).toContain('b'.repeat(64));
     expect(html).toContain('could not be copied on 2026-11-28 12:00:00 UTC: the server answered 403');
     expect(html).toContain('Groq does not retain customer data by default.');
-    expect(html).toContain('AI reviewer (for Olive Owner)');
+    expect(html).toContain('AI assistant (for Olive Owner)');
     // Nothing in the page can run or load anything.
     expect(html).toContain("default-src 'none'");
   });

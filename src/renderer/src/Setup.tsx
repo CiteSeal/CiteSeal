@@ -36,7 +36,7 @@ export function ProjectCreator(props: { ctx: Ctx; onCreated(projectId: string): 
       <Field label="Project name">
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Acme vendor contracts review" />
       </Field>
-      <Field label="What is this review about?" hint="Given to the AI reviewer as background for every conversation in the project.">
+      <Field label="What is this review about?" hint="Given to the AI assistant as background for every conversation in the project.">
         <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="e.g. Reviewing supplier agreements signed 2021–2024 for renewal and termination terms." />
       </Field>
       <div className="row end">
@@ -89,7 +89,7 @@ export function AddDocuments({ ctx, project, onAdded }: { ctx: Ctx; project: Pro
       {cloud && !hasCloud && <CloudSetup ctx={ctx} />}
       {cloud && hasCloud && (
         <div className="field">
-          <span className="hint">Open the folder the review should cover. The AI reviewer cannot see anything outside it, and nothing in it is changed.</span>
+          <span className="hint">Open the folder the review should cover. The AI assistant cannot see anything outside it, and nothing in it is changed.</span>
           <FolderBrowser ctx={ctx} onChange={setChoice} />
           <div className="row between">
             <span className="scope"><Icon name="lock" size={14} /> Review scope: {describeChoice(ctx, choice)}</span>
@@ -325,7 +325,7 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
           {target ? (
             <>
               <p className="muted">
-                Where are the documents for <strong>{target.name}</strong>? The reviewer can read only what is inside the
+                Where are the documents for <strong>{target.name}</strong>? The assistant can read only what is inside the
                 folder you choose, and cannot change anything in it. You can add more folders later under Sources.
               </p>
               <AddDocuments ctx={ctx} project={target} onAdded={() => setOpen('review')} />
@@ -337,12 +337,12 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
 
         <Step
           n={4} icon="chat" title="Ask your first question" done={done.review} open={current === 'review'} onToggle={() => toggle('review')}
-          status={done.review ? 'Reviews started' : 'Open the project and tell the reviewer what to look for.'}
+          status={done.review ? 'Reviews started' : 'Open the project and tell the assistant what to look for.'}
         >
           {ready && done.model ? (
             <div className="row between">
               <p className="muted">
-                The reviewer browses the folder, opens the documents it needs and answers with quotes you can check.
+                The assistant browses the folder, opens the documents it needs and answers with quotes you can check.
                 Anything it wants to put on record arrives as a proposed finding for a person to confirm.
               </p>
               <button className="primary" onClick={() => props.openProject(ready.id)}>Open “{ready.name}” <Icon name="arrow" size={14} /></button>
@@ -355,7 +355,7 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
 
         <aside className="assurances">
           <div><Icon name="eye" size={18} /><div><strong>Read-only</strong><p>The app requests read-only access and blocks every request that could change a file.</p></div></div>
-          <div><Icon name="hash" size={18} /><div><strong>Every document fingerprinted</strong><p>Each file the reviewer opens is copied to this computer and identified by its SHA-256.</p></div></div>
+          <div><Icon name="hash" size={18} /><div><strong>Every document fingerprinted</strong><p>Each file the assistant opens is copied to this computer and identified by its SHA-256.</p></div></div>
           <div><Icon name="shield" size={18} /><div><strong>Nothing on record unchecked</strong><p>A finding is refused unless its quotes appear word for word in the document.</p></div></div>
         </aside>
       </div>

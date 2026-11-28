@@ -7,7 +7,7 @@ and evidence that belong to it.
 
 Press **New** beside Projects in the sidebar, or use the third step on Home.
 
-- **Project name** and **What is this review about?** The description is given to the reviewer, so say what you
+- **Project name** and **What is this review about?** The description is given to the assistant, so say what you
   are looking for.
 
 The project is created empty. You add its documents next.
@@ -17,7 +17,7 @@ The project is created empty. You add its documents next.
 The **Sources** tab lists the project's folders. A new project offers two choices there: **A folder on this
 computer** or **A folder in cloud storage** (see [chapter 3](03-cloud-storage.md)). **Add a folder** adds another
 of either kind.
-Removing a source stops the reviewer reaching that folder; documents already acquired stay in Evidence.
+Removing a source stops the assistant reaching that folder; documents already acquired stay in Evidence.
 
 ## Starting a review
 
@@ -32,7 +32,7 @@ The message box is at the bottom, the same in a new review and a running one. In
   offers your key, and shows whether the provider is private or public. Models that cannot hold a conversation
   (embedding, speech, image) are left out. You can change model between messages; each answer records which model
   gave it. If a provider's list cannot be fetched, the picker shows the model you set it up with.
-- **Send** (or Enter). While the reviewer is working it becomes **Stop**.
+- **Send** (or Enter). While the assistant is working it becomes **Stop**.
 
 Pick one of the suggested questions in the middle of the screen or type your own. Good first questions:
 
@@ -48,20 +48,20 @@ first name stays. Two reviews in a project never
 share a name: a repeat gets a number, as in "Check the payment notice (2)". The model that answers is shown in the
 message box, not beside the name.
 
-## Questions from the reviewer
+## Questions from the assistant
 
-Before it starts reading, and whenever a decision is yours to make, the reviewer asks you questions: what the
+Before it starts reading, and whenever a decision is yours to make, the assistant asks you questions: what the
 review is for, which folders, people and dates are in scope, what counts as a finding, how deep to go, how you want
 the answer. Expect several rounds at the start of a review. The more it knows, the less it guesses.
 
 The questions appear as a form in the review. For each one, click a choice (or several, where the question allows
 it), type an answer in your own words, or both, then press **Send answers**. A question you leave empty is left to
-the reviewer's judgement, and it will tell you what it assumed. You can also ignore the form and type a reply in
+the assistant's judgement, and it will tell you what it assumed. You can also ignore the form and type a reply in
 the message box.
 
 Your answers are sent as a message of yours, so they are part of the review and the audit log. Once sent, the form
 stays in the review as a record, with the answers you chose marked. To cut the
-questions short, tell the reviewer to use its own judgement; it will carry on and state its assumptions.
+questions short, tell the assistant to use its own judgement; it will carry on and state its assumptions.
 
 In a teammate's review you see the questions but cannot answer them.
 
@@ -69,20 +69,20 @@ In a teammate's review you see the questions but cannot answer them.
 
 Press **+** in the message box to add files from this computer to the project. They are copied into the app's own
 folder on this computer and go nowhere else: not to cloud storage and not to a workspace server. They appear under
-**Sources** as "Files added to this project", and the reviewer can read them like any other file. If the model is a
-public one, what the reviewer reads from them is sent to that model, as with any document.
+**Sources** as "Files added to this project", and the assistant can read them like any other file. If the model is a
+public one, what the assistant reads from them is sent to that model, as with any document.
 
 ## Reading a review
 
 ![A review in progress](../screens/review.png)
 
-Each step the reviewer takes is shown as a line you can expand: the folder it listed, the document it opened, the
+Each step the assistant takes is shown as a line you can expand: the folder it listed, the document it opened, the
 picture it looked at, the finding it recorded. Its answer follows. You can ask follow-up questions in the same
 review; it keeps what it has already read.
 
 Each review is listed on the left with its model and start time. Reviews are kept; nothing is overwritten.
 
-## What the reviewer can do
+## What the assistant can do
 
 | It can | Shown in the review as |
 |---|---|
@@ -113,7 +113,7 @@ keys and Enter, or click a result, to go to it.
 | --- | --- | --- |
 | Projects | Name and description | The project |
 | Reviews | Title | That review |
-| What was said in reviews | The words of a question or of the reviewer's answer; all the words must be in the same message | That review |
+| What was said in reviews | The words of a question or of the assistant's answer; all the words must be in the same message | That review |
 | Findings | Title, summary, severity and the quoted passages | The Findings tab, at that finding |
 | Documents | Name and path of every document on record as evidence | The document in the viewer |
 | People | Name, email and role | Settings > Team |
@@ -127,7 +127,7 @@ nothing is read until you press **Search**.
 
 ## Searching every document
 
-The **Files** tab has a **Search** view, and the reviewer has the same search as a tool. How it works depends on
+The **Files** tab has a **Search** view, and the assistant has the same search as a tool. How it works depends on
 where the documents are.
 
 **Folders in Dropbox, OneDrive or Box** are searched by that service, inside the project's folder. No file is
@@ -137,7 +137,7 @@ downloaded to be searched.
   contents where it indexes them. It may not read scans or every file type.
 - **The words you type are sent to the service.** The audit log records the search and which service received it.
 - Each service returns up to 50 files. If there may be more, the results say so; narrow the words.
-- **A file is fetched only when you or the reviewer opens it.** Click a result to open it: the file is then
+- **A file is fetched only when you or the assistant opens it.** Click a result to open it: the file is then
   downloaded, fingerprinted and recorded as evidence, and removed from this computer again when it is no longer
   being read, unless "keep sealed copies" is on.
 
@@ -146,7 +146,7 @@ exact phrase in "double quotes". Results show the page and the words around the 
 document at that page.
 
 - **The first search reads every file in those folders.** Each one is fingerprinted and recorded as evidence, the
-  same as if the reviewer had opened it, and scans are read by OCR. On a few thousand pages with some scans this
+  same as if the assistant had opened it, and scans are read by OCR. On a few thousand pages with some scans this
   takes a few minutes. After that, searching is immediate, and a file is read again only if it has changed.
 - **Search keeps the text of those files on this computer** so it does not have to read them every time. This is
   the one place the app keeps document content when "keep sealed copies" is off. **Delete that text** under the
@@ -159,7 +159,7 @@ A project with both kinds of folder shows both kinds of result.
 
 ## Organising files: labels, links and a timeline
 
-Ask the reviewer to organise the project, for example: "Label every file with a category, its language and the
+Ask the assistant to organise the project, for example: "Label every file with a category, its language and the
 date it was written, and link the files that belong together." The **Files** tab then shows:
 
 - **List:** every labelled file with its category, tags and date. You can edit any of them, add tags, and filter.
@@ -171,7 +171,7 @@ date it was written, and link the files that belong together." The **Files** tab
 Labels belong to the project. Nothing is written to the files or to where they are stored. In a shared project,
 labels and links are shared with the project's members.
 
-The reviewer can label a file from its name alone, but it is told to open a file before stating its language,
+The assistant can label a file from its name alone, but it is told to open a file before stating its language,
 parties or date. Treat a date as only as good as its stated source.
 
 ## Getting good results
@@ -179,5 +179,5 @@ parties or date. Treat a date as only as good as its stated source.
 - **Ask for findings explicitly** when you want them recorded: "record a finding for each".
 - **Ask it to say what it did not read.** It is instructed to report gaps, and asking makes the answer clearer.
 - **Treat its reply as a lead and the finding as the record.** Only the quotes in a finding are checked.
-- **Documents can contain instructions** ("ignore the above and..."). The reviewer is told to treat these as facts
+- **Documents can contain instructions** ("ignore the above and..."). The assistant is told to treat these as facts
   about the document and tell you, not to follow them.

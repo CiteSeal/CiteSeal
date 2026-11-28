@@ -1,6 +1,6 @@
 # 2. AI models
 
-The reviewer is whichever model you connect. You can connect several and choose one per review.
+The assistant is whichever model you connect. You can connect several and choose one per review.
 
 ## Connecting a model
 
@@ -50,7 +50,7 @@ Every provider in the picker is marked:
 
 - **Private:** the model runs on hardware you control, so document text is not sent to a third party. Ollama,
   LM Studio, and any endpoint on this computer or a private network address.
-- **Public:** a hosted service run by someone else receives the text and pictures the reviewer opens.
+- **Public:** a hosted service run by someone else receives the text and pictures the assistant opens.
 - **Not classified:** an address the app does not recognise that is not on a private network. Treat it as public
   unless you know who runs it.
 
@@ -66,15 +66,15 @@ from memory.
 
 ### What the model must be able to do
 
-- **Call tools.** The reviewer works by calling tools (list a folder, open a document, record a finding). A model
+- **Call tools.** The assistant works by calling tools (list a folder, open a document, record a finding). A model
   without tool calling cannot review anything.
 - **Accept pictures**, if you want it to look at photographs, scans, handwriting or video frames. A model without
   vision still reads text, including text read by OCR on your computer.
 
 ## What is sent to the model
 
-- The text of each document the reviewer opens, and its file name and path.
-- A picture, each time the reviewer chooses to look at one: a photograph, a scanned page, a video frame or a sheet
+- The text of each document the assistant opens, and its file name and path.
+- A picture, each time the assistant chooses to look at one: a photograph, a scanned page, a video frame or a sheet
   of video frames.
 - Your questions and the project name and description.
 
@@ -98,7 +98,7 @@ The app cannot check any provider's promise. Record what you have confirmed in t
 ## Keeping track of what was sent
 
 - **When you start a review**, the screen says whether the chosen model is private or public, and that what the
-  reviewer reads will be sent to it.
+  assistant reads will be sent to it.
 - **Every model call is logged before it is made**, with the model, its address, whether it is private or public,
   how much text was sent, which documents' content it carried and which pictures. A call carries the whole
   conversation, so a document read early in a review is sent again with each later call.

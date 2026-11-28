@@ -174,7 +174,7 @@ export interface Project {
   keyFrom?: string;
 }
 
-// ---------- Labels people and the reviewer put on files ----------
+// ---------- Labels people and the assistant put on files ----------
 
 /** One file's labels. Keyed by where the file is, so a file can be labelled without being opened. */
 export interface FileNote {
@@ -295,7 +295,7 @@ export interface Annotation {
    * words are in it. A comment on a frozen copy is a comment on the document it was made from.
    */
   origin?: { evidenceId: string; name: string; unit?: 'page' | 'section' | 'frame'; page?: number };
-  /** A member id, or "agent:<member id>" when the reviewer made it. */
+  /** A member id, or "agent:<member id>" when the assistant made it. */
   by: string;
   at: string;
   updatedAt?: string;
@@ -451,7 +451,7 @@ export interface ToolResult {
   images?: ImageRef[];
 }
 
-/** The tool the reviewer model uses to put questions to the person. Its turn ends when it is called. */
+/** The tool the assistant uses to put questions to the person. Its turn ends when it is called. */
 export const ASK_TOOL = 'ask_reviewer';
 export interface AskQuestion {
   question: string;
@@ -500,7 +500,7 @@ export type AgentEvent =
   | { chatId: string; type: 'turn_saved' }
   | { chatId: string; type: 'done' }
   | { chatId: string; type: 'error'; message: string }
-  /** A teammate sent a message in their review; what follows is their reviewer's answer as it is written. */
+  /** A teammate sent a message in their review; what follows is their assistant's answer as it is written. */
   | { chatId: string; type: 'remote_start'; by: string; text: string }
   /** A teammate is typing in this review. */
   | { chatId: string; type: 'typing'; by: string };

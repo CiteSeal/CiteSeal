@@ -1,7 +1,7 @@
 # 5. Documents, pictures and video
 
-Every file the reviewer opens is acquired and fingerprinted, whatever its type. What differs is how much of it the
-reviewer can read.
+Every file the assistant opens is acquired and fingerprinted, whatever its type. What differs is how much of it the
+assistant can read.
 
 | Kind of file | How it is read | Can be quoted in a finding |
 |---|---|---|
@@ -17,18 +17,18 @@ reviewer can read.
 OCR runs on your computer; the picture is not sent anywhere for it. It reads printed English. It can misread
 characters, most often digits and names, so:
 
-- pages read by OCR are marked for the reviewer, and it is told to look at the picture before relying on a name,
+- pages read by OCR are marked for the assistant, and it is told to look at the picture before relying on a name,
   date or amount;
 - a finding that quotes OCR text carries a **read by OCR** label. Check it against the original before confirming;
 - the OCR result is saved as a plain-text version of the document, listed under the original on the Evidence tab
   (see [chapter 6](06-findings-evidence-audit.md#text-versions-of-documents-read-by-ocr)).
 
-When OCR was unsure of a page, the reviewer is told the text is unreliable. That usually means handwriting, a poor
+When OCR was unsure of a page, the assistant is told the text is unreliable. That usually means handwriting, a poor
 scan or a picture with little writing in it.
 
 ## Pictures
 
-The reviewer can report a photograph's camera, capture time, editing software and GPS position, or that this
+The assistant can report a photograph's camera, capture time, editing software and GPS position, or that this
 information has been removed. It can also look at the picture. Looking **sends the picture to the model**.
 
 What it says about a picture is its own observation. It is told not to identify people by their face, and not to
@@ -45,16 +45,16 @@ state that a picture or signature is genuine or altered; it reports what it sees
 
 Limits to keep in mind: at most 40 frames are sampled for text, however long the video; what happens between
 frames is not seen; sound is not examined at all. Videos are decoded on your computer. MP4, MOV and WebM files in
-common encodings work; some (HEVC on some computers, AVI) do not, and the reviewer will say so.
+common encodings work; some (HEVC on some computers, AVI) do not, and the assistant will say so.
 
 ## Handwriting
 
-No handwriting recogniser is built in, because the ones that run locally invent plausible text. The reviewer reads
+No handwriting recogniser is built in, because the ones that run locally invent plausible text. The assistant reads
 handwriting by looking at the picture, with a model that accepts pictures. It is told to mark words it cannot make
 out as [illegible] and to say that a person should check its reading. Its reading cannot yet be quoted in a finding.
 
 ## Metadata is a lead, not proof
 
-Authors, dates, software names and GPS positions inside a file can be edited or stripped. The reviewer is told to
+Authors, dates, software names and GPS positions inside a file can be edited or stripped. The assistant is told to
 present them as indications and to say what would settle the question, such as the original file or the sender's
 records.

@@ -9,7 +9,7 @@ import { errorText, fmtDate, Icon, SealCheck, shortHash } from './ui';
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 /**
- * A document, page by page, with the passages people and the reviewer have marked. Highlights are
+ * A document, page by page, with the passages people and the assistant have marked. Highlights are
  * found again on the page from their words each time, so they sit in the right place at any zoom.
  */
 
@@ -211,7 +211,7 @@ export function DocumentViewer(props: {
 
   const name = (by: string) => {
     const member = ctx.state.workspace.members.find((m) => m.id === by.replace(/^agent:/, ''))?.name ?? 'someone';
-    return by.startsWith('agent:') ? `the AI reviewer (for ${member})` : member;
+    return by.startsWith('agent:') ? `the AI assistant (for ${member})` : member;
   };
 
   const save = async (input: Parameters<typeof api.saveAnnotation>[1]) => {
@@ -305,7 +305,7 @@ export function DocumentViewer(props: {
           {doc.kind === 'other' && (
             <div className="viewer-empty">
               <h2 className="display">This file cannot be shown here</h2>
-              <p className="muted">It is fingerprinted and recorded, and the reviewer can inspect its metadata, but it has no text or pages to mark.</p>
+              <p className="muted">It is fingerprinted and recorded, and the assistant can inspect its metadata, but it has no text or pages to mark.</p>
             </div>
           )}
         </div>

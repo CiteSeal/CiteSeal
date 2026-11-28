@@ -8,7 +8,7 @@ Box, and one project can have several of either kind.
 Choose **A folder on this computer** and pick the folder. That is all: there is no account and nothing to register.
 
 - Files are read where they are. Nothing is uploaded, moved or changed.
-- The reviewer can reach only what is inside that folder.
+- The assistant can reach only what is inside that folder.
 - Each file it opens is fingerprinted and recorded, like a cloud file. No second copy is kept unless you turn on
   sealed copies (see [chapter 6](06-findings-evidence-audit.md)).
 - A file's version is taken from its size and last-modified time. If the file changes on disk and is opened again,
@@ -50,4 +50,4 @@ acquired.
 ### What the app can see
 
 Connecting an account lets the app read what that account can read. A project narrows this: each project source is
-one folder, and the reviewer cannot list, search or open anything outside it.
+one folder, and the assistant cannot list, search or open anything outside it.

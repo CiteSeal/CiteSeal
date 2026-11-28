@@ -484,7 +484,7 @@ export function createShare(deps: ShareDeps) {
     return { id: r.id, projectId: r.projectId, title: head.title, createdAt: head.createdAt, createdBy: r.memberId, modelProfileId: '', modelLabel: head.modelLabel, turns: body.turns };
   };
 
-  // ---------- live messages: typing, and a reviewer's answer as it is written ----------
+  // ---------- live messages: typing, and an assistant's answer as it is written ----------
   // Encrypted with the project key and passed on by the server to teammates who are connected at
   // that moment. Nothing here is stored anywhere; what matters is saved through the log and the
   // conversation as before.

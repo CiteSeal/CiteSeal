@@ -2,7 +2,7 @@
 
 ## Findings
 
-A finding is a statement by the reviewer backed by one or more quotes. The app stores a finding only if every quote
+A finding is a statement by the assistant backed by one or more quotes. The app stores a finding only if every quote
 appears word for word on the cited page of the stored document (differences in spacing are ignored). If a quote
 does not match, the finding is refused and the refusal is logged.
 
@@ -21,7 +21,7 @@ What the check does and does not tell you:
 
 ## Evidence
 
-The **Evidence** tab lists every document the reviewer has opened. Opening a document:
+The **Evidence** tab lists every document the assistant has opened. Opening a document:
 
 1. reads it from its source, read-only;
 2. computes its SHA-256 fingerprint;
@@ -35,7 +35,7 @@ reading it and is deleted when the step ends. The next time it is needed, the ap
 and checks it against the fingerprint on record. If the file has changed, the app refuses to read past the change,
 says so, and records it; opening the file again records the new version as a separate entry.
 
-What does stay on this computer is what the reviewer quoted or read aloud in the conversation, the fingerprints,
+What does stay on this computer is what the assistant quoted or read aloud in the conversation, the fingerprints,
 the logs, and, once you have searched folders on this computer, the text kept for searching them (which you can
 delete; see [chapter 4](04-projects-and-reviews.md#searching-every-document)).
 
@@ -47,7 +47,7 @@ any that no longer match.
 
 ### Every time a document is opened
 
-Each time the reviewer opens, reads, searches, compares or looks at a document, an entry is written to the audit
+Each time the assistant opens, reads, searches, compares or looks at a document, an entry is written to the audit
 log with:
 
 - the document and its fingerprint, and which tool read it;
@@ -99,7 +99,7 @@ viewer. Opening it is recorded like any other access.
   with a seal on those a person has confirmed.
 
 A highlight is tied to the page and the exact words, and is refused if those words are not on that page. That is
-the same rule a finding's quote is held to, and it applies to highlights the AI reviewer makes too.
+the same rule a finding's quote is held to, and it applies to highlights the AI assistant makes too.
 
 ### Frozen copies of text documents
 
@@ -119,7 +119,7 @@ of its text that never changes.
 
 ## Audit log
 
-The **Audit log** tab shows what happened in the project: who did what, every step the reviewer took, what was sent
+The **Audit log** tab shows what happened in the project: who did what, every step the assistant took, what was sent
 to which model in each call, and which model and endpoint produced each reply. Entries cannot be edited and each is chained to the one before it, so
 removing or changing an entry breaks the chain. The verify button recomputes the chain and reports whether it is
 intact.
@@ -143,7 +143,7 @@ A report to read and hand over. It contains:
   is private or public, the data-handling note that was in force when the calls were made, the app's own summary
   of the provider's policy with the date that summary was last checked, and a copy of the provider's published
   pages (see below).
-- **Reviews**: every conversation in full. Each step the reviewer took is listed with what it asked for and the
+- **Reviews**: every conversation in full. Each step the assistant took is listed with what it asked for and the
   first 400 characters of what came back, plus a fingerprint of the full result. Documents are not reproduced.
 - **The audit trail**: this project's entries, in order.
 - **An appendix** with the text of the providers' pages as copied.

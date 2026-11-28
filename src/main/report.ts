@@ -100,7 +100,7 @@ function place(c: Finding['citations'][number]): string {
 
 export function reportHtml(r: ReportInput): string {
   const name = (id: string | null | undefined) => r.members.find((m) => m.id === id)?.name ?? id ?? 'unknown';
-  const actor = (a: string) => (a.startsWith('agent') ? `AI reviewer${a.includes(':') ? ` (for ${name(a.replace(/^agent:/, ''))})` : ''}` : name(a));
+  const actor = (a: string) => (a.startsWith('agent') ? `AI assistant${a.includes(':') ? ` (for ${name(a.replace(/^agent:/, ''))})` : ''}` : name(a));
   const counts = (s: Finding['status']) => r.findings.filter((f) => f.status === s).length;
 
   const finding = (f: Finding) => `
@@ -164,7 +164,7 @@ export function reportHtml(r: ReportInput): string {
         return `<div class="step"><b>${esc(TOOL_LABEL[call.name] ?? call.name)}</b> <span class="mono">${esc(clip(input, INPUT_SHOWN))}</span>
           ${res ? `<div class="result${res.isError ? ' failed' : ''}">${res.isError ? '<b>Failed.</b> ' : ''}${esc(clip(res.content, RESULT_SHOWN).trim())}<div class="meta">${res.content.length > RESULT_SHOWN ? `First ${RESULT_SHOWN} of ${res.content.length.toLocaleString('en-US')} characters returned to the model. ` : ''}SHA-256 of the full result <span class="mono">${sha256Hex(res.content)}</span>${res.images?.length ? ` · ${plural(res.images.length, 'picture')} shown to the model` : ''}</div></div>` : '<div class="meta">No result was recorded for this step.</div>'}</div>`;
       }).join('');
-      out.push(`<div class="turn"><div class="who">AI reviewer · ${esc(t.model)} · ${when(t.at)}</div>${t.text ? `<div class="said">${esc(t.text)}</div>` : ''}${t.note ? `<div class="meta">${esc(t.note)}</div>` : ''}${steps}</div>`);
+      out.push(`<div class="turn"><div class="who">AI assistant · ${esc(t.model)} · ${when(t.at)}</div>${t.text ? `<div class="said">${esc(t.text)}</div>` : ''}${t.note ? `<div class="meta">${esc(t.note)}</div>` : ''}${steps}</div>`);
     });
     return `<article class="chat">${head}${out.join('') || '<p><i>No messages.</i></p>'}</article>`;
   };
@@ -241,10 +241,10 @@ export function reportHtml(r: ReportInput): string {
   <div class="box">
     <b>How to read this report</b>
     <ol>
-      <li>The reviewer is an AI model. It proposes findings; a person confirms or rejects each one. The status of every finding is shown beside it.</li>
+      <li>The assistant is an AI model. It proposes findings; a person confirms or rejects each one. The status of every finding is shown beside it.</li>
       <li>The app checked each quotation word for word against the stored text of the cited page before the finding was recorded. It did not check that a summary is a fair reading of the quotation, that text read by OCR matches the picture, or that any document is genuine.</li>
       <li>What a provider does with data is the provider's to answer for. This report records the app's dated summary, the owner's own note, and a copy of each provider's published pages taken when the report was made. The app cannot verify a provider's promises.</li>
-      <li>Conversations show each step the reviewer took and the start of what each step returned, with a SHA-256 of the full result. Documents are not reproduced here.</li>
+      <li>Conversations show each step the assistant took and the start of what each step returned, with a SHA-256 of the full result. Documents are not reproduced here.</li>
     </ol>
     <div class="meta" style="margin-top:5pt">When this file is saved, its own SHA-256 is written to the audit log as a <span class="mono">project.export</span> entry. That entry is made after the audit trail below was printed, so it is not in it.</div>
   </div>

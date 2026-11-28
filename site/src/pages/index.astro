@@ -9,14 +9,14 @@ import review from '../../../docs/screens/citeseal/review-light.png';
 ---
 <Base
   title="CiteSeal"
-  description="A desktop app for document reviews. An AI reviewer proposes findings; every quotation is checked word for word against the stored document, and a person confirms or rejects each one."
+  description="A desktop app for document reviews. An AI assistant proposes findings; every quotation is checked word for word against the stored document, and a person confirms or rejects each one."
 >
   <section slot="hero" class="hero">
     <div class="wrap hero-grid">
       <div class="hero-copy">
         <h1>Every quote, checked against the page it came from.</h1>
         <p class="lede">
-          CiteSeal is a desktop app for document reviews. An AI reviewer reads the folders you point it at and
+          CiteSeal is a desktop app for document reviews. An AI assistant reads the folders you point it at and
           proposes findings. A finding is stored only if each quotation is on the cited page, word for word.
           Then a person confirms or rejects it.
         </p>
@@ -61,11 +61,11 @@ import review from '../../../docs/screens/citeseal/review-light.png';
         </div>
         <div>
           <dt>It stays in the folder you chose.</dt>
-          <dd>A project source is one folder. Listing, searching and reading outside it are refused, and the reviewer cannot browse the web.</dd>
+          <dd>A project source is one folder. Listing, searching and reading outside it are refused, and the assistant cannot browse the web.</dd>
         </div>
         <div>
           <dt>Every document is fingerprinted.</dt>
-          <dd>Each file the reviewer opens gets a SHA-256 fingerprint, compared with the one the provider reports where the app can recompute it. If the file later changes at its source, the app says so and records the new version separately.</dd>
+          <dd>Each file the assistant opens gets a SHA-256 fingerprint, compared with the one the provider reports where the app can recompute it. If the file later changes at its source, the app says so and records the new version separately.</dd>
         </div>
         <div>
           <dt>Every read is recorded.</dt>
@@ -84,7 +84,7 @@ import review from '../../../docs/screens/citeseal/review-light.png';
     <div class="wrap">
       <h2>A log you can check yourself</h2>
       <p class="section-intro">
-        The audit log records what people did, every step the reviewer took, and what was sent to which model.
+        The audit log records what people did, every step the assistant took, and what was sent to which model.
         Each entry is chained to the one before it, so changing or removing one breaks the chain. Try it.
       </p>
       <div style="margin-top: clamp(28px, 4vw, 44px)"><ChainDemo /></div>
@@ -96,7 +96,7 @@ import review from '../../../docs/screens/citeseal/review-light.png';
       <div>
         <h2>You choose where the documents go</h2>
         <p class="section-intro">
-          The reviewer is whichever model you connect. What it reads is sent to that model's endpoint, so the app
+          The assistant is whichever model you connect. What it reads is sent to that model's endpoint, so the app
           marks every endpoint and records every call.
         </p>
         <ul class="ruled">
@@ -107,8 +107,8 @@ import review from '../../../docs/screens/citeseal/review-light.png';
       </div>
       <Shot
         src={review}
-        alt="A review in progress: the question, then one line for each step the reviewer took, from listing the folder to recording a finding."
-        caption="Each step the reviewer takes is a line you can expand: the folder it listed, the document it opened, the picture it looked at."
+        alt="A review in progress: the question, then one line for each step the assistant took, from listing the folder to recording a finding."
+        caption="Each step the assistant takes is a line you can expand: the folder it listed, the document it opened, the picture it looked at."
       />
     </div>
   </section>

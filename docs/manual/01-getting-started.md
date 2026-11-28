@@ -60,7 +60,7 @@ endpoint and got a reply from the model you named.
 Nothing has to leave the machine. In step 1 choose **Ollama** or **LM Studio**, which run a model on your own
 computer, and in step 3 choose **A folder on this computer**. No cloud account or app registration is needed,
 and the public-address lookup described in [chapter 6](06-findings-evidence-audit.md) is skipped.
-If you use a hosted model with a local folder, the files stay where they are but the text the reviewer reads is
+If you use a hosted model with a local folder, the files stay where they are but the text the assistant reads is
 sent to that model.
 
 ## Finding your way around
