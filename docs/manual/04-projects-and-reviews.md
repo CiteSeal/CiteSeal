@@ -123,17 +123,35 @@ nothing is read until you press **Search**.
 
 ## Searching every document
 
-The **Files** tab has a **Search** view, and the reviewer has the same search as a tool. Type words that must all
-be on the same page, or put an exact phrase in "double quotes". Results show the page and the words around the
-match; click one to open the document at that page.
+The **Files** tab has a **Search** view, and the reviewer has the same search as a tool. How it works depends on
+where the documents are.
 
-- **The first search reads every file in the project.** Each one is fingerprinted and recorded as evidence, the
+**Folders in Dropbox, OneDrive or Box** are searched by that service, inside the project's folder. No file is
+downloaded to be searched.
+
+- Results are a list of files, with no page and no snippet. The service decides what matches: file names, and file
+  contents where it indexes them. It may not read scans or every file type.
+- **The words you type are sent to the service.** The audit log records the search and which service received it.
+- Each service returns up to 50 files. If there may be more, the results say so; narrow the words.
+- **A file is fetched only when you or the reviewer opens it.** Click a result to open it: the file is then
+  downloaded, fingerprinted and recorded as evidence, and removed from this computer again when it is no longer
+  being read, unless "keep sealed copies" is on.
+
+**Folders on this computer** are searched page by page. Type words that must all be on the same page, or put an
+exact phrase in "double quotes". Results show the page and the words around the match; click one to open the
+document at that page.
+
+- **The first search reads every file in those folders.** Each one is fingerprinted and recorded as evidence, the
   same as if the reviewer had opened it, and scans are read by OCR. On a few thousand pages with some scans this
   takes a few minutes. After that, searching is immediate, and a file is read again only if it has changed.
-- **Search keeps the documents' text on this computer** so it does not have to read them every time. This is the
-  one place the app keeps document content when "keep sealed copies" is off. **Delete that text** under the
-  results removes it; the next search rebuilds it.
-- **Not finding a word is not proof it is absent.** People use other words, and OCR misreads.
+- **Search keeps the text of those files on this computer** so it does not have to read them every time. This is
+  the one place the app keeps document content when "keep sealed copies" is off. **Delete that text** under the
+  results removes it; the next search rebuilds it. Text is never kept from files in cloud storage.
+
+A project with both kinds of folder shows both kinds of result.
+
+- **Not finding a word is not proof it is absent.** People use other words, OCR misreads, and a storage service
+  searches only what it has indexed.
 
 ## Organising files: labels, links and a timeline
 

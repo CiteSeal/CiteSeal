@@ -78,10 +78,10 @@ export class BoxConnector implements Connector {
     return entry;
   }
 
-  async search(query: string, root: CloudEntry | null): Promise<CloudEntry[]> {
+  async search(query: string, root: CloudEntry | null, limit = 25): Promise<CloudEntry[]> {
     const scope = root ? `&ancestor_folder_ids=${encodeURIComponent(parseRef(root.ref).id)}` : '';
     const r = (await (
-      await this.get(`${API}/search?query=${encodeURIComponent(query)}&type=file&limit=25&${FIELDS}${scope}`)
+      await this.get(`${API}/search?query=${encodeURIComponent(query)}&type=file&limit=${limit}&${FIELDS}${scope}`)
     ).json()) as { entries: BoxItem[] };
     return r.entries.map(toEntry).filter((e): e is CloudEntry => e !== null);
   }

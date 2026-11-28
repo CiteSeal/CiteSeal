@@ -49,12 +49,12 @@ export class FolderDrive implements Connector {
     return this.entry(ref);
   }
 
-  async search(query: string, root: CloudEntry | null): Promise<CloudEntry[]> {
+  async search(query: string, root: CloudEntry | null, limit = 25): Promise<CloudEntry[]> {
     const needle = query.toLowerCase();
     const hits: CloudEntry[] = [];
     const walk = async (dir: CloudEntry | null): Promise<void> => {
       for (const e of (await this.list(dir)).entries) {
-        if (hits.length >= 25) return;
+        if (hits.length >= limit) return;
         if (e.kind === 'folder') await walk(e);
         else if (e.name.toLowerCase().includes(needle)) hits.push(e);
       }

@@ -318,9 +318,11 @@ describe('highlights, comments and frozen copies', () => {
 });
 
 describe('search across a project', () => {
-  const setup = () => {
+  const setup = (cloud = false) => {
     const fx = fixture();
     fx.evidence.keepCopies = () => false;
+    // A folder on this computer: its files are read where they are and their text is kept for searching.
+    if (!cloud) fx.source.provider = 'local';
     fx.evidence.resolve = () => ({ connector: fx.drive });
     fx.drive.put('/Case/Transcripts/day-1.txt', 'THE COURT: Good morning.\nMR. LEE: The personal rating is assigned by the admissions officer.');
     fx.drive.put('/Case/Transcripts/day-2.txt', 'Q. Did the reader guidelines mention the personal rating?\nA. They mention the overall rating and the Personal\nRating both.');
@@ -352,7 +354,7 @@ describe('search across a project', () => {
     // A phrase that spans a line break in the document still matches; one that is not there does not.
     expect((await search.search(project, '"the Personal Rating both"', access)).totalPages).toBe(1);
     expect((await search.search(project, '"personal score"', access)).totalPages).toBe(0);
-    expect(search.status(project.id)).toMatchObject({ files: 5, searchable: 4, pages: 4, skipped: 1 });
+    expect(search.status(project)).toMatchObject({ files: 5, searchable: 4, pages: 4, skipped: 1 });
   });
 
   it('reads a file again only when it has changed, forgets files that are gone, and can delete what it keeps', async () => {
@@ -370,7 +372,61 @@ describe('search across a project', () => {
     expect(fs.readdirSync(kept)).toHaveLength(1);
     search.clear(project.id, 'mem_1');
     expect(fs.readdirSync(kept)).toEqual([]);
-    expect(search.status(project.id)).toMatchObject({ files: 0, builtAt: null });
+    expect(search.status(project)).toMatchObject({ files: 0, builtAt: null });
+  });
+
+  it('searches cloud storage through the provider and downloads nothing', async () => {
+    const { search, project, store, audit, drive, access, dir } = setup(true);
+    const asked: unknown[][] = [];
+    const native = drive.search.bind(drive);
+    drive.search = async (...args: Parameters<typeof native>) => { asked.push(args); return native(...args); };
+    const r = await search.search(project, 'day', access);
+    // The provider was asked, inside the project's folder, and its answer is a list of files.
+    expect(asked).toEqual([['day', project.sources[0].root, 50]]);
+    expect(r.files.map((f) => f.path).sort()).toEqual(['/Case/Transcripts/day-1.txt', '/Case/Transcripts/day-2.txt']);
+    expect(r.files[0]).toMatchObject({ sourceId: 'src_1', provider: 'box', fileRef: expect.any(String) });
+    expect(r.providers).toEqual([{ sourceId: 'src_1', provider: 'box', folder: '/Case', matches: 2 }]);
+    expect(r.hits).toEqual([]);
+    // Nothing was fetched, recorded as evidence or kept.
+    expect(drive.downloads).toBe(0);
+    expect(store.db.evidence).toEqual([]);
+    expect(fs.readdirSync(path.join(dir, 'index'))).toEqual([]);
+    expect(search.status(project)).toMatchObject({ files: 0, builtAt: null });
+    // The audit log says where the words went.
+    expect(audit.readAll().find((e) => e.action === 'project.search')?.detail).toMatchObject({
+      query: 'day', newlyRead: 0, sentTo: [{ sourceId: 'src_1', provider: 'box', folder: '/Case', filesMatching: 2 }],
+    });
+  });
+
+  it('leaves out what the provider returns from outside the folder, and reports a provider that fails', async () => {
+    const { search, project, drive, access } = setup(true);
+    expect((await search.search(project, 'secret', access)).files).toEqual([]);
+    drive.search = async () => { throw new Error('Box request failed (503)'); };
+    const r = await search.search(project, 'day', access);
+    expect(r.providers[0]).toMatchObject({ matches: 0, error: 'Box request failed (503)' });
+  });
+
+  it('forgets text an earlier version kept from cloud files', async () => {
+    const { search, project, access, dir, source } = setup();
+    await search.search(project, 'rating', access);
+    expect(fs.readdirSync(path.join(dir, 'index'))).toHaveLength(1);
+    source.provider = 'box';
+    expect(search.status(project)).toMatchObject({ files: 0, pages: 0 });
+    expect(fs.readdirSync(path.join(dir, 'index'))).toEqual([]);
+  });
+
+  it('gives the reviewer cloud files to open, marked as not yet read', async () => {
+    const { search, project, store, evidence, audit, drive } = setup(true);
+    const tools = createTools({ project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'm', store, evidence, audit, connectorFor: () => drive, search });
+    const out = JSON.parse(await tools.find((t) => t.spec.name === 'search_project')!.execute({ query: 'day-2' })) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(out.cloud_sources).toEqual([{ source_id: 'src_1', provider: 'box', folder: '/Case', files_matching: 1 }]);
+    expect(out.cloud_files_matching).toMatchObject([{ source_id: 'src_1', path: '/Case/Transcripts/day-2.txt' }]);
+    expect(out.cloud_note).toMatch(/have not been downloaded or read/);
+    expect(out.best_matches).toBeUndefined();
+    expect(drive.downloads).toBe(0);
+    const opened = await tools.find((t) => t.spec.name === 'open_document')!.execute({ source_id: 'src_1', file_id: out.cloud_files_matching[0].file_id });
+    expect(opened).toContain('reader guidelines');
+    expect(drive.downloads).toBe(1);
   });
 
   it('gives the reviewer matches it can go and read', async () => {

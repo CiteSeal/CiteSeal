@@ -36,8 +36,8 @@ and checks it against the fingerprint on record. If the file has changed, the ap
 says so, and records it; opening the file again records the new version as a separate entry.
 
 What does stay on this computer is what the reviewer quoted or read aloud in the conversation, the fingerprints,
-the logs, and, once you have searched the project, the text kept for searching (which you can delete; see
-[chapter 4](04-projects-and-reviews.md#searching-every-document)).
+the logs, and, once you have searched folders on this computer, the text kept for searching them (which you can
+delete; see [chapter 4](04-projects-and-reviews.md#searching-every-document)).
 
 Turn on **Keep a sealed copy of every document opened** on the Evidence tab if you need the original to survive
 being changed or deleted at its source. Each document opened from then on is also stored read-only here.

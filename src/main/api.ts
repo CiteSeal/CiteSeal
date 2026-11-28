@@ -760,9 +760,18 @@ export function createApi(deps: ApiDeps): Api {
       return result;
     },
 
+    async openSourceFile(projectId, sourceId, fileRef) {
+      const { project, member } = projectFor(projectId, false);
+      const source = project.sources.find((s) => s.id === sourceId);
+      if (!source) throw new Error('That source is not part of this project.');
+      const rec = await evidence.acquire({ projectId: project.id, source, connector: connectorFor(source.connectionId), fileRef, actor: member.id });
+      if (runs.size === 0) evidence.releaseWorkingCopies();
+      return rec.id;
+    },
+
     async searchIndexStatus(projectId) {
-      projectFor(projectId, false);
-      return search.status(projectId);
+      const { project } = projectFor(projectId, false);
+      return search.status(project);
     },
 
     async deleteSearchIndex(projectId) {

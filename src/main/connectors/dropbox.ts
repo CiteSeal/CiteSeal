@@ -76,10 +76,10 @@ export class DropboxConnector implements Connector {
     return toEntry(await this.rpc<DbxMeta>('/files/get_metadata', { path: ref }));
   }
 
-  async search(query: string, root: CloudEntry | null): Promise<CloudEntry[]> {
+  async search(query: string, root: CloudEntry | null, limit = 25): Promise<CloudEntry[]> {
     const r = await this.rpc<{ matches: { metadata: { metadata: DbxMeta } }[] }>('/files/search_v2', {
       query,
-      options: { path: root?.path ?? '', max_results: 25, file_status: 'active' },
+      options: { path: root?.path ?? '', max_results: limit, file_status: 'active' },
     });
     return r.matches.map((m) => toEntry(m.metadata.metadata));
   }

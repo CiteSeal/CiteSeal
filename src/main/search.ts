@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { CloudEntry, Project, SearchHit, SearchResult, Source } from '../shared/types';
+import type { CloudEntry, Project, ProviderSearch, SearchFileMatch, SearchHit, SearchResult, Source } from '../shared/types';
 import type { AuditLog } from './audit';
 import type { Connector } from './connectors/types';
 import { MAX_DOWNLOAD_BYTES } from './connectors/types';
@@ -10,11 +10,15 @@ import { atomicWrite, now, readJson } from './util';
 /**
  * Search across every document in a project.
  *
- * To be searched a document has to be read, so indexing a project opens each file the same way
- * the reviewer would: it is fingerprinted and recorded as evidence. The words of each page are
- * then kept in an index on this computer, so later searches do not read every file again. That
- * index is a copy of the documents' text; it can be deleted at any time and is rebuilt on the
- * next search. A file is read again only when its version at the source has changed.
+ * Documents in cloud storage are never downloaded to be searched. The words are handed to the
+ * storage provider's own search, limited to the project's folder, and what comes back is a list
+ * of files. A file is fetched only when a person or the reviewer then opens it.
+ *
+ * Folders on this computer are different: nothing has to be fetched, so each file is read where
+ * it is, fingerprinted and recorded as evidence, and the words of each page are kept in an index
+ * so later searches do not read every file again. That index is a copy of the documents' text; it
+ * can be deleted at any time and is rebuilt on the next search. A file is read again only when it
+ * has changed.
  */
 
 interface IndexedFile {
@@ -35,6 +39,10 @@ interface ProjectIndex { v: 1; builtAt: string; files: Record<string, IndexedFil
 export interface IndexStatus { files: number; searchable: number; pages: number; skipped: number; builtAt: string | null; bytes: number }
 
 const MAX_FILES = 3000;
+/** How many files to ask each storage provider for. */
+export const PROVIDER_MATCHES = 50;
+/** A source whose files would have to be downloaded to be read. */
+export const isCloudSource = (source: Source): boolean => source.provider !== 'local';
 const key = (sourceId: string, ref: string) => `${sourceId}:${ref}`;
 
 export function createSearch(deps: { dataDir: string; evidence: EvidenceStore; audit: AuditLog; connectorFor(connectionId: string): Connector }) {
@@ -77,6 +85,8 @@ export function createSearch(deps: { dataDir: string; evidence: EvidenceStore; a
     let unchanged = 0;
     let count = 0;
     for (const source of project.sources) {
+      // Cloud files are searched where they are stored; text kept from them by an earlier version is dropped below.
+      if (isCloudSource(source)) continue;
       let connector: Connector;
       try {
         connector = deps.connectorFor(source.connectionId);
@@ -118,6 +128,49 @@ export function createSearch(deps: { dataDir: string; evidence: EvidenceStore; a
     return { read, unchanged, skipped: Object.values(index.files).filter((f) => f.skipped).length };
   }
 
+  /** Ask each cloud source's provider to search its own copy of the project's folder. Nothing is downloaded. */
+  async function atProviders(project: Project, query: string): Promise<{ files: SearchFileMatch[]; providers: ProviderSearch[] }> {
+    const files: SearchFileMatch[] = [];
+    const providers: ProviderSearch[] = [];
+    for (const source of project.sources.filter(isCloudSource)) {
+      const base = { sourceId: source.id, provider: source.provider, folder: source.root?.path ?? '/' };
+      let connector: Connector;
+      try {
+        connector = deps.connectorFor(source.connectionId);
+      } catch {
+        providers.push({ ...base, matches: 0, error: 'You have no account connected for this source.' });
+        continue;
+      }
+      try {
+        const found = (await connector.search(query.trim(), source.root, PROVIDER_MATCHES)).filter((e) => e.kind === 'file' && connector.within(e, source.root));
+        for (const e of found) {
+          files.push({
+            sourceId: source.id, provider: source.provider, fileRef: e.ref, name: e.name, path: e.path,
+            ...(e.size !== undefined ? { size: e.size } : {}), ...(e.modifiedAt ? { modifiedAt: e.modifiedAt } : {}),
+          });
+        }
+        providers.push({ ...base, matches: found.length, ...(found.length >= PROVIDER_MATCHES ? { capped: true } : {}) });
+      } catch (err) {
+        providers.push({ ...base, matches: 0, error: (err as Error).message.slice(0, 200) });
+      }
+    }
+    return { files, providers };
+  }
+
+  /** Forget text kept from cloud files by an earlier version of the app. */
+  function dropCloudText(project: Project): void {
+    const cloud = new Set(project.sources.filter(isCloudSource).map((s) => s.id));
+    const local = new Set(project.sources.filter((s) => !isCloudSource(s)).map((s) => s.id));
+    const index = load(project.id);
+    const stale = Object.keys(index.files).filter((k) => cloud.has(index.files[k].sourceId) || !local.has(index.files[k].sourceId));
+    if (stale.length === 0) return;
+    for (const k of stale) delete index.files[k];
+    if (Object.keys(index.files).length === 0) {
+      cache.delete(project.id);
+      fs.rmSync(fileOf(project.id), { force: true });
+    } else atomicWrite(fileOf(project.id), JSON.stringify(index), 0o600);
+  }
+
   /**
    * What to look for: words that must all be on the same page, and "phrases in quotes" that must
    * appear exactly. Case and spacing are ignored.
@@ -129,7 +182,7 @@ export function createSearch(deps: { dataDir: string; evidence: EvidenceStore; a
     return [...new Set(terms.map((t) => t.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim()).filter((t) => t.length > 0))];
   }
 
-  function find(projectId: string, query: string, limit: number): SearchResult {
+  function find(projectId: string, query: string, limit: number): Omit<SearchResult, 'files' | 'providers'> {
     const terms = parse(query);
     const index = load(projectId);
     const files = Object.values(index.files);
@@ -173,17 +226,28 @@ export function createSearch(deps: { dataDir: string; evidence: EvidenceStore; a
   }
 
   return {
-    /** Update the index, then search it. */
+    /** Search folders on this computer through the index, and cloud folders through their provider. */
     async search(project: Project, query: string, access: AccessInfo, limit = 30, onProgress?: (done: number, name: string) => void): Promise<SearchResult> {
-      const built = await refresh(project, access, onProgress);
-      const result = find(project.id, query, limit);
+      if (query.trim().length === 0) throw new Error('Say what to search for.');
+      dropCloudText(project);
+      const hasLocal = project.sources.some((s) => !isCloudSource(s));
+      const built = hasLocal ? await refresh(project, access, onProgress) : { read: 0 };
+      const local = find(project.id, query, limit);
+      const remote = await atProviders(project, query);
+      const result: SearchResult = { ...local, ...remote };
       deps.audit.append({
         actor: access.actor, projectId: project.id, action: 'project.search',
-        detail: { query, pagesMatching: result.totalPages, documentsMatching: result.documents.length, documentsSearched: result.searched.documents, newlyRead: built.read, via: access.via },
+        detail: {
+          query, pagesMatching: result.totalPages, documentsMatching: result.documents.length, documentsSearched: result.searched.documents, newlyRead: built.read, via: access.via,
+          // The words of the query left this computer for each provider named here.
+          ...(remote.providers.length > 0 ? { sentTo: remote.providers.map((p) => ({ sourceId: p.sourceId, provider: p.provider, folder: p.folder, filesMatching: p.matches, ...(p.error ? { error: p.error } : {}) })) } : {}),
+        },
       });
       return result;
     },
-    status(projectId: string): IndexStatus {
+    status(project: Project): IndexStatus {
+      dropCloudText(project);
+      const projectId = project.id;
       const index = load(projectId);
       const files = Object.values(index.files);
       const file = fileOf(projectId);

@@ -228,6 +228,31 @@ export interface SearchHit {
   ocr?: boolean;
 }
 
+/** A file a storage provider's own search returned. Nothing of it has been downloaded. */
+export interface SearchFileMatch {
+  sourceId: string;
+  provider: SourceProvider;
+  /** Pass to openSourceFile to acquire the file and read it. */
+  fileRef: string;
+  name: string;
+  path: string;
+  size?: number;
+  modifiedAt?: string;
+}
+
+/** One cloud source's answer to a search. The words searched for were sent to this provider. */
+export interface ProviderSearch {
+  sourceId: string;
+  provider: SourceProvider;
+  /** The folder the search was limited to. */
+  folder: string;
+  matches: number;
+  /** As many files came back as were asked for, so there may be more. */
+  capped?: boolean;
+  /** Why this source could not be searched. */
+  error?: string;
+}
+
 export interface SearchResult {
   query: string;
   /** What was looked for after reading the query: every one of these is on each matching page. */
@@ -236,7 +261,11 @@ export interface SearchResult {
   totalPages: number;
   documents: { evidenceId: string; name: string; path: string; pages: number }[];
   hits: SearchHit[];
+  /** Folders on this computer only: what the pages above were found in. */
   searched: { documents: number; pages: number; notSearchable: number };
+  /** Files in cloud storage that the provider's own search matched. Not downloaded, so no page or snippet. */
+  files: SearchFileMatch[];
+  providers: ProviderSearch[];
 }
 
 export interface SearchIndexStatus { files: number; searchable: number; pages: number; skipped: number; builtAt: string | null; bytes: number }
@@ -583,10 +612,15 @@ export interface Api {
   freezeDocument(projectId: string, evidenceId: string): Promise<string>;
   saveAnnotation(projectId: string, input: { id?: string; evidenceId: string; page: number; quote: string; color: HighlightColor; comment: string }): Promise<Annotation>;
   removeAnnotation(projectId: string, annotationId: string): Promise<void>;
-  /** Search every document in the project. The first search reads them all, which records each as evidence. */
+  /**
+   * Search the project's documents. Cloud folders are searched by their provider, with nothing downloaded;
+   * folders on this computer are read once, which records each file as evidence, and searched from kept text.
+   */
   searchProject(projectId: string, query: string): Promise<SearchResult>;
+  /** Acquire one file from a source as evidence so it can be opened in the viewer. Returns the record's id. */
+  openSourceFile(projectId: string, sourceId: string, fileRef: string): Promise<string>;
   searchIndexStatus(projectId: string): Promise<SearchIndexStatus>;
-  /** Delete the text kept for searching. The next search reads the documents again. */
+  /** Delete the text kept for searching folders on this computer. The next search reads those files again. */
   deleteSearchIndex(projectId: string): Promise<void>;
   listFileIndex(projectId: string): Promise<FileIndex>;
   /** Set a file's labels by hand. Fields left out are unchanged; an empty string clears one. */
@@ -617,7 +651,7 @@ export const API_METHODS: (keyof Api)[] = [
   'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun',
   'listFindings', 'setFindingStatus', 'listEvidence', 'verifyEvidence',
   'viewDocument', 'freezeDocument', 'saveAnnotation', 'removeAnnotation',
-  'searchProject', 'searchIndexStatus', 'deleteSearchIndex',
+  'searchProject', 'openSourceFile', 'searchIndexStatus', 'deleteSearchIndex',
   'listFileIndex', 'saveFileNote', 'removeFileLink', 'uploadFiles', 'setChatModel', 'listProviderModels',
   'listAudit', 'verifyAudit', 'exportProject',
 ];

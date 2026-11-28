@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FileIndex, FileLink, FileNote, Project, SearchIndexStatus, SearchResult } from '../../shared/types';
+import { CLOUD_LABEL } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
 import { Empty, errorText, fmtDate, fmtSize, TabList } from './ui';
@@ -75,7 +76,20 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial }: {
   const [busy, setBusy] = useState(false);
   const refreshStatus = useCallback(() => void api.searchIndexStatus(project.id).then(setStatus).catch(() => {}), [project.id]);
   useEffect(refreshStatus, [refreshStatus]);
-  const first = status !== null && status.builtAt === null;
+  const hasLocal = project.sources.some((s) => s.provider === 'local');
+  const cloud = [...new Set(project.sources.filter((s) => s.provider !== 'local').map((s) => CLOUD_LABEL[s.provider]))];
+  const first = hasLocal && status !== null && status.builtAt === null;
+  const [opening, setOpening] = useState<string | null>(null);
+  const openFile = async (sourceId: string, fileRef: string) => {
+    if (opening) return;
+    setOpening(`${sourceId}:${fileRef}`);
+    try {
+      openDocument(await api.openSourceFile(project.id, sourceId, fileRef));
+    } catch (err) {
+      ctx.notify(errorText(err));
+    }
+    setOpening(null);
+  };
 
   const run = async (words = query) => {
     if (!words.trim() || busy) return;
@@ -92,7 +106,7 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial }: {
   // Words handed over from the app-wide search are run straight away, but only once the documents
   // have been read before: the first search reads them all, and that is for the person to start.
   const ran = useRef<number | null>(null);
-  const built = Boolean(status?.builtAt);
+  const built = Boolean(status?.builtAt) || (status !== null && !hasLocal);
   useEffect(() => {
     if (!initial?.query) return;
     setQuery(initial.query);
@@ -105,23 +119,29 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial }: {
   return (
     <>
       <form className="search-row" onSubmit={(e) => { e.preventDefault(); void run(); }}>
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder='Words that must be on the same page, or an "exact phrase"' aria-label="Search all documents" autoFocus />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={hasLocal ? 'Words that must be on the same page, or an "exact phrase"' : 'Words to look for in file names and contents'} aria-label="Search all documents" autoFocus />
         <button className="primary" disabled={busy || !query.trim()}>{busy ? (first ? 'Reading every document…' : 'Searching…') : 'Search'}</button>
       </form>
       {first && !busy && (
         <p className="muted small">
-          The first search reads every document in the project, which records each one as evidence and can take a few
-          minutes if there are scans to read by OCR. After that, searching is immediate.
+          The first search reads every file in the project's folders on this computer, which records each one as
+          evidence and can take a few minutes if there are scans to read by OCR. After that, searching is immediate.
+        </p>
+      )}
+      {cloud.length > 0 && !result && !busy && (
+        <p className="muted small">
+          Files in {cloud.join(', ')} are searched by {cloud.length === 1 ? 'that service' : 'those services'}, inside the project's
+          folder. The words you type are sent there; no file is downloaded until you open one.
         </p>
       )}
       {result && (
         <>
-          <p className="muted">
+          {hasLocal && <p className="muted">
             {result.totalPages === 0
               ? `Nothing in ${result.searched.documents} documents (${result.searched.pages} pages) has ${result.terms.map((t) => `“${t}”`).join(' and ')} on one page.`
               : `${result.totalPages} page${result.totalPages === 1 ? '' : 's'} in ${result.documents.length} document${result.documents.length === 1 ? '' : 's'} match${result.totalPages === 1 ? 'es' : ''}${result.totalPages > result.hits.length ? `; the ${result.hits.length} strongest are below` : ''}.`}
             {result.searched.notSearchable > 0 && ` ${result.searched.notSearchable} file${result.searched.notSearchable === 1 ? ' has' : 's have'} no readable text and were not searched.`}
-          </p>
+          </p>}
           {result.documents.length > 1 && (
             <div className="row wrap">
               {result.documents.slice(0, 12).map((d) => (
@@ -139,12 +159,36 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial }: {
               </li>
             ))}
           </ol>
+          {result.providers.map((p) => {
+            const files = result.files.filter((f) => f.sourceId === p.sourceId);
+            const name = CLOUD_LABEL[p.provider];
+            return (
+              <section key={p.sourceId} className="provider-hits">
+                <p className="muted">
+                  {p.error
+                    ? `${name} could not be searched: ${p.error}`
+                    : p.matches === 0
+                      ? `${name} found no file in ${p.folder} for these words.`
+                      : `${name} found ${p.capped ? `at least ${p.matches}` : p.matches} file${p.matches === 1 ? '' : 's'} in ${p.folder}${p.capped ? '; narrow the words to see the rest' : ''}. Nothing has been downloaded: open a file to read it.`}
+                </p>
+                <ol className="hits">
+                  {files.map((f) => (
+                    <li key={f.fileRef}>
+                      <button className="hit" disabled={opening !== null} onClick={() => void openFile(f.sourceId, f.fileRef)}>
+                        <span className="hit-where"><strong>{f.name}</strong>{f.size !== undefined && <> · {fmtSize(f.size)}</>}{f.modifiedAt && <> · changed {fmtDate(f.modifiedAt)}</>}</span>
+                        <span className="hit-path">{opening === `${f.sourceId}:${f.fileRef}` ? 'Fetching and fingerprinting…' : f.path}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            );
+          })}
         </>
       )}
       {status?.builtAt && (
         <p className="muted small index-note">
-          Search keeps the text of {status.searchable} document{status.searchable === 1 ? '' : 's'} ({status.pages} pages, {fmtSize(status.bytes)}) on this
-          computer, last brought up to date {fmtDate(status.builtAt)}.
+          Search keeps the text of {status.searchable} document{status.searchable === 1 ? '' : 's'} from folders on this computer ({status.pages} pages, {fmtSize(status.bytes)}), last brought up to date {fmtDate(status.builtAt)}.
           {status.skipped > 0 && ` ${status.skipped} file${status.skipped === 1 ? ' has' : 's have'} no readable text.`}{' '}
           {!readOnly && (
             <button className="link" onClick={async () => { if (await ctx.act(() => api.deleteSearchIndex(project.id))) { setResult(null); refreshStatus(); } }}>Delete that text</button>

@@ -683,25 +683,41 @@ export function createTools(ctx: ToolContext): AgentTool[] {
 
     defineTool(
       'search_project',
-      'Search the text of every document in the project at once, and get back the pages that match with the words ' +
-        'around each match. Use this first whenever the question is about something that could be anywhere in the ' +
-        'documents: it is far quicker than opening files one by one, and it finds things a file name would not suggest. ' +
-        'Every word in the query must be on the same page; put an exact phrase in "double quotes". Case is ignored. ' +
-        'Start narrow and specific (a name, a term of art, a number), then widen. Each hit gives an evidence_id and ' +
-        'page: read that page with read_pages before quoting it, because a snippet is cut short. The first search of ' +
-        'a project reads every file, which can take minutes, and records each one as evidence; later searches are fast.',
+      'Search the whole project at once. Use this first whenever the question is about something that could be ' +
+        'anywhere in the documents: it is far quicker than opening files one by one. Sources are searched in two ways. ' +
+        'Folders on this computer are searched page by page: every word in the query must be on the same page, an exact ' +
+        'phrase goes in "double quotes", case is ignored, and each hit gives an evidence_id and page with the words ' +
+        'around the match; read that page with read_pages before quoting it, because a snippet is cut short. The first ' +
+        'search reads every file in those folders, which can take minutes and records each one as evidence. ' +
+        'Folders in cloud storage are never downloaded to be searched: the query is passed to the storage provider\'s own ' +
+        'search, which returns matching files (by name and, where the provider indexes it, content) with no page and ' +
+        'no snippet. A file listed there has not been read. Open the ones worth reading with open_document, using ' +
+        'its source_id and file_id, and open only what the question needs. Start narrow and specific (a name, a term ' +
+        'of art, a number), then widen.',
       z.object({ query: z.string().min(1).max(300), max_results: z.number().int().min(1).max(60).optional() }),
       async ({ query, max_results }) => {
         if (!ctx.search) throw new Error('Search across the project is not available in this session.');
         const r = await ctx.search.search(project, query, { actor: agentActor, via: 'search_project', chatId: ctx.chatId, ...ctx.access }, max_results ?? 25);
+        const local = project.sources.some((s) => s.provider === 'local');
         return {
           looked_for: r.terms,
-          searched: `${r.searched.documents} documents, ${r.searched.pages} pages${r.searched.notSearchable ? `; ${r.searched.notSearchable} files have no readable text` : ''}`,
-          pages_matching: r.totalPages,
-          documents_matching: r.documents.map((d) => ({ evidence_id: d.evidenceId, path: d.path, pages_matching: d.pages })).slice(0, 40),
-          best_matches: r.hits.map((h) => ({ evidence_id: h.evidenceId, path: h.path, [h.unit]: h.page, ...(h.ocr ? { read_by_ocr: true } : {}), snippet: h.snippet })),
-          ...(r.totalPages > r.hits.length ? { note: `Showing the ${r.hits.length} best of ${r.totalPages} matching pages. Narrow the query, or open a document and use search_document for all its matches.` } : {}),
-          ...(r.totalPages === 0 ? { note: 'Nothing matched. Try fewer or different words; a phrase in quotes must match exactly.' } : {}),
+          ...(local ? {
+            searched: `${r.searched.documents} documents, ${r.searched.pages} pages${r.searched.notSearchable ? `; ${r.searched.notSearchable} files have no readable text` : ''}`,
+            pages_matching: r.totalPages,
+            documents_matching: r.documents.map((d) => ({ evidence_id: d.evidenceId, path: d.path, pages_matching: d.pages })).slice(0, 40),
+            best_matches: r.hits.map((h) => ({ evidence_id: h.evidenceId, path: h.path, [h.unit]: h.page, ...(h.ocr ? { read_by_ocr: true } : {}), snippet: h.snippet })),
+            ...(r.totalPages > r.hits.length ? { note: `Showing the ${r.hits.length} best of ${r.totalPages} matching pages. Narrow the query, or open a document and use search_document for all its matches.` } : {}),
+            ...(r.totalPages === 0 ? { note: 'Nothing matched. Try fewer or different words; a phrase in quotes must match exactly.' } : {}),
+          } : {}),
+          ...(r.providers.length > 0 ? {
+            cloud_sources: r.providers.map((p) => ({
+              source_id: p.sourceId, provider: p.provider, folder: p.folder,
+              ...(p.error ? { could_not_search: p.error } : { files_matching: p.matches, ...(p.capped ? { more_may_exist: true } : {}) }),
+            })),
+            cloud_files_matching: r.files.map((f) => ({ source_id: f.sourceId, file_id: f.fileRef, path: f.path, ...(f.size !== undefined ? { size: f.size } : {}), ...(f.modifiedAt ? { modified: f.modifiedAt } : {}) })),
+            cloud_note: 'These files were matched by the storage provider and have not been downloaded or read. The provider decides what counts as a match, ' +
+              'and may not index scans or every file type. Open a file with open_document before saying anything about what it contains.',
+          } : {}),
         };
       },
     ),

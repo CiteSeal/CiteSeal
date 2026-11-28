@@ -15,7 +15,8 @@ export interface Connector {
   account(): Promise<string>;
   list(folder: CloudEntry | null, cursor?: string): Promise<CloudPage>;
   stat(ref: string): Promise<CloudEntry>;
-  search(query: string, root: CloudEntry | null): Promise<CloudEntry[]>;
+  /** The provider's own search, limited to root. At most `limit` files (25 unless said). */
+  search(query: string, root: CloudEntry | null, limit?: number): Promise<CloudEntry[]>;
   download(entry: CloudEntry): Promise<Buffer>;
   /** Whether entry is the root itself or lies beneath it. A null root means the whole drive. */
   within(entry: CloudEntry, root: CloudEntry | null): boolean;
