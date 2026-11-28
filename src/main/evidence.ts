@@ -33,7 +33,18 @@ export class OutOfScopeError extends Error {}
  * own hash, written read-only under its SHA-256, and logged.
  */
 export class EvidenceStore {
+  /** Sealed copies: kept until removed by a person. */
   private readonly dir: string;
+  /** Working copies: here only while a review step needs them, then deleted. */
+  private readonly tmp: string;
+  /**
+   * Whether to keep a sealed copy of each document opened. When this says no, a document is held
+   * only while it is being read and is fetched again from its source the next time, checked against
+   * the fingerprint recorded for it. Unset (as in most tests) means keep.
+   */
+  keepCopies: (() => boolean) | null = null;
+  /** How to reach a record's file again. Set by the app; without it only kept copies can be read. */
+  resolve: ((rec: EvidenceRecord) => { connector: Connector } | null) | null = null;
   /** Called once for each newly created record (not for reuse of a stored copy). */
   onAcquire: ((rec: EvidenceRecord) => void) | null = null;
   /** Reads text in images and scanned pages. Set by the app; absent in most tests. */
@@ -45,11 +56,68 @@ export class EvidenceStore {
 
   constructor(dataDir: string, private readonly store: Store, private readonly audit: AuditLog) {
     this.dir = path.join(dataDir, 'evidence');
+    this.tmp = path.join(dataDir, 'evidence-working');
     fs.mkdirSync(this.dir, { recursive: true });
+    // Nothing from an earlier run is left lying around, even after a crash.
+    fs.rmSync(this.tmp, { recursive: true, force: true });
+    fs.mkdirSync(this.tmp, { recursive: true });
   }
 
+  /** Where a document's bytes are, or would be put: the sealed copy if there is one, else the working copy. */
   private blobPath(sha256: string): string {
-    return path.join(this.dir, sha256);
+    const kept = path.join(this.dir, sha256);
+    return fs.existsSync(kept) ? kept : path.join(this.tmp, sha256);
+  }
+
+  private putBytes(sha256: string, bytes: Buffer, keep: boolean): void {
+    const file = path.join(keep ? this.dir : this.tmp, sha256);
+    if (!fs.existsSync(file)) atomicWrite(file, bytes, keep ? 0o444 : 0o600);
+  }
+
+  /** Delete every working copy. Called when no review step is running any more. */
+  releaseWorkingCopies(): void {
+    fs.rmSync(this.tmp, { recursive: true, force: true });
+    fs.mkdirSync(this.tmp, { recursive: true });
+  }
+
+  /** Whether a sealed copy of this document is kept on this computer. */
+  isKept(rec: EvidenceRecord): boolean {
+    return fs.existsSync(path.join(this.dir, rec.sha256));
+  }
+
+  /**
+   * Make sure the document's bytes are at hand, fetching them from the source again if no copy is
+   * held. What comes back must match the fingerprint recorded when the document was first opened;
+   * if the file has changed since, that is an error to report, never something to read past.
+   */
+  async ensure(rec: EvidenceRecord): Promise<void> {
+    if (this.hasCopy(rec)) return;
+    const parent = this.parentOf(rec);
+    if (parent) {
+      // A text version was made here from the original, so it is made again the same way.
+      const text = await this.text(parent);
+      const bytes = this.textVersionBytes(parent, text);
+      if (sha256Hex(bytes) !== rec.sha256) throw new IntegrityError(`The text version of "${parent.name}" could not be reproduced exactly.`);
+      this.putBytes(rec.sha256, bytes, false);
+      return;
+    }
+    const found = this.resolve?.(rec);
+    if (!found) {
+      throw new Error(`"${rec.name}" is not held on this computer and its source cannot be reached from here. Open it with open_document to acquire your own copy.`);
+    }
+    const entry = await found.connector.stat(rec.fileRef);
+    const bytes = await found.connector.download(entry);
+    if (sha256Hex(bytes) !== rec.sha256) {
+      this.audit.append({
+        actor: 'system', projectId: rec.projectId, action: 'evidence.changed_at_source',
+        detail: { evidenceId: rec.id, path: rec.path, recordedSha256: rec.sha256, nowSha256: sha256Hex(bytes), recordedVersion: rec.version, nowVersion: entry.version ?? null },
+      });
+      throw new IntegrityError(
+        `"${rec.name}" has changed at its source since it was acquired: what is there now does not match the recorded SHA-256 ${rec.sha256}. ` +
+          'Open it again with open_document to acquire the current version as a new record.',
+      );
+    }
+    this.putBytes(rec.sha256, bytes, false);
   }
 
   get(evidenceId: string, projectId: string): EvidenceRecord {
@@ -104,18 +172,10 @@ export class EvidenceStore {
    */
   private ensureTextVersion(rec: EvidenceRecord, text: ExtractedText): void {
     if (rec.derivedFrom || !text.ocr || Object.keys(text.ocr).length === 0 || this.textVersionOf(rec)) return;
-    const body = text.pages.map((page, i) => {
-      const where = text.times ? `${text.unit} ${i + 1} at ${text.times[i].toFixed(1)} seconds` : `${text.unit} ${i + 1}`;
-      const how = text.ocr![i + 1] !== undefined ? `read by OCR, confidence ${text.ocr![i + 1]}%` : 'text taken from the file';
-      return `--- ${where} (${how}) ---\n${page}`;
-    }).join('\n\n');
-    const bytes = Buffer.from(
-      `Plain-text version of "${rec.name}"\nMade from the file with SHA-256 ${rec.sha256}\nRecogniser: ${this.ocrEngine}\n` +
-        `OCR can misread characters. Check anything that matters against the original.\n\n${body}\n`,
-    );
+    const bytes = this.textVersionBytes(rec, text);
     const sha256 = sha256Hex(bytes);
-    const blob = this.blobPath(sha256);
-    if (!fs.existsSync(blob)) atomicWrite(blob, bytes, 0o444);
+    // Kept or not on the same rule as everything else; it can always be made again from the original.
+    this.putBytes(sha256, bytes, this.keepCopies?.() ?? true);
     const derived: EvidenceRecord = {
       id: newId('ev'), projectId: rec.projectId, sourceId: rec.sourceId, provider: rec.provider,
       fileRef: `derived:${rec.id}:ocr-text`, name: `${rec.name}.ocr.txt`, path: `${rec.path}.ocr.txt`, version: rec.version,
@@ -123,12 +183,28 @@ export class EvidenceStore {
       acquiredAt: now(), acquiredBy: rec.acquiredBy,
       derivedFrom: { evidenceId: rec.id, sha256: rec.sha256, method: 'ocr-text', engine: this.ocrEngine },
     };
+    this.recordDerived(derived, rec);
+  }
+
+  private textVersionBytes(rec: EvidenceRecord, text: ExtractedText): Buffer {
+    const body = text.pages.map((page, i) => {
+      const where = text.times ? `${text.unit} ${i + 1} at ${text.times[i].toFixed(1)} seconds` : `${text.unit} ${i + 1}`;
+      const how = text.ocr![i + 1] !== undefined ? `read by OCR, confidence ${text.ocr![i + 1]}%` : 'text taken from the file';
+      return `--- ${where} (${how}) ---\n${page}`;
+    }).join('\n\n');
+    return Buffer.from(
+      `Plain-text version of "${rec.name}"\nMade from the file with SHA-256 ${rec.sha256}\nRecogniser: ${this.ocrEngine}\n` +
+        `OCR can misread characters. Check anything that matters against the original.\n\n${body}\n`,
+    );
+  }
+
+  private recordDerived(derived: EvidenceRecord, rec: EvidenceRecord): void {
     this.store.db.evidence.push(derived);
     this.store.save();
     this.audit.append({
       actor: 'system', projectId: rec.projectId, action: 'evidence.derive',
       detail: {
-        evidenceId: derived.id, name: derived.name, sha256, size: derived.size, method: 'ocr-text', engine: this.ocrEngine,
+        evidenceId: derived.id, name: derived.name, sha256: derived.sha256, size: derived.size, method: 'ocr-text', engine: this.ocrEngine,
         parentEvidenceId: rec.id, parentSha256: rec.sha256, causedBy: rec.acquiredBy,
       },
     });
@@ -138,7 +214,7 @@ export class EvidenceStore {
   /** Read the stored bytes, re-hashing them so silent corruption or tampering is caught on every use. */
   readVerified(rec: EvidenceRecord): Buffer {
     if (!this.hasCopy(rec)) {
-      throw new Error(`"${rec.name}" was acquired on a teammate's computer and is not held on this one. Open it with open_document to acquire your own copy.`);
+      throw new Error(`"${rec.name}" is not held on this computer at the moment. Open it with open_document to read it again from its source.`);
     }
     const bytes = fs.readFileSync(this.blobPath(rec.sha256));
     if (sha256Hex(bytes) !== rec.sha256) {
@@ -169,9 +245,17 @@ export class EvidenceStore {
       (e) => e.projectId === projectId && e.sourceId === source.id && e.fileRef === fileRef &&
         e.version !== null && e.version === (entry.version ?? null),
     );
-    if (existing && fs.existsSync(this.blobPath(existing.sha256))) {
-      this.readVerified(existing);
-      return existing;
+    // Someone else's record of the same version is not reused: an independent acquisition that
+    // hashes differently is exactly what the hash-conflict check is there to catch.
+    if (existing && existing.acquiredBy.replace(/^agent:/, '') === actor.replace(/^agent:/, '')) {
+      try {
+        await this.ensure(existing);
+        this.readVerified(existing);
+        return existing;
+      } catch (err) {
+        if (!(err instanceof IntegrityError)) throw err;
+        // Same version label, different bytes: fall through and record what is there now.
+      }
     }
 
     let bytes = await connector.download(entry);
@@ -191,8 +275,7 @@ export class EvidenceStore {
     }
 
     const sha256 = sha256Hex(bytes);
-    const blob = this.blobPath(sha256);
-    if (!fs.existsSync(blob)) atomicWrite(blob, bytes, 0o444);
+    this.putBytes(sha256, bytes, this.keepCopies?.() ?? true);
 
     const rec: EvidenceRecord = {
       id: newId('ev'),
@@ -239,9 +322,11 @@ export class EvidenceStore {
     // A text version reads as the document it was made from, page for page, once its own copy checks out.
     const parent = this.parentOf(rec);
     if (parent) {
+      await this.ensure(rec);
       this.readVerified(rec);
       return this.text(parent);
     }
+    await this.ensure(rec);
     const cacheFile = `${this.blobPath(rec.sha256)}.text.json`;
     const cached = readJson<(ExtractedText & { name: string; v?: number }) | null>(cacheFile, null);
     const ext = path.extname(rec.name).toLowerCase();
@@ -265,6 +350,7 @@ export class EvidenceStore {
    * from a video. Kept beside the stored copy so the same picture is shown every time it is cited.
    */
   async derived(rec: EvidenceRecord, key: string, make: (bytes: Buffer) => Promise<Buffer>): Promise<Buffer> {
+    await this.ensure(rec);
     const file = `${this.blobPath(rec.sha256)}.${key}`;
     const bytes = this.readVerified(rec);
     if (fs.existsSync(file)) return fs.readFileSync(file);
@@ -273,16 +359,27 @@ export class EvidenceStore {
     return made;
   }
 
-  verifyAll(projectId: string): { checked: number; failed: string[] } {
+  /**
+   * Check every document against its recorded fingerprint: a kept copy is re-hashed, and a
+   * document with no kept copy is fetched from its source again and compared. `unreachable` counts
+   * the ones whose source could not be read from this computer.
+   */
+  async verifyAll(projectId: string): Promise<{ checked: number; failed: string[]; unreachable: number }> {
     const failed: string[] = [];
-    const records = this.store.db.evidence.filter((e) => e.projectId === projectId);
-    for (const rec of records) {
+    let unreachable = 0;
+    let checked = 0;
+    for (const rec of this.store.db.evidence.filter((e) => e.projectId === projectId)) {
       try {
+        await this.ensure(rec);
         this.readVerified(rec);
-      } catch {
-        failed.push(rec.id);
+        checked += 1;
+      } catch (err) {
+        if (err instanceof IntegrityError) {
+          failed.push(rec.id);
+          checked += 1;
+        } else unreachable += 1;
       }
     }
-    return { checked: records.length, failed };
+    return { checked, failed, unreachable };
   }
 }

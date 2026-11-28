@@ -145,6 +145,19 @@ describe('provider presets and model lookup', () => {
     expect(d.charsSent).toBeGreaterThan(100);
   });
 
+  it('knows when a hosted model has no key to call with', async () => {
+    const { missingKey, usableModel } = await import('../src/shared/providers');
+    const qwen = { kind: 'openai-compatible' as const, baseUrl: 'https://token-plan.maas.qwencloudapi.com/compatible-mode/v1' };
+    expect(missingKey(qwen)).toBe(true);
+    expect(missingKey({ ...qwen, hasKey: true })).toBe(false);
+    expect(usableModel(qwen)).toBe(false);
+    // A model on this computer needs none, and Claude may take its key from the environment.
+    expect(missingKey({ kind: 'openai-compatible', baseUrl: 'http://localhost:11434/v1' })).toBe(false);
+    expect(missingKey({ kind: 'anthropic' })).toBe(false);
+    expect(usableModel({ kind: 'anthropic' })).toBe(false);
+    expect(usableModel({ kind: 'anthropic', hasKey: true })).toBe(true);
+  });
+
   it('every preset has a usable address', async () => {
     const { PROVIDER_PRESETS } = await import('../src/shared/providers');
     const ids = PROVIDER_PRESETS.map((p) => p.id);

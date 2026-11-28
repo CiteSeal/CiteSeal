@@ -97,6 +97,12 @@ export interface Computer {
 export interface Settings {
   modelProfiles: ModelProfile[];
   defaultModelProfileId: string | null;
+  /**
+   * Keep a sealed copy of every document opened. Off by default: a document is held only while it
+   * is being read, then deleted, and fetched again from its source (and checked against its
+   * recorded fingerprint) the next time it is needed.
+   */
+  keepCopies?: boolean;
   cloud: CloudAppConfig;
   sync: SyncConfig;
 }
@@ -141,6 +147,8 @@ export interface Source {
   provider: SourceProvider;
   /** For a folder on this computer: its full path, for display. */
   localPath?: string;
+  /** The folder the app keeps files uploaded to this project in. They never leave this computer. */
+  uploads?: boolean;
   /** Folder the review is confined to; null means the whole drive (or the whole local folder). */
   root: CloudEntry | null;
   addedBy: string;
@@ -163,6 +171,46 @@ export interface Project {
   /** Who passed this computer the project key. */
   keyFrom?: string;
 }
+
+// ---------- Labels people and the reviewer put on files ----------
+
+/** One file's labels. Keyed by where the file is, so a file can be labelled without being opened. */
+export interface FileNote {
+  /** "<source id>:<file ref>" */
+  key: string;
+  projectId: string;
+  sourceId: string;
+  fileRef: string;
+  name: string;
+  path: string;
+  /** One broad kind, such as "contract", "invoice", "email", "source code". */
+  category?: string;
+  tags: string[];
+  /**
+   * When the document was written, as far as can be told: "2024", "2024-03" or "2024-03-14".
+   * This is the date on or in the document, not when the file was created or copied.
+   */
+  authoredAt?: string;
+  /** Where that date comes from: "date at the top of the letter", "PDF creation date", and so on. */
+  authoredBasis?: string;
+  updatedBy: string;
+  updatedAt: string;
+}
+
+/** A stated relationship between two files. */
+export interface FileLink {
+  id: string;
+  projectId: string;
+  from: string;
+  to: string;
+  /** In words: "is a later version of", "is attached to", "replies to", "refers to". */
+  relation: string;
+  note?: string;
+  by: string;
+  at: string;
+}
+
+export interface FileIndex { files: FileNote[]; links: FileLink[] }
 
 // ---------- Evidence ----------
 
@@ -197,6 +245,8 @@ export interface EvidenceRecord {
   acquiredBy: string;
   /** Shared workspaces only: whether this computer holds the stored copy. */
   onThisDevice?: boolean;
+  /** Computed: a sealed copy of the document is kept on this computer. */
+  kept?: boolean;
   /** Shared workspaces only: another acquisition of the same file version produced a different hash. */
   hashConflict?: boolean;
   /**
@@ -316,6 +366,8 @@ export interface ChatMeta {
   modelProfileId: string;
   /** "<profile name> · <model id>" at the time the review was started. */
   modelLabel?: string;
+  /** The provider's model this review answers with, when it is not the one the profile was set up with. */
+  modelId?: string;
 }
 
 export interface Chat extends ChatMeta {
@@ -355,7 +407,16 @@ export interface ModelTestResult {
   ms: number;
 }
 
+export interface ProviderModels {
+  profileId: string;
+  /** The profile's own model first, then the rest the provider lists that can hold a conversation. */
+  models: string[];
+  /** Why the provider's list could not be fetched, when it could not. */
+  error?: string;
+}
+
 export interface SettingsPatch {
+  keepCopies?: boolean;
   cloud?: {
     dropbox?: { clientId: string };
     onedrive?: { clientId: string; tenant: string };
@@ -408,7 +469,8 @@ export interface Api {
   removeSource(projectId: string, sourceId: string): Promise<void>;
 
   listChats(projectId: string): Promise<ChatMeta[]>;
-  createChat(projectId: string, modelProfileId: string): Promise<ChatMeta>;
+  /** `modelId` picks one of the provider's models other than the one the profile was set up with. */
+  createChat(projectId: string, modelProfileId: string, modelId?: string): Promise<ChatMeta>;
   getChat(chatId: string): Promise<Chat>;
   sendMessage(chatId: string, text: string): Promise<void>;
   cancelRun(chatId: string): Promise<void>;
@@ -416,7 +478,17 @@ export interface Api {
   listFindings(projectId: string): Promise<Finding[]>;
   setFindingStatus(findingId: string, status: FindingStatus): Promise<void>;
   listEvidence(projectId: string): Promise<EvidenceRecord[]>;
-  verifyEvidence(projectId: string): Promise<{ checked: number; failed: string[] }>;
+  verifyEvidence(projectId: string): Promise<{ checked: number; failed: string[]; unreachable: number }>;
+  listFileIndex(projectId: string): Promise<FileIndex>;
+  /** Set a file's labels by hand. Fields left out are unchanged; an empty string clears one. */
+  saveFileNote(projectId: string, key: string, patch: { category?: string; tags?: string[]; authoredAt?: string; authoredBasis?: string }): Promise<void>;
+  removeFileLink(projectId: string, linkId: string): Promise<void>;
+  /** Choose files on this computer and add them to the project. They are copied into the app's own folder and go nowhere else. Returns their names. */
+  uploadFiles(projectId: string): Promise<string[]>;
+  /** Change which model answers from now on in a review. */
+  setChatModel(chatId: string, modelProfileId: string, modelId?: string): Promise<void>;
+  /** For each connected provider, the models it offers. A provider that cannot be asked lists only its configured model. */
+  listProviderModels(): Promise<ProviderModels[]>;
   listAudit(projectId: string | null, limit: number): Promise<AuditEntry[]>;
   verifyAudit(): Promise<AuditVerification>;
   exportProject(projectId: string): Promise<string | null>;
@@ -430,5 +502,6 @@ export const API_METHODS: (keyof Api)[] = [
   'createProject', 'updateProject', 'addSource', 'addLocalFolder', 'removeSource',
   'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun',
   'listFindings', 'setFindingStatus', 'listEvidence', 'verifyEvidence',
+  'listFileIndex', 'saveFileNote', 'removeFileLink', 'uploadFiles', 'setChatModel', 'listProviderModels',
   'listAudit', 'verifyAudit', 'exportProject',
 ];

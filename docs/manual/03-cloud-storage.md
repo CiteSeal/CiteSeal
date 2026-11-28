@@ -9,7 +9,8 @@ Choose **A folder on this computer** and pick the folder. That is all: there is 
 
 - Files are read where they are. Nothing is uploaded, moved or changed.
 - The reviewer can reach only what is inside that folder.
-- Each file it opens is still copied into the app's evidence store and fingerprinted, like a cloud file.
+- Each file it opens is fingerprinted and recorded, like a cloud file. No second copy is kept unless you turn on
+  sealed copies (see [chapter 6](06-findings-evidence-audit.md)).
 - A file's version is taken from its size and last-modified time. If the file changes on disk and is opened again,
   a new evidence record is made and the earlier one is kept.
 - Local folders are not available in a shared workspace, because teammates could not open them.

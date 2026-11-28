@@ -235,3 +235,20 @@ export function accessOf(p: ProfileLike): Access {
   const preset = presetOf(p);
   return preset.id === 'custom' || preset.access === 'private' ? 'unknown' : 'public';
 }
+
+/**
+ * True when a profile points at a hosted service and no key is saved for it on this computer, so
+ * a request would be refused. Claude profiles may still take their key from the environment, and
+ * private endpoints often need none, so those are not counted.
+ */
+export function missingKey(p: ProfileLike & { hasKey?: boolean }): boolean {
+  if (p.hasKey || p.kind === 'anthropic') return false;
+  if (accessOf(p) === 'private') return false;
+  return !presetOf(p).keyOptional;
+}
+
+/** A profile a review can actually run on from this computer. */
+export function usableModel(p: ProfileLike & { hasKey?: boolean }): boolean {
+  // The built-in Claude profile only counts once it has a key to call with.
+  return p.kind === 'anthropic' ? Boolean(p.hasKey) : !missingKey(p);
+}

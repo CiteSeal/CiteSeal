@@ -10,6 +10,7 @@ import { normalizeForMatch, quoteAppears, VIDEO_EXT } from '../extract';
 import { compareTexts, extractFacts, FACT_KINDS } from '../forensics/analysis';
 import { type ModelImage, sheetTimes } from '../forensics/images';
 import { inspectMetadata } from '../forensics/metadata';
+import { linkFiles, noteFile } from '../fileindex';
 import type { ToolSpec } from '../models/types';
 import type { Store } from '../store';
 import { newId, now } from '../util';
@@ -100,11 +101,24 @@ export function createTools(ctx: ToolContext): AgentTool[] {
   };
 
   /** Every tool reaches a document through here, so every access is logged with who, which model and from where. */
-  const open = (evidenceId: string, via: string) =>
-    evidence.open(evidenceId, project.id, { actor: agentActor, via, chatId: ctx.chatId, ...ctx.access });
+  const open = async (evidenceId: string, via: string) => {
+    const rec = evidence.open(evidenceId, project.id, { actor: agentActor, via, chatId: ctx.chatId, ...ctx.access });
+    // No copy may be held any more: read it from its source again, checked against its fingerprint.
+    await evidence.ensure(rec);
+    return rec;
+  };
+
+  /** A file in one of the project's sources, checked to be inside that source's folder. */
+  const fileIn = async (sourceId: string, fileId: string) => {
+    const source = sourceById(sourceId);
+    const connector = ctx.connectorFor(source.connectionId);
+    const entry = await connector.stat(fileId);
+    if (!connector.within(entry, source.root)) throw new OutOfScopeError(`"${entry.path}" is outside the folder this source is limited to.`);
+    return { sourceId: source.id, entry };
+  };
 
   const renderPages = async (evidenceId: string, startPage: number, via: string) => {
-    const rec = open(evidenceId, via);
+    const rec = await open(evidenceId, via);
     const { unit, pages, ocr, times } = await evidence.text(rec);
     if (startPage > pages.length) {
       throw new Error(`start_page ${startPage} is past the end; the document has ${pages.length} ${unit}s.`);
@@ -180,7 +194,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
         project.sources.map((s) => ({
           source_id: s.id,
           provider: CLOUD_LABEL[s.provider],
-          root_folder: s.root ? s.root.path : s.provider === 'local' ? '/ (a folder on this computer)' : '/ (entire drive)',
+          root_folder: s.uploads ? '/ (files uploaded to this project)' : s.root ? s.root.path : s.provider === 'local' ? '/ (a folder on this computer)' : '/ (entire drive)',
         })),
     ),
 
@@ -267,7 +281,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
       'Find where a word or phrase occurs inside an opened document. Case-insensitive. Returns page numbers with a short snippet around each hit.',
       z.object({ evidence_id: z.string(), query: z.string().min(1) }),
       async ({ evidence_id, query }) => {
-        const rec = open(evidence_id, 'search_document');
+        const rec = await open(evidence_id, 'search_document');
         const { unit, pages } = await evidence.text(rec);
         const needle = normalizeForMatch(query).toLowerCase();
         const hits: { page: number; snippet: string }[] = [];
@@ -309,7 +323,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
         const problems: string[] = [];
         for (const [i, c] of citations.entries()) {
           try {
-            const rec = open(c.evidence_id, 'record_finding');
+            const rec = await open(c.evidence_id, 'record_finding');
             const { unit, pages, ocr, times } = await evidence.text(rec);
             const pageText = pages[c.page - 1];
             if (pageText === undefined) {
@@ -399,7 +413,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
         'Embedded metadata can be edited or removed, so treat it as a lead to corroborate, not as proof.',
       z.object({ evidence_id: z.string() }),
       async ({ evidence_id }) => {
-        const rec = open(evidence_id, 'inspect_metadata');
+        const rec = await open(evidence_id, 'inspect_metadata');
         const report = await inspectMetadata(evidence.readVerified(rec), rec.name);
         return {
           evidence_id: rec.id, name: rec.name, sha256: rec.sha256, size: rec.size,
@@ -418,8 +432,8 @@ export function createTools(ctx: ToolContext): AgentTool[] {
         'Read the pages named before drawing conclusions; record a finding with quotes from both documents.',
       z.object({ evidence_id_a: z.string(), evidence_id_b: z.string() }),
       async ({ evidence_id_a, evidence_id_b }) => {
-        const a = open(evidence_id_a, 'compare_documents');
-        const b = open(evidence_id_b, 'compare_documents');
+        const a = await open(evidence_id_a, 'compare_documents');
+        const b = await open(evidence_id_b, 'compare_documents');
         if (a.sha256 === b.sha256) return { identical_files: true, sha256: a.sha256, note: 'The two files are byte-for-byte identical.' };
         const [ta, tb] = [await evidence.text(a), await evidence.text(b)];
         const diff = compareTexts(ta.pages, tb.pages);
@@ -445,7 +459,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
         'between documents. This is pattern matching, so check a value on its page before citing it.',
       z.object({ evidence_id: z.string(), kinds: z.array(z.enum(FACT_KINDS)).optional() }),
       async ({ evidence_id, kinds }) => {
-        const rec = open(evidence_id, 'extract_facts');
+        const rec = await open(evidence_id, 'extract_facts');
         const { unit, pages, ocr } = await evidence.text(rec);
         const { facts, truncated } = extractFacts(pages, kinds ?? FACT_KINDS);
         return {
@@ -470,7 +484,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
         at_seconds: z.number().min(0).optional().describe('For a video: the moment to look at, in seconds from the start.'),
       }),
       async ({ evidence_id, page, at_seconds }) => {
-        const rec = open(evidence_id, 'view_image');
+        const rec = await open(evidence_id, 'view_image');
         if (!ctx.loadImage) throw new Error('Pictures cannot be shown to the model in this session.');
         const isVideo = VIDEO_EXT.has(rec.name.slice(rec.name.lastIndexOf('.')).toLowerCase());
         const ref: ImageRef = {
@@ -504,7 +518,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
         frames: z.number().int().min(2).max(16).optional().describe('How many frames to show. Default 12.'),
       }),
       async ({ evidence_id, start_seconds, end_seconds, frames }) => {
-        const rec = open(evidence_id, 'video_overview');
+        const rec = await open(evidence_id, 'video_overview');
         if (!ctx.loadImage) throw new Error('Pictures cannot be shown to the model in this session.');
         const report = await inspectMetadata(evidence.readVerified(rec), rec.name);
         const known = Number(report.fields['Duration (seconds)']);
@@ -528,6 +542,76 @@ export function createTools(ctx: ToolContext): AgentTool[] {
           },
           [ref],
         );
+      },
+    ),
+
+    defineTool(
+      'label_files',
+      'Put labels on files so the reviewers can sort, filter and chart them: a category (one broad kind such as ' +
+        '"contract", "invoice", "email", "source code", "log"), any number of tags (language, party, topic, status), and ' +
+        'the date the document was written. Labels belong to the project; nothing is written to the files or their ' +
+        'storage. A file can be labelled from its name and folder alone, but only state what you know: open the file ' +
+        'before labelling its language, parties or date. authored_date is the date ON or IN the document (the date at ' +
+        'the top of a letter, the signing date, a log\'s first entry), not when the file was created, copied or ' +
+        'modified; give authored_basis saying where you found it. Up to 100 files per call.',
+      z.object({
+        files: z.array(z.object({
+          source_id: z.string(), file_id: z.string(),
+          category: z.string().max(60).optional(),
+          add_tags: z.array(z.string().min(1).max(60)).max(20).optional(),
+          remove_tags: z.array(z.string()).max(20).optional(),
+          authored_date: z.string().optional().describe('YYYY, YYYY-MM or YYYY-MM-DD'),
+          authored_basis: z.string().max(200).optional(),
+        })).min(1).max(100),
+      }),
+      async ({ files }) => {
+        const labelled: unknown[] = [];
+        const problems: string[] = [];
+        for (const f of files) {
+          try {
+            const note = noteFile(store, audit, agentActor, project, await fileIn(f.source_id, f.file_id), {
+              category: f.category, addTags: f.add_tags, removeTags: f.remove_tags, authoredAt: f.authored_date, authoredBasis: f.authored_basis,
+            });
+            labelled.push({ path: note.path, category: note.category, tags: note.tags, ...(note.authoredAt ? { authored_date: note.authoredAt } : {}) });
+          } catch (err) {
+            problems.push(`${f.file_id}: ${(err as Error).message}`);
+          }
+        }
+        return { labelled, ...(problems.length > 0 ? { not_labelled: problems } : {}), note: 'The reviewers see these under the project\'s Files tab.' };
+      },
+    ),
+
+    defineTool(
+      'link_files',
+      'Record that two files are related, so the reviewers can see the documents as a web of connections. Say how, ' +
+        'reading from the first file to the second: "is a later version of", "is attached to", "replies to", "refers to", ' +
+        '"is a translation of", "is the signed copy of". Only link what you have grounds for, and put the grounds in note.',
+      z.object({
+        from: z.object({ source_id: z.string(), file_id: z.string() }),
+        to: z.object({ source_id: z.string(), file_id: z.string() }),
+        relation: z.string().min(3).max(80),
+        note: z.string().max(300).optional(),
+      }),
+      async ({ from, to, relation, note }) => {
+        const link = linkFiles(store, audit, agentActor, project, await fileIn(from.source_id, from.file_id), await fileIn(to.source_id, to.file_id), relation, note);
+        return { link_id: link.id, relation: link.relation };
+      },
+    ),
+
+    defineTool(
+      'list_file_labels',
+      'List the labels and links already recorded for this project\'s files: category, tags, authored date, and which files are related to which.',
+      z.object({}),
+      async () => {
+        const notes = store.db.fileNotes.filter((n) => n.projectId === project.id);
+        const pathOf = new Map(notes.map((n) => [n.key, n.path]));
+        return {
+          files: notes.map((n) => ({
+            source_id: n.sourceId, file_id: n.fileRef, path: n.path, category: n.category ?? null, tags: n.tags,
+            authored_date: n.authoredAt ?? null, authored_basis: n.authoredBasis ?? null,
+          })),
+          links: store.db.fileLinks.filter((l) => l.projectId === project.id).map((l) => ({ from: pathOf.get(l.from), relation: l.relation, to: pathOf.get(l.to), note: l.note ?? null })),
+        };
       },
     ),
   ];

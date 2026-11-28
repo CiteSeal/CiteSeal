@@ -25,6 +25,9 @@ describe('agent tools', () => {
       'record_finding', 'list_findings', 'list_evidence', 'inspect_metadata', 'compare_documents', 'extract_facts',
       'view_image',
       'video_overview',
+      'label_files',
+      'link_files',
+      'list_file_labels',
     ]);
     for (const t of tools) expect(t.spec.inputSchema.type).toBe('object');
   });

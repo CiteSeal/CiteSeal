@@ -144,7 +144,7 @@ describe('a team sharing a project through the server', () => {
     const findings = await rev.api.listFindings(project.id);
     expect(findings).toMatchObject([{ title: 'Auto-renewal clause', status: 'proposed', citations: [{ quote: QUOTE, fileName: 'contract.txt' }] }]);
     const records = await rev.api.listEvidence(project.id);
-    expect(records).toMatchObject([{ name: 'contract.txt', onThisDevice: false, opened: { lastBy: 'Olive Owner' } }]);
+    expect(records).toMatchObject([{ name: 'contract.txt', kept: false, opened: { lastBy: 'Olive Owner' } }]);
     expect(records[0].sentTo).toMatchObject([{ profile: 'Scripted', access: 'private' }]);
     const log = await rev.api.listAudit(project.id, 500);
     expect(log.map((e) => e.action)).toEqual(expect.arrayContaining(['project.create', 'source.add', 'evidence.acquire', 'evidence.access', 'model.request', 'finding.record']));

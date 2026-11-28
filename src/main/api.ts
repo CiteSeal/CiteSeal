@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
+import path from 'node:path';
 import type {
   AgentEvent, Api, AppState, AuditEntry, AuditVerification, Chat, ChatMeta, Connection, Disclosure, EvidenceRecord, Finding,
-  ImageRef, Member, ModelProfile, Project, Role, Source, SyncState,
+  ImageRef, Member, ModelProfile, Project, ProviderModels, Role, Source, SyncState,
 } from '../shared/types';
-import { accessOf } from '../shared/providers';
+import { accessOf, missingKey } from '../shared/providers';
 import { CLOUD_LABEL } from '../shared/types';
 import { runAgentTurn } from './agent/loop';
 import { createTools } from './agent/tools';
@@ -14,14 +15,15 @@ import { FolderDrive } from './connectors/demo';
 import type { EvidenceStore } from './evidence';
 import { createModelProvider, describeModelError, type ModelProvider, modelKeyName } from './models';
 import { evidenceImage, type PrepareImage } from './forensics/images';
-import { listModels } from './models/openaiCompat';
+import { noteFile } from './fileindex';
+import { chatModels, listAnthropicModels, listModels } from './models/openaiCompat';
 import { authorize, endpointsFor, OAUTH_REDIRECT_URI, TokenManager } from './oauth';
 import { createPublicIpLookup, publicIpUrl } from './publicIp';
 import type { SecretStore } from './secrets';
 import type { Store } from './store';
 import { createShare } from './share';
 import { SyncClient, SyncHttpError, SyncOfflineError } from './sync';
-import { newId, now } from './util';
+import { newId, now, sha256Hex } from './util';
 
 export interface ApiDeps {
   store: Store;
@@ -34,6 +36,8 @@ export interface ApiDeps {
   chooseSavePath(defaultName: string): Promise<string | null>;
   /** Asks the person to pick a folder on this computer. Null when they cancel. */
   chooseFolder?(): Promise<string | null>;
+  /** Asks the person to pick files on this computer. Empty when they cancel. */
+  chooseFiles?(): Promise<string[]>;
   /** Injected in tests; defaults to a client for the server named in settings. */
   sync?: SyncClient;
   /** Test seams: stand-ins for a cloud drive and for a model endpoint. */
@@ -239,6 +243,43 @@ export function createApi(deps: ApiDeps): Api {
     return createConnector(conn.provider, tm.getToken);
   };
 
+  // Documents are held only while they are being read, unless the person chose to keep sealed
+  // copies. When one is needed again it is fetched from the source its record names.
+  evidence.keepCopies = () => db.settings.keepCopies === true;
+  evidence.resolve = (rec) => {
+    const source = db.projects.find((p) => p.id === rec.projectId)?.sources.find((s) => s.id === rec.sourceId);
+    if (!source) return null;
+    try {
+      return { connector: connectorFor(source.connectionId) };
+    } catch {
+      return null;
+    }
+  };
+
+  /** The folder that holds a project's uploaded files, as a source the reviewer can read. Created on first use. */
+  const uploadsSource = (project: Project, actor: Member): Source => {
+    const existing = project.sources.find((s) => s.uploads);
+    if (existing) return existing;
+    const folder = path.join(store.dataDir, 'uploads', project.id);
+    fs.mkdirSync(folder, { recursive: true });
+    const real = fs.realpathSync(folder);
+    const conn: Connection = { id: newId('conn'), provider: 'local', label: 'Uploaded files', localPath: real, addedBy: actor.id, addedAt: now() };
+    db.connections.push(conn);
+    const source: Source = { id: newId('src'), connectionId: conn.id, provider: 'local', root: null, localPath: real, uploads: true, addedBy: actor.id, addedAt: now() };
+    project.sources.push(source);
+    store.save();
+    audit.append({ actor: actor.id, projectId: project.id, action: 'source.add', detail: { sourceId: source.id, provider: 'local', uploads: true } });
+    return source;
+  };
+
+  const providerModels = new Map<string, { key: string; at: number; value: ProviderModels }>();
+  /** The profile to call with, set to one particular model of its provider when the review asks for one. */
+  const modelFor = (profileId: string, modelId?: string): ModelProfile => {
+    const profile = profileById(profileId);
+    const wanted = modelId?.trim();
+    return wanted && wanted !== profile.model ? { ...profile, model: wanted } : profile;
+  };
+
   const profileById = (id: string): ModelProfile => {
     const p = db.settings.modelProfiles.find((x) => x.id === id);
     if (!p) throw new Error('The AI model profile this chat used was removed. Start a new chat.');
@@ -336,6 +377,7 @@ export function createApi(deps: ApiDeps): Api {
         if (patch.cloud.box.clientSecret) secrets.set('cloud:box:clientSecret', patch.cloud.box.clientSecret.trim());
       }
       if (patch.defaultModelProfileId !== undefined) db.settings.defaultModelProfileId = patch.defaultModelProfileId;
+      if (patch.keepCopies !== undefined) db.settings.keepCopies = patch.keepCopies;
       store.save();
       audit.append({ actor: actor.id, projectId: null, action: 'settings.update', detail: { sections: Object.keys(patch) } });
     },
@@ -580,6 +622,7 @@ export function createApi(deps: ApiDeps): Api {
     async removeSource(projectId, sourceId) {
       const { project, member } = projectFor(projectId, true);
       const removed = project.sources.find((s) => s.id === sourceId);
+      if (removed?.uploads) throw new Error('The uploaded files stay with the project. Delete the project to remove them.');
       if (removed?.provider === 'local') {
         db.connections = db.connections.filter((c) => c.id !== removed.connectionId);
         localDrives.delete(removed.connectionId);
@@ -587,6 +630,98 @@ export function createApi(deps: ApiDeps): Api {
       project.sources = project.sources.filter((s) => s.id !== sourceId);
       store.save();
       audit.append({ actor: member.id, projectId, action: 'source.remove', detail: { sourceId } });
+    },
+
+    async uploadFiles(projectId) {
+      const { project, member } = projectFor(projectId, true);
+      const chosen = (await deps.chooseFiles?.()) ?? [];
+      if (chosen.length === 0) return [];
+      const source = uploadsSource(project, member);
+      const names: string[] = [];
+      for (const file of chosen) {
+        const stat = fs.statSync(file);
+        if (!stat.isFile()) continue;
+        // Two files of the same name are both kept.
+        const { name: base, ext } = path.parse(path.basename(file));
+        let name = `${base}${ext}`;
+        for (let n = 2; fs.existsSync(path.join(source.localPath!, name)); n++) name = `${base} (${n})${ext}`;
+        const target = path.join(source.localPath!, name);
+        fs.copyFileSync(file, target);
+        fs.chmodSync(target, 0o444);
+        audit.append({
+          actor: member.id, projectId, action: 'upload.add',
+          detail: { name, size: stat.size, sha256: sha256Hex(fs.readFileSync(target)), from: path.dirname(file) },
+        });
+        names.push(name);
+      }
+      return names;
+    },
+
+    async listFileIndex(projectId) {
+      projectFor(projectId, false);
+      await refreshMirror();
+      return {
+        files: db.fileNotes.filter((n) => n.projectId === projectId).sort((a, b) => a.path.localeCompare(b.path)),
+        links: db.fileLinks.filter((l) => l.projectId === projectId),
+      };
+    },
+
+    async saveFileNote(projectId, key, patch) {
+      const { project, member } = projectFor(projectId, true);
+      const note = db.fileNotes.find((n) => n.projectId === projectId && n.key === key);
+      if (!note) throw new Error('That file is not in the project\'s file list.');
+      noteFile(store, audit, member.id, project, { sourceId: note.sourceId, entry: { ref: note.fileRef, name: note.name, path: note.path } }, patch);
+    },
+
+    async removeFileLink(projectId, linkId) {
+      const { member } = projectFor(projectId, true);
+      const link = db.fileLinks.find((l) => l.projectId === projectId && l.id === linkId);
+      if (!link) return;
+      db.fileLinks = db.fileLinks.filter((l) => l.id !== linkId);
+      store.save();
+      audit.append({ actor: member.id, projectId, action: 'file.unlink', detail: { linkId, from: link.from, to: link.to, relation: link.relation } });
+    },
+
+    async setChatModel(chatId, modelProfileId, modelId) {
+      const meta = store.chatMeta(chatId);
+      const { member } = projectFor(meta.projectId, true);
+      if (remote() && meta.createdBy !== member.id) throw new Error('Only the person who started this review can change its model.');
+      if (runs.has(chatId)) throw new Error('Wait for the current answer to finish before changing the model.');
+      const profile = modelFor(modelProfileId, modelId);
+      const override = profile.model !== profileById(modelProfileId).model ? profile.model : undefined;
+      if (meta.modelProfileId === modelProfileId && meta.modelId === override) return;
+      meta.modelProfileId = modelProfileId;
+      meta.modelLabel = `${profile.name} · ${profile.model}`;
+      if (override) meta.modelId = override;
+      else delete meta.modelId;
+      store.save();
+      share.queueChat(chatId);
+      audit.append({
+        actor: member.id, projectId: meta.projectId, action: 'chat.model',
+        detail: { chatId, profile: profile.name, model: profile.model, endpoint: profile.baseUrl ?? 'default', access: accessOf(profile) },
+      });
+    },
+
+    async listProviderModels() {
+      me();
+      return Promise.all(db.settings.modelProfiles.map(async (p) => {
+        const cached = providerModels.get(p.id);
+        if (cached && cached.key === `${p.baseUrl}|${p.model}` && Date.now() - cached.at < 10 * 60_000) return cached.value;
+        let value: ProviderModels;
+        try {
+          const key = secrets.get(modelKeyName(p.id)) ?? (p.kind === 'anthropic' ? process.env.ANTHROPIC_API_KEY ?? null : null);
+          let ids: string[] = [];
+          if (p.kind === 'anthropic') ids = key ? await listAnthropicModels(p.baseUrl, key) : [];
+          else if (p.baseUrl && !missingKey({ ...p, hasKey: Boolean(key) })) ids = await listModels(p.baseUrl, key);
+          // The model the profile was set up with is always offered, and first, even if the provider's list leaves it out.
+          value = { profileId: p.id, models: [p.model, ...chatModels(ids).filter((id) => id !== p.model)] };
+        } catch (err) {
+          value = { profileId: p.id, models: [p.model], error: describeModelError(err) };
+        }
+        // A failure is tried again on the next look; a good list is kept for a while.
+        if (!value.error) providerModels.set(p.id, { key: `${p.baseUrl}|${p.model}`, at: Date.now(), value });
+        return value;
+      }));
     },
 
     async listChats(projectId) {
@@ -604,12 +739,13 @@ export function createApi(deps: ApiDeps): Api {
       return [...mine, ...theirs].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     },
 
-    async createChat(projectId, modelProfileId) {
+    async createChat(projectId, modelProfileId, modelId) {
       const { member } = projectFor(projectId, true);
-      const profile = profileById(modelProfileId);
+      const profile = modelFor(modelProfileId, modelId);
       const chat: ChatMeta = {
         id: newId('chat'), projectId, title: 'New review', createdAt: now(), createdBy: member.id, modelProfileId,
         modelLabel: `${profile.name} · ${profile.model}`,
+        ...(profile.model !== profileById(modelProfileId).model ? { modelId: profile.model } : {}),
       };
       db.chats.push(chat);
       store.save();
@@ -642,7 +778,11 @@ export function createApi(deps: ApiDeps): Api {
       if (remote() && chat.createdBy !== member.id) throw new Error('Only the person who started this review can add to it.');
       if (runs.has(chatId)) throw new Error('This chat is already running.');
       if (project.sources.length === 0) throw new Error('Add a folder under Sources before starting a review.');
-      const profile = profileById(chat.modelProfileId);
+      const profile = modelFor(chat.modelProfileId, chat.modelId);
+      if (!deps.modelProviderFor && missingKey({ ...profile, hasKey: secrets.has(modelKeyName(profile.id)) })) {
+        // Said before anything is sent, instead of leaving the endpoint to refuse the request.
+        throw new Error(`${profile.name} has no API key saved on this computer. Add it under Settings › AI models, then send again.`);
+      }
       const provider = deps.modelProviderFor?.(profile) ?? createModelProvider(profile, secrets);
       const controller = new AbortController();
       runs.set(chatId, controller);
@@ -681,6 +821,8 @@ export function createApi(deps: ApiDeps): Api {
         })
         .finally(() => {
           runs.delete(chatId);
+          // Nothing read for this step stays on disk once no review is running.
+          if (runs.size === 0) evidence.releaseWorkingCopies();
           share.queueChat(chatId, true);
         });
     },
@@ -755,14 +897,15 @@ export function createApi(deps: ApiDeps): Api {
       }
       return records.sort((a, b) => b.acquiredAt.localeCompare(a.acquiredAt)).map((r) => ({
         ...r, sentTo: [...(sent.get(r.id)?.values() ?? [])], ...(opened.has(r.id) ? { opened: opened.get(r.id) } : {}),
-        ...(remote() ? { onThisDevice: evidence.hasCopy(r) } : {}),
+        kept: evidence.isKept(r),
         ...(r.version !== null && !r.derivedFrom && (hashes.get(versionKey(r))?.size ?? 0) > 1 ? { hashConflict: true } : {}),
       }));
     },
 
     async verifyEvidence(projectId) {
       const { member } = projectFor(projectId, false);
-      const result = evidence.verifyAll(projectId);
+      const result = await evidence.verifyAll(projectId);
+      if (runs.size === 0) evidence.releaseWorkingCopies();
       audit.append({ actor: member.id, projectId, action: 'evidence.verify', detail: { ...result } });
       return result;
     },

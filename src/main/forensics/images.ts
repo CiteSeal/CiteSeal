@@ -23,6 +23,7 @@ export async function evidenceImage(
 ): Promise<ModelImage> {
   const ext = path.extname(rec.name).toLowerCase();
   const { page } = ref;
+  await evidence.ensure(rec);
   let bytes: Buffer;
   if (VIDEO_EXT.has(ext) || ref.atSeconds !== undefined || ref.sheet) {
     const open = evidence.video;

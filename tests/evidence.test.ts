@@ -58,6 +58,6 @@ describe('evidence store', () => {
     fs.chmodSync(blob, 0o644);
     fs.writeFileSync(blob, 'altered');
     expect(() => f.evidence.readVerified(rec)).toThrow(IntegrityError);
-    expect(f.evidence.verifyAll(f.project.id)).toEqual({ checked: 1, failed: [rec.id] });
+    expect(await f.evidence.verifyAll(f.project.id)).toEqual({ checked: 1, failed: [rec.id], unreachable: 0 });
   });
 });

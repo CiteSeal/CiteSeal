@@ -114,6 +114,12 @@ void app.whenReady().then(() => {
       const r = await dialog.showOpenDialog({ title: 'Choose the folder to review', properties: ['openDirectory'] });
       return r.canceled ? null : (r.filePaths[0] ?? null);
     },
+    chooseFiles: async () => {
+      // Development only: lets an automated run add files without the system dialog.
+      if (!app.isPackaged && process.env.CITESEAL_PICK_FILES) return process.env.CITESEAL_PICK_FILES.split(path.delimiter);
+      const r = await dialog.showOpenDialog({ title: 'Add files to this project', properties: ['openFile', 'multiSelections'] });
+      return r.canceled ? [] : r.filePaths;
+    },
     chooseSavePath: async (defaultName) => {
       const r = await dialog.showSaveDialog({ defaultPath: defaultName, filters: [{ name: 'JSON', extensions: ['json'] }] });
       return r.canceled ? null : (r.filePath ?? null);

@@ -206,3 +206,20 @@ export async function listModels(baseUrl: string, apiKey: string | null, fetchIm
   // Some providers prefix ids with "models/"; the chat endpoint wants the bare id.
   return [...new Set(ids.map((id) => id.replace(/^models\//, '')))].sort();
 }
+
+/**
+ * Model ids that are plainly not for conversation: embeddings, speech, pictures, moderation.
+ * Providers list everything they host; the picker shows only what could answer a review.
+ */
+const NOT_CHAT = /(embed|rerank|whisper|tts|speech|audio|transcri|moderation|dall-?e|image|imagen|veo|sora|video|ocr|guard|bge-|clip)/i;
+export const chatModels = (ids: string[]): string[] => ids.filter((id) => !NOT_CHAT.test(id));
+
+/** The models an Anthropic key can use. */
+export async function listAnthropicModels(baseUrl: string | undefined, apiKey: string, fetchImpl: typeof fetch = fetch): Promise<string[]> {
+  const res = await fetchImpl(`${(baseUrl ?? 'https://api.anthropic.com').replace(/\/+$/, '')}/v1/models?limit=100`, {
+    headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }, signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) throw new OpenAICompatError(res.status, `The endpoint returned ${res.status} when asked for its models.`);
+  const json = (await res.json()) as { data?: { id?: unknown }[] };
+  return (json.data ?? []).map((r) => r.id).filter((id): id is string => typeof id === 'string' && id !== '');
+}

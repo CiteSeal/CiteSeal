@@ -1,3 +1,4 @@
+import { usableModel } from '../../shared/providers';
 import { useCallback, useEffect, useState } from 'react';
 import type { AppState } from '../../shared/types';
 import { api } from './api';
@@ -60,7 +61,7 @@ export function App() {
   const me = state.workspace.members.find((m) => m.id === state.workspace.currentMemberId);
   const canCreate = me?.role !== 'viewer';
   const setupDone = [
-    state.settings.modelProfiles.some((p) => p.hasKey || p.kind !== 'anthropic'), state.projects.length > 0, state.projects.some((p) => p.sources.length > 0),
+    state.settings.modelProfiles.some(usableModel), state.projects.length > 0, state.projects.some((p) => p.sources.length > 0),
   ].filter(Boolean).length;
 
   return (

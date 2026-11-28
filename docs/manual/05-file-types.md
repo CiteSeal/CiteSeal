@@ -5,7 +5,7 @@ reviewer can read.
 
 | Kind of file | How it is read | Can be quoted in a finding |
 |---|---|---|
-| PDF with text, Word (.docx), plain text, CSV, HTML, email (.eml) and similar | The text is taken from the file. | Yes |
+| PDF with text, Word (.docx), and any plain-text file: text, CSV, HTML, email (.eml), source code, scripts, logs | The text is taken from the file. | Yes |
 | Scanned PDF, photograph or screenshot of a document (PNG, JPEG, WebP, BMP, GIF) | Read by OCR on this computer. | Yes, labelled "read by OCR" |
 | Photograph of something else | Metadata, and the model can look at it. | No (see below) |
 | Video (MP4, MOV, WebM) | Frames sampled about once a second, on-screen writing read by OCR; the model can look at frames. | On-screen writing only, labelled with frame and time |

@@ -23,11 +23,26 @@ What the check does and does not tell you:
 
 The **Evidence** tab lists every document the reviewer has opened. Opening a document:
 
-1. downloads it, read-only;
+1. reads it from its source, read-only;
 2. computes its SHA-256 fingerprint;
 3. compares it with the fingerprint the provider reports, where the provider gives one the app can recompute;
-4. stores a read-only copy on this computer under that fingerprint;
-5. writes a chain-of-custody entry: who, when, which file, which version.
+4. writes a chain-of-custody entry: who, when, which file, which version, which fingerprint.
+
+### No copies are kept, unless you ask
+
+By default the app does not keep documents on this computer. A document is held only while a review step is
+reading it and is deleted when the step ends. The next time it is needed, the app reads it from its source again
+and checks it against the fingerprint on record. If the file has changed, the app refuses to read past the change,
+says so, and records it; opening the file again records the new version as a separate entry.
+
+What does stay on this computer is what the reviewer quoted or read aloud in the conversation, the fingerprints,
+and the logs.
+
+Turn on **Keep a sealed copy of every document opened** on the Evidence tab if you need the original to survive
+being changed or deleted at its source. Each document opened from then on is also stored read-only here.
+
+**Check every document against its fingerprint** re-reads each document (or re-hashes its kept copy) and reports
+any that no longer match.
 
 ### Every time a document is opened
 

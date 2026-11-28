@@ -47,6 +47,25 @@ export class UnsupportedDocument extends Error {}
 const TEXT_EXT = new Set([
   '.txt', '.md', '.csv', '.tsv', '.json', '.xml', '.html', '.htm', '.eml', '.log', '.yaml', '.yml', '.ini', '.sql',
 ]);
+const MAX_SNIFFED_TEXT_BYTES = 5 * 1024 * 1024;
+
+/**
+ * Whether a file of unknown type is text: valid UTF-8 with no NUL bytes and almost no control
+ * characters. That covers source code, scripts, configuration and logs under any name.
+ */
+export function looksLikeText(bytes: Buffer): boolean {
+  if (bytes.length === 0 || bytes.length > MAX_SNIFFED_TEXT_BYTES) return false;
+  const sample = bytes.subarray(0, 64 * 1024);
+  if (sample.includes(0)) return false;
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes.length > sample.length ? sample.subarray(0, sample.length - 4) : sample);
+  } catch {
+    return false;
+  }
+  const control = text.replace(/[\t\n\r\x20-\uffff]/g, '').length;
+  return control / Math.max(1, text.length) < 0.01;
+}
 const SECTION_CHARS = 3000;
 
 /** Split text on line boundaries into sections of roughly SECTION_CHARS so citations can point at a small span. */
@@ -132,13 +151,14 @@ export async function extractPages(bytes: Buffer, fileName: string, options: Ext
     return { unit: 'section', pages: splitSections(value) };
   }
 
-  if (TEXT_EXT.has(ext)) {
+  // Known text formats, and anything else that turns out to be text: scripts, source code, configuration.
+  if (TEXT_EXT.has(ext) || looksLikeText(bytes)) {
     return { unit: 'section', pages: splitSections(bytes.toString('utf8')) };
   }
 
   throw new UnsupportedDocument(
     `Text extraction is not supported for "${ext || 'files without an extension'}". ` +
-      'Supported: PDF (including scans), DOCX, images, videos and plain-text formats. The file was still acquired and hashed; inspect_metadata still works on it.',
+      'Supported: PDF (including scans), DOCX, images, videos, and any plain-text file such as source code, scripts and logs. The file was still acquired and hashed; inspect_metadata still works on it.',
   );
 }
 

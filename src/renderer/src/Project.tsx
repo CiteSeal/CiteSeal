@@ -8,11 +8,12 @@ import { clock } from '../../shared/time';
 import { api } from './api';
 import type { Ctx } from './App';
 import { ReviewTab } from './Chat';
+import { FilesTab } from './Files';
 import { AddDocuments } from './Setup';
 import type { Section } from './Settings';
 import { Empty, errorText, fmtDate, fmtSize, Icon, Modal, SealCheck, shortHash } from './ui';
 
-const TABS = ['Review', 'Findings', 'Sources', 'Evidence', 'Audit log', 'Team'] as const;
+const TABS = ['Review', 'Findings', 'Files', 'Sources', 'Evidence', 'Audit log', 'Team'] as const;
 type Tab = (typeof TABS)[number];
 
 export function ProjectView({ ctx, project, openSettings }: { ctx: Ctx; project: Project; openSettings(at: Section): void }) {
@@ -61,6 +62,7 @@ export function ProjectView({ ctx, project, openSettings }: { ctx: Ctx; project:
       <div className="tab-body">
         {tab === 'Review' && <ReviewTab ctx={ctx} project={project} readOnly={readOnly} openSettings={openSettings} goSources={() => setTab('Sources')} />}
         {tab === 'Findings' && <FindingsTab ctx={ctx} project={project} readOnly={readOnly} />}
+        {tab === 'Files' && <FilesTab ctx={ctx} project={project} readOnly={readOnly} />}
         {tab === 'Sources' && <SourcesTab ctx={ctx} project={project} readOnly={readOnly} />}
         {tab === 'Evidence' && <EvidenceTab ctx={ctx} project={project} />}
         {tab === 'Audit log' && <AuditTab ctx={ctx} project={project} />}
@@ -169,14 +171,16 @@ function SourcesTab({ ctx, project, readOnly }: { ctx: Ctx; project: Project; re
         <div key={s.id} className="item">
           <div className="item-icon"><Icon name="folder" /></div>
           <div className="item-main">
-            <div><strong>{s.provider === 'local' ? s.localPath : s.root ? s.root.path : 'Entire drive'}</strong></div>
+            <div><strong>{s.uploads ? 'Files added to this project' : s.provider === 'local' ? s.localPath : s.root ? s.root.path : 'Entire drive'}</strong></div>
             <div className="muted">
-              {CLOUD_LABEL[s.provider]}{s.provider === 'local' ? ' · nothing is uploaded' : ` · ${conn(s.connectionId)?.label ?? 'connection removed'}`}
+              {s.uploads
+                ? 'Kept on this computer only. Added with + in a review.'
+                : `${CLOUD_LABEL[s.provider]}${s.provider === 'local' ? ' · nothing is uploaded' : ` · ${conn(s.connectionId)?.label ?? 'connection removed'}`}`}
             </div>
             <div className="muted small">Read-only · added {fmtDate(s.addedAt)}</div>
           </div>
           <div className="item-actions">
-            {!readOnly && <button onClick={() => void ctx.act(() => api.removeSource(project.id, s.id))}>Remove</button>}
+            {!readOnly && !s.uploads && <button onClick={() => void ctx.act(() => api.removeSource(project.id, s.id))}>Remove</button>}
           </div>
         </div>
       ))}
@@ -193,7 +197,8 @@ function SourcesTab({ ctx, project, readOnly }: { ctx: Ctx; project: Project; re
 
 function EvidenceTab({ ctx, project }: { ctx: Ctx; project: Project }) {
   const [records, reload] = useLoader<EvidenceRecord[]>(() => api.listEvidence(project.id), ctx.notify);
-  const [check, setCheck] = useState<{ checked: number; failed: string[] } | null>(null);
+  const [check, setCheck] = useState<{ checked: number; failed: string[]; unreachable: number } | null>(null);
+  const keep = ctx.state.settings.keepCopies === true;
   const shared = ctx.state.sync.signedIn;
   const who = (actor: string) => {
     const name = ctx.state.workspace.members.find((m) => m.id === actor.replace(/^agent:/, ''))?.name ?? 'unknown';
@@ -209,10 +214,11 @@ function EvidenceTab({ ctx, project }: { ctx: Ctx; project: Project }) {
     <div className="scroll pad-lg stack">
       <div className="row between">
         <p className="muted">
-          Every document the reviewer opens is copied here read-only and identified by its SHA-256. Stored copies are
-          re-hashed each time they are read. A file read by OCR also gets a plain-text version, listed under it; opening
-          that version counts as opening the original. "Sent to" lists the AI models that received each document's content, from
-          the calls logged on this computer.
+          Every document the reviewer opens is identified by its SHA-256 and recorded here. {keep
+            ? 'A sealed, read-only copy of each is kept on this computer and re-hashed each time it is read.'
+            : 'No copy is kept: a document is held only while it is being read, then deleted, and read again from its source and checked against its fingerprint the next time.'}
+          {' '}A file read by OCR also gets a plain-text version, listed under it; opening that version counts as opening
+          the original. "Sent to" lists the AI models that received each document's content.
         </p>
         <button
           onClick={async () => {
@@ -225,15 +231,24 @@ function EvidenceTab({ ctx, project }: { ctx: Ctx; project: Project }) {
             }
           }}
         >
-          Re-verify stored copies
+          Check every document against its fingerprint
         </button>
       </div>
+      <label className="check">
+        <input type="checkbox" checked={keep} onChange={(e) => void ctx.act(() => api.saveSettings({ keepCopies: e.target.checked }))} />
+        <span>
+          <strong>Keep a sealed copy of every document opened.</strong> Off: nothing from a source stays on this computer after a review
+          step, apart from what the reviewer quoted in the conversation. On: each document opened from now on is also
+          stored read-only here, so it can still be examined if it is later changed or removed at its source.
+        </span>
+      </label>
       {check && (
         <div className={`banner ${check.failed.length ? 'bad' : 'good'}`} role="status">
           {check.failed.length === 0 && <SealCheck size={20} pressed />}
           {check.failed.length === 0
-            ? `All ${check.checked} stored copies match their recorded SHA-256.`
-            : `${check.failed.length} of ${check.checked} stored copies no longer match their recorded hash.`}
+            ? `All ${check.checked} documents match their recorded SHA-256.`
+            : `${check.failed.length} of ${check.checked} documents no longer match their recorded SHA-256: the copy here was altered, or the file changed at its source.`}
+          {check.unreachable > 0 && ` ${check.unreachable} could not be checked because their source cannot be read from this computer.`}
         </div>
       )}
       {conflicts > 0 && (
@@ -265,6 +280,7 @@ function EvidenceTab({ ctx, project }: { ctx: Ctx; project: Project }) {
                 <td className="mono" title={r.sha256}>
                   {shortHash(r.sha256)}
                   {r.hashConflict && <div><span className="badge status-rejected">hash conflict</span></div>}
+                  {r.kept && <div className="muted small">sealed copy kept</div>}
                 </td>
                 <td>
                   {r.providerHashVerified === true && <span className="badge status-confirmed">matched</span>}
@@ -296,7 +312,7 @@ function EvidenceTab({ ctx, project }: { ctx: Ctx; project: Project }) {
                 {shared && (
                   <td className="small">
                     {who(r.acquiredBy)}
-                    {r.onThisDevice === false && <div className="muted">copy held on their computer</div>}
+
                   </td>
                 )}
               </tr>

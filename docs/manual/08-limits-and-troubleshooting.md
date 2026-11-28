@@ -36,4 +36,5 @@
 | "This invite link is not valid" | It was used already or is more than seven days old. Ask for a new one. |
 | "The server's log for this project does not check out" | What the server sent does not match its own chain. Nothing from it was accepted. Tell whoever runs the server; do not rely on newer shared entries until it is explained. |
 | A shared project says it is waiting for its key | A teammate who has the project needs to verify your computer and open their app. |
+| "has changed at its source since it was acquired" | The file is no longer what was fingerprinted. Open it again to record the current version; the earlier record stays. Turn on sealed copies if you need originals preserved. |
 | Verify reports a broken audit chain | An entry was altered or removed outside the app. Treat the log from that entry onward as unreliable and keep the file as it is for examination. |

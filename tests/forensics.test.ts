@@ -389,6 +389,6 @@ describe('access records and derived documents', () => {
       citations: [{ evidence_id: version.id, page: 1, quote: 'Amount payable: USD 51,200.00' }],
     });
     expect(store.db.findings[0].citations[0]).toMatchObject({ evidenceId: version.id, ocr: true });
-    expect(evidence.verifyAll(project.id)).toEqual({ checked: 2, failed: [] });
+    expect(await evidence.verifyAll(project.id)).toEqual({ checked: 2, failed: [], unreachable: 0 });
   });
 });

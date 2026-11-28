@@ -1,3 +1,4 @@
+import { usableModel } from '../../shared/providers';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { CLOUD_LABEL, type Project, type Source } from '../../shared/types';
 import { api } from './api';
@@ -141,7 +142,7 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
   const ready: Project | undefined = projects.find((p) => p.sources.length > 0);
   const done: Record<StepId, boolean> = {
     // The built-in Claude profile only counts once it has a key to call with.
-    model: settings.modelProfiles.some((p) => p.hasKey || p.kind !== 'anthropic'),
+    model: settings.modelProfiles.some(usableModel),
     project: projects.length > 0,
     documents: Boolean(ready),
     review: reviewed,
@@ -192,7 +193,7 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
 
         <Step
           n={1} icon="ai" title="Connect an AI model" done={done.model} open={current === 'model'} onToggle={() => toggle('model')}
-          status={done.model ? settings.modelProfiles.filter((p) => p.hasKey || p.kind !== 'anthropic').map((p) => p.name).join(', ') : 'Choose which model reads the documents. You can add more than one.'}
+          status={done.model ? settings.modelProfiles.filter(usableModel).map((p) => p.name).join(', ') : 'Choose which model reads the documents. You can add more than one.'}
         >
           <p className="muted">
             Document text is sent only to the model you connect here, using your own key or endpoint. Every call is

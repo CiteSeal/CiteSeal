@@ -25,12 +25,28 @@ Open the **Review** tab and press **New review**.
 
 ![Starting a review](../screens/new-review.png)
 
-Pick one of the suggested questions or type your own, choose the model, and send. Good first questions:
+The message box is at the bottom, the same in a new review and a running one. Inside it, from left to right:
+
+- **+** adds files from this computer to the project (see "Adding files" below).
+- **The model picker** has one group for each provider you have connected, listing the models that provider
+  offers your key, and shows whether the provider is private or public. Models that cannot hold a conversation
+  (embedding, speech, image) are left out. You can change model between messages; each answer records which model
+  gave it. If a provider's list cannot be fetched, the picker shows the model you set it up with.
+- **Send** (or Enter). While the reviewer is working it becomes **Stop**.
+
+Pick one of the suggested questions in the middle of the screen or type your own. Good first questions:
 
 - "List every document in this project with a one-line description of each."
 - "Find clauses about renewal or termination and record a finding for each, with citations."
 - "Build a timeline of the dated events in these documents, citing the page for each."
 - "Flag anything that is inconsistent between documents: amounts, dates, names or signatures."
+
+## Adding files
+
+Press **+** in the message box to add files from this computer to the project. They are copied into the app's own
+folder on this computer and go nowhere else: not to cloud storage and not to a workspace server. They appear under
+**Sources** as "Files added to this project", and the reviewer can read them like any other file. If the model is a
+public one, what the reviewer reads from them is sent to that model, as with any document.
 
 ## Reading a review
 
@@ -55,9 +71,28 @@ Each review is listed on the left with its model and start time. Reviews are kep
 | List what has been acquired and spot identical copies | Listed evidence |
 | Look at a picture, a scanned page or a moment of a video | Looked at picture |
 | See frames spread across a video | Looked through video |
+| Label files with a category, tags and the date they were written | Labelled files |
+| Record how two files relate | Linked files |
 | Record a finding with quotes | Recorded finding |
 
 It cannot change, move or delete anything, reach outside the project's folders, or browse the web.
+
+## Organising files: labels, links and a timeline
+
+Ask the reviewer to organise the project, for example: "Label every file with a category, its language and the
+date it was written, and link the files that belong together." The **Files** tab then shows:
+
+- **List:** every labelled file with its category, tags and date. You can edit any of them, add tags, and filter.
+- **Graph:** files joined by the relationships recorded between them ("is a later version of", "is attached to",
+  "replies to"). Select a file to see only its links; the table below gives the grounds for each.
+- **Timeline:** documents in the order they were **written**, using the date on or in each document, not when its
+  file was created or copied. Each date says where it came from.
+
+Labels belong to the project. Nothing is written to the files or to where they are stored. In a shared project,
+labels and links are shared with the project's members.
+
+The reviewer can label a file from its name alone, but it is told to open a file before stating its language,
+parties or date. Treat a date as only as good as its stated source.
 
 ## Getting good results
 

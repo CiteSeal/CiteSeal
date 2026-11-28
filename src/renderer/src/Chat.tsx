@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ACCESS_LABEL, accessOf } from '../../shared/providers';
-import type { Chat, ChatMeta, Project, ToolCall, ToolResult } from '../../shared/types';
+import { ACCESS_LABEL, ACCESS_TEXT, accessOf, missingKey, usableModel } from '../../shared/providers';
+import type { Chat, ChatMeta, ModelProfile, Project, ProviderModels, ToolCall, ToolResult } from '../../shared/types';
 import { api, onAgentEvent } from './api';
 import type { Ctx } from './App';
 import type { Section } from './Settings';
@@ -21,6 +21,9 @@ const TOOL_LABEL: Record<string, string> = {
   extract_facts: 'Extracted dates and amounts',
   view_image: 'Looked at picture',
   video_overview: 'Looked through video',
+  label_files: 'Labelled files',
+  link_files: 'Linked files',
+  list_file_labels: 'Listed file labels',
 };
 
 function toolSummary(call: ToolCall, result?: ToolResult): string {
@@ -71,6 +74,87 @@ function ToolRow({ call, result, running }: { call: ToolCall; result?: ToolResul
   );
 }
 
+/**
+ * Where a message is written. The same box sits at the bottom of a new review and of a running
+ * one: the text, then one row with "add files", the model that will answer, and send.
+ */
+function Composer(props: {
+  value: string; placeholder: string; running: boolean; autoFocus?: boolean;
+  profiles: ModelProfile[]; profileId: string; modelId: string; offered: ProviderModels[]; attached: string[];
+  onChange(text: string): void; onSend(): void; onStop(): void; onProfile(id: string, model: string): void; onAttach(): void; onDetach(name: string): void;
+  openSettings(at: Section): void;
+}) {
+  const picked = props.profiles.find((p) => p.id === props.profileId);
+  const lines = Math.min(10, Math.max(2, props.value.split('\n').length));
+  const canSend = props.value.trim() !== '' && Boolean(picked) && !props.running;
+  return (
+    <div className="composer">
+      <div className="composer-box">
+        <textarea
+          rows={lines} value={props.value} placeholder={props.placeholder} autoFocus={props.autoFocus} aria-label="Message to the reviewer"
+          onChange={(e) => props.onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              if (canSend) props.onSend();
+            }
+          }}
+        />
+        {props.attached.length > 0 && (
+          <div className="chips">
+            {props.attached.map((name) => (
+              <span key={name} className="chip">
+                <Icon name="file" size={13} /> {name}
+                <button className="chip-x" aria-label={`Do not mention ${name}`} onClick={() => props.onDetach(name)}>×</button>
+              </span>
+            ))}
+          </div>
+        )}
+        <div className="composer-bar">
+          <button className="icon-btn" title="Add files from this computer. They stay on this computer." aria-label="Add files from this computer" onClick={props.onAttach}>
+            <Icon name="plus" size={16} />
+          </button>
+          <label className="model-pick" title="The model that answers the next message">
+            <Icon name="ai" size={14} />
+            <select
+              value={`${props.profileId}\n${props.modelId}`} aria-label="AI model"
+              onChange={(e) => { const [id, model] = e.target.value.split('\n'); props.onProfile(id, model); }}
+            >
+              {/* One group per provider you have connected, listing the models that provider offers. */}
+              {props.profiles.map((p) => {
+                const listed = props.offered.find((o) => o.profileId === p.id)?.models ?? [p.model];
+                const models = p.id === props.profileId && !listed.includes(props.modelId) ? [props.modelId, ...listed] : listed;
+                return (
+                  <optgroup key={p.id} label={`${p.name} · ${ACCESS_LABEL[accessOf(p)].toLowerCase()}${missingKey(p) ? ' · needs its API key' : ''}`}>
+                    {models.map((m) => <option key={m} value={`${p.id}\n${m}`}>{m}</option>)}
+                  </optgroup>
+                );
+              })}
+            </select>
+          </label>
+          {picked && <span className={`badge access-${accessOf(picked)}`} title={ACCESS_TEXT[accessOf(picked)]}>{ACCESS_LABEL[accessOf(picked)]}</span>}
+          <span className="grow" />
+          {props.running
+            ? <button className="send stop" aria-label="Stop" title="Stop" onClick={props.onStop}><span /></button>
+            : <button className="send primary" aria-label="Send" title="Send (Enter)" disabled={!canSend} onClick={props.onSend}><Icon name="arrow" size={16} /></button>}
+        </div>
+      </div>
+      {picked && missingKey(picked) ? (
+        <div className="composer-note warn">
+          {picked.name} has no API key saved on this computer, so it cannot answer yet.{' '}
+          <button className="link" onClick={() => props.openSettings('AI models')}>Add the key</button>
+        </div>
+      ) : picked && (
+        <div className="composer-note">
+          {accessOf(picked) === 'private'
+            ? `${picked.name} runs on hardware you control. What the reviewer reads stays there.`
+            : `What the reviewer reads, and any picture it looks at, is sent to ${picked.name}. Each call is logged; the Evidence tab shows which documents went where.`}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const STARTERS = [
   'List every document in this project with a one-line description of each.',
   'Find clauses about renewal or termination and record a finding for each, with citations.',
@@ -87,11 +171,20 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
   const [chatId, setChatId] = useState<string | null>(null);
   const [chat, setChat] = useState<Chat | null>(null);
   // Start on the default model, unless it is the built-in Claude profile that was never given a key.
-  const usable = (id: string | null | undefined) => profiles.find((p) => p.id === id && (p.hasKey || p.kind !== 'anthropic'));
+  const usable = (id: string | null | undefined) => profiles.find((p) => p.id === id && usableModel(p));
   const [profileId, setProfileId] = useState(
     (usable(ctx.state.settings.defaultModelProfileId) ?? profiles.find((p) => usable(p.id)) ?? profiles[0])?.id ?? '',
   );
   const picked = profiles.find((p) => p.id === profileId);
+  // Which of the provider's models answers; the profile's own unless another was picked.
+  const [modelId, setModelId] = useState(picked?.model ?? '');
+  const [offered, setOffered] = useState<ProviderModels[]>([]);
+  const profileKey = profiles.map((p) => `${p.id}:${p.model}:${p.hasKey}`).join(',');
+  useEffect(() => {
+    let live = true;
+    void api.listProviderModels().then((list) => { if (live) setOffered(list); }).catch(() => {});
+    return () => { live = false; };
+  }, [profileKey]);
   const [typing, setTyping] = useState<{ chatId: string; by: string; at: number } | null>(null);
   // "Is typing" fades a few seconds after the last keystroke that was reported.
   useEffect(() => {
@@ -194,6 +287,34 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
   const member = (id: string) => ctx.state.workspace.members.find((m) => m.id === id)?.name ?? 'Unknown';
   const profileOf = (id: string) => profiles.find((p) => p.id === id);
 
+  const [attached, setAttached] = useState<string[]>([]);
+  const attach = async () => {
+    try {
+      const names = await api.uploadFiles(project.id);
+      if (names.length === 0) return;
+      setAttached((a) => [...new Set([...a, ...names])]);
+      await ctx.refresh();
+    } catch (err) {
+      notify(errorText(err));
+    }
+  };
+  /** The message as sent: what was typed, plus the names of files just added so the reviewer knows to look at them. */
+  const withAttached = (text: string) =>
+    attached.length === 0 ? text : `${text}\n\nI have just added ${attached.length === 1 ? 'this file' : 'these files'} to the project's uploaded files: ${attached.join(', ')}`;
+
+  const changeModel = async (id: string, model: string) => {
+    setProfileId(id);
+    setModelId(model);
+    if (!chatId || composing) return;
+    try {
+      await api.setChatModel(chatId, id, model);
+      void loadChat(chatId);
+      void loadChats();
+    } catch (err) {
+      notify(errorText(err));
+    }
+  };
+
   const sendTo = async (id: string, text: string) => {
     setRunning((s) => new Set(s).add(id));
     try {
@@ -211,11 +332,12 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
     const text = draft.trim();
     if (!text || !profileId) return;
     try {
-      const c = await api.createChat(project.id, profileId);
+      const c = await api.createChat(project.id, profileId, modelId || undefined);
       setDraft('');
       setComposing(false);
       setChatId(c.id);
-      await sendTo(c.id, text);
+      await sendTo(c.id, withAttached(text));
+      setAttached([]);
       await loadChats();
       void loadChat(c.id);
     } catch (err) {
@@ -227,18 +349,22 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
     const text = draft.trim();
     if (!text || !chatId || isRunning) return;
     setDraft('');
-    if (!(await sendTo(chatId, text))) setDraft(text);
-    else void loadChat(chatId);
-  };
-
-  const onEnter = (action: () => void) => (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      action();
+    if (!(await sendTo(chatId, withAttached(text)))) setDraft(text);
+    else {
+      setAttached([]);
+      void loadChat(chatId);
     }
   };
 
   const chatProfile = chat ? profileOf(chat.modelProfileId) : undefined;
+  // Opening a review shows the model it is set to answer with.
+  const openModel = chat && !composing ? chat.modelProfileId : null;
+  const openModelId = chat && !composing ? (chat.modelId ?? profiles.find((p) => p.id === chat.modelProfileId)?.model ?? '') : null;
+  useEffect(() => {
+    if (!openModel || !profiles.some((p) => p.id === openModel)) return;
+    setProfileId(openModel);
+    setModelId(openModelId ?? '');
+  }, [openModel, openModelId, profiles]);
   const meId = ctx.state.workspace.currentMemberId;
   /** Model profiles are per computer, so a teammate's conversation only carries the label it was started with. */
   const modelName = (c: ChatMeta) => c.modelLabel || profileOf(c.modelProfileId)?.name || 'removed model';
@@ -281,42 +407,26 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
 
       <div className="chat">
         {showStart ? (
-          <div className="scroll">
-            <div className="start">
-              <h2 className="display">What should the reviewer look for?</h2>
-              <p className="muted">
-                It can browse {project.sources.length === 1 ? 'the project folder' : `the ${project.sources.length} project folders`}, open
-                documents and quote them. It cannot change or delete anything.
-              </p>
-              <div className="start-box">
-                <textarea
-                  autoFocus rows={4} value={draft} placeholder="Describe what to find, or ask a question about the documents…"
-                  onChange={(e) => setDraft(e.target.value)} onKeyDown={onEnter(() => void begin())}
-                />
-                <div className="row between">
-                  <label className="row model-pick">
-                    <Icon name="ai" size={14} />
-                    <select value={profileId} onChange={(e) => setProfileId(e.target.value)} aria-label="AI model for this review">
-                      {profiles.map((p) => <option key={p.id} value={p.id}>{p.name} · {ACCESS_LABEL[accessOf(p)].toLowerCase()}</option>)}
-                    </select>
-                  </label>
-                  <button className="primary" disabled={!draft.trim() || !profileId} onClick={() => void begin()}>Start review <Icon name="arrow" size={14} /></button>
+          <>
+            <div className="transcript empty">
+              <div className="start">
+                <h2 className="display">What should the reviewer look for?</h2>
+                <p className="muted">
+                  It can browse {project.sources.length === 1 ? 'the project folder' : `the ${project.sources.length} project folders`}, open
+                  documents, quote them and label them. It cannot change or delete anything.
+                </p>
+                <div className="starters">
+                  {STARTERS.map((s) => <button key={s} onClick={() => setDraft(s)}>{s}</button>)}
                 </div>
-              </div>
-              {picked && (
-                <div className="hint">
-                  <span className={`badge access-${accessOf(picked)}`}>{ACCESS_LABEL[accessOf(picked)]}</span>{' '}
-                  {accessOf(picked) === 'private'
-                    ? `${picked.name} runs on hardware you control. What the reviewer reads stays there.`
-                    : `Everything the reviewer reads in this review, and any picture it looks at, is sent to ${picked.name}. Each call is logged, and the Evidence tab shows which documents went where.`}
-                </div>
-              )}
-              <div className="field-label">Or start from one of these</div>
-              <div className="starters">
-                {STARTERS.map((s) => <button key={s} onClick={() => setDraft(s)}>{s}</button>)}
               </div>
             </div>
-          </div>
+            <Composer
+              autoFocus value={draft} placeholder="Describe what to find, or ask a question about the documents…" running={false}
+              profiles={profiles} profileId={profileId} modelId={modelId} offered={offered} attached={attached}
+              onChange={setDraft} onSend={() => void begin()} onStop={() => {}} onProfile={(id, model) => void changeModel(id, model)}
+              onAttach={() => void attach()} onDetach={(n) => setAttached((a) => a.filter((x) => x !== n))} openSettings={openSettings}
+            />
+          </>
         ) : !chat ? (
           <Empty icon="chat" title={chats.length === 0 ? 'No reviews yet' : 'Select a review'} />
         ) : (
@@ -365,24 +475,19 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
             </div>
             {typing && typing.chatId === chat.id && <div className="typing">{member(typing.by)} is typing…</div>}
             {theirs && (
-              <div className="composer muted">
+              <div className="composer-locked muted">
                 {member(chat.createdBy)} started this review, so only they can add to it. Start your own with “New review”.
                 {isRunning && ' You are watching their reviewer answer live.'}
               </div>
             )}
             {!readOnly && !theirs && (
-              <div className="composer">
-                <textarea
-                  rows={3}
-                  value={draft}
-                  placeholder={project.sources.length === 0 ? 'Add a folder under Sources first.' : 'Ask a follow-up…'}
-                  onChange={(e) => { setDraft(e.target.value); reportTyping(chatId); }}
-                  onKeyDown={onEnter(() => void send())}
-                />
-                {isRunning
-                  ? <button onClick={() => chatId && void api.cancelRun(chatId)}>Stop</button>
-                  : <button className="primary" disabled={!draft.trim()} onClick={() => void send()}>Send</button>}
-              </div>
+              <Composer
+                value={draft} placeholder={project.sources.length === 0 ? 'Add a folder under Sources first, or add files with +.' : 'Ask a follow-up…'} running={isRunning}
+                profiles={profiles} profileId={profileId} modelId={modelId} offered={offered} attached={attached}
+                onChange={(text) => { setDraft(text); reportTyping(chatId); }} onSend={() => void send()} onStop={() => chatId && void api.cancelRun(chatId)}
+                onProfile={(id, model) => void changeModel(id, model)} onAttach={() => void attach()} onDetach={(n) => setAttached((a) => a.filter((x) => x !== n))}
+                openSettings={openSettings}
+              />
             )}
           </>
         )}

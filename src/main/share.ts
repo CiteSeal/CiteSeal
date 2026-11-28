@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { AgentEvent, AuditEntry, Chat, ChatMeta, Computer, EvidenceRecord, Finding, Member, Project, Role, Source } from '../shared/types';
+import type {
+  AgentEvent, AuditEntry, Chat, ChatMeta, Computer, EvidenceRecord, FileLink, FileNote, Finding, Member, Project, Role, Source,
+} from '../shared/types';
 import type { AuditLog } from './audit';
 import {
   chainHash, decrypt, deviceIdOf, encrypt, entrySigningInput, GENESIS_HASH, newProjectKey, sha256Hex, sign, unwrapKey, verificationCode,
@@ -43,6 +45,9 @@ interface Attachment {
   project?: { name: string; description: string; createdAt: string; createdBy: string; sources: Omit<Source, 'connectionId'>[] };
   evidence?: EvidenceRecord;
   finding?: Finding;
+  fileNote?: FileNote;
+  fileLink?: FileLink;
+  fileLinkRemoved?: string;
 }
 interface Payload { v: 1; entry: ReplicaLine['entry']; attach?: Attachment }
 
@@ -116,7 +121,16 @@ export function createShare(deps: ShareDeps) {
   // ---------- publishing ----------
 
   const attachmentFor = (entry: AuditEntry): Attachment | undefined => {
-    const d = entry.detail as { evidenceId?: string; findingId?: string };
+    const d = entry.detail as { evidenceId?: string; findingId?: string; key?: string; linkId?: string };
+    if (entry.action === 'file.label') {
+      const fileNote = db.fileNotes.find((n) => n.projectId === entry.projectId && n.key === d.key);
+      return fileNote ? { fileNote } : undefined;
+    }
+    if (entry.action === 'file.link') {
+      const fileLink = db.fileLinks.find((l) => l.id === d.linkId);
+      return fileLink ? { fileLink } : undefined;
+    }
+    if (entry.action === 'file.unlink' && d.linkId) return { fileLinkRemoved: d.linkId };
     if (/^(project|source)\./.test(entry.action)) {
       const p = db.projects.find((x) => x.id === entry.projectId);
       if (!p) return undefined;
@@ -198,6 +212,13 @@ export function createShare(deps: ShareDeps) {
     if (attach.evidence && attach.evidence.projectId === projectId && !db.evidence.some((e) => e.id === attach.evidence!.id)) {
       db.evidence.push(attach.evidence);
     }
+    if (attach.fileNote && attach.fileNote.projectId === projectId) {
+      db.fileNotes = [...db.fileNotes.filter((n) => !(n.projectId === projectId && n.key === attach.fileNote!.key)), attach.fileNote];
+    }
+    if (attach.fileLink && attach.fileLink.projectId === projectId && !db.fileLinks.some((l) => l.id === attach.fileLink!.id)) {
+      db.fileLinks.push(attach.fileLink);
+    }
+    if (attach.fileLinkRemoved) db.fileLinks = db.fileLinks.filter((l) => !(l.projectId === projectId && l.id === attach.fileLinkRemoved));
     if (attach.finding && attach.finding.projectId === projectId) {
       db.findings = [...db.findings.filter((f) => f.id !== attach.finding!.id), attach.finding];
     }
