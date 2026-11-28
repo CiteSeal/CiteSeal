@@ -5,7 +5,10 @@
   "compatibility_date": "2026-11-01",
   // Keep the workers.dev address answering as well as the domain.
   "workers_dev": true,
-  "routes": [{ "pattern": "citeseal.org", "custom_domain": true }],
+  "routes": [
+    { "pattern": "citeseal.org", "custom_domain": true },
+    { "pattern": "www.citeseal.org", "custom_domain": true }
+  ],
   "assets": {
     "directory": "./dist",
     "html_handling": "auto-trailing-slash",
