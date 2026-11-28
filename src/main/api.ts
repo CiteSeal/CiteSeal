@@ -930,7 +930,7 @@ export function createApi(deps: ApiDeps): Api {
       // Runs in the background; progress reaches the renderer as events.
       void runAgentTurn({
         chat, project, profile, provider, tools, userText: text, memberId: member.id,
-        store, audit, signal: controller.signal, emit, loadImage, client: access.client,
+        store, audit, signal: controller.signal, emit, loadImage, client: access.client, nameWithModel: true,
       })
         .then(() => emit({ chatId, type: 'done' }))
         .catch((err: unknown) => {

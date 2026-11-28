@@ -220,7 +220,8 @@ describe('choosing among a provider\'s models', () => {
     const done = async () => { for (let i = 0; i < 200 && used.length === 0; i++) await new Promise((r) => setTimeout(r, 5)); await new Promise((r) => setTimeout(r, 30)); };
     await api.sendMessage(chat.id, 'hello');
     await done();
-    expect(used).toEqual(['llama-big']);
+    // Two calls: one naming the new review, one answering. Both go to the model that was picked.
+    expect(used).toEqual(['llama-big', 'llama-big']);
     expect(audit.readAll().find((e) => e.action === 'model.request')?.detail).toMatchObject({ requestedModel: 'llama-big', profile: 'Ollama' });
     // Back to the profile's own model: no override is kept.
     await api.setChatModel(chat.id, local, 'llama-small');
@@ -320,9 +321,9 @@ describe('highlights, comments and frozen copies', () => {
 describe('search across a project', () => {
   const setup = (cloud = false) => {
     const fx = fixture();
-    fx.evidence.keepCopies = () => false;
     // A folder on this computer: its files are read where they are and their text is kept for searching.
     if (!cloud) fx.source.provider = 'local';
+    fx.evidence.keepCopies = () => false;
     fx.evidence.resolve = () => ({ connector: fx.drive });
     fx.drive.put('/Case/Transcripts/day-1.txt', 'THE COURT: Good morning.\nMR. LEE: The personal rating is assigned by the admissions officer.');
     fx.drive.put('/Case/Transcripts/day-2.txt', 'Q. Did the reader guidelines mention the personal rating?\nA. They mention the overall rating and the Personal\nRating both.');

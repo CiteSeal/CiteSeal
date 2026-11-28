@@ -102,6 +102,8 @@ The app cannot check any provider's promise. Record what you have confirmed in t
 - **Every model call is logged before it is made**, with the model, its address, whether it is private or public,
   how much text was sent, which documents' content it carried and which pictures. A call carries the whole
   conversation, so a document read early in a review is sent again with each later call.
+  The one exception is the short request that gives a new review its title: it sends only your first message, to
+  the same model, and is not logged.
 - **The Evidence tab has a "Sent to" column** listing, for each document, the models that received its content and
   whether a picture of it was sent. It is built from the calls logged on this computer.
 - **The export** includes these log entries. The PDF report also lists every model the project used with its

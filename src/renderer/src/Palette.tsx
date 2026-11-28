@@ -18,7 +18,7 @@ export const MOD = IS_MAC ? '⌘' : 'Ctrl+';
 
 interface Row {
   id: string;
-  group: 'Go to' | 'Projects' | 'Reviews' | 'Findings' | 'Documents' | 'People' | 'Inside documents';
+  group: 'Go to' | 'Projects' | 'Reviews' | 'Said in reviews' | 'Findings' | 'Documents' | 'People' | 'Inside documents';
   icon: IconName;
   title: string;
   /** Shown beside the title, and searched along with it. */
@@ -32,12 +32,24 @@ interface Row {
 
 interface Loaded { chats: ChatMeta[]; findings: Finding[]; evidence: EvidenceRecord[] }
 
-const GROUPS: Row['group'][] = ['Go to', 'Projects', 'Reviews', 'Findings', 'Documents', 'People', 'Inside documents'];
+const GROUPS: Row['group'][] = ['Go to', 'Projects', 'Reviews', 'Said in reviews', 'Findings', 'Documents', 'People', 'Inside documents'];
 const PER_GROUP = 6;
+/** Conversations are read newest first, and no more than this many, so a long history does not hold the search up. */
+const MAX_CHATS_READ = 300;
+
+/** The words around the first of `words` in `text`, on one line. */
+function around(text: string, words: string[]): string {
+  // Answers are written in Markdown; its marks are noise on a single line.
+  const flat = text.replace(/[*_`#>|]+/g, '').replace(/\s+/g, ' ').trim();
+  const hit = Math.max(0, flat.toLowerCase().indexOf(words[0]));
+  const from = Math.max(0, hit - 40);
+  const to = Math.min(flat.length, hit + 110);
+  return `${from > 0 ? '…' : ''}${flat.slice(from, to)}${to < flat.length ? '…' : ''}`;
+}
 
 /**
  * Search over what the app already knows: projects, reviews, findings, the documents on record,
- * people and settings. It does not read inside documents; it offers to take the words to the
+ * what was asked and answered in them, people and settings. It does not read inside documents; it offers to take the words to the
  * project's document search instead, because that search records what it reads as evidence.
  */
 export function Palette({ ctx, currentProjectId, canCreate, onClose, go }: {
@@ -47,6 +59,8 @@ export function Palette({ ctx, currentProjectId, canCreate, onClose, go }: {
   const [query, setQuery] = useState('');
   const [at, setAt] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  /** What was said in each review, by chat id: the questions and the reviewer's answers, in order. */
+  const [said, setSaid] = useState<Map<string, string[]> | null>(null);
   const list = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -64,6 +78,22 @@ export function Palette({ ctx, currentProjectId, canCreate, onClose, go }: {
     });
     return () => { live = false; };
   }, [projectIds]);
+
+  const chatList = loaded?.chats;
+  useEffect(() => {
+    if (!chatList) return;
+    let live = true;
+    const newest = [...chatList].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, MAX_CHATS_READ);
+    void Promise.all(newest.map(async (c): Promise<[string, string[]]> => {
+      try {
+        const chat = await api.getChat(c.id);
+        return [c.id, chat.turns.flatMap((t) => (t.role === 'tool' || !t.text ? [] : [t.text]))];
+      } catch {
+        return [c.id, []]; // a teammate's review that cannot be fetched right now is left out
+      }
+    })).then((pairs) => { if (live) setSaid(new Map(pairs)); });
+    return () => { live = false; };
+  }, [chatList]);
 
   const rows = useMemo<Row[]>(() => {
     const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? '';
@@ -116,6 +146,23 @@ export function Palette({ ctx, currentProjectId, canCreate, onClose, go }: {
     for (const group of GROUPS) {
       result.push(...scored.filter((s) => s.row.group === group).sort((a, b) => b.score - a.score).slice(0, PER_GROUP).map((s) => s.row));
     }
+    if (words.length > 0 && said && loaded) {
+      // Reviews where one question or answer has every word. Those already listed by title are not repeated.
+      const titled = new Set(result.filter((r) => r.group === 'Reviews').map((r) => r.id));
+      const talk: Row[] = [];
+      for (const c of loaded.chats) {
+        if (titled.has(`c-${c.id}`)) continue;
+        const turn = said.get(c.id)?.find((text) => { const low = text.toLowerCase(); return words.every((w) => low.includes(w)); });
+        if (!turn) continue;
+        talk.push({
+          id: `t-${c.id}`, group: 'Said in reviews', icon: 'chat', title: around(turn, words), sub: c.title,
+          to: { kind: 'project', projectId: c.projectId, tab: 'Review', chatId: c.id },
+        });
+      }
+      talk.sort((a, b) => Number(b.to.kind === 'project' && b.to.projectId === currentProjectId) - Number(a.to.kind === 'project' && a.to.projectId === currentProjectId));
+      const at = result.findIndex((r) => GROUPS.indexOf(r.group) > GROUPS.indexOf('Said in reviews'));
+      result.splice(at === -1 ? result.length : at, 0, ...talk.slice(0, PER_GROUP));
+    }
     if (words.length > 0) {
       // The open project first; with none open, every project that has documents (a few at most).
       const inside = projects.filter((p) => p.sources.length > 0 && (currentProjectId ? p.id === currentProjectId : true)).slice(0, 4);
@@ -124,7 +171,7 @@ export function Palette({ ctx, currentProjectId, canCreate, onClose, go }: {
       }
     }
     return result;
-  }, [rows, query, projects, currentProjectId]);
+  }, [rows, query, projects, currentProjectId, said, loaded]);
 
   useEffect(() => setAt(0), [query]);
   useEffect(() => {
@@ -151,7 +198,7 @@ export function Palette({ ctx, currentProjectId, canCreate, onClose, go }: {
           <Icon name="search" />
           <input
             autoFocus value={query} onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search projects, reviews, findings, documents, people and settings"
+            placeholder="Search projects, reviews and what was said in them, findings, documents, people, settings"
             role="combobox" aria-expanded="true" aria-controls="palette-results" aria-autocomplete="list"
             aria-activedescendant={shown[at] ? `palette-${shown[at].id}` : undefined} aria-label="Search"
           />
@@ -159,7 +206,7 @@ export function Palette({ ctx, currentProjectId, canCreate, onClose, go }: {
         </div>
         <div className="palette-results" id="palette-results" role="listbox" aria-label="Results" ref={list}>
           {shown.length === 0 && (
-            <div className="muted palette-none">{loaded ? 'Nothing matches.' : 'Looking…'}</div>
+            <div className="muted palette-none">{loaded && said ? 'Nothing matches.' : 'Looking…'}</div>
           )}
           {shown.map((row, i) => (
             <div key={row.id}>
@@ -178,7 +225,7 @@ export function Palette({ ctx, currentProjectId, canCreate, onClose, go }: {
         <div className="palette-foot">
           <span><kbd>↑</kbd><kbd>↓</kbd> to move</span>
           <span><kbd>↵</kbd> to open</span>
-          {query.trim() !== '' && !loaded && <span>Still loading reviews, findings and documents…</span>}
+          {query.trim() !== '' && !(loaded && said) && <span>Still reading reviews, findings and documents…</span>}
         </div>
       </div>
     </div>

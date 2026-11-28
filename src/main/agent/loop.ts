@@ -3,7 +3,7 @@ import type { AuditLog } from '../audit';
 import { accessOf, privacyParams, regionOf } from '../../shared/providers';
 import { imageKey, type ModelImage } from '../forensics/images';
 import type { ModelProvider } from '../models/types';
-import { reviewTitle } from '../../shared/title';
+import { reviewTitle, TITLE_PROMPT, titleFromModel } from '../../shared/title';
 import type { Store } from '../store';
 import { now, sha256Hex, truncate } from '../util';
 import type { AgentTool } from './tools';
@@ -99,12 +99,61 @@ export interface RunArgs {
   emit(event: AgentEvent): void;
   /** Loads a picture a tool result refers to, so it can be shown to the model. */
   loadImage?(ref: ImageRef): Promise<ModelImage>;
+  /** Ask the model for a better name for a new review than the one made from its first message. */
+  nameWithModel?: boolean;
   /** The computer the review runs on, recorded with every model call. */
   client?: { ip: string[]; host: string; publicIp?: string | null; serverSeenIp?: string };
 }
 
+const TITLE_TIMEOUT_MS = 20_000;
+/** A long first message is not needed in full to name the review. */
+const TITLE_INPUT_CHARS = 2_000;
+
+/**
+ * Ask the review's own model for a title. Only the first message is sent, to the endpoint that is
+ * about to receive it anyway. It is not written to the audit log: it discloses nothing the review's
+ * first logged call does not. Any failure leaves the name
+ * made from the message in place.
+ */
+async function nameReview(args: RunArgs, firstMessage: string): Promise<void> {
+  const { chat, project, provider, store, emit } = args;
+  const text = firstMessage.split('\n\nI have just added ')[0].slice(0, TITLE_INPUT_CHARS);
+  const stop = new AbortController();
+  const cancel = () => stop.abort();
+  args.signal.addEventListener('abort', cancel);
+  const timer = setTimeout(cancel, TITLE_TIMEOUT_MS);
+  try {
+    const res = await provider.run({
+      system: TITLE_PROMPT, turns: [{ role: 'user', text, by: args.memberId, at: now() }], tools: [], signal: stop.signal, onText: () => {},
+    });
+    const others = store.db.chats.filter((c) => c.projectId === project.id && c.id !== chat.id).map((c) => c.title);
+    const title = res.stop === 'refusal' ? null : titleFromModel(res.text, others);
+    if (!title || title === chat.title) return;
+    chat.title = title;
+    store.saveChat(chat);
+    emit({ chatId: chat.id, type: 'turn_saved' });
+  } catch {
+    // The review does not depend on its name.
+  } finally {
+    clearTimeout(timer);
+    args.signal.removeEventListener('abort', cancel);
+  }
+}
+
 /** One user message through to the model's final answer, running tools in between. */
 export async function runAgentTurn(args: RunArgs): Promise<void> {
+  const first = args.chat.turns.length === 0;
+  // Starts synchronously: the review has its provisional name and the message before anything is awaited.
+  const turn = runTurn(args);
+  const naming = first && args.nameWithModel ? nameReview(args, args.userText) : Promise.resolve();
+  try {
+    await turn;
+  } finally {
+    await naming;
+  }
+}
+
+async function runTurn(args: RunArgs): Promise<void> {
   const { chat, project, profile, provider, tools, store, audit, signal, emit } = args;
   const actor = `agent:${args.memberId}`;
   const save = () => {

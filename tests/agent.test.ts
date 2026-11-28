@@ -162,6 +162,43 @@ describe('agent loop', () => {
     }
   });
 
+  it('asks the model to name a new review, and keeps the provisional name if that fails', async () => {
+    const { titleFromModel } = await import('../src/shared/title');
+    expect(titleFromModel('"Acme payment dispute: fees and dates."')).toBe('Acme payment dispute: fees and dates');
+    expect(titleFromModel('Title: **renewal clauses in supplier contracts**\nHere is why…')).toBe('Renewal clauses in supplier contracts');
+    expect(titleFromModel('Acme payment dispute', ['acme payment dispute'])).toBe('Acme payment dispute (2)');
+    expect(titleFromModel('')).toBeNull();
+    expect(titleFromModel('I cannot name this review because the message does not say enough about what it is for.')).toBeNull();
+
+    const f = setup();
+    const systems: string[] = [];
+    const provider: typeof profile extends never ? never : ReturnType<typeof scripted> = {
+      requests: [],
+      async run(req) {
+        systems.push(req.system);
+        if (req.tools.length === 0) {
+          // The naming call carries the first message only: no tools, no documents.
+          expect(req.turns).toHaveLength(1);
+          return { text: 'Termination terms in the contract', toolCalls: [], stop: 'end', servedModel: 'test-model' };
+        }
+        return { text: 'Done.', toolCalls: [], stop: 'end', servedModel: 'test-model' };
+      },
+    };
+    const run = (p: typeof provider, userText: string) => runAgentTurn({
+      chat: f.store.loadChat('chat_1'), project: f.project, profile, provider: p, tools: f.tools, userText, memberId: 'mem_1',
+      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: () => {}, nameWithModel: true,
+    });
+    await run(provider, 'Can you check the termination terms?');
+    expect(f.store.loadChat('chat_1').title).toBe('Termination terms in the contract');
+    expect(systems).toHaveLength(2);
+    // Naming is not an audited call: the log holds the review's own request only.
+    expect(f.audit.readAll().filter((e) => e.action === 'model.request')).toHaveLength(1);
+    // Later messages do not rename it.
+    await run(provider, 'And the notice period?');
+    expect(systems).toHaveLength(3);
+    expect(f.store.loadChat('chat_1').title).toBe('Termination terms in the contract');
+  });
+
   it('stops and waits once it has put questions to the reviewer', async () => {
     const f = setup();
     const questions = [{ question: 'Which years matter?', options: [{ label: '2019 to 2021' }, { label: 'Everything' }] }];

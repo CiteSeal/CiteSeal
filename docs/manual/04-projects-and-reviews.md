@@ -41,9 +41,12 @@ Pick one of the suggested questions in the middle of the screen or type your own
 - "Build a timeline of the dated events in these documents, citing the page for each."
 - "Flag anything that is inconsistent between documents: amounts, dates, names or signatures."
 
-A review is named after its first message: greetings and "can you…" are dropped and a long request is cut to
-its opening words. If a project already has a review with that name, the new one gets a number, as in
-"Check the payment notice (2)". The model that answers is shown in the message box, not beside the name.
+A new review is named at once from its first message, and the model you chose is then asked for a better title
+of a few words. That request carries only your first message and goes to the same model as the review. It is
+not written to the audit log, because the review's first logged call sends the same message. If it fails, the
+first name stays. Two reviews in a project never
+share a name: a repeat gets a number, as in "Check the payment notice (2)". The model that answers is shown in the
+message box, not beside the name.
 
 ## Questions from the reviewer
 
@@ -110,13 +113,14 @@ keys and Enter, or click a result, to go to it.
 | --- | --- | --- |
 | Projects | Name and description | The project |
 | Reviews | Title | That review |
+| What was said in reviews | The words of a question or of the reviewer's answer; all the words must be in the same message | That review |
 | Findings | Title, summary, severity and the quoted passages | The Findings tab, at that finding |
 | Documents | Name and path of every document on record as evidence | The document in the viewer |
 | People | Name, email and role | Settings > Team |
 | Settings and actions | Name | That settings page, Home, or a new project |
 
-This search looks at names and at what is already on record; it does not read inside documents and does not search
-the text of review conversations. To search inside documents, type the words and choose **Search the documents of
+This search looks at names and at what is already on record; it does not read inside documents. It reads the
+300 most recent reviews, and not the tool calls inside them. To search inside documents, type the words and choose **Search the documents of
 …** at the bottom of the results. That takes the words to the project's document search, described next. If the
 project's documents have been searched before, the results appear straight away; if not, the words are filled in and
 nothing is read until you press **Search**.
