@@ -134,3 +134,16 @@ export function Logo() {
     </svg>
   );
 }
+
+/**
+ * The seal with a check in it: the mark for something that has actually been verified. With
+ * `pressed` it comes down onto the page once, the way the mark does when the app opens.
+ */
+export function SealCheck({ size = 16, pressed = false }: { size?: number; pressed?: boolean }) {
+  return (
+    <svg className={`seal-check${pressed ? ' pressed' : ''}`} width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+      <path d={SEAL_PATH} fill="currentColor" />
+      <path d="M19.5 33.5l8.4 8.4 16.6-18.6" fill="none" stroke="var(--seal-cut, var(--panel))" strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}

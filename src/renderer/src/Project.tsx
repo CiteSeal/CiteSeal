@@ -10,7 +10,7 @@ import type { Ctx } from './App';
 import { ReviewTab } from './Chat';
 import { AddDocuments } from './Setup';
 import type { Section } from './Settings';
-import { Empty, errorText, fmtDate, fmtSize, Icon, Modal, shortHash } from './ui';
+import { Empty, errorText, fmtDate, fmtSize, Icon, Modal, SealCheck, shortHash } from './ui';
 
 const TABS = ['Review', 'Findings', 'Sources', 'Evidence', 'Audit log', 'Team'] as const;
 type Tab = (typeof TABS)[number];
@@ -85,6 +85,7 @@ function useLoader<T>(load: () => Promise<T>, notify: Ctx['notify']): [T | null,
 function FindingsTab({ ctx, project, readOnly }: { ctx: Ctx; project: Project; readOnly: boolean }) {
   const [findings, reload] = useLoader<Finding[]>(() => api.listFindings(project.id), ctx.notify);
   const name = (id: string | null) => ctx.state.workspace.members.find((m) => m.id === id)?.name ?? '—';
+  const [sealed, setSealed] = useState<string | null>(null);
   if (!findings) return null;
   if (findings.length === 0) {
     return <Empty icon="shield" title="No findings yet">Findings the AI reviewer records appear here as “proposed”. Each one carries verbatim citations for a human to confirm or reject.</Empty>;
@@ -92,6 +93,8 @@ function FindingsTab({ ctx, project, readOnly }: { ctx: Ctx; project: Project; r
   const setStatus = async (id: string, status: Finding['status']) => {
     try {
       await api.setFindingStatus(id, status);
+      // Confirming is the moment a person puts their name to a finding: the seal lands on it, once.
+      setSealed(status === 'confirmed' ? id : null);
       reload();
     } catch (err) {
       ctx.notify(errorText(err));
@@ -105,7 +108,10 @@ function FindingsTab({ ctx, project, readOnly }: { ctx: Ctx; project: Project; r
             <h3>{f.title}</h3>
             <div className="row">
               <span className={`badge sev-${f.severity}`}>{f.severity}</span>
-              <span className={`badge status-${f.status}`}>{f.status}</span>
+              <span className={`badge status-${f.status}`}>
+                {f.status === 'confirmed' && <SealCheck size={14} pressed={sealed === f.id} />}
+                {f.status}
+              </span>
             </div>
           </div>
           <p>{f.summary}</p>
@@ -113,9 +119,10 @@ function FindingsTab({ ctx, project, readOnly }: { ctx: Ctx; project: Project; r
             <blockquote key={i} className="citation">
               <div className="quote">“{c.quote}”</div>
               <div className="cite-meta">
+                <span className="cite-checked" title="This quote was checked word for word against the stored page when the finding was recorded."><SealCheck size={13} /></span>
                 {c.fileName} · {c.unit} {c.page}{c.atSeconds !== undefined && <> at {clock(c.atSeconds)}</>} · <span className="mono" title={c.sha256}>SHA-256 {shortHash(c.sha256)}</span>
                 {c.version && <> · version <span className="mono">{c.version}</span></>}
-                {c.ocr && <> · <span className="badge status-proposed" title="This text was read from a picture by OCR. Check it against the original before relying on it.">read by OCR</span></>}
+                {c.ocr && <> · <span className="badge status-proposed keep-case" title="This text was read from a picture by OCR. Check it against the original before relying on it.">read by OCR</span></>}
               </div>
             </blockquote>
           ))}
@@ -210,6 +217,7 @@ function EvidenceTab({ ctx, project }: { ctx: Ctx; project: Project }) {
         <button
           onClick={async () => {
             try {
+              setCheck(null);
               setCheck(await api.verifyEvidence(project.id));
               reload();
             } catch (err) {
@@ -221,7 +229,8 @@ function EvidenceTab({ ctx, project }: { ctx: Ctx; project: Project }) {
         </button>
       </div>
       {check && (
-        <div className={`banner ${check.failed.length ? 'bad' : 'good'}`}>
+        <div className={`banner ${check.failed.length ? 'bad' : 'good'}`} role="status">
+          {check.failed.length === 0 && <SealCheck size={20} pressed />}
           {check.failed.length === 0
             ? `All ${check.checked} stored copies match their recorded SHA-256.`
             : `${check.failed.length} of ${check.checked} stored copies no longer match their recorded hash.`}
@@ -318,10 +327,11 @@ function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
           Append-only record of who did what in this project, including every tool call the AI made and which model
           endpoint served it. Entries are hash-chained across the whole workspace log.
         </p>
-        <button onClick={async () => setResult(await api.verifyAudit().catch(() => null))}>Verify chain</button>
+        <button onClick={async () => { setResult(null); setResult(await api.verifyAudit().catch(() => null)); }}>Verify chain</button>
       </div>
       {result && (
-        <div className={`banner ${result.ok ? 'good' : 'bad'}`}>
+        <div className={`banner ${result.ok ? 'good' : 'bad'}`} role="status">
+          {result.ok && <SealCheck size={20} pressed />}
           {result.ok
             ? `Chain intact: all ${result.count} entries in the workspace log verify.`
             : `Chain broken at entry ${result.brokenAtSeq ?? '?'}: ${result.reason}`}
