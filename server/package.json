@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Self-hosted sync server: sign-in, roles, shared projects and the authoritative audit chain",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "engines": {
     "node": ">=24"

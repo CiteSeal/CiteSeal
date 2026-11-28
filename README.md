@@ -150,3 +150,6 @@ fail in this application.
 Not covered yet: sound in videos, a reading of handwriting that can be cited, languages other than English for OCR,
 HEIC photographs, and pixel-level tamper analysis of images.
 
+## Licence
+
+CiteSeal is free software under the [GNU Affero General Public License, version 3](LICENSE). You may use, study, change and share it. If you run a changed version as a service for other people, you must make your changes available to them under the same licence.

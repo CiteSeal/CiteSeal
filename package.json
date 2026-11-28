@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Desktop AI harness for evidence-grade review of documents held in Dropbox, OneDrive and Box",
   "private": true,
+  "license": "AGPL-3.0-only",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
