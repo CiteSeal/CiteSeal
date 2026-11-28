@@ -47,7 +47,7 @@ export function deviceIdOf(signPublic: string, dhPublic: string): string {
  * server handed out for a computer are the ones that computer really holds.
  */
 export function verificationCode(signPublic: string, dhPublic: string): string {
-  const digest = sha256(`forensic-harness verification\n${signPublic}\n${dhPublic}`);
+  const digest = sha256(`citeseal verification\n${signPublic}\n${dhPublic}`);
   const groups = [0, 4, 8].map((at) => String(digest.readUInt32BE(at) % 10000).padStart(4, '0'));
   return groups.join(' ');
 }
@@ -89,7 +89,7 @@ export function decrypt(key: Buffer, ciphertext: string, context: string): Buffe
 }
 
 const wrapKeyFor = (shared: Buffer, ephemeralPublic: Buffer, recipientPublic: string, context: string) =>
-  Buffer.from(crypto.hkdfSync('sha256', shared, Buffer.concat([ephemeralPublic, Buffer.from(recipientPublic, 'base64')]), `forensic-harness key wrap\n${context}`, 32));
+  Buffer.from(crypto.hkdfSync('sha256', shared, Buffer.concat([ephemeralPublic, Buffer.from(recipientPublic, 'base64')]), `citeseal key wrap\n${context}`, 32));
 
 /** Encrypt a project key so that only the computer holding the matching private key can recover it. */
 export function wrapKey(projectKey: Buffer, recipientDhPublic: string, context: string): string {

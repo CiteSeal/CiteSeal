@@ -61,8 +61,8 @@ describe('public address lookup', () => {
   it('uses the default service unless another is named, and makes no request when turned off', async () => {
     const { createPublicIpLookup, publicIpUrl } = await import('../src/main/publicIp');
     expect(publicIpUrl({})).toBe('https://icanhazip.com');
-    expect(publicIpUrl({ FORENSIC_HARNESS_PUBLIC_IP_URL: 'http://ip.corp.net/' })).toBeNull(); // https only
-    const off = publicIpUrl({ FORENSIC_HARNESS_PUBLIC_IP_URL: 'off' });
+    expect(publicIpUrl({ CITESEAL_PUBLIC_IP_URL: 'http://ip.corp.net/' })).toBeNull(); // https only
+    const off = publicIpUrl({ CITESEAL_PUBLIC_IP_URL: 'off' });
     expect(off).toBeNull();
     let calls = 0;
     const lookup = createPublicIpLookup(off, (async () => { calls += 1; return new Response('1.2.3.4'); }) as unknown as typeof fetch);
@@ -72,7 +72,7 @@ describe('public address lookup', () => {
 
   it('reads the address from text or JSON, caches it, and never throws', async () => {
     const { createPublicIpLookup, publicIpUrl } = await import('../src/main/publicIp');
-    const url = publicIpUrl({ FORENSIC_HARNESS_PUBLIC_IP_URL: 'https://ip.corp.net/v1/ip' });
+    const url = publicIpUrl({ CITESEAL_PUBLIC_IP_URL: 'https://ip.corp.net/v1/ip' });
     expect(url).toBe('https://ip.corp.net/v1/ip');
     let calls = 0;
     let clock = 0;

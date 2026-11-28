@@ -6,7 +6,7 @@
   --line: #dcdad3;
   --text: #1d1c1a;
   --muted: #6b6860;
-  --accent: #2f5d50;
+  --accent: #1f3a5f;
   --accent-text: #ffffff;
   --hover: rgba(0, 0, 0, 0.05);
   --good: #23704a;
@@ -27,8 +27,8 @@
     --line: #383733;
     --text: #ecebe6;
     --muted: #9c998f;
-    --accent: #6fb39c;
-    --accent-text: #10201b;
+    --accent: #86aee0;
+    --accent-text: #0f1a2b;
     --hover: rgba(255, 255, 255, 0.07);
     --good: #6cc394;
     --bad: #ef8377;
@@ -91,8 +91,12 @@ textarea { resize: vertical; }
 
 .sidebar { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 .brand { display: flex; align-items: center; gap: 9px; padding: 0 14px 14px; }
-.brand-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--accent); color: var(--accent-text); flex: none; }
-.brand-name { font-weight: 650; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brand-mark { display: grid; place-items: center; width: 30px; height: 30px; flex: none; }
+.brand-mark svg { width: 30px; height: 30px; display: block; }
+.brand-titles { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.brand-product { font-family: var(--display); font-size: 16px; letter-spacing: -.2px; }
+.brand-product b { color: var(--accent); }
+.brand-name { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-heading {
   display: flex; justify-content: space-between; align-items: center; padding: 6px 10px 6px 16px;
   font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
@@ -299,7 +303,7 @@ label.check strong { color: var(--text); }
 .tip:hover .tip-body, .tip:focus .tip-body { display: block; }
 .choices .choice:nth-child(3n) .tip-body { left: auto; right: -12px; }
 .choice-title { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-.badge.access-private { color: var(--accent); border-color: var(--accent); }
+.badge.access-private { color: var(--good); border-color: var(--good); }
 .badge.access-public, .badge.access-unknown { color: #d9a441; border-color: #d9a441; }
 .policy-box { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; font-size: 13px; line-height: 1.5; }
 .policy-box a { color: var(--accent); margin-right: 14px; }

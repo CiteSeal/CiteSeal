@@ -1,4 +1,4 @@
-# Forensic AI Harness: user manual
+# CiteSeal: user manual
 
 This manual is for the people who use the app: reviewers, project owners and whoever sets it up for a team.
 Developer notes are in the [repository README](../../README.md).

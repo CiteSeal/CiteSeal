@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, safeStorage, shell } from 'electron';
 import { API_METHODS, type AgentEvent } from '../shared/types';
@@ -20,7 +21,7 @@ function createWindow(): void {
     height: 860,
     minWidth: 980,
     minHeight: 620,
-    title: 'Forensic AI Harness',
+    title: 'CiteSeal',
     titleBarStyle: 'hiddenInset',
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
@@ -42,7 +43,13 @@ function createWindow(): void {
 }
 
 void app.whenReady().then(() => {
-  const dataDir = process.env.FORENSIC_HARNESS_DATA_DIR ?? path.join(app.getPath('userData'), 'data');
+  const dataDir = process.env.CITESEAL_DATA_DIR ?? path.join(app.getPath('userData'), 'data');
+  // The app was called "Forensic AI Harness" before it was CiteSeal. Bring its projects, evidence and
+  // audit log across once. Saved keys cannot come: the system keychain ties them to the old name.
+  const before = path.join(app.getPath('appData'), 'forensic-ai-harness', 'data');
+  if (!process.env.CITESEAL_DATA_DIR && !fs.existsSync(dataDir) && fs.existsSync(before)) {
+    fs.cpSync(before, dataDir, { recursive: true, filter: (src) => path.basename(src) !== 'secrets.json' });
+  }
   if (!safeStorage.isEncryptionAvailable()) {
     dialog.showErrorBox(
       'Secure storage unavailable',
@@ -63,9 +70,9 @@ void app.whenReady().then(() => {
   evidence.video = createVideoOpener();
   app.on('will-quit', () => void stopOcr());
 
-  // Development only: `FORENSIC_HARNESS_DEMO_DRIVE=<folder> npm run dev` serves that folder in place of
+  // Development only: `CITESEAL_DEMO_DRIVE=<folder> npm run dev` serves that folder in place of
   // Dropbox, OneDrive and Box, so the app can be tried without registering an app with a provider.
-  const demoFolder = app.isPackaged ? undefined : process.env.FORENSIC_HARNESS_DEMO_DRIVE;
+  const demoFolder = app.isPackaged ? undefined : process.env.CITESEAL_DEMO_DRIVE;
   const demoDrives = new Map<string, FolderDrive>();
 
   const api = createApi({
@@ -93,7 +100,7 @@ void app.whenReady().then(() => {
     emit: (event: AgentEvent) => win?.webContents.send('agent-event', event),
     chooseFolder: async () => {
       // Development only: lets an automated run pick a folder without the system dialog.
-      if (!app.isPackaged && process.env.FORENSIC_HARNESS_PICK_FOLDER) return process.env.FORENSIC_HARNESS_PICK_FOLDER;
+      if (!app.isPackaged && process.env.CITESEAL_PICK_FOLDER) return process.env.CITESEAL_PICK_FOLDER;
       const r = await dialog.showOpenDialog({ title: 'Choose the folder to review', properties: ['openDirectory'] });
       return r.canceled ? null : (r.filePaths[0] ?? null);
     },

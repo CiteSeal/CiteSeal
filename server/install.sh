@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs the Forensic AI Harness workspace server on this machine with Docker.
+# Installs the CiteSeal workspace server on this machine with Docker.
 #
 #   ./install.sh --domain review.example.com      a server your team reaches over HTTPS
 #   ./install.sh --local                          a trial on this computer only (http://localhost:8787)
@@ -86,7 +86,7 @@ echo
 echo "The server is running at $PUBLIC_URL"
 if [ -n "$LINK" ]; then
   echo
-  echo "You are the first owner. Open Forensic AI Harness on your computer, go to"
+  echo "You are the first owner. Open CiteSeal on your computer, go to"
   echo "Settings > Workspace server, and paste this link under \"Invite link\":"
   echo
   echo "  $LINK"

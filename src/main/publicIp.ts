@@ -6,7 +6,7 @@
  *
  * The default service is icanhazip.com, run by Cloudflare: free, no key, and
  * it answers with the bare address. It sees that this computer asked, and
- * nothing else. Set FORENSIC_HARNESS_PUBLIC_IP_URL to another HTTPS service
+ * nothing else. Set CITESEAL_PUBLIC_IP_URL to another HTTPS service
  * (one that answers with the address as text, or JSON with an "ip" field), or
  * to "off" to make no lookup at all.
  */
@@ -16,7 +16,7 @@ const CACHE_MS = 10 * 60 * 1000;
 const IP = /^(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f:]{3,45})$/i;
 
 export function publicIpUrl(env: NodeJS.ProcessEnv = process.env): string | null {
-  const url = env.FORENSIC_HARNESS_PUBLIC_IP_URL?.trim() || PUBLIC_IP_API;
+  const url = env.CITESEAL_PUBLIC_IP_URL?.trim() || PUBLIC_IP_API;
   if (/^(off|none|false|0)$/i.test(url)) return null;
   try {
     // The answer is written to the audit log, so it is only taken over an authenticated connection.

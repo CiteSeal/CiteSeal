@@ -50,7 +50,7 @@ To review local files, just choose a folder on this computer in step 3. Separate
 screens, the app can treat a folder as if it were a cloud drive. Start it like this:
 
 ```bash
-FORENSIC_HARNESS_DEMO_DRIVE=/path/to/some/documents npm run dev
+CITESEAL_DEMO_DRIVE=/path/to/some/documents npm run dev
 ```
 
 "Connecting" a provider then opens that folder with no sign-in. This works only when running from source.

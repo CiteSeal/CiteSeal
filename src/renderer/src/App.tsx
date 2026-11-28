@@ -4,7 +4,7 @@ import { api } from './api';
 import { ProjectView } from './Project';
 import { type Section, SettingsModal } from './Settings';
 import { Home, ProjectCreator } from './Setup';
-import { errorText, Field, Icon, Modal } from './ui';
+import { errorText, Field, Icon, Logo, Modal } from './ui';
 
 export interface Ctx {
   state: AppState;
@@ -68,8 +68,11 @@ export function App() {
       <aside className="sidebar">
         <div className="drag-region" />
         <div className="brand">
-          <span className="brand-mark"><Icon name="shield" size={18} /></span>
-          <span className="brand-name">{state.workspace.name}</span>
+          <span className="brand-mark"><Logo /></span>
+          <span className="brand-titles">
+            <span className="brand-product">Cite<b>Seal</b></span>
+            <span className="brand-name">{state.workspace.name}</span>
+          </span>
         </div>
         <nav className="project-list top">
           <button className={`nav-item one-line${project ? '' : ' active'}`} onClick={() => setProjectId(null)}>

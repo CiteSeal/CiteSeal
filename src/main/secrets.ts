@@ -22,7 +22,14 @@ export class FileSecretStore implements SecretStore {
 
   get(key: string): string | null {
     const v = this.data[key];
-    return v ? this.cipher.decrypt(Buffer.from(v, 'base64')) : null;
+    if (!v) return null;
+    try {
+      return this.cipher.decrypt(Buffer.from(v, 'base64'));
+    } catch {
+      // Written under a different system keychain entry (another computer, or the app under an
+      // earlier name). It cannot be recovered, so it is treated as not there and can be entered again.
+      return null;
+    }
   }
 
   set(key: string, value: string): void {
@@ -36,7 +43,7 @@ export class FileSecretStore implements SecretStore {
   }
 
   has(key: string): boolean {
-    return key in this.data;
+    return this.get(key) !== null;
   }
 
   private flush(): void {

@@ -1,6 +1,6 @@
 # The workspace server, its database, and a web server that obtains and renews an HTTPS
 # certificate on its own. Normally started by ./install.sh, which writes the .env this reads.
-name: forensic-harness
+name: citeseal
 
 services:
   db:

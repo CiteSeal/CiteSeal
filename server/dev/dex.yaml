@@ -13,8 +13,8 @@ oauth2:
   skipApprovalScreen: true
 
 staticClients:
-  - id: forensic-harness-desktop
-    name: Forensic AI Harness (dev)
+  - id: citeseal-desktop
+    name: CiteSeal (dev)
     public: true
     redirectURIs:
       - http://localhost:47823/oauth/callback

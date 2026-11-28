@@ -40,7 +40,7 @@ const app = createApp({
 });
 
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
-  console.log(`Forensic AI Harness server listening on :${info.port}, reachable at ${config.publicUrl}. Single sign-on: ${sso ? config.oidcIssuer : 'off'}.`);
+  console.log(`CiteSeal server listening on :${info.port}, reachable at ${config.publicUrl}. Single sign-on: ${sso ? config.oidcIssuer : 'off'}.`);
 });
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

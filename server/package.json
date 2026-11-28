@@ -1,5 +1,5 @@
 {
-  "name": "forensic-ai-harness-server",
+  "name": "citeseal-server",
   "version": "0.1.0",
   "description": "Self-hosted sync server: sign-in, roles, shared projects and the authoritative audit chain",
   "private": true,

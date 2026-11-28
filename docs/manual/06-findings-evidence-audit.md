@@ -48,7 +48,7 @@ sees that your computer asked and nothing else: no document, user or project det
 once every ten minutes during a review, and if it cannot be reached the address is recorded as unknown and the
 review carries on. It is not asked at all when a review uses a private model and only folders on this computer.
 Whoever installs the app can name a different service, or turn the lookup off, with
-`FORENSIC_HARNESS_PUBLIC_IP_URL` (set it to `off`). In a shared workspace the server also stamps each entry with the
+`CITESEAL_PUBLIC_IP_URL` (set it to `off`). In a shared workspace the server also stamps each entry with the
 address the report arrived from, which the desktop cannot alter.
 
 ### Text versions of documents read by OCR

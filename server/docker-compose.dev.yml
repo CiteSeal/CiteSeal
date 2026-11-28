@@ -7,7 +7,7 @@
 # Settings > Workspace server > "Sign in with your organisation's account", server http://localhost:8787.
 #
 # Everything here uses fixed, public credentials. Do not deploy it.
-name: forensic-harness-dev
+name: citeseal-dev
 
 services:
   db:
@@ -43,7 +43,7 @@ services:
       # Tokens name the issuer as the browser sees it; the keys are fetched over the compose network.
       OIDC_ISSUER: http://localhost:5556/dex
       OIDC_JWKS_URI: http://dex:5556/dex/keys
-      OIDC_AUDIENCE: forensic-harness-desktop
+      OIDC_AUDIENCE: citeseal-desktop
       PUBLIC_URL: http://localhost:8787
       OWNER_NAME: Owner
       OWNER_EMAIL: owner@example.test

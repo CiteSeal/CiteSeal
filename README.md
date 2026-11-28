@@ -1,4 +1,4 @@
-# Forensic AI Harness
+# CiteSeal
 
 A desktop app (Electron) in which a team creates review projects, points them at folders on this computer or in Dropbox, OneDrive or Box, and has an AI reviewer read the documents and propose findings with verbatim citations.
 
@@ -27,7 +27,7 @@ npm run typecheck
 - **Read-only access** – OAuth scopes are read-only, connectors implement no write operations, and every request passes through an allowlist of read endpoints (`src/main/connectors/types.ts`).
 - **Scope** – a project source is one folder; listing, search and reads outside it are refused.
 - **Acquisition** – a document is stat'ed, downloaded, SHA-256 hashed, checked against the provider's own hash (Dropbox content hash, Box SHA-1, OneDrive SHA-256/SHA-1), stored read-only under its hash, and re-hashed on every later read. OneDrive for Business reports only `quickXorHash`, which is recorded but not yet recomputed.
-- **Access records** – every read of a document goes through `EvidenceStore.open`, which writes an `evidence.access` entry with the user, the model and its endpoint, and the computer's name and addresses. New code that reads evidence (retrieval, indexing) must use it. The public address comes from `https://icanhazip.com` (Cloudflare) by default (`src/main/publicIp.ts`): set `FORENSIC_HARNESS_PUBLIC_IP_URL` to another HTTPS service that returns the address as text or as JSON with an `ip` field, or to `off`. It is skipped for reviews that use a private model and only local folders, and `clientPublicIp` is null whenever it is off or unreachable.
+- **Access records** – every read of a document goes through `EvidenceStore.open`, which writes an `evidence.access` entry with the user, the model and its endpoint, and the computer's name and addresses. New code that reads evidence (retrieval, indexing) must use it. The public address comes from `https://icanhazip.com` (Cloudflare) by default (`src/main/publicIp.ts`): set `CITESEAL_PUBLIC_IP_URL` to another HTTPS service that returns the address as text or as JSON with an `ip` field, or to `off`. It is skipped for reviews that use a private model and only local folders, and `clientPublicIp` is null whenever it is off or unreachable.
 - **Derived documents** – a file read by OCR gets a plain-text version stored as evidence with `derivedFrom` pointing at the original; opening it also logs an access to the original.
 - **Citations** – a finding is stored only if each quoted passage appears verbatim (ignoring whitespace) on the cited page of the stored text. Findings start as *proposed*; a person confirms or rejects them.
 - **Audit log** – `audit.jsonl` is append-only and hash-chained; it records user actions, every tool call the model made, and which endpoint and model served each response. "Verify chain" recomputes it.
@@ -113,7 +113,7 @@ For development, the app can serve a folder on this computer in place of Dropbox
 setup flow can be tried before registering an app with a provider:
 
 ```bash
-FORENSIC_HARNESS_DEMO_DRIVE=/path/to/some/documents npm run dev
+CITESEAL_DEMO_DRIVE=/path/to/some/documents npm run dev
 ```
 
 "Connecting" a provider then opens that folder with no sign-in. The setting is ignored in a packaged build.

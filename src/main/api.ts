@@ -198,6 +198,10 @@ export function createApi(deps: ApiDeps): Api {
     if (!roles.includes(m.role)) throw new Error(`This needs the ${roles.join(' or ')} role; you are a ${m.role}.`);
     return m;
   };
+  // The store still holds a team's workspace but this computer's connection to it is gone (its saved
+  // session could not be read, say). Put the local workspace back instead of showing a team it cannot reach.
+  if (!sync.signedIn && db.localBackup) leaveTeam();
+
   /**
    * AI models, their keys and the cloud app registrations are kept on each computer. On a team
    * server every person sets up their own; on one shared computer that is the owner's job.

@@ -166,7 +166,7 @@ export function createApp(deps: AppDeps) {
 
   app.get('/info', async (c) => {
     const team = (await db.query<{ name: string }>('SELECT name FROM teams ORDER BY created_at LIMIT 1')).rows[0];
-    return c.json({ service: 'forensic-ai-harness', protocol: 1, team: team?.name ?? null, sso: deps.sso });
+    return c.json({ service: 'citeseal', protocol: 1, team: team?.name ?? null, sso: deps.sso });
   });
 
   // What a person sees if they open an invite link in a browser instead of pasting it into the app.
@@ -174,7 +174,7 @@ export function createApp(deps: AppDeps) {
     '<!doctype html><meta charset="utf-8"><title>Join the workspace</title>' +
     '<body style="font:16px/1.5 system-ui;max-width:34rem;margin:4rem auto;padding:0 1rem">' +
     '<h1 style="font-size:1.4rem">Join this workspace</h1>' +
-    '<p>Copy the whole address of this page, then open <strong>Forensic AI Harness</strong> on your computer, go to ' +
+    '<p>Copy the whole address of this page, then open <strong>CiteSeal</strong> on your computer, go to ' +
     '<strong>Settings &rsaquo; Workspace server</strong> and paste it under <strong>Invite link</strong>.</p>' +
     '<p style="color:#666">The link works once. This page did not receive the secret part of it.</p></body>',
   ));

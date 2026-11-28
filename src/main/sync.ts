@@ -110,7 +110,7 @@ export class SyncClient {
 
   async info(serverUrl: string): Promise<ServerInfo> {
     const info = await this.open<ServerInfo>(serverUrl, 'GET', '/info');
-    if (info?.service !== 'forensic-ai-harness') throw new Error('That address is not a Forensic AI Harness server.');
+    if (info?.service !== 'citeseal') throw new Error('That address is not a CiteSeal server.');
     return info;
   }
 
