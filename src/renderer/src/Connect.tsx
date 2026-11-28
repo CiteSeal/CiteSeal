@@ -311,11 +311,17 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
   const [box, setBox] = useState(cloud.box.clientId);
   const [boxSecret, setBoxSecret] = useState('');
   const [connecting, setConnecting] = useState(false);
+  /** Showing the fields for an organisation's own app registration, for a provider that does not need one. */
+  const [ownApp, setOwnApp] = useState(false);
+  const builtIn = (p: CloudProvider) => ctx.state.builtInCloud.includes(p);
+  const ownId: Record<CloudProvider, string> = { dropbox, onedrive, box };
+  /** This provider can be signed in to as it is, with the registration that came with the app. */
+  const oneClick = (p: CloudProvider) => builtIn(p) && !ownId[p].trim();
 
   const registered: Record<CloudProvider, boolean> = {
-    dropbox: Boolean(dropbox.trim()),
-    onedrive: Boolean(onedrive.trim()),
-    box: Boolean(box.trim()) && (cloud.box.hasSecret || Boolean(boxSecret)),
+    dropbox: Boolean(dropbox.trim()) || builtIn('dropbox'),
+    onedrive: Boolean(onedrive.trim()) || builtIn('onedrive'),
+    box: box.trim() ? cloud.box.hasSecret || Boolean(boxSecret) : builtIn('box'),
   };
 
   const connect = async (p: CloudProvider) => {
@@ -361,10 +367,10 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
       {connections.length > 0 && <div className="field-label">Connect another account</div>}
       <div className="choices three">
         {CLOUD_PROVIDERS.map((p) => (
-          <button key={p} className={`choice${provider === p ? ' selected' : ''}`} aria-pressed={provider === p} onClick={() => setProvider(provider === p ? null : p)}>
+          <button key={p} className={`choice${provider === p ? ' selected' : ''}`} aria-pressed={provider === p} onClick={() => { setProvider(provider === p ? null : p); setOwnApp(false); }}>
             <span className="choice-title">{CLOUD_LABEL[p]}</span>
             <span className="choice-text">
-              {connections.some((c) => c.provider === p) ? 'Connected' : demoDrive ? 'Demo folder on this computer' : registered[p] ? 'App registered, ready to connect' : 'Needs a one-time app registration'}
+              {connections.some((c) => c.provider === p) ? 'Connected' : demoDrive ? 'Demo folder on this computer' : oneClick(p) ? 'Ready to connect' : registered[p] ? 'App registered, ready to connect' : 'Needs a one-time app registration'}
             </span>
           </button>
         ))}
@@ -373,7 +379,37 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
       {provider && (
         <div className="panel stack">
           <h3>Connect {CLOUD_LABEL[provider]}</h3>
-          {!demoDrive && (
+          {!demoDrive && oneClick(provider) && !ownApp && (
+            <>
+              {provider === 'box' ? (
+                <>
+                  <p className="muted">
+                    Sign in with your Box account and approve read-only access. Box will show the request as coming
+                    from the CiteSeal app.
+                  </p>
+                  <div className="banner">
+                    Box only completes a sign-in for an app that holds a secret key, and a key cannot be kept safely
+                    inside an app. So the last step of this sign-in, and each later renewal of it, goes
+                    through <strong>{ctx.state.boxSignInHost}</strong>, which adds the key and passes Box's answer back.
+                    That service states that it does not store or log the sign-in. Your files do not go through it:
+                    they are fetched from Box straight to this computer. To keep the sign-in away from it entirely, use
+                    your organisation's own app registration.
+                  </div>
+                </>
+              ) : (
+                <p className="muted">
+                  Sign in with your {CLOUD_LABEL[provider]} account and approve read-only access. The sign-in is kept on
+                  this computer, and files are fetched from {CLOUD_LABEL[provider]} straight to it; nothing passes through
+                  CiteSeal's servers. {CLOUD_LABEL[provider]} will show the request as coming from the CiteSeal app.
+                </p>
+              )}
+              <p className="muted small">
+                Some organisations only allow apps they have registered themselves.{' '}
+                <button className="link" onClick={() => setOwnApp(true)}>Use your organisation's own app registration</button>
+              </p>
+            </>
+          )}
+          {!demoDrive && !(oneClick(provider) && !ownApp) && (
             <>
               <p className="muted">
                 {CLOUD_LABEL[provider]} only lets an app sign people in after it has been registered. This is done once

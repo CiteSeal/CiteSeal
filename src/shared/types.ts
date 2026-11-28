@@ -139,6 +139,13 @@ export interface Connection {
   localPath?: string;
   /** Account label reported by the provider (usually the email). */
   label: string;
+  /**
+   * The app registration the sign-in was made with. A sign-in can only be renewed by the same
+   * registration, so this is used even after the one in Settings changes.
+   */
+  clientId?: string;
+  /** Box only: the sign-in service the token step went through, when it was not Box directly. */
+  signInVia?: string;
   addedBy: string;
   addedAt: string;
 }
@@ -523,6 +530,10 @@ export interface AppState {
   connections: Connection[];
   projects: Project[];
   oauthRedirectUri: string;
+  /** Providers this build can sign in to without the organisation registering its own app. */
+  builtInCloud: CloudProvider[];
+  /** The host of the sign-in service a built-in Box sign-in goes through, for telling the person. Null when there is none. */
+  boxSignInHost: string | null;
   dataDir: string;
   sync: SyncState;
   /** Development only: cloud connections are served from a folder on this computer instead of a real provider. */

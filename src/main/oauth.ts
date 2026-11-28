@@ -23,9 +23,37 @@ export interface OAuthEndpoints {
   extraAuthParams?: Record<string, string>;
   clientId: string;
   clientSecret?: string;
+  /**
+   * Set when the token step goes through a sign-in service that holds the client secret instead of
+   * straight to the provider: the service's base address. It adds the client ID and secret itself.
+   */
+  via?: string;
 }
 
-export function endpointsFor(provider: CloudProvider, cfg: CloudAppConfig, secrets: SecretStore): OAuthEndpoints {
+/**
+ * App registrations that come with this build, so a person can sign in without their organisation
+ * registering an app first. A client ID is a public identifier, not a secret: sign-in uses PKCE and
+ * these two providers issue tokens to desktop apps without one.
+ *
+ * Box will not issue or renew a token without a client secret, and a secret cannot be shipped in an
+ * app. So for Box the build carries the address of a sign-in service that holds the secret: the
+ * token step, and only that, goes through it. It is contacted when a person presses to connect Box
+ * this way and when such a sign-in is renewed, never otherwise.
+ */
+export interface BuiltInCloud { dropbox?: string; onedrive?: string; boxSignIn?: string }
+export const BUILT_IN_CLOUD: BuiltInCloud = {
+  dropbox: import.meta.env?.MAIN_VITE_DROPBOX_CLIENT_ID?.trim() || undefined,
+  onedrive: import.meta.env?.MAIN_VITE_ONEDRIVE_CLIENT_ID?.trim() || undefined,
+  boxSignIn: import.meta.env?.MAIN_VITE_BOX_SIGNIN_URL?.trim().replace(/\/+$/, '') || undefined,
+};
+
+const BOX_AUTHORIZE = 'https://account.box.com/api/oauth2/authorize';
+const boxVia = (via: string, clientId: string): OAuthEndpoints => ({
+  authorize: BOX_AUTHORIZE, token: `${via}/oauth/box/token`, scope: 'root_readonly', clientId, via,
+});
+
+/** An organisation's own registration, when one has been entered, always wins over the built-in one. */
+export function endpointsFor(provider: CloudProvider, cfg: CloudAppConfig, secrets: SecretStore, builtIn: BuiltInCloud = BUILT_IN_CLOUD): OAuthEndpoints {
   switch (provider) {
     case 'dropbox':
       return {
@@ -33,7 +61,7 @@ export function endpointsFor(provider: CloudProvider, cfg: CloudAppConfig, secre
         token: 'https://api.dropboxapi.com/oauth2/token',
         scope: 'account_info.read files.metadata.read files.content.read',
         extraAuthParams: { token_access_type: 'offline' },
-        clientId: cfg.dropbox.clientId,
+        clientId: cfg.dropbox.clientId || builtIn.dropbox || '',
       };
     case 'onedrive': {
       const tenant = encodeURIComponent(cfg.onedrive.tenant || 'common');
@@ -41,12 +69,14 @@ export function endpointsFor(provider: CloudProvider, cfg: CloudAppConfig, secre
         authorize: `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/authorize`,
         token: `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`,
         scope: 'offline_access User.Read Files.Read.All',
-        clientId: cfg.onedrive.clientId,
+        clientId: cfg.onedrive.clientId || builtIn.onedrive || '',
       };
     }
     case 'box':
+      // The client ID is not known yet: the sign-in service is asked for it when the person connects.
+      if (!cfg.box.clientId && builtIn.boxSignIn) return boxVia(builtIn.boxSignIn, '');
       return {
-        authorize: 'https://account.box.com/api/oauth2/authorize',
+        authorize: BOX_AUTHORIZE,
         token: 'https://api.box.com/oauth2/token',
         scope: 'root_readonly',
         clientId: cfg.box.clientId,
@@ -55,11 +85,41 @@ export function endpointsFor(provider: CloudProvider, cfg: CloudAppConfig, secre
   }
 }
 
+/**
+ * The endpoints for renewing a sign-in that already exists. It can only be renewed the way it was
+ * made, whatever Settings say now: through the same registration, and through the sign-in service
+ * if that is how it was made.
+ */
+export function endpointsForConnection(
+  conn: { provider: CloudProvider; clientId?: string; signInVia?: string },
+  cfg: CloudAppConfig, secrets: SecretStore, builtIn: BuiltInCloud = BUILT_IN_CLOUD,
+): OAuthEndpoints {
+  if (conn.signInVia) return boxVia(conn.signInVia, conn.clientId ?? '');
+  const ep = endpointsFor(conn.provider, cfg, secrets, { ...builtIn, boxSignIn: undefined });
+  return conn.clientId ? { ...ep, clientId: conn.clientId } : ep;
+}
+
+/** Ask the sign-in service which Box client ID to send people to Box with. */
+export async function resolveVia(ep: OAuthEndpoints): Promise<OAuthEndpoints> {
+  if (!ep.via || ep.clientId) return ep;
+  const host = new URL(ep.via).host;
+  let clientId: string | undefined;
+  try {
+    const res = await fetch(`${ep.via}/oauth/config`, { signal: AbortSignal.timeout(15_000) });
+    clientId = ((await res.json()) as { box?: { clientId?: string } | null }).box?.clientId;
+  } catch {
+    throw new Error(`Could not reach ${host} to start the Box sign-in. Check the connection and try again, or use your organisation's own Box app registration.`);
+  }
+  if (!clientId) throw new Error(`Box sign-in through ${host} is not available at the moment. Use your organisation's own Box app registration instead.`);
+  return { ...ep, clientId };
+}
+
 const b64url = (buf: Buffer) => buf.toString('base64url');
 
 export async function tokenRequest(ep: OAuthEndpoints, params: Record<string, string>): Promise<TokenSet> {
-  const body = new URLSearchParams({ client_id: ep.clientId, ...params });
-  if (ep.clientSecret) body.set('client_secret', ep.clientSecret);
+  // A sign-in service sets the client ID and secret itself and refuses a request that carries them.
+  const body = new URLSearchParams(ep.via ? params : { client_id: ep.clientId, ...params });
+  if (ep.clientSecret && !ep.via) body.set('client_secret', ep.clientSecret);
   const res = await fetch(ep.token, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },

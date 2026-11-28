@@ -51,6 +51,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          # Public client IDs of CiteSeal's own Dropbox and Microsoft app registrations (repository
+          # variables, not secrets). Left unset, the build asks each organisation to register its own.
+          MAIN_VITE_DROPBOX_CLIENT_ID: ${{ vars.DROPBOX_CLIENT_ID }}
+          MAIN_VITE_ONEDRIVE_CLIENT_ID: ${{ vars.ONEDRIVE_CLIENT_ID }}
+          # Address of the service that completes Box sign-ins (it holds the Box client secret), e.g.
+          # https://cloud.citeseal.org. Left unset, Box always uses the organisation's own registration.
+          MAIN_VITE_BOX_SIGNIN_URL: ${{ vars.BOX_SIGNIN_URL }}
       - name: Package
         run: npx electron-builder --publish never
         env:

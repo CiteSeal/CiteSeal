@@ -17,10 +17,35 @@ npm run typecheck
 ## First-time setup (in the app, under Settings)
 
 1. **AI models** – add one or more endpoints. Claude uses the Anthropic API (key stored encrypted, or `ANTHROPIC_API_KEY`). Any OpenAI-compatible endpoint (Azure OpenAI, vLLM, Ollama, an internal gateway) can be added with its base URL; the model must support tool calling. Each profile carries a free-text data-handling note (for example "ZDR addendum signed") that is written to the audit log with every model call. The app records that note; it cannot verify it.
-2. **Cloud storage** – each provider needs an app registration your organisation owns, with redirect URI `http://localhost:47823/oauth/callback` and read-only permissions:
+2. **Cloud storage** – a release built with CiteSeal's own registrations (see below) signs in to Dropbox and OneDrive with no setup, and can complete a Box sign-in through a sign-in service. Otherwise each provider needs an app registration your organisation owns, with redirect URI `http://localhost:47823/oauth/callback` and read-only permissions:
    - Dropbox: scoped app with `files.metadata.read`, `files.content.read`, `account_info.read`.
    - OneDrive: Entra ID app, "Mobile and desktop" platform, delegated `Files.Read.All`, `User.Read`, `offline_access`.
    - Box: Custom App with OAuth 2.0 user authentication and only "Read all files and folders" (client secret required).
+
+## App registrations built into a release
+
+Dropbox and OneDrive issue tokens to a desktop app from its client ID alone (the sign-in uses PKCE), so a build can
+carry CiteSeal's own registrations and people can connect without registering anything.
+
+Box requires a client secret, which cannot be shipped in an app. A build can instead carry the address of a sign-in
+service that holds the secret (`MAIN_VITE_BOX_SIGNIN_URL`, repository variable `BOX_SIGNIN_URL`; CiteSeal Cloud
+offers one at `https://cloud.citeseal.org`). The app asks it for the Box client ID (`GET /oauth/config`) and sends
+the token step through it (`POST /oauth/box/token`), for the first sign-in and for each renewal. This is the one
+case where the app contacts CiteSeal Cloud without the user having joined a workspace there, and it happens only
+when a person presses to connect Box this way or such a sign-in is renewed: not at startup, and never when the
+organisation's own Box client ID is set. Box access and refresh tokens pass through that service; file content does
+not. Without the variable, Box always uses the organisation's own registration.
+
+- Register one app with each provider, as in the list above. For OneDrive choose "Accounts in any organizational
+  directory and personal Microsoft accounts".
+- Give the client IDs to the build as `MAIN_VITE_DROPBOX_CLIENT_ID` and `MAIN_VITE_ONEDRIVE_CLIENT_ID`. In GitHub
+  Actions they are read from the repository variables `DROPBOX_CLIENT_ID` and `ONEDRIVE_CLIENT_ID`; locally, put
+  them in `.env.local`. They are public identifiers, not secrets.
+- A build without them behaves as before. An ID entered under Settings > Cloud storage always wins over the
+  built-in one, and each connection remembers the registration it was made with, so changing the setting later
+  does not break sign-ins that already exist.
+- Before wide use: Dropbox limits an app to a small number of linked accounts until it is approved for
+  production, and Microsoft tenants that restrict user consent only allow apps from a verified publisher.
 
 ## How the evidence guarantees work
 

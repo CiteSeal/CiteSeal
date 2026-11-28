@@ -21,7 +21,7 @@ import { quoteAppears } from './extract';
 import { type Freezer, frozenHtml } from './forensics/freeze';
 import { detectType } from './forensics/metadata';
 import { chatModels, listAnthropicModels, listModels } from './models/openaiCompat';
-import { authorize, endpointsFor, OAUTH_REDIRECT_URI, TokenManager } from './oauth';
+import { authorize, BUILT_IN_CLOUD, type BuiltInCloud, endpointsFor, endpointsForConnection, OAUTH_REDIRECT_URI, resolveVia, TokenManager } from './oauth';
 import { createPublicIpLookup, publicIpUrl } from './publicIp';
 import type { SecretStore } from './secrets';
 import type { Store } from './store';
@@ -66,6 +66,8 @@ export interface ApiDeps {
   clientInfo?(): { ip: string[]; host: string };
   /** Shrinks and re-encodes a picture before it is shown to a model. */
   prepareImage?: PrepareImage;
+  /** App registrations that come with the build. Defaults to the ones this build was made with. */
+  builtInCloud?: BuiltInCloud;
 }
 
 /** This computer's name and network addresses, recorded with every document access and model call. */
@@ -82,6 +84,7 @@ export function createApi(deps: ApiDeps): Api {
   const { store, secrets, audit, evidence } = deps;
   const db = store.db;
   const tokenManagers = new Map<string, TokenManager>();
+  const builtInCloud = deps.builtInCloud ?? BUILT_IN_CLOUD;
   const runs = new Map<string, AbortController>();
 
   // ---------- workspace server ----------
@@ -309,7 +312,7 @@ export function createApi(deps: ApiDeps): Api {
     if (deps.connectorFor) return deps.connectorFor(conn);
     let tm = tokenManagers.get(conn.id);
     if (!tm) {
-      tm = new TokenManager(tokenKey(conn.id), secrets, () => endpointsFor(cloud, db.settings.cloud, secrets));
+      tm = new TokenManager(tokenKey(conn.id), secrets, () => endpointsForConnection({ ...conn, provider: cloud }, db.settings.cloud, secrets, builtInCloud));
       tokenManagers.set(conn.id, tm);
     }
     return createConnector(conn.provider, tm.getToken);
@@ -388,6 +391,8 @@ export function createApi(deps: ApiDeps): Api {
         connections: db.connections.filter((c) => c.provider !== 'local'),
         projects: db.projects.filter((p) => canSee(p, m)),
         oauthRedirectUri: OAUTH_REDIRECT_URI,
+        builtInCloud: [...(['dropbox', 'onedrive'] as const).filter((p) => Boolean(builtInCloud[p])), ...(builtInCloud.boxSignIn ? ['box' as const] : [])],
+        boxSignInHost: builtInCloud.boxSignIn ? new URL(builtInCloud.boxSignIn).host : null,
         dataDir: store.dataDir,
         sync: {
           signedIn: remote(), status: syncStatus, message: syncMessage, pendingAuditEvents: db.outbox.length,
@@ -622,9 +627,19 @@ export function createApi(deps: ApiDeps): Api {
     async connectCloud(provider) {
       const actor = requireRole('owner', 'reviewer');
       // A stand-in drive (tests, demo mode) has no provider to sign in to.
-      const tokens = deps.connectorFor ? null : await authorize(endpointsFor(provider, db.settings.cloud, secrets), deps.openUrl);
+      let ep = endpointsFor(provider, db.settings.cloud, secrets, builtInCloud);
+      // Only now, when the person has asked to connect, is the sign-in service contacted.
+      if (!deps.connectorFor) ep = await resolveVia(ep);
+      const tokens = deps.connectorFor ? null : await authorize(ep, deps.openUrl);
       const conn: Connection = { id: newId('conn'), provider, label: CLOUD_LABEL[provider], addedBy: actor.id, addedAt: now() };
-      if (tokens) TokenManager.save(secrets, tokenKey(conn.id), tokens);
+      if (tokens) {
+        TokenManager.save(secrets, tokenKey(conn.id), tokens);
+        conn.clientId = ep.clientId;
+        if (ep.via) conn.signInVia = ep.via;
+      }
+      // Whose app registration the provider was asked through: the one that came with the app, or the organisation's own.
+      const ownId = provider === 'dropbox' ? db.settings.cloud.dropbox.clientId : provider === 'onedrive' ? db.settings.cloud.onedrive.clientId : db.settings.cloud.box.clientId;
+      const registration = ownId ? 'own' : 'built-in';
       db.connections.push(conn);
       try {
         conn.label = await connectorFor(conn.id).account();
@@ -632,7 +647,7 @@ export function createApi(deps: ApiDeps): Api {
         // The label is cosmetic; the connection itself is usable.
       }
       store.save();
-      audit.append({ actor: actor.id, projectId: null, action: 'connection.add', detail: { connectionId: conn.id, provider, account: conn.label } });
+      audit.append({ actor: actor.id, projectId: null, action: 'connection.add', detail: { connectionId: conn.id, provider, account: conn.label, ...(tokens ? { registration, ...(ep.via ? { tokenExchangeVia: new URL(ep.via).host } : {}) } : {}) } });
       return conn;
     },
 
