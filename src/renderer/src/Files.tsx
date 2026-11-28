@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { FileIndex, FileLink, FileNote, Project } from '../../shared/types';
+import type { FileIndex, FileLink, FileNote, Project, SearchIndexStatus, SearchResult } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
-import { Empty, errorText } from './ui';
+import { Empty, errorText, fmtDate, fmtSize } from './ui';
 
 /**
  * The project's files as the reviewers have labelled them: a list to sort and edit, a graph of
  * which files relate to which, and a timeline by the date each document was written.
  */
 
-const VIEWS = ['List', 'Graph', 'Timeline'] as const;
+const VIEWS = ['Search', 'List', 'Graph', 'Timeline'] as const;
 type View = (typeof VIEWS)[number];
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -19,35 +19,121 @@ const sayDate = (d: string) => {
   return [day && String(Number(day)), m && MONTHS[Number(m) - 1], y].filter(Boolean).join(' ');
 };
 
-export function FilesTab({ ctx, project, readOnly }: { ctx: Ctx; project: Project; readOnly: boolean }) {
+export function FilesTab({ ctx, project, readOnly, openDocument }: { ctx: Ctx; project: Project; readOnly: boolean; openDocument(evidenceId: string, page?: number): void }) {
   const [index, setIndex] = useState<FileIndex | null>(null);
-  const [view, setView] = useState<View>('List');
+  const [view, setView] = useState<View | null>(null);
   const load = useCallback(() => void api.listFileIndex(project.id).then(setIndex).catch((err) => ctx.notify(errorText(err))), [project.id, ctx]);
   useEffect(load, [load]);
   if (!index) return null;
-  if (index.files.length === 0) {
-    return (
-      <Empty icon="file" title="No files labelled yet">
-        Ask the reviewer to organise the files, for example: “Label every file with a category, its language and the
-        date it was written, and link the files that belong together.” The labels appear here as a list, a graph and a timeline.
-      </Empty>
-    );
-  }
+  // With nothing labelled yet, searching is the useful place to start.
+  const shown = view ?? (index.files.length === 0 ? 'Search' : 'List');
   return (
     <div className="scroll pad-lg stack">
       <div className="row between">
         <p className="muted">
-          {index.files.length} file{index.files.length === 1 ? '' : 's'} labelled, {index.links.length} link{index.links.length === 1 ? '' : 's'}.
-          Labels are kept with the project; nothing is written to the files or where they are stored.
+          {index.files.length === 0
+            ? 'Search every document in the project, or ask the reviewer to label and link the files.'
+            : `${index.files.length} file${index.files.length === 1 ? '' : 's'} labelled, ${index.links.length} link${index.links.length === 1 ? '' : 's'}. Labels are kept with the project; nothing is written to the files or where they are stored.`}
         </p>
         <div className="segmented" role="tablist" aria-label="View">
-          {VIEWS.map((v) => <button key={v} role="tab" aria-selected={v === view} className={v === view ? 'active' : ''} onClick={() => setView(v)}>{v}</button>)}
+          {VIEWS.map((v) => <button key={v} role="tab" aria-selected={v === shown} className={v === shown ? 'active' : ''} onClick={() => setView(v)}>{v}</button>)}
         </div>
       </div>
-      {view === 'List' && <FileList ctx={ctx} project={project} index={index} readOnly={readOnly} reload={load} />}
-      {view === 'Graph' && <FileGraph ctx={ctx} project={project} index={index} readOnly={readOnly} reload={load} />}
-      {view === 'Timeline' && <FileTimeline index={index} />}
+      {shown === 'Search' && <FileSearch ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} />}
+      {shown !== 'Search' && index.files.length === 0 && (
+        <Empty icon="file" title="No files labelled yet">
+          Ask the reviewer to organise the files, for example: “Label every file with a category, its language and the
+          date it was written, and link the files that belong together.” The labels appear here as a list, a graph and a timeline.
+        </Empty>
+      )}
+      {shown === 'List' && index.files.length > 0 && <FileList ctx={ctx} project={project} index={index} readOnly={readOnly} reload={load} />}
+      {shown === 'Graph' && index.files.length > 0 && <FileGraph ctx={ctx} project={project} index={index} readOnly={readOnly} reload={load} />}
+      {shown === 'Timeline' && index.files.length > 0 && <FileTimeline index={index} />}
     </div>
+  );
+}
+
+// ---------- Search ----------
+
+/** The snippet with the words that were searched for picked out. */
+function Marked({ text, terms }: { text: string; terms: string[] }) {
+  const escaped = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).filter(Boolean);
+  if (escaped.length === 0) return <>{text}</>;
+  const parts = text.split(new RegExp(`(${escaped.join('|')})`, 'gi'));
+  return <>{parts.map((part, i) => (i % 2 === 1 ? <mark key={i}>{part}</mark> : part))}</>;
+}
+
+function FileSearch({ ctx, project, readOnly, openDocument }: { ctx: Ctx; project: Project; readOnly: boolean; openDocument(evidenceId: string, page?: number): void }) {
+  const [query, setQuery] = useState('');
+  const [result, setResult] = useState<SearchResult | null>(null);
+  const [status, setStatus] = useState<SearchIndexStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  const refreshStatus = useCallback(() => void api.searchIndexStatus(project.id).then(setStatus).catch(() => {}), [project.id]);
+  useEffect(refreshStatus, [refreshStatus]);
+  const first = status !== null && status.builtAt === null;
+
+  const run = async () => {
+    if (!query.trim() || busy) return;
+    setBusy(true);
+    try {
+      setResult(await api.searchProject(project.id, query));
+    } catch (err) {
+      ctx.notify(errorText(err));
+    }
+    setBusy(false);
+    refreshStatus();
+  };
+
+  return (
+    <>
+      <form className="search-row" onSubmit={(e) => { e.preventDefault(); void run(); }}>
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder='Words that must be on the same page, or an "exact phrase"' aria-label="Search all documents" autoFocus />
+        <button className="primary" disabled={busy || !query.trim()}>{busy ? (first ? 'Reading every document…' : 'Searching…') : 'Search'}</button>
+      </form>
+      {first && !busy && (
+        <p className="muted small">
+          The first search reads every document in the project, which records each one as evidence and can take a few
+          minutes if there are scans to read by OCR. After that, searching is immediate.
+        </p>
+      )}
+      {result && (
+        <>
+          <p className="muted">
+            {result.totalPages === 0
+              ? `Nothing in ${result.searched.documents} documents (${result.searched.pages} pages) has ${result.terms.map((t) => `“${t}”`).join(' and ')} on one page.`
+              : `${result.totalPages} page${result.totalPages === 1 ? '' : 's'} in ${result.documents.length} document${result.documents.length === 1 ? '' : 's'} match${result.totalPages === 1 ? 'es' : ''}${result.totalPages > result.hits.length ? `; the ${result.hits.length} strongest are below` : ''}.`}
+            {result.searched.notSearchable > 0 && ` ${result.searched.notSearchable} file${result.searched.notSearchable === 1 ? ' has' : 's have'} no readable text and were not searched.`}
+          </p>
+          {result.documents.length > 1 && (
+            <div className="row wrap">
+              {result.documents.slice(0, 12).map((d) => (
+                <button key={d.evidenceId} className="small" title={d.path} onClick={() => openDocument(d.evidenceId)}>{d.name} · {d.pages}</button>
+              ))}
+            </div>
+          )}
+          <ol className="hits">
+            {result.hits.map((h) => (
+              <li key={`${h.evidenceId}-${h.page}`}>
+                <button className="hit" onClick={() => openDocument(h.evidenceId, h.page)}>
+                  <span className="hit-where"><strong>{h.name}</strong> · {h.unit} {h.page}{h.ocr && <span className="badge status-proposed keep-case">read by OCR</span>}</span>
+                  <span className="hit-text"><Marked text={h.snippet} terms={result.terms} /></span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+      {status?.builtAt && (
+        <p className="muted small index-note">
+          Search keeps the text of {status.searchable} document{status.searchable === 1 ? '' : 's'} ({status.pages} pages, {fmtSize(status.bytes)}) on this
+          computer, last brought up to date {fmtDate(status.builtAt)}.
+          {status.skipped > 0 && ` ${status.skipped} file${status.skipped === 1 ? ' has' : 's have'} no readable text.`}{' '}
+          {!readOnly && (
+            <button className="link" onClick={async () => { if (await ctx.act(() => api.deleteSearchIndex(project.id))) { setResult(null); refreshStatus(); } }}>Delete that text</button>
+          )}
+        </p>
+      )}
+    </>
   );
 }
 

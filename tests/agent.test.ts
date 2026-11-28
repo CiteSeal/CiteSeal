@@ -30,6 +30,7 @@ describe('agent tools', () => {
       'list_file_labels',
       'highlight_passage',
       'freeze_document',
+      'search_project',
     ]);
     for (const t of tools) expect(t.spec.inputSchema.type).toBe('object');
   });

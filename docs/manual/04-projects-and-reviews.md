@@ -62,6 +62,7 @@ Each review is listed on the left with its model and start time. Reviews are kep
 
 | It can | Shown in the review as |
 |---|---|
+| Search the text of every document in the project at once | Searched all documents |
 | List folders and search for files in the project's sources | Listed folder, Searched files |
 | Open a document, which acquires it as evidence, and read it | Opened document, Read pages |
 | Search inside a document | Searched document |
@@ -78,6 +79,20 @@ Each review is listed on the left with its model and start time. Reviews are kep
 | Record a finding with quotes | Recorded finding |
 
 It cannot change, move or delete anything, reach outside the project's folders, or browse the web.
+
+## Searching every document
+
+The **Files** tab has a **Search** view, and the reviewer has the same search as a tool. Type words that must all
+be on the same page, or put an exact phrase in "double quotes". Results show the page and the words around the
+match; click one to open the document at that page.
+
+- **The first search reads every file in the project.** Each one is fingerprinted and recorded as evidence, the
+  same as if the reviewer had opened it, and scans are read by OCR. On a few thousand pages with some scans this
+  takes a few minutes. After that, searching is immediate, and a file is read again only if it has changed.
+- **Search keeps the documents' text on this computer** so it does not have to read them every time. This is the
+  one place the app keeps document content when "keep sealed copies" is off. **Delete that text** under the
+  results removes it; the next search rebuilds it.
+- **Not finding a word is not proof it is absent.** People use other words, and OCR misreads.
 
 ## Organising files: labels, links and a timeline
 

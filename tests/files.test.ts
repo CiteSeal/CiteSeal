@@ -6,6 +6,7 @@ import { createApi } from '../src/main/api';
 import { AuditLog } from '../src/main/audit';
 import { EvidenceStore, IntegrityError } from '../src/main/evidence';
 import { extractPages, looksLikeText } from '../src/main/extract';
+import { createSearch } from '../src/main/search';
 import { MemorySecretStore } from '../src/main/secrets';
 import { Store } from '../src/main/store';
 import { fixture, tempDir } from './helpers';
@@ -313,5 +314,73 @@ describe('highlights, comments and frozen copies', () => {
       citations: [{ evidenceId: original.id, page: 1, quote: 'renews automatically', fileName: original.name, filePath: original.path, sha256: original.sha256, version: null, unit: 'section' }],
     });
     expect((await api.viewDocument(project.id, original.id)).citations).toEqual([{ findingId: 'fnd_1', title: 'Auto-renewal', status: 'confirmed', page: 1, quote: 'renews automatically' }]);
+  });
+});
+
+describe('search across a project', () => {
+  const setup = () => {
+    const fx = fixture();
+    fx.evidence.keepCopies = () => false;
+    fx.evidence.resolve = () => ({ connector: fx.drive });
+    fx.drive.put('/Case/Transcripts/day-1.txt', 'THE COURT: Good morning.\nMR. LEE: The personal rating is assigned by the admissions officer.');
+    fx.drive.put('/Case/Transcripts/day-2.txt', 'Q. Did the reader guidelines mention the personal rating?\nA. They mention the overall rating and the Personal\nRating both.');
+    fx.drive.put('/Case/Exhibits/P001.bin', Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0, 0, 1, 2, 3, 0xff]));
+    const search = createSearch({ dataDir: fx.dir, evidence: fx.evidence, audit: fx.audit, connectorFor: () => fx.drive });
+    const access = { actor: 'mem_1', via: 'search' };
+    return { ...fx, search, access };
+  };
+
+  it('reads every file once, records each as evidence, and finds pages that hold all the words', async () => {
+    const { search, project, store, audit, drive, access } = setup();
+    const r = await search.search(project, 'personal rating', access);
+    expect(r.terms).toEqual(['personal', 'rating']);
+    expect(r.documents.map((d) => [d.name, d.pages]).sort()).toEqual([['day-1.txt', 1], ['day-2.txt', 1]]);
+    expect(r.hits[0]).toMatchObject({ name: 'day-2.txt', unit: 'section', page: 1 }); // more mentions ranks first
+    expect(r.hits[0].snippet).toContain('reader guidelines');
+    // Everything under the project folder, in every subfolder, and nothing outside it.
+    expect(r.searched).toEqual({ documents: 4, pages: 4, notSearchable: 1 });
+    expect(store.db.evidence.map((e) => e.path).sort()).toEqual(['/Case/Exhibits/P001.bin', '/Case/Transcripts/day-1.txt', '/Case/Transcripts/day-2.txt', '/Case/contract.txt', '/Case/notes.md']);
+    expect(audit.readAll().filter((e) => e.action === 'evidence.access' && e.detail.via === 'search')).toHaveLength(5);
+    expect(audit.readAll().find((e) => e.action === 'project.search')?.detail).toMatchObject({ query: 'personal rating', documentsMatching: 2, newlyRead: 4 });
+
+    // A second search reads nothing again.
+    const downloads = drive.downloads;
+    const phrase = await search.search(project, '"overall rating" guidelines', access);
+    expect(drive.downloads).toBe(downloads);
+    expect(phrase.terms).toEqual(['overall rating', 'guidelines']);
+    expect(phrase.documents.map((d) => d.name)).toEqual(['day-2.txt']);
+    // A phrase that spans a line break in the document still matches; one that is not there does not.
+    expect((await search.search(project, '"the Personal Rating both"', access)).totalPages).toBe(1);
+    expect((await search.search(project, '"personal score"', access)).totalPages).toBe(0);
+    expect(search.status(project.id)).toMatchObject({ files: 5, searchable: 4, pages: 4, skipped: 1 });
+  });
+
+  it('reads a file again only when it has changed, forgets files that are gone, and can delete what it keeps', async () => {
+    const { search, project, drive, access, dir } = setup();
+    await search.search(project, 'rating', access);
+    const before = drive.downloads;
+    drive.put('/Case/Transcripts/day-1.txt', 'MR. LEE: The athletic rating is separate.');
+    drive.files.delete('/Case/Transcripts/day-2.txt');
+    const r = await search.search(project, 'rating', access);
+    expect(drive.downloads).toBe(before + 1);
+    expect(r.documents.map((d) => d.name)).toEqual(['day-1.txt']);
+    expect(r.hits[0].snippet).toContain('athletic');
+
+    const kept = path.join(dir, 'index');
+    expect(fs.readdirSync(kept)).toHaveLength(1);
+    search.clear(project.id, 'mem_1');
+    expect(fs.readdirSync(kept)).toEqual([]);
+    expect(search.status(project.id)).toMatchObject({ files: 0, builtAt: null });
+  });
+
+  it('gives the reviewer matches it can go and read', async () => {
+    const { search, project, store, evidence, audit, drive } = setup();
+    const tools = createTools({ project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'm', store, evidence, audit, connectorFor: () => drive, search });
+    const out = JSON.parse(await tools.find((t) => t.spec.name === 'search_project')!.execute({ query: 'personal rating', max_results: 1 })) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(out).toMatchObject({ looked_for: ['personal', 'rating'], pages_matching: 2, searched: '4 documents, 4 pages; 1 files have no readable text' });
+    expect(out.best_matches).toHaveLength(1);
+    expect(out.note).toMatch(/1 best of 2/);
+    const read = await tools.find((t) => t.spec.name === 'read_pages')!.execute({ evidence_id: out.best_matches[0].evidence_id, start_page: out.best_matches[0].section });
+    expect(read).toContain('reader guidelines');
   });
 });

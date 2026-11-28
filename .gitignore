@@ -5,3 +5,5 @@ dist
 .DS_Store
 .env
 server/.env
+
+site/.astro

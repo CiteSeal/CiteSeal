@@ -73,7 +73,7 @@ export function ProjectView({ ctx, project, openSettings }: { ctx: Ctx; project:
       <div className="tab-body">
         {tab === 'Review' && <ReviewTab ctx={ctx} project={project} readOnly={readOnly} openSettings={openSettings} goSources={() => setTab('Sources')} />}
         {tab === 'Findings' && <FindingsTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} />}
-        {tab === 'Files' && <FilesTab ctx={ctx} project={project} readOnly={readOnly} />}
+        {tab === 'Files' && <FilesTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} />}
         {tab === 'Sources' && <SourcesTab ctx={ctx} project={project} readOnly={readOnly} />}
         {tab === 'Evidence' && <EvidenceTab ctx={ctx} project={project} openDocument={openDocument} />}
         {tab === 'Audit log' && <AuditTab ctx={ctx} project={project} />}

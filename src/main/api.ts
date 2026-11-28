@@ -24,6 +24,7 @@ import { authorize, endpointsFor, OAUTH_REDIRECT_URI, TokenManager } from './oau
 import { createPublicIpLookup, publicIpUrl } from './publicIp';
 import type { SecretStore } from './secrets';
 import type { Store } from './store';
+import { createSearch } from './search';
 import { createShare } from './share';
 import { SyncClient, SyncHttpError, SyncOfflineError } from './sync';
 import { newId, now, sha256Hex } from './util';
@@ -260,6 +261,8 @@ export function createApi(deps: ApiDeps): Api {
       return null;
     }
   };
+
+  const search = createSearch({ dataDir: store.dataDir, evidence, audit, connectorFor });
 
   /** Make the frozen PDF of a document, or return the one already made. */
   const freeze = async (rec: EvidenceRecord, actor: string): Promise<EvidenceRecord> => {
@@ -716,6 +719,23 @@ export function createApi(deps: ApiDeps): Api {
       removeAnnotation({ store, audit }, project, annotationId, member.id);
     },
 
+    async searchProject(projectId, query) {
+      const { project, member } = projectFor(projectId, false);
+      const result = await search.search(project, query, { actor: member.id, via: 'search', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() });
+      if (runs.size === 0) evidence.releaseWorkingCopies();
+      return result;
+    },
+
+    async searchIndexStatus(projectId) {
+      projectFor(projectId, false);
+      return search.status(projectId);
+    },
+
+    async deleteSearchIndex(projectId) {
+      const { member } = projectFor(projectId, true);
+      search.clear(projectId, member.id);
+    },
+
     async listFileIndex(projectId) {
       projectFor(projectId, false);
       await refreshMirror();
@@ -860,7 +880,7 @@ export function createApi(deps: ApiDeps): Api {
       const loadImage = (ref: ImageRef) => evidenceImage(evidence, evidence.get(ref.evidenceId, project.id), ref, deps.prepareImage);
       const tools = createTools({
         project, chatId, memberId: member.id, modelLabel: `${profile.name} / ${profile.model}`,
-        store, evidence, audit, connectorFor, loadImage, access,
+        store, evidence, audit, connectorFor, loadImage, access, search,
         ...(deps.freeze ? { freeze: (rec: EvidenceRecord) => freeze(rec, `agent:${member.id}`) } : {}),
       });
       if (share.isShared(project.id)) share.publishLive(project.id, { kind: 'start', chatId, text });

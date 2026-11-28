@@ -212,6 +212,33 @@ export interface FileLink {
 
 export interface FileIndex { files: FileNote[]; links: FileLink[] }
 
+// ---------- Search across a project's documents ----------
+
+export interface SearchHit {
+  evidenceId: string;
+  name: string;
+  path: string;
+  unit: 'page' | 'section' | 'frame';
+  page: number;
+  /** The words around the first match on the page. */
+  snippet: string;
+  /** The page was read by OCR. */
+  ocr?: boolean;
+}
+
+export interface SearchResult {
+  query: string;
+  /** What was looked for after reading the query: every one of these is on each matching page. */
+  terms: string[];
+  /** How many pages match in all; `hits` holds the best of them. */
+  totalPages: number;
+  documents: { evidenceId: string; name: string; path: string; pages: number }[];
+  hits: SearchHit[];
+  searched: { documents: number; pages: number; notSearchable: number };
+}
+
+export interface SearchIndexStatus { files: number; searchable: number; pages: number; skipped: number; builtAt: string | null; bytes: number }
+
 // ---------- Highlights and comments ----------
 
 export const HIGHLIGHT_COLORS = ['yellow', 'green', 'blue', 'pink'] as const;
@@ -537,6 +564,11 @@ export interface Api {
   freezeDocument(projectId: string, evidenceId: string): Promise<string>;
   saveAnnotation(projectId: string, input: { id?: string; evidenceId: string; page: number; quote: string; color: HighlightColor; comment: string }): Promise<Annotation>;
   removeAnnotation(projectId: string, annotationId: string): Promise<void>;
+  /** Search every document in the project. The first search reads them all, which records each as evidence. */
+  searchProject(projectId: string, query: string): Promise<SearchResult>;
+  searchIndexStatus(projectId: string): Promise<SearchIndexStatus>;
+  /** Delete the text kept for searching. The next search reads the documents again. */
+  deleteSearchIndex(projectId: string): Promise<void>;
   listFileIndex(projectId: string): Promise<FileIndex>;
   /** Set a file's labels by hand. Fields left out are unchanged; an empty string clears one. */
   saveFileNote(projectId: string, key: string, patch: { category?: string; tags?: string[]; authoredAt?: string; authoredBasis?: string }): Promise<void>;
@@ -561,6 +593,7 @@ export const API_METHODS: (keyof Api)[] = [
   'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun',
   'listFindings', 'setFindingStatus', 'listEvidence', 'verifyEvidence',
   'viewDocument', 'freezeDocument', 'saveAnnotation', 'removeAnnotation',
+  'searchProject', 'searchIndexStatus', 'deleteSearchIndex',
   'listFileIndex', 'saveFileNote', 'removeFileLink', 'uploadFiles', 'setChatModel', 'listProviderModels',
   'listAudit', 'verifyAudit', 'exportProject',
 ];

@@ -11,6 +11,7 @@ import { compareTexts, extractFacts, FACT_KINDS } from '../forensics/analysis';
 import { type ModelImage, sheetTimes } from '../forensics/images';
 import { inspectMetadata } from '../forensics/metadata';
 import { saveAnnotation } from '../annotations';
+import type { ProjectSearch } from '../search';
 import { linkFiles, noteFile } from '../fileindex';
 import type { ToolSpec } from '../models/types';
 import type { Store } from '../store';
@@ -34,6 +35,8 @@ export interface ToolContext {
   publishFinding?(finding: Finding): Promise<void>;
   /** Recorded with every document the tools open: who it is for, which model, and from which computer. */
   access?: Pick<AccessInfo, 'user' | 'model' | 'client'>;
+  /** Search across every document in the project. Absent in most tests. */
+  search?: ProjectSearch;
   /** Makes the frozen PDF of a document. Absent where there is no print engine. */
   freeze?(rec: EvidenceRecord): Promise<EvidenceRecord>;
   /** Loads a picture from the evidence store for the model. Absent where pictures cannot be shown. */
@@ -652,6 +655,31 @@ export function createTools(ctx: ToolContext): AgentTool[] {
         const frozen = await ctx.freeze(rec);
         const { pages } = await evidence.text(frozen);
         return { evidence_id: frozen.id, name: frozen.name, sha256: frozen.sha256, pages: pages.length, made_from: rec.name };
+      },
+    ),
+
+    defineTool(
+      'search_project',
+      'Search the text of every document in the project at once, and get back the pages that match with the words ' +
+        'around each match. Use this first whenever the question is about something that could be anywhere in the ' +
+        'documents: it is far quicker than opening files one by one, and it finds things a file name would not suggest. ' +
+        'Every word in the query must be on the same page; put an exact phrase in "double quotes". Case is ignored. ' +
+        'Start narrow and specific (a name, a term of art, a number), then widen. Each hit gives an evidence_id and ' +
+        'page: read that page with read_pages before quoting it, because a snippet is cut short. The first search of ' +
+        'a project reads every file, which can take minutes, and records each one as evidence; later searches are fast.',
+      z.object({ query: z.string().min(1).max(300), max_results: z.number().int().min(1).max(60).optional() }),
+      async ({ query, max_results }) => {
+        if (!ctx.search) throw new Error('Search across the project is not available in this session.');
+        const r = await ctx.search.search(project, query, { actor: agentActor, via: 'search_project', chatId: ctx.chatId, ...ctx.access }, max_results ?? 25);
+        return {
+          looked_for: r.terms,
+          searched: `${r.searched.documents} documents, ${r.searched.pages} pages${r.searched.notSearchable ? `; ${r.searched.notSearchable} files have no readable text` : ''}`,
+          pages_matching: r.totalPages,
+          documents_matching: r.documents.map((d) => ({ evidence_id: d.evidenceId, path: d.path, pages_matching: d.pages })).slice(0, 40),
+          best_matches: r.hits.map((h) => ({ evidence_id: h.evidenceId, path: h.path, [h.unit]: h.page, ...(h.ocr ? { read_by_ocr: true } : {}), snippet: h.snippet })),
+          ...(r.totalPages > r.hits.length ? { note: `Showing the ${r.hits.length} best of ${r.totalPages} matching pages. Narrow the query, or open a document and use search_document for all its matches.` } : {}),
+          ...(r.totalPages === 0 ? { note: 'Nothing matched. Try fewer or different words; a phrase in quotes must match exactly.' } : {}),
+        };
       },
     ),
   ];
