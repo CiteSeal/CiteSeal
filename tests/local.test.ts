@@ -89,3 +89,17 @@ describe('public address lookup', () => {
     expect(await createPublicIpLookup(url, (async () => { throw new Error('offline'); }) as unknown as typeof fetch)()).toBeNull();
   });
 });
+
+describe('splash screen', () => {
+  it('is one self-contained page: no scripts, nothing fetched, and still when motion is unwelcome', async () => {
+    const { vi } = await import('vitest');
+    vi.doMock('electron', () => ({ app: { getVersion: () => '9.9.9' }, BrowserWindow: class {} }));
+    const { splashPage } = await import('../src/main/splash');
+    const html = splashPage('1.2.3');
+    expect(html).toContain("default-src 'none'");
+    expect(html).not.toMatch(/<script|https?:\/\/|url\(/i);
+    expect(html).toContain('Version 1.2.3');
+    expect(html).toContain('prefers-reduced-motion: reduce');
+    expect(html).toContain('prefers-color-scheme: dark');
+  });
+});

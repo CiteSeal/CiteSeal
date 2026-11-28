@@ -9,14 +9,17 @@ import { EvidenceStore } from './evidence';
 import { localOcr, stopOcr } from './forensics/ocr';
 import { createVideoOpener, registerFrameScheme } from './frames';
 import { FileSecretStore } from './secrets';
+import { showSplash, type Splash } from './splash';
 import { Store } from './store';
 
 registerFrameScheme();
 
 let win: BrowserWindow | null = null;
 
-function createWindow(): void {
+function createWindow(splash?: Splash): void {
   win = new BrowserWindow({
+    // Shown when it has something to show, so the app never opens onto an empty window.
+    show: false,
     width: 1320,
     height: 860,
     minWidth: 980,
@@ -36,6 +39,11 @@ function createWindow(): void {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (event) => event.preventDefault());
+  const main = win;
+  const reveal = () => { if (!main.isDestroyed() && !main.isVisible()) main.show(); };
+  main.once('ready-to-show', () => (splash ? splash.finish(reveal) : reveal()));
+  // If the page never reports ready, the window still opens.
+  setTimeout(() => (splash ? splash.finish(reveal) : reveal()), 8000);
 
   if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL);
   else void win.loadFile(path.join(__dirname, '../renderer/index.html'));
@@ -43,6 +51,8 @@ function createWindow(): void {
 }
 
 void app.whenReady().then(() => {
+  // Up at once, before the workspace is opened and the main window is built.
+  const splash = process.env.CITESEAL_NO_SPLASH ? undefined : showSplash();
   const dataDir = process.env.CITESEAL_DATA_DIR ?? path.join(app.getPath('userData'), 'data');
   // The app was called "Forensic AI Harness" before it was CiteSeal. Bring its projects, evidence and
   // audit log across once. Saved keys cannot come: the system keychain ties them to the old name.
@@ -122,7 +132,7 @@ void app.whenReady().then(() => {
   }
 
   audit.append({ actor: 'system', projectId: null, action: 'app.start', detail: { version: app.getVersion() } });
-  createWindow();
+  createWindow(splash);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
