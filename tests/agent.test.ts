@@ -153,7 +153,7 @@ describe('agent loop', () => {
       .toBe('Flag anything that is inconsistent between…');
     expect(reviewTitle('Build a timeline.\n\nI have just added this file to the project\'s uploaded files: a.pdf')).toBe('Build a timeline');
     expect(reviewTitle('\n- lease terms\n- deposits')).toBe('Lease terms');
-    expect(reviewTitle('   ')).toBe('Review');
+    expect(reviewTitle('   ')).toBe('Session');
     // A second review that starts the same way is told apart.
     expect(reviewTitle('Check the payment notice.', ['Check the payment notice'])).toBe('Check the payment notice (2)');
     expect(reviewTitle('check the payment notice', ['Check the payment notice', 'Check the payment notice (2)'])).toBe('Check the payment notice (3)');

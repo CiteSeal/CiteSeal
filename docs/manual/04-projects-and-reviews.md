@@ -1,6 +1,6 @@
-# 4. Projects and reviews
+# 4. Projects and sessions
 
-A **project** is one matter: a name, a description, one or more folders of documents, and the reviews, findings
+A **project** is one matter: a name, a description, one or more folders of documents, and the sessions, findings
 and evidence that belong to it.
 
 ## Creating a project
@@ -19,13 +19,13 @@ computer** or **A folder in cloud storage** (see [chapter 3](03-cloud-storage.md
 of either kind.
 Removing a source stops the assistant reaching that folder; documents already acquired stay in Evidence.
 
-## Starting a review
+## Starting a session
 
-Open the **Review** tab and press **New review**.
+Open the **Sessions** tab and press **New session**.
 
-![Starting a review](../screens/new-review.png)
+![Starting a session](../screens/new-review.png)
 
-The message box is at the bottom, the same in a new review and a running one. Inside it, from left to right:
+The message box is at the bottom, the same in a new session and a running one. Inside it, from left to right:
 
 - **+** adds files from this computer to the project (see "Adding files" below).
 - **The model picker** has one group for each provider you have connected, listing the models that provider
@@ -41,29 +41,31 @@ Pick one of the suggested questions in the middle of the screen or type your own
 - "Build a timeline of the dated events in these documents, citing the page for each."
 - "Flag anything that is inconsistent between documents: amounts, dates, names or signatures."
 
-A new review is named at once from its first message, and the model you chose is then asked for a better title
-of a few words. That request carries only your first message and goes to the same model as the review. It is
-not written to the audit log, because the review's first logged call sends the same message. If it fails, the
-first name stays. Two reviews in a project never
+A new session is named at once from its first message, and the model you chose is then asked for a better title
+of a few words. That request carries only your first message and goes to the same model as the session. It is
+not written to the audit log, because the session's first logged call sends the same message. If it fails, the
+first name stays. Two sessions in a project never
 share a name: a repeat gets a number, as in "Check the payment notice (2)". The model that answers is shown in the
 message box, not beside the name.
 
 ## Questions from the assistant
 
 Before it starts reading, and whenever a decision is yours to make, the assistant asks you questions: what the
-review is for, which folders, people and dates are in scope, what counts as a finding, how deep to go, how you want
-the answer. Expect several rounds at the start of a review. The more it knows, the less it guesses.
+session is for, which folders, people and dates are in scope, what counts as a finding, how deep to go, how you want
+the answer. Expect several rounds at the start of a session. The more it knows, the less it guesses.
 
-The questions appear as a form in the review. For each one, click a choice (or several, where the question allows
+![The assistant's questions, each with choices and room for your own words](../screens/ask.png)
+
+The questions appear as a form in the session. For each one, click a choice (or several, where the question allows
 it), type an answer in your own words, or both, then press **Send answers**. A question you leave empty is left to
 the assistant's judgement, and it will tell you what it assumed. You can also ignore the form and type a reply in
 the message box.
 
-Your answers are sent as a message of yours, so they are part of the review and the audit log. Once sent, the form
-stays in the review as a record, with the answers you chose marked. To cut the
+Your answers are sent as a message of yours, so they are part of the session and the audit log. Once sent, the form
+stays in the session as a record, with the answers you chose marked. To cut the
 questions short, tell the assistant to use its own judgement; it will carry on and state its assumptions.
 
-In a teammate's review you see the questions but cannot answer them.
+In a teammate's session you see the questions but cannot answer them.
 
 ## Adding files
 
@@ -72,19 +74,19 @@ folder on this computer and go nowhere else: not to cloud storage and not to a w
 **Sources** as "Files added to this project", and the assistant can read them like any other file. If the model is a
 public one, what the assistant reads from them is sent to that model, as with any document.
 
-## Reading a review
+## Reading a session
 
-![A review in progress](../screens/review.png)
+![A finished session: the steps the assistant took, then its answer](../screens/review.png)
 
 Each step the assistant takes is shown as a line you can expand: the folder it listed, the document it opened, the
 picture it looked at, the finding it recorded. Its answer follows. You can ask follow-up questions in the same
-review; it keeps what it has already read.
+session; it keeps what it has already read.
 
-Each review is listed on the left with its model and start time. Reviews are kept; nothing is overwritten.
+Each session is listed on the left with its model and start time. Sessions are kept; nothing is overwritten.
 
 ## What the assistant can do
 
-| It can | Shown in the review as |
+| It can | Shown in the session as |
 |---|---|
 | Search the text of every document in the project at once | Searched all documents |
 | List folders and search for files in the project's sources | Listed folder, Searched files |
@@ -112,15 +114,15 @@ keys and Enter, or click a result, to go to it.
 | It finds | By | Choosing it opens |
 | --- | --- | --- |
 | Projects | Name and description | The project |
-| Reviews | Title | That review |
-| What was said in reviews | The words of a question or of the assistant's answer; all the words must be in the same message | That review |
+| Sessions | Title | That session |
+| What was said in sessions | The words of a question or of the assistant's answer; all the words must be in the same message | That session |
 | Findings | Title, summary, severity and the quoted passages | The Findings tab, at that finding |
 | Documents | Name and path of every document on record as evidence | The document in the viewer |
 | People | Name, email and role | Settings > Team |
 | Settings and actions | Name | That settings page, Home, or a new project |
 
 This search looks at names and at what is already on record; it does not read inside documents. It reads the
-300 most recent reviews, and not the tool calls inside them. To search inside documents, type the words and choose **Search the documents of
+300 most recent sessions, and not the tool calls inside them. To search inside documents, type the words and choose **Search the documents of
 …** at the bottom of the results. That takes the words to the project's document search, described next. If the
 project's documents have been searched before, the results appear straight away; if not, the words are filled in and
 nothing is read until you press **Search**.
@@ -129,6 +131,8 @@ nothing is read until you press **Search**.
 
 The **Files** tab has a **Search** view, and the assistant has the same search as a tool. How it works depends on
 where the documents are.
+
+![Search results across trial transcripts and a brief](../screens/search.png)
 
 **Folders in Dropbox, OneDrive or Box** are searched by that service, inside the project's folder. No file is
 downloaded to be searched.
@@ -162,11 +166,15 @@ A project with both kinds of folder shows both kinds of result.
 Ask the assistant to organise the project, for example: "Label every file with a category, its language and the
 date it was written, and link the files that belong together." The **Files** tab then shows:
 
+![The timeline, ordered by the date each document carries](../screens/timeline.png)
+
 - **List:** every labelled file with its category, tags and date. You can edit any of them, add tags, and filter.
 - **Graph:** files joined by the relationships recorded between them ("is a later version of", "is attached to",
   "replies to"). Select a file to see only its links; the table below gives the grounds for each.
 - **Timeline:** documents in the order they were **written**, using the date on or in each document, not when its
   file was created or copied. Each date says where it came from.
+
+![The graph: three exhibits joined by "is a copy of" and "is a later version of", with the grounds for each link below](../screens/graph.png)
 
 Labels belong to the project. Nothing is written to the files or to where they are stored. In a shared project,
 labels and links are shared with the project's members.

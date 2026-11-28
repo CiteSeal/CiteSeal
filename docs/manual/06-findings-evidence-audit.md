@@ -6,6 +6,8 @@ A finding is a statement by the assistant backed by one or more quotes. The app 
 appears word for word on the cited page of the stored document (differences in spacing are ignored). If a quote
 does not match, the finding is refused and the refusal is logged.
 
+![Findings: a person's note, a person's finding with a quote, and one from the AI assistant](../screens/findings.png)
+
 On the **Findings** tab each finding shows its title, severity, summary and quotes. Under each quote: the file, the
 page (or section, or video frame and time), the file's SHA-256 fingerprint, its version at the provider, and a
 **read by OCR** label where that applies.
@@ -19,9 +21,31 @@ What the check does and does not tell you:
 - It does not tell you the summary is a fair reading of them, or that an OCR quote matches the picture. That is
   what confirming is for.
 
+### Adding your own finding or note
+
+Not everything worth recording comes from the AI assistant. On the **Findings** tab, press **Add a finding or note**
+and fill in a title, what you found and a severity.
+
+![The form for your own finding, with one quote](../screens/finding-form.png)
+
+- **With a quote:** press **Add a quote**, choose the document, give the page (or section, or frame) and paste the
+  words exactly as written. The app checks the quote word for word against the document, the same check the AI
+  assistant's quotes go through, and refuses to save if it does not match. You can add several quotes. Only
+  documents already opened in the project are listed; ask the assistant to open one, or open it from the Files tab,
+  if it is missing.
+- **Without a quote:** it is saved as a **note**, and marked as one: something a person knows or was told (a call,
+  a meeting, an observation) with no document behind it. The app cannot check a note.
+
+What you write carries your name and the time, starts as **confirmed** because writing it is putting your name to
+it, and is recorded in the audit log. Anyone who can confirm findings can still reject or reopen it. It appears in
+the PDF report and the JSON export with the findings, shown as "Written by" you. In a shared project your teammates
+see it like any other finding.
+
 ## Evidence
 
 The **Evidence** tab lists every document the assistant has opened. Opening a document:
+
+![The Evidence tab, with each file's fingerprint and the models it was sent to](../screens/evidence.png)
 
 1. reads it from its source, read-only;
 2. computes its SHA-256 fingerprint;
@@ -30,7 +54,7 @@ The **Evidence** tab lists every document the assistant has opened. Opening a do
 
 ### No copies are kept, unless you ask
 
-By default the app does not keep documents on this computer. A document is held only while a review step is
+By default the app does not keep documents on this computer. A document is held only while a session step is
 reading it and is deleted when the step ends. The next time it is needed, the app reads it from its source again
 and checks it against the fingerprint on record. If the file has changed, the app refuses to read past the change,
 says so, and records it; opening the file again records the new version as a separate entry.
@@ -51,7 +75,7 @@ Each time the assistant opens, reads, searches, compares or looks at a document,
 log with:
 
 - the document and its fingerprint, and which tool read it;
-- the person the review is running for;
+- the person the session is running for;
 - the model and its provider's address, marked private or public;
 - the name and network addresses of the computer it happened on.
 
@@ -61,8 +85,8 @@ server saw the computer calling from.
 
 The public address is found by asking a lookup service, `icanhazip.com`, which is run by Cloudflare. That service
 sees that your computer asked and nothing else: no document, user or project detail is sent. It is asked at most
-once every ten minutes during a review, and if it cannot be reached the address is recorded as unknown and the
-review carries on. It is not asked at all when a review uses a private model and only folders on this computer.
+once every ten minutes during a session, and if it cannot be reached the address is recorded as unknown and the
+session carries on. It is not asked at all when a session uses a private model and only folders on this computer.
 Whoever installs the app can name a different service, or turn the lookup off, with
 `CITESEAL_PUBLIC_IP_URL` (set it to `off`). In a shared workspace the server also stamps each entry with the
 address the report arrived from, which the desktop cannot alter.
@@ -89,7 +113,7 @@ caught. If the file later changes in the cloud, opening it again creates a new r
 Click a document's name on the **Evidence** tab, or the file name under any finding's quote, to open it in the
 viewer. Opening it is recorded like any other access.
 
-![A frozen copy with a highlighted passage and its comment](../screens/citeseal/viewer-highlight-dark.png)
+![A trial exhibit with a highlighted passage and its comment](../screens/viewer-highlight.png)
 
 - **Highlight:** select words on the page and pick a colour.
 - **Comment:** type in the box that appears beside the page. It saves when you click away.
@@ -143,7 +167,7 @@ A report to read and hand over. It contains:
   is private or public, the data-handling note that was in force when the calls were made, the app's own summary
   of the provider's policy with the date that summary was last checked, and a copy of the provider's published
   pages (see below).
-- **Reviews**: every conversation in full. Each step the assistant took is listed with what it asked for and the
+- **Sessions**: every conversation in full. Each step the assistant took is listed with what it asked for and the
   first 400 characters of what came back, plus a fingerprint of the full result. Documents are not reproduced.
 - **The audit trail**: this project's entries, in order.
 - **An appendix** with the text of the providers' pages as copied.

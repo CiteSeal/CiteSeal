@@ -18,7 +18,7 @@ export const MOD = IS_MAC ? '⌘' : 'Ctrl+';
 
 interface Row {
   id: string;
-  group: 'Go to' | 'Projects' | 'Reviews' | 'Said in reviews' | 'Findings' | 'Documents' | 'People' | 'Inside documents';
+  group: 'Go to' | 'Projects' | 'Sessions' | 'Said in sessions' | 'Findings' | 'Documents' | 'People' | 'Inside documents';
   icon: IconName;
   title: string;
   /** Shown beside the title, and searched along with it. */
@@ -32,7 +32,7 @@ interface Row {
 
 interface Loaded { chats: ChatMeta[]; findings: Finding[]; evidence: EvidenceRecord[] }
 
-const GROUPS: Row['group'][] = ['Go to', 'Projects', 'Reviews', 'Said in reviews', 'Findings', 'Documents', 'People', 'Inside documents'];
+const GROUPS: Row['group'][] = ['Go to', 'Projects', 'Sessions', 'Said in sessions', 'Findings', 'Documents', 'People', 'Inside documents'];
 const PER_GROUP = 6;
 /** Conversations are read newest first, and no more than this many, so a long history does not hold the search up. */
 const MAX_CHATS_READ = 300;
@@ -113,7 +113,7 @@ export function Palette({ ctx, currentProjectId, canCreate, onClose, go }: {
       })),
     ];
     for (const c of loaded?.chats ?? []) {
-      out.push({ id: `c-${c.id}`, group: 'Reviews', icon: 'chat', title: c.title, sub: projectName(c.projectId), typedOnly: true, to: { kind: 'project', projectId: c.projectId, tab: 'Review', chatId: c.id } });
+      out.push({ id: `c-${c.id}`, group: 'Sessions', icon: 'chat', title: c.title, sub: projectName(c.projectId), typedOnly: true, to: { kind: 'project', projectId: c.projectId, tab: 'Sessions', chatId: c.id } });
     }
     for (const f of loaded?.findings ?? []) {
       out.push({
@@ -148,19 +148,19 @@ export function Palette({ ctx, currentProjectId, canCreate, onClose, go }: {
     }
     if (words.length > 0 && said && loaded) {
       // Reviews where one question or answer has every word. Those already listed by title are not repeated.
-      const titled = new Set(result.filter((r) => r.group === 'Reviews').map((r) => r.id));
+      const titled = new Set(result.filter((r) => r.group === 'Sessions').map((r) => r.id));
       const talk: Row[] = [];
       for (const c of loaded.chats) {
         if (titled.has(`c-${c.id}`)) continue;
         const turn = said.get(c.id)?.find((text) => { const low = text.toLowerCase(); return words.every((w) => low.includes(w)); });
         if (!turn) continue;
         talk.push({
-          id: `t-${c.id}`, group: 'Said in reviews', icon: 'chat', title: around(turn, words), sub: c.title,
-          to: { kind: 'project', projectId: c.projectId, tab: 'Review', chatId: c.id },
+          id: `t-${c.id}`, group: 'Said in sessions', icon: 'chat', title: around(turn, words), sub: c.title,
+          to: { kind: 'project', projectId: c.projectId, tab: 'Sessions', chatId: c.id },
         });
       }
       talk.sort((a, b) => Number(b.to.kind === 'project' && b.to.projectId === currentProjectId) - Number(a.to.kind === 'project' && a.to.projectId === currentProjectId));
-      const at = result.findIndex((r) => GROUPS.indexOf(r.group) > GROUPS.indexOf('Said in reviews'));
+      const at = result.findIndex((r) => GROUPS.indexOf(r.group) > GROUPS.indexOf('Said in sessions'));
       result.splice(at === -1 ? result.length : at, 0, ...talk.slice(0, PER_GROUP));
     }
     if (words.length > 0) {
@@ -198,7 +198,7 @@ export function Palette({ ctx, currentProjectId, canCreate, onClose, go }: {
           <Icon name="search" />
           <input
             autoFocus value={query} onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search projects, reviews and what was said in them, findings, documents, people, settings"
+            placeholder="Search projects, sessions and what was said in them, findings, documents, people, settings"
             role="combobox" aria-expanded="true" aria-controls="palette-results" aria-autocomplete="list"
             aria-activedescendant={shown[at] ? `palette-${shown[at].id}` : undefined} aria-label="Search"
           />
@@ -225,7 +225,7 @@ export function Palette({ ctx, currentProjectId, canCreate, onClose, go }: {
         <div className="palette-foot">
           <span><kbd>↑</kbd><kbd>↓</kbd> to move</span>
           <span><kbd>↵</kbd> to open</span>
-          {query.trim() !== '' && !(loaded && said) && <span>Still reading reviews, findings and documents…</span>}
+          {query.trim() !== '' && !(loaded && said) && <span>Still reading sessions, findings and documents…</span>}
         </div>
       </div>
     </div>

@@ -8,7 +8,7 @@ Developer notes are in the [repository README](../../README.md).
 | [1. Getting started](01-getting-started.md) | Install the app and get from an empty window to a first answer. |
 | [2. AI models](02-ai-models.md) | Connect Claude or another model, and understand what is sent to it. |
 | [3. Where your documents are](03-cloud-storage.md) | Use a folder on this computer, or connect Dropbox, OneDrive or Box, read-only. |
-| [4. Projects and reviews](04-projects-and-reviews.md) | Create a project, choose folders, and ask the assistant questions. |
+| [4. Projects and sessions](04-projects-and-reviews.md) | Create a project, choose folders, and ask the assistant questions. |
 | [5. Documents, pictures and video](05-file-types.md) | Know what the assistant can read in each kind of file, and how far to trust it. |
 | [6. Findings, evidence and the audit log](06-findings-evidence-audit.md) | Confirm or reject findings, check file integrity, and export a review. |
 | [7. Working as a team](07-teams.md) | Add people, set roles, and share a workspace through a server. |

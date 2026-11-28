@@ -400,8 +400,18 @@ export interface Finding {
   createdAt: string;
   /** Model profile + model that proposed it. */
   proposedBy: string;
+  /** The member who wrote it, when a person and not the model did. Without citations it is a note. */
+  author?: string;
   reviewedBy: string | null;
   reviewedAt: string | null;
+}
+
+/** A finding or note a person writes themselves. Each quote is checked against the document like the model's. */
+export interface FindingInput {
+  title: string;
+  summary: string;
+  severity: Severity;
+  citations: { evidenceId: string; page: number; quote: string }[];
 }
 
 export interface AuditEntry {
@@ -604,6 +614,7 @@ export interface Api {
 
   listFindings(projectId: string): Promise<Finding[]>;
   setFindingStatus(findingId: string, status: FindingStatus): Promise<void>;
+  addFinding(projectId: string, input: FindingInput): Promise<Finding>;
   listEvidence(projectId: string): Promise<EvidenceRecord[]>;
   verifyEvidence(projectId: string): Promise<{ checked: number; failed: string[]; unreachable: number }>;
   /** Open a document in the viewer. Recorded as an access, like any other reading of it. */
@@ -649,7 +660,7 @@ export const API_METHODS: (keyof Api)[] = [
   'connectCloud', 'removeConnection', 'listCloudFolder',
   'createProject', 'updateProject', 'addSource', 'addLocalFolder', 'removeSource',
   'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun',
-  'listFindings', 'setFindingStatus', 'listEvidence', 'verifyEvidence',
+  'listFindings', 'setFindingStatus', 'addFinding', 'listEvidence', 'verifyEvidence',
   'viewDocument', 'freezeDocument', 'saveAnnotation', 'removeAnnotation',
   'searchProject', 'openSourceFile', 'searchIndexStatus', 'deleteSearchIndex',
   'listFileIndex', 'saveFileNote', 'removeFileLink', 'uploadFiles', 'setChatModel', 'listProviderModels',

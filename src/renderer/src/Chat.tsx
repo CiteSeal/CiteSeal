@@ -477,7 +477,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   if (profiles.length === 0 && chats.length === 0) {
     return (
       <Empty icon="ai" title="Connect an AI model first" action={!readOnly && <button className="primary" onClick={() => openSettings('AI models')}>Connect an AI model</button>}>
-        A review needs a model to read the documents. Connect Claude or a private endpoint; it takes a minute.
+        A session needs a model to read the documents. Connect Claude or a private endpoint; it takes a minute.
       </Empty>
     );
   }
@@ -495,7 +495,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
       <div className="chat-list">
         {!readOnly && (
           <button className={`new-review${showStart ? ' active' : ''}`} onClick={() => { setComposing(true); setDraft(''); }}>
-            <Icon name="plus" size={14} /> New review
+            <Icon name="plus" size={14} /> New session
           </button>
         )}
         {chats.map((c) => (
@@ -506,7 +506,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
             </span>
           </button>
         ))}
-        {chats.length === 0 && <div className="muted pad small">Reviews you start appear here.</div>}
+        {chats.length === 0 && <div className="muted pad small">Sessions you start appear here.</div>}
       </div>
 
       <div className="chat">
@@ -532,7 +532,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
             />
           </>
         ) : !chat ? (
-          <Empty icon="chat" title={chats.length === 0 ? 'No reviews yet' : 'Select a review'} />
+          <Empty icon="chat" title={chats.length === 0 ? 'No sessions yet' : 'Select a session'} />
         ) : (
           <>
             <div className="chat-head">
@@ -584,7 +584,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
             {typing && typing.chatId === chat.id && <div className="typing">{member(typing.by)} is typing…</div>}
             {theirs && (
               <div className="composer-locked muted">
-                {member(chat.createdBy)} started this review, so only they can add to it. Start your own with “New review”.
+                {member(chat.createdBy)} started this session, so only they can add to it. Start your own with “New session”.
                 {isRunning && ' You are watching their assistant answer live.'}
               </div>
             )}

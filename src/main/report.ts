@@ -109,7 +109,7 @@ export function reportHtml(r: ReportInput): string {
   <p>${esc(f.summary)}</p>
   ${f.citations.map((c) => `<blockquote><div class="quote">“${esc(c.quote)}”</div>
     <div class="meta">${esc(c.fileName)} · ${esc(place(c))}${c.ocr ? ' · <b>read by OCR</b>' : ''}${c.version ? ` · version ${esc(c.version)}` : ''}<br>SHA-256 <span class="mono">${esc(c.sha256)}</span></div></blockquote>`).join('')}
-  <div class="meta">Proposed by ${esc(f.proposedBy)} on ${when(f.createdAt)}.
+  <div class="meta">${f.author ? `Written by ${esc(name(f.author))}` : `Proposed by ${esc(f.proposedBy)}`} on ${when(f.createdAt)}.${f.author && f.citations.length === 0 ? ' A note: no quote from a document backs it.' : ''}
   ${f.status === 'proposed' ? 'Not yet reviewed by a person.' : `${f.status === 'confirmed' ? 'Confirmed' : 'Rejected'} by ${esc(name(f.reviewedBy))} on ${when(f.reviewedAt)}.`}</div>
 </article>`;
 
@@ -233,7 +233,7 @@ export function reportHtml(r: ReportInput): string {
     <tr><td>Record taken from</td><td>${esc(r.recordSource)}</td></tr>
     <tr><td>Findings</td><td>${counts('confirmed')} confirmed, ${counts('proposed')} proposed, ${counts('rejected')} rejected</td></tr>
     <tr><td>Documents acquired</td><td>${r.evidence.length}</td></tr>
-    <tr><td>Reviews (conversations)</td><td>${r.chats.length}</td></tr>
+    <tr><td>Sessions (conversations)</td><td>${r.chats.length}</td></tr>
     <tr><td>Models used</td><td>${r.models.length ? r.models.map((m) => `${esc(m.profile)} (${esc(ACCESS_LABEL[m.access]).toLowerCase()})`).join(', ') : 'none'}</td></tr>
     <tr><td>Audit entries for this project</td><td>${r.audit.length}</td></tr>
     <tr><td>Audit chain</td><td>${r.verification.ok ? `Intact: all ${r.verification.count} entries of the log verify.` : `<b>Broken</b>${r.verification.brokenAtSeq !== undefined ? ` at entry ${r.verification.brokenAtSeq}` : ''}: ${esc(r.verification.reason ?? 'the chain does not verify')}. Treat entries from there on as unreliable.`}</td></tr>
@@ -267,9 +267,9 @@ export function reportHtml(r: ReportInput): string {
 </section>
 
 <section>
-  <h2>Reviews</h2>
+  <h2>Sessions</h2>
   <p>Every conversation in this project, oldest first. Answers are shown as the model wrote them.</p>
-  ${r.chats.length ? r.chats.map(chat).join('') : '<p>No reviews have been started in this project.</p>'}
+  ${r.chats.length ? r.chats.map(chat).join('') : '<p>No sessions have been started in this project.</p>'}
 </section>
 
 <section>

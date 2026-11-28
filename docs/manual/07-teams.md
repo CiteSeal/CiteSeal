@@ -4,8 +4,8 @@
 
 | A person can | Owner | Reviewer | Viewer |
 |---|---|---|---|
-| Read projects they belong to, their findings, evidence and reviews | Yes (on one computer: all projects) | Yes | Yes |
-| Start reviews, confirm or reject findings | Yes | Yes | No |
+| Read projects they belong to, their findings, evidence and sessions | Yes (on one computer: all projects) | Yes | Yes |
+| Start sessions, confirm or reject findings | Yes | Yes | No |
 | Connect their own cloud account, create a project | Yes | Yes | No |
 | Add or change AI models, remove cloud connections | Yes | On a server: their own. On one computer: no | On a server: their own. On one computer: no |
 | Add, change or remove people; choose who is on a project | Yes | No | No |
@@ -66,9 +66,9 @@ its key.
 
 ![A teammate's finding, as seen from another computer](../screens/shared-findings.png)
 
-### Watching a teammate's review live
+### Watching a teammate's session live
 
-Open a teammate's review while they are working and you see it as it happens:
+Open a teammate's session while they are working and you see it as it happens:
 
 - **"… is typing"** while they write their next message.
 - **Their question** the moment they send it.
@@ -78,10 +78,10 @@ Open a teammate's review while they are working and you see it as it happens:
 
 The model's answer goes to the person who asked first, straight from the model to their computer. Their app then
 encrypts it with the project's key and passes it through the server to teammates who are online. The server
-cannot read it and does not keep it. Nothing is lost if you were not online: the finished review is saved and
-shared as before. A dot beside a review in the list means a teammate's assistant is answering in it now.
+cannot read it and does not keep it. Nothing is lost if you were not online: the finished session is saved and
+shared as before. A dot beside a session in the list means a teammate's assistant is answering in it now.
 
-Only the person who started a review can write in it, so you watch a teammate's review; you cannot add to it.
+Only the person who started a session can write in it, so you watch a teammate's session; you cannot add to it.
 
 ### What is shared and what stays on your computer
 
@@ -91,7 +91,7 @@ Only the person who started a review can write in it, so you watch a teammate's 
 | Findings and who reviewed them | Cloud sign-ins |
 | Evidence records (file, version, fingerprint, who acquired it) | The copies of the documents |
 | The project's audit log, including every document access and model call | Your computer's private keys |
-| Reviews, read-only to teammates | |
+| Sessions, read-only to teammates | |
 
 The server itself keeps a readable list of accounts: names, roles, which computers each person uses, and who is in
 which project.
@@ -101,7 +101,7 @@ Points that follow from this:
 - **Shared projects use cloud folders only.** A folder on one person's computer cannot be added.
 - **Each reviewer uses their own cloud account** and their own AI model. A shared folder is "this provider, this
   folder"; you need your own access to it.
-- **Only the person who started a review can add to it.** Others can read it.
+- **Only the person who started a session can add to it.** Others can read it.
 - **It works offline.** What you do while the server is unreachable is kept on your computer and sent later.
 - **The app checks the server.** Every entry it receives is checked against a chain and must decrypt with the
   project's key. If the server changed, dropped or reordered anything, the app says so and accepts nothing further.

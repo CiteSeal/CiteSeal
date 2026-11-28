@@ -1,6 +1,6 @@
 # 2. AI models
 
-The assistant is whichever model you connect. You can connect several and choose one per review.
+The assistant is whichever model you connect. You can connect several and choose one per session.
 
 ## Connecting a model
 
@@ -97,12 +97,12 @@ The app cannot check any provider's promise. Record what you have confirmed in t
 
 ## Keeping track of what was sent
 
-- **When you start a review**, the screen says whether the chosen model is private or public, and that what the
+- **When you start a session**, the screen says whether the chosen model is private or public, and that what the
   assistant reads will be sent to it.
 - **Every model call is logged before it is made**, with the model, its address, whether it is private or public,
   how much text was sent, which documents' content it carried and which pictures. A call carries the whole
-  conversation, so a document read early in a review is sent again with each later call.
-  The one exception is the short request that gives a new review its title: it sends only your first message, to
+  conversation, so a document read early in a session is sent again with each later call.
+  The one exception is the short request that gives a new session its title: it sends only your first message, to
   the same model, and is not logged.
 - **The Evidence tab has a "Sent to" column** listing, for each document, the models that received its content and
   whether a picture of it was sent. It is built from the calls logged on this computer.

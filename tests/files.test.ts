@@ -278,6 +278,26 @@ describe('highlights, comments and frozen copies', () => {
     expect((await api.viewDocument(project.id, original.id)).frozenId).toBe(frozenId);
   });
 
+  it('saves a person\'s own finding only when its quote is on the page, and a note without one', async () => {
+    const { api, audit, project, original } = await setup();
+    const wrong = { title: 'Renewal', summary: 'Renews by itself.', severity: 'medium' as const, citations: [{ evidenceId: original.id, page: 1, quote: 'renews automatically for successive five-year terms' }] };
+    await expect(api.addFinding(project.id, wrong)).rejects.toThrow(/does not appear word for word on section 1/);
+    await expect(api.addFinding(project.id, { ...wrong, title: ' ' })).rejects.toThrow(/title/);
+    expect(await api.listFindings(project.id)).toEqual([]);
+
+    const found = await api.addFinding(project.id, { ...wrong, citations: [{ evidenceId: original.id, page: 1, quote: 'renews automatically for successive one-year terms' }] });
+    expect(found).toMatchObject({ status: 'confirmed', author: found.reviewedBy, chatId: '', citations: [{ evidenceId: original.id, page: 1, sha256: original.sha256, unit: 'section' }] });
+    const note = await api.addFinding(project.id, { title: 'Call with counsel', summary: 'Counsel says the 2022 amendment was never signed.', severity: 'info', citations: [] });
+    expect(note).toMatchObject({ status: 'confirmed', citations: [] });
+    expect(note.author).toBeTruthy();
+
+    const logged = audit.readAll().filter((e) => e.action === 'finding.record');
+    expect(logged.map((e) => [e.actor, e.detail.by, (e.detail.citations as unknown[]).length])).toEqual([[found.author, 'person', 1], [note.author, 'person', 0]]);
+    // Someone can still reject what a person wrote.
+    await api.setFindingStatus(note.id, 'rejected');
+    expect((await api.listFindings(project.id)).find((f) => f.id === note.id)?.status).toBe('rejected');
+  });
+
   it('accepts a highlight only on words that are really on the page, and records it against the original as well', async () => {
     const { api, audit, project, original } = await setup();
     const frozenId = await api.freezeDocument(project.id, original.id);

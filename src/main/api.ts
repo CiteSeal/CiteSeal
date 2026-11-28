@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type {
-  AgentEvent, Api, AppState, AuditEntry, AuditVerification, Chat, ChatMeta, Connection, Disclosure, EvidenceRecord, Finding,
+  AgentEvent, Api, AppState, AuditEntry, AuditVerification, Chat, ChatMeta, Citation, Connection, Disclosure, EvidenceRecord, Finding,
   ImageRef, Member, ModelProfile, Project, ProviderModels, Role, Source, SyncState, ViewedDocument,
 } from '../shared/types';
 import { accessOf, missingKey, usableModel } from '../shared/providers';
@@ -17,6 +17,7 @@ import { createModelProvider, describeModelError, type ModelProvider, modelKeyNa
 import { evidenceImage, type PrepareImage } from './forensics/images';
 import { annotationsFor, removeAnnotation, saveAnnotation } from './annotations';
 import { noteFile } from './fileindex';
+import { quoteAppears } from './extract';
 import { type Freezer, frozenHtml } from './forensics/freeze';
 import { detectType } from './forensics/metadata';
 import { chatModels, listAnthropicModels, listModels } from './models/openaiCompat';
@@ -807,7 +808,7 @@ export function createApi(deps: ApiDeps): Api {
     async setChatModel(chatId, modelProfileId, modelId) {
       const meta = store.chatMeta(chatId);
       const { member } = projectFor(meta.projectId, true);
-      if (remote() && meta.createdBy !== member.id) throw new Error('Only the person who started this review can change its model.');
+      if (remote() && meta.createdBy !== member.id) throw new Error('Only the person who started this session can change its model.');
       if (runs.has(chatId)) throw new Error('Wait for the current answer to finish before changing the model.');
       const profile = modelFor(modelProfileId, modelId);
       const override = profile.model !== profileById(modelProfileId).model ? profile.model : undefined;
@@ -865,7 +866,7 @@ export function createApi(deps: ApiDeps): Api {
       const { member } = projectFor(projectId, true);
       const profile = modelFor(modelProfileId, modelId);
       const chat: ChatMeta = {
-        id: newId('chat'), projectId, title: 'New review', createdAt: now(), createdBy: member.id, modelProfileId,
+        id: newId('chat'), projectId, title: 'New session', createdAt: now(), createdBy: member.id, modelProfileId,
         modelLabel: `${profile.name} · ${profile.model}`,
         ...(profile.model !== profileById(modelProfileId).model ? { modelId: profile.model } : {}),
       };
@@ -894,12 +895,12 @@ export function createApi(deps: ApiDeps): Api {
     },
 
     async sendMessage(chatId, text) {
-      if (!db.chats.some((c) => c.id === chatId)) throw new Error('Only the person who started this review can add to it.');
+      if (!db.chats.some((c) => c.id === chatId)) throw new Error('Only the person who started this session can add to it.');
       const chat = store.loadChat(chatId);
       const { project, member } = projectFor(chat.projectId, true);
-      if (remote() && chat.createdBy !== member.id) throw new Error('Only the person who started this review can add to it.');
+      if (remote() && chat.createdBy !== member.id) throw new Error('Only the person who started this session can add to it.');
       if (runs.has(chatId)) throw new Error('This chat is already running.');
-      if (project.sources.length === 0) throw new Error('Add a folder under Sources before starting a review.');
+      if (project.sources.length === 0) throw new Error('Add a folder under Sources before starting a session.');
       const profile = modelFor(chat.modelProfileId, chat.modelId);
       if (!deps.modelProviderFor && missingKey({ ...profile, hasKey: secrets.has(modelKeyName(profile.id)) })) {
         // Said before anything is sent, instead of leaving the endpoint to refuse the request.
@@ -973,6 +974,55 @@ export function createApi(deps: ApiDeps): Api {
       finding.reviewedAt = status === 'proposed' ? null : now();
       store.save();
       audit.append({ actor: member.id, projectId: finding.projectId, action: 'finding.review', detail: { findingId, status } });
+    },
+
+    async addFinding(projectId, input) {
+      const { project, member } = projectFor(projectId, true);
+      const title = input.title.trim();
+      const summary = input.summary.trim();
+      if (!title) throw new Error('Give it a title.');
+      if (!summary) throw new Error('Say what you found or want to note.');
+      // A person's quote is held to the same check as the AI assistant's: word for word on the page named.
+      const citations: Citation[] = [];
+      const problems: string[] = [];
+      for (const c of input.citations) {
+        const quote = c.quote.trim();
+        try {
+          if (quote.length < 8) throw new Error('A quote needs at least 8 characters.');
+          const rec = evidence.open(c.evidenceId, project.id, { actor: member.id, via: 'record_finding', user: { id: member.id, name: member.name } });
+          const { unit, pages, ocr, times } = await evidence.text(rec);
+          const pageText = pages[c.page - 1];
+          if (pageText === undefined) problems.push(`"${rec.name}" has no ${unit} ${c.page}; it has ${pages.length}.`);
+          else if (!quoteAppears(pageText, quote)) problems.push(`The quote does not appear word for word on ${unit} ${c.page} of "${rec.name}".`);
+          else {
+            citations.push({
+              evidenceId: rec.id, page: c.page, quote, fileName: rec.name, filePath: rec.path, sha256: rec.sha256, version: rec.version, unit,
+              ...(times ? { atSeconds: times[c.page - 1] } : {}),
+              ...(ocr?.[c.page] !== undefined ? { ocr: true } : {}),
+            });
+          }
+        } catch (err) {
+          problems.push((err as Error).message);
+        }
+      }
+      if (runs.size === 0) evidence.releaseWorkingCopies();
+      if (problems.length > 0) throw new Error(`Not saved. ${problems.join(' ')}`);
+      // Writing it is putting your name to it, so it starts confirmed by its author. Anyone on the project can still reject it.
+      const at = now();
+      const finding: Finding = {
+        id: newId('fnd'), projectId, chatId: '', title, summary, severity: input.severity, citations, status: 'confirmed',
+        createdAt: at, proposedBy: member.name, author: member.id, reviewedBy: member.id, reviewedAt: at,
+      };
+      db.findings.push(finding);
+      store.save();
+      audit.append({
+        actor: member.id, projectId, action: 'finding.record',
+        detail: {
+          findingId: finding.id, title, severity: finding.severity, by: 'person',
+          citations: citations.map((c) => ({ evidenceId: c.evidenceId, sha256: c.sha256, page: c.page })),
+        },
+      });
+      return finding;
     },
 
     async listEvidence(projectId) {

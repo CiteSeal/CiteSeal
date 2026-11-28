@@ -134,7 +134,7 @@ function attention(p: Project, s: ProjectStats | undefined): { text: string; ton
   if (!s) return { text: '', tone: 'ok' };
   const proposed = s.findings.filter((f) => f.status === 'proposed').length;
   if (proposed > 0) return { text: `${plural(proposed, 'finding')} waiting for your decision`, tone: 'warn' };
-  if (s.chats.length === 0) return { text: 'No review started', tone: 'todo' };
+  if (s.chats.length === 0) return { text: 'No session started', tone: 'todo' };
   return { text: 'Up to date', tone: 'ok' };
 }
 
@@ -179,11 +179,11 @@ function Overview({ ctx, stats, openProject }: { ctx: Ctx; stats: Record<string,
               {p.description && <span className="project-card-about">{p.description}</span>}
               <span className="project-facts">
                 <span><b>Documents</b>{p.sources.length === 0 ? 'None added' : p.sources.map(describeSource).join(' · ')}</span>
-                <span><b>Reviews</b>{s ? (last ? `${s.chats.length} · latest ${fmtDate(last.createdAt)}` : 'None') : '…'}</span>
+                <span><b>Sessions</b>{s ? (last ? `${s.chats.length} · latest ${fmtDate(last.createdAt)}` : 'None') : '…'}</span>
                 <span><b>Findings</b>{s ? (s.findings.length === 0 ? 'None' : `${count('proposed')} to decide · ${count('confirmed')} confirmed · ${count('rejected')} rejected`) : '…'}</span>
                 <span><b>Evidence</b>{s ? (s.evidence === 0 ? 'Nothing opened' : `${plural(s.evidence, 'file')} on record`) : '…'}</span>
               </span>
-              {last && <span className="project-card-last">Latest review: {last.title || 'Untitled'}</span>}
+              {last && <span className="project-card-last">Latest session: {last.title || 'Untitled'}</span>}
             </button>
           );
         })}

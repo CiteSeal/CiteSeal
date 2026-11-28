@@ -45,7 +45,7 @@ export function reviewTitle(firstMessage: string, taken: Iterable<string> = []):
     while (DANGLING.test(text)) text = text.replace(DANGLING, '');
     text += '…';
   }
-  text = text ? text[0].toUpperCase() + text.slice(1) : 'Review';
+  text = text ? text[0].toUpperCase() + text.slice(1) : 'Session';
 
   return unique(text, taken);
 }

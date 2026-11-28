@@ -34,9 +34,9 @@ ready** opens a sign-up page in your browser; the app itself sends nothing.
 Until setup is finished, Home walks you through four steps and ticks each one off.
 
 Once all four are done, Home shows where every project stands instead, most recently used first. Each project
-lists its documents, how many reviews it has and when the latest started, its findings (to decide, confirmed,
+lists its documents, how many sessions it has and when the latest started, its findings (to decide, confirmed,
 rejected) and how many files are on record as evidence. A label on the right names the one thing that needs you:
-findings waiting for your decision, no documents yet, or no review started. A project with nothing waiting is marked
+findings waiting for your decision, no documents yet, or no session started. A project with nothing waiting is marked
 **Up to date**. Click a project to open it. A notice
 appears above the list if a connected AI model has no API key on this computer.
 
@@ -50,7 +50,7 @@ creates one from here.
 | Connect an AI model | Pick a provider, enter its key, **Save and test**. | [2](02-ai-models.md) |
 | Create a project | Name it and say what the review is about. | [4](04-projects-and-reviews.md) |
 | Add documents | Choose a folder on this computer, or a folder in Dropbox, OneDrive or Box. | [3](03-cloud-storage.md) |
-| Ask your first question | Open the project and start a review. | [4](04-projects-and-reviews.md) |
+| Ask your first question | Open the project and start a session. | [4](04-projects-and-reviews.md) |
 
 The model step stays open after you save so you can see the test result. A green result means the app reached the
 endpoint and got a reply from the model you named.
@@ -70,9 +70,9 @@ sent to that model.
 - **Settings:** AI models, Cloud storage, Workspace server, Team. Open it from the menu under your name, or press
   Cmd+, (Ctrl+, on Windows and Linux).
 - **Search:** press Cmd+K (Ctrl+K on Windows and Linux) anywhere, or **Search** in the sidebar, to find a project,
-  review, finding, document on record, person or settings page by name and go straight to it. See
+  session, finding, document on record, person or settings page by name and go straight to it. See
   [chapter 4](04-projects-and-reviews.md#finding-anything-in-the-app).
-- **A project:** tabs for Review, Findings, Sources, Evidence, Audit log and Team, and an **Export review** button.
+- **A project:** tabs for Sessions, Findings, Files, Sources, Evidence, Audit log and Team, and an **Export review** button.
 
 ## Trying the cloud screens without a cloud account
 

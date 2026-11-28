@@ -368,7 +368,7 @@ function FileGraph({ ctx, project, index, readOnly, reload }: { ctx: Ctx; projec
           ))}
         </svg>
       </div>
-      <p className="muted small">Select a file to see only its links. {index.files.length - files.length > 0 && `${index.files.length - files.length} labelled file${index.files.length - files.length === 1 ? ' has' : 's have'} no links and are not drawn.`}</p>
+      <p className="muted small">Select a file to see only its links. {index.files.length - files.length > 0 && `${index.files.length - files.length} labelled file${index.files.length - files.length === 1 ? ' has no links and is' : 's have no links and are'} not drawn.`}</p>
       <table>
         <thead><tr><th>File</th><th>Relation</th><th>File</th><th>Grounds</th>{!readOnly && <th />}</tr></thead>
         <tbody>

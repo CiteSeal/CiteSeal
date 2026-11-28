@@ -18,7 +18,7 @@ export function SettingsModal({ ctx, onClose, initial }: { ctx: Ctx; onClose(): 
       {section === 'AI models' && (
         <>
           <p className="muted">
-            Each review runs on one of these model endpoints. The endpoint, model and data-handling note are written to
+            Each session runs on one of these model endpoints. The endpoint, model and data-handling note are written to
             the audit log with every model call.
           </p>
           <ModelSetup ctx={ctx} />
@@ -169,10 +169,10 @@ function SharedTeam({ ctx }: { ctx: Ctx }) {
   return (
     <div className="stack">
       <div className="banner good">
-        This is the team on <span className="mono">{sync.server}</span>. Before a project can be shared with someone,
+        <span>This is the team on <span className="mono">{sync.server}</span>. Before a project can be shared with someone,
         confirm their computer: ask them for the verification code on their Settings › Workspace server screen and
         tick it here if it matches. That check is what stops anyone, including whoever runs the server, from
-        slipping in a computer of their own.
+        slipping in a computer of their own.</span>
       </div>
       {issued && (
         <div className="card stack">

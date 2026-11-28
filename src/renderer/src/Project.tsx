@@ -12,7 +12,7 @@ import { FilesTab } from './Files';
 import { DocumentViewer } from './Viewer';
 import { AddDocuments } from './Setup';
 import type { Section } from './Settings';
-import { Empty, errorText, fmtDate, fmtSize, Icon, Modal, SealCheck, shortHash, TabList } from './ui';
+import { Empty, errorText, Field, fmtDate, fmtSize, Icon, Modal, SealCheck, shortHash, TabList } from './ui';
 
 /** Asks which kind of export to make, and says what the report fetches before it does. */
 function ExportReview({ ctx, project, onClose }: { ctx: Ctx; project: Project; onClose(): void }) {
@@ -38,7 +38,7 @@ function ExportReview({ ctx, project, onClose }: { ctx: Ctx; project: Project; o
           <span className="choice-title">{busy === 'pdf' ? 'Preparing the report…' : 'PDF report'}</span>
           <span className="choice-text">
             To read and hand over: findings, documents and their fingerprints, the models used and their providers' data
-            policies, every review conversation, and the audit trail.
+            policies, every session, and the audit trail.
           </span>
         </button>
         <button className="choice" disabled={busy !== null} onClick={() => void save('json')}>
@@ -58,14 +58,14 @@ function ExportReview({ ctx, project, onClose }: { ctx: Ctx; project: Project; o
   );
 }
 
-const TABS = ['Review', 'Findings', 'Files', 'Sources', 'Evidence', 'Audit log', 'Team'] as const;
+const TABS = ['Sessions', 'Findings', 'Files', 'Sources', 'Evidence', 'Audit log', 'Team'] as const;
 type Tab = (typeof TABS)[number];
 export type ProjectTab = Tab;
 /** A place inside a project to go to, from a search result. `n` changes each time, so the same place can be asked for twice. */
 export interface Jump { tab?: Tab; chatId?: string; findingId?: string; evidenceId?: string; query?: string; n: number }
 
 export function ProjectView({ ctx, project, openSettings, jump }: { ctx: Ctx; project: Project; openSettings(at: Section): void; jump: Jump | null }) {
-  const [tab, setTab] = useState<Tab>(jump?.tab ?? (project.sources.length === 0 ? 'Sources' : 'Review'));
+  const [tab, setTab] = useState<Tab>(jump?.tab ?? (project.sources.length === 0 ? 'Sources' : 'Sessions'));
   /** The jump still being acted on. Dropped when the person picks a tab themselves, so coming back to a tab does not repeat it. */
   const [pending, setPending] = useState<Jump | null>(jump);
   /** The document open in the viewer, over whichever tab is showing. */
@@ -115,7 +115,7 @@ export function ProjectView({ ctx, project, openSettings, jump }: { ctx: Ctx; pr
       </header>
       <TabList label="Project sections" className="tabs" tabs={TABS} value={tab} onChange={(t) => { setTab(t); setPending(null); }} />
       <div className="tab-body">
-        {tab === 'Review' && <ReviewTab ctx={ctx} project={project} readOnly={readOnly} openSettings={openSettings} goSources={() => setTab('Sources')} open={pending?.chatId ? pending : null} />}
+        {tab === 'Sessions' && <ReviewTab ctx={ctx} project={project} readOnly={readOnly} openSettings={openSettings} goSources={() => setTab('Sources')} open={pending?.chatId ? pending : null} />}
         {tab === 'Findings' && <FindingsTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} focus={pending?.findingId ? pending : null} />}
         {tab === 'Files' && <FilesTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} search={pending?.query ? pending : null} />}
         {tab === 'Sources' && <SourcesTab ctx={ctx} project={project} readOnly={readOnly} />}
@@ -149,9 +149,15 @@ function FindingsTab({ ctx, project, readOnly, openDocument, focus }: { ctx: Ctx
   useEffect(() => {
     if (focus?.findingId && shownOnce) document.getElementById(`finding-${focus.findingId}`)?.scrollIntoView({ block: 'center' });
   }, [focus, shownOnce]);
+  const [adding, setAdding] = useState(false);
   if (!findings) return null;
-  if (findings.length === 0) {
-    return <Empty icon="shield" title="No findings yet">Findings the AI assistant records appear here as “proposed”. Each one carries verbatim citations for a human to confirm or reject.</Empty>;
+  const addButton = !readOnly && <button onClick={() => setAdding(true)}><Icon name="plus" size={14} /> Add a finding or note</button>;
+  if (findings.length === 0 && !adding) {
+    return (
+      <Empty icon="shield" title="No findings yet" action={addButton}>
+        Findings the AI assistant records appear here as “proposed”. Each one carries verbatim citations for a human to confirm or reject. You can also write your own.
+      </Empty>
+    );
   }
   const setStatus = async (id: string, status: Finding['status']) => {
     try {
@@ -165,11 +171,15 @@ function FindingsTab({ ctx, project, readOnly, openDocument, focus }: { ctx: Ctx
   };
   return (
     <div className="scroll pad-lg stack">
+      {adding
+        ? <FindingForm ctx={ctx} project={project} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); reload(); }} />
+        : addButton && <div className="row end">{addButton}</div>}
       {findings.map((f) => (
         <article key={f.id} id={`finding-${f.id}`} className={`card finding${focus?.findingId === f.id ? ' found' : ''}`}>
           <div className="row between">
             <h2 className="h3">{f.title}</h2>
             <div className="row">
+              {f.author && f.citations.length === 0 && <span className="badge kind-note" title="Written by a person, with no quote from a document behind it.">note</span>}
               <span className={`badge sev-${f.severity}`}>{f.severity}</span>
               <span className={`badge status-${f.status}`}>
                 {f.status === 'confirmed' && <SealCheck size={14} pressed={sealed === f.id} />}
@@ -191,8 +201,8 @@ function FindingsTab({ ctx, project, readOnly, openDocument, focus }: { ctx: Ctx
           ))}
           <div className="row between">
             <span className="muted small">
-              Proposed by {f.proposedBy} · {fmtDate(f.createdAt)}
-              {f.reviewedBy && <> · {f.status} by {name(f.reviewedBy)} {fmtDate(f.reviewedAt)}</>}
+              {f.author ? `Written by ${name(f.author)}` : `Proposed by ${f.proposedBy}`} · {fmtDate(f.createdAt)}
+              {f.reviewedBy && !(f.reviewedBy === f.author && f.status === 'confirmed') && <> · {f.status} by {name(f.reviewedBy)} {fmtDate(f.reviewedAt)}</>}
             </span>
             {!readOnly && (
               <div className="row">
@@ -205,6 +215,68 @@ function FindingsTab({ ctx, project, readOnly, openDocument, focus }: { ctx: Ctx
         </article>
       ))}
     </div>
+  );
+}
+
+/** A person's own finding or note. Quotes are optional; each one given is checked against the document before it is saved. */
+function FindingForm({ ctx, project, onClose, onSaved }: { ctx: Ctx; project: Project; onClose(): void; onSaved(): void }) {
+  const [evidence] = useLoader<EvidenceRecord[]>(() => api.listEvidence(project.id), ctx.notify);
+  const [title, setTitle] = useState('');
+  const [summary, setSummary] = useState('');
+  const [severity, setSeverity] = useState<Finding['severity']>('info');
+  const [quotes, setQuotes] = useState<{ evidenceId: string; page: string; quote: string }[]>([]);
+  const [busy, setBusy] = useState(false);
+  const docs = evidence ?? [];
+  const change = (i: number, patch: Partial<(typeof quotes)[number]>) => setQuotes(quotes.map((q, at) => (at === i ? { ...q, ...patch } : q)));
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api.addFinding(project.id, {
+        title, summary, severity,
+        citations: quotes.filter((q) => q.quote.trim()).map((q) => ({ evidenceId: q.evidenceId, page: Math.max(1, Number(q.page) || 1), quote: q.quote })),
+      });
+      onSaved();
+    } catch (err) {
+      ctx.notify(errorText(err));
+    }
+    setBusy(false);
+  };
+  return (
+    <section className="card stack finding-form" aria-label="Add a finding or note">
+      <h2 className="h3">Your own finding or note</h2>
+      <p className="muted small">
+        Add a quote and the app checks it word for word against the document, as it does for the AI assistant. Without a
+        quote it is saved as a note, marked as having no document behind it. Either way it carries your name.
+      </p>
+      <Field label="Title"><input id="finding-title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus /></Field>
+      <Field label="What you found"><textarea id="finding-summary" rows={3} value={summary} onChange={(e) => setSummary(e.target.value)} /></Field>
+      <Field label="Severity">
+        <select id="finding-severity" value={severity} onChange={(e) => setSeverity(e.target.value as Finding['severity'])}>
+          <option value="info">Info</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
+        </select>
+      </Field>
+      {quotes.map((q, i) => (
+        <div key={i} className="quote-row">
+          <Field label="Document">
+            <select id={`finding-doc-${i}`} value={q.evidenceId} onChange={(e) => change(i, { evidenceId: e.target.value })}>
+              {docs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Page, section or frame"><input id={`finding-page-${i}`} type="number" min={1} value={q.page} onChange={(e) => change(i, { page: e.target.value })} /></Field>
+          <Field label="Quote, exactly as written"><textarea id={`finding-quote-${i}`} rows={2} value={q.quote} onChange={(e) => change(i, { quote: e.target.value })} /></Field>
+          <button className="link" onClick={() => setQuotes(quotes.filter((_, at) => at !== i))}>Remove this quote</button>
+        </div>
+      ))}
+      <div className="row between">
+        {docs.length > 0
+          ? <button onClick={() => setQuotes([...quotes, { evidenceId: docs[0].id, page: '1', quote: '' }])}><Icon name="plus" size={14} /> Add a quote</button>
+          : <span className="muted small">No document has been opened in this project yet, so there is nothing to quote from.</span>}
+        <div className="row">
+          <button onClick={onClose}>Cancel</button>
+          <button className="primary" disabled={busy || !title.trim() || !summary.trim()} onClick={() => void save()}>Save</button>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -235,7 +307,7 @@ function SourcesTab({ ctx, project, readOnly }: { ctx: Ctx; project: Project; re
             <div><strong>{s.uploads ? 'Files added to this project' : s.provider === 'local' ? s.localPath : s.root ? s.root.path : 'Entire drive'}</strong></div>
             <div className="muted">
               {s.uploads
-                ? 'Kept on this computer only. Added with + in a review.'
+                ? 'Kept on this computer only. Added with + in a session.'
                 : `${CLOUD_LABEL[s.provider]}${s.provider === 'local' ? ' · nothing is uploaded' : ` · ${conn(s.connectionId)?.label ?? 'connection removed'}`}`}
             </div>
             <div className="muted small">Read-only · added {fmtDate(s.addedAt)}</div>
@@ -454,7 +526,7 @@ function TeamTab({ ctx, project }: { ctx: Ctx; project: Project }) {
         {shared
           ? 'Only the people ticked here can open this project: adding someone hands this project\'s key to their computers, which is why their computer must be verified first (Settings › Team). Removing someone stops the server giving them anything new; they keep what their computer already downloaded.'
           : 'Workspace owners see every project. Reviewers and viewers see a project only when they are added here.'}
-        {' '}Viewers can read findings, evidence and the audit log but cannot run reviews or change anything.
+        {' '}Viewers can read findings, evidence and the audit log but cannot start sessions or change anything.
       </p>
       {members.map((m) => (
         <label key={m.id} className="card row between">
