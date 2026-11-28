@@ -29,6 +29,41 @@ To try it on your own computer first:
 
 That runs the server at `http://localhost:8787`, reachable from this computer only.
 
+## On DigitalOcean
+
+Two ready-made ways to put the server on DigitalOcean. Both need a DigitalOcean account, and DigitalOcean bills
+you for what they create. Neither has been tested as widely as the install script above; tell us if one fails.
+
+### One click: App Platform
+
+[Deploy to DigitalOcean](https://cloud.digitalocean.com/apps/new?repo=https://github.com/CiteSeal/CiteSeal/tree/main)
+creates one small app that runs the server and one development PostgreSQL database. You need no machine and no
+domain name: DigitalOcean gives the server an HTTPS address ending in `ondigitalocean.app`.
+
+1. Follow the link, change **TEAM_NAME** if you like, and create the app.
+2. When the first deployment finishes, open the app's **Runtime Logs** and copy the line that starts
+   `OWNER INVITE LINK:`. Do this straight away; the link is printed once.
+3. In the app, go to **Settings > Workspace server**, paste the link under **Invite link** and press **Join**.
+
+Keep the app at one instance. Live updates between teammates pass through the memory of a single server process,
+so a second instance would make them unreliable. A development database is DigitalOcean's smallest kind; read
+their terms for how it is backed up before you rely on it.
+
+### A droplet you control
+
+`server/deploy/digitalocean-droplet.sh` is a start-up script for a new Ubuntu droplet. It installs Docker, fetches
+CiteSeal and runs the same `install.sh` as above.
+
+1. Create a droplet (Ubuntu, 1 GB of memory is enough to start) and paste the script into **Advanced Options >
+   Add Initialization scripts**. Set `DOMAIN` at the top of the script to a name that already points at the
+   droplet, or leave it empty for a trial.
+2. Wait about five minutes, then log in over SSH as root. The owner invite link is shown at login and kept in
+   `/root/citeseal-server.txt`.
+
+With `DOMAIN` left empty the server gets a name made from the droplet's address, such as
+`203-0-113-7.sslip.io`. That works without owning a domain, but it depends on the free sslip.io service and
+changes if the droplet's address changes. Use your own domain for a server your team will rely on.
+
 ## What the server stores
 
 - **An account list:** names, roles, each computer's public keys, and who is in which project.

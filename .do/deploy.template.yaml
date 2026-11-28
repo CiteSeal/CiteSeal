@@ -1,0 +1,40 @@
+# Read by the "Deploy to DigitalOcean" button. It creates one small service that runs the
+# workspace server from server/Dockerfile, and one development PostgreSQL database.
+# The server stores only an account list and ciphertext; see docs/manual/09-running-a-server.md.
+spec:
+  name: citeseal-server
+  services:
+    - name: server
+      git:
+        repo_clone_url: https://github.com/CiteSeal/CiteSeal.git
+        branch: main
+      source_dir: server
+      dockerfile_path: server/Dockerfile
+      http_port: 8787
+      # Live updates are fanned out in the memory of one process, so run exactly one.
+      instance_count: 1
+      instance_size_slug: apps-s-1vcpu-0.5gb
+      health_check:
+        http_path: /healthz
+      envs:
+        - key: DATABASE_URL
+          scope: RUN_TIME
+          value: ${db.DATABASE_URL}
+        - key: DATABASE_CA_CERT
+          scope: RUN_TIME
+          value: ${db.CA_CERT}
+        # The address DigitalOcean gives the app; invite links are built from it.
+        - key: PUBLIC_URL
+          scope: RUN_TIME
+          value: ${APP_URL}
+        # DigitalOcean's load balancer is the only way in, and it sets X-Forwarded-For.
+        - key: TRUST_FORWARDED_FOR
+          scope: RUN_TIME
+          value: "true"
+        - key: TEAM_NAME
+          scope: RUN_TIME
+          value: Review team
+  databases:
+    - name: db
+      engine: PG
+      production: false

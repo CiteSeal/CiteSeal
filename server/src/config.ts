@@ -1,6 +1,8 @@
 export interface Config {
   port: number;
   databaseUrl: string;
+  /** The certificate authority of a managed database, as PEM text. Null for a database on the same machine. */
+  databaseCaCert: string | null;
   /** The address people reach the server at, used in invite links. */
   publicUrl: string;
   /** Used only when the server starts empty. */
@@ -36,6 +38,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     port,
     databaseUrl: need('DATABASE_URL'),
+    databaseCaCert: env.DATABASE_CA_CERT?.trim() || null,
     publicUrl: (env.PUBLIC_URL?.trim() || `http://localhost:${port}`).replace(/\/+$/, ''),
     teamName: env.TEAM_NAME?.trim() || 'Review team',
     ownerName: env.OWNER_NAME?.trim() || '',

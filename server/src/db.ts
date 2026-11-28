@@ -11,9 +11,22 @@ export interface Db extends Sql {
   close(): Promise<void>;
 }
 
-export async function pgDb(connectionString: string): Promise<Db> {
+/**
+ * How to reach the database. A managed database (DigitalOcean and others) signs its certificate with its own
+ * authority and hands that authority's certificate over separately. When one is given, the connection is
+ * encrypted and checked against it. The `sslmode` in the address is dropped in that case, because the
+ * driver would otherwise let it override the certificate given here.
+ */
+export function poolOptions(connectionString: string, caCert: string | null): { connectionString: string; ssl?: { ca: string; rejectUnauthorized: true } } {
+  if (!caCert) return { connectionString };
+  const url = new URL(connectionString);
+  for (const key of ['sslmode', 'sslrootcert', 'sslcert', 'sslkey']) url.searchParams.delete(key);
+  return { connectionString: url.toString(), ssl: { ca: caCert, rejectUnauthorized: true } };
+}
+
+export async function pgDb(connectionString: string, caCert: string | null = null): Promise<Db> {
   const { default: pg } = await import('pg');
-  const pool = new pg.Pool({ connectionString });
+  const pool = new pg.Pool(poolOptions(connectionString, caCert));
   return {
     query: (text, params) => pool.query(text, params) as never,
     async tx(fn) {

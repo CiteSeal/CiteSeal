@@ -233,3 +233,9 @@ td:last-child, th:last-child { padding-right: 0; }
 /* Heading to body spacing inside columns */
 .steps h2, .split h2 + p:not(.section-intro) { margin-bottom: 1rem; }
 .steps h2 { font-size: clamp(1.6rem, 2.6vw, 2.1rem); }
+
+/* Buttons on the night field */
+.on-night .btn { background: var(--sky); border-color: var(--sky); color: #0f1a2b; }
+.on-night .btn:hover { background: #a3c2ea; }
+.on-night .btn.quiet { background: transparent; color: var(--sky); border-color: #4a4a46; }
+.on-night .btn.quiet:hover { background: rgb(255 255 255 / 6%); border-color: var(--sky); }

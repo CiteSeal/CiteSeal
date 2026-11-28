@@ -5,7 +5,7 @@ import { loadConfig } from './config.ts';
 import { migrate, pgDb } from './db.ts';
 
 const config = loadConfig();
-const db = await pgDb(config.databaseUrl);
+const db = await pgDb(config.databaseUrl, config.databaseCaCert);
 const link = (token: string) => `${config.publicUrl}/join#${token}`;
 
 const applied = await migrate(db);

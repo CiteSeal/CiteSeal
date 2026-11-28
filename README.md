@@ -65,6 +65,20 @@ the machine first and leave ports 80 and 443 reachable.
 - **Lost every owner computer?** `docker compose run --rm server node src/index.ts new-owner-invite`.
 - **Back up** the `harness-db` Docker volume. Without the members' computers the backup is unreadable, by design.
 
+### DigitalOcean
+
+- **App Platform, one click.** `.do/deploy.template.yaml` backs the
+  [Deploy to DigitalOcean](https://cloud.digitalocean.com/apps/new?repo=https://github.com/CiteSeal/CiteSeal/tree/main)
+  button: one service built from `server/Dockerfile` and one development Postgres. The managed database signs its
+  certificate with its own authority, passed in as `DATABASE_CA_CERT`; `poolOptions` in `server/src/db.ts` then
+  verifies against it and drops the `sslmode` from the address. The owner invite link is in the app's runtime logs.
+  The template's `repo_clone_url` and `branch` must match the button's URL.
+- **A droplet.** `server/deploy/digitalocean-droplet.sh` is user data for a new Ubuntu droplet: it installs
+  Docker, clones this repository to `/opt/citeseal` and runs `install.sh`. With no `DOMAIN` set it uses
+  `<address>.sslip.io` so that Caddy can still obtain a certificate.
+
+Neither path has been run end to end against a real DigitalOcean account yet.
+
 ### How it works
 
 - **Keys.** Each computer makes a signing key pair (Ed25519) and a key-agreement pair (X25519); the private halves

@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Close from '../components/Close.astro';
+import { DEPLOY_DO_URL } from '../site';
 ---
 <Base
   title="Teams"
@@ -86,7 +87,14 @@ import Close from '../components/Close.astro';
           A small Linux machine with Docker is enough to start. One script starts the database, the server and
           a web server that obtains its own HTTPS certificate, then prints a one-time owner invite link.
         </p>
-        <p><a href="/manual/running-a-server/">Running a workspace server in the manual</a></p>
+        <p class="section-intro">
+          On DigitalOcean you can skip the machine: one link creates the server and its database, with an HTTPS
+          address and no domain name needed. DigitalOcean bills you for what it creates.
+        </p>
+        <div class="actions">
+          <a class="btn deploy" href={DEPLOY_DO_URL}>Deploy to DigitalOcean</a>
+          <a class="btn quiet deploy-more" href="/manual/running-a-server/">Other ways to run it</a>
+        </div>
       </div>
       <div>
         <h3>Know before you rely on it</h3>

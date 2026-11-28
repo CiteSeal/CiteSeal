@@ -4,6 +4,8 @@ export const CONTACT_EMAIL = 'hello@citeseal.org';
 export const REPO_URL = 'https://github.com/CiteSeal/CiteSeal';
 export const RELEASES_URL = `${REPO_URL}/releases`;
 
+export const DEPLOY_DO_URL = `https://cloud.digitalocean.com/apps/new?repo=${REPO_URL}/tree/main`;
+
 export const NAV = [
   { href: '/how-it-works/', label: 'How it works' },
   { href: '/evidence/', label: 'Evidence' },

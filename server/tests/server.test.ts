@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ensureBootstrap, newOwnerInvite } from '../src/app.ts';
 import { loadConfig } from '../src/config.ts';
+import { poolOptions } from '../src/db.ts';
 import { chainHash, GENESIS_HASH, sha256Hex } from '../src/relay.ts';
 import { harness } from './helpers.ts';
 
@@ -235,6 +236,16 @@ describe('setup', () => {
     expect(() => loadConfig({ ...base, OIDC_ISSUER: 'https://idp.example/x' })).toThrow(/both/);
     expect(() => loadConfig({ ...base, OIDC_ISSUER: 'https://login.microsoftonline.com/common/v2.0', OIDC_AUDIENCE: 'a' })).toThrow(/one Entra tenant/);
     expect(loadConfig({ ...base, PUBLIC_URL: 'https://review.example.com/', TRUST_FORWARDED_FOR: 'true' })).toMatchObject({ publicUrl: 'https://review.example.com', trustForwardedFor: true });
+  });
+
+  it('checks a managed database against the certificate authority it is given', () => {
+    const url = 'postgres://u:p@db.example:25060/defaultdb?sslmode=require';
+    expect(poolOptions(url, null)).toEqual({ connectionString: url });
+    const managed = poolOptions(url, '-----BEGIN CERTIFICATE-----\nabc');
+    expect(managed.ssl).toEqual({ ca: '-----BEGIN CERTIFICATE-----\nabc', rejectUnauthorized: true });
+    // The address must not carry an sslmode that would override the certificate check.
+    expect(managed.connectionString).toBe('postgres://u:p@db.example:25060/defaultdb');
+    expect(loadConfig({ DATABASE_URL: url, DATABASE_CA_CERT: ' pem ' }).databaseCaCert).toBe('pem');
   });
 
   it('issues a recovery link for an owner from the server shell', async () => {
