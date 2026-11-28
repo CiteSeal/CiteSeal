@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, safeStorage, shell } from 'electron';
 import { API_METHODS, type AgentEvent } from '../shared/types';
+// The same picture the installers use, so the window, taskbar and dock match them.
+import appIcon from '../../build/icon.png?asset';
 import { createApi } from './api';
 import { AuditLog } from './audit';
 import { FolderDrive } from './connectors/demo';
@@ -26,6 +28,8 @@ function createWindow(splash?: Splash): void {
     minWidth: 980,
     minHeight: 620,
     title: 'CiteSeal',
+    // Windows and Linux take the window and taskbar icon from here; macOS takes it from the app bundle.
+    icon: appIcon,
     titleBarStyle: 'hiddenInset',
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
@@ -52,6 +56,8 @@ function createWindow(splash?: Splash): void {
 }
 
 void app.whenReady().then(() => {
+  // Run from source on a Mac, the Dock would otherwise show Electron's own icon. A packaged app has its own.
+  if (process.platform === 'darwin' && !app.isPackaged) app.dock?.setIcon(nativeImage.createFromPath(appIcon));
   // Up at once, before the workspace is opened and the main window is built.
   const splash = process.env.CITESEAL_NO_SPLASH ? undefined : showSplash();
   const dataDir = process.env.CITESEAL_DATA_DIR ?? path.join(app.getPath('userData'), 'data');
@@ -123,7 +129,8 @@ void app.whenReady().then(() => {
       return r.canceled ? [] : r.filePaths;
     },
     chooseSavePath: async (defaultName) => {
-      const r = await dialog.showSaveDialog({ defaultPath: defaultName, filters: [{ name: 'JSON', extensions: ['json'] }] });
+      const ext = path.extname(defaultName).slice(1) || 'json';
+      const r = await dialog.showSaveDialog({ defaultPath: defaultName, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
       return r.canceled ? null : (r.filePath ?? null);
     },
   });

@@ -1,34 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ACCESS_LABEL, ACCESS_TEXT, accessOf, missingKey, usableModel } from '../../shared/providers';
 import { ASK_TOOL, type AskQuestion, type Chat, type ChatMeta, type ModelProfile, type Project, type ProviderModels, type ToolCall, type ToolResult } from '../../shared/types';
+import { TOOL_LABEL } from '../../shared/toolLabels';
 import { api, onAgentEvent } from './api';
 import type { Ctx } from './App';
 import type { Section } from './Settings';
-import { Empty, errorText, fmtDate, Icon, Markdown } from './ui';
+import { Empty, errorText, fmtDate, Icon, Markdown, SealCheck } from './ui';
 
-const TOOL_LABEL: Record<string, string> = {
-  [ASK_TOOL]: 'Asked you',
-  list_sources: 'Listed sources',
-  list_folder: 'Listed folder',
-  search_files: 'Searched files',
-  open_document: 'Opened document',
-  read_pages: 'Read pages',
-  search_document: 'Searched document',
-  record_finding: 'Recorded finding',
-  list_findings: 'Listed findings',
-  list_evidence: 'Listed evidence',
-  inspect_metadata: 'Inspected metadata',
-  compare_documents: 'Compared documents',
-  extract_facts: 'Extracted dates and amounts',
-  view_image: 'Looked at picture',
-  video_overview: 'Looked through video',
-  search_project: 'Searched all documents',
-  highlight_passage: 'Highlighted a passage',
-  freeze_document: 'Froze a copy',
-  label_files: 'Labelled files',
-  link_files: 'Linked files',
-  list_file_labels: 'Listed file labels',
-};
 
 function toolSummary(call: ToolCall, result?: ToolResult): string {
   const input = (call.input ?? {}) as Record<string, unknown>;
@@ -78,6 +56,12 @@ function ToolRow({ call, result, running }: { call: ToolCall; result?: ToolResul
   );
 }
 
+/** The person's next message after turn `i`, if they have sent one. */
+const replyAfter = (turns: Chat['turns'], i: number): string | undefined => {
+  const next = turns.slice(i + 1).find((t) => t.role === 'user');
+  return next?.role === 'user' ? next.text : undefined;
+};
+
 const askQuestions = (call: ToolCall): AskQuestion[] => {
   const list = (call.input as { questions?: unknown } | null)?.questions;
   return Array.isArray(list) ? (list as AskQuestion[]).filter((q) => q && typeof q.question === 'string' && Array.isArray(q.options)) : [];
@@ -88,8 +72,18 @@ const askQuestions = (call: ToolCall): AskQuestion[] => {
  * its choices, words of the person's own, or both; the answers go back as an ordinary message,
  * so they are in the transcript and the audit log like anything else the person says.
  */
-function AskCard({ call, open, onAnswer }: { call: ToolCall; open: boolean; onAnswer(text: string): void }) {
+/** What the person answered to each question, read back out of the message their answers were sent as. */
+function answersIn(text: string | undefined, questions: AskQuestion[]): (string[] | null)[] {
+  const blocks = (text ?? '').split('\n\n');
+  return questions.map((q) => {
+    const block = blocks.find((b) => b.startsWith(`${q.question}\n→ `));
+    return block ? block.slice(q.question.length + 3).split('; ') : null;
+  });
+}
+
+function AskCard({ call, open, reply, onAnswer }: { call: ToolCall; open: boolean; reply?: string; onAnswer(text: string): void }) {
   const questions = askQuestions(call);
+  const given = answersIn(reply, questions);
   const [picked, setPicked] = useState<Record<number, string[]>>({});
   const [own, setOwn] = useState<Record<number, string>>({});
   const answerOf = (i: number) => [...(picked[i] ?? []), ...(own[i]?.trim() ? [own[i].trim()] : [])];
@@ -134,7 +128,16 @@ function AskCard({ call, open, onAnswer }: { call: ToolCall; open: boolean; onAn
               />
             </>
           ) : (
-            <div className="ask-options listed">{q.options.map((o) => <span key={o.label} className="muted small">{o.label}</span>)}</div>
+            // Once answered, the card is a record: what was offered, and what the person chose.
+            <div className="ask-options listed">
+              {q.options.map((o) => {
+                const chosen = given[i]?.includes(o.label);
+                return <span key={o.label} className={chosen ? 'ask-chosen' : 'muted small'}>{chosen && <SealCheck size={13} />}{o.label}</span>;
+              })}
+              {given[i]?.filter((a) => !q.options.some((o) => o.label === a)).map((a) => (
+                <span key={a} className={a.startsWith('No preference.') ? 'muted small' : 'ask-chosen own'}>{a.startsWith('No preference.') ? 'Left to the reviewer' : <><SealCheck size={13} />“{a}”</>}</span>
+              ))}
+            </div>
           )}
         </fieldset>
       ))}
@@ -236,13 +239,15 @@ const STARTERS = [
   'Flag anything that is inconsistent between documents: amounts, dates, names or signatures.',
 ];
 
-export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
+export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, open }: {
   ctx: Ctx; project: Project; readOnly: boolean; openSettings(at: Section): void; goSources(): void;
+  /** A review to show, from a search result. */
+  open?: { chatId?: string; n: number } | null;
 }) {
   const profiles = ctx.state.settings.modelProfiles;
   const { notify } = ctx;
   const [chats, setChats] = useState<ChatMeta[]>([]);
-  const [chatId, setChatId] = useState<string | null>(null);
+  const [chatId, setChatId] = useState<string | null>(open?.chatId ?? null);
   const [chat, setChat] = useState<Chat | null>(null);
   // Start on the default model, unless it is the built-in Claude profile that was never given a key.
   const usable = (id: string | null | undefined) => profiles.find((p) => p.id === id && usableModel(p));
@@ -275,6 +280,8 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
   const [draft, setDraft] = useState('');
   const [running, setRunning] = useState<Set<string>>(new Set());
   const [streamText, setStreamText] = useState('');
+  const pendingText = useRef('');
+  const frame = useRef<number | null>(null);
   const [liveCall, setLiveCall] = useState<ToolCall | null>(null);
   /** True while the "new review" screen is showing instead of a conversation. */
   const [composing, setComposing] = useState(false);
@@ -289,7 +296,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
       setChats(list);
       if (!loaded.current) {
         loaded.current = true;
-        setChatId(list[0]?.id ?? null);
+        setChatId((current) => current ?? list[0]?.id ?? null);
         setComposing(list.length === 0);
       }
     } catch (err) {
@@ -307,6 +314,11 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
   }, [notify]);
 
   useEffect(() => { void loadChats(); }, [loadChats]);
+  useEffect(() => {
+    if (!open?.chatId) return;
+    setChatId(open.chatId);
+    setComposing(false);
+  }, [open]);
   useEffect(() => {
     setChat(null);
     setStreamText('');
@@ -337,10 +349,20 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
       void loadChats();
     }
     if (!current) return;
-    if (ev.type === 'text') setStreamText((t) => t + ev.delta);
+    if (ev.type === 'text') {
+      // Text arrives in many small pieces; the answer is redrawn once a frame, not once a piece.
+      pendingText.current += ev.delta;
+      frame.current ??= requestAnimationFrame(() => {
+        frame.current = null;
+        const more = pendingText.current;
+        pendingText.current = '';
+        setStreamText((t) => t + more);
+      });
+    }
     else if (ev.type === 'tool_start') setLiveCall(ev.call);
     else if (ev.type === 'tool_end') setLiveCall(null);
     else {
+      pendingText.current = '';
       setStreamText('');
       setLiveCall(null);
       void loadChat(ev.chatId);
@@ -436,6 +458,8 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
     if (await sendTo(chatId, text)) void loadChat(chatId);
   };
 
+  const lastTurn = chat?.turns[chat.turns.length - 1];
+  const waitingOnYou = lastTurn?.role === 'tool' && lastTurn.results.some((r) => r.name === ASK_TOOL && !r.isError);
   const chatProfile = chat ? profileOf(chat.modelProfileId) : undefined;
   // Opening a review shows the model it is set to answer with.
   const openModel = chat && !composing ? chat.modelProfileId : null;
@@ -513,10 +537,8 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
           <>
             <div className="chat-head">
               <strong>{chat.title}</strong>
-              <span className="muted">
-                {theirs ? `${member(chat.createdBy)} · ` : ''}{modelName(chat)}
-                {chatProfile?.dataPolicy ? ` · ${chatProfile.dataPolicy}` : ''}
-              </span>
+              {/* The model that answers is shown in the message box, so the heading carries only what that does not. */}
+              {theirs && <span className="muted">{member(chat.createdBy)}</span>}
             </div>
             <div className="transcript" ref={scroller}>
               {chat.turns.length === 0 && (
@@ -539,7 +561,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
                     <div key={i} className="turn assistant">
                       {t.text && <Markdown text={t.text} />}
                       {t.toolCalls.map((c) => c.name === ASK_TOOL && results.get(c.id) && !results.get(c.id)!.isError
-                        ? <AskCard key={c.id} call={c} open={!readOnly && !theirs && !isRunning && i === chat.turns.length - 2} onAnswer={(text) => void answer(text)} />
+                        ? <AskCard key={c.id} call={c} open={!readOnly && !theirs && !isRunning && i === chat.turns.length - 2} reply={replyAfter(chat.turns, i)} onAnswer={(text) => void answer(text)} />
                         : <ToolRow key={c.id} call={c} result={results.get(c.id)} running={isRunning && liveCall?.id === c.id} />)}
                       {t.note && <div className="note">{t.note}</div>}
                     </div>
@@ -554,6 +576,10 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources }: {
                   {!streamText && !liveCall && <div className="muted">Working…</div>}
                 </div>
               )}
+            </div>
+            {/* Said aloud by a screen reader: the answer itself streams in too fast to be read out as it comes. */}
+            <div className="sr-only" role="status">
+              {isRunning ? 'The reviewer is working.' : waitingOnYou ? 'The reviewer has questions for you.' : chat.turns.length > 0 ? 'The reviewer has answered.' : ''}
             </div>
             {typing && typing.chatId === chat.id && <div className="typing">{member(typing.by)} is typing…</div>}
             {theirs && (

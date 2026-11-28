@@ -36,7 +36,8 @@ Until setup is finished, Home walks you through four steps and ticks each one of
 Once all four are done, Home shows where every project stands instead, most recently used first. Each project
 lists its documents, how many reviews it has and when the latest started, its findings (to decide, confirmed,
 rejected) and how many files are on record as evidence. A label on the right names the one thing that needs you:
-findings waiting for your decision, no documents yet, or no review started. Click a project to open it. A notice
+findings waiting for your decision, no documents yet, or no review started. A project with nothing waiting is marked
+**Up to date**. Click a project to open it. A notice
 appears above the list if a connected AI model has no API key on this computer.
 
 The four steps stay available under **Setup: add another AI model or folder** below the list, and **New project**
@@ -64,8 +65,13 @@ sent to that model.
 
 ## Finding your way around
 
-- **Sidebar:** Home, your projects, the person you are acting as, and **Settings**.
-- **Settings:** AI models, Cloud storage, Workspace server, Team.
+- **Sidebar:** **Search**, Home, your projects, and at the foot your name. Press your name for a menu with
+  **Settings**, **Search** and, when you are not on a workspace server, the people you can act as.
+- **Settings:** AI models, Cloud storage, Workspace server, Team. Open it from the menu under your name, or press
+  Cmd+, (Ctrl+, on Windows and Linux).
+- **Search:** press Cmd+K (Ctrl+K on Windows and Linux) anywhere, or **Search** in the sidebar, to find a project,
+  review, finding, document on record, person or settings page by name and go straight to it. See
+  [chapter 4](04-projects-and-reviews.md#finding-anything-in-the-app).
 - **A project:** tabs for Review, Findings, Sources, Evidence, Audit log and Team, and an **Export review** button.
 
 ## Trying the cloud screens without a cloud account

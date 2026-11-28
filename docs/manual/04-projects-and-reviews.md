@@ -41,6 +41,10 @@ Pick one of the suggested questions in the middle of the screen or type your own
 - "Build a timeline of the dated events in these documents, citing the page for each."
 - "Flag anything that is inconsistent between documents: amounts, dates, names or signatures."
 
+A review is named after its first message: greetings and "can you…" are dropped and a long request is cut to
+its opening words. If a project already has a review with that name, the new one gets a number, as in
+"Check the payment notice (2)". The model that answers is shown in the message box, not beside the name.
+
 ## Questions from the reviewer
 
 Before it starts reading, and whenever a decision is yours to make, the reviewer asks you questions: what the
@@ -52,7 +56,8 @@ it), type an answer in your own words, or both, then press **Send answers**. A q
 the reviewer's judgement, and it will tell you what it assumed. You can also ignore the form and type a reply in
 the message box.
 
-Your answers are sent as a message of yours, so they are part of the review and the audit log. To cut the
+Your answers are sent as a message of yours, so they are part of the review and the audit log. Once sent, the form
+stays in the review as a record, with the answers you chose marked. To cut the
 questions short, tell the reviewer to use its own judgement; it will carry on and state its assumptions.
 
 In a teammate's review you see the questions but cannot answer them.
@@ -95,6 +100,26 @@ Each review is listed on the left with its model and start time. Reviews are kep
 | Record a finding with quotes | Recorded finding |
 
 It cannot change, move or delete anything, reach outside the project's folders, or browse the web.
+
+## Finding anything in the app
+
+Press Cmd+K (Ctrl+K on Windows and Linux), or **Search** at the top of the sidebar, and start typing. Use the arrow
+keys and Enter, or click a result, to go to it.
+
+| It finds | By | Choosing it opens |
+| --- | --- | --- |
+| Projects | Name and description | The project |
+| Reviews | Title | That review |
+| Findings | Title, summary, severity and the quoted passages | The Findings tab, at that finding |
+| Documents | Name and path of every document on record as evidence | The document in the viewer |
+| People | Name, email and role | Settings > Team |
+| Settings and actions | Name | That settings page, Home, or a new project |
+
+This search looks at names and at what is already on record; it does not read inside documents and does not search
+the text of review conversations. To search inside documents, type the words and choose **Search the documents of
+…** at the bottom of the results. That takes the words to the project's document search, described next. If the
+project's documents have been searched before, the results appear straight away; if not, the words are filled in and
+nothing is read until you press **Search**.
 
 ## Searching every document
 

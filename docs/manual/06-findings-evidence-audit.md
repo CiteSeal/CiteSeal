@@ -126,6 +126,40 @@ intact.
 
 ## Exporting a review
 
-**Export review** saves one file (JSON) containing the project, its findings with who reviewed them, the evidence
-records with fingerprints, this project's audit entries, and the result of verifying the audit chain. The export
-itself is logged. It does not include the document copies or the conversations.
+**Export review** asks which kind of file you want. Either way the export is written to the audit log with the
+file's SHA-256 fingerprint, so a copy can later be checked against the log. Neither kind contains the documents
+themselves.
+
+### PDF report
+
+A report to read and hand over. It contains:
+
+- **A cover page** with who made it and when, the counts, and whether the audit chain verified.
+- **Findings**, grouped as confirmed, proposed and rejected, each with its quotes, the file, page and fingerprint
+  behind each quote, and who decided.
+- **Documents**: every document acquired, with its fingerprint, version, how often it was opened and which models
+  received it.
+- **Models and data handling**: every model this project's log shows a call to. For each: its address, whether it
+  is private or public, the data-handling note that was in force when the calls were made, the app's own summary
+  of the provider's policy with the date that summary was last checked, and a copy of the provider's published
+  pages (see below).
+- **Reviews**: every conversation in full. Each step the reviewer took is listed with what it asked for and the
+  first 400 characters of what came back, plus a fingerprint of the full result. Documents are not reproduced.
+- **The audit trail**: this project's entries, in order.
+- **An appendix** with the text of the providers' pages as copied.
+
+**Making the PDF contacts the providers' websites.** To show what each provider said on the day of the report,
+the app fetches the terms and data-handling pages of every hosted provider the project used. Those websites see a
+request from this computer and nothing about the project. For each page the report gives the time, the size and a
+fingerprint of exactly what the server returned, and the page's main text without its menus. If a page cannot be
+fetched the report says so and is still made. A model on your own hardware has no page to fetch. Each fetch is an
+entry in the audit log.
+
+What the copy does and does not tell you: it shows what the provider published that day. It does not show which
+terms your own account is under, or that the provider keeps to them.
+
+### JSON data
+
+One file for other software: the project, its findings with who reviewed them, the evidence records with
+fingerprints, this project's audit entries, and the result of verifying the audit chain. It does not include the
+conversations, and making it contacts no one.

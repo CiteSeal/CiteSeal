@@ -2,11 +2,13 @@ import { usableModel } from '../../shared/providers';
 import { useCallback, useEffect, useState } from 'react';
 import type { AppState } from '../../shared/types';
 import { api } from './api';
-import { ProjectView } from './Project';
+import { type Destination, MOD, Palette } from './Palette';
+import { type Jump, ProjectView } from './Project';
 import { type Section, SettingsModal } from './Settings';
 import { Home, ProjectCreator } from './Setup';
 import { Welcome } from './Welcome';
-import { errorText, Field, Icon, Logo, Modal } from './ui';
+import { UserMenu } from './UserMenu';
+import { errorText, Icon, Logo, Modal } from './ui';
 
 export interface Ctx {
   state: AppState;
@@ -21,6 +23,9 @@ export function App() {
   const [projectId, setProjectId] = useState<string | null>(null);
   const [settingsAt, setSettingsAt] = useState<Section | null>(null);
   const [showNew, setShowNew] = useState(false);
+  const [searching, setSearching] = useState(false);
+  /** Where in a project a search result pointed; the project view goes there when it changes. */
+  const [jump, setJump] = useState<(Jump & { projectId: string }) | null>(null);
   const [toast, setToast] = useState<{ message: string; kind: 'error' | 'info' } | null>(null);
 
   const notify = useCallback((message: string, kind: 'error' | 'info' = 'error') => {
@@ -56,6 +61,18 @@ export function App() {
     return () => clearInterval(timer);
   }, [connected]);
 
+  const ready = state !== null && !state.firstRun;
+  useEffect(() => {
+    if (!ready) return;
+    const keys = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+      if (e.key.toLowerCase() === 'k') { e.preventDefault(); setSearching((s) => !s); }
+      else if (e.key === ',') { e.preventDefault(); setSearching(false); setSettingsAt((s) => s ?? 'AI models'); }
+    };
+    window.addEventListener('keydown', keys);
+    return () => window.removeEventListener('keydown', keys);
+  }, [ready]);
+
   if (!state) return <div className="boot">Loading…</div>;
   const ctx: Ctx = { state, refresh, act, notify };
   const project = state.projects.find((p) => p.id === projectId) ?? null;
@@ -65,12 +82,23 @@ export function App() {
     state.settings.modelProfiles.some(usableModel), state.projects.length > 0, state.projects.some((p) => p.sources.length > 0),
   ].filter(Boolean).length;
 
+  const go = (to: Destination) => {
+    if (to.kind === 'home') setProjectId(null);
+    else if (to.kind === 'new-project') setShowNew(true);
+    else if (to.kind === 'settings') setSettingsAt(to.section);
+    else {
+      const { kind: _kind, ...where } = to;
+      setJump({ ...where, n: Date.now() });
+      setProjectId(to.projectId);
+    }
+  };
+
   if (state.firstRun) {
     return (
       <>
         <Welcome ctx={ctx} />
         {toast && (
-          <div className={`toast ${toast.kind}`} role="alert">
+          <div className={`toast ${toast.kind}`} role={toast.kind === 'error' ? 'alert' : 'status'}>
             <span>{toast.message}</span>
             <button className="ghost" aria-label="Dismiss" onClick={() => setToast(null)}>✕</button>
           </div>
@@ -90,6 +118,9 @@ export function App() {
             <span className="brand-name">{state.workspace.name}</span>
           </span>
         </div>
+        <button className="search-button" onClick={() => setSearching(true)}>
+          <Icon name="search" /> <span>Search</span> <kbd>{MOD}K</kbd>
+        </button>
         <nav className="project-list top">
           <button className={`nav-item one-line${project ? '' : ' active'}`} onClick={() => setProjectId(null)}>
             <span className="nav-title"><Icon name="home" /> {setupDone < 3 ? 'Get started' : 'Home'}</span>
@@ -110,28 +141,7 @@ export function App() {
           ))}
         </nav>
         <div className="sidebar-foot">
-          {state.sync.signedIn ? (
-            <div className="signed-in">
-              <span className="field-label">Signed in</span>
-              <span>{me?.name || me?.email} <span className="badge">{me?.role}</span></span>
-              <span className={`sync-status ${state.sync.status}`}>
-                {state.sync.status === 'online' ? 'In step with the server' : state.sync.status === 'offline' ? 'Server unreachable' : 'Server problem'}
-                {state.sync.pendingAuditEvents > 0 && ` · ${state.sync.pendingAuditEvents} audit events to send`}
-              </span>
-            </div>
-          ) : (
-            <Field label="Acting as">
-              <select
-                value={state.workspace.currentMemberId}
-                onChange={(e) => void act(() => api.updateWorkspace({ currentMemberId: e.target.value }))}
-              >
-                {state.workspace.members.map((m) => (
-                  <option key={m.id} value={m.id}>{m.name} ({m.role})</option>
-                ))}
-              </select>
-            </Field>
-          )}
-          <button onClick={() => setSettingsAt('AI models')}><Icon name="gear" /> Settings</button>
+          <UserMenu ctx={ctx} openSettings={() => setSettingsAt('AI models')} openSearch={() => setSearching(true)} />
         </div>
       </aside>
 
@@ -146,7 +156,7 @@ export function App() {
           </div>
         )}
         {project ? (
-          <ProjectView key={project.id} ctx={ctx} project={project} openSettings={setSettingsAt} />
+          <ProjectView key={project.id} ctx={ctx} project={project} openSettings={setSettingsAt} jump={jump?.projectId === project.id ? jump : null} />
         ) : (
           <Home ctx={ctx} openProject={setProjectId} />
         )}
@@ -162,8 +172,9 @@ export function App() {
           />
         </Modal>
       )}
+      {searching && <Palette ctx={ctx} currentProjectId={project?.id ?? null} canCreate={canCreate} onClose={() => setSearching(false)} go={go} />}
       {toast && (
-        <div className={`toast ${toast.kind}`} role="alert">
+        <div className={`toast ${toast.kind}`} role={toast.kind === 'error' ? 'alert' : 'status'}>
           <span>{toast.message}</span>
           <button className="ghost" onClick={() => setToast(null)} aria-label="Dismiss">✕</button>
         </div>

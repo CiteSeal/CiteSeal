@@ -3,6 +3,7 @@ import type { AuditLog } from '../audit';
 import { accessOf, privacyParams, regionOf } from '../../shared/providers';
 import { imageKey, type ModelImage } from '../forensics/images';
 import type { ModelProvider } from '../models/types';
+import { reviewTitle } from '../../shared/title';
 import type { Store } from '../store';
 import { now, sha256Hex, truncate } from '../util';
 import type { AgentTool } from './tools';
@@ -112,8 +113,7 @@ export async function runAgentTurn(args: RunArgs): Promise<void> {
   };
 
   if (chat.turns.length === 0) {
-    const oneLine = args.userText.replace(/\s+/g, ' ').trim();
-    chat.title = oneLine.length <= 70 ? oneLine : `${oneLine.slice(0, 69).trimEnd()}…`;
+    chat.title = reviewTitle(args.userText, store.db.chats.filter((c) => c.projectId === project.id && c.id !== chat.id).map((c) => c.title));
   }
   chat.turns.push({ role: 'user', text: args.userText, by: args.memberId, at: now() });
   save();

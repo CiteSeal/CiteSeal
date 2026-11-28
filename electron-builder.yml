@@ -3,6 +3,8 @@
 appId: org.citeseal.app
 productName: CiteSeal
 copyright: CiteSeal contributors. Licensed under AGPL-3.0.
+# One picture for every platform: electron-builder makes the .icns and .ico from it.
+icon: build/icon.png
 directories:
   output: dist
   buildResources: build

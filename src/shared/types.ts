@@ -517,6 +517,8 @@ export interface SettingsPatch {
   defaultModelProfileId?: string | null;
 }
 
+export type ExportFormat = 'pdf' | 'json';
+
 export interface Api {
   getState(): Promise<AppState>;
   updateWorkspace(patch: { name?: string; currentMemberId?: string }): Promise<void>;
@@ -598,7 +600,12 @@ export interface Api {
   listProviderModels(): Promise<ProviderModels[]>;
   listAudit(projectId: string | null, limit: number): Promise<AuditEntry[]>;
   verifyAudit(): Promise<AuditVerification>;
-  exportProject(projectId: string): Promise<string | null>;
+  /**
+   * Saves the review where the person chooses and returns the path, or null if they cancel.
+   * "pdf": a report to read, with findings, documents, models and their providers' data policies, every
+   * conversation and the audit trail. "json": the same records as data, without conversations.
+   */
+  exportProject(projectId: string, format?: ExportFormat): Promise<string | null>;
 }
 
 export const API_METHODS: (keyof Api)[] = [

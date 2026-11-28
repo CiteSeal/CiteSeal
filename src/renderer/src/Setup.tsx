@@ -5,7 +5,7 @@ import { api } from './api';
 import type { Ctx } from './App';
 import { CloudSetup, ModelSetup } from './Connect';
 import { describeChoice, FolderBrowser, type FolderChoice } from './Folders';
-import { errorText, Field, fmtDate, Icon, type IconName } from './ui';
+import { errorText, Field, fmtDate, Icon, type IconName, SealCheck } from './ui';
 
 /** One place a project's documents live, as shown in lists. */
 export function describeSource(s: Source): string {
@@ -135,7 +135,7 @@ function attention(p: Project, s: ProjectStats | undefined): { text: string; ton
   const proposed = s.findings.filter((f) => f.status === 'proposed').length;
   if (proposed > 0) return { text: `${plural(proposed, 'finding')} waiting for your decision`, tone: 'warn' };
   if (s.chats.length === 0) return { text: 'No review started', tone: 'todo' };
-  return { text: 'Nothing waiting', tone: 'ok' };
+  return { text: 'Up to date', tone: 'ok' };
 }
 
 /** Home once setup is behind you: where every project stands, and what in each needs a person. */
@@ -156,7 +156,7 @@ function Overview({ ctx, stats, openProject }: { ctx: Ctx; stats: Record<string,
         <h1 className="display">{workspace.name}</h1>
         <p className="lede">
           {plural(projects.length, 'project')}
-          {' · '}{waiting > 0 ? `${plural(waiting, 'finding')} waiting for a decision` : 'no findings waiting for a decision'}
+          {' · '}{waiting > 0 ? `${plural(waiting, 'finding')} waiting for a decision` : all.some((s) => s.findings.length > 0) ? 'every finding decided' : 'no findings yet'}
           {' · '}{models.length > 0 ? `reviewing with ${models.map((m) => m.name).join(', ')}` : 'no AI model ready'}
         </p>
       </header>
@@ -173,7 +173,7 @@ function Overview({ ctx, stats, openProject }: { ctx: Ctx; stats: Record<string,
             <button key={p.id} className="project-card" onClick={() => openProject(p.id)}>
               <span className="project-card-head">
                 <strong>{p.name}</strong>
-                {need.text && <span className={`need ${need.tone}`}>{need.text}</span>}
+                {need.text && <span className={`need ${need.tone}`}>{need.tone === 'ok' && <SealCheck size={13} />}{need.text}</span>}
                 <Icon name="arrow" size={15} />
               </span>
               {p.description && <span className="project-card-about">{p.description}</span>}

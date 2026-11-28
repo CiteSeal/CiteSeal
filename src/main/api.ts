@@ -25,6 +25,8 @@ import { createPublicIpLookup, publicIpUrl } from './publicIp';
 import type { SecretStore } from './secrets';
 import type { Store } from './store';
 import { createSearch } from './search';
+import { fetchPage, type PageFetcher, snapshotPage } from './policyPages';
+import { modelsUsed, policyUrls, reportHtml, type ReportInput } from './report';
 import { createShare } from './share';
 import { SyncClient, SyncHttpError, SyncOfflineError } from './sync';
 import { newId, now, sha256Hex } from './util';
@@ -40,8 +42,10 @@ export interface ApiDeps {
   chooseSavePath(defaultName: string): Promise<string | null>;
   /** Asks the person to pick a folder on this computer. Null when they cancel. */
   chooseFolder?(): Promise<string | null>;
-  /** Prints a page to PDF, for frozen copies. Absent where there is no print engine (tests). */
+  /** Prints a page to PDF, for frozen copies and the review report. Absent where there is no print engine (tests). */
   freeze?: Freezer;
+  /** Fetches a provider's published policy page for the report. Defaults to a plain web request; replaced in tests. */
+  fetchPage?: PageFetcher;
   /** Asks the person to pick files on this computer. Empty when they cancel. */
   chooseFiles?(): Promise<string[]>;
   /** Injected in tests; defaults to a client for the server named in settings. */
@@ -1040,19 +1044,58 @@ export function createApi(deps: ApiDeps): Api {
       return shared.ok ? { ok: true, count: local.count + shared.count } : { ok: false, count: local.count + shared.count, reason: shared.reason };
     },
 
-    async exportProject(projectId) {
+    async exportProject(projectId, format = 'json') {
       const { project, member } = projectFor(projectId, false);
-      const file = await deps.chooseSavePath(`${project.name.replace(/[^\w.-]+/g, '_')}-review-export.json`);
+      const print = deps.freeze;
+      if (format === 'pdf' && !print) throw new Error('A PDF report cannot be made in this session.');
+      const base = project.name.replace(/[^\w.-]+/g, '_');
+      const file = await deps.chooseSavePath(format === 'pdf' ? `${base}-review-report.pdf` : `${base}-review-export.json`);
       if (!file) return null;
       const memberName = (id: string | null) => db.workspace.members.find((m) => m.id === id)?.name ?? id;
       const shared = remote();
+      const recordSource = shared ? `shared log, decrypted on this computer (relayed by ${sync.session?.serverUrl})` : 'this computer';
       await refreshMirror();
+
+      if (format === 'pdf' && print) {
+        // What the providers' own pages say now, copied before the trail is read so the copying is in it.
+        const models = modelsUsed(projectLog(projectId));
+        const fetcher = deps.fetchPage ?? fetchPage;
+        const pages = await Promise.all(policyUrls(models).map((url) => snapshotPage(url, fetcher, now())));
+        for (const page of pages) {
+          audit.append({
+            actor: member.id, projectId, action: 'policy.snapshot',
+            detail: { url: page.url, ok: page.ok, ...(page.status ? { status: page.status } : {}), ...(page.sha256 ? { sha256: page.sha256, bytes: page.bytes } : {}), ...(page.error ? { error: page.error } : {}) },
+          });
+        }
+        const chats: ReportInput['chats'] = [];
+        for (const meta of (await api.listChats(projectId)).reverse()) {
+          try {
+            chats.push(await api.getChat(meta.id));
+          } catch (err) {
+            chats.push({ ...meta, unavailable: err instanceof Error ? err.message : String(err) });
+          }
+        }
+        const exportedAt = now();
+        const html = reportHtml({
+          project, workspace: db.workspace.name, members: db.workspace.members, exportedAt, exportedBy: member.name, recordSource,
+          findings: await api.listFindings(projectId), evidence: await api.listEvidence(projectId), chats,
+          audit: projectLog(projectId), verification: await api.verifyAudit(), models, pages,
+        });
+        const bytes = await print(html, `${project.name} · CiteSeal review report · generated ${exportedAt}`);
+        fs.writeFileSync(file, bytes);
+        audit.append({
+          actor: member.id, projectId, action: 'project.export',
+          detail: { format: 'pdf', sha256: sha256Hex(bytes), bytes: bytes.length, chats: chats.length, policyPages: pages.filter((p) => p.ok).length, policyPagesFailed: pages.filter((p) => !p.ok).length },
+        });
+        return file;
+      }
+
       const projectAudit = projectLog(projectId);
       const bundle = {
         exportedAt: now(),
         exportedBy: member.name,
         workspace: db.workspace.name,
-        recordSource: shared ? `shared log, decrypted on this computer (relayed by ${sync.session?.serverUrl})` : 'this computer',
+        recordSource,
         project,
         findings: (await api.listFindings(projectId)).map((f) => ({ ...f, reviewedByName: memberName(f.reviewedBy) })),
         evidence: await api.listEvidence(projectId),
@@ -1060,8 +1103,9 @@ export function createApi(deps: ApiDeps): Api {
         auditChainVerification: await api.verifyAudit(),
         audit: projectAudit,
       };
-      fs.writeFileSync(file, JSON.stringify(bundle, null, 2));
-      audit.append({ actor: member.id, projectId, action: 'project.export', detail: { findings: bundle.findings.length, evidence: bundle.evidence.length } });
+      const json = JSON.stringify(bundle, null, 2);
+      fs.writeFileSync(file, json);
+      audit.append({ actor: member.id, projectId, action: 'project.export', detail: { format: 'json', sha256: sha256Hex(json), findings: bundle.findings.length, evidence: bundle.evidence.length } });
       return file;
     },
   };

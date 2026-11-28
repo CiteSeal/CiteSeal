@@ -104,7 +104,9 @@ The app cannot check any provider's promise. Record what you have confirmed in t
   conversation, so a document read early in a review is sent again with each later call.
 - **The Evidence tab has a "Sent to" column** listing, for each document, the models that received its content and
   whether a picture of it was sent. It is built from the calls logged on this computer.
-- **The export** includes these log entries.
+- **The export** includes these log entries. The PDF report also lists every model the project used with its
+  data-handling note and a copy of its provider's published policy pages, taken when the report is made (see
+  [chapter 6](06-findings-evidence-audit.md#exporting-a-review)).
 
 ## The data-handling note
 

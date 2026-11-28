@@ -1,18 +1,69 @@
 import { QUOTE_TAIL, SEAL_PATH } from '../../shared/brand';
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
+const FOCUSABLE = 'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]:not([tabindex="-1"])';
+
+/**
+ * A dialog over the page. While it is open the keyboard stays inside it: focus moves in when it
+ * opens, Tab cycles through its controls, Escape closes it, and focus goes back to where it was.
+ */
 export function Modal(props: { title: string; onClose(): void; children: ReactNode; wide?: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const close = useRef(props.onClose);
+  close.current = props.onClose;
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    // Something inside may have asked for focus already (autoFocus on a field).
+    if (!box.current?.contains(document.activeElement)) box.current?.focus();
+    return () => before?.focus?.();
+  }, []);
+  const keys = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      close.current();
+    } else if (e.key === 'Tab' && box.current) {
+      const items = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+      if (items.length === 0) return e.preventDefault();
+      const first = items[0], last = items[items.length - 1];
+      const at = document.activeElement;
+      if (e.shiftKey && (at === first || at === box.current)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
+    }
+  };
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
-      <div className={`modal${props.wide ? ' wide' : ''}`} role="dialog" aria-label={props.title}>
+      <div ref={box} className={`modal${props.wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-label={props.title} tabIndex={-1} onKeyDown={keys}>
         <header>
           <h2>{props.title}</h2>
           <button className="ghost" onClick={props.onClose} aria-label="Close">✕</button>
         </header>
         <div className="modal-body">{props.children}</div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * A row of tabs that works from the keyboard the way tabs do everywhere else: one stop in the
+ * Tab order, and the arrow keys, Home and End move between the tabs.
+ */
+export function TabList<T extends string>(props: { label: string; tabs: readonly NoInfer<T>[]; value: T; onChange: (tab: T) => void; className: string }) {
+  const keys = (e: KeyboardEvent<HTMLDivElement>) => {
+    const at = props.tabs.indexOf(props.value);
+    const to = e.key === 'ArrowRight' ? at + 1 : e.key === 'ArrowLeft' ? at - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? props.tabs.length - 1 : null;
+    if (to === null) return;
+    e.preventDefault();
+    const next = props.tabs[(to + props.tabs.length) % props.tabs.length];
+    props.onChange(next);
+    (e.currentTarget.querySelector(`[data-tab="${CSS.escape(next)}"]`) as HTMLElement | null)?.focus();
+  };
+  return (
+    <div className={props.className} role="tablist" aria-label={props.label} onKeyDown={keys}>
+      {props.tabs.map((t) => (
+        <button key={t} role="tab" data-tab={t} aria-selected={t === props.value} tabIndex={t === props.value ? 0 : -1} className={t === props.value ? 'active' : ''} onClick={() => props.onChange(t)}>{t}</button>
+      ))}
     </div>
   );
 }
@@ -34,6 +85,8 @@ const ICONS = {
   chevron: <path d="M9 6l6 6-6 6" />,
   eye: <><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.8" /></>,
   hash: <path d="M9 4L7 20M17 4l-2 16M4.5 9h16M3.5 15h16" />,
+  search: <><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></>,
+  user: <><circle cx="12" cy="8.5" r="3.8" /><path d="M4.5 20c.8-3.8 3.8-5.5 7.5-5.5s6.7 1.7 7.5 5.5" /></>,
   gear: <><circle cx="12" cy="12" r="3" /><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" /></>,
 } as const;
 export type IconName = keyof typeof ICONS;
@@ -89,7 +142,7 @@ export function Empty(props: { title: string; icon?: IconName; children?: ReactN
   return (
     <div className="empty">
       {props.icon && <div className="empty-icon"><Icon name={props.icon} size={22} /></div>}
-      <h3>{props.title}</h3>
+      <h2>{props.title}</h2>
       {props.children && <p>{props.children}</p>}
       {props.action}
     </div>

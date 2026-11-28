@@ -150,7 +150,7 @@ describe('a team sharing a project through the server', () => {
     expect(log.map((e) => e.action)).toEqual(expect.arrayContaining(['project.create', 'source.add', 'evidence.acquire', 'evidence.access', 'model.request', 'finding.record']));
     const oliveId = state.workspace.currentMemberId;
     expect(new Set(log.map((e) => e.actor.replace(/^agent:/, '')))).toEqual(new Set([oliveId]));
-    expect((await rev.api.listChats(project.id)).map((c) => [c.id, c.title, c.createdBy])).toEqual([[chatId, 'Find renewal clauses.', oliveId]]);
+    expect((await rev.api.listChats(project.id)).map((c) => [c.id, c.title, c.createdBy])).toEqual([[chatId, 'Find renewal clauses', oliveId]]);
     expect((await rev.api.getChat(chatId)).turns.some((t) => t.role === 'tool' && t.results.some((r) => r.content.includes(QUOTE)))).toBe(true);
     await expect(rev.api.sendMessage(chatId, 'and?')).rejects.toThrow(/Only the person who started/);
 

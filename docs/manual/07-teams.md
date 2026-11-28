@@ -16,7 +16,7 @@ There must always be at least one owner.
 ## On one computer
 
 Without a server, **Settings > Team** holds a list of people who share this computer, and **Acting as** in the
-sidebar switches between them. There is no sign-in: this mode records who did what on trust, and suits one person or
+menu under your name at the foot of the sidebar switches between them. There is no sign-in: this mode records who did what on trust, and suits one person or
 a trial.
 
 ## Across computers: the workspace server

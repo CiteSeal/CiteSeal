@@ -143,6 +143,25 @@ describe('agent loop', () => {
     expect(f.audit.verify().ok).toBe(true);
   });
 
+  it('names a review from the first message, briefly and uniquely', async () => {
+    const { reviewTitle } = await import('../src/shared/title');
+    expect(reviewTitle('Check the payment notice.')).toBe('Check the payment notice');
+    expect(reviewTitle('Hi, can you please review the Acme vendor documents?')).toBe('Review the Acme vendor documents');
+    expect(reviewTitle("I'd like you to find clauses about renewal or termination and record a finding for each, with citations."))
+      .toBe('Find clauses about renewal or termination…');
+    expect(reviewTitle('Flag anything that is inconsistent between documents: amounts, dates, names or signatures.'))
+      .toBe('Flag anything that is inconsistent between…');
+    expect(reviewTitle('Build a timeline.\n\nI have just added this file to the project\'s uploaded files: a.pdf')).toBe('Build a timeline');
+    expect(reviewTitle('\n- lease terms\n- deposits')).toBe('Lease terms');
+    expect(reviewTitle('   ')).toBe('Review');
+    // A second review that starts the same way is told apart.
+    expect(reviewTitle('Check the payment notice.', ['Check the payment notice'])).toBe('Check the payment notice (2)');
+    expect(reviewTitle('check the payment notice', ['Check the payment notice', 'Check the payment notice (2)'])).toBe('Check the payment notice (3)');
+    for (const long of ['Summarise ' + 'supercalifragilistic'.repeat(6), 'List every document in this project with a one-line description of each.']) {
+      expect(reviewTitle(long).length).toBeLessThanOrEqual(49);
+    }
+  });
+
   it('stops and waits once it has put questions to the reviewer', async () => {
     const f = setup();
     const questions = [{ question: 'Which years matter?', options: [{ label: '2019 to 2021' }, { label: 'Everything' }] }];

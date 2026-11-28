@@ -3,7 +3,7 @@ import type { Computer, Member, Role } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
 import { CloudSetup, ModelSetup } from './Connect';
-import { CopyValue, errorText, Field, fmtDate, Modal } from './ui';
+import { CopyValue, errorText, Field, fmtDate, Modal, TabList } from './ui';
 
 const SECTIONS = ['AI models', 'Cloud storage', 'Workspace server', 'Team'] as const;
 export type Section = (typeof SECTIONS)[number];
@@ -13,9 +13,7 @@ export function SettingsModal({ ctx, onClose, initial }: { ctx: Ctx; onClose(): 
   const isOwner = ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId)?.role === 'owner';
   return (
     <Modal title="Settings" onClose={onClose} wide>
-      <div className="tabs">
-        {SECTIONS.map((s) => <button key={s} className={s === section ? 'active' : ''} onClick={() => setSection(s)}>{s}</button>)}
-      </div>
+      <TabList label="Settings sections" className="tabs" tabs={SECTIONS} value={section} onChange={setSection} />
       {!isOwner && !ctx.state.sync.signedIn && <div className="banner">Only a workspace owner can change these settings.</div>}
       {section === 'AI models' && (
         <>

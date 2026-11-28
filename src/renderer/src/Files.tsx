@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FileIndex, FileLink, FileNote, Project, SearchIndexStatus, SearchResult } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
-import { Empty, errorText, fmtDate, fmtSize } from './ui';
+import { Empty, errorText, fmtDate, fmtSize, TabList } from './ui';
 
 /**
  * The project's files as the reviewers have labelled them: a list to sort and edit, a graph of
@@ -19,9 +19,14 @@ const sayDate = (d: string) => {
   return [day && String(Number(day)), m && MONTHS[Number(m) - 1], y].filter(Boolean).join(' ');
 };
 
-export function FilesTab({ ctx, project, readOnly, openDocument }: { ctx: Ctx; project: Project; readOnly: boolean; openDocument(evidenceId: string, page?: number): void }) {
+export function FilesTab({ ctx, project, readOnly, openDocument, search }: {
+  ctx: Ctx; project: Project; readOnly: boolean; openDocument(evidenceId: string, page?: number): void;
+  /** Words to search the documents for, from the app-wide search. */
+  search?: { query?: string; n: number } | null;
+}) {
   const [index, setIndex] = useState<FileIndex | null>(null);
-  const [view, setView] = useState<View | null>(null);
+  const [view, setView] = useState<View | null>(search?.query ? 'Search' : null);
+  useEffect(() => { if (search?.query) setView('Search'); }, [search]);
   const load = useCallback(() => void api.listFileIndex(project.id).then(setIndex).catch((err) => ctx.notify(errorText(err))), [project.id, ctx]);
   useEffect(load, [load]);
   if (!index) return null;
@@ -35,11 +40,9 @@ export function FilesTab({ ctx, project, readOnly, openDocument }: { ctx: Ctx; p
             ? 'Search every document in the project, or ask the reviewer to label and link the files.'
             : `${index.files.length} file${index.files.length === 1 ? '' : 's'} labelled, ${index.links.length} link${index.links.length === 1 ? '' : 's'}. Labels are kept with the project; nothing is written to the files or where they are stored.`}
         </p>
-        <div className="segmented" role="tablist" aria-label="View">
-          {VIEWS.map((v) => <button key={v} role="tab" aria-selected={v === shown} className={v === shown ? 'active' : ''} onClick={() => setView(v)}>{v}</button>)}
-        </div>
+        <TabList label="View" className="segmented" tabs={VIEWS} value={shown} onChange={setView} />
       </div>
-      {shown === 'Search' && <FileSearch ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} />}
+      {shown === 'Search' && <FileSearch ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} initial={search} />}
       {shown !== 'Search' && index.files.length === 0 && (
         <Empty icon="file" title="No files labelled yet">
           Ask the reviewer to organise the files, for example: “Label every file with a category, its language and the
@@ -63,8 +66,10 @@ function Marked({ text, terms }: { text: string; terms: string[] }) {
   return <>{parts.map((part, i) => (i % 2 === 1 ? <mark key={i}>{part}</mark> : part))}</>;
 }
 
-function FileSearch({ ctx, project, readOnly, openDocument }: { ctx: Ctx; project: Project; readOnly: boolean; openDocument(evidenceId: string, page?: number): void }) {
-  const [query, setQuery] = useState('');
+function FileSearch({ ctx, project, readOnly, openDocument, initial }: {
+  ctx: Ctx; project: Project; readOnly: boolean; openDocument(evidenceId: string, page?: number): void; initial?: { query?: string; n: number } | null;
+}) {
+  const [query, setQuery] = useState(initial?.query ?? '');
   const [result, setResult] = useState<SearchResult | null>(null);
   const [status, setStatus] = useState<SearchIndexStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -72,17 +77,30 @@ function FileSearch({ ctx, project, readOnly, openDocument }: { ctx: Ctx; projec
   useEffect(refreshStatus, [refreshStatus]);
   const first = status !== null && status.builtAt === null;
 
-  const run = async () => {
-    if (!query.trim() || busy) return;
+  const run = async (words = query) => {
+    if (!words.trim() || busy) return;
     setBusy(true);
     try {
-      setResult(await api.searchProject(project.id, query));
+      setResult(await api.searchProject(project.id, words));
     } catch (err) {
       ctx.notify(errorText(err));
     }
     setBusy(false);
     refreshStatus();
   };
+
+  // Words handed over from the app-wide search are run straight away, but only once the documents
+  // have been read before: the first search reads them all, and that is for the person to start.
+  const ran = useRef<number | null>(null);
+  const built = Boolean(status?.builtAt);
+  useEffect(() => {
+    if (!initial?.query) return;
+    setQuery(initial.query);
+    if (!built || ran.current === initial.n) return;
+    ran.current = initial.n;
+    void run(initial.query);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial, built]);
 
   return (
     <>
@@ -298,7 +316,7 @@ function FileGraph({ ctx, project, index, readOnly, reload }: { ctx: Ctx; projec
           {placed.map((p) => (
             <g key={p.note.key} className={`node${picked === p.note.key ? ' picked' : ''}${picked && picked !== p.note.key && !index.links.some((l) => touches(l) && (l.from === p.note.key || l.to === p.note.key)) ? ' dim' : ''}`}
               transform={`translate(${p.x} ${p.y})`} onClick={() => setPicked(picked === p.note.key ? null : p.note.key)} tabIndex={0} role="button"
-              aria-label={`${p.note.name}${p.note.category ? `, ${p.note.category}` : ''}`} onKeyDown={(e) => e.key === 'Enter' && setPicked(picked === p.note.key ? null : p.note.key)}>
+              aria-label={`${p.note.name}${p.note.category ? `, ${p.note.category}` : ''}`} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPicked(picked === p.note.key ? null : p.note.key); } }}>
               <circle r="8" />
               <text y="23" textAnchor="middle">{p.note.name.length > 30 ? `${p.note.name.slice(0, 28)}…` : p.note.name}</text>
               <title>{`${p.note.path}${p.note.category ? `\n${p.note.category}` : ''}${p.note.tags.length ? `\n${p.note.tags.join(', ')}` : ''}`}</title>
@@ -345,7 +363,7 @@ function FileTimeline({ index }: { index: FileIndex }) {
       <div className="timeline">
         {years.map((year) => (
           <section key={year}>
-            <h3 className="display">{year}</h3>
+            <h2 className="display">{year}</h2>
             <ol>
               {dated.filter((f) => f.authoredAt!.startsWith(year)).map((f) => (
                 <li key={f.key}>

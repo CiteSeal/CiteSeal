@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   type AuditEntry, type AuditVerification, CLOUD_LABEL, type EvidenceRecord, type Finding,
-  type Project, type Member,
+  type ExportFormat, type Project, type Member,
 } from '../../shared/types';
 import { ACCESS_LABEL } from '../../shared/providers';
 import { clock } from '../../shared/time';
@@ -12,28 +12,87 @@ import { FilesTab } from './Files';
 import { DocumentViewer } from './Viewer';
 import { AddDocuments } from './Setup';
 import type { Section } from './Settings';
-import { Empty, errorText, fmtDate, fmtSize, Icon, Modal, SealCheck, shortHash } from './ui';
+import { Empty, errorText, fmtDate, fmtSize, Icon, Modal, SealCheck, shortHash, TabList } from './ui';
+
+/** Asks which kind of export to make, and says what the report fetches before it does. */
+function ExportReview({ ctx, project, onClose }: { ctx: Ctx; project: Project; onClose(): void }) {
+  const [busy, setBusy] = useState<ExportFormat | null>(null);
+  const save = async (format: ExportFormat) => {
+    setBusy(format);
+    try {
+      const file = await api.exportProject(project.id, format);
+      if (file) {
+        ctx.notify(`Exported to ${file}`, 'info');
+        onClose();
+      }
+    } catch (err) {
+      ctx.notify(errorText(err));
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <Modal title="Export review" onClose={() => { if (!busy) onClose(); }}>
+      <div className="choices">
+        <button className="choice" disabled={busy !== null} onClick={() => void save('pdf')}>
+          <span className="choice-title">{busy === 'pdf' ? 'Preparing the report…' : 'PDF report'}</span>
+          <span className="choice-text">
+            To read and hand over: findings, documents and their fingerprints, the models used and their providers' data
+            policies, every review conversation, and the audit trail.
+          </span>
+        </button>
+        <button className="choice" disabled={busy !== null} onClick={() => void save('json')}>
+          <span className="choice-title">{busy === 'json' ? 'Saving…' : 'JSON data'}</span>
+          <span className="choice-text">
+            For other software: findings, evidence records and audit entries as data. Conversations are not included.
+          </span>
+        </button>
+      </div>
+      <p className="muted small" style={{ marginTop: 12 }}>
+        Making the PDF fetches the published terms and data-handling pages of each hosted provider this project used, so
+        the report can show what they said today. Those websites see a request from this computer and nothing about the
+        project. Neither export contains the documents themselves. Each export is written to the audit log with the
+        file's SHA-256.
+      </p>
+    </Modal>
+  );
+}
 
 const TABS = ['Review', 'Findings', 'Files', 'Sources', 'Evidence', 'Audit log', 'Team'] as const;
 type Tab = (typeof TABS)[number];
+export type ProjectTab = Tab;
+/** A place inside a project to go to, from a search result. `n` changes each time, so the same place can be asked for twice. */
+export interface Jump { tab?: Tab; chatId?: string; findingId?: string; evidenceId?: string; query?: string; n: number }
 
-export function ProjectView({ ctx, project, openSettings }: { ctx: Ctx; project: Project; openSettings(at: Section): void }) {
-  const [tab, setTab] = useState<Tab>(project.sources.length === 0 ? 'Sources' : 'Review');
+export function ProjectView({ ctx, project, openSettings, jump }: { ctx: Ctx; project: Project; openSettings(at: Section): void; jump: Jump | null }) {
+  const [tab, setTab] = useState<Tab>(jump?.tab ?? (project.sources.length === 0 ? 'Sources' : 'Review'));
+  /** The jump still being acted on. Dropped when the person picks a tab themselves, so coming back to a tab does not repeat it. */
+  const [pending, setPending] = useState<Jump | null>(jump);
   /** The document open in the viewer, over whichever tab is showing. */
   const [viewing, setViewing] = useState<{ evidenceId: string; page?: number } | null>(null);
   const openDocument = (evidenceId: string, page?: number) => setViewing({ evidenceId, page });
+  const [exporting, setExporting] = useState(false);
   useEffect(() => setViewing(null), [project.id]);
+  useEffect(() => {
+    if (!jump) return;
+    setPending(jump);
+    if (jump.tab) setTab(jump.tab);
+    setViewing(jump.evidenceId ? { evidenceId: jump.evidenceId } : null);
+  }, [jump]);
   const me = ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId);
   const readOnly = me?.role === 'viewer';
 
   return (
     <div className="project">
+      {exporting && <ExportReview ctx={ctx} project={project} onClose={() => setExporting(false)} />}
       {viewing && (
         <DocumentViewer
           ctx={ctx} project={project} evidenceId={viewing.evidenceId} page={viewing.page} readOnly={readOnly}
           onClose={() => setViewing(null)} onOpen={openDocument}
         />
       )}
+      {/* While a document is open over the project, the project underneath is out of reach of the keyboard and screen readers. */}
+      <div className="project-under" inert={viewing !== null}>
       {project.keyState === 'waiting' && (
         <div className="banner">
           This project has been shared with you, but this computer does not have its key yet. It arrives when a teammate
@@ -52,32 +111,18 @@ export function ProjectView({ ctx, project, openSettings }: { ctx: Ctx; project:
           <h1 className="display">{project.name}</h1>
           {project.description && <p className="muted">{project.description}</p>}
         </div>
-        <button
-          onClick={async () => {
-            try {
-              const file = await api.exportProject(project.id);
-              if (file) ctx.notify(`Exported to ${file}`, 'info');
-            } catch (err) {
-              ctx.notify(errorText(err));
-            }
-          }}
-        >
-          Export review
-        </button>
+        <button onClick={() => setExporting(true)}>Export review</button>
       </header>
-      <div className="tabs" role="tablist">
-        {TABS.map((t) => (
-          <button key={t} role="tab" aria-selected={t === tab} className={t === tab ? 'active' : ''} onClick={() => setTab(t)}>{t}</button>
-        ))}
-      </div>
+      <TabList label="Project sections" className="tabs" tabs={TABS} value={tab} onChange={(t) => { setTab(t); setPending(null); }} />
       <div className="tab-body">
-        {tab === 'Review' && <ReviewTab ctx={ctx} project={project} readOnly={readOnly} openSettings={openSettings} goSources={() => setTab('Sources')} />}
-        {tab === 'Findings' && <FindingsTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} />}
-        {tab === 'Files' && <FilesTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} />}
+        {tab === 'Review' && <ReviewTab ctx={ctx} project={project} readOnly={readOnly} openSettings={openSettings} goSources={() => setTab('Sources')} open={pending?.chatId ? pending : null} />}
+        {tab === 'Findings' && <FindingsTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} focus={pending?.findingId ? pending : null} />}
+        {tab === 'Files' && <FilesTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} search={pending?.query ? pending : null} />}
         {tab === 'Sources' && <SourcesTab ctx={ctx} project={project} readOnly={readOnly} />}
         {tab === 'Evidence' && <EvidenceTab ctx={ctx} project={project} openDocument={openDocument} />}
         {tab === 'Audit log' && <AuditTab ctx={ctx} project={project} />}
         {tab === 'Team' && <TeamTab ctx={ctx} project={project} />}
+      </div>
       </div>
     </div>
   );
@@ -95,10 +140,15 @@ function useLoader<T>(load: () => Promise<T>, notify: Ctx['notify']): [T | null,
 
 // ---------- Findings ----------
 
-function FindingsTab({ ctx, project, readOnly, openDocument }: { ctx: Ctx; project: Project; readOnly: boolean; openDocument(evidenceId: string, page?: number): void }) {
+function FindingsTab({ ctx, project, readOnly, openDocument, focus }: { ctx: Ctx; project: Project; readOnly: boolean; openDocument(evidenceId: string, page?: number): void; focus: Jump | null }) {
   const [findings, reload] = useLoader<Finding[]>(() => api.listFindings(project.id), ctx.notify);
   const name = (id: string | null) => ctx.state.workspace.members.find((m) => m.id === id)?.name ?? '—';
   const [sealed, setSealed] = useState<string | null>(null);
+  // Arriving from a search result: bring that finding into view.
+  const shownOnce = findings !== null;
+  useEffect(() => {
+    if (focus?.findingId && shownOnce) document.getElementById(`finding-${focus.findingId}`)?.scrollIntoView({ block: 'center' });
+  }, [focus, shownOnce]);
   if (!findings) return null;
   if (findings.length === 0) {
     return <Empty icon="shield" title="No findings yet">Findings the AI reviewer records appear here as “proposed”. Each one carries verbatim citations for a human to confirm or reject.</Empty>;
@@ -116,9 +166,9 @@ function FindingsTab({ ctx, project, readOnly, openDocument }: { ctx: Ctx; proje
   return (
     <div className="scroll pad-lg stack">
       {findings.map((f) => (
-        <article key={f.id} className="card finding">
+        <article key={f.id} id={`finding-${f.id}`} className={`card finding${focus?.findingId === f.id ? ' found' : ''}`}>
           <div className="row between">
-            <h3>{f.title}</h3>
+            <h2 className="h3">{f.title}</h2>
             <div className="row">
               <span className={`badge sev-${f.severity}`}>{f.severity}</span>
               <span className={`badge status-${f.status}`}>
@@ -272,6 +322,7 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
       {records.length === 0 ? (
         <Empty icon="hash" title="No documents opened yet">Documents appear here the first time the reviewer opens them.</Empty>
       ) : (
+        <div className="table-scroll">
         <table>
           <thead>
             <tr><th>Document</th><th>Source</th><th>SHA-256</th><th>Provider hash</th><th>Version</th><th>Acquired</th><th>Opened</th><th>Sent to</th>{shared && <th>By</th>}</tr>
@@ -331,6 +382,7 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </div>
   );

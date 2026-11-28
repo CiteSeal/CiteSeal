@@ -241,6 +241,19 @@ export function DocumentViewer(props: {
     setBusy(false);
   };
 
+  // Escape goes back to the project, and focus returns to whatever opened the document.
+  const closeRef = useRef(props.onClose);
+  closeRef.current = props.onClose;
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && e.target.matches('input, textarea, select');
+      if (e.key === 'Escape' && !typing && !e.defaultPrevented) closeRef.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('keydown', onKey); before?.focus?.(); };
+  }, []);
+
   if (!doc) return <div className="viewer"><div className="viewer-empty muted">Opening the document…</div></div>;
   const { record } = doc;
   const frozenCopy = record.derivedFrom?.method === 'frozen-pdf';
@@ -248,9 +261,9 @@ export function DocumentViewer(props: {
   return (
     <div className="viewer">
       <header className="viewer-head">
-        <button className="icon-btn" aria-label="Back to the project" title="Back" onClick={props.onClose}><span className="back"><Icon name="arrow" size={16} /></span></button>
+        <button autoFocus className="icon-btn" aria-label="Back to the project" title="Back (Esc)" onClick={props.onClose}><span className="back"><Icon name="arrow" size={16} /></span></button>
         <div className="viewer-title">
-          <strong>{record.name}</strong>
+          <h1>{record.name}</h1>
           <span className="muted small">
             {frozenCopy ? 'Frozen copy · ' : ''}SHA-256 <span className="mono" title={record.sha256}>{shortHash(record.sha256)}</span>
             {pdf ? ` · ${pdf.numPages} page${pdf.numPages === 1 ? '' : 's'}` : ''}
@@ -298,7 +311,7 @@ export function DocumentViewer(props: {
         </div>
 
         <aside className="viewer-side">
-          <h3>Highlights and comments</h3>
+          <h2>Highlights and comments</h2>
           {here.length === 0 && fromCopies.length === 0 && (
             <p className="muted small">
               {doc.kind === 'pdf' ? (readOnly ? 'Nothing has been marked on this document.' : 'Select words on the page to highlight them, then add a comment here.') : 'Nothing has been marked yet.'}
@@ -313,7 +326,7 @@ export function DocumentViewer(props: {
               also={a.origin ? `Also recorded against ${a.origin.name}${a.origin.page ? `, ${a.origin.unit} ${a.origin.page}` : ''}` : undefined}
             />
           ))}
-          {fromCopies.length > 0 && <h3>Marked on a frozen copy of this document</h3>}
+          {fromCopies.length > 0 && <h2>Marked on a frozen copy of this document</h2>}
           {fromCopies.map((a) => (
             <Note key={a.id} a={a} active={false} readOnly by={name(a.by)}
               onPick={() => props.onOpen(a.evidenceId, a.page)} onSave={() => {}} onRemove={() => {}}
@@ -321,7 +334,7 @@ export function DocumentViewer(props: {
               also="Select to open it on the frozen copy"
             />
           ))}
-          {doc.citations.length > 0 && <h3>Quoted in findings</h3>}
+          {doc.citations.length > 0 && <h2>Quoted in findings</h2>}
           {doc.citations.map((c, i) => (
             <button key={i} className={`hl-note cited${active === `cite-${i}` ? ' active' : ''}`} onClick={() => { setActive(`cite-${i}`); goTo(c.page); }}>
               <span className="hl-note-where">{c.status === 'confirmed' && <SealCheck size={13} />} page {c.page} · {c.status}</span>
