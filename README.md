@@ -210,7 +210,11 @@ npm run deploy     # build, then publish to Cloudflare
 - The site is served by Cloudflare Workers as static files, with no Worker code; `site/wrangler.jsonc` names
   the Worker (`citeseal-site`) and the folder it serves. `npm run deploy` needs `wrangler login` once, on the
   Cloudflare account that holds citeseal.org. The Worker answers at citeseal.org and at its `workers.dev`
-  address. Nothing deploys on push.
+  address.
+- `.github/workflows/deploy-site.yml` builds and publishes the site on every push to `main` that changes
+  `site/`, `docs/manual/` or `docs/screens/`, and can be run by hand from Actions > Deploy website. It needs the
+  repository secret `CLOUDFLARE_API_TOKEN` (a Cloudflare API token made from the "Edit Cloudflare Workers"
+  template, limited to the account that holds citeseal.org) and the repository variable `CLOUDFLARE_ACCOUNT_ID`.
 - The address early-access requests go to is `CONTACT_EMAIL` in `site/src/site.ts`.
 - Links between manual chapters are rewritten by `site/src/lib/remark-manual.mjs`; a new chapter file named
   `NN-title.md` appears on the site as `/manual/title/` without further work.
