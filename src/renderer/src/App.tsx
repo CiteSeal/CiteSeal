@@ -7,6 +7,7 @@ import { type Jump, ProjectView } from './Project';
 import { type Section, SettingsModal } from './Settings';
 import { Home, ProjectCreator } from './Setup';
 import { Welcome } from './Welcome';
+import { DocumentViewer } from './Viewer';
 import { UserMenu } from './UserMenu';
 import { errorText, Icon, Logo, Modal } from './ui';
 
@@ -19,6 +20,14 @@ export interface Ctx {
   /** While the sidebar is put away: the small logo and the button that brings it back, to sit before a page's title. */
   lead?: ReactNode;
 }
+
+/** Set when this window was opened to show one document on its own. */
+const SOLO = (() => {
+  const q = new URLSearchParams(window.location.search);
+  const project = q.get('project'), evidence = q.get('evidence');
+  return project && evidence ? { project, evidence, page: Number(q.get('page')) || undefined } : null;
+})();
+if (/mac/i.test(navigator.platform)) document.body.classList.add('mac');
 
 export function App() {
   const [state, setState] = useState<AppState | null>(null);
@@ -114,6 +123,8 @@ export function App() {
     }
   };
 
+  if (SOLO) return <SoloDocument ctx={ctx} toast={toast} onDismiss={() => setToast(null)} />;
+
   if (state.firstRun) {
     return (
       <>
@@ -199,6 +210,29 @@ export function App() {
         <div className={`toast ${toast.kind}`} role={toast.kind === 'error' ? 'alert' : 'status'}>
           <span>{toast.message}</span>
           <button className="ghost" onClick={() => setToast(null)} aria-label="Dismiss">✕</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A window that shows one document. Links to other documents open in the same window. */
+function SoloDocument({ ctx, toast, onDismiss }: { ctx: Ctx; toast: { message: string; kind: 'error' | 'info' } | null; onDismiss(): void }) {
+  const [at, setAt] = useState<{ evidenceId: string; page?: number }>({ evidenceId: SOLO!.evidence, page: SOLO!.page });
+  const project = ctx.state.projects.find((p) => p.id === SOLO!.project);
+  const me = ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId);
+  return (
+    <div className="app solo">
+      {project
+        ? <DocumentViewer
+            key={at.evidenceId} ctx={ctx} project={project} evidenceId={at.evidenceId} page={at.page} readOnly={me?.role === 'viewer'} standalone
+            onClose={() => window.close()} onOpen={(evidenceId, page) => setAt({ evidenceId, page })}
+          />
+        : <div className="viewer-empty muted">This project is no longer available.</div>}
+      {toast && (
+        <div className={`toast ${toast.kind}`} role={toast.kind === 'error' ? 'alert' : 'status'}>
+          <span>{toast.message}</span>
+          <button className="ghost" aria-label="Dismiss" onClick={onDismiss}>✕</button>
         </div>
       )}
     </div>

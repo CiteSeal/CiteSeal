@@ -3,7 +3,7 @@ import type { FileIndex, FileLink, FileNote, Project, SearchIndexStatus, SearchR
 import { CLOUD_LABEL } from '../../shared/types';
 import { api, onStateChanged } from './api';
 import type { Ctx } from './App';
-import { Empty, errorText, fmtDate, fmtSize, TabList, useSort } from './ui';
+import { Empty, errorText, fmtDate, Icon, fmtSize, TabList, useSort } from './ui';
 
 /**
  * The project's files as the reviewers have labelled them: a list to sort and edit, a graph of
@@ -36,10 +36,12 @@ export function FilesTab({ ctx, project, readOnly, openDocument, search }: {
   /** Open a labelled file on the review screen. It is acquired first if nobody has opened it yet. */
   const [opening, setOpening] = useState<string | null>(null);
   const [target, setTarget] = useState<string | null>(null);
-  const openFile = useCallback(async (f: FileNote) => {
+  const openFile = useCallback(async (f: FileNote, newWindow?: boolean) => {
     setOpening(f.key);
     try {
-      openDocument(await api.openSourceFile(project.id, f.sourceId, f.fileRef));
+      const id = await api.openSourceFile(project.id, f.sourceId, f.fileRef);
+      if (newWindow) await api.openDocumentWindow(project.id, id);
+      else openDocument(id);
     } catch (err) {
       ctx.notify(errorText(err));
     }
@@ -79,7 +81,7 @@ export function FilesTab({ ctx, project, readOnly, openDocument, search }: {
 /** The snippet with the words that were searched for picked out. */
 /** What every view of the labelled files is given. */
 interface FilesProps {
-  index: FileIndex; openFile(f: FileNote): Promise<void>; opening: string | null;
+  index: FileIndex; openFile(f: FileNote, newWindow?: boolean): Promise<void>; opening: string | null;
   /** The file whose line in the list should be brought into view, and a way to ask for that from another view. */
   target: string | null; showInList(key: string): void;
 }
@@ -100,6 +102,12 @@ function FileName({ f, files, plain }: { f: FileNote | undefined; files: FilesPr
       <button className="doc-link" disabled={files.opening !== null} title={`Open ${f.path}`} onClick={() => void files.openFile(f)}>
         {files.opening === f.key ? 'Opening…' : f.name}
       </button>
+      {!plain && (
+        <button
+          className="icon-btn ghost open-window" disabled={files.opening !== null} aria-label={`Open ${f.name} in a new window`}
+          title="Open in a new window" onClick={() => void files.openFile(f, true)}
+        ><Icon name="external" size={13} /></button>
+      )}
       {!plain && f.title && <div className="file-title">{f.title}</div>}
     </>
   );

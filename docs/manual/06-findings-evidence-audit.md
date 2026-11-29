@@ -181,6 +181,19 @@ The player uses the video decoder built into the app, so it plays MP4, MOV and W
 A video it cannot decode is still fingerprinted and recorded. You can add a finding about the video as a whole; a
 frame cannot be quoted in a finding, because there are no words to check.
 
+### Opening a document in its own window
+
+Click the **open in a new window** icon (a square with an arrow) next to the file name, either at the top of the
+review screen or beside each name in the **Files** list. The document opens in a separate window, at the page you were on (from the review screen), so you can keep it beside the project or move it
+to another screen. Everything works as it does in the main window: highlights, comments and findings you make there
+appear in the project straight away. Close it with the window's own close button, or press Esc.
+
+### Moving between pages
+
+A PDF with more than one page has a page navigator at the top of the screen, beside the zoom buttons. It shows the
+page in view and the total, for example **12 of 231**. Use **‹** and **›** to go back or forward a page, or click
+the number, type a page, and press Enter to jump straight to it.
+
 ### Highlighting and commenting
 
 ![The file review screen: a trial exhibit with a highlighted line, and the panel with the findings that quote it and the comment](../screens/viewer-highlight.png)

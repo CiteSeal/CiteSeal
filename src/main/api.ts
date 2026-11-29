@@ -42,6 +42,8 @@ export interface ApiDeps {
   audit: AuditLog;
   evidence: EvidenceStore;
   openUrl(url: string): Promise<void>;
+  /** Opens the app's document viewer in a new window. Absent in tests. */
+  openWindow?(query: Record<string, string>): void;
   emit(event: AgentEvent): void;
   /** Tell the person about something a teammate did. Absent where there is nothing to show it (tests). */
   notify?(news: { title: string; body: string }): void;
@@ -1132,6 +1134,12 @@ export function createApi(deps: ApiDeps): Api {
         actor: member.id, projectId: meta.projectId, action: 'chat.model',
         detail: { chatId, profile: profile.name, model: profile.model, endpoint: profile.baseUrl ?? 'default', access: accessOf(profile) },
       });
+    },
+
+    async openDocumentWindow(projectId, evidenceId, page) {
+      projectFor(projectId, false);
+      if (!deps.openWindow) throw new Error('Opening a document in a new window is not available here.');
+      deps.openWindow({ project: projectId, evidence: evidenceId, ...(page ? { page: String(page) } : {}) });
     },
 
     async listProviderModels() {

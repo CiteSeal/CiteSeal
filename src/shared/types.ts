@@ -646,6 +646,8 @@ export type ExportFormat = 'pdf' | 'json';
 
 export interface Api {
   getState(): Promise<AppState>;
+  /** Opens a document in a window of its own, beside the main one. */
+  openDocumentWindow(projectId: string, evidenceId: string, page?: number): Promise<void>;
   updateWorkspace(patch: { name?: string; currentMemberId?: string }): Promise<void>;
   saveMember(member: Omit<Member, 'id'> & { id?: string }): Promise<void>;
   removeMember(id: string): Promise<void>;
@@ -756,7 +758,7 @@ export interface Api {
 }
 
 export const API_METHODS: (keyof Api)[] = [
-  'getState', 'updateWorkspace', 'saveMember', 'removeMember',
+  'getState', 'openDocumentWindow', 'updateWorkspace', 'saveMember', 'removeMember',
   'saveSettings', 'saveModelProfile', 'testModelProfile', 'listEndpointModels', 'removeModelProfile',
   'syncJoin', 'syncJoinSso', 'syncCreateCloud', 'syncSignOut', 'setProfile', 'finishWelcome', 'inviteMember', 'inviteComputer', 'listComputers', 'setComputerVerified', 'notifyTyping',
   'connectCloud', 'removeConnection', 'listCloudFolder',

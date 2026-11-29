@@ -20,6 +20,37 @@ registerFrameScheme();
 
 let win: BrowserWindow | null = null;
 
+/** What every window of the app gets: links open in the system browser, and the page never navigates away. */
+function guard(w: BrowserWindow): void {
+  w.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//.test(url)) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  w.webContents.on('will-navigate', (event) => event.preventDefault());
+}
+
+function load(w: BrowserWindow, query?: Record<string, string>): void {
+  const search = query ? new URLSearchParams(query).toString() : '';
+  if (process.env.ELECTRON_RENDERER_URL) void w.loadURL(`${process.env.ELECTRON_RENDERER_URL}${search ? `?${search}` : ''}`);
+  else void w.loadFile(path.join(__dirname, '../renderer/index.html'), search ? { search } : undefined);
+}
+
+/** A document on its own, so it can sit beside the project or on another screen. */
+function createDocumentWindow(query: Record<string, string>): void {
+  const doc = new BrowserWindow({
+    show: false, width: 980, height: 900, minWidth: 640, minHeight: 480, title: 'CiteSeal', icon: appIcon, titleBarStyle: 'hiddenInset',
+    webPreferences: { preload: path.join(__dirname, '../preload/index.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  guard(doc);
+  doc.once('ready-to-show', () => doc.show());
+  load(doc, query);
+}
+
+/** Sends to every open window: the main one and any document windows. */
+const broadcast = (channel: string, ...args: unknown[]) => {
+  for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(channel, ...args);
+};
+
 function createWindow(splash?: Splash): void {
   win = new BrowserWindow({
     // Shown when it has something to show, so the app never opens onto an empty window.
@@ -40,19 +71,14 @@ function createWindow(splash?: Splash): void {
     },
   });
   // The renderer only ever shows the app itself; anything else opens in the system browser.
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https:\/\//.test(url)) void shell.openExternal(url);
-    return { action: 'deny' };
-  });
-  win.webContents.on('will-navigate', (event) => event.preventDefault());
+  guard(win);
   const main = win;
   const reveal = () => { if (!main.isDestroyed() && !main.isVisible()) main.show(); };
   main.once('ready-to-show', () => (splash ? splash.finish(reveal) : reveal()));
   // If the page never reports ready, the window still opens.
   setTimeout(() => (splash ? splash.finish(reveal) : reveal()), 8000);
 
-  if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL);
-  else void win.loadFile(path.join(__dirname, '../renderer/index.html'));
+  load(win);
   win.on('closed', () => { win = null; });
 }
 
@@ -125,8 +151,9 @@ void app.whenReady().then(async () => {
         }
       : {}),
     openUrl: (url) => shell.openExternal(url),
-    emit: (event: AgentEvent) => win?.webContents.send('agent-event', event),
-    changed: () => win?.webContents.send('state-changed'),
+    openWindow: createDocumentWindow,
+    emit: (event: AgentEvent) => broadcast('agent-event', event),
+    changed: () => broadcast('state-changed'),
     media: createMediaServer(),
     refresh: 'background',
     notify: (news) => {

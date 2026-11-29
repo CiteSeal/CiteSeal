@@ -682,3 +682,19 @@ th .col-resize::after { content: ''; position: absolute; top: 25%; bottom: 25%; 
 th:hover .col-resize::after, th .col-resize:hover::after { background: var(--accent); width: 2px; left: 2.5px; }
 body.resizing-column, body.resizing-column * { cursor: col-resize !important; user-select: none; }
 table[style*="fixed"] td { overflow-wrap: anywhere; }
+
+/* Page navigator in the document viewer's header. */
+.page-nav { display: flex; align-items: center; gap: 4px; flex: none; }
+.page-nav input { width: 48px; text-align: center; padding: 4px 6px; font-variant-numeric: tabular-nums; }
+.page-nav .icon-btn { font-size: 18px; line-height: 1; }
+.page-nav .small { white-space: nowrap; margin-right: 2px; }
+
+/* The file name, with the button that opens the document in a window of its own. */
+.viewer-name { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.viewer-name .small-icon { width: 24px; height: 24px; flex: none; }
+/* A document in its own window: the header is the title bar, with room for the window buttons on a Mac. */
+.viewer.standalone .viewer-head { -webkit-app-region: drag; }
+.viewer.standalone .viewer-head :is(button, input, select, a, .segmented) { -webkit-app-region: no-drag; }
+body.mac .viewer.standalone .viewer-head { padding-left: 80px; }
+.app.solo { display: block; position: relative; }
+.open-window { width: 22px; height: 22px; display: inline-flex; vertical-align: middle; margin-left: 4px; }

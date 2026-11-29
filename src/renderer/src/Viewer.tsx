@@ -152,6 +152,8 @@ function PdfPage(props: {
 
 export function DocumentViewer(props: {
   ctx: Ctx; project: Project; evidenceId: string; page?: number; readOnly: boolean; onClose(): void; onOpen(evidenceId: string, page?: number): void;
+  /** Shown in a window of its own: Back closes the window, and there is no button to open yet another. */
+  standalone?: boolean;
 }) {
   const { ctx, project, evidenceId, readOnly } = props;
   const [doc, setDoc] = useState<ViewedDocument | null>(null);
@@ -226,7 +228,47 @@ export function DocumentViewer(props: {
   const goTo = useCallback((page: number) => {
     pages.current?.querySelector(`[data-page="${page}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }, []);
-  useEffect(() => { if (pdf && props.page) goTo(props.page); }, [pdf, props.page, goTo]);
+
+  /** The page in view: the last one whose top has passed a third of the way down the pane. */
+  const [current, setCurrent] = useState(1);
+  const [typed, setTyped] = useState<string | null>(null);
+  /** While a jump is scrolling, the page it is going to is shown, not each page it passes. */
+  const jumping = useRef<number | null>(null);
+  const trackPage = () => {
+    const box = pages.current;
+    if (!box) return;
+    if (jumping.current !== null) {
+      window.clearTimeout(jumping.current);
+      jumping.current = window.setTimeout(() => { jumping.current = null; }, 150);
+      return;
+    }
+    const line = box.getBoundingClientRect().top + box.clientHeight / 3;
+    let n = 1;
+    for (const el of box.querySelectorAll<HTMLElement>('[data-page]')) {
+      if (el.getBoundingClientRect().top <= line) n = Number(el.dataset.page);
+      else break;
+    }
+    setCurrent((c) => (c === n ? c : n));
+  };
+  // Pages take their real size once the first is measured, so the jump waits for that and lands without animating.
+  useEffect(() => {
+    if (!pdf || !props.page) return;
+    const page = props.page;
+    const t = window.setTimeout(() => {
+      setCurrent(page);
+      pages.current?.querySelector(`[data-page="${page}"]`)?.scrollIntoView({ block: 'start' });
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [pdf, props.page, ratio, base]);
+
+  const jump = (n: number) => {
+    if (!pdf) return;
+    const to = Math.min(pdf.numPages, Math.max(1, Math.round(n)));
+    setCurrent(to);
+    if (jumping.current !== null) window.clearTimeout(jumping.current);
+    jumping.current = window.setTimeout(() => { jumping.current = null; }, 150);
+    goTo(to);
+  };
 
   const here = useMemo(() => (doc ? doc.annotations.filter((a) => a.evidenceId === doc.record.id) : []), [doc]);
   /** Made on a copy of this document: shown here because a mark on the copy is a mark on this. */
@@ -354,11 +396,22 @@ export function DocumentViewer(props: {
   const frozenCopy = record.derivedFrom?.method === 'frozen-pdf';
 
   return (
-    <div className="viewer">
+    <div className={`viewer${props.standalone ? ' standalone' : ''}`}>
       <header className="viewer-head">
-        <button autoFocus className="icon-btn" aria-label="Back to the project" title="Back (Esc)" onClick={props.onClose}><span className="back"><Icon name="arrow" size={16} /></span></button>
+        {props.standalone
+          // On a Mac the window's own close button is right there; elsewhere the window's frame has one too.
+          ? null
+          : <button autoFocus className="icon-btn" aria-label="Back to the project" title="Back (Esc)" onClick={props.onClose}><span className="back"><Icon name="arrow" size={16} /></span></button>}
         <div className="viewer-title">
-          <h1>{doc.note?.title || record.name}</h1>
+          <div className="viewer-name">
+            <h1>{doc.note?.title || record.name}</h1>
+            {!props.standalone && (
+              <button
+                className="icon-btn ghost small-icon" aria-label="Open in a new window" title="Open in a new window"
+                onClick={() => void api.openDocumentWindow(project.id, record.id, current > 1 ? current : undefined).catch((err) => ctx.notify(errorText(err)))}
+              ><Icon name="external" size={14} /></button>
+            )}
+          </div>
           <span className="muted small">
             {doc.note?.title ? `${record.name} · ` : ''}{frozenCopy ? 'Frozen copy · ' : ''}SHA-256 <span className="mono" title={record.sha256}>{shortHash(record.sha256)}</span>
             {pdf ? ` · ${pdf.numPages} page${pdf.numPages === 1 ? '' : 's'}` : ''}
@@ -366,6 +419,23 @@ export function DocumentViewer(props: {
         </div>
         {frozenCopy && <button onClick={() => props.onOpen(record.derivedFrom!.evidenceId)}>Open the original</button>}
         {doc.frozenId && <button onClick={() => props.onOpen(doc.frozenId!)}>Open the frozen copy</button>}
+        {pdf && pdf.numPages > 1 && (
+          <div className="page-nav" role="group" aria-label="Go to page">
+            <button className="icon-btn" aria-label="Previous page" title="Previous page" disabled={current <= 1} onClick={() => jump(current - 1)}>‹</button>
+            <input
+              aria-label="Page number" inputMode="numeric" value={typed ?? String(current)}
+              onFocus={(e) => { setTyped(String(current)); e.currentTarget.select(); }}
+              onChange={(e) => setTyped(e.target.value.replace(/\D/g, ''))}
+              onBlur={() => setTyped(null)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') { if (typed) jump(Number(typed)); e.currentTarget.blur(); }
+                else if (e.key === 'Escape') { e.preventDefault(); e.currentTarget.blur(); }
+              }}
+            />
+            <span className="muted small">of {pdf.numPages}</span>
+            <button className="icon-btn" aria-label="Next page" title="Next page" disabled={current >= pdf.numPages} onClick={() => jump(current + 1)}>›</button>
+          </div>
+        )}
         {pdf && (
           <div className="segmented" aria-label="Zoom">
             <button aria-label="Smaller" onClick={() => setZoom((z) => Math.max(0.6, z - 0.2))}>−</button>
@@ -378,7 +448,7 @@ export function DocumentViewer(props: {
       </header>
 
       <div className={`viewer-body${panel ? '' : ' no-panel'}`}>
-        <div className="viewer-pages" ref={pages} onScroll={() => pending && setPending(null)}>
+        <div className="viewer-pages" ref={pages} onScroll={() => { if (pending) setPending(null); trackPage(); }}>
           {doc.kind === 'pdf' && pdf && Array.from({ length: pdf.numPages }, (_, i) => (
             <PdfPage
               key={i + 1} pdf={pdf} n={i + 1} scale={base * zoom} ratio={ratio} marks={marksByPage.get(i + 1) ?? []} active={active}
