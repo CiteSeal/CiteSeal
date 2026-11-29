@@ -55,7 +55,7 @@ function createWindow(splash?: Splash): void {
   win.on('closed', () => { win = null; });
 }
 
-void app.whenReady().then(() => {
+void app.whenReady().then(async () => {
   // Run from source on a Mac, the Dock would otherwise show Electron's own icon. A packaged app has its own.
   if (process.platform === 'darwin' && !app.isPackaged) app.dock?.setIcon(nativeImage.createFromPath(appIcon));
   // Up at once, before the workspace is opened and the main window is built.
@@ -67,7 +67,7 @@ void app.whenReady().then(() => {
   if (!process.env.CITESEAL_DATA_DIR && !fs.existsSync(dataDir) && fs.existsSync(before)) {
     fs.cpSync(before, dataDir, { recursive: true, filter: (src) => path.basename(src) !== 'secrets.json' });
   }
-  if (!safeStorage.isEncryptionAvailable()) {
+  if (!(await safeStorage.isAsyncEncryptionAvailable())) {
     dialog.showErrorBox(
       'Secure storage unavailable',
       'The operating system keychain is not available, so API keys and cloud sign-ins cannot be stored safely. The app will quit.',
@@ -77,15 +77,25 @@ void app.whenReady().then(() => {
   }
   const store = new Store(dataDir);
   const audit = new AuditLog(path.join(dataDir, 'audit.jsonl'));
-  const secrets = new FileSecretStore(path.join(dataDir, 'secrets.json'), {
-    encrypt: (plain) => safeStorage.encryptString(plain),
-    decrypt: (data) => safeStorage.decryptString(data),
+  const secrets = await FileSecretStore.open(path.join(dataDir, 'secrets.json'), {
+    encrypt: (plain) => safeStorage.encryptStringAsync(plain),
+    decrypt: async (data) => {
+      const out = await safeStorage.decryptStringAsync(data);
+      return { plain: out.result, stale: out.shouldReEncrypt };
+    },
   });
   const evidence = new EvidenceStore(dataDir, store, audit);
   evidence.ocr = localOcr;
   evidence.ocrEngine = 'tesseract.js 7, English';
   evidence.video = createVideoOpener();
   app.on('will-quit', () => void stopOcr());
+  // A key or sign-in saved just before quitting may still be being encrypted; let it reach the disk.
+  let secretsSaved = false;
+  app.on('will-quit', (event) => {
+    if (secretsSaved) return;
+    event.preventDefault();
+    void secrets.settled().then(() => { secretsSaved = true; app.quit(); });
+  });
 
   // Development only: `CITESEAL_DEMO_DRIVE=<folder> npm run dev` serves that folder in place of
   // Dropbox, OneDrive and Box, so the app can be tried without registering an app with a provider.
