@@ -316,6 +316,8 @@ h1.display { margin: 0; }
 .choice-text { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
 
 .panel { border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; background: var(--bg); }
+/* A panel is already a bounded box: text runs to its edge instead of stopping at the reading width. */
+.panel p.muted { max-width: none; }
 .item { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; background: var(--panel); }
 .item.as-button { width: 100%; text-align: left; align-items: center; white-space: normal; justify-content: flex-start; }
 .item-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); flex: none; }
