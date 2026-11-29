@@ -4,7 +4,7 @@ import type { Store } from './store';
 import { newId, now } from './util';
 
 /**
- * Labels on files: a category, tags, the date a document was written, and stated links between
+ * Labels on files: a title, a category, tags, the date a document was written, and stated links between
  * files. They belong to the project, not to the files: nothing is written to the source.
  */
 
@@ -14,6 +14,7 @@ const DATE = /^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/;
 const clean = (tag: string) => tag.trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 60);
 
 export interface NotePatch {
+  title?: string;
   category?: string;
   tags?: string[];
   addTags?: string[];
@@ -42,11 +43,12 @@ export function noteFile(
   let tags = patch.tags ? patch.tags.map(clean) : [...note.tags, ...(patch.addTags ?? []).map(clean)];
   const drop = new Set((patch.removeTags ?? []).map(clean));
   tags = [...new Set(tags.filter((t) => t && !drop.has(t)))].sort();
-  const set = <K extends 'category' | 'authoredAt' | 'authoredBasis'>(field: K, value: string | undefined) => {
+  const set = <K extends 'title' | 'category' | 'authoredAt' | 'authoredBasis'>(field: K, value: string | undefined) => {
     if (value === undefined) return;
     if (value.trim() === '') delete note![field];
     else note![field] = value.trim();
   };
+  set('title', patch.title?.replace(/\s+/g, ' ').slice(0, 200));
   set('category', patch.category?.toLowerCase());
   set('authoredAt', patch.authoredAt);
   set('authoredBasis', patch.authoredBasis);
@@ -54,7 +56,7 @@ export function noteFile(
   store.save();
   audit.append({
     actor, projectId: project.id, action: 'file.label',
-    detail: { key, name: note.name, path: note.path, category: note.category ?? null, tags: note.tags, authoredAt: note.authoredAt ?? null, authoredBasis: note.authoredBasis ?? null },
+    detail: { key, name: note.name, path: note.path, title: note.title ?? null, category: note.category ?? null, tags: note.tags, authoredAt: note.authoredAt ?? null, authoredBasis: note.authoredBasis ?? null },
   });
   return note;
 }

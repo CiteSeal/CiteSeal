@@ -5,7 +5,7 @@ import { TOOL_LABEL } from '../../shared/toolLabels';
 import { api, onAgentEvent } from './api';
 import type { Ctx } from './App';
 import type { Section } from './Settings';
-import { Empty, errorText, fmtDate, Icon, Markdown, SealCheck } from './ui';
+import { AccessMark, Empty, errorText, fmtDate, Icon, Markdown, SealCheck } from './ui';
 
 
 function toolSummary(call: ToolCall, result?: ToolResult): string {
@@ -31,14 +31,32 @@ function toolSummary(call: ToolCall, result?: ToolResult): string {
   return '';
 }
 
-function ToolRow({ call, result, running }: { call: ToolCall; result?: ToolResult; running: boolean }) {
+/** The document a finished step opened or examined, so its name can lead to the review screen. */
+function documentOf(call: ToolCall, result?: ToolResult): { evidenceId: string; name: string } | null {
+  if (!result || result.isError) return null;
+  try {
+    const head = JSON.parse(['open_document', 'read_pages'].includes(call.name) ? result.content.split('\n')[0] : result.content) as { evidence_id?: unknown; name?: unknown };
+    const evidenceId = head.evidence_id ?? (call.input as { evidence_id?: unknown } | null)?.evidence_id;
+    return typeof evidenceId === 'string' && typeof head.name === 'string' ? { evidenceId, name: head.name } : null;
+  } catch {
+    return null;
+  }
+}
+
+function ToolRow({ call, result, running, onOpen }: { call: ToolCall; result?: ToolResult; running: boolean; onOpen?(evidenceId: string): void }) {
   const status = result ? (result.isError ? 'error' : 'ok') : running ? 'running' : 'pending';
+  const summary = toolSummary(call, result);
+  const opened = onOpen ? documentOf(call, result) : null;
   return (
     <details className={`tool ${status}`}>
       <summary>
         <span className="tool-dot" />
         <span className="tool-name">{TOOL_LABEL[call.name] ?? call.name}</span>
-        <span className="tool-sum">{toolSummary(call, result)}</span>
+        <span className="tool-sum">
+          {opened && summary.startsWith(opened.name)
+            ? <><button className="doc-link" title="Open the document" onClick={(e) => { e.preventDefault(); onOpen!(opened.evidenceId); }}>{opened.name}</button>{summary.slice(opened.name.length)}</>
+            : summary}
+        </span>
         {status === 'error' && <span className="tool-flag">failed</span>}
         {status === 'running' && <span className="tool-flag">running…</span>}
       </summary>
@@ -209,7 +227,7 @@ function Composer(props: {
               })}
             </select>
           </label>
-          {picked && <span className={`badge access-${accessOf(picked)}`} title={ACCESS_TEXT[accessOf(picked)]}>{ACCESS_LABEL[accessOf(picked)]}</span>}
+          {picked && <AccessMark access={accessOf(picked)} />}
           <span className="grow" />
           {props.running
             ? <button className="send stop" aria-label="Stop" title="Stop" onClick={props.onStop}><span /></button>
@@ -239,8 +257,8 @@ const STARTERS = [
   'Flag anything that is inconsistent between documents: amounts, dates, names or signatures.',
 ];
 
-export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, open }: {
-  ctx: Ctx; project: Project; readOnly: boolean; openSettings(at: Section): void; goSources(): void;
+export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, open, openDocument }: {
+  ctx: Ctx; project: Project; readOnly: boolean; openSettings(at: Section): void; goSources(): void; openDocument(evidenceId: string): void;
   /** A review to show, from a search result. */
   open?: { chatId?: string; n: number } | null;
 }) {
@@ -294,6 +312,15 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
     try {
       const list = await api.listChats(project.id);
       setChats(list);
+      // This screen forgets what is running when it is left and reopened; the list knows for this computer's own sessions.
+      setRunning((s) => {
+        const next = new Set(s);
+        for (const c of list) {
+          if (c.running) next.add(c.id);
+          else if (c.running === false) next.delete(c.id);
+        }
+        return next;
+      });
       if (!loaded.current) {
         loaded.current = true;
         setChatId((current) => current ?? list[0]?.id ?? null);
@@ -562,7 +589,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
                       {t.text && <Markdown text={t.text} />}
                       {t.toolCalls.map((c) => c.name === ASK_TOOL && results.get(c.id) && !results.get(c.id)!.isError
                         ? <AskCard key={c.id} call={c} open={!readOnly && !theirs && !isRunning && i === chat.turns.length - 2} reply={replyAfter(chat.turns, i)} onAnswer={(text) => void answer(text)} />
-                        : <ToolRow key={c.id} call={c} result={results.get(c.id)} running={isRunning && liveCall?.id === c.id} />)}
+                        : <ToolRow key={c.id} call={c} result={results.get(c.id)} running={isRunning && liveCall?.id === c.id} onOpen={openDocument} />)}
                       {t.note && <div className="note">{t.note}</div>}
                     </div>
                   );

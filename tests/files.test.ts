@@ -278,6 +278,26 @@ describe('highlights, comments and frozen copies', () => {
     expect((await api.viewDocument(project.id, original.id)).frozenId).toBe(frozenId);
   });
 
+  it('labels a document from its review screen, a frozen copy counting as the file it was made from, and takes a finding about the whole document', async () => {
+    const { api, audit, project, original } = await setup();
+    expect((await api.viewDocument(project.id, original.id)).note).toBeNull();
+    await api.saveDocumentNote(project.id, original.id, { title: '  Master services agreement,   Acme and Northwind ', category: 'Contract', tags: ['Renewal', 'acme'], authoredAt: '2021-03-04', authoredBasis: 'date on the first page' });
+    const frozenId = await api.freezeDocument(project.id, original.id);
+    // The labels are the file's: the copy made from it shows the same ones, and editing there edits them.
+    await api.saveDocumentNote(project.id, frozenId, { category: '' });
+    const view = await api.viewDocument(project.id, frozenId);
+    expect(view.note).toMatchObject({ title: 'Master services agreement, Acme and Northwind', tags: ['acme', 'renewal'], authoredAt: '2021-03-04', authoredBasis: 'date on the first page', fileRef: original.fileRef });
+    expect(view.note!.category).toBeUndefined();
+    expect((await api.listFileIndex(project.id)).files).toHaveLength(1);
+    expect(audit.readAll().filter((e) => e.action === 'file.label').at(-1)!.detail).toMatchObject({ title: 'Master services agreement, Acme and Northwind', category: null });
+    await expect(api.saveDocumentNote(project.id, original.id, { authoredAt: 'last spring' })).rejects.toThrow(/not a date/);
+
+    const about = await api.addFinding(project.id, { title: 'Unsigned', summary: 'No signature block is filled in.', severity: 'low', citations: [], aboutEvidenceId: original.id });
+    expect(about).toMatchObject({ citations: [], about: { evidenceId: original.id, fileName: original.name, sha256: original.sha256 } });
+    expect((await api.viewDocument(project.id, original.id)).about).toEqual([{ findingId: about.id, title: 'Unsigned', status: 'confirmed' }]);
+    await expect(api.addFinding(project.id, { title: 'x', summary: 'y', severity: 'info', citations: [], aboutEvidenceId: 'ev_nope' })).rejects.toThrow(/not in this project/);
+  });
+
   it('saves a person\'s own finding only when its quote is on the page, and a note without one', async () => {
     const { api, audit, project, original } = await setup();
     const wrong = { title: 'Renewal', summary: 'Renews by itself.', severity: 'medium' as const, citations: [{ evidenceId: original.id, page: 1, quote: 'renews automatically for successive five-year terms' }] };
@@ -459,5 +479,17 @@ describe('search across a project', () => {
     expect(out.note).toMatch(/1 best of 2/);
     const read = await tools.find((t) => t.spec.name === 'read_pages')!.execute({ evidence_id: out.best_matches[0].evidence_id, start_page: out.best_matches[0].section });
     expect(read).toContain('reader guidelines');
+  });
+});
+
+describe('a mention of another document', () => {
+  it('is kept in the text with the file\'s name and id, and reads as the name where it cannot link', async () => {
+    const { mentionOf, plainMentions, splitMentions } = await import('../src/shared/mentions');
+    const text = `Compare with ${mentionOf({ id: 'ev_0a1b2c', name: 'Side [letter].pdf' })} and the email.`;
+    expect(text).toBe('Compare with @[Side  letter .pdf](ev_0a1b2c) and the email.');
+    expect(splitMentions(text)).toEqual([{ text: 'Compare with ' }, { name: 'Side  letter .pdf', evidenceId: 'ev_0a1b2c' }, { text: ' and the email.' }]);
+    expect(plainMentions(text)).toBe('Compare with Side  letter .pdf and the email.');
+    // An address, or brackets that are not a mention, are left as they are.
+    expect(splitMentions('mail a@b.org [see](note)')).toEqual([{ text: 'mail a@b.org [see](note)' }]);
   });
 });

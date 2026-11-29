@@ -153,7 +153,7 @@ function Overview({ ctx, stats, openProject }: { ctx: Ctx; stats: Record<string,
   return (
     <>
       <header className="home-head">
-        <h1 className="display">{workspace.name}</h1>
+        <div className="title-row">{ctx.lead}<h1 className="display">{workspace.name}</h1></div>
         <p className="lede">
           {plural(projects.length, 'project')}
           {' · '}{waiting > 0 ? `${plural(waiting, 'finding')} waiting for a decision` : all.some((s) => s.findings.length > 0) ? 'every finding decided' : 'no findings yet'}
@@ -263,7 +263,7 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
         {allDone ? <Overview ctx={ctx} stats={stats} openProject={props.openProject} /> : (
           <header className="home-head">
             <div className="eyebrow">Getting started</div>
-            <h1 className="display">Set up your review workspace</h1>
+            <div className="title-row">{ctx.lead}<h1 className="display">Set up your review workspace</h1></div>
             <p className="lede">
               Four steps: choose the AI that reads your documents, create a project, point it at the documents, and ask your first question.
             </p>

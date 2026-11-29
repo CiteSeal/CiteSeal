@@ -1,15 +1,20 @@
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type Annotation, HIGHLIGHT_COLORS, type HighlightColor, type Project, type ViewedDocument } from '../../shared/types';
+import { type Annotation, type FileNote, type FileNotePatch, type Finding, HIGHLIGHT_COLORS, type HighlightColor, type Project, type ViewedDocument } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
-import { errorText, fmtDate, Icon, SealCheck, shortHash } from './ui';
+import { MentionArea, type MentionDoc, Mentions } from './Mention';
+import { errorText, Field, fmtDate, Icon, SealCheck, shortHash } from './ui';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+// Shipped with the app (see pdf-assets in electron.vite.config.ts): decoders for scanned pages, and
+// the character maps, fonts and colour profiles a PDF may rely on without carrying them.
+const pdfAsset = (folder: string) => new URL(`pdfjs/${folder}/`, document.baseURI).href;
 
 /**
- * A document, page by page, with the passages people and the assistant have marked. Highlights are
+ * The file review screen: a document, page by page, with the passages people and the assistant have
+ * marked, the file's labels, and a place to write a finding about a passage or the whole document. Highlights are
  * found again on the page from their words each time, so they sit in the right place at any zoom.
  */
 
@@ -156,6 +161,23 @@ export function DocumentViewer(props: {
   const [active, setActive] = useState<string | null>(null);
   const [pending, setPending] = useState<{ page: number; quote: string; x: number; y: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The finding being written: about the selected words, or (no quote) about the document as a whole. */
+  const [writing, setWriting] = useState<{ page?: number; quote?: string } | null>(null);
+  const [editing, setEditing] = useState(false);
+  /** The panel beside the page can be put away to give the page the width. Remembered on this computer. */
+  const [panel, setPanel] = useState(() => {
+    try { return localStorage.getItem('citeseal:review-panel') !== 'hidden'; } catch { return true; }
+  });
+  const togglePanel = () => setPanel((shown) => {
+    try { localStorage.setItem('citeseal:review-panel', shown ? 'hidden' : 'shown'); } catch { /* not remembered */ }
+    return !shown;
+  });
+  /** The project's other documents, for mentioning one in a comment or a finding. */
+  const [others, setOthers] = useState<MentionDoc[]>([]);
+  useEffect(() => {
+    if (readOnly) return;
+    void api.listEvidence(project.id).then((list) => setOthers(list.filter((d) => !d.derivedFrom && d.id !== evidenceId).map((d) => ({ id: d.id, name: d.name })))).catch(() => {});
+  }, [project.id, evidenceId, readOnly]);
   const pages = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
@@ -174,7 +196,10 @@ export function DocumentViewer(props: {
     if (!data) return;
     let cancelled = false;
     const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-    const task = pdfjs.getDocument({ data: bytes });
+    const task = pdfjs.getDocument({
+      data: bytes, wasmUrl: pdfAsset('wasm'), cMapUrl: pdfAsset('cmaps'), cMapPacked: true,
+      standardFontDataUrl: pdfAsset('standard_fonts'), iccUrl: pdfAsset('iccs'),
+    });
     void task.promise.then(async (loaded) => {
       if (cancelled) return;
       const first = (await loaded.getPage(1)).getViewport({ scale: 1 });
@@ -227,8 +252,17 @@ export function DocumentViewer(props: {
     if (!pending || !doc) return;
     const { page, quote } = pending;
     setPending(null);
+    // The comment box for it is in the panel.
+    setPanel(true);
     window.getSelection()?.removeAllRanges();
     await save({ evidenceId: doc.record.id, page, quote, color, comment: '' });
+  };
+  const startFinding = () => {
+    if (!pending) return;
+    setWriting({ page: pending.page, quote: pending.quote });
+    // The form is in the panel, so bring the panel back if it was put away.
+    setPanel(true);
+    setPending(null);
   };
   const freeze = async () => {
     if (!doc) return;
@@ -263,9 +297,9 @@ export function DocumentViewer(props: {
       <header className="viewer-head">
         <button autoFocus className="icon-btn" aria-label="Back to the project" title="Back (Esc)" onClick={props.onClose}><span className="back"><Icon name="arrow" size={16} /></span></button>
         <div className="viewer-title">
-          <h1>{record.name}</h1>
+          <h1>{doc.note?.title || record.name}</h1>
           <span className="muted small">
-            {frozenCopy ? 'Frozen copy · ' : ''}SHA-256 <span className="mono" title={record.sha256}>{shortHash(record.sha256)}</span>
+            {doc.note?.title ? `${record.name} · ` : ''}{frozenCopy ? 'Frozen copy · ' : ''}SHA-256 <span className="mono" title={record.sha256}>{shortHash(record.sha256)}</span>
             {pdf ? ` · ${pdf.numPages} page${pdf.numPages === 1 ? '' : 's'}` : ''}
           </span>
         </div>
@@ -278,9 +312,11 @@ export function DocumentViewer(props: {
             <button aria-label="Larger" onClick={() => setZoom((z) => Math.min(2.4, z + 0.2))}>+</button>
           </div>
         )}
+        <button id="panel-toggle" className="icon-btn" aria-label={panel ? 'Hide the details panel' : 'Show the details panel'} title={panel ? 'Hide details, findings and highlights' : 'Show details, findings and highlights'}
+          aria-expanded={panel} aria-controls="review-panel" onClick={togglePanel}><span className="flip"><Icon name="panel" /></span></button>
       </header>
 
-      <div className="viewer-body">
+      <div className={`viewer-body${panel ? '' : ' no-panel'}`}>
         <div className="viewer-pages" ref={pages} onScroll={() => pending && setPending(null)}>
           {doc.kind === 'pdf' && pdf && Array.from({ length: pdf.numPages }, (_, i) => (
             <PdfPage
@@ -310,7 +346,48 @@ export function DocumentViewer(props: {
           )}
         </div>
 
-        <aside className="viewer-side">
+        <aside className="viewer-side" id="review-panel" hidden={!panel}>
+          <div className="row between">
+            <h2>File details</h2>
+            {!readOnly && !editing && <button id="details-edit" className="small" onClick={() => setEditing(true)}>Edit</button>}
+          </div>
+          {editing
+            ? <DetailsForm note={doc.note} onCancel={() => setEditing(false)} onSave={async (patch) => {
+                if (await ctx.act(() => api.saveDocumentNote(project.id, record.id, patch))) { setEditing(false); void load(); }
+              }} />
+            : <Details note={doc.note} readOnly={readOnly} />}
+
+          <div className="row between">
+            <h2>Findings</h2>
+            {!readOnly && !writing && <button id="finding-about" className="small" onClick={() => setWriting({})}><Icon name="plus" size={13} /> Add</button>}
+          </div>
+          {writing && (
+            <FindingBox docs={others} about={record.name} page={writing.page} quote={writing.quote} onCancel={() => setWriting(null)} onSave={async (f) => {
+              const saved = await ctx.act(() => api.addFinding(project.id, {
+                ...f,
+                citations: writing.quote ? [{ evidenceId: record.id, page: writing.page!, quote: writing.quote }] : [],
+                ...(writing.quote ? {} : { aboutEvidenceId: record.id }),
+              }));
+              if (saved) { setWriting(null); window.getSelection()?.removeAllRanges(); void load(); }
+            }} />
+          )}
+          {!writing && doc.about.length === 0 && doc.citations.length === 0 && (
+            <p className="muted small">{readOnly ? 'No finding is about this document yet.' : 'Select words on the page to write a finding that quotes them, or add one about the document as a whole.'}</p>
+          )}
+          {doc.about.map((f) => (
+            <div key={f.findingId} className="hl-note cited">
+              <span className="hl-note-where">{f.status === 'confirmed' && <SealCheck size={13} />} the whole document · {f.status}</span>
+              <span>{f.title}</span>
+            </div>
+          ))}
+          {doc.citations.map((c, i) => (
+            <button key={i} className={`hl-note cited${active === `cite-${i}` ? ' active' : ''}`} onClick={() => { setActive(`cite-${i}`); goTo(c.page); }}>
+              <span className="hl-note-where">{c.status === 'confirmed' && <SealCheck size={13} />} page {c.page} · {c.status}</span>
+              <span className="hl-note-quote">“{c.quote}”</span>
+              <span className="muted small">{c.title}</span>
+            </button>
+          ))}
+
           <h2>Highlights and comments</h2>
           {here.length === 0 && fromCopies.length === 0 && (
             <p className="muted small">
@@ -318,7 +395,7 @@ export function DocumentViewer(props: {
             </p>
           )}
           {here.map((a) => (
-            <Note key={a.id} a={a} active={active === a.id} readOnly={readOnly} by={name(a.by)}
+            <Note key={a.id} a={a} active={active === a.id} readOnly={readOnly} by={name(a.by)} docs={others} onOpen={props.onOpen}
               onPick={() => { setActive(a.id); goTo(a.page); }}
               onSave={(patch) => void save({ id: a.id, evidenceId: a.evidenceId, page: a.page, quote: a.quote, color: a.color, comment: a.comment, ...patch })}
               onRemove={async () => { if (await ctx.act(() => api.removeAnnotation(project.id, a.id))) void load(); }}
@@ -328,36 +405,122 @@ export function DocumentViewer(props: {
           ))}
           {fromCopies.length > 0 && <h2>Marked on a frozen copy of this document</h2>}
           {fromCopies.map((a) => (
-            <Note key={a.id} a={a} active={false} readOnly by={name(a.by)}
+            <Note key={a.id} a={a} active={false} readOnly by={name(a.by)} docs={others} onOpen={props.onOpen}
               onPick={() => props.onOpen(a.evidenceId, a.page)} onSave={() => {}} onRemove={() => {}}
               where={a.origin?.page ? `${a.origin.unit} ${a.origin.page} here · page ${a.page} of the copy` : `page ${a.page} of the copy`}
               also="Select to open it on the frozen copy"
             />
           ))}
-          {doc.citations.length > 0 && <h2>Quoted in findings</h2>}
-          {doc.citations.map((c, i) => (
-            <button key={i} className={`hl-note cited${active === `cite-${i}` ? ' active' : ''}`} onClick={() => { setActive(`cite-${i}`); goTo(c.page); }}>
-              <span className="hl-note-where">{c.status === 'confirmed' && <SealCheck size={13} />} page {c.page} · {c.status}</span>
-              <span className="hl-note-quote">“{c.quote}”</span>
-              <span className="muted small">{c.title}</span>
-            </button>
-          ))}
         </aside>
       </div>
 
       {pending && (
-        <div className="select-bar" style={{ left: pending.x, top: pending.y }} role="toolbar" aria-label="Highlight the selected words">
+        <div className="select-bar" style={{ left: pending.x, top: pending.y }} role="toolbar" aria-label="Highlight the selected words, or write a finding that quotes them">
           {HIGHLIGHT_COLORS.map((c) => (
             <button key={c} className={`swatch mark-${c}`} aria-label={`Highlight in ${c}`} title={`Highlight in ${c}`} onMouseDown={(e) => e.preventDefault()} onClick={() => void highlight(c)} />
           ))}
+          <button id="select-finding" className="small" onMouseDown={(e) => e.preventDefault()} onClick={startFinding}>Add a finding</button>
         </div>
       )}
     </div>
   );
 }
 
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const sayDate = (d: string) => {
+  const [y, m, day] = d.split('-');
+  return [day && String(Number(day)), m && MONTHS[Number(m) - 1], y].filter(Boolean).join(' ');
+};
+
+/** The file's labels, as they stand. */
+function Details({ note, readOnly }: { note: FileNote | null; readOnly: boolean }) {
+  if (!note || !(note.title || note.category || note.tags.length > 0 || note.authoredAt)) {
+    return <p className="muted small">{readOnly ? 'This file has no labels yet.' : 'No title, category, tags or date yet. Add them here, or ask the assistant to label the files.'}</p>;
+  }
+  return (
+    <dl className="doc-details">
+      {note.title && <><dt>Title</dt><dd>{note.title}</dd></>}
+      {note.category && <><dt>Category</dt><dd>{note.category}</dd></>}
+      {note.tags.length > 0 && <><dt>Tags</dt><dd className="row wrap">{note.tags.map((t) => <span key={t} className="chip">{t}</span>)}</dd></>}
+      {note.authoredAt && <><dt>Written</dt><dd>{sayDate(note.authoredAt)}{note.authoredBasis && <div className="muted small">{note.authoredBasis}</div>}</dd></>}
+    </dl>
+  );
+}
+
+function DetailsForm({ note, onSave, onCancel }: { note: FileNote | null; onSave(patch: FileNotePatch): Promise<void>; onCancel(): void }) {
+  const [title, setTitle] = useState(note?.title ?? '');
+  const [category, setCategory] = useState(note?.category ?? '');
+  const [tags, setTags] = useState((note?.tags ?? []).join(', '));
+  const [authoredAt, setAuthoredAt] = useState(note?.authoredAt ?? '');
+  const [basis, setBasis] = useState(note?.authoredBasis ?? '');
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    const date = authoredAt.trim();
+    await onSave({
+      title, category, tags: tags.split(',').map((t) => t.trim()).filter(Boolean), authoredAt: date,
+      // A date somebody typed says so, unless they said where it comes from.
+      authoredBasis: date ? (basis.trim() || 'entered by a reviewer') : '',
+    });
+    setBusy(false);
+  };
+  return (
+    <form className="side-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <Field label="Title" hint="What the document is, in the words of its own heading."><input id="details-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} autoFocus /></Field>
+      <Field label="Category" hint="One broad kind: contract, email, transcript."><input id="details-category" value={category} maxLength={60} onChange={(e) => setCategory(e.target.value)} /></Field>
+      <Field label="Tags" hint="Separated by commas."><input id="details-tags" value={tags} onChange={(e) => setTags(e.target.value)} /></Field>
+      <Field label="Date written" hint="YYYY, YYYY-MM or YYYY-MM-DD: the date on the document, not the file's."><input id="details-date" value={authoredAt} placeholder="YYYY-MM-DD" onChange={(e) => setAuthoredAt(e.target.value)} /></Field>
+      <Field label="Where that date comes from"><input id="details-basis" value={basis} maxLength={200} placeholder="date at the top of the letter" onChange={(e) => setBasis(e.target.value)} /></Field>
+      <div className="row end">
+        <button type="button" onClick={onCancel}>Cancel</button>
+        <button id="details-save" type="submit" className="primary" disabled={busy}>Save</button>
+      </div>
+    </form>
+  );
+}
+
+/** Writing a finding from the document: one that quotes the selected words, or one about the document as a whole. */
+function FindingBox(props: {
+  about: string; page?: number; quote?: string; docs: MentionDoc[]; onCancel(): void;
+  onSave(f: { title: string; summary: string; severity: Finding['severity'] }): Promise<void>;
+}) {
+  const [title, setTitle] = useState('');
+  const [summary, setSummary] = useState('');
+  const [severity, setSeverity] = useState<Finding['severity']>('info');
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    await props.onSave({ title, summary, severity });
+    setBusy(false);
+  };
+  return (
+    <form className="side-form" aria-label={props.quote ? 'A finding that quotes the selected words' : 'A finding about this document'} onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      {props.quote
+        ? (
+          <div className="hl-note cited">
+            <span className="hl-note-where">page {props.page}</span>
+            <span className="hl-note-quote">“{props.quote.length > 400 ? `${props.quote.slice(0, 400)}…` : props.quote}”</span>
+            <span className="muted small">The app checks these words against the stored page when you save.</span>
+          </div>
+        )
+        : <p className="muted small">About {props.about} as a whole. It quotes nothing, so it is saved as a note with your name; select words on the page first to quote them.</p>}
+      <Field label="Title"><input id="doc-finding-title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus /></Field>
+      <Field label="What you found" hint="Type @ to mention another document."><MentionArea id="doc-finding-summary" rows={3} value={summary} docs={props.docs} onChange={setSummary} /></Field>
+      <Field label="Severity">
+        <select id="doc-finding-severity" value={severity} onChange={(e) => setSeverity(e.target.value as Finding['severity'])}>
+          <option value="info">Info</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
+        </select>
+      </Field>
+      <div className="row end">
+        <button type="button" onClick={props.onCancel}>Cancel</button>
+        <button id="doc-finding-save" type="submit" className="primary" disabled={busy || !title.trim() || !summary.trim()}>Save</button>
+      </div>
+    </form>
+  );
+}
+
 function Note(props: {
-  a: Annotation; active: boolean; readOnly: boolean; by: string; where: string; also?: string;
+  a: Annotation; active: boolean; readOnly: boolean; by: string; where: string; also?: string; docs: MentionDoc[]; onOpen(evidenceId: string): void;
   onPick(): void; onSave(patch: { comment?: string; color?: HighlightColor }): void; onRemove(): void;
 }) {
   const { a } = props;
@@ -374,12 +537,17 @@ function Note(props: {
       </button>
       <span className="hl-note-quote">“{a.quote.length > 220 ? `${a.quote.slice(0, 220)}…` : a.quote}”</span>
       {props.readOnly
-        ? a.comment && <p className="hl-note-comment">{a.comment}</p>
+        ? a.comment && <p className="hl-note-comment"><Mentions text={a.comment} onOpen={props.onOpen} /></p>
         : (
-          <textarea
-            ref={box} rows={Math.min(6, Math.max(2, comment.split('\n').length))} value={comment} placeholder="Add a comment" aria-label={`Comment on the highlight on ${props.where}`}
-            onChange={(e) => setComment(e.target.value)} onBlur={() => comment.trim() !== a.comment && props.onSave({ comment })}
-          />
+          <>
+            <MentionArea
+              boxRef={box} id={`comment-${a.id}`} rows={Math.min(6, Math.max(2, comment.split('\n').length))} value={comment} docs={props.docs}
+              placeholder="Add a comment. Type @ to mention another document." ariaLabel={`Comment on the highlight on ${props.where}`}
+              onChange={setComment} onBlur={() => comment.trim() !== a.comment && props.onSave({ comment })}
+            />
+            {/* While it can be edited the comment shows as typed; what it mentions is offered as links beneath. */}
+            {/@\[/.test(a.comment) && <div className="hl-note-mentions"><Mentions text={a.comment} onOpen={props.onOpen} /></div>}
+          </>
         )}
       <span className="muted small">By {props.by} · {fmtDate(a.updatedAt ?? a.at)}</span>
       {props.also && <span className="muted small">{props.also}</span>}

@@ -1,3 +1,4 @@
+import { type Access, ACCESS_TEXT } from '../../shared/providers';
 import { QUOTE_TAIL, SEAL_PATH } from '../../shared/brand';
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
@@ -9,7 +10,8 @@ const FOCUSABLE = 'button:not(:disabled), a[href], input:not(:disabled), select:
  * A dialog over the page. While it is open the keyboard stays inside it: focus moves in when it
  * opens, Tab cycles through its controls, Escape closes it, and focus goes back to where it was.
  */
-export function Modal(props: { title: string; onClose(): void; children: ReactNode; wide?: boolean }) {
+/** `fixed`: the window keeps one size whatever it shows, and its content scrolls inside it. */
+export function Modal(props: { title: string; onClose(): void; children: ReactNode; wide?: boolean; fixed?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(props.onClose);
   close.current = props.onClose;
@@ -34,7 +36,7 @@ export function Modal(props: { title: string; onClose(): void; children: ReactNo
   };
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
-      <div ref={box} className={`modal${props.wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-label={props.title} tabIndex={-1} onKeyDown={keys}>
+      <div ref={box} className={`modal${props.wide ? ' wide' : ''}${props.fixed ? ' fixed' : ''}`} role="dialog" aria-modal="true" aria-label={props.title} tabIndex={-1} onKeyDown={keys}>
         <header>
           <h2>{props.title}</h2>
           <button className="ghost" onClick={props.onClose} aria-label="Close">✕</button>
@@ -79,6 +81,7 @@ const ICONS = {
   copy: <><rect x="8.5" y="8.5" width="11" height="11" rx="2" /><path d="M15.5 8.5v-2a2 2 0 00-2-2h-7a2 2 0 00-2 2v7a2 2 0 002 2h2" /></>,
   external: <><path d="M14 4.5h5.5V10" /><path d="M19.5 4.5l-8 8" /><path d="M18 14v3.5a2 2 0 01-2 2H6.5a2 2 0 01-2-2V8a2 2 0 012-2H10" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
+  panel: <><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><path d="M9.5 5v14" /></>,
   home: <><path d="M4 11l8-6.5 8 6.5" /><path d="M6 10v9.5h12V10" /></>,
   arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
   lock: <><rect x="5" y="10.5" width="14" height="9.5" rx="2" /><path d="M8 10.5V8a4 4 0 018 0v2.5" /></>,
@@ -244,4 +247,66 @@ export function SealCheck({ size = 16, pressed = false }: { size?: number; press
       <path d="M19.5 33.5l8.4 8.4 16.6-18.6" fill="none" stroke="var(--seal-cut, var(--panel))" strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
+}
+
+const ACCESS_NAME: Record<Access, string> = { private: 'Private provider', public: 'Public provider', unknown: 'Provider not classified' };
+
+/**
+ * Whether a model runs on hardware the person controls, as a small mark: a green circle for a
+ * private provider, a yellow warning triangle for a public or unrecognised one. The words are in
+ * its tooltip and are what a screen reader says.
+ */
+export function AccessMark({ access }: { access: Access }) {
+  const tip = `${ACCESS_NAME[access]}. ${ACCESS_TEXT[access]}`;
+  return (
+    <span className={`access-mark ${access}`} role="img" aria-label={tip} title={tip}>
+      <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+        {access === 'private'
+          ? <circle cx="8" cy="8" r="5.5" />
+          : <><path className="shape" d="M8 1.9l6.6 11.7H1.4z" /><path className="bang" d="M8 6.2v3.6M8 11.6v.2" /></>}
+      </svg>
+    </span>
+  );
+}
+
+// ---------- Sortable tables ----------
+
+type SortValue = string | number | null | undefined;
+
+function compareValues(a: SortValue, b: SortValue): number {
+  const blankA = a === null || a === undefined || a === '';
+  const blankB = b === null || b === undefined || b === '';
+  if (blankA || blankB) return blankA === blankB ? 0 : blankA ? 1 : -1;
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+}
+
+/**
+ * Sorting for a table. A header press sorts by that column, a second press reverses it, a third
+ * goes back to the table's own order. Blank values always go last.
+ */
+export function useSort<T>(columns: Record<string, (row: T) => SortValue>) {
+  const [sort, setSort] = useState<{ col: string; dir: 1 | -1 } | null>(null);
+  const sorted = (rows: T[]): T[] => {
+    if (!sort || !columns[sort.col]) return rows;
+    const key = columns[sort.col];
+    return [...rows].sort((a, b) => {
+      const va = key(a), vb = key(b);
+      const blank = (v: SortValue) => v === null || v === undefined || v === '';
+      if (blank(va) || blank(vb)) return compareValues(va, vb);
+      return compareValues(va, vb) * sort.dir;
+    });
+  };
+  const th = (col: string, label: ReactNode) => {
+    const on = sort?.col === col ? sort.dir : 0;
+    const press = () => setSort(on === 0 ? { col, dir: 1 } : on === 1 ? { col, dir: -1 } : null);
+    return (
+      <th aria-sort={on === 1 ? 'ascending' : on === -1 ? 'descending' : 'none'}>
+        <button className={`sort-head${on ? ' on' : ''}`} onClick={press}>
+          {label}<span className="sort-mark" aria-hidden>{on === 1 ? '▲' : on === -1 ? '▼' : '↕'}</span>
+        </button>
+      </th>
+    );
+  };
+  return { sorted, th };
 }

@@ -99,6 +99,9 @@ The app cannot check any provider's promise. Record what you have confirmed in t
 
 - **When you start a session**, the screen says whether the chosen model is private or public, and that what the
   assistant reads will be sent to it.
+- **A small mark beside a model's name**, in a session and on the Evidence tab, shows the same thing at a glance: a
+  green circle for a private provider, a yellow warning triangle for a public one or one the app does not
+  recognise. Hover over it for the words. Settings spells it out as **private** or **public**.
 - **Every model call is logged before it is made**, with the model, its address, whether it is private or public,
   how much text was sent, which documents' content it carried and which pictures. A call carries the whole
   conversation, so a document read early in a session is sent again with each later call.

@@ -6,13 +6,14 @@ import {
 import { ACCESS_LABEL } from '../../shared/providers';
 import { clock } from '../../shared/time';
 import { api, onStateChanged } from './api';
+import { MentionArea, Mentions } from './Mention';
 import type { Ctx } from './App';
 import { ReviewTab } from './Chat';
 import { FilesTab } from './Files';
 import { DocumentViewer } from './Viewer';
 import { AddDocuments } from './Setup';
 import type { Section } from './Settings';
-import { Empty, errorText, Field, fmtDate, fmtSize, Icon, Modal, SealCheck, shortHash, TabList } from './ui';
+import { AccessMark, Empty, errorText, Field, fmtDate, fmtSize, Icon, Modal, SealCheck, shortHash, TabList, useSort } from './ui';
 
 /** Asks which kind of export to make, and says what the report fetches before it does. */
 function ExportReview({ ctx, project, onClose }: { ctx: Ctx; project: Project; onClose(): void }) {
@@ -108,14 +109,14 @@ export function ProjectView({ ctx, project, openSettings, jump }: { ctx: Ctx; pr
       )}
       <header className="project-head">
         <div>
-          <h1 className="display">{project.name}</h1>
+          <div className="title-row">{ctx.lead}<h1 className="display">{project.name}</h1></div>
           {project.description && <p className="muted">{project.description}</p>}
         </div>
         <button onClick={() => setExporting(true)}>Export review</button>
       </header>
       <TabList label="Project sections" className="tabs" tabs={TABS} value={tab} onChange={(t) => { setTab(t); setPending(null); }} />
       <div className="tab-body">
-        {tab === 'Sessions' && <ReviewTab ctx={ctx} project={project} readOnly={readOnly} openSettings={openSettings} goSources={() => setTab('Sources')} open={pending?.chatId ? pending : null} />}
+        {tab === 'Sessions' && <ReviewTab ctx={ctx} project={project} readOnly={readOnly} openSettings={openSettings} goSources={() => setTab('Sources')} open={pending?.chatId ? pending : null} openDocument={openDocument} />}
         {tab === 'Findings' && <FindingsTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} focus={pending?.findingId ? pending : null} />}
         {tab === 'Files' && <FilesTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} search={pending?.query ? pending : null} />}
         {tab === 'Sources' && <SourcesTab ctx={ctx} project={project} readOnly={readOnly} />}
@@ -189,7 +190,10 @@ function FindingsTab({ ctx, project, readOnly, openDocument, focus }: { ctx: Ctx
               </span>
             </div>
           </div>
-          <p>{f.summary}</p>
+          <p className="pre-wrap"><Mentions text={f.summary} onOpen={openDocument} /></p>
+          {f.about && (
+            <div className="cite-meta">About <button className="doc-link" title="Open the document" onClick={() => openDocument(f.about!.evidenceId)}>{f.about.fileName}</button> as a whole</div>
+          )}
           {f.citations.map((c, i) => (
             <blockquote key={i} className="citation">
               <div className="quote">“{c.quote}”</div>
@@ -251,7 +255,7 @@ function FindingForm({ ctx, project, onClose, onSaved }: { ctx: Ctx; project: Pr
         quote it is saved as a note, marked as having no document behind it. Either way it carries your name.
       </p>
       <Field label="Title"><input id="finding-title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus /></Field>
-      <Field label="What you found"><textarea id="finding-summary" rows={3} value={summary} onChange={(e) => setSummary(e.target.value)} /></Field>
+      <Field label="What you found" hint="Type @ to mention another document."><MentionArea id="finding-summary" rows={3} value={summary} docs={docs.filter((d) => !d.derivedFrom)} onChange={setSummary} /></Field>
       <Field label="Severity">
         <select id="finding-severity" value={severity} onChange={(e) => setSeverity(e.target.value as Finding['severity'])}>
           <option value="info">Info</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
@@ -339,12 +343,17 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
     const name = ctx.state.workspace.members.find((m) => m.id === actor.replace(/^agent:/, ''))?.name ?? 'unknown';
     return actor.startsWith('agent:') ? `AI assistant for ${name}` : name;
   };
+  const sort = useSort<EvidenceRecord>({
+    name: (r) => r.name, source: (r) => CLOUD_LABEL[r.provider], sha: (r) => r.sha256,
+    provider: (r) => (r.providerHashVerified === true ? 0 : r.providerHashVerified === null ? 1 : 2), version: (r) => r.version,
+    acquired: (r) => r.acquiredAt, opened: (r) => r.opened?.lastAt, sent: (r) => (r.sentTo ?? []).map((d) => d.profile).join(', '), by: (r) => who(r.acquiredBy),
+  });
   if (!records) return null;
   const conflicts = records.filter((r) => r.hashConflict).length;
   // A derived document is listed directly under the one it was made from.
   const children = (id: string) => records.filter((r) => r.derivedFrom?.evidenceId === id);
   const known = new Set(records.map((r) => r.id));
-  const ordered = records.filter((r) => !r.derivedFrom || !known.has(r.derivedFrom.evidenceId)).flatMap((r) => [r, ...children(r.id)]);
+  const ordered = sort.sorted(records.filter((r) => !r.derivedFrom || !known.has(r.derivedFrom.evidenceId))).flatMap((r) => [r, ...children(r.id)]);
   return (
     <div className="scroll pad-lg stack">
       <div className="row between">
@@ -399,7 +408,7 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
         <div className="table-scroll">
         <table>
           <thead>
-            <tr><th>Document</th><th>Source</th><th>SHA-256</th><th>Provider hash</th><th>Version</th><th>Acquired</th><th>Opened</th><th>Sent to</th>{shared && <th>By</th>}</tr>
+            <tr>{sort.th('name', 'Document')}{sort.th('source', 'Source')}{sort.th('sha', 'SHA-256')}{sort.th('provider', 'Provider hash')}{sort.th('version', 'Version')}{sort.th('acquired', 'Acquired')}{sort.th('opened', 'Opened')}{sort.th('sent', 'Sent to')}{shared && sort.th('by', 'By')}</tr>
           </thead>
           <tbody>
             {ordered.map((r) => (
@@ -441,7 +450,7 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
                   {(r.sentTo ?? []).length === 0 && <span className="muted">not sent</span>}
                   {(r.sentTo ?? []).map((d) => (
                     <div key={`${d.profile} ${d.endpoint}`} title={`${d.endpoint}\n${d.calls} model call${d.calls === 1 ? '' : 's'}, last ${fmtDate(d.lastAt)}`}>
-                      {d.profile} <span className={`badge access-${d.access}`}>{ACCESS_LABEL[d.access].toLowerCase()}</span>
+                      {d.profile} <AccessMark access={d.access} />
                       {d.picture && <span className="muted"> + picture</span>}
                     </div>
                   ))}
@@ -473,6 +482,7 @@ function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
     if (actor.startsWith('agent:')) return `AI assistant (for ${name ?? 'unknown'})`;
     return name ?? actor;
   };
+  const sort = useSort<AuditEntry>({ seq: (e) => e.seq, time: (e) => e.ts, actor: (e) => actorName(e.actor), action: (e) => e.action, detail: (e) => JSON.stringify(e.detail) });
   if (!entries) return null;
   return (
     <div className="scroll pad-lg stack">
@@ -492,9 +502,9 @@ function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
         </div>
       )}
       <table>
-        <thead><tr><th>#</th><th>Time</th><th>Actor</th><th>Action</th><th>Detail</th></tr></thead>
+        <thead><tr>{sort.th('seq', '#')}{sort.th('time', 'Time')}{sort.th('actor', 'Actor')}{sort.th('action', 'Action')}{sort.th('detail', 'Detail')}</tr></thead>
         <tbody>
-          {entries.map((e) => (
+          {sort.sorted(entries).map((e) => (
             <tr key={e.seq}>
               <td className="mono small">{e.seq}</td>
               <td className="small nowrap">{fmtDate(e.ts)}</td>

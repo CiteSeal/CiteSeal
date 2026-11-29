@@ -36,6 +36,14 @@ and fill in a title, what you found and a severity.
 - **Without a quote:** it is saved as a **note**, and marked as one: something a person knows or was told (a call,
   a meeting, an observation) with no document behind it. The app cannot check a note.
 
+You can also write a finding while reading a document, from the
+[file review screen](#the-file-review-screen): one that quotes the words you selected, or one about the document as
+a whole.
+
+In the "What you found" box, type **@** to mention another document, then pick it from the list. The mention
+becomes a link that opens that document. Only documents already opened in the project can be mentioned. In the PDF
+report a mention is printed as the file's name.
+
 What you write carries your name and the time, starts as **confirmed** because writing it is putting your name to
 it, and is recorded in the audit log. Anyone who can confirm findings can still reject or reopen it. It appears in
 the PDF report and the JSON export with the findings, shown as "Written by" you. In a shared project your teammates
@@ -108,18 +116,42 @@ covers every member's calls, because the project's log is shared.
 The stored copy is re-checked against its fingerprint every time it is read, so a damaged or altered copy is
 caught. If the file later changes in the cloud, opening it again creates a new record; the earlier one is kept.
 
-## Opening, highlighting and commenting on a document
+## The file review screen
 
-Click a document's name on the **Evidence** tab, or the file name under any finding's quote, to open it in the
-viewer. Opening it is recorded like any other access.
+Click a file's name anywhere in a project to open it on the review screen: on the **Files** tab (list, graph table
+and timeline), the **Evidence** tab, under a finding's quote, or in a session's steps. Opening it is recorded like
+any other access. A file nobody has opened yet is acquired and fingerprinted first.
+
+The page is on the left. The panel on the right has three parts: the file's details, findings, and highlights.
+The button at the top right hides the panel to give the page the full width, and shows it again.
+
+### File details
+
+Press **Edit** to give the file a title, a category, tags and the date it was written, with where that date comes
+from. These are the same labels the Files tab shows and the assistant sets. A frozen copy shares the labels of the
+document it was made from. Nothing is written to the file.
+
+### Findings from a document
+
+- **About selected words:** select words on the page and press **Add a finding**. The finding quotes those words,
+  and the app checks them against the stored page when you save, as it does for any quote. A quote needs at least
+  8 characters.
+- **About the whole document:** press **Add** beside Findings. It quotes nothing, so it is saved as a note, tied to
+  the document and listed here and on the Findings tab as "About" that file.
+
+Both carry your name and start as confirmed, like any finding you write yourself.
+
+### Highlighting and commenting
 
 ![A trial exhibit with a highlighted passage and its comment](../screens/viewer-highlight.png)
 
 - **Highlight:** select words on the page and pick a colour.
-- **Comment:** type in the box that appears beside the page. It saves when you click away.
+- **Comment:** type in the box that appears beside the page. It saves when you click away. Type **@** to mention
+  another document; the mention is listed under the comment as a link that opens it.
 - **Change or remove:** each highlight has colour dots and a Remove button. Removing a highlight leaves a record
   in the audit log of what it said.
-- **Quoted in findings:** passages that findings quote are underlined on the page and listed in the side panel,
+- **Quoted in findings:** passages that findings quote are underlined on the page and listed under Findings in the
+  side panel,
   with a seal on those a person has confirmed.
 
 A highlight is tied to the page and the exact words, and is refused if those words are not on that page. That is

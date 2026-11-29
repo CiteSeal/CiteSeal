@@ -106,6 +106,12 @@ Each session is listed on the left with its model and start time. Sessions are k
 
 It cannot change, move or delete anything, reach outside the project's folders, or browse the web.
 
+## Making room
+
+The button beside the workspace name hides the sidebar, so a document, the graph or a session has the whole
+window. While it is hidden, a small logo and a button beside the page's title bring it back. Ctrl+\\ (⌘\\ on a Mac) does both. The app remembers the
+choice on this computer.
+
 ## Finding anything in the app
 
 Press Cmd+K (Ctrl+K on Windows and Linux), or **Search** at the top of the sidebar, and start typing. Use the arrow
@@ -163,24 +169,42 @@ A project with both kinds of folder shows both kinds of result.
 
 ## Organising files: labels, links and a timeline
 
-Ask the assistant to organise the project, for example: "Label every file with a category, its language and the
+Ask the assistant to organise the project, for example: "Give every file a title, a category, its language and the
 date it was written, and link the files that belong together." The **Files** tab then shows:
 
 ![The timeline, ordered by the date each document carries](../screens/timeline.png)
 
-- **List:** every labelled file with its category, tags and date. You can edit any of them, add tags, and filter.
-- **Graph:** files joined by the relationships recorded between them ("is a later version of", "is attached to",
-  "replies to"). Select a file to see only its links; the table below gives the grounds for each.
+- **List:** every labelled file with its title, category, tags and date. You can edit the category, tags and date
+  here, and filter by name, title, category or tag.
+- **Graph:** a map of the files joined by the relationships recorded between them ("is a later version of", "is
+  attached to", "replies to"). The table below it gives the grounds for each link.
+  - **Move around:** scroll to zoom, drag the background to move, or use the **−**, **+** and **Fit** buttons.
+    With the keyboard: plus and minus zoom, the arrow keys move, and 0 shows everything.
+  - **Rearrange:** drag a file to where it reads best, or drag a link to move the two files it joins. The other
+    files shift to make room. What you place stays where you put it, marked with a ring; **Tidy up** lets
+    everything go back to where its links pull it.
+  - **Focus:** select a file to see only its links. Double-click a file to go to its line in the list, or
+    double-click a link to go to its line in the table below, where its grounds are.
+  - The arrangement is remembered on this computer only. It is a way of looking at the files, not part of the
+    project, and teammates arrange their own.
 - **Timeline:** documents in the order they were **written**, using the date on or in each document, not when its
   file was created or copied. Each date says where it came from.
 
 ![The graph: three exhibits joined by "is a copy of" and "is a later version of", with the grounds for each link below](../screens/graph.png)
 
+A **title** says what a document is when its file name does not: "Reading Procedures, Class of 2018" for
+`P001.pdf`. The assistant is told to take it from the document's own heading, after opening the file. The file name
+is never changed; the title appears beside it.
+
+Every file name on these views opens the file on the review screen (see
+[chapter 6](06-findings-evidence-audit.md#the-file-review-screen)), where you can also edit its title and other
+labels. So does the name of a document in a session's steps.
+
 Labels belong to the project. Nothing is written to the files or to where they are stored. In a shared project,
 labels and links are shared with the project's members.
 
-The assistant can label a file from its name alone, but it is told to open a file before stating its language,
-parties or date. Treat a date as only as good as its stated source.
+The assistant can label a file from its name alone, but it is told to open a file before stating its title,
+language, parties or date. Treat a date as only as good as its stated source.
 
 ## Getting good results
 

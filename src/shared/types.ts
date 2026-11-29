@@ -192,6 +192,11 @@ export interface FileNote {
   fileRef: string;
   name: string;
   path: string;
+  /**
+   * What the document is, as a person would name it: "Reading Procedures, Class of 2018". Taken from
+   * the document's own heading where it has one. The file name stays what it is.
+   */
+  title?: string;
   /** One broad kind, such as "contract", "invoice", "email", "source code". */
   category?: string;
   tags: string[];
@@ -205,6 +210,9 @@ export interface FileNote {
   updatedBy: string;
   updatedAt: string;
 }
+
+/** What a person may change about a file's labels. An empty string clears a field. */
+export interface FileNotePatch { title?: string; category?: string; tags?: string[]; authoredAt?: string; authoredBasis?: string }
 
 /** A stated relationship between two files. */
 export interface FileLink {
@@ -320,6 +328,10 @@ export interface ViewedDocument {
   annotations: Annotation[];
   /** Passages findings quote from this document, shown alongside the highlights. */
   citations: { findingId: string; title: string; status: FindingStatus; page: number; quote: string }[];
+  /** Findings and notes written about this document as a whole. */
+  about: { findingId: string; title: string; status: FindingStatus }[];
+  /** The labels on the file this document came from, if it has any yet. */
+  note: FileNote | null;
 }
 
 // ---------- Evidence ----------
@@ -409,6 +421,8 @@ export interface Finding {
   proposedBy: string;
   /** The member who wrote it, when a person and not the model did. Without citations it is a note. */
   author?: string;
+  /** The document it is about as a whole, when a person wrote it from that document's screen. No words of it are quoted by this. */
+  about?: { evidenceId: string; fileName: string; filePath: string; sha256: string };
   reviewedBy: string | null;
   reviewedAt: string | null;
 }
@@ -419,6 +433,8 @@ export interface FindingInput {
   summary: string;
   severity: Severity;
   citations: { evidenceId: string; page: number; quote: string }[];
+  /** The document this is about as a whole. */
+  aboutEvidenceId?: string;
 }
 
 export interface AuditEntry {
@@ -504,6 +520,8 @@ export interface ChatMeta {
   modelLabel?: string;
   /** The provider's model this review answers with, when it is not the one the profile was set up with. */
   modelId?: string;
+  /** Computed, for this computer's own sessions: the assistant is working in it right now. */
+  running?: boolean;
 }
 
 export interface Chat extends ChatMeta {
@@ -646,7 +664,9 @@ export interface Api {
   deleteSearchIndex(projectId: string): Promise<void>;
   listFileIndex(projectId: string): Promise<FileIndex>;
   /** Set a file's labels by hand. Fields left out are unchanged; an empty string clears one. */
-  saveFileNote(projectId: string, key: string, patch: { category?: string; tags?: string[]; authoredAt?: string; authoredBasis?: string }): Promise<void>;
+  saveFileNote(projectId: string, key: string, patch: FileNotePatch): Promise<void>;
+  /** Label the file a document came from, whether or not it has been labelled before. */
+  saveDocumentNote(projectId: string, evidenceId: string, patch: FileNotePatch): Promise<void>;
   removeFileLink(projectId: string, linkId: string): Promise<void>;
   /** Choose files on this computer and add them to the project. They are copied into the app's own folder and go nowhere else. Returns their names. */
   uploadFiles(projectId: string): Promise<string[]>;
@@ -674,6 +694,6 @@ export const API_METHODS: (keyof Api)[] = [
   'listFindings', 'setFindingStatus', 'addFinding', 'listEvidence', 'verifyEvidence',
   'viewDocument', 'freezeDocument', 'saveAnnotation', 'removeAnnotation',
   'searchProject', 'openSourceFile', 'searchIndexStatus', 'deleteSearchIndex',
-  'listFileIndex', 'saveFileNote', 'removeFileLink', 'uploadFiles', 'setChatModel', 'listProviderModels',
+  'listFileIndex', 'saveFileNote', 'saveDocumentNote', 'removeFileLink', 'uploadFiles', 'setChatModel', 'listProviderModels',
   'listAudit', 'verifyAudit', 'exportProject',
 ];

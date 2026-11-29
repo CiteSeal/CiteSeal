@@ -1,3 +1,4 @@
+import { CLOUD_HOST } from '../../shared/brand';
 import { useState } from 'react';
 import { usableModel } from '../../shared/providers';
 import { api } from './api';
@@ -93,14 +94,14 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
               </button>
               <button className={`choice${mode === 'team' ? ' selected' : ''}`} aria-pressed={mode === 'team'} onClick={() => setMode('team')}>
                 <span className="choice-title">With a team workspace</span>
-                <span className="choice-text">Share projects with colleagues through a server your organisation runs. What it stores is encrypted and it cannot read it.</span>
+                <span className="choice-text">Share projects with colleagues through CiteSeal Cloud or a server your organisation runs. What it stores is encrypted and it cannot read it.</span>
               </button>
             </div>
 
             {mode === 'team' && !state.sync.signedIn && (
               <div className="card stack">
-                <Field label="Invite link" hint="Sent to you by whoever runs the workspace. It works once.">
-                  <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://review.example.org/join#…" autoFocus />
+                <Field label="Invite link" hint="Sent to you by whoever runs the workspace, on CiteSeal Cloud or a server of your own. It works once.">
+                  <input value={link} onChange={(e) => setLink(e.target.value)} placeholder={`https://${CLOUD_HOST}/your-team/join#…`} autoFocus />
                 </Field>
                 <div className="row end">
                   <button className="primary" disabled={busy || !link.trim()} onClick={() => void join('link')}>{busy ? 'Joining…' : 'Join the workspace'}</button>
@@ -119,15 +120,16 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
 
             <aside className="cloud-note">
               <div>
-                <strong>CiteSeal Cloud is on its way.</strong>
+                <strong>CiteSeal Cloud is open by invitation.</strong>
                 <p>
                   A team workspace that we run, so nobody on your team has to look after a server. Same encryption: we
-                  could not read your projects either.
+                  could not read your projects either. Workspaces are set up on request for now; if you were sent a
+                  link, paste it above.
                 </p>
               </div>
               {asked
                 ? <span className="muted small">The sign-up page is open in your browser.</span>
-                : <a className="button" href={CLOUD_URL} target="_blank" rel="noreferrer" onClick={() => setAsked(true)}>Tell me when it's ready <Icon name="external" size={13} /></a>}
+                : <a className="button" href={CLOUD_URL} target="_blank" rel="noreferrer" onClick={() => setAsked(true)}>Ask for a workspace <Icon name="external" size={13} /></a>}
             </aside>
 
             <div className="welcome-foot">

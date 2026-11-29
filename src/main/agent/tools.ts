@@ -553,7 +553,10 @@ export function createTools(ctx: ToolContext): AgentTool[] {
 
     defineTool(
       'label_files',
-      'Put labels on files so the reviewers can sort, filter and chart them: a category (one broad kind such as ' +
+      'Put labels on files so the reviewers can sort, filter and chart them: a title (what the document is, as a ' +
+        'person would name it, taken from its own heading where it has one: "Reading Procedures, Class of 2018", ' +
+        '"Letter from J. Smith to the Board, 3 March 2019"; never just the file name, and only after opening the ' +
+        'file), a category (one broad kind such as ' +
         '"contract", "invoice", "email", "source code", "log"), any number of tags (language, party, topic, status), and ' +
         'the date the document was written. Labels belong to the project; nothing is written to the files or their ' +
         'storage. A file can be labelled from its name and folder alone, but only state what you know: open the file ' +
@@ -563,6 +566,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
       z.object({
         files: z.array(z.object({
           source_id: z.string(), file_id: z.string(),
+          title: z.string().max(200).optional().describe('What the document is, from the document itself. Open it first.'),
           category: z.string().max(60).optional(),
           add_tags: z.array(z.string().min(1).max(60)).max(20).optional(),
           remove_tags: z.array(z.string()).max(20).optional(),
@@ -576,9 +580,9 @@ export function createTools(ctx: ToolContext): AgentTool[] {
         for (const f of files) {
           try {
             const note = noteFile(store, audit, agentActor, project, await fileIn(f.source_id, f.file_id), {
-              category: f.category, addTags: f.add_tags, removeTags: f.remove_tags, authoredAt: f.authored_date, authoredBasis: f.authored_basis,
+              title: f.title, category: f.category, addTags: f.add_tags, removeTags: f.remove_tags, authoredAt: f.authored_date, authoredBasis: f.authored_basis,
             });
-            labelled.push({ path: note.path, category: note.category, tags: note.tags, ...(note.authoredAt ? { authored_date: note.authoredAt } : {}) });
+            labelled.push({ path: note.path, ...(note.title ? { title: note.title } : {}), category: note.category, tags: note.tags, ...(note.authoredAt ? { authored_date: note.authoredAt } : {}) });
           } catch (err) {
             problems.push(`${f.file_id}: ${(err as Error).message}`);
           }

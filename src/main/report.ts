@@ -1,3 +1,4 @@
+import { plainMentions } from '../shared/mentions';
 import { ACCESS_LABEL, ACCESS_TEXT, POLICIES_REVIEWED, presetOf, REGION_LABEL, ZDR_TEXT, type Access, type ProviderPreset, type Region } from '../shared/providers';
 import { TOOL_LABEL } from '../shared/toolLabels';
 import type { AuditEntry, AuditVerification, Chat, ChatMeta, EvidenceRecord, Finding, Member, ModelKind, Project, ToolResult } from '../shared/types';
@@ -106,7 +107,8 @@ export function reportHtml(r: ReportInput): string {
   const finding = (f: Finding) => `
 <article class="finding">
   <h3>${esc(f.title)} <span class="tag ${f.status}">${f.status}</span> <span class="tag">${esc(f.severity)}</span></h3>
-  <p>${esc(f.summary)}</p>
+  <p>${esc(plainMentions(f.summary))}</p>
+  ${f.about ? `<div class="meta">About ${esc(f.about.fileName)} as a whole · SHA-256 <span class="mono">${esc(f.about.sha256)}</span></div>` : ''}
   ${f.citations.map((c) => `<blockquote><div class="quote">“${esc(c.quote)}”</div>
     <div class="meta">${esc(c.fileName)} · ${esc(place(c))}${c.ocr ? ' · <b>read by OCR</b>' : ''}${c.version ? ` · version ${esc(c.version)}` : ''}<br>SHA-256 <span class="mono">${esc(c.sha256)}</span></div></blockquote>`).join('')}
   <div class="meta">${f.author ? `Written by ${esc(name(f.author))}` : `Proposed by ${esc(f.proposedBy)}`} on ${when(f.createdAt)}.${f.author && f.citations.length === 0 ? ' A note: no quote from a document backs it.' : ''}

@@ -21,19 +21,31 @@ a trial.
 
 ## Across computers: the workspace server
 
-A team shares projects through a workspace server that someone in your organisation runs (see
-[chapter 9](09-running-a-server.md)). The server only passes things along. A shared project's audit log and
+A team shares projects through a workspace server. There are two kinds, and the app treats them the same:
+
+- **A server someone in your organisation runs** (see [chapter 9](09-running-a-server.md)).
+- **A workspace on CiteSeal Cloud**, run by the makers of the app at `cloud.citeseal.org`. Workspaces there are set
+  up on request for now; you cannot create one from the app.
+
+Either way the server only passes things along. A shared project's audit log and
 conversations are encrypted on your computer before they are sent, and only the computers of that project's members
 have the key. Whoever runs the server cannot read them.
 
 ### Joining
 
-1. An owner sends you a one-time **invite link**.
-2. In the app, open **Settings > Workspace server**, paste it under **Invite link**, and press **Join**.
+1. An owner sends you a one-time **invite link**. A CiteSeal Cloud link looks like
+   `https://cloud.citeseal.org/your-team/join#…`; a link to your organisation's own server starts with that server's
+   address.
+2. In the app, open **Settings > Workspace server**, paste it under **Invite link**, and press **Join**. Joining
+   can take a few seconds.
+
+The app contacts a server only when you paste a link or an address and ask to connect. Once you are connected to a
+CiteSeal Cloud workspace, the screen says so under the address.
 
 There is no password. Your computer creates its own keys the first time and uses them to prove who it is from then
 on. If your organisation set the server up for single sign-on, use **Sign in with your organisation's account**
-with the server's address instead; an owner must have invited your email address.
+with the server's address instead; an owner must have invited your email address. CiteSeal Cloud does not offer
+single sign-on yet.
 
 ![Connected to a server, showing this computer's verification code](../screens/server-joined.png)
 

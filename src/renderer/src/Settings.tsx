@@ -1,3 +1,4 @@
+import { CLOUD_HOST, onCiteSealCloud } from '../../shared/brand';
 import { useCallback, useEffect, useState } from 'react';
 import type { Computer, Member, Role } from '../../shared/types';
 import { api } from './api';
@@ -5,16 +6,17 @@ import type { Ctx } from './App';
 import { CloudSetup, ModelSetup } from './Connect';
 import { CopyValue, errorText, Field, fmtDate, Modal, TabList } from './ui';
 
-const SECTIONS = ['AI models', 'Cloud storage', 'Workspace server', 'Team'] as const;
+const SECTIONS = ['Your profile', 'AI models', 'Cloud storage', 'Workspace server', 'Team'] as const;
 export type Section = (typeof SECTIONS)[number];
 
 export function SettingsModal({ ctx, onClose, initial }: { ctx: Ctx; onClose(): void; initial?: Section }) {
   const [section, setSection] = useState<Section>(initial ?? 'AI models');
   const isOwner = ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId)?.role === 'owner';
   return (
-    <Modal title="Settings" onClose={onClose} wide>
+    <Modal title="Settings" onClose={onClose} wide fixed>
       <TabList label="Settings sections" className="tabs" tabs={SECTIONS} value={section} onChange={setSection} />
-      {!isOwner && !ctx.state.sync.signedIn && <div className="banner">Only a workspace owner can change these settings.</div>}
+      {section !== 'Your profile' && !isOwner && !ctx.state.sync.signedIn && <div className="banner">Only a workspace owner can change these settings.</div>}
+      {section === 'Your profile' && <ProfileSection ctx={ctx} />}
       {section === 'AI models' && (
         <>
           <p className="muted">
@@ -28,6 +30,48 @@ export function SettingsModal({ ctx, onClose, initial }: { ctx: Ctx; onClose(): 
       {section === 'Workspace server' && <ServerSection ctx={ctx} />}
       {section === 'Team' && <TeamSection ctx={ctx} />}
     </Modal>
+  );
+}
+
+// ---------- Your profile ----------
+
+function ProfileSection({ ctx }: { ctx: Ctx }) {
+  const { workspace, sync } = ctx.state;
+  const me = workspace.members.find((m) => m.id === workspace.currentMemberId);
+  const [name, setName] = useState(me?.name ?? '');
+  const [email, setEmail] = useState(me?.email ?? '');
+  useEffect(() => { setName(me?.name ?? ''); setEmail(me?.email ?? ''); }, [me?.id, me?.name, me?.email]);
+  const changed = name.trim() !== (me?.name ?? '') || email.trim() !== (me?.email ?? '');
+  const save = async () => {
+    if (await ctx.act(() => api.setProfile({ name, email }))) ctx.notify('Profile saved.', 'info');
+  };
+  return (
+    <div className="stack">
+      <p className="muted">
+        Your name and email identify you in the audit log, in exports and to teammates. They are kept on this computer;
+        the app does not send them anywhere or sign you up for anything.
+      </p>
+      {sync.signedIn && (
+        <div className="banner">
+          On a workspace server your name and email come from the server's team list. Ask a workspace owner to change them.
+        </div>
+      )}
+      <div className="card stack">
+        <div className="grid2">
+          <Field label="Name">
+            <input value={name} disabled={sync.signedIn} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+          </Field>
+          <Field label="Email address (optional)">
+            <input type="email" value={email} disabled={sync.signedIn} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+          </Field>
+        </div>
+        {!sync.signedIn && (
+          <div className="row end">
+            <button className="primary" disabled={!changed || !name.trim()} onClick={() => void save()}>Save</button>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -52,7 +96,8 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
   return (
     <div className="stack">
       <p className="muted">
-        Connect to a workspace server to share projects with your team. The server only passes things along: each
+        Connect to a workspace to share projects with your team: one on CiteSeal Cloud, or on a server your
+        organisation runs. Either way the server only passes things along: each
         project's audit log and conversations are encrypted on your computer before they are sent, and only the
         computers of that project's members hold the key. The server stores no documents, and cannot read what it
         does store.
@@ -73,6 +118,7 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
             <div>
               <strong>{me?.name || me?.email}</strong> <span className="badge">{me?.role}</span> <span className="muted">in {sync.team}</span>
               <div className="mono small">{sync.server}</div>
+              {onCiteSealCloud(sync.server) && <div className="muted small">A workspace on CiteSeal Cloud, run by the makers of this app. It holds no key to your projects.</div>}
               <div className="muted small">
                 {sync.status === 'online' ? 'Connected' : sync.status === 'offline' ? 'Server unreachable; changes are kept here and sent later' : sync.message}
                 {sync.pendingAuditEvents > 0 && ` · ${sync.pendingAuditEvents} log entries waiting to be sent`}
@@ -89,8 +135,8 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
         <>
           <div className="card stack">
             <h3>Join with an invite link</h3>
-            <Field label="Invite link" hint="Sent to you by a workspace owner. It works once.">
-              <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://review.example.org/join#…" />
+            <Field label="Invite link" hint={`Sent to you by a workspace owner. It works once. A CiteSeal Cloud link starts with https://${CLOUD_HOST}/ and a server of your own with its own address; both are joined here.`}>
+              <input id="invite-link" value={link} onChange={(e) => setLink(e.target.value)} placeholder={`https://${CLOUD_HOST}/your-team/join#…`} />
             </Field>
             <Field label="Your name" hint="Used only if the person who invited you left it blank.">
               <input value={name} onChange={(e) => setName(e.target.value)} />
@@ -104,7 +150,7 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
           <details className="more">
             <summary>Sign in with your organisation's account instead</summary>
             <div className="card stack">
-              <Field label="Server address" hint="Only for servers set up with single sign-on. An owner must have invited your email address.">
+              <Field label="Server address" hint="Only for servers set up with single sign-on; CiteSeal Cloud workspaces are joined with an invite link. An owner must have invited your email address.">
                 <input value={serverUrl} onChange={(e) => setServerUrl(e.target.value)} placeholder="https://review.example.org" />
               </Field>
               <div className="row end">

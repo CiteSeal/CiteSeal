@@ -67,11 +67,14 @@ sent to that model.
 
 - **Sidebar:** **Search**, Home, your projects, and at the foot your name. Press your name for a menu with
   **Settings**, **Search** and, when you are not on a workspace server, the people you can act as.
-- **Settings:** AI models, Cloud storage, Workspace server, Team. Open it from the menu under your name, or press
+- **Settings:** Your profile, AI models, Cloud storage, Workspace server, Team. Open it from the menu under your name, or press
   Cmd+, (Ctrl+, on Windows and Linux).
 - **Search:** press Cmd+K (Ctrl+K on Windows and Linux) anywhere, or **Search** in the sidebar, to find a project,
   session, finding, document on record, person or settings page by name and go straight to it. See
   [chapter 4](04-projects-and-reviews.md#finding-anything-in-the-app).
+- **Tables:** press a column heading to sort by it, again to reverse the order, and a third time to return to the
+  table's usual order. Empty cells always sort last. On the Evidence tab, a text version stays under the document
+  it was made from.
 - **A project:** tabs for Sessions, Findings, Files, Sources, Evidence, Audit log and Team, and an **Export review** button.
 
 ## Trying the cloud screens without a cloud account

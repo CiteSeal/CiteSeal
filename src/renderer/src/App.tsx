@@ -1,5 +1,5 @@
 import { usableModel } from '../../shared/providers';
-import { useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import type { AppState } from '../../shared/types';
 import { api, onStateChanged } from './api';
 import { type Destination, MOD, Palette } from './Palette';
@@ -16,6 +16,8 @@ export interface Ctx {
   /** Run an action, surface its error as a toast, then refresh shared state. */
   act(fn: () => Promise<unknown>): Promise<boolean>;
   notify(message: string, kind?: 'error' | 'info'): void;
+  /** While the sidebar is put away: the small logo and the button that brings it back, to sit before a page's title. */
+  lead?: ReactNode;
 }
 
 export function App() {
@@ -64,6 +66,15 @@ export function App() {
     return () => { clearInterval(timer); stop(); };
   }, [connected]);
 
+  // The sidebar can be put away to give a document or the graph the whole window. Remembered on this computer.
+  const [sidebar, setSidebar] = useState(() => {
+    try { return localStorage.getItem('citeseal:sidebar') !== 'hidden'; } catch { return true; }
+  });
+  const toggleSidebar = useCallback(() => setSidebar((shown) => {
+    try { localStorage.setItem('citeseal:sidebar', shown ? 'hidden' : 'shown'); } catch { /* not remembered */ }
+    return !shown;
+  }), []);
+
   const ready = state !== null && !state.firstRun;
   useEffect(() => {
     if (!ready) return;
@@ -71,13 +82,20 @@ export function App() {
       if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
       if (e.key.toLowerCase() === 'k') { e.preventDefault(); setSearching((s) => !s); }
       else if (e.key === ',') { e.preventDefault(); setSearching(false); setSettingsAt((s) => s ?? 'AI models'); }
+      else if (e.key === '\\') { e.preventDefault(); toggleSidebar(); }
     };
     window.addEventListener('keydown', keys);
     return () => window.removeEventListener('keydown', keys);
-  }, [ready]);
+  }, [ready, toggleSidebar]);
 
   if (!state) return <div className="boot">Loading…</div>;
-  const ctx: Ctx = { state, refresh, act, notify };
+  const lead = sidebar ? undefined : (
+    <span className="lead">
+      <span className="lead-logo" aria-hidden="true"><Logo /></span>
+      <button id="sidebar-show" className="icon-btn ghost" aria-label="Show the sidebar" title={`Show the sidebar (${MOD}\\)`} aria-expanded="false" aria-controls="sidebar" onClick={toggleSidebar}><Icon name="panel" /></button>
+    </span>
+  );
+  const ctx: Ctx = { state, refresh, act, notify, lead };
   const project = state.projects.find((p) => p.id === projectId) ?? null;
   const me = state.workspace.members.find((m) => m.id === state.workspace.currentMemberId);
   const canCreate = me?.role !== 'viewer';
@@ -111,8 +129,8 @@ export function App() {
   }
 
   return (
-    <div className="app">
-      <aside className="sidebar">
+    <div className={`app${sidebar ? '' : ' sidebar-hidden'}`}>
+      <aside className="sidebar" id="sidebar" inert={!sidebar}>
         <div className="drag-region" />
         <div className="brand">
           <span className="brand-mark"><Logo /></span>
@@ -120,6 +138,7 @@ export function App() {
             <span className="brand-product">Cite<b>Seal</b></span>
             <span className="brand-name">{state.workspace.name}</span>
           </span>
+          <button id="sidebar-hide" className="icon-btn ghost" aria-label="Hide the sidebar" title={`Hide the sidebar (${MOD}\\)`} aria-expanded="true" aria-controls="sidebar" onClick={toggleSidebar}><Icon name="panel" /></button>
         </div>
         <button className="search-button" onClick={() => setSearching(true)}>
           <Icon name="search" /> <span>Search</span> <kbd>{MOD}K</kbd>

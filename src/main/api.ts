@@ -16,7 +16,7 @@ import type { EvidenceStore } from './evidence';
 import { createModelProvider, describeModelError, type ModelProvider, modelKeyName } from './models';
 import { evidenceImage, type PrepareImage } from './forensics/images';
 import { annotationsFor, removeAnnotation, saveAnnotation } from './annotations';
-import { noteFile } from './fileindex';
+import { fileKey, noteFile } from './fileindex';
 import { quoteAppears } from './extract';
 import { type Freezer, frozenHtml } from './forensics/freeze';
 import { detectType } from './forensics/metadata';
@@ -223,6 +223,14 @@ export function createApi(deps: ApiDeps): Api {
       if (!db.chats.some((c) => c.id === chatId)) deps.emit({ chatId, type: 'turn_saved' });
     },
   });
+
+  /** The file a document came from. A copy the app made (OCR text, a frozen PDF) belongs to the file it was made from. */
+  const fileOfDocument = (projectId: string, evidenceId: string): EvidenceRecord => {
+    let rec = db.evidence.find((e) => e.id === evidenceId && e.projectId === projectId);
+    if (!rec) throw new Error('That document is not in this project.');
+    for (let parent = evidence.parentOf(rec); parent; parent = evidence.parentOf(rec)) rec = parent;
+    return rec;
+  };
 
   /** A project's audit entries as the team sees them when it is shared, else this computer's own. */
   const projectLog = (projectId: string): AuditEntry[] =>
@@ -794,6 +802,8 @@ export function createApi(deps: ApiDeps): Api {
         annotations: annotationsFor(store, projectId, record.id),
         citations: db.findings.filter((f) => f.projectId === projectId).flatMap((f) =>
           f.citations.filter((c) => c.evidenceId === record.id).map((c) => ({ findingId: f.id, title: f.title, status: f.status, page: c.page, quote: c.quote }))),
+        about: db.findings.filter((f) => f.projectId === projectId && f.about?.evidenceId === record.id).map((f) => ({ findingId: f.id, title: f.title, status: f.status })),
+        note: ((file) => db.fileNotes.find((n) => n.projectId === projectId && n.key === fileKey(file.sourceId, file.fileRef)) ?? null)(fileOfDocument(projectId, record.id)),
       };
       if (runs.size === 0) evidence.releaseWorkingCopies();
       return out;
@@ -861,6 +871,12 @@ export function createApi(deps: ApiDeps): Api {
       noteFile(store, audit, member.id, project, { sourceId: note.sourceId, entry: { ref: note.fileRef, name: note.name, path: note.path } }, patch);
     },
 
+    async saveDocumentNote(projectId, evidenceId, patch) {
+      const { project, member } = projectFor(projectId, true);
+      const file = fileOfDocument(projectId, evidenceId);
+      noteFile(store, audit, member.id, project, { sourceId: file.sourceId, entry: { ref: file.fileRef, name: file.name, path: file.path } }, patch);
+    },
+
     async removeFileLink(projectId, linkId) {
       const { member } = projectFor(projectId, true);
       const link = db.fileLinks.find((l) => l.projectId === projectId && l.id === linkId);
@@ -914,7 +930,8 @@ export function createApi(deps: ApiDeps): Api {
 
     async listChats(projectId) {
       projectFor(projectId, false);
-      const mine = db.chats.filter((c) => c.projectId === projectId);
+      // Whether each is running comes from here, so a screen that was closed and reopened still shows it.
+      const mine = db.chats.filter((c) => c.projectId === projectId).map((c) => ({ ...c, running: runs.has(c.id) }));
       let theirs: ChatMeta[] = [];
       if (remote()) {
         try {
@@ -1070,6 +1087,12 @@ export function createApi(deps: ApiDeps): Api {
           problems.push((err as Error).message);
         }
       }
+      let about: Finding['about'];
+      if (input.aboutEvidenceId) {
+        const rec = db.evidence.find((e) => e.id === input.aboutEvidenceId && e.projectId === project.id);
+        if (!rec) problems.push('The document this is about is not in this project.');
+        else about = { evidenceId: rec.id, fileName: rec.name, filePath: rec.path, sha256: rec.sha256 };
+      }
       if (runs.size === 0) evidence.releaseWorkingCopies();
       if (problems.length > 0) throw new Error(`Not saved. ${problems.join(' ')}`);
       // Writing it is putting your name to it, so it starts confirmed by its author. Anyone on the project can still reject it.
@@ -1077,6 +1100,7 @@ export function createApi(deps: ApiDeps): Api {
       const finding: Finding = {
         id: newId('fnd'), projectId, chatId: '', title, summary, severity: input.severity, citations, status: 'confirmed',
         createdAt: at, proposedBy: member.name, author: member.id, reviewedBy: member.id, reviewedAt: at,
+        ...(about ? { about } : {}),
       };
       db.findings.push(finding);
       store.save();

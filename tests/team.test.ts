@@ -61,7 +61,8 @@ async function world() {
   const wire: { tamper: ((path: string, body: string) => string) | null } = { tamper: null };
 
   /** `notices`: this desktop's server also offers the stream of change notices, fed by the test. */
-  const desktop = (opts: { notices?: boolean } = {}) => {
+  /** `at`: this desktop reaches the server as a hosted workspace kept at that path, such as "/acme". */
+  const desktop = (opts: { notices?: boolean; at?: string } = {}) => {
     const feed = { opened: 0, controller: null as ReadableStreamDefaultController<Uint8Array> | null };
     /** Send one notice down the open stream, as the hosted server would. */
     const notice = (event: string, data: unknown) => feed.controller!.enqueue(new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
@@ -77,11 +78,14 @@ async function world() {
     const events: AgentEvent[] = [];
     const fetchFn = (async (url: string, init?: RequestInit) => {
       const u = new URL(url);
-      paths.push(u.pathname);
-      if (opts.notices && u.pathname === '/info') {
+      // A hosted service keeps each workspace at a path and takes that path off before anything else.
+      if (opts.at && !u.pathname.startsWith(`${opts.at}/`)) return Response.json({ error: 'There is no workspace at this address.' }, { status: 404 });
+      const route = u.pathname.slice(opts.at?.length ?? 0);
+      paths.push(route);
+      if (opts.notices && route === '/info') {
         return Response.json({ ...(await (await server.request('/info')).json() as object), events: 1 });
       }
-      if (opts.notices && u.pathname === '/events') {
+      if (opts.notices && route === '/events') {
         feed.opened += 1;
         const body = new ReadableStream<Uint8Array>({
           start(c) {
@@ -92,9 +96,9 @@ async function world() {
         init?.signal?.addEventListener('abort', () => { try { feed.controller?.close(); } catch { /* already closed */ } });
         return new Response(body, { headers: { 'Content-Type': 'text/event-stream' } });
       }
-      const res = await server.request(`${u.pathname}${u.search}`, init);
+      const res = await server.request(`${route}${u.search}`, init);
       if (!wire.tamper) return res;
-      return new Response(wire.tamper(u.pathname, await res.text()), { status: res.status, headers: res.headers });
+      return new Response(wire.tamper(route, await res.text()), { status: res.status, headers: res.headers });
     }) as unknown as typeof fetch;
     const api = createApi({
       store, audit, secrets, evidence, sync: new SyncClient(store, secrets, fetchFn),
@@ -115,7 +119,7 @@ async function world() {
     open.push(api);
     return { api, store, audit, evidence, review, events, notice, feed, paths, notes };
   };
-  return { db, desktop, link: (token: string) => `${SERVER}/join#${token}`, ownerToken, wire };
+  return { db, desktop, link: (token: string, at = '') => `${SERVER}${at}/join#${token}`, ownerToken, wire };
 }
 
 describe('a team sharing a project through the server', () => {
@@ -354,6 +358,52 @@ describe('a team sharing a project through the server', () => {
     await rev.api.syncSignOut();
     expect(rev.notes).toHaveLength(2);
   }, 60_000);
+});
+
+describe('a workspace on a hosted service, kept at a path', () => {
+  it('is joined with its invite link and used exactly like a server of one\'s own', async () => {
+    const w = await world();
+    const olive = w.desktop({ at: '/acme' });
+    const rev = w.desktop({ at: '/acme' });
+    await olive.api.syncJoin(w.link(w.ownerToken, '/acme'), '');
+    const state = await olive.api.getState();
+    // The whole address is the server; every request is signed over the route after it, which is what the server checks.
+    expect(state.sync).toMatchObject({ signedIn: true, status: 'online', team: 'Review team', server: `${SERVER}/acme` });
+    expect(olive.paths).toEqual(expect.arrayContaining(['/info', '/join', '/members', '/projects']));
+
+    const project = await olive.api.createProject({ name: 'Acme vendor contracts', description: '' });
+    await olive.api.addSource(project.id, 'conn_box', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
+    await olive.review(project.id, 'Find renewal clauses.');
+    const invite = await olive.api.inviteMember({ name: 'Rev Reviewer', email: '', role: 'reviewer' });
+    await rev.api.syncJoin(invite.replace(`${SERVER}/join`, `${SERVER}/acme/join`), '');
+    const revMember = (await olive.api.getState()).workspace.members.find((m) => m.name === 'Rev Reviewer')!;
+    await olive.api.setComputerVerified((await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId, true);
+    await olive.api.updateProject(project.id, { memberIds: [state.workspace.currentMemberId, revMember.id] });
+    expect((await rev.api.getState()).projects).toMatchObject([{ id: project.id, name: 'Acme vendor contracts' }]);
+    expect(await rev.api.listFindings(project.id)).toMatchObject([{ title: 'Auto-renewal clause' }]);
+
+    // The service's own address, or another workspace's, is not this workspace.
+    const lost = w.desktop({ at: '/acme' });
+    await expect(lost.api.syncJoin(w.link('x'.repeat(43)), '')).rejects.toThrow(/no workspace at this address/);
+    // It offers no single sign-on, and says what to do instead.
+    await expect(lost.api.syncJoinSso(`${SERVER}/acme/`)).rejects.toThrow(/does not offer single sign-on/);
+  }, 60_000);
+});
+
+describe('the list of sessions', () => {
+  it('says which of this computer\'s sessions the assistant is working in, so a reopened screen can show it', async () => {
+    const w = await world();
+    const d = w.desktop();
+    const project = await d.api.createProject({ name: 'Local case', description: '' });
+    await d.api.addSource(project.id, 'conn_box', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
+    const chat = await d.api.createChat(project.id, d.store.db.settings.modelProfiles[0].id);
+    expect(await d.api.listChats(project.id)).toMatchObject([{ id: chat.id, running: false }]);
+    await d.api.sendMessage(chat.id, 'Find renewal clauses.');
+    expect(await d.api.listChats(project.id)).toMatchObject([{ id: chat.id, running: true }]);
+    for (let i = 0; i < 400 && !d.events.some((e) => e.type === 'done' || e.type === 'error'); i++) await new Promise((r) => setTimeout(r, 10));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(await d.api.listChats(project.id)).toMatchObject([{ id: chat.id, running: false }]);
+  }, 30_000);
 });
 
 describe('an invite link', () => {
