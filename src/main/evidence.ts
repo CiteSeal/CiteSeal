@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { EvidenceRecord, Source } from '../shared/types';
 import type { AuditLog } from './audit';
 import type { Connector } from './connectors/types';
-import { MAX_DOWNLOAD_BYTES } from './connectors/types';
+import { CloudApiError, MAX_DOWNLOAD_BYTES } from './connectors/types';
 import { type ExtractedText, type ExtractOptions, extractPages } from './extract';
 import type { VideoOpener } from './forensics/video';
 import type { Store } from './store';
@@ -125,10 +125,21 @@ export class EvidenceStore {
     }
     const found = this.resolve?.(rec);
     if (!found) {
-      throw new Error(`"${rec.name}" is not held on this computer and its source cannot be reached from here. Open it with open_document to acquire your own copy.`);
+      // No account of this person's is connected for where the file is kept (a teammate's shared folder, usually).
+      throw new Error(`"${rec.name}" cannot be opened on this computer: no account that can reach its folder is connected here. Ask whoever shared the project for access to the folder, then connect that account under Settings > Cloud storage.`);
     }
-    const entry = await found.connector.stat(rec.fileRef);
-    const bytes = await found.connector.download(entry);
+    let entry;
+    let bytes;
+    try {
+      entry = await found.connector.stat(rec.fileRef);
+      bytes = await found.connector.download(entry);
+    } catch (err) {
+      // The provider says this account may not see the file, or that it is not there. Its own wording is of no use to a reader.
+      if (err instanceof CloudApiError && [401, 403, 404, 409].includes(err.status)) {
+        throw new Error(`"${rec.name}" cannot be opened: the account connected here cannot reach it where it is stored. It may not have been given access to the project's folder, or the file may have been moved or deleted there. Ask whoever shared the project.`);
+      }
+      throw err;
+    }
     if (sha256Hex(bytes) !== rec.sha256) {
       this.audit.append({
         actor: 'system', projectId: rec.projectId, action: 'evidence.changed_at_source',

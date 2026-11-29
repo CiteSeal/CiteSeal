@@ -5,64 +5,57 @@ import { DEPLOY_DO_URL } from '../site';
 ---
 <Base
   title="Teams"
-  description="Share review projects across computers through a workspace server that stores only ciphertext and holds no key that can read it."
-  heading="Share a review without handing anyone the contents"
-  lede="A team shares projects through a workspace server: one your organisation runs, or a workspace on CiteSeal Cloud. Either way the server only passes things along. It holds no key that can read what it stores."
+  description="Share a review with your team. Everything shared is encrypted on your own computers before it is sent, and the server that carries it is never given the key."
+  heading="Work as a team. Keep the case to yourselves."
+  lede="Your team shares a project through a server. Everything it carries is locked on your own computers before it is sent, and the server is never given the key."
 >
   <section class="section">
-    <div class="wrap">
-      <h2>What is shared, and what never leaves a computer</h2>
-      <div class="table-scroll">
-        <table>
-          <thead><tr><th>Shared with the project's members, encrypted</th><th>Stays on each computer</th></tr></thead>
-          <tbody>
-            <tr><td>The project's name, description and cloud folders</td><td>AI model settings and API keys</td></tr>
-            <tr><td>Findings and who reviewed them</td><td>Cloud sign-ins</td></tr>
-            <tr><td>Evidence records: file, version, fingerprint, who acquired it</td><td>The copies of the documents</td></tr>
-            <tr><td>The project's audit log, including every document access and model call</td><td>Your computer's private keys</td></tr>
-            <tr><td>Sessions with the assistant, read-only to teammates</td><td></td></tr>
-            <tr><td>Highlights, comments, file labels and frames captured from video</td><td></td></tr>
-          </tbody>
-        </table>
+    <div class="wrap split even">
+      <div>
+        <h2>Locked before it leaves your computer</h2>
+        <p class="section-intro">
+          When you share a project, your findings, the quotes behind them, your sessions with the assistant
+          and the project's log are encrypted on your computer. They reach your teammates still locked.
+        </p>
+        <p class="section-intro">
+          Only the computers of the people on that project can unlock them. The server that passes them along
+          cannot, and neither can whoever runs it. That holds whether your organisation runs the server or we do.
+        </p>
       </div>
-      <p class="section-intro">
-        Each reviewer uses their own cloud account and their own AI model. A shared project names a provider and
-        a folder; everyone needs their own access to it. One exception to "stays on each computer": a Box sign-in
-        made with the app's built-in registration is completed through CiteSeal Cloud, which passes it on without
-        storing it. A Box sign-in made with your organisation's own registration never leaves the computer.
-      </p>
-      <p class="section-intro">
-        Copies the app derives from a document (a frozen PDF, text read by OCR or a model, a frame captured
-        from a video) do not go to the server either. The app saves each one in the shared cloud folder, in a
-        folder of its own beside the originals, and a teammate's app checks it against its recorded fingerprint
-        before showing it.
-      </p>
+      <div>
+        <h3>Who holds the key to a project</h3>
+        <ul class="ruled">
+          <li><strong>Your computer.</strong> Yes. The key is made there and kept there.</li>
+          <li><strong>Your teammates' computers.</strong> Yes, once you add them to the project.</li>
+          <li><strong>The server.</strong> No.</li>
+          <li><strong>CiteSeal.</strong> No. We could not read your projects if we wanted to, or if we were asked to.</li>
+        </ul>
+      </div>
     </div>
   </section>
 
   <section class="section on-paper2">
     <div class="wrap">
-      <h2>How the server is kept out</h2>
+      <h2>What the server can and cannot see</h2>
       <dl class="ledger">
         <div>
-          <dt>Keys stay on the computers</dt>
-          <dd>Each computer makes its own signing and key-agreement keys; the private halves never leave it. A project key is made by the computer that creates the project and reaches other members wrapped to their public keys.</dd>
+          <dt>It cannot read your work</dt>
+          <dd>Findings, quotes, comments, highlights, sessions with the assistant, the audit log, even the name of the project: all of it arrives at the server already encrypted, and stays that way.</dd>
         </div>
         <div>
-          <dt>No passwords</dt>
-          <dd>People join with a one-time invite link that expires after seven days. From then on each computer proves who it is by signing every request. Single sign-on with your identity provider is optional.</dd>
+          <dt>It never receives your documents</dt>
+          <dd>
+            <p>Documents stay where you keep them, in your Dropbox, OneDrive or Box folder. Each person opens them from there with their own account. So do the copies the app makes while you work, such as the text read from a scan or a frame captured from a video.</p>
+            <p>A teammate who has not been given access to that folder still sees the findings, the quotes and the log, but cannot open the documents.</p>
+          </dd>
         </div>
         <div>
-          <dt>Verification codes</dt>
-          <dd>Every computer has a 12-digit code derived from its public keys. Before a project is shared with a computer, a teammate confirms that code over a channel they trust. That is what stops anyone, including whoever runs the server, from slipping in a computer of their own.</dd>
+          <dt>It can see who is on the team</dt>
+          <dd>People's names and roles, which computers they use, who is on which project, and when something was sent and how large it was. Not what it says.</dd>
         </div>
         <div>
-          <dt>The app checks the server</dt>
-          <dd>Every entry received is checked against a chain and must decrypt with the project's key. If the server changed, dropped or reordered anything, the app says so and accepts nothing further.</dd>
-        </div>
-        <div>
-          <dt>What the operator can see</dt>
-          <dd>Team and member names, roles, who is in which project, when entries arrive and how large they are. Not their content.</dd>
+          <dt>It cannot change anything unnoticed</dt>
+          <dd>Your app checks everything the server hands it. If something was altered, left out or put in a different order, the app tells you and accepts nothing more from it.</dd>
         </div>
       </dl>
     </div>
@@ -70,53 +63,72 @@ import { DEPLOY_DO_URL } from '../site';
 
   <section class="section">
     <div class="wrap">
-      <h2>Roles</h2>
+      <h2>Joining a team, and adding people to yours</h2>
+      <dl class="ledger">
+        <div>
+          <dt>No passwords</dt>
+          <dd>You join with a link that works once and expires after seven days. After that, your computer itself is what proves who you are. There is no password to guess, reuse or steal. An organisation that runs its own server can let people join with its single sign-on instead.</dd>
+        </div>
+        <div>
+          <dt>A code you check with each other</dt>
+          <dd>Every computer shows a 12-digit code. Before you share a project with a colleague's computer, the two of you compare codes, by phone or in person. That one step is what stops anyone, including whoever runs the server, from slipping in a computer of their own.</dd>
+        </div>
+        <div>
+          <dt>Everyone brings their own accounts</dt>
+          <dd>Each person signs in to Dropbox, OneDrive or Box as themselves and connects their own AI model. Those sign-ins and keys stay on their computer and are never shared with the team or the server.</dd>
+        </div>
+        <div>
+          <dt>You decide who sees what</dt>
+          <dd>Nobody sees a project until an owner adds them to it. Teammates can watch a session with the assistant as it happens, but only the person who started it can write in it.</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="section on-paper2">
+    <div class="wrap">
+      <h2>Three roles</h2>
       <div class="table-scroll">
         <table>
           <thead><tr><th>A person can</th><th>Owner</th><th>Reviewer</th><th>Viewer</th></tr></thead>
           <tbody>
-            <tr><td>Read projects they belong to, with their findings, evidence and sessions</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
-            <tr><td>Start sessions, write findings, confirm or reject them</td><td>Yes</td><td>Yes</td><td>No</td></tr>
-            <tr><td>Connect their own cloud account, create a project</td><td>Yes</td><td>Yes</td><td>No</td></tr>
-            <tr><td>Add, change or remove people; choose who is on a project</td><td>Yes</td><td>No</td><td>No</td></tr>
+            <tr><td>Read the projects they are on: findings, evidence and sessions</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>Ask the assistant, write findings, confirm or reject them</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+            <tr><td>Connect their own cloud account and create a project</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+            <tr><td>Add or remove people, and choose who is on a project</td><td>Yes</td><td>No</td><td>No</td></tr>
           </tbody>
         </table>
       </div>
-      <p class="section-intro">
-        Teammates can watch a session live as it happens. Only the person who started a session can write in it.
-      </p>
     </div>
   </section>
 
   <section class="section on-night">
     <div class="wrap split even">
       <div>
-        <h2>Running the server</h2>
+        <h2>Use our server, or run your own</h2>
         <p class="section-intro">
-          A small Linux machine with Docker is enough to start. One script starts the database, the server and
-          a web server that obtains its own HTTPS certificate, then prints a one-time owner invite link.
+          <strong>CiteSeal Cloud</strong> is a server we run, so nobody on your team has to look after one. It is
+          open by invitation: with an access code you create your team's workspace from the app and invite
+          people from there. It has no key to your projects, like any other server.
         </p>
         <p class="section-intro">
-          On DigitalOcean you can skip the machine: one link creates the server and its database, with an HTTPS
-          address and no domain name needed. DigitalOcean bills you for what it creates.
-        </p>
-        <p class="section-intro">
-          Or run none: CiteSeal Cloud is the same server, run by us, with a workspace of your own at its own
-          address. It is open by invitation. With an access code you create the workspace from the app, under
-          Settings, and invite your team from there.
+          <strong>Your own server</strong> is the same software on a machine you control. A small Linux machine
+          with Docker is enough, or one link sets it up on DigitalOcean, which bills you for what it creates.
         </p>
         <div class="actions">
-          <a class="btn deploy" href={DEPLOY_DO_URL}>Deploy to DigitalOcean</a>
+          <a class="btn deploy" href="/early-access/">Ask for an access code</a>
+          <a class="btn quiet deploy-more" href={DEPLOY_DO_URL}>Deploy to DigitalOcean</a>
           <a class="btn quiet deploy-more" href="/manual/running-a-server/">Other ways to run it</a>
         </div>
       </div>
       <div>
         <h3>Know before you rely on it</h3>
         <ul class="ruled" style="border-color: #3a3a37">
-          <li style="border-color: #3a3a37">If every computer in a project is lost, that project's shared data cannot be recovered by anyone. Keep two members in every project that matters.</li>
-          <li style="border-color: #3a3a37">Removing someone stops them receiving anything new. They keep the key their computer already had; re-keying is not built yet.</li>
-          <li style="border-color: #3a3a37">Shared projects use cloud folders only. A folder on one person's computer cannot be shared.</li>
-          <li style="border-color: #3a3a37">CiteSeal Cloud has no single sign-on yet, and its database is in the United States.</li>
+          <li style="border-color: #3a3a37">Because only your computers hold the key, nobody can recover a project for you. If every computer on a project is lost, its shared work is gone. Keep at least two people on any project that matters.</li>
+          <li style="border-color: #3a3a37">Removing someone stops them receiving anything new. What their computer already had, it keeps.</li>
+          <li style="border-color: #3a3a37">A project can be shared only if its documents are in Dropbox, OneDrive or Box. A folder on one person's computer cannot be shared.</li>
+          <li style="border-color: #3a3a37">If you sign in to Box with the app's built-in registration, that sign-in is completed through CiteSeal Cloud, which passes it along and keeps nothing. With your organisation's own Box registration it never leaves your computer.</li>
+          <li style="border-color: #3a3a37">CiteSeal Cloud has no single sign-on yet, and its database is in the United States. What it stores there is encrypted as described above.</li>
         </ul>
       </div>
     </div>
