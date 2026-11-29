@@ -11,6 +11,7 @@ import { Empty, errorText, fmtDate, fmtSize, TabList, useSort } from './ui';
  */
 
 const VIEWS = ['Search', 'List', 'Graph', 'Timeline'] as const;
+const MOD_KEY = /mac/i.test(navigator.platform) ? '⌘' : 'Ctrl';
 type View = (typeof VIEWS)[number];
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -512,11 +513,14 @@ function FileGraph({ ctx, project, files: given, readOnly, reload }: { ctx: Ctx;
     });
   }, []);
 
-  // The wheel zooms about the pointer, as on a map. Registered by hand because it must be able to stop the page scrolling.
+  // Pinch, or the wheel with Cmd or Ctrl held, zooms about the pointer. Registered by hand because it must be able to stop the page scrolling.
   useEffect(() => {
     const el = box.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
+      // A plain scroll belongs to the page, or the table under the map could never be reached with the
+      // pointer over it. Pinching on a trackpad (which arrives with ctrlKey set) or holding Cmd or Ctrl zooms.
+      if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       const r = el.getBoundingClientRect();
       zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0018)), e.clientX - r.left, e.clientY - r.top);
@@ -525,7 +529,12 @@ function FileGraph({ ctx, project, files: given, readOnly, reload }: { ctx: Ctx;
     return () => el.removeEventListener('wheel', onWheel);
   }, [zoomAt, index.links.length === 0]);
 
-  const drag = useRef<{ kind: 'pan' | 'nodes'; ids: number[]; lastX: number; lastY: number; moved: number; key?: string } | null>(null);
+  const drag = useRef<{ kind: 'pan' | 'nodes'; ids: number[]; lastX: number; lastY: number; moved: number; key?: string; edge?: string } | null>(null);
+  // A double-click is told here, from two presses on the same thing close together. The map holds the
+  // pointer while a button is down (so a drag keeps going outside it), and the browser then reports
+  // clicks as being on the map, not on the file or link, so its own double-click never reaches them.
+  const lastPress = useRef<{ on: string; at: number } | null>(null);
+  const showLinkRef = useRef<(linkId: string) => void>(() => {});
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (e.button !== 0) return;
     const target = e.target as Element;
@@ -539,7 +548,7 @@ function FileGraph({ ctx, project, files: given, readOnly, reload }: { ctx: Ctx;
       const l = index.links.find((x) => x.id === edgeId);
       ids = l ? [at.get(l.from), at.get(l.to)].filter((i): i is number => i !== undefined) : [];
     }
-    drag.current = { kind: ids.length > 0 ? 'nodes' : 'pan', ids, lastX: e.clientX, lastY: e.clientY, moved: 0, key: nodeKey ?? undefined };
+    drag.current = { kind: ids.length > 0 ? 'nodes' : 'pan', ids, lastX: e.clientX, lastY: e.clientY, moved: 0, key: nodeKey ?? undefined, edge: nodeKey ? undefined : edgeId ?? undefined };
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* a pointer that cannot be captured still drags while it stays over the map */ }
   };
   const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -568,10 +577,20 @@ function FileGraph({ ctx, project, files: given, readOnly, reload }: { ctx: Ctx;
     drag.current = null;
     if (!d) return;
     if (d.moved < 4) {
+      const on = d.key ? `file ${d.key}` : d.edge ? `link ${d.edge}` : null;
+      const again = on !== null && lastPress.current?.on === on && performance.now() - lastPress.current.at < 450;
+      lastPress.current = on && !again ? { on, at: performance.now() } : null;
+      if (again) {
+        // The second press: go to its line. (The first one selected the file; that is left as it is.)
+        if (d.key) given.showInList(d.key);
+        else showLinkRef.current(d.edge!);
+        return;
+      }
       if (d.key) setPicked((cur) => (cur === d.key ? null : d.key!));
       else if (d.kind === 'pan') setPicked(null);
       return;
     }
+    lastPress.current = null;
     // What was put somewhere stays there.
     for (const i of d.ids) nodes.current[i].pinned = true;
     held.current.clear();
@@ -624,6 +643,7 @@ function FileGraph({ ctx, project, files: given, readOnly, reload }: { ctx: Ctx;
     if (!touches(l)) setPicked(null);
     setTimeout(() => reveal([...(linkRows.current?.children ?? [])].find((r) => (r as HTMLElement).dataset.link === l.id)), 60);
   };
+  showLinkRef.current = (linkId) => { const l = index.links.find((x) => x.id === linkId); if (l) showLink(l); };
   const far = view.k < 0.7;
   const unpinned = nodes.current.every((p) => !p.pinned);
   return (
@@ -655,7 +675,7 @@ function FileGraph({ ctx, project, files: given, readOnly, reload }: { ctx: Ctx;
               const path = `M${a.x} ${a.y}Q${cx} ${cy} ${ex} ${ey}`;
               const lit = picked !== null && touches(l);
               return (
-                <g key={l.id} data-edge={l.id} className={`edge${touches(l) ? '' : ' dim'}`} onDoubleClick={() => showLink(l)}>
+                <g key={l.id} data-edge={l.id} className={`edge${touches(l) ? '' : ' dim'}`}>
                   <path className="grab" d={path} />
                   <path d={path} markerEnd="url(#arrowhead)"><title>{`${name(l.from)} ${l.relation} ${name(l.to)}`}</title></path>
                   {(!far || lit) && <text x={(a.x + b.x) / 2 + nx * bend} y={(a.y + b.y) / 2 + ny * bend - 5} textAnchor="middle">{l.relation}</text>}
@@ -671,7 +691,6 @@ function FileGraph({ ctx, project, files: given, readOnly, reload }: { ctx: Ctx;
                 <g key={p.key} data-node={p.key} className={`node${isPicked ? ' picked' : ''}${p.pinned ? ' pinned' : ''}${dim ? ' dim' : ''}`}
                   transform={`translate(${p.x} ${p.y})`} tabIndex={0} role="button" aria-pressed={isPicked}
                   aria-label={`${note.name}${note.category ? `, ${note.category}` : ''}`}
-                  onDoubleClick={() => given.showInList(p.key)}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPicked(isPicked ? null : p.key); } else if (e.key === 'l') given.showInList(p.key); }}>
                   <circle r="8" />
                   <text y="23" textAnchor="middle">{note.name.length > 30 ? `${note.name.slice(0, 28)}…` : note.name}</text>
@@ -692,7 +711,7 @@ function FileGraph({ ctx, project, files: given, readOnly, reload }: { ctx: Ctx;
         </div>
       </div>
       <p className="muted small">
-        Scroll to zoom and drag the background to move around. Drag a file or a link to put it where it reads best; it
+        Pinch, or hold {MOD_KEY} and scroll, to zoom; drag the background to move around. Drag a file or a link to put it where it reads best; it
         stays there, on this computer. Select a file to see only its links. Double-click a file to go to its line in
         the list, or a link to go to its line below.
         {index.files.length - files.length > 0 && ` ${index.files.length - files.length} labelled file${index.files.length - files.length === 1 ? ' has no links and is' : 's have no links and are'} not drawn.`}

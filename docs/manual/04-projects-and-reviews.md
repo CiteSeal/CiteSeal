@@ -180,7 +180,9 @@ date it was written, and link the files that belong together." The **Files** tab
   here, and filter by name, title, category or tag.
 - **Graph:** a map of the files joined by the relationships recorded between them ("is a later version of", "is
   attached to", "replies to"). The table below it gives the grounds for each link.
-  - **Move around:** scroll to zoom, drag the background to move, or use the **−**, **+** and **Fit** buttons.
+  - **Move around:** pinch on a trackpad, or hold Ctrl (⌘ on a Mac) and scroll, to zoom; drag the background to
+    move; or use the **−**, **+** and **Fit** buttons. A plain scroll moves the page, so the table below stays in
+    reach.
     With the keyboard: plus and minus zoom, the arrow keys move, and 0 shows everything.
   - **Rearrange:** drag a file to where it reads best, or drag a link to move the two files it joins. The other
     files shift to make room. What you place stays where you put it, marked with a ring; **Tidy up** lets
