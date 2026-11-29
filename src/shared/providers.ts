@@ -261,6 +261,36 @@ export function presetOf(p: ProfileLike): ProviderPreset {
   return match ?? PROVIDER_PRESETS.find((x) => x.id === 'custom')!;
 }
 
+/**
+ * What each provider takes on a request to answer without thinking first. Most reasoning models
+ * can be told so; a few (OpenAI's o-series, some hosted open models) can only be turned down, and
+ * some take nothing. A provider that rejects the setting is asked again without it.
+ */
+const NO_THINKING: Record<string, Record<string, unknown>> = {
+  openai: { reasoning_effort: 'minimal' },
+  'azure-openai': { reasoning_effort: 'minimal' },
+  gemini: { reasoning_effort: 'none' },
+  openrouter: { reasoning: { enabled: false } },
+  together: { reasoning: { enabled: false } },
+  groq: { reasoning_effort: 'none' },
+  fireworks: { reasoning_effort: 'none' },
+  cerebras: { disable_reasoning: true },
+  deepseek: { thinking: { type: 'disabled' } },
+  zai: { thinking: { type: 'disabled' } },
+  'zai-coding': { thinking: { type: 'disabled' } },
+  qwen: { enable_thinking: false },
+  'qwen-token': { enable_thinking: false },
+  moonshot: { thinking: { type: 'disabled' } },
+  ollama: { reasoning_effort: 'none' },
+  lmstudio: { reasoning_effort: 'none' },
+};
+
+/** The request settings that turn thinking off for this profile's provider, or none where it has no such setting. */
+export function noThinkingParams(p: ProfileLike): Record<string, unknown> {
+  if (p.kind === 'anthropic') return { thinking: { type: 'disabled' } };
+  return NO_THINKING[presetOf(p).id] ?? {};
+}
+
 /** Whether document text sent to this profile leaves hardware the user controls. */
 export function accessOf(p: ProfileLike): Access {
   if (p.kind === 'anthropic') return p.baseUrl && isPrivateAddress(p.baseUrl) ? 'unknown' : 'public';

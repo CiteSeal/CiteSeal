@@ -41,6 +41,28 @@ describe('reading documents without keeping copies', () => {
     expect(await fx.evidence.verifyAll(fx.project.id)).toEqual({ checked: 1, failed: [], unreachable: 0 });
   });
 
+  it('keeps a document while it is open on screen, and lets it go when it is closed', async () => {
+    const fx = streaming();
+    const rec = await fx.acquire('/Case/contract.txt');
+    await fx.evidence.text(rec);
+    fx.evidence.hold(rec, true);
+    fx.evidence.releaseWorkingCopies();
+    // Open on screen: reading it again does not fetch it from its source.
+    const before = fx.drive.downloads;
+    expect((await fx.evidence.text(rec)).pages[0]).toContain('renews automatically');
+    expect(fx.evidence.hasCopy(rec)).toBe(true);
+    expect(fx.drive.downloads).toBe(before);
+    // Closed: gone with the other working copies.
+    fx.evidence.hold(rec, false);
+    fx.evidence.releaseWorkingCopies();
+    expect(fx.onDisk()).toEqual([]);
+    // One just fetched for a screen about to open it survives a release in between.
+    await fx.evidence.ensure(rec);
+    fx.evidence.holdBriefly(rec);
+    fx.evidence.releaseWorkingCopies();
+    expect(fx.evidence.hasCopy(rec)).toBe(true);
+  });
+
   it('refuses to read past a file that changed at its source, and says so in the log', async () => {
     const fx = streaming();
     const rec = await fx.acquire('/Case/contract.txt');
@@ -255,7 +277,7 @@ describe('highlights, comments and frozen copies', () => {
     await api.addSource(project.id, 'conn_1', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
     const source = store.db.projects[0].sources[0];
     const original = await evidence.acquire({ projectId: project.id, source, connector: fx.drive, fileRef: '/Case/Master services agreement.txt', actor: store.db.workspace.currentMemberId });
-    return { api, store, audit, evidence, project, original, printed: () => printed };
+    return { api, store, audit, evidence, project, original, printed: () => printed, drive: fx.drive };
   };
 
   it('freezes a text document into a PDF that is kept, linked to the original, and made only once', async () => {
@@ -296,6 +318,46 @@ describe('highlights, comments and frozen copies', () => {
     expect(about).toMatchObject({ citations: [], about: { evidenceId: original.id, fileName: original.name, sha256: original.sha256 } });
     expect((await api.viewDocument(project.id, original.id)).about).toEqual([{ findingId: about.id, title: 'Unsigned', status: 'confirmed' }]);
     await expect(api.addFinding(project.id, { title: 'x', summary: 'y', severity: 'info', citations: [], aboutEvidenceId: 'ev_nope' })).rejects.toThrow(/not in this project/);
+  });
+
+  it('lists every file in the folders, labelled or not, with what the app made from each', async () => {
+    const { api, project, original } = await setup();
+    const fx = (await api.getState()).projects[0].sources[0];
+    // Nothing labelled yet: the folder's files are listed all the same.
+    let index = await api.listFileIndex(project.id);
+    expect(index.files).toEqual([]);
+    const agreement = () => index.others.find((f) => f.path === '/Case/Master services agreement.txt')!;
+    expect(index.others.map((f) => f.path)).toContain('/Case/Master services agreement.txt');
+    const count = index.others.length;
+    expect(index).toMatchObject({ unreachable: [], truncated: false, derived: [] });
+
+    // A copy the app makes is listed under the file it came from.
+    const frozenId = await api.freezeDocument(project.id, original.id);
+    index = await api.listFileIndex(project.id);
+    expect(index.derived).toMatchObject([{ record: { id: frozenId }, parentKey: agreement().key, parentName: original.name }]);
+
+    // Labelling a file from the list moves it to the labelled ones.
+    await api.saveFileNote(project.id, agreement().key, { category: 'Contract' });
+    index = await api.listFileIndex(project.id);
+    expect(index.files).toMatchObject([{ path: '/Case/Master services agreement.txt', category: 'contract', sourceId: fx.id }]);
+    expect(index.others).toHaveLength(count - 1);
+  });
+
+  it('fetches a document once to open it from the file list, and not again while it is open', async () => {
+    const { api, project, drive, evidence } = await setup();
+    const source = (await api.getState()).projects[0].sources[0];
+    drive.put('/Case/second.txt', 'Another agreement, renewing yearly.');
+    const before = drive.downloads;
+    const id = await api.openSourceFile(project.id, source.id, '/Case/second.txt');
+    await api.keepOpen(project.id, id, true);
+    await api.viewDocument(project.id, id);
+    await api.viewDocument(project.id, id);
+    expect(drive.downloads).toBe(before + 1);
+    // Closed: the copy goes, and the next opening fetches it again.
+    await api.keepOpen(project.id, id, false);
+    expect(evidence.hasCopy((await api.listEvidence(project.id)).find((r) => r.id === id)!)).toBe(false);
+    await api.viewDocument(project.id, id);
+    expect(drive.downloads).toBe(before + 2);
   });
 
   it('keeps frames captured from a video as pictures of their own with the moment, and carry a comment and notes placed on the picture', async () => {
@@ -375,6 +437,30 @@ describe('highlights, comments and frozen copies', () => {
     expect((await api.viewDocument(project.id, frozenId)).annotations).toEqual([]);
     // What was said stays in the log after the highlight is removed.
     expect(audit.readAll().find((e) => e.action === 'annotation.remove')?.detail).toMatchObject({ comment: 'Checked with counsel.', quote: saved.quote });
+  });
+
+  it('highlights an area of a page without needing words there, and keeps the area when it is edited', async () => {
+    const { api, audit, project, original } = await setup();
+    await expect(api.saveAnnotation(project.id, { evidenceId: original.id, page: 1, quote: '', region: { x0: 0.2, y0: 0.2, x1: 0.201, y1: 0.3 }, color: 'yellow', comment: '' }))
+      .rejects.toThrow(/larger area/);
+    // Drawn from the bottom right to the top left, and partly off the page: stored as a box on the page.
+    const saved = await api.saveAnnotation(project.id, { evidenceId: original.id, page: 1, quote: 'ignored', region: { x0: 0.6, y0: 0.5, x1: 0.1, y1: -0.2 }, color: 'blue', comment: 'Signature block.' });
+    expect(saved).toMatchObject({ page: 1, quote: '', region: { x0: 0.1, y0: 0, x1: 0.6, y1: 0.5 }, color: 'blue', comment: 'Signature block.' });
+    const edited = await api.saveAnnotation(project.id, { id: saved.id, evidenceId: original.id, page: 1, quote: '', color: 'pink', comment: 'Not signed.' });
+    expect(edited).toMatchObject({ id: saved.id, region: saved.region, color: 'pink', comment: 'Not signed.' });
+    expect(audit.readAll().filter((e) => e.action === 'annotation.save').map((e) => e.detail.region)).toEqual([saved.region, saved.region]);
+  });
+
+  it('highlights an area of a picture file the same way, and shows it with the picture', async () => {
+    const { api, project, drive } = await setup();
+    drive.put('/Case/photo.jpg', fs.readFileSync(path.join(__dirname, 'fixtures', 'photo.jpg')));
+    const source = (await api.getState()).projects[0].sources[0];
+    const id = await api.openSourceFile(project.id, source.id, '/Case/photo.jpg');
+    const area = await api.saveAnnotation(project.id, { evidenceId: id, page: 1, quote: '', region: { x0: 0.25, y0: 0.1, x1: 0.5, y1: 0.4 }, color: 'green', comment: 'The date on the stamp.' });
+    expect(area).toMatchObject({ evidenceId: id, page: 1, region: { x0: 0.25, y0: 0.1, x1: 0.5, y1: 0.4 } });
+    const view = await api.viewDocument(project.id, id);
+    expect(view.kind).toBe('image');
+    expect(view.annotations).toMatchObject([{ id: area.id, region: area.region, comment: 'The date on the stamp.' }]);
   });
 
   it('shows the passages findings quote alongside the highlights', async () => {

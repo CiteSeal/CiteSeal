@@ -26,7 +26,12 @@ export interface ExtractOptions {
 export const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif']);
 export const VIDEO_EXT = new Set(['.mp4', '.mov', '.m4v', '.mkv', '.webm', '.avi']);
 /** A PDF page with less text than this is treated as a scan. */
-const SCAN_TEXT_CHARS = 20;
+/**
+ * A PDF page with less text than this, and a large picture on it, is read by OCR too. Court exhibits
+ * are often scans with a short digital stamp ("DX002.0001", a case number), so a little text does
+ * not mean the page has its words as text.
+ */
+export const SCAN_TEXT_CHARS = 200;
 const MAX_OCR_PAGES = 300;
 /** Videos are sampled for on-screen text at most this often and this many times. */
 const VIDEO_TEXT_GAP_SECONDS = 1;
@@ -36,10 +41,15 @@ const VIDEO_TEXT_MIN_CONFIDENCE = 35;
 
 /** The largest picture painted on a PDF page: for a scanned document, the scan itself. */
 export async function pdfPageImage(bytes: Buffer, page: number): Promise<Buffer | null> {
+  return (await pdfPageScan(bytes, page))?.image ?? null;
+}
+
+/** The picture a scanned page is made of, with its size in pixels. The same picture OCR reads. */
+export async function pdfPageScan(bytes: Buffer, page: number): Promise<{ image: Buffer; width: number; height: number } | null> {
   const { extractImages } = await import('unpdf');
   const images = await extractImages(new Uint8Array(bytes), page, { format: 'png' } as never);
   const best = images.sort((a, b) => b.width * b.height - a.width * a.height)[0];
-  return best && best.width * best.height >= 200 * 200 ? Buffer.from(best.data) : null;
+  return best && best.width * best.height >= 200 * 200 ? { image: Buffer.from(best.data), width: best.width, height: best.height } : null;
 }
 
 export class UnsupportedDocument extends Error {}
@@ -102,8 +112,10 @@ export async function extractPages(bytes: Buffer, fileName: string, options: Ext
         if (!image) continue;
         const read = await options.ocr(image);
         done += 1;
-        if (read.text.length > text[i].trim().length) {
-          text[i] = read.text;
+        if (read.text.trim()) {
+          // The page's own text (a stamp, a Bates number) stays, and the words on the picture follow it.
+          const own = text[i].trim();
+          text[i] = own ? `${own}\n${read.text}` : read.text;
           ocr[i + 1] = read.confidence;
         }
       }

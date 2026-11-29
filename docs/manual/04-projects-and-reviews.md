@@ -176,8 +176,11 @@ date it was written, and link the files that belong together." The **Files** tab
 
 ![The timeline, ordered by the date each document carries](../screens/timeline.png)
 
-- **List:** every labelled file with its title, category, tags and date. You can edit the category, tags and date
-  here, and filter by name, title, category or tag.
+- **List:** every file in the project's folders, with its title, category, tags and date where it has them, and
+  under each file the copies the app made from it (OCR text, transcripts, frozen PDFs, captured frames). Labelled
+  files come first. You can edit the category, tags and date of any file here, which labels it, and filter by name,
+  title, category or tag. A folder this computer cannot read (no account connected for it) is said so above the
+  list. Very large projects list the first 5,000 files.
 - **Graph:** a map of the files joined by the relationships recorded between them ("is a later version of", "is
   attached to", "replies to"). The table below it gives the grounds for each link.
   - **Move around:** pinch on a trackpad, or hold Ctrl (⌘ on a Mac) and scroll, to zoom; drag the background to

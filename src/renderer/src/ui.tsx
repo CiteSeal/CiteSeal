@@ -81,6 +81,7 @@ const ICONS = {
   copy: <><rect x="8.5" y="8.5" width="11" height="11" rx="2" /><path d="M15.5 8.5v-2a2 2 0 00-2-2h-7a2 2 0 00-2 2v7a2 2 0 002 2h2" /></>,
   external: <><path d="M14 4.5h5.5V10" /><path d="M19.5 4.5l-8 8" /><path d="M18 14v3.5a2 2 0 01-2 2H6.5a2 2 0 01-2-2V8a2 2 0 012-2H10" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
+  area: <><path d="M4 8V5.5A1.5 1.5 0 015.5 4H8M16 4h2.5A1.5 1.5 0 0120 5.5V8M20 16v2.5a1.5 1.5 0 01-1.5 1.5H16M8 20H5.5A1.5 1.5 0 014 18.5V16" /><rect x="8" y="8" width="8" height="8" rx="1" /></>,
   panel: <><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><path d="M9.5 5v14" /></>,
   home: <><path d="M4 11l8-6.5 8 6.5" /><path d="M6 10v9.5h12V10" /></>,
   arrow: <path d="M5 12h14M13 6l6 6-6 6" />,

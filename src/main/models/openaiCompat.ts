@@ -1,6 +1,7 @@
 import type { ModelProfile, ToolCall, Turn } from '../../shared/types';
 import { privacyParams } from '../../shared/providers';
 import { imageKey } from '../forensics/images';
+import { noThinkingParams } from '../../shared/providers';
 import { IMAGE_DROPPED, type ModelProvider, type ModelRequest, type ModelResponse } from './types';
 
 /**
@@ -79,12 +80,29 @@ export class OpenAICompatError extends Error {
   }
 }
 
+/** Profiles whose provider refused the no-thinking setting once, so it is not sent again this session. */
+const refusesNoThinking = new Set<string>();
+
 export class OpenAICompatProvider implements ModelProvider {
   constructor(private readonly profile: ModelProfile, private readonly apiKey: string | null) {
     if (!profile.baseUrl) throw new Error(`Model profile "${profile.name}" needs a base URL.`);
   }
 
   async run(req: ModelRequest): Promise<ModelResponse> {
+    const key = `${this.profile.id}|${this.profile.model}`;
+    const off = req.thinking === 'off' && !refusesNoThinking.has(key) ? noThinkingParams(this.profile) : {};
+    if (Object.keys(off).length === 0) return this.send(req, {});
+    try {
+      return await this.send(req, off);
+    } catch (err) {
+      // A provider or model that does not know the setting says so with a 400 or 422: ask again without it.
+      if (!(err instanceof OpenAICompatError) || (err.status !== 400 && err.status !== 422) || req.signal.aborted) throw err;
+      refusesNoThinking.add(key);
+      return this.send(req, {});
+    }
+  }
+
+  private async send(req: ModelRequest, extra: Record<string, unknown>): Promise<ModelResponse> {
     const url = `${this.profile.baseUrl!.replace(/\/+$/, '')}/chat/completions`;
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (this.apiKey) {
@@ -102,6 +120,8 @@ export class OpenAICompatProvider implements ModelProvider {
         messages: toWireMessages(req.system, req.turns, req.images),
         // Every privacy setting the provider takes on the request, e.g. OpenRouter's zero-retention routing.
         ...privacyParams(this.profile),
+        // Thinking turned off for this call, in the provider's own words. OpenRouter's privacy and reasoning settings do not overlap.
+        ...extra,
         // Several providers reject an empty tools list outright.
         ...(req.tools.length > 0
           ? {

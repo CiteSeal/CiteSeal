@@ -1,4 +1,4 @@
-import type { Annotation, HighlightColor, Project } from '../shared/types';
+import type { Annotation, HighlightColor, PageRegion, Project } from '../shared/types';
 import type { AuditLog } from './audit';
 import type { AccessInfo, EvidenceStore } from './evidence';
 import type { Store } from './store';
@@ -17,8 +17,18 @@ export interface AnnotationInput {
   evidenceId: string;
   page: number;
   quote: string;
+  region?: PageRegion;
   color?: HighlightColor;
   comment?: string;
+}
+
+/** An area must be on the page and big enough to see. Kept to four decimals, enough for any page. */
+function checkRegion(r: PageRegion): PageRegion {
+  const round = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 10_000) / 10_000;
+  if (![r.x0, r.y0, r.x1, r.y1].every((v) => typeof v === 'number' && Number.isFinite(v))) throw new Error('That area is not on the page.');
+  const out = { x0: round(Math.min(r.x0, r.x1)), y0: round(Math.min(r.y0, r.y1)), x1: round(Math.max(r.x0, r.x1)), y1: round(Math.max(r.y0, r.y1)) };
+  if (out.x1 - out.x0 < 0.005 || out.y1 - out.y0 < 0.003) throw new Error('Drag a larger area to highlight it.');
+  return out;
 }
 
 export async function saveAnnotation(
@@ -26,21 +36,28 @@ export async function saveAnnotation(
   access: AccessInfo,
 ): Promise<Annotation> {
   const { store, audit, evidence } = deps;
-  const quote = input.quote.trim();
-  if (squash(quote).length < 2) throw new Error('Select some words to highlight.');
+  // Editing an area highlight's colour or comment keeps its area.
+  const before = input.id ? store.db.annotations.find((a) => a.id === input.id && a.projectId === project.id) : undefined;
+  const region = input.region ? checkRegion(input.region) : before?.region;
+  // An area highlight marks a place on the page, not words, so there are no words to check.
+  const quote = region ? '' : input.quote.trim();
+  if (!region && squash(quote).length < 2) throw new Error('Select some words to highlight.');
+  if (!Number.isInteger(input.page) || input.page < 1) throw new Error('That page does not exist.');
   // Marking a document is reading it: logged against it, and against the document it was made from.
   const rec = evidence.open(input.evidenceId, project.id, access);
-  const text = await evidence.text(rec);
-  const pageText = text.pages[input.page - 1];
-  if (pageText === undefined) throw new Error(`"${rec.name}" has no ${text.unit} ${input.page}.`);
-  if (!squash(pageText).includes(squash(quote))) {
-    throw new Error(`Those words do not appear on ${text.unit} ${input.page} of "${rec.name}", so they cannot be highlighted there.`);
+  if (!region) {
+    const text = await evidence.text(rec);
+    const pageText = text.pages[input.page - 1];
+    if (pageText === undefined) throw new Error(`"${rec.name}" has no ${text.unit} ${input.page}.`);
+    if (!squash(pageText).includes(squash(quote))) {
+      throw new Error(`Those words do not appear on ${text.unit} ${input.page} of "${rec.name}", so they cannot be highlighted there.`);
+    }
   }
 
   // A mark on a copy is a mark on the original: find the same words in it.
   let origin: Annotation['origin'];
   const parent = evidence.parentOf(rec);
-  if (parent) {
+  if (parent && !region) {
     origin = { evidenceId: parent.id, name: parent.name };
     try {
       const parentText = await evidence.text(parent);
@@ -54,6 +71,7 @@ export async function saveAnnotation(
   if (input.id && !existing) throw new Error('That highlight no longer exists.');
   const annotation: Annotation = {
     id: existing?.id ?? newId('ann'), projectId: project.id, evidenceId: rec.id, sha256: rec.sha256, page: input.page, quote,
+    ...(region ? { region } : {}),
     color: input.color ?? existing?.color ?? 'yellow', comment: (input.comment ?? existing?.comment ?? '').trim(),
     ...(origin ? { origin } : {}),
     by: existing?.by ?? access.actor, at: existing?.at ?? now(), ...(existing ? { updatedAt: now() } : {}),
@@ -64,7 +82,7 @@ export async function saveAnnotation(
     actor: access.actor, projectId: project.id, action: 'annotation.save',
     detail: {
       annotationId: annotation.id, evidenceId: rec.id, name: rec.name, sha256: rec.sha256, page: annotation.page, color: annotation.color,
-      quote: annotation.quote, comment: annotation.comment,
+      quote: annotation.quote, ...(region ? { region } : {}), comment: annotation.comment,
       ...(origin ? { originEvidenceId: origin.evidenceId, originName: origin.name, originPage: origin.page ?? null } : {}),
       edited: Boolean(existing),
     },
@@ -81,7 +99,7 @@ export function removeAnnotation(deps: { store: Store; audit: AuditLog }, projec
   // The words and the comment stay in the log: removing a highlight does not erase that it was made.
   deps.audit.append({
     actor, projectId: project.id, action: 'annotation.remove',
-    detail: { annotationId, evidenceId: gone.evidenceId, page: gone.page, quote: gone.quote, comment: gone.comment, madeBy: gone.by },
+    detail: { annotationId, evidenceId: gone.evidenceId, page: gone.page, quote: gone.quote, ...(gone.region ? { region: gone.region } : {}), comment: gone.comment, madeBy: gone.by },
   });
 }
 

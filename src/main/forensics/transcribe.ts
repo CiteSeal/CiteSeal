@@ -5,6 +5,7 @@ import type { EvidenceStore } from '../evidence';
 import { describeModelError } from '../models';
 import type { ModelProvider, ToolSpec } from '../models/types';
 import { now, sha256Hex } from '../util';
+import { transcriptHtml } from './freeze';
 import { evidenceImage, imageKey, type ModelImage, type PrepareImage } from './images';
 
 
@@ -17,8 +18,40 @@ export interface TranscribeRun {
   signal: AbortSignal;
   /** The computer's addresses, written with each model call as the review's own calls are. */
   client?: Record<string, unknown>;
+  /** Told as the work moves on, so a screen can show it. */
+  onProgress?(done: number, total: number, step: string): void;
 }
 export interface TranscribeResult { record: EvidenceRecord; transcribed: number[]; fromFile: number[]; failed: number[] }
+
+/** Prints HTML to a PDF; the app's own print engine. Absent where nothing can print, as in tests. */
+export type RenderPdf = (html: string, footer: string) => Promise<Buffer>;
+
+/**
+ * Keep a transcript under the original: printed as one PDF, `<name>.transcribed.pdf`, with the
+ * model's headings, lists and tables, each original page on a page of its own. Where nothing can
+ * print, the Markdown itself is kept instead.
+ */
+export async function saveTranscript(
+  evidence: EvidenceStore, rec: EvidenceRecord, actor: string, engine: string, about: string[], pages: string[], render?: RenderPdf,
+): Promise<EvidenceRecord> {
+  if (render) {
+    const pdf = await render(transcriptHtml(rec, pages.map(pageBody), about), `Transcript of ${rec.name} · original SHA-256 ${rec.sha256.slice(0, 16)}…`);
+    return evidence.addTranscript(rec, pdf, actor, engine, 'pdf');
+  }
+  const md = `# Transcript of "${rec.name}"\n\n${about.join('\n')}\n\n${pages.join('\n\n')}\n`;
+  return evidence.addTranscript(rec, Buffer.from(md), actor, engine);
+}
+
+/**
+ * A page of the transcript as printed: its words, with how it was made in italics above them
+ * when that is anything but the usual, such as a page the model could not read.
+ */
+export function pageBody(entry: string): string {
+  const m = /^--- page \d+ \(([^)]*)\) ---\n*/.exec(entry);
+  if (!m) return entry;
+  const body = entry.slice(m[0].length);
+  return /^(transcribed|formatted) by /.test(m[1]) ? body : `*${m[1][0].toUpperCase()}${m[1].slice(1)}.*\n\n${body}`;
+}
 
 /**
  * Asks a model to write out one page of a scan or photograph as Markdown, keeping its layout:
@@ -103,7 +136,7 @@ export function transcriptPages(file: string): string[] {
 export const TRANSCRIBE_PARALLEL = 3;
 
 /** Tries again after a rate limit, overload or dropped connection, waiting longer each time. */
-async function withRetry<T>(call: () => Promise<T>, signal: AbortSignal, tries = 4): Promise<T> {
+export async function withRetry<T>(call: () => Promise<T>, signal: AbortSignal, tries = 4): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await call();
@@ -119,10 +152,11 @@ async function withRetry<T>(call: () => Promise<T>, signal: AbortSignal, tries =
 }
 
 export async function transcribeDocument(
-  deps: { evidence: EvidenceStore; audit: AuditLog; prepareImage?: PrepareImage }, rec: EvidenceRecord, actor: string, run: TranscribeRun,
+  deps: { evidence: EvidenceStore; audit: AuditLog; prepareImage?: PrepareImage; render?: RenderPdf }, rec: EvidenceRecord, actor: string, run: TranscribeRun,
 ): Promise<TranscribeResult> {
   const { evidence, audit } = deps;
   if (rec.derivedFrom) throw new Error(`"${rec.name}" is itself a copy made by the app. Transcribe the original instead.`);
+  run.onProgress?.(0, 0, 'Reading the document');
   const text = await evidence.text(rec);
   if (text.unit !== 'page' || text.times) throw new Error(`Only scans, photographs and PDFs can be transcribed; "${rec.name}" is not one.`);
   const { profile, provider } = run;
@@ -171,16 +205,23 @@ export async function transcribeDocument(
     }
   };
   // A few pages at a time: much faster than one by one, and gentle enough that providers rarely throttle it.
-  let next = 0;
+  let next = 0, finished = 0;
+  run.onProgress?.(0, text.pages.length, 'Transcribing pages');
   await Promise.all(Array.from({ length: Math.min(TRANSCRIBE_PARALLEL, text.pages.length) }, async () => {
-    while (next < text.pages.length) await doPage(next++);
+    while (next < text.pages.length) {
+      await doPage(next++);
+      finished += 1;
+      run.onProgress?.(finished, text.pages.length, 'Transcribing pages');
+    }
   }));
   for (const list of [transcribed, fromFile, failed]) list.sort((a, b) => a - b);
   if (transcribed.length === 0) throw new Error(`No page of "${rec.name}" could be transcribed${failed.length ? `: ${firstFailure}` : ': it has no page pictures. Its text is already taken from the file'}.`);
-  const bytes = Buffer.from(
-    `# Transcript of "${rec.name}"\n\nMade from the file with SHA-256 ${rec.sha256}\nTranscribed by: ${engine}, ${now()}\n` +
-      'A model wrote this from pictures of the pages, keeping their layout. It can misread or leave out words. The original is the evidence: check anything that matters against it.\n\n' +
-      `${out.join('\n\n')}\n`,
-  );
-  return { record: evidence.addTranscript(rec, bytes, actor, engine), transcribed, fromFile, failed };
+  run.onProgress?.(text.pages.length, text.pages.length, deps.render ? 'Making the PDF' : 'Saving');
+  const about = [
+    `Made from the file with SHA-256 ${rec.sha256}.`,
+    `Transcribed by ${engine}, ${now()}, from pictures of the pages.`,
+    'A model wrote this, keeping the layout. It can misread or leave out words. The original is the evidence: check anything that matters against it.',
+  ];
+  const record = await saveTranscript(evidence, rec, actor, engine, about, out, deps.render);
+  return { record, transcribed, fromFile, failed };
 }

@@ -245,7 +245,19 @@ export interface FileLink {
   at: string;
 }
 
-export interface FileIndex { files: FileNote[]; links: FileLink[] }
+export interface FileIndex {
+  /** Files with labels. */
+  files: FileNote[];
+  links: FileLink[];
+  /** Every other file found in the project's folders, with no labels yet. Labelling one moves it to `files`. */
+  others: FileNote[];
+  /** Documents the app made from the project's files, each with the key of the file it came from where that is known. */
+  derived: { record: EvidenceRecord; parentKey: string | null; parentName: string }[];
+  /** Folders that could not be read from this computer, by name, so their files are missing from `others`. */
+  unreachable: string[];
+  /** True when a folder held more files than are listed. */
+  truncated: boolean;
+}
 
 // ---------- Search across a project's documents ----------
 
@@ -312,6 +324,9 @@ export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
  * A highlighted passage, with an optional comment. It is anchored by the page and the exact words,
  * not by coordinates, so it holds for any rendering of the same document.
  */
+/** A box on a page, as fractions of its width and height from the top left. */
+export interface PageRegion { x0: number; y0: number; x1: number; y1: number }
+
 export interface Annotation {
   id: string;
   projectId: string;
@@ -319,8 +334,13 @@ export interface Annotation {
   evidenceId: string;
   sha256: string;
   page: number;
-  /** The highlighted words exactly as they appear on the page. */
+  /** The highlighted words exactly as they appear on the page. Empty for an area highlight. */
   quote: string;
+  /**
+   * An area of the page instead of words, for scans and pictures: its box as fractions of the page's
+   * width and height, from the top left.
+   */
+  region?: PageRegion;
   color: HighlightColor;
   comment: string;
   /**
@@ -367,6 +387,8 @@ export interface ViewedDocument {
   kind: 'pdf' | 'text' | 'video' | 'image' | 'other';
   /** Where the player reads the video from, for this viewing only. */
   media?: string;
+  /** Shown above the document when what is shown is not quite what was asked for, saying why. */
+  notice?: string;
   /** The picture, as a data address, when kind is "image". */
   image?: string;
   /** Frames captured from this video; for a captured frame's own page, the one capture it is. */
@@ -595,7 +617,9 @@ export type AgentEvent =
   /** A teammate sent a message in their review; what follows is their assistant's answer as it is written. */
   | { chatId: string; type: 'remote_start'; by: string; text: string }
   /** A teammate is typing in this review. */
-  | { chatId: string; type: 'typing'; by: string };
+  | { chatId: string; type: 'typing'; by: string }
+  /** How far a long job has got, such as a transcription. chatId is the job's own id, as "transcribe:<evidenceId>". */
+  | { chatId: string; type: 'progress'; done: number; total: number; step: string };
 
 // ---------- IPC contract ----------
 
@@ -643,6 +667,9 @@ export interface SettingsPatch {
 }
 
 export type ExportFormat = 'pdf' | 'json';
+
+/** A word on a scanned page and where it sits, as fractions of the page's width and height. */
+export interface ScanWord { text: string; x0: number; y0: number; x1: number; y1: number }
 
 export interface Api {
   getState(): Promise<AppState>;
@@ -709,13 +736,24 @@ export interface Api {
   verifyEvidence(projectId: string): Promise<{ checked: number; failed: string[]; unreachable: number }>;
   /** Open a document in the viewer. Recorded as an access, like any other reading of it. */
   viewDocument(projectId: string, evidenceId: string): Promise<ViewedDocument>;
+  /**
+   * For a scanned page read by OCR: each line's words with their boxes, as fractions of the page.
+   * Null when the page has its own text or no picture to read.
+   */
+  scanWords(projectId: string, evidenceId: string, page: number): Promise<ScanWord[][] | null>;
+  /** A screen has a document open (true) or has closed it (false). While it is open its copy is kept, so it is not fetched again. */
+  keepOpen(projectId: string, evidenceId: string, open: boolean): Promise<void>;
   /** Make a fixed PDF from a text document so it can be highlighted and commented on. Returns the new record's id. */
   freezeDocument(projectId: string, evidenceId: string): Promise<string>;
   /**
    * Have a model write a scan or photograph out as Markdown in the original's layout, one page picture per call,
    * and keep it as evidence under the original. Returns the new record's id.
    */
-  transcribeDocument(projectId: string, evidenceId: string, profileId: string): Promise<string>;
+  /**
+   * Makes a Markdown transcript of a scan, from pictures of its pages or from its OCR text. From OCR
+   * text, a formatted PDF of the transcript is made too and its id returned; otherwise the transcript's.
+   */
+  transcribeDocument(projectId: string, evidenceId: string, profileId: string, from?: 'pictures' | 'ocr'): Promise<string>;
   /** Keep a still picture captured from a video at a moment, as a document derived from it. `jpeg` is base64. */
   captureFrame(projectId: string, input: { evidenceId: string; atSeconds: number; jpeg: string }): Promise<FrameGrab>;
   /** Change the comment on a captured frame, or the notes placed on it. */
@@ -723,7 +761,7 @@ export interface Api {
   removeFrameGrab(projectId: string, grabId: string): Promise<void>;
   /** A captured frame's picture, as a data address. */
   frameImage(projectId: string, grabId: string): Promise<string>;
-  saveAnnotation(projectId: string, input: { id?: string; evidenceId: string; page: number; quote: string; color: HighlightColor; comment: string }): Promise<Annotation>;
+  saveAnnotation(projectId: string, input: { id?: string; evidenceId: string; page: number; quote: string; region?: PageRegion; color: HighlightColor; comment: string }): Promise<Annotation>;
   removeAnnotation(projectId: string, annotationId: string): Promise<void>;
   /**
    * Search the project's documents. Cloud folders are searched by their provider, with nothing downloaded;
@@ -755,10 +793,17 @@ export interface Api {
    * conversation and the audit trail. "json": the same records as data, without conversations.
    */
   exportProject(projectId: string, format?: ExportFormat): Promise<string | null>;
+  /**
+   * Saves a PDF where the person chooses: for a PDF, the original with its highlights drawn on and
+   * numbered, followed by the comments and findings; otherwise the comments and findings alone.
+   * pictures: area highlights as PNG data addresses; places: where each quoted highlight sits on its
+   * page; both by highlight id. Returns the path, or null if cancelled.
+   */
+  exportDocumentReview(projectId: string, evidenceId: string, extras?: { pictures?: Record<string, string>; places?: Record<string, PageRegion[]> }): Promise<string | null>;
 }
 
 export const API_METHODS: (keyof Api)[] = [
-  'getState', 'openDocumentWindow', 'updateWorkspace', 'saveMember', 'removeMember',
+  'getState', 'openDocumentWindow', 'scanWords', 'keepOpen', 'updateWorkspace', 'saveMember', 'removeMember',
   'saveSettings', 'saveModelProfile', 'testModelProfile', 'listEndpointModels', 'removeModelProfile',
   'syncJoin', 'syncJoinSso', 'syncCreateCloud', 'syncSignOut', 'setProfile', 'finishWelcome', 'inviteMember', 'inviteComputer', 'listComputers', 'setComputerVerified', 'notifyTyping',
   'connectCloud', 'removeConnection', 'listCloudFolder',
@@ -768,5 +813,5 @@ export const API_METHODS: (keyof Api)[] = [
   'viewDocument', 'freezeDocument', 'transcribeDocument', 'saveAnnotation', 'removeAnnotation', 'captureFrame', 'saveFrameGrab', 'removeFrameGrab', 'frameImage',
   'searchProject', 'openSourceFile', 'searchIndexStatus', 'deleteSearchIndex',
   'listFileIndex', 'saveFileNote', 'saveDocumentNote', 'removeFileLink', 'uploadFiles', 'setChatModel', 'listProviderModels',
-  'listAudit', 'verifyAudit', 'exportProject',
+  'listAudit', 'verifyAudit', 'exportProject', 'exportDocumentReview',
 ];

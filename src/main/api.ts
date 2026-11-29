@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type {
-  AgentEvent, Api, AppState, AuditEntry, AuditVerification, Chat, ChatMeta, Citation, CloudEntry, CloudProvider, Connection, Disclosure, EvidenceRecord, Finding, FrameGrab,
-  ImageRef, Member, ModelProfile, Project, ProviderModels, Role, Source, SyncState, ViewedDocument,
+  AgentEvent, Api, AppState, AuditEntry, AuditVerification, Chat, ChatMeta, Citation, CloudEntry, CloudProvider, Connection, Disclosure, EvidenceRecord, FileNote, Finding, FrameGrab,
+  ImageRef, Member, ModelProfile, Project, PageRegion, ProviderModels, Role, ScanWord, Source, SyncState, ViewedDocument,
 } from '../shared/types';
 import { accessOf, missingKey, usableModel } from '../shared/providers';
 import { CLOUD_LABEL } from '../shared/types';
@@ -25,6 +25,10 @@ import { type Freezer, frozenHtml } from './forensics/freeze';
 import { detectType } from './forensics/metadata';
 import { chatModels, listAnthropicModels, listModels } from './models/openaiCompat';
 import { NO_PICTURES, visionKey } from '../shared/vision';
+import type { OcrWords } from './forensics/ocr';
+import { pdfPageScan } from './extract';
+import { formatFromOcr } from './forensics/format';
+import { docReviewHtml, type DrawnMark, withOriginal } from './forensics/docReport';
 import { authorize, BUILT_IN_CLOUD, type BuiltInCloud, endpointsFor, endpointsForConnection, OAUTH_REDIRECT_URI, resolveVia, TokenManager } from './oauth';
 import { createPublicIpLookup, publicIpUrl } from './publicIp';
 import type { SecretStore } from './secrets';
@@ -42,6 +46,8 @@ export interface ApiDeps {
   audit: AuditLog;
   evidence: EvidenceStore;
   openUrl(url: string): Promise<void>;
+  /** Reads a scan word by word with positions, for the selectable text over scanned pages. */
+  ocrWords?: OcrWords;
   /** Opens the app's document viewer in a new window. Absent in tests. */
   openWindow?(query: Record<string, string>): void;
   emit(event: AgentEvent): void;
@@ -291,6 +297,69 @@ export function createApi(deps: ApiDeps): Api {
     return rec;
   };
 
+  // ---------- every file in a project's folders ----------
+  // Listed on the Files tab whether or not anyone has labelled it. Walking a large cloud folder takes a
+  // while, so the result is kept for a short time and, in the app, fetched again behind the screen.
+
+  const WALK_FRESH_MS = 60_000;
+  const MAX_LISTED = 5000;
+  type Walked = { at: number; files: FileNote[]; unreachable: string[]; truncated: boolean };
+  const walkedFiles = new Map<string, Walked>();
+  const walking = new Map<string, Promise<Walked>>();
+  const walkProject = (project: Project): Promise<Walked> => {
+    const running = walking.get(project.id);
+    if (running) return running;
+    const run = (async (): Promise<Walked> => {
+      const files: FileNote[] = [];
+      const unreachable: string[] = [];
+      let truncated = false;
+      for (const source of project.sources) {
+        const label = source.uploads ? 'Files added to this project' : source.provider === 'local' ? (source.localPath ?? 'a folder') : source.root?.path ?? 'Entire drive';
+        try {
+          const connector = connectorFor(source.connectionId);
+          const pending: (CloudEntry | null)[] = [source.root ?? null];
+          while (pending.length > 0 && !truncated) {
+            const folder = pending.shift()!;
+            let cursor: string | undefined;
+            do {
+              const page = await connector.list(folder, cursor);
+              for (const e of page.entries) {
+                if (!connector.within(e, source.root ?? null)) continue;
+                if (e.kind === 'folder') { pending.push(e); continue; }
+                if (files.length >= MAX_LISTED) { truncated = true; break; }
+                files.push({
+                  key: fileKey(source.id, e.ref), projectId: project.id, sourceId: source.id, fileRef: e.ref,
+                  name: e.name, path: e.path, tags: [], updatedBy: '', updatedAt: '',
+                });
+              }
+              cursor = truncated ? undefined : page.nextCursor;
+            } while (cursor);
+          }
+        } catch {
+          // No account for this source on this computer, or it cannot be reached right now.
+          unreachable.push(label);
+        }
+      }
+      files.sort((a, b) => a.path.localeCompare(b.path));
+      const done = { at: Date.now(), files, unreachable, truncated };
+      walkedFiles.set(project.id, done);
+      return done;
+    })().finally(() => walking.delete(project.id));
+    walking.set(project.id, run);
+    return run;
+  };
+  /** The files in a project's folders: what was found last if it is recent, otherwise found again. */
+  const folderContents = async (project: Project): Promise<Walked> => {
+    const kept = walkedFiles.get(project.id);
+    if (!kept) return walkProject(project);
+    if (Date.now() - kept.at < WALK_FRESH_MS) return kept;
+    if (deps.refresh !== 'background') return walkProject(project);
+    // Shown as last found; when the folder turns out to have changed, the screen is told.
+    const before = kept.files.map((f) => f.key).join('\n');
+    void walkProject(project).then((now) => { if (now.files.map((f) => f.key).join('\n') !== before) deps.changed?.(); }, () => {});
+    return kept;
+  };
+
   /** A project's audit entries as the team sees them when it is shared, else this computer's own. */
   const projectLog = (projectId: string): AuditEntry[] =>
     share.isShared(projectId) ? share.log(projectId) : audit.readAll().filter((e) => e.projectId === projectId);
@@ -474,8 +543,21 @@ export function createApi(deps: ApiDeps): Api {
     return evidence.addFrozen(rec, bytes, actor, 'CiteSeal print to PDF');
   };
 
+  /** The words OCR read on a scanned page, with their places. Kept beside the stored copy once read. */
+  const scanLines = async (record: EvidenceRecord, page: number): Promise<ScanWord[][] | null> => {
+    if (!deps.ocrWords) return null;
+    const read = deps.ocrWords;
+    const text = await evidence.text(record);
+    if (text.unit !== 'page' || text.ocr?.[page] === undefined) return null;
+    const json = await evidence.derived(record, `scan-words-${page}.json`, async (bytes) => {
+      const scan = await pdfPageScan(bytes, page);
+      return Buffer.from(JSON.stringify(scan ? await read(scan.image, scan) : []));
+    });
+    return JSON.parse(json.toString('utf8')) as ScanWord[][];
+  };
+
   const transcribe = (rec: EvidenceRecord, actor: string, run: TranscribeRun) =>
-    transcribeDocument({ evidence, audit, prepareImage: deps.prepareImage }, rec, actor, run);
+    transcribeDocument({ evidence, audit, prepareImage: deps.prepareImage, render: deps.freeze }, rec, actor, run);
 
   /** The folder that holds a project's uploaded files, as a source the assistant can read. Created on first use. */
   const uploadsSource = (project: Project, actor: Member): Source => {
@@ -915,11 +997,29 @@ export function createApi(deps: ApiDeps): Api {
       return names;
     },
 
+    async scanWords(projectId, evidenceId, page) {
+      projectFor(projectId, false);
+      return scanLines(evidence.get(evidenceId, projectId), page);
+    },
+
     async viewDocument(projectId, evidenceId) {
       const { member } = projectFor(projectId, false);
+      // A text version that is no longer on this computer would have to be made again by reading the
+      // whole scan, which takes minutes and may not come out word for word the same. Show its original,
+      // where the same text lies over each page, and say why.
+      const asked = db.evidence.find((e) => e.id === evidenceId && e.projectId === projectId);
+      if (asked?.derivedFrom?.method === 'ocr-text' && !(await evidence.availableQuickly(asked))) {
+        const original = await api.viewDocument(projectId, asked.derivedFrom.evidenceId);
+        return {
+          ...original,
+          notice: `The text version "${asked.name}" is not kept on this computer, so its original is shown instead. Its text is read from each page as you go, and you can select and highlight it there. Text versions made from now on are kept.`,
+        };
+      }
       // Looking at a document is an access like any other, by a person this time.
       const record = evidence.open(evidenceId, projectId, { actor: member.id, via: 'viewer', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() });
       await evidence.ensure(record);
+      // Kept while the screen that asked for it opens it (it then says it has it open, see keepOpen).
+      evidence.holdBriefly(record);
       const bytes = evidence.readVerified(record);
       let kind: ViewedDocument['kind'] = 'other';
       const type = detectType(bytes);
@@ -1019,7 +1119,7 @@ export function createApi(deps: ApiDeps): Api {
       return frozen.id;
     },
 
-    async transcribeDocument(projectId, evidenceId, profileId) {
+    async transcribeDocument(projectId, evidenceId, profileId, from = 'pictures') {
       const { project, member } = projectFor(projectId, true);
       const profile = profileById(profileId);
       if (!deps.modelProviderFor && missingKey({ ...profile, hasKey: secrets.has(modelKeyName(profile.id)) })) {
@@ -1032,11 +1132,17 @@ export function createApi(deps: ApiDeps): Api {
         model: { profile: profile.name, model: profile.model, endpoint: profile.baseUrl ?? 'api.anthropic.com', access: accessOf(profile) },
       });
       try {
-        const { record: made } = await transcribe(record, member.id, {
+        const runWith = from === 'ocr'
+          ? (rec: EvidenceRecord, actor: string, run: TranscribeRun) => formatFromOcr({ evidence, audit, scanLines, render: deps.freeze }, rec, actor, run)
+          : transcribe;
+        const job = `transcribe:${evidenceId}`;
+        const onProgress = (done: number, total: number, step: string) => deps.emit({ chatId: job, type: 'progress', done, total, step });
+        const { record: made } = await runWith(record, member.id, {
+          onProgress,
           profile, provider, signal: new AbortController().signal,
           client: { clientIp: client.ip, clientHost: client.host, clientPublicIp: accessOf(profile) === 'private' && project.sources.every((s) => s.provider === 'local') ? null : await lookupPublicIp() },
         });
-        learnVision(profile, true);
+        if (from === 'pictures') learnVision(profile, true);
         return made.id;
       } catch (err) {
         const text = describeModelError(err);
@@ -1071,6 +1177,8 @@ export function createApi(deps: ApiDeps): Api {
       const source = project.sources.find((s) => s.id === sourceId);
       if (!source) throw new Error('That source is not part of this project.');
       const rec = await evidence.acquire({ projectId: project.id, source, connector: connectorFor(source.connectionId), fileRef, actor: member.id });
+      // It is opened on screen next: keep what was just fetched for that, rather than fetch it again.
+      evidence.holdBriefly(rec);
       if (runs.size === 0) evidence.releaseWorkingCopies();
       return rec.id;
     },
@@ -1086,17 +1194,34 @@ export function createApi(deps: ApiDeps): Api {
     },
 
     async listFileIndex(projectId) {
-      projectFor(projectId, false);
+      const { project } = projectFor(projectId, false);
       await freshen();
+      const walked = await folderContents(project);
+      const files = db.fileNotes.filter((n) => n.projectId === projectId).sort((a, b) => a.path.localeCompare(b.path));
+      const labelled = new Set(files.map((f) => f.key));
+      // The file each derived document ultimately came from, as the folder lists it.
+      const rootOf = (rec: EvidenceRecord): EvidenceRecord => {
+        let r = rec;
+        for (let parent = evidence.parentOf(r); parent; parent = evidence.parentOf(r)) r = parent;
+        return r;
+      };
       return {
-        files: db.fileNotes.filter((n) => n.projectId === projectId).sort((a, b) => a.path.localeCompare(b.path)),
+        files,
         links: db.fileLinks.filter((l) => l.projectId === projectId),
+        others: walked.files.filter((f) => !labelled.has(f.key)),
+        derived: db.evidence.filter((e) => e.projectId === projectId && e.derivedFrom).map((record) => {
+          const root = rootOf(record);
+          return { record, parentKey: root === record ? null : fileKey(root.sourceId, root.fileRef), parentName: root.name };
+        }),
+        unreachable: walked.unreachable,
+        truncated: walked.truncated,
       };
     },
 
     async saveFileNote(projectId, key, patch) {
       const { project, member } = projectFor(projectId, true);
-      const note = db.fileNotes.find((n) => n.projectId === projectId && n.key === key);
+      // A file with no labels yet is labelled for the first time from what its folder listed.
+      const note = db.fileNotes.find((n) => n.projectId === projectId && n.key === key) ?? walkedFiles.get(projectId)?.files.find((f) => f.key === key);
       if (!note) throw new Error('That file is not in the project\'s file list.');
       noteFile(store, audit, member.id, project, { sourceId: note.sourceId, entry: { ref: note.fileRef, name: note.name, path: note.path } }, patch);
     },
@@ -1134,6 +1259,14 @@ export function createApi(deps: ApiDeps): Api {
         actor: member.id, projectId: meta.projectId, action: 'chat.model',
         detail: { chatId, profile: profile.name, model: profile.model, endpoint: profile.baseUrl ?? 'default', access: accessOf(profile) },
       });
+    },
+
+    async keepOpen(projectId, evidenceId, open) {
+      projectFor(projectId, false);
+      const record = db.evidence.find((e) => e.id === evidenceId && e.projectId === projectId);
+      if (!record) return;
+      evidence.hold(record, open);
+      if (!open && runs.size === 0) evidence.releaseWorkingCopies();
     },
 
     async openDocumentWindow(projectId, evidenceId, page) {
@@ -1446,6 +1579,62 @@ export function createApi(deps: ApiDeps): Api {
       return shared.ok ? { ok: true, count: local.count + shared.count } : { ok: false, count: local.count + shared.count, reason: shared.reason };
     },
 
+    async exportDocumentReview(projectId, evidenceId, extras = {}) {
+      const { member } = projectFor(projectId, false);
+      if (!deps.freeze) throw new Error('A PDF cannot be made in this session.');
+      const found = evidence.get(evidenceId, projectId);
+      const note = ((file) => db.fileNotes.find((n) => n.projectId === projectId && n.key === fileKey(file.sourceId, file.fileRef)) ?? null)(fileOfDocument(projectId, found.id));
+      const base = (note?.title || found.name).replace(/[^\w.-]+/g, '_').slice(0, 80);
+      const file = await deps.chooseSavePath(`${base}-with-comments.pdf`);
+      if (!file) return null;
+      const annotations = annotationsFor(store, projectId, found.id);
+      const findings = (await api.listFindings(projectId)).filter((f) => f.about?.evidenceId === found.id || f.citations.some((c) => c.evidenceId === found.id));
+      // Only pictures of this document's own area highlights, and not too large to print.
+      const areaIds = new Set(annotations.filter((a) => a.region).map((a) => a.id));
+      const pictures = Object.fromEntries(Object.entries(extras.pictures ?? {}).filter(([id, url]) => areaIds.has(id) && typeof url === 'string' && url.length < 4_000_000));
+
+      // The original goes first when it is a PDF. Reading it for the export is an access like any other.
+      const record = evidence.open(found.id, projectId, { actor: member.id, via: 'export', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() });
+      await evidence.ensure(record);
+      const original = evidence.readVerified(record);
+      const isPdf = detectType(original) === 'pdf';
+
+      const exportedAt = now();
+      const html = (withPages: boolean) => docReviewHtml({
+        record, note, annotations, findings, pictures, exportedAt, exportedBy: member.name, withPages,
+        memberName: (id) => db.workspace.members.find((m) => m.id === id)?.name ?? 'someone',
+      });
+      const footer = `${note?.title || record.name} · comments · exported ${exportedAt}`;
+      let bytes: Buffer;
+      let included = false;
+      if (isPdf) {
+        // Numbered in the order the list at the end gives them.
+        const ordered = [...annotations].sort((a, b) => a.page - b.page || a.at.localeCompare(b.at));
+        const valid = (r: PageRegion) => [r.x0, r.y0, r.x1, r.y1].every((v) => typeof v === 'number' && Number.isFinite(v) && v >= -0.01 && v <= 1.01);
+        const marks: DrawnMark[] = ordered.map((a, i) => ({
+          n: i + 1, page: a.page, color: a.color, area: Boolean(a.region),
+          // Only marks made on this document are drawn: one made on a copy has its places on the copy's pages.
+          boxes: a.evidenceId !== record.id ? [] : a.region ? [a.region] : (extras.places?.[a.id] ?? []).filter(valid).slice(0, 50),
+        }));
+        try {
+          bytes = await withOriginal(original, await deps.freeze(html(true), footer), marks);
+          included = true;
+        } catch {
+          // An original that cannot be edited (damaged, or locked against changes) is left out.
+          bytes = await deps.freeze(html(false), footer);
+        }
+      } else {
+        bytes = await deps.freeze(html(false), footer);
+      }
+      if (runs.size === 0) evidence.releaseWorkingCopies();
+      fs.writeFileSync(file, bytes);
+      audit.append({
+        actor: member.id, projectId, action: 'document.export',
+        detail: { evidenceId: record.id, name: record.name, originalSha256: record.sha256, originalIncluded: included, sha256: sha256Hex(bytes), bytes: bytes.length, highlights: annotations.length, findings: findings.length },
+      });
+      return file;
+    },
+
     async exportProject(projectId, format = 'json') {
       const { project, member } = projectFor(projectId, false);
       const print = deps.freeze;
@@ -1513,7 +1702,7 @@ export function createApi(deps: ApiDeps): Api {
   };
   // Whatever this computer changes may change what the server holds, so the next screen fetches before
   // it shows anything, however recently the last fetch was. Calls that only read do not.
-  const READS = /^(getState|list|get|view|search|verify|test|notifyTyping|cancelRun|frameImage)/;
+  const READS = /^(getState|list|get|view|search|verify|test|notifyTyping|cancelRun|frameImage|keepOpen|scanWords)/;
   for (const name of Object.keys(api) as (keyof Api)[]) {
     if (READS.test(name)) continue;
     const run = api[name] as (...args: unknown[]) => Promise<unknown>;

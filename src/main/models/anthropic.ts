@@ -68,6 +68,8 @@ export class AnthropicProvider implements ModelProvider {
     const { profile } = this;
     // Fallbacks are skipped behind a custom gateway, which may not pass the beta through.
     const useFallback = SUPPORTS_FALLBACK.test(profile.model) && !profile.baseUrl;
+    // Thinking off: no thinking block, and no effort setting, which only steers thinking and length.
+    let noThinking = req.thinking === 'off';
 
     for (let attempt = 0; ; attempt++) {
       const stream = this.client.beta.messages.stream(
@@ -83,7 +85,7 @@ export class AnthropicProvider implements ModelProvider {
             eager_input_streaming: true,
           })),
           cache_control: { type: 'ephemeral' },
-          ...(profile.effort ? { output_config: { effort: profile.effort } } : {}),
+          ...(noThinking ? { thinking: { type: 'disabled' as const } } : profile.effort ? { output_config: { effort: profile.effort } } : {}),
           ...(useFallback ? { betas: [FALLBACK_BETA], fallbacks: 'default' as const } : {}),
         },
         { signal: req.signal },
@@ -96,6 +98,11 @@ export class AnthropicProvider implements ModelProvider {
       } catch (err) {
         // A tool input that could not be parsed, or a dropped connection, is worth re-issuing;
         // API errors (auth, rate limit, bad request, user abort) are not.
+        // A model or gateway that refuses to have thinking turned off is asked again with its usual settings.
+        if (noThinking && err instanceof Anthropic.APIError && err.status === 400 && /thinking/i.test(err.message) && !req.signal.aborted) {
+          noThinking = false;
+          continue;
+        }
         if (err instanceof Anthropic.APIError || req.signal.aborted || attempt >= 2) throw err;
         continue;
       }

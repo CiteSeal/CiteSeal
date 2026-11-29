@@ -63,12 +63,14 @@ The **Evidence** tab lists every document the assistant has opened. Opening a do
 ### No copies are kept, unless you ask
 
 By default the app does not keep documents on this computer. A document is held only while a session step is
-reading it and is deleted when the step ends. The next time it is needed, the app reads it from its source again
+reading it and is deleted when the step ends. A document you open on the review screen is held while it is open
+on any screen, so moving through it does not fetch it again, and deleted when you close it. The next time it is needed, the app reads it from its source again
 and checks it against the fingerprint on record. If the file has changed, the app refuses to read past the change,
 says so, and records it; opening the file again records the new version as a separate entry.
 
 What does stay on this computer is what the assistant quoted or read aloud in the conversation, the fingerprints,
-the logs, and, once you have searched folders on this computer, the text kept for searching them (which you can
+the logs, the copies the app made itself (text versions read by OCR, transcripts, frozen PDFs and captured frames,
+which could not be made again word for word), and, once you have searched folders on this computer, the text kept for searching them (which you can
 delete; see [chapter 4](04-projects-and-reviews.md#searching-every-document)).
 
 Turn on **Keep a sealed copy of every document opened** on the Evidence tab if you need the original to survive
@@ -112,12 +114,15 @@ audit trail include every use of its text version.
 ### Formatted transcripts written by a model
 
 A transcript the assistant makes of a scan or photograph (see
-[chapter 5](05-file-types.md#formatted-transcripts)) is saved as a Markdown file named after the original, ending
-`.transcript.md`. Like a text version it is evidence in its own right, listed under the original with a "↳" and
-described as **Formatted transcript written by** the model profile and model that wrote it. Its first lines record the
-original's SHA-256, the model and when it was made, and each page is headed with how it was produced.
+[chapter 5](05-file-types.md#formatted-transcripts)) is saved as a PDF named after the original, ending
+`.transcribed.pdf`, with the model's headings, lists and tables. Like a text version it is evidence in its own right,
+listed under the original with a "↳" and described as **Formatted transcript written by** the model profile and model
+that wrote it. Its first lines record the original's SHA-256, the model and when it was made. Each page of the
+original starts a new page, headed "page N of the original", with a note when that page was not transcribed.
+Transcripts made before this was added are Markdown files ending `.transcript.md`.
 
-It is read and cited page for page, like the original. It is a model's reading of the pages, not the document:
+It can be searched, quoted, highlighted and cited like any PDF. Its page numbers are its own: a long page of the
+original can run onto a second page of the transcript. It is a model's reading of the pages, not the document:
 the assistant is told to say when it quotes from a transcript, and you should check names, dates and amounts
 against the original before confirming a finding.
 
@@ -181,6 +186,13 @@ The player uses the video decoder built into the app, so it plays MP4, MOV and W
 A video it cannot decode is still fingerprinted and recorded. You can add a finding about the video as a whole; a
 frame cannot be quoted in a finding, because there are no words to check.
 
+### Exporting a document's comments
+
+Press **Export** at the top of the review screen to save a PDF of everything marked on that document: its details
+and fingerprint, each highlight in page order with its colour, the quoted words (or a picture of a highlighted area),
+the comment, who made it and when, and the findings that quote the document. The document itself is not included.
+The export is recorded in the audit log.
+
 ### Opening a document in its own window
 
 Click the **open in a new window** icon (a square with an arrow) next to the file name, either at the top of the
@@ -206,6 +218,24 @@ the number, type a page, and press Enter to jump straight to it.
 - **Quoted in findings:** passages that findings quote are underlined on the page and listed under Findings in the
   side panel,
   with a seal on those a person has confirmed.
+
+- **Highlight an area:** press the area button at the top (a square inside corners), drag a box on the page, and
+  pick a colour. It works on any PDF page straight away, scanned or not, with no waiting for the scan to be read,
+  and on a picture file (JPEG, PNG and the like), where it is listed as "An area of the picture". On a page it is
+  listed as "An area of the page". It takes a comment like any highlight. Press the button again, or Esc, to
+  go back to selecting words. An area cannot be quoted in a finding, since it holds no words.
+
+**Areas:** press the area button at the top of the review screen (a square in corners), drag a box on the page, and
+pick a colour. It works on any PDF page straight away, scans included, and on a picture file, and needs no words: use
+it for a signature, a stamp, a face in a photograph or part of a screenshot. A frame captured from a video takes
+numbered notes instead (see [Reviewing a video](#reviewing-a-video)). Add a comment as for any highlight. Press the button again, or Esc, to go back to selecting words.
+An area cannot be quoted in a finding, because there are no words to check.
+
+**Scanned PDFs** can be highlighted by their words too. The words OCR read on each page are laid invisibly over the picture, so
+you select them like any other text. They appear a moment after the page, and the first time a long scan is opened
+they wait until every page has been read, which can take a few minutes. OCR can misread a word; what you select is
+the OCR's reading, so check it against the picture. A page with only a short digital stamp on it (an exhibit number,
+a case number) is read by OCR as well, and keeps the stamp's text.
 
 A highlight is tied to the page and the exact words, and is refused if those words are not on that page. That is
 the same rule a finding's quote is held to, and it applies to highlights the AI assistant makes too.

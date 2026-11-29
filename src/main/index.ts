@@ -8,7 +8,7 @@ import { createApi } from './api';
 import { AuditLog } from './audit';
 import { FolderDrive } from './connectors/demo';
 import { EvidenceStore } from './evidence';
-import { localOcr, stopOcr } from './forensics/ocr';
+import { localOcr, localOcrWords, stopOcr, warmOcr } from './forensics/ocr';
 import { createVideoOpener, registerFrameScheme } from './frames';
 import { createMediaServer } from './media';
 import { FileSecretStore } from './secrets';
@@ -116,6 +116,8 @@ void app.whenReady().then(async () => {
   evidence.ocrEngine = 'tesseract.js 7, English';
   evidence.video = createVideoOpener();
   app.on('will-quit', () => void stopOcr());
+  // Started a little after the window, so it does not slow the start, and is ready by the first scan.
+  setTimeout(warmOcr, 4000);
   // A key or sign-in saved just before quitting may still be being encrypted; let it reach the disk.
   let secretsSaved = false;
   app.on('will-quit', (event) => {
@@ -152,6 +154,7 @@ void app.whenReady().then(async () => {
       : {}),
     openUrl: (url) => shell.openExternal(url),
     openWindow: createDocumentWindow,
+    ocrWords: localOcrWords,
     emit: (event: AgentEvent) => broadcast('agent-event', event),
     changed: () => broadcast('state-changed'),
     media: createMediaServer(),
@@ -181,6 +184,8 @@ void app.whenReady().then(async () => {
       return r.canceled ? [] : r.filePaths;
     },
     chooseSavePath: async (defaultName) => {
+      // Development only: lets an automated run save without the system dialog, into this folder.
+      if (!app.isPackaged && process.env.CITESEAL_SAVE_DIR) return path.join(process.env.CITESEAL_SAVE_DIR, defaultName);
       const ext = path.extname(defaultName).slice(1) || 'json';
       const r = await dialog.showSaveDialog({ defaultPath: defaultName, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
       return r.canceled ? null : (r.filePath ?? null);

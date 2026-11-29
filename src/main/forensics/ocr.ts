@@ -26,6 +26,44 @@ export const localOcr: Ocr = (image) => {
   return result;
 };
 
+/** A word read from a scan, with its box as fractions of the picture's width and height. */
+export interface OcrWord { text: string; x0: number; y0: number; x1: number; y1: number }
+export type OcrWords = (image: Buffer, size: { width: number; height: number }) => Promise<OcrWord[][]>;
+
+/**
+ * Reads a scan word by word, keeping where each word sits, so the page can carry selectable text.
+ * Lines are kept apart. The same recogniser and picture as the page's text, so the words match it.
+ */
+export const localOcrWords: OcrWords = (image, size) => {
+  const run = async (): Promise<OcrWord[][]> => {
+    worker ??= (async () => {
+      const { createWorker } = await import('tesseract.js');
+      return createWorker('eng', 1, { langPath: engData.langPath, gzip: engData.gzip, cacheMethod: 'none' });
+    })();
+    const { data } = await (await worker).recognize(image, {}, { blocks: true });
+    type Box = { x0: number; y0: number; x1: number; y1: number };
+    type Line = { words: { text: string; bbox: Box }[] };
+    const lines = ((data.blocks ?? []) as { paragraphs: { lines: Line[] }[] }[]).flatMap((b) => b.paragraphs.flatMap((p) => p.lines));
+    return lines
+      .map((l) => l.words.filter((w) => w.text.trim()).map((w) => ({
+        text: w.text.trim(), x0: w.bbox.x0 / size.width, y0: w.bbox.y0 / size.height, x1: w.bbox.x1 / size.width, y1: w.bbox.y1 / size.height,
+      })))
+      .filter((l) => l.length > 0);
+  };
+  const result = queue.then(run, run);
+  queue = result.catch(() => undefined);
+  return result;
+};
+
+/** Start the recogniser now, so the first scanned page someone opens does not wait for it. */
+export function warmOcr(): void {
+  worker ??= (async () => {
+    const { createWorker } = await import('tesseract.js');
+    return createWorker('eng', 1, { langPath: engData.langPath, gzip: engData.gzip, cacheMethod: 'none' });
+  })();
+  worker.catch(() => { worker = null; });
+}
+
 export async function stopOcr(): Promise<void> {
   const w = worker;
   worker = null;

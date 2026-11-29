@@ -358,6 +358,19 @@ describe('access records and derived documents', () => {
     });
   });
 
+  it('keeps a text version even when copies are not kept, because OCR may not read the same twice', async () => {
+    const { tool, evidence, store } = setup();
+    evidence.keepCopies = () => false;
+    evidence.resolve = () => ({ connector: store && (undefined as never) });
+    await tool('open_document').execute({ source_id: 'src_1', file_id: '/Case/notice.png' });
+    const [original, version] = store.db.evidence;
+    evidence.releaseWorkingCopies();
+    // The scan itself is gone, as asked; its text version stays.
+    expect(evidence.hasCopy(original)).toBe(false);
+    expect(evidence.hasCopy(version)).toBe(true);
+    expect(await evidence.availableQuickly(version)).toBe(true);
+  });
+
   it('makes a plain-text version of an OCR document and marks the original when that version is opened', async () => {
     const { tool, accesses, evidence, store, audit, project } = setup();
     const opened = await tool('open_document').execute({ source_id: 'src_1', file_id: '/Case/notice.png' });
@@ -417,6 +430,32 @@ describe('formatted transcripts written by a model', () => {
     const tool = (name: string) => tools.find((t) => t.spec.name === name)!;
     return { ...fx, tool, requests };
   };
+
+  it('prints the transcript as one PDF named after the original when the app can print', async () => {
+    const { store, evidence, audit, drive, project } = setup(() => '# INVOICE 7\n\n| Item | Amount |\n| --- | --- |\n| Consulting | 51,200 |');
+    void drive;
+    const printed: string[] = [];
+    const tools = createTools({
+      project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'Vision / vision-1', store, evidence, audit, connectorFor: () => drive,
+      transcribe: (rec) => transcribeDocument({ evidence, audit, render: async (html) => { printed.push(html); return Buffer.from('%PDF-1.7 stand-in'); } }, rec, 'agent:mem_1', {
+        profile: { id: 'p', name: 'Vision', kind: 'openai-compatible', model: 'vision-1', baseUrl: 'http://localhost:1', dataPolicy: '' },
+        provider: { run: async () => ({ text: '# INVOICE 7\n\n| Item | Amount |\n| --- | --- |\n| Consulting | 51,200 |', toolCalls: [], stop: 'end', servedModel: 'vision-1' }) },
+        chatId: 'chat_1', signal: new AbortController().signal,
+      }),
+    });
+    const tool = (name: string) => tools.find((t) => t.spec.name === name)!;
+    const opened = await tool('open_document').execute({ source_id: 'src_1', file_id: '/Case/invoice.png' });
+    const id = (JSON.parse(opened.split('\n')[0]) as { evidence_id: string }).evidence_id;
+    const out = JSON.parse(await tool('transcribe_document').execute({ evidence_id: id })) as { evidence_id: string };
+    const made = store.db.evidence.find((e) => e.id === out.evidence_id)!;
+    expect(made).toMatchObject({ name: 'invoice.png.transcribed.pdf', derivedFrom: { evidenceId: id, method: 'model-transcript' } });
+    expect(store.db.evidence.filter((e) => e.derivedFrom?.method === 'model-transcript')).toHaveLength(1);
+    expect(evidence.readVerified(made).toString()).toBe('%PDF-1.7 stand-in');
+    // The page is printed with its headings and table, not as Markdown source.
+    expect(printed[0]).toContain('<h1>INVOICE 7</h1>');
+    expect(printed[0]).toContain('<td>Consulting</td>');
+    expect(printed[0]).toContain('page 1 of the original');
+  });
 
   it('sends each page picture, keeps the Markdown as evidence beside the original, and logs where it went', async () => {
     const { tool, requests, store, evidence, audit } = setup(() => '```markdown\n# INVOICE 7\n\n| Item | Amount |\n| --- | --- |\n| Consulting | 51,200 |\n\n[signature]\n```');

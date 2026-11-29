@@ -78,10 +78,43 @@ export class EvidenceStore {
     if (!fs.existsSync(file)) atomicWrite(file, bytes, keep ? 0o444 : 0o600);
   }
 
-  /** Delete every working copy. Called when no review step is running any more. */
+  /**
+   * Working copies of documents someone has open on screen, by fingerprint: how many screens have
+   * each open, and until when one just fetched is kept for the screen about to show it. Reading a
+   * document is reading it until it is closed, so its copy stays until then instead of being fetched
+   * from its source again for every page.
+   */
+  private readonly held = new Map<string, { open: number; until: number }>();
+
+  /** A screen has this document open (true) or has closed it (false). */
+  hold(rec: EvidenceRecord, open: boolean): void {
+    const h = this.held.get(rec.sha256) ?? { open: 0, until: 0 };
+    h.open = Math.max(0, h.open + (open ? 1 : -1));
+    // Closed on every screen: nothing keeps it any more, including the short hold for opening it.
+    if (!open && h.open === 0) h.until = 0;
+    this.held.set(rec.sha256, h);
+  }
+
+  /** Keep this document's copy for a short while, for the screen that is about to open it. */
+  holdBriefly(rec: EvidenceRecord, ms = 60_000): void {
+    const h = this.held.get(rec.sha256) ?? { open: 0, until: 0 };
+    h.until = Math.max(h.until, Date.now() + ms);
+    this.held.set(rec.sha256, h);
+  }
+
+  /** Delete every working copy no one has open on screen. Called when no review step is running any more. */
   releaseWorkingCopies(): void {
-    fs.rmSync(this.tmp, { recursive: true, force: true });
-    fs.mkdirSync(this.tmp, { recursive: true });
+    const now = Date.now();
+    for (const [sha, h] of this.held) if (h.open === 0 && h.until <= now) this.held.delete(sha);
+    if (this.held.size === 0) {
+      fs.rmSync(this.tmp, { recursive: true, force: true });
+      fs.mkdirSync(this.tmp, { recursive: true });
+      return;
+    }
+    for (const name of fs.readdirSync(this.tmp)) {
+      // A working copy, or something derived from it, whose document is still open is left alone.
+      if (![...this.held.keys()].some((sha) => name.startsWith(sha))) fs.rmSync(path.join(this.tmp, name), { recursive: true, force: true });
+    }
   }
 
   /** Whether a sealed copy of this document is kept on this computer. */
@@ -198,12 +231,13 @@ export class EvidenceStore {
    * Record a model's formatted transcript of a document as evidence of its own, linked to the
    * original. Always kept: a model does not write the same words twice, so it cannot be remade.
    */
-  addTranscript(parent: EvidenceRecord, bytes: Buffer, actor: string, engine: string): EvidenceRecord {
+  addTranscript(parent: EvidenceRecord, bytes: Buffer, actor: string, engine: string, as: 'md' | 'pdf' = 'md'): EvidenceRecord {
+    const ending = as === 'pdf' ? 'transcribed.pdf' : 'transcript.md';
     const sha256 = sha256Hex(bytes);
     this.putBytes(sha256, bytes, true);
     const rec: EvidenceRecord = {
       id: newId('ev'), projectId: parent.projectId, sourceId: parent.sourceId, provider: parent.provider,
-      fileRef: `derived:${parent.id}:model-transcript:${sha256.slice(0, 12)}`, name: `${parent.name}.transcript.md`, path: `${parent.path}.transcript.md`,
+      fileRef: `derived:${parent.id}:model-transcript:${sha256.slice(0, 12)}`, name: `${parent.name}.${ending}`, path: `${parent.path}.${ending}`,
       version: parent.version, size: bytes.length, sha256, providerHash: null, providerHashVerified: null, modifiedAt: null,
       acquiredAt: now(), acquiredBy: actor,
       derivedFrom: { evidenceId: parent.id, sha256: parent.sha256, method: 'model-transcript', engine },
@@ -306,11 +340,18 @@ export class EvidenceStore {
    * computers produce the same file.
    */
   private ensureTextVersion(rec: EvidenceRecord, text: ExtractedText): void {
-    if (rec.derivedFrom || !text.ocr || Object.keys(text.ocr).length === 0 || this.textVersionOf(rec)) return;
+    if (rec.derivedFrom || !text.ocr || Object.keys(text.ocr).length === 0) return;
     const bytes = this.textVersionBytes(rec, text);
     const sha256 = sha256Hex(bytes);
-    // Kept or not on the same rule as everything else; it can always be made again from the original.
-    this.putBytes(sha256, bytes, this.keepCopies?.() ?? true);
+    const existing = this.textVersionOf(rec);
+    if (existing) {
+      // Its copy was lost and the text read again came out the same: keep it this time.
+      if (!this.hasCopy(existing) && existing.sha256 === sha256) this.putBytes(sha256, bytes, true);
+      return;
+    }
+    // Always kept, like the app's other copies: OCR does not always read a page the same way twice
+    // (a newer recogniser, a different machine), so it cannot be relied on to make this exact text again.
+    this.putBytes(sha256, bytes, true);
     const derived: EvidenceRecord = {
       id: newId('ev'), projectId: rec.projectId, sourceId: rec.sourceId, provider: rec.provider,
       fileRef: `derived:${rec.id}:ocr-text`, name: `${rec.name}.ocr.txt`, path: `${rec.path}.ocr.txt`, version: rec.version,
@@ -463,7 +504,8 @@ export class EvidenceStore {
       this.readVerified(rec);
       return this.text(parent);
     }
-    if (rec.derivedFrom?.method === 'model-transcript') {
+    // A transcript saved as Markdown is split back into the original's pages; one printed as a PDF is read as the PDF it is.
+    if (rec.derivedFrom?.method === 'model-transcript' && !rec.name.toLowerCase().endsWith('.pdf')) {
       await this.ensure(rec);
       return { unit: 'page', pages: transcriptPages(this.readVerified(rec).toString('utf8')) };
     }
@@ -471,8 +513,9 @@ export class EvidenceStore {
     const cacheFile = `${this.blobPath(rec.sha256)}.text.json`;
     const cached = readJson<(ExtractedText & { name: string; v?: number }) | null>(cacheFile, null);
     const ext = path.extname(rec.name).toLowerCase();
-    // v2 added OCR; older cache entries may hold empty pages for scans.
-    if (cached?.v === 2 && path.extname(cached.name).toLowerCase() === ext) {
+    // v2 added OCR; older cache entries may hold empty pages for scans. v3 also reads PDF pages that
+    // are scans with a short digital stamp on them, so a PDF's v2 text is read again.
+    if (cached && (cached.v === 3 || (cached.v === 2 && ext !== '.pdf')) && path.extname(cached.name).toLowerCase() === ext) {
       const text: ExtractedText = {
         unit: cached.unit, pages: cached.pages,
         ...(cached.ocr ? { ocr: cached.ocr } : {}), ...(cached.times ? { times: cached.times } : {}),
@@ -481,7 +524,7 @@ export class EvidenceStore {
       return text;
     }
     const extracted = await extractPages(this.readVerified(rec), rec.name, { ocr: this.ocr, video: this.video });
-    atomicWrite(cacheFile, JSON.stringify({ ...extracted, name: rec.name, v: 2 }));
+    atomicWrite(cacheFile, JSON.stringify({ ...extracted, name: rec.name, v: 3 }));
     this.ensureTextVersion(rec, extracted);
     return extracted;
   }
@@ -490,6 +533,26 @@ export class EvidenceStore {
    * Something worked out from the verified bytes that is costly to make again, such as a still
    * from a video. Kept beside the stored copy so the same picture is shown every time it is cited.
    */
+  /**
+   * Whether a document can be shown now without reading a whole document again to remake it: it is
+   * held here, or a copy saved beside the originals checks out. Does not run OCR.
+   */
+  async availableQuickly(rec: EvidenceRecord): Promise<boolean> {
+    if (this.hasCopy(rec)) return true;
+    if (!rec.derivedFrom) return true;
+    if (rec.derivedFrom.method !== 'ocr-text') return true;
+    const bytes = this.fetchShared ? await this.fetchShared(rec).catch(() => null) : null;
+    if (!bytes || sha256Hex(bytes) !== rec.sha256) return false;
+    this.putBytes(rec.sha256, bytes, true);
+    return true;
+  }
+
+  /** The document's text if it has already been read while its copy is held, without reading it now. */
+  textIfRead(rec: EvidenceRecord): ExtractedText | null {
+    const cached = readJson<(ExtractedText & { v?: number }) | null>(`${this.blobPath(rec.sha256)}.text.json`, null);
+    return cached && cached.v === 3 ? { unit: cached.unit, pages: cached.pages, ...(cached.ocr ? { ocr: cached.ocr } : {}) } : null;
+  }
+
   async derived(rec: EvidenceRecord, key: string, make: (bytes: Buffer) => Promise<Buffer>): Promise<Buffer> {
     await this.ensure(rec);
     const file = `${this.blobPath(rec.sha256)}.${key}`;

@@ -79,6 +79,7 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     case 'connection.remove': return `${who} removed a storage connection.`;
     case 'project.create': return `${who} created the project ${q(str(d.name) ?? 'untitled')}.`;
     case 'project.update': return `${who} changed the project's ${series(Object.keys(d)) || 'details'}.`;
+    case 'document.export': return `${who} exported the comments on ${doc(d.evidenceId, d.name)} as a PDF: ${num(d.highlights) ?? 0} highlight${num(d.highlights) === 1 ? '' : 's'} and ${num(d.findings) ?? 0} finding${num(d.findings) === 1 ? '' : 's'} (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;
     case 'project.export': return `${who} exported the project as ${String(d.format ?? '').toUpperCase() || 'a file'} (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;
     case 'project.search': {
       const sent = list(d.sentTo).map((s) => str((s as D).provider)).filter(Boolean) as string[];
@@ -135,8 +136,8 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     }
     case 'finding.rejected_unverified': return `The app refused the assistant's finding ${q(str(d.title) ?? 'untitled')} because its quotes could not be found in the documents.`;
     case 'finding.review': return `${who} marked a finding as ${str(d.status) ?? 'reviewed'}.`;
-    case 'annotation.save': return `${who} ${d.edited ? 'changed' : 'added'} a ${str(d.color) ?? ''} highlight on page ${num(d.page) ?? '?'} of ${doc(d.evidenceId, d.name)}: ${q(short(str(d.quote) ?? ''))}${str(d.comment) ? `, with the comment ${q(short(str(d.comment)!))}` : ''}.`.replace('a  highlight', 'a highlight');
-    case 'annotation.remove': return `${who} removed a highlight on page ${num(d.page) ?? '?'} of ${doc(d.evidenceId)}: ${q(short(str(d.quote) ?? ''))}.`;
+    case 'annotation.save': return `${who} ${d.edited ? 'changed' : 'added'} a ${str(d.color) ?? ''} highlight on page ${num(d.page) ?? '?'} of ${doc(d.evidenceId, d.name)}: ${d.region ? 'an area of the page' : q(short(str(d.quote) ?? ''))}${str(d.comment) ? `, with the comment ${q(short(str(d.comment)!))}` : ''}.`.replace('a  highlight', 'a highlight');
+    case 'annotation.remove': return `${who} removed a highlight on page ${num(d.page) ?? '?'} of ${doc(d.evidenceId)}: ${d.region ? 'an area of the page' : q(short(str(d.quote) ?? ''))}.`;
     case 'file.label': {
       const parts = [str(d.title) && `title ${q(str(d.title)!)}`, str(d.category) && `category ${q(str(d.category)!)}`, list(d.tags).length && `tags ${series(list(d.tags).map(String))}`, str(d.authoredAt) && `written ${str(d.authoredAt)}`].filter(Boolean) as string[];
       return `${who} labelled ${q(str(d.name) ?? 'a file')}${parts.length ? `: ${parts.join('; ')}` : ''}.`;

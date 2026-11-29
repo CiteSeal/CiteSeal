@@ -7,7 +7,8 @@ import { ACCESS_LABEL, accessOf, usableModel } from '../../shared/providers';
 import { seesPictures } from '../../shared/vision';
 import { type AuditNames, describeAudit } from '../../shared/auditText';
 import { clock } from '../../shared/time';
-import { api, onStateChanged } from './api';
+import { api, onAgentEvent, onStateChanged } from './api';
+import { derivedKind } from './derived';
 import { MentionArea, Mentions } from './Mention';
 import type { Ctx } from './App';
 import { ReviewTab } from './Chat';
@@ -288,14 +289,7 @@ function FindingForm({ ctx, project, onClose, onSaved }: { ctx: Ctx; project: Pr
 
 // ---------- Sources ----------
 
-/** What a document the app made is, in the words used wherever one is listed. */
-function derivedKind(r: EvidenceRecord): string {
-  const d = r.derivedFrom!;
-  if (d.method === 'frozen-pdf') return 'Frozen copy for highlighting';
-  if (d.method === 'video-frame') return `Frame captured from the video at ${clock(d.atSeconds ?? 0)}`;
-  if (d.method === 'model-transcript') return `Formatted transcript written by ${d.engine}`;
-  return `Text version made by OCR (${d.engine})`;
-}
+
 
 function SourcesTab({ ctx, project, readOnly, openDocument }: { ctx: Ctx; project: Project; readOnly: boolean; openDocument(evidenceId: string): void }) {
   const [adding, setAdding] = useState(false);
@@ -533,67 +527,97 @@ const TRANSCRIBABLE = /\.(pdf|png|jpe?g|webp|gif|bmp)$/i;
 function TranscribeDialog({ ctx, project, record, onClose, onDone }: { ctx: Ctx; project: Project; record: EvidenceRecord; onClose(): void; onDone(id: string): void }) {
   const { modelProfiles, defaultModelProfileId, visionModels } = ctx.state.settings;
   const ready = modelProfiles.filter(usableModel);
+  /** From the OCR text any model will do and only words are sent; from pictures, the model has to see. */
+  const [from, setFrom] = useState<'ocr' | 'pictures'>('ocr');
   // Only models that can read pictures. Ones the app has not learned about yet are offered too, marked as such.
   const sees = ready.filter((p) => seesPictures(p, visionModels) === true);
   const untested = ready.filter((p) => seesPictures(p, visionModels) === undefined);
-  const usable = [...sees, ...untested];
-  const [profileId, setProfileId] = useState(usable.find((p) => p.id === defaultModelProfileId)?.id ?? usable[0]?.id ?? '');
+  const usable = from === 'ocr' ? ready : [...sees, ...untested];
+  const [profileId, setProfileId] = useState(ready.find((p) => p.id === defaultModelProfileId)?.id ?? ready[0]?.id ?? '');
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number; step: string } | null>(null);
+  useEffect(() => onAgentEvent((ev) => {
+    if (ev.type === 'progress' && ev.chatId === `transcribe:${record.id}`) setProgress({ done: ev.done, total: ev.total, step: ev.step });
+  }), [record.id]);
   const profile = usable.find((p) => p.id === profileId);
+  const pick = (to: 'ocr' | 'pictures') => {
+    setFrom(to);
+    // Keep the chosen model if it can do this; otherwise take the first that can.
+    const can = to === 'ocr' ? ready : [...sees, ...untested];
+    if (!can.some((p) => p.id === profileId)) setProfileId(can[0]?.id ?? '');
+  };
   const run = async () => {
     setBusy(true);
+    setProgress({ done: 0, total: 0, step: 'Starting' });
     try {
-      onDone(await api.transcribeDocument(project.id, record.id, profileId));
-      ctx.notify(`Transcript of ${record.name} saved under it.`, 'info');
+      onDone(await api.transcribeDocument(project.id, record.id, profileId, from));
+      ctx.notify(`Copy of ${record.name} saved under it.`, 'info');
     } catch (err) {
       ctx.notify(errorText(err));
       setBusy(false);
+      setProgress(null);
     }
   };
+  const option = (p: (typeof ready)[number]) => <option key={p.id} value={p.id}>{p.name} · {p.model}</option>;
   return (
     <Modal title={`Transcribe ${record.name}`} onClose={() => !busy && onClose()}>
       <div className="stack">
         <p className="muted">
-          The AI model you choose reads each page and writes out a copy that follows the original, including headings,
-          tables, signatures, stamps and handwriting. The copy is saved next to the original. The AI can misread things,
-          so check anything important against the original.
+          Makes a PDF copy with each page's headings, lists and tables, saved next to the original. Check anything
+          important against the original.
         </p>
+        <div className="choices" role="radiogroup" aria-label="Make the copy from">
+          <button role="radio" aria-checked={from === 'ocr'} className={`choice${from === 'ocr' ? ' selected' : ''}`} disabled={busy} onClick={() => pick('ocr')}>
+            <span className="choice-title">From the scanned text</span>
+            <span className="choice-text">Any AI model. Only words are sent.</span>
+          </button>
+          <button role="radio" aria-checked={from === 'pictures'} className={`choice${from === 'pictures' ? ' selected' : ''}`} disabled={busy} onClick={() => pick('pictures')}>
+            <span className="choice-title">From page pictures</span>
+            <span className="choice-text">Best for handwriting. Needs a model that reads pictures.</span>
+          </button>
+        </div>
         {usable.length === 0 ? (
           <div className="banner">
             {ready.length === 0
               ? 'Set up an AI model under Settings › AI models first.'
-              : 'None of your AI models can read pictures. Add one that can (for example Claude, GPT-4o or Gemini) under Settings › AI models.'}
+              : 'None of your AI models can read pictures. Add one under Settings › AI models, or use the scanned text.'}
           </div>
         ) : (
           <>
             <Field label="AI model">
               <select value={profileId} disabled={busy} onChange={(e) => setProfileId(e.target.value)}>
-                {sees.length > 0 && (
-                  <optgroup label="Can read pictures">
-                    {sees.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.model}</option>)}
-                  </optgroup>
-                )}
-                {untested.length > 0 && (
-                  <optgroup label="Not checked yet">
-                    {untested.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.model}</option>)}
-                  </optgroup>
+                {from === 'ocr' ? ready.map(option) : (
+                  <>
+                    {sees.length > 0 && <optgroup label="Can read pictures">{sees.map(option)}</optgroup>}
+                    {untested.length > 0 && <optgroup label="Not checked yet">{untested.map(option)}</optgroup>}
+                  </>
                 )}
               </select>
             </Field>
             {profile && (
               <div className={`banner${accessOf(profile) === 'public' ? ' bad' : ''}`}>
                 <span>
-                  Pictures of the pages will be sent to <strong>{profile.name}</strong> <AccessMark access={accessOf(profile)} />.
-                  {' '}Every page sent is recorded in the activity log.
-                  {seesPictures(profile, visionModels) === undefined && ' We have not checked whether this model can read pictures yet; if it can\'t, you\'ll be told and it won\'t be offered again.'}
+                  {from === 'ocr' ? 'Page text goes to ' : 'Page pictures go to '}
+                  <strong>{profile.name}</strong> <AccessMark access={accessOf(profile)} />.
+                  {from === 'ocr' && ' Changed words are flagged.'}
+                  {from === 'pictures' && seesPictures(profile, visionModels) === undefined && ' Not yet known if it reads pictures.'}
                 </span>
               </div>
             )}
           </>
         )}
+        {busy && progress && (
+          <div className="progress-box" role="status" aria-live="polite">
+            <div className="progress-line">
+              <span>{progress.step}…</span>
+              {progress.total > 0 && <span className="muted">{progress.done} of {progress.total} pages</span>}
+            </div>
+            <progress max={progress.total || 1} value={progress.total ? progress.done : undefined} />
+          </div>
+        )}
         <div className="row end">
           <button disabled={busy} onClick={onClose}>Cancel</button>
-          <button className="primary" disabled={busy || !profile} onClick={() => void run()}>{busy ? 'Transcribing…' : 'Transcribe'}</button>
+          <button className="primary" disabled={busy || !profile} onClick={() => void run()}>{busy ? 'Working…' : 'Transcribe'}</button>
         </div>
       </div>
     </Modal>

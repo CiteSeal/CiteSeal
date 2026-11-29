@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FileIndex, FileLink, FileNote, Project, SearchIndexStatus, SearchResult } from '../../shared/types';
 import { CLOUD_LABEL } from '../../shared/types';
 import { api, onStateChanged } from './api';
+import { derivedKind } from './derived';
 import type { Ctx } from './App';
 import { Empty, errorText, fmtDate, Icon, fmtSize, TabList, useSort } from './ui';
 
@@ -49,27 +50,33 @@ export function FilesTab({ ctx, project, readOnly, openDocument, search }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id]);
   if (!index) return null;
-  const files: FilesProps = { index, openFile, opening, target, showInList: (key) => { setTarget(key); setView('List'); } };
-  // With nothing labelled yet, searching is the useful place to start.
-  const shown = view ?? (index.files.length === 0 ? 'Search' : 'List');
+  const files: FilesProps = { index, openFile, openRecord: openDocument, opening, target, showInList: (key) => { setTarget(key); setView('List'); } };
+  const listed = index.files.length + index.others.length + index.derived.length;
+  // With no files found at all, searching is the useful place to start.
+  const shown = view ?? (listed === 0 ? 'Search' : 'List');
   return (
     <div className="scroll pad-lg stack">
       <div className="row between">
         <p className="muted">
-          {index.files.length === 0
+          {listed === 0
             ? 'Search every document in the project, or ask the assistant to label and link the files.'
-            : `${index.files.length} file${index.files.length === 1 ? '' : 's'} labelled, ${index.links.length} link${index.links.length === 1 ? '' : 's'}. Labels are kept with the project; nothing is written to the files or where they are stored.`}
+            : `${index.files.length + index.others.length} file${index.files.length + index.others.length === 1 ? '' : 's'}, ${index.files.length} labelled${index.derived.length ? `, ${index.derived.length} made by the app` : ''}, ${index.links.length} link${index.links.length === 1 ? '' : 's'}. Labels are kept with the project; nothing is written to the files or where they are stored.`}
         </p>
         <TabList label="View" className="segmented" tabs={VIEWS} value={shown} onChange={setView} />
       </div>
       {shown === 'Search' && <FileSearch ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} initial={search} />}
-      {shown !== 'Search' && index.files.length === 0 && (
+      {shown === 'List' && listed === 0 && (
+        <Empty icon="file" title="No files found">
+          {project.sources.length === 0 ? 'Add a folder under Sources first.' : 'The project\'s folders are empty, or could not be read from this computer.'}
+        </Empty>
+      )}
+      {(shown === 'Graph' || shown === 'Timeline') && index.files.length === 0 && (
         <Empty icon="file" title="No files labelled yet">
           Ask the assistant to organise the files, for example: “Label every file with a category, its language and the
           date it was written, and link the files that belong together.” The labels appear here as a list, a graph and a timeline.
         </Empty>
       )}
-      {shown === 'List' && index.files.length > 0 && <FileList ctx={ctx} project={project} files={files} readOnly={readOnly} reload={load} />}
+      {shown === 'List' && listed > 0 && <FileList ctx={ctx} project={project} files={files} readOnly={readOnly} reload={load} />}
       {shown === 'Graph' && index.files.length > 0 && <FileGraph ctx={ctx} project={project} files={files} readOnly={readOnly} reload={load} />}
       {shown === 'Timeline' && index.files.length > 0 && <FileTimeline files={files} />}
     </div>
@@ -82,6 +89,8 @@ export function FilesTab({ ctx, project, readOnly, openDocument, search }: {
 /** What every view of the labelled files is given. */
 interface FilesProps {
   index: FileIndex; openFile(f: FileNote, newWindow?: boolean): Promise<void>; opening: string | null;
+  /** Open a document already on record, such as one the app made. */
+  openRecord(evidenceId: string): void;
   /** The file whose line in the list should be brought into view, and a way to ask for that from another view. */
   target: string | null; showInList(key: string): void;
 }
@@ -270,9 +279,34 @@ function FileList({ ctx, project, files, readOnly, reload }: { ctx: Ctx; project
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [files.target]);
   const sort = useSort<FileNote>({ file: (f) => f.title || f.name, category: (f) => f.category, tags: (f) => [...f.tags].sort().join(' '), written: (f) => f.authoredAt });
-  const shown = sort.sorted(index.files.filter((f) => !needle || f.path.toLowerCase().includes(needle) || (f.title ?? '').toLowerCase().includes(needle) || f.category === needle || f.tags.includes(needle)));
+  const all = useMemo(() => [...index.files, ...index.others], [index]);
+  const matches = (f: FileNote) => !needle || f.path.toLowerCase().includes(needle) || (f.title ?? '').toLowerCase().includes(needle) || f.category === needle || f.tags.includes(needle);
+  const shown = sort.sorted(all.filter((f) => matches(f) || index.derived.some((d) => d.parentKey === f.key && d.record.name.toLowerCase().includes(needle))));
+  /** What the app made from each file, listed under it as on the Evidence tab. */
+  const madeFrom = useMemo(() => {
+    const map = new Map<string, FileIndex['derived']>();
+    for (const d of index.derived) if (d.parentKey) map.set(d.parentKey, [...(map.get(d.parentKey) ?? []), d]);
+    return map;
+  }, [index]);
+  const listedKeys = new Set(all.map((f) => f.key));
+  const loose = index.derived.filter((d) => (!d.parentKey || !listedKeys.has(d.parentKey)) && (!needle || d.record.name.toLowerCase().includes(needle) || d.parentName.toLowerCase().includes(needle)));
+  const derivedRow = (d: FileIndex['derived'][number]) => (
+    <tr key={d.record.id} className="derived-row">
+      <td className="derived">
+        <div>↳ <button className="doc-link" title="Open" onClick={() => files.openRecord(d.record.id)}>{d.record.name}</button></div>
+        <div className="muted small">{derivedKind(d.record)} · {fmtSize(d.record.size)}{!d.parentKey || !listedKeys.has(d.parentKey) ? ` · made from ${d.parentName}` : ''}</div>
+      </td>
+      <td className="muted small" colSpan={3}>Made by the app. Labels belong to the file it was made from.</td>
+    </tr>
+  );
   return (
     <>
+      {(index.unreachable.length > 0 || index.truncated) && (
+        <div className="banner">
+          {index.unreachable.length > 0 && `Not listed: the files in ${index.unreachable.join(', ')}, which this computer cannot read. Connect an account with access to it under Settings > Cloud storage. `}
+          {index.truncated && 'Only the first 5,000 files are listed. Use the filter, or Search, to find others.'}
+        </div>
+      )}
       <div className="row filter-row">
         <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter by name, title, category or tag" aria-label="Filter files" />
         <div className="row wrap">
@@ -285,8 +319,8 @@ function FileList({ ctx, project, files, readOnly, reload }: { ctx: Ctx; project
       <table className="files-table">
         <thead><tr>{sort.th('file', 'File')}{sort.th('category', 'Category')}{sort.th('tags', 'Tags')}{sort.th('written', 'Written')}</tr></thead>
         <tbody ref={rows}>
-          {shown.map((f) => (
-            <tr key={f.key} data-key={f.key}>
+          {shown.flatMap((f) => [(
+            <tr key={f.key} data-key={f.key} className={f.updatedAt ? '' : 'unlabelled'}>
               <td><FileName f={f} files={files} /><div className="muted small">{f.path}</div></td>
               <td>
                 {readOnly ? (f.category ?? '—') : (
@@ -322,7 +356,8 @@ function FileList({ ctx, project, files, readOnly, reload }: { ctx: Ctx; project
                 {f.authoredBasis && <div className="muted small">{f.authoredBasis}</div>}
               </td>
             </tr>
-          ))}
+          ), ...(madeFrom.get(f.key) ?? []).map(derivedRow)])}
+          {loose.map(derivedRow)}
         </tbody>
       </table>
       </div>

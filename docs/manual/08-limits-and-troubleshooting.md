@@ -15,9 +15,11 @@
 - **Files over 200 MB** are not acquired.
 - **Verify OneDrive for Business fingerprints.** That service reports a fingerprint type the app records but does
   not yet recompute; the app's own SHA-256 is still computed and checked.
-- **Highlighting pictures, scans without text, or video.** Highlights need selectable text. A scanned PDF can be
-  viewed but only its OCR text version can be quoted. On a video you capture frames and put notes on the picture;
-  a frame cannot be quoted in a finding.
+- **Highlighting words on a picture, or highlighting video.** A scanned PDF can be highlighted by words OCR read or
+  by drawing an area, and a picture file (JPEG, PNG) by drawing an area only (see
+  [chapter 6](06-findings-evidence-audit.md#highlighting-and-commenting)). A video is reviewed by capturing frames.
+- **Quoting an area in a finding.** A finding quotes words; an area highlight has none. On a video you capture frames and put notes on the picture; a frame cannot be quoted in a
+  finding.
 - **Reproducing a document's layout in a frozen copy.** It carries the text only. For a scan, a
   [formatted transcript](05-file-types.md#formatted-transcripts) keeps headings, lists and tables.
 - **Unlimited steps on one message.** The assistant takes at most 60 steps (each a call to the AI model) per message.

@@ -31,15 +31,20 @@ scan or a picture with little writing in it.
 OCR gives plain text and loses the layout: a table becomes a run of words, a form loses which answer goes with
 which question. For a scan or photograph where that matters, make a transcript in either of two ways:
 
-- **From the Evidence tab:** press **Transcribe…** under a PDF or picture, choose the AI model, and press
-  **Transcribe**. Only models that can read pictures are offered: those known to, listed under **Can read
-  pictures**, and those the app has not checked yet, under **Not checked yet**. A model that turns out not to read
-  pictures is remembered and left out after that. The dialog says whether that model is private or public before anything is sent. When it is
-  done, the transcript opens. Viewers cannot make transcripts.
-- **In a session:** ask the assistant, for example "Transcribe the invoice scan, keeping its table." It uses the
-  session's model, and can also decide to make one itself.
+- **From the Evidence tab:** press **Transcribe…** under a PDF or picture and choose how:
+  - **From the scanned text:** any AI model. Only the words read on this computer are sent, with where each line
+    sits on the page; no picture leaves the computer. The words that come back are compared with the scanned text,
+    and any word added, dropped or changed is listed on that page as **[Check: …]**. The model is asked to answer without thinking first, so this takes about
+    a second a page. A word the scan reading got wrong stays wrong.
+  - **From page pictures:** best for handwriting and faded pages. Only models that can read pictures are offered:
+    those known to, under **Can read pictures**, and those not checked yet, under **Not checked yet**. A model that
+    turns out not to read pictures is left out after that.
 
-The model must be one that can see pictures. It looks at each page and writes it out in the layout of the original: headings,
+  The dialog says whether the model is private or public before anything is sent. Viewers cannot make transcripts.
+- **In a session:** ask the assistant, for example "Transcribe the invoice scan, keeping its table." It uses the
+  session's model and works from page pictures, and can also decide to make one itself.
+
+From page pictures, the model looks at each page and writes it out in the layout of the original: headings,
 paragraphs, numbered lists, tables, bold and italic text, form fields and tick boxes. What is not text is described
 in brackets, such as [signature], [stamp: "RECEIVED 3 MAR 2019"] or [handwritten: …], and words it cannot read are
 marked [illegible] rather than guessed.
@@ -49,7 +54,8 @@ marked [illegible] rather than guessed.
   document's **Sent to** column on the Evidence tab shows the endpoint, marked "+ picture".
 - There is no page limit; a long document simply takes longer. A PDF page with no picture on it keeps the text taken from the file.
 - A page the model could not transcribe keeps its earlier OCR text, and the transcript says so on that page.
-- The transcript is saved as a Markdown file listed under the original (see
+- The transcript is saved as one PDF listed under the original, named after it and ending `.transcribed.pdf`, and
+  it opens when it is done (see
   [chapter 6](06-findings-evidence-audit.md#formatted-transcripts-written-by-a-model)). If one already exists the
   assistant reads that one; ask it for a new one, or press **Transcribe…** again, to make another. Each is kept.
 
