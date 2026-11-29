@@ -7,8 +7,6 @@ import type { ModelProvider, ToolSpec } from '../models/types';
 import { now, sha256Hex } from '../util';
 import { evidenceImage, imageKey, type ModelImage, type PrepareImage } from './images';
 
-/** Each page is one model call, so a long document is done in parts the reviewer can follow. */
-export const MAX_TRANSCRIBE_PAGES = 60;
 
 /** The review a transcript is made for: its model, and what to record with each call. */
 export interface TranscribeRun {
@@ -96,11 +94,30 @@ export function transcriptPages(file: string): string[] {
 }
 
 /**
- * Have a model write a document out as Markdown in the layout of the original, one page picture at
- * a time, and keep it as evidence beside the original. Each page is a model call of its own,
+ * Have a model write a document out as Markdown in the layout of the original, a few page pictures
+ * at a time, and keep it as evidence beside the original. Each page is a model call of its own,
  * logged like any other with the picture it carried, so the Evidence tab shows where it went.
  * Pages with no picture on them keep the text taken from the file.
  */
+/** How many pages are sent to the model at once. */
+export const TRANSCRIBE_PARALLEL = 3;
+
+/** Tries again after a rate limit, overload or dropped connection, waiting longer each time. */
+async function withRetry<T>(call: () => Promise<T>, signal: AbortSignal, tries = 4): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await call();
+    } catch (err) {
+      const status = (err as { status?: number }).status;
+      const text = String((err as Error)?.message ?? err);
+      const passing = status === 429 || status === 408 || status === 529 || (status !== undefined && status >= 500) ||
+        /rate.?limit|overloaded|too many requests|ECONNRESET|ETIMEDOUT|socket hang up|fetch failed/i.test(text);
+      if (!passing || attempt >= tries || signal.aborted) throw err;
+      await new Promise((r) => setTimeout(r, 1000 * 2 ** (attempt - 1) + Math.random() * 500));
+    }
+  }
+}
+
 export async function transcribeDocument(
   deps: { evidence: EvidenceStore; audit: AuditLog; prepareImage?: PrepareImage }, rec: EvidenceRecord, actor: string, run: TranscribeRun,
 ): Promise<TranscribeResult> {
@@ -108,23 +125,21 @@ export async function transcribeDocument(
   if (rec.derivedFrom) throw new Error(`"${rec.name}" is itself a copy made by the app. Transcribe the original instead.`);
   const text = await evidence.text(rec);
   if (text.unit !== 'page' || text.times) throw new Error(`Only scans, photographs and PDFs can be transcribed; "${rec.name}" is not one.`);
-  if (text.pages.length > MAX_TRANSCRIBE_PAGES) {
-    throw new Error(`"${rec.name}" has ${text.pages.length} pages; at most ${MAX_TRANSCRIBE_PAGES} can be transcribed at once.`);
-  }
   const { profile, provider } = run;
   const endpoint = profile.baseUrl ?? 'api.anthropic.com';
   const engine = `${profile.name} · ${profile.model}`;
-  const out: string[] = [];
+  const out: string[] = new Array(text.pages.length);
   const transcribed: number[] = [], fromFile: number[] = [], failed: number[] = [];
-  for (let i = 0; i < text.pages.length; i++) {
+  let firstFailure = '';
+  const doPage = async (i: number) => {
     const page = i + 1;
     if (run.signal.aborted) throw new Error('Cancelled before the transcript was finished.');
     const ref = { evidenceId: rec.id, page };
     const image = await evidenceImage(evidence, rec, ref, deps.prepareImage).catch(() => null);
     if (!image) {
       fromFile.push(page);
-      out.push(`${pageHeading(page, 'no picture on this page; text taken from the file')}\n\n${text.pages[i].trim()}`);
-      continue;
+      out[i] = `${pageHeading(page, 'no picture on this page; text taken from the file')}\n\n${text.pages[i].trim()}`;
+      return;
     }
     audit.append({
       actor, projectId: rec.projectId, action: 'model.request',
@@ -136,7 +151,7 @@ export async function transcribeDocument(
       },
     });
     try {
-      const res = await transcribePage(provider, ref, image, `page ${page} of "${rec.name}"`, run.signal, actor);
+      const res = await withRetry(() => transcribePage(provider, ref, image, `page ${page} of "${rec.name}"`, run.signal, actor), run.signal);
       audit.append({
         actor, projectId: rec.projectId, action: 'model.response',
         detail: {
@@ -147,14 +162,21 @@ export async function transcribeDocument(
       if (res.stop === 'refusal' || !res.text) throw new Error('no transcript came back');
       const cut = res.stop === 'max_tokens' ? '\n\n[The transcript of this page was cut off at the model\'s output limit.]' : '';
       transcribed.push(page);
-      out.push(`${pageHeading(page, `transcribed by ${res.servedModel} from the page picture`)}\n\n${res.text}${cut}`);
+      out[i] = `${pageHeading(page, `transcribed by ${res.servedModel} from the page picture`)}\n\n${res.text}${cut}`;
     } catch (err) {
       if (run.signal.aborted) throw err;
       failed.push(page);
-      out.push(`${pageHeading(page, 'not transcribed; text as read before')}\n\n[The model could not transcribe this page: ${describeModelError(err).slice(0, 200)}]\n\n${text.pages[i].trim()}`);
+      firstFailure ||= describeModelError(err).slice(0, 300);
+      out[i] = `${pageHeading(page, 'not transcribed; text as read before')}\n\n[The model could not transcribe this page: ${describeModelError(err).slice(0, 200)}]\n\n${text.pages[i].trim()}`;
     }
-  }
-  if (transcribed.length === 0) throw new Error(`No page of "${rec.name}" could be transcribed${failed.length ? '' : ': it has no page pictures. Its text is already taken from the file'}.`);
+  };
+  // A few pages at a time: much faster than one by one, and gentle enough that providers rarely throttle it.
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(TRANSCRIBE_PARALLEL, text.pages.length) }, async () => {
+    while (next < text.pages.length) await doPage(next++);
+  }));
+  for (const list of [transcribed, fromFile, failed]) list.sort((a, b) => a - b);
+  if (transcribed.length === 0) throw new Error(`No page of "${rec.name}" could be transcribed${failed.length ? `: ${firstFailure}` : ': it has no page pictures. Its text is already taken from the file'}.`);
   const bytes = Buffer.from(
     `# Transcript of "${rec.name}"\n\nMade from the file with SHA-256 ${rec.sha256}\nTranscribed by: ${engine}, ${now()}\n` +
       'A model wrote this from pictures of the pages, keeping their layout. It can misread or leave out words. The original is the evidence: check anything that matters against it.\n\n' +

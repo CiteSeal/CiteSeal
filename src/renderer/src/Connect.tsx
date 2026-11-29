@@ -80,7 +80,7 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
     try {
       const list = await api.listEndpointModels({ baseUrl: draft.baseUrl ?? '', apiKey: apiKey || undefined, profileId: draft.id });
       setModels(list);
-      if (list.length === 0) setModelsError('The endpoint listed no models. Type the model id instead.');
+      if (list.length === 0) setModelsError('No models were found. Type the model name instead.');
     } catch (err) {
       setModels(null);
       setModelsError(`${errorText(err)} You can still type the model id.`);
@@ -172,7 +172,7 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
 
       {draft && (
         <div className="panel stack">
-          <h3>{draft.id ? `Edit ${draft.name}` : `Connect ${preset.id === 'custom' ? 'an endpoint' : preset.label}`}</h3>
+          <h3>{draft.id ? `Edit ${draft.name}` : `Connect ${preset.id === 'custom' ? 'your own server' : preset.label}`}</h3>
           {preset.caution && <div className="banner">{preset.caution}</div>}
           <PolicyBox preset={preset} access={accessOf(draft)} region={regionOf(draft)} zdr={zdrOf(draft)} />
           {draft.kind === 'openai-compatible' && (
@@ -190,13 +190,13 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
             </div>
           )}
           <Field
-            label={preset.keyOptional ? 'API key (if the endpoint needs one)' : 'API key'}
-            hint={draft.id ? 'Leave empty to keep the stored key.' : 'Encrypted with this computer\'s keychain. It is sent only to this endpoint.'}
+            label={preset.keyOptional ? 'API key (if needed)' : 'API key'}
+            hint={draft.id ? 'Leave empty to keep the stored key.' : 'Stored securely on this computer and sent only to this provider.'}
           >
             <input autoFocus type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} autoComplete="off" />
           </Field>
           {draft.kind === 'openai-compatible' && (
-            <Field label="Model" hint={modelsError ?? 'The model must support tool calling. “Show available models” asks the endpoint what it offers.'}>
+            <Field label="Model" hint={modelsError ?? 'Choose a model that supports tool calling, or the assistant cannot open documents.'}>
               <div className="row">
                 <input list="endpoint-models" value={draft.model} onChange={(e) => set({ model: e.target.value })} placeholder={preset.modelExample} />
                 <button onClick={() => void loadModels()} disabled={models === 'loading'}>
@@ -217,15 +217,14 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
             <label className="check">
               <input type="checkbox" checked={Boolean(draft.zdrOnly)} onChange={(e) => set({ zdrOnly: e.target.checked })} />
               <span>
-                <strong>Zero-retention hosts only.</strong> Every request is refused unless a host that declares it keeps
-                no prompts or outputs can serve the model. Some models will be unavailable. This relies on what each
-                host declares; OpenRouter does not guarantee it.
+                <strong>Zero-retention hosts only.</strong> Only use hosts that say they keep nothing you send. Some models
+                won't be available. OpenRouter relies on each host's word and doesn't guarantee it.
               </span>
             </label>
           )}
           <Field
             label="Data-handling note"
-            hint="What you have confirmed about this endpoint, e.g. “Zero data retention addendum signed” or “self-hosted, no egress”. It is written to the audit log with every model call. The app cannot verify it."
+            hint="What you know about how this provider handles data, e.g. “No-retention agreement signed”. Saved in the audit log each time the model is used. The app can’t check it."
           >
             <input value={draft.dataPolicy} onChange={(e) => set({ dataPolicy: e.target.value })} />
           </Field>

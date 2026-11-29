@@ -77,6 +77,10 @@ sent to that model.
   it was made from. Drag the edge of a column heading to make that column wider or narrower; double-click the edge
   to put every column back.
 - **A project:** tabs for Sessions, Findings, Files, Sources, Evidence, Audit log and Team, and an **Export review** button.
+- **A file:** click a file's name anywhere to open it on the review screen: the page or the video, its title and
+  labels, the findings about it, and your highlights and comments. See
+  [chapter 6](06-findings-evidence-audit.md#the-file-review-screen).
+- **More room:** the button beside the workspace name hides the sidebar; Cmd+\\ (Ctrl+\\) brings it back.
 
 ## Trying the cloud screens without a cloud account
 

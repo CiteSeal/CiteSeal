@@ -24,13 +24,17 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
         </ol>
         <Shot
           src={evidence}
-          alt="The Evidence tab: a photographed payment notice with its SHA-256, a matched provider hash, how often it was opened and which model received it, with its OCR text version listed beneath."
-          caption="A file read by OCR also gets a plain-text version, listed under the original with its own fingerprint."
+          alt="The Evidence tab: each document with its SHA-256, a matched provider hash, how often it was opened and which model received it. A frame captured from a video is listed under the video."
+          caption="A copy the app derives, here a frame captured from a video, is listed under its original with its own fingerprint."
           eager
         />
       </div>
 
       <dl class="ledger">
+        <div>
+          <dt>What the app makes is evidence too</dt>
+          <dd>A PDF frozen from a document's text, the text OCR or a model read from a scan, and a frame captured from a video are each recorded as a document of their own: a fingerprint, the document it came from, and for a frame the moment in the video. In cloud storage they are saved in the app's own folder beside the originals, and that save is logged.</dd>
+        </div>
         <div>
           <dt>No copies, unless you ask</dt>
           <dd>
@@ -76,8 +80,8 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
       </div>
       <Shot
         src={viewer}
-        alt="A frozen copy of an agreement with one clause highlighted and a comment beside it."
-        caption="Comments made on a frozen copy are recorded against the original as well."
+        alt="A trial exhibit with one line highlighted and its comment in the panel beside the page, under the findings that quote the document."
+        caption="A highlight is found again from its words each time the page is drawn. Comments made on a frozen copy are recorded against the original as well."
       />
     </div>
   </section>

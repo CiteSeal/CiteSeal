@@ -238,7 +238,7 @@ export const ACCESS_LABEL: Record<Access, string> = { private: 'Private', public
 export const ACCESS_TEXT: Record<Access, string> = {
   private: 'Runs on hardware you control. Document text is not sent to a third party.',
   public: 'A hosted service run by someone else. Document text and pictures the assistant opens are sent to it.',
-  unknown: 'An endpoint the app does not recognise and that is not on this computer or a private network. Treat it as public unless you know who runs it.',
+  unknown: 'A server the app doesn’t recognise, outside this computer and your network. Treat it as public unless you know who runs it.',
 };
 
 /** An address on this computer or a private network. */

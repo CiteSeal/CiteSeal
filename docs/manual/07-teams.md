@@ -40,6 +40,8 @@ have the key. Whoever runs the server cannot read them.
    code** you were given.
 4. Press **Create**. It can take a few seconds.
 
+![The form for creating a workspace on CiteSeal Cloud, in Settings](../screens/cloud-create.png)
+
 You become the workspace's first owner. There is no password and no account to sign in to: the keys on this
 computer are what prove you are the owner, so add a second computer or a second owner before you rely on it (see
 [Inviting people](#inviting-people-owners)). Then invite your team under **Settings > Team**.

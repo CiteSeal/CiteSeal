@@ -168,6 +168,8 @@ your own review.
 4. To point at something in the picture, open the frame (click its small picture) and click the spot. A numbered
    note appears there; write what it marks in the panel. **Back to the video** returns to where you paused.
 
+![A frame captured from a video, with two numbered notes on the picture and a comment in the panel](../screens/video-frames.png)
+
 Click a frame's time to jump the video to that moment.
 
 A captured frame is a document of its own: it appears on the Evidence tab under the video it came from, with its
@@ -181,7 +183,7 @@ frame cannot be quoted in a finding, because there are no words to check.
 
 ### Highlighting and commenting
 
-![A trial exhibit with a highlighted passage and its comment](../screens/viewer-highlight.png)
+![The file review screen: a trial exhibit with a highlighted line, and the panel with the findings that quote it and the comment](../screens/viewer-highlight.png)
 
 - **Highlight:** select words on the page and pick a colour.
 - **Comment:** type in the box that appears beside the page. It saves when you click away. Type **@** to mention

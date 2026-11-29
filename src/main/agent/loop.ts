@@ -8,7 +8,7 @@ import type { Store } from '../store';
 import { now, sha256Hex, truncate } from '../util';
 import type { AgentTool } from './tools';
 
-const MAX_MODEL_CALLS = 60;
+export const MAX_MODEL_CALLS = 60;
 
 // Kept free of anything that changes between requests so the prompt prefix stays cacheable.
 /** Pictures are large, so only the most recent few travel with each model call. */
@@ -252,7 +252,7 @@ async function runTurn(args: RunArgs): Promise<void> {
 
   chat.turns.push({
     role: 'assistant', text: '', toolCalls: [], profileId: profile.id, model: profile.model, at: now(),
-    note: `Stopped after ${MAX_MODEL_CALLS} model calls in one turn. Send a follow-up message to continue.`,
+    note: `Paused after ${MAX_MODEL_CALLS} steps.`, limitReached: true,
   });
   save();
 }

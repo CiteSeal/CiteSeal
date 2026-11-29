@@ -107,6 +107,11 @@ export interface Settings {
   sync: SyncConfig;
   /** Set once the welcome has been finished or skipped, so it is shown only on a first run. */
   onboarded?: boolean;
+  /**
+   * What this computer has learned about which models can read pictures, keyed by visionKey().
+   * Filled from provider model lists that say so, and from transcriptions that worked or were refused.
+   */
+  visionModels?: Record<string, boolean>;
 }
 
 // ---------- Cloud storage ----------
@@ -553,6 +558,8 @@ export type Turn =
       model: string;
       at: string;
       note?: string;
+      /** Set when the assistant stopped because it reached its step limit for one message, not because it was done. */
+      limitReached?: boolean;
       /** Provider-native content, replayed verbatim when the same profile continues the chat. */
       raw?: unknown;
     }

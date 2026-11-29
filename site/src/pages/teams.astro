@@ -7,7 +7,7 @@ import { DEPLOY_DO_URL } from '../site';
   title="Teams"
   description="Share review projects across computers through a workspace server that stores only ciphertext and holds no key that can read it."
   heading="Share a review without handing anyone the contents"
-  lede="A team shares projects through a workspace server that someone in your organisation runs. The server only passes things along: it holds no key that can read what it stores."
+  lede="A team shares projects through a workspace server: one your organisation runs, or a workspace on CiteSeal Cloud. Either way the server only passes things along. It holds no key that can read what it stores."
 >
   <section class="section">
     <div class="wrap">
@@ -20,7 +20,8 @@ import { DEPLOY_DO_URL } from '../site';
             <tr><td>Findings and who reviewed them</td><td>Cloud sign-ins</td></tr>
             <tr><td>Evidence records: file, version, fingerprint, who acquired it</td><td>The copies of the documents</td></tr>
             <tr><td>The project's audit log, including every document access and model call</td><td>Your computer's private keys</td></tr>
-            <tr><td>Reviews, read-only to teammates</td><td></td></tr>
+            <tr><td>Sessions with the assistant, read-only to teammates</td><td></td></tr>
+            <tr><td>Highlights, comments, file labels and frames captured from video</td><td></td></tr>
           </tbody>
         </table>
       </div>
@@ -29,6 +30,12 @@ import { DEPLOY_DO_URL } from '../site';
         a folder; everyone needs their own access to it. One exception to "stays on each computer": a Box sign-in
         made with the app's built-in registration is completed through CiteSeal Cloud, which passes it on without
         storing it. A Box sign-in made with your organisation's own registration never leaves the computer.
+      </p>
+      <p class="section-intro">
+        Copies the app derives from a document (a frozen PDF, text read by OCR or a model, a frame captured
+        from a video) do not go to the server either. The app saves each one in the shared cloud folder, in a
+        folder of its own beside the originals, and a teammate's app checks it against its recorded fingerprint
+        before showing it.
       </p>
     </div>
   </section>
@@ -68,15 +75,15 @@ import { DEPLOY_DO_URL } from '../site';
         <table>
           <thead><tr><th>A person can</th><th>Owner</th><th>Reviewer</th><th>Viewer</th></tr></thead>
           <tbody>
-            <tr><td>Read projects they belong to, with their findings, evidence and reviews</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
-            <tr><td>Start reviews, confirm or reject findings</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+            <tr><td>Read projects they belong to, with their findings, evidence and sessions</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>Start sessions, write findings, confirm or reject them</td><td>Yes</td><td>Yes</td><td>No</td></tr>
             <tr><td>Connect their own cloud account, create a project</td><td>Yes</td><td>Yes</td><td>No</td></tr>
             <tr><td>Add, change or remove people; choose who is on a project</td><td>Yes</td><td>No</td><td>No</td></tr>
           </tbody>
         </table>
       </div>
       <p class="section-intro">
-        Teammates can watch a review live as it happens. Only the person who started a review can write in it.
+        Teammates can watch a session live as it happens. Only the person who started a session can write in it.
       </p>
     </div>
   </section>
@@ -93,6 +100,11 @@ import { DEPLOY_DO_URL } from '../site';
           On DigitalOcean you can skip the machine: one link creates the server and its database, with an HTTPS
           address and no domain name needed. DigitalOcean bills you for what it creates.
         </p>
+        <p class="section-intro">
+          Or run none: CiteSeal Cloud is the same server, run by us, with a workspace of your own at its own
+          address. It is open by invitation. With an access code you create the workspace from the app, under
+          Settings, and invite your team from there.
+        </p>
         <div class="actions">
           <a class="btn deploy" href={DEPLOY_DO_URL}>Deploy to DigitalOcean</a>
           <a class="btn quiet deploy-more" href="/manual/running-a-server/">Other ways to run it</a>
@@ -104,6 +116,7 @@ import { DEPLOY_DO_URL } from '../site';
           <li style="border-color: #3a3a37">If every computer in a project is lost, that project's shared data cannot be recovered by anyone. Keep two members in every project that matters.</li>
           <li style="border-color: #3a3a37">Removing someone stops them receiving anything new. They keep the key their computer already had; re-keying is not built yet.</li>
           <li style="border-color: #3a3a37">Shared projects use cloud folders only. A folder on one person's computer cannot be shared.</li>
+          <li style="border-color: #3a3a37">CiteSeal Cloud has no single sign-on yet, and its database is in the United States.</li>
         </ul>
       </div>
     </div>

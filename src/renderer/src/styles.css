@@ -66,6 +66,12 @@ button.link:hover:not(:disabled) { background: none; text-decoration: underline;
 input, select, textarea {
   background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; width: 100%;
 }
+/* Draw the arrow ourselves: the native one sits outside the rounded border in Electron's dark theme. */
+select {
+  appearance: none; -webkit-appearance: none; padding-right: 32px; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23999' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 11px center; background-size: 12px;
+}
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 /* Example text must still be readable: it often carries the only hint of what to type. */
 ::placeholder { color: var(--muted); opacity: 1; font-style: italic; }
@@ -221,7 +227,7 @@ tr.bad-row td { background: color-mix(in srgb, var(--bad) 12%, transparent); }
 .icon-btn { width: 32px; height: 32px; padding: 0; border-radius: 9px; justify-content: center; flex: none; color: var(--muted); }
 .icon-btn:hover:not(:disabled) { color: var(--text); }
 .model-pick { display: flex; align-items: center; gap: 4px; color: var(--muted); min-width: 0; }
-.model-pick select { border: none; background: none; width: auto; max-width: 320px; padding: 4px 2px; color: var(--muted); text-overflow: ellipsis; }
+.model-pick select { border: none; background-color: transparent; background-position: right 2px center; width: auto; max-width: 320px; padding: 4px 20px 4px 2px; color: var(--muted); text-overflow: ellipsis; }
 .send { width: 34px; height: 34px; padding: 0; border-radius: 10px; justify-content: center; flex: none; }
 .send .icon { transform: rotate(-90deg); }
 .send.stop span { width: 11px; height: 11px; border-radius: 2px; background: currentColor; display: block; }

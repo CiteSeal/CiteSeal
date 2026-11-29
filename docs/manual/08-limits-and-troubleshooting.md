@@ -10,17 +10,29 @@
 - **OCR languages other than English**, or read HEIC photographs.
 - **Read handwriting into quotable text with certainty.** A [formatted transcript](05-file-types.md#formatted-transcripts)
   can be quoted, but it is the model's reading; check it against the original. See [chapter 5](05-file-types.md#handwriting).
-- **Watch a whole video.** It samples frames.
+- **Watch a whole video for you.** The assistant samples frames. You can play a video yourself and capture frames
+  (see [chapter 6](06-findings-evidence-audit.md#reviewing-a-video)).
 - **Files over 200 MB** are not acquired.
 - **Verify OneDrive for Business fingerprints.** That service reports a fingerprint type the app records but does
   not yet recompute; the app's own SHA-256 is still computed and checked.
 - **Highlighting pictures, scans without text, or video.** Highlights need selectable text. A scanned PDF can be
-  viewed but only its OCR text version can be quoted.
+  viewed but only its OCR text version can be quoted. On a video you capture frames and put notes on the picture;
+  a frame cannot be quoted in a finding.
 - **Reproducing a document's layout in a frozen copy.** It carries the text only. For a scan, a
   [formatted transcript](05-file-types.md#formatted-transcripts) keeps headings, lists and tables.
+- **Unlimited steps on one message.** The assistant takes at most 60 steps (each a call to the AI model) per message.
+  If it reaches that, it pauses and shows **The assistant has paused** with **Keep going** and **Stop here**.
+  **Keep going** sends a message asking it to carry on where it left off.
 - **Several people writing in one session.** A session belongs to the person who started it; teammates watch it live.
 - **Instant updates of everything.** Typing and the assistant's answer arrive live. New projects, findings and people arrive within about 20 seconds, or as soon as you act.
 - **Re-keying a project when someone is removed.** They keep the key their computer already had.
+- **Changing your files.** In cloud storage the app adds only its own copies, in its `_CiteSeal` folder
+  (see [chapter 3](03-cloud-storage.md#what-the-app-adds-to-your-storage)). Nothing is added to a folder on this
+  computer.
+- **Captured frames in exports.** Frames captured from a video, with their comments and notes, are in the audit log
+  and on the Evidence tab, but are not yet in the PDF report or the JSON export.
+- **CiteSeal Cloud without an access code.** Creating a workspace there needs a code while it is open by invitation.
+  It has no single sign-on yet, and does not yet send the change notices that produce notifications.
 
 ## Troubleshooting
 

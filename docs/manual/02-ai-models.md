@@ -89,8 +89,8 @@ separate promises, and where the data is processed is a third; check each one.
 - **Use a host from the Zero data retention group.** Fireworks and Cerebras state it by default; for Groq and
   Together AI, switch it on in your account with them first. Or use a provider you have a zero-retention agreement
   with. Check that the exact model you want is covered.
-- **OpenRouter with "Zero-retention hosts only" on.** Every request is refused unless a host that declares zero
-  retention can serve the model, so some models are unavailable. The switch relies on what each host declares.
+- **OpenRouter with "Zero-retention hosts only" on.** Only hosts that say they keep nothing you send are
+  used, so some models are unavailable. OpenRouter relies on each host's word and doesn't guarantee it.
   When it is on, each model call in the audit log is marked as having asked for it.
 
 The app cannot check any provider's promise. Record what you have confirmed in the data-handling note.

@@ -6,6 +6,7 @@ import Shot from '../components/Shot.astro';
 import Close from '../components/Close.astro';
 import findings from '../../../docs/screens/citeseal/findings-confirmed-light.png';
 import review from '../../../docs/screens/citeseal/review-light.png';
+import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
 ---
 <Base
   title="CiteSeal"
@@ -45,13 +46,36 @@ import review from '../../../docs/screens/citeseal/review-light.png';
       </div>
       <Shot
         src={findings}
-        alt="The Findings tab: one finding confirmed by the owner, two still proposed, each with its quote, file, page and SHA-256 fingerprint."
+        alt="The Findings tab: a note a person wrote and two findings, each confirmed, with the quote, file, page and SHA-256 fingerprint under it."
         caption="Under each quote: the file, the page, the file's SHA-256 fingerprint and its version at the source. A quote read by OCR says so."
       />
     </div>
   </section>
 
   <section class="section on-paper2">
+    <div class="wrap split">
+      <div>
+        <h2>Read it yourself, on the same record</h2>
+        <p class="section-intro">
+          The assistant is one reader. Open any file and review it yourself; what you mark and write is held to
+          the same rules and goes into the same log.
+        </p>
+        <ul class="ruled">
+          <li><strong>Highlight and comment.</strong> A highlight is tied to the exact words on the page, and refused if they are not there. Type @ in a comment to link another document.</li>
+          <li><strong>Write your own findings.</strong> Select words and the finding quotes them, checked like the assistant's. Without a quote it is saved as a note, under your name.</li>
+          <li><strong>Review video.</strong> Play it in the app, capture the frames that matter with their time, and put numbered notes on the picture.</li>
+          <li><strong>See how files relate.</strong> Titles, categories and dates on every file; a map of the links between them, and a timeline by the date each document was written.</li>
+        </ul>
+      </div>
+      <Shot
+        src={viewer}
+        alt="The file review screen: a trial exhibit with a highlighted passage, and a panel with the file's details, the findings that quote it, and a comment."
+        caption="One screen for a file: the page, its title and labels, the findings that quote it, and your highlights and comments."
+      />
+    </div>
+  </section>
+
+  <section class="section">
     <div class="wrap">
       <h2>What the app holds itself to</h2>
       <dl class="ledger">
@@ -107,7 +131,7 @@ import review from '../../../docs/screens/citeseal/review-light.png';
       </div>
       <Shot
         src={review}
-        alt="A review in progress: the question, then one line for each step the assistant took, from listing the folder to recording a finding."
+        alt="A session: one line for each step the assistant took, from opening the exhibits and searching them to recording two findings."
         caption="Each step the assistant takes is a line you can expand: the folder it listed, the document it opened, the picture it looked at."
       />
     </div>
@@ -122,8 +146,8 @@ import review from '../../../docs/screens/citeseal/review-light.png';
           <tbody>
             <tr><td>PDF with text, Word (.docx), email (.eml), plain text, CSV, HTML</td><td>The text is taken from the file.</td><td>Yes</td></tr>
             <tr><td>Scanned PDF, photograph or screenshot of a document</td><td>Read by OCR on your computer, in English.</td><td>Yes, labelled “read by OCR”</td></tr>
-            <tr><td>Video (MP4, MOV, WebM)</td><td>Frames sampled about once a second; on-screen writing read by OCR.</td><td>On-screen writing, with frame and time</td></tr>
-            <tr><td>Handwriting</td><td>The model looks at the picture and marks what it cannot make out.</td><td>No</td></tr>
+            <tr><td>Video (MP4, MOV, WebM)</td><td>Frames sampled about once a second; on-screen writing read by OCR. You can also play it yourself and capture frames.</td><td>On-screen writing, with frame and time</td></tr>
+            <tr><td>Handwriting, forms and tables in scans</td><td>The model looks at the picture, or writes a transcript that keeps the layout and marks what it cannot read.</td><td>From a transcript, as the model's reading to check</td></tr>
             <tr><td>Spreadsheets, archives, audio</td><td>Acquired and fingerprinted only.</td><td>No</td></tr>
           </tbody>
         </table>

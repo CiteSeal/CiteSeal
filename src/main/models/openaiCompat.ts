@@ -190,7 +190,24 @@ export class OpenAICompatProvider implements ModelProvider {
 }
 
 /** The model ids an OpenAI-compatible endpoint lists at GET <base>/models. */
-export async function listModels(baseUrl: string, apiKey: string | null, fetchImpl: typeof fetch = fetch): Promise<string[]> {
+type ModelRow = {
+  id?: unknown;
+  architecture?: { input_modalities?: unknown; modality?: unknown };
+  capabilities?: { vision?: unknown };
+  input_modalities?: unknown;
+  modalities?: unknown;
+};
+
+/** Whether a listed model takes pictures, where the provider says (OpenRouter, Together, LM Studio and others do). */
+function rowSees(r: ModelRow): boolean | undefined {
+  const list = r.architecture?.input_modalities ?? r.input_modalities ?? r.modalities;
+  if (Array.isArray(list)) return list.includes('image');
+  if (typeof r.architecture?.modality === 'string') return /image.*->/.test(r.architecture.modality);
+  if (typeof r.capabilities?.vision === 'boolean') return r.capabilities.vision;
+  return undefined;
+}
+
+export async function listModels(baseUrl: string, apiKey: string | null, fetchImpl: typeof fetch = fetch, onVision?: (id: string, sees: boolean) => void): Promise<string[]> {
   const headers: Record<string, string> = {};
   if (apiKey) {
     headers.Authorization = `Bearer ${apiKey}`;
@@ -201,8 +218,12 @@ export async function listModels(baseUrl: string, apiKey: string | null, fetchIm
     const body = await res.text().catch(() => '');
     throw new OpenAICompatError(res.status, `The endpoint returned ${res.status} when asked for its models: ${body.slice(0, 300)}`);
   }
-  const json = (await res.json()) as { data?: { id?: unknown }[] } | { id?: unknown }[];
+  const json = (await res.json()) as { data?: ModelRow[] } | ModelRow[];
   const rows = Array.isArray(json) ? json : (json.data ?? []);
+  for (const r of rows) {
+    const sees = rowSees(r);
+    if (typeof r.id === 'string' && sees !== undefined) onVision?.(r.id.replace(/^models\//, ''), sees);
+  }
   const ids = rows.map((r) => r.id).filter((id): id is string => typeof id === 'string' && id !== '');
   // Some providers prefix ids with "models/"; the chat endpoint wants the bare id.
   return [...new Set(ids.map((id) => id.replace(/^models\//, '')))].sort();

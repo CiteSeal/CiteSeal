@@ -113,7 +113,7 @@ export async function resolveVia(ep: OAuthEndpoints): Promise<OAuthEndpoints> {
     const res = await fetch(`${ep.via}/oauth/config`, { signal: AbortSignal.timeout(15_000) });
     clientId = ((await res.json()) as { box?: { clientId?: string } | null }).box?.clientId;
   } catch {
-    throw new Error(`Could not reach ${host} to start the Box sign-in. Check the connection and try again, or use your organisation's own Box app registration.`);
+    throw new Error(`Could not reach ${host} to start the Box sign-in. Check your internet connection and try again, or use your organisation's own Box app.`);
   }
   if (!clientId) throw new Error(`Box sign-in through ${host} is not available at the moment. Use your organisation's own Box app registration instead.`);
   return { ...ep, clientId };

@@ -73,7 +73,7 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
             <Field label="Your name" hint="Written next to everything you do in the audit log.">
               <input value={name} onChange={(e) => setName(e.target.value)} autoFocus autoComplete="name" />
             </Field>
-            <Field label="Email address (optional)" hint="Kept on this computer to identify you in exports and to teammates. The app does not send it anywhere or sign you up for anything.">
+            <Field label="Email address (optional)" hint="Shown on exports and to teammates. It is not used to sign you up for anything.">
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
             </Field>
             <div className="welcome-foot">

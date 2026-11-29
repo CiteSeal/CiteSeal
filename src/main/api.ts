@@ -24,6 +24,7 @@ import { quoteAppears } from './extract';
 import { type Freezer, frozenHtml } from './forensics/freeze';
 import { detectType } from './forensics/metadata';
 import { chatModels, listAnthropicModels, listModels } from './models/openaiCompat';
+import { NO_PICTURES, visionKey } from '../shared/vision';
 import { authorize, BUILT_IN_CLOUD, type BuiltInCloud, endpointsFor, endpointsForConnection, OAUTH_REDIRECT_URI, resolveVia, TokenManager } from './oauth';
 import { createPublicIpLookup, publicIpUrl } from './publicIp';
 import type { SecretStore } from './secrets';
@@ -100,6 +101,13 @@ export function createApi(deps: ApiDeps): Api {
   const tokenManagers = new Map<string, TokenManager>();
   const builtInCloud = deps.builtInCloud ?? BUILT_IN_CLOUD;
   const runs = new Map<string, AbortController>();
+  /** Remember whether a model reads pictures, so the transcribe screen offers only those that do. */
+  const learnVision = (p: { kind: string; baseUrl?: string; model: string }, sees: boolean, save = true) => {
+    const key = visionKey(p);
+    if (db.settings.visionModels?.[key] === sees) return;
+    db.settings.visionModels = { ...db.settings.visionModels, [key]: sees };
+    if (save) store.save();
+  };
 
   // ---------- workspace server ----------
   // When connected, members and roles come from the server, and every project is shared: its audit
@@ -1026,9 +1034,12 @@ export function createApi(deps: ApiDeps): Api {
           profile, provider, signal: new AbortController().signal,
           client: { clientIp: client.ip, clientHost: client.host, clientPublicIp: accessOf(profile) === 'private' && project.sources.every((s) => s.provider === 'local') ? null : await lookupPublicIp() },
         });
+        learnVision(profile, true);
         return made.id;
       } catch (err) {
-        throw new Error(describeModelError(err));
+        const text = describeModelError(err);
+        if (NO_PICTURES.test(text)) learnVision(profile, false);
+        throw new Error(text);
       } finally {
         if (runs.size === 0) evidence.releaseWorkingCopies();
       }
@@ -1133,7 +1144,10 @@ export function createApi(deps: ApiDeps): Api {
           const key = secrets.get(modelKeyName(p.id)) ?? (p.kind === 'anthropic' ? process.env.ANTHROPIC_API_KEY ?? null : null);
           let ids: string[] = [];
           if (p.kind === 'anthropic') ids = key ? await listAnthropicModels(p.baseUrl, key) : [];
-          else if (p.baseUrl && !missingKey({ ...p, hasKey: Boolean(key) })) ids = await listModels(p.baseUrl, key);
+          else if (p.baseUrl && !missingKey({ ...p, hasKey: Boolean(key) })) {
+            ids = await listModels(p.baseUrl, key, fetch, (model, sees) => learnVision({ ...p, model }, sees, false));
+            store.save();
+          }
           // The model the profile was set up with is always offered, and first, even if the provider's list leaves it out.
           value = { profileId: p.id, models: [p.model, ...chatModels(ids).filter((id) => id !== p.model)] };
         } catch (err) {

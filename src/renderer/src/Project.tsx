@@ -4,6 +4,7 @@ import {
   type ExportFormat, type Project, type Member,
 } from '../../shared/types';
 import { ACCESS_LABEL, accessOf, usableModel } from '../../shared/providers';
+import { seesPictures } from '../../shared/vision';
 import { type AuditNames, describeAudit } from '../../shared/auditText';
 import { clock } from '../../shared/time';
 import { api, onStateChanged } from './api';
@@ -51,10 +52,8 @@ function ExportReview({ ctx, project, onClose }: { ctx: Ctx; project: Project; o
         </button>
       </div>
       <p className="muted small" style={{ marginTop: 12 }}>
-        Making the PDF fetches the published terms and data-handling pages of each hosted provider this project used, so
-        the report can show what they said today. Those websites see a request from this computer and nothing about the
-        project. Neither export contains the documents themselves. Each export is written to the audit log with the
-        file's SHA-256.
+        The PDF includes today's data-handling terms of each AI provider used, so the app visits their websites. They
+        learn nothing about the project. Neither export includes the documents. Each export is noted in the audit log.
       </p>
     </Modal>
   );
@@ -363,11 +362,10 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
     <div className="scroll pad-lg stack">
       <div className="row between">
         <p className="muted">
-          Every document the assistant opens is identified by its SHA-256 and recorded here. {keep
-            ? 'A sealed, read-only copy of each is kept on this computer and re-hashed each time it is read.'
-            : 'No copy is kept: a document is held only while it is being read, then deleted, and read again from its source and checked against its fingerprint the next time.'}
-          {' '}A file read by OCR also gets a plain-text version, listed under it; opening that version counts as opening
-          the original. "Sent to" lists the AI models that received each document's content.
+          Every document the assistant opens is listed here with a unique fingerprint. {keep
+            ? 'A sealed copy is kept on this computer and checked each time it is read.'
+            : 'No copy is kept. Next time, the document is read again from its source and checked against its fingerprint.'}
+          {' '}Text copies of scanned files are listed under the original. "Sent to" shows which AI models saw each document.
         </p>
         <button
           onClick={async () => {
@@ -386,25 +384,23 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
       <label className="check">
         <input type="checkbox" checked={keep} onChange={(e) => void ctx.act(() => api.saveSettings({ keepCopies: e.target.checked }))} />
         <span>
-          <strong>Keep a sealed copy of every document opened.</strong> Off: nothing from a source stays on this computer after a review
-          step, apart from what the assistant quoted in the conversation. On: each document opened from now on is also
-          stored read-only here, so it can still be examined if it is later changed or removed at its source.
+          <strong>Keep a sealed copy of every document opened.</strong> When on, documents opened from now on are saved here,
+          so you can still check them if the original is changed or deleted. When off, only what the assistant quoted is kept.
         </span>
       </label>
       {check && (
         <div className={`banner ${check.failed.length ? 'bad' : 'good'}`} role="status">
           {check.failed.length === 0 && <SealCheck size={20} pressed />}
           {check.failed.length === 0
-            ? `All ${check.checked} documents match their recorded SHA-256.`
-            : `${check.failed.length} of ${check.checked} documents no longer match their recorded SHA-256: the copy here was altered, or the file changed at its source.`}
-          {check.unreachable > 0 && ` ${check.unreachable} could not be checked because their source cannot be read from this computer.`}
+            ? `All ${check.checked} documents are unchanged.`
+            : `${check.failed.length} of ${check.checked} documents have changed since they were first opened, either here or at their source.`}
+          {check.unreachable > 0 && ` ${check.unreachable} could not be checked because their source can’t be reached.`}
         </div>
       )}
       {conflicts > 0 && (
         <div className="banner bad">
-          {conflicts} records disagree: the same file version was acquired with different SHA-256 hashes on different
-          computers. At least one copy does not match what the provider holds. Re-acquire the file and compare before
-          relying on findings that cite it.
+          {conflicts} records disagree: the same file looks different on different computers. Open the file again and
+          compare before relying on findings that cite it.
         </div>
       )}
       {records.length === 0 ? (
@@ -426,7 +422,7 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
                   <div>{r.derivedFrom && '↳ '}<button className="doc-link" title="Open, highlight and comment" onClick={() => openDocument(r.id)}>{r.name}</button></div>
                   <div className="muted small">
                     {r.derivedFrom
-                      ? `${r.derivedFrom.method === 'frozen-pdf' ? 'Frozen copy for highlighting' : r.derivedFrom.method === 'model-transcript' ? `Formatted transcript written by ${r.derivedFrom.engine}` : `Text version made by OCR (${r.derivedFrom.engine})`} · ${fmtSize(r.size)}`
+                      ? `${r.derivedFrom.method === 'frozen-pdf' ? 'Frozen copy for highlighting' : r.derivedFrom.method === 'video-frame' ? `Frame captured from the video at ${clock(r.derivedFrom.atSeconds ?? 0)}` : r.derivedFrom.method === 'model-transcript' ? `Formatted transcript written by ${r.derivedFrom.engine}` : `Text version made by OCR (${r.derivedFrom.engine})`} · ${fmtSize(r.size)}`
                       : `${r.path} · ${fmtSize(r.size)}`}
                     {(r.annotations ?? 0) > 0 && ` · ${r.annotations} highlight${r.annotations === 1 ? '' : 's'}`}
                   </div>
@@ -491,8 +487,12 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
 const TRANSCRIBABLE = /\.(pdf|png|jpe?g|webp|gif|bmp)$/i;
 
 function TranscribeDialog({ ctx, project, record, onClose, onDone }: { ctx: Ctx; project: Project; record: EvidenceRecord; onClose(): void; onDone(id: string): void }) {
-  const { modelProfiles, defaultModelProfileId } = ctx.state.settings;
-  const usable = modelProfiles.filter(usableModel);
+  const { modelProfiles, defaultModelProfileId, visionModels } = ctx.state.settings;
+  const ready = modelProfiles.filter(usableModel);
+  // Only models that can read pictures. Ones the app has not learned about yet are offered too, marked as such.
+  const sees = ready.filter((p) => seesPictures(p, visionModels) === true);
+  const untested = ready.filter((p) => seesPictures(p, visionModels) === undefined);
+  const usable = [...sees, ...untested];
   const [profileId, setProfileId] = useState(usable.find((p) => p.id === defaultModelProfileId)?.id ?? usable[0]?.id ?? '');
   const [busy, setBusy] = useState(false);
   const profile = usable.find((p) => p.id === profileId);
@@ -510,24 +510,38 @@ function TranscribeDialog({ ctx, project, record, onClose, onDone }: { ctx: Ctx;
     <Modal title={`Transcribe ${record.name}`} onClose={() => !busy && onClose()}>
       <div className="stack">
         <p className="muted">
-          The model looks at each page and writes it out in the layout of the original: headings, lists, tables, form
-          fields, and signatures, stamps and handwriting marked in brackets. The transcript is saved as evidence under
-          the original. It is the model's reading, not the document; check what matters against the original.
+          The AI model you choose reads each page and writes out a copy that follows the original, including headings,
+          tables, signatures, stamps and handwriting. The copy is saved next to the original. The AI can misread things,
+          so check anything important against the original.
         </p>
         {usable.length === 0 ? (
-          <div className="banner">Set up an AI model under Settings › AI models first.</div>
+          <div className="banner">
+            {ready.length === 0
+              ? 'Set up an AI model under Settings › AI models first.'
+              : 'None of your AI models can read pictures. Add one that can (for example Claude, GPT-4o or Gemini) under Settings › AI models.'}
+          </div>
         ) : (
           <>
-            <Field label="Model">
+            <Field label="AI model">
               <select value={profileId} disabled={busy} onChange={(e) => setProfileId(e.target.value)}>
-                {usable.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.model}</option>)}
+                {sees.length > 0 && (
+                  <optgroup label="Can read pictures">
+                    {sees.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.model}</option>)}
+                  </optgroup>
+                )}
+                {untested.length > 0 && (
+                  <optgroup label="Not checked yet">
+                    {untested.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.model}</option>)}
+                  </optgroup>
+                )}
               </select>
             </Field>
             {profile && (
               <div className={`banner${accessOf(profile) === 'public' ? ' bad' : ''}`}>
                 <span>
-                  <strong>Each page picture is sent to {profile.name}</strong> <AccessMark access={accessOf(profile)} />, one call per page,
-                  and logged in the audit log. The model must be able to see pictures.
+                  Pictures of the pages will be sent to <strong>{profile.name}</strong> <AccessMark access={accessOf(profile)} />.
+                  {' '}Every page sent is recorded in the activity log.
+                  {seesPictures(profile, visionModels) === undefined && ' We have not checked whether this model can read pictures yet; if it can\'t, you\'ll be told and it won\'t be offered again.'}
                 </span>
               </div>
             )}
@@ -535,7 +549,7 @@ function TranscribeDialog({ ctx, project, record, onClose, onDone }: { ctx: Ctx;
         )}
         <div className="row end">
           <button disabled={busy} onClick={onClose}>Cancel</button>
-          <button className="primary" disabled={busy || !profile} onClick={() => void run()}>{busy ? 'Transcribing, one page at a time…' : 'Transcribe'}</button>
+          <button className="primary" disabled={busy || !profile} onClick={() => void run()}>{busy ? 'Transcribing…' : 'Transcribe'}</button>
         </div>
       </div>
     </Modal>
@@ -563,8 +577,8 @@ function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
     <div className="scroll pad-lg stack">
       <div className="row between">
         <p className="muted">
-          Append-only record of who did what in this project, including every tool call the AI made and which model
-          endpoint served it. Entries are hash-chained across the whole workspace log.
+          A permanent record of who did what in this project, including every step the AI took and which model it
+          used. Entries are linked so any later change can be detected.
         </p>
         <div className="row">
           <label className="row small"><input type="checkbox" checked={showJson} onChange={(e) => setShowJson(e.target.checked)} /> Show the recorded JSON</label>

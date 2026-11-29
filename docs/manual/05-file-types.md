@@ -31,8 +31,10 @@ scan or a picture with little writing in it.
 OCR gives plain text and loses the layout: a table becomes a run of words, a form loses which answer goes with
 which question. For a scan or photograph where that matters, make a transcript in either of two ways:
 
-- **From the Evidence tab:** press **Transcribe…** under a PDF or picture, choose the model, and press
-  **Transcribe**. The dialog says whether that model is private or public before anything is sent. When it is
+- **From the Evidence tab:** press **Transcribe…** under a PDF or picture, choose the AI model, and press
+  **Transcribe**. Only models that can read pictures are offered: those known to, listed under **Can read
+  pictures**, and those the app has not checked yet, under **Not checked yet**. A model that turns out not to read
+  pictures is remembered and left out after that. The dialog says whether that model is private or public before anything is sent. When it is
   done, the transcript opens. Viewers cannot make transcripts.
 - **In a session:** ask the assistant, for example "Transcribe the invoice scan, keeping its table." It uses the
   session's model, and can also decide to make one itself.
@@ -42,9 +44,10 @@ paragraphs, numbered lists, tables, bold and italic text, form fields and tick b
 in brackets, such as [signature], [stamp: "RECEIVED 3 MAR 2019"] or [handwritten: …], and words it cannot read are
 marked [illegible] rather than guessed.
 
-- **Each page picture is sent to the model**, one call per page, and logged like every other model call. The
+- **Each page picture is sent to the model**, one call per page (three pages at a time, retried if the provider
+  asks to slow down), and logged like every other model call. The
   document's **Sent to** column on the Evidence tab shows the endpoint, marked "+ picture".
-- At most 60 pages are transcribed at a time. A PDF page with no picture on it keeps the text taken from the file.
+- There is no page limit; a long document simply takes longer. A PDF page with no picture on it keeps the text taken from the file.
 - A page the model could not transcribe keeps its earlier OCR text, and the transcript says so on that page.
 - The transcript is saved as a Markdown file listed under the original (see
   [chapter 6](06-findings-evidence-audit.md#formatted-transcripts-written-by-a-model)). If one already exists the

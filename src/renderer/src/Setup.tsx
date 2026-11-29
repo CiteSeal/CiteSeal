@@ -284,9 +284,8 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
           status={done.model ? settings.modelProfiles.filter(usableModel).map((p) => p.name).join(', ') : 'Choose which model reads the documents. You can add more than one.'}
         >
           <p className="muted">
-            Document text is sent only to the model you connect here, using your own key or endpoint. Every call is
-            written to the audit log with the endpoint that served it. To keep everything on this computer, choose
-            Ollama or LM Studio here and a folder on this computer in step 3.
+            Your documents are sent only to the AI model you connect here, and each use is recorded in the audit log. To
+            keep everything on this computer, choose Ollama or LM Studio here and a folder on this computer in step 3.
           </p>
           <ModelSetup ctx={ctx} />
           {done.model && next && next !== 'model' && (
@@ -355,7 +354,7 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
 
         <aside className="assurances">
           <div><Icon name="eye" size={18} /><div><strong>Never changed</strong><p>The app blocks every request that could change, move or delete a file. In cloud storage it adds only copies it makes itself, in its own folder.</p></div></div>
-          <div><Icon name="hash" size={18} /><div><strong>Every document fingerprinted</strong><p>Each file the assistant opens is copied to this computer and identified by its SHA-256.</p></div></div>
+          <div><Icon name="hash" size={18} /><div><strong>Every document fingerprinted</strong><p>Each file the assistant opens gets a unique fingerprint, so any change can be detected.</p></div></div>
           <div><Icon name="shield" size={18} /><div><strong>Nothing on record unchecked</strong><p>A finding is refused unless its quotes appear word for word in the document.</p></div></div>
         </aside>
       </div>

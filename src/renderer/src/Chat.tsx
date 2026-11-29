@@ -99,6 +99,28 @@ function answersIn(text: string | undefined, questions: AskQuestion[]): (string[
   });
 }
 
+/** Shown when the assistant paused at its step limit: the person decides whether it carries on. */
+function LimitCard({ open, onAnswer }: { open: boolean; onAnswer(text: string): void }) {
+  const [stopped, setStopped] = useState(false);
+  if (!open || stopped) return <div className="note">The assistant paused here after a long run of steps.</div>;
+  return (
+    <div className="ask">
+      <div className="ask-head">
+        <Icon name="chat" size={15} />
+        <strong>The assistant has paused</strong>
+      </div>
+      <div className="muted">
+        It took many steps on this request and stopped to check with you before going further. It may not be finished.
+        Keep going to let it pick up where it left off.
+      </div>
+      <div className="row end">
+        <button onClick={() => setStopped(true)}>Stop here</button>
+        <button className="primary" onClick={() => onAnswer('Please keep going from where you left off.')}>Keep going</button>
+      </div>
+    </div>
+  );
+}
+
 function AskCard({ call, open, reply, onAnswer }: { call: ToolCall; open: boolean; reply?: string; onAnswer(text: string): void }) {
   const questions = askQuestions(call);
   const given = answersIn(reply, questions);
@@ -284,7 +306,9 @@ const Turns = memo(function Turns({ turns, results, members, readOnly, theirs, i
             {t.toolCalls.map((c) => c.name === ASK_TOOL && results.get(c.id) && !results.get(c.id)!.isError
               ? <AskCard key={c.id} call={c} open={!readOnly && !theirs && !isRunning && i === turns.length - 2} reply={replyAfter(turns, i)} onAnswer={onAnswer} />
               : <ToolRow key={c.id} call={c} result={results.get(c.id)} running={isRunning && liveCallId === c.id} onOpen={onOpen} />)}
-            {t.note && <div className="note">{t.note}</div>}
+            {t.limitReached
+              ? <LimitCard open={!readOnly && !theirs && !isRunning && i === turns.length - 1} onAnswer={onAnswer} />
+              : t.note && <div className="note">{t.note}</div>}
           </div>
         );
       }
@@ -556,7 +580,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   if (profiles.length === 0 && chats.length === 0) {
     return (
       <Empty icon="ai" title="Connect an AI model first" action={!readOnly && <button className="primary" onClick={() => openSettings('AI models')}>Connect an AI model</button>}>
-        A session needs a model to read the documents. Connect Claude or a private endpoint; it takes a minute.
+        The assistant needs an AI model to read your documents. Connecting one takes about a minute.
       </Empty>
     );
   }

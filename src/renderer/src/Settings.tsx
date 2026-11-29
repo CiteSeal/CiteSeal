@@ -20,8 +20,8 @@ export function SettingsModal({ ctx, onClose, initial }: { ctx: Ctx; onClose(): 
       {section === 'AI models' && (
         <>
           <p className="muted">
-            Each session runs on one of these model endpoints. The endpoint, model and data-handling note are written to
-            the audit log with every model call.
+            Each conversation uses one of these AI models. The audit log records which model was used, where it runs,
+            and its data-handling note.
           </p>
           <ModelSetup ctx={ctx} />
         </>
@@ -151,7 +151,7 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
           <details className="more">
             <summary>Sign in with your organisation's account instead</summary>
             <div className="card stack">
-              <Field label="Server address" hint="Only for servers set up with single sign-on; CiteSeal Cloud workspaces are joined with an invite link. An owner must have invited your email address.">
+              <Field label="Server address" hint="Only for servers with single sign-on. For CiteSeal Cloud, use your invite link instead.">
                 <input value={serverUrl} onChange={(e) => setServerUrl(e.target.value)} placeholder="https://review.example.org" />
               </Field>
               <div className="row end">
@@ -209,7 +209,7 @@ function CreateCloud({ ctx, disabled }: { ctx: Ctx; disabled: boolean }) {
           <input id="cloud-email" type="email" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} autoComplete="email" />
         </Field>
       </div>
-      <Field label="Access code" hint="CiteSeal Cloud is open by invitation for now. Enter the code you were given; leave it empty if you were told none is needed.">
+      <Field label="Access code" hint="Enter the invite code you were given, or leave empty if you don’t have one.">
         <input id="cloud-code" value={accessCode} spellCheck={false} onChange={(e) => setAccessCode(e.target.value)} />
       </Field>
       <div className="row between">
