@@ -11,7 +11,7 @@ import { EvidenceStore } from '../src/main/evidence';
 import type { ModelProvider, ModelResponse } from '../src/main/models/types';
 import { MemorySecretStore } from '../src/main/secrets';
 import { Store } from '../src/main/store';
-import { SyncClient } from '../src/main/sync';
+import { parseInviteLink, SyncClient } from '../src/main/sync';
 import type { AgentEvent, ToolCall, Turn } from '../src/shared/types';
 import { FakeDrive, tempDir } from './helpers';
 
@@ -354,4 +354,18 @@ describe('a team sharing a project through the server', () => {
     await rev.api.syncSignOut();
     expect(rev.notes).toHaveLength(2);
   }, 60_000);
+});
+
+describe('an invite link', () => {
+  const token = 'a'.repeat(43);
+  it('gives the server address, keeping the path of a server that holds each workspace at one', () => {
+    expect(parseInviteLink(`https://review.example.com/join#${token}`)).toEqual({ serverUrl: 'https://review.example.com', token });
+    expect(parseInviteLink(` https://cloud.example.com/acme/join#${token} `)).toEqual({ serverUrl: 'https://cloud.example.com/acme', token });
+    expect(parseInviteLink(`https://cloud.example.com/acme/join/#${token}`).serverUrl).toBe('https://cloud.example.com/acme');
+    expect(parseInviteLink(`http://localhost:8787/join#${token}`).serverUrl).toBe('http://localhost:8787');
+  });
+  it('is refused without its token, or over plain http to another computer', () => {
+    expect(() => parseInviteLink('https://cloud.example.com/acme/join')).toThrow(/missing its last part/);
+    expect(() => parseInviteLink(`http://cloud.example.com/acme/join#${token}`)).toThrow(/must use https/);
+  });
 });

@@ -35,7 +35,12 @@ export interface ServerInfo {
 
 interface Joined { memberId: string; deviceId: string; name: string; role: Role; team: string }
 
-/** Splits "https://host/join#token" into the server address and the one-time token. */
+/**
+ * Splits an invite link into the server address and the one-time token. The address is everything
+ * before the final "/join": "https://host/join#token" gives "https://host", and a server that keeps
+ * each workspace at a path, "https://host/acme/join#token", gives "https://host/acme". Requests are
+ * sent to that address plus the route, and signed over the route alone.
+ */
 export function parseInviteLink(link: string): { serverUrl: string; token: string } {
   let url: URL;
   try {
@@ -48,7 +53,8 @@ export function parseInviteLink(link: string): { serverUrl: string; token: strin
   if (url.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(url.hostname)) {
     throw new Error('The server must use https:// (http:// is accepted only for a server on this computer).');
   }
-  return { serverUrl: url.origin, token };
+  const at = /^(.*)\/join\/*$/.exec(url.pathname);
+  return { serverUrl: `${url.origin}${(at?.[1] ?? '').replace(/\/+$/, '')}`, token };
 }
 
 /**
