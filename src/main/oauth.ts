@@ -18,7 +18,11 @@ export interface TokenSet {
 export interface OAuthEndpoints {
   authorize: string;
   token: string;
-  /** Read-only scopes only. */
+  /**
+   * What the provider is asked to allow: reading, and adding files. Providers do not offer "add only",
+   * so what keeps the app from changing anything is its own code: the connectors can only read, and
+   * the one place that writes can only create new files in the app's own folder.
+   */
   scope: string;
   extraAuthParams?: Record<string, string>;
   clientId: string;
@@ -49,7 +53,7 @@ export const BUILT_IN_CLOUD: BuiltInCloud = {
 
 const BOX_AUTHORIZE = 'https://account.box.com/api/oauth2/authorize';
 const boxVia = (via: string, clientId: string): OAuthEndpoints => ({
-  authorize: BOX_AUTHORIZE, token: `${via}/oauth/box/token`, scope: 'root_readonly', clientId, via,
+  authorize: BOX_AUTHORIZE, token: `${via}/oauth/box/token`, scope: 'root_readwrite', clientId, via,
 });
 
 /** An organisation's own registration, when one has been entered, always wins over the built-in one. */
@@ -59,7 +63,8 @@ export function endpointsFor(provider: CloudProvider, cfg: CloudAppConfig, secre
       return {
         authorize: 'https://www.dropbox.com/oauth2/authorize',
         token: 'https://api.dropboxapi.com/oauth2/token',
-        scope: 'account_info.read files.metadata.read files.content.read',
+        // Reading, plus adding files: the app saves copies it derived in a folder of its own (connectors/derived.ts).
+        scope: 'account_info.read files.metadata.read files.content.read files.content.write',
         extraAuthParams: { token_access_type: 'offline' },
         clientId: cfg.dropbox.clientId || builtIn.dropbox || '',
       };
@@ -68,7 +73,7 @@ export function endpointsFor(provider: CloudProvider, cfg: CloudAppConfig, secre
       return {
         authorize: `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/authorize`,
         token: `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`,
-        scope: 'offline_access User.Read Files.Read.All',
+        scope: 'offline_access User.Read Files.ReadWrite.All',
         clientId: cfg.onedrive.clientId || builtIn.onedrive || '',
       };
     }
@@ -78,7 +83,7 @@ export function endpointsFor(provider: CloudProvider, cfg: CloudAppConfig, secre
       return {
         authorize: BOX_AUTHORIZE,
         token: 'https://api.box.com/oauth2/token',
-        scope: 'root_readonly',
+        scope: 'root_readwrite',
         clientId: cfg.box.clientId,
         clientSecret: secrets.get('cloud:box:clientSecret') ?? undefined,
       };

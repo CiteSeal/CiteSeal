@@ -17,14 +17,44 @@ Choose **A folder on this computer** and pick the folder. That is all: there is 
 
 ## Cloud storage
 
-The app reads documents from Dropbox, OneDrive and Box. Access is read-only in three ways: it asks the provider for
-read-only permission, it contains no code that writes, and it blocks any request that is not on a list of read
-operations.
+The app reads documents from Dropbox, OneDrive and Box. It never edits, replaces, moves, renames or deletes
+anything there. It does add files of its own, in one folder, described next.
+
+### What the app adds to your storage
+
+Some documents the app makes itself from yours: a **frozen PDF** of a text document, the **text read by OCR** or
+written out by a model from a scan or handwriting, and a **frame captured from a video**. Each is saved as a new
+file in a folder named `_CiteSeal`, directly inside the folder you gave the project. They are kept with the
+documents they came from, and in a shared project your teammates' apps read the same copies from there.
+
+- **Only that folder, only new files.** A file is named after its evidence record, for example
+  `ev_3f2a… P001.pdf.frozen.pdf`. If a file of that name is already there it is left as it is.
+- **Nothing else is touched.** The part of the app that saves these can create a file in `_CiteSeal` and read one
+  back. It cannot replace, change, move, rename or delete, there or anywhere else, and every request it makes is
+  checked against that rule before it is sent.
+- **The AI assistant cannot write.** Its tools read your storage through a separate part of the app that has no
+  write operations and is held to a list of read operations. When the assistant freezes or transcribes a document,
+  it is the app that saves the result, under a name the app chooses, in that folder.
+- **The folder is passed over when reading.** It is not listed, searched or opened as documents, so a copy is never
+  taken for an original.
+- **It is recorded.** Each save is an entry in the audit log (`evidence.save_derived`) with the file's name and
+  SHA-256. A copy read back is checked against that fingerprint and refused if it differs.
+- **A folder on this computer gets nothing added.** Copies made from files in a local folder stay in the app's own
+  storage.
+
+The providers do not offer permission to "add files only", so the app has to ask for permission to read and to
+write. What keeps it to the above is its own code, not the provider. You can delete the `_CiteSeal` folder at any
+time; the app keeps its own copy of each file it made.
+
+**If you connected an account before this was added,** that sign-in allows reading only. The app keeps working, and
+keeps the copies it derives on this computer. To have them saved beside your documents, disconnect the account
+under Settings > Cloud storage and connect it again.
 
 ### Dropbox and OneDrive: just sign in
 
 If the chooser shows **Ready to connect** under Dropbox or OneDrive, there is nothing to set up: choose it, press
-**Sign in**, and approve read-only access in your browser. The provider shows the request as coming from the
+**Sign in**, and approve the request in your browser. It asks to read your files and to add files (see above for
+what it adds). The provider shows the request as coming from the
 CiteSeal app.
 
 - The sign-in is stored on this computer only. Files are fetched from the provider straight to this computer;

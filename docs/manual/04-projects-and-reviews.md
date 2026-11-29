@@ -104,7 +104,9 @@ Each session is listed on the left with its model and start time. Sessions are k
 | Record how two files relate | Linked files |
 | Record a finding with quotes | Recorded finding |
 
-It cannot change, move or delete anything, reach outside the project's folders, or browse the web.
+It cannot write, change, move or delete anything in your storage, reach outside the project's folders, or browse
+the web. When it freezes or transcribes a document, the app saves that copy in its own `_CiteSeal` folder; the
+assistant has no way to choose where a file goes or to touch an original.
 
 ## Making room
 

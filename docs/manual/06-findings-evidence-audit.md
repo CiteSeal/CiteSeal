@@ -55,7 +55,7 @@ The **Evidence** tab lists every document the assistant has opened. Opening a do
 
 ![The Evidence tab, with each file's fingerprint and the models it was sent to](../screens/evidence.png)
 
-1. reads it from its source, read-only;
+1. reads it from its source, without changing it;
 2. computes its SHA-256 fingerprint;
 3. compares it with the fingerprint the provider reports, where the provider gives one the app can recompute;
 4. writes a chain-of-custody entry: who, when, which file, which version, which fingerprint.
@@ -109,6 +109,21 @@ it keep the **read by OCR** label.
 Opening a text version is always recorded against the original as well, so the original's **Opened** count and
 audit trail include every use of its text version.
 
+### Formatted transcripts written by a model
+
+A transcript the assistant makes of a scan or photograph (see
+[chapter 5](05-file-types.md#formatted-transcripts)) is saved as a Markdown file named after the original, ending
+`.transcript.md`. Like a text version it is evidence in its own right, listed under the original with a "↳" and
+described as **Formatted transcript written by** the model profile and model that wrote it. Its first lines record the
+original's SHA-256, the model and when it was made, and each page is headed with how it was produced.
+
+It is read and cited page for page, like the original. It is a model's reading of the pages, not the document:
+the assistant is told to say when it quotes from a transcript, and you should check names, dates and amounts
+against the original before confirming a finding.
+
+Unlike an OCR text version, a transcript cannot be made again word for word, so it is always kept on the computer
+that made it, whatever the "keep sealed copies" setting says. A teammate who needs one makes their own.
+
 The **Sent to** column shows which AI models received each document's content, marked private or public, and
 whether a picture of it was sent (see [chapter 2](02-ai-models.md#keeping-track-of-what-was-sent)). In a shared project it
 covers every member's calls, because the project's log is shared.
@@ -140,6 +155,29 @@ document it was made from. Nothing is written to the file.
   the document and listed here and on the Findings tab as "About" that file.
 
 Both carry your name and start as confirmed, like any finding you write yourself.
+
+### Reviewing a video
+
+A video opens in a player on the review screen. The AI assistant does not need to have looked at it; this is for
+your own review.
+
+1. Play or scrub to the moment that matters and pause.
+2. Press **Capture this frame**. The picture is kept with its time in the video, and listed under **Captured
+   frames** in the panel.
+3. Write a **comment** on the frame in the panel. Type **@** to mention a document.
+4. To point at something in the picture, open the frame (click its small picture) and click the spot. A numbered
+   note appears there; write what it marks in the panel. **Back to the video** returns to where you paused.
+
+Click a frame's time to jump the video to that moment.
+
+A captured frame is a document of its own: it appears on the Evidence tab under the video it came from, with its
+own SHA-256 and the moment it was taken, and it is always kept on this computer. Capturing, commenting and removing
+are written to the audit log. Removing a frame takes it off the list; the log still says it was captured and what
+was written, and the picture stays on record. In a shared project teammates see your frames, comments and notes.
+
+The player uses the video decoder built into the app, so it plays MP4, MOV and WebM files in the common encodings.
+A video it cannot decode is still fingerprinted and recorded. You can add a finding about the video as a whole; a
+frame cannot be quoted in a finding, because there are no words to check.
 
 ### Highlighting and commenting
 
@@ -179,6 +217,13 @@ The **Audit log** tab shows what happened in the project: who did what, every st
 to which model in each call, and which model and endpoint produced each reply. Entries cannot be edited and each is chained to the one before it, so
 removing or changing an entry breaks the chain. The verify button recomputes the chain and reports whether it is
 intact.
+
+The **What happened** column says each entry in a plain sentence, for example: "The AI assistant (for Rey Rodrigues)
+searched “20181015-Day-1.pdf” for “exhibit”." The sentence is worked out by the app from the recorded entry by fixed
+rules, with no AI model involved, so the same entry always reads the same and anyone can check it against the
+entry. Documents and people are named from their ids. **Recorded JSON** under each sentence shows the entry
+itself, and **Show the recorded JSON** shows it for every row. The JSON is the record; the sentence is a reading
+aid. The PDF export prints both.
 
 ## Exporting a review
 

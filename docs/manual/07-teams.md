@@ -24,12 +24,31 @@ a trial.
 A team shares projects through a workspace server. There are two kinds, and the app treats them the same:
 
 - **A server someone in your organisation runs** (see [chapter 9](09-running-a-server.md)).
-- **A workspace on CiteSeal Cloud**, run by the makers of the app at `cloud.citeseal.org`. Workspaces there are set
-  up on request for now; you cannot create one from the app.
+- **A workspace on CiteSeal Cloud**, run by the makers of the app at `cloud.citeseal.org`. You can create one from
+  the app (see below). The service is open by invitation for now, so you need an access code.
 
 Either way the server only passes things along. A shared project's audit log and
 conversations are encrypted on your computer before they are sent, and only the computers of that project's members
 have the key. Whoever runs the server cannot read them.
+
+### Creating a workspace on CiteSeal Cloud
+
+1. Open **Settings > Workspace server** and find **Create a workspace on CiteSeal Cloud**.
+2. Give the workspace a name. The app suggests an address from it, such as `cloud.citeseal.org/acme-review`; you can
+   change it. An address is 3 to 32 lowercase letters, digits and single hyphens.
+3. Check your name, add an email address if you want to be reachable about the workspace, and enter the **access
+   code** you were given.
+4. Press **Create**. It can take a few seconds.
+
+You become the workspace's first owner. There is no password and no account to sign in to: the keys on this
+computer are what prove you are the owner, so add a second computer or a second owner before you rely on it (see
+[Inviting people](#inviting-people-owners)). Then invite your team under **Settings > Team**.
+
+Nothing is sent to CiteSeal Cloud until you press Create. That one request carries the workspace's name and
+address, your name, your email address if you gave one, the access code and this computer's two public keys. Your
+local workspace is set aside untouched and comes back when you disconnect.
+
+If the address is taken, or the code is not accepted, the app shows what the service answered and nothing changes.
 
 ### Joining
 
@@ -127,6 +146,13 @@ system's notification settings for CiteSeal.
 | Evidence records (file, version, fingerprint, who acquired it) | The copies of the documents |
 | The project's audit log, including every document access and model call | Your computer's private keys |
 | Sessions, read-only to teammates | |
+
+**Copies the app derives.** A frozen PDF, a transcript a model wrote, a text read by OCR and a frame captured from a
+video are made on one computer, and another computer could not make exactly the same file again. They do not go to
+the server. The app saves each one in the shared cloud folder itself, in a folder of its own named `_CiteSeal`,
+beside the documents it came from (see [chapter 3](03-cloud-storage.md#what-the-app-adds-to-your-storage)). A
+teammate's app reads it from there with their own account and checks it against the fingerprint in the evidence
+record before showing it. A copy that does not match is refused.
 
 The server itself keeps a readable list of accounts: names, roles, which computers each person uses, and who is in
 which project.

@@ -10,6 +10,7 @@ import { normalizeForMatch, quoteAppears, VIDEO_EXT } from '../extract';
 import { compareTexts, extractFacts, FACT_KINDS } from '../forensics/analysis';
 import { type ModelImage, sheetTimes } from '../forensics/images';
 import { inspectMetadata } from '../forensics/metadata';
+import type { TranscribeResult } from '../forensics/transcribe';
 import { saveAnnotation } from '../annotations';
 import type { ProjectSearch } from '../search';
 import { linkFiles, noteFile } from '../fileindex';
@@ -39,6 +40,8 @@ export interface ToolContext {
   search?: ProjectSearch;
   /** Makes the frozen PDF of a document. Absent where there is no print engine. */
   freeze?(rec: EvidenceRecord): Promise<EvidenceRecord>;
+  /** Has the review's model write a document out in the layout of the original. Absent in most tests. */
+  transcribe?(rec: EvidenceRecord): Promise<TranscribeResult>;
   /** Loads a picture from the evidence store for the model. Absent where pictures cannot be shown. */
   loadImage?(ref: ImageRef): Promise<ModelImage>;
 }
@@ -507,6 +510,39 @@ export function createTools(ctx: ToolContext): AgentTool[] {
           },
           [ref],
         );
+      },
+    ),
+
+    defineTool(
+      'transcribe_document',
+      'Have the model this review runs on write a scan or photographed document out as a Markdown transcript in the ' +
+        'layout of the original: headings, paragraphs, lists, tables, emphasis, form fields, and signatures, stamps and ' +
+        'handwriting marked in brackets. Each page picture is sent to the endpoint in a call of its own. The transcript is ' +
+        'kept as evidence beside the original and can be read, searched and cited like any document. Use it when a scan ' +
+        'or photograph has tables, forms or a layout that plain OCR text loses, or when the reviewer asks for one. ' +
+        'Not needed for a PDF that has its own text. Pages with no picture keep the text taken from the file.',
+      z.object({
+        evidence_id: z.string(),
+        again: z.boolean().optional().describe('Make a new transcript even though one exists. Only when the reviewer asks.'),
+      }),
+      async ({ evidence_id, again }) => {
+        const rec = await open(evidence_id, 'transcribe_document');
+        if (!ctx.transcribe) throw new Error('Transcripts cannot be made in this session.');
+        const existing = evidence.transcriptOf(rec);
+        if (existing && !again) {
+          return {
+            evidence_id: existing.id, name: existing.name, sha256: existing.sha256, made_by: existing.derivedFrom?.engine, already_existed: true,
+            note: 'A transcript of this document already exists. Read it with read_pages; pass again: true only if the reviewer wants a new one.',
+          };
+        }
+        const { record, transcribed, fromFile, failed } = await ctx.transcribe(rec);
+        return {
+          evidence_id: record.id, name: record.name, sha256: record.sha256, made_by: record.derivedFrom?.engine,
+          pages_transcribed: transcribed,
+          ...(fromFile.length ? { pages_with_text_from_the_file: fromFile } : {}),
+          ...(failed.length ? { pages_that_failed: failed, failed_note: 'These pages keep the earlier OCR text, marked in the transcript.' } : {}),
+          note: 'Read it with read_pages. It is a model\'s reading of the pages, not the original: when you quote it, say it is from the transcript, and check names, dates and amounts with view_image.',
+        };
       },
     ),
 

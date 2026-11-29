@@ -57,17 +57,24 @@ async function world() {
   await migrate(db);
   const ownerToken = (await ensureBootstrap(db, { teamName: 'Review team', ownerName: 'Olive Owner', ownerEmail: null }))!;
   const server = createApp({ db, verifyToken: null, sso: null, publicUrl: SERVER });
+  /** The app's own folder in the cloud folder every desktop here reads: copies it derived, by file name. */
+  const derivedFolder = new Map<string, Buffer>();
   /** What the server is allowed to do to replies on their way back. Used to play a dishonest server. */
   const wire: { tamper: ((path: string, body: string) => string) | null } = { tamper: null };
 
   /** `notices`: this desktop's server also offers the stream of change notices, fed by the test. */
   /** `at`: this desktop reaches the server as a hosted workspace kept at that path, such as "/acme". */
-  const desktop = (opts: { notices?: boolean; at?: string } = {}) => {
+  /** `background`: lists show what the computer has and fetch behind, as the real app does. `slow`: each request to the server takes this long. */
+  const desktop = (opts: { notices?: boolean; at?: string; background?: boolean; slow?: number } = {}) => {
     const feed = { opened: 0, controller: null as ReadableStreamDefaultController<Uint8Array> | null };
     /** Send one notice down the open stream, as the hosted server would. */
     const notice = (event: string, data: unknown) => feed.controller!.enqueue(new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
     const paths: string[] = [];
+    /** What was sent to the service to create a workspace. */
+    const created: Record<string, unknown>[] = [];
     const notes: { title: string; body: string }[] = [];
+    /** How many times the screen was told something new had been fetched. */
+    const changes = { n: 0 };
     const dir = tempDir();
     const store = new Store(dir);
     const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
@@ -78,7 +85,17 @@ async function world() {
     const events: AgentEvent[] = [];
     const fetchFn = (async (url: string, init?: RequestInit) => {
       const u = new URL(url);
+      if (opts.slow) await new Promise((r) => setTimeout(r, opts.slow));
       // A hosted service keeps each workspace at a path and takes that path off before anything else.
+      // Creating a workspace: the service makes it and registers the calling computer as its first owner.
+      if (u.pathname === '/workspaces' && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as { slug: string; accessCode?: string; signPub: string; dhPub: string; ownerName: string };
+        created.push(body);
+        if (body.accessCode !== 'LETMEIN') return Response.json({ error: 'That access code is not one we gave out.' }, { status: 403 });
+        const joined = await (await server.request('/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ invite: ownerToken, name: body.ownerName, signPub: body.signPub, dhPub: body.dhPub }) })).json() as object;
+        opts.at = `/${body.slug}`;
+        return Response.json({ ...joined, serverUrl: `${SERVER}/${body.slug}` }, { status: 201 });
+      }
       if (opts.at && !u.pathname.startsWith(`${opts.at}/`)) return Response.json({ error: 'There is no workspace at this address.' }, { status: 404 });
       const route = u.pathname.slice(opts.at?.length ?? 0);
       paths.push(route);
@@ -101,8 +118,12 @@ async function world() {
       return new Response(wire.tamper(route, await res.text()), { status: res.status, headers: res.headers });
     }) as unknown as typeof fetch;
     const api = createApi({
-      store, audit, secrets, evidence, sync: new SyncClient(store, secrets, fetchFn),
+      store, audit, secrets, evidence, sync: new SyncClient(store, secrets, fetchFn, SERVER),
       openUrl: async () => {}, emit: (e) => events.push(e), chooseSavePath: async () => null, notify: (n) => notes.push(n),
+      derivedStoreFor: () => ({
+        save: async (_root, name, bytes) => { if (!derivedFolder.has(name)) derivedFolder.set(name, bytes); },
+        fetch: async (_root, name) => derivedFolder.get(name) ?? null,
+      }), changed: () => { changes.n += 1; }, ...(opts.background ? { refresh: 'background' as const } : {}),
       connectorFor: () => drive, modelProviderFor: () => scriptedReviewer(), publicIp: async () => null,
     });
     store.db.connections.push({ id: 'conn_box', provider: 'box', label: 'me@example.test', addedBy: 'x', addedAt: '' });
@@ -117,9 +138,9 @@ async function world() {
       return chat.id;
     };
     open.push(api);
-    return { api, store, audit, evidence, review, events, notice, feed, paths, notes };
+    return { api, store, audit, evidence, review, events, notice, feed, paths, notes, created, changes };
   };
-  return { db, desktop, link: (token: string, at = '') => `${SERVER}${at}/join#${token}`, ownerToken, wire };
+  return { db, desktop, link: (token: string, at = '') => `${SERVER}${at}/join#${token}`, ownerToken, wire, derivedFolder };
 }
 
 describe('a team sharing a project through the server', () => {
@@ -369,7 +390,7 @@ describe('a workspace on a hosted service, kept at a path', () => {
     const state = await olive.api.getState();
     // The whole address is the server; every request is signed over the route after it, which is what the server checks.
     expect(state.sync).toMatchObject({ signedIn: true, status: 'online', team: 'Review team', server: `${SERVER}/acme` });
-    expect(olive.paths).toEqual(expect.arrayContaining(['/info', '/join', '/members', '/projects']));
+    expect(olive.paths).toEqual(expect.arrayContaining(['/info', '/join', '/sync']));
 
     const project = await olive.api.createProject({ name: 'Acme vendor contracts', description: '' });
     await olive.api.addSource(project.id, 'conn_box', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
@@ -387,6 +408,178 @@ describe('a workspace on a hosted service, kept at a path', () => {
     await expect(lost.api.syncJoin(w.link('x'.repeat(43)), '')).rejects.toThrow(/no workspace at this address/);
     // It offers no single sign-on, and says what to do instead.
     await expect(lost.api.syncJoinSso(`${SERVER}/acme/`)).rejects.toThrow(/does not offer single sign-on/);
+  }, 60_000);
+});
+
+describe('creating a workspace on the hosted service from the app', () => {
+  it('sends only what was typed and this computer\'s public keys, and leaves it joined as the owner', async () => {
+    const w = await world();
+    const olive = w.desktop();
+    await olive.api.updateWorkspace({ name: 'My own workspace' });
+    const input = { slug: 'acme-review', teamName: 'Acme review', ownerName: 'Olive Owner', ownerEmail: '', accessCode: 'LETMEIN' };
+    // Nothing goes out for an address the service would refuse anyway, or without a name.
+    await expect(olive.api.syncCreateCloud({ ...input, slug: 'A b' })).rejects.toThrow(/lowercase letters, digits and single hyphens/);
+    await expect(olive.api.syncCreateCloud({ ...input, teamName: ' ' })).rejects.toThrow(/Give the workspace a name/);
+    expect(olive.paths).toEqual([]);
+    // The service's refusal is shown as it wrote it, and nothing here changes.
+    await expect(olive.api.syncCreateCloud({ ...input, accessCode: 'nope' })).rejects.toThrow('That access code is not one we gave out.');
+    expect((await olive.api.getState()).sync.signedIn).toBe(false);
+
+    await olive.api.syncCreateCloud(input);
+    expect(Object.keys(olive.created.at(-1)!).sort()).toEqual(['accessCode', 'dhPub', 'ownerName', 'signPub', 'slug', 'teamName']);
+    const state = await olive.api.getState();
+    expect(state.sync).toMatchObject({ signedIn: true, status: 'online', server: `${SERVER}/acme-review` });
+    expect(state.workspace.members.map((m) => [m.name, m.role])).toEqual([['Olive Owner', 'owner']]);
+    // From here it is an ordinary workspace: she can invite, and her own workspace is still set aside.
+    expect(await olive.api.inviteMember({ name: 'Rev Reviewer', email: '', role: 'reviewer' })).toMatch(/\/join#/);
+    await olive.api.syncSignOut();
+    expect((await olive.api.getState()).workspace.name).toBe('My own workspace');
+  }, 60_000);
+});
+
+describe('a server that is slow to answer', () => {
+  it('does not hold up the screen: what is on this computer shows at once, and what teammates did arrives behind it', async () => {
+    const w = await world();
+    const olive = w.desktop();
+    const rev = w.desktop({ background: true, slow: 40 });
+    await olive.api.syncJoin(w.link(w.ownerToken), '');
+    const me = (await olive.api.getState()).workspace.currentMemberId;
+    const project = await olive.api.createProject({ name: 'Acme vendor contracts', description: '' });
+    await olive.api.addSource(project.id, 'conn_box', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
+    await rev.api.syncJoin(await olive.api.inviteMember({ name: 'Rev Reviewer', email: '', role: 'reviewer' }), '');
+    const revMember = (await olive.api.getState()).workspace.members.find((m) => m.name === 'Rev Reviewer')!;
+    await olive.api.setComputerVerified((await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId, true);
+    await olive.api.updateProject(project.id, { memberIds: [me, revMember.id] });
+    // Joining is something Rev did, so the first screen after it waits for the server once.
+    await rev.api.getState();
+    const until = async (ok: () => boolean) => { for (let i = 0; i < 400 && !ok(); i++) await new Promise((r) => setTimeout(r, 10)); };
+    await until(() => rev.store.db.projects.length === 1);
+    await new Promise((r) => setTimeout(r, 300));
+
+    // Olive's assistant records a finding. Rev opens Findings: the list answers without touching the network...
+    await olive.review(project.id, 'Find renewal clauses.');
+    await olive.api.getState();
+    await new Promise((r) => setTimeout(r, 4100));
+    const [requests, told] = [rev.paths.length, rev.changes.n];
+    expect(await rev.api.listFindings(project.id)).toEqual([]);
+    // (Each request to the server takes 40 ms here, so none can have come back yet.)
+    expect(rev.store.db.findings).toEqual([]);
+    // ...and the finding arrives behind it, with a word to the screen to show it.
+    await until(() => rev.changes.n > told);
+    expect(rev.paths.length).toBeGreaterThan(requests);
+    expect(await rev.api.listFindings(project.id)).toMatchObject([{ title: 'Auto-renewal clause' }]);
+    // Opening more screens straight after does not go back to the server.
+    const after = rev.paths.length;
+    await rev.api.getState();
+    await rev.api.listEvidence(project.id);
+    expect(rev.paths.length).toBe(after);
+    // What Rev does himself is different: the next screen waits, so he sees its result.
+    const [finding] = await rev.api.listFindings(project.id);
+    await rev.api.setFindingStatus(finding.id, 'confirmed');
+    await rev.api.getState();
+    expect(rev.paths.length).toBeGreaterThan(after);
+  }, 60_000);
+});
+
+describe('what is already on this computer', () => {
+  it('is not fetched again: a log that has not moved is not asked for, and a teammate\'s session is fetched only when it has changed', async () => {
+    const w = await world();
+    const olive = w.desktop();
+    const rev = w.desktop();
+    await olive.api.syncJoin(w.link(w.ownerToken), '');
+    const me = (await olive.api.getState()).workspace.currentMemberId;
+    const project = await olive.api.createProject({ name: 'Acme vendor contracts', description: '' });
+    await olive.api.addSource(project.id, 'conn_box', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
+    const chatId = await olive.review(project.id, 'Find renewal clauses.');
+    await rev.api.syncJoin(await olive.api.inviteMember({ name: 'Rev Reviewer', email: '', role: 'reviewer' }), '');
+    const revMember = (await olive.api.getState()).workspace.members.find((m) => m.name === 'Rev Reviewer')!;
+    await olive.api.setComputerVerified((await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId, true);
+    await olive.api.updateProject(project.id, { memberIds: [me, revMember.id] });
+    await olive.api.getState();
+    const asked = (d: typeof rev, route: string) => d.paths.filter((x) => x === route).length;
+    const entries = `/projects/${project.id}/entries`;
+
+    // The first refresh brings the whole log; the next ones find nothing new and do not ask for it.
+    await rev.api.getState();
+    expect(await rev.api.listFindings(project.id)).toHaveLength(1);
+    const fetched = asked(rev, entries);
+    await rev.api.getState();
+    await rev.api.listEvidence(project.id);
+    expect(asked(rev, entries)).toBe(fetched);
+    // Members and projects come in one answer, and are not asked for separately.
+    expect(asked(rev, '/sync')).toBeGreaterThan(2);
+    expect(asked(rev, '/members') + asked(rev, '/projects')).toBe(0);
+
+    // Olive's session is fetched once, then read from this computer.
+    await new Promise((r) => setTimeout(r, 300));
+    expect((await rev.api.listChats(project.id)).map((c) => c.id)).toEqual([chatId]);
+    const first = await rev.api.getChat(chatId);
+    await rev.api.getChat(chatId);
+    await rev.api.listChats(project.id);
+    await rev.api.getChat(chatId);
+    expect(asked(rev, `/chats/${chatId}`)).toBe(1);
+
+    // She adds to it, and to the log: both are fetched again, and only then.
+    const from = olive.events.length;
+    await olive.api.sendMessage(chatId, 'Anything else?');
+    for (let i = 0; i < 400 && !olive.events.slice(from).some((e) => e.type === 'done' || e.type === 'error'); i++) await new Promise((r) => setTimeout(r, 10));
+    await olive.api.getState();
+    await new Promise((r) => setTimeout(r, 300));
+    await rev.api.getState();
+    expect(asked(rev, entries)).toBeGreaterThan(fetched);
+    await rev.api.listChats(project.id);
+    const second = await rev.api.getChat(chatId);
+    expect(second.turns.length).toBeGreaterThan(first.turns.length);
+    expect(asked(rev, `/chats/${chatId}`)).toBe(2);
+  }, 60_000);
+});
+
+describe('a document the app derived on one computer', () => {
+  it('is saved beside the originals, where a teammate\'s computer finds it and checks it; the server is given none of it', async () => {
+    const w = await world();
+    const olive = w.desktop();
+    const rev = w.desktop();
+    await olive.api.syncJoin(w.link(w.ownerToken), '');
+    const me = (await olive.api.getState()).workspace.currentMemberId;
+    const project = await olive.api.createProject({ name: 'Acme vendor contracts', description: '' });
+    await olive.api.addSource(project.id, 'conn_box', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
+    await olive.review(project.id, 'Find renewal clauses.');
+    const [original] = await olive.api.listEvidence(project.id);
+    await rev.api.syncJoin(await olive.api.inviteMember({ name: 'Rev Reviewer', email: '', role: 'reviewer' }), '');
+    const revMember = (await olive.api.getState()).workspace.members.find((m) => m.name === 'Rev Reviewer')!;
+    await olive.api.setComputerVerified((await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId, true);
+    await olive.api.updateProject(project.id, { memberIds: [me, revMember.id] });
+
+    // Olive captures a frame and writes on it. (A frozen PDF and a transcript are saved the same way.)
+    const picture = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('A STILL PICTURE NOBODY ELSE CAN MAKE AGAIN')]);
+    const grab = await olive.api.captureFrame(project.id, { evidenceId: original.id, atSeconds: 12.5, jpeg: picture.toString('base64') });
+    await olive.api.saveFrameGrab(project.id, { id: grab.id, comment: 'The signature page, held up to the camera.', notes: [{ id: '', x: 0.5, y: 0.5, text: 'Signature' }] });
+    await olive.api.getState();
+    const until = async (ok: () => boolean) => { for (let i = 0; i < 300 && !ok(); i++) await new Promise((r) => setTimeout(r, 10)); };
+    await until(() => w.derivedFolder.size === 1);
+
+    // It is in the app's folder beside the originals, named after its record, and the log says it was put there.
+    const frame = olive.store.db.evidence.find((e) => e.id === grab.frameEvidenceId)!;
+    expect([...w.derivedFolder.keys()]).toEqual([`${frame.id} ${frame.name}`]);
+    expect(w.derivedFolder.get(`${frame.id} ${frame.name}`)).toEqual(picture);
+    expect(olive.audit.readAll().filter((e) => e.action === 'evidence.save_derived').map((e) => e.detail)).toMatchObject([{ evidenceId: frame.id, folder: '_CiteSeal', sha256: frame.sha256 }]);
+    // The server was sent nothing but the encrypted log and conversations, as always.
+    expect([...olive.paths, ...rev.paths].some((route) => /blob|file|document/i.test(route))).toBe(false);
+
+    // Rev sees the capture with what was written, and opens the very same picture.
+    await rev.api.getState();
+    const seen = (await rev.api.viewDocument(project.id, original.id)).grabs;
+    expect(seen).toMatchObject([{ id: grab.id, atSeconds: 12.5, comment: 'The signature page, held up to the camera.', notes: [{ text: 'Signature' }] }]);
+    expect(await rev.api.frameImage(project.id, grab.id)).toBe(`data:image/jpeg;base64,${picture.toString('base64')}`);
+
+    // A copy in the folder that is not what its record says (someone edited it there) is refused, not shown.
+    const other = await olive.api.captureFrame(project.id, { evidenceId: original.id, atSeconds: 40, jpeg: Buffer.concat([picture, Buffer.from(' AT ANOTHER MOMENT')]).toString('base64') });
+    await olive.api.getState();
+    await until(() => w.derivedFolder.size === 2);
+    const second = olive.store.db.evidence.find((e) => e.id === other.frameEvidenceId)!;
+    w.derivedFolder.set(`${second.id} ${second.name}`, Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.from('something else')]));
+    await rev.api.getState();
+    await expect(rev.api.frameImage(project.id, other.id)).rejects.toThrow(/does not match its recorded SHA-256/);
   }, 60_000);
 });
 

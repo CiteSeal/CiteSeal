@@ -10,6 +10,7 @@ import { FolderDrive } from './connectors/demo';
 import { EvidenceStore } from './evidence';
 import { localOcr, stopOcr } from './forensics/ocr';
 import { createVideoOpener, registerFrameScheme } from './frames';
+import { createMediaServer } from './media';
 import { FileSecretStore } from './secrets';
 import { printToPdf } from './print';
 import { showSplash, type Splash } from './splash';
@@ -126,6 +127,8 @@ void app.whenReady().then(async () => {
     openUrl: (url) => shell.openExternal(url),
     emit: (event: AgentEvent) => win?.webContents.send('agent-event', event),
     changed: () => win?.webContents.send('state-changed'),
+    media: createMediaServer(),
+    refresh: 'background',
     notify: (news) => {
       // Someone looking at the app sees the change itself.
       if (!Notification.isSupported() || !win || win.isFocused()) return;

@@ -1,3 +1,4 @@
+import { transcriptPages } from './forensics/transcribe';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { EvidenceRecord, Source } from '../shared/types';
@@ -7,6 +8,7 @@ import { MAX_DOWNLOAD_BYTES } from './connectors/types';
 import { type ExtractedText, type ExtractOptions, extractPages } from './extract';
 import type { VideoOpener } from './forensics/video';
 import type { Store } from './store';
+import { clock } from '../shared/time';
 import { atomicWrite, newId, now, readJson, sha256Hex } from './util';
 
 export class IntegrityError extends Error {}
@@ -47,6 +49,8 @@ export class EvidenceStore {
   resolve: ((rec: EvidenceRecord) => { connector: Connector } | null) | null = null;
   /** Called once for each newly created record (not for reuse of a stored copy). */
   onAcquire: ((rec: EvidenceRecord) => void) | null = null;
+  /** A copy of a document the app derived, read back from where it was saved beside the originals, if one is there. */
+  fetchShared: ((rec: EvidenceRecord) => Promise<Buffer | null>) | null = null;
   /** Reads text in images and scanned pages. Set by the app; absent in most tests. */
   ocr: ExtractOptions['ocr'];
   /** Name of the recogniser behind `ocr`, recorded on every text version it produces. */
@@ -93,8 +97,23 @@ export class EvidenceStore {
   async ensure(rec: EvidenceRecord): Promise<void> {
     if (this.hasCopy(rec)) return;
     const parent = this.parentOf(rec);
+    if (rec.derivedFrom && this.fetchShared) {
+      // Made on a teammate's computer (or lost from this one): take the saved copy, but only if it is exactly what the record says it is.
+      const bytes = await this.fetchShared(rec).catch(() => null);
+      if (bytes) {
+        if (sha256Hex(bytes) !== rec.sha256) throw new IntegrityError(`The copy of "${rec.name}" saved beside the originals does not match its recorded SHA-256 ${rec.sha256}. It may have been changed there.`);
+        this.putBytes(rec.sha256, bytes, true);
+        return;
+      }
+    }
     if (parent && rec.derivedFrom?.method === 'frozen-pdf') {
       throw new Error(`The frozen copy "${rec.name}" is kept on the computer that made it and is not on this one. Freeze "${parent.name}" here to make your own.`);
+    }
+    if (parent && rec.derivedFrom?.method === 'video-frame') {
+      throw new Error(`The captured frame "${rec.name}" is kept on the computer that captured it and is not on this one.`);
+    }
+    if (parent && rec.derivedFrom?.method === 'model-transcript') {
+      throw new Error(`The transcript "${rec.name}" is kept on the computer that made it and is not on this one. Transcribe "${parent.name}" here to make your own.`);
     }
     if (parent) {
       // A text version was made here from the original, so it is made again the same way.
@@ -159,6 +178,35 @@ export class EvidenceStore {
     return fs.existsSync(this.blobPath(rec.sha256));
   }
 
+  /** The formatted transcript a model wrote of a document, when there is one. */
+  transcriptOf(rec: EvidenceRecord): EvidenceRecord | undefined {
+    return this.store.db.evidence.find((e) => e.derivedFrom?.evidenceId === rec.id && e.derivedFrom.method === 'model-transcript');
+  }
+
+  /**
+   * Record a model's formatted transcript of a document as evidence of its own, linked to the
+   * original. Always kept: a model does not write the same words twice, so it cannot be remade.
+   */
+  addTranscript(parent: EvidenceRecord, bytes: Buffer, actor: string, engine: string): EvidenceRecord {
+    const sha256 = sha256Hex(bytes);
+    this.putBytes(sha256, bytes, true);
+    const rec: EvidenceRecord = {
+      id: newId('ev'), projectId: parent.projectId, sourceId: parent.sourceId, provider: parent.provider,
+      fileRef: `derived:${parent.id}:model-transcript:${sha256.slice(0, 12)}`, name: `${parent.name}.transcript.md`, path: `${parent.path}.transcript.md`,
+      version: parent.version, size: bytes.length, sha256, providerHash: null, providerHashVerified: null, modifiedAt: null,
+      acquiredAt: now(), acquiredBy: actor,
+      derivedFrom: { evidenceId: parent.id, sha256: parent.sha256, method: 'model-transcript', engine },
+    };
+    this.store.db.evidence.push(rec);
+    this.store.save();
+    this.audit.append({
+      actor, projectId: parent.projectId, action: 'evidence.derive',
+      detail: { evidenceId: rec.id, name: rec.name, sha256, size: rec.size, method: 'model-transcript', engine, parentEvidenceId: parent.id, parentSha256: parent.sha256 },
+    });
+    this.onAcquire?.(rec);
+    return rec;
+  }
+
   /** The frozen PDF made from a document, when there is one. */
   frozenOf(rec: EvidenceRecord): EvidenceRecord | undefined {
     return this.store.db.evidence.find((e) => e.derivedFrom?.evidenceId === rec.id && e.derivedFrom.method === 'frozen-pdf');
@@ -192,6 +240,44 @@ export class EvidenceStore {
     });
     this.onAcquire?.(frozen);
     return frozen;
+  }
+
+  /**
+   * Record a still picture captured from a video as evidence of its own, linked to the video and
+   * the moment. Always kept: it is what the person looked at and wrote about.
+   */
+  addFrame(parent: EvidenceRecord, bytes: Buffer, atSeconds: number, actor: string): EvidenceRecord {
+    const ms = Math.round(atSeconds * 1000);
+    const fileRef = `derived:${parent.id}:frame:${ms}`;
+    const existing = this.store.db.evidence.find((e) => e.projectId === parent.projectId && e.fileRef === fileRef);
+    if (existing) return existing;
+    const sha256 = sha256Hex(bytes);
+    this.putBytes(sha256, bytes, true);
+    const label = clock(atSeconds).replace(/:/g, '-');
+    const frame: EvidenceRecord = {
+      id: newId('ev'), projectId: parent.projectId, sourceId: parent.sourceId, provider: parent.provider,
+      fileRef, name: `${parent.name}.frame-${label}.jpg`, path: `${parent.path}.frame-${label}.jpg`, version: parent.version,
+      size: bytes.length, sha256, providerHash: null, providerHashVerified: null, modifiedAt: null,
+      acquiredAt: now(), acquiredBy: actor,
+      derivedFrom: { evidenceId: parent.id, sha256: parent.sha256, method: 'video-frame', engine: 'captured in the review screen', atSeconds: ms / 1000 },
+    };
+    this.store.db.evidence.push(frame);
+    this.store.save();
+    this.audit.append({
+      actor, projectId: parent.projectId, action: 'evidence.derive',
+      detail: {
+        evidenceId: frame.id, name: frame.name, sha256, size: frame.size, method: 'video-frame', atSeconds: ms / 1000,
+        parentEvidenceId: parent.id, parentSha256: parent.sha256,
+      },
+    });
+    this.onAcquire?.(frame);
+    return frame;
+  }
+
+  /** Where the verified copy of a document is on this computer, for something that reads it a piece at a time. */
+  fileOf(rec: EvidenceRecord): string {
+    this.readVerified(rec);
+    return this.blobPath(rec.sha256);
   }
 
   parentOf(rec: EvidenceRecord): EvidenceRecord | undefined {
@@ -365,6 +451,10 @@ export class EvidenceStore {
       await this.ensure(rec);
       this.readVerified(rec);
       return this.text(parent);
+    }
+    if (rec.derivedFrom?.method === 'model-transcript') {
+      await this.ensure(rec);
+      return { unit: 'page', pages: transcriptPages(this.readVerified(rec).toString('utf8')) };
     }
     await this.ensure(rec);
     const cacheFile = `${this.blobPath(rec.sha256)}.text.json`;

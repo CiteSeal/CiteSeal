@@ -24,6 +24,7 @@ describe('agent tools', () => {
       'list_sources', 'list_folder', 'search_files', 'open_document', 'read_pages', 'search_document',
       'record_finding', 'list_findings', 'list_evidence', 'inspect_metadata', 'compare_documents', 'extract_facts',
       'view_image',
+      'transcribe_document',
       'video_overview',
       'label_files',
       'link_files',

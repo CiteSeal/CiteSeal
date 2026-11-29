@@ -298,6 +298,36 @@ describe('highlights, comments and frozen copies', () => {
     await expect(api.addFinding(project.id, { title: 'x', summary: 'y', severity: 'info', citations: [], aboutEvidenceId: 'ev_nope' })).rejects.toThrow(/not in this project/);
   });
 
+  it('keeps frames captured from a video as pictures of their own with the moment, and carry a comment and notes placed on the picture', async () => {
+    const { api, audit, store, project, original } = await setup();
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('a still picture')]).toString('base64');
+    await expect(api.captureFrame(project.id, { evidenceId: original.id, atSeconds: 5, jpeg: Buffer.from('not a picture').toString('base64') })).rejects.toThrow(/not a picture the app can keep/);
+
+    const grab = await api.captureFrame(project.id, { evidenceId: original.id, atSeconds: 83.4, jpeg });
+    const frame = store.db.evidence.find((e) => e.id === grab.frameEvidenceId)!;
+    expect(grab).toMatchObject({ evidenceId: original.id, sha256: original.sha256, atSeconds: 83.4, comment: '', notes: [] });
+    expect(frame).toMatchObject({ name: `${original.name}.frame-1-23.jpg`, derivedFrom: { evidenceId: original.id, sha256: original.sha256, method: 'video-frame', atSeconds: 83.4 } });
+    // The same moment again is the same frame, not a second one.
+    expect((await api.captureFrame(project.id, { evidenceId: original.id, atSeconds: 83.4, jpeg })).id).toBe(grab.id);
+    expect(await api.frameImage(project.id, grab.id)).toBe(`data:image/jpeg;base64,${jpeg}`);
+
+    const noted = await api.saveFrameGrab(project.id, { id: grab.id, comment: '  The whiteboard behind the speaker. ', notes: [{ id: '', x: 0.25, y: 1.7, text: ' Date written top left ' }] });
+    expect(noted).toMatchObject({ comment: 'The whiteboard behind the speaker.', notes: [{ x: 0.25, y: 1, text: 'Date written top left' }] });
+    expect(noted.notes[0].id).toMatch(/^fn_/);
+    // The video's screen lists it; the frame's own page shows the one capture it is.
+    expect((await api.viewDocument(project.id, original.id)).grabs.map((g) => g.id)).toEqual([grab.id]);
+    const page = await api.viewDocument(project.id, frame.id);
+    expect(page).toMatchObject({ kind: 'image', grabs: [{ id: grab.id }] });
+    expect(page.image).toBe(`data:image/jpeg;base64,${jpeg}`);
+
+    await api.removeFrameGrab(project.id, grab.id);
+    expect((await api.viewDocument(project.id, original.id)).grabs).toEqual([]);
+    // Removing it does not erase that it was captured or what was written; the picture stays on record.
+    expect(audit.readAll().filter((e) => e.action.startsWith('frame.')).map((e) => e.action)).toEqual(['frame.capture', 'frame.note', 'frame.remove']);
+    expect(audit.readAll().find((e) => e.action === 'frame.remove')!.detail).toMatchObject({ comment: 'The whiteboard behind the speaker.', atSeconds: 83.4 });
+    expect(store.db.evidence.some((e) => e.id === frame.id)).toBe(true);
+  });
+
   it('saves a person\'s own finding only when its quote is on the page, and a note without one', async () => {
     const { api, audit, project, original } = await setup();
     const wrong = { title: 'Renewal', summary: 'Renews by itself.', severity: 'medium' as const, citations: [{ evidenceId: original.id, page: 1, quote: 'renews automatically for successive five-year terms' }] };
@@ -491,5 +521,40 @@ describe('a mention of another document', () => {
     expect(plainMentions(text)).toBe('Compare with Side  letter .pdf and the email.');
     // An address, or brackets that are not a mention, are left as they are.
     expect(splitMentions('mail a@b.org [see](note)')).toEqual([{ text: 'mail a@b.org [see](note)' }]);
+  });
+});
+
+describe('transcribing a document from the Evidence tab', () => {
+  it('uses the chosen model, keeps the transcript under the original, and records the access and each call', async () => {
+    const dir = tempDir();
+    const store = new Store(dir);
+    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
+    const evidence = new EvidenceStore(dir, store, audit);
+    evidence.ocr = async () => ({ text: 'Invoice 7', confidence: 80 });
+    const fx = fixture();
+    fx.drive.put('/Case/invoice.png', fs.readFileSync(path.join(__dirname, 'fixtures', 'scan.png')));
+    const used: string[] = [];
+    const api = createApi({
+      store, audit, secrets: new MemorySecretStore(), evidence, openUrl: async () => {}, emit: () => {}, chooseSavePath: async () => null,
+      connectorFor: () => fx.drive, publicIp: async () => null, clientInfo: () => ({ ip: ['10.0.0.9'], host: 'laptop' }),
+      modelProviderFor: (profile) => ({ async run() { used.push(profile.model); return { text: '# INVOICE 7', toolCalls: [], stop: 'end', servedModel: profile.model }; } }),
+    });
+    store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
+    const project = await api.createProject({ name: 'P', description: '' });
+    await api.addSource(project.id, 'conn_1', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
+    const local = await api.saveModelProfile({ name: 'Ollama', kind: 'openai-compatible', model: 'llava', baseUrl: 'http://localhost:11434/v1', dataPolicy: '' });
+    const original = await evidence.acquire({ projectId: project.id, source: store.db.projects[0].sources[0], connector: fx.drive, fileRef: '/Case/invoice.png', actor: store.db.workspace.currentMemberId });
+
+    const id = await api.transcribeDocument(project.id, original.id, local);
+    expect(used).toEqual(['llava']);
+    const made = store.db.evidence.find((e) => e.id === id)!;
+    expect(made).toMatchObject({ name: 'invoice.png.transcript.md', derivedFrom: { evidenceId: original.id, method: 'model-transcript', engine: 'Ollama · llava' } });
+    expect(evidence.readVerified(made).toString()).toContain('# INVOICE 7');
+    const entries = audit.readAll();
+    expect(entries.find((e) => e.action === 'evidence.access' && (e.detail as { via: string }).via === 'transcribe')?.detail).toMatchObject({ model: 'llava', clientHost: 'laptop' });
+    expect(entries.find((e) => e.action === 'model.request')?.detail).toMatchObject({ purpose: 'transcribe', endpoint: 'http://localhost:11434/v1', access: 'private', picturesSent: [original.id] });
+    // Shown on the Evidence tab as sent to that model, with a picture.
+    const listed = (await api.listEvidence(project.id)).find((e) => e.id === original.id)!;
+    expect(listed.sentTo).toEqual([expect.objectContaining({ profile: 'Ollama', picture: true })]);
   });
 });

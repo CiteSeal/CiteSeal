@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type {
-  AgentEvent, Annotation, AuditEntry, Chat, ChatMeta, Computer, EvidenceRecord, FileLink, FileNote, Finding, Member, Project, Role, Source,
+  AgentEvent, Annotation, AuditEntry, Chat, ChatMeta, Computer, EvidenceRecord, FileLink, FileNote, Finding, FrameGrab, Member, Project, Role, Source,
 } from '../shared/types';
 import type { AuditLog } from './audit';
 import {
@@ -50,6 +50,8 @@ interface Attachment {
   fileLinkRemoved?: string;
   annotation?: Annotation;
   annotationRemoved?: string;
+  frameGrab?: FrameGrab;
+  frameGrabRemoved?: string;
 }
 interface Payload { v: 1; entry: ReplicaLine['entry']; attach?: Attachment }
 
@@ -146,6 +148,12 @@ export function createShare(deps: ShareDeps) {
       return annotation ? { annotation } : undefined;
     }
     if (entry.action === 'annotation.remove' && ann.annotationId) return { annotationRemoved: ann.annotationId };
+    const grab = entry.detail as { grabId?: string };
+    if (entry.action === 'frame.capture' || entry.action === 'frame.note') {
+      const frameGrab = db.frameGrabs.find((g) => g.id === grab.grabId);
+      return frameGrab ? { frameGrab } : undefined;
+    }
+    if (entry.action === 'frame.remove' && grab.grabId) return { frameGrabRemoved: grab.grabId };
     if (entry.action === 'file.label') {
       const fileNote = db.fileNotes.find((n) => n.projectId === entry.projectId && n.key === d.key);
       return fileNote ? { fileNote } : undefined;
@@ -240,6 +248,10 @@ export function createShare(deps: ShareDeps) {
       db.annotations = [...db.annotations.filter((a) => a.id !== attach.annotation!.id), attach.annotation];
     }
     if (attach.annotationRemoved) db.annotations = db.annotations.filter((a) => !(a.projectId === projectId && a.id === attach.annotationRemoved));
+    if (attach.frameGrab && attach.frameGrab.projectId === projectId) {
+      db.frameGrabs = [...db.frameGrabs.filter((g) => g.id !== attach.frameGrab!.id), attach.frameGrab];
+    }
+    if (attach.frameGrabRemoved) db.frameGrabs = db.frameGrabs.filter((g) => !(g.projectId === projectId && g.id === attach.frameGrabRemoved));
     if (attach.fileNote && attach.fileNote.projectId === projectId) {
       db.fileNotes = [...db.fileNotes.filter((n) => !(n.projectId === projectId && n.key === attach.fileNote!.key)), attach.fileNote];
     }
@@ -336,17 +348,38 @@ export function createShare(deps: ShareDeps) {
 
   // ---------- the server's view of the team ----------
 
+  // Members and projects in one answer, where the server offers it (GET /sync), and nothing at all
+  // when neither has changed since the answer this computer already has. A server without it is
+  // asked for the two lists separately, as before.
+  let team: { server: string; etag: string | null; members: RemoteMember[]; remote: RemoteProject[] } | null = null;
+  let noSyncAt: string | null = null;
+  const teamNow = async (): Promise<{ members: RemoteMember[]; remote: RemoteProject[] }> => {
+    const server = sync.session!.serverUrl;
+    if (team?.server !== server) team = null;
+    if (noSyncAt !== server) {
+      try {
+        const answer = await sync.requestIfChanged<{ members: RemoteMember[]; projects: RemoteProject[] }>('/sync', team?.etag ?? null);
+        if (!answer.changed) return team!;
+        team = { server, etag: answer.etag, members: answer.value.members, remote: answer.value.projects };
+        return team;
+      } catch (err) {
+        if (!(err instanceof SyncHttpError) || err.status !== 404) throw err;
+        noSyncAt = server;
+      }
+    }
+    return { members: await sync.request<RemoteMember[]>('GET', '/members'), remote: await sync.request<RemoteProject[]>('GET', '/projects') };
+  };
+
   /** Bring members, computers, projects, keys and logs up to date. Throws when the server cannot be reached. */
   const refreshOnce = async (): Promise<void> => {
     const session = sync.session;
     if (!session) return;
-    const members = await sync.request<RemoteMember[]>('GET', '/members');
+    const { members, remote } = await teamNow();
     db.workspace.members = members.map(({ devices: _d, ...m }) => m);
     db.workspace.currentMemberId = session.memberId;
     db.workspace.name = session.team;
     db.devices = members.flatMap((m) => m.devices.map((d) => ({ ...d, memberId: m.id })));
 
-    const remote = await sync.request<RemoteProject[]>('GET', '/projects');
     const projects: Project[] = [];
     for (const r of remote) {
       const existing = db.projects.find((p) => p.id === r.id);
@@ -382,7 +415,8 @@ export function createShare(deps: ShareDeps) {
     for (const r of remote) {
       const key = projectKey(r.id);
       if (!key) continue;
-      await pull(r.id);
+      // The project list says how far each log has got, so a log that has not moved is not asked for.
+      if (r.headSeq > (db.replica[r.id]?.seq ?? 0)) await pull(r.id);
       // Pass the key on to teammates' verified computers that do not have it yet (a new laptop, say).
       const { keys } = keysFor(r.id, key, r.memberIds, new Set(r.devicesWithKey));
       if (keys.length > 0) await sync.request('POST', `/projects/${r.id}/keys`, { keys }).catch(() => undefined);
@@ -476,29 +510,55 @@ export function createShare(deps: ShareDeps) {
     void serial(flushChatsOnce).catch(() => { /* offline: sent on the next refresh */ });
   };
 
+  // Teammates' conversations are kept here once fetched. The list says when each was last saved, so
+  // one is fetched again only when that has changed; a conversation can be megabytes long.
+  const chatDir = path.join(dir, 'chats');
+  fs.mkdirSync(chatDir, { recursive: true });
+  const chatFile = (chatId: string) => path.join(chatDir, `${chatId.replace(/[^\w-]/g, '_')}.json`);
+  /** When the server last saw each conversation saved, as far as this computer knows. Dropped when a teammate's computer says it has just saved more. */
+  const chatStamps = new Map<string, string>();
+  const chatLists = new Map<string, ChatMeta[]>();
+
   /** Teammates' conversations in a project, read-only. */
   const listChats = async (projectId: string): Promise<ChatMeta[]> => {
     const key = projectKey(projectId);
     if (!key) return [];
-    const rows = await serial(() => sync.request<{ id: string; memberId: string; head: string }[]>('GET', `/projects/${projectId}/chats`));
+    const rows = await serial(() => sync.request<{ id: string; memberId: string; head: string; updatedAt?: string }[]>('GET', `/projects/${projectId}/chats`));
     const out: ChatMeta[] = [];
     for (const r of rows) {
+      if (r.updatedAt) chatStamps.set(r.id, r.updatedAt);
       try {
         const head = JSON.parse(decrypt(key, r.head, headContext(projectId, r.id)).toString('utf8')) as { title: string; createdAt: string; modelLabel: string };
         // Who started it is what the server authenticated.
         out.push({ id: r.id, projectId, title: head.title, createdAt: head.createdAt, createdBy: r.memberId, modelProfileId: '', modelLabel: head.modelLabel });
       } catch { /* not readable with this project's key: left out */ }
     }
+    chatLists.set(projectId, out);
     return out;
   };
 
   const getChat = async (chatId: string): Promise<Chat> => {
-    const r = await serial(() => sync.request<{ id: string; projectId: string; memberId: string; head: string; body: string }>('GET', `/chats/${chatId}`));
+    const stamp = chatStamps.get(chatId);
+    if (stamp) {
+      try {
+        const kept = JSON.parse(fs.readFileSync(chatFile(chatId), 'utf8')) as { updatedAt: string; chat: Chat };
+        // Only for a project this computer can still read.
+        if (kept.updatedAt === stamp && projectKey(kept.chat.projectId)) return kept.chat;
+      } catch { /* not kept yet, or unreadable: fetch it */ }
+    }
+    const r = await serial(() => sync.request<{ id: string; projectId: string; memberId: string; head: string; body: string; updatedAt?: string }>('GET', `/chats/${chatId}`));
     const key = projectKey(r.projectId);
     if (!key) throw new Error('This computer does not have the key for that conversation\'s project.');
     const head = JSON.parse(decrypt(key, r.head, headContext(r.projectId, r.id)).toString('utf8')) as { title: string; createdAt: string; modelLabel: string };
     const body = JSON.parse(decrypt(key, r.body, bodyContext(r.projectId, r.id)).toString('utf8')) as { turns: Chat['turns'] };
-    return { id: r.id, projectId: r.projectId, title: head.title, createdAt: head.createdAt, createdBy: r.memberId, modelProfileId: '', modelLabel: head.modelLabel, turns: body.turns };
+    const chat: Chat = { id: r.id, projectId: r.projectId, title: head.title, createdAt: head.createdAt, createdBy: r.memberId, modelProfileId: '', modelLabel: head.modelLabel, turns: body.turns };
+    if (r.updatedAt) {
+      chatStamps.set(chatId, r.updatedAt);
+      try {
+        fs.writeFileSync(chatFile(chatId), JSON.stringify({ updatedAt: r.updatedAt, chat }));
+      } catch { /* not kept: it is fetched again next time */ }
+    }
+    return chat;
   };
 
   // ---------- live messages: typing, and an assistant's answer as it is written ----------
@@ -659,6 +719,10 @@ export function createShare(deps: ShareDeps) {
     setEventHooks(h: EventHooks): void { hooks = h; },
     setChatSavedHandler(handler: (chatId: string, final: boolean) => void): void { onChatSaved = handler; },
     isShared, enqueue, flush, refresh, log, verifyReplicas, computers, createProject, setMembers, queueChat, listChats, getChat,
+    /** The list of teammates' conversations as last fetched, if it has been. */
+    keptChats: (projectId: string): ChatMeta[] | null => chatLists.get(projectId) ?? null,
+    /** A teammate's computer has just saved more of this conversation: what is kept here is out of date. */
+    chatChanged(chatId: string): void { chatStamps.delete(chatId); },
     setVerified(deviceId: string, verified: boolean): void {
       const d = db.devices.find((x) => x.id === deviceId);
       if (!d) throw new Error('That computer is no longer registered.');

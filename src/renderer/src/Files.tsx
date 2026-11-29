@@ -272,6 +272,7 @@ function FileList({ ctx, project, files, readOnly, reload }: { ctx: Ctx; project
           ))}
         </div>
       </div>
+      <div className="table-scroll">
       <table className="files-table">
         <thead><tr>{sort.th('file', 'File')}{sort.th('category', 'Category')}{sort.th('tags', 'Tags')}{sort.th('written', 'Written')}</tr></thead>
         <tbody ref={rows}>
@@ -315,6 +316,7 @@ function FileList({ ctx, project, files, readOnly, reload }: { ctx: Ctx; project
           ))}
         </tbody>
       </table>
+      </div>
       <datalist id="file-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
     </>
   );
@@ -695,6 +697,7 @@ function FileGraph({ ctx, project, files: given, readOnly, reload }: { ctx: Ctx;
         the list, or a link to go to its line below.
         {index.files.length - files.length > 0 && ` ${index.files.length - files.length} labelled file${index.files.length - files.length === 1 ? ' has no links and is' : 's have no links and are'} not drawn.`}
       </p>
+      <div className="table-scroll">
       <table>
         <thead><tr>{linkSort.th('from', 'File')}{linkSort.th('relation', 'Relation')}{linkSort.th('to', 'File')}{linkSort.th('note', 'Grounds')}{!readOnly && <th />}</tr></thead>
         <tbody ref={linkRows}>
@@ -706,6 +709,7 @@ function FileGraph({ ctx, project, files: given, readOnly, reload }: { ctx: Ctx;
           ))}
         </tbody>
       </table>
+      </div>
     </>
   );
 }

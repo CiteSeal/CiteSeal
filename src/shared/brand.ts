@@ -14,3 +14,17 @@ export const onCiteSealCloud = (serverUrl: string | undefined): boolean => {
   }
 };
 
+/** A workspace's address on CiteSeal Cloud is the service's address and then this short name. */
+export const cloudAddress = (slug: string) => `https://${CLOUD_HOST}/${slug}`;
+
+/** A short name made from a team's name: "Acme Review (EU)" gives "acme-review-eu". */
+export const slugFrom = (name: string): string =>
+  name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32).replace(/-+$/, '');
+
+/** Why a short name cannot be used, in words for the person choosing it; null when it can. The service has the last word. */
+export function slugProblem(slug: string): string | null {
+  if (slug.length < 3 || slug.length > 32) return 'Use between 3 and 32 characters.';
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return 'Use lowercase letters, digits and single hyphens, starting and ending with a letter or digit.';
+  return null;
+}
+

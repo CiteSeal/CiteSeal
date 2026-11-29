@@ -2,7 +2,7 @@ import { type Access, ACCESS_TEXT } from '../../shared/providers';
 import { QUOTE_TAIL, SEAL_PATH } from '../../shared/brand';
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
-import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 const FOCUSABLE = 'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]:not([tabindex="-1"])';
 
@@ -281,6 +281,63 @@ function compareValues(a: SortValue, b: SortValue): number {
   return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
 }
 
+const MIN_COLUMN = 48;
+
+/**
+ * Drag a column's edge to resize it. On the first drag every column but the last is fixed at the
+ * width it has, so only the one being dragged changes. The table keeps filling its box: the last
+ * column takes up whatever the window adds or removes. When the fixed columns no longer fit, the
+ * table scrolls sideways. Widths last until the table is shown again.
+ */
+function startResize(e: ReactPointerEvent<HTMLSpanElement>) {
+  e.preventDefault();
+  e.stopPropagation();
+  const th = e.currentTarget.parentElement as HTMLTableCellElement;
+  const table = th.closest('table');
+  if (!table) return;
+  const cells = [...table.querySelectorAll<HTMLTableCellElement>('thead th')];
+  const last = cells[cells.length - 1];
+  if (table.style.tableLayout !== 'fixed') {
+    const widths = cells.map((c) => c.offsetWidth);
+    cells.forEach((c, i) => { if (c !== last) c.style.width = `${widths[i]}px`; });
+    table.style.tableLayout = 'fixed';
+  }
+  // The last column stays flexible; dragging its edge sets how narrow it may get.
+  const startX = e.clientX;
+  const startW = th.offsetWidth;
+  const handle = e.currentTarget;
+  handle.setPointerCapture(e.pointerId);
+  document.body.classList.add('resizing-column');
+  const fit = () => {
+    const fixed = cells.filter((c) => c !== last).reduce((sum, c) => sum + (parseFloat(c.style.width) || c.offsetWidth), 0);
+    table.style.minWidth = `${fixed + Math.max(MIN_COLUMN, parseFloat(last.dataset.minWidth ?? '') || MIN_COLUMN)}px`;
+  };
+  const move = (ev: PointerEvent) => {
+    const w = Math.max(MIN_COLUMN, startW + ev.clientX - startX);
+    if (th === last) last.dataset.minWidth = String(w);
+    else th.style.width = `${w}px`;
+    fit();
+  };
+  const up = () => {
+    handle.removeEventListener('pointermove', move);
+    handle.removeEventListener('pointerup', up);
+    handle.removeEventListener('pointercancel', up);
+    document.body.classList.remove('resizing-column');
+  };
+  handle.addEventListener('pointermove', move);
+  handle.addEventListener('pointerup', up);
+  handle.addEventListener('pointercancel', up);
+}
+
+function resetColumns(e: ReactMouseEvent<HTMLSpanElement>) {
+  e.stopPropagation();
+  const table = e.currentTarget.closest('table');
+  if (!table) return;
+  table.style.tableLayout = '';
+  table.style.minWidth = '';
+  table.querySelectorAll<HTMLTableCellElement>('thead th').forEach((c) => { c.style.width = ''; delete c.dataset.minWidth; });
+}
+
 /**
  * Sorting for a table. A header press sorts by that column, a second press reverses it, a third
  * goes back to the table's own order. Blank values always go last.
@@ -305,6 +362,7 @@ export function useSort<T>(columns: Record<string, (row: T) => SortValue>) {
         <button className={`sort-head${on ? ' on' : ''}`} onClick={press}>
           {label}<span className="sort-mark" aria-hidden>{on === 1 ? '▲' : on === -1 ? '▼' : '↕'}</span>
         </button>
+        <span className="col-resize" title="Drag to resize. Double-click to reset every column." onPointerDown={startResize} onDoubleClick={resetColumns} onClick={(e) => e.stopPropagation()} />
       </th>
     );
   };

@@ -74,7 +74,8 @@ sent to that model.
   [chapter 4](04-projects-and-reviews.md#finding-anything-in-the-app).
 - **Tables:** press a column heading to sort by it, again to reverse the order, and a third time to return to the
   table's usual order. Empty cells always sort last. On the Evidence tab, a text version stays under the document
-  it was made from.
+  it was made from. Drag the edge of a column heading to make that column wider or narrower; double-click the edge
+  to put every column back.
 - **A project:** tabs for Sessions, Findings, Files, Sources, Evidence, Audit log and Team, and an **Export review** button.
 
 ## Trying the cloud screens without a cloud account

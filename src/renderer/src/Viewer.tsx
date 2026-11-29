@@ -1,10 +1,11 @@
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type Annotation, type FileNote, type FileNotePatch, type Finding, HIGHLIGHT_COLORS, type HighlightColor, type Project, type ViewedDocument } from '../../shared/types';
+import { type Annotation, type FileNote, type FileNotePatch, type Finding, type FrameGrab, type FrameNote, HIGHLIGHT_COLORS, type HighlightColor, type Project, type ViewedDocument } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
 import { MentionArea, type MentionDoc, Mentions } from './Mention';
+import { clock } from '../../shared/time';
 import { errorText, Field, fmtDate, Icon, SealCheck, shortHash } from './ui';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -164,6 +165,12 @@ export function DocumentViewer(props: {
   /** The finding being written: about the selected words, or (no quote) about the document as a whole. */
   const [writing, setWriting] = useState<{ page?: number; quote?: string } | null>(null);
   const [editing, setEditing] = useState(false);
+  // Video: the player, the captured frame open over it (if any), and the frames' pictures as they are fetched.
+  const video = useRef<HTMLVideoElement>(null);
+  const [openGrab, setOpenGrab] = useState<string | null>(null);
+  const [pictures, setPictures] = useState<Record<string, string>>({});
+  const [now, setNow] = useState(0);
+  const [focusNote, setFocusNote] = useState<string | null>(null);
   /** The panel beside the page can be put away to give the page the width. Remembered on this computer. */
   const [panel, setPanel] = useState(() => {
     try { return localStorage.getItem('citeseal:review-panel') !== 'hidden'; } catch { return true; }
@@ -257,6 +264,60 @@ export function DocumentViewer(props: {
     window.getSelection()?.removeAllRanges();
     await save({ evidenceId: doc.record.id, page, quote, color, comment: '' });
   };
+  // Each captured frame's picture is fetched once, as the list shows it.
+  const grabIds = doc ? doc.grabs.map((g) => g.id).join(' ') : '';
+  useEffect(() => {
+    if (!doc) return;
+    let cancelled = false;
+    void (async () => {
+      for (const g of doc.grabs) {
+        if (cancelled || pictures[g.id]) continue;
+        const url = await api.frameImage(project.id, g.id).catch(() => null);
+        if (url && !cancelled) setPictures((p) => ({ ...p, [g.id]: url }));
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [grabIds, project.id]);
+  // Opened at a moment (from a captured frame's own page): go there once the video can.
+  useEffect(() => {
+    const v = video.current;
+    if (!v || doc?.kind !== 'video' || !props.page) return;
+    const go = () => { v.currentTime = props.page!; };
+    if (v.readyState >= 1) go();
+    else v.addEventListener('loadedmetadata', go, { once: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc?.media, props.page]);
+
+  /** Keep the picture the player is showing right now, with its moment. */
+  const capture = async () => {
+    const v = video.current;
+    if (!v || !doc || !v.videoWidth) return;
+    v.pause();
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = v.videoWidth;
+      canvas.height = v.videoHeight;
+      canvas.getContext('2d')!.drawImage(v, 0, 0);
+      const url = canvas.toDataURL('image/jpeg', 0.92);
+      const grab = await api.captureFrame(project.id, { evidenceId: doc.record.id, atSeconds: v.currentTime, jpeg: url.slice(url.indexOf(',') + 1) });
+      setPictures((p) => ({ ...p, [grab.id]: url }));
+      setPanel(true);
+      setOpenGrab(grab.id);
+      await load();
+    } catch (err) {
+      ctx.notify(`The frame could not be captured: ${errorText(err)}`);
+    }
+  };
+  const saveGrab = async (id: string, patch: { comment?: string; notes?: FrameNote[] }) => {
+    if (await ctx.act(() => api.saveFrameGrab(project.id, { id, ...patch }))) void load();
+  };
+  const seek = (seconds: number) => {
+    setOpenGrab(null);
+    const v = video.current;
+    if (v) { v.currentTime = seconds; v.focus(); }
+  };
+
   const startFinding = () => {
     if (!pending) return;
     setWriting({ page: pending.page, quote: pending.quote });
@@ -338,6 +399,50 @@ export function DocumentViewer(props: {
                 : !readOnly && <button className="primary" disabled={busy} onClick={() => void freeze()}>{busy ? 'Freezing…' : 'Freeze it to highlight and comment'}</button>}
             </div>
           )}
+          {doc.kind === 'video' && (
+            <div className="video-stage">
+              {/* Kept in place while a captured frame is open over it, so it is where it was left. */}
+              <video
+                ref={video} src={doc.media} controls preload="metadata" crossOrigin="anonymous" hidden={openGrab !== null}
+                onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)} onSeeked={(e) => setNow(e.currentTarget.currentTime)}
+                onError={() => ctx.notify('This video cannot be played here. Its format may be one the app cannot decode; it is still fingerprinted and recorded.')}
+              />
+              {openGrab !== null && (() => {
+                const g = doc.grabs.find((x) => x.id === openGrab);
+                return g && (
+                  <FrameStage grab={g} picture={pictures[g.id]} readOnly={readOnly}
+                    onAdd={(x, y) => {
+                      const id = `fn_${Date.now().toString(36)}`;
+                      setFocusNote(id);
+                      void saveGrab(g.id, { notes: [...g.notes, { id, x, y, text: '' }] });
+                    }} />
+                );
+              })()}
+              <div className="video-bar">
+                {openGrab !== null
+                  ? <button onClick={() => setOpenGrab(null)}>Back to the video</button>
+                  : !readOnly && <button id="capture-frame" className="primary" disabled={!doc.media} onClick={() => void capture()}>Capture this frame</button>}
+                <span className="muted small">
+                  {openGrab !== null
+                    ? (readOnly ? 'A frame captured from the video.' : 'Click the picture to put a note on that spot.')
+                    : `At ${clock(now)}. A captured frame is kept as a picture with its moment and its own fingerprint; comment on it in the panel.`}
+                </span>
+              </div>
+            </div>
+          )}
+          {doc.kind === 'image' && (
+            <div className="video-stage">
+              {doc.grabs[0]
+                ? <FrameStage grab={doc.grabs[0]} picture={doc.image} readOnly onAdd={() => {}} />
+                : <img className="frame-picture" src={doc.image} alt={record.name} />}
+              {doc.grabs[0] && (
+                <div className="video-bar">
+                  <button onClick={() => props.onOpen(doc.grabs[0].evidenceId, doc.grabs[0].atSeconds)}>Open the video at {clock(doc.grabs[0].atSeconds)}</button>
+                  <span className="muted small">Captured from the video. Notes are added from the video's own screen.</span>
+                </div>
+              )}
+            </div>
+          )}
           {doc.kind === 'other' && (
             <div className="viewer-empty">
               <h2 className="display">This file cannot be shown here</h2>
@@ -372,7 +477,7 @@ export function DocumentViewer(props: {
             }} />
           )}
           {!writing && doc.about.length === 0 && doc.citations.length === 0 && (
-            <p className="muted small">{readOnly ? 'No finding is about this document yet.' : 'Select words on the page to write a finding that quotes them, or add one about the document as a whole.'}</p>
+            <p className="muted small">{readOnly ? 'No finding is about this document yet.' : doc.kind === 'pdf' ? 'Select words on the page to write a finding that quotes them, or add one about the document as a whole.' : 'Add a finding about this file as a whole.'}</p>
           )}
           {doc.about.map((f) => (
             <div key={f.findingId} className="hl-note cited">
@@ -388,8 +493,24 @@ export function DocumentViewer(props: {
             </button>
           ))}
 
-          <h2>Highlights and comments</h2>
-          {here.length === 0 && fromCopies.length === 0 && (
+          {(doc.kind === 'video' || doc.grabs.length > 0) && (
+            <>
+              <h2>Captured frames</h2>
+              {doc.grabs.length === 0 && <p className="muted small">{readOnly ? 'No frame has been captured from this video.' : 'Pause where something matters and press Capture this frame. Each one is listed here with its moment.'}</p>}
+              {doc.grabs.map((g) => (
+                <GrabCard key={g.id} grab={g} picture={pictures[g.id] ?? (doc.kind === 'image' ? doc.image : undefined)} open={openGrab === g.id} readOnly={readOnly || doc.kind !== 'video'}
+                  by={name(g.by)} docs={others} focusNote={focusNote} onOpenDoc={props.onOpen}
+                  onOpen={() => { video.current?.pause(); setOpenGrab(openGrab === g.id ? null : g.id); }}
+                  onSeek={() => (doc.kind === 'video' ? seek(g.atSeconds) : props.onOpen(g.evidenceId, g.atSeconds))}
+                  onSave={(patch) => void saveGrab(g.id, patch)}
+                  onRemove={async () => { if (await ctx.act(() => api.removeFrameGrab(project.id, g.id))) { setOpenGrab(null); void load(); } }}
+                />
+              ))}
+            </>
+          )}
+
+          {doc.kind !== 'video' && doc.kind !== 'image' && <h2>Highlights and comments</h2>}
+          {doc.kind !== 'video' && doc.kind !== 'image' && here.length === 0 && fromCopies.length === 0 && (
             <p className="muted small">
               {doc.kind === 'pdf' ? (readOnly ? 'Nothing has been marked on this document.' : 'Select words on the page to highlight them, then add a comment here.') : 'Nothing has been marked yet.'}
             </p>
@@ -516,6 +637,83 @@ function FindingBox(props: {
         <button id="doc-finding-save" type="submit" className="primary" disabled={busy || !title.trim() || !summary.trim()}>Save</button>
       </div>
     </form>
+  );
+}
+
+/** A captured frame, large, with the notes placed on it. Clicking the picture places a new one. */
+function FrameStage({ grab, picture, readOnly, onAdd }: { grab: FrameGrab; picture?: string; readOnly: boolean; onAdd(x: number, y: number): void }) {
+  if (!picture) return <div className="viewer-empty muted">Fetching the picture…</div>;
+  return (
+    <div className="frame-wrap">
+      <img
+        className={`frame-picture${readOnly ? '' : ' can-note'}`} src={picture} alt={`Frame at ${clock(grab.atSeconds)}`}
+        onClick={(e) => {
+          if (readOnly) return;
+          const r = e.currentTarget.getBoundingClientRect();
+          onAdd((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+        }}
+      />
+      {grab.notes.map((n, i) => (
+        <span key={n.id} className="frame-pin" style={{ left: `${n.x * 100}%`, top: `${n.y * 100}%` }} title={n.text || 'A note with nothing written yet'}>{i + 1}</span>
+      ))}
+    </div>
+  );
+}
+
+/** One captured frame in the panel: its picture and moment, a comment, and the notes placed on the picture. */
+function GrabCard(props: {
+  grab: FrameGrab; picture?: string; open: boolean; readOnly: boolean; by: string; docs: MentionDoc[]; focusNote: string | null;
+  onOpen(): void; onSeek(): void; onSave(patch: { comment?: string; notes?: FrameNote[] }): void; onRemove(): void; onOpenDoc(evidenceId: string): void;
+}) {
+  const g = props.grab;
+  const [comment, setComment] = useState(g.comment);
+  useEffect(() => setComment(g.comment), [g.comment]);
+  const setNote = (id: string, text: string) => props.onSave({ notes: g.notes.map((n) => (n.id === id ? { ...n, text } : n)) });
+  return (
+    <div className={`hl-note grab${props.open ? ' active' : ''}`}>
+      <div className="grab-head">
+        <button className="grab-thumb" onClick={props.onOpen} aria-pressed={props.open} aria-label={`${props.open ? 'Close' : 'Open'} the frame at ${clock(g.atSeconds)}`}>
+          {props.picture ? <img src={props.picture} alt="" /> : <span className="muted small">…</span>}
+        </button>
+        <div className="grab-meta">
+          <button className="doc-link" title="Go to this moment in the video" onClick={props.onSeek}>{clock(g.atSeconds)}</button>
+          <span className="muted small">By {props.by} · {fmtDate(g.updatedAt ?? g.at)}</span>
+        </div>
+      </div>
+      {props.readOnly
+        ? g.comment && <p className="hl-note-comment"><Mentions text={g.comment} onOpen={props.onOpenDoc} /></p>
+        : (
+          <MentionArea
+            id={`grab-comment-${g.id}`} rows={2} value={comment} docs={props.docs} placeholder="What does this frame show? Type @ to mention a document."
+            ariaLabel={`Comment on the frame at ${clock(g.atSeconds)}`} onChange={setComment} onBlur={() => comment.trim() !== g.comment && props.onSave({ comment })}
+          />
+        )}
+      {g.notes.length > 0 && (
+        <ol className="grab-notes">
+          {g.notes.map((n) => (
+            <li key={n.id}>
+              {props.readOnly
+                ? <span>{n.text || <span className="muted">Nothing written</span>}</span>
+                : (
+                  <>
+                    <input defaultValue={n.text} autoFocus={props.focusNote === n.id} placeholder="What is at this spot?" aria-label={`Note ${g.notes.indexOf(n) + 1} on the frame`}
+                      onBlur={(e) => e.target.value.trim() !== n.text && setNote(n.id, e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+                    <button className="chip-x" aria-label={`Remove note ${g.notes.indexOf(n) + 1}`} onClick={() => props.onSave({ notes: g.notes.filter((x) => x.id !== n.id) })}>×</button>
+                  </>
+                )}
+            </li>
+          ))}
+        </ol>
+      )}
+      {!props.readOnly && (
+        <div className="hl-note-tools">
+          <span className="muted small">{props.open ? 'Click the picture to add a note.' : 'Open it to put notes on the picture.'}</span>
+          <span className="grow" />
+          <button className="small" onClick={props.onRemove}>Remove</button>
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -1,0 +1,188 @@
+import type { AuditEntry } from './types';
+
+/**
+ * Plain-English descriptions of audit entries, worked out from the entry alone (plus names looked up
+ * from ids). No model is involved: the same entry always reads the same, so a description can be
+ * checked against the JSON it was made from. The JSON stays the record; this is a reading aid.
+ */
+
+export interface AuditNames {
+  /** A document's file name, from its evidence id. */
+  evidence(id: string): string | undefined;
+  /** A person's name, from their member id. */
+  member(id: string): string | undefined;
+}
+
+type D = Record<string, unknown>;
+
+const str = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' ? v : undefined);
+const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const q = (s: string) => `“${s}”`;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const short = (s: string, max = 80) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
+const hash = (v: unknown) => (str(v) ? `${str(v)!.slice(0, 12)}…` : 'unknown');
+
+function bytes(n: number | undefined): string {
+  if (n === undefined) return 'an unknown size';
+  if (n < 1024) return `${n} bytes`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function series(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? '';
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+/** Who did it, as a sentence subject. */
+export function auditActor(actor: string, names: AuditNames): string {
+  if (actor === 'system') return 'The app';
+  if (actor.startsWith('agent:')) return `The AI assistant (for ${names.member(actor.slice(6)) ?? 'unknown'})`;
+  return names.member(actor) ?? actor;
+}
+
+export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>, names: AuditNames): string {
+  const d = e.detail as D;
+  const who = auditActor(e.actor, names);
+  const doc = (id: unknown, fallback?: unknown) => {
+    const s = str(id);
+    const name = (s && names.evidence(s)) ?? str(fallback);
+    return name ? q(name) : s ? `document ${s}` : 'a document';
+  };
+  const person = (id: unknown) => (str(id) && names.member(str(id)!)) ?? str(id) ?? 'someone';
+  const model = () => {
+    const m = str(d.servedModel) ?? str(d.requestedModel) ?? str(d.model);
+    const p = str(d.profile);
+    return `${m ?? 'a model'}${p ? ` (${p})` : ''}`;
+  };
+  const where = () => {
+    const access = str(d.access);
+    return `${str(d.endpoint) ?? 'its endpoint'}${access ? `, a ${access} endpoint` : ''}`;
+  };
+  const computer = () => (str(d.clientHost) ? ` from ${str(d.clientHost)}` : '');
+
+  switch (e.action) {
+    case 'app.start': return `The app started${str(d.version) ? ` (version ${d.version})` : ''}.`;
+    case 'app.sign_in': return `${who} connected to the workspace server ${str(d.server) ?? ''}.`.replace(' .', '.');
+    case 'app.sign_out': return `${who} disconnected from the workspace server ${str(d.server) ?? ''}.`.replace(' .', '.');
+    case 'app.sync_rejected': return `The server refused ${plural(num(d.entries) ?? 0, 'log entry', 'log entries')}${str(d.reason) ? `: ${short(str(d.reason)!)}` : ''}.`;
+    case 'workspace.switch_profile': return `${who} switched to acting as ${person(d.to)}.`;
+    case 'settings.update': return `${who} changed settings${list(d.sections).length ? `: ${series(list(d.sections).map(String))}` : ''}.`;
+    case 'member.add': return `${who} added ${str(d.name) ?? 'a person'} as ${str(d.role) ?? 'a member'}.`;
+    case 'member.update': return d.self ? `${who} changed their own name or email.` : `${who} set ${person(d.memberId)}'s role to ${str(d.role) ?? 'unknown'}.`;
+    case 'member.remove': return `${who} removed ${person(d.memberId)}.`;
+    case 'model_profile.save': return `${who} saved the AI model ${str(d.name) ?? ''} (${str(d.model) ?? 'unknown model'} at ${str(d.endpoint) ?? 'its default endpoint'})${d.keyChanged ? ', with a new API key' : ''}.`.replace('  ', ' ');
+    case 'model_profile.test': return `${who} tested ${str(d.model) ?? 'a model'} at ${str(d.endpoint) ?? 'its endpoint'}: ${d.ok ? 'it answered' : 'it failed'}${num(d.ms) !== undefined ? ` in ${d.ms} ms` : ''}.`;
+    case 'model_profile.remove': return `${who} removed an AI model.`;
+    case 'connection.add': return `${who} connected ${str(d.provider) ?? 'a storage provider'}${str(d.account) ? ` as ${str(d.account)}` : ''}.`;
+    case 'connection.remove': return `${who} removed a storage connection.`;
+    case 'project.create': return `${who} created the project ${q(str(d.name) ?? 'untitled')}.`;
+    case 'project.update': return `${who} changed the project's ${series(Object.keys(d)) || 'details'}.`;
+    case 'project.export': return `${who} exported the project as ${String(d.format ?? '').toUpperCase() || 'a file'} (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;
+    case 'project.search': {
+      const sent = list(d.sentTo).map((s) => str((s as D).provider)).filter(Boolean) as string[];
+      return `${who} searched the project for ${q(String(d.query ?? ''))}: ${plural(num(d.documentsMatching) ?? 0, 'document')} matched.` +
+        (sent.length ? ` The search words were sent to ${series(sent)}.` : '');
+    }
+    case 'project.index_delete': return `${who} deleted the project's search index.`;
+    case 'policy.snapshot': return `${who} ${d.ok ? 'saved a copy of' : 'could not save'} the provider's policy page ${str(d.url) ?? ''}.`.replace(' .', '.');
+    case 'source.add': return `${who} added ${d.uploads ? 'the uploaded-files folder' : str(d.folder) ? `the folder ${str(d.folder)}` : `a ${str(d.provider) ?? ''} folder${str(d.root) ? ` (${str(d.root)})` : ''}`} as a source.`;
+    case 'source.remove': return `${who} removed a source.`;
+    case 'upload.add': return `${who} uploaded ${q(str(d.name) ?? 'a file')} (${bytes(num(d.size))}, SHA-256 ${hash(d.sha256)}).`;
+    case 'chat.create': return `${who} started a session with ${model()}.`;
+    case 'chat.model': return `${who} switched the session to ${model()} at ${where()}.`;
+    case 'chat.user_message': return `${who} sent a message of ${plural(num(d.chars) ?? 0, 'character')}.`;
+    case 'chat.cancel': return `${who} stopped the assistant.`;
+    case 'model.request': {
+      const docs = list(d.evidenceSent).length;
+      const pics = list(d.picturesSent).length;
+      const what = d.purpose === 'transcribe'
+        ? `page ${num(d.page) ?? '?'} of ${doc(list(d.picturesSent)[0])} as a picture, to transcribe it`
+        : `${plural(num(d.charsSent) ?? 0, 'character')} of conversation${docs ? `, including text from ${plural(docs, 'document')}` : ''}${pics ? ` and ${plural(pics, 'picture')}` : ''}`;
+      return `${who} sent ${what} to ${model()} at ${where()}${computer()}.`;
+    }
+    case 'model.response': {
+      const tools = list(d.toolCalls).map(String);
+      const u = d.usage as D | undefined;
+      const tokens = u && num(u.inputTokens) !== undefined ? ` (${num(u.inputTokens)} tokens in, ${num(u.outputTokens) ?? 0} out)` : '';
+      const stop = d.stop === 'max_tokens' ? ' It was cut off at the output limit.' : d.stop === 'refusal' ? ' It declined to answer.' : '';
+      if (d.purpose === 'transcribe') return `${model()} returned its transcript of page ${num(d.page) ?? '?'}${tokens}.${stop}`;
+      return `${model()} answered${tools.length ? ` and asked to use ${series(tools)}` : ' with text only'}${tokens}.${stop}`;
+    }
+    case 'model.error': return `The model call failed: ${short(str(d.message) ?? 'unknown error', 160)}`;
+    case 'agent.tool_call': return describeTool(who, d, doc);
+    case 'evidence.acquire': return `${who} acquired ${q(str(d.path) ?? 'a file')} from ${str(d.provider) ?? 'a source'} (${bytes(num(d.size))}, SHA-256 ${hash(d.sha256)})${d.providerHashVerified === true ? '; it matched the provider\'s own hash' : d.providerHashVerified === false ? '; it did NOT match the provider\'s own hash' : ''}.`;
+    case 'evidence.access': {
+      const how = str(d.via) ? ` (${VIA[str(d.via)!] ?? str(d.via)})` : '';
+      const through = str(d.derivativeName) ? ` through its copy ${q(str(d.derivativeName)!)}` : '';
+      const forWhom = str(d.userName) && e.actor.startsWith('agent:') ? '' : str(d.userName) && who !== str(d.userName) ? ` for ${str(d.userName)}` : '';
+      return `${who} opened ${doc(d.evidenceId, d.name)}${through}${how}${forWhom}${str(d.model) ? `, for ${str(d.model)} at ${str(d.endpoint) ?? 'its endpoint'}` : ''}${computer()}.`;
+    }
+    case 'evidence.derive': {
+      const kind = d.method === 'frozen-pdf' ? 'a frozen PDF copy' : d.method === 'model-transcript' ? `a formatted transcript written by ${str(d.engine) ?? 'a model'}` : `a plain-text version read by ${str(d.engine) ?? 'OCR'}`;
+      return `${who} made ${kind} of ${doc(d.parentEvidenceId)}, saved as ${q(str(d.name) ?? 'a new file')} (SHA-256 ${hash(d.sha256)}).`;
+    }
+    case 'evidence.verify': {
+      const failed = list(d.failed).length;
+      return `${who} checked ${plural(num(d.checked) ?? 0, 'document')} against their fingerprints: ${failed ? `${failed} did NOT match` : 'all matched'}${num(d.unreachable) ? `, ${d.unreachable} could not be reached` : ''}.`;
+    }
+    case 'evidence.integrity_failure': return `A file from ${str(d.provider) ?? 'a source'} did not match the provider's own hash and was not accepted: ${q(str(d.path) ?? 'unknown')}.`;
+    case 'evidence.changed_at_source': return `${q(str(d.path) ?? 'A document')} has changed at its source since it was acquired: its SHA-256 is now ${hash(d.nowSha256)}, not ${hash(d.recordedSha256)}.`;
+    case 'finding.record': {
+      const cites = list(d.citations).map((c) => `${doc((c as D).evidenceId)} p. ${(c as D).page}`);
+      return `${who} recorded the finding ${q(str(d.title) ?? 'untitled')}${str(d.severity) ? ` (${str(d.severity)})` : ''}${cites.length ? `, citing ${series(cites)}` : ''}.`;
+    }
+    case 'finding.rejected_unverified': return `The app refused the assistant's finding ${q(str(d.title) ?? 'untitled')} because its quotes could not be found in the documents.`;
+    case 'finding.review': return `${who} marked a finding as ${str(d.status) ?? 'reviewed'}.`;
+    case 'annotation.save': return `${who} ${d.edited ? 'changed' : 'added'} a ${str(d.color) ?? ''} highlight on page ${num(d.page) ?? '?'} of ${doc(d.evidenceId, d.name)}: ${q(short(str(d.quote) ?? ''))}${str(d.comment) ? `, with the comment ${q(short(str(d.comment)!))}` : ''}.`.replace('a  highlight', 'a highlight');
+    case 'annotation.remove': return `${who} removed a highlight on page ${num(d.page) ?? '?'} of ${doc(d.evidenceId)}: ${q(short(str(d.quote) ?? ''))}.`;
+    case 'file.label': {
+      const parts = [str(d.title) && `title ${q(str(d.title)!)}`, str(d.category) && `category ${q(str(d.category)!)}`, list(d.tags).length && `tags ${series(list(d.tags).map(String))}`, str(d.authoredAt) && `written ${str(d.authoredAt)}`].filter(Boolean) as string[];
+      return `${who} labelled ${q(str(d.name) ?? 'a file')}${parts.length ? `: ${parts.join('; ')}` : ''}.`;
+    }
+    case 'file.link': return `${who} linked ${q(str(d.fromName) ?? 'a file')} to ${q(str(d.toName) ?? 'a file')} as ${q(str(d.relation) ?? 'related')}.`;
+    case 'file.unlink': return `${who} removed a ${q(str(d.relation) ?? '')} link between two files.`;
+    default: return `${who} — ${e.action}.`;
+  }
+}
+
+/** What each way of opening a document means. */
+const VIA: Record<string, string> = {
+  open_document: 'to read it', read_pages: 'to read more pages', search_document: 'to search in it', view_image: 'to look at a picture',
+  video_overview: 'to look at the video', extract_facts: 'to pull out dates and amounts', compare_documents: 'to compare it',
+  inspect_metadata: 'to inspect its metadata', viewer: 'in the viewer', freeze: 'to freeze it', transcribe: 'to transcribe it',
+  transcribe_document: 'to transcribe it', highlight_passage: 'to highlight a passage', annotate: 'to highlight it',
+};
+
+function describeTool(who: string, d: D, doc: (id: unknown, fallback?: unknown) => string): string {
+  const i = (d.input ?? {}) as D;
+  const tool = str(d.tool) ?? 'a tool';
+  const failed = d.isError ? ` It failed: ${short(str(d.error) ?? 'unknown error', 160)}` : '';
+  const end = (s: string) => `${who} ${s}.${failed}`;
+  switch (tool) {
+    case 'list_sources': return end('listed the project\'s sources');
+    case 'list_folder': return end(`listed the folder ${str(i.folder_id) ? q(str(i.folder_id)!) : 'at the top of the source'}`);
+    case 'search_files': return end(`searched file names for ${q(String(i.query ?? ''))}`);
+    case 'open_document': return end(`opened ${q(str(i.file_id) ?? 'a file')}`);
+    case 'read_pages': return end(`read ${doc(i.evidence_id)} from page ${num(i.start_page) ?? 1}`);
+    case 'search_document': return end(`searched ${doc(i.evidence_id)} for ${q(String(i.query ?? ''))}`);
+    case 'search_project': return end(`searched every document for ${q(String(i.query ?? ''))}`);
+    case 'record_finding': return end(`proposed the finding ${q(str(i.title) ?? 'untitled')}`);
+    case 'list_findings': return end('listed the findings');
+    case 'list_evidence': return end('listed the documents opened so far');
+    case 'inspect_metadata': return end(`inspected the metadata of ${doc(i.evidence_id)}`);
+    case 'compare_documents': return end(`compared ${doc(i.evidence_id_a)} with ${doc(i.evidence_id_b)}`);
+    case 'extract_facts': return end(`pulled dates, amounts and contacts out of ${doc(i.evidence_id)}`);
+    case 'view_image': return end(`looked at ${num(i.page) ? `page ${i.page} of ` : num(i.at_seconds) !== undefined ? `the moment at ${i.at_seconds} s of ` : ''}${doc(i.evidence_id)}`);
+    case 'video_overview': return end(`looked at an overview of the video ${doc(i.evidence_id)}`);
+    case 'transcribe_document': return end(`had ${doc(i.evidence_id)} transcribed`);
+    case 'label_files': return end(`labelled ${plural(list(i.files).length || 1, 'file')}`);
+    case 'link_files': return end(`linked ${q(str((i.from as D | undefined)?.file_id) ?? 'a file')} to ${q(str((i.to as D | undefined)?.file_id) ?? 'a file')} as ${q(str(i.relation) ?? 'related')}`);
+    case 'list_file_labels': return end('listed the file labels');
+    case 'highlight_passage': return end(`highlighted a passage on page ${num(i.page) ?? '?'} of ${doc(i.evidence_id)}`);
+    case 'freeze_document': return end(`made a frozen copy of ${doc(i.evidence_id)}`);
+    case 'ask_reviewer': return end(`asked the reviewer ${plural(list(i.questions).length || 1, 'question')}`);
+    default: return end(`used the tool ${tool}`);
+  }
+}

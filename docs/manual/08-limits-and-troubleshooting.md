@@ -8,14 +8,16 @@
 - **Read spreadsheets, archives or older Office formats** (.doc, .xls, .ppt). They are acquired and fingerprinted
   only.
 - **OCR languages other than English**, or read HEIC photographs.
-- **Read handwriting into quotable text.** See [chapter 5](05-file-types.md#handwriting).
+- **Read handwriting into quotable text with certainty.** A [formatted transcript](05-file-types.md#formatted-transcripts)
+  can be quoted, but it is the model's reading; check it against the original. See [chapter 5](05-file-types.md#handwriting).
 - **Watch a whole video.** It samples frames.
 - **Files over 200 MB** are not acquired.
 - **Verify OneDrive for Business fingerprints.** That service reports a fingerprint type the app records but does
   not yet recompute; the app's own SHA-256 is still computed and checked.
 - **Highlighting pictures, scans without text, or video.** Highlights need selectable text. A scanned PDF can be
   viewed but only its OCR text version can be quoted.
-- **Reproducing a document's layout in a frozen copy.** It carries the text only.
+- **Reproducing a document's layout in a frozen copy.** It carries the text only. For a scan, a
+  [formatted transcript](05-file-types.md#formatted-transcripts) keeps headings, lists and tables.
 - **Several people writing in one session.** A session belongs to the person who started it; teammates watch it live.
 - **Instant updates of everything.** Typing and the assistant's answer arrive live. New projects, findings and people arrive within about 20 seconds, or as soon as you act.
 - **Re-keying a project when someone is removed.** They keep the key their computer already had.

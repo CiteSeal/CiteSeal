@@ -1,3 +1,4 @@
+import { type AuditNames, describeAudit } from '../shared/auditText';
 import { plainMentions } from '../shared/mentions';
 import { ACCESS_LABEL, ACCESS_TEXT, POLICIES_REVIEWED, presetOf, REGION_LABEL, ZDR_TEXT, type Access, type ProviderPreset, type Region } from '../shared/providers';
 import { TOOL_LABEL } from '../shared/toolLabels';
@@ -171,7 +172,8 @@ export function reportHtml(r: ReportInput): string {
     return `<article class="chat">${head}${out.join('') || '<p><i>No messages.</i></p>'}</article>`;
   };
 
-  const audit = r.audit.map((e) => `<tr><td>${e.seq}</td><td>${when(e.ts)}</td><td>${esc(actor(e.actor))}</td><td class="mono">${esc(e.action)}</td><td class="mono detail">${esc(JSON.stringify(e.detail))}</td><td class="mono">${esc(e.hash.slice(0, 12))}</td></tr>`).join('');
+  const names: AuditNames = { evidence: (id) => r.evidence.find((x) => x.id === id)?.name, member: (id) => r.members.find((m) => m.id === id)?.name };
+  const audit = r.audit.map((e) => `<tr><td>${e.seq}</td><td>${when(e.ts)}</td><td>${esc(actor(e.actor))}</td><td class="mono">${esc(e.action)}</td><td><div class="what">${esc(describeAudit(e, names))}</div><div class="mono detail">${esc(JSON.stringify(e.detail))}</div></td><td class="mono">${esc(e.hash.slice(0, 12))}</td></tr>`).join('');
 
   const copied = r.pages.filter((p) => p.ok);
 
@@ -221,7 +223,8 @@ export function reportHtml(r: ReportInput): string {
   .result.failed { background: #f7e4e1; }
   .audit { font-size: 7.5pt; table-layout: fixed; }
   .audit td { font-family: Helvetica, Arial, sans-serif; }
-  .audit .detail { font-size: 6.5pt; }
+  .audit .detail { font-size: 6.5pt; color: #555; }
+  .audit .what { margin-bottom: 2px; }
   .page-copy { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 8pt; line-height: 1.4; }
 </style>
 
@@ -277,7 +280,7 @@ export function reportHtml(r: ReportInput): string {
 <section>
   <h2>Audit trail</h2>
   <p>This project's entries from the append-only log, in order. Each entry's hash covers the entry and the hash before it; the first 12 characters are shown. Times are UTC.</p>
-  <table class="audit"><thead><tr><th style="width:5%">#</th><th style="width:13%">Time</th><th style="width:12%">Actor</th><th style="width:13%">Action</th><th>Detail</th><th style="width:11%">Hash</th></tr></thead><tbody>${audit}</tbody></table>
+  <table class="audit"><thead><tr><th style="width:5%">#</th><th style="width:13%">Time</th><th style="width:12%">Actor</th><th style="width:13%">Action</th><th>What happened, and the recorded detail</th><th style="width:11%">Hash</th></tr></thead><tbody>${audit}</tbody></table>
 </section>
 
 ${copied.length ? `<section>

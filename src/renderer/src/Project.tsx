@@ -3,7 +3,8 @@ import {
   type AuditEntry, type AuditVerification, CLOUD_LABEL, type EvidenceRecord, type Finding,
   type ExportFormat, type Project, type Member,
 } from '../../shared/types';
-import { ACCESS_LABEL } from '../../shared/providers';
+import { ACCESS_LABEL, accessOf, usableModel } from '../../shared/providers';
+import { type AuditNames, describeAudit } from '../../shared/auditText';
 import { clock } from '../../shared/time';
 import { api, onStateChanged } from './api';
 import { MentionArea, Mentions } from './Mention';
@@ -295,8 +296,9 @@ function SourcesTab({ ctx, project, readOnly }: { ctx: Ctx; project: Project; re
     <div className="scroll pad-lg stack">
       <div className="row between">
         <p className="muted">
-          The AI assistant can only list and read files inside these folders. Access is read-only; nothing in them is
-          changed.
+          The AI assistant can only list and read files inside these folders. Nothing in them is ever changed or deleted.
+          In cloud folders the app adds copies it makes itself (frozen PDFs, text read from scans, video frames) in a
+          folder of its own, _CiteSeal.
         </p>
         {!readOnly && project.sources.length > 0 && <button className="primary" onClick={() => setAdding(true)}>Add a folder</button>}
       </div>
@@ -316,7 +318,7 @@ function SourcesTab({ ctx, project, readOnly }: { ctx: Ctx; project: Project; re
                 ? 'Kept on this computer only. Added with + in a session.'
                 : `${CLOUD_LABEL[s.provider]}${s.provider === 'local' ? ' · nothing is uploaded' : ` · ${conn(s.connectionId)?.label ?? 'connection removed'}`}`}
             </div>
-            <div className="muted small">Read-only · added {fmtDate(s.addedAt)}</div>
+            <div className="muted small">Never changed · added {fmtDate(s.addedAt)}</div>
           </div>
           <div className="item-actions">
             {!readOnly && !s.uploads && <button onClick={() => void ctx.act(() => api.removeSource(project.id, s.id))}>Remove</button>}
@@ -337,7 +339,10 @@ function SourcesTab({ ctx, project, readOnly }: { ctx: Ctx; project: Project; re
 function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Project; openDocument(evidenceId: string, page?: number): void }) {
   const [records, reload] = useLoader<EvidenceRecord[]>(() => api.listEvidence(project.id), ctx.notify);
   const [check, setCheck] = useState<{ checked: number; failed: string[]; unreachable: number } | null>(null);
+  const [transcribing, setTranscribing] = useState<EvidenceRecord | null>(null);
   const keep = ctx.state.settings.keepCopies === true;
+  const me = ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId);
+  const canTranscribe = (r: EvidenceRecord) => !r.derivedFrom && me?.role !== 'viewer' && TRANSCRIBABLE.test(r.name);
   const shared = ctx.state.sync.signedIn;
   const who = (actor: string) => {
     const name = ctx.state.workspace.members.find((m) => m.id === actor.replace(/^agent:/, ''))?.name ?? 'unknown';
@@ -406,6 +411,10 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
         <Empty icon="hash" title="No documents opened yet">Documents appear here the first time the assistant opens them.</Empty>
       ) : (
         <div className="table-scroll">
+        {transcribing && (
+          <TranscribeDialog ctx={ctx} project={project} record={transcribing} onClose={() => setTranscribing(null)}
+            onDone={(id) => { setTranscribing(null); reload(); openDocument(id); }} />
+        )}
         <table>
           <thead>
             <tr>{sort.th('name', 'Document')}{sort.th('source', 'Source')}{sort.th('sha', 'SHA-256')}{sort.th('provider', 'Provider hash')}{sort.th('version', 'Version')}{sort.th('acquired', 'Acquired')}{sort.th('opened', 'Opened')}{sort.th('sent', 'Sent to')}{shared && sort.th('by', 'By')}</tr>
@@ -417,10 +426,15 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
                   <div>{r.derivedFrom && '↳ '}<button className="doc-link" title="Open, highlight and comment" onClick={() => openDocument(r.id)}>{r.name}</button></div>
                   <div className="muted small">
                     {r.derivedFrom
-                      ? `${r.derivedFrom.method === 'frozen-pdf' ? 'Frozen copy for highlighting' : `Text version made by OCR (${r.derivedFrom.engine})`} · ${fmtSize(r.size)}`
+                      ? `${r.derivedFrom.method === 'frozen-pdf' ? 'Frozen copy for highlighting' : r.derivedFrom.method === 'model-transcript' ? `Formatted transcript written by ${r.derivedFrom.engine}` : `Text version made by OCR (${r.derivedFrom.engine})`} · ${fmtSize(r.size)}`
                       : `${r.path} · ${fmtSize(r.size)}`}
                     {(r.annotations ?? 0) > 0 && ` · ${r.annotations} highlight${r.annotations === 1 ? '' : 's'}`}
                   </div>
+                  {canTranscribe(r) && (
+                    <button className="small transcribe" title="Have an AI model write it out in the layout of the original" onClick={() => setTranscribing(r)}>
+                      Transcribe…
+                    </button>
+                  )}
                 </td>
                 <td>{r.derivedFrom ? <span className="muted">made by the app</span> : CLOUD_LABEL[r.provider]}</td>
                 <td className="mono" title={r.sha256}>
@@ -473,16 +487,77 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
 
 // ---------- Audit ----------
 
+/** Scans and photographs: what a model can look at page by page. */
+const TRANSCRIBABLE = /\.(pdf|png|jpe?g|webp|gif|bmp)$/i;
+
+function TranscribeDialog({ ctx, project, record, onClose, onDone }: { ctx: Ctx; project: Project; record: EvidenceRecord; onClose(): void; onDone(id: string): void }) {
+  const { modelProfiles, defaultModelProfileId } = ctx.state.settings;
+  const usable = modelProfiles.filter(usableModel);
+  const [profileId, setProfileId] = useState(usable.find((p) => p.id === defaultModelProfileId)?.id ?? usable[0]?.id ?? '');
+  const [busy, setBusy] = useState(false);
+  const profile = usable.find((p) => p.id === profileId);
+  const run = async () => {
+    setBusy(true);
+    try {
+      onDone(await api.transcribeDocument(project.id, record.id, profileId));
+      ctx.notify(`Transcript of ${record.name} saved under it.`, 'info');
+    } catch (err) {
+      ctx.notify(errorText(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal title={`Transcribe ${record.name}`} onClose={() => !busy && onClose()}>
+      <div className="stack">
+        <p className="muted">
+          The model looks at each page and writes it out in the layout of the original: headings, lists, tables, form
+          fields, and signatures, stamps and handwriting marked in brackets. The transcript is saved as evidence under
+          the original. It is the model's reading, not the document; check what matters against the original.
+        </p>
+        {usable.length === 0 ? (
+          <div className="banner">Set up an AI model under Settings › AI models first.</div>
+        ) : (
+          <>
+            <Field label="Model">
+              <select value={profileId} disabled={busy} onChange={(e) => setProfileId(e.target.value)}>
+                {usable.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.model}</option>)}
+              </select>
+            </Field>
+            {profile && (
+              <div className={`banner${accessOf(profile) === 'public' ? ' bad' : ''}`}>
+                <span>
+                  <strong>Each page picture is sent to {profile.name}</strong> <AccessMark access={accessOf(profile)} />, one call per page,
+                  and logged in the audit log. The model must be able to see pictures.
+                </span>
+              </div>
+            )}
+          </>
+        )}
+        <div className="row end">
+          <button disabled={busy} onClick={onClose}>Cancel</button>
+          <button className="primary" disabled={busy || !profile} onClick={() => void run()}>{busy ? 'Transcribing, one page at a time…' : 'Transcribe'}</button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
   const [entries] = useLoader<AuditEntry[]>(() => api.listAudit(project.id, 500), ctx.notify);
   const [result, setResult] = useState<AuditVerification | null>(null);
+  const [docs] = useLoader<EvidenceRecord[]>(() => api.listEvidence(project.id), ctx.notify);
+  const [showJson, setShowJson] = useState(false);
+  const names: AuditNames = {
+    evidence: (id) => docs?.find((r) => r.id === id)?.name,
+    member: (id) => ctx.state.workspace.members.find((m) => m.id === id)?.name,
+  };
   const actorName = (actor: string) => {
     const id = actor.replace(/^agent:/, '');
     const name = ctx.state.workspace.members.find((m) => m.id === id)?.name;
     if (actor.startsWith('agent:')) return `AI assistant (for ${name ?? 'unknown'})`;
     return name ?? actor;
   };
-  const sort = useSort<AuditEntry>({ seq: (e) => e.seq, time: (e) => e.ts, actor: (e) => actorName(e.actor), action: (e) => e.action, detail: (e) => JSON.stringify(e.detail) });
+  const sort = useSort<AuditEntry>({ seq: (e) => e.seq, time: (e) => e.ts, actor: (e) => actorName(e.actor), action: (e) => e.action, detail: (e) => describeAudit(e, names) });
   if (!entries) return null;
   return (
     <div className="scroll pad-lg stack">
@@ -491,7 +566,10 @@ function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
           Append-only record of who did what in this project, including every tool call the AI made and which model
           endpoint served it. Entries are hash-chained across the whole workspace log.
         </p>
-        <button onClick={async () => { setResult(null); setResult(await api.verifyAudit().catch(() => null)); }}>Verify chain</button>
+        <div className="row">
+          <label className="row small"><input type="checkbox" checked={showJson} onChange={(e) => setShowJson(e.target.checked)} /> Show the recorded JSON</label>
+          <button onClick={async () => { setResult(null); setResult(await api.verifyAudit().catch(() => null)); }}>Verify chain</button>
+        </div>
       </div>
       {result && (
         <div className={`banner ${result.ok ? 'good' : 'bad'}`} role="status">
@@ -501,8 +579,9 @@ function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
             : `Chain broken at entry ${result.brokenAtSeq ?? '?'}: ${result.reason}`}
         </div>
       )}
+      <div className="table-scroll">
       <table>
-        <thead><tr>{sort.th('seq', '#')}{sort.th('time', 'Time')}{sort.th('actor', 'Actor')}{sort.th('action', 'Action')}{sort.th('detail', 'Detail')}</tr></thead>
+        <thead><tr>{sort.th('seq', '#')}{sort.th('time', 'Time')}{sort.th('actor', 'Actor')}{sort.th('action', 'Action')}{sort.th('detail', 'What happened')}</tr></thead>
         <tbody>
           {sort.sorted(entries).map((e) => (
             <tr key={e.seq}>
@@ -510,11 +589,17 @@ function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
               <td className="small nowrap">{fmtDate(e.ts)}</td>
               <td className="small">{actorName(e.actor)}</td>
               <td className="mono small">{e.action}</td>
-              <td className="mono small detail">{JSON.stringify(e.detail)}</td>
+              <td className="small">
+                <div>{describeAudit(e, names)}</div>
+                {showJson ? <div className="mono detail audit-json">{JSON.stringify(e.detail)}</div> : (
+                  <details className="audit-json-toggle"><summary className="muted">Recorded JSON</summary><div className="mono detail audit-json">{JSON.stringify(e.detail)}</div></details>
+                )}
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }

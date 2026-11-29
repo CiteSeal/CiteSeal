@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type {
-  Annotation, Chat, ChatMeta, Connection, EvidenceRecord, FileLink, FileNote, Finding, Project, Settings, Workspace,
+  Annotation, Chat, FrameGrab, ChatMeta, Connection, EvidenceRecord, FileLink, FileNote, Finding, Project, Settings, Workspace,
 } from '../shared/types';
 import { atomicWrite, newId, readJson } from './util';
 
@@ -16,10 +16,15 @@ export interface Db {
   fileNotes: FileNote[];
   fileLinks: FileLink[];
   annotations: Annotation[];
+  frameGrabs: FrameGrab[];
   /** Log entries waiting to be accepted by the workspace server, already encrypted. */
   outbox: OutboxEvent[];
   /** Conversation ids not yet copied to the workspace server. */
   dirtyChats: string[];
+  /** Documents the app derived here that are waiting to be saved beside their originals: evidence ids. */
+  dirtyDerived: string[];
+  /** Those already saved there, or that cannot be, so they are not tried again. */
+  savedDerived: string[];
   /** Every computer the workspace server lists, with the public keys it gave for them. */
   devices: { id: string; memberId: string; signPub: string; dhPub: string; createdAt: string }[];
   /** Computers whose verification code was confirmed here: device id -> the code that was confirmed. */
@@ -66,8 +71,11 @@ function defaults(): Db {
     fileNotes: [],
     fileLinks: [],
     annotations: [],
+    frameGrabs: [],
     outbox: [],
     dirtyChats: [],
+    dirtyDerived: [],
+    savedDerived: [],
     devices: [],
     verified: {},
     replica: {},

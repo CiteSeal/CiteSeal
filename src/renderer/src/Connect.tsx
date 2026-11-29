@@ -356,7 +356,7 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
           <div className="item-main">
             <div><strong>{CLOUD_LABEL[c.provider]}</strong></div>
             <div className="muted">{c.label}</div>
-            <div className="muted small">Read-only access</div>
+            <div className="muted small">{c.cannotSave ? 'Reads your files. Connect again to let the app save the copies it makes beside them.' : 'Reads your files; adds only its own copies, in a _CiteSeal folder'}</div>
           </div>
           <div className="item-actions">
             <button onClick={() => void ctx.act(() => api.removeConnection(c.id))}>Disconnect</button>
@@ -384,7 +384,8 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
               {provider === 'box' ? (
                 <>
                   <p className="muted">
-                    Sign in with your Box account and approve read-only access. Box will show the request as coming
+                    Sign in with your Box account and approve the request. The app reads your files and adds only copies it
+                    makes itself, in a folder of its own; it never changes or deletes anything. Box will show the request as coming
                     from the CiteSeal app.
                   </p>
                   <div className="banner">
@@ -398,7 +399,8 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
                 </>
               ) : (
                 <p className="muted">
-                  Sign in with your {CLOUD_LABEL[provider]} account and approve read-only access. The sign-in is kept on
+                  Sign in with your {CLOUD_LABEL[provider]} account and approve the request. The app reads your files and adds only
+                  copies it makes itself, in a folder of its own; it never changes or deletes anything. The sign-in is kept on
                   this computer, and files are fetched from {CLOUD_LABEL[provider]} straight to it; nothing passes through
                   CiteSeal's servers. {CLOUD_LABEL[provider]} will show the request as coming from the CiteSeal app.
                 </p>
@@ -447,7 +449,7 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
             <span className="muted small">
               {connecting
                 ? 'Finish signing in in the browser window that just opened. This screen updates by itself.'
-                : 'Your browser opens for you to sign in and approve read-only access.'}
+                : 'Your browser opens for you to sign in and approve the request.'}
             </span>
             <div className="row">
               <button onClick={() => setProvider(null)} disabled={connecting}>Cancel</button>

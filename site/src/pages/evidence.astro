@@ -17,7 +17,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
       <h2>Acquiring a document</h2>
       <div class="split" style="margin-top: clamp(24px, 4vw, 44px); align-items: start">
         <ol class="ruled" style="margin-top: 0; padding-left: 0; counter-reset: a">
-          <li>It is read from its source, read-only.</li>
+          <li>It is read from its source, which is never changed.</li>
           <li>Its SHA-256 fingerprint is computed.</li>
           <li>The fingerprint is compared with the one the provider reports, where the provider gives one the app can recompute.</li>
           <li>A chain-of-custody entry is written: who, when, which file, which version, which fingerprint.</li>
@@ -43,8 +43,8 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
           <dd>The app refuses to read past the change, says so, and records it. Opening the file again records the new version as a separate entry; the earlier record stays.</dd>
         </div>
         <div>
-          <dt>Read-only, by construction</dt>
-          <dd>Cloud permissions are read-only, the connectors implement no write operations, and every request passes through a list of allowed read endpoints.</dd>
+          <dt>Your files are never changed, by construction</dt>
+          <dd>The connectors, which are all the AI reviewer's tools can reach, implement no write operations, and every request they make passes through a list of allowed read endpoints. One separate piece of the app can create a new file in the app's own folder, <code>_CiteSeal</code>, for copies it derived (a frozen PDF, text read by OCR, a video frame), and can do nothing else: its requests are checked too, and anything that would replace, move or delete is refused.</dd>
         </div>
         <div>
           <dt>Every time a document is opened</dt>

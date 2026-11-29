@@ -279,19 +279,19 @@ export function createApp(deps: AppDeps) {
 
   // ---------- members, computers and invites ----------
 
-  app.get('/members', async (c) => {
-    const p = c.get('principal');
+  const membersFor = async (p: Principal) => {
     const members = (await db.query<MemberRow>('SELECT * FROM members WHERE team_id = $1 ORDER BY created_at, id', [p.teamId])).rows;
     const devices = (await db.query<DeviceRow>(
       'SELECT d.* FROM devices d JOIN members m ON m.id = d.member_id WHERE m.team_id = $1 ORDER BY d.created_at, d.id', [p.teamId])).rows;
-    return c.json(members.map((m) => {
+    return members.map((m) => {
       const own = devices.filter((d) => d.member_id === m.id);
       return {
         id: m.id, name: m.name, email: m.email ?? '', role: m.role, status: own.length > 0 ? 'active' : 'invited',
         devices: own.map((d) => ({ id: d.id, signPub: d.sign_pub, dhPub: d.dh_pub, createdAt: d.created_at })),
       };
-    }));
-  });
+    });
+  };
+  app.get('/members', async (c) => c.json(await membersFor(c.get('principal'))));
 
   /** Invite a new member, or (memberId) get a link that adds another computer for an existing one. */
   app.post('/invites', async (c) => {
@@ -360,8 +360,7 @@ export function createApp(deps: AppDeps) {
 
   // ---------- projects and their keys ----------
 
-  app.get('/projects', async (c) => {
-    const p = c.get('principal');
+  const projectsFor = async (p: Principal) => {
     const projects = (await db.query<{ id: string; created_by: string; created_at: string }>(
       `SELECT pr.* FROM projects pr JOIN project_members pm ON pm.project_id = pr.id AND pm.member_id = $1
        WHERE pr.team_id = $2 ORDER BY pr.created_at, pr.id`, [p.memberId, p.teamId])).rows;
@@ -380,7 +379,22 @@ export function createApp(deps: AppDeps) {
         headSeq: Number(head?.seq ?? 0),
       });
     }
-    return c.json(out);
+    return out;
+  };
+  app.get('/projects', async (c) => c.json(await projectsFor(c.get('principal'))));
+
+  /**
+   * Members and the caller's projects in one answer, for a computer catching up. The answer carries
+   * an ETag; a computer that sends it back (If-None-Match) while nothing has changed gets "not
+   * modified" and no body. A project's entry in the answer includes how far its log has got, so a
+   * new log entry counts as a change.
+   */
+  app.get('/sync', async (c) => {
+    const p = c.get('principal');
+    const body = JSON.stringify({ members: await membersFor(p), projects: await projectsFor(p) });
+    const etag = `"${sha256Hex(body)}"`;
+    if (c.req.header('If-None-Match') === etag) return c.body(null, 304, { ETag: etag });
+    return c.body(body, 200, { 'Content-Type': 'application/json', ETag: etag });
   });
 
   app.post('/projects', async (c) => {

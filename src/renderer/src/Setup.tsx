@@ -83,7 +83,7 @@ export function AddDocuments({ ctx, project, onAdded }: { ctx: Ctx; project: Pro
         </button>
         <button className={`choice${cloud ? ' selected' : ''}`} aria-pressed={cloud} disabled={busy} onClick={() => setCloud(!cloud)}>
           <span className="choice-title"><Icon name="cloud" size={15} /> A folder in cloud storage</span>
-          <span className="choice-text">Dropbox, OneDrive or Box. The app asks for read-only access.</span>
+          <span className="choice-text">Dropbox, OneDrive or Box. The app reads your files and never changes them.</span>
         </button>
       </div>
       {cloud && !hasCloud && <CloudSetup ctx={ctx} />}
@@ -354,7 +354,7 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
         </Steps>
 
         <aside className="assurances">
-          <div><Icon name="eye" size={18} /><div><strong>Read-only</strong><p>The app requests read-only access and blocks every request that could change a file.</p></div></div>
+          <div><Icon name="eye" size={18} /><div><strong>Never changed</strong><p>The app blocks every request that could change, move or delete a file. In cloud storage it adds only copies it makes itself, in its own folder.</p></div></div>
           <div><Icon name="hash" size={18} /><div><strong>Every document fingerprinted</strong><p>Each file the assistant opens is copied to this computer and identified by its SHA-256.</p></div></div>
           <div><Icon name="shield" size={18} /><div><strong>Nothing on record unchecked</strong><p>A finding is refused unless its quotes appear word for word in the document.</p></div></div>
         </aside>

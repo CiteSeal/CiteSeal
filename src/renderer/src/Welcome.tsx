@@ -113,7 +113,7 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
                     <button disabled={busy || !serverUrl.trim()} onClick={() => void join('sso')}>Sign in</button>
                   </div>
                 </details>
-                <span className="hint">No invite yet? Carry on working on this computer and join later under Settings › Workspace server.</span>
+                <span className="hint">No invite yet? Carry on working on this computer. You can join later, or create a workspace on CiteSeal Cloud, under Settings › Workspace server.</span>
               </div>
             )}
             {state.sync.signedIn && <div className="banner good">You are connected to {state.sync.team}.</div>}
@@ -123,13 +123,13 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
                 <strong>CiteSeal Cloud is open by invitation.</strong>
                 <p>
                   A team workspace that we run, so nobody on your team has to look after a server. Same encryption: we
-                  could not read your projects either. Workspaces are set up on request for now; if you were sent a
-                  link, paste it above.
+                  could not read your projects either. With an access code you can create one under Settings ›
+                  Workspace server; if you were sent a link, paste it above.
                 </p>
               </div>
               {asked
                 ? <span className="muted small">The sign-up page is open in your browser.</span>
-                : <a className="button" href={CLOUD_URL} target="_blank" rel="noreferrer" onClick={() => setAsked(true)}>Ask for a workspace <Icon name="external" size={13} /></a>}
+                : <a className="button" href={CLOUD_URL} target="_blank" rel="noreferrer" onClick={() => setAsked(true)}>Ask for an access code <Icon name="external" size={13} /></a>}
             </aside>
 
             <div className="welcome-foot">

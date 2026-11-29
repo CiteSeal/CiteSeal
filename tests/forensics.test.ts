@@ -8,6 +8,8 @@ import { evidenceImage, imageKey } from '../src/main/forensics/images';
 import { inspectMetadata, parsePdfDate } from '../src/main/forensics/metadata';
 import { localOcr, stopOcr } from '../src/main/forensics/ocr';
 import { spreadTimes, type VideoOpener } from '../src/main/forensics/video';
+import { stripFences, transcribeDocument, transcriptPages } from '../src/main/forensics/transcribe';
+import type { ModelProvider, ModelRequest } from '../src/main/models/types';
 import { toAnthropicMessages } from '../src/main/models/anthropic';
 import { toWireMessages } from '../src/main/models/openaiCompat';
 import type { Turn } from '../src/shared/types';
@@ -390,5 +392,75 @@ describe('access records and derived documents', () => {
     });
     expect(store.db.findings[0].citations[0]).toMatchObject({ evidenceId: version.id, ocr: true });
     expect(await evidence.verifyAll(project.id)).toEqual({ checked: 2, failed: [], unreachable: 0 });
+  });
+});
+
+describe('formatted transcripts written by a model', () => {
+  const profile = {
+    id: 'p1', name: 'Vision', kind: 'openai-compatible' as const, model: 'vision-1', baseUrl: 'https://models.example.test/v1', dataPolicy: '',
+  };
+  const setup = (reply: (req: ModelRequest) => string) => {
+    const fx = fixture();
+    fx.evidence.ocr = async () => ({ text: 'Invoice 7 Total 51,200', confidence: 80 });
+    fx.drive.put('/Case/invoice.png', file('scan.png'));
+    const requests: ModelRequest[] = [];
+    const provider: ModelProvider = {
+      async run(req) { requests.push(req); return { text: reply(req), toolCalls: [], stop: 'end', servedModel: 'vision-1' }; },
+    };
+    const tools = createTools({
+      project: fx.project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'Vision / vision-1', store: fx.store,
+      evidence: fx.evidence, audit: fx.audit, connectorFor: () => fx.drive,
+      transcribe: (rec) => transcribeDocument({ evidence: fx.evidence, audit: fx.audit }, rec, 'agent:mem_1', {
+        profile, provider, chatId: 'chat_1', signal: new AbortController().signal,
+      }),
+    });
+    const tool = (name: string) => tools.find((t) => t.spec.name === name)!;
+    return { ...fx, tool, requests };
+  };
+
+  it('sends each page picture, keeps the Markdown as evidence beside the original, and logs where it went', async () => {
+    const { tool, requests, store, evidence, audit } = setup(() => '```markdown\n# INVOICE 7\n\n| Item | Amount |\n| --- | --- |\n| Consulting | 51,200 |\n\n[signature]\n```');
+    const opened = await tool('open_document').execute({ source_id: 'src_1', file_id: '/Case/invoice.png' });
+    const id = (JSON.parse(opened.split('\n')[0]) as { evidence_id: string }).evidence_id;
+    const out = JSON.parse(await tool('transcribe_document').execute({ evidence_id: id })) as { evidence_id: string; pages_transcribed: number[] };
+    expect(out.pages_transcribed).toEqual([1]);
+
+    // The picture travels as a tool result, which every provider can carry.
+    expect(requests).toHaveLength(1);
+    const [req] = requests;
+    const ref = { evidenceId: id, page: 1 };
+    expect(req.images?.has(imageKey(ref))).toBe(true);
+    expect(req.system).toMatch(/Markdown/);
+
+    const transcript = store.db.evidence.find((e) => e.id === out.evidence_id)!;
+    expect(transcript).toMatchObject({ name: 'invoice.png.transcript.md', derivedFrom: { evidenceId: id, method: 'model-transcript', engine: 'Vision · vision-1' } });
+    const body = evidence.readVerified(transcript).toString();
+    expect(body).toContain('--- page 1 (transcribed by vision-1 from the page picture) ---\n\n# INVOICE 7\n\n| Item | Amount |');
+    expect(body).not.toContain('```');
+
+    // Read back page for page, so it can be cited like the original.
+    const read = await tool('read_pages').execute({ evidence_id: transcript.id, start_page: 1 });
+    expect(read).toContain('| Consulting | 51,200 |');
+
+    const sent = audit.readAll().filter((e) => e.action === 'model.request').map((e) => e.detail as Record<string, unknown>);
+    expect(sent).toEqual([expect.objectContaining({ purpose: 'transcribe', page: 1, endpoint: 'https://models.example.test/v1', picturesSent: [id], evidenceSent: [id] })]);
+    expect(audit.readAll().some((e) => e.action === 'evidence.derive' && (e.detail as { method: string }).method === 'model-transcript')).toBe(true);
+
+    // Asked again, the existing transcript is offered rather than a second model call made.
+    const again = JSON.parse(await tool('transcribe_document').execute({ evidence_id: id })) as { already_existed: boolean };
+    expect(again.already_existed).toBe(true);
+    expect(requests).toHaveLength(1);
+  });
+
+  it('keeps the earlier text for a page the model could not transcribe', async () => {
+    const { tool } = setup(() => '');
+    const opened = await tool('open_document').execute({ source_id: 'src_1', file_id: '/Case/invoice.png' });
+    const id = (JSON.parse(opened.split('\n')[0]) as { evidence_id: string }).evidence_id;
+    await expect(tool('transcribe_document').execute({ evidence_id: id })).rejects.toThrow(/No page/);
+  });
+
+  it('splits a transcript file back into its pages', () => {
+    expect(transcriptPages('# T\n\n--- page 1 (a) ---\n\nOne\n\n--- page 2 (b) ---\n\nTwo\n')).toEqual(['One', 'Two']);
+    expect(stripFences('```md\n# A\n```')).toBe('# A');
   });
 });

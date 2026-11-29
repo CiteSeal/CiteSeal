@@ -139,6 +139,8 @@ export interface Connection {
   localPath?: string;
   /** Account label reported by the provider (usually the email). */
   label: string;
+  /** Set when the provider refused to let the app save a derived copy with this sign-in, saying why. Cleared when one is saved. */
+  cannotSave?: string;
   /**
    * The app registration the sign-in was made with. A sign-in can only be renewed by the same
    * registration, so this is used even after the one in Settings changes.
@@ -209,6 +211,17 @@ export interface FileNote {
   authoredBasis?: string;
   updatedBy: string;
   updatedAt: string;
+}
+
+/** What a person gives to create a workspace on CiteSeal Cloud. */
+export interface CloudWorkspaceInput {
+  /** The short name in the workspace's address. */
+  slug: string;
+  teamName: string;
+  ownerName: string;
+  ownerEmail?: string;
+  /** Given out by CiteSeal while the service is open by invitation. */
+  accessCode?: string;
 }
 
 /** What a person may change about a file's labels. An empty string clears a field. */
@@ -316,11 +329,43 @@ export interface Annotation {
   updatedAt?: string;
 }
 
+// ---------- Frames captured from a video ----------
+
+/** A note placed on a captured frame. `x` and `y` say where, as fractions of the picture's width and height. */
+export interface FrameNote { id: string; x: number; y: number; text: string }
+
+/**
+ * A still picture a person captured from a video while reviewing it, with what they wrote about it.
+ * The picture itself is a document of its own, derived from the video, with its own fingerprint.
+ */
+export interface FrameGrab {
+  id: string;
+  projectId: string;
+  /** The video, and its fingerprint when the frame was captured. */
+  evidenceId: string;
+  sha256: string;
+  /** The picture. */
+  frameEvidenceId: string;
+  /** Where in the video, in seconds from its start. */
+  atSeconds: number;
+  comment: string;
+  notes: FrameNote[];
+  by: string;
+  at: string;
+  updatedAt?: string;
+}
+
 /** What the document viewer needs to show one document. */
 export interface ViewedDocument {
   record: EvidenceRecord;
-  /** "pdf" can be shown and marked up; "text" must be frozen first; "other" cannot be shown. */
-  kind: 'pdf' | 'text' | 'other';
+  /** "pdf" can be shown and marked up; "text" must be frozen first; "video" is played, and frames captured from it; "image" is shown; "other" cannot be shown. */
+  kind: 'pdf' | 'text' | 'video' | 'image' | 'other';
+  /** Where the player reads the video from, for this viewing only. */
+  media?: string;
+  /** The picture, as a data address, when kind is "image". */
+  image?: string;
+  /** Frames captured from this video; for a captured frame's own page, the one capture it is. */
+  grabs: FrameGrab[];
   /** Base64 of the PDF, when kind is "pdf". */
   pdf?: string;
   /** The frozen copy already made from this document, if there is one. */
@@ -377,9 +422,14 @@ export interface EvidenceRecord {
    */
   derivedFrom?: {
     evidenceId: string; sha256: string;
-    /** "ocr-text": the text OCR read from it. "frozen-pdf": a PDF made from its text, fixed so it can be marked up. */
-    method: 'ocr-text' | 'frozen-pdf';
+    /**
+     * "ocr-text": the text OCR read from it. "frozen-pdf": a PDF made from its text, fixed so it can be marked up.
+     * "model-transcript": Markdown a model wrote from its page pictures, keeping the layout; `engine` names the model.
+     * "video-frame": one still picture a person captured from a video; `atSeconds` says where.
+     */
+    method: 'ocr-text' | 'frozen-pdf' | 'model-transcript' | 'video-frame';
     engine: string;
+    atSeconds?: number;
   };
   /** Computed: highlights and comments on this document, counting those made on copies derived from it. */
   annotations?: number;
@@ -609,6 +659,8 @@ export interface Api {
   syncJoin(link: string, name: string): Promise<void>;
   /** Join by signing in with the organisation's identity provider, where the server offers it. */
   syncJoinSso(serverUrl: string): Promise<void>;
+  /** Create a workspace on CiteSeal Cloud and join it from this computer as its first owner. */
+  syncCreateCloud(input: CloudWorkspaceInput): Promise<void>;
   syncSignOut(): Promise<void>;
   /** Set the name and email this person is known by on this computer. */
   setProfile(profile: { name: string; email: string }): Promise<void>;
@@ -650,6 +702,18 @@ export interface Api {
   viewDocument(projectId: string, evidenceId: string): Promise<ViewedDocument>;
   /** Make a fixed PDF from a text document so it can be highlighted and commented on. Returns the new record's id. */
   freezeDocument(projectId: string, evidenceId: string): Promise<string>;
+  /**
+   * Have a model write a scan or photograph out as Markdown in the original's layout, one page picture per call,
+   * and keep it as evidence under the original. Returns the new record's id.
+   */
+  transcribeDocument(projectId: string, evidenceId: string, profileId: string): Promise<string>;
+  /** Keep a still picture captured from a video at a moment, as a document derived from it. `jpeg` is base64. */
+  captureFrame(projectId: string, input: { evidenceId: string; atSeconds: number; jpeg: string }): Promise<FrameGrab>;
+  /** Change the comment on a captured frame, or the notes placed on it. */
+  saveFrameGrab(projectId: string, input: { id: string; comment?: string; notes?: FrameNote[] }): Promise<FrameGrab>;
+  removeFrameGrab(projectId: string, grabId: string): Promise<void>;
+  /** A captured frame's picture, as a data address. */
+  frameImage(projectId: string, grabId: string): Promise<string>;
   saveAnnotation(projectId: string, input: { id?: string; evidenceId: string; page: number; quote: string; color: HighlightColor; comment: string }): Promise<Annotation>;
   removeAnnotation(projectId: string, annotationId: string): Promise<void>;
   /**
@@ -687,12 +751,12 @@ export interface Api {
 export const API_METHODS: (keyof Api)[] = [
   'getState', 'updateWorkspace', 'saveMember', 'removeMember',
   'saveSettings', 'saveModelProfile', 'testModelProfile', 'listEndpointModels', 'removeModelProfile',
-  'syncJoin', 'syncJoinSso', 'syncSignOut', 'setProfile', 'finishWelcome', 'inviteMember', 'inviteComputer', 'listComputers', 'setComputerVerified', 'notifyTyping',
+  'syncJoin', 'syncJoinSso', 'syncCreateCloud', 'syncSignOut', 'setProfile', 'finishWelcome', 'inviteMember', 'inviteComputer', 'listComputers', 'setComputerVerified', 'notifyTyping',
   'connectCloud', 'removeConnection', 'listCloudFolder',
   'createProject', 'updateProject', 'addSource', 'addLocalFolder', 'removeSource',
   'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun',
   'listFindings', 'setFindingStatus', 'addFinding', 'listEvidence', 'verifyEvidence',
-  'viewDocument', 'freezeDocument', 'saveAnnotation', 'removeAnnotation',
+  'viewDocument', 'freezeDocument', 'transcribeDocument', 'saveAnnotation', 'removeAnnotation', 'captureFrame', 'saveFrameGrab', 'removeFrameGrab', 'frameImage',
   'searchProject', 'openSourceFile', 'searchIndexStatus', 'deleteSearchIndex',
   'listFileIndex', 'saveFileNote', 'saveDocumentNote', 'removeFileLink', 'uploadFiles', 'setChatModel', 'listProviderModels',
   'listAudit', 'verifyAudit', 'exportProject',

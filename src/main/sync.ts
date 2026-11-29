@@ -1,4 +1,5 @@
-import type { Role } from '../shared/types';
+import { CLOUD_HOST, slugProblem } from '../shared/brand';
+import type { CloudWorkspaceInput, Role } from '../shared/types';
 import { type DeviceKeys, deviceIdOf, generateDeviceKeys, requestSigningInput, sign } from './e2e';
 import { authorize, type OAuthEndpoints } from './oauth';
 import type { SecretStore } from './secrets';
@@ -67,6 +68,8 @@ export class SyncClient {
     private readonly store: Store,
     private readonly secrets: SecretStore,
     private readonly fetchFn: typeof fetch = (url, init) => fetch(url, init),
+    /** Where CiteSeal Cloud is. Replaced in tests. */
+    private readonly cloudUrl = `https://${CLOUD_HOST}`,
   ) {}
 
   /** Created the first time it is needed; the private halves never leave this computer. */
@@ -158,6 +161,33 @@ export class SyncClient {
     return this.start(base, joined);
   }
 
+  /**
+   * Create a workspace on CiteSeal Cloud with this computer as its first owner. One request, made
+   * only when the person asks: it carries the names they typed and this computer's public keys.
+   */
+  async createCloudWorkspace(input: CloudWorkspaceInput): Promise<Session> {
+    const slug = input.slug.trim();
+    const problem = slugProblem(slug);
+    if (problem) throw new Error(`That address cannot be used. ${problem}`);
+    if (!input.teamName.trim()) throw new Error('Give the workspace a name.');
+    if (!input.ownerName.trim()) throw new Error('Enter your name.');
+    const k = this.keys();
+    const made = await this.open<Joined & { serverUrl: string }>(this.cloudUrl, 'POST', '/workspaces', {
+      slug, teamName: input.teamName.trim(), ownerName: input.ownerName.trim(),
+      ...(input.ownerEmail?.trim() ? { ownerEmail: input.ownerEmail.trim() } : {}),
+      ...(input.accessCode?.trim() ? { accessCode: input.accessCode.trim() } : {}),
+      signPub: k.signPublic, dhPub: k.dhPublic,
+    }).catch((err: unknown) => {
+      // A service that has no such page yet answers "Not found", which would tell the person nothing.
+      if (err instanceof SyncHttpError && err.status === 404) throw new SyncHttpError(404, 'CiteSeal Cloud does not take new workspaces from the app yet. Try again later, or ask for an invite link.');
+      throw err;
+    });
+    // The service says where the workspace is; it must be on the service, and must be this computer that was registered.
+    const serverUrl = String(made?.serverUrl ?? '').replace(/\/+$/, '');
+    if (!serverUrl.startsWith(`${this.cloudUrl}/`) || made.deviceId !== this.deviceId) throw new Error('CiteSeal Cloud gave an answer the app does not understand. Nothing was changed on this computer.');
+    return this.start(serverUrl, made);
+  }
+
   /** Stop using the server from this computer. The keys are kept, so rejoining restores access to the same projects. */
   signOut(): void {
     this.secrets.delete(SESSION);
@@ -192,6 +222,22 @@ export class SyncClient {
     } catch (err) {
       if (!signal.aborted) throw err;
     }
+  }
+
+  /**
+   * A signed GET that says which answer this computer already has (its ETag). The server answers
+   * "not modified" with nothing in it when that is still the answer, so nothing is sent twice.
+   */
+  async requestIfChanged<T>(path: string, etag: string | null): Promise<{ changed: false } | { changed: true; value: T; etag: string | null }> {
+    const session = this.session;
+    if (!session) throw new SyncHttpError(401, 'Not connected to a workspace server.');
+    const timestamp = String(Date.now());
+    const signature = sign(this.keys(), requestSigningInput('GET', path, timestamp, ''));
+    const res = await this.net(`${session.serverUrl}${path}`, {
+      headers: { Authorization: `Device ${session.deviceId}:${timestamp}:${signature}`, ...(etag ? { 'If-None-Match': etag } : {}) },
+    });
+    if (res.status === 304 && etag) return { changed: false };
+    return { changed: true, value: await this.read<T>(res), etag: res.headers.get('ETag') };
   }
 
   async request<T>(method: string, path: string, body?: unknown): Promise<T> {

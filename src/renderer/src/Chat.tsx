@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ACCESS_LABEL, ACCESS_TEXT, accessOf, missingKey, usableModel } from '../../shared/providers';
 import { ASK_TOOL, type AskQuestion, type Chat, type ChatMeta, type ModelProfile, type Project, type ProviderModels, type ToolCall, type ToolResult } from '../../shared/types';
 import { TOOL_LABEL } from '../../shared/toolLabels';
-import { api, onAgentEvent } from './api';
+import { api, onAgentEvent, onStateChanged } from './api';
 import type { Ctx } from './App';
 import type { Section } from './Settings';
 import { AccessMark, Empty, errorText, fmtDate, Icon, Markdown, SealCheck } from './ui';
@@ -43,7 +43,7 @@ function documentOf(call: ToolCall, result?: ToolResult): { evidenceId: string; 
   }
 }
 
-function ToolRow({ call, result, running, onOpen }: { call: ToolCall; result?: ToolResult; running: boolean; onOpen?(evidenceId: string): void }) {
+const ToolRow = memo(function ToolRow({ call, result, running, onOpen }: { call: ToolCall; result?: ToolResult; running: boolean; onOpen?(evidenceId: string): void }) {
   const status = result ? (result.isError ? 'error' : 'ok') : running ? 'running' : 'pending';
   const summary = toolSummary(call, result);
   const opened = onOpen ? documentOf(call, result) : null;
@@ -72,7 +72,7 @@ function ToolRow({ call, result, running, onOpen }: { call: ToolCall; result?: T
       </div>
     </details>
   );
-}
+});
 
 /** The person's next message after turn `i`, if they have sent one. */
 const replyAfter = (turns: Chat['turns'], i: number): string | undefined => {
@@ -257,6 +257,46 @@ const STARTERS = [
   'Flag anything that is inconsistent between documents: amounts, dates, names or signatures.',
 ];
 
+/**
+ * What has been said so far. Kept apart and remembered so that typing a message, or the assistant's
+ * answer arriving piece by piece, does not redraw every earlier step: a long session has hundreds.
+ */
+const Turns = memo(function Turns({ turns, results, members, readOnly, theirs, isRunning, liveCallId, onAnswer, onOpen }: {
+  turns: Chat['turns']; results: Map<string, ToolResult>; members: { id: string; name: string }[]; readOnly: boolean; theirs: boolean;
+  isRunning: boolean; liveCallId: string | null; onAnswer(text: string): void; onOpen(evidenceId: string): void;
+}) {
+  const member = (id: string) => members.find((m) => m.id === id)?.name ?? 'Unknown';
+  return (
+    <>
+    {turns.map((t, i) => {
+      if (t.role === 'user') {
+        return (
+          <div key={i} className="turn user">
+            <div className="who">{member(t.by)}</div>
+            <div className="bubble">{t.text}</div>
+          </div>
+        );
+      }
+      if (t.role === 'assistant') {
+        return (
+          <div key={i} className="turn assistant">
+            {t.text && <Markdown text={t.text} />}
+            {t.toolCalls.map((c) => c.name === ASK_TOOL && results.get(c.id) && !results.get(c.id)!.isError
+              ? <AskCard key={c.id} call={c} open={!readOnly && !theirs && !isRunning && i === turns.length - 2} reply={replyAfter(turns, i)} onAnswer={onAnswer} />
+              : <ToolRow key={c.id} call={c} result={results.get(c.id)} running={isRunning && liveCallId === c.id} onOpen={onOpen} />)}
+            {t.note && <div className="note">{t.note}</div>}
+          </div>
+        );
+      }
+      return null;
+    })}
+    </>
+  );
+});
+
+/** How often the answer being written is redrawn. */
+const STREAM_REDRAW_MS = 120;
+
 export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, open, openDocument }: {
   ctx: Ctx; project: Project; readOnly: boolean; openSettings(at: Section): void; goSources(): void; openDocument(evidenceId: string): void;
   /** A review to show, from a search result. */
@@ -341,6 +381,8 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   }, [notify]);
 
   useEffect(() => { void loadChats(); }, [loadChats]);
+  // The list is shown from what this computer has; when a newer one has been fetched, show that.
+  useEffect(() => onStateChanged(() => void loadChats()), [loadChats]);
   useEffect(() => {
     if (!open?.chatId) return;
     setChatId(open.chatId);
@@ -377,14 +419,16 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
     }
     if (!current) return;
     if (ev.type === 'text') {
-      // Text arrives in many small pieces; the answer is redrawn once a frame, not once a piece.
+      // Text arrives in many small pieces. Each redraw re-reads the whole answer so far as Markdown,
+      // so it is redrawn a few times a second: often enough to read as it comes, and seldom enough
+      // that a long answer does not make the message box slow to type in.
       pendingText.current += ev.delta;
-      frame.current ??= requestAnimationFrame(() => {
+      frame.current ??= window.setTimeout(() => {
         frame.current = null;
         const more = pendingText.current;
         pendingText.current = '';
         setStreamText((t) => t + more);
-      });
+      }, STREAM_REDRAW_MS);
     }
     else if (ev.type === 'tool_start') setLiveCall(ev.call);
     else if (ev.type === 'tool_end') setLiveCall(null);
@@ -485,6 +529,14 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
     if (await sendTo(chatId, text)) void loadChat(chatId);
   };
 
+  // The transcript is only redrawn when what it shows changes, so what it calls must not change either.
+  const answerRef = useRef(answer);
+  answerRef.current = answer;
+  const onAnswer = useCallback((text: string) => void answerRef.current(text), []);
+  const openRef = useRef(openDocument);
+  openRef.current = openDocument;
+  const onOpen = useCallback((evidenceId: string) => openRef.current(evidenceId), []);
+
   const lastTurn = chat?.turns[chat.turns.length - 1];
   const waitingOnYou = lastTurn?.role === 'tool' && lastTurn.results.some((r) => r.name === ASK_TOOL && !r.isError);
   const chatProfile = chat ? profileOf(chat.modelProfileId) : undefined;
@@ -544,7 +596,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
                 <h2 className="display">What should the assistant look for?</h2>
                 <p className="muted">
                   It can browse {project.sources.length === 1 ? 'the project folder' : `the ${project.sources.length} project folders`}, open
-                  documents, quote them and label them. It cannot change or delete anything.
+                  documents, quote them and label them. It cannot write to, change or delete anything in them.
                 </p>
                 <div className="starters">
                   {STARTERS.map((s) => <button key={s} onClick={() => setDraft(s)}>{s}</button>)}
@@ -574,28 +626,10 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
                   this folder and flag any with auto-renewal clauses.”
                 </div>
               )}
-              {chat.turns.map((t, i) => {
-                if (t.role === 'user') {
-                  return (
-                    <div key={i} className="turn user">
-                      <div className="who">{member(t.by)}</div>
-                      <div className="bubble">{t.text}</div>
-                    </div>
-                  );
-                }
-                if (t.role === 'assistant') {
-                  return (
-                    <div key={i} className="turn assistant">
-                      {t.text && <Markdown text={t.text} />}
-                      {t.toolCalls.map((c) => c.name === ASK_TOOL && results.get(c.id) && !results.get(c.id)!.isError
-                        ? <AskCard key={c.id} call={c} open={!readOnly && !theirs && !isRunning && i === chat.turns.length - 2} reply={replyAfter(chat.turns, i)} onAnswer={(text) => void answer(text)} />
-                        : <ToolRow key={c.id} call={c} result={results.get(c.id)} running={isRunning && liveCall?.id === c.id} onOpen={openDocument} />)}
-                      {t.note && <div className="note">{t.note}</div>}
-                    </div>
-                  );
-                }
-                return null;
-              })}
+              <Turns
+                turns={chat.turns} results={results} members={ctx.state.workspace.members} readOnly={readOnly} theirs={theirs}
+                isRunning={isRunning} liveCallId={liveCall?.id ?? null} onAnswer={onAnswer} onOpen={onOpen}
+              />
               {isRunning && (
                 <div className="turn assistant live">
                   {streamText && <Markdown text={streamText} />}

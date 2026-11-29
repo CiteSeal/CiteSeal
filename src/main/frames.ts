@@ -2,6 +2,7 @@ import path from 'node:path';
 import { BrowserWindow, protocol, session } from 'electron';
 import { clock } from '../shared/time';
 import type { VideoInfo, VideoOpener } from './forensics/video';
+import { MEDIA_SCHEME } from './media';
 
 /**
  * Still pictures from videos, decoded by the video decoder that ships inside
@@ -21,6 +22,8 @@ const MIME: Record<string, string> = {
 export function registerFrameScheme(): void {
   protocol.registerSchemesAsPrivileged([
     { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+    // The review screen's player (see media.ts). Schemes can only be declared once, so it is declared here too.
+    { scheme: MEDIA_SCHEME, privileges: { standard: true, secure: true, stream: true, corsEnabled: true, supportFetchAPI: true } },
   ]);
 }
 

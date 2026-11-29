@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type {
-  AgentEvent, Api, AppState, AuditEntry, AuditVerification, Chat, ChatMeta, Citation, Connection, Disclosure, EvidenceRecord, Finding,
+  AgentEvent, Api, AppState, AuditEntry, AuditVerification, Chat, ChatMeta, Citation, CloudEntry, CloudProvider, Connection, Disclosure, EvidenceRecord, Finding, FrameGrab,
   ImageRef, Member, ModelProfile, Project, ProviderModels, Role, Source, SyncState, ViewedDocument,
 } from '../shared/types';
 import { accessOf, missingKey, usableModel } from '../shared/providers';
@@ -12,9 +12,12 @@ import { createTools } from './agent/tools';
 import type { AuditLog } from './audit';
 import { type Connector, createConnector } from './connectors';
 import { FolderDrive } from './connectors/demo';
+import { aroundDerived, createDerivedStore, DERIVED_FOLDER, derivedName, type DerivedStore } from './connectors/derived';
+import { CloudApiError } from './connectors/types';
 import type { EvidenceStore } from './evidence';
 import { createModelProvider, describeModelError, type ModelProvider, modelKeyName } from './models';
 import { evidenceImage, type PrepareImage } from './forensics/images';
+import { transcribeDocument, type TranscribeRun } from './forensics/transcribe';
 import { annotationsFor, removeAnnotation, saveAnnotation } from './annotations';
 import { fileKey, noteFile } from './fileindex';
 import { quoteAppears } from './extract';
@@ -43,6 +46,15 @@ export interface ApiDeps {
   notify?(news: { title: string; body: string }): void;
   /** What the screen shows may be out of date: a teammate changed something. */
   changed?(): void;
+  /** Gives the review screen an address to play a file on this computer from. Absent where there is no player (tests). */
+  media?(file: string, name: string): string;
+  /**
+   * How a screen that lists shared things gets teammates' changes. "wait" (the default) fetches
+   * them from the server first. "background" shows what this computer already has at once, fetches
+   * behind it, and calls `changed` if anything turned out to be new; the app uses this, because a
+   * server far away would otherwise put a second or two in front of every screen.
+   */
+  refresh?: 'wait' | 'background';
   /** Ask the user where to save; null when cancelled. */
   chooseSavePath(defaultName: string): Promise<string | null>;
   /** Asks the person to pick a folder on this computer. Null when they cancel. */
@@ -57,6 +69,8 @@ export interface ApiDeps {
   sync?: SyncClient;
   /** Test seams: stand-ins for a cloud drive and for a model endpoint. */
   connectorFor?(connection: Connection): Connector;
+  /** Replaces where derived copies are saved for a cloud connection; tests use it. */
+  derivedStoreFor?(connection: Connection): DerivedStore | null;
   modelProviderFor?(profile: ModelProfile): ModelProvider;
   /** Set with connectorFor when the stand-in drive is the development demo folder, so the UI can say so. */
   demoDrive?: boolean;
@@ -103,7 +117,11 @@ export function createApi(deps: ApiDeps): Api {
     return db.connections.find((c) => c.provider === provider)?.id ?? '';
   };
   const share = createShare({ store, secrets, audit, sync, resolveConnection });
-  audit.onAppend = (entry) => share.enqueue(entry);
+  audit.onAppend = (entry) => {
+    share.enqueue(entry);
+    // A document the app has just derived here is saved beside its original, so teammates can open the same copy.
+    if (entry.action === 'evidence.derive') queueDerived((entry.detail as { evidenceId?: string }).evidenceId ?? '');
+  };
 
   const refreshMirror = async (): Promise<void> => {
     if (!remote()) {
@@ -128,6 +146,34 @@ export function createApi(deps: ApiDeps): Api {
       syncStatus = err instanceof SyncOfflineError ? 'offline' : 'error';
       syncMessage = (err as Error).message;
     }
+  };
+
+  /** When this computer last finished fetching from the server, and the fetch under way if there is one. */
+  let refreshedAt = 0;
+  let refreshing: Promise<void> | null = null;
+  /** Set when this computer has changed something since the last fetch. */
+  let acted = false;
+  const FRESH_MS = 4000;
+  const chatsFetchedAt = new Map<string, number>();
+  const seen = () => JSON.stringify([db.replica, db.workspace.members, db.projects, db.devices.length, syncStatus, syncMessage]);
+  /** Bring teammates' changes in before a screen lists them, without making the screen wait where it need not. */
+  const freshen = async (): Promise<void> => {
+    if (!remote() || deps.refresh !== 'background') return refreshMirror();
+    // The person has just done something here: they are waiting to see its result, so fetch first.
+    if (acted) {
+      acted = false;
+      await (refreshing ?? refreshMirror());
+      refreshedAt = Date.now();
+      return;
+    }
+    // Just fetched, or fetching: show what is here.
+    if (refreshing || Date.now() - refreshedAt < FRESH_MS) return;
+    const before = seen();
+    refreshing = refreshMirror().catch(() => { /* refreshMirror reports its own failures in the sync status */ }).then(() => {
+      refreshedAt = Date.now();
+      refreshing = null;
+      if (seen() !== before) deps.changed?.();
+    });
   };
 
   // Live relay to online teammates: what the assistant writes as it writes it, and who is typing.
@@ -170,6 +216,8 @@ export function createApi(deps: ApiDeps): Api {
   });
   share.setLiveHandler((projectId, from, message) => {
     if (!db.projects.some((p) => p.id === projectId)) return;
+    // Anything a teammate's computer says about a conversation means the copy kept here may be behind.
+    share.chatChanged(message.kind === 'event' ? message.event.chatId : message.chatId);
     if (message.kind === 'typing') deps.emit({ chatId: message.chatId, type: 'typing', by: from.memberId });
     else if (message.kind === 'start') deps.emit({ chatId: message.chatId, type: 'remote_start', by: from.memberId, text: message.text });
     // Only the kinds a teammate's computer is meant to send; nothing here can act on this computer's own reviews.
@@ -220,6 +268,7 @@ export function createApi(deps: ApiDeps): Api {
     },
     // The same signal a connected teammate's computer sends when it has saved a step.
     chat: (_projectId, chatId) => {
+      share.chatChanged(chatId);
       if (!db.chats.some((c) => c.id === chatId)) deps.emit({ chatId, type: 'turn_saved' });
     },
   });
@@ -316,14 +365,75 @@ export function createApi(deps: ApiDeps): Api {
       if (!drive) localDrives.set(conn.id, (drive = new FolderDrive('local', conn.localPath ?? '')));
       return drive;
     }
-    const cloud = conn.provider;
-    if (deps.connectorFor) return deps.connectorFor(conn);
+    // Whatever reads a cloud folder passes over the folder where the app keeps its own copies.
+    if (deps.connectorFor) return aroundDerived(deps.connectorFor(conn));
+    return aroundDerived(createConnector(conn.provider, tokensFor(conn).getToken));
+  };
+  const tokensFor = (conn: Connection): TokenManager => {
     let tm = tokenManagers.get(conn.id);
     if (!tm) {
+      const cloud = conn.provider as CloudProvider;
       tm = new TokenManager(tokenKey(conn.id), secrets, () => endpointsForConnection({ ...conn, provider: cloud }, db.settings.cloud, secrets, builtInCloud));
       tokenManagers.set(conn.id, tm);
     }
-    return createConnector(conn.provider, tm.getToken);
+    return tm;
+  };
+
+  // ---------- copies the app derived, saved beside the originals ----------
+  // A frozen PDF, a text read by OCR or by a model, a frame captured from a video. Each is saved as
+  // a new file in the app's own folder inside the project's cloud folder, so it is kept with the
+  // documents it came from and teammates open the same copy. This is the only thing the app ever
+  // adds to anyone's storage, it is done here and not by the assistant's tools, and the code that
+  // does it can create a file and nothing else (connectors/derived.ts).
+
+  /** Where a derived document belongs: the app's folder in the cloud folder its original came from. Null for a folder on this computer. */
+  const derivedPlace = (rec: EvidenceRecord): { conn: Connection; store: DerivedStore; root: CloudEntry | null } | null => {
+    const source = db.projects.find((p) => p.id === rec.projectId)?.sources.find((s) => s.id === rec.sourceId);
+    const conn = source && db.connections.find((c) => c.id === source.connectionId);
+    if (!source || !conn || conn.provider === 'local') return null;
+    const made = deps.derivedStoreFor ? deps.derivedStoreFor(conn) : deps.connectorFor ? null : createDerivedStore(conn.provider, tokensFor(conn).getToken);
+    return made ? { conn, store: made, root: source.root ?? null } : null;
+  };
+  let saving: Promise<void> = Promise.resolve();
+  const saveDerivedOnce = async (): Promise<void> => {
+    for (const id of [...db.dirtyDerived]) {
+      const rec = db.evidence.find((e) => e.id === id);
+      const place = rec?.derivedFrom ? derivedPlace(rec) : null;
+      const settled = () => {
+        db.dirtyDerived = db.dirtyDerived.filter((x) => x !== id);
+        if (!db.savedDerived.includes(id)) db.savedDerived.push(id);
+        store.save();
+      };
+      // Nowhere to save it (a folder on this computer), or the copy is no longer held here: nothing to do.
+      if (!rec || !place || !evidence.hasCopy(rec)) { settled(); continue; }
+      const file = derivedName(rec.id, rec.name);
+      try {
+        await place.store.save(place.root, file, evidence.readVerified(rec));
+        delete place.conn.cannotSave;
+        settled();
+        audit.append({
+          actor: 'system', projectId: rec.projectId, action: 'evidence.save_derived',
+          detail: { evidenceId: rec.id, name: rec.name, sha256: rec.sha256, size: rec.size, provider: place.conn.provider, folder: DERIVED_FOLDER, file, parentEvidenceId: rec.derivedFrom!.evidenceId },
+        });
+      } catch (err) {
+        // Refused for this sign-in, or the provider cannot be reached: it stays on this computer and is tried again later.
+        if (err instanceof CloudApiError && (err.status === 401 || err.status === 403)) place.conn.cannotSave = err.message;
+        store.save();
+      }
+    }
+  };
+  const saveDerived = (): Promise<void> => (saving = saving.then(saveDerivedOnce, saveDerivedOnce));
+  function queueDerived(evidenceId: string): void {
+    const rec = db.evidence.find((e) => e.id === evidenceId);
+    if (!rec?.derivedFrom || db.dirtyDerived.includes(rec.id)) return;
+    db.dirtyDerived.push(rec.id);
+    store.save();
+    void saveDerived();
+  }
+  // A teammate's copy, read back from the same folder. The evidence store checks it against the recorded fingerprint.
+  evidence.fetchShared = async (rec) => {
+    const place = derivedPlace(rec);
+    return place ? place.store.fetch(place.root, derivedName(rec.id, rec.name)) : null;
   };
 
   // Documents are held only while they are being read, unless the person chose to keep sealed
@@ -353,6 +463,9 @@ export function createApi(deps: ApiDeps): Api {
     const bytes = await deps.freeze(frozenHtml(rec, text, madeAt), `${rec.name} · frozen copy · original SHA-256 ${rec.sha256.slice(0, 16)}…`);
     return evidence.addFrozen(rec, bytes, actor, 'CiteSeal print to PDF');
   };
+
+  const transcribe = (rec: EvidenceRecord, actor: string, run: TranscribeRun) =>
+    transcribeDocument({ evidence, audit, prepareImage: deps.prepareImage }, rec, actor, run);
 
   /** The folder that holds a project's uploaded files, as a source the assistant can read. Created on first use. */
   const uploadsSource = (project: Project, actor: Member): Source => {
@@ -386,7 +499,7 @@ export function createApi(deps: ApiDeps): Api {
 
   const api: Api = {
     async getState(): Promise<AppState> {
-      await refreshMirror();
+      await freshen();
       const m = me();
       return {
         workspace: db.workspace,
@@ -570,6 +683,12 @@ export function createApi(deps: ApiDeps): Api {
       if (remote()) throw new Error('Disconnect from the current workspace server first.');
       if (!/^https?:\/\//.test(serverUrl.trim())) throw new Error('Enter the server address, starting with https://');
       await sync.joinSso(serverUrl, deps.openUrl);
+      await enterTeam();
+    },
+
+    async syncCreateCloud(input) {
+      if (remote()) throw new Error('Disconnect from the current workspace server first.');
+      await sync.createCloudWorkspace(input);
       await enterTeam();
     },
 
@@ -793,11 +912,18 @@ export function createApi(deps: ApiDeps): Api {
       await evidence.ensure(record);
       const bytes = evidence.readVerified(record);
       let kind: ViewedDocument['kind'] = 'other';
-      if (detectType(bytes) === 'pdf') kind = 'pdf';
+      const type = detectType(bytes);
+      if (type === 'pdf') kind = 'pdf';
+      else if ((type === 'mp4' || type === 'matroska') && !/\.(m4a|mp3|wav)$/i.test(record.name)) kind = 'video';
+      else if (['jpeg', 'png', 'gif', 'webp', 'bmp'].includes(type)) kind = 'image';
       else if (await evidence.text(record).then((t) => t.pages.some((p) => p.trim() !== ''), () => false)) kind = 'text';
       const out: ViewedDocument = {
         record, kind,
         ...(kind === 'pdf' ? { pdf: bytes.toString('base64') } : {}),
+        ...(kind === 'video' && deps.media ? { media: deps.media(evidence.fileOf(record), record.name) } : {}),
+        ...(kind === 'image' ? { image: `data:image/${type};base64,${bytes.toString('base64')}` } : {}),
+        // A video shows the frames captured from it; a captured frame's own page shows what was written on it.
+        grabs: db.frameGrabs.filter((g) => g.projectId === projectId && (g.evidenceId === record.id || g.frameEvidenceId === record.id)).sort((a, b) => a.atSeconds - b.atSeconds),
         ...(evidence.frozenOf(record) ? { frozenId: evidence.frozenOf(record)!.id } : {}),
         annotations: annotationsFor(store, projectId, record.id),
         citations: db.findings.filter((f) => f.projectId === projectId).flatMap((f) =>
@@ -805,8 +931,74 @@ export function createApi(deps: ApiDeps): Api {
         about: db.findings.filter((f) => f.projectId === projectId && f.about?.evidenceId === record.id).map((f) => ({ findingId: f.id, title: f.title, status: f.status })),
         note: ((file) => db.fileNotes.find((n) => n.projectId === projectId && n.key === fileKey(file.sourceId, file.fileRef)) ?? null)(fileOfDocument(projectId, record.id)),
       };
-      if (runs.size === 0) evidence.releaseWorkingCopies();
+      // A video is read by the player as it plays, so its copy is not released here; it goes with the next one.
+      if (runs.size === 0 && kind !== 'video') evidence.releaseWorkingCopies();
       return out;
+    },
+
+    async captureFrame(projectId, input) {
+      const { member } = projectFor(projectId, true);
+      const video = evidence.open(input.evidenceId, projectId, { actor: member.id, via: 'viewer', user: { id: member.id, name: member.name } });
+      if (!(input.atSeconds >= 0) || !Number.isFinite(input.atSeconds)) throw new Error('That is not a moment in the video.');
+      const bytes = Buffer.from(input.jpeg, 'base64');
+      if (detectType(bytes) !== 'jpeg') throw new Error('The captured frame is not a picture the app can keep.');
+      if (bytes.length > 12 * 1024 * 1024) throw new Error('The captured frame is too large to keep.');
+      const frame = evidence.addFrame(video, bytes, input.atSeconds, member.id);
+      const existing = db.frameGrabs.find((g) => g.projectId === projectId && g.frameEvidenceId === frame.id);
+      if (existing) return existing;
+      const grab: FrameGrab = {
+        id: newId('grab'), projectId, evidenceId: video.id, sha256: video.sha256, frameEvidenceId: frame.id,
+        atSeconds: frame.derivedFrom!.atSeconds!, comment: '', notes: [], by: member.id, at: now(),
+      };
+      db.frameGrabs.push(grab);
+      store.save();
+      audit.append({
+        actor: member.id, projectId, action: 'frame.capture',
+        detail: { grabId: grab.id, evidenceId: video.id, name: video.name, sha256: video.sha256, atSeconds: grab.atSeconds, frameEvidenceId: frame.id, frameSha256: frame.sha256 },
+      });
+      return grab;
+    },
+
+    async saveFrameGrab(projectId, input) {
+      const { member } = projectFor(projectId, true);
+      const grab = db.frameGrabs.find((g) => g.id === input.id && g.projectId === projectId);
+      if (!grab) throw new Error('That captured frame no longer exists.');
+      if (input.comment !== undefined) grab.comment = input.comment.trim().slice(0, 8000);
+      if (input.notes !== undefined) {
+        grab.notes = input.notes.slice(0, 60).map((n) => ({
+          id: n.id || newId('fn'), text: String(n.text ?? '').trim().slice(0, 2000),
+          x: Math.min(1, Math.max(0, Number(n.x) || 0)), y: Math.min(1, Math.max(0, Number(n.y) || 0)),
+        }));
+      }
+      grab.updatedAt = now();
+      store.save();
+      audit.append({
+        actor: member.id, projectId, action: 'frame.note',
+        detail: { grabId: grab.id, evidenceId: grab.evidenceId, atSeconds: grab.atSeconds, comment: grab.comment, notes: grab.notes },
+      });
+      return grab;
+    },
+
+    async removeFrameGrab(projectId, grabId) {
+      const { member } = projectFor(projectId, true);
+      const gone = db.frameGrabs.find((g) => g.id === grabId && g.projectId === projectId);
+      if (!gone) return;
+      db.frameGrabs = db.frameGrabs.filter((g) => g.id !== grabId);
+      store.save();
+      // What was written stays in the log, and the picture stays on record as a document.
+      audit.append({
+        actor: member.id, projectId, action: 'frame.remove',
+        detail: { grabId, evidenceId: gone.evidenceId, atSeconds: gone.atSeconds, frameEvidenceId: gone.frameEvidenceId, comment: gone.comment, notes: gone.notes, madeBy: gone.by },
+      });
+    },
+
+    async frameImage(projectId, grabId) {
+      projectFor(projectId, false);
+      const grab = db.frameGrabs.find((g) => g.id === grabId && g.projectId === projectId);
+      if (!grab) throw new Error('That captured frame no longer exists.');
+      const frame = evidence.get(grab.frameEvidenceId, projectId);
+      await evidence.ensure(frame);
+      return `data:image/jpeg;base64,${evidence.readVerified(frame).toString('base64')}`;
     },
 
     async freezeDocument(projectId, evidenceId) {
@@ -815,6 +1007,31 @@ export function createApi(deps: ApiDeps): Api {
       const frozen = await freeze(record, member.id);
       if (runs.size === 0) evidence.releaseWorkingCopies();
       return frozen.id;
+    },
+
+    async transcribeDocument(projectId, evidenceId, profileId) {
+      const { project, member } = projectFor(projectId, true);
+      const profile = profileById(profileId);
+      if (!deps.modelProviderFor && missingKey({ ...profile, hasKey: secrets.has(modelKeyName(profile.id)) })) {
+        throw new Error(`${profile.name} has no API key saved on this computer. Add it under Settings › AI models, then try again.`);
+      }
+      const provider = deps.modelProviderFor?.(profile) ?? createModelProvider(profile, secrets);
+      const client = (deps.clientInfo ?? clientInfo)();
+      const record = evidence.open(evidenceId, projectId, {
+        actor: member.id, via: 'transcribe', user: { id: member.id, name: member.name }, client,
+        model: { profile: profile.name, model: profile.model, endpoint: profile.baseUrl ?? 'api.anthropic.com', access: accessOf(profile) },
+      });
+      try {
+        const { record: made } = await transcribe(record, member.id, {
+          profile, provider, signal: new AbortController().signal,
+          client: { clientIp: client.ip, clientHost: client.host, clientPublicIp: accessOf(profile) === 'private' && project.sources.every((s) => s.provider === 'local') ? null : await lookupPublicIp() },
+        });
+        return made.id;
+      } catch (err) {
+        throw new Error(describeModelError(err));
+      } finally {
+        if (runs.size === 0) evidence.releaseWorkingCopies();
+      }
     },
 
     async saveAnnotation(projectId, input) {
@@ -857,7 +1074,7 @@ export function createApi(deps: ApiDeps): Api {
 
     async listFileIndex(projectId) {
       projectFor(projectId, false);
-      await refreshMirror();
+      await freshen();
       return {
         files: db.fileNotes.filter((n) => n.projectId === projectId).sort((a, b) => a.path.localeCompare(b.path)),
         links: db.fileLinks.filter((l) => l.projectId === projectId),
@@ -936,7 +1153,18 @@ export function createApi(deps: ApiDeps): Api {
       if (remote()) {
         try {
           const local = new Set(mine.map((c) => c.id));
-          theirs = (await share.listChats(projectId)).filter((c) => !local.has(c.id));
+          const kept = deps.refresh === 'background' ? share.keptChats(projectId) : null;
+          if (kept) {
+            // Shown from what was fetched last; the list is fetched again behind it, and the screen told if it differs.
+            if (Date.now() - (chatsFetchedAt.get(projectId) ?? 0) > FRESH_MS) {
+              chatsFetchedAt.set(projectId, Date.now());
+              void share.listChats(projectId).then((now) => { if (JSON.stringify(now) !== JSON.stringify(kept)) deps.changed?.(); }, () => {});
+            }
+            theirs = kept.filter((c) => !local.has(c.id));
+          } else {
+            chatsFetchedAt.set(projectId, Date.now());
+            theirs = (await share.listChats(projectId)).filter((c) => !local.has(c.id));
+          }
         } catch (err) {
           if (!(err instanceof SyncOfflineError)) throw err; // offline: show this computer's conversations only
         }
@@ -1008,6 +1236,10 @@ export function createApi(deps: ApiDeps): Api {
         project, chatId, memberId: member.id, modelLabel: `${profile.name} / ${profile.model}`,
         store, evidence, audit, connectorFor, loadImage, access, search,
         ...(deps.freeze ? { freeze: (rec: EvidenceRecord) => freeze(rec, `agent:${member.id}`) } : {}),
+        transcribe: (rec: EvidenceRecord) => transcribe(rec, `agent:${member.id}`, {
+          profile, provider, chatId, signal: controller.signal,
+          client: { clientIp: access.client.ip, clientHost: access.client.host, clientPublicIp: access.client.publicIp ?? null },
+        }),
       });
       if (share.isShared(project.id)) share.publishLive(project.id, { kind: 'start', chatId, text });
       // Runs in the background; progress reaches the renderer as events.
@@ -1043,7 +1275,7 @@ export function createApi(deps: ApiDeps): Api {
     async listFindings(projectId) {
       projectFor(projectId, false);
       // Teammates' findings arrive through the shared log; fetch what is new before listing.
-      await refreshMirror();
+      await freshen();
       return db.findings.filter((f) => f.projectId === projectId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     },
 
@@ -1118,7 +1350,7 @@ export function createApi(deps: ApiDeps): Api {
       projectFor(projectId, false);
       // Which endpoints each document went to, from the model calls logged on this computer.
       const sent = new Map<string, Map<string, Disclosure>>();
-      await refreshMirror();
+      await freshen();
       const entries = projectLog(projectId);
       for (const e of entries) {
         if (e.action !== 'model.request') continue;
@@ -1177,7 +1409,7 @@ export function createApi(deps: ApiDeps): Api {
       if (projectId) projectFor(projectId, false);
       else requireRole('owner');
       if (projectId && share.isShared(projectId)) {
-        await refreshMirror();
+        await freshen();
         return share.log(projectId).slice(-limit).reverse();
       }
       return audit.list(projectId, limit);
@@ -1257,5 +1489,19 @@ export function createApi(deps: ApiDeps): Api {
       return file;
     },
   };
+  // Whatever this computer changes may change what the server holds, so the next screen fetches before
+  // it shows anything, however recently the last fetch was. Calls that only read do not.
+  const READS = /^(getState|list|get|view|search|verify|test|notifyTyping|cancelRun|frameImage)/;
+  for (const name of Object.keys(api) as (keyof Api)[]) {
+    if (READS.test(name)) continue;
+    const run = api[name] as (...args: unknown[]) => Promise<unknown>;
+    (api as unknown as Record<string, unknown>)[name] = async (...args: unknown[]) => {
+      try {
+        return await run(...args);
+      } finally {
+        acted = true;
+      }
+    };
+  }
   return api;
 }

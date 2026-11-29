@@ -1,4 +1,4 @@
-import { CLOUD_HOST, onCiteSealCloud } from '../../shared/brand';
+import { CLOUD_HOST, cloudAddress, onCiteSealCloud, slugFrom, slugProblem } from '../../shared/brand';
 import { useCallback, useEffect, useState } from 'react';
 import type { Computer, Member, Role } from '../../shared/types';
 import { api } from './api';
@@ -147,6 +147,7 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
               </button>
             </div>
           </div>
+          <CreateCloud ctx={ctx} disabled={busy !== null} />
           <details className="more">
             <summary>Sign in with your organisation's account instead</summary>
             <div className="card stack">
@@ -163,6 +164,61 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
         </>
       )}
     </div>
+  );
+}
+
+/** Start a workspace on CiteSeal Cloud. Nothing is sent until Create is pressed. */
+function CreateCloud({ ctx, disabled }: { ctx: Ctx; disabled: boolean }) {
+  const me = ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId);
+  const [teamName, setTeamName] = useState('');
+  /** Follows the team's name until the person types an address of their own. */
+  const [slug, setSlug] = useState<string | null>(null);
+  const [ownerName, setOwnerName] = useState(me?.name ?? '');
+  const [ownerEmail, setOwnerEmail] = useState(me?.email ?? '');
+  const [accessCode, setAccessCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const address = slug ?? slugFrom(teamName);
+  const problem = address ? slugProblem(address) : null;
+  const create = async () => {
+    setBusy(true);
+    if (await ctx.act(() => api.syncCreateCloud({ slug: address, teamName, ownerName, ownerEmail, accessCode }))) {
+      ctx.notify(`Your workspace is at ${cloudAddress(address)}. Invite your team under Settings › Team.`, 'info');
+    }
+    setBusy(false);
+  };
+  return (
+    <form className="card stack" onSubmit={(e) => { e.preventDefault(); void create(); }}>
+      <h3>Create a workspace on CiteSeal Cloud</h3>
+      <p className="muted small">
+        We run the server, so nobody on your team has to. It only passes things along: your projects are encrypted on
+        your computers and it holds no key to them. You become the workspace's first owner, and this computer's keys
+        are what prove it, so there is no password. Nothing is sent until you press Create.
+      </p>
+      <div className="grid2">
+        <Field label="Workspace name" hint="What your team will see: your firm, or the matter.">
+          <input id="cloud-team" value={teamName} maxLength={80} onChange={(e) => setTeamName(e.target.value)} />
+        </Field>
+        <Field label="Address" hint={problem ?? (address ? cloudAddress(address) : `https://${CLOUD_HOST}/your-team`)}>
+          <input id="cloud-slug" value={address} maxLength={32} spellCheck={false} aria-invalid={problem !== null}
+            onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))} />
+        </Field>
+        <Field label="Your name">
+          <input id="cloud-owner" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} autoComplete="name" />
+        </Field>
+        <Field label="Email address (optional)" hint="So we can reach the owner about the workspace. It is not a sign-in.">
+          <input id="cloud-email" type="email" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} autoComplete="email" />
+        </Field>
+      </div>
+      <Field label="Access code" hint="CiteSeal Cloud is open by invitation for now. Enter the code you were given; leave it empty if you were told none is needed.">
+        <input id="cloud-code" value={accessCode} spellCheck={false} onChange={(e) => setAccessCode(e.target.value)} />
+      </Field>
+      <div className="row between">
+        <span className="hint">Your local workspace is set aside untouched, and comes back when you disconnect.</span>
+        <button id="cloud-create" type="submit" className="primary" disabled={disabled || busy || !teamName.trim() || !ownerName.trim() || !address || problem !== null}>
+          {busy ? 'Creating…' : 'Create'}
+        </button>
+      </div>
+    </form>
   );
 }
 
