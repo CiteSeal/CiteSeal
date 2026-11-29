@@ -39,6 +39,8 @@ documents they came from, and in a shared project your teammates' apps read the 
   taken for an original.
 - **It is recorded.** Each save is an entry in the audit log (`evidence.save_derived`) with the file's name and
   SHA-256. A copy read back is checked against that fingerprint and refused if it differs.
+- **You can see them in the app.** The **Sources** tab lists, under each folder, the files the app made from what
+  is in it: what each one is, the document it was made from, its SHA-256 and when it was made. Click one to open it.
 - **A folder on this computer gets nothing added.** Copies made from files in a local folder stay in the app's own
   storage.
 

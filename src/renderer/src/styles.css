@@ -399,6 +399,10 @@ label.check strong { color: var(--text); }
 .policy-box a { color: var(--accent); margin-right: 14px; }
 
 td.derived { padding-left: 26px; }
+/* Under a source: the files the app made from it. Takes the full width of the card, below its heading row. */
+.source-derived { flex: 0 0 100%; min-width: 0; display: flex; flex-direction: column; gap: 8px; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
+.source-derived h3 { margin: 0; font-size: 13px; }
+.source-derived p { margin: 0; max-width: none; }
 
 .code-big { font-size: 22px; letter-spacing: 1px; margin: 4px 0 6px; }
 label.computer { padding: 6px 10px; border: 1px solid var(--line); border-radius: 7px; cursor: pointer; }

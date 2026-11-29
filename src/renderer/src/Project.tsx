@@ -59,7 +59,7 @@ function ExportReview({ ctx, project, onClose }: { ctx: Ctx; project: Project; o
   );
 }
 
-const TABS = ['Sessions', 'Findings', 'Files', 'Sources', 'Evidence', 'Audit log', 'Team'] as const;
+const TABS = ['Sessions', 'Findings', 'Files', 'Evidence', 'Sources', 'Team', 'Audit log'] as const;
 type Tab = (typeof TABS)[number];
 export type ProjectTab = Tab;
 /** A place inside a project to go to, from a search result. `n` changes each time, so the same place can be asked for twice. */
@@ -119,7 +119,7 @@ export function ProjectView({ ctx, project, openSettings, jump }: { ctx: Ctx; pr
         {tab === 'Sessions' && <ReviewTab ctx={ctx} project={project} readOnly={readOnly} openSettings={openSettings} goSources={() => setTab('Sources')} open={pending?.chatId ? pending : null} openDocument={openDocument} />}
         {tab === 'Findings' && <FindingsTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} focus={pending?.findingId ? pending : null} />}
         {tab === 'Files' && <FilesTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} search={pending?.query ? pending : null} />}
-        {tab === 'Sources' && <SourcesTab ctx={ctx} project={project} readOnly={readOnly} />}
+        {tab === 'Sources' && <SourcesTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} />}
         {tab === 'Evidence' && <EvidenceTab ctx={ctx} project={project} openDocument={openDocument} />}
         {tab === 'Audit log' && <AuditTab ctx={ctx} project={project} />}
         {tab === 'Team' && <TeamTab ctx={ctx} project={project} />}
@@ -288,8 +288,20 @@ function FindingForm({ ctx, project, onClose, onSaved }: { ctx: Ctx; project: Pr
 
 // ---------- Sources ----------
 
-function SourcesTab({ ctx, project, readOnly }: { ctx: Ctx; project: Project; readOnly: boolean }) {
+/** What a document the app made is, in the words used wherever one is listed. */
+function derivedKind(r: EvidenceRecord): string {
+  const d = r.derivedFrom!;
+  if (d.method === 'frozen-pdf') return 'Frozen copy for highlighting';
+  if (d.method === 'video-frame') return `Frame captured from the video at ${clock(d.atSeconds ?? 0)}`;
+  if (d.method === 'model-transcript') return `Formatted transcript written by ${d.engine}`;
+  return `Text version made by OCR (${d.engine})`;
+}
+
+function SourcesTab({ ctx, project, readOnly, openDocument }: { ctx: Ctx; project: Project; readOnly: boolean; openDocument(evidenceId: string): void }) {
   const [adding, setAdding] = useState(false);
+  // The files the app made from what is in each folder, listed under it as the Evidence tab lists them under their originals.
+  const [records] = useLoader<EvidenceRecord[]>(() => api.listEvidence(project.id), ctx.notify);
+  const nameOf = (evidenceId: string) => records?.find((r) => r.id === evidenceId)?.name ?? 'a document no longer on record';
   const conn = (id: string) => ctx.state.connections.find((c) => c.id === id);
   return (
     <div className="scroll pad-lg stack">
@@ -322,6 +334,38 @@ function SourcesTab({ ctx, project, readOnly }: { ctx: Ctx; project: Project; re
           <div className="item-actions">
             {!readOnly && !s.uploads && <button onClick={() => void ctx.act(() => api.removeSource(project.id, s.id))}>Remove</button>}
           </div>
+          {(() => {
+            const made = (records ?? []).filter((r) => r.derivedFrom && r.sourceId === s.id);
+            if (made.length === 0) return null;
+            return (
+              <div className="source-derived">
+                <h3>{made.length} file{made.length === 1 ? '' : 's'} the app made from this folder</h3>
+                <p className="muted small">
+                  {s.provider === 'local' || s.uploads
+                    ? 'Kept in the app\'s own storage on this computer. Nothing is added to the folder.'
+                    : 'Saved in the folder named _CiteSeal inside this one, beside the originals.'}
+                </p>
+                <div className="table-scroll">
+                  <table>
+                    <thead><tr><th>Document</th><th>Made from</th><th>SHA-256</th><th>Made</th></tr></thead>
+                    <tbody>
+                      {made.map((r) => (
+                        <tr key={r.id}>
+                          <td className="derived">
+                            <div>↳ <button className="doc-link" title="Open" onClick={() => openDocument(r.id)}>{r.name}</button></div>
+                            <div className="muted small">{derivedKind(r)} · {fmtSize(r.size)}</div>
+                          </td>
+                          <td><button className="doc-link" title="Open the original" onClick={() => openDocument(r.derivedFrom!.evidenceId)}>{nameOf(r.derivedFrom!.evidenceId)}</button></td>
+                          <td className="mono" title={r.sha256}>{shortHash(r.sha256)}</td>
+                          <td className="small">{fmtDate(r.acquiredAt)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       ))}
       {adding && (
@@ -422,7 +466,7 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
                   <div>{r.derivedFrom && '↳ '}<button className="doc-link" title="Open, highlight and comment" onClick={() => openDocument(r.id)}>{r.name}</button></div>
                   <div className="muted small">
                     {r.derivedFrom
-                      ? `${r.derivedFrom.method === 'frozen-pdf' ? 'Frozen copy for highlighting' : r.derivedFrom.method === 'video-frame' ? `Frame captured from the video at ${clock(r.derivedFrom.atSeconds ?? 0)}` : r.derivedFrom.method === 'model-transcript' ? `Formatted transcript written by ${r.derivedFrom.engine}` : `Text version made by OCR (${r.derivedFrom.engine})`} · ${fmtSize(r.size)}`
+                      ? `${derivedKind(r)} · ${fmtSize(r.size)}`
                       : `${r.path} · ${fmtSize(r.size)}`}
                     {(r.annotations ?? 0) > 0 && ` · ${r.annotations} highlight${r.annotations === 1 ? '' : 's'}`}
                   </div>
