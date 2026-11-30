@@ -153,6 +153,9 @@ export function SpeechProgress({ job }: { job: SpeechJob }) {
 export function SpeechDialog({ ctx, project, record, onClose, onDone }: { ctx: Ctx; project: Project; record: EvidenceRecord; onClose(): void; onDone(id: string): void }) {
   const [model, setModel] = useState<SpeechModelState | null>(null);
   const [language, setLanguage] = useState('en');
+  /** '' for this computer, or the model connection whose server writes it out. */
+  const [where, setWhere] = useState(() => { try { return localStorage.getItem('citeseal:speech-where') ?? ''; } catch { return ''; } });
+  const server = model?.hosts.find((h) => h.profileId === where) ?? null;
   const jobs = useSpeechJobs(ctx);
   const job = jobs.find((j) => j.evidenceId === record.id) ?? null;
   // A finished job from an earlier run is shown only once a new one is asked for here.
@@ -174,7 +177,8 @@ export function SpeechDialog({ ctx, project, record, onClose, onDone }: { ctx: C
     setAsked(true);
     void api.dismissSpeechJob(record.id);
     // Not awaited: the job reports its own progress and how it ended, wherever it is followed from.
-    api.transcribeSpeech(project.id, record.id, language).then(() => ctx.refresh(), (err) => {
+    try { localStorage.setItem('citeseal:speech-where', server ? server.profileId : ''); } catch { /* not kept */ }
+    api.transcribeSpeech(project.id, record.id, language, server?.profileId).then(() => ctx.refresh(), (err) => {
       if (!jobs.some((j) => j.evidenceId === record.id && isRunning(j))) ctx.notify(errorText(err));
     });
   };
@@ -196,13 +200,31 @@ export function SpeechDialog({ ctx, project, record, onClose, onDone }: { ctx: C
                     {SPEECH_LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
                   </select>
                 </Field>
-                <div className="banner">
-                  <span>
-                    Done on this computer by <strong>{model.label}</strong>. The recording is not sent anywhere.
-                    {!model.ready && ` The speech model has to be downloaded once first: ${mb(model.bytes)} from ${model.source}. After that no connection is needed.`}
-                  </span>
-                </div>
-                {!model.ready && (
+                {model.hosts.length > 0 && (
+                  <Field label="Where it is done">
+                    <select value={server ? server.profileId : ''} onChange={(e) => setWhere(e.target.value)}>
+                      <option value="">On this computer ({model.label})</option>
+                      {model.hosts.map((h) => <option key={h.profileId} value={h.profileId}>On {h.host}: {h.label} ({h.name})</option>)}
+                    </select>
+                  </Field>
+                )}
+                {server ? (
+                  <div className="banner warn">
+                    <span>
+                      The speech is sent to <strong>{server.host}</strong>, in pieces of up to half a minute, and written out there by {server.label} with
+                      the access key of <strong>{server.name}</strong>. Quiet stretches are skipped and never sent. {server.host}'s data policy for that
+                      connection applies; every piece sent is listed in the audit log. Faster and usually more accurate than this computer.
+                    </span>
+                  </div>
+                ) : (
+                  <div className="banner">
+                    <span>
+                      Done on this computer by <strong>{model.label}</strong>. The recording is not sent anywhere.
+                      {!model.ready && ` The speech model has to be downloaded once first: ${mb(model.bytes)} from ${model.source}. After that no connection is needed.`}
+                    </span>
+                  </div>
+                )}
+                {!server && !model.ready && (
                   <details className="muted small">
                     <summary>This computer has no internet connection?</summary>
                     On a computer that has one, download these files from {model.source} and put them, keeping the <code>onnx</code> folder,
@@ -230,7 +252,7 @@ export function SpeechDialog({ ctx, project, record, onClose, onDone }: { ctx: C
             <>
               <button onClick={onClose}>Cancel</button>
               <button className="primary" disabled={!model?.available} onClick={start}>
-                {model?.ready === false ? 'Download and transcribe' : 'Transcribe'}
+                {model?.ready === false && !server ? 'Download and transcribe' : 'Transcribe'}
               </button>
             </>
           )}

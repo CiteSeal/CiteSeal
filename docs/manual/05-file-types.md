@@ -118,8 +118,18 @@ transcript: a text document with one line for each stretch of speech and the tim
 Choose the **language spoken** before you start. The recognizer writes in that language; it does not translate, and
 a recording in two languages comes out poorly in one of them. Viewers cannot make speech transcripts.
 
-**It runs on your computer.** The recording is not sent to any AI model or service. The work is done by Whisper
+**It runs on your computer, unless you choose a server.** The recording is not sent to any AI model or service. The work is done by Whisper
 base, a speech model published by OpenAI, running inside the app in a hidden page that has no network access.
+
+**Or on a model server.** If you have connected **Groq**, **DeepInfra** or **OpenRouter** as an AI model
+([chapter 2](02-ai-models.md)), the dialog has a **Where it is done** choice. Pick one of them and the speech is
+written out on that company's servers by Whisper large v3 turbo, a larger model than the one on your computer:
+faster, and usually more accurate. The app still unpacks the recording on your computer and skips the quiet
+stretches; only the pieces with sound in them are sent, each up to half a minute long, using that connection's access
+key. The dialog shows a warning before you start, the company's data policy for that connection applies, and the
+audit log lists every piece sent, with its times and fingerprint. Nothing needs downloading for this. The transcript
+names the server it was made on. The assistant always makes its speech transcripts on your computer. The app
+remembers your choice for next time.
 
 **The speech model is downloaded once.** It does not come with the app. The first time you make a speech
 transcript, the dialog says so and the button reads **Download and transcribe**: the app then fetches about 132 MB

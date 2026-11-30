@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, session } from 'electron';
-import { type Piece, placeSegments, planPieces, type SpeechRecogniser, type SpeechSegment } from './forensics/speech';
+import { type HeardChunk, type Piece, placeSegments, planPieces, type SpeechRecogniser, type SpeechSegment } from './forensics/speech';
 import { SPEECH_MODEL, verifySpeechModel } from './speechModel';
 
 /**
@@ -62,6 +62,21 @@ window.hear = async (start, end, language) => {
   const out = await recognizer(piece, { return_timestamps: true, language, task: 'transcribe' });
   return out.chunks ?? [{ timestamp: [0, null], text: out.text ?? '' }];
 };
+// One piece as a 16-bit, 16 kHz WAV file, base64, for a model server to hear.
+window.pieceWav = (start, end) => {
+  const piece = samples.subarray(Math.round(start * 16000), Math.round(end * 16000));
+  const buf = new DataView(new ArrayBuffer(44 + piece.length * 2));
+  const text = (at, s) => { for (let i = 0; i < s.length; i++) buf.setUint8(at + i, s.charCodeAt(i)); };
+  text(0, 'RIFF'); buf.setUint32(4, 36 + piece.length * 2, true); text(8, 'WAVEfmt ');
+  buf.setUint32(16, 16, true); buf.setUint16(20, 1, true); buf.setUint16(22, 1, true);
+  buf.setUint32(24, 16000, true); buf.setUint32(28, 32000, true); buf.setUint16(32, 2, true); buf.setUint16(34, 16, true);
+  text(36, 'data'); buf.setUint32(40, piece.length * 2, true);
+  for (let i = 0; i < piece.length; i++) buf.setInt16(44 + i * 2, Math.max(-1, Math.min(1, piece[i])) * 0x7fff, true);
+  const bytes = new Uint8Array(buf.buffer);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+};
 window.ready = true;
 `;
 
@@ -118,8 +133,11 @@ export function createSpeechRecogniser(modelDir: string): SpeechRecogniser {
   };
 
   return async (bytes, fileName, options) => {
-    verified ??= verifySpeechModel(modelDir);
-    await verified.catch((err) => { verified = null; throw err; });
+    // A model server needs nothing from this computer's speech model.
+    if (!options.remote) {
+      verified ??= verifySpeechModel(modelDir);
+      await verified.catch((err) => { verified = null; throw err; });
+    }
     const token = `a${++counter}`;
     pending.set(token, bytes);
     const win = new BrowserWindow({
@@ -165,7 +183,7 @@ export function createSpeechRecogniser(modelDir: string): SpeechRecogniser {
       options.onPlan?.({ duration: opened.duration, loudness: opened.loudness, step: LOUDNESS_STEP, pieces });
       const segments: SpeechSegment[] = [];
       let quietSeconds = 0;
-      if (pieces.some((p) => !p.quiet)) {
+      if (!options.remote && pieces.some((p) => !p.quiet)) {
         options.onProgress?.(0, opened.duration, 'Starting the recognizer');
         await run(`loadModel(${JSON.stringify(SPEECH_MODEL.id)})`, 5 * 60_000, 'Starting the speech recognizer took too long.');
       }
@@ -176,9 +194,14 @@ export function createSpeechRecogniser(modelDir: string): SpeechRecogniser {
           quietSeconds += piece.end - piece.start;
           continue;
         }
-        const chunks = await run<{ timestamp: [number | null, number | null]; text: string }[]>(
-          `hear(${piece.start}, ${piece.end}, ${JSON.stringify(options.language)})`, PIECE_TIMEOUT_MS, 'The speech recognizer stopped responding.',
-        );
+        const chunks = options.remote
+          ? await options.remote.hear(
+            Buffer.from(await run<string>(`pieceWav(${piece.start}, ${piece.end})`, 60_000, 'Preparing the sound took too long.'), 'base64'),
+            piece, options.language, options.signal,
+          )
+          : await run<HeardChunk[]>(
+            `hear(${piece.start}, ${piece.end}, ${JSON.stringify(options.language)})`, PIECE_TIMEOUT_MS, 'The speech recognizer stopped responding.',
+          );
         const placed = placeSegments(piece, chunks);
         segments.push(...placed);
         options.onSegments?.(placed);

@@ -197,6 +197,7 @@ h2.display { font-size: 22px; line-height: 1.25; }
   border: 1px solid color-mix(in srgb, var(--good) 45%, var(--line)); background: color-mix(in srgb, var(--good) 9%, var(--panel));
 }
 .banner.good .seal-check { color: var(--good); flex: none; }
+.banner.warn { border-color: color-mix(in srgb, var(--warn) 50%, var(--line)); background: color-mix(in srgb, var(--warn) 8%, var(--panel)); }
 .banner.bad { border-color: color-mix(in srgb, var(--bad) 50%, var(--line)); background: color-mix(in srgb, var(--bad) 8%, var(--panel)); }
 
 .finding { display: flex; flex-direction: column; gap: 10px; }

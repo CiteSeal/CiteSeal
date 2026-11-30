@@ -785,6 +785,8 @@ export interface SpeechModelState {
   source: string;
   folder: string;
   files: string[];
+  /** Model connections with a key on this computer whose server can write out speech instead (Groq, DeepInfra, OpenRouter). */
+  hosts: { profileId: string; name: string; host: string; label: string }[];
 }
 
 export type ExportFormat = 'pdf' | 'json';
@@ -940,10 +942,10 @@ export interface Api {
   /** Fetches the speech model, once, after the person agreed to it. Progress arrives as "progress" events for the job "speech-model". */
   downloadSpeechModel(): Promise<SpeechModelState>;
   /**
-   * Writes out the speech in a sound recording or a video, on this computer, and keeps it as evidence
-   * under the original. Returns the new record's id. Progress arrives for the job "speech:<evidenceId>".
+   * Writes out the speech in a sound recording or a video, on this computer or, given `profileId`, on that model
+   * connection's server, and keeps it as evidence under the original. Returns the new record's id. Progress arrives for the job "speech:<evidenceId>".
    */
-  transcribeSpeech(projectId: string, evidenceId: string, language: string): Promise<string>;
+  transcribeSpeech(projectId: string, evidenceId: string, language: string, profileId?: string): Promise<string>;
   /** Stops a speech transcript that is being made. */
   cancelSpeech(evidenceId: string): Promise<void>;
   /** Put away a finished, stopped or failed transcription, so it no longer shows. */

@@ -38,6 +38,15 @@ export interface SpeechOptions {
   onPlan?(plan: { duration: number; loudness: number[]; step: number; pieces: Piece[] }): void;
   /** Told as each piece has been written out, with its lines. */
   onSegments?(segments: SpeechSegment[]): void;
+  /**
+   * Set when the speech is written out by a model server instead of on this computer. The recording is still
+   * unpacked here and its quiet stretches skipped; each piece with sound is sent as a short WAV file.
+   */
+  remote?: RemoteHearing;
+}
+export type HeardChunk = { timestamp: [number | null, number | null]; text: string };
+export interface RemoteHearing {
+  hear(wav: Buffer, piece: Piece, language: string, signal?: AbortSignal): Promise<HeardChunk[]>;
 }
 /** Writes out the speech in a sound file or a video's soundtrack, on this computer. */
 export type SpeechRecogniser = (bytes: Buffer, fileName: string, options: SpeechOptions) => Promise<SpeechResult>;
@@ -128,7 +137,7 @@ export function stamp(seconds: number, long: boolean): string {
  * The transcript as it is stored: a few lines saying what it is and how far to trust it, then one
  * line for each stretch of speech with the time it was said.
  */
-export function speechTranscriptText(rec: EvidenceRecord, engine: string, language: string, result: SpeechResult, madeAt: string): string {
+export function speechTranscriptText(rec: EvidenceRecord, engine: string, language: string, result: SpeechResult, madeAt: string, madeOn = 'on this computer'): string {
   const long = result.duration >= 3600;
   const lines = result.segments.map((s) => `[${stamp(s.start, long)} - ${stamp(s.end, long)}] ${s.text}`);
   const quiet = result.quietSeconds >= 1 ? ` ${clock(result.quietSeconds)} of it was too quiet to hold speech and was skipped.` : '';
@@ -137,7 +146,7 @@ export function speechTranscriptText(rec: EvidenceRecord, engine: string, langua
     `Made from the file with SHA-256 ${rec.sha256}`,
     `Recognizer: ${engine}, ${madeAt}. Language set to ${languageLabel(language)}.`,
     `The recording runs ${clock(result.duration)}.${quiet}`,
-    'A speech recognizer wrote this on this computer. It can mishear words, most often names, numbers and quiet or overlapping speech, and it can write words nobody said over noise or music. It does not say who is speaking.',
+    `A speech recognizer wrote this ${madeOn}. It can mishear words, most often names, numbers and quiet or overlapping speech, and it can write words nobody said over noise or music. It does not say who is speaking.`,
     'Times are approximate. The recording is the evidence: listen to it before relying on anything here.',
     '',
     ...(lines.length ? lines : ['[No speech was recognised in this recording.]']),
@@ -148,6 +157,8 @@ export function speechTranscriptText(rec: EvidenceRecord, engine: string, langua
 export interface SpeechRun extends SpeechOptions {
   /** Named on the transcript and in the log, for example "Whisper base, on this computer". */
   engine: string;
+  /** Where it was done, as it reads on the transcript: "on this computer" (the default) or "on Groq's servers". */
+  madeOn?: string;
 }
 
 /** Writes out the speech in a recording and keeps it as evidence under the original. */
@@ -159,6 +170,6 @@ export async function transcribeSpeech(
   await deps.evidence.ensure(rec);
   const result = await deps.recognise(deps.evidence.readVerified(rec), rec.name, run);
   if (run.signal?.aborted) throw new Error('Cancelled before the transcript was finished.');
-  const text = speechTranscriptText(rec, run.engine, run.language, result, now());
+  const text = speechTranscriptText(rec, run.engine, run.language, result, now(), run.madeOn);
   return { record: deps.evidence.addSpeechTranscript(rec, Buffer.from(text), actor, run.engine), result };
 }
