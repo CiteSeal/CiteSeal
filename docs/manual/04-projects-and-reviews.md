@@ -139,6 +139,8 @@ is greyed out while the assistant is answering. The PDF review report (chapter 6
 | List what has been acquired and spot identical copies | Listed evidence |
 | Look at a picture, a scanned page or a moment of a video | Looked at picture |
 | See frames spread across a video | Looked through video |
+| Write out a scan or photograph as a transcript that keeps its layout (see [chapter 5](05-file-types.md#formatted-transcripts)) | Made a formatted transcript |
+| Write out what is said in a sound recording or a video, on this computer (see [chapter 5](05-file-types.md#speech-in-recordings-and-video)) | Wrote out the speech |
 | Highlight a passage in a document, with a comment | Highlighted a passage |
 | Make a frozen copy (a PDF of a text document whose pages, and highlights on them, stay fixed) | Froze a copy |
 | Label files with a category, tags and the date they were written | Labeled files |

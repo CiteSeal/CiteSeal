@@ -148,7 +148,9 @@ that moment before confirming a finding. Making one sends nothing to an AI model
 **Sent to** column; reading it in a session does, like any other document.
 
 A speech transcript may not come out the same on another computer, so it is always kept on the computer that made
-it, whatever the "keep sealed copies" setting says. A teammate who needs one makes their own.
+it, whatever the "keep sealed copies" setting says. When the recording is in Dropbox or OneDrive, the transcript is
+also saved in the app's `_CiteSeal` folder beside it, like the app's other copies, so teammates open the same
+transcript. For a recording in a folder on one computer, a teammate who needs a transcript makes their own.
 
 The **Sent to** column shows which AI models received each document's content, marked private or public, and
 whether a picture of it was sent (see [chapter 2](02-ai-models.md#keeping-track-of-what-was-sent)). In a shared project it
