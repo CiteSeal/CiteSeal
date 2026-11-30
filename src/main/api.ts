@@ -1059,6 +1059,11 @@ export function createApi(deps: ApiDeps): Api {
     async listEndpointModels(input) {
       requireLocalAdmin();
       const baseUrl = input.baseUrl.trim();
+      if (input.kind === 'anthropic') {
+        const key = input.apiKey?.trim() || (input.profileId ? secrets.get(modelKeyName(input.profileId)) : null) || process.env.ANTHROPIC_API_KEY;
+        if (!key) throw new Error('Enter the API key first.');
+        return chatModels(await listAnthropicModels(baseUrl || undefined, key));
+      }
       if (!/^https?:\/\//.test(baseUrl)) throw new Error('Enter the base URL first, starting with https:// or http://.');
       const key = input.apiKey?.trim() || (input.profileId ? secrets.get(modelKeyName(input.profileId)) : null);
       return listModels(baseUrl, key);

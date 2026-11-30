@@ -7,9 +7,26 @@ import { type ModelKind, type Thinking, THINKING_ORDER } from './types';
  * for the person choosing, never a guarantee, and dated by POLICIES_REVIEWED. Model ids are looked up from the endpoint rather than listed
  * here, because they change faster than this file would.
  */
+export interface SuggestedModel { id: string; label: string; text?: string }
+
+export const CLAUDE_MODELS: SuggestedModel[] = [
+  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', text: 'Most capable' },
+  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', text: 'Fast and capable' },
+  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', text: 'Fastest, lowest cost' },
+  { id: 'claude-fable-5-2', label: 'Claude Fable 5.2' },
+];
+
+export const OPENAI_MODELS: SuggestedModel[] = [
+  { id: 'gpt-5', label: 'GPT-5', text: 'Most capable' },
+  { id: 'gpt-5-mini', label: 'GPT-5 mini', text: 'Faster, lower cost' },
+  { id: 'gpt-5-nano', label: 'GPT-5 nano', text: 'Fastest, lowest cost' },
+];
+
 export interface ProviderPreset {
   id: string;
   label: string;
+  /** Models offered in a list when connecting, best first. The provider's own list, when fetched, adds the rest. */
+  suggestedModels?: SuggestedModel[];
   /** Left out of the picker. Profiles made with it earlier keep working. */
   hidden?: boolean;
   /** Where it sits in the picker. The picker lists the tiers in the order of TIERS. */
@@ -136,7 +153,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
   {
     id: 'anthropic', label: 'Claude', tier: 'frontier', zdr: 'agreement', region: 'US', kind: 'anthropic',
     batch: { discount: '50%', keeps: 'Anthropic keeps batch requests and results for up to 29 days.' },
-    text: 'Anthropic API, or your gateway to it.', modelExample: 'claude-opus-5-5', model: 'claude-opus-5-5',
+    text: 'Anthropic API, or your gateway to it.', modelExample: 'claude-opus-5-5', model: 'claude-opus-5-5', suggestedModels: CLAUDE_MODELS,
     access: 'public',
     policy: "Anthropic states that API inputs and outputs are not used to train its models by default and are deleted within 30 days unless a longer period is needed for safety or legal reasons. Zero data retention is available by agreement.",
     termsUrl: 'https://www.anthropic.com/legal/commercial-terms',
@@ -145,7 +162,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
   {
     id: 'openai', label: 'OpenAI', tier: 'frontier', zdr: 'agreement', region: 'US', kind: 'openai-compatible',
     batch: { discount: '50%', keeps: 'OpenAI keeps batch files for up to 30 days unless they are deleted.' },
-    text: 'OpenAI API.', baseUrl: 'https://api.openai.com/v1', modelExample: 'Choose from the list',
+    text: 'OpenAI API.', baseUrl: 'https://api.openai.com/v1', modelExample: 'Choose from the list', model: 'gpt-5', suggestedModels: OPENAI_MODELS,
     access: 'public',
     policy: "OpenAI states that API data is not used for training unless you opt in, and that it keeps abuse-monitoring logs for up to 30 days. Zero data retention is available to approved customers. The app asks OpenAI not to store each conversation in your dashboard.",
     termsUrl: 'https://openai.com/policies/services-agreement/',
@@ -502,3 +519,4 @@ export function privacyParams(p: ProfileLike & { zdrOnly?: boolean }): Record<st
       return {};
   }
 }
+

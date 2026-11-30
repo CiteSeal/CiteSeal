@@ -16,7 +16,7 @@ import { ConfirmButton, CopyValue, errorText, Field, Flag, Icon, InfoTip } from 
 type ProfileDraft = Omit<ModelProfile, 'id' | 'hasKey'> & { id?: string };
 
 const blankFor = (preset: ProviderPreset): ProfileDraft => ({
-  name: preset.id === 'custom' ? '' : preset.kind === 'anthropic' ? 'Claude Opus 5.5' : preset.label,
+  name: preset.id === 'custom' ? '' : (preset.suggestedModels?.find((m) => m.id === preset.model)?.label ?? preset.label),
   kind: preset.kind,
   model: preset.model ?? '',
   baseUrl: preset.kind === 'anthropic' ? undefined : (preset.regions?.[0].baseUrl ?? preset.baseUrl ?? ''),
@@ -78,7 +78,7 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
     setModels('loading');
     setModelsError(null);
     try {
-      const list = await api.listEndpointModels({ baseUrl: draft.baseUrl ?? '', apiKey: apiKey || undefined, profileId: draft.id });
+      const list = await api.listEndpointModels({ baseUrl: draft.baseUrl ?? '', apiKey: apiKey || undefined, profileId: draft.id, kind: draft.kind === 'anthropic' ? 'anthropic' : undefined });
       setModels(list);
       if (list.length === 0) setModelsError('The provider listed no models. Type the model id instead.');
     } catch (err) {
@@ -198,7 +198,31 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
           >
             <input autoFocus type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} autoComplete="off" />
           </Field>
-          {draft.kind === 'openai-compatible' && (
+          {preset.suggestedModels && (
+            <Field label="Model" hint={modelsError ?? 'The most capable model reads most carefully; the smaller ones answer faster and cost less.'}>
+              <div className="row">
+                <select
+                  value={draft.model}
+                  onChange={(e) => {
+                    const model = e.target.value;
+                    const label = (id: string) => preset.suggestedModels!.find((m) => m.id === id)?.label;
+                    // A name that only repeated the old model's follows the new one; a name the person chose stays.
+                    const followName = !draft.name || draft.name === preset.label || draft.name === (label(draft.model) ?? draft.model);
+                    set({ model, ...(followName ? { name: label(model) ?? model } : {}) });
+                  }}
+                >
+                  {preset.suggestedModels.map((m) => <option key={m.id} value={m.id}>{m.label}{m.text ? ` — ${m.text}` : ''}</option>)}
+                  {[draft.model, ...(Array.isArray(models) ? models : [])]
+                    .filter((id, i, all) => id && all.indexOf(id) === i && !preset.suggestedModels!.some((m) => m.id === id))
+                    .map((id) => <option key={id} value={id}>{id}</option>)}
+                </select>
+                <button onClick={() => void loadModels()} disabled={models === 'loading'}>
+                  {models === 'loading' ? 'Fetching the list…' : Array.isArray(models) ? `${models.length} found` : 'Show all models'}
+                </button>
+              </div>
+            </Field>
+          )}
+          {draft.kind === 'openai-compatible' && !preset.suggestedModels && (
             <Field label="Model" hint={modelsError ?? 'Choose a model that supports tool calling, or the assistant cannot open documents.'}>
               <div className="row">
                 <input list="endpoint-models" value={draft.model} onChange={(e) => set({ model: e.target.value })} placeholder={preset.modelExample} />

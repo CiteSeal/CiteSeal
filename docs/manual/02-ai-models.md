@@ -62,8 +62,14 @@ what count.
 
 You may use a public provider. The app does not block it; it records it (see "Keeping track of what was sent").
 
-**Show available models** asks the service which models your access key can use, so you do not have to type a model name
-from memory.
+For **Claude** and **OpenAI**, **Model** is a list: Claude offers Opus 5.5 (the default), Sonnet 5.5, Haiku 5.5 and
+Fable 5.2, and OpenAI offers GPT-5 (the default), GPT-5 mini and GPT-5 nano. The larger models read most carefully;
+the smaller ones answer faster and cost less. **Show all models** adds every other model your key can use to the list.
+To switch a connected model, press **Edit** on it and choose another. Its display name follows the model unless you
+gave it a name of your own.
+
+For other providers, **Show available models** asks the service which models your access key can use, so you do not
+have to type a model name from memory.
 
 ### What the model must be able to do
 

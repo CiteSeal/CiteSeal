@@ -851,7 +851,8 @@ export interface Api {
    * Ask an OpenAI-compatible endpoint which models it offers. With no apiKey, the key stored for
    * profileId is used. Not every endpoint supports this; it throws when one does not.
    */
-  listEndpointModels(input: { baseUrl: string; apiKey?: string; profileId?: string }): Promise<string[]>;
+  /** For Claude (`kind: 'anthropic'`) the base URL may be empty: the Anthropic API is asked. */
+  listEndpointModels(input: { baseUrl: string; apiKey?: string; profileId?: string; kind?: 'anthropic' }): Promise<string[]>;
   removeModelProfile(id: string): Promise<void>;
 
   /** Join a workspace server with a one-time invite link. */
