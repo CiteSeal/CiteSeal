@@ -7,8 +7,9 @@ and evidence that belong to it.
 
 Press **New** beside Projects in the sidebar, or use the third step on Home.
 
-- **Project name** and **What is this review about?** The description is given to the assistant, so say what you
-  are looking for.
+- **Project name** is the only thing you must fill in.
+- **What is this review about? (optional)** is given to the assistant as background, so say what you are looking
+  for. You can leave it empty and add it later.
 
 The project is created empty. You add its documents next.
 

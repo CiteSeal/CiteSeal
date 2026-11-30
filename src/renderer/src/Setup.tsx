@@ -37,7 +37,7 @@ export function ProjectCreator(props: { ctx: Ctx; onCreated(projectId: string): 
       <Field label="Project name">
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Acme vendor contracts review" />
       </Field>
-      <Field label="What is this review about?" hint="Given to the AI assistant as background for every session in the project.">
+      <Field label="What is this review about? (optional)" hint="Given to the AI assistant as background for every session in the project.">
         <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="e.g. Reviewing supplier agreements signed 2021–2024 for renewal and termination terms." />
       </Field>
       <div className="row end">
