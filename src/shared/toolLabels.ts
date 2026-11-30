@@ -16,6 +16,7 @@ export const TOOL_LABEL: Record<string, string> = {
   compare_documents: 'Compared documents',
   extract_facts: 'Extracted dates and amounts',
   view_image: 'Looked at picture',
+  transcribe_document: 'Made a formatted transcript',
   video_overview: 'Looked through video',
   search_project: 'Searched all documents',
   highlight_passage: 'Highlighted a passage',
@@ -24,3 +25,37 @@ export const TOOL_LABEL: Record<string, string> = {
   link_files: 'Linked files',
   list_file_labels: 'Listed file labels',
 };
+
+/**
+ * Each tool as the reviewer knows it, for use in a sentence. The assistant is told to use these
+ * words; anything that still names a tool is shown with them instead.
+ */
+export const TOOL_PLAIN: Record<string, string> = {
+  [ASK_TOOL]: 'questions for you',
+  list_sources: 'the list of folders',
+  list_folder: 'the folder listing',
+  search_files: 'a file search',
+  open_document: 'opening the document',
+  read_pages: 'reading the pages',
+  search_document: 'a search of the document',
+  record_finding: 'findings',
+  list_findings: 'the list of findings',
+  list_evidence: 'the evidence records',
+  inspect_metadata: "the file's metadata",
+  compare_documents: 'a comparison of the documents',
+  extract_facts: 'the dates and amounts found',
+  view_image: 'looking at the picture',
+  transcribe_document: 'a formatted transcript',
+  video_overview: 'an overview of the video',
+  search_project: 'a search of all the documents',
+  highlight_passage: 'highlights',
+  freeze_document: 'a frozen copy',
+  label_files: 'file labels',
+  link_files: 'links between files',
+  list_file_labels: 'the file labels',
+};
+
+const TOOL_NAME = new RegExp(`\`?\\b(${Object.keys(TOOL_PLAIN).join('|')})\\b(\\(\\))?\`?`, 'g');
+
+/** Text for the reviewer with any tool name replaced by what the app calls it. */
+export const plainTools = (text: string): string => text.replace(TOOL_NAME, (_m, name: string) => TOOL_PLAIN[name]);

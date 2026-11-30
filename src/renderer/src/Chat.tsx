@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ACCESS_LABEL, ACCESS_TEXT, accessOf, missingKey, usableModel } from '../../shared/providers';
 import { ASK_TOOL, type AskQuestion, type Chat, type ChatMeta, type ModelProfile, type Project, type ProviderModels, type ToolCall, type ToolResult } from '../../shared/types';
-import { TOOL_LABEL } from '../../shared/toolLabels';
+import { plainTools, TOOL_LABEL } from '../../shared/toolLabels';
 import { api, onAgentEvent, onStateChanged } from './api';
 import type { Ctx } from './App';
 import type { Section } from './Settings';
@@ -146,8 +146,8 @@ function AskCard({ call, open, reply, onAnswer }: { call: ToolCall; open: boolea
       </div>
       {questions.map((q, i) => (
         <fieldset key={i} className="ask-q" disabled={!open}>
-          <legend>{questions.length > 1 && <span className="ask-n">{i + 1}</span>}{q.question}</legend>
-          {q.why && <div className="muted small">{q.why}</div>}
+          <legend>{questions.length > 1 && <span className="ask-n">{i + 1}</span>}{plainTools(q.question)}</legend>
+          {q.why && <div className="muted small">{plainTools(q.why)}</div>}
           {open ? (
             <>
               <div className="ask-options">
@@ -155,8 +155,8 @@ function AskCard({ call, open, reply, onAnswer }: { call: ToolCall; open: boolea
                   const on = (picked[i] ?? []).includes(o.label);
                   return (
                     <button key={o.label} type="button" className={`ask-option${on ? ' on' : ''}`} aria-pressed={on} onClick={() => pick(i, o.label, Boolean(q.allow_several))}>
-                      <span className="ask-label">{o.label}</span>
-                      {o.description && <span className="ask-desc">{o.description}</span>}
+                      <span className="ask-label">{plainTools(o.label)}</span>
+                      {o.description && <span className="ask-desc">{plainTools(o.description)}</span>}
                     </button>
                   );
                 })}
@@ -172,7 +172,7 @@ function AskCard({ call, open, reply, onAnswer }: { call: ToolCall; open: boolea
             <div className="ask-options listed">
               {q.options.map((o) => {
                 const chosen = given[i]?.includes(o.label);
-                return <span key={o.label} className={chosen ? 'ask-chosen' : 'muted small'}>{chosen && <SealCheck size={13} />}{o.label}</span>;
+                return <span key={o.label} className={chosen ? 'ask-chosen' : 'muted small'}>{chosen && <SealCheck size={13} />}{plainTools(o.label)}</span>;
               })}
               {given[i]?.filter((a) => !q.options.some((o) => o.label === a)).map((a) => (
                 <span key={a} className={a.startsWith('No preference.') ? 'muted small' : 'ask-chosen own'}>{a.startsWith('No preference.') ? 'Left to the assistant' : <><SealCheck size={13} />“{a}”</>}</span>
@@ -302,7 +302,7 @@ const Turns = memo(function Turns({ turns, results, members, readOnly, theirs, i
       if (t.role === 'assistant') {
         return (
           <div key={i} className="turn assistant">
-            {t.text && <Markdown text={t.text} />}
+            {t.text && <Markdown text={plainTools(t.text)} />}
             {t.toolCalls.map((c) => c.name === ASK_TOOL && results.get(c.id) && !results.get(c.id)!.isError
               ? <AskCard key={c.id} call={c} open={!readOnly && !theirs && !isRunning && i === turns.length - 2} reply={replyAfter(turns, i)} onAnswer={onAnswer} />
               : <ToolRow key={c.id} call={c} result={results.get(c.id)} running={isRunning && liveCallId === c.id} onOpen={onOpen} />)}
@@ -656,7 +656,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
               />
               {isRunning && (
                 <div className="turn assistant live">
-                  {streamText && <Markdown text={streamText} />}
+                  {streamText && <Markdown text={plainTools(streamText)} />}
                   {liveCall && !results.has(liveCall.id) && <ToolRow call={liveCall} running />}
                   {!streamText && !liveCall && <div className="muted">Working…</div>}
                 </div>

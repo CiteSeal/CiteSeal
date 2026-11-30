@@ -82,6 +82,11 @@ Each step the assistant takes is shown as a line you can expand: the folder it l
 picture it looked at, the finding it recorded. Its answer follows. You can ask follow-up questions in the same
 session; it keeps what it has already read.
 
+The assistant is told to answer briefly and plainly, and to stop once the question is answered. If you want more
+detail, ask for it. It names what it does the way the app does ("file labels", "highlights", "a frozen copy"); if
+it uses one of its internal tool names anyway, the app shows the plain name instead. The exported report keeps its
+answers exactly as it wrote them.
+
 Each session is listed on the left with its model and start time. Sessions are kept; nothing is overwritten.
 
 ## What the assistant can do
