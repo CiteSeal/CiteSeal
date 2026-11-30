@@ -93,13 +93,16 @@ p.muted, .policy-box > div { text-wrap: pretty; }
    it would never stick.) */
 .scroll:has(.table-scroll) { overflow-x: auto; }
 .scroll .table-scroll { overflow-x: visible; }
-.table-scroll thead th {
-  position: sticky; top: 0; z-index: 2; background: var(--panel);
-  /* The table's own line under the header stays put while the header moves, so it draws its own. */
-  box-shadow: inset 0 -1px 0 var(--line);
-}
+.table-scroll thead { position: sticky; top: 0; z-index: 2; container-type: scroll-state; }
 /* A sticky header stops at the scroller's padding; in a padded tab it goes up into it, flush with the top. */
-.scroll.pad-lg .table-scroll thead th { top: -20px; }
+.scroll.pad-lg .table-scroll thead { top: -20px; }
+/* The table's own line under the header stays put while the header moves, so the header draws its own. */
+.table-scroll thead th { background: var(--panel); box-shadow: inset 0 -1px 0 var(--line); }
+/* While stuck, a band above it covers the seam pixel rounding can leave at the top, through which rows would show.
+   Only then: at rest it would hide the table's top border. */
+@container scroll-state(stuck: top) {
+  .table-scroll thead th { box-shadow: inset 0 -1px 0 var(--line), 0 -2px 0 var(--panel); }
+}
 .small { font-size: 12px; }
 .mono { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; }
 .nowrap { white-space: nowrap; }
