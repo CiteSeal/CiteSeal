@@ -671,8 +671,8 @@ export function createTools(ctx: ToolContext): AgentTool[] {
       'Highlight a passage in a document for the reviewers, with a comment saying why it matters. They see it marked ' +
         'on the page when they open the document. The words must be copied exactly from the page: the highlight is ' +
         'refused if they are not there. Use it to point at the places worth a person\'s attention; use record_finding ' +
-        'for a conclusion. A text document (plain text, Word, code) has no fixed pages to mark, so freeze it first ' +
-        'with freeze_document and highlight the frozen copy; the highlight is then shown against the original too.',
+        'for a conclusion. A text document (plain text, Word, code) is highlighted directly: give the section number ' +
+        'as the page, as read_pages numbers it.',
       z.object({
         evidence_id: z.string(),
         page: z.number().int().min(1),
@@ -689,8 +689,8 @@ export function createTools(ctx: ToolContext): AgentTool[] {
 
     defineTool(
       'freeze_document',
-      'Make a fixed PDF copy of a text document (plain text, Word, source code, a transcript) so that it has stable ' +
-        'pages to highlight and comment on. Returns the frozen copy\'s evidence_id; read it with read_pages to get its ' +
+      'Make a fixed PDF copy of a text document (plain text, Word, source code, a transcript) when a fixed, printable copy is wanted. ' +
+        'Not needed to highlight: text documents are highlighted by section directly. Returns the frozen copy\'s evidence_id; read it with read_pages to get its ' +
         'page numbers. The copy holds the text only and says on its first page which file it was made from. Opening ' +
         'or marking the copy is recorded against the original. Not needed for a file that is already a PDF.',
       z.object({ evidence_id: z.string() }),

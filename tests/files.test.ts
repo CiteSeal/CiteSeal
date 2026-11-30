@@ -285,6 +285,15 @@ describe('highlights, comments and frozen copies', () => {
     const before = await api.viewDocument(project.id, original.id);
     expect(before).toMatchObject({ kind: 'text', annotations: [] });
     expect(before.pdf).toBeUndefined();
+    expect(before.unit).toBe('section');
+    expect(before.sections!.join('\n')).toContain('renews automatically');
+
+    // Highlighted in place, by section, with no frozen copy.
+    const words = before.sections![0].match(/renews automatically/)![0];
+    const mark = await api.saveAnnotation(project.id, { evidenceId: original.id, page: 1, quote: words, color: 'yellow', comment: '' });
+    expect(mark).toMatchObject({ evidenceId: original.id, page: 1, quote: words });
+    expect(printed()).toBe(0);
+    await api.removeAnnotation(project.id, mark.id);
 
     const frozenId = await api.freezeDocument(project.id, original.id);
     expect(await api.freezeDocument(project.id, original.id)).toBe(frozenId);

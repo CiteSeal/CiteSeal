@@ -251,11 +251,19 @@ a case number) is read by OCR as well, and keeps the stamp's text.
 A highlight is tied to the page and the exact words, and is refused if those words are not on that page. That is
 the same rule a finding's quote is held to, and it applies to highlights the AI assistant makes too.
 
+### Text and Word documents
+
+A text document (plain text, Word, source code, a transcript) is shown as its text, split into numbered sections of
+about 3,000 characters, the same sections the app stores and checks quotes against. Select words to highlight them
+or to write a finding that quotes them, as on a PDF page; the panel lists each one by its section ("section 3").
+Word formatting (fonts, tables, pictures) is not shown, only the words. There is no area highlight on a text
+document, since it has no fixed page to draw a box on.
+
 ### Frozen copies of text documents
 
-A text document (plain text, Word, source code, a transcript) has no fixed pages: it flows differently wherever it
-is opened, so there is nothing stable to point a highlight at. **Freeze it to highlight and comment** makes a PDF
-of its text that never changes.
+Copies frozen before text documents could be highlighted directly are still listed and open as before
+(**Open the frozen copy** at the top of the original). The assistant can still freeze a document into a PDF of its
+text that never changes, when a fixed page is wanted.
 
 - The frozen copy is evidence in its own right, with its own fingerprint, listed under the original with a "↳".
 - Its first page says which file it was made from, with that file's fingerprint, and that it shows the text only.
