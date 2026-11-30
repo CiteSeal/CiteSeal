@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toAnthropicMessages } from '../src/main/models/anthropic';
-import { OpenAICompatProvider, toWireMessages } from '../src/main/models/openaiCompat';
+import { listAnthropicModelInfo, OpenAICompatProvider, toWireMessages } from '../src/main/models/openaiCompat';
 import type { Turn } from '../src/shared/types';
 
 const turns: Turn[] = [
@@ -194,5 +194,15 @@ describe('provider presets and model lookup', () => {
       }
       if (p.kind === 'openai-compatible' && p.id !== 'custom') expect(p.baseUrl ?? p.regions?.[0].baseUrl).toBeTruthy();
     }
+  });
+});
+
+describe('listing Claude models', () => {
+  it('keeps the names Anthropic gives them, in its order', async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ data: [
+      { id: 'claude-opus-5-5', display_name: 'Claude Opus 5.5' }, { id: 'claude-x' }, { id: '' },
+    ] }))) as unknown as typeof fetch;
+    expect(await listAnthropicModelInfo(undefined, 'k', fetchImpl)).toEqual([{ id: 'claude-opus-5-5', label: 'Claude Opus 5.5' }, { id: 'claude-x' }]);
+    expect((fetchImpl as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls[0][0]).toBe('https://api.anthropic.com/v1/models?limit=100');
   });
 });

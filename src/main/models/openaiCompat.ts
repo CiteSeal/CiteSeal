@@ -321,10 +321,17 @@ export const chatModels = (ids: string[]): string[] => ids.filter((id) => !NOT_C
 
 /** The models an Anthropic key can use. */
 export async function listAnthropicModels(baseUrl: string | undefined, apiKey: string, fetchImpl: typeof fetch = fetch): Promise<string[]> {
+  return (await listAnthropicModelInfo(baseUrl, apiKey, fetchImpl)).map((m) => m.id);
+}
+
+/** Anthropic's models with the names it gives them, newest first, as the API lists them. */
+export async function listAnthropicModelInfo(baseUrl: string | undefined, apiKey: string, fetchImpl: typeof fetch = fetch): Promise<{ id: string; label?: string }[]> {
   const res = await fetchImpl(`${(baseUrl ?? 'https://api.anthropic.com').replace(/\/+$/, '')}/v1/models?limit=100`, {
     headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }, signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) throw new OpenAICompatError(res.status, `The endpoint returned ${res.status} when asked for its models.`);
-  const json = (await res.json()) as { data?: { id?: unknown }[] };
-  return (json.data ?? []).map((r) => r.id).filter((id): id is string => typeof id === 'string' && id !== '');
+  const json = (await res.json()) as { data?: { id?: unknown; display_name?: unknown }[] };
+  return (json.data ?? []).flatMap((r) => (typeof r.id === 'string' && r.id !== ''
+    ? [{ id: r.id, ...(typeof r.display_name === 'string' && r.display_name ? { label: r.display_name } : {}) }]
+    : []));
 }

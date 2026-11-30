@@ -28,7 +28,7 @@ import { fileKey, noteFile } from './fileindex';
 import { AUDIO_EXT, quoteAppears } from './extract';
 import { type Freezer, frozenHtml } from './forensics/freeze';
 import { detectType } from './forensics/metadata';
-import { chatModels, listAnthropicModels, listModels } from './models/openaiCompat';
+import { chatModels, listAnthropicModelInfo, listAnthropicModels, listModels } from './models/openaiCompat';
 import { NO_PICTURES, visionKey } from '../shared/vision';
 import type { OcrWords } from './forensics/ocr';
 import { pdfPageScan } from './extract';
@@ -1062,11 +1062,13 @@ export function createApi(deps: ApiDeps): Api {
       if (input.kind === 'anthropic') {
         const key = input.apiKey?.trim() || (input.profileId ? secrets.get(modelKeyName(input.profileId)) : null) || process.env.ANTHROPIC_API_KEY;
         if (!key) throw new Error('Enter the API key first.');
-        return chatModels(await listAnthropicModels(baseUrl || undefined, key));
+        const info = await listAnthropicModelInfo(baseUrl || undefined, key);
+        const chat = new Set(chatModels(info.map((m) => m.id)));
+        return info.filter((m) => chat.has(m.id));
       }
       if (!/^https?:\/\//.test(baseUrl)) throw new Error('Enter the base URL first, starting with https:// or http://.');
       const key = input.apiKey?.trim() || (input.profileId ? secrets.get(modelKeyName(input.profileId)) : null);
-      return listModels(baseUrl, key);
+      return (await listModels(baseUrl, key)).map((id) => ({ id }));
     },
 
     async removeModelProfile(id) {

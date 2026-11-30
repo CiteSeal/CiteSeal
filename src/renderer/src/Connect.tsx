@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import {
   CLOUD_LABEL, OFFERED_CLOUD_PROVIDERS, type CloudProvider, type Effort, type ModelProfile,
   type ModelTestResult,
@@ -65,27 +65,43 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
   const [preset, setPreset] = useState<ProviderPreset>(PROVIDER_PRESETS[0]);
   const [models, setModels] = useState<string[] | 'loading' | null>(null);
   const [modelsError, setModelsError] = useState<string | null>(null);
+  /** The names a provider gave its models, by id, from the last list fetched. */
+  const [modelLabels, setModelLabels] = useState<Record<string, string>>({});
   const edit = (d: ProfileDraft | null, from?: ProviderPreset) => {
     setDraft(d);
     setApiKey('');
     setModels(null);
     setModelsError(null);
+    setModelLabels({});
     if (d) setPreset(from ?? presetOf(d));
   };
 
-  const loadModels = async () => {
+  /** quiet: fetched without being asked, so a failure leaves the built-in list without a complaint. */
+  const loadModels = async (quiet = false) => {
     if (!draft) return;
     setModels('loading');
     setModelsError(null);
     try {
       const list = await api.listEndpointModels({ baseUrl: draft.baseUrl ?? '', apiKey: apiKey || undefined, profileId: draft.id, kind: draft.kind === 'anthropic' ? 'anthropic' : undefined });
-      setModels(list);
-      if (list.length === 0) setModelsError('The provider listed no models. Type the model id instead.');
+      setModels(list.map((m) => m.id));
+      setModelLabels(Object.fromEntries(list.flatMap((m) => (m.label ? [[m.id, m.label]] : []))));
+      if (list.length === 0 && !quiet) setModelsError('The provider listed no models. Type the model id instead.');
     } catch (err) {
       setModels(null);
-      setModelsError(`${errorText(err)} You can still type the model id.`);
+      if (!quiet) setModelsError(`${errorText(err)} You can still type the model id.`);
     }
   };
+
+  // Claude's list comes from Anthropic as soon as there is a key to ask with: the stored one, or one being typed.
+  /** The built-in suggestions still shown: all of them, except for Claude once Anthropic's own list is in. */
+  const builtIn = draft?.kind === 'anthropic' && Array.isArray(models) && models.length > 0 ? [] : (preset.suggestedModels ?? []);
+  const claudeKeyReady = draft?.kind === 'anthropic' && (Boolean(draft.id) || apiKey.trim().length >= 20);
+  useEffect(() => {
+    if (!claudeKeyReady) return;
+    const t = setTimeout(() => void loadModels(true), apiKey ? 600 : 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claudeKeyReady, draft?.id, apiKey]);
   const set = (patch: Partial<ProfileDraft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
 
   const test = async (id: string) => {
@@ -205,20 +221,26 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
                   value={draft.model}
                   onChange={(e) => {
                     const model = e.target.value;
-                    const label = (id: string) => preset.suggestedModels!.find((m) => m.id === id)?.label;
+                    const label = (id: string) => modelLabels[id] ?? preset.suggestedModels!.find((m) => m.id === id)?.label;
                     // A name that only repeated the old model's follows the new one; a name the person chose stays.
                     const followName = !draft.name || draft.name === preset.label || draft.name === (label(draft.model) ?? draft.model);
                     set({ model, ...(followName ? { name: label(model) ?? model } : {}) });
                   }}
                 >
-                  {preset.suggestedModels.map((m) => <option key={m.id} value={m.id}>{m.label}{m.text ? ` — ${m.text}` : ''}</option>)}
-                  {[draft.model, ...(Array.isArray(models) ? models : [])]
-                    .filter((id, i, all) => id && all.indexOf(id) === i && !preset.suggestedModels!.some((m) => m.id === id))
-                    .map((id) => <option key={id} value={id}>{id}</option>)}
+                  {/* Claude's own list, once fetched, replaces the built-in one; other providers' lists only add to it. */}
+                  {builtIn.map((m) => <option key={m.id} value={m.id}>{m.label}{m.text ? ` — ${m.text}` : ''}</option>)}
+                  {[...(Array.isArray(models) ? models : []), draft.model]
+                    .filter((id, i, all) => id && all.indexOf(id) === i
+                      && !builtIn.some((m) => m.id === id))
+                    .map((id) => <option key={id} value={id}>{modelLabels[id] ?? id}</option>)}
                 </select>
-                <button onClick={() => void loadModels()} disabled={models === 'loading'}>
-                  {models === 'loading' ? 'Fetching the list…' : Array.isArray(models) ? `${models.length} found` : 'Show all models'}
-                </button>
+                {draft.kind === 'anthropic'
+                  ? models === 'loading' && <span className="muted small">Fetching Anthropic's list…</span>
+                  : (
+                    <button onClick={() => void loadModels()} disabled={models === 'loading'}>
+                      {models === 'loading' ? 'Fetching the list…' : Array.isArray(models) ? `${models.length} found` : 'Show all models'}
+                    </button>
+                  )}
               </div>
             </Field>
           )}

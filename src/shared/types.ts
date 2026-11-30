@@ -852,7 +852,7 @@ export interface Api {
    * profileId is used. Not every endpoint supports this; it throws when one does not.
    */
   /** For Claude (`kind: 'anthropic'`) the base URL may be empty: the Anthropic API is asked. */
-  listEndpointModels(input: { baseUrl: string; apiKey?: string; profileId?: string; kind?: 'anthropic' }): Promise<string[]>;
+  listEndpointModels(input: { baseUrl: string; apiKey?: string; profileId?: string; kind?: 'anthropic' }): Promise<{ id: string; label?: string }[]>;
   removeModelProfile(id: string): Promise<void>;
 
   /** Join a workspace server with a one-time invite link. */
