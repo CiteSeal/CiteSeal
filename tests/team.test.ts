@@ -1,5 +1,6 @@
 // Two desktops (separate data folders, separate keys) sharing a project through the real server
 // code, running in memory. Nothing here is mocked except the cloud drive and the model.
+import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApp, ensureBootstrap, newOwnerInvite } from '../server/src/app.ts';
@@ -60,7 +61,7 @@ async function world() {
   /** The app's own folder in the cloud folder every desktop here reads: copies it derived, by file name. */
   const derivedFolder = new Map<string, Buffer>();
   /** What the server is allowed to do to replies on their way back. Used to play a dishonest server. */
-  const wire: { tamper: ((path: string, body: string) => string) | null } = { tamper: null };
+  const wire: { tamper: ((path: string, body: string) => string) | null; refuse: ((path: string, method: string) => boolean) | null; lose: ((path: string, method: string) => boolean) | null } = { tamper: null, refuse: null, lose: null };
 
   /** `notices`: this desktop's server also offers the stream of change notices, fed by the test. */
   /** `at`: this desktop reaches the server as a hosted workspace kept at that path, such as "/acme". */
@@ -83,6 +84,8 @@ async function world() {
     const drive = new FakeDrive();
     drive.put('/Case/contract.txt', `This Agreement ${QUOTE}.\nEither party may terminate on 90 days notice.`);
     const events: AgentEvent[] = [];
+    /** The folder the folder dialog answers with. */
+    const picked = { folder: null as string | null };
     const fetchFn = (async (url: string, init?: RequestInit) => {
       const u = new URL(url);
       if (opts.slow) await new Promise((r) => setTimeout(r, opts.slow));
@@ -113,7 +116,11 @@ async function world() {
         init?.signal?.addEventListener('abort', () => { try { feed.controller?.close(); } catch { /* already closed */ } });
         return new Response(body, { headers: { 'Content-Type': 'text/event-stream' } });
       }
+      // The server cannot be reached for this request.
+      if (wire.refuse?.(route, (init?.method ?? 'GET').toUpperCase())) throw new TypeError('fetch failed');
       const res = await server.request(`${route}${u.search}`, init);
+      // The server did it, but its answer never arrives.
+      if (wire.lose?.(route, (init?.method ?? 'GET').toUpperCase())) throw new TypeError('fetch failed');
       if (!wire.tamper) return res;
       return new Response(wire.tamper(route, await res.text()), { status: res.status, headers: res.headers });
     }) as unknown as typeof fetch;
@@ -125,6 +132,7 @@ async function world() {
         fetch: async (_root, name) => derivedFolder.get(name) ?? null,
       }), changed: () => { changes.n += 1; }, ...(opts.background ? { refresh: 'background' as const } : {}),
       connectorFor: () => drive, modelProviderFor: () => scriptedReviewer(), publicIp: async () => null,
+      chooseFolder: async () => picked.folder,
     });
     store.db.connections.push({ id: 'conn_box', provider: 'box', label: 'me@example.test', addedBy: 'x', addedAt: '' });
     store.db.settings.modelProfiles[0] = { ...store.db.settings.modelProfiles[0], kind: 'openai-compatible', baseUrl: 'http://localhost:1/v1', name: 'Scripted', model: 'scripted-model' };
@@ -138,7 +146,7 @@ async function world() {
       return chat.id;
     };
     open.push(api);
-    return { api, store, audit, evidence, review, events, notice, feed, paths, notes, created, changes };
+    return { api, store, audit, evidence, review, events, notice, feed, paths, notes, created, changes, drive, picked };
   };
   return { db, desktop, link: (token: string, at = '') => `${SERVER}${at}/join#${token}`, ownerToken, wire, derivedFolder };
 }
@@ -611,4 +619,119 @@ describe('an invite link', () => {
     expect(() => parseInviteLink('https://cloud.example.com/acme/join')).toThrow(/missing its last part/);
     expect(() => parseInviteLink(`http://cloud.example.com/acme/join#${token}`)).toThrow(/must use https/);
   });
+});
+
+describe('moving a project from this computer into the team', () => {
+  it('re-points its documents to cloud storage by fingerprint and brings its whole record, once', async () => {
+    const w = await world();
+    const olive = w.desktop();
+    const rev = w.desktop();
+
+    // Before joining: a project on a folder on this computer, reviewed by a local profile.
+    await olive.api.setProfile({ name: 'Olive at home', email: '' });
+    const docs = fs.realpathSync(tempDir());
+    fs.mkdirSync(path.join(docs, 'Case'));
+    fs.writeFileSync(path.join(docs, 'Case', 'contract.txt'), `This Agreement ${QUOTE}.\nEither party may terminate on 90 days notice.`);
+    const project = await olive.api.createProject({ name: 'Local case', description: 'Kept here so far' });
+    olive.picked.folder = docs;
+    await olive.api.addLocalFolder(project.id);
+    const chatId = await olive.review(project.id, 'Find renewal clauses.');
+    const [doc] = await olive.api.listEvidence(project.id);
+    await olive.api.saveAnnotation(project.id, { evidenceId: doc.id, page: 1, quote: QUOTE, color: 'yellow', comment: 'Check the notice period' });
+    await olive.api.saveDocumentNote(project.id, doc.id, { title: 'Master agreement', tags: ['contract'] });
+    const localId = (await olive.api.getState()).workspace.currentMemberId;
+    const localEntries = olive.audit.readAll().filter((e) => e.projectId === project.id).length;
+
+    // She joins the team; the local project is set aside and offered for moving.
+    await olive.api.syncJoin(w.link(w.ownerToken), '');
+    const oliveId = (await olive.api.getState()).workspace.currentMemberId;
+    expect((await olive.api.listMovableProjects()).map((p) => [p.name, p.documents, p.findings, p.sessions])).toEqual([['Local case', 1, 1, 1]]);
+    const source = (await olive.api.listMovableProjects())[0].sources[0];
+    const targets = { [source.id]: { connectionId: 'conn_box', root: { ref: '/Case', kind: 'folder' as const, name: 'Case', path: '/Case' } } };
+
+    // Nothing chosen yet; then the copy in the cloud differs from what was fingerprinted.
+    expect((await olive.api.planMove(project.id, {})).unchosen).toEqual([docs]);
+    olive.drive.put('/Case/contract.txt', 'Some other text of the same kind entirely, not the one on record.');
+    const differs = await olive.api.planMove(project.id, targets);
+    expect(differs).toMatchObject({ matched: [], missing: [{ name: 'contract.txt', changed: '/Case/contract.txt' }] });
+    await expect(olive.api.moveProject(project.id, targets, false)).rejects.toThrow(/not found in the folders chosen/);
+
+    // The same document in the cloud folder is found by its fingerprint, under another name.
+    olive.drive.files.delete('/Case/contract.txt');
+    olive.drive.put('/Case/Signed/contract (final).txt', `This Agreement ${QUOTE}.\nEither party may terminate on 90 days notice.`);
+    expect(await olive.api.planMove(project.id, targets)).toMatchObject({
+      matched: [{ name: 'contract.txt', from: '/Case/contract.txt', to: '/Case/Signed/contract (final).txt' }], missing: [], unchosen: [],
+    });
+
+    // The move is cut off: the server cannot take the history. It resumes, and nothing is sent twice.
+    w.wire.refuse = (route, method) => method === 'POST' && route.endsWith('/entries');
+    await expect(olive.api.moveProject(project.id, targets, false)).rejects.toThrow();
+    w.wire.refuse = null;
+    await olive.api.moveProject(project.id, targets, false);
+    await expect(olive.api.moveProject(project.id, targets, false)).rejects.toThrow(/already moved/);
+    expect(await olive.api.listMovableProjects()).toMatchObject([{ id: project.id, movedTo: { team: 'Review team' } }]);
+    const sent = (await w.db.query<{ n: number }>('SELECT count(*)::int AS n FROM entries', [])).rows[0].n;
+    // Every local entry, one relocation and the move itself.
+    expect(sent).toBeGreaterThanOrEqual(localEntries + 2);
+    expect(new Set((await w.db.query<{ id: string }>('SELECT id FROM entries', [])).rows.map((r) => r.id)).size).toBe(sent);
+
+    // In the team it is an ordinary shared project of Olive's, on the cloud folder.
+    const moved = (await olive.api.getState()).projects.find((p) => p.id === project.id)!;
+    expect(moved).toMatchObject({ name: 'Local case', memberIds: [oliveId], sources: [{ id: source.id, provider: 'box', root: { path: '/Case' } }] });
+
+    // Rev joins and is added. He sees all of it, credited to Olive, with the original name and times kept.
+    await rev.api.syncJoin(await olive.api.inviteMember({ name: 'Rev', email: '', role: 'reviewer' }), '');
+    const revMember = (await olive.api.getState()).workspace.members.find((m) => m.name === 'Rev')!;
+    await olive.api.setComputerVerified((await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId, true);
+    await olive.api.updateProject(project.id, { memberIds: [oliveId, revMember.id] });
+    expect((await rev.api.getState()).projects.map((p) => p.name)).toEqual(['Local case']);
+
+    const records = await rev.api.listEvidence(project.id);
+    expect(records.find((r) => r.id === doc.id)).toMatchObject({
+      provider: 'box', path: '/Case/Signed/contract (final).txt', sha256: doc.sha256, acquiredBy: `agent:${oliveId}`,
+      relocatedFrom: { provider: 'local', path: '/Case/contract.txt' },
+    });
+    expect((await rev.api.listFindings(project.id)).map((f) => f.title)).toEqual(['Auto-renewal clause']);
+    expect((await rev.api.listChats(project.id)).map((c) => [c.id, c.createdBy])).toEqual([[chatId, oliveId]]);
+    const index = await rev.api.listFileIndex(project.id);
+    expect(index.files.map((f) => [f.title, f.path, f.updatedBy])).toEqual([['Master agreement', '/Case/Signed/contract (final).txt', oliveId]]);
+
+    const log = await rev.api.listAudit(project.id, 1000);
+    const created = log.find((e) => e.action === 'project.create')!;
+    expect(created.actor).toBe(oliveId);
+    expect(created.detail.moved).toMatchObject({ by: 'Olive at home' });
+    expect(log.filter((e) => e.action === 'project.create')).toHaveLength(1);
+    expect(log.find((e) => e.action === 'evidence.relocate')?.detail).toMatchObject({ evidenceId: doc.id, matchedBy: 'provider-hash', to: { provider: 'box' } });
+    expect(log.find((e) => e.action === 'project.moved')?.detail).toMatchObject({ entries: localEntries, documents: 1, sessions: 1 });
+    expect(JSON.stringify(log)).not.toContain(localId);
+    expect((await rev.api.verifyAudit()).ok).toBe(true);
+
+    // Back on this computer alone, the local copy is there, marked moved, and cannot be changed.
+    await olive.api.syncSignOut();
+    const local = (await olive.api.getState()).projects.find((p) => p.id === project.id)!;
+    expect(local.movedTo).toMatchObject({ team: 'Review team' });
+    await expect(olive.api.updateProject(project.id, { description: 'changed' })).rejects.toThrow(/was moved to Review team/);
+  }, 60_000);
+
+  it('finishes a move whose registration reached the server but whose answer was lost', async () => {
+    const w = await world();
+    const olive = w.desktop();
+    const docs = fs.realpathSync(tempDir());
+    fs.mkdirSync(path.join(docs, 'Case'));
+    fs.writeFileSync(path.join(docs, 'Case', 'contract.txt'), `This Agreement ${QUOTE}.\nEither party may terminate on 90 days notice.`);
+    const project = await olive.api.createProject({ name: 'Local case', description: '' });
+    olive.picked.folder = docs;
+    await olive.api.addLocalFolder(project.id);
+    await olive.review(project.id, 'Find renewal clauses.');
+    await olive.api.syncJoin(w.link(w.ownerToken), '');
+    const source = (await olive.api.listMovableProjects())[0].sources[0];
+    const targets = { [source.id]: { connectionId: 'conn_box', root: { ref: '/Case', kind: 'folder' as const, name: 'Case', path: '/Case' } } };
+
+    w.wire.lose = (route, method) => method === 'POST' && route === '/projects';
+    await expect(olive.api.moveProject(project.id, targets, false)).rejects.toThrow();
+    w.wire.lose = null;
+    await olive.api.moveProject(project.id, targets, false);
+    expect((await olive.api.listMovableProjects())[0].movedTo).toMatchObject({ team: 'Review team' });
+    expect((await olive.api.listFindings(project.id)).map((f) => f.title)).toEqual(['Auto-renewal clause']);
+  }, 60_000);
 });

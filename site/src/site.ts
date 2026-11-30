@@ -1,6 +1,11 @@
 // The address early-access requests are sent to. Change it here only.
 export const CONTACT_EMAIL = 'hello@citeseal.org';
 
+// Who runs CiteSeal and CiteSeal Cloud, and where privacy, legal and security requests go.
+export const OPERATOR = 'Rodrigues Consulting';
+export const PRIVACY_EMAIL = 'privacy@citeseal.org';
+export const POLICIES_UPDATED = '30 November 2026';
+
 export const REPO_URL = 'https://github.com/CiteSeal/CiteSeal';
 export const RELEASES_URL = `${REPO_URL}/releases`;
 

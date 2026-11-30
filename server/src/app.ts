@@ -93,6 +93,8 @@ interface EntryRow {
 
 const key = z.string().min(40).max(400);
 const blob = (max: number) => z.string().min(1).max(max);
+/** How many log entries one request may carry. */
+const MAX_ENTRIES_PER_REQUEST = 200;
 const wrappedKey = z.object({ deviceId: z.string(), wrapped: blob(2000), sig: blob(200) });
 const joinKeys = z.object({ signPub: key, dhPub: key });
 
@@ -298,7 +300,7 @@ export function createApp(deps: AppDeps) {
     const p = c.get('principal');
     const input = z.union([
       z.object({ memberId: z.string() }),
-      z.object({ name: z.string().trim().min(1).max(200), email: z.email().optional(), role: z.enum(['owner', 'reviewer', 'viewer']) }),
+      z.object({ name: z.string().trim().min(1).max(MAX_ENTRIES_PER_REQUEST), email: z.email().optional(), role: z.enum(['owner', 'reviewer', 'viewer']) }),
     ]).parse(await c.req.json());
     const result = await db.tx(async (sql) => {
       let memberId: string;
@@ -395,6 +397,19 @@ export function createApp(deps: AppDeps) {
     const etag = `"${sha256Hex(body)}"`;
     if (c.req.header('If-None-Match') === etag) return c.body(null, 304, { ETag: etag });
     return c.body(body, 200, { 'Content-Type': 'application/json', ETag: etag });
+  });
+
+  /**
+   * How much the workspace holds, and its limits, so a computer can tell before moving a project here
+   * whether it fits. A server you run yourself sets no limits.
+   */
+  app.get('/usage', async (c) => {
+    const team = c.get('principal').teamId;
+    const entries = Number((await db.query<{ n: string }>(
+      'SELECT count(*) AS n FROM entries e JOIN projects p ON p.id = e.project_id WHERE p.team_id = $1', [team])).rows[0]?.n ?? 0);
+    const chatBytes = Number((await db.query<{ n: string | null }>(
+      'SELECT sum(length(c.head) + length(c.body)) AS n FROM chats c JOIN projects p ON p.id = c.project_id WHERE p.team_id = $1', [team])).rows[0]?.n ?? 0);
+    return c.json({ entries, chatBytes, maxEntriesPerRequest: MAX_ENTRIES_PER_REQUEST, limits: { entries: null, chatBytes: null, projects: null } });
   });
 
   app.post('/projects', async (c) => {

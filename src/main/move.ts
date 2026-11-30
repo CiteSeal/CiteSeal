@@ -1,0 +1,341 @@
+// Moving a project from this computer into the team workspace now open: a one-time move, not a sync.
+// Documents in a folder on this computer are re-pointed to the same documents in cloud storage,
+// matched by fingerprint. Nothing is uploaded to the team's server except the project's encrypted
+// record, as for any shared project. See docs/design/move-project-to-team.md.
+
+import type { AuditEntry, CloudEntry, EvidenceRecord, MovableProject, MovePlan, MoveTarget, Project, Source } from '../shared/types';
+import type { AuditLog } from './audit';
+import type { Connector } from './connectors';
+import type { EvidenceStore } from './evidence';
+import { fileKey } from './fileindex';
+import type { createShare } from './share';
+import type { Store } from './store';
+import { type SyncClient, SyncHttpError } from './sync';
+import { now, sha256Hex } from './util';
+
+type Share = ReturnType<typeof createShare>;
+
+export interface MoveDeps {
+  store: Store;
+  audit: AuditLog;
+  evidence: EvidenceStore;
+  share: Share;
+  sync: SyncClient;
+  connectorFor(connectionId: string): Connector;
+  /** Save the copies the app derived into the app's folder beside their originals, where that is now possible. */
+  queueDerived(evidenceId: string): void;
+  /** Forget the cached file list of a project. */
+  forgetFiles(projectId: string): void;
+}
+
+/** A folder that has to be found in cloud storage first: on this computer, or the files added to the project. */
+const isLocal = (s: Source) => s.provider === 'local';
+const labelOf = (s: Source) => (s.uploads ? 'Files added to this project' : s.localPath ?? 'a folder on this computer');
+
+/** At most this many files are looked at in a chosen cloud folder. */
+const MAX_WALK = 20_000;
+
+export function createMove(deps: MoveDeps) {
+  const { store, audit, evidence, share, sync } = deps;
+  const db = store.db;
+
+  const local = (): Project[] => db.localBackup?.projects ?? [];
+  const localProject = (id: string): Project => {
+    const p = local().find((x) => x.id === id);
+    if (!p) throw new Error('That project is not among the projects set aside on this computer.');
+    return p;
+  };
+  /** The documents on record that came from a project's folders, not copies the app made from them. */
+  const originals = (projectId: string) => db.evidence.filter((e) => e.projectId === projectId && !e.derivedFrom);
+
+  const listMovable = (): MovableProject[] =>
+    local().map((p) => ({
+      id: p.id, name: p.name, description: p.description, createdAt: p.createdAt, sources: p.sources,
+      findings: db.findings.filter((f) => f.projectId === p.id).length,
+      documents: originals(p.id).length,
+      sessions: db.chats.filter((c) => c.projectId === p.id).length,
+      ...(p.movedTo ? { movedTo: p.movedTo } : {}),
+    }));
+
+  /** Every file under a cloud folder. */
+  const walk = async (connector: Connector, root: CloudEntry | null): Promise<CloudEntry[]> => {
+    const files: CloudEntry[] = [];
+    const pending: (CloudEntry | null)[] = [root];
+    while (pending.length > 0 && files.length < MAX_WALK) {
+      const folder = pending.shift()!;
+      let cursor: string | undefined;
+      do {
+        const page = await connector.list(folder, cursor);
+        for (const e of page.entries) {
+          if (!connector.within(e, root)) continue;
+          if (e.kind === 'folder') pending.push(e);
+          else files.push(e);
+        }
+        cursor = page.nextCursor;
+      } while (cursor && files.length < MAX_WALK);
+    }
+    return files;
+  };
+
+  /** The document's bytes as fingerprinted, from the copy kept here or from the folder on this computer. Null when neither has them. */
+  const localBytes = async (rec: EvidenceRecord, source: Source): Promise<Buffer | null> => {
+    try {
+      if (evidence.hasCopy(rec)) return evidence.readVerified(rec);
+    } catch { /* damaged copy: try the folder */ }
+    try {
+      const connector = deps.connectorFor(source.connectionId);
+      const bytes = await connector.download(await connector.stat(rec.fileRef));
+      return sha256Hex(bytes) === rec.sha256 ? bytes : null;
+    } catch {
+      return null;
+    }
+  };
+
+  interface Match { rec: EvidenceRecord; entry: CloudEntry; by: 'provider-hash' | 'sha256'; providerHashVerified: boolean | null }
+
+  /** Find each document of a folder on this computer in the cloud folder chosen for it. */
+  const matchSource = async (projectId: string, source: Source, target: MoveTarget) => {
+    const connector = deps.connectorFor(target.connectionId);
+    const files = await walk(connector, target.root);
+    const matched: Match[] = [];
+    const missing: { rec: EvidenceRecord; changed?: string }[] = [];
+    // A file downloaded once is not downloaded again for the next document of the same size.
+    const fetched = new Map<string, string>();
+    const shaOf = async (e: CloudEntry): Promise<{ sha: string; bytes: Buffer } | null> => {
+      try {
+        const bytes = await connector.download(e);
+        const sha = sha256Hex(bytes);
+        fetched.set(e.ref, sha);
+        return { sha, bytes };
+      } catch {
+        return null;
+      }
+    };
+    for (const rec of originals(projectId).filter((r) => r.sourceId === source.id)) {
+      const sameSize = files.filter((f) => f.size === undefined || f.size === rec.size);
+      // Most likely first: the same name, then the rest.
+      sameSize.sort((a, b) => Number(b.name === rec.name) - Number(a.name === rec.name));
+      let found: Match | null = null;
+      const bytes = await localBytes(rec, source);
+      if (bytes) {
+        for (const f of sameSize) {
+          if (!f.providerHash) continue;
+          const mine = connector.recomputeHash(f.providerHash.algo, bytes);
+          if (mine !== null && mine.toLowerCase() === f.providerHash.value.toLowerCase()) {
+            found = { rec, entry: f, by: 'provider-hash', providerHashVerified: true };
+            break;
+          }
+        }
+      }
+      if (!found) {
+        // The provider's hash cannot be computed here, or the bytes are not on this computer: download and compare.
+        for (const f of sameSize) {
+          if (f.providerHash && bytes && connector.recomputeHash(f.providerHash.algo, bytes) !== null) continue; // already ruled out
+          const known = fetched.get(f.ref);
+          const got = known ? { sha: known, bytes: null } : await shaOf(f);
+          if (got?.sha === rec.sha256) {
+            const verified = got.bytes && f.providerHash ? connector.recomputeHash(f.providerHash.algo, got.bytes) : null;
+            found = { rec, entry: f, by: 'sha256', providerHashVerified: verified === null ? null : verified.toLowerCase() === f.providerHash!.value.toLowerCase() || null };
+            break;
+          }
+        }
+      }
+      if (found) matched.push(found);
+      else {
+        const sameName = files.find((f) => f.name === rec.name);
+        missing.push({ rec, ...(sameName ? { changed: sameName.path } : {}) });
+      }
+    }
+    return { matched, missing };
+  };
+
+  /** The folders of a project that need a cloud folder, and those that were given one. */
+  const check = (project: Project, targets: Record<string, MoveTarget>) => {
+    const needed = project.sources.filter(isLocal).filter((s) => originals(project.id).some((r) => r.sourceId === s.id));
+    for (const s of needed) {
+      const t = targets[s.id];
+      if (!t) continue;
+      const conn = db.connections.find((c) => c.id === t.connectionId);
+      if (!conn || conn.provider === 'local') throw new Error(`Choose a folder in Dropbox, OneDrive or Box for "${labelOf(s)}".`);
+    }
+    return { needed, unchosen: needed.filter((s) => !targets[s.id]).map(labelOf) };
+  };
+
+  const plan = async (projectId: string, targets: Record<string, MoveTarget>) => {
+    const project = localProject(projectId);
+    const { needed, unchosen } = check(project, targets);
+    const matched: Match[] = [];
+    const missing: { rec: EvidenceRecord; changed?: string }[] = [];
+    for (const s of needed) {
+      if (!targets[s.id]) continue;
+      const r = await matchSource(projectId, s, targets[s.id]);
+      matched.push(...r.matched);
+      missing.push(...r.missing);
+    }
+    return { project, needed, unchosen, matched, missing };
+  };
+
+  const planMove = async (projectId: string, targets: Record<string, MoveTarget>): Promise<MovePlan> => {
+    const p = await plan(projectId, targets);
+    return {
+      matched: p.matched.map((m) => ({ evidenceId: m.rec.id, name: m.rec.name, from: m.rec.path, to: m.entry.path })),
+      missing: p.missing.map((m) => ({ evidenceId: m.rec.id, name: m.rec.name, from: m.rec.path, ...(m.changed ? { changed: m.changed } : {}) })),
+      unchosen: p.unchosen,
+    };
+  };
+
+  /** Send what is still waiting from a move under way, and mark it done once all of it has reached the server. */
+  const finish = async (project: Project): Promise<void> => {
+    for (const c of db.chats.filter((x) => x.projectId === project.id)) share.queueChat(c.id, true);
+    for (const r of db.evidence.filter((e) => e.projectId === project.id && e.derivedFrom && !db.savedDerived.includes(e.id))) deps.queueDerived(r.id);
+    await share.refresh();
+    const waiting = db.outbox.some((o) => o.projectId === project.id) || db.dirtyChats.some((id) => db.chats.find((c) => c.id === id)?.projectId === project.id);
+    if (waiting) throw new Error('The move has started but not all of it has reached the server yet. It carries on by itself when the server can be reached; you can also try again.');
+    project.movedTo = { server: sync.session!.serverUrl, team: sync.session!.team, at: now() };
+    delete project.moving;
+    store.save();
+  };
+
+  const moveProject = async (projectId: string, targets: Record<string, MoveTarget>, leaveBehind: boolean, mover: string): Promise<void> => {
+    if (!sync.signedIn || !sync.session) throw new Error('Connect to the team workspace first.');
+    const project = localProject(projectId);
+    if (project.movedTo) throw new Error(`"${project.name}" was already moved to ${project.movedTo.team}.`);
+    // Cut off half way: what was queued then is still queued; send it.
+    if (project.moving) return finish(project);
+
+    const p = await plan(projectId, targets);
+    if (p.unchosen.length > 0) throw new Error(`Choose where these documents are now: ${p.unchosen.join(', ')}.`);
+    if (p.missing.length > 0 && !leaveBehind) {
+      throw new Error(`${p.missing.length} document${p.missing.length === 1 ? ' was' : 's were'} not found in the folders chosen. Find them, or choose to leave them behind.`);
+    }
+    if (db.projects.some((x) => x.id === projectId)) throw new Error('A project with this id is already in the team workspace.');
+
+    // Will it fit? A server that publishes no limits (404) takes it.
+    const pastCount = audit.readAll().filter((e) => e.projectId === projectId).length;
+    try {
+      const usage = await sync.request<{ entries: number; maxEntriesPerRequest?: number; limits: { entries: number | null; projects: number | null } }>('GET', '/usage');
+      share.setBatchLimit(usage.maxEntriesPerRequest);
+      if (usage.limits.entries !== null && usage.entries + pastCount + p.matched.length + 2 > usage.limits.entries) {
+        throw new Error(`This project's log has ${pastCount} entries, more than the ${usage.limits.entries - usage.entries} the team workspace has room for. Nothing was moved.`);
+      }
+      if (usage.limits.projects !== null && db.projects.length >= usage.limits.projects) {
+        throw new Error(`The team workspace has reached its limit of ${usage.limits.projects} projects. Nothing was moved.`);
+      }
+    } catch (err) {
+      if (!(err instanceof SyncHttpError && err.status === 404)) throw err;
+    }
+
+    await share.adoptProject(projectId);
+
+    // Local profiles are not accounts: everything they did is credited to the person moving it,
+    // and each moved entry keeps the profile's own name.
+    const names = new Map((db.localBackup?.workspace.members ?? []).map((m) => [m.id, m.name]));
+    const as = (id: string): string => {
+      const bare = id.replace(/^agent:/, '');
+      if (!names.has(bare)) return id;
+      return id.startsWith('agent:') ? `agent:${mover}` : mover;
+    };
+    const mine = (x: { projectId: string }) => x.projectId === projectId;
+    for (const f of db.findings.filter(mine)) {
+      if (f.author) f.author = as(f.author);
+      if (f.reviewedBy) f.reviewedBy = as(f.reviewedBy);
+    }
+    for (const a of db.annotations.filter(mine)) a.by = as(a.by);
+    for (const n of db.fileNotes.filter(mine)) if (n.updatedBy) n.updatedBy = as(n.updatedBy);
+    for (const l of db.fileLinks.filter(mine)) l.by = as(l.by);
+    for (const g of db.frameGrabs.filter(mine)) g.by = as(g.by);
+    for (const r of db.evidence.filter(mine)) r.acquiredBy = as(r.acquiredBy);
+    for (const meta of db.chats.filter(mine)) {
+      meta.createdBy = as(meta.createdBy);
+      const chat = store.loadChat(meta.id);
+      chat.createdBy = meta.createdBy;
+      chat.turns = chat.turns.map((t) => (t.role === 'user' ? { ...t, by: as(t.by) } : t));
+      store.saveChat(chat);
+    }
+
+    // Each folder on this computer becomes the cloud folder its documents were found in, keeping its id.
+    const sources: Source[] = project.sources.flatMap((s): Source[] => {
+      if (!isLocal(s)) return [{ ...s }];
+      const t = targets[s.id];
+      if (!t) return []; // a folder with no documents on record and no cloud folder: left out
+      const conn = db.connections.find((c) => c.id === t.connectionId)!;
+      db.sourceConnections[s.id] = t.connectionId;
+      return [{ id: s.id, connectionId: t.connectionId, provider: conn.provider, root: t.root, addedBy: as(s.addedBy), addedAt: s.addedAt }];
+    });
+    const relocated: { rec: EvidenceRecord; from: { provider: string; path: string }; by: string }[] = [];
+    /** A file's labels are keyed by where it is: old key to new, for the documents found in cloud storage. */
+    const rekeyed = new Map<string, string>();
+    for (const m of p.matched) {
+      const rec = m.rec;
+      const source = sources.find((s) => s.id === rec.sourceId)!;
+      const oldKey = fileKey(rec.sourceId, rec.fileRef);
+      const newKey = fileKey(rec.sourceId, m.entry.ref);
+      rekeyed.set(oldKey, newKey);
+      relocated.push({ rec, from: { provider: rec.provider, path: rec.path }, by: m.by });
+      rec.relocatedFrom = { provider: rec.provider, fileRef: rec.fileRef, path: rec.path, version: rec.version };
+      Object.assign(rec, {
+        provider: source.provider, fileRef: m.entry.ref, path: m.entry.path, version: m.entry.version ?? null,
+        providerHash: m.entry.providerHash ?? null, providerHashVerified: m.providerHashVerified, modifiedAt: m.entry.modifiedAt ?? rec.modifiedAt,
+      });
+      for (const n of db.fileNotes.filter((x) => mine(x) && x.key === oldKey)) Object.assign(n, { key: newKey, fileRef: m.entry.ref, path: m.entry.path });
+      for (const l of db.fileLinks.filter(mine)) {
+        if (l.from === oldKey) l.from = newKey;
+        if (l.to === oldKey) l.to = newKey;
+      }
+    }
+    for (const m of p.missing) m.rec.leftBehind = true;
+
+    db.projects.push({
+      id: project.id, name: project.name, description: project.description, createdAt: project.createdAt,
+      createdBy: as(project.createdBy), memberIds: [mover], sources, keyState: 'ok',
+    });
+    deps.forgetFiles(project.id);
+
+    // The project's history, in its original order and with its original times.
+    const past = audit.readAll().filter((e: AuditEntry) => e.projectId === projectId);
+    const fromHere = `${sync.deviceId}`;
+    for (const e of past) {
+      const bare = e.actor.replace(/^agent:/, '');
+      // An entry about a file's labels or links names the file where it is now; the move note keeps where it was.
+      const d = e.detail as { key?: string; from?: string; to?: string };
+      const formerly: Record<string, string> = {};
+      const detail = { ...e.detail };
+      for (const field of ['key', 'from', 'to'] as const) {
+        const now = typeof d[field] === 'string' ? rekeyed.get(d[field]) : undefined;
+        if (now) { formerly[field] = d[field]!; detail[field] = now; }
+      }
+      // A local profile named in an entry (who opened a document, say) is the mover too; its name stays.
+      for (const [field, value] of Object.entries(e.detail)) {
+        if (typeof value === 'string' && names.has(value.replace(/^agent:/, ''))) detail[field] = as(value);
+      }
+      share.enqueuePast({ ...e, detail }, {
+        from: fromHere, ...(names.has(bare) ? { by: names.get(bare) } : {}), ...(Object.keys(formerly).length ? { formerly } : {}),
+      });
+    }
+    project.moving = true;
+    store.save();
+
+    for (const r of relocated) {
+      audit.append({
+        actor: mover, projectId, action: 'evidence.relocate',
+        detail: {
+          evidenceId: r.rec.id, name: r.rec.name, sha256: r.rec.sha256, matchedBy: r.by,
+          from: r.from, to: { provider: r.rec.provider, path: r.rec.path, version: r.rec.version },
+        },
+      });
+    }
+    for (const m of p.missing) {
+      audit.append({ actor: mover, projectId, action: 'evidence.left_behind', detail: { evidenceId: m.rec.id, name: m.rec.name, sha256: m.rec.sha256, path: m.rec.path } });
+    }
+    audit.append({
+      actor: mover, projectId, action: 'project.moved',
+      detail: {
+        fromComputer: fromHere, entries: past.length, documents: relocated.length, leftBehind: p.missing.length,
+        sessions: db.chats.filter(mine).length, findings: db.findings.filter(mine).length,
+      },
+    });
+    await finish(project);
+  };
+
+  return { listMovable, planMove, moveProject };
+}

@@ -1,0 +1,164 @@
+---
+import Base from '../layouts/Base.astro';
+import { OPERATOR, PRIVACY_EMAIL, POLICIES_UPDATED, REPO_URL } from '../site';
+const mail = `mailto:${PRIVACY_EMAIL}`;
+---
+<Base
+  title="Privacy policy"
+  description="What the CiteSeal desktop app, CiteSeal Cloud and this website receive, keep and send, and to whom."
+  heading="Privacy policy"
+  lede={`What the CiteSeal app, CiteSeal Cloud and this website receive, keep and send. Last updated ${POLICIES_UPDATED}.`}
+>
+  <section class="section">
+    <div class="wrap">
+      <article class="prose">
+        <h2>Who we are</h2>
+        <p>
+          CiteSeal and CiteSeal Cloud are run by {OPERATOR} (“we”). Write to <a href={mail}>{PRIVACY_EMAIL}</a> about
+          anything in this policy, to ask what we hold about you, or to have it corrected or deleted.
+        </p>
+        <p>This policy covers three things, which handle data very differently:</p>
+        <ul>
+          <li><strong>The CiteSeal desktop app</strong>, which runs on your computer.</li>
+          <li><strong>CiteSeal Cloud</strong>, the server we run at <code>cloud.citeseal.org</code> so a team can share projects.</li>
+          <li><strong>This website</strong>, citeseal.org.</li>
+        </ul>
+        <p>
+          If your organisation runs its own CiteSeal server, that server is theirs, not ours, and this policy does not
+          cover it.
+        </p>
+
+        <h2>The desktop app</h2>
+        <h3>We receive nothing from it</h3>
+        <p>
+          The app has no analytics, crash reporting or automatic updates, and does not report how you use it. Your
+          projects, documents, findings, sessions with the assistant and audit log stay on your computer. Your name and
+          email address, if you give one, are kept there to label what you do. API keys and cloud sign-ins are stored in
+          your operating system's keychain.
+        </p>
+        <h3>What it sends, and where</h3>
+        <p>The app contacts only these services:</p>
+        <ul>
+          <li>
+            <strong>The AI model you connect.</strong> What the assistant reads, including document text and, when it
+            looks at one, a picture of a page, is sent to that model's provider. Their terms decide what they keep. The
+            app marks each model private or public and records every time it is used; it cannot check what a provider
+            does with what it receives.
+          </li>
+          <li>
+            <strong>Dropbox, OneDrive or Box</strong>, with your own sign-in, to list, read and search the folders you
+            choose. The words you search for are sent to that service.
+          </li>
+          <li>
+            <strong>icanhazip.com</strong>, run by Cloudflare, at most once every ten minutes during a session, to record
+            your computer's public internet address in the audit log. It learns only that your computer asked. It is not
+            asked when a session uses a private model and only folders on your computer, and can be turned off by setting{' '}
+            <code>CITESEAL_PUBLIC_IP_URL</code> to <code>off</code>.
+          </li>
+          <li>
+            <strong>The published policy pages of the AI providers you used</strong>, fetched when you export a review
+            report so the report holds a copy. Nothing about you or the review is sent.
+          </li>
+          <li><strong>A workspace server</strong>, only if you join one. For CiteSeal Cloud, see below.</li>
+        </ul>
+
+        <h2>CiteSeal Cloud</h2>
+        <p>
+          CiteSeal Cloud passes a team's shared work between its members' computers. Creating a workspace currently
+          needs an access code from us. People join with a one-time invite link from an owner; we send no email.
+        </p>
+        <h3>What we cannot read</h3>
+        <p>
+          A shared project's log, its sessions with the assistant, and the project keys are encrypted on members'
+          computers before they are sent. We do not hold a key to them, so we cannot read them, and neither could anyone
+          who obtained our database. Messages relayed live, such as an answer as it is being written, are encrypted the
+          same way and are not stored.
+        </p>
+        <p><strong>Your documents never reach CiteSeal Cloud.</strong> Each member opens them from their own storage.</p>
+        <h3>What we can read</h3>
+        <p>To run a workspace, the service stores, in a form we can read:</p>
+        <ul>
+          <li>the workspace's name and address;</li>
+          <li>each member's name, role and, if they gave one, email address;</li>
+          <li>each computer's two public keys and which member it belongs to;</li>
+          <li>which members are in which project;</li>
+          <li>
+            for each encrypted item: who sent it, from which computer, when it arrived, its place in the project's log,
+            and so how large it is;
+          </li>
+          <li>
+            a record of account changes in the workspace, such as people invited, removed or given a new role, and
+            computers added. It holds no project content.
+          </li>
+        </ul>
+        <p>Invite links and access codes are stored only as fingerprints (hashes), not as the codes themselves.</p>
+        <h3>Box sign-in</h3>
+        <p>
+          If you connect Box using the app's built-in registration, your sign-in passes through CiteSeal Cloud, which adds
+          our Box credentials and forwards it to Box. While it passes through, it can be read by the service, including
+          the tokens Box sends back. It is not stored or logged by our code. No documents pass this way. With your
+          organisation's own Box registration, the sign-in goes straight from your computer to Box.
+        </p>
+        <h3>Internet addresses</h3>
+        <p>
+          We do not store your internet address in our database. Cloudflare, which carries every request, sees it, and it
+          is used to limit how often workspaces can be created and Box sign-ins exchanged. A shared project's audit log
+          records the address each entry arrived from; that log is encrypted, so only the project's members can read it.
+        </p>
+        <h3>Where it is kept, and who processes it</h3>
+        <ul>
+          <li><strong>Cloudflare</strong> runs the service and its network, and keeps the service's logs.</li>
+          <li><strong>Neon</strong> hosts the database, on Amazon Web Services in Ohio, in the United States.</li>
+          <li><strong>Box</strong> receives Box sign-ins, as described above.</li>
+        </ul>
+        <p>
+          All data is kept in the United States; no other region is offered. We use no analytics, advertising, email
+          delivery or error-tracking services.
+        </p>
+        <h3>How long it is kept, and removing it</h3>
+        <ul>
+          <li>
+            We keep what the service stores for as long as the workspace exists. There are no automatic deletion periods
+            yet, and we have not set a schedule for backups held by our database provider.
+          </li>
+          <li>
+            When an owner removes a member, their profile, computers, project keys, project memberships and invites are
+            deleted. What they wrote stays in the project's log, still encrypted, and the record of account changes
+            keeps entries about them. Anything their computer already had, it keeps.
+          </li>
+          <li>
+            A project's log can only be added to. There is no way yet to delete a workspace, a project or a conversation
+            yourself, and no export from the service; your computer holds its own readable copy. To have a workspace or
+            your details deleted, write to <a href={mail}>{PRIVACY_EMAIL}</a>.
+          </li>
+          <li>
+            We cannot recover lost keys. If every computer holding a project's key is lost, that project's shared work
+            cannot be read by anyone, including us.
+          </li>
+        </ul>
+
+        <h2>This website</h2>
+        <p>
+          citeseal.org sets no cookies and loads no fonts, scripts or trackers from other servers. It is served by
+          Cloudflare, which handles each request and may keep standard request logs, including your internet address. The
+          early-access button opens a message in your own email program; we receive only what you choose to send.
+        </p>
+
+        <h2>Your rights</h2>
+        <p>
+          Depending on where you live, you may have the right to know what we hold about you, to have it corrected or
+          deleted, to object to how we use it, or to complain to a data protection authority. Write to{' '}
+          <a href={mail}>{PRIVACY_EMAIL}</a>. Much of what CiteSeal handles is encrypted or kept on your own computer,
+          so we may be unable to see or change it; when that is so, we will say so.
+        </p>
+        <p>We do not sell personal information, use it for advertising, or use it to train AI models.</p>
+
+        <h2>Changes</h2>
+        <p>
+          When this policy changes, we update it here and change the date at the top. The CiteSeal software is open
+          source; you can check what it does in <a href={REPO_URL}>its source code</a>.
+        </p>
+      </article>
+    </div>
+  </section>
+</Base>

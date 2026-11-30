@@ -198,10 +198,24 @@ export function createShare(deps: ShareDeps) {
     void flush().catch(() => { /* offline: kept in the queue */ });
   };
 
+  /** How many entries one request may carry. A server that says nothing about it takes 100 (older ones refuse more than 200). */
+  let perRequest = 100;
+  /** Servers refuse a request body over 25,000,000 bytes; one entry may be 400,000 characters. */
+  const BATCH_BYTES = 20_000_000;
+  const setBatchLimit = (n: number | undefined): void => { perRequest = n && n > 0 ? Math.min(n, 500) : 100; };
+
   const flushOnce = async (): Promise<void> => {
     while (sync.signedIn && db.outbox.length > 0) {
       const projectId = db.outbox[0].projectId;
-      const batch = db.outbox.filter((e) => e.projectId === projectId).slice(0, 100);
+      const batch: typeof db.outbox = [];
+      let bytes = 0;
+      for (const e of db.outbox) {
+        if (e.projectId !== projectId) continue;
+        const size = e.ciphertext.length + e.sig.length + e.id.length + 64;
+        if (batch.length >= perRequest || (batch.length > 0 && bytes + size > BATCH_BYTES)) break;
+        batch.push(e);
+        bytes += size;
+      }
       try {
         await sync.request('POST', `/projects/${projectId}/entries`, { entries: batch.map(({ id, ciphertext, sig }) => ({ id, ciphertext, sig })) });
       } catch (err) {
@@ -440,6 +454,47 @@ export function createShare(deps: ShareDeps) {
     db.keyFrom[id] = sync.deviceId;
     store.save();
     return id;
+  };
+
+  /**
+   * Register a project from this computer with the server under the id it already has, with a fresh
+   * key wrapped for this computer. Done already (a move cut off and started again) counts as done.
+   */
+  const adoptProject = async (id: string): Promise<void> => {
+    if (projectKey(id)) return;
+    const key = newProjectKey();
+    const { keys } = keysFor(id, key, [sync.session!.memberId]);
+    try {
+      await serial(() => sync.request('POST', '/projects', { id, keys }));
+    } catch (err) {
+      if (!(err instanceof SyncHttpError && err.status === 409)) throw err;
+      // Registered by this computer before the move was cut off (the answer never arrived, say): take
+      // back the key it left with the server for itself, and carry on.
+      const mine = (await sync.request<RemoteProject[]>('GET', '/projects')).find((r) => r.id === id);
+      const k = mine?.key;
+      if (k && k.wrappedBy === sync.deviceId && verify(sync.keys().signPublic, wrapSigningInput(id, sync.deviceId, k.wrapped), k.sig)) {
+        secrets.set(keyName(id), unwrapKey(k.wrapped, sync.keys(), wrapContext(id, sync.deviceId)).toString('base64'));
+        db.keyFrom[id] = sync.deviceId;
+        store.save();
+        return;
+      }
+      throw new Error('A project with this id is already in the team workspace. It may have been moved there from another computer.');
+    }
+    secrets.set(keyName(id), key.toString('base64'));
+    db.keyFrom[id] = sync.deviceId;
+    store.save();
+  };
+
+  /** Queue an entry written before the project was shared, as it was, with a note of how it was moved. */
+  const enqueuePast = (entry: AuditEntry, moved: Record<string, unknown>): void => {
+    if (!isShared(entry.projectId)) return;
+    const projectId = entry.projectId;
+    const id = `${sync.deviceId}-${entry.seq}`;
+    if (db.outbox.some((o) => o.id === id)) return;
+    const attach = attachmentFor(entry);
+    const payload: Payload = { v: 1, entry: { ts: entry.ts, actor: entry.actor, action: entry.action, detail: { ...entry.detail, moved } }, ...(attach ? { attach } : {}) };
+    const ciphertext = encrypt(projectKey(projectId)!, JSON.stringify(payload), `entry|${projectId}|${id}`);
+    db.outbox.push({ id, projectId, ciphertext, sig: sign(sync.keys(), entrySigningInput(projectId, id, ciphertext)) });
   };
 
   /** Set who is in a project, handing its key to the computers of anyone added. */
@@ -718,7 +773,7 @@ export function createShare(deps: ShareDeps) {
     setLiveHandler(handler: typeof onLive): void { onLive = handler; },
     setEventHooks(h: EventHooks): void { hooks = h; },
     setChatSavedHandler(handler: (chatId: string, final: boolean) => void): void { onChatSaved = handler; },
-    isShared, enqueue, flush, refresh, log, verifyReplicas, computers, createProject, setMembers, queueChat, listChats, getChat,
+    isShared, enqueue, flush, refresh, log, verifyReplicas, computers, createProject, setMembers, queueChat, listChats, getChat, adoptProject, enqueuePast, setBatchLimit,
     /** The list of teammates' conversations as last fetched, if it has been. */
     keptChats: (projectId: string): ChatMeta[] | null => chatLists.get(projectId) ?? null,
     /** A teammate's computer has just saved more of this conversation: what is kept here is out of date. */

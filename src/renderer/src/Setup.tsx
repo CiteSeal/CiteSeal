@@ -5,6 +5,7 @@ import { api } from './api';
 import type { Ctx } from './App';
 import { CloudSetup, ModelSetup } from './Connect';
 import { describeChoice, FolderBrowser, type FolderChoice } from './Folders';
+import { MoveOffer } from './Move';
 import { count as countOf, errorText, Field, fmtDate, Icon, type IconName, SealCheck } from './ui';
 
 /** One place a project's documents live, as shown in lists. */
@@ -273,6 +274,8 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
             </div>
           </header>
         )}
+
+        <MoveOffer ctx={ctx} openProject={props.openProject} />
 
         <Steps>
         {!isOwner && !done.model && (

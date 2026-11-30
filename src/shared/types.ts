@@ -186,6 +186,38 @@ export interface Project {
   keyState?: 'ok' | 'waiting' | 'unverified';
   /** Who passed this computer the project key. */
   keyFrom?: string;
+  /** A project on this computer that was moved into a team workspace: kept read-only as its local record. */
+  movedTo?: { server: string; team: string; at: string };
+  /** Set while a move is under way, so an interrupted move resumes instead of sending the history twice. */
+  moving?: boolean;
+}
+
+// ---------- Moving a project from this computer into a team workspace ----------
+
+/** A project from this computer that can be moved into the team workspace now open. */
+export interface MovableProject {
+  id: string;
+  name: string;
+  description: string;
+  createdAt: string;
+  /** Its folders. Those on this computer (provider "local") must be found in cloud storage first. */
+  sources: Source[];
+  findings: number;
+  documents: number;
+  sessions: number;
+  movedTo?: Project['movedTo'];
+}
+
+/** Where the documents of one of a project's folders on this computer are now. */
+export interface MoveTarget { connectionId: string; root: CloudEntry | null }
+
+/** How the documents on record were found in the cloud folders chosen. */
+export interface MovePlan {
+  matched: { evidenceId: string; name: string; from: string; to: string }[];
+  /** No file with the same fingerprint was found. `changed` names a file of the same name whose content differs. */
+  missing: { evidenceId: string; name: string; from: string; changed?: string }[];
+  /** Folders on this computer with no cloud folder chosen yet, by name. */
+  unchosen: string[];
 }
 
 // ---------- Labels people and the assistant put on files ----------
@@ -458,6 +490,10 @@ export interface EvidenceRecord {
     engine: string;
     atSeconds?: number;
   };
+  /** Set when the project was moved into a team workspace and this document found in cloud storage: where it was on record before. */
+  relocatedFrom?: { provider: SourceProvider; fileRef: string; path: string; version: string | null };
+  /** Set when the project was moved and this document was not found in cloud storage. Its record moved; the file did not. */
+  leftBehind?: boolean;
   /** Computed: highlights and comments on this document, counting those made on copies derived from it. */
   annotations?: number;
   /** Computed from the audit log on this computer: how often the document was opened, directly or through a derived document. */
@@ -700,6 +736,12 @@ export interface Api {
   syncJoinSso(serverUrl: string): Promise<void>;
   /** Create a workspace on CiteSeal Cloud and join it from this computer as its first owner. */
   syncCreateCloud(input: CloudWorkspaceInput): Promise<void>;
+  /** Projects on this computer, set aside while a team workspace is open, that can be moved into it. */
+  listMovableProjects(): Promise<MovableProject[]>;
+  /** Match the documents on record to files in the cloud folders chosen for the project's folders on this computer. */
+  planMove(projectId: string, targets: Record<string, MoveTarget>): Promise<MovePlan>;
+  /** Move a project from this computer into the team workspace. `leaveBehind` moves it even with documents not found. */
+  moveProject(projectId: string, targets: Record<string, MoveTarget>, leaveBehind: boolean): Promise<void>;
   syncSignOut(): Promise<void>;
   /** Set the name and email this person is known by on this computer. */
   setProfile(profile: { name: string; email: string }): Promise<void>;
@@ -811,7 +853,7 @@ export interface Api {
 export const API_METHODS: (keyof Api)[] = [
   'getState', 'openDocumentWindow', 'scanWords', 'keepOpen', 'updateWorkspace', 'saveMember', 'removeMember',
   'saveSettings', 'saveModelProfile', 'testModelProfile', 'listEndpointModels', 'removeModelProfile',
-  'syncJoin', 'syncJoinSso', 'syncCreateCloud', 'syncSignOut', 'setProfile', 'finishWelcome', 'inviteMember', 'inviteComputer', 'listComputers', 'setComputerVerified', 'notifyTyping',
+  'syncJoin', 'syncJoinSso', 'syncCreateCloud', 'listMovableProjects', 'planMove', 'moveProject', 'syncSignOut', 'setProfile', 'finishWelcome', 'inviteMember', 'inviteComputer', 'listComputers', 'setComputerVerified', 'notifyTyping',
   'connectCloud', 'removeConnection', 'listCloudFolder',
   'createProject', 'updateProject', 'addSource', 'addLocalFolder', 'removeSource',
   'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun',

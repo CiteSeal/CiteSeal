@@ -36,6 +36,7 @@ import type { Store } from './store';
 import { createSearch } from './search';
 import { fetchPage, type PageFetcher, snapshotPage } from './policyPages';
 import { modelsUsed, policyUrls, reportHtml, type ReportInput } from './report';
+import { createMove } from './move';
 import { createShare } from './share';
 import { SyncClient, SyncHttpError, SyncOfflineError } from './sync';
 import { newId, now, sha256Hex } from './util';
@@ -431,6 +432,7 @@ export function createApi(deps: ApiDeps): Api {
     const member = write ? requireRole('owner', 'reviewer') : me();
     const project = store.project(id);
     if (!canSee(project, member)) throw new Error('You are not a member of this project.');
+    if (write && project.movedTo) throw new Error(`This project was moved to ${project.movedTo.team}. The copy on this computer is kept as it was and cannot be changed.`);
     return { project, member };
   };
 
@@ -513,6 +515,13 @@ export function createApi(deps: ApiDeps): Api {
     store.save();
     void saveDerived();
   }
+  const move = createMove({
+    store, audit, evidence, share, sync,
+    connectorFor: (id) => connectorFor(id),
+    queueDerived: (id) => queueDerived(id),
+    forgetFiles: (id) => walkedFiles.delete(id),
+  });
+
   // A teammate's copy, read back from the same folder. The evidence store checks it against the recorded fingerprint.
   evidence.fetchShared = async (rec) => {
     const place = derivedPlace(rec);
@@ -786,6 +795,22 @@ export function createApi(deps: ApiDeps): Api {
       if (remote()) throw new Error('Disconnect from the current workspace server first.');
       await sync.createCloudWorkspace(input);
       await enterTeam();
+    },
+
+    async listMovableProjects() {
+      if (!remote()) return [];
+      return move.listMovable();
+    },
+
+    async planMove(projectId, targets) {
+      requireRole('owner', 'reviewer');
+      return move.planMove(projectId, targets);
+    },
+
+    async moveProject(projectId, targets, leaveBehind) {
+      const m = requireRole('owner', 'reviewer');
+      await move.moveProject(projectId, targets, leaveBehind, m.id);
+      deps.changed?.();
     },
 
     async syncSignOut() {

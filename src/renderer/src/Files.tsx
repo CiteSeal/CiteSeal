@@ -266,15 +266,135 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial }: {
 
 // ---------- List ----------
 
+type Either = 'any' | 'yes' | 'no';
+interface Filters {
+  tags: string[];
+  /** Whether a file must carry every chosen tag, rather than any one of them. */
+  everyTag: boolean;
+  categories: string[];
+  /** YYYY-MM-DD, or empty. */
+  from: string;
+  to: string;
+  dated: Either;
+  labelled: Either;
+  tagged: Either;
+}
+const NO_FILTERS: Filters = { tags: [], everyTag: false, categories: [], from: '', to: '', dated: 'any', labelled: 'any', tagged: 'any' };
+
+/** How many of the panel's filters are set; the tags have their own control. */
+const activeAdvanced = (m: Filters) =>
+  (m.categories.length > 0 ? 1 : 0) + (m.from || m.to ? 1 : 0) + (m.dated !== 'any' ? 1 : 0) + (m.labelled !== 'any' ? 1 : 0) + (m.tagged !== 'any' ? 1 : 0);
+
+const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+
+/** Each value with how often it occurs, most used first. */
+function tally(values: string[]): [string, number][] {
+  const n = new Map<string, number>();
+  for (const v of values) n.set(v, (n.get(v) ?? 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+/** The first and last day a partial date ("2024", "2024-03", "2024-03-14") can stand for. */
+function firstDay(date: string): string {
+  const m = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?/.exec(date.trim());
+  return m ? `${m[1]}-${m[2] ?? '01'}-${m[3] ?? '01'}` : '';
+}
+function lastDay(date: string): string {
+  const m = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?/.exec(date.trim());
+  if (!m) return '';
+  if (m[3]) return `${m[1]}-${m[2]}-${m[3]}`;
+  if (m[2]) return `${m[1]}-${m[2]}-${String(new Date(Number(m[1]), Number(m[2]), 0).getDate()).padStart(2, '0')}`;
+  return `${m[1]}-12-31`;
+}
+
+function passes(f: FileNote, m: Filters): boolean {
+  if (m.tags.length && !(m.everyTag ? m.tags.every((t) => f.tags.includes(t)) : m.tags.some((t) => f.tags.includes(t)))) return false;
+  if (m.categories.length && !(f.category && m.categories.includes(f.category))) return false;
+  if (m.labelled !== 'any' && (m.labelled === 'yes') !== Boolean(f.updatedAt)) return false;
+  if (m.tagged !== 'any' && (m.tagged === 'yes') !== f.tags.length > 0) return false;
+  const first = f.authoredAt ? firstDay(f.authoredAt) : '';
+  if (m.dated !== 'any' && (m.dated === 'yes') !== Boolean(first)) return false;
+  if (m.from || m.to) {
+    // A file dated only "2024" is within a range that touches any day of 2024.
+    if (!first || !f.authoredAt) return false;
+    if (m.from && lastDay(f.authoredAt) < m.from) return false;
+    if (m.to && first > m.to) return false;
+  }
+  return true;
+}
+
+function Choice({ name, value, options, onChange }: { name: string; value: Either; options: [Either, string][]; onChange(v: Either): void }) {
+  return (
+    <div className="seg" role="radiogroup" aria-label={name === 'dated' ? 'Date' : name === 'labelled' ? 'Labelled' : 'Tags'}>
+      {options.map(([v, label]) => (
+        <button key={v} role="radio" aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>{label}</button>
+      ))}
+    </div>
+  );
+}
+
+/** The tags as a list of checkboxes behind one button, so a project with many tags keeps a short filter row. */
+function TagPicker({ tags, chosen, every, onChange }: { tags: [string, number][]; chosen: string[]; every: boolean; onChange(chosen: string[], every: boolean): void }) {
+  const [open, setOpen] = useState(false);
+  const [find, setFind] = useState('');
+  const wrap = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    wrap.current?.querySelector<HTMLElement>('.tag-pop input')?.focus();
+    const outside = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', outside);
+    return () => document.removeEventListener('mousedown', outside);
+  }, [open]);
+  const q = find.trim().toLowerCase();
+  const listed = tags.filter(([t]) => !q || t.toLowerCase().includes(q));
+  const label = chosen.length === 0 ? 'Tags' : chosen.length === 1 ? chosen[0] : `${chosen.length} tags`;
+  return (
+    <div className="tag-picker" ref={wrap} onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); button.current?.focus(); } }}>
+      <button ref={button} className={`filter-toggle${chosen.length ? ' set' : ''}${open ? ' open' : ''}`} aria-haspopup="dialog" aria-expanded={open}
+        onClick={() => setOpen((o) => !o)} disabled={tags.length === 0} title={tags.length === 0 ? 'No file has a tag yet' : undefined}>
+        <Icon name="hash" /> <span className="tag-picker-label">{label}</span> <Icon name="down" size={14} />
+      </button>
+      {open && (
+        <div className="tag-pop" role="dialog" aria-label="Filter by tag">
+          {tags.length > 6 && <input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a tag" aria-label="Find a tag" />}
+          <div className="seg seg-full" role="radiogroup" aria-label="Show files with">
+            <button role="radio" aria-checked={!every} className={!every ? 'on' : ''} onClick={() => onChange(chosen, false)}>Any of these</button>
+            <button role="radio" aria-checked={every} className={every ? 'on' : ''} onClick={() => onChange(chosen, true)}>All of these</button>
+          </div>
+          <div className="tag-list">
+            {listed.length === 0 && <div className="muted small tag-none">No tag matches “{find.trim()}”.</div>}
+            {listed.map(([t, n]) => (
+              <label key={t} className="check">
+                <input type="checkbox" checked={chosen.includes(t)} onChange={() => onChange(toggle(chosen, t), every)} />
+                <span title={t}>{t}</span><span className="check-n">{n}</span>
+              </label>
+            ))}
+          </div>
+          <div className="tag-foot">
+            <span className="muted small">{chosen.length ? `${chosen.length} chosen` : 'None chosen'}</span>
+            {chosen.length > 0 && <button className="link" onClick={() => onChange([], every)}>Clear</button>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function FileList({ ctx, project, files, readOnly, reload }: { ctx: Ctx; project: Project; files: FilesProps; readOnly: boolean; reload(): void }) {
   const { index } = files;
   const [filter, setFilter] = useState('');
   const save = async (note: FileNote, patch: Parameters<typeof api.saveFileNote>[2]) => {
     if (await ctx.act(() => api.saveFileNote(project.id, note.key, patch))) reload();
   };
-  const tags = useMemo(() => [...new Set(index.files.flatMap((f) => f.tags))].sort(), [index]);
-  const categories = useMemo(() => [...new Set(index.files.map((f) => f.category).filter(Boolean) as string[])].sort(), [index]);
+  const [more, setMore] = useState<Filters>(NO_FILTERS);
+  const [advanced, setAdvanced] = useState(false);
+  const tags = useMemo(() => tally(index.files.flatMap((f) => f.tags)), [index]);
+  const categoryCounts = useMemo(() => tally(index.files.map((f) => f.category).filter(Boolean) as string[]), [index]);
+  const categories = categoryCounts.map(([c]) => c);
   const needle = filter.trim().toLowerCase();
+  const advancedOn = activeAdvanced(more);
+  const narrowed = more.tags.length > 0 || advancedOn > 0;
   // Arriving from the graph: show that file's line.
   const rows = useRef<HTMLTableSectionElement>(null);
   useEffect(() => {
@@ -284,7 +404,8 @@ function FileList({ ctx, project, files, readOnly, reload }: { ctx: Ctx; project
   const sort = useSort<FileNote>({ file: (f) => f.title || f.name, category: (f) => f.category, tags: (f) => [...f.tags].sort().join(' '), written: (f) => f.authoredAt });
   const all = useMemo(() => [...index.files, ...index.others], [index]);
   const matches = (f: FileNote) => !needle || f.path.toLowerCase().includes(needle) || (f.title ?? '').toLowerCase().includes(needle) || f.category === needle || f.tags.includes(needle);
-  const shown = sort.sorted(all.filter((f) => matches(f) || index.derived.some((d) => d.parentKey === f.key && d.record.name.toLowerCase().includes(needle))));
+  const shown = sort.sorted(all.filter((f) => passes(f, more) && (matches(f) || index.derived.some((d) => d.parentKey === f.key && d.record.name.toLowerCase().includes(needle)))));
+  const clearAll = () => { setFilter(''); setMore(NO_FILTERS); };
   /** What the app made from each file, listed under it as on the Evidence tab. */
   const madeFrom = useMemo(() => {
     const map = new Map<string, FileIndex['derived']>();
@@ -292,7 +413,7 @@ function FileList({ ctx, project, files, readOnly, reload }: { ctx: Ctx; project
     return map;
   }, [index]);
   const listedKeys = new Set(all.map((f) => f.key));
-  const loose = index.derived.filter((d) => (!d.parentKey || !listedKeys.has(d.parentKey)) && (!needle || d.record.name.toLowerCase().includes(needle) || d.parentName.toLowerCase().includes(needle)));
+  const loose = narrowed ? [] : index.derived.filter((d) => (!d.parentKey || !listedKeys.has(d.parentKey)) && (!needle || d.record.name.toLowerCase().includes(needle) || d.parentName.toLowerCase().includes(needle)));
   const derivedRow = (d: FileIndex['derived'][number]) => (
     <tr key={d.record.id} className="derived-row">
       <td className="derived">
@@ -311,13 +432,56 @@ function FileList({ ctx, project, files, readOnly, reload }: { ctx: Ctx; project
         </div>
       )}
       <div className="row filter-row">
-        <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter by name, title, category or tag" aria-label="Filter files" />
-        <div className="row wrap">
-          {[...categories, ...tags].slice(0, 14).map((t) => (
-            <button key={t} className={`small${needle === t ? ' on' : ''}`} onClick={() => setFilter(needle === t ? '' : t)}>{t}</button>
-          ))}
+        <div className="filter-search">
+          <Icon name="search" />
+          <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter by name, title, category or tag" aria-label="Filter files" />
         </div>
+        <TagPicker tags={tags} chosen={more.tags} every={more.everyTag}
+          onChange={(chosen, everyTag) => setMore((m) => ({ ...m, tags: chosen, everyTag }))} />
+        <button className={`filter-toggle${advanced ? ' open' : ''}${advancedOn ? ' set' : ''}`} aria-expanded={advanced} aria-controls="file-filters" onClick={() => setAdvanced((a) => !a)}>
+          <Icon name="sliders" /> Filters{advancedOn > 0 && <span className="filter-count">{advancedOn}</span>}
+        </button>
+        <span className="filter-tally muted small" aria-live="polite">
+          {needle || narrowed ? `${shown.length.toLocaleString()} of ${count(all.length, 'file', 'files')}` : count(all.length, 'file', 'files')}
+          {(needle || narrowed) && <> · <button className="link" onClick={clearAll}>Clear filters</button></>}
+        </span>
       </div>
+      {advanced && (
+        <div className="filter-panel" id="file-filters" role="group" aria-label="More filters">
+          <fieldset>
+            <legend>Category</legend>
+            {categoryCounts.length === 0 ? <span className="muted small">No file has a category yet.</span> : (
+              <div className="check-grid">
+                {categoryCounts.map(([c, n]) => (
+                  <label key={c} className="check">
+                    <input type="checkbox" checked={more.categories.includes(c)}
+                      onChange={() => setMore((m) => ({ ...m, categories: toggle(m.categories, c) }))} />
+                    <span title={c}>{c}</span><span className="check-n">{n}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+          </fieldset>
+          <fieldset>
+            <legend>Written</legend>
+            <div className="row date-range">
+              <label><span className="muted small">From</span><input type="date" value={more.from} max={more.to || undefined} onChange={(e) => setMore((m) => ({ ...m, from: e.target.value }))} /></label>
+              <label><span className="muted small">To</span><input type="date" value={more.to} min={more.from || undefined} onChange={(e) => setMore((m) => ({ ...m, to: e.target.value }))} /></label>
+            </div>
+            <Choice name="dated" value={more.dated} onChange={(dated) => setMore((m) => ({ ...m, dated }))}
+              options={[['any', 'Any'], ['yes', 'Has a date'], ['no', 'No date']]} />
+            {(more.from || more.to) && <span className="muted small">Files with no date are left out while a range is set.</span>}
+          </fieldset>
+          <fieldset>
+            <legend>Labels</legend>
+            <Choice name="labelled" value={more.labelled} onChange={(labelled) => setMore((m) => ({ ...m, labelled }))}
+              options={[['any', 'Any'], ['yes', 'Labelled'], ['no', 'Not labelled yet']]} />
+            <Choice name="tagged" value={more.tagged} onChange={(tagged) => setMore((m) => ({ ...m, tagged }))}
+              options={[['any', 'Any'], ['yes', 'Has tags'], ['no', 'No tags']]} />
+          </fieldset>
+          {advancedOn > 0 && <button className="small filter-reset" onClick={() => setMore((m) => ({ ...NO_FILTERS, tags: m.tags, everyTag: m.everyTag }))}>Reset these filters</button>}
+        </div>
+      )}
       <div className="table-scroll">
       <table className="files-table">
         <thead><tr>{sort.th('file', 'File')}{sort.th('category', 'Category')}{sort.th('tags', 'Tags')}{sort.th('written', 'Written')}</tr></thead>
@@ -361,6 +525,9 @@ function FileList({ ctx, project, files, readOnly, reload }: { ctx: Ctx; project
             </tr>
           ), ...(madeFrom.get(f.key) ?? []).map(derivedRow)])}
           {loose.map(derivedRow)}
+          {shown.length === 0 && loose.length === 0 && (needle || narrowed) && (
+            <tr><td colSpan={4} className="filter-none">No file matches these filters. <button className="link" onClick={clearAll}>Clear filters</button></td></tr>
+          )}
         </tbody>
       </table>
       </div>

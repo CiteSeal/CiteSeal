@@ -99,6 +99,37 @@ its key.
 
 ![A teammate's finding, as seen from another computer](../screens/shared-findings.png)
 
+### Moving a project from this computer to the team
+
+A project you started before joining stays on this computer, set aside with the rest of your local workspace. An
+owner or reviewer can move it into the team workspace once, with its findings, highlights, file labels, sessions and
+log.
+
+1. On **Home**, under **Bring a project from this computer**, press **Show**, then **Move to the team…** beside the
+   project.
+2. If its documents are in a folder on this computer, or are files you added to the project, copy them to Dropbox,
+   OneDrive or Box yourself first. The app cannot copy them for you. Then, under **Choose where these documents are
+   now**, choose that cloud folder for each folder of the project.
+3. Press **Check the documents**. The app looks for each document on record by its fingerprint, not its name, so a
+   renamed or rearranged copy is still found. It reports how many were found and lists any it could not find. A
+   file with the same name but different content is named, because it is not the document that was reviewed.
+4. If some are missing, find them or tick **Leave these behind**: their records and findings move, but the team
+   cannot open those files.
+5. Press **Move to the team**.
+
+The project then appears in the team workspace as your project, with nobody else on it. Add people on its **Team**
+tab as usual. Its folders on this computer are replaced by the cloud folders you chose. Each document found there
+gets a log entry saying where it was and where it is now.
+
+Profiles on this computer are not team accounts, so everything they did is credited to you in the team. Each moved
+log entry keeps its original time and the name of the profile that made it.
+
+If the move is cut off (the connection drops, say), press **Move to the team** again. It carries on from where it
+stopped and sends nothing twice.
+
+When you disconnect, the copy on this computer is still there, marked **Moved to** the workspace and the date. It is
+kept as it was and cannot be changed. A project can be moved only once.
+
 ### Watching a teammate's session live
 
 Open a teammate's session while they are working and you see it as it happens:
@@ -174,4 +205,5 @@ Points that follow from this:
 - **Keep two people in every project that matters.** If every computer that holds a project's key is lost, its
   shared data cannot be recovered by anyone.
 - **Your local workspace is set aside** while you are connected and comes back when you disconnect. It is not
-  uploaded.
+  uploaded, unless you move a project into the team (see
+  [Moving a project from this computer to the team](#moving-a-project-from-this-computer-to-the-team)).

@@ -57,4 +57,6 @@
 | "The server's log for this project does not check out" | What the server sent does not match its own chain. Nothing from it was accepted. Tell whoever runs the server; do not rely on newer shared entries until it is explained. |
 | A shared project says it is waiting for its key | A teammate who has the project needs to verify your computer and open their app. |
 | "has changed at its source since it was acquired" | The file is no longer what was fingerprinted. Open it again to record the current version; the earlier record stays. Turn on sealed copies if you need originals preserved. |
+| "not found in the folders chosen" when moving a project to the team | A document on record is not in the cloud folder you chose, or its copy there differs from what was reviewed. Copy the original there, or tick **Leave these behind**. |
+| "The move has started but not all of it has reached the server yet" | The connection dropped during a move. Press **Move to the team** again when you are back online; nothing is sent twice. |
 | Verify reports a broken audit chain | An entry was altered or removed outside the app. Treat the log from that entry onward as unreliable and keep the file as it is for examination. |

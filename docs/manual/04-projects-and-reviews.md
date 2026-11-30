@@ -178,8 +178,12 @@ date it was written, and link the files that belong together." The **Files** tab
 
 - **List:** every file in the project's folders, with its title, category, tags and date where it has them, and
   under each file the copies the app made from it (OCR text, transcripts, frozen PDFs, captured frames). Labelled
-  files come first. You can edit the category, tags and date of any file here, which labels it, and filter by name,
-  title, category or tag. A folder this computer cannot read (no account connected for it) is said so above the
+  files come first. You can edit the category, tags and date of any file here, which labels it. To narrow the list,
+  type in the filter box (it matches name, title, category or tag), choose tags from the **Tags** menu (showing
+  files with any of the chosen tags, or with all of them), or open **Filters** to choose categories, a range of
+  dates written, and whether a file is labelled, has a date or has tags. Files with no date are left out while a
+  date range is set. The count beside the filters says how many files are shown; **Clear filters** shows them all
+  again. A folder this computer cannot read (no account connected for it) is said so above the
   list. Very large projects list the first 5,000 files.
 
   ![The Files list: every file in the project, with the text version the app made from D002.pdf listed under it](../screens/files-list.png)

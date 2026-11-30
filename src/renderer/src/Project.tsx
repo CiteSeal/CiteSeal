@@ -106,7 +106,8 @@ export function ProjectView({ ctx, project, openSettings, jump }: { ctx: Ctx; pr
     setViewing(jump.evidenceId ? { evidenceId: jump.evidenceId } : null);
   }, [jump]);
   const me = ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId);
-  const readOnly = me?.role === 'viewer';
+  // A project moved into a team workspace stays here as it was, for the record.
+  const readOnly = me?.role === 'viewer' || Boolean(project.movedTo);
 
   return (
     <div className="project">
@@ -119,6 +120,12 @@ export function ProjectView({ ctx, project, openSettings, jump }: { ctx: Ctx; pr
       )}
       {/* While a document is open over the project, the project underneath is out of reach of the keyboard and screen readers. */}
       <div className="project-under" inert={viewing !== null}>
+      {project.movedTo && (
+        <div className="banner">
+          Moved to {project.movedTo.team} on {fmtDate(project.movedTo.at)}. This is the record kept on this computer of
+          the project as it was; it cannot be changed. Work on it continues in the team workspace.
+        </div>
+      )}
       {project.keyState === 'waiting' && (
         <div className="banner">
           This project has been shared with you, but this computer does not have its key yet. It arrives when a teammate

@@ -1,0 +1,132 @@
+---
+import Base from '../layouts/Base.astro';
+import { OPERATOR, PRIVACY_EMAIL, POLICIES_UPDATED, REPO_URL } from '../site';
+const mail = `mailto:${PRIVACY_EMAIL}`;
+---
+<Base
+  title="Terms"
+  description="The terms for using the CiteSeal desktop app, CiteSeal Cloud and this website."
+  heading="Terms of use"
+  lede={`The terms for using the CiteSeal app, CiteSeal Cloud and this website. Last updated ${POLICIES_UPDATED}.`}
+>
+  <section class="section">
+    <div class="wrap">
+      <article class="prose">
+        <h2>Who these terms are with</h2>
+        <p>
+          CiteSeal and CiteSeal Cloud are provided by {OPERATOR} (“we”). By using CiteSeal Cloud or this website you
+          agree to these terms. If you use them for an organisation, you agree for that organisation and confirm you may
+          do so. How we handle personal data is in the <a href="/privacy/">privacy policy</a>.
+        </p>
+
+        <h2>The software</h2>
+        <p>
+          The CiteSeal desktop app and server are open source under the{' '}
+          <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU Affero General Public License, version 3</a>. That
+          licence, not these terms, governs copying, changing and sharing the software. The source is{' '}
+          <a href={REPO_URL}>on GitHub</a>.
+        </p>
+        <p>
+          CiteSeal is pre-release software. Builds are not yet signed, and features, formats and limits can change
+          between versions. Keep your own copies of anything you cannot afford to lose.
+        </p>
+
+        <h2>What CiteSeal does, and what it does not</h2>
+        <ul>
+          <li>
+            <strong>The assistant is an AI model.</strong> It proposes findings; it can be wrong, incomplete or
+            misleading. The app checks that each quote in a finding is on the cited page, word for word. It does not check
+            that a summary is a fair reading, that OCR or a transcript is correct, or that a document is genuine.
+          </li>
+          <li>
+            <strong>Nothing CiteSeal produces is legal advice</strong> or a substitute for a qualified person's judgement.
+            A person must confirm or reject each finding, and you are responsible for how you use the results.
+          </li>
+          <li>
+            The known limits are listed on the <a href="/limits/">Limits</a> page and in the{' '}
+            <a href="/manual/limits-and-troubleshooting/">manual</a>.
+          </li>
+        </ul>
+
+        <h2>Your responsibilities</h2>
+        <ul>
+          <li>
+            <strong>You choose where document content goes.</strong> Whatever the assistant reads is sent to the AI model
+            you connect. You are responsible for choosing a provider whose terms and data handling suit your material,
+            and for any agreement with that provider.
+          </li>
+          <li>
+            You must have the right to review the documents you give CiteSeal access to, and to send their content to the
+            services you connect.
+          </li>
+          <li>
+            Your use of Dropbox, OneDrive, Box and AI providers is governed by your own agreements with them. We are not
+            responsible for those services.
+          </li>
+        </ul>
+
+        <h2>CiteSeal Cloud</h2>
+        <p>
+          CiteSeal Cloud is a server we run so a team can share projects. Creating a workspace currently needs an access
+          code from us, and people join by invitation from a workspace owner. There is no charge at present; if that
+          changes, we will tell workspace owners before any charge applies.
+        </p>
+        <h3>Acceptable use</h3>
+        <p>Do not use CiteSeal Cloud to:</p>
+        <ul>
+          <li>break the law or infringe anyone's rights;</li>
+          <li>store or pass on material you have no right to hold;</li>
+          <li>try to reach other workspaces or data that are not yours, or test the service's security without our written permission;</li>
+          <li>overload, disrupt or reverse-engineer the service beyond what its open-source licence allows;</li>
+          <li>share access codes or invite links with people they were not meant for.</li>
+        </ul>
+        <h3>Workspaces and keys</h3>
+        <ul>
+          <li>
+            Owners decide who is in a workspace and its projects, and are responsible for the people they invite.
+          </li>
+          <li>
+            Shared work is encrypted with keys held only on members' computers. <strong>We cannot recover lost keys or the
+            data they protect.</strong> If every computer holding a project's key is lost, that project's shared work
+            cannot be read again. Keep at least two people on any project that matters.
+          </li>
+          <li>Removing someone stops them receiving anything new. It does not remove what their computer already has.</li>
+        </ul>
+        <h3>Availability and changes</h3>
+        <p>
+          We provide CiteSeal Cloud as it is, with no promise of uptime, support or that live updates arrive. We may
+          change, suspend or end the service, or a workspace that breaks these terms. Where we can, we will give notice
+          before ending the service or removing a workspace that has not broken them, so its members can keep their
+          own copies.
+        </p>
+
+        <h2>No warranty</h2>
+        <p>
+          To the extent the law allows, CiteSeal, CiteSeal Cloud and this website are provided “as is” and “as
+          available”, without warranties of any kind, including fitness for a particular purpose, accuracy and
+          non-infringement.
+        </p>
+
+        <h2>Limit of liability</h2>
+        <p>
+          To the extent the law allows, we are not liable for indirect, incidental, special or consequential losses, or
+          for lost data, profits or business, arising from the software, the service or the website. Our total liability
+          for any claim is limited to the amount you paid us for the service in the twelve months before the claim, or
+          100 US dollars if you paid nothing. Some places do not allow these limits, so they may not apply to you.
+        </p>
+
+        <h2>Governing law</h2>
+        <p>
+          These terms are governed by the laws of the State of Delaware, United States, without regard to its conflict of
+          law rules. Disputes are decided by the state or federal courts located in Delaware.
+        </p>
+
+        <h2>Changes and contact</h2>
+        <p>
+          When these terms change, we update them here and change the date at the top. Continuing to use CiteSeal Cloud
+          after a change means you accept the new terms. Questions to <a href={mail}>{PRIVACY_EMAIL}</a>.
+        </p>
+      </article>
+    </div>
+  </section>
+</Base>
