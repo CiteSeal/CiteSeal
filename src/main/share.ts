@@ -523,7 +523,16 @@ export function createShare(deps: ShareDeps) {
 
   /** Delete a shared project on the server, for every member, and forget its key and log copy here. */
   const deleteProject = async (projectId: string): Promise<void> => {
-    await serial(() => sync.request('DELETE', `/projects/${projectId}`));
+    try {
+      await serial(() => sync.request('DELETE', `/projects/${projectId}`));
+    } catch (err) {
+      if (!(err instanceof SyncHttpError) || err.status !== 404) throw err;
+      // A 404 with no reason of its own means the server has no such route: it predates deleting projects.
+      if (err.message === 'The workspace server returned 404.') {
+        throw new Error('This workspace server cannot delete projects yet. Ask whoever runs it to update it to the latest version, then try again.');
+      }
+      // Otherwise the server no longer has the project (or never had it), so there is nothing left to delete there.
+    }
     db.outbox = db.outbox.filter((e) => e.projectId !== projectId);
     delete db.replica[projectId];
     delete db.keyFrom[projectId];
