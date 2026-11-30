@@ -226,6 +226,6 @@ to let the app add its copies.
 | Categories | To decide (suggested above) |
 | Screenshots | The four listed above |
 | App icon | `logos/citeseal-1024.png` |
-| "Add" button address | `https://citeseal.org/early-access/` while the app is pre-release; later the download page |
+| "Add" button address | `https://citeseal.org/download/` |
 
 Box says an app must be finished and ready for production use before it is listed. Questions: `integrate@box.com`.

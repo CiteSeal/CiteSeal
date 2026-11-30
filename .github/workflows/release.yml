@@ -83,6 +83,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -102,3 +103,9 @@ jobs:
           gh release create "v$VERSION" artifacts/* \
             --repo "$GITHUB_REPOSITORY" --target "$SHA" \
             --title "CiteSeal $VERSION" --generate-notes $DRAFT $PRERELEASE
+      # The download page reads the latest release when the site is built.
+      - name: Rebuild the website
+        if: ${{ !inputs.draft && !inputs.prerelease }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-site.yml --repo "$GITHUB_REPOSITORY" --ref main

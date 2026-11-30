@@ -3,10 +3,10 @@ import Base from '../layouts/Base.astro';
 import { CONTACT_EMAIL, RELEASES_URL, REPO_URL, accessLink } from '../site';
 ---
 <Base
-  title="Early access"
-  description="CiteSeal is pre-release. Write to us about the reviews you run, or get a build from the releases page on GitHub."
-  heading="Request early access"
-  lede="CiteSeal is pre-release. Write to us and we will help you get it running on a matter of your own, or take a build from GitHub and try it yourself."
+  title="CiteSeal Cloud"
+  description="CiteSeal Cloud, a server we run for teams, is coming soon. The desktop app can be downloaded now."
+  heading="CiteSeal Cloud is coming soon"
+  lede="A server we run, so your team can share projects without looking after one of its own. Write to us to be among the first. The desktop app is available now."
 >
   <section class="section">
     <div class="wrap split even">
@@ -30,13 +30,13 @@ import { CONTACT_EMAIL, RELEASES_URL, REPO_URL, accessLink } from '../site';
           <li>Where the documents are kept: this computer, Dropbox, OneDrive or Box.</li>
           <li>Which AI model you expect to use, and whether it must run on your own hardware.</li>
           <li>How many people would work in a project.</li>
-          <li>Whether you want a workspace on CiteSeal Cloud. If so, we send an access code and you create the workspace from the app.</li>
+          <li>Whether you want a workspace on CiteSeal Cloud now. If so, we send an access code and you create the workspace from the app.</li>
         </ul>
-        <h3 style="margin-top: 2.5rem">Get a build yourself</h3>
+        <h3 style="margin-top: 2.5rem">The app, now</h3>
         <ul class="ruled">
           <li>
-            <a href={RELEASES_URL}>Releases on GitHub</a>: installers for macOS, Windows and Linux, as they are
-            published. They are not signed yet, so your system will warn before opening one.
+            <a href="/download/">Download CiteSeal</a> for macOS or Windows, or another platform from
+            <a href={RELEASES_URL}>the releases page on GitHub</a>. It works on its own, without CiteSeal Cloud.
           </li>
           <li><a href={REPO_URL}>The source code</a>, under the AGPL-3.0 licence. The app also runs from source with Node.js.</li>
         </ul>

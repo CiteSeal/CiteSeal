@@ -12,13 +12,13 @@ const current = (href: string) => (path.startsWith(href) ? 'page' : undefined);
     </a>
     <nav class="nav" aria-label="Main">
       {NAV.map((n) => <a href={n.href} aria-current={current(n.href)}>{n.label}</a>)}
-      <a class="btn" href="/early-access/">Request early access</a>
+      <a class="btn" href="/download/">Download</a>
     </nav>
     <details class="menu">
       <summary>Menu</summary>
       <nav class="menu-list" aria-label="Main">
         {NAV.map((n) => <a href={n.href} aria-current={current(n.href)}>{n.label}</a>)}
-        <a class="btn" href="/early-access/">Request early access</a>
+        <a class="btn" href="/download/">Download</a>
       </nav>
     </details>
   </div>

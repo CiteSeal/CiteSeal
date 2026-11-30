@@ -1,0 +1,119 @@
+---
+import Base from '../layouts/Base.astro';
+import { RELEASES_URL, REPO_URL } from '../site';
+
+// The latest release is read once, when the site is built (the release workflow rebuilds it after
+// each release), so a visitor's browser asks nothing of GitHub until they choose a download.
+interface Asset { name: string; browser_download_url: string; size: number }
+interface Release { tag_name: string; name: string; published_at: string; html_url: string; assets: Asset[] }
+let release: Release | null = null;
+try {
+  const headers: Record<string, string> = { Accept: 'application/vnd.github+json', 'User-Agent': 'citeseal-site-build' };
+  if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+  const res = await fetch('https://api.github.com/repos/CiteSeal/CiteSeal/releases/latest', { headers });
+  if (res.ok) release = (await res.json()) as Release;
+} catch {
+  // Offline build: every link goes to the releases page instead.
+}
+const find = (pattern: RegExp) => release?.assets.find((a) => pattern.test(a.name)) ?? null;
+const mb = (a: Asset | null) => (a ? `${Math.round(a.size / 1_000_000)} MB` : '');
+const builds = [
+  { id: 'mac-arm64', label: 'macOS, Apple silicon', note: 'M1 and later', asset: find(/-mac-arm64\.dmg$/) },
+  { id: 'mac-x64', label: 'macOS, Intel', note: 'Macs from before 2021', asset: find(/-mac-x64\.dmg$/) },
+  { id: 'win-x64', label: 'Windows', note: '64-bit, Windows 10 and 11', asset: find(/-win-x64\.exe$/) },
+];
+const sums = find(/^SHA256SUMS\.txt$/);
+const version = release?.tag_name.replace(/^v/, '') ?? null;
+const released = release ? new Date(release.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : null;
+---
+<Base
+  title="Download"
+  description="Download CiteSeal for macOS or Windows. Free and open source. Installers for Linux and other formats are on the releases page."
+  heading="Download CiteSeal"
+  lede={version ? `Version ${version}, released ${released}. Free and open source, for macOS and Windows.` : 'Free and open source, for macOS and Windows.'}
+>
+  <section class="section">
+    <div class="wrap split even">
+      <div>
+        <div class="download-pick" hidden>
+          <h2>For this computer</h2>
+          <div class="actions" data-picked></div>
+        </div>
+        <h2 class="download-all-title">All downloads</h2>
+        <ul class="ruled downloads">
+          {builds.map((b) => (
+            <li data-build={b.id}>
+              <a class="btn quiet" href={b.asset?.browser_download_url ?? RELEASES_URL}>{b.label}</a>
+              <span class="soft">{b.note}{b.asset && ` · ${mb(b.asset)}`}</span>
+            </li>
+          ))}
+          <li data-build="other">
+            <a class="btn quiet" href={release?.html_url ?? RELEASES_URL}>Other platforms</a>
+            <span class="soft">Linux (AppImage and .deb), .zip builds for macOS, and earlier versions</span>
+          </li>
+        </ul>
+      </div>
+      <div>
+        <h3>Before you open it</h3>
+        <ul class="ruled">
+          <li>
+            The builds are not signed yet, so your system warns before opening one. On macOS, open the app from
+            Finder with Control-click and <strong>Open</strong>, or allow it under System Settings › Privacy &amp;
+            Security. On Windows, choose <strong>More info</strong>, then <strong>Run anyway</strong>.
+          </li>
+          <li>
+            To check a download is the one we published, compare its SHA-256 with{' '}
+            {sums ? <a href={sums.browser_download_url}>the checksums of this release</a> : <a href={RELEASES_URL}>the checksums on the releases page</a>}.
+          </li>
+          <li><a href="/manual/getting-started/">Getting started</a> in the manual takes you from first start to a first review.</li>
+          <li><a href={REPO_URL}>The source code</a>, under the AGPL-3.0 licence. The app also runs from source with Node.js.</li>
+        </ul>
+        <h3 style="margin-top: 2.5rem">CiteSeal Cloud is coming soon</h3>
+        <p class="section-intro" style="font-size: 1rem">
+          The app works on its own, and a team can share projects through a server of its own today. CiteSeal Cloud,
+          a server we run for teams, is coming soon. <a href="/early-access/">Ask to be among the first.</a>
+        </p>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script is:inline>
+  // Put the download for this computer first. Nothing is sent anywhere; without this, all downloads show.
+  (function () {
+    var ua = navigator.userAgent;
+    var platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+    var mac = /Mac/i.test(platform) || /Macintosh/.test(ua);
+    var win = /Win/i.test(platform) || /Windows/.test(ua);
+    if (/iPhone|iPad|Android/i.test(ua) || (!mac && !win)) return;
+    var pick = document.querySelector('.download-pick');
+    var into = document.querySelector('[data-picked]');
+    function show(ids) {
+      ids.forEach(function (id, i) {
+        var a = document.querySelector('[data-build="' + id + '"] a');
+        if (!a) return;
+        var b = a.cloneNode(true);
+        b.className = i === 0 ? 'btn' : 'btn quiet';
+        b.textContent = 'Download for ' + a.textContent;
+        into.appendChild(b);
+      });
+      pick.hidden = false;
+    }
+    if (win) return show(['win-x64']);
+    // Safari does not say which kind of Mac it is on; most Macs sold since 2021 are Apple silicon.
+    var hint = navigator.userAgentData && navigator.userAgentData.getHighEntropyValues;
+    if (!hint) return show(['mac-arm64', 'mac-x64']);
+    navigator.userAgentData.getHighEntropyValues(['architecture']).then(
+      function (v) { show(v.architecture === 'x86' ? ['mac-x64', 'mac-arm64'] : ['mac-arm64', 'mac-x64']); },
+      function () { show(['mac-arm64', 'mac-x64']); }
+    );
+  })();
+</script>
+
+<style>
+  .downloads li { display: grid; grid-template-columns: 13rem 1fr; align-items: center; gap: 0.5rem 1rem; }
+  .downloads .btn { width: 100%; justify-content: flex-start; }
+  .downloads .soft { font-size: 0.95rem; line-height: 1.4; }
+  @media (max-width: 30rem) { .downloads li { grid-template-columns: 1fr; } }
+  .download-pick { margin-bottom: 2.5rem; }
+</style>

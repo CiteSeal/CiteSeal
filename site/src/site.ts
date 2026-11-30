@@ -20,7 +20,7 @@ export const NAV = [
 ];
 
 export function accessLink() {
-  const subject = 'CiteSeal early access';
+  const subject = 'CiteSeal Cloud';
   const body = [
     'Organisation:',
     'What you review (kinds of matters and documents):',

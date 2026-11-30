@@ -192,7 +192,8 @@ td:last-child, th:last-child { padding-right: 0; }
 .site-foot a { color: var(--on-dark); text-decoration: none; }
 .site-foot a:hover { text-decoration: underline; }
 .site-foot .soft { max-width: 44em; margin: 0; }
-@media (min-width: 800px) { .site-foot .wrap { grid-template-columns: auto 1fr; align-items: start; column-gap: 64px; } .site-foot .soft { grid-column: 2; } }
+.site-foot .soft a { text-decoration: underline; }
+@media (min-width: 800px) { .site-foot .wrap { grid-template-columns: minmax(0, 24em) minmax(0, 1fr); align-items: start; column-gap: 64px; } .site-foot .soft { grid-column: 2; } }
 
 /* Manual */
 .manual { display: grid; gap: 40px; padding-block: clamp(32px, 5vw, 64px) clamp(56px, 8vw, 96px); }
