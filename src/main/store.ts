@@ -59,7 +59,7 @@ function defaults(): Db {
     },
     settings: {
       modelProfiles: [
-        { id: claudeId, name: 'Claude Opus 5.5', kind: 'anthropic', model: 'claude-opus-5-5', effort: 'high', dataPolicy: '' },
+        { id: claudeId, name: 'Claude', kind: 'anthropic', model: 'claude-opus-5-5', effort: 'high', dataPolicy: '' },
       ],
       defaultModelProfileId: claudeId,
       cloud: { dropbox: { clientId: '' }, onedrive: { clientId: '', tenant: 'common' }, box: { clientId: '' } },

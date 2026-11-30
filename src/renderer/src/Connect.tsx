@@ -16,7 +16,7 @@ import { ConfirmButton, CopyValue, errorText, Field, Flag, Icon, InfoTip } from 
 type ProfileDraft = Omit<ModelProfile, 'id' | 'hasKey'> & { id?: string };
 
 const blankFor = (preset: ProviderPreset): ProfileDraft => ({
-  name: preset.id === 'custom' ? '' : (preset.suggestedModels?.find((m) => m.id === preset.model)?.label ?? preset.label),
+  name: preset.id === 'custom' ? '' : preset.label,
   kind: preset.kind,
   model: preset.model ?? '',
   baseUrl: preset.kind === 'anthropic' ? undefined : (preset.regions?.[0].baseUrl ?? preset.baseUrl ?? ''),
@@ -219,13 +219,7 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
               <div className="row">
                 <select
                   value={draft.model}
-                  onChange={(e) => {
-                    const model = e.target.value;
-                    const label = (id: string) => modelLabels[id] ?? preset.suggestedModels!.find((m) => m.id === id)?.label;
-                    // A name that only repeated the old model's follows the new one; a name the person chose stays.
-                    const followName = !draft.name || draft.name === preset.label || draft.name === (label(draft.model) ?? draft.model);
-                    set({ model, ...(followName ? { name: label(model) ?? model } : {}) });
-                  }}
+                  onChange={(e) => set({ model: e.target.value })}
                 >
                   {/* Claude's own list, once fetched, replaces the built-in one; other providers' lists only add to it. */}
                   {builtIn.map((m) => <option key={m.id} value={m.id}>{m.label}{m.text ? ` — ${m.text}` : ''}</option>)}
