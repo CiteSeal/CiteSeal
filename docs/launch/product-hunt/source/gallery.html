@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CiteSeal Product Hunt gallery</title>
+<style>
+  :root {
+    --ink: #1f3a5f; --sky: #86aee0; --paper: #f6f5f2; --paper2: #ecebe5; --night: #1b1b1a;
+    --text: #1d1c1a; --soft: #55534d; --text-d: #ecebe6; --soft-d: #b4b2aa;
+    --green: #2f7d4f; --amber: #a8650c;
+    --serif: "Iowan Old Style", Palatino, Georgia, serif;
+    --sans: -apple-system, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #888; }
+  .slide {
+    width: 1270px; height: 760px; position: relative; overflow: hidden;
+    background: var(--paper); color: var(--text); font-family: var(--sans);
+    display: grid; grid-template-columns: 430px 1fr; margin-bottom: 20px;
+  }
+  .slide.night { background: var(--night); color: var(--text-d); }
+  .copy { padding: 64px 0 56px 64px; display: flex; flex-direction: column; z-index: 2; }
+  .logo { display: flex; align-items: center; gap: 12px; font-family: var(--serif); font-size: 26px; letter-spacing: -0.01em; }
+  .logo svg { width: 38px; height: 38px; }
+  .logo b { color: var(--ink); }
+  .night .logo b { color: var(--sky); }
+  h1 {
+    font-family: var(--serif); font-weight: 700; font-size: 50px; line-height: 1.06;
+    letter-spacing: -0.02em; margin-top: auto; text-wrap: balance; color: var(--text);
+  }
+  .night h1 { color: var(--text-d); }
+  .copy p { font-size: 20px; line-height: 1.45; color: var(--soft); margin-top: 22px; max-width: 30ch; text-wrap: pretty; }
+  .night .copy p { color: var(--soft-d); }
+  .copy .foot { margin-top: auto; font-size: 15px; color: var(--soft); letter-spacing: 0.01em; }
+  .night .copy .foot { color: var(--soft-d); }
+  .chip { display: inline-block; font-size: 0.8em; padding: 1px 9px 2px; border-radius: 999px; font-weight: 600; }
+  .chip.proposed { background: #f6e6c8; color: #7a4a06; }
+  .chip.confirmed { background: #d7ebdd; color: #1f5a37; }
+  .chip.private { background: #d7ebdd; color: #1f5a37; }
+  .chip.public { background: #f6e6c8; color: #7a4a06; }
+  .shot {
+    position: absolute; left: 470px; top: 64px; width: 1180px; border-radius: 12px; overflow: hidden;
+    box-shadow: 0 30px 60px -20px rgba(29, 28, 26, 0.35), 0 8px 18px -6px rgba(29, 28, 26, 0.18);
+    border: 1px solid rgba(29, 28, 26, 0.12); background: #fff;
+  }
+  .night .shot { border-color: rgba(236, 235, 230, 0.14); box-shadow: 0 30px 70px -20px rgba(0,0,0,0.7); }
+  .shot img { display: block; width: 100%; }
+  .shot.low { top: 120px; }
+  /* Slide 6: commitments instead of prose */
+  .ledger { list-style: none; padding: 0; margin-top: 26px; }
+  .ledger li { padding: 14px 0; border-top: 1px solid rgba(29,28,26,0.14); font-size: 18px; line-height: 1.4; color: var(--soft); }
+  .ledger li strong { display: block; color: var(--text); font-size: 19px; margin-bottom: 2px; }
+  /* Thumbnail */
+  .thumb { width: 240px; height: 240px; background: var(--ink); display: grid; place-items: center; }
+  .thumb svg { width: 150px; height: 150px; }
+</style>
+</head>
+<body>
+
+<!-- 1 -->
+<section class="slide" id="s1">
+  <div class="copy">
+    <div class="logo" data-logo></div>
+    <h1>Every quote, checked against the page it came from.</h1>
+    <p>An AI assistant proposes findings. Each quote must be on the cited page, word for word, or the finding is refused.</p>
+    <div class="foot">Free and open source · macOS, Windows, Linux</div>
+  </div>
+  <div class="shot"><img src="../../../screens/citeseal/findings-confirmed-light.png" alt=""></div>
+</section>
+
+<!-- 2 -->
+<section class="slide" id="s2">
+  <div class="copy">
+    <div class="logo" data-logo></div>
+    <h1>The AI proposes. A person decides.</h1>
+    <p>Every step the assistant takes is listed. Its findings wait as <span class="chip proposed">proposed</span> until someone confirms or rejects them.</p>
+    <div class="foot">Who decided, and when, is recorded.</div>
+  </div>
+  <div class="shot"><img src="../../../screens/citeseal/review-light.png" alt=""></div>
+</section>
+
+<!-- 3 -->
+<section class="slide" id="s3">
+  <div class="copy">
+    <div class="logo" data-logo></div>
+    <h1>Read it yourself, under the same rules.</h1>
+    <p>Highlight, comment and write your own findings. Highlighted words are refused if they are not on the page.</p>
+    <div class="foot">PDFs, Word, email, scans, photos and video.</div>
+  </div>
+  <div class="shot" style="top: auto; bottom: -1px; width: 1000px; border-bottom-left-radius: 0; border-bottom-right-radius: 0"><img src="../../../screens/citeseal/viewer-highlight-light.png" alt=""></div>
+</section>
+
+<!-- 4 -->
+<section class="slide" id="s4">
+  <div class="copy">
+    <div class="logo" data-logo></div>
+    <h1>Every document fingerprinted. Every read on record.</h1>
+    <p>A file that changes after it was first opened is flagged. The log shows who read what, and which AI model received it.</p>
+    <div class="foot">Changing or deleting a log entry shows.</div>
+  </div>
+  <div class="shot"><img src="../../../screens/citeseal/evidence-light.png" alt=""></div>
+</section>
+
+<!-- 5 -->
+<section class="slide night" id="s5">
+  <div class="copy">
+    <div class="logo" data-logo></div>
+    <h1>See the whole case at a glance.</h1>
+    <p>Every file with its title and the date it was written, on a timeline, a list or a map of how the documents link.</p>
+    <div class="foot">The assistant can label and link them for you.</div>
+  </div>
+  <div class="shot"><img src="../../../screens/citeseal/files-timeline-dark.png" alt=""></div>
+</section>
+
+<!-- 6 -->
+<section class="slide" id="s6">
+  <div class="copy">
+    <div class="logo" data-logo></div>
+    <h1 style="margin-top: 48px">Your model. Your files.</h1>
+    <ul class="ledger">
+      <li><strong>You choose where documents go.</strong>Claude, another service, or a model on your own computer. Each is marked <span class="chip private">private</span> or <span class="chip public">public</span>.</li>
+      <li><strong>It cannot change your files.</strong>It only reads them, and adds its own copies in a folder of its own.</li>
+      <li><strong>Limits stated plainly.</strong>It does not prove a document is genuine. citeseal.org/limits</li>
+    </ul>
+  </div>
+  <div class="shot low"><img src="../../../screens/citeseal/models-light.png" alt=""></div>
+</section>
+
+
+<!-- The mark is put into [data-logo] and #thumb by render.mjs, from docs/brand. -->
+</body>
+</html>
