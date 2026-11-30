@@ -145,6 +145,15 @@ describe('projects and keys', () => {
     expect((await h.rev.call('GET', '/projects')).body).toEqual([]);
     expect((await h.owner.call('GET', '/projects')).body[0].devicesWithKey).toEqual([h.owner.id]);
   });
+  it('deletes a project for every member, at an owner\'s request only', async () => {
+    const h = await team();
+    await h.owner.call('POST', '/projects', { id: PROJECT, keys: [h.owner.wrapFor(PROJECT, h.owner.id)] });
+    await h.owner.call('PUT', `/projects/${PROJECT}/members`, { memberIds: [h.owner.memberId, h.rev.memberId], keys: [h.owner.wrapFor(PROJECT, h.rev.id)] });
+    expect((await h.rev.call('DELETE', `/projects/${PROJECT}`)).status).toBe(403);
+    expect((await h.owner.call('DELETE', `/projects/${PROJECT}`)).status).toBe(200);
+    expect((await h.rev.call('GET', '/projects')).body).toEqual([]);
+    expect((await h.owner.call('DELETE', `/projects/${PROJECT}`)).status).toBe(404);
+  });
 });
 
 describe('the encrypted log', () => {

@@ -888,6 +888,8 @@ export interface Api {
 
   createProject(input: { name: string; description: string }): Promise<Project>;
   updateProject(id: string, patch: { name?: string; description?: string; memberIds?: string[] }): Promise<void>;
+  /** Owner only. Deletes the project and everything kept for it; for a shared project, for every member. The audit log keeps its entries. */
+  deleteProject(id: string): Promise<void>;
   addSource(projectId: string, connectionId: string, root: CloudEntry | null): Promise<void>;
   /** Asks the person to choose a folder on this computer and adds it to the project. False when they cancel. */
   addLocalFolder(projectId: string): Promise<boolean>;
@@ -1010,7 +1012,7 @@ export const API_METHODS: (keyof Api)[] = [
   'saveSettings', 'saveModelProfile', 'testModelProfile', 'listEndpointModels', 'removeModelProfile',
   'syncJoin', 'syncJoinSso', 'syncCreateCloud', 'listMovableProjects', 'setReviewer', 'planMove', 'moveProject', 'syncSignOut', 'setProfile', 'finishWelcome', 'inviteMember', 'inviteComputer', 'listComputers', 'setComputerVerified', 'notifyTyping',
   'connectCloud', 'removeConnection', 'listCloudFolder',
-  'createProject', 'updateProject', 'addSource', 'addLocalFolder', 'removeSource',
+  'createProject', 'updateProject', 'deleteProject', 'addSource', 'addLocalFolder', 'removeSource',
   'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun',
   'listFindings', 'setFindingStatus', 'addFinding', 'listEvidence', 'verifyEvidence',
   'viewDocument', 'freezeDocument', 'transcribeDocument', 'batchTranscribe', 'checkBatches', 'cancelBatch', 'dismissBatchJob', 'speechModel', 'downloadSpeechModel', 'transcribeSpeech', 'cancelSpeech', 'dismissSpeechJob', 'saveAnnotation', 'removeAnnotation', 'captureFrame', 'saveFrameGrab', 'removeFrameGrab', 'frameImage',

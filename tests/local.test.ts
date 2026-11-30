@@ -57,6 +57,37 @@ describe('a project that reviews a folder on this computer', () => {
   });
 });
 
+describe('editing and deleting a project', () => {
+  it('renames it, then deletes it and what it kept, leaving the folder and the audit chain intact', async () => {
+    const { api, store, audit, picked } = desktop();
+    const docs = fs.realpathSync(tempDir());
+    fs.writeFileSync(path.join(docs, 'a.txt'), 'kept');
+    const project = await api.createProject({ name: 'Old', description: '' });
+    picked.folder = docs;
+    await api.addLocalFolder(project.id);
+    const other = await api.createProject({ name: 'Other', description: '' });
+
+    await api.updateProject(project.id, { name: '  New name ', description: 'About it' });
+    expect(store.project(project.id)).toMatchObject({ name: 'New name', description: 'About it' });
+
+    await api.deleteProject(project.id);
+    const state = await api.getState();
+    expect(state.projects.map((p) => p.id)).toEqual([other.id]);
+    expect(store.db.connections).toEqual([]);
+    expect(fs.readFileSync(path.join(docs, 'a.txt'), 'utf8')).toBe('kept');
+    expect(audit.readAll().at(-1)).toMatchObject({ action: 'project.delete', projectId: null, detail: { projectId: project.id, name: 'New name' } });
+    expect((await api.verifyAudit()).ok).toBe(true);
+  });
+
+  it('is for the owner only', async () => {
+    const { api, store } = desktop();
+    const project = await api.createProject({ name: 'P', description: '' });
+    store.db.workspace.members[0].role = 'reviewer';
+    await expect(api.deleteProject(project.id)).rejects.toThrow();
+    expect(store.db.projects).toHaveLength(1);
+  });
+});
+
 describe('public address lookup', () => {
   it('uses the default service unless another is named, and makes no request when turned off', async () => {
     const { createPublicIpLookup, publicIpUrl } = await import('../src/main/publicIp');

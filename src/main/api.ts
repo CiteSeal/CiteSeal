@@ -1262,6 +1262,42 @@ export function createApi(deps: ApiDeps): Api {
       audit.append({ actor: member.id, projectId: id, action: 'project.update', detail: { ...patch } });
     },
 
+    async deleteProject(id) {
+      const actor = requireRole('owner');
+      const project = store.project(id);
+      if (!canSee(project, actor)) throw new Error('You are not a member of this project.');
+      // A copy kept after a move is only this computer's; the team's project is not touched.
+      if (remote() && !project.movedTo) await share.deleteProject(id);
+      const mine = <T extends { projectId: string }>(rows: T[]) => rows.filter((r) => r.projectId !== id);
+      const chatIds = db.chats.filter((c) => c.projectId === id).map((c) => c.id);
+      for (const chatId of chatIds) store.removeChatFile(chatId);
+      db.dirtyChats = db.dirtyChats.filter((c) => !chatIds.includes(c));
+      const evidenceIds = new Set(db.evidence.filter((e) => e.projectId === id).map((e) => e.id));
+      db.dirtyDerived = db.dirtyDerived.filter((e) => !evidenceIds.has(e));
+      db.savedDerived = db.savedDerived.filter((e) => !evidenceIds.has(e));
+      evidence.forgetProject(id);
+      db.chats = mine(db.chats);
+      db.findings = mine(db.findings);
+      db.fileNotes = mine(db.fileNotes);
+      db.fileLinks = mine(db.fileLinks);
+      db.annotations = mine(db.annotations);
+      db.frameGrabs = mine(db.frameGrabs);
+      db.batchJobs = mine(db.batchJobs);
+      db.outbox = mine(db.outbox);
+      // Folders on this computer stay where they are; only the app's own copies of uploaded files are deleted.
+      for (const source of project.sources) {
+        if (source.provider !== 'local') continue;
+        db.connections = db.connections.filter((c) => c.id !== source.connectionId);
+        localDrives.delete(source.connectionId);
+      }
+      fs.rmSync(path.join(store.dataDir, 'uploads', id), { recursive: true, force: true });
+      search.drop(id);
+      db.projects = db.projects.filter((p) => p.id !== id);
+      store.save();
+      // The log keeps every entry about the project, so its chain still verifies; this one says it was deleted.
+      audit.append({ actor: actor.id, projectId: null, action: 'project.delete', detail: { projectId: id, name: project.name } });
+    },
+
     async addSource(projectId, connectionId, root) {
       const { project, member } = projectFor(projectId, true);
       const conn = db.connections.find((c) => c.id === connectionId);

@@ -129,6 +129,11 @@ export class Store {
     return { ...meta, turns: body.turns };
   }
 
+  /** Delete a conversation's turns from disk. Its listing is removed by the caller. */
+  removeChatFile(id: string): void {
+    fs.rmSync(path.join(this.chatDir, `${id}.json`), { force: true });
+  }
+
   saveChat(chat: Chat): void {
     const meta = this.chatMeta(chat.id);
     meta.title = chat.title;

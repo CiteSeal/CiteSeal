@@ -262,6 +262,11 @@ export function createSearch(deps: { dataDir: string; evidence: EvidenceStore; a
       fs.rmSync(fileOf(projectId), { force: true });
       deps.audit.append({ actor, projectId, action: 'project.index_delete', detail: {} });
     },
+    /** Forget a deleted project's kept text. Its deletion is recorded by the caller. */
+    drop(projectId: string): void {
+      cache.delete(projectId);
+      fs.rmSync(fileOf(projectId), { force: true });
+    },
   };
 }
 

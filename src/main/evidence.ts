@@ -106,6 +106,19 @@ export class EvidenceStore {
     this.held.set(rec.sha256, h);
   }
 
+  /** Forget a deleted project's documents, and delete each kept copy no other project still uses. */
+  forgetProject(projectId: string): void {
+    const db = this.store.db;
+    const gone = db.evidence.filter((e) => e.projectId === projectId);
+    db.evidence = db.evidence.filter((e) => e.projectId !== projectId);
+    const inUse = new Set(db.evidence.map((e) => e.sha256));
+    for (const rec of gone) {
+      if (inUse.has(rec.sha256)) continue;
+      fs.rmSync(path.join(this.dir, rec.sha256), { force: true });
+      fs.rmSync(path.join(this.tmp, rec.sha256), { force: true });
+    }
+  }
+
   /** Delete every working copy no one has open on screen. Called when no review step is running any more. */
   releaseWorkingCopies(): void {
     const now = Date.now();

@@ -7,6 +7,8 @@
 | Read projects they belong to, their findings, evidence and sessions | Yes (on one computer: all projects) | Yes | Yes |
 | Start sessions, confirm or reject findings | Yes | Yes | No |
 | Connect their own cloud account, create a project | Yes | Yes | No |
+| Rename a project or change its description | Yes | Yes | No |
+| Delete a project | Yes | No | No |
 | Add or change AI models, remove cloud connections | Yes | On a server: their own. On one computer: no | On a server: their own. On one computer: no |
 | Add, change or remove people; choose who is on a project | Yes | No | No |
 | Read this computer's whole audit log | Yes | No | No |

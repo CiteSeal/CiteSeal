@@ -521,6 +521,16 @@ export function createShare(deps: ShareDeps) {
     await serial(() => sync.request('PUT', `/projects/${projectId}/members`, { memberIds, keys }));
   };
 
+  /** Delete a shared project on the server, for every member, and forget its key and log copy here. */
+  const deleteProject = async (projectId: string): Promise<void> => {
+    await serial(() => sync.request('DELETE', `/projects/${projectId}`));
+    db.outbox = db.outbox.filter((e) => e.projectId !== projectId);
+    delete db.replica[projectId];
+    delete db.keyFrom[projectId];
+    secrets.delete(keyName(projectId));
+    fs.rmSync(replicaFile(projectId), { force: true });
+  };
+
   // ---------- conversations ----------
 
   const headContext = (projectId: string, chatId: string) => `chat-head|${projectId}|${chatId}`;
@@ -783,7 +793,7 @@ export function createShare(deps: ShareDeps) {
     setLiveHandler(handler: typeof onLive): void { onLive = handler; },
     setEventHooks(h: EventHooks): void { hooks = h; },
     setChatSavedHandler(handler: (chatId: string, final: boolean) => void): void { onChatSaved = handler; },
-    isShared, enqueue, flush, refresh, log, verifyReplicas, computers, createProject, setMembers, queueChat, listChats, getChat, adoptProject, enqueuePast, setBatchLimit,
+    isShared, enqueue, flush, refresh, log, verifyReplicas, computers, createProject, deleteProject, setMembers, queueChat, listChats, getChat, adoptProject, enqueuePast, setBatchLimit,
     /** Where the last refresh stopped, in words; empty when it finished. */
     lastStep: (): string => step,
     /** The list of teammates' conversations as last fetched, if it has been. */

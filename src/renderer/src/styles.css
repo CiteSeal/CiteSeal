@@ -109,6 +109,8 @@ p.muted, .policy-box > div { text-wrap: pretty; }
 .pad { padding: 12px; }
 .pad-lg { padding: 20px 24px; }
 .row { display: flex; align-items: center; gap: 8px; }
+.row > .grow { flex: 1; }
+button.danger-text { color: var(--bad); }
 .row.between { justify-content: space-between; }
 /* An intro beside its button fills the row; the reading-width limit is for text standing alone. */
 .row.between > p.muted { max-width: none; flex: 1; min-width: 0; }

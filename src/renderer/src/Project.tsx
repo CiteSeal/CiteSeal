@@ -85,6 +85,48 @@ function ExportReview({ ctx, project, onClose }: { ctx: Ctx; project: Project; o
   );
 }
 
+/** Change a project's name and purpose, or, for the workspace owner, delete it. */
+function EditProject({ ctx, project, canDelete, onClose }: { ctx: Ctx; project: Project; canDelete: boolean; onClose(): void }) {
+  const [name, setName] = useState(project.name);
+  const [description, setDescription] = useState(project.description);
+  const [busy, setBusy] = useState(false);
+  const shared = ctx.state.sync.signedIn && !project.movedTo;
+  const save = async () => {
+    setBusy(true);
+    if (await ctx.act(() => api.updateProject(project.id, { name, description }))) onClose();
+    setBusy(false);
+  };
+  return (
+    <Modal title="Edit project" onClose={() => !busy && onClose()}>
+      <div className="stack">
+        <Field label="Project name">
+          <input autoFocus disabled={Boolean(project.movedTo)} value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label="What is this review about? (optional)" hint="Given to the AI assistant as background for every session in the project.">
+          <textarea rows={3} disabled={Boolean(project.movedTo)} value={description} onChange={(e) => setDescription(e.target.value)} />
+        </Field>
+        <div className="row end">
+          {canDelete && (
+            <ConfirmButton
+              className="ghost danger-text" label="Delete project…" title={`Delete "${project.name}"?`} confirm="Delete project" disabled={busy}
+              onConfirm={() => ctx.act(() => api.deleteProject(project.id))}
+            >
+              <p>
+                Its sessions, findings, notes, evidence copies and uploaded files are deleted from this computer
+                {shared ? ', and the project is deleted from the team workspace for every member' : ''}. This cannot be undone.
+              </p>
+              <p>Folders you added from this computer or from cloud storage are not touched. The audit log keeps its entries about the project, and records the deletion.</p>
+            </ConfirmButton>
+          )}
+          <span className="grow" />
+          <button disabled={busy} onClick={onClose}>Cancel</button>
+          <button className="primary" disabled={busy || !name.trim() || Boolean(project.movedTo)} onClick={() => void save()}>Save</button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 const TABS = ['Sessions', 'Findings', 'Files', 'Evidence', 'Sources', 'Team', 'Audit log'] as const;
 type Tab = (typeof TABS)[number];
 export type ProjectTab = Tab;
@@ -99,6 +141,7 @@ export function ProjectView({ ctx, project, openSettings, jump }: { ctx: Ctx; pr
   const [viewing, setViewing] = useState<{ evidenceId: string; page?: number } | null>(null);
   const openDocument = (evidenceId: string, page?: number) => setViewing({ evidenceId, page });
   const [exporting, setExporting] = useState(false);
+  const [editing, setEditing] = useState(false);
   useEffect(() => setViewing(null), [project.id]);
   useEffect(() => {
     if (!jump) return;
@@ -113,6 +156,7 @@ export function ProjectView({ ctx, project, openSettings, jump }: { ctx: Ctx; pr
   return (
     <div className="project">
       {exporting && <ExportReview ctx={ctx} project={project} onClose={() => setExporting(false)} />}
+      {editing && <EditProject ctx={ctx} project={project} canDelete={me?.role === 'owner'} onClose={() => setEditing(false)} />}
       {viewing && (
         <DocumentViewer
           ctx={ctx} project={project} evidenceId={viewing.evidenceId} page={viewing.page} readOnly={readOnly}
@@ -145,7 +189,10 @@ export function ProjectView({ ctx, project, openSettings, jump }: { ctx: Ctx; pr
           <div className="title-row">{ctx.lead}<h1 className="display">{project.name}</h1></div>
           {project.description && <p className="muted">{project.description}</p>}
         </div>
-        <button onClick={() => setExporting(true)}>Export review</button>
+        <div className="row">
+          {(!readOnly || (project.movedTo && me?.role === 'owner')) && <button onClick={() => setEditing(true)}>Edit project</button>}
+          <button onClick={() => setExporting(true)}>Export review</button>
+        </div>
       </header>
       <TabList label="Project sections" className="tabs" tabs={TABS} value={tab} onChange={(t) => { setTab(t); setPending(null); }} />
       <div className="tab-body">

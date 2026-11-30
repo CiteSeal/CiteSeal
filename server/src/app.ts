@@ -427,6 +427,19 @@ export function createApp(deps: AppDeps) {
     return c.json({ id: input.id }, 201);
   });
 
+  /** Delete a project for everyone: its members, keys, log and conversations go with it. */
+  app.delete('/projects/:id', async (c) => {
+    const p = c.get('principal');
+    requireRole(p, 'owner');
+    const projectId = c.req.param('id');
+    await db.tx(async (sql) => {
+      await requireProject(sql, p, projectId, true);
+      await sql.query('DELETE FROM projects WHERE id = $1', [projectId]);
+      await log(sql, p.teamId, p.memberId, 'project.delete', { projectId }, iso());
+    });
+    return c.json({ ok: true });
+  });
+
   /** Set who is in a project. Keys for the computers of anyone newly added come in the same request. */
   app.put('/projects/:id/members', async (c) => {
     const p = c.get('principal');
