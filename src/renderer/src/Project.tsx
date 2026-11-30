@@ -16,7 +16,7 @@ import { FilesTab } from './Files';
 import { DocumentViewer } from './Viewer';
 import { AddDocuments } from './Setup';
 import type { Section } from './Settings';
-import { AccessMark, Empty, errorText, Field, fmtDate, fmtSize, Icon, Modal, SealCheck, shortHash, TabList, useSort } from './ui';
+import { AccessMark, ConfirmButton, count, Empty, errorText, Field, fmtDate, fmtSize, Icon, Modal, SealCheck, shortHash, TabList, useSort } from './ui';
 
 /** Asks which kind of export to make, and says what the report fetches before it does. */
 function ExportReview({ ctx, project, onClose }: { ctx: Ctx; project: Project; onClose(): void }) {
@@ -326,14 +326,20 @@ function SourcesTab({ ctx, project, readOnly, openDocument }: { ctx: Ctx; projec
             <div className="muted small">Never changed · added {fmtDate(s.addedAt)}</div>
           </div>
           <div className="item-actions">
-            {!readOnly && !s.uploads && <button onClick={() => void ctx.act(() => api.removeSource(project.id, s.id))}>Remove</button>}
+            {!readOnly && !s.uploads && (
+              <ConfirmButton label="Remove folder" title="Remove this folder from the project?" confirm="Remove folder" onConfirm={() => ctx.act(() => api.removeSource(project.id, s.id))}>
+                <p className="mono">{s.provider === 'local' ? s.localPath : s.root ? s.root.path : 'Entire drive'}</p>
+                <p>The assistant can no longer reach it. Documents already acquired stay in Evidence, and findings that cite them are kept.</p>
+                <p>Nothing in the folder is changed. You can add it again later.</p>
+              </ConfirmButton>
+            )}
           </div>
           {(() => {
             const made = (records ?? []).filter((r) => r.derivedFrom && r.sourceId === s.id);
             if (made.length === 0) return null;
             return (
               <div className="source-derived">
-                <h3>{made.length} file{made.length === 1 ? '' : 's'} the app made from this folder</h3>
+                <h3>{count(made.length, 'file', 'files')} the app made from this folder</h3>
                 <p className="muted small">
                   {s.provider === 'local' || s.uploads
                     ? 'Kept in the app\'s own storage on this computer. Nothing is added to the folder.'
@@ -462,7 +468,7 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
                     {r.derivedFrom
                       ? `${derivedKind(r)} · ${fmtSize(r.size)}`
                       : `${r.path} · ${fmtSize(r.size)}`}
-                    {(r.annotations ?? 0) > 0 && ` · ${r.annotations} highlight${r.annotations === 1 ? '' : 's'}`}
+                    {(r.annotations ?? 0) > 0 && ` · ${count(r.annotations ?? 0, 'highlight', 'highlights')}`}
                   </div>
                   {canTranscribe(r) && (
                     <button className="small transcribe" title="Have an AI model write it out in the layout of the original" onClick={() => setTranscribing(r)}>
@@ -473,13 +479,13 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
                 <td>{r.derivedFrom ? <span className="muted">made by the app</span> : CLOUD_LABEL[r.provider]}</td>
                 <td className="mono" title={r.sha256}>
                   {shortHash(r.sha256)}
-                  {r.hashConflict && <div><span className="badge status-rejected">hash conflict</span></div>}
+                  {r.hashConflict && <div><span className="badge status-rejected">fingerprint conflict</span></div>}
                   {r.kept && <div className="muted small">sealed copy kept</div>}
                 </td>
                 <td>
                   {r.providerHashVerified === true && <span className="badge status-confirmed">matched</span>}
                   {r.providerHashVerified === null && !r.derivedFrom && (
-                    <span className="badge" title={r.providerHash ? `${r.providerHash.algo} is recorded but not recomputed by this app` : 'The provider reported no hash'}>
+                    <span className="badge" title={r.providerHash ? `${r.providerHash.algo} is recorded but not recomputed by this app` : 'The provider reported no fingerprint'}>
                       not checked
                     </span>
                   )}
@@ -497,7 +503,7 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
                 <td className="small">
                   {(r.sentTo ?? []).length === 0 && <span className="muted">not sent</span>}
                   {(r.sentTo ?? []).map((d) => (
-                    <div key={`${d.profile} ${d.endpoint}`} title={`${d.endpoint}\n${d.calls} model call${d.calls === 1 ? '' : 's'}, last ${fmtDate(d.lastAt)}`}>
+                    <div key={`${d.profile} ${d.endpoint}`} title={`${d.endpoint}\n${count(d.calls, 'model call', 'model calls')}, last ${fmtDate(d.lastAt)}`}>
                       {d.profile} <AccessMark access={d.access} />
                       {d.picture && <span className="muted"> + picture</span>}
                     </div>
@@ -650,7 +656,7 @@ function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
         </p>
         <div className="row">
           <label className="row small"><input type="checkbox" checked={showJson} onChange={(e) => setShowJson(e.target.checked)} /> Show the recorded JSON</label>
-          <button onClick={async () => { setResult(null); setResult(await api.verifyAudit().catch(() => null)); }}>Verify chain</button>
+          <button onClick={async () => { setResult(null); setResult(await api.verifyAudit().catch(() => null)); }}>Verify the audit log</button>
         </div>
       </div>
       {result && (
@@ -658,7 +664,7 @@ function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
           {result.ok && <SealCheck size={20} pressed />}
           {result.ok
             ? `Chain intact: all ${result.count} entries in the workspace log verify.`
-            : `Chain broken at entry ${result.brokenAtSeq ?? '?'}: ${result.reason}`}
+            : (result.brokenAtSeq != null ? `Chain broken at entry ${result.brokenAtSeq}: ${result.reason}` : `Chain broken: ${result.reason}`)}
         </div>
       )}
       <div className="table-scroll">

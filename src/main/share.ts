@@ -451,7 +451,7 @@ export function createShare(deps: ShareDeps) {
     if (notJoined.length > 0) throw new Error(`${notJoined.map(name).join(', ')} has not joined from a computer yet, so there is nothing to give the project key to. Add them once they have joined.`);
     const { keys, unverified } = keysFor(projectId, key, memberIds);
     if (unverified.length > 0) {
-      throw new Error(`Verify ${unverified.map(name).join(', ')}'s computer first: in Settings > Team, compare the code shown for their computer with the code they see on theirs.`);
+      throw new Error(`Verify ${unverified.map(name).join(', ')}'s computer first: in Settings › Team, compare the code shown for their computer with the code they see on theirs.`);
     }
     await serial(() => sync.request('PUT', `/projects/${projectId}/members`, { memberIds, keys }));
   };
@@ -548,7 +548,7 @@ export function createShare(deps: ShareDeps) {
     }
     const r = await serial(() => sync.request<{ id: string; projectId: string; memberId: string; head: string; body: string; updatedAt?: string }>('GET', `/chats/${chatId}`));
     const key = projectKey(r.projectId);
-    if (!key) throw new Error('This computer does not have the key for that conversation\'s project.');
+    if (!key) throw new Error('This computer does not have the key for that session\'s project.');
     const head = JSON.parse(decrypt(key, r.head, headContext(r.projectId, r.id)).toString('utf8')) as { title: string; createdAt: string; modelLabel: string };
     const body = JSON.parse(decrypt(key, r.body, bodyContext(r.projectId, r.id)).toString('utf8')) as { turns: Chat['turns'] };
     const chat: Chat = { id: r.id, projectId: r.projectId, title: head.title, createdAt: head.createdAt, createdBy: r.memberId, modelProfileId: '', modelLabel: head.modelLabel, turns: body.turns };

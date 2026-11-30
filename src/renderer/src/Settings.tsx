@@ -4,7 +4,7 @@ import type { Computer, Member, Role } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
 import { CloudSetup, ModelSetup } from './Connect';
-import { CopyValue, errorText, Field, fmtDate, Modal, TabList } from './ui';
+import { ConfirmButton, CopyValue, errorText, Field, fmtDate, Modal, TabList } from './ui';
 
 const SECTIONS = ['Your profile', 'AI models', 'Cloud storage', 'Workspace server', 'Team'] as const;
 export type Section = (typeof SECTIONS)[number];
@@ -121,10 +121,13 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
               {onCiteSealCloud(sync.server) && <div className="muted small">A workspace on CiteSeal Cloud, run by the makers of this app. It holds no key to your projects.</div>}
               <div className="muted small">
                 {sync.status === 'online' ? 'Connected' : sync.status === 'offline' ? 'Server unreachable; changes are kept here and sent later' : sync.message}
-                {sync.pendingAuditEvents > 0 && ` · ${sync.pendingAuditEvents} log entries waiting to be sent`}
+                {sync.pendingAuditEvents > 0 && (sync.pendingAuditEvents === 1 ? ' · 1 audit log entry waiting to be sent' : ` · ${sync.pendingAuditEvents} audit log entries waiting to be sent`)}
               </div>
             </div>
-            <button onClick={() => void ctx.act(() => api.syncSignOut())}>Disconnect</button>
+            <ConfirmButton label="Disconnect from the server" title={`Disconnect from ${sync.team}?`} confirm="Disconnect" onConfirm={() => ctx.act(() => api.syncSignOut())}>
+              <p>This app goes back to its local workspace. You stop seeing the team's projects until you join again.</p>
+              <p>This computer keeps its keys, so a new invite link from an owner brings the same projects back.</p>
+            </ConfirmButton>
           </div>
           <span className="hint">
             Disconnecting returns this app to its local workspace, exactly as you left it. This computer keeps its keys,
@@ -143,7 +146,7 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
             </Field>
             <div className="row end">
               <button className="primary" disabled={busy !== null || !link.trim()} onClick={() => void join('link')}>
-                {busy === 'link' ? 'Joining…' : 'Join'}
+                {busy === 'link' ? 'Joining…' : 'Join the workspace'}
               </button>
             </div>
           </div>
@@ -215,7 +218,7 @@ function CreateCloud({ ctx, disabled }: { ctx: Ctx; disabled: boolean }) {
       <div className="row between">
         <span className="hint">Your local workspace is set aside untouched, and comes back when you disconnect.</span>
         <button id="cloud-create" type="submit" className="primary" disabled={disabled || busy || !teamName.trim() || !ownerName.trim() || !address || problem !== null}>
-          {busy ? 'Creating…' : 'Create'}
+          {busy ? 'Creating…' : 'Create workspace'}
         </button>
       </div>
     </form>
@@ -300,7 +303,12 @@ function SharedTeam({ ctx }: { ctx: Ctx }) {
                     {ROLE_OPTIONS}
                   </select>
                 )}
-                {isOwner && <button disabled={m.id === workspace.currentMemberId} onClick={() => void ctx.act(() => api.removeMember(m.id))}>Remove</button>}
+                {isOwner && (
+                  <ConfirmButton label="Remove from workspace" disabled={m.id === workspace.currentMemberId} title={`Remove ${m.name || m.email} from the workspace?`} confirm="Remove from workspace" onConfirm={() => ctx.act(() => api.removeMember(m.id))}>
+                    <p>They stop receiving anything new from this workspace. What their computers already downloaded stays with them.</p>
+                    <p>What they did stays in the audit log. To bring them back, send them a new invite link.</p>
+                  </ConfirmButton>
+                )}
               </div>
             </div>
             {own.map((c) => (
@@ -325,7 +333,7 @@ function SharedTeam({ ctx }: { ctx: Ctx }) {
         <div className="card stack">
           <div className="grid2">
             <Field label="Name"><input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
-            <Field label="Email (optional)" hint="Only needed if they will sign in with your organisation's account.">
+            <Field label="Email address (optional)" hint="Only needed if they will sign in with your organisation's account.">
               <input value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} />
             </Field>
           </div>
@@ -360,7 +368,10 @@ function LocalTeam({ ctx }: { ctx: Ctx }) {
           <span><strong>{m.name || m.email}</strong> <span className="muted">{m.email}</span> <span className="badge">{m.role}</span></span>
           <div className="row">
             <button onClick={() => setDraft({ ...m })}>Edit</button>
-            <button disabled={m.id === workspace.currentMemberId} onClick={() => void ctx.act(() => api.removeMember(m.id))}>Remove</button>
+            <ConfirmButton label="Remove from workspace" disabled={m.id === workspace.currentMemberId} title={`Remove ${m.name || m.email}?`} confirm="Remove profile" onConfirm={() => ctx.act(() => api.removeMember(m.id))}>
+              <p>Their profile is removed from this computer and from every project it was on.</p>
+              <p>What they did stays in the audit log.</p>
+            </ConfirmButton>
           </div>
         </div>
       ))}
@@ -369,7 +380,7 @@ function LocalTeam({ ctx }: { ctx: Ctx }) {
         <div className="card stack">
           <div className="grid2">
             <Field label="Name"><input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
-            <Field label="Email"><input value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} /></Field>
+            <Field label="Email address"><input value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} /></Field>
           </div>
           <Field label="Role">
             <select value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value as Role })}>{ROLE_OPTIONS}</select>

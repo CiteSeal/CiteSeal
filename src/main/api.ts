@@ -265,7 +265,7 @@ export function createApi(deps: ApiDeps): Api {
         for (const [id, name] of before.projects) if (!db.projects.some((p) => p.id === id)) deps.notify?.({ title: 'You were removed from a project', body: name });
         for (const c of share.computers()) {
           if (before.devices.has(c.deviceId) || c.thisComputer || c.verified) continue;
-          deps.notify?.({ title: 'A new computer joined', body: `Verify ${c.memberName}'s computer in Settings > Team before it can be given a project's key.` });
+          deps.notify?.({ title: 'A new computer joined', body: `Verify ${c.memberName}'s computer in Settings › Team before it can be given a project's key.` });
         }
       }
       deps.changed?.();
@@ -399,7 +399,7 @@ export function createApi(deps: ApiDeps): Api {
   };
   const requireRole = (...roles: Role[]) => {
     const m = me();
-    if (!roles.includes(m.role)) throw new Error(`This needs the ${roles.join(' or ')} role; you are a ${m.role}.`);
+    if (!roles.includes(m.role)) throw new Error(`This needs the ${roles.join(' or ')} role. Your role is ${m.role}.`);
     return m;
   };
   // Someone who already has a project, a usable model or a workspace is past the welcome, whether
@@ -436,7 +436,7 @@ export function createApi(deps: ApiDeps): Api {
     const conn = db.connections.find((c) => c.id === connectionId);
     if (!conn) {
       throw new Error(connectionId === ''
-        ? 'Connect your own account for this source\'s cloud provider in Settings to open it.'
+        ? 'To open it, connect your own account with this source\'s cloud provider under Settings › Cloud storage.'
         : 'This cloud connection was removed. Reconnect it in Settings.');
     }
     if (conn.provider === 'local') {
@@ -585,7 +585,7 @@ export function createApi(deps: ApiDeps): Api {
 
   const profileById = (id: string): ModelProfile => {
     const p = db.settings.modelProfiles.find((x) => x.id === id);
-    if (!p) throw new Error('The AI model profile this chat used was removed. Start a new chat.');
+    if (!p) throw new Error('The AI model profile this session used was removed. Start a new session.');
     return p;
   };
 
@@ -624,7 +624,7 @@ export function createApi(deps: ApiDeps): Api {
       }
       if (patch.currentMemberId !== undefined) {
         if (remote()) throw new Error('You are connected to a workspace server; disconnect to use local profiles.');
-        if (!db.workspace.members.some((x) => x.id === patch.currentMemberId)) throw new Error('Unknown member.');
+        if (!db.workspace.members.some((x) => x.id === patch.currentMemberId)) throw new Error('That person is no longer in this workspace.');
         const from = db.workspace.currentMemberId;
         db.workspace.currentMemberId = patch.currentMemberId;
         audit.append({ actor: from, projectId: null, action: 'workspace.switch_profile', detail: { to: patch.currentMemberId } });
@@ -641,7 +641,7 @@ export function createApi(deps: ApiDeps): Api {
       }
       if (input.id) {
         const m = db.workspace.members.find((x) => x.id === input.id);
-        if (!m) throw new Error('Unknown member.');
+        if (!m) throw new Error('That person is no longer in this workspace.');
         const owners = db.workspace.members.filter((x) => x.role === 'owner');
         if (m.role === 'owner' && input.role !== 'owner' && owners.length === 1) {
           throw new Error('A workspace needs at least one owner.');
@@ -922,7 +922,7 @@ export function createApi(deps: ApiDeps): Api {
     async addSource(projectId, connectionId, root) {
       const { project, member } = projectFor(projectId, true);
       const conn = db.connections.find((c) => c.id === connectionId);
-      if (!conn) throw new Error('Unknown connection.');
+      if (!conn) throw new Error('That cloud account is no longer connected. Connect it again under Settings › Cloud storage.');
       // Re-stat the chosen folder so the stored scope comes from the provider, not from the renderer.
       const verifiedRoot = root ? await connectorFor(connectionId).stat(root.ref) : null;
       if (verifiedRoot && verifiedRoot.kind !== 'folder') throw new Error('A source must be a folder.');
@@ -1348,7 +1348,7 @@ export function createApi(deps: ApiDeps): Api {
     async getChat(chatId) {
       if (!db.chats.some((c) => c.id === chatId)) {
         // A teammate's conversation: read-only, fetched from the server and decrypted here.
-        if (!remote()) throw new Error('Conversation not found.');
+        if (!remote()) throw new Error('That session no longer exists.');
         const shared = await share.getChat(chatId);
         projectFor(shared.projectId, false);
         return shared;
@@ -1364,7 +1364,7 @@ export function createApi(deps: ApiDeps): Api {
       const chat = store.loadChat(chatId);
       const { project, member } = projectFor(chat.projectId, true);
       if (remote() && chat.createdBy !== member.id) throw new Error('Only the person who started this session can add to it.');
-      if (runs.has(chatId)) throw new Error('This chat is already running.');
+      if (runs.has(chatId)) throw new Error('The assistant is still answering in this session. Wait for it to finish, or stop it.');
       if (project.sources.length === 0) throw new Error('Add a folder under Sources before starting a session.');
       const profile = modelFor(chat.modelProfileId, chat.modelId);
       if (!deps.modelProviderFor && missingKey({ ...profile, hasKey: secrets.has(modelKeyName(profile.id)) })) {
@@ -1436,7 +1436,7 @@ export function createApi(deps: ApiDeps): Api {
 
     async setFindingStatus(findingId, status) {
       const finding = db.findings.find((f) => f.id === findingId);
-      if (!finding) throw new Error('Finding not found.');
+      if (!finding) throw new Error('That finding no longer exists.');
       const { member } = projectFor(finding.projectId, true);
       finding.status = status;
       finding.reviewedBy = status === 'proposed' ? null : member.id;
@@ -1449,7 +1449,7 @@ export function createApi(deps: ApiDeps): Api {
       const { project, member } = projectFor(projectId, true);
       const title = input.title.trim();
       const summary = input.summary.trim();
-      if (!title) throw new Error('Give it a title.');
+      if (!title) throw new Error('Enter a title.');
       if (!summary) throw new Error('Say what you found or want to note.');
       // A person's quote is held to the same check as the AI assistant's: word for word on the page named.
       const citations: Citation[] = [];

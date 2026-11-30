@@ -38,7 +38,7 @@ have the key. Whoever runs the server cannot read them.
    change it. An address is 3 to 32 lowercase letters, digits and single hyphens.
 3. Check your name, add an email address if you want to be reachable about the workspace, and enter the **access
    code** you were given.
-4. Press **Create**. It can take a few seconds.
+4. Press **Create workspace**. It can take a few seconds.
 
 ![The form for creating a workspace on CiteSeal Cloud, in Settings](../screens/cloud-create.png)
 
@@ -57,7 +57,7 @@ If the address is taken, or the code is not accepted, the app shows what the ser
 1. An owner sends you a one-time **invite link**. A CiteSeal Cloud link looks like
    `https://cloud.citeseal.org/your-team/join#…`; a link to your organisation's own server starts with that server's
    address.
-2. In the app, open **Settings > Workspace server**, paste it under **Invite link**, and press **Join**. Joining
+2. In the app, open **Settings > Workspace server**, paste it under **Invite link**, and press **Join the workspace**. Joining
    can take a few seconds.
 
 The app contacts a server only when you paste a link or an address and ask to connect. Once you are connected to a
@@ -170,7 +170,7 @@ Points that follow from this:
   project's key. If the server changed, dropped or reordered anything, the app says so and accepts nothing further.
 - **Fingerprint conflicts are flagged.** If two people acquire the same file version and get different
   fingerprints, both records are marked on the Evidence tab.
-- **Removing someone** stops them receiving anything new. They keep what their computer already downloaded.
+- **Removing someone** stops them receiving anything new. They keep what their computer already downloaded. The app asks you to confirm first.
 - **Keep two people in every project that matters.** If every computer that holds a project's key is lost, its
   shared data cannot be recovered by anyone.
 - **Your local workspace is set aside** while you are connected and comes back when you disconnect. It is not

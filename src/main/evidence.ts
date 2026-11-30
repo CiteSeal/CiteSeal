@@ -159,7 +159,7 @@ export class EvidenceStore {
     const found = this.resolve?.(rec);
     if (!found) {
       // No account of this person's is connected for where the file is kept (a teammate's shared folder, usually).
-      throw new Error(`"${rec.name}" cannot be opened on this computer: no account that can reach its folder is connected here. Ask whoever shared the project for access to the folder, then connect that account under Settings > Cloud storage.`);
+      throw new Error(`"${rec.name}" cannot be opened on this computer: no account that can reach its folder is connected here. Ask whoever shared the project for access to the folder, then connect that account under Settings › Cloud storage.`);
     }
     let entry;
     let bytes;

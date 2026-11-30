@@ -9,7 +9,7 @@ import { Home, ProjectCreator } from './Setup';
 import { Welcome } from './Welcome';
 import { DocumentViewer } from './Viewer';
 import { UserMenu } from './UserMenu';
-import { errorText, Icon, Logo, Modal } from './ui';
+import { count, errorText, Icon, Logo, Modal } from './ui';
 
 export interface Ctx {
   state: AppState;
@@ -169,7 +169,7 @@ export function App() {
           {state.projects.map((p) => (
             <button key={p.id} className={`nav-item${p.id === projectId ? ' active' : ''}`} onClick={() => setProjectId(p.id)}>
               <span className="nav-title">{p.name}</span>
-              <span className="nav-sub">{p.sources.length} source{p.sources.length === 1 ? '' : 's'}</span>
+              <span className="nav-sub">{count(p.sources.length, 'source', 'sources')}</span>
             </button>
           ))}
         </nav>
@@ -184,7 +184,7 @@ export function App() {
           <div className="banner bad sync-banner">
             {state.sync.status === 'offline'
               ? 'The workspace server cannot be reached. You are seeing the last copy fetched; changes to projects and members will fail until it is back.'
-              : `The workspace server refused the request: ${state.sync.message ?? 'unknown error'}`}
+              : `The workspace server refused the request: ${state.sync.message ?? 'no reason was given'}`}
             <button className="small" onClick={() => void refresh()}>Retry</button>
           </div>
         )}

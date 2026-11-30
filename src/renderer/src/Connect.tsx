@@ -9,7 +9,7 @@ import {
 } from '../../shared/providers';
 import { api } from './api';
 import type { Ctx } from './App';
-import { CopyValue, errorText, Field, Flag, Icon, InfoTip } from './ui';
+import { ConfirmButton, CopyValue, errorText, Field, Flag, Icon, InfoTip } from './ui';
 
 // ---------- AI models ----------
 
@@ -80,7 +80,7 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
     try {
       const list = await api.listEndpointModels({ baseUrl: draft.baseUrl ?? '', apiKey: apiKey || undefined, profileId: draft.id });
       setModels(list);
-      if (list.length === 0) setModelsError('No models were found. Type the model name instead.');
+      if (list.length === 0) setModelsError('The provider listed no models. Type the model id instead.');
     } catch (err) {
       setModels(null);
       setModelsError(`${errorText(err)} You can still type the model id.`);
@@ -131,15 +131,18 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
               {t === 'running' && <div className="test-line">Sending a test request…</div>}
               {t && t !== 'running' && (
                 <div className={`test-line ${t.ok ? 'good' : 'bad'}`}>
-                  {t.ok ? <><Icon name="check" size={14} /> Working. {t.message} answered in {(t.ms / 1000).toFixed(1)} s.</> : `Not working: ${t.message}`}
+                  {t.ok ? <><Icon name="check" size={14} /> Working. {t.message} answered in {(t.ms / 1000).toFixed(1)} s.</> : `Test failed: ${t.message}`}
                 </div>
               )}
             </div>
             <div className="item-actions">
-              <button onClick={() => void test(p.id)} disabled={t === 'running'}>Test</button>
+              <button onClick={() => void test(p.id)} disabled={t === 'running'}>Test connection</button>
               {p.id !== defaultModelProfileId && <button onClick={() => void ctx.act(() => api.saveSettings({ defaultModelProfileId: p.id }))}>Make default</button>}
               <button className={!p.hasKey && p.kind === 'anthropic' ? 'primary' : ''} onClick={() => edit({ ...p })}>{!p.hasKey && p.kind === 'anthropic' ? 'Add API key' : 'Edit'}</button>
-              <button onClick={() => void ctx.act(() => api.removeModelProfile(p.id))}>Remove</button>
+              <ConfirmButton label="Remove model" title={`Remove ${p.name}?`} confirm="Remove model" onConfirm={() => ctx.act(() => api.removeModelProfile(p.id))}>
+                <p>{p.hasKey ? 'The profile and its API key are deleted from this computer.' : 'The profile is deleted from this computer.'}</p>
+                <p>Sessions that used it cannot continue; start a new session with another model. The audit log still records which model answered.</p>
+              </ConfirmButton>
             </div>
           </div>
         );
@@ -200,7 +203,7 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
               <div className="row">
                 <input list="endpoint-models" value={draft.model} onChange={(e) => set({ model: e.target.value })} placeholder={preset.modelExample} />
                 <button onClick={() => void loadModels()} disabled={models === 'loading'}>
-                  {models === 'loading' ? 'Asking…' : Array.isArray(models) ? `${models.length} found` : 'Show available models'}
+                  {models === 'loading' ? 'Fetching the list…' : Array.isArray(models) ? `${models.length} found` : 'Show available models'}
                 </button>
               </div>
               <datalist id="endpoint-models">
@@ -358,7 +361,10 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
             <div className="muted small">{c.cannotSave ? 'Reads your files. Connect again to let the app save the copies it makes beside them.' : 'Reads your files; adds only its own copies, in a _CiteSeal folder'}</div>
           </div>
           <div className="item-actions">
-            <button onClick={() => void ctx.act(() => api.removeConnection(c.id))}>Disconnect</button>
+            <ConfirmButton label="Disconnect account" title={`Disconnect ${CLOUD_LABEL[c.provider]}?`} confirm="Disconnect account" onConfirm={() => ctx.act(() => api.removeConnection(c.id))}>
+              <p>The sign-in for {c.label} is deleted from this computer. Nothing in the account is changed.</p>
+              <p>To use it again, connect it again.</p>
+            </ConfirmButton>
           </div>
         </div>
       ))}

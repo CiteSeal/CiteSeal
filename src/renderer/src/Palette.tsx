@@ -4,7 +4,7 @@ import { api } from './api';
 import type { Ctx } from './App';
 import type { ProjectTab } from './Project';
 import type { Section } from './Settings';
-import { Icon, type IconName } from './ui';
+import { count, Icon, type IconName } from './ui';
 
 /** Where a search result takes the app. */
 export type Destination =
@@ -105,7 +105,7 @@ export function Palette({ ctx, currentProjectId, canCreate, onClose, go }: {
       })),
       ...projects.map((p): Row => ({
         id: `p-${p.id}`, group: 'Projects', icon: 'folder', title: p.name, more: p.description,
-        sub: `${p.sources.length} source${p.sources.length === 1 ? '' : 's'}`, to: { kind: 'project', projectId: p.id },
+        sub: count(p.sources.length, 'source', 'sources'), to: { kind: 'project', projectId: p.id },
       })),
       ...workspace.members.map((m): Row => ({
         id: `m-${m.id}`, group: 'People', icon: 'user', title: m.name || m.email, sub: m.role, more: m.email, typedOnly: true,
@@ -206,7 +206,7 @@ export function Palette({ ctx, currentProjectId, canCreate, onClose, go }: {
         </div>
         <div className="palette-results" id="palette-results" role="listbox" aria-label="Results" ref={list}>
           {shown.length === 0 && (
-            <div className="muted palette-none">{loaded && said ? 'Nothing matches.' : 'Looking…'}</div>
+            <div className="muted palette-none">{loaded && said ? 'Nothing matches.' : 'Searching…'}</div>
           )}
           {shown.map((row, i) => (
             <div key={row.id}>

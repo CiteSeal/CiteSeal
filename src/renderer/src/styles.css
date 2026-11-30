@@ -58,6 +58,8 @@ button:hover:not(:disabled) { background: var(--hover); }
 button:disabled { opacity: 0.5; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; padding: 6px 14px; }
 button.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
+button.danger { background: var(--bad); border-color: var(--bad); color: var(--bg); font-weight: 600; padding: 6px 14px; }
+button.danger:hover:not(:disabled) { background: var(--bad); filter: brightness(1.08); }
 button.ghost { background: none; border-color: transparent; }
 button.small { padding: 2px 8px; font-size: 12px; }
 button.link { background: none; border: none; padding: 2px 0; color: var(--accent); display: inline-block; }
@@ -272,6 +274,8 @@ pre { background: var(--code); border-radius: 6px; padding: 8px 10px; margin: 0;
 .modal.fixed .modal-body > .tabs { position: sticky; top: 0; z-index: 2; background: var(--bg); flex: none; }
 .modal header { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px 8px; }
 .modal-body { padding: 8px 18px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.confirm-text { display: flex; flex-direction: column; gap: 8px; }
+.confirm-text p { margin: 0; max-width: 60ch; }
 .modal .tabs { padding: 0; }
 .field { display: flex; flex-direction: column; gap: 4px; }
 .field-label { font-size: 12px; font-weight: 600; }

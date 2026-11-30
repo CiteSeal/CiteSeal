@@ -110,7 +110,7 @@ Provider consoles change; if a step in the app does not match what you see, the 
 
 The connection appears in the list with the account it belongs to. You can connect more than one provider.
 Removing a connection deletes the stored sign-in from this computer; it does not affect files or evidence already
-acquired.
+acquired. The app asks you to confirm before it disconnects.
 
 ### What the app can see
 

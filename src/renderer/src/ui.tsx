@@ -2,6 +2,7 @@ import { type Access, ACCESS_TEXT } from '../../shared/providers';
 import { QUOTE_TAIL, SEAL_PATH } from '../../shared/brand';
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
+import { createPortal } from 'react-dom';
 import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 const FOCUSABLE = 'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]:not([tabindex="-1"])';
@@ -44,6 +45,46 @@ export function Modal(props: { title: string; onClose(): void; children: ReactNo
         <div className="modal-body">{props.children}</div>
       </div>
     </div>
+  );
+}
+
+/**
+ * A button for an action that cannot simply be taken back. It asks first: the dialog names the
+ * action on its own button, says what follows, and starts on Cancel so Enter does no harm.
+ */
+export function ConfirmButton(props: {
+  /** The trigger, e.g. "Remove folder". */
+  label: ReactNode;
+  /** The question, e.g. "Remove this folder from the project?" */
+  title: string;
+  /** The confirming button, naming the action again. */
+  confirm: string;
+  /** What happens, and what can or cannot be undone. */
+  children: ReactNode;
+  onConfirm(): Promise<unknown> | void;
+  className?: string;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try { await props.onConfirm(); } finally { setBusy(false); setOpen(false); }
+  };
+  return (
+    <>
+      <button className={props.className} disabled={props.disabled} onClick={() => setOpen(true)}>{props.label}</button>
+      {open && createPortal(
+        <Modal title={props.title} onClose={() => !busy && setOpen(false)}>
+          <div className="confirm-text">{props.children}</div>
+          <div className="row end">
+            <button autoFocus disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
+            <button className="danger" disabled={busy} onClick={() => void go()}>{props.confirm}</button>
+          </div>
+        </Modal>,
+        document.body,
+      )}
+    </>
   );
 }
 
@@ -155,6 +196,9 @@ export function Empty(props: { title: string; icon?: IconName; children?: ReactN
 
 export const fmtDate = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+
+/** "1 file", "3 files": both forms are written out in full so each can be translated. */
+export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export const shortHash = (hash: string) => `${hash.slice(0, 12)}…`;
 

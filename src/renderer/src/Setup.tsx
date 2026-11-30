@@ -5,7 +5,7 @@ import { api } from './api';
 import type { Ctx } from './App';
 import { CloudSetup, ModelSetup } from './Connect';
 import { describeChoice, FolderBrowser, type FolderChoice } from './Folders';
-import { errorText, Field, fmtDate, Icon, type IconName, SealCheck } from './ui';
+import { count as countOf, errorText, Field, fmtDate, Icon, type IconName, SealCheck } from './ui';
 
 /** One place a project's documents live, as shown in lists. */
 export function describeSource(s: Source): string {
@@ -36,7 +36,7 @@ export function ProjectCreator(props: { ctx: Ctx; onCreated(projectId: string): 
       <Field label="Project name">
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Acme vendor contracts review" />
       </Field>
-      <Field label="What is this review about?" hint="Given to the AI assistant as background for every conversation in the project.">
+      <Field label="What is this review about?" hint="Given to the AI assistant as background for every session in the project.">
         <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="e.g. Reviewing supplier agreements signed 2021–2024 for renewal and termination terms." />
       </Field>
       <div className="row end">
@@ -295,7 +295,7 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
 
         <Step
           n={2} icon="folder" title="Create a project" done={done.project} open={current === 'project'} onToggle={() => toggle('project')}
-          status={done.project ? `${projects.length} project${projects.length === 1 ? '' : 's'}` : 'Name the review and say what it is about.'}
+          status={done.project ? countOf(projects.length, 'project', 'projects') : 'Name the review and say what it is about.'}
         >
           {projects.length > 0 && (
             <div className="stack tight">
@@ -336,7 +336,7 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
 
         <Step
           n={4} icon="chat" title="Ask your first question" done={done.review} open={current === 'review'} onToggle={() => toggle('review')}
-          status={done.review ? 'Reviews started' : 'Open the project and tell the assistant what to look for.'}
+          status={done.review ? 'First question asked' : 'Open the project and tell the assistant what to look for.'}
         >
           {ready && done.model ? (
             <div className="row between">

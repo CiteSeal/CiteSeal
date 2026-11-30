@@ -6,7 +6,7 @@ import { api } from './api';
 import type { Ctx } from './App';
 import { MentionArea, type MentionDoc, Mentions } from './Mention';
 import { clock } from '../../shared/time';
-import { errorText, Field, fmtDate, Icon, SealCheck, shortHash } from './ui';
+import { count, errorText, Field, fmtDate, Icon, SealCheck, shortHash } from './ui';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 // Shipped with the app (see pdf-assets in electron.vite.config.ts): decoders for scanned pages, and
@@ -644,7 +644,7 @@ export function DocumentViewer(props: {
           </div>
           <span className="muted small">
             {doc.note?.title ? `${record.name} · ` : ''}{frozenCopy ? 'Frozen copy · ' : ''}SHA-256 <span className="mono" title={record.sha256}>{shortHash(record.sha256)}</span>
-            {pdf ? ` · ${pdf.numPages} page${pdf.numPages === 1 ? '' : 's'}` : ''}
+            {pdf ? ` · ${count(pdf.numPages, 'page', 'pages')}` : ''}
           </span>
         </div>
         {frozenCopy && <button onClick={() => props.onOpen(record.derivedFrom!.evidenceId)}>Open the original</button>}
@@ -1031,7 +1031,7 @@ function GrabCard(props: {
         <div className="hl-note-tools">
           <span className="muted small">{props.open ? 'Click the picture to add a note.' : 'Open it to put notes on the picture.'}</span>
           <span className="grow" />
-          <button className="small" onClick={props.onRemove}>Remove</button>
+          <button className="small" onClick={props.onRemove}>Remove frame</button>
         </div>
       )}
     </div>
@@ -1077,10 +1077,10 @@ function Note(props: {
       {!props.readOnly && (
         <div className="hl-note-tools">
           {HIGHLIGHT_COLORS.map((c) => (
-            <button key={c} className={`swatch mark-${c}${c === a.color ? ' on' : ''}`} aria-label={`Change to ${c}`} aria-pressed={c === a.color} onClick={() => c !== a.color && props.onSave({ color: c })} />
+            <button key={c} className={`swatch mark-${c}${c === a.color ? ' on' : ''}`} aria-label={`Change the highlight to ${c}`} aria-pressed={c === a.color} onClick={() => c !== a.color && props.onSave({ color: c })} />
           ))}
           <span className="grow" />
-          <button className="small" onClick={props.onRemove}>Remove</button>
+          <button className="small" onClick={props.onRemove}>Remove highlight</button>
         </div>
       )}
     </div>

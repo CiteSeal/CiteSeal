@@ -184,7 +184,7 @@ function AskCard({ call, open, reply, onAnswer }: { call: ToolCall; open: boolea
       {open && (
         <div className="ask-foot">
           <span className="muted small">Questions you leave empty are left to the assistant's judgement. You can also just type a reply below.</span>
-          <button className="primary" disabled={answered === 0} onClick={submit}>{answered < questions.length && answered > 0 ? `Send ${answered} answer${answered === 1 ? '' : 's'}` : 'Send answers'}</button>
+          <button className="primary" disabled={answered === 0} onClick={submit}>{answered < questions.length && answered > 0 ? (answered === 1 ? 'Send 1 answer' : `Send ${answered} answers`) : 'Send answers'}</button>
         </div>
       )}
     </div>
@@ -252,8 +252,8 @@ function Composer(props: {
           {picked && <AccessMark access={accessOf(picked)} />}
           <span className="grow" />
           {props.running
-            ? <button className="send stop" aria-label="Stop" title="Stop" onClick={props.onStop}><span /></button>
-            : <button className="send primary" aria-label="Send" title="Send (Enter)" disabled={!canSend} onClick={props.onSend}><Icon name="arrow" size={16} /></button>}
+            ? <button className="send stop" aria-label="Stop the assistant" title="Stop the assistant" onClick={props.onStop}><span /></button>
+            : <button className="send primary" aria-label="Send message" title="Send (Enter)" disabled={!canSend} onClick={props.onSend}><Icon name="arrow" size={16} /></button>}
         </div>
       </div>
       {picked && missingKey(picked) ? (

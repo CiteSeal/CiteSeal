@@ -49,8 +49,8 @@ export function UserMenu({ ctx, openSettings, openSearch }: { ctx: Ctx; openSett
             <span>{me?.email || (sync.signedIn ? sync.team : 'On this computer')}</span>
             {sync.signedIn && (
               <span className={`sync-status ${sync.status}`}>
-                {sync.status === 'online' ? 'In step with the server' : sync.status === 'offline' ? 'Server unreachable' : 'Server problem'}
-                {sync.pendingAuditEvents > 0 && ` · ${sync.pendingAuditEvents} audit events to send`}
+                {sync.status === 'online' ? 'Connected to the server' : sync.status === 'offline' ? 'Server unreachable' : 'Server problem'}
+                {sync.pendingAuditEvents > 0 && (sync.pendingAuditEvents === 1 ? ' · 1 audit log entry waiting to be sent' : ` · ${sync.pendingAuditEvents} audit log entries waiting to be sent`)}
               </span>
             )}
           </div>

@@ -4,7 +4,7 @@ import { CLOUD_LABEL } from '../../shared/types';
 import { api, onStateChanged } from './api';
 import { derivedKind } from './derived';
 import type { Ctx } from './App';
-import { Empty, errorText, fmtDate, Icon, fmtSize, TabList, useSort } from './ui';
+import { ConfirmButton, count, Empty, errorText, fmtDate, Icon, fmtSize, TabList, useSort } from './ui';
 
 /**
  * The project's files as the reviewers have labelled them: a list to sort and edit, a graph of
@@ -60,7 +60,7 @@ export function FilesTab({ ctx, project, readOnly, openDocument, search }: {
         <p className="muted">
           {listed === 0
             ? 'Search every document in the project, or ask the assistant to label and link the files.'
-            : `${index.files.length + index.others.length} file${index.files.length + index.others.length === 1 ? '' : 's'}, ${index.files.length} labelled${index.derived.length ? `, ${index.derived.length} made by the app` : ''}, ${index.links.length} link${index.links.length === 1 ? '' : 's'}. Labels are kept with the project; nothing is written to the files or where they are stored.`}
+            : `${count(index.files.length + index.others.length, 'file', 'files')}, ${index.files.length} labelled${index.derived.length ? `, ${index.derived.length} made by the app` : ''}, ${count(index.links.length, 'link', 'links')}. Labels are kept with the project; nothing is written to the files or where they are stored.`}
         </p>
         <TabList label="View" className="segmented" tabs={VIEWS} value={shown} onChange={setView} />
       </div>
@@ -201,8 +201,8 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial }: {
           {hasLocal && <p className="muted">
             {result.totalPages === 0
               ? `Nothing in ${result.searched.documents} documents (${result.searched.pages} pages) has ${result.terms.map((t) => `“${t}”`).join(' and ')} on one page.`
-              : `${result.totalPages} page${result.totalPages === 1 ? '' : 's'} in ${result.documents.length} document${result.documents.length === 1 ? '' : 's'} match${result.totalPages === 1 ? 'es' : ''}${result.totalPages > result.hits.length ? `; the ${result.hits.length} strongest are below` : ''}.`}
-            {result.searched.notSearchable > 0 && ` ${result.searched.notSearchable} file${result.searched.notSearchable === 1 ? ' has' : 's have'} no readable text and were not searched.`}
+              : `${count(result.totalPages, 'page', 'pages')} in ${count(result.documents.length, 'document', 'documents')} ${result.totalPages === 1 ? 'matches' : 'match'}${result.totalPages > result.hits.length ? `; the ${result.hits.length} strongest are below` : ''}.`}
+            {result.searched.notSearchable > 0 && (result.searched.notSearchable === 1 ? ' 1 file has no readable text and was not searched.' : ` ${result.searched.notSearchable} files have no readable text and were not searched.`)}
           </p>}
           {result.documents.length > 1 && (
             <div className="row wrap">
@@ -231,7 +231,7 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial }: {
                     ? `${name} could not be searched: ${p.error}`
                     : p.matches === 0
                       ? `${name} found no file in ${p.folder} for these words.`
-                      : `${name} found ${p.capped ? `at least ${p.matches}` : p.matches} file${p.matches === 1 ? '' : 's'} in ${p.folder}${p.capped ? '; narrow the words to see the rest' : ''}. Nothing has been downloaded: open a file to read it.`}
+                      : `${name} found ${p.capped ? `at least ${p.matches}` : p.matches} ${p.matches === 1 ? 'file' : 'files'} in ${p.folder}${p.capped ? '; narrow the words to see the rest' : ''}. Nothing has been downloaded: open a file to read it.`}
                 </p>
                 <ol className="hits">
                   {files.map((f) => (
@@ -250,10 +250,13 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial }: {
       )}
       {status?.builtAt && (
         <p className="muted small index-note">
-          Search keeps the text of {status.searchable} document{status.searchable === 1 ? '' : 's'} from folders on this computer ({status.pages} pages, {fmtSize(status.bytes)}), last brought up to date {fmtDate(status.builtAt)}.
-          {status.skipped > 0 && ` ${status.skipped} file${status.skipped === 1 ? ' has' : 's have'} no readable text.`}{' '}
+          Search keeps the text of {count(status.searchable, 'document', 'documents')} from folders on this computer ({count(status.pages, 'page', 'pages')}, {fmtSize(status.bytes)}), last brought up to date {fmtDate(status.builtAt)}.
+          {status.skipped > 0 && (status.skipped === 1 ? ' 1 file has no readable text.' : ` ${status.skipped} files have no readable text.`)}{' '}
           {!readOnly && (
-            <button className="link" onClick={async () => { if (await ctx.act(() => api.deleteSearchIndex(project.id))) { setResult(null); refreshStatus(); } }}>Delete that text</button>
+            <ConfirmButton className="link" label="Delete the search text" title="Delete the search text?" confirm="Delete the search text" onConfirm={async () => { if (await ctx.act(() => api.deleteSearchIndex(project.id))) { setResult(null); refreshStatus(); } }}>
+              <p>The text kept from {count(status.searchable, 'document', 'documents')} on this computer is deleted. The documents themselves are not touched.</p>
+              <p>The next search reads every file again, which can take a few minutes.</p>
+            </ConfirmButton>
           )}
         </p>
       )}
@@ -303,7 +306,7 @@ function FileList({ ctx, project, files, readOnly, reload }: { ctx: Ctx; project
     <>
       {(index.unreachable.length > 0 || index.truncated) && (
         <div className="banner">
-          {index.unreachable.length > 0 && `Not listed: the files in ${index.unreachable.join(', ')}, which this computer cannot read. Connect an account with access to it under Settings > Cloud storage. `}
+          {index.unreachable.length > 0 && `Not listed: the files in ${index.unreachable.join(', ')}, which this computer cannot read. Connect an account with access to them under Settings › Cloud storage. `}
           {index.truncated && 'Only the first 5,000 files are listed. Use the filter, or Search, to find others.'}
         </div>
       )}
@@ -766,7 +769,7 @@ function FileGraph({ ctx, project, files: given, readOnly, reload }: { ctx: Ctx;
           {linkSort.sorted(index.links.filter(touches)).map((l) => (
             <tr key={l.id} data-link={l.id}>
               <td><FileName f={index.files.find((f) => f.key === l.from)} files={given} /></td><td className="muted">{l.relation}</td><td><FileName f={index.files.find((f) => f.key === l.to)} files={given} /></td><td className="small">{l.note ?? '—'}</td>
-              {!readOnly && <td><button className="small" onClick={async () => { if (await ctx.act(() => api.removeFileLink(project.id, l.id))) reload(); }}>Remove</button></td>}
+              {!readOnly && <td><button className="small" onClick={async () => { if (await ctx.act(() => api.removeFileLink(project.id, l.id))) reload(); }}>Remove link</button></td>}
             </tr>
           ))}
         </tbody>
@@ -795,7 +798,7 @@ function FileTimeline({ files }: { files: FilesProps }) {
     <>
       <p className="muted small">
         Ordered by when each document was written, taken from the document itself. Hover a date for where it came from.
-        {undated > 0 && ` ${undated} labelled file${undated === 1 ? ' has' : 's have'} no date yet.`}
+        {undated > 0 && (undated === 1 ? ' 1 labelled file has no date yet.' : ` ${undated} labelled files have no date yet.`)}
       </p>
       <div className="timeline">
         {years.map((year) => (
