@@ -1,6 +1,6 @@
 import engData from '@tesseract.js-data/eng';
 
-export interface OcrResult { text: string; /** 0 to 100, as reported by the recogniser. */ confidence: number }
+export interface OcrResult { text: string; /** 0 to 100, as reported by the recognizer. */ confidence: number }
 export type Ocr = (image: Buffer) => Promise<OcrResult>;
 
 type Worker = Awaited<ReturnType<typeof import('tesseract.js')['createWorker']>>;
@@ -8,7 +8,7 @@ let worker: Promise<Worker> | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 
 /**
- * Reads the text in an image on this computer. The recogniser and its English
+ * Reads the text in an image on this computer. The recognizer and its English
  * language data ship with the app, so the image is not sent anywhere.
  */
 export const localOcr: Ocr = (image) => {
@@ -20,7 +20,7 @@ export const localOcr: Ocr = (image) => {
     const { data } = await (await worker).recognize(image);
     return { text: data.text.trim(), confidence: Math.round(data.confidence) };
   };
-  // One recognition at a time: the recogniser is a single worker and pages are large.
+  // One recognition at a time: the recognizer is a single worker and pages are large.
   const result = queue.then(run, run);
   queue = result.catch(() => undefined);
   return result;
@@ -32,7 +32,7 @@ export type OcrWords = (image: Buffer, size: { width: number; height: number }) 
 
 /**
  * Reads a scan word by word, keeping where each word sits, so the page can carry selectable text.
- * Lines are kept apart. The same recogniser and picture as the page's text, so the words match it.
+ * Lines are kept apart. The same recognizer and picture as the page's text, so the words match it.
  */
 export const localOcrWords: OcrWords = (image, size) => {
   const run = async (): Promise<OcrWord[][]> => {
@@ -55,7 +55,7 @@ export const localOcrWords: OcrWords = (image, size) => {
   return result;
 };
 
-/** Start the recogniser now, so the first scanned page someone opens does not wait for it. */
+/** Start the recognizer now, so the first scanned page someone opens does not wait for it. */
 export function warmOcr(): void {
   worker ??= (async () => {
     const { createWorker } = await import('tesseract.js');

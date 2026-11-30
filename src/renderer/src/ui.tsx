@@ -269,7 +269,7 @@ export function Flag({ region, label }: { region: 'US' | 'EU' | 'SG' | 'CN'; lab
 
 const QUOTE = <><circle cx="5" cy="11" r="5" /><path d={QUOTE_TAIL} /></>;
 
-/** The CiteSeal mark: quotation marks pressed into a seal. Takes its colours from the theme. */
+/** The CiteSeal mark: quotation marks pressed into a seal. Takes its colors from the theme. */
 export function Logo() {
   return (
     <svg viewBox="0 0 64 64" role="img" aria-label="CiteSeal">
@@ -300,7 +300,7 @@ const ACCESS_NAME: Record<Access, string> = { private: 'Private provider', publi
 
 /**
  * Whether a model runs on hardware the person controls, as a small mark: a green circle for a
- * private provider, a yellow warning triangle for a public or unrecognised one. The words are in
+ * private provider, a yellow warning triangle for a public or unrecognized one. The words are in
  * its tooltip and are what a screen reader says.
  */
 export function AccessMark({ access }: { access: Access }) {

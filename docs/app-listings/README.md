@@ -148,7 +148,7 @@ Microsoft account cannot be publisher verified.
 | `Files.ReadWrite.All` | No (delegated; Microsoft's reference lists "No") | Reads the files in the folders a person chooses, and adds the app's own copies to a `_CiteSeal` folder there. Microsoft has no add-only permission; the app's code limits what it does (see the Dropbox answer). |
 | `offline_access` | No | Keeps the person signed in between sessions. |
 
-Some organisations turn off user consent. Their administrators then grant consent once for everyone.
+Some organizations turn off user consent. Their administrators then grant consent once for everyone.
 
 Before this change the app asked for `Files.Read.All`. People who connected OneDrive before must connect again to
 let the app add its copies; until they do, the app keeps working and keeps those copies on their computer.

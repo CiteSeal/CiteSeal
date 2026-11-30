@@ -10,7 +10,7 @@ import { count, errorText, Field, fmtDate, Icon, SealCheck, shortHash } from './
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 // Shipped with the app (see pdf-assets in electron.vite.config.ts): decoders for scanned pages, and
-// the character maps, fonts and colour profiles a PDF may rely on without carrying them.
+// the character maps, fonts and color profiles a PDF may rely on without carrying them.
 const pdfAsset = (folder: string) => new URL(`pdfjs/${folder}/`, document.baseURI).href;
 
 /**
@@ -127,7 +127,7 @@ function PdfPage(props: {
   scanWords(page: number): Promise<ScanWord[][] | null>;
   /** While on, dragging on the page draws an area to highlight instead of selecting words. */
   drawing: boolean;
-  /** An area just drawn on this page, shown until a colour is picked or it is dropped. */
+  /** An area just drawn on this page, shown until a color is picked or it is dropped. */
   picked?: PageRegion;
   onArea(page: number, region: PageRegion, at: { x: number; y: number }): void;
   onPick(id: string): void; onSelect(page: number, quote: string, at: { x: number; y: number }): void;
@@ -151,11 +151,11 @@ function PdfPage(props: {
 
   useEffect(() => {
     if (!near) return;
-    let cancelled = false;
+    let canceled = false;
     let task: { cancel(): void } | null = null;
     void (async () => {
       const page = await pdf.getPage(n);
-      if (cancelled) return;
+      if (canceled) return;
       const viewport = page.getViewport({ scale });
       setSize({ w: viewport.width, h: viewport.height });
       const c = canvas.current!;
@@ -169,7 +169,7 @@ function PdfPage(props: {
       } catch {
         return; // superseded by a newer draw of the same page
       }
-      if (cancelled) return;
+      if (canceled) return;
       const text = layer.current!;
       text.replaceChildren();
       const content = await page.getTextContent();
@@ -178,13 +178,13 @@ function PdfPage(props: {
       if (own.length < SCAN_TEXT_CHARS) {
         // Maybe a scan: lay the words OCR read over the picture, so they can be selected and highlighted.
         const lines = await props.scanWords(n).catch(() => null);
-        if (cancelled) return;
+        if (canceled) return;
         if (lines) drawScanWords(text, lines, viewport.width, viewport.height);
       }
-      if (!cancelled) setReady((r) => r + 1);
+      if (!canceled) setReady((r) => r + 1);
     })();
     return () => {
-      cancelled = true;
+      canceled = true;
       task?.cancel();
     };
   }, [pdf, n, scale, near]);
@@ -290,6 +290,58 @@ function useAreaDrag(box: React.RefObject<HTMLElement | null>, onArea: (region: 
   return { drag, onDown, onMove, onUp, cancel: () => setDragBoth(null) };
 }
 
+/**
+ * One section of a text document (plain text, Word, source code), shown as the app stores and checks it.
+ * Selecting words highlights them against this section, as selecting words on a PDF page does.
+ */
+function TextSection(props: {
+  n: number; unit: string; text: string; marks: Mark[]; active: string | null;
+  onPick(id: string): void; onSelect(page: number, quote: string, at: { x: number; y: number }): void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const [rects, setRects] = useState<{ mark: Mark; rect: DOMRect }[]>([]);
+  // The text reflows with the window's width, so the marks are found again whenever its size changes.
+  useEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const place = () => setRects(props.marks.flatMap((mark) => (mark.quote ? locate(el, mark.quote).map((rect) => ({ mark, rect })) : [])));
+    place();
+    const watch = new ResizeObserver(place);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [props.marks, props.text]);
+
+  const onMouseUp = () => {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !body.current) return;
+    const quote = sel.toString().trim();
+    if (!quote || !body.current.contains(sel.anchorNode) || !body.current.contains(sel.focusNode)) return;
+    const r = sel.getRangeAt(0).getBoundingClientRect();
+    props.onSelect(props.n, quote, { x: r.left + r.width / 2, y: r.top });
+  };
+  const onClick = (e: React.MouseEvent) => {
+    if (!window.getSelection()?.isCollapsed || !body.current) return;
+    const o = body.current.getBoundingClientRect();
+    const [x, y] = [e.clientX - o.left, e.clientY - o.top];
+    const hit = rects.find(({ rect }) => x >= rect.x && x <= rect.right && y >= rect.y && y <= rect.bottom);
+    if (hit) props.onPick(hit.mark.id);
+  };
+  return (
+    <div ref={box} className="text-section" data-page={props.n} onMouseUp={onMouseUp} onClick={onClick}>
+      <div className="text-section-inner">
+        <div className="marks" aria-hidden="true">
+          {rects.map(({ mark, rect }, i) => (
+            <span key={`${mark.id}-${i}`} className={`mark mark-${mark.kind}${props.active === mark.id ? ' active' : ''}`} style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }} />
+          ))}
+        </div>
+        <div ref={body} className="text-section-body">{props.text}</div>
+      </div>
+      <div className="page-number">{props.unit} {props.n}</div>
+    </div>
+  );
+}
+
 /** A picture file, with its area highlights drawn over it and, while drawing, a box to drag out a new one. */
 function PictureAreas(props: {
   src?: string; alt: string; marks: Mark[]; active: string | null; picked?: PageRegion; drawing: boolean;
@@ -340,7 +392,6 @@ export function DocumentViewer(props: {
   const [drawing, setDrawing] = useState(false);
   const drawingRef = useRef(drawing);
   drawingRef.current = drawing;
-  const [busy, setBusy] = useState(false);
   /** The finding being written: about the selected words, or (no quote) about the document as a whole. */
   const [writing, setWriting] = useState<{ page?: number; quote?: string } | null>(null);
   const [editing, setEditing] = useState(false);
@@ -385,14 +436,14 @@ export function DocumentViewer(props: {
   const data = doc?.pdf;
   useEffect(() => {
     if (!data) return;
-    let cancelled = false;
+    let canceled = false;
     const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
     const task = pdfjs.getDocument({
       data: bytes, wasmUrl: pdfAsset('wasm'), cMapUrl: pdfAsset('cmaps'), cMapPacked: true,
       standardFontDataUrl: pdfAsset('standard_fonts'), iccUrl: pdfAsset('iccs'),
     });
     void task.promise.then(async (loaded) => {
-      if (cancelled) return;
+      if (canceled) return;
       const first = (await loaded.getPage(1)).getViewport({ scale: 1 });
       // Fit the page to the room there is for it.
       const room = (pages.current?.clientWidth ?? 868) - 48;
@@ -401,7 +452,7 @@ export function DocumentViewer(props: {
       setPdf(loaded);
     }).catch((err) => ctx.notify(`This PDF could not be shown: ${errorText(err)}`));
     return () => {
-      cancelled = true;
+      canceled = true;
       void task.destroy();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -533,15 +584,15 @@ export function DocumentViewer(props: {
   const grabIds = doc ? doc.grabs.map((g) => g.id).join(' ') : '';
   useEffect(() => {
     if (!doc) return;
-    let cancelled = false;
+    let canceled = false;
     void (async () => {
       for (const g of doc.grabs) {
-        if (cancelled || pictures[g.id]) continue;
+        if (canceled || pictures[g.id]) continue;
         const url = await api.frameImage(project.id, g.id).catch(() => null);
-        if (url && !cancelled) setPictures((p) => ({ ...p, [g.id]: url }));
+        if (url && !canceled) setPictures((p) => ({ ...p, [g.id]: url }));
       }
     })();
-    return () => { cancelled = true; };
+    return () => { canceled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [grabIds, project.id]);
   // Opened at a moment (from a captured frame's own page): go there once the video can.
@@ -590,16 +641,6 @@ export function DocumentViewer(props: {
     setPanel(true);
     setPending(null);
   };
-  const freeze = async () => {
-    if (!doc) return;
-    setBusy(true);
-    try {
-      props.onOpen(await api.freezeDocument(project.id, doc.record.id));
-    } catch (err) {
-      ctx.notify(errorText(err));
-    }
-    setBusy(false);
-  };
 
   // Escape goes back to the project, and focus returns to whatever opened the document.
   const closeRef = useRef(props.onClose);
@@ -624,6 +665,8 @@ export function DocumentViewer(props: {
   const frame = doc.kind === 'image' && doc.grabs.length > 0;
   /** A picture file, which takes area highlights as a page does. */
   const picture = doc.kind === 'image' && !frame;
+  /** What a text document's parts are called: sections, or pages when its text was read page by page. */
+  const unit = doc.kind === 'text' ? (doc.unit ?? 'section') : 'page';
 
   return (
     <div className={`viewer${props.standalone ? ' standalone' : ''}`}>
@@ -698,19 +741,12 @@ export function DocumentViewer(props: {
             />
           ))}
           {doc.kind === 'pdf' && !pdf && <div className="viewer-empty muted">Drawing the pages…</div>}
-          {doc.kind === 'text' && (
-            <div className="viewer-empty">
-              <h2 className="display">This document has no fixed pages</h2>
-              <p className="muted">
-                A text document flows differently wherever it is opened, so there is no page to point a highlight at.
-                Freezing makes a PDF of its text that never changes. What you mark on the frozen copy is recorded
-                against this document too.
-              </p>
-              {doc.frozenId
-                ? <button className="primary" onClick={() => props.onOpen(doc.frozenId!)}>Open the frozen copy</button>
-                : !readOnly && <button className="primary" disabled={busy} onClick={() => void freeze()}>{busy ? 'Freezing…' : 'Freeze it to highlight and comment'}</button>}
-            </div>
-          )}
+          {doc.kind === 'text' && (doc.sections ?? []).map((text, i) => (
+            <TextSection
+              key={i + 1} n={i + 1} unit={unit} text={text} marks={marksByPage.get(i + 1) ?? []} active={active}
+              onPick={setActive} onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at })}
+            />
+          ))}
           {doc.kind === 'video' && (
             <div className="video-stage">
               {/* Kept in place while a captured frame is open over it, so it is where it was left. */}
@@ -785,7 +821,7 @@ export function DocumentViewer(props: {
             {!readOnly && !writing && <button id="finding-about" className="small" onClick={() => setWriting({})}><Icon name="plus" size={13} /> Add</button>}
           </div>
           {writing && (
-            <FindingBox docs={others} about={record.name} page={writing.page} quote={writing.quote} onCancel={() => setWriting(null)} onSave={async (f) => {
+            <FindingBox docs={others} about={record.name} unit={unit} page={writing.page} quote={writing.quote} onCancel={() => setWriting(null)} onSave={async (f) => {
               const saved = await ctx.act(() => api.addFinding(project.id, {
                 ...f,
                 citations: writing.quote ? [{ evidenceId: record.id, page: writing.page!, quote: writing.quote }] : [],
@@ -795,7 +831,7 @@ export function DocumentViewer(props: {
             }} />
           )}
           {!writing && doc.about.length === 0 && doc.citations.length === 0 && (
-            <p className="muted small">{readOnly ? 'No finding is about this document yet.' : doc.kind === 'pdf' ? 'Select words on the page to write a finding that quotes them, or add one about the document as a whole.' : 'Add a finding about this file as a whole.'}</p>
+            <p className="muted small">{readOnly ? 'No finding is about this document yet.' : doc.kind === 'pdf' || doc.kind === 'text' ? 'Select words in the document to write a finding that quotes them, or add one about the document as a whole.' : 'Add a finding about this file as a whole.'}</p>
           )}
           {doc.about.map((f) => (
             <div key={f.findingId} className="hl-note cited">
@@ -805,7 +841,7 @@ export function DocumentViewer(props: {
           ))}
           {doc.citations.map((c, i) => (
             <button key={i} className={`hl-note cited${active === `cite-${i}` ? ' active' : ''}`} onClick={() => { setActive(`cite-${i}`); goTo(c.page); }}>
-              <span className="hl-note-where">{c.status === 'confirmed' && <SealCheck size={13} />} page {c.page} · {c.status}</span>
+              <span className="hl-note-where">{c.status === 'confirmed' && <SealCheck size={13} />} {unit} {c.page} · {c.status}</span>
               <span className="hl-note-quote">“{c.quote}”</span>
               <span className="muted small">{c.title}</span>
             </button>
@@ -832,6 +868,7 @@ export function DocumentViewer(props: {
             <p className="muted small">
               {readOnly ? 'Nothing has been marked on this document.'
                 : doc.kind === 'pdf' ? 'Select words on the page, or drag a box with the area button at the top, to highlight. Then add a comment here.'
+                  : doc.kind === 'text' ? 'Select words in the document to highlight them. Then add a comment here.'
                   : picture ? 'Press the area button at the top and drag a box over the picture to highlight part of it. Then add a comment here.'
                     : 'Nothing has been marked yet.'}
             </p>
@@ -841,7 +878,7 @@ export function DocumentViewer(props: {
               onPick={() => { setActive(a.id); goTo(a.page); }}
               onSave={(patch) => void save({ id: a.id, evidenceId: a.evidenceId, page: a.page, quote: a.quote, color: a.color, comment: a.comment, ...patch })}
               onRemove={async () => { if (await ctx.act(() => api.removeAnnotation(project.id, a.id))) void load(); }}
-              where={picture ? 'the picture' : `page ${a.page}`} areaOf={picture ? 'picture' : 'page'}
+              where={picture ? 'the picture' : `${unit} ${a.page}`} areaOf={picture ? 'picture' : 'page'}
               also={a.origin ? `Also recorded against ${a.origin.name}${a.origin.page ? `, ${a.origin.unit} ${a.origin.page}` : ''}` : undefined}
             />
           ))}
@@ -923,7 +960,7 @@ function DetailsForm({ note, onSave, onCancel }: { note: FileNote | null; onSave
 
 /** Writing a finding from the document: one that quotes the selected words, or one about the document as a whole. */
 function FindingBox(props: {
-  about: string; page?: number; quote?: string; docs: MentionDoc[]; onCancel(): void;
+  about: string; unit: string; page?: number; quote?: string; docs: MentionDoc[]; onCancel(): void;
   onSave(f: { title: string; summary: string; severity: Finding['severity'] }): Promise<void>;
 }) {
   const [title, setTitle] = useState('');
@@ -940,12 +977,12 @@ function FindingBox(props: {
       {props.quote
         ? (
           <div className="hl-note cited">
-            <span className="hl-note-where">page {props.page}</span>
+            <span className="hl-note-where">{props.unit} {props.page}</span>
             <span className="hl-note-quote">“{props.quote.length > 400 ? `${props.quote.slice(0, 400)}…` : props.quote}”</span>
-            <span className="muted small">The app checks these words against the stored page when you save.</span>
+            <span className="muted small">The app checks these words against the stored {props.unit} when you save.</span>
           </div>
         )
-        : <p className="muted small">About {props.about} as a whole. It quotes nothing, so it is saved as a note with your name; select words on the page first to quote them.</p>}
+        : <p className="muted small">About {props.about} as a whole. It quotes nothing, so it is saved as a note with your name; select words in the document first to quote them.</p>}
       <Field label="Title"><input id="doc-finding-title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus /></Field>
       <Field label="What you found" hint="Type @ to mention another document."><MentionArea id="doc-finding-summary" rows={3} value={summary} docs={props.docs} onChange={setSummary} /></Field>
       <Field label="Severity">

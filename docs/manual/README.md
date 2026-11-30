@@ -9,7 +9,7 @@ Developer notes are in the [repository README](../../README.md).
 | [1. Getting started](01-getting-started.md) | Install the app and get from an empty window to a first answer. |
 | [2. AI models](02-ai-models.md) | Connect Claude or another model, and understand what is sent to it. |
 | [3. Where your documents are](03-cloud-storage.md) | Use a folder on this computer, or connect Dropbox or OneDrive. What the app can and cannot do there. |
-| [4. Projects and sessions](04-projects-and-reviews.md) | Create a project, choose folders, ask the assistant questions, and organise files with labels, a graph and a timeline. |
+| [4. Projects and sessions](04-projects-and-reviews.md) | Create a project, choose folders, ask the assistant questions, and organize files with labels, a graph and a timeline. |
 | [5. Documents, pictures and video](05-file-types.md) | Know what the assistant can read in each kind of file, and how far to trust it. |
 | [6. Findings, evidence and the audit log](06-findings-evidence-audit.md) | Confirm or reject findings, review a file or a video yourself, check file integrity, and export a review. |
 | [7. Working as a team](07-teams.md) | Add people, set roles, and share a workspace through your own server or CiteSeal Cloud. |
@@ -30,7 +30,7 @@ audit log and exports the report. The assistant's reading took about four minute
    is verified except the quotes in a finding, which the app checks word for word against the stored document.
 2. **The app never changes your files.** It reads them, and it cannot edit, replace, move, rename or delete
    anything. The only thing it adds is new files, in a folder of its own named `_CiteSeal`: copies it made itself (a
-   frozen copy: a PDF of a document so its pages stay fixed; text it recognised in a scan or picture (OCR); a captured
+   frozen copy: a PDF of a document so its pages stay fixed; text it recognized in a scan or picture (OCR); a captured
    video frame) and documents you asked the assistant to save, such as a timeline. Nothing the assistant does can
    change or delete an existing file.
 3. **Document content goes to the model you choose.** Text, and pictures when the assistant looks at one, are sent

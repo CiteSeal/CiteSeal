@@ -22,7 +22,7 @@ export const NAV = [
 export function accessLink() {
   const subject = 'CiteSeal Cloud';
   const body = [
-    'Organisation:',
+    'Organization:',
     'What you review (kinds of matters and documents):',
     'Where the documents are kept (this computer, Dropbox, OneDrive):',
     'Which AI model you expect to use, if you know:',

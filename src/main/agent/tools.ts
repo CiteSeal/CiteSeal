@@ -554,7 +554,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
     defineTool(
       'video_overview',
       'See what a video shows: one picture with frames spread evenly across the video (or across the part between ' +
-        'start_seconds and end_seconds), each labelled with its time. Use it first on any video, then narrow the range to ' +
+        'start_seconds and end_seconds), each labeled with its time. Use it first on any video, then narrow the range to ' +
         'look closer at a part, or use view_image with at_seconds for one moment at full size. The picture is sent to the ' +
         'model endpoint this review runs on. Frames between the ones shown are not seen, and sound is not examined, so ' +
         'say which moments you looked at.',
@@ -585,7 +585,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
             evidence_id: rec.id, name: rec.name, sha256: rec.sha256,
             ...(duration > 0 ? { duration: clock(duration), duration_seconds: duration } : {}),
             frames_shown_at_seconds: sheetTimes(sheet),
-            note: 'The picture follows: frames in reading order, left to right then top to bottom, each labelled with its time.',
+            note: 'The picture follows: frames in reading order, left to right then top to bottom, each labeled with its time.',
           },
           [ref],
         );
@@ -600,8 +600,8 @@ export function createTools(ctx: ToolContext): AgentTool[] {
         'file), a category (one broad kind such as ' +
         '"contract", "invoice", "email", "source code", "log"), any number of tags (language, party, topic, status), and ' +
         'the date the document was written. Labels belong to the project; nothing is written to the files or their ' +
-        'storage. A file can be labelled from its name and folder alone, but only state what you know: open the file ' +
-        'before labelling its language, parties or date. authored_date is the date ON or IN the document (the date at ' +
+        'storage. A file can be labeled from its name and folder alone, but only state what you know: open the file ' +
+        'before labeling its language, parties or date. authored_date is the date ON or IN the document (the date at ' +
         'the top of a letter, the signing date, a log\'s first entry), not when the file was created, copied or ' +
         'modified; give authored_basis saying where you found it. Up to 100 files per call.',
       z.object({
@@ -616,19 +616,19 @@ export function createTools(ctx: ToolContext): AgentTool[] {
         })).min(1).max(100),
       }),
       async ({ files }) => {
-        const labelled: unknown[] = [];
+        const labeled: unknown[] = [];
         const problems: string[] = [];
         for (const f of files) {
           try {
             const note = noteFile(store, audit, agentActor, project, await fileIn(f.source_id, f.file_id), {
               title: f.title, category: f.category, addTags: f.add_tags, removeTags: f.remove_tags, authoredAt: f.authored_date, authoredBasis: f.authored_basis,
             });
-            labelled.push({ path: note.path, ...(note.title ? { title: note.title } : {}), category: note.category, tags: note.tags, ...(note.authoredAt ? { authored_date: note.authoredAt } : {}) });
+            labeled.push({ path: note.path, ...(note.title ? { title: note.title } : {}), category: note.category, tags: note.tags, ...(note.authoredAt ? { authored_date: note.authoredAt } : {}) });
           } catch (err) {
             problems.push(`${f.file_id}: ${(err as Error).message}`);
           }
         }
-        return { labelled, ...(problems.length > 0 ? { not_labelled: problems } : {}), note: 'The reviewers see these under the project\'s Files tab.' };
+        return { labeled, ...(problems.length > 0 ? { not_labelled: problems } : {}), note: 'The reviewers see these under the project\'s Files tab.' };
       },
     ),
 

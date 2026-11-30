@@ -67,7 +67,7 @@ export interface ApiDeps {
    * server far away would otherwise put a second or two in front of every screen.
    */
   refresh?: 'wait' | 'background';
-  /** Ask the user where to save; null when cancelled. */
+  /** Ask the user where to save; null when canceled. */
   chooseSavePath(defaultName: string): Promise<string | null>;
   /** Shows a file in the system's file manager. Absent in tests. */
   showInFolder?(file: string): void;
@@ -336,7 +336,7 @@ export function createApi(deps: ApiDeps): Api {
   };
 
   // ---------- every file in a project's folders ----------
-  // Listed on the Files tab whether or not anyone has labelled it. Walking a large cloud folder takes a
+  // Listed on the Files tab whether or not anyone has labeled it. Walking a large cloud folder takes a
   // while, so the result is kept for a short time and, in the app, fetched again behind the screen.
 
   const WALK_FRESH_MS = 60_000;
@@ -992,7 +992,7 @@ export function createApi(deps: ApiDeps): Api {
         conn.clientId = ep.clientId;
         if (ep.via) conn.signInVia = ep.via;
       }
-      // Whose app registration the provider was asked through: the one that came with the app, or the organisation's own.
+      // Whose app registration the provider was asked through: the one that came with the app, or the organization's own.
       const ownId = provider === 'dropbox' ? db.settings.cloud.dropbox.clientId : provider === 'onedrive' ? db.settings.cloud.onedrive.clientId : db.settings.cloud.box.clientId;
       const registration = ownId ? 'own' : 'built-in';
       db.connections.push(conn);
@@ -1162,10 +1162,16 @@ export function createApi(deps: ApiDeps): Api {
       if (type === 'pdf') kind = 'pdf';
       else if ((type === 'mp4' || type === 'matroska') && !/\.(m4a|mp3|wav)$/i.test(record.name)) kind = 'video';
       else if (['jpeg', 'png', 'gif', 'webp', 'bmp'].includes(type)) kind = 'image';
-      else if (await evidence.text(record).then((t) => t.pages.some((p) => p.trim() !== ''), () => false)) kind = 'text';
+      let sections: string[] | undefined;
+      let unit: ViewedDocument['unit'];
+      if (kind === 'other') {
+        const text = await evidence.text(record).catch(() => null);
+        if (text && text.pages.some((p) => p.trim() !== '')) { kind = 'text'; sections = text.pages; unit = text.unit; }
+      }
       const out: ViewedDocument = {
         record, kind,
         ...(kind === 'pdf' ? { pdf: bytes.toString('base64') } : {}),
+        ...(sections ? { sections, unit } : {}),
         ...(kind === 'video' && deps.media ? { media: deps.media(evidence.fileOf(record), record.name) } : {}),
         ...(kind === 'image' ? { image: `data:image/${type};base64,${bytes.toString('base64')}` } : {}),
         // A video shows the frames captured from it; a captured frame's own page shows what was written on it.
@@ -1334,7 +1340,7 @@ export function createApi(deps: ApiDeps): Api {
       await freshen();
       const walked = await folderContents(project);
       const files = db.fileNotes.filter((n) => n.projectId === projectId).sort((a, b) => a.path.localeCompare(b.path));
-      const labelled = new Set(files.map((f) => f.key));
+      const labeled = new Set(files.map((f) => f.key));
       // The file each derived document ultimately came from, as the folder lists it.
       const rootOf = (rec: EvidenceRecord): EvidenceRecord => {
         let r = rec;
@@ -1344,7 +1350,7 @@ export function createApi(deps: ApiDeps): Api {
       return {
         files,
         links: db.fileLinks.filter((l) => l.projectId === projectId),
-        others: walked.files.filter((f) => !labelled.has(f.key)),
+        others: walked.files.filter((f) => !labeled.has(f.key)),
         derived: db.evidence.filter((e) => e.projectId === projectId && e.derivedFrom).map((record) => {
           const root = rootOf(record);
           const basedOn = record.derivedFrom!.basedOn?.map((id) => db.evidence.find((e) => e.id === id)?.name ?? 'a document');
@@ -1357,7 +1363,7 @@ export function createApi(deps: ApiDeps): Api {
 
     async saveFileNote(projectId, key, patch) {
       const { project, member } = projectFor(projectId, true);
-      // A file with no labels yet is labelled for the first time from what its folder listed.
+      // A file with no labels yet is labeled for the first time from what its folder listed.
       const note = db.fileNotes.find((n) => n.projectId === projectId && n.key === key) ?? walkedFiles.get(projectId)?.files.find((f) => f.key === key);
       if (!note) throw new Error('That file is not in the project\'s file list.');
       noteFile(store, audit, member.id, project, { sourceId: note.sourceId, entry: { ref: note.fileRef, name: note.name, path: note.path } }, patch);

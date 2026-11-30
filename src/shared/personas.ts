@@ -32,7 +32,7 @@ export const FIELDS: ForensicField[] = [
     ],
     focus:
       'amounts, dates and counterparties; who approved what and whether they were entitled to; invoices against contracts, orders, deliveries and payments; journal entries and period-end adjustments; related parties and conflicts of interest; duplicates, round sums, gaps in numbering and payments just under approval limits; figures that disagree between documents',
-    setAside: 'personal, technical or operational detail that does not affect money, the accounts, controls or who authorised what',
+    setAside: 'personal, technical or operational detail that does not affect money, the accounts, controls or who authorized what',
   },
   {
     id: 'digital',
@@ -65,12 +65,12 @@ export const FIELDS: ForensicField[] = [
   {
     id: 'dna',
     label: 'DNA and forensic biology',
-    who: 'DNA analysts, forensic biologists, technical and defence reviewers',
+    who: 'DNA analysts, forensic biologists, technical and defense reviewers',
     uses: [
       { id: 'casefile', label: "Review a laboratory's case file and electropherograms" },
       { id: 'interpretation', label: 'Check interpretation and statistics' },
       { id: 'custody', label: 'Examine collection, custody and contamination' },
-      { id: 'peer', label: 'Technical, peer or defence review of another analysis' },
+      { id: 'peer', label: 'Technical, peer or defense review of another analysis' },
     ],
     focus:
       'items and samples, how they were collected and who held them; presumptive and confirmatory tests; extraction, quantitation and amplification records and the kits used; positive and negative controls and reagent blanks; analytical and stochastic thresholds; allele calls, mixtures and the number of contributors; probabilistic genotyping settings; likelihood ratios or match statistics and the propositions they compare; contamination checks; departures from procedures',
@@ -115,7 +115,7 @@ export const FIELDS: ForensicField[] = [
       { id: 'witness', label: 'Prepare for a deposition, interview or cross-examination' },
     ],
     focus:
-      'facts that bear on the claims and defences; who knew what and when; admissions and statements against interest; inconsistencies between documents and between people; contractual terms and obligations; key dates and deadlines; material that may be privileged or confidential, flagged rather than summarised',
+      'facts that bear on the claims and defenses; who knew what and when; admissions and statements against interest; inconsistencies between documents and between people; contractual terms and obligations; key dates and deadlines; material that may be privileged or confidential, flagged rather than summarized',
     setAside: 'matters that do not bear on the issues in dispute',
   },
   {
@@ -160,12 +160,12 @@ export const fieldOf = (id: FieldId | undefined): ForensicField | undefined => F
 
 /**
  * What the assistant is told about the reviewer. Only the field and how they use the app: their
- * name, email and organisation are not sent to the model.
+ * name, email and organization are not sent to the model.
  */
 export function reviewerBrief(p: ReviewerProfile | undefined): string {
   const field = fieldOf(p?.field);
   if (!p || !field) return '';
-  // Only a capitalised word is lowered, so names such as DNA keep their capitals.
+  // Only a capitalized word is lowered, so names such as DNA keep their capitals.
   const lower = (t: string) => (/^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
   const named = field.id === 'other' ? (p.fieldOther?.trim() || 'a field they did not name') : `${lower(field.label)} (${lower(field.who)})`;
   const uses = field.uses.filter((u) => p.uses?.includes(u.id)).map((u) => lower(u.label));
@@ -175,7 +175,7 @@ export function reviewerBrief(p: ReviewerProfile | undefined): string {
     uses.length > 0 ? `They use this application to: ${uses.join('; ')}.` : '',
     purpose ? `In their own words, how they use it: ${purpose}` : '',
     field.focus ? `Review the way their field does. Look first at ${field.focus}.` : 'Review the way their field does, as they have described it.',
-    `Keep your effort on what bears on their field, their purpose and the question asked. Do not analyse, summarise, label or record findings about aspects of the material that do not${field.setAside ? `, such as ${field.setAside}` : ''}. If you come across something outside their field that could plainly matter to the case, mention it in one line and leave it to them; follow it up only if they ask.`,
+    `Keep your effort on what bears on their field, their purpose and the question asked. Do not analyze, summarize, label or record findings about aspects of the material that do not${field.setAside ? `, such as ${field.setAside}` : ''}. If you come across something outside their field that could plainly matter to the case, mention it in one line and leave it to them; follow it up only if they ask.`,
     'You know their field and purpose from this, so do not ask about them in your interview; ask about this project instead.',
   ];
   return lines.filter(Boolean).join('\n');

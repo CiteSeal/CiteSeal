@@ -44,7 +44,7 @@ const ALLOW: Record<CloudProvider, Rule[]> = {
 };
 
 /**
- * Second line of defence behind the read-only OAuth scopes: a fetch that
+ * Second line of defense behind the read-only OAuth scopes: a fetch that
  * refuses any request that is not on the provider's list of read endpoints.
  */
 export function readOnlyFetch(provider: CloudProvider, base: FetchLike): FetchLike {

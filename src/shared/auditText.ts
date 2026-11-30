@@ -144,7 +144,7 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     case 'annotation.remove': return `${who} removed a highlight on page ${num(d.page) ?? '?'} of ${doc(d.evidenceId)}: ${d.region ? 'an area of the page' : q(short(str(d.quote) ?? ''))}.`;
     case 'file.label': {
       const parts = [str(d.title) && `title ${q(str(d.title)!)}`, str(d.category) && `category ${q(str(d.category)!)}`, list(d.tags).length && `tags ${series(list(d.tags).map(String))}`, str(d.authoredAt) && `written ${str(d.authoredAt)}`].filter(Boolean) as string[];
-      return `${who} labelled ${q(str(d.name) ?? 'a file')}${parts.length ? `: ${parts.join('; ')}` : ''}.`;
+      return `${who} labeled ${q(str(d.name) ?? 'a file')}${parts.length ? `: ${parts.join('; ')}` : ''}.`;
     }
     case 'file.link': return `${who} linked ${q(str(d.fromName) ?? 'a file')} to ${q(str(d.toName) ?? 'a file')} as ${q(str(d.relation) ?? 'related')}.`;
     case 'file.unlink': return `${who} removed a ${q(str(d.relation) ?? '')} link between two files.`;
@@ -182,7 +182,7 @@ function describeTool(who: string, d: D, doc: (id: unknown, fallback?: unknown) 
     case 'view_image': return end(`looked at ${num(i.page) ? `page ${i.page} of ` : num(i.at_seconds) !== undefined ? `the moment at ${i.at_seconds} s of ` : ''}${doc(i.evidence_id)}`);
     case 'video_overview': return end(`looked at an overview of the video ${doc(i.evidence_id)}`);
     case 'transcribe_document': return end(`had ${doc(i.evidence_id)} transcribed`);
-    case 'label_files': return end(`labelled ${plural(list(i.files).length || 1, 'file')}`);
+    case 'label_files': return end(`labeled ${plural(list(i.files).length || 1, 'file')}`);
     case 'link_files': return end(`linked ${q(str((i.from as D | undefined)?.file_id) ?? 'a file')} to ${q(str((i.to as D | undefined)?.file_id) ?? 'a file')} as ${q(str(i.relation) ?? 'related')}`);
     case 'list_file_labels': return end('listed the file labels');
     case 'highlight_passage': return end(`highlighted a passage on page ${num(i.page) ?? '?'} of ${doc(i.evidence_id)}`);

@@ -36,7 +36,7 @@ export async function saveAnnotation(
   access: AccessInfo,
 ): Promise<Annotation> {
   const { store, audit, evidence } = deps;
-  // Editing an area highlight's colour or comment keeps its area.
+  // Editing an area highlight's color or comment keeps its area.
   const before = input.id ? store.db.annotations.find((a) => a.id === input.id && a.projectId === project.id) : undefined;
   const region = input.region ? checkRegion(input.region) : before?.region;
   // An area highlight marks a place on the page, not words, so there are no words to check.

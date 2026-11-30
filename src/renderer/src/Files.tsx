@@ -7,7 +7,7 @@ import type { Ctx } from './App';
 import { ConfirmButton, count, Empty, errorText, fmtDate, Icon, fmtSize, TabList, useSort } from './ui';
 
 /**
- * The project's files as the reviewers have labelled them: a list to sort and edit, a graph of
+ * The project's files as the reviewers have labeled them: a list to sort and edit, a graph of
  * which files relate to which, and a timeline by the date each document was written.
  */
 
@@ -34,7 +34,7 @@ export function FilesTab({ ctx, project, readOnly, openDocument, search }: {
   useEffect(load, [load]);
   // A teammate's or the assistant's new labels show without leaving the tab.
   useEffect(() => onStateChanged(load), [load]);
-  /** Open a labelled file on the review screen. It is acquired first if nobody has opened it yet. */
+  /** Open a labeled file on the review screen. It is acquired first if nobody has opened it yet. */
   const [opening, setOpening] = useState<string | null>(null);
   const [target, setTarget] = useState<string | null>(null);
   const openFile = useCallback(async (f: FileNote, newWindow?: boolean) => {
@@ -60,7 +60,7 @@ export function FilesTab({ ctx, project, readOnly, openDocument, search }: {
         <p className="muted">
           {listed === 0
             ? 'Search every document in the project, or ask the assistant to label and link the files.'
-            : `${count(index.files.length + index.others.length, 'file', 'files')}, ${index.files.length} labelled${index.derived.length ? `, ${index.derived.length} made by the app` : ''}, ${count(index.links.length, 'link', 'links')}. Labels are kept with the project; nothing is written to the files or where they are stored.`}
+            : `${count(index.files.length + index.others.length, 'file', 'files')}, ${index.files.length} labeled${index.derived.length ? `, ${index.derived.length} made by the app` : ''}, ${count(index.links.length, 'link', 'links')}. Labels are kept with the project; nothing is written to the files or where they are stored.`}
         </p>
         <TabList label="View" className="segmented" tabs={VIEWS} value={shown} onChange={setView} />
       </div>
@@ -71,8 +71,8 @@ export function FilesTab({ ctx, project, readOnly, openDocument, search }: {
         </Empty>
       )}
       {(shown === 'Graph' || shown === 'Timeline') && index.files.length === 0 && (
-        <Empty icon="file" title="No files labelled yet">
-          Ask the assistant to organise the files, for example: “Label every file with a category, its language and the
+        <Empty icon="file" title="No files labeled yet">
+          Ask the assistant to organize the files, for example: “Label every file with a category, its language and the
           date it was written, and link the files that belong together.” The labels appear here as a list, a graph and a timeline.
         </Empty>
       )}
@@ -86,7 +86,7 @@ export function FilesTab({ ctx, project, readOnly, openDocument, search }: {
 // ---------- Search ----------
 
 /** The snippet with the words that were searched for picked out. */
-/** What every view of the labelled files is given. */
+/** What every view of the labeled files is given. */
 interface FilesProps {
   index: FileIndex; openFile(f: FileNote, newWindow?: boolean): Promise<void>; opening: string | null;
   /** Open a document already on record, such as one the app made. */
@@ -276,14 +276,14 @@ interface Filters {
   from: string;
   to: string;
   dated: Either;
-  labelled: Either;
+  labeled: Either;
   tagged: Either;
 }
-const NO_FILTERS: Filters = { tags: [], everyTag: false, categories: [], from: '', to: '', dated: 'any', labelled: 'any', tagged: 'any' };
+const NO_FILTERS: Filters = { tags: [], everyTag: false, categories: [], from: '', to: '', dated: 'any', labeled: 'any', tagged: 'any' };
 
 /** How many of the panel's filters are set; the tags have their own control. */
 const activeAdvanced = (m: Filters) =>
-  (m.categories.length > 0 ? 1 : 0) + (m.from || m.to ? 1 : 0) + (m.dated !== 'any' ? 1 : 0) + (m.labelled !== 'any' ? 1 : 0) + (m.tagged !== 'any' ? 1 : 0);
+  (m.categories.length > 0 ? 1 : 0) + (m.from || m.to ? 1 : 0) + (m.dated !== 'any' ? 1 : 0) + (m.labeled !== 'any' ? 1 : 0) + (m.tagged !== 'any' ? 1 : 0);
 
 const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -310,7 +310,7 @@ function lastDay(date: string): string {
 function passes(f: FileNote, m: Filters): boolean {
   if (m.tags.length && !(m.everyTag ? m.tags.every((t) => f.tags.includes(t)) : m.tags.some((t) => f.tags.includes(t)))) return false;
   if (m.categories.length && !(f.category && m.categories.includes(f.category))) return false;
-  if (m.labelled !== 'any' && (m.labelled === 'yes') !== Boolean(f.updatedAt)) return false;
+  if (m.labeled !== 'any' && (m.labeled === 'yes') !== Boolean(f.updatedAt)) return false;
   if (m.tagged !== 'any' && (m.tagged === 'yes') !== f.tags.length > 0) return false;
   const first = f.authoredAt ? firstDay(f.authoredAt) : '';
   if (m.dated !== 'any' && (m.dated === 'yes') !== Boolean(first)) return false;
@@ -325,7 +325,7 @@ function passes(f: FileNote, m: Filters): boolean {
 
 function Choice({ name, value, options, onChange }: { name: string; value: Either; options: [Either, string][]; onChange(v: Either): void }) {
   return (
-    <div className="seg" role="radiogroup" aria-label={name === 'dated' ? 'Date' : name === 'labelled' ? 'Labelled' : 'Tags'}>
+    <div className="seg" role="radiogroup" aria-label={name === 'dated' ? 'Date' : name === 'labeled' ? 'Labeled' : 'Tags'}>
       {options.map(([v, label]) => (
         <button key={v} role="radio" aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>{label}</button>
       ))}
@@ -486,8 +486,8 @@ function FileList({ ctx, project, files, readOnly, reload }: { ctx: Ctx; project
           </fieldset>
           <fieldset>
             <legend>Labels</legend>
-            <Choice name="labelled" value={more.labelled} onChange={(labelled) => setMore((m) => ({ ...m, labelled }))}
-              options={[['any', 'Any'], ['yes', 'Labelled'], ['no', 'Not labelled yet']]} />
+            <Choice name="labeled" value={more.labeled} onChange={(labeled) => setMore((m) => ({ ...m, labeled }))}
+              options={[['any', 'Any'], ['yes', 'Labeled'], ['no', 'Not labeled yet']]} />
             <Choice name="tagged" value={more.tagged} onChange={(tagged) => setMore((m) => ({ ...m, tagged }))}
               options={[['any', 'Any'], ['yes', 'Has tags'], ['no', 'No tags']]} />
           </fieldset>
@@ -939,7 +939,7 @@ function FileGraph({ ctx, project, files: given, readOnly, reload }: { ctx: Ctx;
         Pinch, or hold {MOD_KEY} and scroll, to zoom; drag the background to move around. Drag a file or a link to put it where it reads best; it
         stays there, on this computer. Select a file to see only its links. Double-click a file to go to its line in
         the list, or a link to go to its line below.
-        {index.files.length - files.length > 0 && ` ${index.files.length - files.length} labelled file${index.files.length - files.length === 1 ? ' has no links and is' : 's have no links and are'} not drawn.`}
+        {index.files.length - files.length > 0 && ` ${index.files.length - files.length} labeled file${index.files.length - files.length === 1 ? ' has no links and is' : 's have no links and are'} not drawn.`}
       </p>
       <div className="table-scroll">
       <table>
@@ -977,7 +977,7 @@ function FileTimeline({ files }: { files: FilesProps }) {
     <>
       <p className="muted small">
         Ordered by when each document was written, taken from the document itself. Hover a date for where it came from.
-        {undated > 0 && (undated === 1 ? ' 1 labelled file has no date yet.' : ` ${undated} labelled files have no date yet.`)}
+        {undated > 0 && (undated === 1 ? ' 1 labeled file has no date yet.' : ` ${undated} labeled files have no date yet.`)}
       </p>
       <div className="timeline">
         {years.map((year) => (

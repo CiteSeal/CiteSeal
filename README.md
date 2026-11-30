@@ -19,7 +19,7 @@ npm run typecheck
 ## First-time setup (in the app, under Settings)
 
 1. **AI models** – add one or more endpoints. Claude uses the Anthropic API (key stored encrypted, or `ANTHROPIC_API_KEY`). Any OpenAI-compatible endpoint (Azure OpenAI, vLLM, Ollama, an internal gateway) can be added with its base URL; the model must support tool calling. Each profile carries a free-text data-handling note (for example "ZDR addendum signed") that is written to the audit log with every model call. The app records that note; it cannot verify it.
-2. **Cloud storage** – a release built with CiteSeal's own registrations (see below) signs in to Dropbox and OneDrive with no setup, and can complete a Box sign-in through a sign-in service. Otherwise each provider needs an app registration your organisation owns, with redirect URI `http://localhost:47823/oauth/callback` and read-only permissions:
+2. **Cloud storage** – a release built with CiteSeal's own registrations (see below) signs in to Dropbox and OneDrive with no setup, and can complete a Box sign-in through a sign-in service. Otherwise each provider needs an app registration your organization owns, with redirect URI `http://localhost:47823/oauth/callback` and read-only permissions:
    - Dropbox: scoped app with `files.metadata.read`, `files.content.read`, `account_info.read`.
    - OneDrive: Entra ID app, "Mobile and desktop" platform, delegated `Files.Read.All`, `User.Read`, `offline_access`.
    - Box (hidden in the app for now: `OFFERED_CLOUD_PROVIDERS` in `src/shared/types.ts` leaves it out of **Settings › Cloud storage**; Box connections made earlier keep working): Custom App with OAuth 2.0 user authentication and only "Read all files and folders" (client secret required).
@@ -35,8 +35,8 @@ offers one at `https://cloud.citeseal.org`). The app asks it for the Box client 
 the token step through it (`POST /oauth/box/token`), for the first sign-in and for each renewal. This is the one
 case where the app contacts CiteSeal Cloud without the user having joined a workspace there, and it happens only
 when a person presses to connect Box this way or such a sign-in is renewed: not at startup, and never when the
-organisation's own Box client ID is set. Box access and refresh tokens pass through that service; file content does
-not. Without the variable, Box always uses the organisation's own registration.
+organization's own Box client ID is set. Box access and refresh tokens pass through that service; file content does
+not. Without the variable, Box always uses the organization's own registration.
 
 - Register one app with each provider, as in the list above. For OneDrive choose "Accounts in any organizational
   directory and personal Microsoft accounts".
@@ -213,9 +213,9 @@ Besides browsing and reading, the AI assistant can:
 | `extract_facts` | Pulls out dates, amounts, email addresses, phone numbers and web addresses with their pages. |
 | `list_evidence` | Lists acquired files with their hashes and groups byte-identical copies. |
 | `view_image` | Shows the model a photograph, a screenshot, a scanned PDF page, or one moment of a video. |
-| `video_overview` | Shows the model one sheet of frames spread across a video, or across part of it, each labelled with its time. |
+| `video_overview` | Shows the model one sheet of frames spread across a video, or across part of it, each labeled with its time. |
 
-Photographs and scans of documents are read by OCR on this computer (English only; the recogniser and its data ship
+Photographs and scans of documents are read by OCR on this computer (English only; the recognizer and its data ship
 with the app). Text read that way is marked, and a finding that quotes it carries a "read by OCR" label.
 
 **Video.** Frames are decoded on this computer by the video decoder built into the app, in a hidden page with no
@@ -233,9 +233,9 @@ fail in this application.
 Not covered yet: sound in videos, a reading of handwriting that can be cited, languages other than English for OCR,
 HEIC photographs, and pixel-level tamper analysis of images.
 
-## Licence
+## License
 
-CiteSeal is free software under the [GNU Affero General Public License, version 3](LICENSE). You may use, study, change and share it. If you run a changed version as a service for other people, you must make your changes available to them under the same licence.
+CiteSeal is free software under the [GNU Affero General Public License, version 3](LICENSE). You may use, study, change and share it. If you run a changed version as a service for other people, you must make your changes available to them under the same license.
 
 ## Website (`site/`)
 
@@ -285,8 +285,8 @@ the installers and a `SHA256SUMS.txt`. It is a draft by default; publish it on G
 it (the tag is created when the draft is published). If packaging fails, run it again with the same version.
 The website links to the releases page (`RELEASES_URL` in `site/src/site.ts`).
 
-The macOS builds are signed with the Developer ID certificate and notarised by Apple, from these repository
+The macOS builds are signed with the Developer ID certificate and notarized by Apple, from these repository
 secrets: `CSC_LINK` (the `.p12`, base64), `CSC_KEY_PASSWORD`, and the App Store Connect API key as
 `APPLE_API_KEY_P8` (the `.p8` file's text), `APPLE_API_KEY_ID` and `APPLE_API_ISSUER`. The packaging workflow
-fails if the app is not accepted by Gatekeeper as notarised. Without the secrets (a pull request from a fork) the
+fails if the app is not accepted by Gatekeeper as notarized. Without the secrets (a pull request from a fork) the
 build is unsigned. The Windows installer is not signed yet.

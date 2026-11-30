@@ -143,7 +143,7 @@ function AskCard({ call, open, reply, onAnswer }: { call: ToolCall; open: boolea
       return { ...p, [i]: now.includes(label) ? now.filter((l) => l !== label) : several ? [...now, label] : [label] };
     });
   const submit = () =>
-    onAnswer(questions.map((q, i) => `${q.question}\n→ ${answerOf(i).join('; ') || 'No preference. Use your judgement and tell me what you assumed.'}`).join('\n\n'));
+    onAnswer(questions.map((q, i) => `${q.question}\n→ ${answerOf(i).join('; ') || 'No preference. Use your judgment and tell me what you assumed.'}`).join('\n\n'));
 
   if (questions.length === 0) return null;
   return (
@@ -192,7 +192,7 @@ function AskCard({ call, open, reply, onAnswer }: { call: ToolCall; open: boolea
       ))}
       {open && (
         <div className="ask-foot">
-          <span className="muted small">Questions you leave empty are left to the assistant's judgement. You can also just type a reply below.</span>
+          <span className="muted small">Questions you leave empty are left to the assistant's judgment. You can also just type a reply below.</span>
           <button className="primary" disabled={answered === 0} onClick={submit}>{answered < questions.length && answered > 0 ? (answered === 1 ? 'Send 1 answer' : `Send ${answered} answers`) : 'Send answers'}</button>
         </div>
       )}

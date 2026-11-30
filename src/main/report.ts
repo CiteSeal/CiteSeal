@@ -18,7 +18,7 @@ export interface ModelUse {
   profile: string;
   endpoint: string;
   access: Access;
-  /** The provider the app recognises behind the endpoint; "custom" when it is not one it knows. */
+  /** The provider the app recognizes behind the endpoint; "custom" when it is not one it knows. */
   preset: ProviderPreset;
   region?: Region;
   models: string[];
@@ -169,7 +169,7 @@ export function reportHtml(r: ReportInput): string {
     <tr><th>The app's summary</th><td>${esc(m.preset.policy)}${m.preset.zdr ? `<br>${esc(ZDR_TEXT[m.preset.zdr])}` : ''}${m.preset.caution ? `<br><b>Caution:</b> ${esc(m.preset.caution)}` : ''}
       <div class="meta">A summary written for the app and last read against the provider's pages in ${esc(POLICIES_REVIEWED)}. It is a starting point, not the provider's own words.</div></td></tr>
     <tr><th>Provider's pages</th><td>${links.length ? links.map((u) => { const p = r.pages.find((x) => x.url === u); return `<span class="mono">${esc(u)}</span><div class="meta">${p ? (p.ok ? `copied ${when(p.fetchedAt)} · ${p.bytes?.toLocaleString('en-US')} bytes · SHA-256 <span class="mono">${esc(p.sha256)}</span> · text in the appendix` : `could not be copied on ${when(p.fetchedAt)}: ${esc(p.error)}`) : 'not copied'}</div>`; }).join('') : 'The app has no link to a published policy for this provider.'}</td></tr>` : `
-    <tr><th>Provider</th><td>Not one the app recognises, so it has no summary or policy page for it. Whoever runs this endpoint decides what happens to the data.</td></tr>`}
+    <tr><th>Provider</th><td>Not one the app recognizes, so it has no summary or policy page for it. Whoever runs this endpoint decides what happens to the data.</td></tr>`}
   </table>
 </article>`;
   };

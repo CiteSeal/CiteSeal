@@ -69,7 +69,7 @@ Write the page out in Markdown, reproducing its structure and formatting:
 - Text in the margin, a header or a footer where it appears, marked [margin], [header] or [footer].
 
 Rules:
-- Copy the words exactly as written, including spelling mistakes, odd capitalisation and punctuation. Do not correct, summarise, translate or complete anything.
+- Copy the words exactly as written, including spelling mistakes, odd capitalization and punctuation. Do not correct, summarize, translate or complete anything.
 - Write [illegible] for a word you cannot read, and [illegible: about N words] for a longer passage. Never guess.
 - Describe what is not text in square brackets: [signature], [handwritten initials], [stamp: "RECEIVED 3 MAR 2019"], [logo: Acme Ltd], [photograph], [redacted].
 - Mark handwriting as [handwritten: ...] around the words.
@@ -167,7 +167,7 @@ export async function transcribeDocument(
   let firstFailure = '';
   const doPage = async (i: number) => {
     const page = i + 1;
-    if (run.signal.aborted) throw new Error('Cancelled before the transcript was finished.');
+    if (run.signal.aborted) throw new Error('Canceled before the transcript was finished.');
     const ref = { evidenceId: rec.id, page };
     const image = await evidenceImage(evidence, rec, ref, deps.prepareImage).catch(() => null);
     if (!image) {

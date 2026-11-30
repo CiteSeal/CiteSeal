@@ -113,7 +113,7 @@ export interface Settings {
   sync: SyncConfig;
   /** Set once the welcome has been finished or skipped, so it is shown only on a first run. */
   onboarded?: boolean;
-  /** Who reviews on this computer: their organisation, field and how they use the app. Kept here, not on a team server. */
+  /** Who reviews on this computer: their organization, field and how they use the app. Kept here, not on a team server. */
   reviewer?: ReviewerProfile;
   /**
    * What this computer has learned about which models can read pictures, keyed by visionKey().
@@ -230,7 +230,7 @@ export interface MovePlan {
 
 // ---------- Labels people and the assistant put on files ----------
 
-/** One file's labels. Keyed by where the file is, so a file can be labelled without being opened. */
+/** One file's labels. Keyed by where the file is, so a file can be labeled without being opened. */
 export interface FileNote {
   /** "<source id>:<file ref>" */
   key: string;
@@ -289,7 +289,7 @@ export interface FileIndex {
   /** Files with labels. */
   files: FileNote[];
   links: FileLink[];
-  /** Every other file found in the project's folders, with no labels yet. Labelling one moves it to `files`. */
+  /** Every other file found in the project's folders, with no labels yet. Labeling one moves it to `files`. */
   others: FileNote[];
   /** Documents the app made from the project's files, each with the key of the file it came from where that is known. */
   /** basedOn: for a document the assistant wrote, the names of the documents it is based on. */
@@ -424,7 +424,7 @@ export interface FrameGrab {
 /** What the document viewer needs to show one document. */
 export interface ViewedDocument {
   record: EvidenceRecord;
-  /** "pdf" can be shown and marked up; "text" must be frozen first; "video" is played, and frames captured from it; "image" is shown; "other" cannot be shown. */
+  /** "pdf" can be shown and marked up; "text" is shown as its stored sections and marked up by section; "video" is played, and frames captured from it; "image" is shown; "other" cannot be shown. */
   kind: 'pdf' | 'text' | 'video' | 'image' | 'other';
   /** Where the player reads the video from, for this viewing only. */
   media?: string;
@@ -436,6 +436,13 @@ export interface ViewedDocument {
   grabs: FrameGrab[];
   /** Base64 of the PDF, when kind is "pdf". */
   pdf?: string;
+  /**
+   * When kind is "text": the document's text as the app stores and checks it, one string per section.
+   * Highlights and quotes are anchored to a section number and the words in it.
+   */
+  sections?: string[];
+  /** What each of `sections` is: a "section" the app split the text into, or a "page" or "frame" it was read from. */
+  unit?: 'page' | 'section' | 'frame';
   /** The frozen copy already made from this document, if there is one. */
   frozenId?: string;
   annotations: Annotation[];
@@ -685,7 +692,7 @@ export interface AppState {
   connections: Connection[];
   projects: Project[];
   oauthRedirectUri: string;
-  /** Providers this build can sign in to without the organisation registering its own app. */
+  /** Providers this build can sign in to without the organization registering its own app. */
   builtInCloud: CloudProvider[];
   /** The host of the sign-in service a built-in Box sign-in goes through, for telling the person. Null when there is none. */
   boxSignInHost: string | null;
@@ -752,13 +759,13 @@ export interface Api {
 
   /** Join a workspace server with a one-time invite link. */
   syncJoin(link: string, name: string): Promise<void>;
-  /** Join by signing in with the organisation's identity provider, where the server offers it. */
+  /** Join by signing in with the organization's identity provider, where the server offers it. */
   syncJoinSso(serverUrl: string): Promise<void>;
   /** Create a workspace on CiteSeal Cloud and join it from this computer as its first owner. */
   syncCreateCloud(input: CloudWorkspaceInput): Promise<void>;
   /** Projects on this computer, set aside while a team workspace is open, that can be moved into it. */
   listMovableProjects(): Promise<MovableProject[]>;
-  /** Save who reviews on this computer: organisation, field and how they use the app. */
+  /** Save who reviews on this computer: organization, field and how they use the app. */
   setReviewer(profile: ReviewerProfile): Promise<void>;
   /** Match the documents on record to files in the cloud folders chosen for the project's folders on this computer. */
   planMove(projectId: string, targets: Record<string, MoveTarget>): Promise<MovePlan>;
@@ -844,7 +851,7 @@ export interface Api {
   listFileIndex(projectId: string): Promise<FileIndex>;
   /** Set a file's labels by hand. Fields left out are unchanged; an empty string clears one. */
   saveFileNote(projectId: string, key: string, patch: FileNotePatch): Promise<void>;
-  /** Label the file a document came from, whether or not it has been labelled before. */
+  /** Label the file a document came from, whether or not it has been labeled before. */
   saveDocumentNote(projectId: string, evidenceId: string, patch: FileNotePatch): Promise<void>;
   removeFileLink(projectId: string, linkId: string): Promise<void>;
   /** Choose files on this computer and add them to the project. They are copied into the app's own folder and go nowhere else. Returns their names. */
@@ -868,15 +875,15 @@ export interface Api {
    * Saves a PDF where the person chooses: for a PDF, the original with its highlights drawn on and
    * numbered, followed by the comments and findings; otherwise the comments and findings alone.
    * pictures: area highlights as PNG data addresses; places: where each quoted highlight sits on its
-   * page; both by highlight id. Returns the path, or null if cancelled.
+   * page; both by highlight id. Returns the path, or null if canceled.
    */
   exportDocumentReview(projectId: string, evidenceId: string, extras?: { pictures?: Record<string, string>; places?: Record<string, PageRegion[]> }): Promise<string | null>;
   /**
    * Saves one session as a PDF where the person chooses: every message, every reply and every step the
-   * assistant took with its result. Returns where it went and its SHA-256 (as logged), or null if cancelled.
+   * assistant took with its result. Returns where it went and its SHA-256 (as logged), or null if canceled.
    */
   exportChat(chatId: string): Promise<ExportResult | null>;
-  /** Saves a copy of a document the app made (checked against its fingerprint) where the person chooses. Returns the path, or null if cancelled. */
+  /** Saves a copy of a document the app made (checked against its fingerprint) where the person chooses. Returns the path, or null if canceled. */
   saveCopyOf(projectId: string, evidenceId: string): Promise<string | null>;
   /** Shows the file a saved document was written to in a folder on this computer, in the system's file manager. */
   showSavedFile(evidenceId: string): Promise<void>;

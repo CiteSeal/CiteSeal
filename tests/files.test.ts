@@ -133,7 +133,7 @@ describe('labels, links and uploaded files', () => {
       { source_id: 'src_1', file_id: '/Case/notes.md', category: 'notes', add_tags: ['english'], authored_date: '14 March 2024' },
       { source_id: 'src_1', file_id: '/Private/secret.txt', category: 'x' },
     ] });
-    expect(out.labelled).toEqual([{ path: '/Case/contract.txt', category: 'contract', tags: ['english', 'renewal'], authored_date: '2024-03-14' }]);
+    expect(out.labeled).toEqual([{ path: '/Case/contract.txt', category: 'contract', tags: ['english', 'renewal'], authored_date: '2024-03-14' }]);
     // A date it cannot place, and a file outside the project's folder, are refused one by one.
     expect(out.not_labelled).toHaveLength(2);
     expect(out.not_labelled.join(' ')).toMatch(/not a date/);
@@ -320,10 +320,10 @@ describe('highlights, comments and frozen copies', () => {
     await expect(api.addFinding(project.id, { title: 'x', summary: 'y', severity: 'info', citations: [], aboutEvidenceId: 'ev_nope' })).rejects.toThrow(/not in this project/);
   });
 
-  it('lists every file in the folders, labelled or not, with what the app made from each', async () => {
+  it('lists every file in the folders, labeled or not, with what the app made from each', async () => {
     const { api, project, original } = await setup();
     const fx = (await api.getState()).projects[0].sources[0];
-    // Nothing labelled yet: the folder's files are listed all the same.
+    // Nothing labeled yet: the folder's files are listed all the same.
     let index = await api.listFileIndex(project.id);
     expect(index.files).toEqual([]);
     const agreement = () => index.others.find((f) => f.path === '/Case/Master services agreement.txt')!;
@@ -336,7 +336,7 @@ describe('highlights, comments and frozen copies', () => {
     index = await api.listFileIndex(project.id);
     expect(index.derived).toMatchObject([{ record: { id: frozenId }, parentKey: agreement().key, parentName: original.name }]);
 
-    // Labelling a file from the list moves it to the labelled ones.
+    // Labeling a file from the list moves it to the labeled ones.
     await api.saveFileNote(project.id, agreement().key, { category: 'Contract' });
     index = await api.listFileIndex(project.id);
     expect(index.files).toMatchObject([{ path: '/Case/Master services agreement.txt', category: 'contract', sourceId: fx.id }]);

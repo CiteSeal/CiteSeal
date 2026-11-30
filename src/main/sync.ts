@@ -142,7 +142,7 @@ export class SyncClient {
     return this.start(serverUrl, joined);
   }
 
-  /** Join by signing in with the organisation's identity provider, where the server offers that. */
+  /** Join by signing in with the organization's identity provider, where the server offers that. */
   async joinSso(serverUrl: string, openUrl: (url: string) => Promise<void> | void): Promise<Session> {
     const base = serverUrl.trim().replace(/\/+$/, '');
     const info = await this.info(base);

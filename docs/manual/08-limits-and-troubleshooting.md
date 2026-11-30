@@ -7,7 +7,7 @@
 - **Listen to audio**, in videos or audio files.
 - **Read spreadsheets, archives or older Office formats** (.doc, .xls, .ppt). They are acquired and given a fingerprint (a SHA-256
   code that changes if a single character of the file changes), but not read.
-- **Recognise text in languages other than English**, or read HEIC photographs. Text recognition (OCR), where the
+- **Recognize text in languages other than English**, or read HEIC photographs. Text recognition (OCR), where the
   app reads the printed text in a picture or scan, handles English only.
 - **Read handwriting into quotable text with certainty.** A [formatted transcript](05-file-types.md#formatted-transcripts)
   can be quoted, but it is the model's reading; check it against the original. See [chapter 5](05-file-types.md#handwriting).
@@ -16,7 +16,7 @@
 - **Files over 200 MB** are not acquired.
 - **Verify OneDrive for Business fingerprints.** That service supplies its own kind of fingerprint, which the app records
   but does not yet check itself. The app's own SHA-256 fingerprint is still taken and checked.
-- **Highlighting words on a picture, or highlighting video.** A scanned PDF can be highlighted by recognised words or
+- **Highlighting words on a picture, or highlighting video.** A scanned PDF can be highlighted by recognized words or
   by drawing an area, and a picture file (JPEG, PNG) by drawing an area only (see
   [chapter 6](06-findings-evidence-audit.md#highlighting-and-commenting)). A video is reviewed by capturing frames.
 - **Quoting an area in a finding.** A finding quotes words; an area highlight has none. On a video you capture frames and put notes on the picture; a frame cannot be quoted in a
@@ -49,7 +49,7 @@
 | **Save and test** fails for a model | Wrong access key (API key), wrong address for the model, or a model name the access key cannot use. Use **Show available models** to pick a valid name. |
 | The assistant replies but never opens anything | The model cannot use the app's tools to open documents (it lacks "tool calling"). Choose a different model. |
 | "Looked at picture" fails | The model or the service does not accept pictures. Use a model that can read pictures ("vision") for that session. |
-| The browser sign-in to a cloud provider ends with an error | The settings your organisation registered with Dropbox or Microsoft for the app (the redirect address or permissions) do not match [chapter 3](03-cloud-storage.md). |
+| The browser sign-in to a cloud provider ends with an error | The settings your organization registered with Dropbox or Microsoft for the app (the redirect address or permissions) do not match [chapter 3](03-cloud-storage.md). |
 | "is outside the folder this source is limited to" | The assistant tried to reach a file outside the project's folder. Add that folder as a source if it should be in scope. |
 | A finding was not recorded: "citations could not be verified" | The quote was not word for word on that page. The assistant normally re-reads and tries again; if not, ask it to. |
 | "no longer matches its recorded SHA-256" | The stored copy of a document on this computer was damaged or changed. Do not rely on it; acquire the file again and keep the audit entry. |

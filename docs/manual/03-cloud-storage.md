@@ -67,18 +67,18 @@ what it adds). Dropbox or OneDrive shows the request as coming from the CiteSeal
 
 - The sign-in is stored on this computer only. Files are fetched from Dropbox or OneDrive straight to this computer;
   nothing passes through CiteSeal's servers.
-- Your organisation may block apps it has not approved. If Dropbox or OneDrive says the app needs an administrator's
-  approval, ask them to approve it, or use your organisation's own registration as described next.
-- To use your own registration anyway, choose **Use your organisation's own app registration** on that screen. An
+- Your organization may block apps it has not approved. If Dropbox or OneDrive says the app needs an administrator's
+  approval, ask them to approve it, or use your organization's own registration as described next.
+- To use your own registration anyway, choose **Use your organization's own app registration** on that screen. An
   ID you enter is used instead of the built-in one for new sign-ins; accounts already connected keep working.
 
 If the chooser shows **Needs a one-time app registration**, this copy of the app has no built-in registration for
 that provider.
 
-### Registering your organisation's own app
+### Registering your organization's own app
 
 Without a built-in registration, Dropbox or OneDrive needs an "app registration": a record, owned by your
-organisation, that tells the service which app is asking for access. This is a one-time task, usually for an
+organization, that tells the service which app is asking for access. This is a one-time task, usually for an
 administrator. **Settings > Cloud storage** shows step-by-step instructions for each provider with the values to
 copy. In short:
 

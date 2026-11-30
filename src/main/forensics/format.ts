@@ -27,7 +27,7 @@ Write the page out in Markdown, using that layout to restore its structure:
 - Digital text on top of the scan, such as an exhibit stamp, at the end, as [stamp: "..."].
 
 Rules:
-- Use every word you are given, exactly as given, in the same order, including what look like OCR mistakes, odd capitalisation and punctuation. Do not correct, add, drop, summarise, translate or complete any word. The reviewer's check compares your words with the OCR text and flags every difference.
+- Use every word you are given, exactly as given, in the same order, including what look like OCR mistakes, odd capitalization and punctuation. Do not correct, add, drop, summarize, translate or complete any word. The reviewer's check compares your words with the OCR text and flags every difference.
 - You may only add Markdown symbols, line breaks and the [stamp: "..."] marking.
 - Write nothing but the page: no introduction, no notes, no code fences. Do not indent lines with spaces.
 
@@ -162,7 +162,7 @@ export async function formatFromOcr(
 
   const doPage = async (i: number) => {
     const page = i + 1;
-    if (run.signal.aborted) throw new Error('Cancelled before the transcript was finished.');
+    if (run.signal.aborted) throw new Error('Canceled before the transcript was finished.');
     const pageText = text.pages[i].trim();
     if (!pageText) { fromFile.push(page); out[i] = `${pageHeading(page, 'no text on this page')}\n\n`; return; }
     // A scanned page is sent with its layout; a page with its own text is sent as the file has it.

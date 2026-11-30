@@ -23,7 +23,7 @@ a trial.
 
 A team shares projects through a workspace server. There are two kinds, and the app treats them the same:
 
-- **A server someone in your organisation runs** (see [chapter 9](09-running-a-server.md)).
+- **A server someone in your organization runs** (see [chapter 9](09-running-a-server.md)).
 - **A workspace on CiteSeal Cloud**, run by the makers of the app at `cloud.citeseal.org`. You can create one from
   the app (see below). The service is open by invitation for now, so you need an access code.
 
@@ -56,7 +56,7 @@ If the address is taken, or the code is not accepted, the app shows what the ser
 ### Joining
 
 1. An owner sends you a one-time **invite link**. A CiteSeal Cloud link looks like
-   `https://cloud.citeseal.org/your-team/join#…`; a link to your organisation's own server starts with that server's
+   `https://cloud.citeseal.org/your-team/join#…`; a link to your organization's own server starts with that server's
    address.
 2. In the app, open **Settings > Workspace server**, paste it under **Invite link**, and press **Join the workspace**. Joining
    can take a few seconds.
@@ -65,7 +65,7 @@ The app contacts a server only when you paste a link or an address and ask to co
 CiteSeal Cloud workspace, the screen says so under the address.
 
 There is no password. Your computer creates its own keys the first time and uses them to prove who it is from then
-on. If your organisation set the server up for your usual work login (single sign-on), use **Sign in with your organisation's account**
+on. If your organization set the server up for your usual work login (single sign-on), use **Sign in with your organization's account**
 with the server's address instead; an owner must have invited your email address. CiteSeal Cloud does not offer
 single sign-on yet.
 

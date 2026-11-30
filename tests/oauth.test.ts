@@ -8,12 +8,12 @@ const none: CloudAppConfig = { dropbox: { clientId: '' }, onedrive: { clientId: 
 const builtIn = { dropbox: 'app-dropbox', onedrive: 'app-onedrive' };
 
 describe('which app registration a cloud sign-in uses', () => {
-  it('uses the one that came with the app when the organisation has entered none', () => {
+  it('uses the one that came with the app when the organization has entered none', () => {
     expect(endpointsFor('dropbox', none, secrets, builtIn).clientId).toBe('app-dropbox');
     expect(endpointsFor('onedrive', none, secrets, builtIn).clientId).toBe('app-onedrive');
   });
 
-  it('prefers the organisation\'s own, and keeps its tenant', () => {
+  it('prefers the organization\'s own, and keeps its tenant', () => {
     const own: CloudAppConfig = { ...none, dropbox: { clientId: 'org-dropbox' }, onedrive: { clientId: 'org-onedrive', tenant: 'contoso' } };
     expect(endpointsFor('dropbox', own, secrets, builtIn).clientId).toBe('org-dropbox');
     const onedrive = endpointsFor('onedrive', own, secrets, builtIn);
@@ -31,7 +31,7 @@ describe('a Box sign-in through the service that holds the secret', () => {
   const via = { boxSignIn: 'https://signin.example' };
   afterEach(() => vi.unstubAllGlobals());
 
-  it('is used only when the organisation has entered no Box app of its own', () => {
+  it('is used only when the organization has entered no Box app of its own', () => {
     expect(endpointsFor('box', none, secrets, via)).toMatchObject({ token: 'https://signin.example/oauth/box/token', via: 'https://signin.example', clientId: '' });
     const own: CloudAppConfig = { ...none, box: { clientId: 'org-box' } };
     const direct = endpointsFor('box', own, secrets, via);
@@ -52,10 +52,10 @@ describe('a Box sign-in through the service that holds the secret', () => {
 
   it('is renewed the way it was made, whatever Settings say later', () => {
     const own: CloudAppConfig = { ...none, box: { clientId: 'org-box' } };
-    // Made through the service; the organisation has since entered its own app.
+    // Made through the service; the organization has since entered its own app.
     expect(endpointsForConnection({ provider: 'box', clientId: 'box-public', signInVia: 'https://signin.example' }, own, secrets, via).token)
       .toBe('https://signin.example/oauth/box/token');
-    // Made with the organisation's own app; that app has since been cleared from Settings.
+    // Made with the organization's own app; that app has since been cleared from Settings.
     const direct = endpointsForConnection({ provider: 'box', clientId: 'org-box' }, none, secrets, via);
     expect(direct).toMatchObject({ token: 'https://api.box.com/oauth2/token', clientId: 'org-box' });
     expect(direct.via).toBeUndefined();

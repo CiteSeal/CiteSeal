@@ -84,12 +84,12 @@ the answer. Expect several rounds at the start of a session. The more it knows, 
 
 The questions appear as a form in the session. For each one, click a choice (or several, where the question allows
 it), type an answer in your own words, or both, then press **Send answers**. A question you leave empty is left to
-the assistant's judgement, and it will tell you what it assumed. You can also ignore the form and type a reply in
+the assistant's judgment, and it will tell you what it assumed. You can also ignore the form and type a reply in
 the message box.
 
 Your answers are sent as a message of yours, so they are part of the session and the audit log. Once sent, the form
 stays in the session as a record, with the answers you chose marked. To cut the
-questions short, tell the assistant to use its own judgement; it will carry on and state its assumptions.
+questions short, tell the assistant to use its own judgment; it will carry on and state its assumptions.
 
 In a teammate's session you see the questions but cannot answer them.
 
@@ -140,7 +140,7 @@ is greyed out while the assistant is answering. The PDF review report (chapter 6
 | See frames spread across a video | Looked through video |
 | Highlight a passage in a document, with a comment | Highlighted a passage |
 | Make a frozen copy (a PDF of a text document whose pages, and highlights on them, stay fixed) | Froze a copy |
-| Label files with a category, tags and the date they were written | Labelled files |
+| Label files with a category, tags and the date they were written | Labeled files |
 | Record how two files relate | Linked files |
 | Record a finding with quotes | Recorded finding |
 | Save what it wrote (a timeline, a table, a memo) as a new document | Saved a document |
@@ -235,19 +235,19 @@ A project with both kinds of folder shows both kinds of result.
 - **Not finding a word is not proof it is absent.** People use other words, OCR misreads, and a storage service
   searches only what it has indexed.
 
-## Organising files: labels, links and a timeline
+## Organizing files: labels, links and a timeline
 
-Ask the assistant to organise the project, for example: "Give every file a title, a category, its language and the
+Ask the assistant to organize the project, for example: "Give every file a title, a category, its language and the
 date it was written, and link the files that belong together." The **Files** tab then shows:
 
 ![The timeline, ordered by the date each document carries](../screens/timeline.png)
 
 - **List:** every file in the project's folders, with its title, category, tags and date where it has them, and
-  under each file the copies the app made from it (recognised text, transcripts the model wrote of scans, frozen PDFs, captured frames). Labelled
+  under each file the copies the app made from it (recognized text, transcripts the model wrote of scans, frozen PDFs, captured frames). Labeled
   files come first. You can edit the category, tags and date of any file here, which labels it. To narrow the list,
   type in the filter box (it matches name, title, category or tag), choose tags from the **Tags** menu (showing
   files with any of the chosen tags, or with all of them), or open **Filters** to choose categories, a range of
-  dates written, and whether a file is labelled, has a date or has tags. Files with no date are left out while a
+  dates written, and whether a file is labeled, has a date or has tags. Files with no date are left out while a
   date range is set. The count beside the filters says how many files are shown; **Clear filters** shows them all
   again. A folder this computer cannot read (no account connected for it) is said so above the
   list. Very large projects list the first 5,000 files.

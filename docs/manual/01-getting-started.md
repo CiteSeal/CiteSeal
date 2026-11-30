@@ -22,7 +22,7 @@ computer. It keeps access keys for AI models (API keys) and cloud sign-ins in yo
 The first time the app opens it asks five things. Only your name is required; every other step can be left for
 later, and **Skip setup** goes straight to the app. The welcome is shown once.
 
-1. **You.** Your name, and optionally your email address and organisation. They are kept on this computer. Your name
+1. **You.** Your name, and optionally your email address and organization. They are kept on this computer. Your name
    and email label what you do in the audit log and in exports. The app does not send them anywhere.
 2. **Your work.** What kind of forensic work you do, and what you will use CiteSeal for. See
    [Your field](#your-field) below.
@@ -50,16 +50,16 @@ Choose the field closest to yours:
 - Another field, which you describe in your own words
 
 Then tick what you will use CiteSeal for. The choices depend on the field; for DNA, for example, they include checking
-interpretation and statistics, and peer or defence review of another analysis. You can add a sentence of your own.
+interpretation and statistics, and peer or defense review of another analysis. You can add a sentence of your own.
 
 The assistant uses this to review the way your field does. It looks first at what matters in your work (for
-toxicology: specimens, custody, concentrations, methods and quality control) and does not analyse or record findings
+toxicology: specimens, custody, concentrations, methods and quality control) and does not analyze or record findings
 about aspects of the documents that do not bear on it. If it comes across something outside your field that could
 matter, it mentions it in one line and leaves it to you. It also stops asking you about your field at the start of
 each review.
 
 Your field and these answers are sent to the AI model with every message, as part of its instructions. Your name,
-email and organisation are not. Change them under **Settings > Your profile > Your work**; the change applies to the
+email and organization are not. Change them under **Settings > Your profile > Your work**; the change applies to the
 next message you send. They are kept on this computer only, also when you work in a team workspace, so each person
 sets their own.
 

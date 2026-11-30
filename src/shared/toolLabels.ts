@@ -22,7 +22,7 @@ export const TOOL_LABEL: Record<string, string> = {
   highlight_passage: 'Highlighted a passage',
   freeze_document: 'Froze a copy',
   save_document: 'Saved a document',
-  label_files: 'Labelled files',
+  label_files: 'Labeled files',
   link_files: 'Linked files',
   list_file_labels: 'Listed file labels',
 };

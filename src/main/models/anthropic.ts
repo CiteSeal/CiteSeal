@@ -168,7 +168,7 @@ export class AnthropicProvider implements ModelProvider {
 export function describeAnthropicError(err: unknown): string | null {
   if (err instanceof Anthropic.AuthenticationError) return 'The Anthropic API key was rejected. Check it in Settings.';
   if (err instanceof Anthropic.PermissionDeniedError) return `Anthropic denied access to this model: ${err.message}`;
-  if (err instanceof Anthropic.NotFoundError) return `Anthropic does not recognise this model id: ${err.message}`;
+  if (err instanceof Anthropic.NotFoundError) return `Anthropic does not recognize this model id: ${err.message}`;
   if (err instanceof Anthropic.RateLimitError) return 'Anthropic rate limit reached. Wait a moment and try again.';
   if (err instanceof Anthropic.APIConnectionError) return 'Could not reach the Anthropic API. Check the network connection.';
   if (err instanceof Anthropic.APIError) return `Anthropic API error ${err.status ?? ''}: ${err.message}`;

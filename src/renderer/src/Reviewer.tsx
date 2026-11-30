@@ -43,13 +43,13 @@ export function ReviewerForm({ value, onChange }: { value: ReviewerProfile; onCh
             ))}
           </div>
           <Field label="Anything else about how you will use it (optional)">
-            <textarea rows={2} value={value.purpose ?? ''} onChange={(e) => set({ purpose: e.target.value })} placeholder="For example: defence reviews of prosecution laboratory files" />
+            <textarea rows={2} value={value.purpose ?? ''} onChange={(e) => set({ purpose: e.target.value })} placeholder="For example: defense reviews of prosecution laboratory files" />
           </Field>
         </div>
       )}
       <p className="hint">
         The assistant reviews the way your field does and leaves aside what does not bear on it. Your field and these
-        answers are sent to the AI model with each review; your name, email and organisation are not.
+        answers are sent to the AI model with each review; your name, email and organization are not.
       </p>
     </div>
   );

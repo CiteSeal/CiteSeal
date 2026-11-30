@@ -1,4 +1,4 @@
-/* CiteSeal website. Colours and the wordmark follow docs/brand/README.md. */
+/* CiteSeal website. Colors and the wordmark follow docs/brand/README.md. */
 :root {
   --ink: #1f3a5f;
   --ink-deep: #17304f;
@@ -64,7 +64,7 @@ code, kbd { font-family: var(--mono); font-size: 0.9em; }
 .lede { font-size: clamp(1.1rem, 1.6vw, 1.3rem); line-height: 1.5; max-width: 38em; }
 .measure { max-width: 40em; }
 
-/* Colour fields */
+/* Color fields */
 .on-ink { background: var(--ink); color: var(--on-dark); }
 .on-ink a { color: #fff; }
 .on-ink .lede, .on-ink .soft { color: var(--sky-soft); }
@@ -152,7 +152,7 @@ code, kbd { font-family: var(--mono); font-size: 0.9em; }
 .ruled li { padding: 14px 0; border-bottom: 1px solid var(--line); }
 .ruled li strong { font-weight: 600; }
 
-/* Status chips: colour carries meaning, as in the app */
+/* Status chips: color carries meaning, as in the app */
 .chip { display: inline-block; font: 600 0.78rem/1 var(--body); padding: 5px 9px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
 .chip.proposed, .chip.public { color: var(--amber); background: var(--amber-soft); }
 .chip.confirmed, .chip.private { color: var(--green); background: var(--green-soft); }

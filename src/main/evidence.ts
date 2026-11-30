@@ -56,7 +56,7 @@ export class EvidenceStore {
   fetchShared: ((rec: EvidenceRecord) => Promise<Buffer | null>) | null = null;
   /** Reads text in images and scanned pages. Set by the app; absent in most tests. */
   ocr: ExtractOptions['ocr'];
-  /** Name of the recogniser behind `ocr`, recorded on every text version it produces. */
+  /** Name of the recognizer behind `ocr`, recorded on every text version it produces. */
   ocrEngine = 'OCR';
   /** Decodes videos into still pictures. Set by the app; absent in most tests. */
   video: VideoOpener | undefined;
@@ -378,7 +378,7 @@ export class EvidenceStore {
 
   /**
    * A document read by OCR gets a plain-text version, stored and hashed as evidence of its own and
-   * linked to the original. Its content depends only on the original and the recogniser, so two
+   * linked to the original. Its content depends only on the original and the recognizer, so two
    * computers produce the same file.
    */
   private ensureTextVersion(rec: EvidenceRecord, text: ExtractedText): void {
@@ -392,7 +392,7 @@ export class EvidenceStore {
       return;
     }
     // Always kept, like the app's other copies: OCR does not always read a page the same way twice
-    // (a newer recogniser, a different machine), so it cannot be relied on to make this exact text again.
+    // (a newer recognizer, a different machine), so it cannot be relied on to make this exact text again.
     this.putBytes(sha256, bytes, true);
     const derived: EvidenceRecord = {
       id: newId('ev'), projectId: rec.projectId, sourceId: rec.sourceId, provider: rec.provider,

@@ -159,7 +159,7 @@ describe('agent loop', () => {
     // A second review that starts the same way is told apart.
     expect(reviewTitle('Check the payment notice.', ['Check the payment notice'])).toBe('Check the payment notice (2)');
     expect(reviewTitle('check the payment notice', ['Check the payment notice', 'Check the payment notice (2)'])).toBe('Check the payment notice (3)');
-    for (const long of ['Summarise ' + 'supercalifragilistic'.repeat(6), 'List every document in this project with a one-line description of each.']) {
+    for (const long of ['Summarize ' + 'supercalifragilistic'.repeat(6), 'List every document in this project with a one-line description of each.']) {
       expect(reviewTitle(long).length).toBeLessThanOrEqual(49);
     }
   });

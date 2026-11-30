@@ -42,7 +42,7 @@ choose for a project.
 **Box sign-ins** made with the app's built-in registration are completed through a service we run at
 `cloud.citeseal.org`, because Box requires a secret that a desktop app cannot keep safely. The service adds that
 secret to the sign-in request and passes Box's answer back. It does not store the request, the answer or your token,
-and it does not see your files. Sign-ins made with your organisation's own Box registration do not use it.
+and it does not see your files. Sign-ins made with your organization's own Box registration do not use it.
 
 You can withdraw the app's access at any time: disconnect the account in the app's settings, and remove the app in
 your Dropbox, Microsoft or Box account settings.
@@ -65,7 +65,7 @@ privacy policy apply, and the app shows you which models are run by someone else
 
 ## Team workspaces
 
-If you join a team workspace, on a server your organisation runs or on CiteSeal Cloud, the app sends that server the
+If you join a team workspace, on a server your organization runs or on CiteSeal Cloud, the app sends that server the
 project's findings, log, highlights and conversations, **encrypted on your computer** with a key only the computers
 of the project's members hold. The server cannot read them. It does keep, in readable form, the names and email
 addresses of the workspace's members, their roles, which computers they use, which projects they are on, and when

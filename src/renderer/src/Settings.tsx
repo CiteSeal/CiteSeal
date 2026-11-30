@@ -78,7 +78,7 @@ function ProfileSection({ ctx }: { ctx: Ctx }) {
   );
 }
 
-/** Organisation, field and use: kept on this computer, so each person sets their own, in a team workspace too. */
+/** Organization, field and use: kept on this computer, so each person sets their own, in a team workspace too. */
 function WorkSection({ ctx }: { ctx: Ctx }) {
   const saved = ctx.state.settings.reviewer ?? {};
   const [reviewer, setReviewer] = useState<ReviewerProfile>(saved);
@@ -90,7 +90,7 @@ function WorkSection({ ctx }: { ctx: Ctx }) {
   return (
     <div className="card stack">
       <h3>Your work</h3>
-      <Field label="Organisation (optional)" hint="Kept on this computer. It is not sent to the AI model or to a workspace server.">
+      <Field label="Organization (optional)" hint="Kept on this computer. It is not sent to the AI model or to a workspace server.">
         <input value={reviewer.company ?? ''} onChange={(e) => setReviewer({ ...reviewer, company: e.target.value })} autoComplete="organization" />
       </Field>
       <ReviewerForm value={reviewer} onChange={setReviewer} />
@@ -123,7 +123,7 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
     <div className="stack">
       <p className="muted">
         Connect to a workspace to share projects with your team: one on CiteSeal Cloud, or on a server your
-        organisation runs. Either way the server only passes things along: each
+        organization runs. Either way the server only passes things along: each
         project's audit log and conversations are encrypted on your computer before they are sent, and only the
         computers of that project's members hold the key. The server stores no documents, and cannot read what it
         does store.
@@ -178,7 +178,7 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
           </div>
           <CreateCloud ctx={ctx} disabled={busy !== null} />
           <details className="more">
-            <summary>Sign in with your organisation's account instead</summary>
+            <summary>Sign in with your organization's account instead</summary>
             <div className="card stack">
               <Field label="Server address" hint="Only for servers with single sign-on. For CiteSeal Cloud, use your invite link instead.">
                 <input value={serverUrl} onChange={(e) => setServerUrl(e.target.value)} placeholder="https://review.example.org" />
@@ -359,7 +359,7 @@ function SharedTeam({ ctx }: { ctx: Ctx }) {
         <div className="card stack">
           <div className="grid2">
             <Field label="Name"><input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
-            <Field label="Email address (optional)" hint="Only needed if they will sign in with your organisation's account.">
+            <Field label="Email address (optional)" hint="Only needed if they will sign in with your organization's account.">
               <input value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} />
             </Field>
           </div>

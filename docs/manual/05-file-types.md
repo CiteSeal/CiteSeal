@@ -7,9 +7,9 @@ assistant can read.
 | Kind of file | How it is read | Can be quoted in a finding |
 |---|---|---|
 | PDF with text, Word (.docx), and any plain-text file: text, CSV, HTML, email (.eml), source code, scripts, logs | The text is taken from the file. | Yes |
-| Scanned PDF, photograph or screenshot of a document (PNG, JPEG, WebP, BMP, GIF) | Read by text recognition (OCR) on this computer: the app reads the printed text in the picture or scan. | Yes, labelled "read by OCR" |
+| Scanned PDF, photograph or screenshot of a document (PNG, JPEG, WebP, BMP, GIF) | Read by text recognition (OCR) on this computer: the app reads the printed text in the picture or scan. | Yes, labeled "read by OCR" |
 | Photograph of something else | The details stored inside the file (such as its author, dates and the software that made it), and the model can look at it. | No (see below) |
-| Video (MP4, MOV, WebM) | Frames sampled about once a second, on-screen writing read by OCR; the model can look at frames. | On-screen writing only, labelled with frame and time |
+| Video (MP4, MOV, WebM) | Frames sampled about once a second, on-screen writing read by OCR; the model can look at frames. | On-screen writing only, labeled with frame and time |
 | Handwriting | OCR is unreliable; the model looks at the picture and reads it itself. | No (see below) |
 | Anything else (spreadsheets, archives, audio) | Acquired and fingerprinted; the stored details where available. | No |
 
@@ -87,7 +87,7 @@ frames with their time, and write comments and notes on them. See
 
 ## Handwriting
 
-No handwriting recogniser is built in, because the ones that can run on this computer invent plausible text. The assistant reads
+No handwriting recognizer is built in, because the ones that can run on this computer invent plausible text. The assistant reads
 handwriting by looking at the picture, with a model that accepts pictures. It is told to mark words it cannot make
 out as [illegible] and to say that a person should check its reading. Its reading cannot yet be quoted in a finding.
 

@@ -10,17 +10,17 @@ import { FIELDS, reviewerBrief } from '../src/shared/personas';
 import type { Project } from '../src/shared/types';
 import { tempDir } from './helpers';
 
-const project: Project = { id: 'proj_1', name: 'Lab file 22-0413', description: 'Defence review', createdAt: '', createdBy: 'm', memberIds: [], sources: [] };
+const project: Project = { id: 'proj_1', name: 'Lab file 22-0413', description: 'Defense review', createdAt: '', createdBy: 'm', memberIds: [], sources: [] };
 
 describe("the reviewer's field", () => {
-  it('tells the assistant how that field reviews and what to leave aside, without their name or organisation', () => {
-    const prompt = systemPrompt(project, { company: 'Northwind Forensics', field: 'dna', uses: ['interpretation', 'peer'], purpose: 'Defence reviews of state lab files' });
+  it('tells the assistant how that field reviews and what to leave aside, without their name or organization', () => {
+    const prompt = systemPrompt(project, { company: 'Northwind Forensics', field: 'dna', uses: ['interpretation', 'peer'], purpose: 'Defense reviews of state lab files' });
     expect(prompt).toContain('About the reviewer:');
-    expect(prompt).toContain('The reviewer works in DNA and forensic biology (DNA analysts, forensic biologists, technical and defence reviewers).');
-    expect(prompt).toContain('check interpretation and statistics; technical, peer or defence review of another analysis');
-    expect(prompt).toContain('Defence reviews of state lab files');
+    expect(prompt).toContain('The reviewer works in DNA and forensic biology (DNA analysts, forensic biologists, technical and defense reviewers).');
+    expect(prompt).toContain('check interpretation and statistics; technical, peer or defense review of another analysis');
+    expect(prompt).toContain('Defense reviews of state lab files');
     expect(prompt).toMatch(/Look first at items and samples.*likelihood ratios/);
-    expect(prompt).toMatch(/Do not analyse, summarise, label or record findings about aspects of the material that do not, such as matters of the case/);
+    expect(prompt).toMatch(/Do not analyze, summarize, label or record findings about aspects of the material that do not, such as matters of the case/);
     expect(prompt).toContain('mention it in one line');
     expect(prompt).not.toContain('Northwind');
     // It comes before the project, after the general standards.

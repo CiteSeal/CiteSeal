@@ -35,7 +35,7 @@ export interface OAuthEndpoints {
 }
 
 /**
- * App registrations that come with this build, so a person can sign in without their organisation
+ * App registrations that come with this build, so a person can sign in without their organization
  * registering an app first. A client ID is a public identifier, not a secret: sign-in uses PKCE and
  * these two providers issue tokens to desktop apps without one.
  *
@@ -56,7 +56,7 @@ const boxVia = (via: string, clientId: string): OAuthEndpoints => ({
   authorize: BOX_AUTHORIZE, token: `${via}/oauth/box/token`, scope: 'root_readwrite', clientId, via,
 });
 
-/** An organisation's own registration, when one has been entered, always wins over the built-in one. */
+/** An organization's own registration, when one has been entered, always wins over the built-in one. */
 export function endpointsFor(provider: CloudProvider, cfg: CloudAppConfig, secrets: SecretStore, builtIn: BuiltInCloud = BUILT_IN_CLOUD): OAuthEndpoints {
   switch (provider) {
     case 'dropbox':
@@ -113,9 +113,9 @@ export async function resolveVia(ep: OAuthEndpoints): Promise<OAuthEndpoints> {
     const res = await fetch(`${ep.via}/oauth/config`, { signal: AbortSignal.timeout(15_000) });
     clientId = ((await res.json()) as { box?: { clientId?: string } | null }).box?.clientId;
   } catch {
-    throw new Error(`Could not reach ${host} to start the Box sign-in. Check your internet connection and try again, or use your organisation's own Box app.`);
+    throw new Error(`Could not reach ${host} to start the Box sign-in. Check your internet connection and try again, or use your organization's own Box app.`);
   }
-  if (!clientId) throw new Error(`Box sign-in through ${host} is not available at the moment. Use your organisation's own Box app registration instead.`);
+  if (!clientId) throw new Error(`Box sign-in through ${host} is not available at the moment. Use your organization's own Box app registration instead.`);
   return { ...ep, clientId };
 }
 
@@ -182,7 +182,7 @@ function waitForCallback(state: string, signal: AbortSignal): Promise<string> {
       else finish(new Error(error ?? 'The sign-in response did not match this request.'));
     };
     const timer = setTimeout(() => finish(new Error('Timed out waiting for sign-in.')), 5 * 60 * 1000);
-    signal.addEventListener('abort', () => finish(new Error('Sign-in cancelled.')));
+    signal.addEventListener('abort', () => finish(new Error('Sign-in canceled.')));
     // "localhost" may resolve to either loopback family in the browser, so listen on both.
     let listening = 0;
     for (const host of ['127.0.0.1', '::1']) {

@@ -328,7 +328,7 @@ describe('access records and derived documents', () => {
   const setup = () => {
     const fx = fixture();
     fx.evidence.ocr = async () => ({ text: 'Amount payable: USD 51,200.00', confidence: 91 });
-    fx.evidence.ocrEngine = 'test recogniser';
+    fx.evidence.ocrEngine = 'test recognizer';
     fx.drive.put('/Case/notice.png', file('scan.png'));
     const tools = createTools({
       project: fx.project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'test / model', store: fx.store,
@@ -379,7 +379,7 @@ describe('access records and derived documents', () => {
     expect(head.text_version).toBe(version.id);
     expect(version).toMatchObject({
       name: 'notice.png.ocr.txt',
-      derivedFrom: { evidenceId: original.id, sha256: original.sha256, method: 'ocr-text', engine: 'test recogniser' },
+      derivedFrom: { evidenceId: original.id, sha256: original.sha256, method: 'ocr-text', engine: 'test recognizer' },
     });
     const body = evidence.readVerified(version).toString();
     expect(body).toContain(`SHA-256 ${original.sha256}`);

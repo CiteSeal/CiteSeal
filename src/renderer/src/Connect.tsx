@@ -313,7 +313,7 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
   const [box, setBox] = useState(cloud.box.clientId);
   const [boxSecret, setBoxSecret] = useState('');
   const [connecting, setConnecting] = useState(false);
-  /** Showing the fields for an organisation's own app registration, for a provider that does not need one. */
+  /** Showing the fields for an organization's own app registration, for a provider that does not need one. */
   const [ownApp, setOwnApp] = useState(false);
   const builtIn = (p: CloudProvider) => ctx.state.builtInCloud.includes(p);
   const ownId: Record<CloudProvider, string> = { dropbox, onedrive, box };
@@ -399,7 +399,7 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
                     through <strong>{ctx.state.boxSignInHost}</strong>, which adds the key and passes Box's answer back.
                     That service states that it does not store or log the sign-in. Your files do not go through it:
                     they are fetched from Box straight to this computer. To keep the sign-in away from it entirely, use
-                    your organisation's own app registration.
+                    your organization's own app registration.
                   </div>
                 </>
               ) : (
@@ -411,8 +411,8 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
                 </p>
               )}
               <p className="muted small">
-                Some organisations only allow apps they have registered themselves.{' '}
-                <button className="link" onClick={() => setOwnApp(true)}>Use your organisation's own app registration</button>
+                Some organizations only allow apps they have registered themselves.{' '}
+                <button className="link" onClick={() => setOwnApp(true)}>Use your organization's own app registration</button>
               </p>
             </>
           )}
@@ -420,7 +420,7 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
             <>
               <p className="muted">
                 {CLOUD_LABEL[provider]} only lets an app sign people in after it has been registered. This is done once
-                for your organisation, usually by whoever administers {CLOUD_LABEL[provider]}; everyone else just pastes
+                for your organization, usually by whoever administers {CLOUD_LABEL[provider]}; everyone else just pastes
                 the same ID. Registering it yourselves means the access is under your control, not ours.
               </p>
               <a className="button" href={GUIDE[provider].console.url} target="_blank" rel="noreferrer">
@@ -435,7 +435,7 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
               {provider === 'onedrive' && (
                 <div className="grid2">
                   <Field label="Application (client) ID"><input value={onedrive} onChange={(e) => setOnedrive(e.target.value)} /></Field>
-                  <Field label="Tenant" hint="“common”, or your tenant ID to allow only accounts from your organisation.">
+                  <Field label="Tenant" hint="“common”, or your tenant ID to allow only accounts from your organization.">
                     <input value={tenant} onChange={(e) => setTenant(e.target.value)} />
                   </Field>
                 </div>

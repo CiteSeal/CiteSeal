@@ -84,7 +84,7 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
             <Field label="Email address (optional)" hint="Shown on exports and to teammates. It is not used to sign you up for anything.">
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
             </Field>
-            <Field label="Organisation (optional)" hint="Kept on this computer.">
+            <Field label="Organization (optional)" hint="Kept on this computer.">
               <input value={reviewer.company ?? ''} onChange={(e) => setReviewer({ ...reviewer, company: e.target.value })} autoComplete="organization" />
             </Field>
             <div className="welcome-foot">
@@ -122,7 +122,7 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
               </button>
               <button className={`choice${mode === 'team' ? ' selected' : ''}`} aria-pressed={mode === 'team'} onClick={() => setMode('team')}>
                 <span className="choice-title">With a team workspace</span>
-                <span className="choice-text">Share projects with colleagues through CiteSeal Cloud or a server your organisation runs. What it stores is encrypted and it cannot read it.</span>
+                <span className="choice-text">Share projects with colleagues through CiteSeal Cloud or a server your organization runs. What it stores is encrypted and it cannot read it.</span>
               </button>
             </div>
 
@@ -135,7 +135,7 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
                   <button className="primary" disabled={busy || !link.trim()} onClick={() => void join('link')}>{busy ? 'Joining…' : 'Join the workspace'}</button>
                 </div>
                 <details className="more">
-                  <summary>Sign in with your organisation's account instead</summary>
+                  <summary>Sign in with your organization's account instead</summary>
                   <div className="row">
                     <input value={serverUrl} onChange={(e) => setServerUrl(e.target.value)} placeholder="https://review.example.org" aria-label="Workspace server address" />
                     <button disabled={busy || !serverUrl.trim()} onClick={() => void join('sso')}>Sign in</button>

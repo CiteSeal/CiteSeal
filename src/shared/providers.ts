@@ -110,9 +110,9 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
   {
     id: 'together', label: 'Together AI', tier: 'zdr', zdr: 'setting', region: 'US', kind: 'openai-compatible',
     text: 'Open models such as Qwen, GLM, DeepSeek and Llama.', baseUrl: 'https://api.together.xyz/v1', modelExample: 'Choose from the list',
-    caution: "Check in your Together account's privacy settings that “Store prompts and model responses” is set to No. New organisations start that way; older ones may not. The app cannot switch it for you.",
+    caution: "Check in your Together account's privacy settings that “Store prompts and model responses” is set to No. New organizations start that way; older ones may not. The app cannot switch it for you.",
     access: 'public',
-    policy: "Together states that it does not train on your data unless you opt in. Zero data retention is a setting on your account, on by default for new organisations.",
+    policy: "Together states that it does not train on your data unless you opt in. Zero data retention is a setting on your account, on by default for new organizations.",
     termsUrl: 'https://www.together.ai/terms-of-service',
     policyUrl: 'https://www.together.ai/privacy',
   },
@@ -155,7 +155,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     baseUrl: 'https://YOUR-RESOURCE.openai.azure.com/openai/v1', modelExample: 'Your deployment name',
     caution: 'Replace YOUR-RESOURCE with the name of your Azure OpenAI resource. The model id is the name you gave the deployment.',
     access: 'public',
-    policy: "Runs in your own Azure subscription. Microsoft states that prompts are not used for training and are not shared with OpenAI. Prompts may be stored for up to 30 days for abuse monitoring unless your organisation has an approved exemption.",
+    policy: "Runs in your own Azure subscription. Microsoft states that prompts are not used for training and are not shared with OpenAI. Prompts may be stored for up to 30 days for abuse monitoring unless your organization has an approved exemption.",
     termsUrl: 'https://learn.microsoft.com/en-us/azure/ai-foundry/responsible-ai/openai/data-privacy',
   },
   {
@@ -170,7 +170,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     id: 'zai', label: 'Z.ai', tier: 'china', region: 'SG', kind: 'openai-compatible',
     text: 'GLM models, pay-per-use API key.', baseUrl: 'https://api.z.ai/api/paas/v4', modelExample: 'e.g. glm-5.1',
     access: 'public',
-    policy: "Z.ai's API terms say content is processed in real time and not used for training without your agreement. It has no named zero-retention programme yet. Processing is stated as Singapore, with transfers to affiliates permitted.",
+    policy: "Z.ai's API terms say content is processed in real time and not used for training without your agreement. It has no named zero-retention program yet. Processing is stated as Singapore, with transfers to affiliates permitted.",
     termsUrl: 'https://docs.z.ai/legal-agreement/terms-of-use',
     policyUrl: 'https://docs.z.ai/legal-agreement/privacy-policy',
   },
@@ -248,7 +248,7 @@ export const ACCESS_LABEL: Record<Access, string> = { private: 'Private', public
 export const ACCESS_TEXT: Record<Access, string> = {
   private: 'Runs on hardware you control. Document text is not sent to a third party.',
   public: 'A hosted service run by someone else. Document text and pictures the assistant opens are sent to it.',
-  unknown: 'A server the app doesn’t recognise, outside this computer and your network. Treat it as public unless you know who runs it.',
+  unknown: 'A server the app doesn’t recognize, outside this computer and your network. Treat it as public unless you know who runs it.',
 };
 
 /** An address on this computer or a private network. */
@@ -364,7 +364,7 @@ const NONE = stops(['off'], { off: 'None' });
 /**
  * Open model families take the levels their maker documents, wherever they are hosted (read
  * November 2026): a DeepSeek model on Alibaba Cloud or DeepInfra offers what DeepSeek's own API does.
- * Undefined for a model this does not recognise, which then gets its host's usual levels.
+ * Undefined for a model this does not recognize, which then gets its host's usual levels.
  */
 function familyStops(m: string, host: string): ThinkingStop[] | undefined {
   // Thinking-only releases: R1, QwQ, *-thinking and max previews.

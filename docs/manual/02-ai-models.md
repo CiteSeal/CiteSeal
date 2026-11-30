@@ -18,14 +18,14 @@ the service says it keeps nothing you send it.
 | Frontier models, US | Claude (Anthropic), OpenAI, Google Gemini, Azure OpenAI | What you send is kept for a limited time so the provider can check for misuse. Zero retention only by agreement with the provider (Gemini offers none on its developer API). |
 | Europe | Mistral | Processed in the EU. Zero retention on request. |
 | Chinese model makers | Z.ai, Z.ai Coding Plan, Qwen, Qwen Token Plan, DeepSeek, Moonshot (Kimi) | Check where each processes data. Qwen lets you choose a region; your documents go to that region. The two subscription plans are sold for other uses; check their terms allow document review. For sensitive material, prefer the same model on a zero-retention host. |
-| Your own hardware or network | Ollama, LM Studio, Other endpoint | Nothing is sent to a third party. "Other endpoint" is any other model service that accepts requests in OpenAI's chat format, such as a gateway your organisation runs or a server using vLLM. |
+| Your own hardware or network | Ollama, LM Studio, Other endpoint | Nothing is sent to a third party. "Other endpoint" is any other model service that accepts requests in OpenAI's chat format, such as a gateway your organization runs or a server using vLLM. |
 
 ### Tags and flags
 
 - **ZDR** (green): the provider states it keeps nothing you send and none of the model's replies by default.
 - **ZDR setting** (green): zero retention is a switch on your own account with the provider. Until you turn it on,
   the provider's standard retention applies.
-- **ZDR on request** (grey): only for customers the provider approves. Without that, what you send is kept for a time.
+- **ZDR on request** (gray): only for customers the provider approves. Without that, what you send is kept for a time.
 - **A flag** (United States, European Union, Singapore or China) shows where the provider says it processes
   requests. No flag means it depends on your account (Azure, a Qwen Token Plan) or is your own hardware. Qwen's
   flag follows the region you choose. OpenRouter is a US company, but the host it passes a request to may be
@@ -52,7 +52,7 @@ Every provider in the picker is marked:
 - **Private:** the model runs on hardware you control, so document text is not sent to a third party. Ollama,
   LM Studio, and any model service on this computer or at an address on a private network.
 - **Public:** a hosted service run by someone else receives the text and pictures the assistant opens.
-- **Not classified:** an address the app does not recognise that is not on a private network. Treat it as public
+- **Not classified:** an address the app does not recognize that is not on a private network. Treat it as public
   unless you know who runs it.
 
 The **i** beside each provider shows a short summary of what that provider says it does with your data. The form
@@ -80,7 +80,7 @@ from memory.
   of video frames.
 - Your questions and the project name and description.
 - Your field and what you said you use CiteSeal for, if you chose them
-  ([chapter 1](01-getting-started.md#your-field)). Not your name, email or organisation.
+  ([chapter 1](01-getting-started.md#your-field)). Not your name, email or organization.
 
 Access keys for models (API keys) are stored locked (encrypted) on this computer and are never sent anywhere except
 to their own provider.
@@ -106,7 +106,7 @@ The app cannot check any provider's promise. Record what you have confirmed in t
   assistant reads will be sent to it.
 - **A small mark beside a model's name**, in a session and on the Evidence tab, shows the same thing at a glance: a
   green circle for a private provider, a yellow warning triangle for a public one or one the app does not
-  recognise. Hover over it for the words. Settings spells it out as **private** or **public**.
+  recognize. Hover over it for the words. Settings spells it out as **private** or **public**.
 - **Every model call is logged before it is made**, with the model, its address, whether it is private or public,
   how much text was sent, which documents' content it carried and which pictures. A call carries the whole
   conversation, so a document read early in a session is sent again with each later call.

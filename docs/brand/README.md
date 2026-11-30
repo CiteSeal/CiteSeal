@@ -8,11 +8,11 @@
 
 The mark is a pair of opening quotation marks pressed into a seal: a citation, sealed.
 
-## Colours
+## Colors
 
 | Name | Value | Use |
 |---|---|---|
-| Ink blue | `#1f3a5f` | The brand colour. Buttons, links and the mark on light backgrounds. |
+| Ink blue | `#1f3a5f` | The brand color. Buttons, links and the mark on light backgrounds. |
 | Sky | `#86aee0` | The same role on dark backgrounds. |
 | Paper | `#f6f5f2` | Light background. |
 | Night | `#1b1b1a` | Dark background. |

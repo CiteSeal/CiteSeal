@@ -612,6 +612,12 @@ tr.target > td { background: var(--accent-soft); transition: background .3s ease
 
 .pdf-page { position: relative; flex: none; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .18), 0 8px 24px rgba(0, 0, 0, .12); }
 .pdf-page canvas { display: block; }
+.text-section { position: relative; flex: none; width: min(820px, 100%); background: #fff; color: #1b1b1b; color-scheme: only light; box-shadow: 0 1px 3px rgba(0, 0, 0, .18), 0 8px 24px rgba(0, 0, 0, .12); }
+.text-section-inner { position: relative; padding: 36px 44px; }
+.text-section-inner .marks { inset: 36px 44px; }
+.text-section-body { position: relative; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; cursor: text; }
+.text-section-body::selection { background: color-mix(in srgb, #1f3a5f 25%, transparent); }
+.text-section .page-number { position: absolute; right: 0; bottom: -17px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pdf-page .page-number { position: absolute; right: 0; bottom: -17px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .marks { position: absolute; inset: 0; pointer-events: none; }
 .mark { position: absolute; border-radius: 2px; mix-blend-mode: multiply; }

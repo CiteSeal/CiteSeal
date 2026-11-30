@@ -107,7 +107,7 @@ address the report arrived from, which the desktop cannot alter.
 
 When a document is read by OCR, the app also saves the result as a plain-text file. That file is evidence in its
 own right: it has its own fingerprint, is listed under the original with a "↳", and records which document and
-which recogniser it was made from. It can be opened, searched and quoted like any other document, and quotes from
+which recognizer it was made from. It can be opened, searched and quoted like any other document, and quotes from
 it keep the **read by OCR** label.
 
 Opening a text version is always recorded against the original as well, so the original's **Opened** count and
@@ -197,7 +197,7 @@ Press **Export** at the top of the review screen to save a PDF of the document w
   on the pages is changed. If the original cannot be edited (it is damaged, or locked against changes), it is left
   out and the export says so.
 - **Then the comments and findings:** the document's details and fingerprint, each highlight in page order with its
-  number, colour, the quoted words (or a picture of a highlighted area), the comment, who made it and when, and the
+  number, color, the quoted words (or a picture of a highlighted area), the comment, who made it and when, and the
   findings that quote the document.
 
 Other documents export the comments and findings alone. Each export is recorded in the audit log, with whether the
@@ -223,17 +223,17 @@ the number, type a page, and press Enter to jump straight to it.
 
 ![The file review screen: a trial exhibit with a highlighted line, and the panel with the findings that quote it and the comment](../screens/viewer-highlight.png)
 
-- **Highlight:** select words on the page and pick a colour.
+- **Highlight:** select words on the page and pick a color.
 - **Comment:** type in the box that appears beside the page. It saves when you click away. Type **@** to mention
   another document; the mention is listed under the comment as a link that opens it.
-- **Change or remove:** each highlight has colour dots and a **Remove highlight** button. Removing a highlight leaves a record
+- **Change or remove:** each highlight has color dots and a **Remove highlight** button. Removing a highlight leaves a record
   in the audit log of what it said.
 - **Quoted in findings:** passages that findings quote are underlined on the page and listed under Findings in the
   side panel,
   with a seal on those a person has confirmed.
 
 - **Highlight an area:** press the area button at the top of the review screen (a square inside corners), drag a
-  box on the page, and pick a colour. Use it for a signature, a stamp, a face in a photograph or part of a
+  box on the page, and pick a color. Use it for a signature, a stamp, a face in a photograph or part of a
   screenshot. It needs no words, so it works on any PDF page straight away, scanned or not, with no waiting for the
   scan to be read, and on a picture file (JPEG, PNG and the like). It is listed as "An area of the page", or on a
   picture file "An area of the picture", and takes a comment like any highlight. Press the button again, or Esc, to

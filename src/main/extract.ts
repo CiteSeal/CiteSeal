@@ -8,7 +8,7 @@ export interface ExtractedText {
   pages: string[];
   /**
    * Pages whose text was read from an image by OCR rather than taken from the file, with the
-   * recogniser's confidence (0-100). OCR can misread characters, so these pages are flagged wherever
+   * recognizer's confidence (0-100). OCR can misread characters, so these pages are flagged wherever
    * they are quoted.
    */
   ocr?: Record<number, number>;

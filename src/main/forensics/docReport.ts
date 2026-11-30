@@ -91,7 +91,7 @@ ${d.findings.length ? d.findings.map(finding).join('\n') : '<p class="muted">No 
 
 const RGB: Record<string, [number, number, number]> = { yellow: [1, 0.878, 0.4], green: [0.651, 0.89, 0.631], blue: [0.647, 0.784, 1], pink: [1, 0.702, 0.82] };
 
-/** A highlight to draw on the original: its number in the list at the end, colour, and boxes on its page. */
+/** A highlight to draw on the original: its number in the list at the end, color, and boxes on its page. */
 export interface DrawnMark { n: number; page: number; color: string; boxes: PageRegion[]; area: boolean }
 
 /**

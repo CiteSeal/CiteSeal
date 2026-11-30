@@ -48,7 +48,7 @@ responsible for that endpoint's data handling.
 
 ## Brand Commitments
 
-Name, mark, colours and wordmark are in `docs/brand/README.md`: ink blue `#1f3a5f`, sky `#86aee0`, paper
+Name, mark, colors and wordmark are in `docs/brand/README.md`: ink blue `#1f3a5f`, sky `#86aee0`, paper
 `#f6f5f2`, night `#1b1b1a`; wordmark in Iowan Old Style with "Seal" in bold. Green and amber carry meaning
 (private/confirmed, public/proposed), not brand.
 

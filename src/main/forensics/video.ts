@@ -6,7 +6,7 @@ export interface VideoSession {
   info: VideoInfo;
   /** Still pictures at the given moments, longest side at most maxSide pixels. */
   frames(times: number[], maxSide: number): Promise<VideoFrame[]>;
-  /** One picture with the frames at the given moments laid out in a grid, each labelled with its time. */
+  /** One picture with the frames at the given moments laid out in a grid, each labeled with its time. */
   sheet(times: number[]): Promise<Buffer>;
   close(): void;
 }
