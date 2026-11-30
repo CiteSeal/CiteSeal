@@ -200,6 +200,9 @@ Press **Export** at the top of the review screen to save a PDF of the document w
 Other documents export the comments and findings alone. Each export is recorded in the audit log, with whether the
 original was included.
 
+To export one session with the assistant on its own, see
+[chapter 4](04-projects-and-reviews.md#exporting-a-session).
+
 ### Opening a document in its own window
 
 Click the **open in a new window** icon (a square with an arrow) next to the file name, either at the top of the

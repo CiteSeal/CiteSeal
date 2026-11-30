@@ -1,4 +1,4 @@
-import type { ToolCall, Turn } from '../../shared/types';
+import type { Thinking, ToolCall, Turn } from '../../shared/types';
 
 export interface ToolSpec {
   name: string;
@@ -20,7 +20,7 @@ export interface ModelRequest {
    * time, such as formatting text already read. Each provider has its own setting; a provider that
    * refuses it is asked again without it.
    */
-  thinking?: 'off';
+  thinking?: Thinking;
 }
 
 export interface ModelResponse {
@@ -31,6 +31,8 @@ export interface ModelResponse {
   servedModel: string;
   note?: string;
   usage?: { inputTokens: number; outputTokens: number };
+  /** What the model wrote while thinking, where the provider returns it (Claude returns a summary). */
+  reasoning?: string;
   /** Provider-native assistant content, kept so the same provider can replay it verbatim. */
   raw?: unknown;
 }

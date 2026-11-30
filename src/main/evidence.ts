@@ -145,6 +145,9 @@ export class EvidenceStore {
     if (parent && rec.derivedFrom?.method === 'video-frame') {
       throw new Error(`The captured frame "${rec.name}" is kept on the computer that captured it and is not on this one.`);
     }
+    if (parent && rec.derivedFrom?.method === 'assistant-document') {
+      throw new Error(`The document "${rec.name}" the assistant saved is kept on the computer where it was written and is not on this one.`);
+    }
     if (parent && rec.derivedFrom?.method === 'model-transcript') {
       throw new Error(`The transcript "${rec.name}" is kept on the computer that made it and is not on this one. Transcribe "${parent.name}" here to make your own.`);
     }
@@ -247,6 +250,41 @@ export class EvidenceStore {
     this.audit.append({
       actor, projectId: parent.projectId, action: 'evidence.derive',
       detail: { evidenceId: rec.id, name: rec.name, sha256, size: rec.size, method: 'model-transcript', engine, parentEvidenceId: parent.id, parentSha256: parent.sha256 },
+    });
+    this.onAcquire?.(rec);
+    return rec;
+  }
+
+  /**
+   * Record a document the assistant wrote in a session (a timeline, a table, a memo) as a new
+   * document of the app's own. It is always a new record with a name of its own: nothing the
+   * assistant saves can take the place of, or change, anything already on record. `basedOn` are
+   * the documents it names as its sources; the first is where it is filed and saved.
+   */
+  addAssistantDocument(basedOn: EvidenceRecord[], title: string, bytes: Buffer, actor: string, engine: string, chatId: string): EvidenceRecord {
+    const parent = basedOn[0];
+    if (!parent) throw new Error('A saved document must name at least one document it is based on.');
+    if (basedOn.some((b) => b.projectId !== parent.projectId)) throw new OutOfScopeError('Every document it is based on must be in the same project.');
+    const name = `${title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/\s+/g, ' ').trim().slice(0, 120).replace(/[. ]+$/, '') || 'Document'}.md`;
+    const sha256 = sha256Hex(bytes);
+    this.putBytes(sha256, bytes, true);
+    const id = newId('ev');
+    const folder = parent.path.includes('/') ? parent.path.slice(0, parent.path.lastIndexOf('/')) : '';
+    const rec: EvidenceRecord = {
+      id, projectId: parent.projectId, sourceId: parent.sourceId, provider: parent.provider,
+      fileRef: `derived:${parent.id}:assistant-document:${id}`, name, path: `${folder}/_CiteSeal/${name}`,
+      version: null, size: bytes.length, sha256, providerHash: null, providerHashVerified: null, modifiedAt: null,
+      acquiredAt: now(), acquiredBy: actor,
+      derivedFrom: { evidenceId: parent.id, sha256: parent.sha256, method: 'assistant-document', engine, chatId, basedOn: basedOn.map((b) => b.id) },
+    };
+    this.store.db.evidence.push(rec);
+    this.store.save();
+    this.audit.append({
+      actor, projectId: parent.projectId, action: 'evidence.derive',
+      detail: {
+        evidenceId: rec.id, name, sha256, size: rec.size, method: 'assistant-document', engine, chatId,
+        parentEvidenceId: parent.id, parentSha256: parent.sha256, basedOn: basedOn.map((b) => b.id),
+      },
     });
     this.onAcquire?.(rec);
     return rec;

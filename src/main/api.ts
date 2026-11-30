@@ -5,8 +5,8 @@ import type {
   AgentEvent, Api, AppState, AuditEntry, AuditVerification, Chat, ChatMeta, Citation, CloudEntry, CloudProvider, Connection, Disclosure, EvidenceRecord, FileNote, Finding, FrameGrab,
   ImageRef, Member, ModelProfile, Project, PageRegion, ProviderModels, Role, ScanWord, Source, SyncState, ViewedDocument,
 } from '../shared/types';
-import { accessOf, missingKey, usableModel } from '../shared/providers';
-import { CLOUD_LABEL } from '../shared/types';
+import { accessOf, fitThinking, missingKey, usableModel } from '../shared/providers';
+import { CLOUD_LABEL, THINKING_ORDER } from '../shared/types';
 import { FIELDS, type ReviewerProfile } from '../shared/personas';
 import { runAgentTurn } from './agent/loop';
 import { createTools } from './agent/tools';
@@ -14,6 +14,7 @@ import type { AuditLog } from './audit';
 import { type Connector, createConnector } from './connectors';
 import { FolderDrive } from './connectors/demo';
 import { aroundDerived, createDerivedStore, DERIVED_FOLDER, derivedName, type DerivedStore } from './connectors/derived';
+import { saveLocalNew } from './connectors/localDerived';
 import { CloudApiError } from './connectors/types';
 import type { EvidenceStore } from './evidence';
 import { createModelProvider, describeModelError, type ModelProvider, modelKeyName } from './models';
@@ -36,7 +37,7 @@ import type { SecretStore } from './secrets';
 import type { Store } from './store';
 import { createSearch } from './search';
 import { fetchPage, type PageFetcher, snapshotPage } from './policyPages';
-import { modelsUsed, policyUrls, reportHtml, type ReportInput } from './report';
+import { chatHtml, modelsUsed, policyUrls, reportHtml, type ReportInput } from './report';
 import { createMove } from './move';
 import { createShare } from './share';
 import { SyncClient, SyncHttpError, SyncOfflineError } from './sync';
@@ -449,7 +450,8 @@ export function createApi(deps: ApiDeps): Api {
     if (conn.provider === 'local') {
       let drive = localDrives.get(conn.id);
       if (!drive) localDrives.set(conn.id, (drive = new FolderDrive('local', conn.localPath ?? '')));
-      return drive;
+      // The documents the assistant saved there are passed over too: they are not originals.
+      return aroundDerived(drive);
     }
     // Whatever reads a cloud folder passes over the folder where the app keeps its own copies.
     if (deps.connectorFor) return aroundDerived(deps.connectorFor(conn));
@@ -516,6 +518,36 @@ export function createApi(deps: ApiDeps): Api {
     store.save();
     void saveDerived();
   }
+  /**
+   * A document the assistant wrote, recorded and then added as a new file to the `_CiteSeal` folder in
+   * the project's folder: in cloud storage by the code above, in a folder on this computer by
+   * saveLocalNew. Says where it went, in words for the assistant to repeat.
+   */
+  const saveAssistantDocument = (basedOn: EvidenceRecord[], title: string, markdown: string, memberId: string, engine: string, chatId: string): { record: EvidenceRecord; location: string } => {
+    const rec = evidence.addAssistantDocument(basedOn, title, Buffer.from(markdown, 'utf8'), `agent:${memberId}`, engine, chatId);
+    const source = db.projects.find((p) => p.id === rec.projectId)?.sources.find((s) => s.id === rec.sourceId);
+    const conn = source && db.connections.find((c) => c.id === source.connectionId);
+    const rootPath = (source?.root?.path ?? '').replace(/\/+$/, '');
+    if (conn?.provider === 'local' && conn.localPath) {
+      const folder = path.join(conn.localPath, `.${path.posix.normalize(`/${rootPath}`)}`);
+      const file = saveLocalNew(folder, rec.name, evidence.readVerified(rec));
+      rec.savedTo = file;
+      rec.name = path.basename(file);
+      rec.path = `${rootPath}/${DERIVED_FOLDER}/${rec.name}`;
+      store.save();
+      audit.append({
+        actor: 'system', projectId: rec.projectId, action: 'evidence.save_derived',
+        detail: { evidenceId: rec.id, name: rec.name, sha256: rec.sha256, size: rec.size, provider: 'local', folder: DERIVED_FOLDER, file, parentEvidenceId: rec.derivedFrom!.evidenceId },
+      });
+      return { record: rec, location: `a new file on this computer: ${file}` };
+    }
+    rec.path = `${rootPath}/${DERIVED_FOLDER}/${derivedName(rec.id, rec.name)}`;
+    store.save();
+    if (!conn || conn.provider === 'local') return { record: rec, location: 'the app\'s own storage on this computer only (no folder was found to save it in)' };
+    queueDerived(rec.id);
+    return { record: rec, location: `a new file named "${derivedName(rec.id, rec.name)}" in the "${DERIVED_FOLDER}" folder inside ${rootPath || 'the top'} of ${CLOUD_LABEL[conn.provider as CloudProvider] ?? conn.provider} (uploaded in the background)` };
+  };
+
   const move = createMove({
     store, audit, evidence, share, sync,
     connectorFor: (id) => connectorFor(id),
@@ -1406,7 +1438,7 @@ export function createApi(deps: ApiDeps): Api {
       return { ...chat, turns: chat.turns.map((t) => (t.role === 'assistant' ? { ...t, raw: undefined } : t)) };
     },
 
-    async sendMessage(chatId, text) {
+    async sendMessage(chatId, text, opts) {
       if (!db.chats.some((c) => c.id === chatId)) throw new Error('Only the person who started this session can add to it.');
       const chat = store.loadChat(chatId);
       const { project, member } = projectFor(chat.projectId, true);
@@ -1438,6 +1470,9 @@ export function createApi(deps: ApiDeps): Api {
         project, chatId, memberId: member.id, modelLabel: `${profile.name} / ${profile.model}`,
         store, evidence, audit, connectorFor, loadImage, access, search,
         ...(deps.freeze ? { freeze: (rec: EvidenceRecord) => freeze(rec, `agent:${member.id}`) } : {}),
+        // The assistant's one write: a new Markdown file, recorded here and then added to the app's own
+        // folder by the same create-only code that saves every other copy (connectors/derived.ts).
+        saveDocument: async ({ title, markdown, basedOn }) => saveAssistantDocument(basedOn, title, markdown, member.id, `${profile.name} / ${profile.model}`, chatId),
         transcribe: (rec: EvidenceRecord) => transcribe(rec, `agent:${member.id}`, {
           profile, provider, chatId, signal: controller.signal,
           client: { clientIp: access.client.ip, clientHost: access.client.host, clientPublicIp: access.client.publicIp ?? null },
@@ -1448,6 +1483,8 @@ export function createApi(deps: ApiDeps): Api {
       void runAgentTurn({
         chat, project, profile, provider, tools, userText: text, memberId: member.id,
         store, audit, signal: controller.signal, emit, loadImage, client: access.client, nameWithModel: true, reviewer: db.settings.reviewer,
+        // The level is fitted to what this model takes, so the request and the audit log say what was actually asked.
+        thinking: opts?.thinking && THINKING_ORDER.includes(opts.thinking) ? fitThinking(profile, opts.thinking) : undefined,
       })
         .then(() => emit({ chatId, type: 'done' }))
         .catch((err: unknown) => {
@@ -1749,6 +1786,52 @@ export function createApi(deps: ApiDeps): Api {
       audit.append({ actor: member.id, projectId, action: 'project.export', detail: { format: 'json', sha256, findings: bundle.findings.length, evidence: bundle.evidence.length } });
       exported.add(file);
       return { file, sha256, bytes: Buffer.byteLength(json) };
+    },
+
+    async exportChat(chatId) {
+      const chat = await api.getChat(chatId);
+      const { project, member } = projectFor(chat.projectId, false);
+      if (!deps.freeze) throw new Error('A PDF cannot be made in this session.');
+      const base = `${project.name}-${chat.title}`.replace(/[^\w.-]+/g, '_').slice(0, 100);
+      const file = await deps.chooseSavePath(`${base}-session.pdf`);
+      if (!file) return null;
+      const exportedAt = now();
+      const html = chatHtml({ chat, project, members: db.workspace.members, evidence: await api.listEvidence(project.id), exportedAt, exportedBy: member.name });
+      const bytes = await deps.freeze(html, `${chat.title} · CiteSeal session · exported ${exportedAt}`);
+      fs.writeFileSync(file, bytes);
+      const sha256 = sha256Hex(bytes);
+      audit.append({
+        actor: member.id, projectId: project.id, action: 'chat.export',
+        detail: {
+          chatId, title: chat.title, format: 'pdf', sha256, bytes: bytes.length,
+          turns: chat.turns.filter((t) => t.role !== 'tool').length,
+          steps: chat.turns.reduce((n, t) => n + (t.role === 'assistant' ? t.toolCalls.length : 0), 0),
+        },
+      });
+      exported.add(file);
+      return { file, sha256, bytes: bytes.length };
+    },
+
+    async saveCopyOf(projectId, evidenceId) {
+      const { member } = projectFor(projectId, false);
+      const found = evidence.get(evidenceId, projectId);
+      if (!found.derivedFrom) throw new Error('Only a copy the app made can be saved from here. Open the original where it is stored.');
+      const file = await deps.chooseSavePath(found.name);
+      if (!file) return null;
+      const record = evidence.open(found.id, projectId, { actor: member.id, via: 'export', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() });
+      await evidence.ensure(record);
+      const bytes = evidence.readVerified(record);
+      fs.writeFileSync(file, bytes);
+      audit.append({ actor: member.id, projectId, action: 'evidence.save_copy', detail: { evidenceId: record.id, name: record.name, sha256: sha256Hex(bytes), bytes: bytes.length } });
+      exported.add(file);
+      return file;
+    },
+
+    async showSavedFile(projectId, evidenceId) {
+      projectFor(projectId, false);
+      const rec = evidence.get(evidenceId, projectId);
+      if (!rec.savedTo || !fs.existsSync(rec.savedTo)) throw new Error('That document is not saved as a file on this computer.');
+      deps.showInFolder?.(rec.savedTo);
     },
 
     async showExportedFile(file) {

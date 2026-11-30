@@ -28,9 +28,11 @@
 - **Several people writing in one session.** A session belongs to the person who started it; teammates watch it live.
 - **Instant updates of everything.** Typing and the assistant's answer arrive live. New projects, findings and people arrive within about 20 seconds, or as soon as you act.
 - **Re-keying a project when someone is removed.** They keep the key their computer already had.
-- **Changing your files.** In cloud storage the app adds only its own copies, in its `_CiteSeal` folder
-  (see [chapter 3](03-cloud-storage.md#what-the-app-adds-to-your-storage)). Nothing is added to a folder on this
-  computer.
+- **Changing your files.** In cloud storage the app adds only its own copies, in its `_CiteSeal` folder, including
+  documents the assistant was asked to save (see [chapter 3](03-cloud-storage.md#what-the-app-adds-to-your-storage)).
+  It never replaces, moves or deletes a file. A folder on this computer gets only the documents the assistant was
+  asked to save, as new files in its own `_CiteSeal` folder.
+- **Other formats for saved documents.** The assistant saves what it wrote as Markdown only, not as Word or PDF.
 - **Captured frames in exports.** Frames captured from a video, with their comments and notes, are in the audit log
   and on the Evidence tab, but are not yet in the PDF report or the JSON export.
 - **CiteSeal Cloud without an access code.** Creating a workspace there needs a code while it is open by invitation.

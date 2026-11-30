@@ -15,6 +15,14 @@ Developer notes are in the [repository README](../../README.md).
 | [8. Limits and troubleshooting](08-limits-and-troubleshooting.md) | Find out what the app does not do, or fix a problem. |
 | [9. Running a workspace server](09-running-a-server.md) | Install and look after the server a team shares. |
 
+## Watch a review first
+
+[A two-minute walkthrough](../screens/citeseal-sffa-walkthrough.mp4) follows one review from start to finish, using
+public court records from *Students for Fair Admissions v. Harvard*: the 2019 opinion and the two expert reports. It
+creates a project, points it at the folder, asks where the experts disagree and which side the court credited,
+answers the assistant's questions, then checks a finding against the page it quotes, confirms it, verifies the
+audit log and exports the report. The assistant's reading took about four minutes and is shown sped up.
+
 ## Three things to know before you rely on it
 
 1. **The assistant is an AI model.** It proposes findings; a person confirms or rejects each one. Nothing it says

@@ -13,7 +13,7 @@ The picker lists providers in five groups, most protective of your documents fir
 
 | Group | Providers | Notes |
 |---|---|---|
-| Zero data retention | Fireworks, Cerebras, Groq, Together AI, OpenRouter | US hosts of open models, including the Qwen, GLM, DeepSeek and Kimi families. Fireworks and Cerebras state they keep nothing by default. Groq and Together AI have a switch on your account with them; turn it on there, because the app cannot. OpenRouter is a relay with a **Zero-retention hosts only** switch, on by default. |
+| Zero data retention | Fireworks, Cerebras, DeepInfra, Groq, Together AI, OpenRouter | US hosts of open models, including the Qwen, GLM, DeepSeek and Kimi families. Fireworks, Cerebras and DeepInfra state they keep nothing by default (at DeepInfra, not for the Google and Anthropic models it resells). Groq and Together AI have a switch on your account with them; turn it on there, because the app cannot. OpenRouter is a relay with a **Zero-retention hosts only** switch, on by default. |
 | Frontier models, US | Claude (Anthropic), OpenAI, Google Gemini, Azure OpenAI | Prompts are kept for a limited time for abuse monitoring. Zero retention only by agreement with the provider (Gemini offers none on its developer API). |
 | Europe | Mistral | Processed in the EU. Zero retention on request. |
 | Chinese model makers | Z.ai, Z.ai Coding Plan, Qwen, Qwen Token Plan, DeepSeek, Moonshot (Kimi) | Check where each processes data. Qwen lets you choose a region; your documents go to that region. The two subscription plans are sold for other uses; check their terms allow document review. For sensitive material, prefer the same model on a zero-retention host. |
@@ -88,7 +88,7 @@ If the material is sensitive, choose an endpoint that neither keeps your prompts
 separate promises, and where the data is processed is a third; check each one.
 
 - **Run the model yourself** (Ollama, LM Studio, your own server). Nothing leaves your network.
-- **Use a host from the Zero data retention group.** Fireworks and Cerebras state it by default; for Groq and
+- **Use a host from the Zero data retention group.** Fireworks, Cerebras and DeepInfra state it by default; for Groq and
   Together AI, switch it on in your account with them first. Or use a provider you have a zero-retention agreement
   with. Check that the exact model you want is covered.
 - **OpenRouter with "Zero-retention hosts only" on.** Only hosts that say they keep nothing you send are

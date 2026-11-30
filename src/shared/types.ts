@@ -33,6 +33,9 @@ export interface Workspace {
 // ---------- AI model providers ----------
 
 export type ModelKind = 'anthropic' | 'openai-compatible';
+/** How hard the model thinks before answering. 'off' asks it not to; the others set its effort where the provider takes one. */
+export type Thinking = 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+export const THINKING_ORDER: Thinking[] = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
 export interface ModelProfile {
@@ -488,13 +491,20 @@ export interface EvidenceRecord {
      * "ocr-text": the text OCR read from it. "frozen-pdf": a PDF made from its text, fixed so it can be marked up.
      * "model-transcript": Markdown a model wrote from its page pictures, keeping the layout; `engine` names the model.
      * "video-frame": one still picture a person captured from a video; `atSeconds` says where.
+     * "assistant-document": a Markdown document the assistant wrote in a session (a timeline, a table, a memo);
+     * `engine` names the model, `chatId` the session, `basedOn` every document it names as its sources
+     * (`evidenceId` is the first of them, which decides where the file is saved).
      */
-    method: 'ocr-text' | 'frozen-pdf' | 'model-transcript' | 'video-frame';
+    method: 'ocr-text' | 'frozen-pdf' | 'model-transcript' | 'video-frame' | 'assistant-document';
     engine: string;
     atSeconds?: number;
+    chatId?: string;
+    basedOn?: string[];
   };
   /** Set when the project was moved into a team workspace and this document found in cloud storage: where it was on record before. */
   relocatedFrom?: { provider: SourceProvider; fileRef: string; path: string; version: string | null };
+  /** A document the assistant saved from a folder on this computer: the new file it was written to there. */
+  savedTo?: string;
   /** Set when the project was moved and this document was not found in cloud storage. Its record moved; the file did not. */
   leftBehind?: boolean;
   /** Computed: highlights and comments on this document, counting those made on copies derived from it. */
@@ -623,6 +633,10 @@ export type Turn =
       limitReached?: boolean;
       /** Provider-native content, replayed verbatim when the same profile continues the chat. */
       raw?: unknown;
+      /** What the model wrote while thinking, where the provider returned it. */
+      reasoning?: string;
+      /** The thinking level asked for, when the reviewer chose one. */
+      thinking?: Thinking;
     }
   | { role: 'tool'; results: ToolResult[] };
 
@@ -776,7 +790,8 @@ export interface Api {
   /** `modelId` picks one of the provider's models other than the one the profile was set up with. */
   createChat(projectId: string, modelProfileId: string, modelId?: string): Promise<ChatMeta>;
   getChat(chatId: string): Promise<Chat>;
-  sendMessage(chatId: string, text: string): Promise<void>;
+  /** thinking: how hard the model thinks for this message; left out, the profile's own setting applies. */
+  sendMessage(chatId: string, text: string, opts?: { thinking?: Thinking }): Promise<void>;
   cancelRun(chatId: string): Promise<void>;
 
   listFindings(projectId: string): Promise<Finding[]>;
@@ -853,6 +868,15 @@ export interface Api {
    * page; both by highlight id. Returns the path, or null if cancelled.
    */
   exportDocumentReview(projectId: string, evidenceId: string, extras?: { pictures?: Record<string, string>; places?: Record<string, PageRegion[]> }): Promise<string | null>;
+  /**
+   * Saves one session as a PDF where the person chooses: every message, every reply and every step the
+   * assistant took with its result. Returns where it went and its SHA-256 (as logged), or null if cancelled.
+   */
+  exportChat(chatId: string): Promise<ExportResult | null>;
+  /** Saves a copy of a document the app made (checked against its fingerprint) where the person chooses. Returns the path, or null if cancelled. */
+  saveCopyOf(projectId: string, evidenceId: string): Promise<string | null>;
+  /** Shows the file a saved document was written to in a folder on this computer, in the system's file manager. */
+  showSavedFile(projectId: string, evidenceId: string): Promise<void>;
 }
 
 export const API_METHODS: (keyof Api)[] = [
@@ -866,5 +890,5 @@ export const API_METHODS: (keyof Api)[] = [
   'viewDocument', 'freezeDocument', 'transcribeDocument', 'saveAnnotation', 'removeAnnotation', 'captureFrame', 'saveFrameGrab', 'removeFrameGrab', 'frameImage',
   'searchProject', 'openSourceFile', 'searchIndexStatus', 'deleteSearchIndex',
   'listFileIndex', 'saveFileNote', 'saveDocumentNote', 'removeFileLink', 'uploadFiles', 'setChatModel', 'listProviderModels',
-  'listAudit', 'verifyAudit', 'exportProject', 'showExportedFile', 'exportDocumentReview',
+  'listAudit', 'verifyAudit', 'exportProject', 'showExportedFile', 'exportDocumentReview', 'exportChat', 'saveCopyOf', 'showSavedFile',
 ];

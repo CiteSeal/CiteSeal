@@ -1,8 +1,9 @@
 import { type AuditNames, describeAudit } from '../shared/auditText';
 import { plainMentions } from '../shared/mentions';
 import { ACCESS_LABEL, ACCESS_TEXT, POLICIES_REVIEWED, presetOf, REGION_LABEL, ZDR_TEXT, type Access, type ProviderPreset, type Region } from '../shared/providers';
-import { TOOL_LABEL } from '../shared/toolLabels';
-import type { AuditEntry, AuditVerification, Chat, ChatMeta, EvidenceRecord, Finding, Member, ModelKind, Project, ToolResult } from '../shared/types';
+import { plainTools, TOOL_LABEL } from '../shared/toolLabels';
+import { Marked } from 'marked';
+import type { AuditEntry, AuditVerification, Chat, ChatMeta, EvidenceRecord, Finding, Member, ModelKind, Project, ToolCall, ToolResult } from '../shared/types';
 import type { PageSnapshot } from './policyPages';
 import { sha256Hex } from './util';
 
@@ -100,6 +101,27 @@ function place(c: Finding['citations'][number]): string {
   return `${c.unit} ${c.page}`;
 }
 
+/** One conversation: each message, each reply, and each step the assistant took with what came back. */
+function chatArticle(c: ReportInput['chats'][number], name: (id: string | null | undefined) => string, shown = { input: INPUT_SHOWN, result: RESULT_SHOWN }): string {
+  const head = `<h3>${esc(c.title)}</h3><div class="meta">Started ${when(c.createdAt)} by ${esc(name(c.createdBy))}${c.modelLabel ? ` · ${esc(c.modelLabel)}` : ''} · id <span class="mono">${esc(c.id)}</span></div>`;
+  if ('unavailable' in c) return `<article class="chat">${head}<p><i>This conversation could not be read for the report: ${esc(c.unavailable)}</i></p></article>`;
+  const out: string[] = [];
+  c.turns.forEach((t, i) => {
+    if (t.role === 'user') out.push(`<div class="turn user"><div class="who">${esc(name(t.by))} · ${when(t.at)}</div><div class="said">${esc(t.text)}</div></div>`);
+    if (t.role !== 'assistant') return;
+    const next = c.turns[i + 1];
+    const results = new Map<string, ToolResult>((next?.role === 'tool' ? next.results : []).map((x) => [x.id, x]));
+    const steps = t.toolCalls.map((call) => {
+      const res = results.get(call.id);
+      const input = JSON.stringify(call.input ?? {});
+      return `<div class="step"><b>${esc(TOOL_LABEL[call.name] ?? call.name)}</b> <span class="mono">${esc(clip(input, shown.input))}</span>
+        ${res ? `<div class="result${res.isError ? ' failed' : ''}">${res.isError ? '<b>Failed.</b> ' : ''}${esc(clip(res.content, shown.result).trim())}<div class="meta">${res.content.length > shown.result ? `First ${shown.result} of ${res.content.length.toLocaleString('en-US')} characters returned to the model. ` : ''}SHA-256 of the full result <span class="mono">${sha256Hex(res.content)}</span>${res.images?.length ? ` · ${plural(res.images.length, 'picture')} shown to the model` : ''}</div></div>` : '<div class="meta">No result was recorded for this step.</div>'}</div>`;
+    }).join('');
+    out.push(`<div class="turn"><div class="who">AI assistant · ${esc(t.model)} · ${when(t.at)}</div>${t.text ? `<div class="said">${esc(t.text)}</div>` : ''}${t.note ? `<div class="meta">${esc(t.note)}</div>` : ''}${steps}</div>`);
+  });
+  return `<article class="chat">${head}${out.join('') || '<p><i>No messages.</i></p>'}</article>`;
+}
+
 export function reportHtml(r: ReportInput): string {
   const name = (id: string | null | undefined) => r.members.find((m) => m.id === id)?.name ?? id ?? 'unknown';
   const actor = (a: string) => (a.startsWith('agent') ? `AI assistant${a.includes(':') ? ` (for ${name(a.replace(/^agent:/, ''))})` : ''}` : name(a));
@@ -152,25 +174,7 @@ export function reportHtml(r: ReportInput): string {
 </article>`;
   };
 
-  const chat = (c: ReportInput['chats'][number]) => {
-    const head = `<h3>${esc(c.title)}</h3><div class="meta">Started ${when(c.createdAt)} by ${esc(name(c.createdBy))}${c.modelLabel ? ` · ${esc(c.modelLabel)}` : ''} · id <span class="mono">${esc(c.id)}</span></div>`;
-    if ('unavailable' in c) return `<article class="chat">${head}<p><i>This conversation could not be read for the report: ${esc(c.unavailable)}</i></p></article>`;
-    const out: string[] = [];
-    c.turns.forEach((t, i) => {
-      if (t.role === 'user') out.push(`<div class="turn user"><div class="who">${esc(name(t.by))} · ${when(t.at)}</div><div class="said">${esc(t.text)}</div></div>`);
-      if (t.role !== 'assistant') return;
-      const next = c.turns[i + 1];
-      const results = new Map<string, ToolResult>((next?.role === 'tool' ? next.results : []).map((x) => [x.id, x]));
-      const steps = t.toolCalls.map((call) => {
-        const res = results.get(call.id);
-        const input = JSON.stringify(call.input ?? {});
-        return `<div class="step"><b>${esc(TOOL_LABEL[call.name] ?? call.name)}</b> <span class="mono">${esc(clip(input, INPUT_SHOWN))}</span>
-          ${res ? `<div class="result${res.isError ? ' failed' : ''}">${res.isError ? '<b>Failed.</b> ' : ''}${esc(clip(res.content, RESULT_SHOWN).trim())}<div class="meta">${res.content.length > RESULT_SHOWN ? `First ${RESULT_SHOWN} of ${res.content.length.toLocaleString('en-US')} characters returned to the model. ` : ''}SHA-256 of the full result <span class="mono">${sha256Hex(res.content)}</span>${res.images?.length ? ` · ${plural(res.images.length, 'picture')} shown to the model` : ''}</div></div>` : '<div class="meta">No result was recorded for this step.</div>'}</div>`;
-      }).join('');
-      out.push(`<div class="turn"><div class="who">AI assistant · ${esc(t.model)} · ${when(t.at)}</div>${t.text ? `<div class="said">${esc(t.text)}</div>` : ''}${t.note ? `<div class="meta">${esc(t.note)}</div>` : ''}${steps}</div>`);
-    });
-    return `<article class="chat">${head}${out.join('') || '<p><i>No messages.</i></p>'}</article>`;
-  };
+  const chat = (c: ReportInput['chats'][number]) => chatArticle(c, name);
 
   const names: AuditNames = { evidence: (id) => r.evidence.find((x) => x.id === id)?.name, member: (id) => r.members.find((m) => m.id === id)?.name };
   const audit = r.audit.map((e) => `<tr><td>${e.seq}</td><td>${when(e.ts)}</td><td>${esc(actor(e.actor))}</td><td class="mono">${esc(e.action)}</td><td><div class="what">${esc(describeAudit(e, names))}</div><div class="mono detail">${esc(JSON.stringify(e.detail))}</div></td><td class="mono">${esc(e.hash.slice(0, 12))}</td></tr>`).join('');
@@ -290,5 +294,119 @@ ${copied.length ? `<section>
     <div class="meta">Copied ${when(p.fetchedAt)}${p.finalUrl && p.finalUrl !== p.url ? ` · redirected to ${esc(p.finalUrl)}` : ''} · ${p.bytes?.toLocaleString('en-US')} bytes · SHA-256 <span class="mono">${esc(p.sha256)}</span>${p.truncated ? ' · the text below is the first part only' : ''}</div>
     <div class="page-copy">${esc(p.text)}</div></article>`).join('<hr>')}
 </section>` : ''}
+</html>`;
+}
+
+export interface ChatExportInput {
+  chat: Chat;
+  project: Project;
+  members: Member[];
+  /** The project's evidence records, to name the documents a step refers to. */
+  evidence: EvidenceRecord[];
+  exportedAt: string;
+  exportedBy: string;
+}
+
+/** Markdown the assistant wrote, as HTML. Any HTML in it is shown as text, never used. */
+const safeMarkdown = new Marked({ gfm: true, breaks: true, async: false });
+safeMarkdown.use({ renderer: { html: ({ text }: { text: string }) => esc(text) } });
+const md = (text: string) => safeMarkdown.parse(text) as string;
+
+const plural2 = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+const pick = (text: string, key: string): string | undefined => new RegExp(`"${key}"\\s*:\\s*"([^"]{0,300})"`).exec(text)?.[1];
+const pickNum = (text: string, key: string): number | undefined => {
+  const m = new RegExp(`"${key}"\\s*:\\s*(\\d+)`).exec(text);
+  return m ? Number(m[1]) : undefined;
+};
+
+/** One step in plain words: what the assistant did, to what, and what came of it. */
+function stepWords(call: ToolCall, res: ToolResult | undefined, nameOf: (id: string) => string): string {
+  const i = (call.input ?? {}) as Record<string, unknown>;
+  const names = (v: unknown) => (Array.isArray(v) ? v.map((x) => nameOf(String(x))).join(', ') : '');
+  const what: string[] = [];
+  if (typeof i.evidence_id === 'string') what.push(nameOf(i.evidence_id));
+  if (typeof i.file_id === 'string') what.push(i.file_id.split('/').pop() ?? i.file_id);
+  if (Array.isArray(i.evidence_ids)) what.push(names(i.evidence_ids));
+  if (typeof i.query === 'string') what.push(`for “${i.query}”`);
+  if (typeof i.start_page === 'number') what.push(`from page ${i.start_page}`);
+  if (typeof i.title === 'string' && call.name !== 'save_document') what.push(`“${i.title}”`);
+  let out = `${TOOL_LABEL[call.name] ?? call.name}${what.length ? ` ${what.join(' ')}` : ''}`;
+  if (!res) return `${out}. No result was recorded.`;
+  if (res.isError) return `${out}. It did not work: ${clip(res.content.split('\n')[0], 200)}`;
+  const total = pickNum(res.content, 'total');
+  const unit = pick(res.content, 'unit');
+  const hits = pickNum(res.content, 'total_hits_shown') ?? pickNum(res.content, 'pages_matching');
+  if (total !== undefined && unit) out += `, ${plural2(total, unit)}`;
+  else if (hits !== undefined) out += `, ${plural2(hits, 'match')}`.replace('matchs', 'matches');
+  return `${out}.`;
+}
+
+/**
+ * The page one session is printed from when it is exported on its own, written for a person to read:
+ * the messages, the replies, each step in plain words, and any document the assistant saved, laid out.
+ * The raw requests and the fingerprint of each result are in a short appendix at the end.
+ */
+export function chatHtml(r: ChatExportInput): string {
+  const name = (id: string | null | undefined) => r.members.find((m) => m.id === id)?.name ?? id ?? 'unknown';
+  const nameOf = (id: string) => r.evidence.find((e) => e.id === id)?.name ?? 'a document';
+  const appendix: string[] = [];
+  const body: string[] = [];
+  r.chat.turns.forEach((t, n) => {
+    if (t.role === 'user') body.push(`<div class="turn user"><div class="who">${esc(name(t.by))} · ${when(t.at)}</div><div class="said">${esc(t.text)}</div></div>`);
+    if (t.role !== 'assistant') return;
+    const next = r.chat.turns[n + 1];
+    const results = new Map<string, ToolResult>((next?.role === 'tool' ? next.results : []).map((x) => [x.id, x]));
+    const steps = t.toolCalls.map((call) => {
+      const res = results.get(call.id);
+      appendix.push(`<tr><td>${appendix.length + 1}</td><td>${esc(TOOL_LABEL[call.name] ?? call.name)}</td><td class="mono">${esc(clip(JSON.stringify(call.input ?? {}), 300))}</td><td class="mono">${res ? esc(sha256Hex(res.content)) : '—'}</td></tr>`);
+      const line = `<li>${esc(stepWords(call, res, nameOf))} <span class="ref">[${appendix.length}]</span></li>`;
+      if (call.name !== 'save_document' || !res || res.isError) return line;
+      const i = (call.input ?? {}) as { title?: string; markdown?: string };
+      const where = pick(res.content, 'saved_in');
+      return `${line}<li class="saved"><div class="saved-head">Saved document: ${esc(pick(res.content, 'name') ?? i.title ?? '')}${where ? `<div class="meta">Saved as ${esc(where)}</div>` : ''}</div><div class="doc">${md(i.markdown ?? '')}</div></li>`;
+    }).join('');
+    body.push(`<div class="turn"><div class="who">AI assistant · ${esc(t.model)} · ${when(t.at)}</div>${t.text ? `<div class="reply">${md(plainTools(t.text))}</div>` : ''}${t.note ? `<div class="meta">${esc(t.note)}</div>` : ''}${steps ? `<ol class="steps">${steps}</ol>` : ''}</div>`);
+  });
+  const messages = r.chat.turns.filter((t) => t.role !== 'tool').length;
+  return `<!doctype html><html lang="en"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>${esc(r.chat.title)}: session</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 20mm; }
+  body { margin: 0; color: #111; font: 10pt/1.5 Georgia, 'Times New Roman', serif; }
+  h1 { font-size: 18pt; line-height: 1.15; margin: 0 0 4pt; }
+  h2 { font-size: 12pt; margin: 18pt 0 6pt; break-before: page; }
+  p { margin: 0 0 6pt; }
+  .meta, .who, th, .ref, .steps { font-family: Helvetica, Arial, sans-serif; }
+  .meta { font-size: 7.5pt; color: #555; overflow-wrap: anywhere; }
+  .mono { font-family: Menlo, Consolas, monospace; font-size: 6.5pt; overflow-wrap: anywhere; }
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0; }
+  th, td { text-align: left; vertical-align: top; padding: 3pt 6pt 3pt 0; border-bottom: .4pt solid #ccc; }
+  th { font-size: 7.5pt; color: #444; }
+  .facts th { width: 22%; }
+  .turn { margin: 8pt 0; padding-top: 6pt; border-top: .4pt solid #ccc; }
+  .who { font-size: 7.5pt; color: #444; font-weight: bold; break-after: avoid; }
+  .said { white-space: pre-wrap; overflow-wrap: anywhere; background: #e9eef6; padding: 4pt 7pt; }
+  .reply table, .doc table { font-size: 9pt; }
+  .reply th, .doc th { font-size: 8.5pt; border-bottom: .8pt solid #111; }
+  .steps { font-size: 8.5pt; color: #333; margin: 4pt 0; padding-left: 14pt; }
+  .ref { font-size: 6.5pt; color: #888; }
+  .saved { list-style: none; margin: 6pt 0 6pt -14pt; }
+  .saved-head { font-weight: bold; }
+  .doc { border: .6pt solid #999; padding: 6pt 10pt; margin-top: 3pt; font: 10pt/1.5 Georgia, serif; color: #111; }
+  .appendix td { font-size: 7.5pt; }
+</style>
+<h1>${esc(r.chat.title)}</h1>
+<table class="facts">
+  <tr><th>Project</th><td>${esc(r.project.name)}</td></tr>
+  <tr><th>Started</th><td>${when(r.chat.createdAt)} by ${esc(name(r.chat.createdBy))}</td></tr>
+  <tr><th>Contents</th><td>${messages} messages and replies, ${plural2(appendix.length, 'step')} by the assistant</td></tr>
+  <tr><th>Exported</th><td>${when(r.exportedAt)} by ${esc(r.exportedBy)}</td></tr>
+</table>
+<p class="meta">What the assistant writes is its own reading of the documents. Findings recorded in the project, with quotes checked word for word, are the record.</p>
+${body.join('') || '<p><i>No messages.</i></p>'}
+${appendix.length ? `<h2>Appendix: the steps as recorded</h2>
+<p class="meta">Each step's number matches the one in brackets above. The request is what the assistant sent, shortened; the fingerprint (SHA-256) is of the whole result it received, and can be checked against the project's audit log.</p>
+<table class="appendix"><thead><tr><th style="width:5%">#</th><th style="width:18%">Step</th><th>Request</th><th style="width:30%">Result fingerprint</th></tr></thead><tbody>${appendix.join('')}</tbody></table>` : ''}
 </html>`;
 }

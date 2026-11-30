@@ -180,8 +180,8 @@ system's notification settings for CiteSeal.
 | The project's audit log, including every document access and model call | Your computer's private keys |
 | Sessions, read-only to teammates | |
 
-**Copies the app derives.** A frozen PDF, a transcript a model wrote, a text read by OCR and a frame captured from a
-video are made on one computer, and another computer could not make exactly the same file again. They do not go to
+**Copies the app derives.** A frozen PDF, a transcript a model wrote, a text read by OCR, a frame captured from a
+video and a document the assistant saved are made on one computer, and another computer could not make exactly the same file again. They do not go to
 the server. The app saves each one in the shared cloud folder itself, in a folder of its own named `_CiteSeal`,
 beside the documents it came from (see [chapter 3](03-cloud-storage.md#what-the-app-adds-to-your-storage)). A
 teammate's app reads it from there with their own account and checks it against the fingerprint in the evidence

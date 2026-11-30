@@ -271,6 +271,9 @@ the installers and a `SHA256SUMS.txt`. It is a draft by default; publish it on G
 it (the tag is created when the draft is published). If packaging fails, run it again with the same version.
 The website links to the releases page (`RELEASES_URL` in `site/src/site.ts`).
 
-The builds are **unsigned**: macOS and Windows will warn before opening them. To sign, add the certificates as
-repository secrets (`CSC_LINK`, `CSC_KEY_PASSWORD`, and Apple notarisation credentials for macOS) and remove
-`CSC_IDENTITY_AUTO_DISCOVERY` from the workflow.
+The macOS builds are signed with the Developer ID certificate and notarised by Apple, from these repository
+secrets: `CSC_LINK` (the `.p12`, base64), `CSC_KEY_PASSWORD`, and the App Store Connect API key as
+`APPLE_API_KEY_P8` (the `.p8` file's text), `APPLE_API_KEY_ID` and `APPLE_API_ISSUER`. The packaging workflow
+fails if the app is not accepted by Gatekeeper as notarised. Without the secrets (a pull request from a fork) the
+build is unsigned. The Windows installer is not signed yet. The site's download and limits pages say which
+releases are signed (`MAC_SIGNED_SINCE` in `site/src/release.ts`).

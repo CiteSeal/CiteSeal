@@ -23,7 +23,9 @@ anything there. It does add files of its own, in one folder, described next.
 ### What the app adds to your storage
 
 Some documents the app makes itself from yours: a **frozen PDF** of a text document, the **text read by OCR** or
-written out by a model from a scan or handwriting, and a **frame captured from a video**. Each is saved as a new
+written out by a model from a scan or handwriting, a **frame captured from a video**, and a **document the AI
+assistant wrote** in a session and was asked to save, such as a timeline (see
+[chapter 4](04-projects-and-reviews.md#saving-what-the-assistant-wrote)). Each is saved as a new
 file in a folder named `_CiteSeal`, directly inside the folder you gave the project. They are kept with the
 documents they came from, and in a shared project your teammates' apps read the same copies from there.
 
@@ -32,17 +34,20 @@ documents they came from, and in a shared project your teammates' apps read the 
 - **Nothing else is touched.** The part of the app that saves these can create a file in `_CiteSeal` and read one
   back. It cannot replace, change, move, rename or delete, there or anywhere else, and every request it makes is
   checked against that rule before it is sent.
-- **The AI assistant cannot write.** Its tools read your storage through a separate part of the app that has no
-  write operations and is held to a list of read operations. When the assistant freezes or transcribes a document,
-  it is the app that saves the result, under a name the app chooses, in that folder.
+- **The AI assistant can only add new files there.** Its tools read your storage through a separate part of the
+  app that has no write operations and is held to a list of read operations. When the assistant freezes or
+  transcribes a document, or saves a document it wrote, it is the app that saves the result, under a name the app
+  chooses, in that folder, through the same create-only code. The assistant cannot change, replace, move or delete
+  any file.
 - **The folder is passed over when reading.** It is not listed, searched or opened as documents, so a copy is never
   taken for an original.
 - **It is recorded.** Each save is an entry in the audit log (`evidence.save_derived`) with the file's name and
   SHA-256. A copy read back is checked against that fingerprint and refused if it differs.
 - **You can see them in the app.** The **Sources** tab lists, under each folder, the files the app made from what
   is in it: what each one is, the document it was made from, its SHA-256 and when it was made. Click one to open it.
-- **A folder on this computer gets nothing added.** Copies made from files in a local folder stay in the app's own
-  storage.
+- **A folder on this computer gets only the documents the assistant saved.** These go, as new files, into a
+  `_CiteSeal` folder the app makes inside that folder; a name already taken there gets " (2)" added, so nothing is
+  replaced. The app's other copies of files in a local folder stay in its own storage.
 
 The providers do not offer permission to "add files only", so the app has to ask for permission to read and to
 write. What keeps it to the above is its own code, not the provider. You can delete the `_CiteSeal` folder at any

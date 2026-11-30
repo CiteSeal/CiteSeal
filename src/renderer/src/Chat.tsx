@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ACCESS_LABEL, ACCESS_TEXT, accessOf, missingKey, usableModel } from '../../shared/providers';
-import { ASK_TOOL, type AskQuestion, type Chat, type ChatMeta, type ModelProfile, type Project, type ProviderModels, type ToolCall, type ToolResult } from '../../shared/types';
+import { ACCESS_LABEL, ACCESS_TEXT, accessOf, fitThinking, missingKey, thinkingStops, usableModel } from '../../shared/providers';
+import { seesPictures } from '../../shared/vision';
+import { ASK_TOOL, type AskQuestion, type Chat, type ChatMeta, type ModelProfile, type Project, type ProviderModels, type Thinking, THINKING_ORDER, type ToolCall, type ToolResult } from '../../shared/types';
 import { plainTools, TOOL_LABEL } from '../../shared/toolLabels';
 import { api, onAgentEvent, onStateChanged } from './api';
 import type { Ctx } from './App';
@@ -195,11 +196,129 @@ function AskCard({ call, open, reply, onAnswer }: { call: ToolCall; open: boolea
  * Where a message is written. The same box sits at the bottom of a new review and of a running
  * one: the text, then one row with "add files", the model that will answer, and send.
  */
+
+/**
+ * The model menu in the message box: the provider at the top (click it to switch), the models that
+ * provider offers below, and how hard the model thinks at the bottom.
+ */
+function ModelMenu(props: {
+  profiles: ModelProfile[]; profileId: string; modelId: string; offered: ProviderModels[];
+  thinking: Thinking; visionModels?: Record<string, boolean>;
+  onProfile(id: string, model: string): void; onThinking(level: Thinking): void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [choosingProvider, setChoosingProvider] = useState(false);
+  const [query, setQuery] = useState('');
+  const box = useRef<HTMLDivElement>(null);
+  const picked = props.profiles.find((p) => p.id === props.profileId);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  useEffect(() => { if (!open) { setChoosingProvider(false); setQuery(''); } }, [open]);
+
+  const modelsOf = (p: ModelProfile) => {
+    const listed = props.offered.find((o) => o.profileId === p.id)?.models ?? [p.model];
+    return p.id === props.profileId && props.modelId && !listed.includes(props.modelId) ? [props.modelId, ...listed] : listed;
+  };
+  const models = picked ? modelsOf(picked).filter((m) => m.toLowerCase().includes(query.trim().toLowerCase())) : [];
+  // The slider runs from no thinking to the most this model does, with only the levels it takes in between.
+  // The level chosen is kept as asked; a model without it shows the nearest one it has.
+  const current = picked ? { ...picked, model: props.modelId || picked.model } : undefined;
+  const stops = current ? thinkingStops(current) : [];
+  const fitted = current ? fitThinking(current, props.thinking) : props.thinking;
+  const at = Math.max(0, stops.findIndex((s) => s.level === fitted));
+  const label = stops[at]?.label ?? 'Default';
+  const fixed = stops.length < 2;
+
+  return (
+    <div className="model-menu-wrap" ref={box}>
+      <button className="model-pick" aria-haspopup="dialog" aria-expanded={open} title="The model that answers the next message, and how hard it thinks" onClick={() => setOpen((o) => !o)}>
+        <Icon name="ai" size={14} />
+        <span className="model-pick-name">{props.modelId || picked?.model || 'Choose a model'}</span>
+        <span className="model-pick-think">· {fitted === 'off' ? 'no thinking' : `thinking ${label.toLowerCase()}`}</span>
+      </button>
+      {open && (
+        <div className="model-menu" role="dialog" aria-label="Model and thinking">
+          <button className="mm-provider" aria-expanded={choosingProvider} onClick={() => setChoosingProvider((c) => !c)}>
+            <span className="mm-provider-name">{picked?.name ?? 'Choose a provider'}</span>
+            {picked && <span className="mm-row-note">{ACCESS_LABEL[accessOf(picked)].toLowerCase()}</span>}
+            <span className={`mm-chevron${choosingProvider ? ' open' : ''}`}><Icon name="chevron" size={14} /></span>
+          </button>
+          <div className="mm-sep" />
+          {choosingProvider ? (
+            <div className="mm-list" role="group" aria-label="Provider">
+              {props.profiles.map((p) => (
+                <button
+                  key={p.id} aria-current={p.id === props.profileId ? 'true' : undefined} className="mm-row"
+                  onClick={() => { props.onProfile(p.id, p.id === props.profileId ? props.modelId || p.model : p.model); setChoosingProvider(false); }}
+                >
+                  <span className="mm-row-name">{p.name}</span>
+                  <span className="mm-row-note">{ACCESS_LABEL[accessOf(p)].toLowerCase()}{missingKey(p) ? ' · needs its API key' : ''}</span>
+                  {p.id === props.profileId && <span className="mm-check"><Icon name="check" size={14} /></span>}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <>
+              <div className="mm-search">
+                <Icon name="search" size={14} />
+                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search models…" aria-label="Search models" autoFocus />
+              </div>
+              <div className="mm-list" role="group" aria-label="Model">
+                {models.length === 0 && <div className="mm-empty">No model matches.</div>}
+                {picked && models.map((m) => {
+                  const current = m === (props.modelId || picked.model);
+                  return (
+                    <button key={m} aria-current={current ? 'true' : undefined} className="mm-row" onClick={() => { props.onProfile(picked.id, m); setOpen(false); }}>
+                      <span className="mm-row-name">{m}</span>
+                      {seesPictures({ ...picked, model: m }, props.visionModels) && <span className="badge keep-case mm-vision">Vision</span>}
+                      {current && <span className="mm-check"><Icon name="check" size={14} /></span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+          <div className="mm-sep" />
+          <div
+            className="mm-think"
+            title={fixed ? (fitted === 'off' ? 'This model does not think before answering.' : 'This model always thinks and takes no level.') : fitted === 'off'
+              ? 'Answers sooner. Models that cannot stop thinking use their lowest setting instead.'
+              : 'Thinks before answering: slower, better on hard questions. What it writes while thinking is kept with the answer and in the audit log.'}
+          >
+            <div className="mm-think-head"><span>Thinking</span><strong>{label}</strong></div>
+            {!fixed && (
+              <input
+                type="range" min={0} max={stops.length - 1} step={1} value={at} aria-label="How hard the model thinks" aria-valuetext={label}
+                // No fill at the bottom stop; otherwise up to the thumb's right edge.
+                style={{ ['--fill' as string]: at === 0 ? '0px' : `calc(18px + (100% - 18px) * ${at / (stops.length - 1)})` }}
+                onChange={(e) => props.onThinking(stops[Number(e.target.value)].level)}
+              />
+            )}
+            {!fixed && stops.length > 2 && (
+              <div className="mm-ticks" aria-hidden="true">
+                <span>{stops[0].level === 'off' ? 'None' : stops[0].label}</span><span>{stops[stops.length - 1].label}</span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Composer(props: {
   value: string; placeholder: string; running: boolean; autoFocus?: boolean;
   profiles: ModelProfile[]; profileId: string; modelId: string; offered: ProviderModels[]; attached: string[];
   onChange(text: string): void; onSend(): void; onStop(): void; onProfile(id: string, model: string): void; onAttach(): void; onDetach(name: string): void;
   openSettings(at: Section): void;
+  thinking: Thinking; onThinking(level: Thinking): void; visionModels?: Record<string, boolean>;
 }) {
   const picked = props.profiles.find((p) => p.id === props.profileId);
   const lines = Math.min(10, Math.max(2, props.value.split('\n').length));
@@ -231,24 +350,10 @@ function Composer(props: {
           <button className="icon-btn" title="Add files from this computer. They stay on this computer." aria-label="Add files from this computer" onClick={props.onAttach}>
             <Icon name="plus" size={16} />
           </button>
-          <label className="model-pick" title="The model that answers the next message">
-            <Icon name="ai" size={14} />
-            <select
-              value={`${props.profileId}\n${props.modelId}`} aria-label="AI model"
-              onChange={(e) => { const [id, model] = e.target.value.split('\n'); props.onProfile(id, model); }}
-            >
-              {/* One group per provider you have connected, listing the models that provider offers. */}
-              {props.profiles.map((p) => {
-                const listed = props.offered.find((o) => o.profileId === p.id)?.models ?? [p.model];
-                const models = p.id === props.profileId && !listed.includes(props.modelId) ? [props.modelId, ...listed] : listed;
-                return (
-                  <optgroup key={p.id} label={`${p.name} · ${ACCESS_LABEL[accessOf(p)].toLowerCase()}${missingKey(p) ? ' · needs its API key' : ''}`}>
-                    {models.map((m) => <option key={m} value={`${p.id}\n${m}`}>{m}</option>)}
-                  </optgroup>
-                );
-              })}
-            </select>
-          </label>
+          <ModelMenu
+            profiles={props.profiles} profileId={props.profileId} modelId={props.modelId} offered={props.offered}
+            thinking={props.thinking} visionModels={props.visionModels} onProfile={props.onProfile} onThinking={props.onThinking}
+          />
           {picked && <AccessMark access={accessOf(picked)} />}
           <span className="grow" />
           {props.running
@@ -493,6 +598,18 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   const withAttached = (text: string) =>
     attached.length === 0 ? text : `${text}\n\nI have just added ${attached.length === 1 ? 'this file' : 'these files'} to the project's uploaded files: ${attached.join(', ')}`;
 
+  // Remembered on this computer, for every review.
+  const [thinking, setThinking] = useState<Thinking>(() => {
+    try {
+      const saved = localStorage.getItem('citeseal:thinking');
+      return THINKING_ORDER.includes(saved as Thinking) ? (saved as Thinking) : 'high';
+    } catch { return 'high'; }
+  });
+  const changeThinking = (level: Thinking) => {
+    setThinking(level);
+    try { localStorage.setItem('citeseal:thinking', level); } catch { /* not remembered */ }
+  };
+
   const changeModel = async (id: string, model: string) => {
     setProfileId(id);
     setModelId(model);
@@ -509,7 +626,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   const sendTo = async (id: string, text: string) => {
     setRunning((s) => new Set(s).add(id));
     try {
-      await api.sendMessage(id, text);
+      await api.sendMessage(id, text, { thinking });
       return true;
     } catch (err) {
       setRunning((s) => { const n = new Set(s); n.delete(id); return n; });
@@ -632,6 +749,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
               profiles={profiles} profileId={profileId} modelId={modelId} offered={offered} attached={attached}
               onChange={setDraft} onSend={() => void begin()} onStop={() => {}} onProfile={(id, model) => void changeModel(id, model)}
               onAttach={() => void attach()} onDetach={(n) => setAttached((a) => a.filter((x) => x !== n))} openSettings={openSettings}
+              thinking={thinking} onThinking={changeThinking} visionModels={ctx.state.settings.visionModels}
             />
           </>
         ) : !chat ? (
@@ -642,6 +760,16 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
               <strong>{chat.title}</strong>
               {/* The model that answers is shown in the message box, so the heading carries only what that does not. */}
               {theirs && <span className="muted">{member(chat.createdBy)}</span>}
+              <button
+                className="chat-export small" disabled={isRunning || chat.turns.length === 0}
+                title="Save this session as a PDF: your messages, the replies and every step the assistant took"
+                onClick={() => void ctx.act(async () => {
+                  const saved = await api.exportChat(chat.id);
+                  if (saved) ctx.notify(`Session saved as ${saved.file.split(/[\\/]/).pop()}. Its fingerprint (SHA-256 ${saved.sha256}) is in the audit log.`, 'info');
+                })}
+              >
+                Export session
+              </button>
             </div>
             <div className="transcript" ref={scroller}>
               {chat.turns.length === 0 && (
@@ -679,7 +807,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
                 profiles={profiles} profileId={profileId} modelId={modelId} offered={offered} attached={attached}
                 onChange={(text) => { setDraft(text); reportTyping(chatId); }} onSend={() => void send()} onStop={() => chatId && void api.cancelRun(chatId)}
                 onProfile={(id, model) => void changeModel(id, model)} onAttach={() => void attach()} onDetach={(n) => setAttached((a) => a.filter((x) => x !== n))}
-                openSettings={openSettings}
+                openSettings={openSettings} thinking={thinking} onThinking={changeThinking} visionModels={ctx.state.settings.visionModels}
               />
             )}
           </>

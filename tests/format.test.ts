@@ -63,7 +63,7 @@ describe('formatting without thinking', () => {
     { status: 200, headers: { 'content-type': 'text/event-stream' } },
   );
   const profile = (id: string, baseUrl: string) => ({ id, name: id, kind: 'openai-compatible' as const, model: 'm', baseUrl, dataPolicy: '' });
-  const req = (thinking?: 'off') => ({ system: 's', turns: [], tools: [], signal: new AbortController().signal, onText: () => {}, ...(thinking ? { thinking } : {}) });
+  const req = (thinking?: 'off' | 'low' | 'medium' | 'high') => ({ system: 's', turns: [], tools: [], signal: new AbortController().signal, onText: () => {}, ...(thinking ? { thinking } : {}) });
 
   it('sends each provider its own setting, only when asked', async () => {
     const { OpenAICompatProvider } = await import('../src/main/models/openaiCompat');
@@ -99,5 +99,69 @@ describe('formatting without thinking', () => {
       vi.unstubAllGlobals();
     }
     expect(bodies.map((b) => 'reasoning_effort' in b)).toEqual([true, false, false]);
+  });
+
+  it('sends an effort level where the provider takes one, and nothing where it only has on and off', async () => {
+    const { OpenAICompatProvider } = await import('../src/main/models/openaiCompat');
+    const bodies: Record<string, unknown>[] = [];
+    vi.stubGlobal('fetch', async (_u: string, init: { body: string }) => { bodies.push(JSON.parse(init.body)); return sse('ok'); });
+    try {
+      await new OpenAICompatProvider(profile('lv-deepinfra', 'https://api.deepinfra.com/v1/openai'), 'k').run(req('medium'));
+      await new OpenAICompatProvider(profile('lv-openrouter', 'https://openrouter.ai/api/v1'), 'k').run(req('high'));
+      await new OpenAICompatProvider(profile('lv-deepseek', 'https://api.deepseek.com'), 'k').run(req('high'));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(bodies[0].reasoning_effort).toBe('medium');
+    expect(bodies[1].reasoning).toEqual({ effort: 'high' });
+    expect(bodies[2]).toMatchObject({ thinking: { type: 'enabled' }, reasoning_effort: 'high' });
+  });
+
+  it('offers each model only the levels it takes, and fits a chosen level to them', async () => {
+    const { thinkingStops, fitThinking, thinkingParams } = await import('../src/shared/providers');
+    const at = (baseUrl: string, model: string) => ({ kind: 'openai-compatible' as const, baseUrl, model });
+    const levels = (p: Parameters<typeof thinkingStops>[0]) => thinkingStops(p).map((s) => s.level);
+    const claude = (model: string) => ({ kind: 'anthropic' as const, model });
+    expect(levels(claude('claude-opus-5-5'))).toEqual(['low', 'medium', 'high', 'xhigh', 'max']);
+    expect(levels(claude('claude-sonnet-5-5'))).toEqual(['off', 'low', 'medium', 'high', 'xhigh', 'max']);
+    expect(fitThinking(claude('claude-opus-5-5'), 'off')).toBe('low');
+    const groq = 'https://api.groq.com/openai/v1';
+    expect(levels(at(groq, 'openai/gpt-oss-120b'))).toEqual(['low', 'medium', 'high']);
+    expect(fitThinking(at(groq, 'openai/gpt-oss-120b'), 'max')).toBe('high');
+    expect(levels(at('https://api.deepseek.com', 'deepseek-v4-pro'))).toEqual(['off', 'low', 'high', 'max']);
+    expect(fitThinking(at('https://api.deepseek.com', 'deepseek-v4-pro'), 'medium')).toBe('low');
+    expect(thinkingStops(at('https://api.z.ai/api/paas/v4', 'glm-5.3'))).toEqual([{ level: 'high', label: 'Always on' }]);
+    expect(thinkingParams(at('https://api.z.ai/api/paas/v4', 'glm-5.3'), 'off')).toEqual({});
+    const qwen = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1';
+    expect(levels(at(qwen, 'qwen3.8-flash'))).toEqual(['off', 'low', 'medium', 'high']);
+    expect(thinkingParams(at(qwen, 'qwen3.8-flash'), 'low')).toEqual({ enable_thinking: true, thinking_budget: 2048 });
+    expect(thinkingParams(at(qwen, 'qwen3.8-flash'), 'high')).toEqual({ enable_thinking: true });
+    // A model takes its maker's levels on any host.
+    const token = 'https://token-plan.maas.qwencloudapi.com/compatible-mode/v1';
+    expect(levels(at(token, 'deepseek-v4.1-flash-1017'))).toEqual(['off', 'low', 'high', 'max']);
+    expect(thinkingParams(at(token, 'deepseek-v4.1-flash-1017'), 'max')).toEqual({ enable_thinking: true, reasoning_effort: 'max' });
+    expect(thinkingParams(at(token, 'deepseek-v4.1-flash-1017'), 'off')).toEqual({ enable_thinking: false });
+    expect(levels(at('https://api.deepinfra.com/v1/openai', 'deepseek-ai/DeepSeek-V4-Pro'))).toEqual(['off', 'low', 'high', 'max']);
+    expect(levels(at(token, 'kimi-k2-thinking'))).toEqual(['high']);
+    expect(levels(at(groq, 'moonshotai/kimi-k2-instruct'))).toEqual(['off']);
+    expect(thinkingStops(at('https://api.z.ai/api/paas/v4', 'glm-4.6')).map((s) => s.label)).toEqual(['Off', 'High']);
+    expect(thinkingStops(at('https://api.moonshot.ai/v1', 'kimi-k3')).map((s) => s.level)).toEqual(['low', 'high', 'max']);
+    expect(thinkingParams(at('https://api.moonshot.ai/v1', 'kimi-k3'), 'max')).toEqual({ reasoning_effort: 'max' });
+  });
+
+  it('keeps the thinking text the provider streams', async () => {
+    const { OpenAICompatProvider } = await import('../src/main/models/openaiCompat');
+    const chunk = (delta: object) => `data: ${JSON.stringify({ model: 'm', choices: [{ index: 0, delta }] })}\n\n`;
+    vi.stubGlobal('fetch', async () => new Response(
+      chunk({ reasoning_content: 'First, ' }) + chunk({ reasoning: 'then.' }) + chunk({ content: 'Answer' }) + 'data: [DONE]\n\n',
+      { status: 200, headers: { 'content-type': 'text/event-stream' } },
+    ));
+    try {
+      const res = await new OpenAICompatProvider(profile('rs', 'https://api.deepseek.com'), 'k').run(req());
+      expect(res.text).toBe('Answer');
+      expect(res.reasoning).toBe('First, then.');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

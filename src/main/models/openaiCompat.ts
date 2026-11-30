@@ -1,7 +1,7 @@
 import type { ModelProfile, ToolCall, Turn } from '../../shared/types';
 import { privacyParams } from '../../shared/providers';
 import { imageKey } from '../forensics/images';
-import { noThinkingParams } from '../../shared/providers';
+import { thinkingParams } from '../../shared/providers';
 import { IMAGE_DROPPED, type ModelProvider, type ModelRequest, type ModelResponse } from './types';
 
 /**
@@ -67,6 +67,9 @@ interface StreamChunk {
   choices?: {
     delta?: {
       content?: string | null;
+      /** Thinking text: DeepSeek, Qwen, Z.ai, Moonshot and others use reasoning_content; OpenRouter, Groq, Together and Ollama use reasoning. */
+      reasoning_content?: string | null;
+      reasoning?: string | null;
       tool_calls?: { index: number; id?: string; function?: { name?: string; arguments?: string } }[];
     };
     finish_reason?: string | null;
@@ -80,8 +83,8 @@ export class OpenAICompatError extends Error {
   }
 }
 
-/** Profiles whose provider refused the no-thinking setting once, so it is not sent again this session. */
-const refusesNoThinking = new Set<string>();
+/** Profiles whose provider refused the thinking setting once, so it is not sent again this session. */
+const refusesThinking = new Set<string>();
 
 export class OpenAICompatProvider implements ModelProvider {
   constructor(private readonly profile: ModelProfile, private readonly apiKey: string | null) {
@@ -90,14 +93,14 @@ export class OpenAICompatProvider implements ModelProvider {
 
   async run(req: ModelRequest): Promise<ModelResponse> {
     const key = `${this.profile.id}|${this.profile.model}`;
-    const off = req.thinking === 'off' && !refusesNoThinking.has(key) ? noThinkingParams(this.profile) : {};
-    if (Object.keys(off).length === 0) return this.send(req, {});
+    const setting = req.thinking && !refusesThinking.has(key) ? thinkingParams(this.profile, req.thinking) : {};
+    if (Object.keys(setting).length === 0) return this.send(req, {});
     try {
-      return await this.send(req, off);
+      return await this.send(req, setting);
     } catch (err) {
       // A provider or model that does not know the setting says so with a 400 or 422: ask again without it.
       if (!(err instanceof OpenAICompatError) || (err.status !== 400 && err.status !== 422) || req.signal.aborted) throw err;
-      refusesNoThinking.add(key);
+      refusesThinking.add(key);
       return this.send(req, {});
     }
   }
@@ -120,7 +123,7 @@ export class OpenAICompatProvider implements ModelProvider {
         messages: toWireMessages(req.system, req.turns, req.images),
         // Every privacy setting the provider takes on the request, e.g. OpenRouter's zero-retention routing.
         ...privacyParams(this.profile),
-        // Thinking turned off for this call, in the provider's own words. OpenRouter's privacy and reasoning settings do not overlap.
+        // The thinking level for this call, in the provider's own words. OpenRouter's privacy and reasoning settings do not overlap.
         ...extra,
         // Several providers reject an empty tools list outright.
         ...(req.tools.length > 0
@@ -139,6 +142,7 @@ export class OpenAICompatProvider implements ModelProvider {
     }
 
     let text = '';
+    let reasoning = '';
     let finish: string | null = null;
     let servedModel = this.profile.model;
     let usage: ModelResponse['usage'];
@@ -151,6 +155,8 @@ export class OpenAICompatProvider implements ModelProvider {
       }
       const choice = chunk.choices?.[0];
       if (!choice) return;
+      const thought = choice.delta?.reasoning_content ?? choice.delta?.reasoning;
+      if (typeof thought === 'string') reasoning += thought;
       if (choice.delta?.content) {
         text += choice.delta.content;
         req.onText(choice.delta.content);
@@ -205,7 +211,7 @@ export class OpenAICompatProvider implements ModelProvider {
       note = 'The provider\'s content filter stopped this response.';
     } else if (toolCalls.length > 0) stop = 'tool_use';
 
-    return { text, toolCalls, stop, servedModel, note, usage };
+    return { text, toolCalls, stop, servedModel, note, usage, ...(reasoning.trim() ? { reasoning } : {}) };
   }
 }
 

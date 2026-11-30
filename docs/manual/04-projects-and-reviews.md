@@ -48,6 +48,22 @@ first name stays. Two sessions in a project never
 share a name: a repeat gets a number, as in "Check the payment notice (2)". The model that answers is shown in the
 message box, not beside the name.
 
+**The model menu.** Click the model's name in the message box. The provider you are using is at the top; click it
+to switch to another one you have connected. Below it are the models that provider offers, with a search box and a
+**Vision** mark on models that can read pictures. At the bottom, the **Thinking** slider runs from no thinking to the
+most the chosen model does, with only the levels that model takes in between. The levels follow the company that
+made the model, wherever it is hosted: a DeepSeek V4 model offers Off, Low, High and Max whether you reach it through
+DeepSeek, Alibaba Cloud or DeepInfra. Claude Sonnet 5.5 has Off, Low, Medium, High, Extra high and Max; Qwen models
+Off, Low, Medium and High; gpt-oss Low, Medium and High; GLM-4.6 to 5.2, Kimi K2.5 and MiniMax M3 only Off and High.
+A model that cannot stop thinking, such as Claude Opus 5.5 or Kimi K3, starts at its lowest level; one with no levels
+at all (GLM-5.3, Kimi K2 Thinking, MiniMax M2) shows **Always on**, and one that does not think shows **None**. Your choice is remembered on this computer; when you
+switch to a model without that level, the nearest one it has below it is used. Transcript tidying always runs with
+the least thinking the model allows.
+
+**What the model wrote while thinking** is kept with its answer and written in full to the audit log with each
+response (`reasoning`, with its length and fingerprint), where the provider returns it. Claude returns a summary of its
+thinking, not the whole of it; most open-model hosts return the full text; OpenAI returns none.
+
 ## Questions from the assistant
 
 Before it starts reading, and whenever a decision is yours to make, the assistant asks you questions: what the
@@ -89,6 +105,15 @@ answers exactly as it wrote them.
 
 Each session is listed on the left with its model and start time. Sessions are kept; nothing is overwritten.
 
+### Exporting a session
+
+Press **Export session** at the top of a session to save it as a PDF to hand over: your messages, the assistant's
+replies, and each step it took, in plain words (for example "Opened document 01-email.txt, 1 page"). A document the
+assistant saved is printed in full, with its tables laid out. An appendix at the end lists each step as recorded,
+with the SHA-256 fingerprint of the result the model received. The export is recorded in the audit log
+(`chat.export`) with the file's fingerprint, and the app shows that fingerprint when the file is saved. The button
+is greyed out while the assistant is answering. The PDF review report (chapter 6) also contains every session.
+
 ## What the assistant can do
 
 | It can | Shown in the session as |
@@ -108,10 +133,33 @@ Each session is listed on the left with its model and start time. Sessions are k
 | Label files with a category, tags and the date they were written | Labelled files |
 | Record how two files relate | Linked files |
 | Record a finding with quotes | Recorded finding |
+| Save what it wrote (a timeline, a table, a memo) as a new document | Saved a document |
 
-It cannot write, change, move or delete anything in your storage, reach outside the project's folders, or browse
-the web. When it freezes or transcribes a document, the app saves that copy in its own `_CiteSeal` folder; the
-assistant has no way to choose where a file goes or to touch an original.
+It cannot change, replace, move or delete anything in your storage, reach outside the project's folders, or browse
+the web. The one thing it can add is a new file in the app's own `_CiteSeal` folder: a copy it froze or
+transcribed, or a document it wrote.
+
+### Saving what the assistant wrote
+
+A timeline, a table or a memo the assistant puts together otherwise exists only in the session. Ask it to save the
+result ("save that timeline") and it saves it as a new **Markdown** (`.md`) file. The assistant names the
+documents the content is drawn from, and the file is filed with the first of them:
+
+- **Where it goes.** A new file in a `_CiteSeal` folder directly inside the project's folder, whether that folder
+  is in cloud storage or on this computer. The assistant tells you where. It cannot choose the folder or the file
+  name: the app takes the title it gives and makes a new file every time. In cloud storage the record's id goes at
+  the start of the name. On this computer the name is the title, with " (2)", " (3)" and so on added if a file of
+  that name is already there. Saving again makes a second file; the first is left as it was.
+- **How it is recorded.** Like the app's other copies, it gets its own SHA-256 fingerprint and an audit-log entry
+  (`evidence.derive`) naming the model, the session and the documents it is based on, then `evidence.save_derived`
+  when it is in the cloud folder.
+- **Where to find it.** On the **Files** tab, under the document it is filed with, described as written by the
+  model in a session. Click it to open it, press **Save a copy…** to save it wherever you like, or, for a folder on
+  this computer, **Show in folder** to see the file itself. Every copy the app made has **Save a copy…**, and each
+  one saved is logged with its fingerprint.
+
+What the assistant wrote is its own summary, not evidence of what the documents say. Quotes in it are not checked
+the way quotes in a finding are; record a finding for anything that has to be proved.
 
 ## Making room
 

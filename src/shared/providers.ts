@@ -1,4 +1,4 @@
-import type { ModelKind } from './types';
+import { type ModelKind, type Thinking, THINKING_ORDER } from './types';
 
 /**
  * Ready-made starting points for the "connect an AI model" form. A preset only
@@ -87,6 +87,16 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     access: 'public',
     policy: "Cerebras's privacy policy states that what you send to and receive from its inference service is not retained, and that related logs are deleted once no longer needed.",
     termsUrl: 'https://www.cerebras.ai/terms-of-service',
+  },
+  {
+    id: 'deepinfra', label: 'DeepInfra', tier: 'zdr', zdr: 'default', region: 'US', kind: 'openai-compatible',
+    text: 'Open models such as Qwen, GLM, DeepSeek, Kimi and Llama, hosted in the US.', baseUrl: 'https://api.deepinfra.com/v1/openai',
+    modelExample: 'Choose from the list',
+    caution: 'Zero retention covers models DeepInfra hosts itself. Google and Anthropic models it resells follow those companies\' own retention and training terms; do not pick them for sensitive material.',
+    access: 'public',
+    policy: "DeepInfra's terms commit to zero data retention for the models it hosts: prompts and outputs are held only in memory while the request runs, then deleted, and are not used for training. Request metadata such as counts and timings is kept, and content may be kept to investigate abuse or at your request for support.",
+    termsUrl: 'https://deepinfra.com/terms',
+    policyUrl: 'https://docs.deepinfra.com/account/data-privacy',
   },
   {
     id: 'groq', label: 'Groq', tier: 'zdr', zdr: 'setting', region: 'US', kind: 'openai-compatible',
@@ -252,7 +262,7 @@ export function isPrivateAddress(baseUrl: string | undefined): boolean {
   }
 }
 
-type ProfileLike = { kind: ModelKind; baseUrl?: string };
+type ProfileLike = { kind: ModelKind; baseUrl?: string; model?: string };
 
 /** The preset a saved profile most likely came from. */
 export function presetOf(p: ProfileLike): ProviderPreset {
@@ -267,14 +277,15 @@ export function presetOf(p: ProfileLike): ProviderPreset {
  * some take nothing. A provider that rejects the setting is asked again without it.
  */
 const NO_THINKING: Record<string, Record<string, unknown>> = {
-  openai: { reasoning_effort: 'minimal' },
-  'azure-openai': { reasoning_effort: 'minimal' },
+  openai: { reasoning_effort: 'none' },
+  'azure-openai': { reasoning_effort: 'none' },
   gemini: { reasoning_effort: 'none' },
   openrouter: { reasoning: { enabled: false } },
   together: { reasoning: { enabled: false } },
   groq: { reasoning_effort: 'none' },
   fireworks: { reasoning_effort: 'none' },
   cerebras: { disable_reasoning: true },
+  deepinfra: { reasoning_effort: 'none' },
   deepseek: { thinking: { type: 'disabled' } },
   zai: { thinking: { type: 'disabled' } },
   'zai-coding': { thinking: { type: 'disabled' } },
@@ -284,6 +295,133 @@ const NO_THINKING: Record<string, Record<string, unknown>> = {
   ollama: { reasoning_effort: 'none' },
   lmstudio: { reasoning_effort: 'none' },
 };
+
+/** One stop on the thinking slider. */
+export interface ThinkingStop { level: Thinking; label: string }
+
+const LABEL: Record<Thinking, string> = { off: 'Off', minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' };
+const stops = (levels: Thinking[], labels: Partial<Record<Thinking, string>> = {}): ThinkingStop[] =>
+  levels.map((level) => ({ level, label: labels[level] ?? LABEL[level] }));
+/** A model that thinks or not, with no levels in between: thinking on is its full thinking, so it reads High. */
+const ON_OFF = stops(['off', 'high']);
+/** Thinking budgets, in tokens, for hosts that set depth by budget rather than by name. High leaves the model's own limit. */
+const BUDGET: Partial<Record<Thinking, number>> = { low: 2048, medium: 8192 };
+/** A model that always thinks and has no levels. */
+const ALWAYS = stops(['high'], { high: 'Always on' });
+
+/**
+ * The thinking levels this model takes, from none to its most, as each provider documents them
+ * (read November 2026). The first stop is 'off' only where thinking can be turned off; a model that
+ * cannot starts at its lowest level. Where a provider lists no levels for a model, the slider offers
+ * what its family takes elsewhere, and a provider that refuses a setting is asked again without it.
+ */
+export function thinkingStops(p: ProfileLike): ThinkingStop[] {
+  const m = (p.model ?? '').toLowerCase();
+  if (p.kind === 'anthropic') {
+    if (/fable|mythos|opus-5-5/.test(m)) return stops(['low', 'medium', 'high', 'xhigh', 'max']);
+    if (/haiku-4|sonnet-4-5|opus-4-[01]|claude-3/.test(m)) return ON_OFF;
+    return stops(['off', 'low', 'medium', 'high', 'xhigh', 'max']);
+  }
+  const id = presetOf(p).id;
+  const family = familyStops(m, id);
+  if (family) return family;
+  switch (id) {
+    case 'openai':
+    case 'azure-openai':
+      if (/gpt-5/.test(m)) return stops(['off', 'minimal', 'low', 'medium', 'high', 'xhigh']);
+      if (/(^|\/)o\d/.test(m)) return stops(['low', 'medium', 'high']);
+      return ON_OFF;
+    case 'gemini':
+      if (/gemini-2\.5-pro/.test(m)) return stops(['low', 'medium', 'high']);
+      if (/gemini-2\.5/.test(m)) return stops(['off', 'low', 'medium', 'high']);
+      if (/flash/.test(m)) return stops(['minimal', 'low', 'medium', 'high']);
+      if (/neon|hydrogen/.test(m)) return stops(['low', 'medium', 'high', 'xhigh']);
+      return stops(['low', 'medium', 'high']);
+    case 'openrouter':
+      return stops(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
+    case 'deepseek':
+      return stops(['off', 'low', 'high', 'max']);
+    case 'moonshot':
+    case 'zai':
+    case 'zai-coding':
+      return ON_OFF;
+    case 'groq':
+    case 'cerebras':
+    case 'fireworks':
+    case 'deepinfra':
+    case 'together':
+    case 'ollama':
+    case 'lmstudio':
+      return stops(['off', 'low', 'medium', 'high']);
+    default:
+      return ON_OFF;
+  }
+}
+
+/** A model that does not think at all. */
+const NONE = stops(['off'], { off: 'None' });
+
+/**
+ * Open model families take the levels their maker documents, wherever they are hosted (read
+ * November 2026): a DeepSeek model on Alibaba Cloud or DeepInfra offers what DeepSeek's own API does.
+ * Undefined for a model this does not recognise, which then gets its host's usual levels.
+ */
+function familyStops(m: string, host: string): ThinkingStop[] | undefined {
+  // Thinking-only releases: R1, QwQ, *-thinking and max previews.
+  if (/deepseek-r1|qwq|-thinking|max-preview|qwen3\.8-2\.4t/.test(m)) return /qwen/.test(m) ? stops(['low', 'medium', 'high']) : ALWAYS;
+  // DeepSeek V4 and its flash, pro and dated releases: low, high and max, or off.
+  if (/deepseek-(v4|flash|pro)/.test(m)) return stops(['off', 'low', 'high', 'max']);
+  if (/deepseek-(v3\.[12]|chat)/.test(m)) return ON_OFF;
+  if (/gpt-oss/.test(m)) return stops(['low', 'medium', 'high']);
+  if (/kimi-k3\.1/.test(m)) return stops(['low', 'medium', 'high', 'max']);
+  if (/kimi-k3/.test(m)) return stops(['low', 'high', 'max']);
+  if (/kimi-k2\.[5-9]/.test(m)) return ON_OFF;
+  if (/kimi-k2/.test(m)) return NONE;
+  if (/glm-5\.3/.test(m)) return host === 'cerebras' ? stops(['low', 'high', 'max']) : ALWAYS;
+  if (/glm-(4\.[5-9]|5)/.test(m)) return ON_OFF;
+  if (/minimax-m3(?!\.1)/.test(m)) return ON_OFF;
+  if (/minimax-m/.test(m)) return ALWAYS;
+  // Qwen sets depth with a token budget on Alibaba Cloud; other hosts take named levels for it.
+  if (/qwen(3|4|-plus|-flash)/.test(m)) return stops(['off', 'low', 'medium', 'high']);
+  return undefined;
+}
+
+/** The level closest to the one chosen that this model takes: the highest at or below it, else its lowest. */
+export function fitThinking(p: ProfileLike, wanted: Thinking): Thinking {
+  const offered = thinkingStops(p).map((s) => s.level);
+  const rank = (t: Thinking) => THINKING_ORDER.indexOf(t);
+  const below = offered.filter((t) => rank(t) <= rank(wanted));
+  return below.length > 0 ? below[below.length - 1] : offered[0];
+}
+
+/** The request settings for a thinking level on an OpenAI-compatible provider. Nothing is sent for a model that always thinks. */
+export function thinkingParams(p: ProfileLike, wanted: Thinking): Record<string, unknown> {
+  const offered = thinkingStops(p);
+  const level = fitThinking(p, wanted);
+  if (offered.length === 1) return {};
+  if (level === 'off') return noThinkingParams(p);
+  const onOff = offered.length === 2 && offered[0].level === 'off' && offered[1].level === 'high';
+  switch (presetOf(p).id) {
+    case 'openrouter':
+      return { reasoning: { effort: level } };
+    case 'together':
+      return { reasoning: { effort: level } };
+    case 'deepseek':
+      return { thinking: { type: 'enabled' }, reasoning_effort: level };
+    case 'zai':
+    case 'zai-coding':
+    case 'moonshot':
+      // Kimi K3 rejects the thinking switch and takes an effort instead.
+      return onOff ? { thinking: { type: 'enabled' } } : { reasoning_effort: level };
+    case 'qwen':
+    case 'qwen-token':
+      // Qwen models take a token budget; other makers' models there take their own named level.
+      if (/qwen/i.test(p.model ?? '')) return { enable_thinking: true, ...(BUDGET[level] ? { thinking_budget: BUDGET[level] } : {}) };
+      return { enable_thinking: true, ...(onOff ? {} : { reasoning_effort: level }) };
+    default:
+      return onOff ? {} : { reasoning_effort: level };
+  }
+}
 
 /** The request settings that turn thinking off for this profile's provider, or none where it has no such setting. */
 export function noThinkingParams(p: ProfileLike): Record<string, unknown> {

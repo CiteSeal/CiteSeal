@@ -1,6 +1,6 @@
 import { TOOL_PLAIN } from '../../shared/toolLabels';
 import { type ReviewerProfile, reviewerBrief } from '../../shared/personas';
-import { ASK_TOOL, type AgentEvent, type Chat, type ImageRef, type ModelProfile, type Project, type ToolResult, type Turn } from '../../shared/types';
+import { ASK_TOOL, type AgentEvent, type Chat, type ImageRef, type ModelProfile, type Project, type Thinking, type ToolResult, type Turn } from '../../shared/types';
 import type { AuditLog } from '../audit';
 import { accessOf, privacyParams, regionOf } from '../../shared/providers';
 import { imageKey, type ModelImage } from '../forensics/images';
@@ -73,6 +73,7 @@ Standards for your work:
 - For a video, start with video_overview to see what it shows, then look closer at the parts that matter. The writing visible on screen is read by OCR from sampled frames and can be cited by frame; refer to moments by their time. You see only the frames you ask for and none of the sound, so say which moments you examined and that the rest and the audio were not reviewed.
 - When a question could be answered anywhere in the documents, start with search_project instead of opening files one at a time. Files in cloud storage are searched by the storage provider and come back as a list of files that have not been read: open only the ones the question needs, and never describe a file's content from its name or from the fact that it matched. Say what you searched for and how many pages or files matched, and remember that not finding a word is not proof the subject is absent: people use other words, and scans can be misread.
 - To point reviewers at a place in a document, use highlight_passage with the exact words and a short comment. For a text document, freeze it first with freeze_document and highlight the frozen copy.
+- When the reviewer asks for a result to be kept (a timeline, a table, a memo), save it with save_document. It is saved as a new Markdown file in the app's own folder and nothing else can be written: you cannot change, replace or delete any file.
 - When asked to tag, categorise, sort or organise files, use label_files; whenever you label a file you have opened, give it a title too, saying what the document is in the words of its own heading; when asked how documents relate, use link_files. When asked for a timeline of the documents, give each one its authored date with label_files: the date written on or in the document, with where you found it. A file's creation or modified time is not when it was written; use it only when nothing better exists, and say so in the basis.
 - Questions about whether a document is genuine, when it was made, or whether it was changed call for more than reading it. Use inspect_metadata for what the file records about itself, compare_documents for differences between versions, extract_facts to line up dates and amounts across documents, and view_image to look at a picture or scan. Report what these show as indications to corroborate. Metadata can be edited or stripped, and you cannot authenticate a document, a signature or a photograph; say what would settle the question (the original file, the sender's records, a specialist examination).
 - When you describe a picture, describe what is visible. Do not identify a real person from their face or appearance; refer to captions, name tags or other text in the picture instead.
@@ -122,6 +123,8 @@ export interface RunArgs {
   loadImage?(ref: ImageRef): Promise<ModelImage>;
   /** Ask the model for a better name for a new review than the one made from its first message. */
   nameWithModel?: boolean;
+  /** The thinking level the reviewer chose for this message. */
+  thinking?: Thinking;
   /** Who is reviewing: their field and how they use the app. */
   reviewer?: ReviewerProfile;
   /** The computer the review runs on, recorded with every model call. */
@@ -206,19 +209,21 @@ async function runTurn(args: RunArgs): Promise<void> {
       detail: {
         chatId: chat.id, profile: profile.name, requestedModel: profile.model, endpoint: profile.baseUrl ?? 'api.anthropic.com',
         access: accessOf(profile), dataPolicy: profile.dataPolicy, ...(profile.zdrOnly ? { zdrOnlyRequested: true } : {}),
+        ...(args.thinking ? { thinking: args.thinking } : {}),
         ...(regionOf(profile) ? { region: regionOf(profile) } : {}), ...(Object.keys(privacyParams(profile)).length ? { privacyParams: privacyParams(profile) } : {}),
         ...disclosure(system, chat.turns, images),
         ...(args.client ? { clientIp: args.client.ip, clientHost: args.client.host, clientPublicIp: args.client.publicIp ?? null, ...(args.client.serverSeenIp ? { serverSeenIp: args.client.serverSeenIp } : {}) } : {}),
       },
     });
     const res = await provider.run({
-      system, turns: chat.turns, tools: specs, signal, images,
+      system, turns: chat.turns, tools: specs, signal, images, thinking: args.thinking,
       onText: (delta) => emit({ chatId: chat.id, type: 'text', delta }),
     });
 
     chat.turns.push({
       role: 'assistant', text: res.text, toolCalls: res.toolCalls, profileId: profile.id,
       model: res.servedModel, at: now(), note: res.note, raw: res.raw,
+      ...(res.reasoning ? { reasoning: res.reasoning } : {}), ...(args.thinking ? { thinking: args.thinking } : {}),
     });
     save();
     audit.append({
@@ -227,6 +232,7 @@ async function runTurn(args: RunArgs): Promise<void> {
         chatId: chat.id, profile: profile.name, kind: profile.kind, requestedModel: profile.model,
         servedModel: res.servedModel, endpoint: profile.baseUrl ?? 'api.anthropic.com', access: accessOf(profile),
         dataPolicy: profile.dataPolicy, ...(profile.zdrOnly ? { zdrOnlyRequested: true } : {}), stop: res.stop, textSha256: sha256Hex(res.text),
+        ...(res.reasoning ? { reasoning: res.reasoning, reasoningSha256: sha256Hex(res.reasoning), reasoningChars: res.reasoning.length } : {}),
         toolCalls: res.toolCalls.map((c) => c.name), usage: res.usage,
       },
     });

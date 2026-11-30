@@ -31,6 +31,7 @@ describe('agent tools', () => {
       'list_file_labels',
       'highlight_passage',
       'freeze_document',
+      'save_document',
       'ask_reviewer',
       'search_project',
     ]);

@@ -1,5 +1,7 @@
 # 1. Getting started
 
+To see the whole flow before you start, watch the [two-minute walkthrough](../screens/citeseal-sffa-walkthrough.mp4).
+
 ## Install and start
 
 There is no installer yet; the app runs from its source code. You need Node.js and npm.

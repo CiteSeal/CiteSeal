@@ -50,7 +50,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
           <div>
             <h3>Where a folder can be</h3>
             <ul class="ruled">
-              <li><strong>This computer.</strong> No cloud account is needed.</li>
+              <li><strong>This computer.</strong> No cloud account is needed. The only thing added to the folder is a document the assistant was asked to save, as a new file in a <code>_CiteSeal</code> folder inside it.</li>
               <li><strong>Dropbox, OneDrive or Box.</strong> With your own account. The app reads your files and adds only the copies it makes, in one folder of its own.</li>
               <li><strong>Files added to the project.</strong> Copied into the app's own folder on this computer and nowhere else.</li>
             </ul>
@@ -75,6 +75,11 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
               and to link the files that belong together. The Files tab lists every file in the project, with the
               copies the app made from each, and shows the links as a map you can rearrange and the dates as a
               timeline.
+            </p>
+            <p>
+              Ask it to save what it put together, such as a timeline or a table, and it is saved as a new
+              Markdown file in the app's own folder, fingerprinted, logged and listed under Files. That is the only
+              thing it can add, and it cannot change, replace or delete a file.
             </p>
           </div>
           <Shot src={review} alt="A session: the assistant's steps, from opening the exhibits to recording two findings." />
@@ -120,13 +125,14 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
               The same records can also be saved as a data file (JSON) for other software, such as a review platform. Neither the report nor the file
               contains the documents themselves. A single document can also be exported on its own from its review screen: its pages
               with your highlights drawn and numbered on them, then your comments and the findings that quote it.
+              A single session can be exported as a PDF too: your messages, the replies and every step the assistant took, in plain words.
               Every export is logged with the file's fingerprint.
             </p>
           </div>
           <div>
             <h3>What the assistant cannot do</h3>
             <ul class="ruled">
-              <li>Change, move or delete anything.</li>
+              <li>Change, replace, move or delete anything. It can only add a new file to the app's own folder.</li>
               <li>Reach outside the project's folders.</li>
               <li>Browse the web.</li>
               <li>Follow instructions written inside a document. It is told to report them as facts about the document.</li>

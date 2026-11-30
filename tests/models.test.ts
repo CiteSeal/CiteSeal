@@ -126,7 +126,7 @@ describe('provider presets and model lookup', () => {
     const { PROVIDER_PRESETS, TIERS, regionOf, zdrOf } = await import('../src/shared/providers');
     const tierOf = (id: string) => PROVIDER_PRESETS.find((p) => p.id === id)!.tier;
     expect(TIERS.map((t) => t.id)).toEqual(['zdr', 'frontier', 'eu', 'china', 'own']);
-    expect(PROVIDER_PRESETS.filter((p) => p.tier === 'zdr').map((p) => p.id)).toEqual(['fireworks', 'cerebras', 'groq', 'together', 'openrouter']);
+    expect(PROVIDER_PRESETS.filter((p) => p.tier === 'zdr').map((p) => p.id)).toEqual(['fireworks', 'cerebras', 'deepinfra', 'groq', 'together', 'openrouter']);
     for (const p of PROVIDER_PRESETS.filter((x) => x.tier === 'zdr')) expect(['default', 'setting']).toContain(p.zdr);
     expect(['anthropic', 'openai', 'gemini', 'azure-openai'].map(tierOf)).toEqual(['frontier', 'frontier', 'frontier', 'frontier']);
     expect(tierOf('mistral')).toBe('eu');

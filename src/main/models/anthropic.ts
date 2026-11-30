@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
-import type { ModelProfile, Turn } from '../../shared/types';
+import type { Effort, ModelProfile, Turn } from '../../shared/types';
+import { fitThinking } from '../../shared/providers';
 import { imageKey } from '../forensics/images';
 import { IMAGE_DROPPED, type ModelProvider, type ModelRequest, type ModelResponse } from './types';
 
@@ -68,8 +69,15 @@ export class AnthropicProvider implements ModelProvider {
     const { profile } = this;
     // Fallbacks are skipped behind a custom gateway, which may not pass the beta through.
     const useFallback = SUPPORTS_FALLBACK.test(profile.model) && !profile.baseUrl;
-    // Thinking off: no thinking block, and no effort setting, which only steers thinking and length.
-    let noThinking = req.thinking === 'off';
+    // The level is fitted to the model: Opus 5.5 and Fable cannot stop thinking, so off becomes their lowest effort.
+    const level = req.thinking ? fitThinking(profile, req.thinking) : undefined;
+    // Thinking off: no thinking block, and no effort setting, which only steers thinking and length. Sonnet 5.5
+    // turns it off with between_tools; a model that still refuses is asked again at low effort.
+    let noThinking = level === 'off';
+    const offSetting = /sonnet-5-5/.test(profile.model) ? { type: 'between_tools' as const } : { type: 'disabled' as const };
+    // Older models and some gateways do not know adaptive thinking; they are asked again without it.
+    let adaptive = true;
+    let effort: Effort | undefined = level && level !== 'off' && level !== 'minimal' ? level : level === 'minimal' ? 'low' : profile.effort;
 
     for (let attempt = 0; ; attempt++) {
       const stream = this.client.beta.messages.stream(
@@ -85,7 +93,10 @@ export class AnthropicProvider implements ModelProvider {
             eager_input_streaming: true,
           })),
           cache_control: { type: 'ephemeral' },
-          ...(noThinking ? { thinking: { type: 'disabled' as const } } : profile.effort ? { output_config: { effort: profile.effort } } : {}),
+          // Thinking on: ask for a readable summary of it, so it can be kept with the answer and in the audit log.
+          ...(noThinking
+            ? { thinking: offSetting }
+            : { ...(adaptive ? { thinking: { type: 'adaptive' as const, display: 'summarized' as const } } : {}), ...(effort ? { output_config: { effort } } : {}) }),
           ...(useFallback ? { betas: [FALLBACK_BETA], fallbacks: 'default' as const } : {}),
         },
         { signal: req.signal },
@@ -101,6 +112,11 @@ export class AnthropicProvider implements ModelProvider {
         // A model or gateway that refuses to have thinking turned off is asked again with its usual settings.
         if (noThinking && err instanceof Anthropic.APIError && err.status === 400 && /thinking/i.test(err.message) && !req.signal.aborted) {
           noThinking = false;
+          effort = 'low';
+          continue;
+        }
+        if (!noThinking && adaptive && err instanceof Anthropic.APIError && err.status === 400 && /thinking|adaptive|display/i.test(err.message) && !req.signal.aborted) {
+          adaptive = false;
           continue;
         }
         if (err instanceof Anthropic.APIError || req.signal.aborted || attempt >= 2) throw err;
@@ -111,6 +127,11 @@ export class AnthropicProvider implements ModelProvider {
         .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')
         .map((b) => b.text)
         .join('');
+      const reasoning = message.content
+        .filter((b): b is Anthropic.Beta.BetaThinkingBlock => b.type === 'thinking')
+        .map((b) => b.thinking)
+        .filter(Boolean)
+        .join('\n\n');
       const toolCalls = message.content
         .filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use')
         .map((b) => ({ id: b.id, name: b.name, input: b.input }));
@@ -138,6 +159,7 @@ export class AnthropicProvider implements ModelProvider {
         note,
         usage: { inputTokens: message.usage.input_tokens, outputTokens: message.usage.output_tokens },
         raw: message.content,
+        ...(reasoning ? { reasoning } : {}),
       };
     }
   }

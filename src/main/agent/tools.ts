@@ -44,6 +44,11 @@ export interface ToolContext {
   transcribe?(rec: EvidenceRecord): Promise<TranscribeResult>;
   /** Loads a picture from the evidence store for the model. Absent where pictures cannot be shown. */
   loadImage?(ref: ImageRef): Promise<ModelImage>;
+  /**
+   * Saves a document the assistant wrote as a new file in the app's own folder and records it. The
+   * only write the assistant has: it can add a new file there and nothing else. Absent in most tests.
+   */
+  saveDocument?(args: { title: string; markdown: string; basedOn: EvidenceRecord[] }): Promise<{ record: EvidenceRecord; location: string }>;
 }
 
 export interface ToolOutput { content: string; images?: ImageRef[] }
@@ -695,6 +700,32 @@ export function createTools(ctx: ToolContext): AgentTool[] {
         const frozen = await ctx.freeze(rec);
         const { pages } = await evidence.text(frozen);
         return { evidence_id: frozen.id, name: frozen.name, sha256: frozen.sha256, pages: pages.length, made_from: rec.name };
+      },
+    ),
+
+    defineTool(
+      'save_document',
+      'Save something you wrote in this session (a timeline, a table, a chronology, a memo) as a new Markdown file, ' +
+        'so the reviewer keeps it outside the chat. It is saved as a new file in the app\'s own "_CiteSeal" folder ' +
+        'inside the project\'s folder, with its own fingerprint, and listed under Files; the result says exactly where. It can only add a new ' +
+        'file: it cannot change, replace, move or delete any file, and saving again makes another new file. Use it when ' +
+        'the reviewer asks for a result to be saved or written up, not for every answer. Write the whole document in ' +
+        'markdown, with quotes copied exactly and each one followed by the document and page it is from. based_on lists ' +
+        'the evidence_id of every document the content is drawn from (at least one); each must already be on record.',
+      z.object({
+        title: z.string().min(1).max(120).describe('Short title; also the file name.'),
+        markdown: z.string().min(1).max(200_000),
+        based_on: z.array(z.string()).min(1).max(200),
+      }),
+      async ({ title, markdown, based_on }) => {
+        if (!ctx.saveDocument) throw new Error('Documents cannot be saved in this session.');
+        const basedOn = [...new Set(based_on)].map((id) => evidence.get(id, project.id));
+        const { record: rec, location } = await ctx.saveDocument({ title, markdown, basedOn });
+        return {
+          evidence_id: rec.id, name: rec.name, sha256: rec.sha256, size: rec.size,
+          saved_in: location, based_on: basedOn.map((b) => b.name),
+          note: 'Saved as a new file. Tell the reviewer its name and where it was saved, in the words of saved_in; it is also listed under Files with the documents it is based on.',
+        };
       },
     ),
 

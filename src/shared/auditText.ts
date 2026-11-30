@@ -80,6 +80,9 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     case 'project.create': return `${who} created the project ${q(str(d.name) ?? 'untitled')}.`;
     case 'project.update': return `${who} changed the project's ${series(Object.keys(d)) || 'details'}.`;
     case 'document.export': return `${who} exported the comments on ${doc(d.evidenceId, d.name)} as a PDF: ${num(d.highlights) ?? 0} highlight${num(d.highlights) === 1 ? '' : 's'} and ${num(d.findings) ?? 0} finding${num(d.findings) === 1 ? '' : 's'} (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;
+    case 'evidence.save_derived': return `${who} saved ${doc(d.evidenceId, d.name)} as a new file in the ${str(d.folder) ?? '_CiteSeal'} folder${d.provider === 'local' ? ' on this computer' : ''} (SHA-256 ${hash(d.sha256)}).`;
+    case 'evidence.save_copy': return `${who} saved a copy of ${doc(d.evidenceId, d.name)} to a file (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;
+    case 'chat.export': return `${who} exported the session ${q(str(d.title) ?? 'untitled')} as a PDF: ${num(d.turns) ?? 0} message${num(d.turns) === 1 ? '' : 's'} and ${num(d.steps) ?? 0} step${num(d.steps) === 1 ? '' : 's'} (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;
     case 'project.export': return `${who} exported the project as ${String(d.format ?? '').toUpperCase() || 'a file'} (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;
     case 'project.search': {
       const sent = list(d.sentTo).map((s) => str((s as D).provider)).filter(Boolean) as string[];
@@ -121,6 +124,7 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       return `${who} opened ${doc(d.evidenceId, d.name)}${through}${how}${forWhom}${str(d.model) ? `, for ${str(d.model)} at ${str(d.endpoint) ?? 'its endpoint'}` : ''}${computer()}.`;
     }
     case 'evidence.derive': {
+      if (d.method === 'assistant-document') return `${who} saved a document it wrote, ${q(str(d.name) ?? 'a new file')}, based on ${series(list(d.basedOn).map((id) => doc(id)))} (SHA-256 ${hash(d.sha256)}).`;
       const kind = d.method === 'frozen-pdf' ? 'a frozen PDF copy' : d.method === 'model-transcript' ? `a formatted transcript written by ${str(d.engine) ?? 'a model'}` : `a plain-text version read by ${str(d.engine) ?? 'OCR'}`;
       return `${who} made ${kind} of ${doc(d.parentEvidenceId)}, saved as ${q(str(d.name) ?? 'a new file')} (SHA-256 ${hash(d.sha256)}).`;
     }
