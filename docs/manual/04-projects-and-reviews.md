@@ -28,10 +28,11 @@ Open the **Sessions** tab and press **New session**.
 The message box is at the bottom, the same in a new session and a running one. Inside it, from left to right:
 
 - **+** adds files from this computer to the project (see "Adding files" below).
-- **The model picker** has one group for each provider you have connected, listing the models that provider
-  offers your key, and shows whether the provider is private or public. Models that cannot hold a conversation
-  (embedding, speech, image) are left out. You can change model between messages; each answer records which model
-  gave it. If a provider's list cannot be fetched, the picker shows the model you set it up with.
+- **The model's name** opens the model menu (see "The model menu" below): the provider at the top, its models,
+  and how hard the model thinks. The button shows the model and its thinking level, for example
+  "deepseek-v4.1-flash-1017 · thinking low". Models that cannot hold a conversation (embedding, speech, image) are
+  left out. You can change model between messages; each answer records which model gave it. If a provider's list
+  cannot be fetched, the menu shows the model you set it up with.
 - **Send** (or Enter). While the assistant is working it becomes **Stop**.
 
 Pick one of the suggested questions in the middle of the screen or type your own. Good first questions:
@@ -52,7 +53,11 @@ While the assistant answers, the session follows along at the bottom. Scroll up 
 stays where you are; a round button with a down arrow appears at the bottom of the session, and turns into **New
 messages** when more has come in. Click it, or send a message, to go back to the latest.
 
-**The model menu.** Click the model's name in the message box. The provider you are using is at the top; click it
+**The model menu.**
+
+![The model menu, with the Thinking slider](../screens/model-menu.png)
+
+Click the model's name in the message box. The provider you are using is at the top; click it
 to switch to another one you have connected. Below it are the models that provider offers, with a search box and a
 **Vision** mark on models that can read pictures. At the bottom, the **Thinking** slider runs from no thinking to the
 most the chosen model does, with only the levels that model takes in between. The levels follow the company that

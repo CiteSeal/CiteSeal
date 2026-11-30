@@ -5,6 +5,7 @@ Developer notes are in the [repository README](../../README.md).
 
 | Chapter | Read it when you want to |
 |---|---|
+| [Start here, in plain words](00-start-here.md) | Never used it before? One worked example, the SFFA v. Harvard case, from install to exported report. |
 | [1. Getting started](01-getting-started.md) | Install the app and get from an empty window to a first answer. |
 | [2. AI models](02-ai-models.md) | Connect Claude or another model, and understand what is sent to it. |
 | [3. Where your documents are](03-cloud-storage.md) | Use a folder on this computer, or connect Dropbox, OneDrive or Box. What the app can and cannot do there. |

@@ -1,0 +1,123 @@
+// Retakes the manual's screenshots from a copy of this computer's workspace. See "Manual screenshots" in README.md.
+// The copy is renamed to a neutral demo identity, so no real name, company or email appears in a picture.
+import { _electron } from 'playwright-core';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const R = path.resolve(import.meta.dirname, '../..');
+const SRC = process.env.SCREENS_SOURCE_DATA ?? path.join(os.homedir(), 'Library/Application Support/citeseal/data');
+const WORK = path.resolve(process.env.SCREENS_WORK ?? path.join(R, '.screens'));
+const OUT = path.resolve(process.env.SCREENS_OUT ?? path.join(R, 'docs/screens'));
+const ONLY = process.env.SCREENS_ONLY?.split(',');
+const DATA = path.join(WORK, 'data');
+
+fs.rmSync(WORK, { recursive: true, force: true });
+fs.cpSync(SRC, DATA, { recursive: true });
+// Every copy of the name, company and email, wherever the workspace keeps them (records, the shared project log).
+const db0 = JSON.parse(fs.readFileSync(path.join(DATA, 'db.json'), 'utf8'));
+const me = db0.workspace?.members?.find((m) => m.id === db0.workspace.currentMemberId) ?? db0.workspace?.members?.[0];
+const swaps = [[me?.name, 'John Q. Public'], [me?.email, 'john@example.com'], [db0.workspace?.name, 'My workspace'],
+  [db0.settings?.reviewer?.company, 'My workspace']].filter(([from]) => from && from.length > 2);
+const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]);
+for (const file of walk(DATA).filter((f) => /\.(json|jsonl)$/.test(f))) {
+  let text = fs.readFileSync(file, 'utf8');
+  for (const [from, to] of swaps) text = text.split(from).join(to);
+  fs.writeFileSync(file, text);
+}
+const dbFile = path.join(DATA, 'db.json');
+const db = JSON.parse(fs.readFileSync(dbFile, 'utf8'));
+db.workspace.name = 'My workspace';
+for (const m of db.workspace.members ?? []) Object.assign(m, { name: 'John Q. Public', email: 'john@example.com' });
+if (db.settings.reviewer) db.settings.reviewer.company = '';
+fs.writeFileSync(dbFile, JSON.stringify(db));
+
+const app = await _electron.launch({
+  executablePath: R + '/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron', args: ['.'], cwd: R,
+  env: { ...process.env, NODE_OPTIONS: `--require ${path.join(import.meta.dirname, 'offline.cjs')}`, CITESEAL_DATA_DIR: DATA, CITESEAL_PUBLIC_IP_URL: 'off', CITESEAL_NO_SPLASH: '1' },
+});
+const w = await app.firstWindow();
+await app.evaluate(() => {
+  const os = process.getBuiltinModule('os');
+  os.hostname = () => 'demo-laptop';
+});
+await w.setViewportSize({ width: 1320, height: 860 });
+// Retina-sized pictures (2640 × 1720), like the rest of docs/screens.
+const cdp = await w.context().newCDPSession(w);
+await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1320, height: 860, deviceScaleFactor: 2, mobile: false });
+await w.emulateMedia({ colorScheme: 'dark' });
+await w.waitForTimeout(1500);
+// The copy is cut off on purpose; its "server cannot be reached" banner is not part of any screen.
+await w.addStyleTag({ content: '.sync-banner { display: none !important; }' });
+// Names that only exist inside the encrypted shared log are swapped where they are shown, never in the data.
+await w.evaluate((pairs) => {
+  const fix = (node) => {
+    const it = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    for (let t = it.nextNode(); t; t = it.nextNode()) {
+      let v = t.nodeValue;
+      for (const [from, to] of pairs) v = v.split(from).join(to);
+      if (v !== t.nodeValue) t.nodeValue = v;
+    }
+    // Avatars show the first letter of the name.
+    for (const a of document.querySelectorAll('.avatar')) if (a.firstChild?.nodeType === 3 && a.firstChild.nodeValue !== 'J') a.firstChild.nodeValue = 'J';
+  };
+  fix(document.body);
+  new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => fix(n.nodeType === 3 ? n.parentNode : n))))
+    .observe(document.body, { childList: true, subtree: true, characterData: true });
+  setInterval(() => fix(document.body), 200);
+}, swaps);
+
+const shots = [];
+const shot = (name, fn) => shots.push({ name, fn });
+const snap = async (name) => {
+  await w.waitForTimeout(500);
+  const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(path.join(OUT, `${name}.png`), Buffer.from(data, 'base64'));
+  console.log('saved', name);
+};
+const openProject = async () => { await w.getByRole('button', { name: /SFFA v/ }).first().click(); await w.waitForTimeout(600); };
+const tab = async (name) => { await w.getByRole('tab', { name }).click(); await w.waitForTimeout(800); };
+const session = async (title) => { await tab('Sessions'); await w.getByText(title).first().click(); await w.waitForTimeout(1200); };
+
+shot('setup', async () => { await w.getByRole('button', { name: 'Home' }).click(); });
+shot('review', async () => {
+  await openProject();
+  await session('Timeline of Dated Events');
+  await w.locator('.transcript').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  await w.waitForTimeout(600);
+  await w.locator('.transcript').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+});
+shot('ask', async () => {
+  await openProject();
+  await session('Timeline of Dated Events');
+  await w.locator('.ask-card, .questions').first().scrollIntoViewIfNeeded().catch(() => {});
+});
+shot('model-menu', async () => {
+  await openProject();
+  await session('Timeline of Dated Events');
+  await w.locator('.model-pick').click();
+});
+shot('new-review', async () => { await openProject(); await tab('Sessions'); await w.getByRole('button', { name: 'New session' }).click(); });
+shot('findings', async () => { await openProject(); await tab('Findings'); });
+shot('files-list', async () => { await openProject(); await tab('Files'); });
+shot('evidence', async () => { await openProject(); await tab('Evidence'); });
+shot('providers', async () => {
+  await w.keyboard.press('Meta+,');
+  await w.waitForTimeout(800);
+  await w.getByRole('button', { name: /Add|Connect/ }).first().click().catch(() => {});
+});
+
+for (const s of shots) {
+  if (ONLY && !ONLY.includes(s.name)) continue;
+  try {
+    await s.fn();
+    await snap(s.name);
+  } catch (err) {
+    console.error('failed', s.name, err.message.split('\n')[0]);
+    await snap(`${s.name}-failed`).catch(() => {});
+  }
+  await w.keyboard.press('Escape').catch(() => {});
+  await w.keyboard.press('Escape').catch(() => {});
+}
+await app.close().catch(() => {});
+process.exit(0);

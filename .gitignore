@@ -11,3 +11,4 @@ server/.env
 site/.astro
 
 .demo-video
+.screens/
