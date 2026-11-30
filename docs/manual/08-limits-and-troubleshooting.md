@@ -4,7 +4,9 @@
 
 - **Authenticate documents.** It reports signs worth following up; it cannot establish that a document, signature
   or picture is genuine.
-- **Listen to audio**, in videos or audio files.
+- **Tell speakers apart, or hear anything but speech.** A speech transcript (see
+  [chapter 5](05-file-types.md#speech-in-recordings-and-video)) writes out what is said and when, not who said it,
+  and nothing about tone, music or other sounds. It can mishear, so the recording stays the evidence.
 - **Read spreadsheets, archives or older Office formats** (.doc, .xls, .ppt). They are acquired and given a fingerprint (a SHA-256
   code that changes if a single character of the file changes), but not read.
 - **Recognize text in languages other than English.** Text recognition (OCR), where the app reads the printed text
@@ -56,6 +58,9 @@
 | A finding was not recorded: "citations could not be verified" | The quote was not word for word on that page. The assistant normally re-reads and tries again; if not, ask it to. |
 | "no longer matches its recorded SHA-256" | The stored copy of a document on this computer was damaged or changed. Do not rely on it; acquire the file again and keep the audit entry. |
 | A video "could not be decoded on this computer" | Its encoding is not supported here. The details stored inside the file (such as its author, dates and the software that made it) can still be read; convert a copy outside the app if you need to see frames, and note that the copy is not the original. |
+| "The speech model could not be downloaded" | The first speech transcript needs an internet connection to fetch the speech model from huggingface.co. Check the connection, or a firewall that blocks that site, and try again; files already fetched are kept. On a computer that must stay offline, open **This computer has no internet connection?** in the dialog and copy the files it lists into the folder it names. |
+| "The sound … could not be read on this computer" | The file has no soundtrack, or its sound is in an encoding the app cannot unpack. MP3, WAV, M4A, AAC, OGG, Opus and FLAC recordings and the soundtracks of MP4, MOV and WebM videos work. |
+| "The speech recognizer ran out of memory or crashed" | The recording is too long to unpack at once on this computer. Split it into parts of an hour or so and transcribe each. |
 | "Only the person who started this session can add to it" | In a shared workspace, start your own session instead. |
 | "Verify …'s computer first" when adding someone to a project | Their computer's code has not been confirmed on yours. Ask them for the code under Settings > Workspace server and tick it under Settings > Team. |
 | "has not joined from a computer yet" | They were invited but have not used their link. Add them to the project after they join. |

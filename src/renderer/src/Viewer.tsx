@@ -6,6 +6,7 @@ import { api } from './api';
 import type { Ctx } from './App';
 import { MentionArea, type MentionDoc, Mentions } from './Mention';
 import { clock } from '../../shared/time';
+import { SpeechDialog, SPOKEN } from './Speech';
 import { count, errorText, Field, fmtDate, Icon, SealCheck, shortHash } from './ui';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -382,6 +383,7 @@ export function DocumentViewer(props: {
 }) {
   const { ctx, project, evidenceId, readOnly } = props;
   const [doc, setDoc] = useState<ViewedDocument | null>(null);
+  const [hearing, setHearing] = useState(false);
   const [pdf, setPdf] = useState<Pdf | null>(null);
   const [ratio, setRatio] = useState(1.414);
   const [zoom, setZoom] = useState(1);
@@ -661,6 +663,7 @@ export function DocumentViewer(props: {
   if (!doc) return <div className="viewer"><div className="viewer-empty muted">Opening the document…</div></div>;
   const { record } = doc;
   const frozenCopy = record.derivedFrom?.method === 'frozen-pdf';
+  const canHear = !readOnly && !record.derivedFrom && SPOKEN.test(record.name);
   /** A frame captured from a video: its notes are made on the video's own screen, not highlighted here. */
   const frame = doc.kind === 'image' && doc.grabs.length > 0;
   /** A picture file, which takes area highlights as a page does. */
@@ -770,6 +773,7 @@ export function DocumentViewer(props: {
                 {openGrab !== null
                   ? <button onClick={() => setOpenGrab(null)}>Back to the video</button>
                   : !readOnly && <button id="capture-frame" className="primary" disabled={!doc.media} onClick={() => void capture()}>Capture this frame</button>}
+                {openGrab === null && canHear && <button id="transcribe-speech" onClick={() => setHearing(true)}>Transcribe speech…</button>}
                 <span className="muted small">
                   {openGrab !== null
                     ? (readOnly ? 'A frame captured from the video.' : 'Click the picture to put a note on that spot.')
@@ -797,11 +801,23 @@ export function DocumentViewer(props: {
               )}
             </div>
           )}
-          {doc.kind === 'other' && (
+          {doc.kind === 'other' && doc.media && (
+            <div className="viewer-empty">
+              <h2 className="display">Sound recording</h2>
+              <audio src={doc.media} controls preload="metadata" onError={() => ctx.notify('This recording cannot be played here. Its format may be one the app cannot decode; it is still fingerprinted and recorded.')} />
+              <p className="muted">It has no text to mark until its speech is written out. The transcript is saved as a text document under this recording, with a time on every line.</p>
+              {canHear && <button id="transcribe-speech" className="primary" onClick={() => setHearing(true)}>Transcribe speech…</button>}
+            </div>
+          )}
+          {doc.kind === 'other' && !doc.media && (
             <div className="viewer-empty">
               <h2 className="display">This file cannot be shown here</h2>
               <p className="muted">It is fingerprinted and recorded, and the assistant can inspect its metadata, but it has no text or pages to mark.</p>
             </div>
+          )}
+          {hearing && (
+            <SpeechDialog ctx={ctx} project={project} record={record} onClose={() => setHearing(false)}
+              onDone={(id) => { setHearing(false); props.onOpen(id); }} />
           )}
         </div>
 

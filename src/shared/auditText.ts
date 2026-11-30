@@ -125,9 +125,10 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     }
     case 'evidence.derive': {
       if (d.method === 'assistant-document') return `${who} saved a document it wrote, ${q(str(d.name) ?? 'a new file')}, based on ${series(list(d.basedOn).map((id) => doc(id)))} (SHA-256 ${hash(d.sha256)}).`;
-      const kind = d.method === 'frozen-pdf' ? 'a frozen PDF copy' : d.method === 'picture-copy' ? `a PNG copy, decoded by ${str(d.engine) ?? 'a HEIC decoder'}` : d.method === 'video-frame' ? `a still frame at ${num(d.atSeconds) ?? 0} seconds` : d.method === 'model-transcript' ? `a formatted transcript written by ${str(d.engine) ?? 'a model'}` : `a plain-text version read by ${str(d.engine) ?? 'OCR'}`;
+      const kind = d.method === 'frozen-pdf' ? 'a frozen PDF copy' : d.method === 'picture-copy' ? `a PNG copy, decoded by ${str(d.engine) ?? 'a HEIC decoder'}` : d.method === 'video-frame' ? `a still frame at ${num(d.atSeconds) ?? 0} seconds` : d.method === 'model-transcript' ? `a formatted transcript written by ${str(d.engine) ?? 'a model'}` : d.method === 'speech-transcript' ? `a transcript of the speech, written by ${str(d.engine) ?? 'a speech recognizer'}` : `a plain-text version read by ${str(d.engine) ?? 'OCR'}`;
       return `${who} made ${kind} of ${doc(d.parentEvidenceId)}, saved as ${q(str(d.name) ?? 'a new file')} (SHA-256 ${hash(d.sha256)}).`;
     }
+    case 'speech.model_download': return `${who} downloaded the speech model ${str(d.model) ?? ''} (${bytes(num(d.bytes))}) from ${str(d.source) ?? 'its publisher'}; every file matched its expected SHA-256.`;
     case 'evidence.verify': {
       const failed = list(d.failed).length;
       return `${who} checked ${plural(num(d.checked) ?? 0, 'document')} against their fingerprints: ${failed ? `${failed} did NOT match` : 'all matched'}${num(d.unreachable) ? `, ${d.unreachable} could not be reached` : ''}.`;
@@ -156,7 +157,7 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
 const VIA: Record<string, string> = {
   open_document: 'to read it', read_pages: 'to read more pages', search_document: 'to search in it', view_image: 'to look at a picture',
   video_overview: 'to look at the video', extract_facts: 'to pull out dates and amounts', compare_documents: 'to compare it',
-  inspect_metadata: 'to inspect its metadata', viewer: 'in the viewer', freeze: 'to freeze it', transcribe: 'to transcribe it',
+  inspect_metadata: 'to inspect its metadata', viewer: 'in the viewer', freeze: 'to freeze it', transcribe: 'to transcribe it', speech: 'to write out its speech', transcribe_speech: 'to write out its speech',
   transcribe_document: 'to transcribe it', highlight_passage: 'to highlight a passage', annotate: 'to highlight it',
 };
 
@@ -182,6 +183,7 @@ function describeTool(who: string, d: D, doc: (id: unknown, fallback?: unknown) 
     case 'view_image': return end(`looked at ${num(i.page) ? `page ${i.page} of ` : num(i.at_seconds) !== undefined ? `the moment at ${i.at_seconds} s of ` : ''}${doc(i.evidence_id)}`);
     case 'video_overview': return end(`looked at an overview of the video ${doc(i.evidence_id)}`);
     case 'transcribe_document': return end(`had ${doc(i.evidence_id)} transcribed`);
+    case 'transcribe_speech': return end(`had the speech in ${doc(i.evidence_id)} written out`);
     case 'label_files': return end(`labeled ${plural(list(i.files).length || 1, 'file')}`);
     case 'link_files': return end(`linked ${q(str((i.from as D | undefined)?.file_id) ?? 'a file')} to ${q(str((i.to as D | undefined)?.file_id) ?? 'a file')} as ${q(str(i.relation) ?? 'related')}`);
     case 'list_file_labels': return end('listed the file labels');

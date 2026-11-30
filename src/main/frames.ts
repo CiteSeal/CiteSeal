@@ -3,6 +3,7 @@ import { BrowserWindow, protocol, session } from 'electron';
 import { clock } from '../shared/time';
 import type { VideoInfo, VideoOpener } from './forensics/video';
 import { MEDIA_SCHEME } from './media';
+import { SPEECH_SCHEME } from './speech';
 
 /**
  * Still pictures from videos, decoded by the video decoder that ships inside
@@ -23,6 +24,8 @@ export function registerFrameScheme(): void {
   protocol.registerSchemesAsPrivileged([
     { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
     // The review screen's player (see media.ts). Schemes can only be declared once, so it is declared here too.
+    // The hidden page that writes out speech (see speech.ts).
+    { scheme: SPEECH_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
     { scheme: MEDIA_SCHEME, privileges: { standard: true, secure: true, stream: true, corsEnabled: true, supportFetchAPI: true } },
   ]);
 }

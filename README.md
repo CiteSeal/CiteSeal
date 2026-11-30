@@ -63,7 +63,7 @@ not. Without the variable, Box always uses the organization's own registration.
 
 ## Layout
 
-- `src/main` – Electron main process: `store`, `audit`, `evidence`, `extract`, `oauth`, `connectors/`, `models/` (provider adapters), `agent/` (tools and loop), `api` (IPC handlers and permissions).
+- `src/main` – Electron main process: `store`, `audit`, `evidence`, `extract`, `speech`, `oauth`, `connectors/`, `models/` (provider adapters), `agent/` (tools and loop), `api` (IPC handlers and permissions).
 - `src/renderer` – React UI. `src/shared/types.ts` – types and the IPC contract.
 
 ## Workspace server (`server/`)
@@ -148,7 +148,7 @@ npm test                  # from the repo root: includes tests/team.test.ts, two
 - Without a workspace server, team members are local profiles with no sign-in.
 - A local workspace is not uploaded when you connect to a server; it is set aside and restored when you disconnect.
 - On a server, a member removed from a project keeps the key they already had; re-keying on removal is not built.
-- Spreadsheets, archives, audio and older Office formats are acquired and hashed but not readable by the assistant. See "Forensic tools" below for pictures, scans and video.
+- Spreadsheets, archives and older Office formats are acquired and hashed but not readable by the assistant. See "Forensic tools" below for pictures, scans, video and sound.
 
 ## Trying it without a cloud account
 
@@ -222,7 +222,28 @@ with the app). Text read that way is marked, and a finding that quotes it carrie
 network access, so no extra software is needed. MP4, MOV and WebM files using H.264, VP8, VP9 or AV1 work; HEVC
 depends on the computer, and AVI does not. Opening a video samples a frame about once a second (40 at most), reads
 the writing in each by OCR, and makes it searchable and citable by frame number and time. That suits screen
-recordings and filmed documents. Frames between samples are not seen, and sound is not examined.
+recordings and filmed documents. Frames between samples are not seen.
+
+**Speech.** `transcribe_speech`, and **Transcribe speech…** in the app, write out what is said in a sound recording
+or a video's soundtrack as a text document with a time on every line (`derivedFrom.method = 'speech-transcript'`,
+`<name>.speech.txt`). It runs on this computer:
+
+- `src/main/speech.ts` opens the file in a hidden, sandboxed page with no network access (the pattern of
+  `frames.ts`). The page decodes the sound to 16 kHz mono with the app's own decoder and runs Whisper base through
+  the browser build of `@huggingface/transformers` on `onnxruntime-web` (WebAssembly, all cores; the page is
+  cross-origin isolated for threads). The library's files are served to the page from `node_modules` by a custom
+  protocol, joined by an import map, so nothing is bundled and no native module is loaded. `onnxruntime-node` and
+  `sharp`, which the package also depends on, are never loaded and are left out of the installers
+  (`electron-builder.yml`).
+- `src/main/forensics/speech.ts` cuts the recording into pieces of at most 28 seconds, at the quietest moment of
+  each piece's last third, and sets aside pauses of two seconds or more: Whisper invents words when given silence.
+  Each piece is one call, so progress and **Stop** work between pieces.
+- `src/main/speechModel.ts` pins the model: repository, revision and the SHA-256 of each file. It is not shipped.
+  The first transcript downloads about 132 MB from `huggingface.co` into `<userData>/speech-models`, a file is put
+  in place only once its hash matches, the download is a `speech.model_download` audit entry, and every file is
+  hashed again before the model's first use in each run of the app. To change the model, change that table.
+- Not done: telling speakers apart, word-level times, translation, GPU acceleration (WebGPU is available to the
+  page but untried), and streaming decode for recordings too long to hold in memory.
 
 **Handwriting.** OCR does not read handwriting reliably. Pages where OCR was unsure are flagged, and the assistant is
 told to look at the picture and transcribe it itself, marking words it cannot make out. We tried a local handwriting
@@ -230,7 +251,7 @@ model (TrOCR, through `@huggingface/transformers`) and did not include it: it re
 lines it changed a year and added words that were not there, with no measure of confidence. That is the wrong way to
 fail in this application.
 
-Not covered yet: sound in videos, a reading of handwriting that can be cited, languages other than English for OCR,
+Not covered yet: a reading of handwriting that can be cited, languages other than English for OCR,
 the secondary pictures in a HEIC file (bursts, depth maps), and pixel-level tamper analysis of images.
 
 HEIC photographs are decoded with `heic-decode` and `libheif-js` (libheif compiled to WebAssembly, LGPL-3.0, with

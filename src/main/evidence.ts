@@ -155,6 +155,9 @@ export class EvidenceStore {
     if (parent && rec.derivedFrom?.method === 'model-transcript') {
       throw new Error(`The transcript "${rec.name}" is kept on the computer that made it and is not on this one. Transcribe "${parent.name}" here to make your own.`);
     }
+    if (parent && rec.derivedFrom?.method === 'speech-transcript') {
+      throw new Error(`The speech transcript "${rec.name}" is kept on the computer that made it and is not on this one. Transcribe "${parent.name}" here to make your own.`);
+    }
     if (parent && rec.derivedFrom?.method === 'picture-copy') {
       // Decoding is exact, so the copy is made again from the original and must come out byte for byte the same.
       await this.ensure(parent);
@@ -262,6 +265,35 @@ export class EvidenceStore {
     this.audit.append({
       actor, projectId: parent.projectId, action: 'evidence.derive',
       detail: { evidenceId: rec.id, name: rec.name, sha256, size: rec.size, method: 'model-transcript', engine, parentEvidenceId: parent.id, parentSha256: parent.sha256 },
+    });
+    this.onAcquire?.(rec);
+    return rec;
+  }
+
+  /** The speech transcripts made of a recording, newest last. */
+  speechTranscriptOf(rec: EvidenceRecord): EvidenceRecord | undefined {
+    return this.store.db.evidence.filter((e) => e.derivedFrom?.evidenceId === rec.id && e.derivedFrom.method === 'speech-transcript').at(-1);
+  }
+
+  /**
+   * Record the speech written out from a recording as evidence of its own, linked to the original.
+   * Always kept: a recognizer on another computer, or a later version of it, may hear it differently.
+   */
+  addSpeechTranscript(parent: EvidenceRecord, bytes: Buffer, actor: string, engine: string): EvidenceRecord {
+    const sha256 = sha256Hex(bytes);
+    this.putBytes(sha256, bytes, true);
+    const rec: EvidenceRecord = {
+      id: newId('ev'), projectId: parent.projectId, sourceId: parent.sourceId, provider: parent.provider,
+      fileRef: `derived:${parent.id}:speech-transcript:${sha256.slice(0, 12)}`, name: `${parent.name}.speech.txt`, path: `${parent.path}.speech.txt`,
+      version: parent.version, size: bytes.length, sha256, providerHash: null, providerHashVerified: null, modifiedAt: null,
+      acquiredAt: now(), acquiredBy: actor,
+      derivedFrom: { evidenceId: parent.id, sha256: parent.sha256, method: 'speech-transcript', engine },
+    };
+    this.store.db.evidence.push(rec);
+    this.store.save();
+    this.audit.append({
+      actor, projectId: parent.projectId, action: 'evidence.derive',
+      detail: { evidenceId: rec.id, name: rec.name, sha256, size: rec.size, method: 'speech-transcript', engine, parentEvidenceId: parent.id, parentSha256: parent.sha256 },
     });
     this.onAcquire?.(rec);
     return rec;

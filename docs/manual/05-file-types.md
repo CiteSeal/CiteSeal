@@ -1,4 +1,4 @@
-# 5. Documents, pictures and video
+# 5. Documents, pictures, video and sound
 
 Every file the assistant opens is acquired (read from its source and recorded) and given a fingerprint (a SHA-256
 code that changes if a single character of the file changes), whatever its type. What differs is how much of it the
@@ -9,9 +9,10 @@ assistant can read.
 | PDF with text, Word (.docx), and any plain-text file: text, CSV, HTML, email (.eml), source code, scripts, logs | The text is taken from the file. | Yes |
 | Scanned PDF, photograph or screenshot of a document (PNG, JPEG, WebP, BMP, GIF, HEIC) | Read by text recognition (OCR) on this computer: the app reads the printed text in the picture or scan. | Yes, labeled "read by OCR" |
 | Photograph of something else | The details stored inside the file (such as its author, dates and the software that made it), and the model can look at it. | No (see below) |
-| Video (MP4, MOV, WebM) | Frames sampled about once a second, on-screen writing read by OCR; the model can look at frames. | On-screen writing only, labeled with frame and time |
+| Video (MP4, MOV, WebM) | Frames sampled about once a second, on-screen writing read by OCR; the model can look at frames. What is said is read once you make a speech transcript. | On-screen writing, labeled with frame and time; speech, from its transcript |
+| Sound recording (MP3, WAV, M4A, AAC, OGG, Opus, FLAC) | Not read until you make a speech transcript: the app writes out what is said, on this computer. You can play it in the app. | Yes, from the speech transcript, with the time |
 | Handwriting | OCR is unreliable; the model looks at the picture and reads it itself. | No (see below) |
-| Anything else (spreadsheets, archives, audio) | Acquired and fingerprinted; the stored details where available. | No |
+| Anything else (spreadsheets, archives) | Acquired and fingerprinted; the stored details where available. | No |
 
 ## HEIC photographs
 
@@ -95,12 +96,55 @@ state that a picture or signature is genuine or altered; it reports what it sees
   the frame and its time, for example "frame 5 at 0:04".
 
 Limits to keep in mind: at most 40 frames are sampled for text, however long the video; what happens between
-frames is not seen; sound is not examined at all. Videos are unpacked and played on your computer. MP4, MOV and WebM
+frames is not seen; what is said is not read until you make a speech transcript (see below). Videos are unpacked and played on your computer. MP4, MOV and WebM
 files in the common formats work; some (HEVC on some computers, AVI) do not, and the assistant will say so.
 
 **Reviewing a video yourself.** Separately from what the assistant does, you can play a video in the app, capture
 frames with their time, and write comments and notes on them. See
 [chapter 6](06-findings-evidence-audit.md#reviewing-a-video).
+
+## Speech in recordings and video
+
+The app can write out what is said in a sound recording or in a video's soundtrack. The result is a speech
+transcript: a text document with one line for each stretch of speech and the time it was said, for example
+`[0:42 - 0:51] We agreed to delay the shipment.`
+
+- **From the file review screen:** open the recording or video and press **Transcribe speech…**. A sound recording
+  also gets a player there, so you can listen to it.
+- **From the Evidence tab:** press **Transcribe speech…** under a recording or video that has been opened before.
+- **In a session:** ask the assistant, for example "Write out what is said in the interview recording." It can do
+  this once the speech model is on this computer.
+
+Choose the **language spoken** before you start. The recognizer writes in that language; it does not translate, and
+a recording in two languages comes out poorly in one of them. Viewers cannot make speech transcripts.
+
+**It runs on your computer.** The recording is not sent to any AI model or service. The work is done by Whisper
+base, a speech model published by OpenAI, running inside the app in a hidden page that has no network access.
+
+**The speech model is downloaded once.** It does not come with the app. The first time you make a speech
+transcript, the dialog says so and the button reads **Download and transcribe**: the app then fetches about 132 MB
+from `huggingface.co/onnx-community/whisper-base`, checks every file against the fingerprint the app expects, and
+records the download in the audit log. Nothing about you or your documents is sent, but that site learns that your
+computer asked. After that no connection is needed. On a computer with no internet connection, the dialog lists
+the files to fetch elsewhere and the folder to put them in; they are checked the same way before they are used.
+
+What to keep in mind:
+
+- **It can mishear.** Names, numbers, quiet speech and people talking over each other are where it goes wrong most.
+  Over noise or music it can write words nobody said.
+- **It does not say who is speaking.** Every line is just what was said and when.
+- **Times are approximate**, usually within a second or two.
+- **Long pauses are skipped.** A stretch of two seconds or more with no sound above a whisper is not given to the
+  recognizer, and the transcript says how much was skipped.
+- **Speed and size.** On a recent laptop, expect roughly a minute of work for every ten minutes of speech. The
+  whole recording is unpacked in memory first, so a recording of several hours may not fit; split it if it fails.
+  Press **Stop** to give up part way; nothing is saved.
+- The transcript is saved under the original, named after it and ending `.speech.txt`, and opens when it is done
+  (see [chapter 6](06-findings-evidence-audit.md#speech-transcripts)). The assistant reads the one that exists;
+  ask it for a new one, or press **Transcribe speech…** again, to make another, for example in a different
+  language. Each is kept.
+
+The recording is the evidence. Listen to the moment before confirming a finding that quotes a speech transcript.
 
 ## Handwriting
 

@@ -14,6 +14,7 @@ import type { Ctx } from './App';
 import { ReviewTab } from './Chat';
 import { FilesTab } from './Files';
 import { DocumentViewer } from './Viewer';
+import { SpeechDialog, SPOKEN } from './Speech';
 import { AddDocuments } from './Setup';
 import type { Section } from './Settings';
 import { AccessMark, ConfirmButton, CopyValue, count, Empty, errorText, Field, fmtDate, fmtSize, Icon, Modal, SealCheck, shortHash, TabList, useSort } from './ui';
@@ -419,6 +420,8 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
   const keep = ctx.state.settings.keepCopies === true;
   const me = ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId);
   const canTranscribe = (r: EvidenceRecord) => !r.derivedFrom && me?.role !== 'viewer' && TRANSCRIBABLE.test(r.name);
+  const [hearing, setHearing] = useState<EvidenceRecord | null>(null);
+  const canHear = (r: EvidenceRecord) => !r.derivedFrom && me?.role !== 'viewer' && SPOKEN.test(r.name);
   const shared = ctx.state.sync.signedIn;
   const who = (actor: string) => {
     const name = ctx.state.workspace.members.find((m) => m.id === actor.replace(/^agent:/, ''))?.name ?? 'unknown';
@@ -488,6 +491,10 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
           <TranscribeDialog ctx={ctx} project={project} record={transcribing} onClose={() => setTranscribing(null)}
             onDone={(id) => { setTranscribing(null); reload(); openDocument(id); }} />
         )}
+        {hearing && (
+          <SpeechDialog ctx={ctx} project={project} record={hearing} onClose={() => setHearing(null)}
+            onDone={(id) => { setHearing(null); reload(); openDocument(id); }} />
+        )}
         <table>
           <thead>
             <tr>{sort.th('name', 'Document')}{sort.th('source', 'Source')}{sort.th('sha', 'SHA-256')}{sort.th('provider', 'Provider hash')}{sort.th('version', 'Version')}{sort.th('acquired', 'Acquired')}{sort.th('opened', 'Opened')}{sort.th('sent', 'Sent to')}{shared && sort.th('by', 'By')}</tr>
@@ -506,6 +513,11 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
                   {canTranscribe(r) && (
                     <button className="small transcribe" title="Have an AI model write it out in the layout of the original" onClick={() => setTranscribing(r)}>
                       Transcribe…
+                    </button>
+                  )}
+                  {canHear(r) && (
+                    <button className="small transcribe" title="Write out what is said in it, on this computer" onClick={() => setHearing(r)}>
+                      Transcribe speech…
                     </button>
                   )}
                 </td>

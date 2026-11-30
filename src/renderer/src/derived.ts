@@ -17,6 +17,7 @@ export function derivedKind(r: EvidenceRecord): string {
   if (d.method === 'picture-copy') return 'PNG copy of the HEIC photograph, for viewing';
   if (d.method === 'video-frame') return `Frame captured from the video at ${clock(d.atSeconds ?? 0)}`;
   if (d.method === 'assistant-document') return `Written by ${d.engine} in a session`;
+  if (d.method === 'speech-transcript') return `Speech written out by ${d.engine}`;
   if (d.method === 'model-transcript') return `Formatted transcript written by ${d.engine}`;
   return `Text version made by OCR (${d.engine})`;
 }

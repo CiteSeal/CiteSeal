@@ -11,6 +11,7 @@ import { compareTexts, extractFacts, FACT_KINDS } from '../forensics/analysis';
 import { type ModelImage, sheetTimes } from '../forensics/images';
 import { inspectMetadata } from '../forensics/metadata';
 import type { TranscribeResult } from '../forensics/transcribe';
+import { hasSoundtrack, SPEECH_LANGUAGES, type SpeechResult } from '../forensics/speech';
 import { saveAnnotation } from '../annotations';
 import type { ProjectSearch } from '../search';
 import { linkFiles, noteFile } from '../fileindex';
@@ -42,6 +43,8 @@ export interface ToolContext {
   freeze?(rec: EvidenceRecord): Promise<EvidenceRecord>;
   /** Has the review's model write a document out in the layout of the original. Absent in most tests. */
   transcribe?(rec: EvidenceRecord): Promise<TranscribeResult>;
+  /** Writes out the speech in a recording or a video, on this computer. Absent where there is no recognizer. */
+  transcribeSpeech?(rec: EvidenceRecord, language: string): Promise<{ record: EvidenceRecord; result: SpeechResult }>;
   /** Loads a picture from the evidence store for the model. Absent where pictures cannot be shown. */
   loadImage?(ref: ImageRef): Promise<ModelImage>;
   /**
@@ -260,7 +263,8 @@ export function createTools(ctx: ToolContext): AgentTool[] {
         'the provider\'s hash and recorded in the chain-of-custody log. Returns an evidence_id plus the text of the first ' +
         'pages. Use read_pages with next_start_page to continue. Text is read from PDF, DOCX and plain-text files; ' +
         'photographs and scans of documents are read by OCR on this computer, and so is the writing visible in a video ' +
-        '(a screen recording, a filmed document), sampled frame by frame. A file whose text cannot be read (an unknown ' +
+        '(a screen recording, a filmed document), sampled frame by frame. What is said in a sound recording or a video is ' +
+        'read only after transcribe_speech has written it out. A file whose text cannot be read (an unknown ' +
         'format, a video this computer cannot decode) is still acquired and hashed, and the error tells you its evidence_id for inspect_metadata.',
       z.object({ source_id: z.string(), file_id: z.string() }),
       async ({ source_id, file_id }) => {
@@ -547,6 +551,40 @@ export function createTools(ctx: ToolContext): AgentTool[] {
           ...(fromFile.length ? { pages_with_text_from_the_file: fromFile } : {}),
           ...(failed.length ? { pages_that_failed: failed, failed_note: 'These pages keep the earlier OCR text, marked in the transcript.' } : {}),
           note: 'Read it with read_pages. It is a model\'s reading of the pages, not the original: when you quote it, say it is from the transcript, and check names, dates and amounts with view_image.',
+        };
+      },
+    ),
+
+    defineTool(
+      'transcribe_speech',
+      'Write out what is said in a sound recording (MP3, WAV, M4A, OGG, FLAC) or in the soundtrack of a video, with the ' +
+        'time each line was spoken. A speech recognizer on the reviewer\'s own computer does it: no sound is sent to any ' +
+        'endpoint. The transcript is kept as evidence beside the recording and can be read, searched and cited like any ' +
+        'text document; each line starts with its times, as "[0:42 - 0:51]". It takes about a minute for every ten ' +
+        'minutes of recording. The recognizer can mishear names and numbers, can write words nobody said over noise, and ' +
+        'does not tell speakers apart.',
+      z.object({
+        evidence_id: z.string(),
+        language: z.string().optional().describe(`The language spoken, as a code: ${SPEECH_LANGUAGES.map((l) => `${l.code} (${l.label})`).join(', ')}. Defaults to en. Ask the reviewer if you cannot tell.`),
+        again: z.boolean().optional().describe('Make a new transcript even though one exists. Only when the reviewer asks, or the first was made in the wrong language.'),
+      }),
+      async ({ evidence_id, language, again }) => {
+        const rec = await open(evidence_id, 'transcribe_speech');
+        if (!ctx.transcribeSpeech) throw new Error('Speech cannot be written out in this session.');
+        if (!hasSoundtrack(rec.name)) throw new Error(`"${rec.name}" is not a sound recording or a video.`);
+        const existing = evidence.speechTranscriptOf(rec);
+        if (existing && !again) {
+          return {
+            evidence_id: existing.id, name: existing.name, sha256: existing.sha256, made_by: existing.derivedFrom?.engine, already_existed: true,
+            note: 'A speech transcript of this recording already exists. Read it with read_pages; pass again: true only if the reviewer wants a new one.',
+          };
+        }
+        const { record, result } = await ctx.transcribeSpeech(rec, language ?? 'en');
+        return {
+          evidence_id: record.id, name: record.name, sha256: record.sha256, made_by: record.derivedFrom?.engine,
+          recording_seconds: Math.round(result.duration), lines: result.segments.length,
+          ...(result.quietSeconds >= 1 ? { seconds_too_quiet_to_hold_speech: Math.round(result.quietSeconds) } : {}),
+          note: 'Read it with read_pages. It is a recognizer\'s hearing of the recording, not the recording: when you quote it, say it is from the speech transcript, give the time, and tell the reviewer to listen to that moment before relying on a name, a number or an exact wording. It does not say who is speaking; do not guess.',
         };
       },
     ),

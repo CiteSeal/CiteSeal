@@ -132,6 +132,24 @@ against the original before confirming a finding.
 Unlike an OCR text version, a transcript cannot be made again word for word, so it is always kept on the computer
 that made it, whatever the "keep sealed copies" setting says. A teammate who needs one makes their own.
 
+### Speech transcripts
+
+What the app wrote out from a sound recording or a video's soundtrack (see
+[chapter 5](05-file-types.md#speech-in-recordings-and-video)) is saved as a text file named after the original,
+ending `.speech.txt`. It is evidence in its own right, listed under the original with a "↳" and described as
+**Speech written out by Whisper base, on this computer**. Its first lines record the original's SHA-256, the
+recognizer, when it was made, the language it was set to, how long the recording runs and how much of it was too
+quiet to hold speech. Then comes one line for each stretch of speech, starting with its times.
+
+It can be searched, quoted, highlighted and cited like any text document. A quote that includes the times at the
+start of a line shows a reader where to listen. It is a recognizer's hearing of the recording, not the recording:
+the assistant is told to say when it quotes from a speech transcript and to give the time, and you should listen to
+that moment before confirming a finding. Making one sends nothing to an AI model, so it adds nothing to the
+**Sent to** column; reading it in a session does, like any other document.
+
+A speech transcript may not come out the same on another computer, so it is always kept on the computer that made
+it, whatever the "keep sealed copies" setting says. A teammate who needs one makes their own.
+
 The **Sent to** column shows which AI models received each document's content, marked private or public, and
 whether a picture of it was sent (see [chapter 2](02-ai-models.md#keeping-track-of-what-was-sent)). In a shared project it
 covers every member's calls, because the project's log is shared.

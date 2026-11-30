@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, nativeImage, Notification, safeStorage, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, net, Notification, safeStorage, shell } from 'electron';
 import { API_METHODS, type AgentEvent } from '../shared/types';
 // The same picture the installers use, so the window, taskbar and dock match them.
 import appIcon from '../../build/icon.png?asset';
@@ -11,6 +11,7 @@ import { EvidenceStore } from './evidence';
 import { localOcr, localOcrWords, stopOcr, warmOcr } from './forensics/ocr';
 import { createVideoOpener, registerFrameScheme } from './frames';
 import { createMediaServer } from './media';
+import { createSpeechRecogniser } from './speech';
 import { FileSecretStore } from './secrets';
 import { printToPdf } from './print';
 import { showSplash, type Splash } from './splash';
@@ -156,6 +157,8 @@ void app.whenReady().then(async () => {
     showInFolder: (file) => shell.showItemInFolder(file),
     openWindow: createDocumentWindow,
     ocrWords: localOcrWords,
+    // The speech model is kept beside the data, not in it: it is the same for every workspace on this computer.
+    speech: ((modelDir) => ({ modelDir, recognise: createSpeechRecogniser(modelDir), fetch: (url: string, init?: { signal?: AbortSignal }) => net.fetch(url, init) }))(path.join(app.getPath('userData'), 'speech-models')),
     emit: (event: AgentEvent) => broadcast('agent-event', event),
     changed: () => broadcast('state-changed'),
     media: createMediaServer(),

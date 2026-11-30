@@ -500,6 +500,7 @@ export interface EvidenceRecord {
     /**
      * "ocr-text": the text OCR read from it. "frozen-pdf": a PDF made from its text, fixed so it can be marked up.
      * "model-transcript": Markdown a model wrote from its page pictures, keeping the layout; `engine` names the model.
+     * "speech-transcript": the speech in a recording or a video, written out with its times by a recognizer on this computer; `engine` names it.
      * "video-frame": one still picture a person captured from a video; `atSeconds` says where.
      * "assistant-document": a Markdown document the assistant wrote in a session (a timeline, a table, a memo);
      * `engine` names the model, `chatId` the session, `basedOn` every document it names as its sources.
@@ -507,7 +508,7 @@ export interface EvidenceRecord {
      * "picture-copy": a PNG of the main picture of a HEIC photograph, which the screen and the models cannot read;
      * `engine` names the decoder. The HEIC is the original; its text is read from this copy.
      */
-    method: 'ocr-text' | 'frozen-pdf' | 'model-transcript' | 'video-frame' | 'assistant-document' | 'picture-copy';
+    method: 'ocr-text' | 'frozen-pdf' | 'model-transcript' | 'speech-transcript' | 'video-frame' | 'assistant-document' | 'picture-copy';
     engine: string;
     atSeconds?: number;
     chatId?: string;
@@ -683,7 +684,7 @@ export type AgentEvent =
   | { chatId: string; type: 'remote_start'; by: string; text: string }
   /** A teammate is typing in this review. */
   | { chatId: string; type: 'typing'; by: string }
-  /** How far a long job has got, such as a transcription. chatId is the job's own id, as "transcribe:<evidenceId>". */
+  /** How far a long job has got, such as a transcription. chatId is the job's own id, as "transcribe:<evidenceId>". For speech, done and total are seconds of the recording. */
   | { chatId: string; type: 'progress'; done: number; total: number; step: string };
 
 // ---------- IPC contract ----------
@@ -729,6 +730,21 @@ export interface SettingsPatch {
     box?: { clientId: string; clientSecret?: string };
   };
   defaultModelProfileId?: string | null;
+}
+
+/** The speech model: whether speech can be written out on this computer yet. */
+export interface SpeechModelState {
+  /** False where the app cannot recognise speech at all (no recognizer was supplied). */
+  available: boolean;
+  /** The model's files are on this computer. */
+  ready: boolean;
+  label: string;
+  /** Size of the download, in bytes. */
+  bytes: number;
+  /** Where it is downloaded from, and the folder it is kept in, for a computer that has to be given the files by hand. */
+  source: string;
+  folder: string;
+  files: string[];
 }
 
 export type ExportFormat = 'pdf' | 'json';
@@ -879,6 +895,17 @@ export interface Api {
    * pictures: area highlights as PNG data addresses; places: where each quoted highlight sits on its
    * page; both by highlight id. Returns the path, or null if canceled.
    */
+  /** Whether the speech model is on this computer, and how big the download is if it is not. */
+  speechModel(): Promise<SpeechModelState>;
+  /** Fetches the speech model, once, after the person agreed to it. Progress arrives as "progress" events for the job "speech-model". */
+  downloadSpeechModel(): Promise<SpeechModelState>;
+  /**
+   * Writes out the speech in a sound recording or a video, on this computer, and keeps it as evidence
+   * under the original. Returns the new record's id. Progress arrives for the job "speech:<evidenceId>".
+   */
+  transcribeSpeech(projectId: string, evidenceId: string, language: string): Promise<string>;
+  /** Stops a speech transcript that is being made. */
+  cancelSpeech(evidenceId: string): Promise<void>;
   exportDocumentReview(projectId: string, evidenceId: string, extras?: { pictures?: Record<string, string>; places?: Record<string, PageRegion[]> }): Promise<string | null>;
   /**
    * Saves one session as a PDF where the person chooses: every message, every reply and every step the
@@ -899,7 +926,7 @@ export const API_METHODS: (keyof Api)[] = [
   'createProject', 'updateProject', 'addSource', 'addLocalFolder', 'removeSource',
   'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun',
   'listFindings', 'setFindingStatus', 'addFinding', 'listEvidence', 'verifyEvidence',
-  'viewDocument', 'freezeDocument', 'transcribeDocument', 'saveAnnotation', 'removeAnnotation', 'captureFrame', 'saveFrameGrab', 'removeFrameGrab', 'frameImage',
+  'viewDocument', 'freezeDocument', 'transcribeDocument', 'speechModel', 'downloadSpeechModel', 'transcribeSpeech', 'cancelSpeech', 'saveAnnotation', 'removeAnnotation', 'captureFrame', 'saveFrameGrab', 'removeFrameGrab', 'frameImage',
   'searchProject', 'openSourceFile', 'searchIndexStatus', 'deleteSearchIndex',
   'listFileIndex', 'saveFileNote', 'saveDocumentNote', 'removeFileLink', 'uploadFiles', 'setChatModel', 'listProviderModels',
   'listAudit', 'verifyAudit', 'exportProject', 'showExportedFile', 'exportDocumentReview', 'exportChat', 'saveCopyOf', 'showSavedFile',

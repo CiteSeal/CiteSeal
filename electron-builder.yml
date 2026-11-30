@@ -12,6 +12,18 @@ files:
   - out/**
   - package.json
   - LICENSE
+  # Speech is recognised in a hidden page, which needs the recogniser's browser build and one WebAssembly
+  # runtime. The Node and image halves of those packages, and every other runtime variant, are left out.
+  - "!node_modules/onnxruntime-node/**"
+  - "!node_modules/sharp/**"
+  - "!node_modules/@img/**"
+  - "!node_modules/onnxruntime-web/dist/**"
+  - "node_modules/onnxruntime-web/dist/ort.webgpu.bundle.min.mjs"
+  - "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.mjs"
+  - "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.wasm"
+  - "!node_modules/@huggingface/transformers/dist/**"
+  - "node_modules/@huggingface/transformers/dist/transformers.web.min.js"
+  - "!node_modules/@huggingface/transformers/{src,types}/**"
 # OCR runs in a worker thread that loads its code and language data from disk,
 # so these packages must sit outside the archive.
 asarUnpack:

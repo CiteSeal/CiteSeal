@@ -24,6 +24,8 @@ export interface ExtractOptions {
 }
 
 export const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif']);
+/** Sound recordings: read only once their speech has been written out (see forensics/speech.ts). */
+export const AUDIO_EXT = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.oga', '.opus', '.flac', '.weba']);
 export const VIDEO_EXT = new Set(['.mp4', '.mov', '.m4v', '.mkv', '.webm', '.avi']);
 /** A PDF page with less text than this is treated as a scan. */
 /**
@@ -166,6 +168,10 @@ export async function extractPages(bytes: Buffer, fileName: string, options: Ext
   // Known text formats, and anything else that turns out to be text: scripts, source code, configuration.
   if (TEXT_EXT.has(ext) || looksLikeText(bytes)) {
     return { unit: 'section', pages: splitSections(bytes.toString('utf8')) };
+  }
+
+  if (AUDIO_EXT.has(ext)) {
+    throw new UnsupportedDocument('This is a sound recording. It was acquired and hashed. Its speech is not text until it is written out: use transcribe_speech, then read the transcript it makes.');
   }
 
   throw new UnsupportedDocument(

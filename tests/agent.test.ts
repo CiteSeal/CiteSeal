@@ -25,6 +25,7 @@ describe('agent tools', () => {
       'record_finding', 'list_findings', 'list_evidence', 'inspect_metadata', 'compare_documents', 'extract_facts',
       'view_image',
       'transcribe_document',
+      'transcribe_speech',
       'video_overview',
       'label_files',
       'link_files',

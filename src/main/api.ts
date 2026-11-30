@@ -20,9 +20,11 @@ import type { EvidenceStore } from './evidence';
 import { createModelProvider, describeModelError, type ModelProvider, modelKeyName } from './models';
 import { evidenceImage, type PrepareImage } from './forensics/images';
 import { transcribeDocument, type TranscribeRun } from './forensics/transcribe';
+import { SPEECH_LANGUAGES, type SpeechRecogniser, transcribeSpeech } from './forensics/speech';
+import { downloadSpeechModel, type Fetch, modelBytes, SPEECH_MODEL, speechModelPresent } from './speechModel';
 import { annotationsFor, removeAnnotation, saveAnnotation } from './annotations';
 import { fileKey, noteFile } from './fileindex';
-import { quoteAppears } from './extract';
+import { AUDIO_EXT, quoteAppears } from './extract';
 import { type Freezer, frozenHtml } from './forensics/freeze';
 import { detectType } from './forensics/metadata';
 import { chatModels, listAnthropicModels, listModels } from './models/openaiCompat';
@@ -92,6 +94,11 @@ export interface ApiDeps {
   publicIp?(): Promise<string | null>;
   /** Overrides how this computer's addresses are read. For tests. */
   clientInfo?(): { ip: string[]; host: string };
+  /**
+   * Writes out speech on this computer, with the folder its model is kept in. `fetch` downloads the
+   * model the first time. Absent where there is no recognizer (most tests).
+   */
+  speech?: { recognise: SpeechRecogniser; modelDir: string; fetch?: Fetch };
   /** Shrinks and re-encodes a picture before it is shown to a model. */
   prepareImage?: PrepareImage;
   /** App registrations that come with the build. Defaults to the ones this build was made with. */
@@ -662,6 +669,27 @@ export function createApi(deps: ApiDeps): Api {
   const transcribe = (rec: EvidenceRecord, actor: string, run: TranscribeRun) =>
     transcribeDocument({ evidence, audit, prepareImage: deps.prepareImage, render: deps.freeze }, rec, actor, run);
 
+  const speechEngine = `${SPEECH_MODEL.label}, on this computer`;
+  const speechState = () => ({
+    available: Boolean(deps.speech), ready: Boolean(deps.speech) && speechModelPresent(deps.speech!.modelDir),
+    label: SPEECH_MODEL.label, bytes: modelBytes(SPEECH_MODEL), source: `huggingface.co/${SPEECH_MODEL.repo}`,
+    folder: deps.speech ? path.join(deps.speech.modelDir, SPEECH_MODEL.id) : '', files: SPEECH_MODEL.files.map((f) => f.path),
+  });
+  const speechRuns = new Map<string, AbortController>();
+  let speechDownload: Promise<void> | null = null;
+  /** Writes out a recording's speech for a person or for the assistant acting for one. */
+  const speech = async (rec: EvidenceRecord, actor: string, language: string, signal: AbortSignal, job?: string) => {
+    if (!deps.speech) throw new Error('Speech cannot be written out in this session.');
+    if (!SPEECH_LANGUAGES.some((l) => l.code === language)) throw new Error('That is not a language the speech recognizer is offered in.');
+    if (!speechModelPresent(deps.speech.modelDir)) {
+      throw new Error('The speech model is not on this computer yet. Press Transcribe… under a recording on the Evidence tab to download it once.');
+    }
+    return transcribeSpeech({ evidence, recognise: deps.speech.recognise }, rec, actor, {
+      engine: speechEngine, language, signal,
+      ...(job ? { onProgress: (done: number, total: number, step: string) => deps.emit({ chatId: job, type: 'progress', done: Math.round(done), total: Math.round(total), step }) } : {}),
+    });
+  };
+
   /** The folder that holds a project's uploaded files, as a source the assistant can read. Created on first use. */
   const uploadsSource = (project: Project, actor: Member): Source => {
     const existing = project.sources.find((s) => s.uploads);
@@ -1179,7 +1207,8 @@ export function createApi(deps: ApiDeps): Api {
         record, kind,
         ...(kind === 'pdf' ? { pdf: bytes.toString('base64') } : {}),
         ...(sections ? { sections, unit } : {}),
-        ...(kind === 'video' && deps.media ? { media: deps.media(evidence.fileOf(record), record.name) } : {}),
+        // A sound recording is played the same way, though it has nothing to show.
+        ...((kind === 'video' || (kind === 'other' && AUDIO_EXT.has(path.extname(record.name).toLowerCase()))) && deps.media ? { media: deps.media(evidence.fileOf(record), record.name) } : {}),
         ...(kind === 'image' ? { image: `data:image/${type};base64,${bytes.toString('base64')}` } : {}),
         ...(shownFrom ? { notice: `Shown from "${shownFrom.name}", a PNG copy of this HEIC photograph made by the app (SHA-256 ${shownFrom.sha256.slice(0, 12)}…). "${record.name}" remains the original.` } : {}),
         // A video shows the frames captured from it; a captured frame's own page shows what was written on it.
@@ -1192,7 +1221,7 @@ export function createApi(deps: ApiDeps): Api {
         note: ((file) => db.fileNotes.find((n) => n.projectId === projectId && n.key === fileKey(file.sourceId, file.fileRef)) ?? null)(fileOfDocument(projectId, record.id)),
       };
       // A video is read by the player as it plays, so its copy is not released here; it goes with the next one.
-      if (runs.size === 0 && kind !== 'video') evidence.releaseWorkingCopies();
+      if (runs.size === 0 && !out.media) evidence.releaseWorkingCopies();
       return out;
     },
 
@@ -1301,6 +1330,48 @@ export function createApi(deps: ApiDeps): Api {
       } finally {
         if (runs.size === 0) evidence.releaseWorkingCopies();
       }
+    },
+
+    async speechModel() {
+      return speechState();
+    },
+
+    async downloadSpeechModel() {
+      const member = me();
+      if (member.role === 'viewer') throw new Error('Viewers cannot make transcripts.');
+      if (!deps.speech) throw new Error('Speech cannot be written out in this session.');
+      const { modelDir, fetch: get } = deps.speech;
+      if (speechModelPresent(modelDir)) return speechState();
+      // Two screens asking at once share the one download.
+      speechDownload ??= downloadSpeechModel(modelDir, {
+        fetch: get ?? ((url, init) => fetch(url, init)),
+        onProgress: (done, total) => deps.emit({ chatId: 'speech-model', type: 'progress', done, total, step: 'Downloading the speech model' }),
+      }).then(() => {
+        audit.append({
+          actor: member.id, projectId: null, action: 'speech.model_download',
+          detail: { model: SPEECH_MODEL.label, source: `huggingface.co/${SPEECH_MODEL.repo}`, revision: SPEECH_MODEL.revision, bytes: modelBytes(SPEECH_MODEL), files: SPEECH_MODEL.files.map((f) => ({ path: f.path, sha256: f.sha256 })) },
+        });
+      }).finally(() => { speechDownload = null; });
+      await speechDownload;
+      return speechState();
+    },
+
+    async transcribeSpeech(projectId, evidenceId, language) {
+      const { member } = projectFor(projectId, true);
+      if (speechRuns.has(evidenceId)) throw new Error('A transcript of this recording is already being made.');
+      const record = evidence.open(evidenceId, projectId, { actor: member.id, via: 'speech', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() });
+      const controller = new AbortController();
+      speechRuns.set(evidenceId, controller);
+      try {
+        return (await speech(record, member.id, language, controller.signal, `speech:${evidenceId}`)).record.id;
+      } finally {
+        speechRuns.delete(evidenceId);
+        if (runs.size === 0 && speechRuns.size === 0) evidence.releaseWorkingCopies();
+      }
+    },
+
+    async cancelSpeech(evidenceId) {
+      speechRuns.get(evidenceId)?.abort();
     },
 
     async saveAnnotation(projectId, input) {
@@ -1545,6 +1616,7 @@ export function createApi(deps: ApiDeps): Api {
         // The assistant's one write: a new Markdown file, recorded here and then added to the app's own
         // folder by the same create-only code that saves every other copy (connectors/derived.ts).
         saveDocument: async ({ title, markdown, basedOn }) => saveAssistantDocument(basedOn, title, markdown, member.id, `${profile.name} / ${profile.model}`, chatId),
+        ...(deps.speech ? { transcribeSpeech: (rec: EvidenceRecord, language: string) => speech(rec, `agent:${member.id}`, language, controller.signal) } : {}),
         transcribe: (rec: EvidenceRecord) => transcribe(rec, `agent:${member.id}`, {
           profile, provider, chatId, signal: controller.signal,
           client: { clientIp: access.client.ip, clientHost: access.client.host, clientPublicIp: access.client.publicIp ?? null },
