@@ -37,6 +37,7 @@ describe('speech on a model server', () => {
     const form = calls[1].init.body as FormData;
     expect(form.get('model')).toBe('whisper-large-v3-turbo');
     expect(form.get('language')).toBe('en');
+    expect((form.get('file') as File).type).toBe('audio/flac');
     expect(sent).toEqual([expect.objectContaining({ start: 10, end: 20, bytes: 7, sha256: expect.stringMatching(/^[0-9a-f]{64}$/) })]);
   });
 

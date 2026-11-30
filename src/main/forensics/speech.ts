@@ -40,13 +40,13 @@ export interface SpeechOptions {
   onSegments?(segments: SpeechSegment[]): void;
   /**
    * Set when the speech is written out by a model server instead of on this computer. The recording is still
-   * unpacked here and its quiet stretches skipped; each piece with sound is sent as a short WAV file.
+   * unpacked here and its quiet stretches skipped; each piece with sound is sent as a short, lossless FLAC file.
    */
   remote?: RemoteHearing;
 }
 export type HeardChunk = { timestamp: [number | null, number | null]; text: string };
 export interface RemoteHearing {
-  hear(wav: Buffer, piece: Piece, language: string, signal?: AbortSignal): Promise<HeardChunk[]>;
+  hear(sound: Buffer, piece: Piece, language: string, signal?: AbortSignal): Promise<HeardChunk[]>;
 }
 /** Writes out the speech in a sound file or a video's soundtrack, on this computer. */
 export type SpeechRecogniser = (bytes: Buffer, fileName: string, options: SpeechOptions) => Promise<SpeechResult>;

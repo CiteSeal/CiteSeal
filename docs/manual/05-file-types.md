@@ -126,7 +126,8 @@ base, a speech model published by OpenAI, running inside the app in a hidden pag
 written out on that company's servers by Whisper large v3 turbo, a larger model than the one on your computer:
 faster, and usually more accurate. The app still unpacks the recording on your computer and skips the quiet
 stretches; only the pieces with sound in them are sent, each up to half a minute long, using that connection's access
-key. The dialog shows a warning before you start, the company's data policy for that connection applies, and the
+key. Each piece is sent as FLAC, which compresses the sound without losing any of it: the server hears exactly what
+the app decoded. The dialog shows a warning before you start, the company's data policy for that connection applies, and the
 audit log lists every piece sent, with its times and fingerprint. Nothing needs downloading for this. The transcript
 names the server it was made on. The assistant always makes its speech transcripts on your computer. The app
 remembers your choice for next time.

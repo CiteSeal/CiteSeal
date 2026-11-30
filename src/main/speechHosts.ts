@@ -42,9 +42,9 @@ export type SentPiece = { start: number; end: number; bytes: number; sha256: str
 /** Sends each piece to the server and reads back what it heard, with its times inside the piece. */
 export function remoteHearing(host: SpeechHost, apiKey: string, onSent: (p: SentPiece) => void, fetchImpl: typeof fetch = fetch): RemoteHearing {
   return {
-    async hear(wav: Buffer, piece: Piece, language: string, signal?: AbortSignal): Promise<HeardChunk[]> {
+    async hear(sound: Buffer, piece: Piece, language: string, signal?: AbortSignal): Promise<HeardChunk[]> {
       const form = new FormData();
-      form.append('file', new Blob([new Uint8Array(wav)], { type: 'audio/wav' }), 'piece.wav');
+      form.append('file', new Blob([new Uint8Array(sound)], { type: 'audio/flac' }), 'piece.flac');
       form.append('model', host.model);
       form.append('language', language);
       form.append('response_format', 'verbose_json');
@@ -66,7 +66,7 @@ export function remoteHearing(host: SpeechHost, apiKey: string, onSent: (p: Sent
         const body = (await res!.text().catch(() => '')).slice(0, 300);
         throw new Error(`${host.host} did not write out the speech (${res!.status}${body ? `: ${body}` : ''}).`);
       }
-      onSent({ start: piece.start, end: piece.end, bytes: wav.length, sha256: crypto.createHash('sha256').update(wav).digest('hex'), ms: Date.now() - started });
+      onSent({ start: piece.start, end: piece.end, bytes: sound.length, sha256: crypto.createHash('sha256').update(sound).digest('hex'), ms: Date.now() - started });
       return heardChunks(await res!.json());
     },
   };
