@@ -1,6 +1,6 @@
 # 1. Getting started
 
-To see the whole flow before you start, watch the [two-minute walkthrough](../screens/citeseal-sffa-walkthrough.mp4).
+To see the whole flow before you start, watch the [two-minute walkthrough](README.md#watch-a-review-first).
 
 ## Install and start
 

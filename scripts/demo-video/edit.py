@@ -1,6 +1,7 @@
 """Cut the raw Playwright recording into a captioned walkthrough.
 
 Usage: python3 edit.py FRAMES.json MARKS.json OUT.mp4 (record.mjs writes the first two)
+Also writes OUT.jpg, the poster the manual shows for the video.
 'cap' marks play at normal speed with their caption; 'fast' marks are sped up to about FAST_SECONDS.
 """
 import json, subprocess, sys, os, tempfile
@@ -74,4 +75,8 @@ for i, m in enumerate(marks[:-1]):
 lst = os.path.join(tmp, 'list.txt')
 open(lst, 'w').write(''.join(f"file '{p}'\n" for p in parts))
 run('ffmpeg', '-y', '-f', 'concat', '-safe', '0', '-i', lst, '-c', 'copy', '-movflags', '+faststart', out)
+# The picture shown before the video plays, and in its place where a video cannot play (GitHub): the title card.
+poster = os.path.splitext(out)[0] + '.jpg'
+run('ffmpeg', '-y', '-ss', '2', '-i', out, '-frames:v', '1', '-vf', 'scale=1440:900', '-q:v', '3', poster)
 print(out)
+print(poster)

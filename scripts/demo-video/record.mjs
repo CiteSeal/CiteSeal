@@ -28,8 +28,19 @@ db.settings.modelProfiles = db.settings.modelProfiles.filter((m) => m.name === M
 if (!db.settings.modelProfiles.length) throw new Error(`No model profile named ${MODEL}. Set DEMO_MODEL.`);
 db.settings.defaultModelProfileId = db.settings.modelProfiles[0].id;
 db.settings.sync = {};
+// A workspace of one, on this computer only: never the team or the server this computer is signed in to.
+const me = db.workspace?.members?.find((m) => m.id === db.workspace.currentMemberId);
+db.workspace = { name: 'My workspace', members: [{ ...(me ?? { id: 'mem_demo', role: 'owner', status: 'active' }), name: 'John Q. Public', email: 'john@example.com' }], currentMemberId: me?.id ?? 'mem_demo' };
+for (const k of ['deviceId', 'keyFrom']) delete db[k];
+// No team workspace set aside to come back to: the app would "restore" it at start.
+db.localBackup = null;
 fs.writeFileSync(path.join(DATA, 'db.json'), JSON.stringify(db));
-fs.copyFileSync(path.join(SRC, 'secrets.json'), path.join(DATA, 'secrets.json'));
+// Only that profile's stored key. A server sign-in, project keys or cloud tokens copied here would put the
+// recording on the team's server, as a shared project in the real workspace.
+const keyName = `model:${db.settings.modelProfiles[0].id}:apiKey`;
+const secrets = JSON.parse(fs.readFileSync(path.join(SRC, 'secrets.json'), 'utf8'));
+if (!secrets[keyName]) throw new Error(`No stored key for the ${MODEL} profile on this computer.`);
+fs.writeFileSync(path.join(DATA, 'secrets.json'), JSON.stringify({ [keyName]: secrets[keyName] }));
 
 const app = await _electron.launch({
   executablePath: R + '/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron', args: ['.'], cwd: R,
@@ -43,16 +54,36 @@ await app.evaluate(({ dialog }, { docs, out }) => {
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [docs] });
   dialog.showSaveDialog = async (o) => ({ canceled: false, filePath: out + '/' + (o.defaultPath || 'export.pdf') });
 }, { docs: DOCS, out: EXPORT });
-await w.setViewportSize({ width: 1440, height: 900 });
+// The page is laid out at exactly the size that is recorded. Setting only the viewport leaves the real window
+// smaller than the layout, and the screencast then cuts off the right edge and the bottom.
+const W = 1440, H = 900;
+await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setContentSize(size.W, size.H), { W, H });
+await w.setViewportSize({ width: W, height: H });
+const state = await w.evaluate(() => window.bridge.invoke('getState'));
+if (!state.ok) throw new Error(`The app did not start cleanly: ${state.error}`);
+if (state.value.sync.signedIn) throw new Error('The recording must not be signed in to a workspace server.');
 const frames = [];
 const cdp = await w.context().newCDPSession(w);
+await cdp.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
 cdp.on('Page.screencastFrame', async (f) => {
   const file = `${FRAMES}/f${String(frames.length).padStart(6, '0')}.jpg`;
   fs.writeFileSync(file, Buffer.from(f.data, 'base64'));
   frames.push({ file, ts: f.metadata.timestamp });
   cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
 });
-await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 88, maxWidth: 1440, maxHeight: 900 });
+await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 88, maxWidth: W, maxHeight: H });
+await w.waitForTimeout(800);
+// Every frame must be the whole page. A narrower one means the window is cutting it off.
+const size = await w.evaluate(() => [document.documentElement.clientWidth, document.documentElement.clientHeight, document.documentElement.scrollWidth]);
+if (size[0] !== W || size[1] !== H || size[2] > W) throw new Error(`The page is ${size.join('x')}, not ${W}x${H}: the recording would cut part of it off.`);
+// DEMO_CHECK=1 stops here, after a second of frames, to check the picture without making any model call.
+if (process.env.DEMO_CHECK) {
+  await w.waitForTimeout(1500);
+  await cdp.send('Page.stopScreencast').catch(() => {});
+  console.log('CHECK', size.join('x'), frames.length, 'frames', frames.at(-1)?.file);
+  await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
+  process.exit(0);
+}
 const t0 = Date.now();
 
 const marks = [];

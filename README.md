@@ -193,14 +193,36 @@ npm run build && DEMO_WORK=.demo-video/run1 node scripts/demo-video/record.mjs
 ```
 
 ```bash
-python3 scripts/demo-video/edit.py .demo-video/run1/frames.json .demo-video/run1/marks.json docs/screens/citeseal-sffa-walkthrough.mp4
+python3 scripts/demo-video/edit.py .demo-video/run1/frames.json .demo-video/run1/marks.json .demo-video/run1/walkthrough.mp4
 ```
 
+4. Add the narration and music, then put both files in place:
+
+```bash
+python3 scripts/demo-video/voiceover.py .demo-video/run1/walkthrough.mp4 .demo-video/run1/walkthrough-final.mp4
+```
+
+```bash
+cp .demo-video/run1/walkthrough-final.mp4 docs/screens/citeseal-sffa-walkthrough.mp4 && cp .demo-video/run1/walkthrough.jpg docs/screens/citeseal-sffa-walkthrough.jpg
+```
+
+`voiceover.py` needs `ATLAS_CLOUD_KEY` in the repository's `.env` (gitignored). The narrator is MiniMax
+speech-2.6-hd (voice `English_compelling_lady1`) and the music MiniMax music-3.0, both through Atlas Cloud; each line
+starts at a set time in the cut and the script stops if one would run into the next, so a changed cut or wording is
+caught. What it generates is kept in a `voiceover` folder beside the output and reused. Qwen's speech models were
+tried first and do not work on a Token Plan key: every voice fails with "Engine error [411]".
+
+`edit.py` also writes the title card as a `.jpg` beside the video, used as its poster. The manual shows the video as
+that picture linking to the file, which GitHub can display; the website turns it into a player and publishes both
+files under `/manual/media/` (`site/src/lib/remark-manual.mjs`, `manualMediaFiles` in `site/astro.config.mjs`).
+
 `record.mjs` drives the built app with Playwright in a fresh data folder under `DEMO_WORK` (gitignored), which
-holds only that one model profile and its stored key, copied from this computer's app. It shows the computer as
+holds only that one model profile and its stored key, copied from this computer's app: never a server sign-in,
+project keys or cloud tokens, and it refuses to record if the app is signed in to a workspace server. The workspace
+is "My workspace" and the reviewer "John Q. Public". It shows the computer as
 `demo-laptop`, answers the assistant's questions with their first choice, and captures frames through the DevTools
 screencast, since Playwright's own video recording stops this Electron version from opening its window. The run
-makes real model calls (about 700,000 characters of document text) and takes 5–10 minutes. `edit.py` adds a title
+makes real model calls (about 700,000 characters of document text) and takes 5–10 minutes. `DEMO_CHECK=1` starts the app, checks that the page fills the recorded 1440 × 900 frame, saves one frame and stops, with no model call: the page is laid out through Chrome's own device emulation, because a window smaller than the layout cuts off the right edge. `edit.py` adds a title
 card and captions, and speeds up the waits for the model.
 
 ## Forensic tools

@@ -219,6 +219,8 @@ td:last-child, th:last-child { padding-right: 0; }
 .prose li { margin-bottom: 0.4em; }
 .prose li::marker { color: var(--ink); }
 .prose img { margin: 1.5rem 0; border-radius: 8px; border: 1px solid var(--line); box-shadow: var(--shadow); }
+.prose figure.video { margin: 1.5rem 0; }
+.prose figure.video video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; border-radius: 8px; border: 1px solid var(--line); box-shadow: var(--shadow); background: #1b2a41; }
 .prose table { display: block; overflow-x: auto; margin: 1.5rem 0; font-size: 0.94rem; }
 .prose :not(pre) > code { background: var(--paper-2); padding: 0.1em 0.35em; border-radius: 4px; overflow-wrap: anywhere; }
 .prose pre { padding: 16px 18px; border-radius: var(--radius); border: 1px solid var(--line); overflow-x: auto; font-size: 0.9rem; background: var(--card) !important; }

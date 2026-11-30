@@ -162,4 +162,4 @@ pages, which documents were read, and the project's history. You can hand it to 
 - [Getting started in full](01-getting-started.md): every setup option.
 - [Projects and sessions](04-projects-and-reviews.md): labels, the file graph, the timeline and search.
 - [Findings, evidence and the audit log](06-findings-evidence-audit.md): reviewing a file yourself and exporting.
-- Prefer to watch? The [two-minute walkthrough](../screens/citeseal-sffa-walkthrough.mp4) uses the same case.
+- Prefer to watch? The [two-minute walkthrough](README.md#watch-a-review-first) uses the same case.
