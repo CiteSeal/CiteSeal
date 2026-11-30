@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   type AuditEntry, type AuditVerification, type BatchJob, CLOUD_LABEL, type EvidenceRecord, type Finding,
   type ExportFormat, type ExportResult, type Project, type Member,
@@ -85,12 +86,11 @@ function ExportReview({ ctx, project, onClose }: { ctx: Ctx; project: Project; o
   );
 }
 
-/** Change a project's name and purpose, or, for the workspace owner, delete it. */
-function EditProject({ ctx, project, canDelete, onClose }: { ctx: Ctx; project: Project; canDelete: boolean; onClose(): void }) {
+/** Change a project's name and purpose. */
+function EditProject({ ctx, project, onClose }: { ctx: Ctx; project: Project; onClose(): void }) {
   const [name, setName] = useState(project.name);
   const [description, setDescription] = useState(project.description);
   const [busy, setBusy] = useState(false);
-  const shared = ctx.state.sync.signedIn && !project.movedTo;
   const save = async () => {
     setBusy(true);
     if (await ctx.act(() => api.updateProject(project.id, { name, description }))) onClose();
@@ -100,30 +100,122 @@ function EditProject({ ctx, project, canDelete, onClose }: { ctx: Ctx; project: 
     <Modal title="Edit project" onClose={() => !busy && onClose()}>
       <div className="stack">
         <Field label="Project name">
-          <input autoFocus disabled={Boolean(project.movedTo)} value={name} onChange={(e) => setName(e.target.value)} />
+          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field label="What is this review about? (optional)" hint="Given to the AI assistant as background for every session in the project.">
-          <textarea rows={3} disabled={Boolean(project.movedTo)} value={description} onChange={(e) => setDescription(e.target.value)} />
+          <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>
         <div className="row end">
-          {canDelete && (
-            <ConfirmButton
-              className="ghost danger-text" label="Delete project…" title={`Delete "${project.name}"?`} confirm="Delete project" disabled={busy}
-              onConfirm={() => ctx.act(() => api.deleteProject(project.id))}
-            >
-              <p>
-                Its sessions, findings, notes, evidence copies and uploaded files are deleted from this computer
-                {shared ? ', and the project is deleted from the team workspace for every member' : ''}. This cannot be undone.
-              </p>
-              <p>Folders you added from this computer or from cloud storage are not touched. The audit log keeps its entries about the project, and records the deletion.</p>
-            </ConfirmButton>
-          )}
-          <span className="grow" />
           <button disabled={busy} onClick={onClose}>Cancel</button>
-          <button className="primary" disabled={busy || !name.trim() || Boolean(project.movedTo)} onClick={() => void save()}>Save</button>
+          <button className="primary" disabled={busy || !name.trim()} onClick={() => void save()}>Save</button>
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** Asks before deleting a project, saying what goes and what stays. Starts on Cancel. */
+function DeleteProject({ ctx, project, onClose }: { ctx: Ctx; project: Project; onClose(): void }) {
+  const [busy, setBusy] = useState(false);
+  const shared = ctx.state.sync.signedIn && !project.movedTo;
+  const go = async () => {
+    setBusy(true);
+    await ctx.act(() => api.deleteProject(project.id));
+    setBusy(false);
+    onClose();
+  };
+  return (
+    <Modal title={`Delete "${project.name}"?`} onClose={() => !busy && onClose()}>
+      <div className="confirm-text">
+        <p>
+          Its sessions, findings, notes, evidence copies and uploaded files are deleted from this computer
+          {shared ? ', and the project is deleted from the team workspace for every member' : ''}. This cannot be undone.
+        </p>
+        <p>Folders you added from this computer or from cloud storage are not touched. The audit log keeps its entries about the project, and records the deletion.</p>
+      </div>
+      <div className="row end">
+        <button autoFocus disabled={busy} onClick={onClose}>Cancel</button>
+        <button className="danger" disabled={busy} onClick={() => void go()}>Delete project</button>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * A project's actions: edit, export, delete. Shown as "⋯" at the top of the project and as "⋮" beside
+ * it in the sidebar. The menu is drawn over everything, so a scrolling list does not cut it off.
+ */
+export function ProjectMenu({ ctx, project, vertical, className }: { ctx: Ctx; project: Project; vertical?: boolean; className?: string }) {
+  const [open, setOpen] = useState<{ top: number; right: number } | null>(null);
+  const [dialog, setDialog] = useState<'edit' | 'export' | 'delete' | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const me = ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId);
+  const canEdit = me?.role !== 'viewer' && !project.movedTo;
+  const canDelete = me?.role === 'owner';
+
+  useEffect(() => {
+    if (!open) return;
+    menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    const outside = (e: MouseEvent) => {
+      if (!menu.current?.contains(e.target as Node) && !trigger.current?.contains(e.target as Node)) setOpen(null);
+    };
+    const away = () => setOpen(null);
+    document.addEventListener('mousedown', outside);
+    window.addEventListener('resize', away);
+    document.addEventListener('scroll', away, true);
+    return () => {
+      document.removeEventListener('mousedown', outside);
+      window.removeEventListener('resize', away);
+      document.removeEventListener('scroll', away, true);
+    };
+  }, [open]);
+
+  const toggle = (e: ReactMouseEvent) => {
+    e.stopPropagation();
+    if (open) return setOpen(null);
+    const r = trigger.current!.getBoundingClientRect();
+    setOpen({ top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) });
+  };
+  const close = (refocus = true) => {
+    setOpen(null);
+    if (refocus) trigger.current?.focus();
+  };
+  const keys = (e: KeyboardEvent<HTMLDivElement>) => {
+    const items = [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    const to = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : null;
+    if (e.key === 'Escape') { e.stopPropagation(); close(); }
+    else if (e.key === 'Tab') close(false);
+    else if (to !== null) { e.preventDefault(); items[(to + items.length) % items.length]?.focus(); }
+  };
+  const pick = (d: 'edit' | 'export' | 'delete') => () => { close(false); setDialog(d); };
+
+  return (
+    <>
+      <button
+        ref={trigger} className={`ghost icon-button ${className ?? ''}`} aria-label={`Actions for ${project.name}`}
+        aria-haspopup="menu" aria-expanded={open !== null} onClick={toggle}
+      >
+        <Icon name={vertical ? 'kebab' : 'more'} />
+      </button>
+      {open && createPortal(
+        <div className="menu floating" role="menu" aria-label={`Actions for ${project.name}`} ref={menu} onKeyDown={keys} style={{ top: open.top, right: open.right }}>
+          {canEdit && <button role="menuitem" onClick={pick('edit')}><Icon name="pencil" /> <span>Edit project</span></button>}
+          <button role="menuitem" onClick={pick('export')}><Icon name="external" /> <span>Export review</span></button>
+          {canDelete && (
+            <>
+              <div className="menu-sep" />
+              <button role="menuitem" className="danger-text" onClick={pick('delete')}><Icon name="trash" /> <span>Delete project…</span></button>
+            </>
+          )}
+        </div>,
+        document.body,
+      )}
+      {dialog === 'edit' && <EditProject ctx={ctx} project={project} onClose={() => setDialog(null)} />}
+      {dialog === 'export' && <ExportReview ctx={ctx} project={project} onClose={() => setDialog(null)} />}
+      {dialog === 'delete' && <DeleteProject ctx={ctx} project={project} onClose={() => setDialog(null)} />}
+    </>
   );
 }
 
@@ -140,8 +232,6 @@ export function ProjectView({ ctx, project, openSettings, jump }: { ctx: Ctx; pr
   /** The document open in the viewer, over whichever tab is showing. */
   const [viewing, setViewing] = useState<{ evidenceId: string; page?: number } | null>(null);
   const openDocument = (evidenceId: string, page?: number) => setViewing({ evidenceId, page });
-  const [exporting, setExporting] = useState(false);
-  const [editing, setEditing] = useState(false);
   useEffect(() => setViewing(null), [project.id]);
   useEffect(() => {
     if (!jump) return;
@@ -155,8 +245,6 @@ export function ProjectView({ ctx, project, openSettings, jump }: { ctx: Ctx; pr
 
   return (
     <div className="project">
-      {exporting && <ExportReview ctx={ctx} project={project} onClose={() => setExporting(false)} />}
-      {editing && <EditProject ctx={ctx} project={project} canDelete={me?.role === 'owner'} onClose={() => setEditing(false)} />}
       {viewing && (
         <DocumentViewer
           ctx={ctx} project={project} evidenceId={viewing.evidenceId} page={viewing.page} readOnly={readOnly}
@@ -189,10 +277,7 @@ export function ProjectView({ ctx, project, openSettings, jump }: { ctx: Ctx; pr
           <div className="title-row">{ctx.lead}<h1 className="display">{project.name}</h1></div>
           {project.description && <p className="muted">{project.description}</p>}
         </div>
-        <div className="row">
-          {(!readOnly || (project.movedTo && me?.role === 'owner')) && <button onClick={() => setEditing(true)}>Edit project</button>}
-          <button onClick={() => setExporting(true)}>Export review</button>
-        </div>
+        <ProjectMenu ctx={ctx} project={project} />
       </header>
       <TabList label="Project sections" className="tabs" tabs={TABS} value={tab} onChange={(t) => { setTab(t); setPending(null); }} />
       <div className="tab-body">

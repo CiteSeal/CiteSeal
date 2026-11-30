@@ -755,6 +755,13 @@ a.button:hover { filter: brightness(1.06); }
 kbd { font: 11px/1 ui-sans-serif, system-ui, sans-serif; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 2px 5px; background: var(--panel); }
 .sidebar-foot { padding: 8px; }
 .user-menu { position: relative; }
+button.icon-button { padding: 6px; width: 32px; height: 32px; justify-content: center; }
+.menu.floating { position: fixed; left: auto; bottom: auto; min-width: 200px; z-index: 50; }
+.menu button.danger-text { color: var(--bad); }
+.nav-row { position: relative; }
+.nav-row .nav-item { padding-right: 34px; }
+.nav-kebab { position: absolute; top: 6px; right: 4px; opacity: 0; }
+.nav-row:hover .nav-kebab, .nav-kebab:focus-visible, .nav-kebab[aria-expanded="true"] { opacity: 1; }
 .user-button { width: 100%; border: none; background: none; padding: 6px 8px; gap: 9px; justify-content: flex-start; border-radius: 8px; }
 .user-button[aria-expanded="true"] { background: var(--hover); }
 .avatar { position: relative; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-text); font-size: 12px; font-weight: 650; flex: none; }

@@ -129,7 +129,7 @@ character, against the stored document; what you're checking is whether the *con
 
 ## Step 8: Share the result
 
-Press **Export review** at the top of the project. You get a report with the confirmed findings, their quotes and
+Open the **⋯** menu at the top right of the project and choose **Export review**. You get a report with the confirmed findings, their quotes and
 pages, which documents were read, and the project's history. You can hand it to a colleague, a client or the court.
 
 ## Words you'll see

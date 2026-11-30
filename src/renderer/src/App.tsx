@@ -3,7 +3,7 @@ import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import type { AppState } from '../../shared/types';
 import { api, onStateChanged } from './api';
 import { type Destination, MOD, Palette } from './Palette';
-import { type Jump, ProjectView } from './Project';
+import { type Jump, ProjectMenu, ProjectView } from './Project';
 import { type Section, SettingsModal } from './Settings';
 import { Home, ProjectCreator } from './Setup';
 import { Welcome } from './Welcome';
@@ -164,10 +164,13 @@ export function App() {
         <nav className="project-list">
           {state.projects.length === 0 && <div className="muted pad">No projects yet.</div>}
           {state.projects.map((p) => (
-            <button key={p.id} className={`nav-item${p.id === projectId ? ' active' : ''}`} onClick={() => setProjectId(p.id)}>
-              <span className="nav-title">{p.name}</span>
-              <span className="nav-sub">{count(p.sources.length, 'source', 'sources')}</span>
-            </button>
+            <div key={p.id} className="nav-row">
+              <button className={`nav-item${p.id === projectId ? ' active' : ''}`} onClick={() => setProjectId(p.id)}>
+                <span className="nav-title">{p.name}</span>
+                <span className="nav-sub">{count(p.sources.length, 'source', 'sources')}</span>
+              </button>
+              <ProjectMenu ctx={ctx} project={p} vertical className="nav-kebab" />
+            </div>
           ))}
         </nav>
         <div className="sidebar-foot">

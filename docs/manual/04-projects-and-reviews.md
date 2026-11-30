@@ -15,10 +15,10 @@ The project is created empty. You add its documents next.
 
 ## Editing or deleting a project
 
-**Edit project**, at the top right of the project beside **Export review**, changes the project's name and its
-description. The change is recorded in the audit log.
+A project's actions are in the **⋯** menu at the top right of the project, and in the **⋮** menu that appears
+beside it in the sidebar when you point at it. **Edit project** changes the project's name and its description. The change is recorded in the audit log.
 
-An owner also sees **Delete project…** there. After you confirm, the app deletes the project's sessions, findings,
+An owner also sees **Delete project…** in that menu. After you confirm, the app deletes the project's sessions, findings,
 notes, labels, evidence copies and any files uploaded into it. In a shared project it is deleted from the team
 workspace for every member. This cannot be undone, so export the review first if you may need it.
 
