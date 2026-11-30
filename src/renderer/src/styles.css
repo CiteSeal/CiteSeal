@@ -425,6 +425,15 @@ label.computer { padding: 6px 10px; border: 1px solid var(--line); border-radius
 }
 .cite-checked { color: var(--accent); margin-right: 6px; cursor: help; --seal-cut: var(--code); }
 @media (prefers-reduced-motion: reduce) { .seal-check.pressed { animation: none; } }
+/* An export is the review leaving the app: it gets the seal, and its fingerprint. */
+.export-sealed { display: flex; align-items: center; gap: 14px; padding: 4px 0 2px; color: var(--good); --seal-cut: var(--bg); }
+.export-sealed h3 { margin: 0 0 2px; color: var(--text); font-family: var(--display); font-size: 20px; font-weight: 600; }
+.export-sealed .mono { color: var(--muted); overflow-wrap: anywhere; }
+.modal .copy-value { max-width: 100%; }
+.modal .copy-value .mono { min-width: 0; overflow-wrap: anywhere; }
+/* 64 hex characters as two even rows of 32, easier to compare by eye. */
+.export-fingerprint .copy-value { align-self: flex-start; }
+.export-fingerprint .copy-value .mono { width: 32ch; }
 
 /* The parts of the page the app did not draw still belong to it. */
 ::selection { background: color-mix(in srgb, var(--accent) 26%, transparent); color: inherit; }

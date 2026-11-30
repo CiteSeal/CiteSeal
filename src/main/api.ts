@@ -66,6 +66,8 @@ export interface ApiDeps {
   refresh?: 'wait' | 'background';
   /** Ask the user where to save; null when cancelled. */
   chooseSavePath(defaultName: string): Promise<string | null>;
+  /** Shows a file in the system's file manager. Absent in tests. */
+  showInFolder?(file: string): void;
   /** Asks the person to pick a folder on this computer. Null when they cancel. */
   chooseFolder?(): Promise<string | null>;
   /** Prints a page to PDF, for frozen copies and the review report. Absent where there is no print engine (tests). */
@@ -397,6 +399,8 @@ export function createApi(deps: ApiDeps): Api {
     if (!m) throw new Error('The active profile no longer exists. Pick another in the sidebar.');
     return m;
   };
+  /** Files exported since the app started; the only ones it will show in the file manager. */
+  const exported = new Set<string>();
   const requireRole = (...roles: Role[]) => {
     const m = me();
     if (!roles.includes(m.role)) throw new Error(`This needs the ${roles.join(' or ')} role. Your role is ${m.role}.`);
@@ -1674,11 +1678,13 @@ export function createApi(deps: ApiDeps): Api {
         });
         const bytes = await print(html, `${project.name} · CiteSeal review report · generated ${exportedAt}`);
         fs.writeFileSync(file, bytes);
+        const sha256 = sha256Hex(bytes);
         audit.append({
           actor: member.id, projectId, action: 'project.export',
-          detail: { format: 'pdf', sha256: sha256Hex(bytes), bytes: bytes.length, chats: chats.length, policyPages: pages.filter((p) => p.ok).length, policyPagesFailed: pages.filter((p) => !p.ok).length },
+          detail: { format: 'pdf', sha256, bytes: bytes.length, chats: chats.length, policyPages: pages.filter((p) => p.ok).length, policyPagesFailed: pages.filter((p) => !p.ok).length },
         });
-        return file;
+        exported.add(file);
+        return { file, sha256, bytes: bytes.length };
       }
 
       const projectAudit = projectLog(projectId);
@@ -1696,8 +1702,16 @@ export function createApi(deps: ApiDeps): Api {
       };
       const json = JSON.stringify(bundle, null, 2);
       fs.writeFileSync(file, json);
-      audit.append({ actor: member.id, projectId, action: 'project.export', detail: { format: 'json', sha256: sha256Hex(json), findings: bundle.findings.length, evidence: bundle.evidence.length } });
-      return file;
+      const sha256 = sha256Hex(json);
+      audit.append({ actor: member.id, projectId, action: 'project.export', detail: { format: 'json', sha256, findings: bundle.findings.length, evidence: bundle.evidence.length } });
+      exported.add(file);
+      return { file, sha256, bytes: Buffer.byteLength(json) };
+    },
+
+    async showExportedFile(file) {
+      // Only what this app saved in this run, so the call cannot be used to probe other paths.
+      if (!exported.has(file)) throw new Error('That file was not exported in this session of the app.');
+      deps.showInFolder?.(file);
     },
   };
   // Whatever this computer changes may change what the server holds, so the next screen fetches before

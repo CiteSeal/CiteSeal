@@ -668,6 +668,9 @@ export interface SettingsPatch {
 
 export type ExportFormat = 'pdf' | 'json';
 
+/** A saved export: where it went, and the fingerprint the audit log recorded for it. */
+export interface ExportResult { file: string; sha256: string; bytes: number }
+
 /** A word on a scanned page and where it sits, as fractions of the page's width and height. */
 export interface ScanWord { text: string; x0: number; y0: number; x1: number; y1: number }
 
@@ -788,11 +791,14 @@ export interface Api {
   listAudit(projectId: string | null, limit: number): Promise<AuditEntry[]>;
   verifyAudit(): Promise<AuditVerification>;
   /**
-   * Saves the review where the person chooses and returns the path, or null if they cancel.
+   * Saves the review where the person chooses and returns where it went and its SHA-256 (the same one
+   * the audit log records), or null if they cancel.
    * "pdf": a report to read, with findings, documents, models and their providers' data policies, every
    * conversation and the audit trail. "json": the same records as data, without conversations.
    */
-  exportProject(projectId: string, format?: ExportFormat): Promise<string | null>;
+  exportProject(projectId: string, format?: ExportFormat): Promise<ExportResult | null>;
+  /** Shows a file this app exported in the system's file manager. Refuses any other path. */
+  showExportedFile(file: string): Promise<void>;
   /**
    * Saves a PDF where the person chooses: for a PDF, the original with its highlights drawn on and
    * numbered, followed by the comments and findings; otherwise the comments and findings alone.
@@ -813,5 +819,5 @@ export const API_METHODS: (keyof Api)[] = [
   'viewDocument', 'freezeDocument', 'transcribeDocument', 'saveAnnotation', 'removeAnnotation', 'captureFrame', 'saveFrameGrab', 'removeFrameGrab', 'frameImage',
   'searchProject', 'openSourceFile', 'searchIndexStatus', 'deleteSearchIndex',
   'listFileIndex', 'saveFileNote', 'saveDocumentNote', 'removeFileLink', 'uploadFiles', 'setChatModel', 'listProviderModels',
-  'listAudit', 'verifyAudit', 'exportProject', 'exportDocumentReview',
+  'listAudit', 'verifyAudit', 'exportProject', 'showExportedFile', 'exportDocumentReview',
 ];

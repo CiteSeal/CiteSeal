@@ -153,6 +153,7 @@ void app.whenReady().then(async () => {
         }
       : {}),
     openUrl: (url) => shell.openExternal(url),
+    showInFolder: (file) => shell.showItemInFolder(file),
     openWindow: createDocumentWindow,
     ocrWords: localOcrWords,
     emit: (event: AgentEvent) => broadcast('agent-event', event),

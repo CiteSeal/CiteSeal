@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   type AuditEntry, type AuditVerification, CLOUD_LABEL, type EvidenceRecord, type Finding,
-  type ExportFormat, type Project, type Member,
+  type ExportFormat, type ExportResult, type Project, type Member,
 } from '../../shared/types';
 import { ACCESS_LABEL, accessOf, usableModel } from '../../shared/providers';
 import { seesPictures } from '../../shared/vision';
@@ -16,25 +16,49 @@ import { FilesTab } from './Files';
 import { DocumentViewer } from './Viewer';
 import { AddDocuments } from './Setup';
 import type { Section } from './Settings';
-import { AccessMark, ConfirmButton, count, Empty, errorText, Field, fmtDate, fmtSize, Icon, Modal, SealCheck, shortHash, TabList, useSort } from './ui';
+import { AccessMark, ConfirmButton, CopyValue, count, Empty, errorText, Field, fmtDate, fmtSize, Icon, Modal, SealCheck, shortHash, TabList, useSort } from './ui';
 
 /** Asks which kind of export to make, and says what the report fetches before it does. */
 function ExportReview({ ctx, project, onClose }: { ctx: Ctx; project: Project; onClose(): void }) {
   const [busy, setBusy] = useState<ExportFormat | null>(null);
+  const [saved, setSaved] = useState<(ExportResult & { format: ExportFormat }) | null>(null);
   const save = async (format: ExportFormat) => {
     setBusy(format);
     try {
-      const file = await api.exportProject(project.id, format);
-      if (file) {
-        ctx.notify(`Exported to ${file}`, 'info');
-        onClose();
-      }
+      const result = await api.exportProject(project.id, format);
+      if (result) setSaved({ ...result, format });
     } catch (err) {
       ctx.notify(errorText(err));
     } finally {
       setBusy(null);
     }
   };
+  if (saved) {
+    const name = saved.file.split(/[\\/]/).pop();
+    return (
+      <Modal title="Export review" onClose={onClose}>
+        <div className="export-sealed" role="status">
+          <SealCheck size={44} pressed />
+          <div>
+            <h3>{saved.format === 'pdf' ? 'Report saved' : 'Data saved'}</h3>
+            <div className="mono small" title={saved.file}>{name} · {fmtSize(saved.bytes)}</div>
+          </div>
+        </div>
+        <div className="field export-fingerprint">
+          <span className="field-label">Fingerprint (SHA-256)</span>
+          <CopyValue value={saved.sha256} />
+        </div>
+        <p className="muted small">
+          The audit log records this fingerprint. Whoever receives the file can compute it again to show it is the one
+          exported here, unchanged.
+        </p>
+        <div className="row end">
+          <button onClick={() => void ctx.act(() => api.showExportedFile(saved.file))}>Show in folder</button>
+          <button className="primary" autoFocus onClick={onClose}>Done</button>
+        </div>
+      </Modal>
+    );
+  }
   return (
     <Modal title="Export review" onClose={() => { if (!busy) onClose(); }}>
       <div className="choices">

@@ -155,7 +155,8 @@ describe('exporting from the app', () => {
     const me = (await api.getState()).workspace.currentMemberId;
     audit.append({ actor: `agent:${me}`, projectId: project.id, action: 'model.request', detail: { ...GROQ, dataPolicy: 'ZDR on' } });
 
-    expect(await api.exportProject(project.id, 'pdf')).toBe(out.file);
+    const result = await api.exportProject(project.id, 'pdf');
+    expect(result).toEqual({ file: out.file, sha256: sha256Hex(fs.readFileSync(out.file)), bytes: fs.statSync(out.file).size });
     expect(asked.sort()).toEqual(['https://console.groq.com/docs/your-data', 'https://groq.com/terms-of-use']);
     expect(printed).toHaveLength(1);
     expect(printed[0].html).toContain('Zero retention can be switched on.');
@@ -172,7 +173,10 @@ describe('exporting from the app', () => {
   it('still exports the records as JSON, without contacting anyone', async () => {
     const { api, audit, out, printed, asked } = desktop();
     const project = await api.createProject({ name: 'Vendor review', description: '' });
-    expect(await api.exportProject(project.id, 'json')).toBe(out.file);
+    const result = await api.exportProject(project.id, 'json');
+    expect(result).toEqual({ file: out.file, sha256: sha256Hex(fs.readFileSync(out.file)), bytes: fs.statSync(out.file).size });
+    await expect(api.showExportedFile('/etc/hosts')).rejects.toThrow('not exported');
+    await expect(api.showExportedFile(out.file)).resolves.toBeUndefined();
     expect(JSON.parse(fs.readFileSync(out.file, 'utf8'))).toMatchObject({ project: { name: 'Vendor review' }, findings: [], auditChainVerification: { ok: true } });
     expect(asked).toEqual([]);
     expect(printed).toEqual([]);

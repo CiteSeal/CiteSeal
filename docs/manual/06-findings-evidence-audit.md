@@ -286,6 +286,10 @@ aid. The PDF export prints both.
 file's SHA-256 fingerprint, so a copy can later be checked against the log. Neither kind contains the documents
 themselves.
 
+When the file is saved, the dialog shows the same fingerprint with a **Copy** button, and **Show in folder** opens
+the folder it was saved to. Send the fingerprint separately from the file, for example in the covering email, and
+whoever receives the file can confirm it has not changed.
+
 ### PDF report
 
 A report to read and hand over. It contains:
