@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type {
   AgentEvent, Api, AppState, AuditEntry, AuditVerification, Chat, ChatMeta, Citation, CloudEntry, CloudProvider, Connection, Disclosure, EvidenceRecord, FileNote, Finding, FrameGrab,
-  ImageRef, Member, ModelProfile, Project, PageRegion, ProviderModels, Role, ScanWord, Source, SyncState, ViewedDocument,
+  ImageRef, Member, ModelProfile, Project, PageRegion, ProviderModels, Role, ScanWord, Source, SpeechJob, SyncState, ViewedDocument,
 } from '../shared/types';
 import { accessOf, fitThinking, missingKey, usableModel } from '../shared/providers';
 import { CLOUD_LABEL, THINKING_ORDER } from '../shared/types';
@@ -677,6 +677,31 @@ export function createApi(deps: ApiDeps): Api {
   });
   const speechRuns = new Map<string, AbortController>();
   let speechDownload: Promise<void> | null = null;
+
+  // ---------- speech transcriptions, followed from anywhere ----------
+  /** Every transcription since the app started that has not been put away, by evidence id. */
+  const speechJobs = new Map<string, SpeechJob>();
+  const publishJob = (job: SpeechJob): void => {
+    speechJobs.set(job.evidenceId, job);
+    deps.emit({ chatId: job.id, type: 'speech_job', job: { ...job, lines: [...job.lines] } });
+  };
+  const LINES_KEPT = 4;
+  const MAP_STEPS = 160;
+  /** Loudness along the recording, in at most 160 steps, on a scale from silence (0) to loud (1). */
+  const loudnessMap = (loudness: number[]): number[] => {
+    const steps = Math.min(MAP_STEPS, loudness.length);
+    const out: number[] = [];
+    for (let i = 0; i < steps; i++) {
+      const from = Math.floor((i * loudness.length) / steps);
+      const to = Math.max(from + 1, Math.floor(((i + 1) * loudness.length) / steps));
+      let peak = 0;
+      for (let k = from; k < to; k++) peak = Math.max(peak, loudness[k]);
+      // -60 dB and below is silence; 0 dB is as loud as it gets.
+      out.push(peak > 0 ? Math.max(0, Math.min(1, (20 * Math.log10(peak) + 60) / 60)) : 0);
+    }
+    return out.map((v) => Math.round(v * 100) / 100);
+  };
+
   /** Writes out a recording's speech for a person or for the assistant acting for one. */
   const speech = async (rec: EvidenceRecord, actor: string, language: string, signal: AbortSignal, job?: string) => {
     if (!deps.speech) throw new Error('Speech cannot be written out in this session.');
@@ -684,10 +709,49 @@ export function createApi(deps: ApiDeps): Api {
     if (!speechModelPresent(deps.speech.modelDir)) {
       throw new Error('The speech model is not on this computer yet. Press Transcribe… under a recording on the Evidence tab to download it once.');
     }
-    return transcribeSpeech({ evidence, recognise: deps.speech.recognise }, rec, actor, {
-      engine: speechEngine, language, signal,
-      ...(job ? { onProgress: (done: number, total: number, step: string) => deps.emit({ chatId: job, type: 'progress', done: Math.round(done), total: Math.round(total), step }) } : {}),
-    });
+    const tracked = speechJobs.get(rec.id);
+    const state: SpeechJob = tracked && tracked.stage === 'download' ? tracked : {
+      id: `speech:${rec.id}`, projectId: rec.projectId, evidenceId: rec.id, name: rec.name, language,
+      by: actor.startsWith('agent:') ? 'assistant' : 'person', stage: 'reading', done: 0, total: 0, heard: 0, toHear: 0,
+      startedAt: now(), lines: [], lineCount: 0,
+    };
+    state.stage = 'reading';
+    state.done = 0;
+    state.total = 0;
+    publishJob(state);
+    let quiet: { start: number; end: number }[] = [];
+    try {
+      const out = await transcribeSpeech({ evidence, recognise: deps.speech.recognise }, rec, actor, {
+        engine: speechEngine, language, signal,
+        onProgress: (done: number, total: number, step: string) => {
+          if (job) deps.emit({ chatId: job, type: 'progress', done: Math.round(done), total: Math.round(total), step });
+          const stage: SpeechJob['stage'] = step === 'Starting the recognizer' ? 'starting' : step === 'Saving' ? 'saving' : step === 'Writing out the speech' ? 'writing' : 'reading';
+          if (stage === 'writing' && !state.writingSince) state.writingSince = now();
+          // What has been heard: everything before this point that was not skipped as quiet.
+          const skippedBefore = quiet.reduce((n, q) => n + Math.max(0, Math.min(done, q.end) - q.start), 0);
+          Object.assign(state, { stage, done, total, heard: Math.max(0, done - skippedBefore) });
+          publishJob(state);
+        },
+        onPlan: ({ duration, loudness, pieces }) => {
+          quiet = pieces.filter((p) => p.quiet);
+          const skipped = quiet.reduce((n, q) => n + (q.end - q.start), 0);
+          Object.assign(state, { total: duration, toHear: Math.max(0, duration - skipped), map: loudnessMap(loudness), skipped: quiet.map((q) => [q.start, q.end] as [number, number]) });
+          publishJob(state);
+        },
+        onSegments: (segments) => {
+          state.lineCount += segments.length;
+          state.lines = [...state.lines, ...segments.filter((s) => s.text.trim()).map((s) => ({ start: s.start, text: s.text.trim() }))].slice(-LINES_KEPT);
+          publishJob(state);
+        },
+      });
+      Object.assign(state, { stage: 'done', done: state.total, heard: state.toHear, finishedAt: now(), resultId: out.record.id });
+      publishJob(state);
+      return out;
+    } catch (err) {
+      Object.assign(state, { stage: signal.aborted ? 'stopped' : 'failed', finishedAt: now(), error: (err as Error).message });
+      publishJob(state);
+      throw err;
+    }
   };
 
   /** The folder that holds a project's uploaded files, as a source the assistant can read. Created on first use. */
@@ -738,6 +802,7 @@ export function createApi(deps: ApiDeps): Api {
         builtInCloud: [...(['dropbox', 'onedrive'] as const).filter((p) => Boolean(builtInCloud[p])), ...(builtInCloud.boxSignIn ? ['box' as const] : [])],
         boxSignInHost: builtInCloud.boxSignIn ? new URL(builtInCloud.boxSignIn).host : null,
         dataDir: store.dataDir,
+        speechJobs: [...speechJobs.values()].map((j) => ({ ...j, lines: [...j.lines] })),
         sync: {
           signedIn: remote(), status: syncStatus, message: syncMessage, pendingAuditEvents: db.outbox.length,
           ...(remote() ? { server: sync.session!.serverUrl, team: sync.session!.team } : {}),
@@ -1359,10 +1424,34 @@ export function createApi(deps: ApiDeps): Api {
     async transcribeSpeech(projectId, evidenceId, language) {
       const { member } = projectFor(projectId, true);
       if (speechRuns.has(evidenceId)) throw new Error('A transcript of this recording is already being made.');
-      const record = evidence.open(evidenceId, projectId, { actor: member.id, via: 'speech', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() });
+      if (!deps.speech) throw new Error('Speech cannot be written out in this session.');
       const controller = new AbortController();
       speechRuns.set(evidenceId, controller);
       try {
+        // The first time, the speech model is downloaded as part of the same job, so it can be followed and stopped too.
+        if (!speechModelPresent(deps.speech.modelDir)) {
+          const name = evidence.get(evidenceId, projectId).name;
+          const job: SpeechJob = {
+            id: `speech:${evidenceId}`, projectId, evidenceId, name, language, by: 'person', stage: 'download',
+            done: 0, total: modelBytes(SPEECH_MODEL), heard: 0, toHear: 0, startedAt: now(), lines: [], lineCount: 0,
+          };
+          publishJob(job);
+          try {
+            await downloadSpeechModel(deps.speech.modelDir, {
+              fetch: deps.speech.fetch ?? ((url, init) => fetch(url, init)), signal: controller.signal,
+              onProgress: (done, total) => { Object.assign(job, { done, total }); publishJob(job); },
+            });
+          } catch (err) {
+            Object.assign(job, { stage: controller.signal.aborted ? 'stopped' : 'failed', finishedAt: now(), error: (err as Error).message });
+            publishJob(job);
+            throw err;
+          }
+          audit.append({
+            actor: member.id, projectId: null, action: 'speech.model_download',
+            detail: { model: SPEECH_MODEL.label, source: `huggingface.co/${SPEECH_MODEL.repo}`, revision: SPEECH_MODEL.revision, bytes: modelBytes(SPEECH_MODEL), files: SPEECH_MODEL.files.map((f) => ({ path: f.path, sha256: f.sha256 })) },
+          });
+        }
+        const record = evidence.open(evidenceId, projectId, { actor: member.id, via: 'speech', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() });
         return (await speech(record, member.id, language, controller.signal, `speech:${evidenceId}`)).record.id;
       } finally {
         speechRuns.delete(evidenceId);
@@ -1372,6 +1461,11 @@ export function createApi(deps: ApiDeps): Api {
 
     async cancelSpeech(evidenceId) {
       speechRuns.get(evidenceId)?.abort();
+    },
+
+    async dismissSpeechJob(evidenceId) {
+      const job = speechJobs.get(evidenceId);
+      if (job && ['done', 'failed', 'stopped'].includes(job.stage)) speechJobs.delete(evidenceId);
     },
 
     async saveAnnotation(projectId, input) {

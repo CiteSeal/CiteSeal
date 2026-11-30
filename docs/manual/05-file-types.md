@@ -128,6 +128,17 @@ records the download in the audit log. Nothing about you or your documents is se
 computer asked. After that no connection is needed. On a computer with no internet connection, the dialog lists
 the files to fetch elsewhere and the folder to put them in; they are checked the same way before they are used.
 
+**Following it.** While it works, the dialog says what it is doing (downloading the model, unpacking the sound,
+starting the recognizer, writing out, saving) and shows the recording as a strip of its loudness: what has been
+written out, what is still to come, and the quiet stretches it skips, with a marker where it has got to. Once it has
+heard enough to measure its speed it gives the time left, and the latest lines appear as they are written.
+
+You do not have to wait. Press **Keep working** (or close the dialog) and carry on: the transcription goes on, and
+it is listed at the bottom of the sidebar with how far it has got. Click it there to see the full progress again or
+to stop it. When it is done the sidebar says so, with a notification if the app is in the background, and **Open
+transcript** opens it; put it away with the cross. A transcription the assistant asked for in a session is listed
+the same way. Downloading the model can be stopped too.
+
 What to keep in mind:
 
 - **It can mishear.** Names, numbers, quiet speech and people talking over each other are where it goes wrong most.

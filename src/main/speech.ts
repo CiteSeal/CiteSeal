@@ -162,6 +162,7 @@ export function createSpeechRecogniser(modelDir: string): SpeechRecogniser {
       // The page now holds its own copy of the sound.
       pending.delete(token);
       const pieces: Piece[] = planPieces(opened.loudness, LOUDNESS_STEP, opened.duration);
+      options.onPlan?.({ duration: opened.duration, loudness: opened.loudness, step: LOUDNESS_STEP, pieces });
       const segments: SpeechSegment[] = [];
       let quietSeconds = 0;
       if (pieces.some((p) => !p.quiet)) {
@@ -178,7 +179,9 @@ export function createSpeechRecogniser(modelDir: string): SpeechRecogniser {
         const chunks = await run<{ timestamp: [number | null, number | null]; text: string }[]>(
           `hear(${piece.start}, ${piece.end}, ${JSON.stringify(options.language)})`, PIECE_TIMEOUT_MS, 'The speech recognizer stopped responding.',
         );
-        segments.push(...placeSegments(piece, chunks));
+        const placed = placeSegments(piece, chunks);
+        segments.push(...placed);
+        options.onSegments?.(placed);
       }
       options.onProgress?.(opened.duration, opened.duration, 'Saving');
       return { duration: opened.duration, segments, quietSeconds };

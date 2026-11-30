@@ -8,6 +8,7 @@ import { type Section, SettingsModal } from './Settings';
 import { Home, ProjectCreator } from './Setup';
 import { Welcome } from './Welcome';
 import { DocumentViewer } from './Viewer';
+import { SpeechTray } from './Speech';
 import { UserMenu } from './UserMenu';
 import { count, errorText, Icon, Logo, Modal } from './ui';
 
@@ -174,6 +175,7 @@ export function App() {
           ))}
         </nav>
         <div className="sidebar-foot">
+          <SpeechTray ctx={ctx} openDocument={(projectId, evidenceId) => go({ kind: 'project', projectId, evidenceId })} />
           <UserMenu ctx={ctx} openSettings={() => setSettingsAt('AI models')} openSearch={() => setSearching(true)} />
         </div>
       </aside>

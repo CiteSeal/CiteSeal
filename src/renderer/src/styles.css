@@ -841,3 +841,67 @@ body.mac .viewer.standalone .viewer-head { padding-left: 80px; }
 .to-latest.unseen { background: var(--accent); color: var(--accent-text); border-color: transparent; padding: 0 12px 0 10px; font-weight: 550; }
 .to-latest.unseen:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
 .viewer-empty audio { width: 100%; }
+
+/* ---------- Speech transcription: where it is, in the dialog and the sidebar ---------- */
+.speech-progress { display: flex; flex-direction: column; gap: 10px; }
+.speech-head { display: flex; align-items: flex-start; gap: 10px; }
+.speech-head > .icon, .speech-head > .seal-check { flex: none; margin-top: 2px; }
+.speech-progress.failed .speech-head > .icon, .speech-progress.stopped .speech-head > .icon { color: var(--warn); }
+.speech-progress.failed .speech-head > .icon { color: var(--bad); }
+.speech-title { font-weight: 650; }
+.speech-detail { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.speech-progress.failed .speech-detail { color: var(--text); }
+/* A small beat while something runs: it is working, not stuck. */
+.speech-dot { flex: none; width: 8px; height: 8px; margin: 6px 3px 0; border-radius: 50%; background: var(--accent); animation: speech-beat 1.4s ease-in-out infinite; }
+.tray-main .speech-dot { margin: 4px 2px 0; width: 7px; height: 7px; }
+@keyframes speech-beat { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
+
+.sound-strip { display: block; width: 100%; height: 40px; }
+.sound-strip rect.heard { fill: var(--accent); }
+.sound-strip rect.ahead { fill: color-mix(in srgb, var(--muted) 45%, transparent); }
+.sound-strip rect.quiet { fill: color-mix(in srgb, var(--muted) 18%, transparent); }
+.sound-strip .quiet-line { stroke: color-mix(in srgb, var(--muted) 45%, transparent); stroke-width: .5; stroke-dasharray: 1 1.2; vector-effect: non-scaling-stroke; }
+.sound-strip .playhead { stroke: var(--text); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.sound-strip .playhead.waiting { animation: speech-beat 1.4s ease-in-out infinite; }
+.sound-strip.finished rect.heard { fill: var(--good); transition: fill .5s ease-out; }
+/* Before the sound is unpacked there is nothing to draw: a bar that fills, or moves while the length is unknown. */
+.sound-strip.pending { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; position: relative; }
+.sound-strip.pending > span { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width .3s ease-out; }
+.sound-strip.pending.indeterminate > span { width: 30%; animation: speech-slide 1.6s cubic-bezier(.45, 0, .2, 1) infinite; }
+@keyframes speech-slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+
+.speech-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.speech-legend .key { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.speech-legend .key.heard { background: var(--accent); }
+.speech-legend .key.ahead { background: color-mix(in srgb, var(--muted) 45%, transparent); }
+.speech-legend .key.quiet { background: color-mix(in srgb, var(--muted) 18%, transparent); }
+
+.speech-lines { list-style: none; margin: 0; padding: 8px 10px; background: var(--code); border-radius: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.speech-lines li { display: grid; grid-template-columns: 4.2em 1fr; gap: 8px; animation: speech-line .25s ease-out; }
+.speech-lines li .mono { color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 1px; }
+.speech-lines li:not(:last-child) { color: var(--muted); }
+@keyframes speech-line { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+.speech-tray { display: flex; flex-direction: column; gap: 4px; }
+.tray-job { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); padding: 2px 4px 2px 2px; }
+.tray-job.running, .tray-job.download, .tray-job.reading, .tray-job.starting, .tray-job.writing, .tray-job.saving { grid-template-rows: auto auto; }
+.tray-main { all: unset; box-sizing: border-box; display: flex; align-items: flex-start; gap: 7px; min-width: 0; padding: 5px 6px; border-radius: 6px; cursor: pointer; }
+.tray-main:hover { background: var(--hover); }
+.tray-main:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tray-main > .icon, .tray-main > .seal-check { flex: none; margin-top: 2px; }
+.tray-job.failed .tray-main > .icon { color: var(--bad); }
+.tray-job.stopped .tray-main > .icon { color: var(--warn); }
+.tray-text { display: flex; flex-direction: column; min-width: 0; }
+.tray-name { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tray-state { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tray-bar { grid-column: 1 / -1; height: 3px; margin: 0 6px 5px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.tray-bar > span { display: block; height: 100%; background: var(--accent); transition: width .3s ease-out; }
+.tray-bar.indeterminate > span { width: 30%; animation: speech-slide 1.6s cubic-bezier(.45, 0, .2, 1) infinite; }
+.tray-dismiss { all: unset; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 5px; color: var(--muted); cursor: pointer; }
+.tray-dismiss:hover { background: var(--hover); color: var(--text); }
+.tray-dismiss:focus-visible { outline: 2px solid var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .speech-dot, .sound-strip .playhead.waiting, .speech-lines li { animation: none; }
+  .sound-strip.pending.indeterminate > span, .tray-bar.indeterminate > span { animation: none; width: 100%; opacity: .45; }
+}

@@ -34,6 +34,10 @@ export interface SpeechOptions {
   signal?: AbortSignal;
   /** Told as the work moves on: seconds of the recording done, of how many. */
   onProgress?(doneSeconds: number, totalSeconds: number, step: string): void;
+  /** Told once the sound is unpacked: how loud each tenth of a second is, and the pieces it will be heard in. */
+  onPlan?(plan: { duration: number; loudness: number[]; step: number; pieces: Piece[] }): void;
+  /** Told as each piece has been written out, with its lines. */
+  onSegments?(segments: SpeechSegment[]): void;
 }
 /** Writes out the speech in a sound file or a video's soundtrack, on this computer. */
 export type SpeechRecogniser = (bytes: Buffer, fileName: string, options: SpeechOptions) => Promise<SpeechResult>;

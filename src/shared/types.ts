@@ -685,7 +685,45 @@ export type AgentEvent =
   /** A teammate is typing in this review. */
   | { chatId: string; type: 'typing'; by: string }
   /** How far a long job has got, such as a transcription. chatId is the job's own id, as "transcribe:<evidenceId>". For speech, done and total are seconds of the recording. */
-  | { chatId: string; type: 'progress'; done: number; total: number; step: string };
+  | { chatId: string; type: 'progress'; done: number; total: number; step: string }
+  /** A speech transcription changed: where it has got to, what it has written so far, or how it ended. */
+  | { chatId: string; type: 'speech_job'; job: SpeechJob };
+
+/**
+ * One speech transcription, from the moment it is asked for until it is put away. Kept by the app while it is
+ * open, so it can be followed from anywhere, including after the window that started it is closed.
+ */
+export interface SpeechJob {
+  /** "speech:<evidenceId>". */
+  id: string;
+  projectId: string;
+  evidenceId: string;
+  name: string;
+  language: string;
+  /** Who asked: a person on this computer, or the assistant on their behalf. */
+  by: 'person' | 'assistant';
+  stage: 'download' | 'reading' | 'starting' | 'writing' | 'saving' | 'done' | 'failed' | 'stopped';
+  /** For "download", bytes; otherwise seconds of the recording. */
+  done: number;
+  total: number;
+  /** Seconds of sound with something in it: what the recognizer has heard so far, and will hear in all. Silence is skipped. */
+  heard: number;
+  toHear: number;
+  startedAt: string;
+  /** When the recognizer began writing, for the time left. */
+  writingSince?: string;
+  finishedAt?: string;
+  /** How loud the recording is along its length, 0 to 1, in up to 160 steps. Set once the sound is unpacked. */
+  map?: number[];
+  /** Stretches skipped as too quiet to hold speech, in seconds. */
+  skipped?: [number, number][];
+  /** The latest lines written, newest last. */
+  lines: { start: number; text: string }[];
+  lineCount: number;
+  /** The transcript, once saved. */
+  resultId?: string;
+  error?: string;
+}
 
 // ---------- IPC contract ----------
 
@@ -700,6 +738,8 @@ export interface AppState {
   /** The host of the sign-in service a built-in Box sign-in goes through, for telling the person. Null when there is none. */
   boxSignInHost: string | null;
   dataDir: string;
+  /** Speech transcriptions running, or finished and not yet put away. */
+  speechJobs: SpeechJob[];
   sync: SyncState;
   /** Development only: cloud connections are served from a folder on this computer instead of a real provider. */
   demoDrive: boolean;
@@ -906,6 +946,8 @@ export interface Api {
   transcribeSpeech(projectId: string, evidenceId: string, language: string): Promise<string>;
   /** Stops a speech transcript that is being made. */
   cancelSpeech(evidenceId: string): Promise<void>;
+  /** Put away a finished, stopped or failed transcription, so it no longer shows. */
+  dismissSpeechJob(evidenceId: string): Promise<void>;
   exportDocumentReview(projectId: string, evidenceId: string, extras?: { pictures?: Record<string, string>; places?: Record<string, PageRegion[]> }): Promise<string | null>;
   /**
    * Saves one session as a PDF where the person chooses: every message, every reply and every step the
@@ -926,7 +968,7 @@ export const API_METHODS: (keyof Api)[] = [
   'createProject', 'updateProject', 'addSource', 'addLocalFolder', 'removeSource',
   'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun',
   'listFindings', 'setFindingStatus', 'addFinding', 'listEvidence', 'verifyEvidence',
-  'viewDocument', 'freezeDocument', 'transcribeDocument', 'speechModel', 'downloadSpeechModel', 'transcribeSpeech', 'cancelSpeech', 'saveAnnotation', 'removeAnnotation', 'captureFrame', 'saveFrameGrab', 'removeFrameGrab', 'frameImage',
+  'viewDocument', 'freezeDocument', 'transcribeDocument', 'speechModel', 'downloadSpeechModel', 'transcribeSpeech', 'cancelSpeech', 'dismissSpeechJob', 'saveAnnotation', 'removeAnnotation', 'captureFrame', 'saveFrameGrab', 'removeFrameGrab', 'frameImage',
   'searchProject', 'openSourceFile', 'searchIndexStatus', 'deleteSearchIndex',
   'listFileIndex', 'saveFileNote', 'saveDocumentNote', 'removeFileLink', 'uploadFiles', 'setChatModel', 'listProviderModels',
   'listAudit', 'verifyAudit', 'exportProject', 'showExportedFile', 'exportDocumentReview', 'exportChat', 'saveCopyOf', 'showSavedFile',
