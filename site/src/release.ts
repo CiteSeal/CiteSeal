@@ -4,12 +4,6 @@
 export interface Asset { name: string; browser_download_url: string; size: number }
 export interface Release { tag_name: string; name: string; published_at: string; html_url: string; assets: Asset[] }
 
-/**
- * Mac installers are signed with Apple's Developer ID and notarized from releases published after
- * this moment (the release workflow started signing then). Earlier releases are not.
- */
-const MAC_SIGNED_SINCE = '2026-11-30T15:37:37Z';
-
 let latest: Promise<Release | null> | null = null;
 
 export function latestRelease(): Promise<Release | null> {
@@ -26,6 +20,3 @@ export function latestRelease(): Promise<Release | null> {
   })();
   return latest;
 }
-
-/** Whether the Mac installers of this release are signed and notarized by Apple. */
-export const macSigned = (release: Release | null): boolean => Boolean(release && release.published_at > MAC_SIGNED_SINCE);

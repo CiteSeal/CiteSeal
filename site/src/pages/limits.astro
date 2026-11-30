@@ -2,8 +2,6 @@
 import Base from '../layouts/Base.astro';
 import Close from '../components/Close.astro';
 import { RELEASES_URL } from '../site';
-import { latestRelease, macSigned } from '../release';
-const signed = macSigned(await latestRelease());
 const limits = [
   ['Authenticate documents', 'It reports signs worth following up. It cannot establish that a document, signature or picture is genuine.'],
   ['Listen to audio', 'Neither in audio files nor in videos.'],
@@ -40,7 +38,6 @@ const limits = [
     <div class="wrap">
       <h2>Where the project stands</h2>
       <dl class="ledger">
-        <div><dt>{signed ? 'Not yet verified by Microsoft' : 'Not yet verified by Apple or Microsoft'}</dt><dd>Installers are on the <a href="/download/">download page</a> and the <a href={RELEASES_URL}>releases page on GitHub</a>. {signed ? "The Mac app is signed by its publisher and checked by Apple. The Windows installer does not yet carry Microsoft's publisher signature, so Windows warns before opening it." : "They do not yet carry Apple's or Microsoft's publisher signature, so your computer warns before opening them."}</dd></div>
         <div><dt>Your keys and sign-ins stay on your computer</dt><dd>The app keeps your model's access key and your cloud sign-ins in your computer's own secure password store (Keychain on a Mac, Credential Manager on Windows).</dd></div>
         <div><dt>CiteSeal Cloud is coming soon</dt><dd>Until it opens to everyone, creating a workspace there needs an access code from us. It cannot yet use your work login (single sign-on), and its database is in the United States.</dd></div>
         <div><dt>The assistant is an AI model</dt><dd>Nothing it says is verified except the quotes in a finding. A person confirms or rejects each one.</dd></div>

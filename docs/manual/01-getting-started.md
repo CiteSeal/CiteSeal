@@ -8,11 +8,8 @@ Download the installer for your computer from [citeseal.org/download](https://ci
 (Apple silicon or Intel) or Windows. Builds for Linux and earlier versions are on the
 [releases page](https://github.com/CiteSeal/CiteSeal/releases).
 
-- **macOS:** open the `.dmg` and drag CiteSeal to Applications. New releases are signed and checked by Apple and open
-  like any other app; the download page says whether the current one is. With an older, unsigned release, macOS
-  warns that it cannot check the developer: Control-click the app, choose **Open**, then **Open** again.
-- **Windows:** run the `.exe`. The installer is not signed yet, so Windows may say it protected your PC: choose
-  **More info**, then **Run anyway**.
+- **macOS:** open the `.dmg` and drag CiteSeal to Applications.
+- **Windows:** run the `.exe` and follow the installer.
 
 To run the app from its source code instead, see the `README.md` in the repository.
 
