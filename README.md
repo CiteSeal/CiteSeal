@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/brand/citeseal-logo.svg" alt="CiteSeal" width="300"></p>
+
 # CiteSeal
 
 A desktop app (Electron) in which a team creates review projects, points them at folders on this computer or in Dropbox, OneDrive or Box, and has an AI assistant read the documents and propose findings with verbatim citations.
