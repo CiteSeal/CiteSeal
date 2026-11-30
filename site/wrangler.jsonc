@@ -1,8 +1,10 @@
 {
-  // The public website, served by Cloudflare Workers as static files. No Worker code runs.
+  // The public website, served by Cloudflare Workers as static files. Worker code runs only for the manual's
+  // videos, so they can be read a part at a time (worker/index.js).
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "citeseal-site",
   "compatibility_date": "2026-11-01",
+  "main": "worker/index.js",
   // Keep the workers.dev address answering as well as the domain.
   "workers_dev": true,
   "routes": [
@@ -11,6 +13,8 @@
   ],
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/manual/media/*"],
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page"
   }
