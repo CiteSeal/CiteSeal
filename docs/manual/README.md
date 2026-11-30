@@ -29,10 +29,12 @@ audit log and exports the report. The assistant's reading took about four minute
 1. **The assistant is an AI model.** It proposes findings; a person confirms or rejects each one. Nothing it says
    is verified except the quotes in a finding, which the app checks word for word against the stored document.
 2. **The app never changes your files.** It reads them, and it cannot edit, replace, move, rename or delete
-   anything. In cloud storage it adds one thing: copies it made itself (a frozen PDF, a text read by OCR, a
-   captured video frame), in a folder of its own named `_CiteSeal`. The AI assistant cannot write at all.
+   anything. The only thing it adds is new files, in a folder of its own named `_CiteSeal`: copies it made itself (a
+   frozen copy: a PDF of a document so its pages stay fixed; text it recognised in a scan or picture (OCR); a captured
+   video frame) and documents you asked the assistant to save, such as a timeline. Nothing the assistant does can
+   change or delete an existing file.
 3. **Document content goes to the model you choose.** Text, and pictures when the assistant looks at one, are sent
-   to that model's endpoint. Choose an endpoint whose data handling suits the material.
+   to the service that runs that model. Choose a service whose data handling suits the material.
 
 ## Keeping this manual current
 

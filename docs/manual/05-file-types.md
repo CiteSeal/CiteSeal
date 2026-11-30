@@ -1,16 +1,17 @@
 # 5. Documents, pictures and video
 
-Every file the assistant opens is acquired and fingerprinted, whatever its type. What differs is how much of it the
+Every file the assistant opens is acquired (read from its source and recorded) and given a fingerprint (a SHA-256
+code that changes if a single character of the file changes), whatever its type. What differs is how much of it the
 assistant can read.
 
 | Kind of file | How it is read | Can be quoted in a finding |
 |---|---|---|
 | PDF with text, Word (.docx), and any plain-text file: text, CSV, HTML, email (.eml), source code, scripts, logs | The text is taken from the file. | Yes |
-| Scanned PDF, photograph or screenshot of a document (PNG, JPEG, WebP, BMP, GIF) | Read by OCR on this computer. | Yes, labelled "read by OCR" |
-| Photograph of something else | Metadata, and the model can look at it. | No (see below) |
+| Scanned PDF, photograph or screenshot of a document (PNG, JPEG, WebP, BMP, GIF) | Read by text recognition (OCR) on this computer: the app reads the printed text in the picture or scan. | Yes, labelled "read by OCR" |
+| Photograph of something else | The details stored inside the file (such as its author, dates and the software that made it), and the model can look at it. | No (see below) |
 | Video (MP4, MOV, WebM) | Frames sampled about once a second, on-screen writing read by OCR; the model can look at frames. | On-screen writing only, labelled with frame and time |
 | Handwriting | OCR is unreliable; the model looks at the picture and reads it itself. | No (see below) |
-| Anything else (spreadsheets, archives, audio) | Acquired and fingerprinted; metadata where available. | No |
+| Anything else (spreadsheets, archives, audio) | Acquired and fingerprinted; the stored details where available. | No |
 
 ## Text read by OCR
 
@@ -51,7 +52,7 @@ marked [illegible] rather than guessed.
 
 - **Each page picture is sent to the model**, one call per page (three pages at a time, retried if the provider
   asks to slow down), and logged like every other model call. The
-  document's **Sent to** column on the Evidence tab shows the endpoint, marked "+ picture".
+  document's **Sent to** column on the Evidence tab shows the model's address, marked "+ picture".
 - There is no page limit; a long document simply takes longer. A PDF page with no picture on it keeps the text taken from the file.
 - A page the model could not transcribe keeps its earlier OCR text, and the transcript says so on that page.
 - The transcript is saved as one PDF listed under the original, named after it and ending `.transcribed.pdf`, and
@@ -77,8 +78,8 @@ state that a picture or signature is genuine or altered; it reports what it sees
   the frame and its time, for example "frame 5 at 0:04".
 
 Limits to keep in mind: at most 40 frames are sampled for text, however long the video; what happens between
-frames is not seen; sound is not examined at all. Videos are decoded on your computer. MP4, MOV and WebM files in
-common encodings work; some (HEVC on some computers, AVI) do not, and the assistant will say so.
+frames is not seen; sound is not examined at all. Videos are unpacked and played on your computer. MP4, MOV and WebM
+files in the common formats work; some (HEVC on some computers, AVI) do not, and the assistant will say so.
 
 **Reviewing a video yourself.** Separately from what the assistant does, you can play a video in the app, capture
 frames with their time, and write comments and notes on them. See
@@ -86,12 +87,13 @@ frames with their time, and write comments and notes on them. See
 
 ## Handwriting
 
-No handwriting recogniser is built in, because the ones that run locally invent plausible text. The assistant reads
+No handwriting recogniser is built in, because the ones that can run on this computer invent plausible text. The assistant reads
 handwriting by looking at the picture, with a model that accepts pictures. It is told to mark words it cannot make
 out as [illegible] and to say that a person should check its reading. Its reading cannot yet be quoted in a finding.
 
 ## Metadata is a lead, not proof
 
-Authors, dates, software names and GPS positions inside a file can be edited or stripped. The assistant is told to
+Metadata is the details stored inside a file: authors, dates, software names and GPS positions. They can be edited or
+stripped. The assistant is told to
 present them as indications and to say what would settle the question, such as the original file or the sender's
 records.

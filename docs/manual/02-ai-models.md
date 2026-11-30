@@ -4,27 +4,28 @@ The assistant is whichever model you connect. You can connect several and choose
 
 ## Connecting a model
 
-Go to **Settings > AI models** (or the first step on Home), choose a provider, fill in the form and press
+Go to **Settings > AI models** (or the first step on Home), choose a provider (the company or service that runs the model), fill in the form and press
 **Save and test**.
 
 ![Provider picker](../screens/providers.png)
 
-The picker lists providers in five groups, most protective of your documents first:
+The picker lists providers in five groups, most protective of your documents first. Zero data retention (ZDR) means
+the service says it keeps nothing you send it.
 
 | Group | Providers | Notes |
 |---|---|---|
-| Zero data retention | Fireworks, Cerebras, DeepInfra, Groq, Together AI, OpenRouter | US hosts of open models, including the Qwen, GLM, DeepSeek and Kimi families. Fireworks, Cerebras and DeepInfra state they keep nothing by default (at DeepInfra, not for the Google and Anthropic models it resells). Groq and Together AI have a switch on your account with them; turn it on there, because the app cannot. OpenRouter is a relay with a **Zero-retention hosts only** switch, on by default. |
-| Frontier models, US | Claude (Anthropic), OpenAI, Google Gemini, Azure OpenAI | Prompts are kept for a limited time for abuse monitoring. Zero retention only by agreement with the provider (Gemini offers none on its developer API). |
+| Zero data retention | Fireworks, Cerebras, DeepInfra, Groq, Together AI, OpenRouter | US services that run openly published models, including the Qwen, GLM, DeepSeek and Kimi families. Fireworks, Cerebras and DeepInfra state they keep nothing by default (at DeepInfra, not for the Google and Anthropic models it resells). Groq and Together AI have a switch on your account with them; turn it on there, because the app cannot. OpenRouter passes each request on to one of many hosts, and has a **Zero-retention hosts only** switch, on by default. |
+| Frontier models, US | Claude (Anthropic), OpenAI, Google Gemini, Azure OpenAI | What you send is kept for a limited time so the provider can check for misuse. Zero retention only by agreement with the provider (Gemini offers none on its developer API). |
 | Europe | Mistral | Processed in the EU. Zero retention on request. |
 | Chinese model makers | Z.ai, Z.ai Coding Plan, Qwen, Qwen Token Plan, DeepSeek, Moonshot (Kimi) | Check where each processes data. Qwen lets you choose a region; your documents go to that region. The two subscription plans are sold for other uses; check their terms allow document review. For sensitive material, prefer the same model on a zero-retention host. |
-| Your own hardware or network | Ollama, LM Studio, Other endpoint | Nothing is sent to a third party. "Other endpoint" is anything that speaks the OpenAI chat format: an internal gateway, vLLM and so on. |
+| Your own hardware or network | Ollama, LM Studio, Other endpoint | Nothing is sent to a third party. "Other endpoint" is any other model service that accepts requests in OpenAI's chat format, such as a gateway your organisation runs or a server using vLLM. |
 
 ### Tags and flags
 
-- **ZDR** (green): the provider states it keeps no prompts or outputs by default.
+- **ZDR** (green): the provider states it keeps nothing you send and none of the model's replies by default.
 - **ZDR setting** (green): zero retention is a switch on your own account with the provider. Until you turn it on,
   the provider's standard retention applies.
-- **ZDR on request** (grey): only for customers the provider approves. Without that, prompts are kept for a time.
+- **ZDR on request** (grey): only for customers the provider approves. Without that, what you send is kept for a time.
 - **A flag** (United States, European Union, Singapore or China) shows where the provider says it processes
   requests. No flag means it depends on your account (Azure, a Qwen Token Plan) or is your own hardware. Qwen's
   flag follows the region you choose. OpenRouter is a US company, but the host it passes a request to may be
@@ -36,7 +37,7 @@ The same tag and flag appear beside each model you have connected.
 
 Where a provider accepts a privacy setting on the request itself, the app always sends it:
 
-- **OpenAI:** asks that the conversation is not stored in your account's dashboard (`store: false`).
+- **OpenAI:** asks that the conversation is not saved in your account's dashboard (`store: false`).
 - **OpenRouter:** never routes to a host that stores or trains on data (`data_collection: deny`), and with
   **Zero-retention hosts only** on, only to hosts that declare zero retention (`zdr: true`). Some models, mostly free
   ones, become unavailable as a result.
@@ -49,7 +50,7 @@ call in the audit log records the settings that were sent and the region.
 Every provider in the picker is marked:
 
 - **Private:** the model runs on hardware you control, so document text is not sent to a third party. Ollama,
-  LM Studio, and any endpoint on this computer or a private network address.
+  LM Studio, and any model service on this computer or at an address on a private network.
 - **Public:** a hosted service run by someone else receives the text and pictures the assistant opens.
 - **Not classified:** an address the app does not recognise that is not on a private network. Treat it as public
   unless you know who runs it.
@@ -61,30 +62,32 @@ what count.
 
 You may use a public provider. The app does not block it; it records it (see "Keeping track of what was sent").
 
-**Show available models** asks the endpoint which models your key can use, so you do not have to type a model name
+**Show available models** asks the service which models your access key can use, so you do not have to type a model name
 from memory.
 
 ### What the model must be able to do
 
 - **Call tools.** The assistant works by calling tools (list a folder, open a document, record a finding). A model
   without tool calling cannot review anything.
-- **Accept pictures**, if you want it to look at photographs, scans, handwriting or video frames. A model without
-  vision still reads text, including text read by OCR on your computer.
+- **Accept pictures**, if you want it to look at photographs, scans, handwriting or video frames. A model that cannot
+  accept pictures still reads text, including text recognition (OCR): text the app reads from a picture or scan on
+  your computer.
 
 ## What is sent to the model
 
-- The text of each document the assistant opens, and its file name and path.
+- The text of each document the assistant opens, and its file name and the folder it is in.
 - A picture, each time the assistant chooses to look at one: a photograph, a scanned page, a video frame or a sheet
   of video frames.
 - Your questions and the project name and description.
 - Your field and what you said you use CiteSeal for, if you chose them
   ([chapter 1](01-getting-started.md#your-field)). Not your name, email or organisation.
 
-API keys are stored encrypted on this computer and are never sent anywhere except to their own provider.
+Access keys for models (API keys) are stored locked (encrypted) on this computer and are never sent anywhere except
+to their own provider.
 
 ## Zero retention and no training
 
-If the material is sensitive, choose an endpoint that neither keeps your prompts nor trains on them. These are
+If the material is sensitive, choose a service that neither keeps what you send nor trains its models on it. These are
 separate promises, and where the data is processed is a third; check each one.
 
 - **Run the model yourself** (Ollama, LM Studio, your own server). Nothing leaves your network.

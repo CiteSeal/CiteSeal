@@ -28,8 +28,8 @@ A team shares projects through a workspace server. There are two kinds, and the 
   the app (see below). The service is open by invitation for now, so you need an access code.
 
 Either way the server only passes things along. A shared project's audit log and
-conversations are encrypted on your computer before they are sent, and only the computers of that project's members
-have the key. Whoever runs the server cannot read them.
+conversations are locked (encrypted) on your computer before they are sent, and only the computers of that project's
+members have the key that unlocks them. Whoever runs the server cannot read them.
 
 ### Creating a workspace on CiteSeal Cloud
 
@@ -47,7 +47,8 @@ computer are what prove you are the owner, so add a second computer or a second 
 [Inviting people](#inviting-people-owners)). Then invite your team under **Settings > Team**.
 
 Nothing is sent to CiteSeal Cloud until you press Create. That one request carries the workspace's name and
-address, your name, your email address if you gave one, the access code and this computer's two public keys. Your
+address, your name, your email address if you gave one, the access code and this computer's two public keys (codes that identify this computer; its private keys never leave
+it). Your
 local workspace is set aside untouched and comes back when you disconnect.
 
 If the address is taken, or the code is not accepted, the app shows what the service answered and nothing changes.
@@ -64,7 +65,7 @@ The app contacts a server only when you paste a link or an address and ask to co
 CiteSeal Cloud workspace, the screen says so under the address.
 
 There is no password. Your computer creates its own keys the first time and uses them to prove who it is from then
-on. If your organisation set the server up for single sign-on, use **Sign in with your organisation's account**
+on. If your organisation set the server up for your usual work login (single sign-on), use **Sign in with your organisation's account**
 with the server's address instead; an owner must have invited your email address. CiteSeal Cloud does not offer
 single sign-on yet.
 
@@ -110,7 +111,8 @@ log.
 2. If its documents are in a folder on this computer, or are files you added to the project, copy them to Dropbox or
    OneDrive yourself first. The app cannot copy them for you. Then, under **Choose where these documents are
    now**, choose that cloud folder for each folder of the project.
-3. Press **Check the documents**. The app looks for each document on record by its fingerprint, not its name, so a
+3. Press **Check the documents**. The app looks for each document on record by its fingerprint (a SHA-256 code that changes if a single character of
+   the file changes), not its name, so a
    renamed or rearranged copy is still found. It reports how many were found and lists any it could not find. A
    file with the same name but different content is named, because it is not the document that was reviewed.
 4. If some are missing, find them or tick **Leave these behind**: their records and findings move, but the team
@@ -141,7 +143,7 @@ Open a teammate's session while they are working and you see it as it happens:
 ![A teammate's assistant answering, seen live from another computer](../screens/live-answer.png)
 
 The model's answer goes to the person who asked first, straight from the model to their computer. Their app then
-encrypts it with the project's key and passes it through the server to teammates who are online. The server
+locks it with the project's key and passes it through the server to teammates who are online. The server
 cannot read it and does not keep it. Nothing is lost if you were not online: the finished session is saved and
 shared as before. A dot beside a session in the list means a teammate's assistant is answering in it now.
 
@@ -163,24 +165,25 @@ More than three changes in one project at once are reported as one notification 
 notification brings the app to the front.
 
 The server's message says only that something changed, and where. It never carries a project's name, a finding or
-a file name, because the server cannot read them. Your computer fetches the change, checks and decrypts it as
+a file name, because the server cannot read them. Your computer fetches the change, checks and unlocks it as
 usual, and writes the notification itself.
 
-The server you run yourself ([chapter 8](08-running-a-server.md)) does not send these messages yet, so with it
+The server you run yourself ([chapter 9](09-running-a-server.md)) does not send these messages yet, so with it
 there are no notifications and changes appear within 20 seconds. To turn notifications off, use your operating
 system's notification settings for CiteSeal.
 
 ### What is shared and what stays on your computer
 
-| Shared with the project's members, encrypted | Stays on each computer |
+| Shared with the project's members, locked | Stays on each computer |
 |---|---|
-| The project's name, description and cloud folders | AI model settings and API keys |
+| The project's name, description and cloud folders | AI model settings and access keys for models (API keys) |
 | Findings and who reviewed them | Cloud sign-ins |
 | Evidence records (file, version, fingerprint, who acquired it) | The copies of the documents |
 | The project's audit log, including every document access and model call | Your computer's private keys |
 | Sessions, read-only to teammates | |
 
-**Copies the app derives.** A frozen PDF, a transcript a model wrote, a text read by OCR, a frame captured from a
+**Copies the app makes.** A frozen copy (a PDF the app makes of a document so its pages, and your highlights on them,
+stay fixed), a transcript a model wrote of a scan, text read by text recognition (OCR), a frame captured from a
 video and a document the assistant saved are made on one computer, and another computer could not make exactly the same file again. They do not go to
 the server. The app saves each one in the shared cloud folder itself, in a folder of its own named `_CiteSeal`,
 beside the documents it came from (see [chapter 3](03-cloud-storage.md#what-the-app-adds-to-your-storage)). A
@@ -193,12 +196,12 @@ which project.
 Points that follow from this:
 
 - **Shared projects use cloud folders only.** A folder on one person's computer cannot be added.
-- **Each reviewer uses their own cloud account** and their own AI model. A shared folder is "this provider, this
-  folder"; you need your own access to it.
+- **Each reviewer uses their own cloud account** and their own AI model. A shared folder is a particular folder
+  in a particular Dropbox or OneDrive; you need your own access to it.
 - **Only the person who started a session can add to it.** Others can read it.
 - **It works offline.** What you do while the server is unreachable is kept on your computer and sent later.
-- **The app checks the server.** Every entry it receives is checked against a chain and must decrypt with the
-  project's key. If the server changed, dropped or reordered anything, the app says so and accepts nothing further.
+- **The app checks the server.** Each entry it receives carries a fingerprint of the one before it, so a changed or deleted
+  entry shows, and each must unlock with the project's key. If the server changed, dropped or reordered anything, the app says so and accepts nothing further.
 - **Fingerprint conflicts are flagged.** If two people acquire the same file version and get different
   fingerprints, both records are marked on the Evidence tab.
 - **Removing someone** stops them receiving anything new. They keep what their computer already downloaded. The app asks you to confirm first.

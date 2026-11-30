@@ -15,9 +15,13 @@ shows you really is, word for word, on the page it says.
 ## The example we'll use
 
 We'll use *Students for Fair Admissions v. Harvard*, the 2018 trial over how Harvard admitted students. Its records
-are public. Suppose you have a folder on your computer called **SFFA v Harvard** with three smaller folders inside:
+are public, and you can follow along with the same files:
+[download them as one ZIP file](https://github.com/tyleransom/SFFAvHarvard-Docs/archive/refs/heads/master.zip)
+from the [SFFAvHarvard-Docs collection](https://github.com/tyleransom/SFFAvHarvard-Docs) on GitHub,
+then unzip it. You get a folder, **SFFAvHarvard-Docs-master**, with three smaller folders inside. Rename it
+**SFFA v Harvard** if you like; the app doesn't mind.
 
-- **TrialExhibits**: 38 PDFs, such as Harvard's "reading procedures" (the instructions given to the people who read
+- **TrialExhibits**: 36 PDFs, such as Harvard's "reading procedures" (the instructions given to the people who read
   applications) for different years.
 - **TrialTranscripts**: 15 PDFs, one for each day of the trial.
 - **AmicusBriefs**: one brief filed by an outside group.
@@ -29,7 +33,7 @@ Class of 2023?*
 
 1. **The documents**, in a folder on your computer, or in Dropbox or OneDrive.
 2. **An AI model to do the reading.** This is a service you sign up for separately, such as Claude, DeepSeek or Qwen.
-   It gives you an **API key**: a long password that lets CiteSeal use your account. If your documents must never
+   It gives you an access key (an **API key**): a long password that lets CiteSeal use your account. If your documents must never
    leave your computer, you can instead run a model on the computer itself with a free program such as Ollama.
    [Chapter 2](02-ai-models.md) helps you choose.
 3. **About ten minutes** for the first setup.
@@ -51,11 +55,11 @@ Your name stays on your computer. It's used to show who did what in the project'
 
 On the Home screen, the first step is **Connect an AI model**.
 
-1. Pick your provider from the list, for example **DeepSeek**.
-2. Paste the API key the provider gave you.
+1. Pick the service from the list, for example **DeepSeek**.
+2. Paste the access key the service gave you.
 3. Press **Save and test**. A green result means it worked.
 
-Each provider in the list carries a short note about what it does with your documents, and a mark: **Private**
+Each service in the list carries a short note about what it does with your documents, and a mark: **Private**
 (it runs on your own computer) or **Public** (a company's service receives the text). For confidential material, read
 that note before choosing.
 

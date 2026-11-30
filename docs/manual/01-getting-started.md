@@ -13,9 +13,9 @@ Download the installer for your computer from [citeseal.org/download](https://ci
 
 To run the app from its source code instead, see the `README.md` in the repository.
 
-The app stores its data (projects, evidence copies, audit log, encrypted keys) in your user profile on this
-computer. It needs the operating system's keychain to store API keys and cloud sign-ins, and quits with a message if
-the keychain is unavailable.
+The app stores its data (projects, evidence copies, audit log, locked access keys) in your user profile on this
+computer. It keeps access keys for AI models (API keys) and cloud sign-ins in your computer's own password store
+(Keychain on a Mac, Credential Manager on Windows), and quits with a message if that store is unavailable.
 
 ## The welcome
 
@@ -72,7 +72,7 @@ lists its documents, how many sessions it has and when the latest started, its f
 rejected) and how many files are on record as evidence. A label on the right names the one thing that needs you:
 findings waiting for your decision, no documents yet, or no session started. A project with nothing waiting is marked
 **Up to date**. Click a project to open it. A notice
-appears above the list if a connected AI model has no API key on this computer.
+appears above the list if a connected AI model has no access key on this computer.
 
 The four steps stay available under **Setup: add another AI model or folder** below the list, and **New project**
 creates one from here.
@@ -81,13 +81,13 @@ creates one from here.
 
 | Step | What you do | Chapter |
 |---|---|---|
-| Connect an AI model | Pick a provider, enter its key, **Save and test**. | [2](02-ai-models.md) |
+| Connect an AI model | Pick the service that runs the model, enter its access key, **Save and test**. | [2](02-ai-models.md) |
 | Create a project | Name it and say what the review is about. | [4](04-projects-and-reviews.md) |
 | Add documents | Choose a folder on this computer, or a folder in Dropbox or OneDrive. | [3](03-cloud-storage.md) |
 | Ask your first question | Open the project and start a session. | [4](04-projects-and-reviews.md) |
 
 The model step stays open after you save so you can see the test result. A green result means the app reached the
-endpoint and got a reply from the model you named.
+model's service and got a reply from the model you named.
 
 ## Working entirely on this computer
 
@@ -115,14 +115,3 @@ sent to that model.
   labels, the findings about it, and your highlights and comments. See
   [chapter 6](06-findings-evidence-audit.md#the-file-review-screen).
 - **More room:** the button beside the workspace name hides the sidebar; Cmd+\\ (Ctrl+\\) brings it back.
-
-## Trying the cloud screens without a cloud account
-
-To review local files, just choose a folder on this computer in step 3. Separately, for trying the cloud sign-in
-screens, the app can treat a folder as if it were a cloud drive. Start it like this:
-
-```bash
-CITESEAL_DEMO_DRIVE=/path/to/some/documents npm run dev
-```
-
-"Connecting" a provider then opens that folder with no sign-in. This works only when running from source.

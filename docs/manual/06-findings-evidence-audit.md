@@ -9,7 +9,8 @@ does not match, the finding is refused and the refusal is logged.
 ![Findings: a person's note, a person's finding with a quote, and one from the AI assistant](../screens/findings.png)
 
 On the **Findings** tab each finding shows its title, severity, summary and quotes. Under each quote: the file, the
-page (or section, or video frame and time), the file's SHA-256 fingerprint, its version at the provider, and a
+page (or section, or video frame and time), the file's SHA-256 fingerprint (a code that changes if a single character of the file changes), its version at
+Dropbox or OneDrive, and a
 **read by OCR** label where that applies.
 
 Every finding starts as **proposed**. A person then presses **Confirm** or **Reject**; either can be undone with
@@ -57,8 +58,9 @@ The **Evidence** tab lists every document the assistant has opened. Opening a do
 
 1. reads it from its source, without changing it;
 2. computes its SHA-256 fingerprint;
-3. compares it with the fingerprint the provider reports, where the provider gives one the app can recompute;
-4. writes a chain-of-custody entry: who, when, which file, which version, which fingerprint.
+3. compares it with the fingerprint Dropbox or OneDrive reports, where it gives one the app can recompute;
+4. writes a chain-of-custody entry, a record of who handled the file: who, when, which file, which version, which
+   fingerprint.
 
 ### No copies are kept, unless you ask
 
@@ -76,7 +78,7 @@ delete; see [chapter 4](04-projects-and-reviews.md#searching-every-document)).
 Turn on **Keep a sealed copy of every document opened** on the Evidence tab if you need the original to survive
 being changed or deleted at its source. Each document opened from then on is also stored read-only here.
 
-**Check every document against its fingerprint** re-reads each document (or re-hashes its kept copy) and reports
+**Check every document against its fingerprint** re-reads each document (or recomputes the fingerprint of its kept copy) and reports
 any that no longer match.
 
 ### Every time a document is opened
@@ -86,7 +88,7 @@ log with:
 
 - the document and its fingerprint, and which tool read it;
 - the person the session is running for;
-- the model and its provider's address, marked private or public;
+- the model and the address of the service that runs it, marked private or public;
 - the name and network addresses of the computer it happened on.
 
 The **Opened** column counts these and shows the most recent. The addresses recorded are the computer's own
@@ -97,7 +99,7 @@ The public address is found by asking a lookup service, `icanhazip.com`, which i
 sees that your computer asked and nothing else: no document, user or project detail is sent. It is asked at most
 once every ten minutes during a session, and if it cannot be reached the address is recorded as unknown and the
 session carries on. It is not asked at all when a session uses a private model and only folders on this computer.
-Whoever installs the app can name a different service, or turn the lookup off, with
+Whoever installs the app can name a different service, or turn the lookup off, with the installation setting
 `CITESEAL_PUBLIC_IP_URL` (set it to `off`). In a shared workspace the server also stamps each entry with the
 address the report arrived from, which the desktop cannot alter.
 
@@ -119,7 +121,8 @@ A transcript the assistant makes of a scan or photograph (see
 listed under the original with a "↳" and described as **Formatted transcript written by** the model profile and model
 that wrote it. Its first lines record the original's SHA-256, the model and when it was made. Each page of the
 original starts a new page, headed "page N of the original", with a note when that page was not transcribed.
-Transcripts made before this was added are Markdown files ending `.transcript.md`.
+Transcripts made before this was added are Markdown files (plain text with simple layout marks) ending
+`.transcript.md`.
 
 It can be searched, quoted, highlighted and cited like any PDF. Its page numbers are its own: a long page of the
 original can run onto a second page of the transcript. It is a model's reading of the pages, not the document:
@@ -182,8 +185,8 @@ own SHA-256 and the moment it was taken, and it is always kept on this computer.
 are written to the audit log. Removing a frame takes it off the list; the log still says it was captured and what
 was written, and the picture stays on record. In a shared project teammates see your frames, comments and notes.
 
-The player uses the video decoder built into the app, so it plays MP4, MOV and WebM files in the common encodings.
-A video it cannot decode is still fingerprinted and recorded. You can add a finding about the video as a whole; a
+The player is built into the app, so it plays MP4, MOV and WebM files in the common encodings.
+A video it cannot play is still fingerprinted and recorded. You can add a finding about the video as a whole; a
 frame cannot be quoted in a finding, because there are no words to check.
 
 ### Exporting a document's comments
@@ -229,18 +232,13 @@ the number, type a page, and press Enter to jump straight to it.
   side panel,
   with a seal on those a person has confirmed.
 
-- **Highlight an area:** press the area button at the top (a square inside corners), drag a box on the page, and
-  pick a colour. It works on any PDF page straight away, scanned or not, with no waiting for the scan to be read,
-  and on a picture file (JPEG, PNG and the like), where it is listed as "An area of the picture". On a page it is
-  listed as "An area of the page". It takes a comment like any highlight. Press the button again, or Esc, to
-  go back to selecting words. An area cannot be quoted in a finding, since it holds no words.
-
-**Areas:** press the area button at the top of the review screen (a square in corners), drag a box on the page, and
-pick a colour. It works on any PDF page straight away, scans included, and on a picture file, and needs no words: use
-it for a signature, a stamp, a face in a photograph or part of a screenshot. A frame captured from a video takes
-numbered notes instead (see [Reviewing a video](#reviewing-a-video)). Add a comment as for any highlight. Press the
-button again, or Esc, to go back to selecting words. An area cannot be quoted in a finding, because there are no
-words to check.
+- **Highlight an area:** press the area button at the top of the review screen (a square inside corners), drag a
+  box on the page, and pick a colour. Use it for a signature, a stamp, a face in a photograph or part of a
+  screenshot. It needs no words, so it works on any PDF page straight away, scanned or not, with no waiting for the
+  scan to be read, and on a picture file (JPEG, PNG and the like). It is listed as "An area of the page", or on a
+  picture file "An area of the picture", and takes a comment like any highlight. Press the button again, or Esc, to
+  go back to selecting words. An area cannot be quoted in a finding, because there are no words to check. A frame
+  captured from a video takes numbered notes instead (see [Reviewing a video](#reviewing-a-video)).
 
 ![An area highlight drawn around a trial exhibit sticker, listed in the panel as "An area of the page" with its comment](../screens/area-highlight.png)
 
@@ -270,21 +268,21 @@ of its text that never changes.
   with where the same words are in it ("section 3 here · page 2 of the copy"). The Evidence tab counts them on
   both, and opening or marking the copy is logged as an access to the original.
 - A frozen copy is always kept on the computer that made it, whatever the "keep sealed copies" setting says,
-  because it cannot be made again byte for byte. Teammates see its record and its comments, and can freeze their
+  because it cannot be made again exactly. Teammates see its record and its comments, and can freeze their
   own copy to view the pages.
 
 ## Audit log
 
 The **Audit log** tab shows what happened in the project: who did what, every step the assistant took, what was sent
-to which model in each call, and which model and endpoint produced each reply. Entries cannot be edited and each is chained to the one before it, so
-removing or changing an entry breaks the chain. **Verify the audit log** recomputes the chain and reports whether it is
+to which model in each call, and which model, at which address, produced each reply. Entries cannot be edited, and each carries a fingerprint of the one before it, so a changed
+or deleted entry shows. This link from entry to entry is the chain. **Verify the audit log** recomputes the chain and reports whether it is
 intact.
 
 The **What happened** column says each entry in a plain sentence, for example: "The AI assistant (for Rey Rodrigues)
 searched “20181015-Day-1.pdf” for “exhibit”." The sentence is worked out by the app from the recorded entry by fixed
 rules, with no AI model involved, so the same entry always reads the same and anyone can check it against the
-entry. Documents and people are named from their ids. **Recorded JSON** under each sentence shows the entry
-itself, and **Show the recorded JSON** shows it for every row. The JSON is the record; the sentence is a reading
+entry. Documents and people are named from the identifiers in the entry. **Recorded JSON** under each sentence shows the entry
+itself as a data file (JSON) that other software can read, and **Show the recorded JSON** shows it for every row. The JSON is the record; the sentence is a reading
 aid. The PDF export prints both.
 
 ## Exporting a review
@@ -316,7 +314,7 @@ A report to read and hand over. It contains:
 - **An appendix** with the text of the providers' pages as copied.
 
 **Making the PDF contacts the providers' websites.** To show what each provider said on the day of the report,
-the app fetches the terms and data-handling pages of every hosted provider the project used. Those websites see a
+the app fetches the terms and data-handling pages of every company whose hosted model the project used. Those websites see a
 request from this computer and nothing about the project. For each page the report gives the time, the size and a
 fingerprint of exactly what the server returned, and the page's main text without its menus. If a page cannot be
 fetched the report says so and is still made. A model on your own hardware has no page to fetch. Each fetch is an
@@ -327,6 +325,6 @@ terms your own account is under, or that the provider keeps to them.
 
 ### JSON data
 
-One file for other software: the project, its findings with who reviewed them, the evidence records with
+A data file (JSON) that other software can read: the project, its findings with who reviewed them, the evidence records with
 fingerprints, this project's audit entries, and the result of verifying the audit chain. It does not include the
 conversations, and making it contacts no one.

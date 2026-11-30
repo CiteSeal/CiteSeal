@@ -9,9 +9,9 @@ Choose **A folder on this computer** and pick the folder. That is all: there is 
 
 - Files are read where they are. Nothing is uploaded, moved or changed.
 - The assistant can reach only what is inside that folder.
-- Each file it opens is fingerprinted and recorded, like a cloud file. No second copy is kept unless you turn on
-  sealed copies (see [chapter 6](06-findings-evidence-audit.md)).
-- A file's version is taken from its size and last-modified time. If the file changes on disk and is opened again,
+- Each file it opens is given a fingerprint (a SHA-256 code that changes if a single character of the file changes)
+  and recorded as evidence, like a cloud file. No second copy is kept unless you turn on sealed copies (see [chapter 6](06-findings-evidence-audit.md)).
+- The app tells versions of a file apart by its size and the time it was last changed. If the file changes on disk and is opened again,
   a new evidence record is made and the earlier one is kept.
 - Local folders are not available in a shared workspace, because teammates could not open them.
 
@@ -22,35 +22,36 @@ anything there. It does add files of its own, in one folder, described next.
 
 ### What the app adds to your storage
 
-Some documents the app makes itself from yours: a **frozen PDF** of a text document, the **text read by OCR** or
-written out by a model from a scan or handwriting, a **frame captured from a video**, and a **document the AI
+Some documents the app makes itself from yours: a **frozen PDF** of a text document (a frozen copy: a PDF the app makes of a document so its pages, and your
+highlights on them, stay fixed), the **text read by OCR** (text recognition: the app reads the printed text in a
+picture or scan) or written out by a model from a scan or handwriting, a **frame captured from a video**, and a **document the AI
 assistant wrote** in a session and was asked to save, such as a timeline (see
 [chapter 4](04-projects-and-reviews.md#saving-what-the-assistant-wrote)). Each is saved as a new
 file in a folder named `_CiteSeal`, directly inside the folder you gave the project. They are kept with the
 documents they came from, and in a shared project your teammates' apps read the same copies from there.
 
-- **Only that folder, only new files.** A copy is named after its evidence record, for example
+- **Only that folder, only new files.** A copy is named after the app's record of the original document, for example
   `ev_3f2a… P001.pdf.frozen.pdf`. If a file of that name is already there it is left as it is. A document the
   assistant saved is named after its title instead, with " (2)" and so on added if that name is taken.
 - **Nothing else is touched.** The part of the app that saves these can create a file in `_CiteSeal` and read one
   back. It cannot replace, change, move, rename or delete, there or anywhere else, and every request it makes is
   checked against that rule before it is sent.
 - **The AI assistant can only add new files there.** Its tools read your storage through a separate part of the
-  app that has no write operations and is held to a list of read operations. When the assistant freezes or
+  app that can only read, and only in ways the app allows. When the assistant freezes or
   transcribes a document, or saves a document it wrote, it is the app that saves the result, under a name the app
   chooses, in that folder, through the same create-only code. The assistant cannot change, replace, move or delete
   any file.
 - **The folder is passed over when reading.** It is not listed, searched or opened as documents, so a copy is never
   taken for an original.
 - **It is recorded.** Each save is an entry in the audit log (`evidence.save_derived`) with the file's name and
-  SHA-256. A copy read back is checked against that fingerprint and refused if it differs.
+  fingerprint. A copy read back is checked against that fingerprint and refused if it differs.
 - **You can see them in the app.** The **Sources** tab lists, under each folder, the files the app made from what
   is in it: what each one is, the document it was made from, its SHA-256 and when it was made. Click one to open it.
 - **A folder on this computer gets only the documents the assistant saved.** These go, as new files, into a
   `_CiteSeal` folder the app makes inside that folder; a name already taken there gets " (2)" added, so nothing is
   replaced. The app's other copies of files in a local folder stay in its own storage.
 
-The providers do not offer permission to "add files only", so the app has to ask for permission to read and to
+Dropbox and OneDrive do not offer permission to "add files only", so the app has to ask for permission to read and to
 write. What keeps it to the above is its own code, not the provider. You can delete the `_CiteSeal` folder at any
 time; the app keeps its own copy of each file it made.
 
@@ -62,12 +63,11 @@ under Settings > Cloud storage and connect it again.
 
 If the chooser shows **Ready to connect** under Dropbox or OneDrive, there is nothing to set up: choose it, press
 **Sign in**, and approve the request in your browser. It asks to read your files and to add files (see above for
-what it adds). The provider shows the request as coming from the
-CiteSeal app.
+what it adds). Dropbox or OneDrive shows the request as coming from the CiteSeal app.
 
-- The sign-in is stored on this computer only. Files are fetched from the provider straight to this computer;
+- The sign-in is stored on this computer only. Files are fetched from Dropbox or OneDrive straight to this computer;
   nothing passes through CiteSeal's servers.
-- Your organisation may block apps it has not approved. If the provider says the app needs an administrator's
+- Your organisation may block apps it has not approved. If Dropbox or OneDrive says the app needs an administrator's
   approval, ask them to approve it, or use your organisation's own registration as described next.
 - To use your own registration anyway, choose **Use your organisation's own app registration** on that screen. An
   ID you enter is used instead of the built-in one for new sign-ins; accounts already connected keep working.
@@ -77,7 +77,8 @@ that provider.
 
 ### Registering your organisation's own app
 
-A provider with no built-in registration requires an "app registration" that your organisation owns. This is a one-time task, usually for an
+Without a built-in registration, Dropbox or OneDrive needs an "app registration": a record, owned by your
+organisation, that tells the service which app is asking for access. This is a one-time task, usually for an
 administrator. **Settings > Cloud storage** shows step-by-step instructions for each provider with the values to
 copy. In short:
 
@@ -86,9 +87,10 @@ copy. In short:
 | Dropbox | A scoped app | `files.metadata.read`, `files.content.read`, `account_info.read` |
 | OneDrive | A Microsoft Entra ID app, platform "Mobile and desktop" | Delegated `Files.Read.All`, `User.Read`, `offline_access` |
 
-Both use the redirect address `http://localhost:47823/oauth/callback`.
+Both use the redirect address `http://localhost:47823/oauth/callback`: the address on this computer where your
+browser hands the sign-in back to the app.
 
-Provider consoles change; if a step in the app does not match what you see, the names above are what to look for.
+The services' settings pages change; if a step in the app does not match what you see, the names above are what to look for.
 
 ### Connecting
 

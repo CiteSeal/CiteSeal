@@ -28,9 +28,10 @@ Open the **Sessions** tab and press **New session**.
 The message box is at the bottom, the same in a new session and a running one. Inside it, from left to right:
 
 - **+** adds files from this computer to the project (see "Adding files" below).
-- **The model's name** opens the model menu (see "The model menu" below): the provider at the top, its models,
+- **The model's name** opens the model menu (see "The model menu" below): the provider (the company or service that runs the model) at
+  the top, its models,
   and how hard the model thinks. The button shows the model and its thinking level, for example
-  "deepseek-v4.1-flash-1017 · thinking low". Models that cannot hold a conversation (embedding, speech, image) are
+  "deepseek-v4.1-flash-1017 · thinking low". Models that cannot hold a conversation (for example those that only handle speech or images) are
   left out. You can change model between messages; each answer records which model gave it. If a provider's list
   cannot be fetched, the menu shows the model you set it up with.
 - **Send** (or Enter). While the assistant is working it becomes **Stop**.
@@ -66,12 +67,12 @@ DeepSeek, Alibaba Cloud or DeepInfra. Claude Sonnet 5.5 has Off, Low, Medium, Hi
 Off, Low, Medium and High; gpt-oss Low, Medium and High; GLM-4.6 to 5.2, Kimi K2.5 and MiniMax M3 only Off and High.
 A model that cannot stop thinking, such as Claude Opus 5.5 or Kimi K3, starts at its lowest level; one with no levels
 at all (GLM-5.3, Kimi K2 Thinking, MiniMax M2) shows **Always on**, and one that does not think shows **None**. Your choice is remembered on this computer; when you
-switch to a model without that level, the nearest one it has below it is used. Transcript tidying always runs with
+switch to a model without that level, the nearest one it has below it is used. Tidying a transcript the model wrote of a scan always runs with
 the least thinking the model allows.
 
 **What the model wrote while thinking** is kept with its answer and written in full to the audit log with each
-response (`reasoning`, with its length and fingerprint), where the provider returns it. Claude returns a summary of its
-thinking, not the whole of it; most open-model hosts return the full text; OpenAI returns none.
+response (`reasoning`, with its length and fingerprint, a SHA-256 code that changes if a single character changes), where the provider returns it. Claude returns a summary of its
+thinking, not the whole of it; most services that run openly published models return the full text; OpenAI returns none.
 
 ## Questions from the assistant
 
@@ -119,7 +120,7 @@ Each session is listed on the left with its model and start time. Sessions are k
 Press **Export session** at the top of a session to save it as a PDF to hand over: your messages, the assistant's
 replies, and each step it took, in plain words (for example "Opened document 01-email.txt, 1 page"). A document the
 assistant saved is printed in full, with its tables laid out. An appendix at the end lists each step as recorded,
-with the SHA-256 fingerprint of the result the model received. The export is recorded in the audit log
+with the fingerprint of the result the model received. The export is recorded in the audit log
 (`chat.export`) with the file's fingerprint, and the app shows that fingerprint when the file is saved. The button
 is greyed out while the assistant is answering. The PDF review report (chapter 6) also contains every session.
 
@@ -131,14 +132,14 @@ is greyed out while the assistant is answering. The PDF review report (chapter 6
 | List folders and search for files in the project's sources | Listed folder, Searched files |
 | Open a document, which acquires it as evidence, and read it | Opened document, Read pages |
 | Search inside a document | Searched document |
-| Read what a file records about itself: authors, software, dates, save history, tracked changes, camera, GPS | Inspected metadata |
+| Read the details stored inside a file: authors, software, dates, save history, tracked changes, camera, location | Inspected metadata |
 | Compare two documents and list what differs | Compared documents |
 | Pull out dates, amounts, emails, phone numbers and web addresses | Extracted dates and amounts |
 | List what has been acquired and spot identical copies | Listed evidence |
 | Look at a picture, a scanned page or a moment of a video | Looked at picture |
 | See frames spread across a video | Looked through video |
 | Highlight a passage in a document, with a comment | Highlighted a passage |
-| Make a fixed PDF copy of a text document so it can be marked up | Froze a copy |
+| Make a frozen copy (a PDF of a text document whose pages, and highlights on them, stay fixed) | Froze a copy |
 | Label files with a category, tags and the date they were written | Labelled files |
 | Record how two files relate | Linked files |
 | Record a finding with quotes | Recorded finding |
@@ -151,7 +152,7 @@ transcribed, or a document it wrote.
 ### Saving what the assistant wrote
 
 A timeline, a table or a memo the assistant puts together otherwise exists only in the session. Ask it to save the
-result ("save that timeline") and it saves it as a new **Markdown** (`.md`) file. It is a document of its own,
+result ("save that timeline") and it saves it as a new **Markdown** (`.md`) file, a plain text format that keeps headings and tables. It is a document of its own,
 not a copy of any one file; the assistant names the documents the content is drawn from, and these are kept with it
 as what it is based on.
 
@@ -161,7 +162,7 @@ as what it is based on.
   gives, with " (2)", " (3)" and so on added if a file of that name is already there. Saving again makes a second
   file; the first is left as it was. If cloud storage cannot be reached, the app keeps the document and saves it
   when it can.
-- **How it is recorded.** Like the app's other copies, it gets its own SHA-256 fingerprint and an audit-log entry
+- **How it is recorded.** Like the app's other copies, it gets its own fingerprint and an audit-log entry
   (`evidence.derive`) naming the model, the session and the documents it is based on, then `evidence.save_derived`
   when the file is saved.
 - **Where to find it.** In the session, the **Saved a document** step has **Open**, and for a folder on this
@@ -223,7 +224,7 @@ exact phrase in "double quotes". Results show the page and the words around the 
 document at that page.
 
 - **The first search reads every file in those folders.** Each one is fingerprinted and recorded as evidence, the
-  same as if the assistant had opened it, and scans are read by OCR. On a few thousand pages with some scans this
+  same as if the assistant had opened it, and scans are read by text recognition (OCR): the app reads the printed text in a picture or scan. On a few thousand pages with some scans this
   takes a few minutes. After that, searching is immediate, and a file is read again only if it has changed.
 - **Search keeps the text of those files on this computer** so it does not have to read them every time. This is
   the one place the app keeps document content when "keep sealed copies" is off. **Delete the search text** under the
@@ -242,7 +243,7 @@ date it was written, and link the files that belong together." The **Files** tab
 ![The timeline, ordered by the date each document carries](../screens/timeline.png)
 
 - **List:** every file in the project's folders, with its title, category, tags and date where it has them, and
-  under each file the copies the app made from it (OCR text, transcripts, frozen PDFs, captured frames). Labelled
+  under each file the copies the app made from it (recognised text, transcripts the model wrote of scans, frozen PDFs, captured frames). Labelled
   files come first. You can edit the category, tags and date of any file here, which labels it. To narrow the list,
   type in the filter box (it matches name, title, category or tag), choose tags from the **Tags** menu (showing
   files with any of the chosen tags, or with all of them), or open **Filters** to choose categories, a range of

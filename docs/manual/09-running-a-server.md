@@ -7,7 +7,7 @@ This chapter is for the person who sets up the server a team shares. Using it fr
 
 - A small Linux machine (1 CPU, 1 GB of memory is enough to start) with Docker installed.
 - A name for it, such as `review.example.com`, pointing at the machine, with ports 80 and 443 reachable so the
-  HTTPS certificate can be issued automatically.
+  certificate that secures connections (HTTPS) can be issued automatically.
 
 ## Install
 
@@ -51,13 +51,13 @@ their terms for how it is backed up before you rely on it.
 
 ### A droplet you control
 
-`server/deploy/digitalocean-droplet.sh` is a start-up script for a new Ubuntu droplet. It installs Docker, fetches
+`server/deploy/digitalocean-droplet.sh` is a start-up script for a new Ubuntu droplet (DigitalOcean's name for a virtual machine). It installs Docker, fetches
 CiteSeal and runs the same `install.sh` as above.
 
 1. Create a droplet (Ubuntu, 1 GB of memory is enough to start) and paste the script into **Advanced Options >
    Add Initialization scripts**. Set `DOMAIN` at the top of the script to a name that already points at the
    droplet, or leave it empty for a trial.
-2. Wait about five minutes, then log in over SSH as root. The owner invite link is shown at login and kept in
+2. Wait about five minutes, then log in over SSH (a remote command line) as root, the administrator account. The owner invite link is shown at login and kept in
    `/root/citeseal-server.txt`.
 
 With `DOMAIN` left empty the server gets a name made from the droplet's address, such as
@@ -66,20 +66,20 @@ changes if the droplet's address changes. Use your own domain for a server your 
 
 ## What the server stores
 
-- **An account list:** names, roles, each computer's public keys, and who is in which project.
-- **Encrypted project logs and conversations.** The server has no key for these. They can only be read on the
+- **An account list:** names, roles, each computer's public keys (codes that identify it), and who is in which project.
+- **Locked (encrypted) project logs and conversations.** The server has no key for these. They can only be read on the
   computers of that project's members.
 - **A log of account changes:** who was invited, who joined, who was added to which project.
 
-It stores no documents, no AI model keys and no cloud sign-ins.
+It stores no documents, no access keys for AI models and no cloud sign-ins.
 
 ## Looking after it
 
 | Task | How |
 |---|---|
-| Back up | Back up the `harness-db` Docker volume. The backup is unreadable without members' computers, by design. |
+| Back up | Back up the `harness-db` Docker volume, where the database keeps its data. The backup is unreadable without members' computers, by design. |
 | Update | Replace the `server` folder with the new version and run `./install.sh` again. Data and settings are kept. |
-| Turn on single sign-on | Set `OIDC_ISSUER` and `OIDC_AUDIENCE` in `.env`, run `./install.sh` again. Invite people with their email address; they join with **Sign in with your organisation's account**. |
+| Turn on single sign-on | So people can join with their usual work login (single sign-on): set `OIDC_ISSUER` and `OIDC_AUDIENCE` (your login service's details) in `.env`, the server's settings file, and run `./install.sh` again. Invite people with their email address; they join with **Sign in with your organisation's account**. |
 | An owner lost every computer | `docker compose run --rm server node src/index.ts new-owner-invite` prints a fresh owner link, valid for a day. |
 | See what is running | `docker compose ps`, and `docker compose logs server` or `docker compose logs web`. |
 
