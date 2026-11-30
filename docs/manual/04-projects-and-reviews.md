@@ -52,7 +52,8 @@ message box, not beside the name.
 
 While the assistant answers, the session follows along at the bottom. Scroll up to read something earlier and it
 stays where you are; a round button with a down arrow appears at the bottom of the session, and turns into **New
-messages** when more has come in. Click it, or send a message, to go back to the latest.
+messages** when more has come in. Click it, or send a message, to go back to the latest. Opening a session, or coming back to the app from another
+window, always shows the latest message.
 
 **The model menu.**
 

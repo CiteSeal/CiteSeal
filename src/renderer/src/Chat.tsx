@@ -582,13 +582,30 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   const [atBottom, setAtBottom] = useState(true);
   const [unseen, setUnseen] = useState(false);
   const following = useRef(true);
+  // Off-screen turns are laid out lazily (content-visibility), so the height keeps growing for a few frames after
+  // the first jump. Keep pinning to the bottom until it stops changing.
+  const settle = useRef(0);
+  const pin = () => {
+    cancelAnimationFrame(settle.current);
+    let last = -1, still = 0, frames = 0;
+    const step = () => {
+      const el = scroller.current;
+      if (!el || !following.current) return;
+      el.scrollTop = el.scrollHeight;
+      still = el.scrollHeight === last ? still + 1 : 0;
+      last = el.scrollHeight;
+      if (still < 3 && ++frames < 60) settle.current = requestAnimationFrame(step);
+    };
+    settle.current = requestAnimationFrame(step);
+  };
   const toBottom = (smooth = false) => {
     const el = scroller.current;
     if (!el) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
     following.current = true;
     setAtBottom(true);
     setUnseen(false);
+    if (smooth) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    else pin();
   };
   const onTranscriptScroll = () => {
     const el = scroller.current;
@@ -598,10 +615,15 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
     setAtBottom(bottom);
     if (bottom) setUnseen(false);
   };
-  // A different session always opens at its latest message.
+  // A session opens at its latest message, and comes back to it whenever the window regains focus.
   useEffect(() => { toBottom(); }, [chatId]);
   useEffect(() => {
-    if (following.current) scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
+    const onFocus = () => toBottom();
+    window.addEventListener('focus', onFocus);
+    return () => { window.removeEventListener('focus', onFocus); cancelAnimationFrame(settle.current); };
+  }, []);
+  useEffect(() => {
+    if (following.current) pin();
     else setUnseen(true);
   }, [chat, streamText, liveCall]);
 
