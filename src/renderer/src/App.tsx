@@ -184,7 +184,7 @@ export function App() {
           <div className="banner bad sync-banner">
             {state.sync.status === 'offline'
               ? 'The workspace server cannot be reached. You are seeing the last copy fetched; changes to projects and members will fail until it is back.'
-              : `The workspace server refused the request: ${state.sync.message ?? 'no reason was given'}`}
+              : state.sync.message || 'The workspace server refused the request and gave no reason.'}
             <button className="small" onClick={() => void refresh()}>Retry</button>
           </div>
         )}

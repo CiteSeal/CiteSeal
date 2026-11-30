@@ -166,8 +166,40 @@ export function createApi(deps: ApiDeps): Api {
       }
       // Keep showing the last copy fetched; what is recorded meanwhile is sent when the server answers again.
       syncStatus = err instanceof SyncOfflineError ? 'offline' : 'error';
-      syncMessage = (err as Error).message;
+      const where = share.lastStep();
+      const said = describeError(err);
+      syncMessage = err instanceof SyncHttpError
+        ? `The workspace server refused the request${where ? ` while ${where}` : ''}: ${said}`
+        : `Something went wrong on this computer${where ? ` while ${where}` : ''}: ${said}`;
+      noteSyncFailure(where, err);
     }
+  };
+  /** Words for any error, including a thrown value that is not an Error or an Error with no message. */
+  const describeError = (err: unknown): string => {
+    if (err instanceof Error) return err.message || err.name || 'an error with no description';
+    if (typeof err === 'string' && err) return err;
+    try { return JSON.stringify(err) ?? String(err); } catch { return String(err); }
+  };
+  /**
+   * Keeps the last failures of talking to the workspace server, with their technical detail, in a file in the app's
+   * data folder, so a failure can be looked into after the fact. Nothing in it comes from the documents.
+   */
+  let lastNoted = '';
+  const noteSyncFailure = (where: string, err: unknown): void => {
+    const line = JSON.stringify({
+      at: now(), where, kind: err instanceof Error ? err.constructor.name : typeof err, message: describeError(err),
+      status: err instanceof SyncHttpError ? err.status : undefined,
+      stack: err instanceof Error ? err.stack?.split('\n').slice(0, 8).join('\n') : undefined,
+    });
+    // The same failure every 20 seconds is written once.
+    const key = `${where}|${describeError(err)}`;
+    if (key === lastNoted) return;
+    lastNoted = key;
+    try {
+      const file = path.join(store.dataDir, 'sync-errors.log');
+      const kept = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).slice(-99) : [];
+      fs.writeFileSync(file, `${[...kept, line].join('\n')}\n`);
+    } catch { /* the log is a help, not a requirement */ }
   };
 
   /** When this computer last finished fetching from the server, and the fetch under way if there is one. */

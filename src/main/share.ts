@@ -385,10 +385,14 @@ export function createShare(deps: ShareDeps) {
   };
 
   /** Bring members, computers, projects, keys and logs up to date. Throws when the server cannot be reached. */
+  /** What the last refresh was doing, in words, so a failure can say where it stopped. */
+  let step = '';
   const refreshOnce = async (): Promise<void> => {
     const session = sync.session;
     if (!session) return;
+    step = 'fetching the team and its projects';
     const { members, remote } = await teamNow();
+    step = 'reading the team and its projects';
     db.workspace.members = members.map(({ devices: _d, ...m }) => m);
     db.workspace.currentMemberId = session.memberId;
     db.workspace.name = session.team;
@@ -422,22 +426,28 @@ export function createShare(deps: ShareDeps) {
     }
     const known = new Set(db.projects.map((p) => p.id));
     db.projects = projects;
+    step = 'rebuilding a project from the copy of its log on this computer';
     for (const p of projects) if (!known.has(p.id) && projectKey(p.id)) rebuild(p.id);
     store.save();
 
+    step = 'sending what was done on this computer';
     await flushOnce();
     for (const r of remote) {
       const key = projectKey(r.id);
       if (!key) continue;
+      step = `fetching the log of "${db.projects.find((p) => p.id === r.id)?.name ?? r.id}"`;
       // The project list says how far each log has got, so a log that has not moved is not asked for.
       if (r.headSeq > (db.replica[r.id]?.seq ?? 0)) await pull(r.id);
       // Pass the key on to teammates' verified computers that do not have it yet (a new laptop, say).
       const { keys } = keysFor(r.id, key, r.memberIds, new Set(r.devicesWithKey));
       if (keys.length > 0) await sync.request('POST', `/projects/${r.id}/keys`, { keys }).catch(() => undefined);
     }
+    step = 'sending sessions';
     await flushChatsOnce();
     store.save();
+    step = 'opening the live connection';
     syncListeners();
+    step = '';
   };
   const refresh = () => serial(refreshOnce);
 
@@ -774,6 +784,8 @@ export function createShare(deps: ShareDeps) {
     setEventHooks(h: EventHooks): void { hooks = h; },
     setChatSavedHandler(handler: (chatId: string, final: boolean) => void): void { onChatSaved = handler; },
     isShared, enqueue, flush, refresh, log, verifyReplicas, computers, createProject, setMembers, queueChat, listChats, getChat, adoptProject, enqueuePast, setBatchLimit,
+    /** Where the last refresh stopped, in words; empty when it finished. */
+    lastStep: (): string => step,
     /** The list of teammates' conversations as last fetched, if it has been. */
     keptChats: (projectId: string): ChatMeta[] | null => chatLists.get(projectId) ?? null,
     /** A teammate's computer has just saved more of this conversation: what is kept here is out of date. */

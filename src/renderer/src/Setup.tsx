@@ -212,7 +212,12 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
   const me = workspace.members.find((m) => m.id === workspace.currentMemberId);
   const isOwner = me?.role === 'owner';
   const [stats, setStats] = useState<Record<string, ProjectStats>>({});
-  const reviewed = Object.values(stats).some((s) => s.chats.length > 0);
+  // Whether a review was ever started is known only once every project's sessions are loaded. Until then Home starts
+  // from what it found last time in this workspace, so someone past setup does not see the setup steps flash by.
+  const seenKey = `citeseal.reviewed.${workspace.name}`;
+  const loaded = projects.every((p) => p.id in stats);
+  const reviewed = loaded ? Object.values(stats).some((s) => s.chats.length > 0) : localStorage.getItem(seenKey) === '1';
+  useEffect(() => { if (loaded) localStorage.setItem(seenKey, reviewed ? '1' : '0'); }, [loaded, reviewed, seenKey]);
 
   const projectIds = projects.map((p) => p.id).join(',');
   useEffect(() => {
