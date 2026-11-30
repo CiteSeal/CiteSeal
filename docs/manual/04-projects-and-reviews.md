@@ -17,7 +17,7 @@ The project is created empty. You add its documents next.
 The **Sources** tab lists the project's folders. A new project offers two choices there: **A folder on this
 computer** or **A folder in cloud storage** (see [chapter 3](03-cloud-storage.md)). **Add a folder** adds another
 of either kind.
-Removing a source stops the assistant reaching that folder; documents already acquired stay in Evidence.
+Removing a source stops the assistant reaching that folder; documents already acquired stay in Evidence. The app asks you to confirm first.
 
 ## Starting a session
 
@@ -161,7 +161,7 @@ document at that page.
   same as if the assistant had opened it, and scans are read by OCR. On a few thousand pages with some scans this
   takes a few minutes. After that, searching is immediate, and a file is read again only if it has changed.
 - **Search keeps the text of those files on this computer** so it does not have to read them every time. This is
-  the one place the app keeps document content when "keep sealed copies" is off. **Delete that text** under the
+  the one place the app keeps document content when "keep sealed copies" is off. **Delete the search text** under the
   results removes it; the next search rebuilds it. Text is never kept from files in cloud storage.
 
 A project with both kinds of folder shows both kinds of result.
@@ -181,6 +181,9 @@ date it was written, and link the files that belong together." The **Files** tab
   files come first. You can edit the category, tags and date of any file here, which labels it, and filter by name,
   title, category or tag. A folder this computer cannot read (no account connected for it) is said so above the
   list. Very large projects list the first 5,000 files.
+
+  ![The Files list: every file in the project, with the text version the app made from D002.pdf listed under it](../screens/files-list.png)
+
 - **Graph:** a map of the files joined by the relationships recorded between them ("is a later version of", "is
   attached to", "replies to"). The table below it gives the grounds for each link.
   - **Move around:** pinch on a trackpad, or hold Ctrl (⌘ on a Mac) and scroll, to zoom; drag the background to

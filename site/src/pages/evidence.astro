@@ -8,7 +8,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
 ---
 <Base
   title="Evidence"
-  description="How CiteSeal acquires documents, fingerprints them, records every read, checks every quotation, and keeps a hash-chained audit log."
+  description="How CiteSeal records every document it reads, checks every quotation word for word, and keeps a log that shows if anything in it is changed."
   heading="What is on record, and what that record proves"
   lede="CiteSeal keeps a chain of custody for every document the assistant opens. This page says what each part of that record establishes, and where it stops."
 >
@@ -18,13 +18,13 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
       <div class="split" style="margin-top: clamp(24px, 4vw, 44px); align-items: start">
         <ol class="ruled" style="margin-top: 0; padding-left: 0; counter-reset: a">
           <li>It is read from its source, which is never changed.</li>
-          <li>Its SHA-256 fingerprint is computed.</li>
-          <li>The fingerprint is compared with the one the provider reports, where the provider gives one the app can recompute.</li>
+          <li>It gets a fingerprint: a code (SHA-256) that changes if a single character of the file changes.</li>
+          <li>Where Dropbox, OneDrive or Box keep a fingerprint of their own, the two are compared.</li>
           <li>A chain-of-custody entry is written: who, when, which file, which version, which fingerprint.</li>
         </ol>
         <Shot
           src={evidence}
-          alt="The Evidence tab: each document with its SHA-256, a matched provider hash, how often it was opened and which model received it. A frame captured from a video is listed under the video."
+          alt="The Evidence tab: each document with its fingerprint, whether it matched the storage provider's own, how often it was opened and which model received it. A frame captured from a video is listed under the video."
           caption="A copy the app derives, here a frame captured from a video, is listed under its original with its own fingerprint."
           eager
         />
@@ -33,12 +33,12 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
       <dl class="ledger">
         <div>
           <dt>What the app makes is evidence too</dt>
-          <dd>A PDF frozen from a document's text, the text OCR or a model read from a scan, and a frame captured from a video are each recorded as a document of their own: a fingerprint, the document it came from, and for a frame the moment in the video. In cloud storage they are saved in the app's own folder beside the originals, and that save is logged.</dd>
+          <dd>When the app makes something from a document (a PDF of an email's text, the text read from a scan, a frame captured from a video), that copy is recorded as a document of its own, with its own fingerprint and a note of what it came from. Copies are kept, because they could not be made again word for word. In cloud storage they are saved in the app's own folder beside the originals.</dd>
         </div>
         <div>
           <dt>No copies, unless you ask</dt>
           <dd>
-            <p>By default a document is held only while a review step is reading it, then deleted. Next time, the app reads it from its source again and checks it against the fingerprint on record.</p>
+            <p>By default your documents are not kept on your computer. A document is held only while it is being read or is open on your screen, then deleted. Next time, the app reads it from where it is stored and checks it against the fingerprint on record.</p>
             <p>Turn on <strong>Keep a sealed copy of every document opened</strong> if you need the original to survive being changed or deleted at its source. A kept copy is re-checked against its fingerprint every time it is read.</p>
           </dd>
         </div>
@@ -48,13 +48,13 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
         </div>
         <div>
           <dt>Your files are never changed, by construction</dt>
-          <dd>The connectors, which are all the AI reviewer's tools can reach, implement no write operations, and every request they make passes through a list of allowed read endpoints. One separate piece of the app can create a new file in the app's own folder, <code>_CiteSeal</code>, for copies it derived (a frozen PDF, text read by OCR, a video frame), and can do nothing else: its requests are checked too, and anything that would replace, move or delete is refused.</dd>
+          <dd>The part of the app that reads your storage, which is all the AI assistant can use, has no way to write, move or delete, and may only make reading requests. A separate part can add new files to the app's own folder, <code>_CiteSeal</code>, for the copies it makes, and nothing else: anything that would replace, move or delete a file is refused.</dd>
         </div>
         <div>
           <dt>Every time a document is opened</dt>
           <dd>
-            <p>Each open, read, search, comparison or look writes an entry with the document and its fingerprint, the person the review ran for, the model and its address marked private or public, and the name and network addresses of the computer.</p>
-            <p>The computer's public address comes from a lookup service, icanhazip.com, asked at most once every ten minutes. It learns that your computer asked and nothing else. Whoever installs the app can name another service or turn the lookup off, and it is skipped when a review uses a private model and only local folders.</p>
+            <p>Each time a document is opened, read, searched or looked at, by a person or by the assistant, the log notes which document, who, which AI model (marked private or public), and which computer, with its network addresses.</p>
+            <p>To note the computer's address on the internet, the app asks a lookup service (icanhazip.com), at most once every ten minutes; it learns only that your computer asked. It can be switched off, and is skipped when nothing leaves your own computer.</p>
           </dd>
         </div>
       </dl>
@@ -64,24 +64,26 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
   <section class="section on-paper2">
     <div class="wrap split flip">
       <div>
-        <h2>Quotes and highlights are tied to words, not coordinates</h2>
+        <h2>Quotes are checked word for word</h2>
         <p class="section-intro">
-          A finding is stored only if each quoted passage appears verbatim on the cited page of the stored text.
+          A finding is stored only if every quoted passage appears, word for word, on the page it cites.
           Differences in spacing are ignored; nothing else is.
         </p>
         <p class="section-intro">
-          A highlight is a page plus exact words and is refused if those words are not on that page. That
-          applies to highlights the AI assistant makes too.
+          Highlighted words are held to the same rule, including highlights the AI assistant makes. You can
+          also mark an area, such as a signature or a stamp, by drawing a box; an area has no words to check, so
+          it cannot be quoted in a finding.
         </p>
         <p class="section-intro">
-          A text document has no fixed pages, so the app can freeze it into a PDF of its text. The frozen copy
-          has its own fingerprint and names the file it was made from. <strong>The original remains the evidence.</strong>
+          A text document such as an email has no fixed pages, so the app can turn it into a PDF of its text to
+          mark up. That copy has its own fingerprint and names the file it was made from.
+          <strong>The original remains the evidence.</strong>
         </p>
       </div>
       <Shot
         src={viewer}
         alt="A trial exhibit with one line highlighted and its comment in the panel beside the page, under the findings that quote the document."
-        caption="A highlight is found again from its words each time the page is drawn. Comments made on a frozen copy are recorded against the original as well."
+        caption="A highlight finds its words again each time the page is shown. Comments made on a copy are recorded against the original as well."
       />
     </div>
   </section>
@@ -90,8 +92,9 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
     <div class="wrap">
       <h2>The audit log</h2>
       <p class="section-intro">
-        Append-only and hash-chained. It records user actions, every tool call the model made, what was sent in
-        each model call, and which endpoint and model produced each reply.
+        Entries can only be added, never changed, and each is linked to the one before it, so changing or
+        removing one shows. It records what people did, every step the assistant took, what was sent to which
+        model, and which model wrote each reply. Try it.
       </p>
       <div style="margin-top: clamp(28px, 4vw, 44px)"><ChainDemo /></div>
     </div>

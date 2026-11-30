@@ -2,11 +2,11 @@
 // A working miniature of a hash-chained log. The browser computes real SHA-256 digests:
 // each entry's digest covers its own text and the digest of the entry before it.
 const entries = [
-  { actor: 'Owner', action: 'review.start', detail: 'Find clauses about renewal or termination' },
-  { actor: 'AI assistant', action: 'evidence.access', detail: 'Master services agreement.pdf, sha256 b418b16eebd4' },
-  { actor: 'AI assistant', action: 'model.request', detail: 'private endpoint, 6,900 characters sent' },
-  { actor: 'AI assistant', action: 'finding.record', detail: 'The agreement renews itself unless notice is given, page 2' },
-  { actor: 'Owner', action: 'finding.review', detail: 'confirmed' },
+  { actor: 'Owner', action: 'Asked', detail: 'Find clauses about renewal or termination' },
+  { actor: 'AI assistant', action: 'Opened', detail: 'Master services agreement.pdf, fingerprint b418b16eebd4' },
+  { actor: 'AI assistant', action: 'Sent to model', detail: 'private model, 6,900 characters' },
+  { actor: 'AI assistant', action: 'Proposed', detail: 'The agreement renews itself unless notice is given, page 2' },
+  { actor: 'Owner', action: 'Decided', detail: 'confirmed' },
 ];
 ---
 <div class="chain">
@@ -28,9 +28,8 @@ const entries = [
     ))}
   </ol>
   <p class="chain-note">
-    This miniature runs in your browser with made-up entries. The app's audit log works on the same principle:
-    entries cannot be edited, each is chained to the one before it, and <strong>Verify chain</strong> recomputes
-    the whole chain.
+    This miniature runs in your browser with made-up entries. The app's audit log works the same way: entries
+    cannot be edited, each is linked to the one before it, and <strong>Verify chain</strong> checks every link.
   </p>
 </div>
 

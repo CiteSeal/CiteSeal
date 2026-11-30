@@ -20,14 +20,15 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
           <div>
             <h2>Connect an AI model</h2>
             <p>
-              The assistant is whichever model you connect: Claude, another hosted provider, any endpoint that
-              speaks the OpenAI chat format, or a model running on your own computer through Ollama or LM Studio.
-              The model must be able to call tools.
+              The assistant is whichever AI model you connect: Claude, another hosted service, your organisation's
+              own AI gateway, or a model running on your own computer through Ollama or LM Studio. It has to be a
+              model that supports what providers call tool use; most current ones do.
             </p>
             <p>
               Every provider is marked <span class="chip private">private</span> or
-              <span class="chip public">public</span>, and each carries a data-handling note that is written to
-              the audit log with every call. <strong>The app records that note; it cannot verify it.</strong>
+              <span class="chip public">public</span>. You can add a note on how each provider handles your data,
+              such as an agreement you have signed, and it is recorded every time that model is used.
+              <strong>The app records that note; it cannot check it.</strong>
             </p>
           </div>
           <Shot src={models} alt="Settings, AI models: the connected model profiles with their endpoints." eager />
@@ -40,8 +41,8 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
             <p>
               A project is one matter: a name, a description of what you are looking for, and one or more
               folders. A folder can be on this computer or in Dropbox, OneDrive or Box. The app never changes what is in it.
-              Your organisation can use its own app registration with each provider; with the built-in one,
-              a Box sign-in is completed through CiteSeal Cloud, which does not store it.
+              Each person signs in with their own account. An organisation that wants its own sign-in setup with
+              each provider can use that instead.
             </p>
             <p>The assistant can list, search and read inside those folders and nowhere else.</p>
           </div>
@@ -49,7 +50,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
             <h3>Where a folder can be</h3>
             <ul class="ruled">
               <li><strong>This computer.</strong> No cloud account or app registration is needed.</li>
-              <li><strong>Dropbox, OneDrive or Box.</strong> Through a registration your organisation owns. The app reads, and adds only its own derived copies in one folder.</li>
+              <li><strong>Dropbox, OneDrive or Box.</strong> With your own account. The app reads your files and adds only the copies it makes, in one folder of its own.</li>
               <li><strong>Files added to the project.</strong> Copied into the app's own folder on this computer and nowhere else.</li>
             </ul>
           </div>
@@ -70,8 +71,9 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
             </p>
             <p>
               It can also organise: ask it to give every file a title, a category and the date it was written,
-              and to link the files that belong together. The Files tab then shows them as a list, a map of
-              the links you can rearrange, and a timeline.
+              and to link the files that belong together. The Files tab lists every file in the project, with the
+              copies the app made from each, and shows the links as a map you can rearrange and the dates as a
+              timeline.
             </p>
           </div>
           <Shot src={review} alt="A session: the assistant's steps, from opening the exhibits to recording two findings." />
@@ -88,7 +90,8 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
             </p>
             <p>
               Click a file's name anywhere to open it on the review screen, with the quoted passage underlined
-              on the page. You can highlight and comment there too; a highlight is held to the same rule as a quote.
+              on the page. You can highlight words, or draw a box around part of a page or a picture, and comment;
+              highlighted words are held to the same rule as a quote.
             </p>
             <p>
               Add to the record yourself from the same screen: select words to write a finding that quotes
@@ -113,8 +116,10 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
               day of the report.
             </p>
             <p>
-              The same records can be saved as JSON for other software. Neither file contains the documents
-              themselves, and each export is logged with the file's fingerprint.
+              The same records can be saved as JSON for other software; neither contains the documents
+              themselves. A single document can also be exported on its own from its review screen: its pages
+              with your highlights drawn and numbered on them, then your comments and the findings that quote it.
+              Every export is logged with the file's fingerprint.
             </p>
           </div>
           <div>

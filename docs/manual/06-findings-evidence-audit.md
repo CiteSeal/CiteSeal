@@ -188,10 +188,17 @@ frame cannot be quoted in a finding, because there are no words to check.
 
 ### Exporting a document's comments
 
-Press **Export** at the top of the review screen to save a PDF of everything marked on that document: its details
-and fingerprint, each highlight in page order with its colour, the quoted words (or a picture of a highlighted area),
-the comment, who made it and when, and the findings that quote the document. The document itself is not included.
-The export is recorded in the audit log.
+Press **Export** at the top of the review screen to save a PDF of the document with its comments:
+
+- **For a PDF,** the original's pages come first, with each highlight drawn where it is and numbered. Nothing else
+  on the pages is changed. If the original cannot be edited (it is damaged, or locked against changes), it is left
+  out and the export says so.
+- **Then the comments and findings:** the document's details and fingerprint, each highlight in page order with its
+  number, colour, the quoted words (or a picture of a highlighted area), the comment, who made it and when, and the
+  findings that quote the document.
+
+Other documents export the comments and findings alone. Each export is recorded in the audit log, with whether the
+original was included.
 
 ### Opening a document in its own window
 
@@ -213,7 +220,7 @@ the number, type a page, and press Enter to jump straight to it.
 - **Highlight:** select words on the page and pick a colour.
 - **Comment:** type in the box that appears beside the page. It saves when you click away. Type **@** to mention
   another document; the mention is listed under the comment as a link that opens it.
-- **Change or remove:** each highlight has colour dots and a Remove button. Removing a highlight leaves a record
+- **Change or remove:** each highlight has colour dots and a **Remove highlight** button. Removing a highlight leaves a record
   in the audit log of what it said.
 - **Quoted in findings:** passages that findings quote are underlined on the page and listed under Findings in the
   side panel,
@@ -228,12 +235,15 @@ the number, type a page, and press Enter to jump straight to it.
 **Areas:** press the area button at the top of the review screen (a square in corners), drag a box on the page, and
 pick a colour. It works on any PDF page straight away, scans included, and on a picture file, and needs no words: use
 it for a signature, a stamp, a face in a photograph or part of a screenshot. A frame captured from a video takes
-numbered notes instead (see [Reviewing a video](#reviewing-a-video)). Add a comment as for any highlight. Press the button again, or Esc, to go back to selecting words.
-An area cannot be quoted in a finding, because there are no words to check.
+numbered notes instead (see [Reviewing a video](#reviewing-a-video)). Add a comment as for any highlight. Press the
+button again, or Esc, to go back to selecting words. An area cannot be quoted in a finding, because there are no
+words to check.
+
+![An area highlight drawn around a trial exhibit sticker, listed in the panel as "An area of the page" with its comment](../screens/area-highlight.png)
 
 **Scanned PDFs** can be highlighted by their words too. The words OCR read on each page are laid invisibly over the picture, so
-you select them like any other text. They appear a moment after the page, and the first time a long scan is opened
-they wait until every page has been read, which can take a few minutes. OCR can misread a word; what you select is
+you select them like any other text. They appear about a second after the page, read for that page only, so a long scan
+does not wait for its other pages. OCR can misread a word; what you select is
 the OCR's reading, so check it against the picture. A page with only a short digital stamp on it (an exhibit number,
 a case number) is read by OCR as well, and keeps the stamp's text.
 
@@ -260,7 +270,7 @@ of its text that never changes.
 
 The **Audit log** tab shows what happened in the project: who did what, every step the assistant took, what was sent
 to which model in each call, and which model and endpoint produced each reply. Entries cannot be edited and each is chained to the one before it, so
-removing or changing an entry breaks the chain. The verify button recomputes the chain and reports whether it is
+removing or changing an entry breaks the chain. **Verify the audit log** recomputes the chain and reports whether it is
 intact.
 
 The **What happened** column says each entry in a plain sentence, for example: "The AI assistant (for Rey Rodrigues)
