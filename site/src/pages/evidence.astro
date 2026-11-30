@@ -8,13 +8,13 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
 ---
 <Base
   title="Evidence"
-  description="How CiteSeal records every document it reads, checks every quotation word for word, and keeps a log that shows if anything in it is changed."
+  description="How CiteSeal records every document it reads, checks every quote word for word, and keeps a log that shows if anything in it is changed."
   heading="What is on record, and what that record proves"
   lede="CiteSeal keeps a chain of custody for every document the assistant opens. This page says what each part of that record establishes, and where it stops."
 >
   <section class="section">
     <div class="wrap">
-      <h2>Acquiring a document</h2>
+      <h2>When a document is first opened</h2>
       <div class="split" style="margin-top: clamp(24px, 4vw, 44px); align-items: start">
         <ol class="ruled" style="margin-top: 0; padding-left: 0; counter-reset: a">
           <li>It is read from its source, which is never changed.</li>
@@ -36,7 +36,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
           <dd>When the app makes something from a document (a PDF of an email's text, the text read from a scan, a frame captured from a video), that copy is recorded as a document of its own, with its own fingerprint and a note of what it came from. Copies are kept, because they could not be made again word for word. In cloud storage they are saved in the app's own folder beside the originals.</dd>
         </div>
         <div>
-          <dt>No copies, unless you ask</dt>
+          <dt>Your originals are not copied, unless you ask</dt>
           <dd>
             <p>By default your documents are not kept on your computer. A document is held only while it is being read or is open on your screen, then deleted. Next time, the app reads it from where it is stored and checks it against the fingerprint on record.</p>
             <p>Turn on <strong>Keep a sealed copy of every document opened</strong> if you need the original to survive being changed or deleted at its source. A kept copy is re-checked against its fingerprint every time it is read.</p>
@@ -44,17 +44,17 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
         </div>
         <div>
           <dt>When a file changes</dt>
-          <dd>The app refuses to read past the change, says so, and records it. Opening the file again records the new version as a separate entry; the earlier record stays.</dd>
+          <dd>If a file no longer matches the fingerprint on record, the app stops reading it, tells you, and records the change. Opening the file again records the new version as a separate entry; the earlier record stays.</dd>
         </div>
         <div>
-          <dt>Your files are never changed, by construction</dt>
+          <dt>Your files cannot be changed, by design</dt>
           <dd>The part of the app that reads your storage, which is all the AI assistant can use, has no way to write, move or delete, and may only make reading requests. A separate part can add new files to the app's own folder, <code>_CiteSeal</code>, for the copies it makes, and nothing else: anything that would replace, move or delete a file is refused.</dd>
         </div>
         <div>
-          <dt>Every time a document is opened</dt>
+          <dt>Every read is recorded</dt>
           <dd>
             <p>Each time a document is opened, read, searched or looked at, by a person or by the assistant, the log notes which document, who, which AI model (marked private or public), and which computer, with its network addresses.</p>
-            <p>To note the computer's address on the internet, the app asks a lookup service (icanhazip.com), at most once every ten minutes; it learns only that your computer asked. It can be switched off, and is skipped when nothing leaves your own computer.</p>
+            <p>To note the computer's address on the internet, the app asks a lookup service (icanhazip.com), at most once every ten minutes. That service learns only that your computer asked. It can be switched off, and is skipped when nothing leaves your own computer.</p>
           </dd>
         </div>
       </dl>
@@ -76,7 +76,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
         </p>
         <p class="section-intro">
           A text document such as an email has no fixed pages, so the app can turn it into a PDF of its text to
-          mark up. That copy has its own fingerprint and names the file it was made from.
+          mark up. That copy has its own fingerprint and names the file it was made from.{' '}
           <strong>The original remains the evidence.</strong>
         </p>
       </div>
@@ -121,7 +121,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
           <dd>Authors, dates, software names and GPS positions inside a file can be edited or stripped. They are a lead, not proof.</dd>
         </div>
         <div>
-          <dt>A provider's promises</dt>
+          <dt>That a provider keeps its promises</dt>
           <dd>The app records the data-handling note you type for a model. It cannot check that a provider keeps to it.</dd>
         </div>
       </dl>

@@ -25,9 +25,9 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
               model that supports what providers call tool use; most current ones do.
             </p>
             <p>
-              Every provider is marked <span class="chip private">private</span> or
+              Every provider is marked <span class="chip private">private</span> or{' '}
               <span class="chip public">public</span>. You can add a note on how each provider handles your data,
-              such as an agreement you have signed, and it is recorded every time that model is used.
+              such as an agreement you have signed, and it is recorded every time that model is used.{' '}
               <strong>The app records that note; it cannot check it.</strong>
             </p>
           </div>
@@ -40,16 +40,16 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
             <h2>Create a project and point it at folders</h2>
             <p>
               A project is one matter: a name, a description of what you are looking for, and one or more
-              folders. A folder can be on this computer or in Dropbox, OneDrive or Box. The app never changes what is in it.
-              Each person signs in with their own account. An organisation that wants its own sign-in setup with
-              each provider can use that instead.
+              folders. A folder can be on this computer or in Dropbox, OneDrive or Box. The app never changes what is
+              in it. For a cloud folder, each person signs in to Dropbox, OneDrive or Box with their own account.
+              An organisation that has registered the app with a provider itself can use that sign-in instead.
             </p>
             <p>The assistant can list, search and read inside those folders and nowhere else.</p>
           </div>
           <div>
             <h3>Where a folder can be</h3>
             <ul class="ruled">
-              <li><strong>This computer.</strong> No cloud account or app registration is needed.</li>
+              <li><strong>This computer.</strong> No cloud account is needed.</li>
               <li><strong>Dropbox, OneDrive or Box.</strong> With your own account. The app reads your files and adds only the copies it makes, in one folder of its own.</li>
               <li><strong>Files added to the project.</strong> Copied into the app's own folder on this computer and nowhere else.</li>
             </ul>
@@ -66,7 +66,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
             </p>
             <p>
               Besides reading, it can inspect a file's metadata, compare two documents, pull out dates and
-              amounts, look at photographs and scans, and look through the frames of a video.
+              amounts, look at photographs and scans, and look through the frames of a video.{' '}
               <strong>Treat its reply as a lead and the finding as the record.</strong>
             </p>
             <p>
@@ -85,7 +85,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
             <h2>Confirm or reject each finding</h2>
             <p>
               A finding is a statement backed by quotes. It is stored only if every quote is on the cited page,
-              word for word; otherwise it is refused and the refusal is logged. Stored findings wait as
+              word for word; otherwise it is refused and the refusal is logged. Stored findings wait as{' '}
               <span class="chip proposed">proposed</span> until a person confirms or rejects them.
             </p>
             <p>
@@ -110,14 +110,14 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
           <div>
             <h2>Export the review</h2>
             <p>
-              Export review makes a PDF report to hand over: findings with their quotes and who decided, every
-              document's fingerprint, every review conversation, and the audit trail. It also lists each model
+              <strong>Export review</strong> makes a PDF report to hand over: findings with their quotes and who
+              decided, every document's fingerprint, every session with the assistant, and the audit log. It also lists each model
               used with its data-handling note and a copy of its provider's published policy pages, taken on the
               day of the report.
             </p>
             <p>
-              The same records can be saved as JSON for other software; neither contains the documents
-              themselves. A single document can also be exported on its own from its review screen: its pages
+              The same records can be saved as a JSON file for other software. Neither the report nor the file
+              contains the documents themselves. A single document can also be exported on its own from its review screen: its pages
               with your highlights drawn and numbered on them, then your comments and the findings that quote it.
               Every export is logged with the file's fingerprint.
             </p>

@@ -10,7 +10,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
 ---
 <Base
   title="CiteSeal"
-  description="A desktop app for document reviews. An AI assistant proposes findings; every quotation is checked word for word against the stored document, and a person confirms or rejects each one."
+  description="A desktop app for document reviews. An AI assistant proposes findings; every quote is checked word for word against the stored document, and a person confirms or rejects each one."
 >
   <section slot="hero" class="hero">
     <div class="wrap hero-grid">
@@ -18,7 +18,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
         <h1>Every quote, checked against the page it came from.</h1>
         <p class="lede">
           CiteSeal is a desktop app for document reviews. An AI assistant reads the folders you point it at and
-          proposes findings. A finding is stored only if each quotation is on the cited page, word for word.
+          proposes findings. A finding is stored only if each quote is on the cited page, word for word.
           Then a person confirms or rejects it.
         </p>
         <div class="actions">
@@ -55,7 +55,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
   <section class="section on-paper2">
     <div class="wrap split">
       <div>
-        <h2>Read it yourself, on the same record</h2>
+        <h2>Read the documents yourself, under the same rules</h2>
         <p class="section-intro">
           The assistant is one reader. Open any file and review it yourself; what you mark and write is held to
           the same rules and goes into the same log.
@@ -64,7 +64,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
           <li><strong>Highlight and comment.</strong> Select words, or draw a box around a signature, a stamp or part of a photo. Highlighted words are refused if they are not on the page. Type @ in a comment to link another document.</li>
           <li><strong>Write your own findings.</strong> Select words and the finding quotes them, checked like the assistant's. Without a quote it is saved as a note, under your name.</li>
           <li><strong>Review video.</strong> Play it in the app, capture the frames that matter with their time, and put numbered notes on the picture.</li>
-          <li><strong>See every file at once.</strong> A list of every file in the project with what the app made from each, titles and dates; a map of how files relate, and a timeline by the date each document was written.</li>
+          <li><strong>See every file at once.</strong> A list of every file with its title, its date and the copies the app made from it; a map of how the files are linked; and a timeline by the date each document was written.</li>
           <li><strong>Hand over one document.</strong> Export it with your highlights drawn on its pages and your comments and findings after them.</li>
         </ul>
       </div>
@@ -82,7 +82,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
       <dl class="ledger">
         <div>
           <dt>It cannot change your files.</dt>
-          <dd>It reads them and has no way to edit, replace, move, rename or delete anything. In Dropbox, OneDrive and Box it adds only copies it made itself, in a folder of its own; the AI reviewer cannot write at all.</dd>
+          <dd>It reads them and has no way to edit, replace, move, rename or delete anything. In Dropbox, OneDrive and Box it adds only copies it made itself, in a folder of its own; the assistant cannot write at all.</dd>
         </div>
         <div>
           <dt>It stays in the folder you chose.</dt>
@@ -143,13 +143,13 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
       <h2>What it can read, and how far to trust it</h2>
       <div class="table-scroll">
         <table>
-          <thead><tr><th>Kind of file</th><th>How it is read</th><th>Quotable in a finding</th></tr></thead>
+          <thead><tr><th>Kind of file</th><th>How it is read</th><th>Can it be quoted in a finding?</th></tr></thead>
           <tbody>
             <tr><td>PDF with text, Word (.docx), email (.eml), plain text, CSV, HTML</td><td>The text is taken from the file.</td><td>Yes</td></tr>
             <tr><td>Scanned PDF, photograph or screenshot of a document</td><td>The text is read from the picture on your computer (OCR), in English.</td><td>Yes, labelled “read by OCR”</td></tr>
-            <tr><td>Video (MP4, MOV, WebM)</td><td>Frames sampled about once a second; on-screen writing read by OCR. You can also play it yourself and capture frames.</td><td>On-screen writing, with frame and time</td></tr>
-            <tr><td>Handwriting, forms and tables in scans</td><td>The model looks at the picture, or writes a transcript that keeps the layout and marks what it cannot read.</td><td>From a transcript, as the model's reading to check</td></tr>
-            <tr><td>Spreadsheets, archives, audio</td><td>Acquired and fingerprinted only.</td><td>No</td></tr>
+            <tr><td>Video (MP4, MOV, WebM)</td><td>Frames sampled about once a second; on-screen writing read by OCR. You can also play it yourself and capture frames.</td><td>On-screen writing only, cited by frame and time</td></tr>
+            <tr><td>Handwriting, forms and tables in scans</td><td>The model looks at the picture, or writes a transcript that keeps the layout and marks what it cannot read.</td><td>Yes, from a transcript. It is the model's reading, so check it against the original.</td></tr>
+            <tr><td>Spreadsheets, archives, audio</td><td>Recorded and fingerprinted, but not read.</td><td>No</td></tr>
           </tbody>
         </table>
       </div>
