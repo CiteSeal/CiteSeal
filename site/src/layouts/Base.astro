@@ -1,5 +1,7 @@
 ---
 import '../styles/global.css';
+import '../styles/motion.css';
+import Seal from '../components/Seal.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 interface Props { title: string; description: string; heading?: string; lede?: string }
@@ -25,6 +27,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <div class="on-ink">
+      <div class="depth"><Seal class="depth-seal" body="var(--sky)" cut="var(--ink)" /></div>
       <Header />
       {heading && (
         <div class="masthead">
@@ -38,5 +41,34 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     </div>
     <main id="main"><slot /></main>
     <Footer />
+    <script>
+      // Fallback for browsers without CSS scroll timelines: set the same numbers motion.css animates.
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!still && !CSS.supports('animation-timeline: scroll()')) {
+        const q = (s: string) => [...document.querySelectorAll<HTMLElement>(s)];
+        const top = q('.on-ink:has(.site-head)');
+        const enter = q('.shot, .close, .ledger > div, .ruled li, .steps > li, .chain');
+        const cover = q('.shot, .close');
+        const deep = new Set(q('.shot, .close'));
+        const clamp = (n: number) => Math.min(1, Math.max(0, n));
+        let queued = false;
+        const draw = () => {
+          queued = false;
+          const vh = innerHeight;
+          for (const el of top) el.style.setProperty('--top', String(clamp(scrollY / (vh * 0.9))));
+          for (const el of enter) {
+            const r = el.getBoundingClientRect();
+            if (r.top > vh + 200 || r.bottom < -200) continue;
+            const span = vh + r.height;
+            el.style.setProperty('--enter', String(clamp((vh - r.top) / ((deep.has(el) ? 0.45 : 0.3) * span))));
+            if (cover.includes(el)) el.style.setProperty('--cover', String(clamp((vh - r.top) / span)));
+          }
+        };
+        const ask = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
+        addEventListener('scroll', ask, { passive: true });
+        addEventListener('resize', ask);
+        draw();
+      }
+    </script>
   </body>
 </html>

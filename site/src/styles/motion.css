@@ -1,0 +1,53 @@
+/* Scroll motion. One idea: depth. The ink field sits behind the page and moves slower than it; screenshots and
+   ledger rows are set down as they arrive. CSS scroll timelines drive three numbers; where they are unsupported,
+   src/layouts/Base.astro sets the same numbers from a scroll listener. With neither, every number rests at its
+   finished value, so nothing is hidden. Reduced motion gets the static page. */
+@property --enter { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --cover { syntax: '<number>'; inherits: true; initial-value: 0.5; }
+@property --top { syntax: '<number>'; inherits: true; initial-value: 0; }
+@keyframes m-enter { from { --enter: 0; } to { --enter: 1; } }
+@keyframes m-cover { from { --cover: 0; } to { --cover: 1; } }
+@keyframes m-top { from { --top: 0; } to { --top: 1; } }
+
+/* Depth layer: the seal pressed into the ink field */
+.on-ink, .close { position: relative; isolation: isolate; }
+.depth { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; }
+.depth-seal { position: absolute; width: min(72vmin, 680px); right: -14vmin; top: -8vmin; opacity: 0.16; }
+.close .depth-seal { top: auto; bottom: -30vmin; right: -10vmin; opacity: 0.12; }
+@media (max-width: 700px) { .depth-seal { width: 92vw; right: -38vw; top: 30vmin; opacity: 0.1; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .on-ink:has(.site-head) { animation: m-top linear both; animation-timeline: scroll(root); animation-range: 0 90vh; }
+    .shot, .close { animation: m-enter linear both, m-cover linear both; animation-timeline: view(), view(); animation-range: entry 0% cover 45%, cover 0% cover 100%; }
+    .ledger > div, .ruled li, .steps > li, .chain { animation: m-enter linear both; animation-timeline: view(); animation-range: entry 0% cover 30%; }
+  }
+
+  /* The ink field: copy drifts back at a slower rate, the seal slower still and turning */
+  .hero-copy, .masthead .wrap { transform: translate3d(0, calc(var(--top) * 90px), 0); opacity: calc(1 - var(--top) * 0.55); }
+  .hero-demo { transform: translate3d(0, calc(var(--top) * -36px), 0); }
+  .on-ink > .depth .depth-seal { transform: translate3d(0, calc(var(--top) * 220px), 0) rotate(calc(var(--top) * 28deg)); }
+  .close .depth-seal { transform: translate3d(0, calc((var(--cover) - 0.5) * -160px), 0) rotate(calc(var(--cover) * -24deg)); }
+  .close h2 { transform: translate3d(0, calc((1 - var(--enter)) * 40px), 0); opacity: calc(0.3 + var(--enter) * 0.7); }
+
+  /* Screenshots are set down: unmasked from below, rising, then drifting a little slower than the text beside them */
+  .shot {
+    clip-path: inset(calc((1 - var(--enter)) * 22%) -60px -60px -60px);
+    transform: translate3d(0, calc((1 - var(--enter)) * 56px + (var(--cover) - 0.5) * -48px), 0) scale(calc(0.96 + var(--enter) * 0.04));
+  }
+  .shot figcaption { opacity: calc(var(--enter) * 1.4 - 0.4); }
+
+  /* Ledger: each commitment is entered, its rule drawn under it */
+  .ledger > div { position: relative; }
+  .ledger > div::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--ink); transform-origin: left; transform: scaleX(var(--enter)); opacity: calc(1 - var(--enter) * 0.85); }
+  .on-night .ledger > div::after { background: var(--sky); }
+  .ledger dt { transform: translate3d(calc((1 - var(--enter)) * -28px), 0, 0); opacity: calc(0.25 + var(--enter) * 0.75); }
+  .ledger dd { opacity: calc(0.25 + var(--enter) * 0.75); }
+  .ruled li, .steps > li { opacity: calc(0.2 + var(--enter) * 0.8); transform: translate3d(0, calc((1 - var(--enter)) * 22px), 0); }
+  .chain { transform: scale(calc(0.95 + var(--enter) * 0.05)); opacity: calc(0.4 + var(--enter) * 0.6); }
+}
+
+/* Pinned moment: on How it works the words hold still while each screen passes them */
+@media (min-width: 900px) {
+  .steps .split > div:first-child { position: sticky; top: 40px; }
+}
