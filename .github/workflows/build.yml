@@ -1,3 +1,5 @@
+# Every push and pull request is typechecked and tested. Installers are built only by release.yml, or
+# here when the workflow is run by hand, since the macOS runner costs ten times a Linux one.
 name: Build desktop app
 
 on:
@@ -18,3 +20,5 @@ concurrency:
 jobs:
   build:
     uses: ./.github/workflows/package.yml
+    with:
+      package: ${{ github.event_name == 'workflow_dispatch' }}

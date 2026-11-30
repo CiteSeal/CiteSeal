@@ -259,8 +259,10 @@ npm run dist       # builds the app, then installers for this platform, into dis
 Windows, AppImage and .deb on Linux. The OCR packages are unpacked from the archive because their worker thread
 loads code and language data from disk.
 
-`.github/workflows/build.yml` runs typecheck and tests, then packages on all three platforms and uploads the
-installers as workflow artifacts (the jobs live in `package.yml`, which both workflows call).
+`.github/workflows/build.yml` runs typecheck and tests on every push to `main` and every pull request. It
+packages on all three platforms only when run by hand (Actions > Build desktop app > Run workflow), and then
+uploads the installers as workflow artifacts; releases always package. The jobs live in `package.yml`, which
+both workflows call.
 
 **Cutting a release.** On GitHub, open Actions > Release > Run workflow and enter a version such as `0.2.0`.
 `.github/workflows/release.yml` then writes that version to `package.json` and pushes the commit to `main`,

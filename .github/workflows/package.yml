@@ -1,4 +1,4 @@
-# Checks and packages the desktop app at one commit. Called by build.yml and release.yml.
+# Checks the desktop app at one commit and, unless told not to, packages it. Called by build.yml and release.yml.
 name: Package
 
 on:
@@ -8,6 +8,10 @@ on:
         description: Commit, branch or tag to build. Defaults to the commit that started the run.
         type: string
         default: ''
+      package:
+        description: Build the installers for macOS, Windows and Linux. Off, only the typecheck and tests run.
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -33,6 +37,7 @@ jobs:
   package:
     name: Package (${{ matrix.name }})
     needs: check
+    if: inputs.package
     strategy:
       fail-fast: false
       matrix:
