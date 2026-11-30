@@ -7,7 +7,7 @@ import type { Ctx } from './App';
 import { MentionArea, type MentionDoc, Mentions } from './Mention';
 import { clock } from '../../shared/time';
 import { SpeechDialog, SPOKEN } from './Speech';
-import { count, errorText, Field, fmtDate, Icon, SealCheck, shortHash } from './ui';
+import { count, errorText, Field, fmtDate, Icon, Markdown, SealCheck, shortHash } from './ui';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 // Shipped with the app (see pdf-assets in electron.vite.config.ts): decoders for scanned pages, and
@@ -297,6 +297,8 @@ function useAreaDrag(box: React.RefObject<HTMLElement | null>, onArea: (region: 
  */
 function TextSection(props: {
   n: number; unit: string; text: string; marks: Mark[]; active: string | null;
+  /** A Markdown file, shown formatted. Its words are the same; quotes from it are checked against them. */
+  markdown?: boolean;
   onPick(id: string): void; onSelect(page: number, quote: string, at: { x: number; y: number }): void;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -336,7 +338,9 @@ function TextSection(props: {
             <span key={`${mark.id}-${i}`} className={`mark mark-${mark.kind}${props.active === mark.id ? ' active' : ''}`} style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }} />
           ))}
         </div>
-        <div ref={body} className="text-section-body">{props.text}</div>
+        {props.markdown
+          ? <div ref={body} className="text-section-body formatted"><Markdown text={props.text} /></div>
+          : <div ref={body} className="text-section-body">{props.text}</div>}
       </div>
       <div className="page-number">{props.unit} {props.n}</div>
     </div>
@@ -746,7 +750,7 @@ export function DocumentViewer(props: {
           {doc.kind === 'pdf' && !pdf && <div className="viewer-empty muted">Drawing the pages…</div>}
           {doc.kind === 'text' && (doc.sections ?? []).map((text, i) => (
             <TextSection
-              key={i + 1} n={i + 1} unit={unit} text={text} marks={marksByPage.get(i + 1) ?? []} active={active}
+              key={i + 1} n={i + 1} unit={unit} text={text} marks={marksByPage.get(i + 1) ?? []} active={active} markdown={/\.(md|markdown)$/i.test(doc.record.name)}
               onPick={setActive} onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at })}
             />
           ))}

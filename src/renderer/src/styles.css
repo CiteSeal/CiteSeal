@@ -659,6 +659,18 @@ tr.target > td { background: var(--accent-soft); transition: background .3s ease
 .text-section-inner { position: relative; padding: 36px 44px; }
 .text-section-inner .marks { inset: 36px 44px; }
 .text-section-body { position: relative; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; cursor: text; }
+.text-section-body.formatted { white-space: normal; font: 15px/1.6 var(--font-sans, -apple-system, system-ui, sans-serif); }
+.text-section-body.formatted .md { color: inherit; }
+.text-section-body.formatted :is(h1, h2, h3, h4) { color: #111; line-height: 1.25; margin: 1.2em 0 .5em; }
+.text-section-body.formatted > .md > :first-child { margin-top: 0; }
+.text-section-body.formatted :is(code, pre) { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: #f2f2f2; border-radius: 4px; }
+.text-section-body.formatted :is(table) { border-collapse: collapse; }
+.text-section-body.formatted :is(th, td) { border: 1px solid #ddd; padding: 4px 8px; }
+.text-section-body.formatted h1 { font-size: 24px; }
+.text-section-body.formatted h2 { font-size: 19px; }
+.text-section-body.formatted h3 { font-size: 16px; }
+.text-section-body.formatted code { background: #f2f2f2; font-size: 13px; }
+.text-section-body.formatted a { color: #1f3a5f; }
 .text-section-body::selection { background: color-mix(in srgb, #1f3a5f 25%, transparent); }
 .text-section .page-number { position: absolute; right: 0; bottom: -17px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pdf-page .page-number { position: absolute; right: 0; bottom: -17px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }

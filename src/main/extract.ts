@@ -185,7 +185,25 @@ export function normalizeForMatch(text: string): string {
   return text.normalize('NFKC').replace(/\s+/g, ' ').trim();
 }
 
-export function quoteAppears(pageText: string, quote: string): boolean {
+export const isMarkdownName = (name: string) => /\.(md|markdown)$/i.test(name);
+
+/**
+ * The words of Markdown as it reads once formatted: the marks that only shape it (heading hashes,
+ * list bullets, emphasis, code ticks, link targets, table pipes) taken out, the words left as they are.
+ */
+export function markdownText(md: string): string {
+  return md
+    .replace(/^ {0,3}(#{1,6}\s+|>\s?|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+)/gm, '')
+    .replace(/^ {0,3}([-*_]\s*){3,}$/gm, '')
+    .replace(/^\s*\|?(\s*:?-+:?\s*\|)+\s*:?-*:?\s*$/gm, '')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/(\*\*|__|\*|_|~~|`+)(?=\S)([^]*?\S)\1/g, '$2')
+    .replace(/\|/g, ' ');
+}
+
+/** A quote is found in the text as stored, or, in a Markdown file, in the words as they read once formatted. */
+export function quoteAppears(pageText: string, quote: string, markdown = false): boolean {
   const q = normalizeForMatch(quote);
-  return q.length > 0 && normalizeForMatch(pageText).includes(q);
+  if (q.length === 0) return false;
+  return normalizeForMatch(pageText).includes(q) || (markdown && normalizeForMatch(markdownText(pageText)).includes(q));
 }

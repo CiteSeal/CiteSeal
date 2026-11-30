@@ -6,7 +6,7 @@ import type { AuditLog } from '../audit';
 import type { Connector } from '../connectors/types';
 import type { AccessInfo, EvidenceStore } from '../evidence';
 import { OutOfScopeError } from '../evidence';
-import { normalizeForMatch, quoteAppears, VIDEO_EXT } from '../extract';
+import { isMarkdownName, normalizeForMatch, quoteAppears, VIDEO_EXT } from '../extract';
 import { compareTexts, extractFacts, FACT_KINDS } from '../forensics/analysis';
 import { type ModelImage, sheetTimes } from '../forensics/images';
 import { inspectMetadata } from '../forensics/metadata';
@@ -346,7 +346,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
             const pageText = pages[c.page - 1];
             if (pageText === undefined) {
               problems.push(`Citation ${i + 1}: ${unit} ${c.page} does not exist (document has ${pages.length}).`);
-            } else if (!quoteAppears(pageText, c.quote)) {
+            } else if (!quoteAppears(pageText, c.quote, isMarkdownName(rec.name))) {
               problems.push(`Citation ${i + 1}: the quote does not appear verbatim on ${unit} ${c.page} of "${rec.name}".`);
             } else {
               verified.push({

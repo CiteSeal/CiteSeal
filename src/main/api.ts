@@ -25,7 +25,7 @@ import { remoteHearing, type SentPiece, speechHostOf } from './speechHosts';
 import { downloadSpeechModel, type Fetch, modelBytes, SPEECH_MODEL, speechModelPresent } from './speechModel';
 import { annotationsFor, removeAnnotation, saveAnnotation } from './annotations';
 import { fileKey, noteFile } from './fileindex';
-import { AUDIO_EXT, quoteAppears } from './extract';
+import { AUDIO_EXT, isMarkdownName, quoteAppears } from './extract';
 import { type Freezer, frozenHtml } from './forensics/freeze';
 import { detectType } from './forensics/metadata';
 import { chatModels, listAnthropicModelInfo, listAnthropicModels, listModels } from './models/openaiCompat';
@@ -2008,7 +2008,7 @@ export function createApi(deps: ApiDeps): Api {
           const { unit, pages, ocr, times } = await evidence.text(rec);
           const pageText = pages[c.page - 1];
           if (pageText === undefined) problems.push(`"${rec.name}" has no ${unit} ${c.page}; it has ${pages.length}.`);
-          else if (!quoteAppears(pageText, quote)) problems.push(`The quote does not appear word for word on ${unit} ${c.page} of "${rec.name}".`);
+          else if (!quoteAppears(pageText, quote, isMarkdownName(rec.name))) problems.push(`The quote does not appear word for word on ${unit} ${c.page} of "${rec.name}".`);
           else {
             citations.push({
               evidenceId: rec.id, page: c.page, quote, fileName: rec.name, filePath: rec.path, sha256: rec.sha256, version: rec.version, unit,

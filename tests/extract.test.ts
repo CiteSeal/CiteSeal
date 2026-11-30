@@ -57,3 +57,15 @@ describe('text extraction', () => {
     expect(quoteAppears(page, '   ')).toBe(false);
   });
 });
+
+describe('quotes from a Markdown file', () => {
+  const md = '## 2012\n- 14 Feb 2012: date printed on **P9**, wrong by a year (Day 1, p.91).\n- See [the exhibit](http://x/p9).\n\n| a | b |\n|---|---|\n| one | two |';
+  it('are found in the words as they read once formatted', () => {
+    expect(quoteAppears(md, 'date printed on P9, wrong by a year', true)).toBe(true);
+    expect(quoteAppears(md, '2012 14 Feb 2012: date', true)).toBe(true);
+    expect(quoteAppears(md, 'See the exhibit.', true)).toBe(true);
+    expect(quoteAppears(md, 'one two', true)).toBe(true);
+    expect(quoteAppears(md, 'date printed on P9, wrong by a year', false)).toBe(false);
+    expect(quoteAppears(md, 'wrong by two years', true)).toBe(false);
+  });
+});

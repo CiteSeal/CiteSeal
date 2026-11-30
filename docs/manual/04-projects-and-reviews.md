@@ -172,6 +172,10 @@ result ("save that timeline") and it saves it as a new **Markdown** (`.md`) file
 not a copy of any one file; the assistant names the documents the content is drawn from, and these are kept with it
 as what it is based on.
 
+The document screen shows a Markdown file formatted, with its headings, lists and tables, rather than as the raw
+text. You can select words in it and quote or highlight them as in any other document; a quote is checked against
+the words as they read on screen.
+
 - **Where it goes.** A new file in a `_CiteSeal` folder directly inside the project's folder, whether that folder
   is in cloud storage or on this computer (with several folders, the folder of the first document it is based on).
   The assistant tells you where. It cannot choose the folder or the file name: the file is named after the title it
