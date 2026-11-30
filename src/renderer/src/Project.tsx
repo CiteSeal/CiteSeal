@@ -8,7 +8,7 @@ import { seesPictures } from '../../shared/vision';
 import { type AuditNames, describeAudit } from '../../shared/auditText';
 import { clock } from '../../shared/time';
 import { api, onAgentEvent, onStateChanged } from './api';
-import { derivedKind } from './derived';
+import { basedOnText, derivedKind, hasParent } from './derived';
 import { MentionArea, Mentions } from './Mention';
 import type { Ctx } from './App';
 import { ReviewTab } from './Chat';
@@ -386,7 +386,9 @@ function SourcesTab({ ctx, project, readOnly, openDocument }: { ctx: Ctx; projec
                             <div>↳ <button className="doc-link" title="Open" onClick={() => openDocument(r.id)}>{r.name}</button></div>
                             <div className="muted small">{derivedKind(r)} · {fmtSize(r.size)}</div>
                           </td>
-                          <td><button className="doc-link" title="Open the original" onClick={() => openDocument(r.derivedFrom!.evidenceId)}>{nameOf(r.derivedFrom!.evidenceId)}</button></td>
+                          <td>{hasParent(r)
+                            ? <button className="doc-link" title="Open the original" onClick={() => openDocument(r.derivedFrom!.evidenceId)}>{nameOf(r.derivedFrom!.evidenceId)}</button>
+                            : <span className="muted small">{basedOnText(r, nameOf)}</span>}</td>
                           <td className="mono" title={r.sha256}>{shortHash(r.sha256)}</td>
                           <td className="small">{fmtDate(r.acquiredAt)}</td>
                         </tr>
@@ -493,11 +495,11 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
           <tbody>
             {ordered.map((r) => (
               <tr key={r.id} className={check?.failed.includes(r.id) || r.hashConflict ? 'bad-row' : ''}>
-                <td className={r.derivedFrom ? 'derived' : ''}>
-                  <div>{r.derivedFrom && '↳ '}<button className="doc-link" title="Open, highlight and comment" onClick={() => openDocument(r.id)}>{r.name}</button></div>
+                <td className={r.derivedFrom && hasParent(r) ? 'derived' : ''}>
+                  <div>{r.derivedFrom && hasParent(r) && '↳ '}<button className="doc-link" title="Open, highlight and comment" onClick={() => openDocument(r.id)}>{r.name}</button></div>
                   <div className="muted small">
                     {r.derivedFrom
-                      ? `${derivedKind(r)} · ${fmtSize(r.size)}`
+                      ? `${derivedKind(r)} · ${fmtSize(r.size)}${hasParent(r) ? '' : ` · ${basedOnText(r, (id) => records.find((x) => x.id === id)?.name ?? 'a document')}`}`
                       : `${r.path} · ${fmtSize(r.size)}`}
                     {(r.annotations ?? 0) > 0 && ` · ${count(r.annotations ?? 0, 'highlight', 'highlights')}`}
                   </div>

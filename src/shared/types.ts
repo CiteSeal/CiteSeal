@@ -290,7 +290,8 @@ export interface FileIndex {
   /** Every other file found in the project's folders, with no labels yet. Labelling one moves it to `files`. */
   others: FileNote[];
   /** Documents the app made from the project's files, each with the key of the file it came from where that is known. */
-  derived: { record: EvidenceRecord; parentKey: string | null; parentName: string }[];
+  /** basedOn: for a document the assistant wrote, the names of the documents it is based on. */
+  derived: { record: EvidenceRecord; parentKey: string | null; parentName: string; basedOn?: string[] }[];
   /** Folders that could not be read from this computer, by name, so their files are missing from `others`. */
   unreachable: string[];
   /** True when a folder held more files than are listed. */
@@ -492,8 +493,8 @@ export interface EvidenceRecord {
      * "model-transcript": Markdown a model wrote from its page pictures, keeping the layout; `engine` names the model.
      * "video-frame": one still picture a person captured from a video; `atSeconds` says where.
      * "assistant-document": a Markdown document the assistant wrote in a session (a timeline, a table, a memo);
-     * `engine` names the model, `chatId` the session, `basedOn` every document it names as its sources
-     * (`evidenceId` is the first of them, which decides where the file is saved).
+     * `engine` names the model, `chatId` the session, `basedOn` every document it names as its sources.
+     * It has no single original, so `evidenceId` and `sha256` are empty: it is a document of its own.
      */
     method: 'ocr-text' | 'frozen-pdf' | 'model-transcript' | 'video-frame' | 'assistant-document';
     engine: string;
@@ -876,7 +877,7 @@ export interface Api {
   /** Saves a copy of a document the app made (checked against its fingerprint) where the person chooses. Returns the path, or null if cancelled. */
   saveCopyOf(projectId: string, evidenceId: string): Promise<string | null>;
   /** Shows the file a saved document was written to in a folder on this computer, in the system's file manager. */
-  showSavedFile(projectId: string, evidenceId: string): Promise<void>;
+  showSavedFile(evidenceId: string): Promise<void>;
 }
 
 export const API_METHODS: (keyof Api)[] = [

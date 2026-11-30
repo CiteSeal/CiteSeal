@@ -1,6 +1,15 @@
 import type { EvidenceRecord } from '../../shared/types';
 import { clock } from '../../shared/time';
 
+/** Whether it was made from one original (a document the assistant wrote stands on its own). */
+export const hasParent = (r: EvidenceRecord): boolean => Boolean(r.derivedFrom?.evidenceId);
+
+/** "based on a.pdf, b.pdf" for a document the assistant wrote, from the documents it names. */
+export function basedOnText(r: EvidenceRecord, nameOf: (id: string) => string): string {
+  const ids = r.derivedFrom?.basedOn ?? [];
+  return ids.length ? `based on ${ids.slice(0, 5).map(nameOf).join(', ')}${ids.length > 5 ? ` and ${ids.length - 5} more` : ''}` : '';
+}
+
 /** What a document the app made is, in the words used wherever one is listed. */
 export function derivedKind(r: EvidenceRecord): string {
   const d = r.derivedFrom!;

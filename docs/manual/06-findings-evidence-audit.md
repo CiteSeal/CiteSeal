@@ -262,6 +262,10 @@ of its text that never changes.
 - The frozen copy is evidence in its own right, with its own fingerprint, listed under the original with a "↳".
 - Its first page says which file it was made from, with that file's fingerprint, and that it shows the text only.
   **The original remains the evidence**; the frozen copy is a working surface.
+- **A Markdown file (`.md`)**, such as a document the assistant saved, is frozen rendered for reading: headings,
+  lists, tables and emphasis are laid out, without the `#` and `|` marks, and pictures are shown by their
+  description only. The first page says so. Highlight the words as they read on the copy; a quote that includes
+  Markdown marks will not be found on it.
 - **Comments made on the frozen copy belong to the original too.** Open the original and they are listed there,
   with where the same words are in it ("section 3 here · page 2 of the copy"). The Evidence tab counts them on
   both, and opening or marking the copy is logged as an access to the original.

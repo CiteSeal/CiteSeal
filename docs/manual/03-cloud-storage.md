@@ -29,8 +29,9 @@ assistant wrote** in a session and was asked to save, such as a timeline (see
 file in a folder named `_CiteSeal`, directly inside the folder you gave the project. They are kept with the
 documents they came from, and in a shared project your teammates' apps read the same copies from there.
 
-- **Only that folder, only new files.** A file is named after its evidence record, for example
-  `ev_3f2a… P001.pdf.frozen.pdf`. If a file of that name is already there it is left as it is.
+- **Only that folder, only new files.** A copy is named after its evidence record, for example
+  `ev_3f2a… P001.pdf.frozen.pdf`. If a file of that name is already there it is left as it is. A document the
+  assistant saved is named after its title instead, with " (2)" and so on added if that name is taken.
 - **Nothing else is touched.** The part of the app that saves these can create a file in `_CiteSeal` and read one
   back. It cannot replace, change, move, rename or delete, there or anywhere else, and every request it makes is
   checked against that rule before it is sent.

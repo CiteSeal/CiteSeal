@@ -48,7 +48,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
         </div>
         <div>
           <dt>Your files cannot be changed, by design</dt>
-          <dd>The part of the app that reads your storage, which is all the AI assistant can use, has no way to write, move or delete, and may only make reading requests. A separate part can add new files to the app's own folder, <code>_CiteSeal</code>, in the project's folder, and nothing else: the copies the app makes, and a document the assistant wrote when you ask it to save one, such as a timeline. Anything that would replace, move or delete a file is refused, and each new file is fingerprinted and logged.</dd>
+          <dd>The AI assistant reaches your storage only through a part of the app that can read and do nothing else. A separate part adds new files to the app's own folder, <code>_CiteSeal</code>, inside the project's folder: the copies the app makes, and documents the assistant saves when you ask, such as a timeline. A request that would replace, move or delete a file is refused. Each new file is fingerprinted and logged.</dd>
         </div>
         <div>
           <dt>Every read is recorded</dt>

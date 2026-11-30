@@ -14,16 +14,18 @@ server (`server/`).
 
 ## Users
 
-Legal and investigations teams: lawyers, paralegals, investigators and compliance reviewers who run document
-reviews and must be able to stand behind every quotation. They are the primary audience of the website. People who
+Forensic and legal reviewers who must be able to stand behind every quotation: lawyers and paralegals,
+investigators and compliance reviewers, auditors and forensic accountants, digital forensic examiners, and forensic
+scientists (toxicology, DNA, pathology, questioned documents) reviewing case files and reports. They are the primary audience of the website. People who
 set the app up for a team and run its server are a secondary audience.
 
 ## Product Purpose
 
 CiteSeal is a desktop app in which a team creates review projects, points them at folders on the computer or in
 Dropbox, OneDrive or Box, and has an AI assistant read the documents and propose findings with verbatim citations.
-A person confirms or rejects each finding. The website exists to explain this and to collect requests for early
-access; there is no installer yet.
+A person confirms or rejects each finding. The website exists to explain this and to get people to download the
+app (macOS and Windows installers, free); CiteSeal Cloud, a hosted team server, is coming soon and the site collects
+interest in it.
 
 ## Positioning
 

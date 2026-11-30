@@ -212,6 +212,8 @@ tr.bad-row td { background: color-mix(in srgb, var(--bad) 12%, transparent); }
 .chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .chat-head { padding: 10px 24px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
 .chat-head .chat-export { margin-left: auto; }
+.tool-actions { display: inline-flex; gap: 6px; margin-left: 8px; }
+.derived-actions { gap: 6px; margin-top: 4px; }
 .transcript { flex: 1; overflow-y: auto; padding: 18px 24px; display: flex; flex-direction: column; gap: 14px; }
 /* A long session has hundreds of steps. Those off screen are not laid out or painted until scrolled to. */
 .transcript > .turn:not(.live) { content-visibility: auto; contain-intrinsic-size: auto 90px; }
@@ -809,3 +811,11 @@ body.mac .viewer.standalone .viewer-head { padding-left: 80px; }
 .mm-think input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
 .mm-ticks { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; margin-top: -2px; }
 .mm-think input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- Back to the latest message ---------- */
+.transcript-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.to-latest { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; height: 32px; min-width: 32px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); font: inherit; font-size: 13px; cursor: pointer; z-index: 5; }
+.to-latest svg { transform: rotate(90deg); }
+.to-latest:hover { background: var(--hover); }
+.to-latest.unseen { background: var(--accent); color: var(--accent-text); border-color: transparent; padding: 0 12px 0 10px; font-weight: 550; }
+.to-latest.unseen:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }

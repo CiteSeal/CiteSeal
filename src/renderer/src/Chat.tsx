@@ -48,6 +48,8 @@ const ToolRow = memo(function ToolRow({ call, result, running, onOpen }: { call:
   const status = result ? (result.isError ? 'error' : 'ok') : running ? 'running' : 'pending';
   const summary = toolSummary(call, result);
   const opened = onOpen ? documentOf(call, result) : null;
+  // A document the assistant saved: open it here, and for a folder on this computer, show the file.
+  const saved = opened && call.name === 'save_document' ? { evidenceId: opened.evidenceId, local: result!.content.includes('"on_this_computer": true') } : null;
   return (
     <details className={`tool ${status}`}>
       <summary>
@@ -58,6 +60,12 @@ const ToolRow = memo(function ToolRow({ call, result, running, onOpen }: { call:
             ? <><button className="doc-link" title="Open the document" onClick={(e) => { e.preventDefault(); onOpen!(opened.evidenceId); }}>{opened.name}</button>{summary.slice(opened.name.length)}</>
             : summary}
         </span>
+        {saved && (
+          <span className="tool-actions">
+            <button className="small" title="Open the document in the app" onClick={(e) => { e.preventDefault(); onOpen!(saved.evidenceId); }}>Open</button>
+            {saved.local && <button className="small" title="Show the file in its folder" onClick={(e) => { e.preventDefault(); void api.showSavedFile(saved.evidenceId).catch(() => {}); }}>Show in folder</button>}
+          </span>
+        )}
         {status === 'error' && <span className="tool-flag">failed</span>}
         {status === 'running' && <span className="tool-flag">running…</span>}
       </summary>
@@ -569,8 +577,32 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
     }
   }), [notify, loadChat, loadChats]);
 
+  // Follow the answer as it comes in only while the reader is at the bottom; once they scroll up to
+  // read, stay put and offer a button back down, which says so when something new has arrived.
+  const [atBottom, setAtBottom] = useState(true);
+  const [unseen, setUnseen] = useState(false);
+  const following = useRef(true);
+  const toBottom = (smooth = false) => {
+    const el = scroller.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+    following.current = true;
+    setAtBottom(true);
+    setUnseen(false);
+  };
+  const onTranscriptScroll = () => {
+    const el = scroller.current;
+    if (!el) return;
+    const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+    following.current = bottom;
+    setAtBottom(bottom);
+    if (bottom) setUnseen(false);
+  };
+  // A different session always opens at its latest message.
+  useEffect(() => { toBottom(); }, [chatId]);
   useEffect(() => {
-    scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
+    if (following.current) scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
+    else setUnseen(true);
   }, [chat, streamText, liveCall]);
 
   const results = useMemo(() => {
@@ -624,6 +656,8 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   };
 
   const sendTo = async (id: string, text: string) => {
+    // Your own message brings you back to the bottom to watch the answer.
+    following.current = true;
     setRunning((s) => new Set(s).add(id));
     try {
       await api.sendMessage(id, text, { thinking });
@@ -771,7 +805,8 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
                 Export session
               </button>
             </div>
-            <div className="transcript" ref={scroller}>
+            <div className="transcript-wrap">
+            <div className="transcript" ref={scroller} onScroll={onTranscriptScroll}>
               {chat.turns.length === 0 && (
                 <div className="muted pad">
                   Ask a question about the documents, or describe what to look for. For example: “List the agreements in
@@ -789,6 +824,13 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
                   {!streamText && !liveCall && <div className="muted">Working…</div>}
                 </div>
               )}
+            </div>
+            {!atBottom && (
+              <button className={`to-latest${unseen ? ' unseen' : ''}`} onClick={() => toBottom(true)} aria-label={unseen ? 'New messages: jump to the latest' : 'Jump to the latest message'}>
+                <Icon name="arrow" size={14} />
+                {unseen && <span>New messages</span>}
+              </button>
+            )}
             </div>
             {/* Said aloud by a screen reader: the answer itself streams in too fast to be read out as it comes. */}
             <div className="sr-only" role="status">

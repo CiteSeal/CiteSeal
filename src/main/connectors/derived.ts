@@ -19,6 +19,11 @@ export const DERIVED_FOLDER = '_CiteSeal';
 export interface DerivedStore {
   /** Save `bytes` as a new file in the app's folder under `root`. If a file of that name is already there, it is left as it is. */
   save(root: CloudEntry | null, name: string, bytes: Buffer): Promise<void>;
+  /**
+   * Save `bytes` as a new file in the app's folder under `root`, under `name` or, if that is taken,
+   * "name (2)", "name (3)" and so on. Never replaces anything. Returns the name it was saved under.
+   */
+  saveNew(root: CloudEntry | null, name: string, bytes: Buffer): Promise<string>;
   /** The file of that name in the app's folder, or null when there is none. */
   fetch(root: CloudEntry | null, name: string): Promise<Buffer | null>;
 }
@@ -48,6 +53,19 @@ async function fail(res: Response, what: string): Promise<never> {
   throw new CloudApiError(res.status, `${what} failed (${res.status}): ${body.slice(0, 300)}`);
 }
 
+/** What each provider does: create a file (false when the name is taken; never replaces) and read one back. */
+interface Putter {
+  put(root: CloudEntry | null, name: string, bytes: Buffer): Promise<boolean>;
+  fetch(root: CloudEntry | null, name: string): Promise<Buffer | null>;
+}
+
+/** "Timeline.md", then "Timeline (2).md", "Timeline (3).md"… */
+export const numberedName = (name: string, n: number): string => {
+  if (n === 1) return name;
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? `${name.slice(0, dot)} (${n})${name.slice(dot)}` : `${name} (${n})`;
+};
+
 // ---------- Dropbox ----------
 
 const DBX_CONTENT = 'https://content.dropboxapi.com/2/files';
@@ -68,11 +86,11 @@ function dropboxGuard(base: FetchLike): FetchLike {
   };
 }
 
-function dropbox(base: FetchLike, getToken: () => Promise<string>): DerivedStore {
+function dropbox(base: FetchLike, getToken: () => Promise<string>): Putter {
   const guarded = dropboxGuard(base);
   const pathOf = (root: CloudEntry | null, name: string) => `${(root?.path ?? '').replace(/\/+$/, '')}/${DERIVED_FOLDER}/${name}`;
   return {
-    async save(root, name, bytes) {
+    async put(root, name, bytes) {
       const res = await guarded(`${DBX_CONTENT}/upload`, {
         method: 'POST',
         headers: {
@@ -82,9 +100,9 @@ function dropbox(base: FetchLike, getToken: () => Promise<string>): DerivedStore
         },
         body: new Uint8Array(bytes),
       });
-      if (res.ok) return;
-      if (res.status === 409 && /conflict/.test(await res.clone().text().catch(() => ''))) return;
-      await fail(res, 'Saving the derived copy to Dropbox');
+      if (res.ok) return true;
+      if (res.status === 409 && /conflict/.test(await res.clone().text().catch(() => ''))) return false;
+      return fail(res, 'Saving the derived copy to Dropbox');
     },
     async fetch(root, name) {
       const res = await guarded(`${DBX_CONTENT}/download`, {
@@ -116,7 +134,7 @@ function onedriveGuard(base: FetchLike): FetchLike {
   };
 }
 
-function onedrive(base: FetchLike, getToken: () => Promise<string>): DerivedStore {
+function onedrive(base: FetchLike, getToken: () => Promise<string>): Putter {
   const guarded = onedriveGuard(base);
   const target = (root: CloudEntry | null, name: string) => {
     const i = root ? root.ref.indexOf('|') : -1;
@@ -124,12 +142,13 @@ function onedrive(base: FetchLike, getToken: () => Promise<string>): DerivedStor
     return `${GRAPH}/${at}:/${DERIVED_FOLDER}/${encodeURIComponent(name)}:/content`;
   };
   return {
-    async save(root, name, bytes) {
+    async put(root, name, bytes) {
       const res = await guarded(`${target(root, name)}?@microsoft.graph.conflictBehavior=fail`, {
         method: 'PUT', headers: { Authorization: `Bearer ${await getToken()}`, 'Content-Type': 'application/octet-stream' }, body: new Uint8Array(bytes),
       });
-      if (res.ok || res.status === 409) return;
-      await fail(res, 'Saving the derived copy to OneDrive');
+      if (res.ok) return true;
+      if (res.status === 409) return false;
+      return fail(res, 'Saving the derived copy to OneDrive');
     },
     async fetch(root, name) {
       const res = await guarded(target(root, name), { headers: { Authorization: `Bearer ${await getToken()}` } });
@@ -165,7 +184,7 @@ function boxGuard(base: FetchLike, ours: Set<string>): FetchLike {
   };
 }
 
-function box(base: FetchLike, getToken: () => Promise<string>): DerivedStore {
+function box(base: FetchLike, getToken: () => Promise<string>): Putter {
   /** The ids of folders this store has found or made to be the app's folder. Uploads go nowhere else. */
   const ours = new Set<string>();
   const guarded = boxGuard(base, ours);
@@ -194,14 +213,15 @@ function box(base: FetchLike, getToken: () => Promise<string>): DerivedStore {
     return made.id;
   };
   return {
-    async save(root, name, bytes) {
+    async put(root, name, bytes) {
       const parent = (await folder(root, true))!;
       const form = new FormData();
       form.set('attributes', JSON.stringify({ name, parent: { id: parent } }));
       form.set('file', new Blob([new Uint8Array(bytes)]), name);
       const res = await guarded(BOX_UPLOAD, { method: 'POST', headers: await auth(), body: form });
-      if (res.ok || res.status === 409) return;
-      await fail(res, 'Saving the derived copy to Box');
+      if (res.ok) return true;
+      if (res.status === 409) return false;
+      return fail(res, 'Saving the derived copy to Box');
     },
     async fetch(root, name) {
       const parent = await folder(root, false);
@@ -225,8 +245,17 @@ export function derivedFetch(provider: CloudProvider, base: FetchLike, boxFolder
 
 export function createDerivedStore(provider: CloudProvider, getToken: () => Promise<string>, baseFetch: FetchLike = (url, init) => fetch(url, init)): DerivedStore {
   const store = provider === 'dropbox' ? dropbox(baseFetch, getToken) : provider === 'onedrive' ? onedrive(baseFetch, getToken) : box(baseFetch, getToken);
+  const bad = (name: string) => Promise.reject(new Error(`"${name}" is not a file name the app can save under.`));
   return {
-    save: (root, name, bytes) => (ok(name) ? store.save(root, name, bytes) : Promise.reject(new Error(`"${name}" is not a file name the app can save under.`))),
+    save: async (root, name, bytes) => { if (!ok(name)) return bad(name); await store.put(root, name, bytes); },
+    async saveNew(root, name, bytes) {
+      if (!ok(name)) return bad(name);
+      for (let n = 1; n < 100; n++) {
+        const tried = numberedName(name, n);
+        if (ok(tried) && (await store.put(root, tried, bytes))) return tried;
+      }
+      throw new Error(`Too many files named "${name}" in the app's folder.`);
+    },
     fetch: (root, name) => (ok(name) ? store.fetch(root, name) : Promise.resolve(null)),
   };
 }

@@ -129,6 +129,7 @@ async function world() {
       openUrl: async () => {}, emit: (e) => events.push(e), chooseSavePath: async () => null, notify: (n) => notes.push(n),
       derivedStoreFor: () => ({
         save: async (_root, name, bytes) => { if (!derivedFolder.has(name)) derivedFolder.set(name, bytes); },
+        saveNew: async (_root, name, bytes) => { if (derivedFolder.has(name)) throw new Error('taken'); derivedFolder.set(name, bytes); return name; },
         fetch: async (_root, name) => derivedFolder.get(name) ?? null,
       }), changed: () => { changes.n += 1; }, ...(opts.background ? { refresh: 'background' as const } : {}),
       connectorFor: () => drive, modelProviderFor: () => scriptedReviewer(), publicIp: async () => null,

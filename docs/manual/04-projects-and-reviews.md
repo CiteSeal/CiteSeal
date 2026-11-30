@@ -48,6 +48,10 @@ first name stays. Two sessions in a project never
 share a name: a repeat gets a number, as in "Check the payment notice (2)". The model that answers is shown in the
 message box, not beside the name.
 
+While the assistant answers, the session follows along at the bottom. Scroll up to read something earlier and it
+stays where you are; a round button with a down arrow appears at the bottom of the session, and turns into **New
+messages** when more has come in. Click it, or send a message, to go back to the latest.
+
 **The model menu.** Click the model's name in the message box. The provider you are using is at the top; click it
 to switch to another one you have connected. Below it are the models that provider offers, with a search box and a
 **Vision** mark on models that can read pictures. At the bottom, the **Thinking** slider runs from no thinking to the
@@ -142,19 +146,22 @@ transcribed, or a document it wrote.
 ### Saving what the assistant wrote
 
 A timeline, a table or a memo the assistant puts together otherwise exists only in the session. Ask it to save the
-result ("save that timeline") and it saves it as a new **Markdown** (`.md`) file. The assistant names the
-documents the content is drawn from, and the file is filed with the first of them:
+result ("save that timeline") and it saves it as a new **Markdown** (`.md`) file. It is a document of its own,
+not a copy of any one file; the assistant names the documents the content is drawn from, and these are kept with it
+as what it is based on.
 
 - **Where it goes.** A new file in a `_CiteSeal` folder directly inside the project's folder, whether that folder
-  is in cloud storage or on this computer. The assistant tells you where. It cannot choose the folder or the file
-  name: the app takes the title it gives and makes a new file every time. In cloud storage the record's id goes at
-  the start of the name. On this computer the name is the title, with " (2)", " (3)" and so on added if a file of
-  that name is already there. Saving again makes a second file; the first is left as it was.
+  is in cloud storage or on this computer (with several folders, the folder of the first document it is based on).
+  The assistant tells you where. It cannot choose the folder or the file name: the file is named after the title it
+  gives, with " (2)", " (3)" and so on added if a file of that name is already there. Saving again makes a second
+  file; the first is left as it was. If cloud storage cannot be reached, the app keeps the document and saves it
+  when it can.
 - **How it is recorded.** Like the app's other copies, it gets its own SHA-256 fingerprint and an audit-log entry
   (`evidence.derive`) naming the model, the session and the documents it is based on, then `evidence.save_derived`
-  when it is in the cloud folder.
-- **Where to find it.** On the **Files** tab, under the document it is filed with, described as written by the
-  model in a session. Click it to open it, press **Save a copy…** to save it wherever you like, or, for a folder on
+  when the file is saved.
+- **Where to find it.** In the session, the **Saved a document** step has **Open**, and for a folder on this
+  computer **Show in folder**. On the **Files** and **Evidence** tabs it is listed on its own, described as written
+  by the model in a session, with the documents it is based on. Click it to open it, press **Save a copy…** to save it wherever you like, or, for a folder on
   this computer, **Show in folder** to see the file itself. Every copy the app made has **Save a copy…**, and each
   one saved is logged with its fingerprint.
 

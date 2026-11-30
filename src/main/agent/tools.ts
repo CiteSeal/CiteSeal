@@ -167,7 +167,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
       unit,
       total: pages.length,
       returned: `${startPage}-${last}`,
-      ...(rec.derivedFrom ? { derived_from: rec.derivedFrom.evidenceId, derived_note: 'This is the plain-text version of another document, made by OCR. Opening it is recorded against the original as well.' } : {}),
+      ...(rec.derivedFrom?.evidenceId ? { derived_from: rec.derivedFrom.evidenceId, derived_note: 'This is the plain-text version of another document, made by OCR. Opening it is recorded against the original as well.' } : {}),
       ...(evidence.textVersionOf(rec) ? { text_version: evidence.textVersionOf(rec)!.id } : {}),
       ...(last < pages.length ? { next_start_page: last + 1 } : {}),
       ...(times
@@ -411,7 +411,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
           documents: records.map((r) => ({
             evidence_id: r.id, name: r.name, path: r.path, sha256: r.sha256, size: r.size, version: r.version,
             cloud_modified: r.modifiedAt, acquired: r.acquiredAt,
-            ...(r.derivedFrom ? { derived_from: r.derivedFrom.evidenceId, made_by: `${r.derivedFrom.method} (${r.derivedFrom.engine})` } : {}),
+            ...(r.derivedFrom ? { ...(r.derivedFrom.evidenceId ? { derived_from: r.derivedFrom.evidenceId } : { based_on: r.derivedFrom.basedOn }), made_by: `${r.derivedFrom.method} (${r.derivedFrom.engine})` } : {}),
           })),
           identical_content: [...byHash.entries()].filter(([, paths]) => paths.length > 1).map(([sha256, paths]) => ({ sha256, paths })),
         };
@@ -724,7 +724,9 @@ export function createTools(ctx: ToolContext): AgentTool[] {
         return {
           evidence_id: rec.id, name: rec.name, sha256: rec.sha256, size: rec.size,
           saved_in: location, based_on: basedOn.map((b) => b.name),
-          note: 'Saved as a new file. Tell the reviewer its name and where it was saved, in the words of saved_in; it is also listed under Files with the documents it is based on.',
+          ...(rec.savedTo ? { on_this_computer: true } : {}),
+          note: 'Saved as a new file. Tell the reviewer its name and where it was saved, in the words of saved_in, and that it is on the Files tab. ' +
+            'Do not mention the evidence_id or the fingerprint to them; the session shows a button to open the document.',
         };
       },
     ),

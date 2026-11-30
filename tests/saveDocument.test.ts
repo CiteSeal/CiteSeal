@@ -6,8 +6,9 @@ import { describe, expect, it } from 'vitest';
 import { createTools } from '../src/main/agent/tools';
 import { createApi } from '../src/main/api';
 import { AuditLog } from '../src/main/audit';
-import { createDerivedStore, DERIVED_FOLDER, derivedName, type DerivedStore } from '../src/main/connectors/derived';
+import { createDerivedStore, DERIVED_FOLDER, numberedName, type DerivedStore } from '../src/main/connectors/derived';
 import { saveLocalNew } from '../src/main/connectors/localDerived';
+import { frozenHtml } from '../src/main/forensics/freeze';
 import { EvidenceStore } from '../src/main/evidence';
 import type { ModelResponse } from '../src/main/models/types';
 import { MemorySecretStore } from '../src/main/secrets';
@@ -37,6 +38,12 @@ async function setup(opts: { store?: (saved: Map<string, Buffer>) => DerivedStor
     derivedStoreFor: () => opts.store?.(saved) ?? ({
       // Behaves as the providers are told to: add, never replace.
       save: async (_root, name, bytes) => { if (!saved.has(name)) saved.set(name, bytes); },
+      saveNew: async (_root, name, bytes) => {
+        for (let n = 1; ; n++) {
+          const tried = numberedName(name, n);
+          if (!saved.has(tried)) { saved.set(tried, bytes); return tried; }
+        }
+      },
       fetch: async (_root, name) => saved.get(name) ?? null,
     }),
     freeze: async (html) => { printed.push(html); return Buffer.from(`%PDF ${html.length}`); },
@@ -84,14 +91,16 @@ describe('the assistant saving a document it wrote', () => {
     const doc = f.store.db.evidence.find((e) => e.derivedFrom?.method === 'assistant-document')!;
     expect(doc).toMatchObject({
       name: 'Timeline of events.md', sha256: sha256Hex(TIMELINE), size: Buffer.byteLength(TIMELINE),
-      derivedFrom: { evidenceId: original.id, method: 'assistant-document', chatId, basedOn: [original.id] },
+      // A document of its own: no original it was made from, only the ones it is based on.
+      derivedFrom: { evidenceId: '', method: 'assistant-document', chatId, basedOn: [original.id] },
+      path: `/Case/${DERIVED_FOLDER}/Timeline of events.md`,
     });
-    expect(doc.path).toBe(`/Case/${DERIVED_FOLDER}/${derivedName(doc.id, doc.name)}`);
+    expect(f.evidence.parentOf(doc)).toBeUndefined();
     expect(f.evidence.readVerified(doc).toString('utf8')).toBe(TIMELINE);
 
-    // Saved once, under the app's own name for it, in the app's folder; nothing else was written.
-    expect([...f.saved.keys()]).toEqual([derivedName(doc.id, doc.name)]);
-    expect(f.saved.get(derivedName(doc.id, doc.name))!.toString('utf8')).toBe(TIMELINE);
+    // Saved once, under its own title with no id in front, in the app's folder; nothing else was written.
+    expect([...f.saved.keys()]).toEqual(['Timeline of events.md']);
+    expect(f.saved.get('Timeline of events.md')!.toString('utf8')).toBe(TIMELINE);
     expect(new Map([...f.drive.files].map(([k, v]) => [k, v.bytes]))).toEqual(f.originals);
 
     const log = f.audit.readAll();
@@ -102,7 +111,17 @@ describe('the assistant saving a document it wrote', () => {
     expect(log.find((e) => e.action === 'agent.tool_call' && e.detail.tool === 'save_document')).toBeTruthy();
 
     const files = await f.api.listFileIndex(f.project.id);
-    expect(files.derived.find((d) => d.record.id === doc.id)).toMatchObject({ parentName: 'contract.txt' });
+    // Listed on its own, not under contract.txt, with what it is based on.
+    expect(files.derived.find((d) => d.record.id === doc.id)).toMatchObject({ parentKey: null, basedOn: ['contract.txt'] });
+    // The assistant is told where it went in words, with no internal id.
+    const result = f.store.loadChat(chatId).turns.flatMap((t) => (t.role === 'tool' ? t.results : [])).find((r) => r.content.includes('saved_in'))!;
+    const where = (JSON.parse(result.content) as { saved_in: string }).saved_in;
+    expect(where).toContain('"Timeline of events.md"');
+    expect(where).toContain(DERIVED_FOLDER);
+    expect(where).not.toMatch(/ev_/);
+    // Reading it again on another computer fetches it by that name and checks its fingerprint.
+    f.evidence.releaseWorkingCopies();
+    expect((await f.api.viewDocument(f.project.id, doc.id)).kind).toBeTruthy();
   });
 
   it('only ever adds: saving again, under the same title, makes a second file and leaves the first as it was', async () => {
@@ -114,9 +133,8 @@ describe('the assistant saving a document it wrote', () => {
     const first = [...f.saved.entries()];
     await f.run([(_n, ids) => ({ toolCalls: [call('t3', 'save_document', { title: 'Notes', markdown: 'second version', based_on: ids })] })]);
     const docs = f.store.db.evidence.filter((e) => e.derivedFrom?.method === 'assistant-document');
-    expect(docs).toHaveLength(2);
-    expect(new Set(docs.map((d) => derivedName(d.id, d.name))).size).toBe(2);
-    expect(f.saved.size).toBe(2);
+    expect(docs.map((d) => d.name)).toEqual(['Notes.md', 'Notes (2).md']);
+    expect([...f.saved.keys()]).toEqual(['Notes.md', 'Notes (2).md']);
     for (const [name, bytes] of first) expect(f.saved.get(name)).toEqual(bytes);
   });
 
@@ -144,7 +162,7 @@ describe('the assistant saving a document it wrote', () => {
     expect(attributes.parent.id).toBe('77');
     expect(attributes.name).not.toMatch(/[\\/]/);
     expect(attributes.name.endsWith('.md')).toBe(true);
-    expect(attributes.name).not.toBe('contract.txt');
+    expect(attributes.name).toBe('.._.._Case_contract.txt.md');
   });
 
   it('refuses a document not on record in this project, and cannot save where saving is not set up', async () => {
@@ -249,7 +267,7 @@ describe('saving a document from a folder on this computer', () => {
     const result = f.store.loadChat(f.chatId).turns.flatMap((t) => (t.role === 'tool' ? t.results : [])).find((r) => r.content.includes('saved_in'))!;
     expect(result.content).toContain(file.replace(/\\/g, '\\\\'));
     // From the Files tab: shown in its folder, or a copy saved where the person chooses.
-    await f.api.showSavedFile(f.project.id, doc.id);
+    await f.api.showSavedFile(doc.id);
     expect(f.shown).toEqual([file]);
     expect(await f.api.saveCopyOf(f.project.id, doc.id)).toBe(f.out);
     expect(fs.readFileSync(f.out, 'utf8')).toBe(TIMELINE);
@@ -276,5 +294,46 @@ describe('the code that adds a file to a folder on this computer', () => {
     fs.symlinkSync(other, path.join(linked, DERIVED_FOLDER));
     expect(() => saveLocalNew(linked, 'x.md', Buffer.from('x'))).toThrow(/not a plain folder/);
     expect(fs.readdirSync(other)).toEqual([]);
+  });
+});
+
+describe('a new file under its own name in cloud storage', () => {
+  it('takes the next free name when one is taken, and never asks to replace', async () => {
+    const sent: { mode: unknown; path: unknown }[] = [];
+    const store = createDerivedStore('dropbox', async () => 't', async (_url, init) => {
+      const arg = JSON.parse((init?.headers as Record<string, string>)['Dropbox-API-Arg']) as { mode: unknown; path: unknown };
+      sent.push(arg);
+      return sent.length < 3 ? new Response('{"error_summary":"path/conflict/file/."}', { status: 409 }) : Response.json({});
+    });
+    expect(await store.saveNew({ ref: 'id:1', kind: 'folder', name: 'D', path: '/Docs' }, 'Case Timeline.md', Buffer.from('x'))).toBe('Case Timeline (3).md');
+    expect(sent.map((s) => s.path)).toEqual([`/Docs/${DERIVED_FOLDER}/Case Timeline.md`, `/Docs/${DERIVED_FOLDER}/Case Timeline (2).md`, `/Docs/${DERIVED_FOLDER}/Case Timeline (3).md`]);
+    expect(sent.every((s) => s.mode === 'add')).toBe(true);
+  });
+});
+
+describe('freezing a Markdown file', () => {
+  const rec = (name: string) => ({ id: 'ev_1', name, sha256: 'a'.repeat(64), version: null } as unknown as import('../src/shared/types').EvidenceRecord);
+  const md = '# SFFA v. Harvard\n\n| Date | Event |\n|---|---|\n| 2014 | **Filed** |\n\n<script>alert(1)</script>\n\n![chart](https://example.test/x.png)\n';
+
+  it('prints it rendered, says so, and loads or runs nothing', () => {
+    const html = frozenHtml(rec('Timeline.md'), { unit: 'page', pages: [md] }, '2026-11-30');
+    expect(html).toContain('<h1>SFFA v. Harvard</h1>');
+    expect(html).toContain('<th>Date</th>');
+    expect(html).toContain('<strong>Filed</strong>');
+    expect(html).not.toContain('|---|');
+    expect(html).not.toContain('<script>');
+    expect(html).not.toContain('<img');
+    expect(html).toContain('[picture: chart]');
+    expect(html).toContain('rendered here for reading');
+    expect(html).toContain(`SHA-256 ${'a'.repeat(64)}`);
+    expect(html).toContain('The original is the evidence.');
+    expect(html).toContain("default-src 'none'");
+  });
+
+  it('leaves a plain-text file as its text', () => {
+    const html = frozenHtml(rec('notes.txt'), { unit: 'page', pages: [md] }, '2026-11-30');
+    expect(html).toContain('# SFFA v. Harvard');
+    expect(html).toContain('|---|');
+    expect(html).not.toContain('rendered here for reading');
   });
 });

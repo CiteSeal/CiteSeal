@@ -417,13 +417,16 @@ function FileList({ ctx, project, files, readOnly, reload }: { ctx: Ctx; project
   const derivedRow = (d: FileIndex['derived'][number]) => (
     <tr key={d.record.id} className="derived-row">
       <td className="derived">
-        <div>↳ <button className="doc-link" title="Open" onClick={() => files.openRecord(d.record.id)}>{d.record.name}</button></div>
-        <div className="muted small">{derivedKind(d.record)} · {fmtSize(d.record.size)}{!d.parentKey || !listedKeys.has(d.parentKey) ? ` · made from ${d.parentName}` : ''}</div>
+        <div>{d.parentKey && '↳ '}<button className="doc-link" title="Open" onClick={() => files.openRecord(d.record.id)}>{d.record.name}</button></div>
+        <div className="muted small">
+          {derivedKind(d.record)} · {fmtSize(d.record.size)}
+          {d.basedOn ? ` · based on ${d.basedOn.slice(0, 5).join(', ')}${d.basedOn.length > 5 ? ` and ${d.basedOn.length - 5} more` : ''}` : !d.parentKey || !listedKeys.has(d.parentKey) ? ` · made from ${d.parentName}` : ''}
+        </div>
       </td>
       <td className="muted small" colSpan={3}>
-        Made by the app. Labels belong to the file it was made from.
+        {d.basedOn ? 'Written by the assistant and saved by the app.' : 'Made by the app. Labels belong to the file it was made from.'}
         <div className="row derived-actions">
-          {d.record.savedTo && <button className="small" title={d.record.savedTo} onClick={() => void ctx.act(() => api.showSavedFile(project.id, d.record.id))}>Show in folder</button>}
+          {d.record.savedTo && <button className="small" title={d.record.savedTo} onClick={() => void ctx.act(() => api.showSavedFile(d.record.id))}>Show in folder</button>}
           <button className="small" title="Save a copy of this file where you choose" onClick={() => void ctx.act(async () => {
             const file = await api.saveCopyOf(project.id, d.record.id);
             if (file) ctx.notify(`Saved a copy as ${file.split(/[\\/]/).pop()}.`, 'info');

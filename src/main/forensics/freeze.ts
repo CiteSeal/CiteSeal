@@ -20,16 +20,21 @@ const markdown = new Marked({ gfm: true, breaks: false, async: false });
 markdown.use({
   renderer: {
     html({ text }) { return /^<\/?u>$/i.test(text.trim()) ? text : esc(text); },
+    // Nothing is fetched: a picture is shown as its description.
+    image({ text }) { return esc(text ? `[picture: ${text}]` : '[picture]'); },
   },
 });
 const renderMarkdown = (md: string) => markdown.parse(md) as string;
 
 export function frozenHtml(rec: EvidenceRecord, text: ExtractedText, madeAt: string): string {
   const mono = CODE.has(path.extname(rec.name).toLowerCase());
-  // A transcript is Markdown: printed with its headings, lists and tables.
-  const formatted = rec.derivedFrom?.method === 'model-transcript';
+  // A transcript is Markdown: printed with its headings, lists and tables. So is a Markdown file,
+  // such as a document the assistant saved, rendered for reading.
+  const transcript = rec.derivedFrom?.method === 'model-transcript';
+  const markdownFile = !transcript && /\.(md|markdown)$/i.test(rec.name);
+  const formatted = transcript || markdownFile;
   const parts = text.pages.map((page, i) =>
-    `<section><div class="where">${text.unit} ${i + 1}${text.ocr?.[i + 1] !== undefined ? ' · read by OCR' : ''}</div>${formatted ? `<div class="md">${renderMarkdown(page)}</div>` : `<div class="text">${esc(page)}</div>`}</section>`).join('\n');
+    `<section${markdownFile ? ' class="flow"' : ''}><div class="where">${text.unit} ${i + 1}${text.ocr?.[i + 1] !== undefined ? ' · read by OCR' : ''}</div>${formatted ? `<div class="md">${renderMarkdown(page)}</div>` : `<div class="text">${esc(page)}</div>`}</section>`).join('\n');
   return `<!doctype html><html lang="en"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>${esc(rec.name)} (frozen copy)</title>
@@ -47,13 +52,13 @@ export function frozenHtml(rec: EvidenceRecord, text: ExtractedText, madeAt: str
   .md table { border-collapse: collapse; margin: 4pt 0 8pt; font-size: 9.5pt; }
   .md th, .md td { border: 1px solid #999; padding: 2pt 5pt; text-align: left; vertical-align: top; }
   .md p { overflow-wrap: anywhere; }
-  section:has(.md) + section { break-before: page; }
+  section:has(.md):not(.flow) + section { break-before: page; }
   .text { white-space: pre-wrap; overflow-wrap: anywhere; ${mono ? "font: 8.5pt/1.45 Menlo, Consolas, 'Courier New', monospace;" : ''} }
 </style>
 <header>
   <h1>${esc(rec.name)}</h1>
   <div class="made">Frozen copy made by CiteSeal on ${esc(madeAt)} from the text of the file with SHA-256 ${rec.sha256}${rec.version ? `, version ${esc(rec.version)}` : ''}.
-  ${formatted ? 'It prints a transcript a model wrote of the original, with its headings, lists and tables; each page of the original starts a new page here. The words are the transcript\'s, not the original\'s pictures.' : 'It shows the document\'s text only; the original\'s layout, pictures and formatting are not reproduced.'} The original is the evidence.</div>
+  ${markdownFile ? 'The file is Markdown, rendered here for reading: its headings, lists, tables and emphasis are laid out, and the marks that make them (#, |, *) are not shown. Pictures are shown by their description only.' : transcript ? 'It prints a transcript a model wrote of the original, with its headings, lists and tables; each page of the original starts a new page here. The words are the transcript\'s, not the original\'s pictures.' : 'It shows the document\'s text only; the original\'s layout, pictures and formatting are not reproduced.'} The original is the evidence.</div>
 </header>
 ${parts}
 </html>`;
