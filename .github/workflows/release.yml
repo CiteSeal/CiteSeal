@@ -74,6 +74,7 @@ jobs:
   package:
     needs: version
     uses: ./.github/workflows/package.yml
+    secrets: inherit
     with:
       ref: ${{ needs.version.outputs.sha }}
 

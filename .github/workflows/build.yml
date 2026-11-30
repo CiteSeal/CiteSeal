@@ -20,5 +20,7 @@ concurrency:
 jobs:
   build:
     uses: ./.github/workflows/package.yml
+    # The macOS signing and notarization secrets; a pull request from a fork gets none and builds unsigned.
+    secrets: inherit
     with:
       package: ${{ github.event_name == 'workflow_dispatch' }}

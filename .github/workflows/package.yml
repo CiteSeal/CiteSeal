@@ -64,12 +64,42 @@ jobs:
           # Address of the service that completes Box sign-ins (it holds the Box client secret), e.g.
           # https://cloud.citeseal.org. Left unset, Box always uses the organisation's own registration.
           MAIN_VITE_BOX_SIGNIN_URL: ${{ vars.BOX_SIGNIN_URL }}
+      # macOS builds are signed with the Developer ID certificate and notarized by Apple when the
+      # repository has these secrets: CSC_LINK (the .p12, base64), CSC_KEY_PASSWORD, and the App Store
+      # Connect API key as APPLE_API_KEY_P8 (the .p8 file's text), APPLE_API_KEY_ID and APPLE_API_ISSUER.
+      # Without them (a pull request from a fork, say) the build is unsigned. Windows is not signed yet.
+      - name: Notarization key (macOS)
+        if: runner.os == 'macOS'
+        env:
+          KEY: ${{ secrets.APPLE_API_KEY_P8 }}
+          KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          if [ -n "$KEY" ] && [ -n "$KEY_ID" ] && [ -n "$ISSUER" ]; then
+            printf '%s\n' "$KEY" > "$RUNNER_TEMP/AuthKey.p8"
+            { echo "APPLE_API_KEY=$RUNNER_TEMP/AuthKey.p8"; echo "APPLE_API_KEY_ID=$KEY_ID"; echo "APPLE_API_ISSUER=$ISSUER"; echo "NOTARIZE=1"; } >> "$GITHUB_ENV"
+          else
+            echo "::warning::No notarization key: the macOS build will not be notarized."
+          fi
       - name: Package
         run: npx electron-builder --publish never
         env:
-          # Builds are unsigned until signing certificates are added as secrets.
-          # macOS: set CSC_LINK and CSC_KEY_PASSWORD (and remove the next line) to sign.
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          CSC_LINK: ${{ runner.os == 'macOS' && secrets.CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.CSC_KEY_PASSWORD || '' }}
+          # Never look for some other certificate on the runner: sign with the one given, or not at all.
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ (runner.os == 'macOS' && secrets.CSC_LINK != '') && 'true' || 'false' }}
+      # Fails the build if the app is not signed with a Developer ID, accepted by Gatekeeper as notarized,
+      # and stapled, so an unsigned macOS build is never published by mistake once signing is set up.
+      - name: Check the signature (macOS)
+        if: runner.os == 'macOS' && env.NOTARIZE == '1'
+        run: |
+          for app in dist/mac*/CiteSeal.app; do
+            echo "== $app"
+            codesign --verify --deep --strict --verbose=2 "$app"
+            codesign --display --verbose=2 "$app" 2>&1 | grep -E '^(Authority|TeamIdentifier|Runtime)'
+            spctl --assess --type execute --verbose=2 "$app" 2>&1 | tee /dev/stderr | grep -q 'source=Notarized Developer ID'
+            xcrun stapler validate "$app"
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: CiteSeal-${{ matrix.name }}
