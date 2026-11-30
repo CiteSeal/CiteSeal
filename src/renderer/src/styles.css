@@ -432,8 +432,10 @@ label.computer { padding: 6px 10px; border: 1px solid var(--line); border-radius
 .modal .copy-value { max-width: 100%; }
 .modal .copy-value .mono { min-width: 0; overflow-wrap: anywhere; }
 /* 64 hex characters as two even rows of 32, easier to compare by eye. */
-.export-fingerprint .copy-value { align-self: flex-start; }
-.export-fingerprint .copy-value .mono { width: 32ch; }
+/* The fingerprint box spans the dialog; the hash wraps inside it and Copy stays at the right edge. */
+.export-fingerprint .copy-value { display: flex; align-self: stretch; padding: 8px 8px 8px 12px; }
+.export-fingerprint .copy-value .mono { flex: 1; }
+.export-fingerprint .copy-value button { flex: none; }
 
 /* The parts of the page the app did not draw still belong to it. */
 ::selection { background: color-mix(in srgb, var(--accent) 26%, transparent); color: inherit; }
