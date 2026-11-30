@@ -18,14 +18,14 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
       <div class="split" style="margin-top: clamp(24px, 4vw, 44px); align-items: start">
         <ol class="ruled" style="margin-top: 0; padding-left: 0; counter-reset: a">
           <li>It is read from its source, which is never changed.</li>
-          <li>It gets a fingerprint: a code (SHA-256) that changes if a single character of the file changes.</li>
+          <li>It gets a fingerprint: a code that changes if a single character of the file changes. (The method is SHA-256, a standard your IT or forensic team can check independently.)</li>
           <li>Where Dropbox, OneDrive or Box keep a fingerprint of their own, the two are compared.</li>
           <li>A chain-of-custody entry is written: who, when, which file, which version, which fingerprint.</li>
         </ol>
         <Shot
           src={evidence}
           alt="The Evidence tab: each document with its fingerprint, whether it matched the storage provider's own, how often it was opened and which model received it. A frame captured from a video is listed under the video."
-          caption="A copy the app derives, here a frame captured from a video, is listed under its original with its own fingerprint."
+          caption="A copy the app makes, here a frame captured from a video, is listed under its original with its own fingerprint."
           eager
         />
       </div>
@@ -53,7 +53,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
         <div>
           <dt>Every read is recorded</dt>
           <dd>
-            <p>Each time a document is opened, read, searched or looked at, by a person or by the assistant, the log notes which document, who, which AI model (marked private or public), and which computer, with its network addresses.</p>
+            <p>Each time a document is opened, read, searched or looked at, by a person or by the assistant, the log notes which document, who, which AI model (marked private or public), and which computer, with the addresses that identify it on your network and on the internet.</p>
             <p>To note the computer's address on the internet, the app asks a lookup service (icanhazip.com), at most once every ten minutes. That service learns only that your computer asked. It can be switched off, and is skipped when nothing leaves your own computer.</p>
           </dd>
         </div>
@@ -113,12 +113,12 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
           <dd>Only the quotes in a finding are checked. Whether the assistant's summary is a fair reading of them is what confirming is for.</dd>
         </div>
         <div>
-          <dt>That OCR read the picture correctly</dt>
-          <dd>OCR can misread characters, most often digits and names. A quote from OCR text is labelled so that a person checks it against the original.</dd>
+          <dt>That text read from a scan or photo is right</dt>
+          <dd>Text recognition (OCR) can misread characters, most often digits and names. A quote from recognised text is labelled so that a person checks it against the original.</dd>
         </div>
         <div>
-          <dt>That metadata is true</dt>
-          <dd>Authors, dates, software names and GPS positions inside a file can be edited or stripped. They are a lead, not proof.</dd>
+          <dt>That a file's hidden details are true</dt>
+          <dd>The author, dates, software name and location recorded inside a file can be edited or stripped. They are a lead, not proof.</dd>
         </div>
         <div>
           <dt>That a provider keeps its promises</dt>

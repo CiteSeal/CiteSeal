@@ -67,7 +67,7 @@ import { DEPLOY_DO_URL } from '../site';
       <dl class="ledger">
         <div>
           <dt>No passwords</dt>
-          <dd>You join with a link that works once and expires after seven days. After that, your computer itself is what proves who you are. There is no password to guess, reuse or steal. An organisation that runs its own server can let people join with its single sign-on instead.</dd>
+          <dd>You join with a link that works once and expires after seven days. After that, your computer itself is what proves who you are. There is no password to guess, reuse or steal. An organisation that runs its own server can instead let people join with their usual work login (single sign-on).</dd>
         </div>
         <div>
           <dt>A code you check with each other</dt>
@@ -75,7 +75,7 @@ import { DEPLOY_DO_URL } from '../site';
         </div>
         <div>
           <dt>Everyone brings their own accounts</dt>
-          <dd>Each person signs in to Dropbox, OneDrive or Box as themselves and connects their own AI model. Those sign-ins and keys stay on their computer and are never shared with the team or the server.</dd>
+          <dd>Each person signs in to Dropbox, OneDrive or Box as themselves and connects their own AI model. Those sign-ins, and any access keys for the model, stay on their computer and are never shared with the team or the server.</dd>
         </div>
         <div>
           <dt>You decide who sees what</dt>
@@ -112,8 +112,9 @@ import { DEPLOY_DO_URL } from '../site';
           and invite people from there. It has no key to your projects, like any other server.
         </p>
         <p class="section-intro">
-          <strong>Your own server</strong> is the same software on a machine you control. A small Linux machine
-          with Docker is enough, or one link sets it up on DigitalOcean, which bills you for what it creates.
+          <strong>Your own server</strong> is the same software on a machine you control. Your IT team can run it on a
+          small Linux server with Docker, or set it up in one step on DigitalOcean, a hosting company that bills
+          you for what it creates.
         </p>
         <div class="actions">
           <a class="btn deploy" href="/early-access/">Ask for an access code</a>
@@ -127,8 +128,8 @@ import { DEPLOY_DO_URL } from '../site';
           <li style="border-color: #3a3a37">Because only your computers hold the key, nobody can recover a project for you. If every computer on a project is lost, its shared work is gone. Keep at least two people on any project that matters.</li>
           <li style="border-color: #3a3a37">Removing someone stops them receiving anything new. What their computer already had, it keeps.</li>
           <li style="border-color: #3a3a37">A project can be shared only if its documents are in Dropbox, OneDrive or Box. A folder on one person's computer cannot be shared.</li>
-          <li style="border-color: #3a3a37">If you sign in to Box with the app's built-in registration, that sign-in is completed through CiteSeal Cloud, which passes it along and keeps nothing. With your organisation's own Box registration it never leaves your computer.</li>
-          <li style="border-color: #3a3a37">CiteSeal Cloud has no single sign-on yet, and its database is in the United States. What it stores there is encrypted as described above.</li>
+          <li style="border-color: #3a3a37">If you sign in to Box the standard way, the sign-in passes through CiteSeal Cloud, which forwards it and keeps nothing. If your IT team has set the app up with your organisation's own Box account, the sign-in never leaves your computer.</li>
+          <li style="border-color: #3a3a37">CiteSeal Cloud cannot yet use your work login (single sign-on), and its database is in the United States. What it stores there is encrypted as described above.</li>
         </ul>
       </div>
     </div>

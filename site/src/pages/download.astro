@@ -49,7 +49,7 @@ const released = release ? new Date(release.published_at).toLocaleDateString('en
           ))}
           <li data-build="other">
             <a class="btn quiet" href={release?.html_url ?? RELEASES_URL}>Other platforms</a>
-            <span class="soft">Linux (AppImage and .deb), .zip builds for macOS, and earlier versions</span>
+            <span class="soft">Linux, other macOS formats, and earlier versions</span>
           </li>
         </ul>
       </div>
@@ -57,16 +57,16 @@ const released = release ? new Date(release.published_at).toLocaleDateString('en
         <h3>Before you open it</h3>
         <ul class="ruled">
           <li>
-            The builds are not signed yet, so your system warns before opening one. On macOS, open the app from
+            The installers do not yet carry Apple's or Microsoft's publisher signature, so your computer warns before opening one. On macOS, open the app from
             Finder with Control-click and <strong>Open</strong>, or allow it under System Settings › Privacy &amp;
             Security. On Windows, choose <strong>More info</strong>, then <strong>Run anyway</strong>.
           </li>
           <li>
-            To check a download is the one we published, compare its SHA-256 with{' '}
+            Optional: your IT team can confirm a download is exactly the one we published by comparing its fingerprint (SHA-256) with{' '}
             {sums ? <a href={sums.browser_download_url}>the checksums of this release</a> : <a href={RELEASES_URL}>the checksums on the releases page</a>}.
           </li>
           <li><a href="/manual/getting-started/">Getting started</a> in the manual takes you from first start to a first review.</li>
-          <li><a href={REPO_URL}>The source code</a>, under the AGPL-3.0 licence. The app also runs from source with Node.js.</li>
+          <li><a href={REPO_URL}>The source code</a>, free to read and reuse under the AGPL-3.0 licence.</li>
         </ul>
         <h3 style="margin-top: 2.5rem">CiteSeal Cloud is coming soon</h3>
         <p class="section-intro" style="font-size: 1rem">

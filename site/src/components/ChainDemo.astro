@@ -11,9 +11,9 @@ const entries = [
 ---
 <div class="chain">
   <div class="chain-bar">
-    <button type="button" class="chain-verify" data-verify>Verify chain</button>
+    <button type="button" class="chain-verify" data-verify>Check the log</button>
     <button type="button" class="chain-reset" data-reset hidden>Undo changes</button>
-    <p class="chain-status" role="status" data-status>Change the wording of any entry, then verify.</p>
+    <p class="chain-status" role="status" data-status>Change the wording of any entry, then check the log.</p>
   </div>
   <ol class="chain-rows">
     {entries.map((e, i) => (
@@ -22,14 +22,14 @@ const entries = [
         <span class="who">{e.actor}</span>
         <span class="act mono">{e.action}</span>
         <input class="mono" type="text" value={e.detail} data-original={e.detail} data-key={`${e.actor}|${e.action}`} aria-label={`Detail of entry ${i + 1}`} spellcheck="false" autocomplete="off" />
-        <span class="digest mono" data-digest aria-label="Recorded fingerprint">········</span>
+        <span class="digest mono" data-digest aria-label="Entry fingerprint">········</span>
         <span class="mark" data-mark aria-hidden="true"></span>
       </li>
     ))}
   </ol>
   <p class="chain-note">
     This miniature runs in your browser with made-up entries. The app's audit log works the same way: entries
-    cannot be edited, each is linked to the one before it, and <strong>Verify chain</strong> checks every link.
+    cannot be edited, each carries a fingerprint of the one before it, and the app can check every link.
   </p>
 </div>
 
@@ -92,12 +92,12 @@ const entries = [
     })();
 
     const clear = () => rows.forEach((r) => r.removeAttribute('data-state'));
-    const idle = () => { clear(); status.removeAttribute('data-state'); status.textContent = 'Change the wording of any entry, then verify.'; };
+    const idle = () => { clear(); status.removeAttribute('data-state'); status.textContent = 'Change the wording of any entry, then check the log.'; };
 
     inputs.forEach((input) => input.addEventListener('input', () => {
       idle();
       reset.hidden = inputs.every((i) => i.value === i.dataset.original);
-      if (!reset.hidden) status.textContent = 'An entry has been altered. Verify the chain to see whether it shows.';
+      if (!reset.hidden) status.textContent = 'An entry has been altered. Check the log to see whether it shows.';
     }));
 
     reset.addEventListener('click', () => { inputs.forEach((i) => (i.value = i.dataset.original!)); reset.hidden = true; idle(); });
@@ -114,13 +114,13 @@ const entries = [
           rows[i].dataset.state = 'broken';
           rows.slice(i + 1).forEach((r) => (r.dataset.state = 'after'));
           status.dataset.state = 'broken';
-          status.textContent = `Chain broken at entry ${i + 1}. Treat the log from that entry onward as unreliable.`;
+          status.textContent = `Entry ${i + 1} no longer matches its fingerprint. Do not rely on the log from that entry onward.`;
           return;
         }
         rows[i].dataset.state = 'ok';
       }
       status.dataset.state = 'ok';
-      status.textContent = `Chain intact: all ${rows.length} entries verify.`;
+      status.textContent = `Nothing has been changed: all ${rows.length} entries match their fingerprints.`;
     });
   }
 </script>
