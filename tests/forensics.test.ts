@@ -8,7 +8,9 @@ import { evidenceImage, imageKey } from '../src/main/forensics/images';
 import { inspectMetadata, parsePdfDate } from '../src/main/forensics/metadata';
 import { localOcr, stopOcr } from '../src/main/forensics/ocr';
 import { spreadTimes, type VideoOpener } from '../src/main/forensics/video';
-import { stripFences, transcribeDocument, transcriptPages } from '../src/main/forensics/transcribe';
+import { stripFences, transcribeDocument, transcribeJob, transcriptPages } from '../src/main/forensics/transcribe';
+import { finishBatch, submitBatch } from '../src/main/forensics/pagejob';
+import type { BatchClient, BatchItem } from '../src/main/models/batch';
 import type { ModelProvider, ModelRequest } from '../src/main/models/types';
 import { toAnthropicMessages } from '../src/main/models/anthropic';
 import { toWireMessages } from '../src/main/models/openaiCompat';
@@ -430,6 +432,39 @@ describe('formatted transcripts written by a model', () => {
     const tool = (name: string) => tools.find((t) => t.spec.name === name)!;
     return { ...fx, tool, requests };
   };
+
+  it('sends the pages as a batch, logs them as sent, and saves the copy when the answers come back', async () => {
+    const { store, evidence, audit, tool } = setup(() => 'unused');
+    const opened = await tool('open_document').execute({ source_id: 'src_1', file_id: '/Case/invoice.png' });
+    const id = (JSON.parse(opened.split('\n')[0]) as { evidence_id: string }).evidence_id;
+    const rec = store.db.evidence.find((e) => e.id === id)!;
+    const sent: BatchItem[] = [];
+    const batch: BatchClient = {
+      async submit(items) { sent.push(...items); return 'batch_42'; },
+      async check() { return { status: 'ended', done: 1, total: 1 }; },
+      async results() { return new Map(); },
+      async cancel() {},
+      async remove() {},
+    };
+    const run = { profile, chatId: undefined };
+    const { batchId, pages } = await submitBatch({ evidence, audit }, await transcribeJob({ evidence }, rec, 'mem_1'), 'mem_1', run, batch);
+    expect({ batchId, pages }).toEqual({ batchId: 'batch_42', pages: [1] });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].req.images?.size).toBe(1);
+    expect(audit.readAll().filter((e) => e.action === 'model.request').at(-1)?.detail).toMatchObject({ purpose: 'transcribe', page: 1, batch: true, batchId: 'batch_42', picturesSent: [id] });
+
+    const answers = new Map([['page-1', { text: '# INVOICE 7', toolCalls: [], stop: 'end' as const, servedModel: 'vision-1' }]]);
+    const { record, transcribed, failed } = await finishBatch({ evidence, audit }, await transcribeJob({ evidence }, rec, 'mem_1'), 'mem_1', run, 'batch_42', answers, 'none');
+    expect({ transcribed, failed }).toEqual({ transcribed: [1], failed: [] });
+    const body = evidence.readVerified(record).toString();
+    expect(body).toContain('sent as a batch');
+    expect(body).toContain('--- page 1 (transcribed by vision-1 from the page picture) ---\n\n# INVOICE 7');
+    expect(audit.readAll().filter((e) => e.action === 'model.response').at(-1)?.detail).toMatchObject({ page: 1, batchId: 'batch_42' });
+
+    // A page with no answer keeps the text read before, and says why.
+    const none = await finishBatch({ evidence, audit }, await transcribeJob({ evidence }, rec, 'mem_1'), 'mem_1', run, 'batch_42', new Map(), 'the batch was not finished within 24 hours').catch((e: Error) => e);
+    expect(String(none)).toContain('the batch was not finished within 24 hours');
+  });
 
   it('prints the transcript as one PDF named after the original when the app can print', async () => {
     const { store, evidence, audit, drive, project } = setup(() => '# INVOICE 7\n\n| Item | Amount |\n| --- | --- |\n| Consulting | 51,200 |');

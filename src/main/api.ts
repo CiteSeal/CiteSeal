@@ -3,9 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import type {
   AgentEvent, Api, AppState, AuditEntry, AuditVerification, Chat, ChatMeta, Citation, CloudEntry, CloudProvider, Connection, Disclosure, EvidenceRecord, FileNote, Finding, FrameGrab,
-  ImageRef, Member, ModelProfile, Project, PageRegion, ProviderModels, Role, ScanWord, Source, SpeechJob, SyncState, ViewedDocument,
+  ImageRef, Member, ModelProfile, Project, PageRegion, ProviderModels, Role, ScanWord, Source, SpeechJob, BatchJob, SyncState, ViewedDocument,
 } from '../shared/types';
-import { accessOf, fitThinking, missingKey, usableModel } from '../shared/providers';
+import { accessOf, batchOf, fitThinking, missingKey, usableModel } from '../shared/providers';
 import { CLOUD_LABEL, THINKING_ORDER } from '../shared/types';
 import { FIELDS, type ReviewerProfile } from '../shared/personas';
 import { runAgentTurn } from './agent/loop';
@@ -19,7 +19,7 @@ import { CloudApiError } from './connectors/types';
 import type { EvidenceStore } from './evidence';
 import { createModelProvider, describeModelError, type ModelProvider, modelKeyName } from './models';
 import { evidenceImage, type PrepareImage } from './forensics/images';
-import { transcribeDocument, type TranscribeRun } from './forensics/transcribe';
+import { transcribeDocument, transcribeJob, type TranscribeRun } from './forensics/transcribe';
 import { SPEECH_LANGUAGES, type SpeechRecogniser, transcribeSpeech } from './forensics/speech';
 import { remoteHearing, type SentPiece, speechHostOf } from './speechHosts';
 import { downloadSpeechModel, type Fetch, modelBytes, SPEECH_MODEL, speechModelPresent } from './speechModel';
@@ -32,7 +32,9 @@ import { chatModels, listAnthropicModels, listModels } from './models/openaiComp
 import { NO_PICTURES, visionKey } from '../shared/vision';
 import type { OcrWords } from './forensics/ocr';
 import { pdfPageScan } from './extract';
-import { formatFromOcr } from './forensics/format';
+import { formatFromOcr, formatJob } from './forensics/format';
+import { finishBatch, type PageJob, submitBatch } from './forensics/pagejob';
+import { type BatchClient, batchClientFor } from './models/batch';
 import { docReviewHtml, type DrawnMark, withOriginal } from './forensics/docReport';
 import { authorize, BUILT_IN_CLOUD, type BuiltInCloud, endpointsFor, endpointsForConnection, OAUTH_REDIRECT_URI, resolveVia, TokenManager } from './oauth';
 import { createPublicIpLookup, publicIpUrl } from './publicIp';
@@ -89,6 +91,10 @@ export interface ApiDeps {
   /** Replaces where derived copies are saved for a cloud connection; tests use it. */
   derivedStoreFor?(connection: Connection): DerivedStore | null;
   modelProviderFor?(profile: ModelProfile): ModelProvider;
+  /** Tests: a stand-in for the provider's batch service. */
+  batchClientFor?(profile: ModelProfile): BatchClient | null;
+  /** How often waiting batches are checked, in milliseconds. 0 checks only when asked. Default two minutes. */
+  batchPollMs?: number;
   /** Set with connectorFor when the stand-in drive is the development demo folder, so the UI can say so. */
   demoDrive?: boolean;
   /** Looks up this computer's public internet address. Defaults to the configured lookup service. */
@@ -670,6 +676,83 @@ export function createApi(deps: ApiDeps): Api {
   const transcribe = (rec: EvidenceRecord, actor: string, run: TranscribeRun) =>
     transcribeDocument({ evidence, audit, prepareImage: deps.prepareImage, render: deps.freeze }, rec, actor, run);
 
+  // ---------- transcripts sent as a batch ----------
+  // The batch's id is kept on disk; every few minutes the services are asked how far each has got, and when
+  // one has ended its answers are put on their pages and the copy is saved, as a live transcript would be.
+  const batchFor = (profile: ModelProfile): BatchClient | null => (deps.batchClientFor ? deps.batchClientFor(profile) : batchClientFor(profile, secrets));
+  const pageJobFor = (from: 'pictures' | 'ocr', rec: EvidenceRecord, actor: string): Promise<PageJob> =>
+    from === 'ocr' ? formatJob({ evidence, scanLines }, rec, actor) : transcribeJob({ evidence, prepareImage: deps.prepareImage }, rec, actor);
+  const publishBatch = (job: BatchJob): void => {
+    store.save();
+    deps.emit({ chatId: job.id, type: 'batch_job', job: { ...job } });
+  };
+  /** The answers of an ended batch, put on their pages and saved as the copy. */
+  const finishBatchJob = async (job: BatchJob, batch: BatchClient): Promise<void> => {
+    const profile = db.settings.modelProfiles.find((p) => p.id === job.profileId) ?? null;
+    job.stage = 'saving';
+    publishBatch(job);
+    try {
+      if (!profile) throw new Error(`The AI model "${job.profileName}" was removed, so its answers cannot be collected.`);
+      const member = db.workspace.members.find((m) => m.id === job.by);
+      const rec = evidence.open(job.evidenceId, job.projectId, {
+        actor: job.by, via: 'transcribe', ...(member ? { user: { id: member.id, name: member.name } } : {}),
+        model: { profile: profile.name, model: profile.model, endpoint: profile.baseUrl ?? 'api.anthropic.com', access: accessOf(profile) },
+      });
+      const answers = await batch.results(job.batchId);
+      const plan = await pageJobFor(job.from, rec, job.by);
+      const missing = answers.size === 0 ? 'the batch ended with no answers' : 'no answer came back for this page before the batch ended';
+      const { record } = await finishBatch({ evidence, audit, render: deps.freeze }, plan, job.by, { profile, client: job.client }, job.batchId, answers, missing);
+      job.resultId = record.id;
+      job.stage = 'done';
+      // The pages and answers are no longer needed at the service.
+      await batch.remove(job.batchId).catch(() => undefined);
+    } catch (err) {
+      job.stage = 'failed';
+      job.error = describeModelError(err);
+    } finally {
+      job.finishedAt = now();
+      if (runs.size === 0) evidence.releaseWorkingCopies();
+      publishBatch(job);
+    }
+  };
+  let checkingBatches: Promise<void> | null = null;
+  const checkBatchJobs = (): Promise<void> => {
+    checkingBatches ??= (async () => {
+      for (const job of db.batchJobs.filter((j) => j.stage === 'waiting')) {
+        const profile = db.settings.modelProfiles.find((p) => p.id === job.profileId);
+        const batch = profile ? batchFor(profile) : null;
+        if (!profile || !batch) {
+          job.stage = 'failed';
+          job.error = `The AI model "${job.profileName}" was removed or no longer takes batches, so its answers cannot be collected.`;
+          job.finishedAt = now();
+          publishBatch(job);
+          continue;
+        }
+        try {
+          const state = await batch.check(job.batchId);
+          job.checkedAt = now();
+          job.done = state.done;
+          job.total = state.total || job.total;
+          if (state.status === 'failed') {
+            job.stage = 'failed';
+            job.error = `${profile.name} could not run the batch: ${state.error ?? 'no reason given'}.`;
+            job.finishedAt = now();
+          }
+          publishBatch(job);
+          if (state.status === 'ended') await finishBatchJob(job, batch);
+        } catch {
+          // Offline or the service is busy: the next check tries again.
+        }
+      }
+    })().finally(() => { checkingBatches = null; });
+    return checkingBatches;
+  };
+  const batchPollMs = deps.batchPollMs ?? 120_000;
+  if (batchPollMs > 0) {
+    setTimeout(() => void checkBatchJobs(), 5_000).unref?.();
+    setInterval(() => { if (db.batchJobs.some((j) => j.stage === 'waiting')) void checkBatchJobs(); }, batchPollMs).unref?.();
+  }
+
   const speechEngine = `${SPEECH_MODEL.label}, on this computer`;
   const speechState = () => ({
     available: Boolean(deps.speech), ready: Boolean(deps.speech) && speechModelPresent(deps.speech!.modelDir),
@@ -833,6 +916,7 @@ export function createApi(deps: ApiDeps): Api {
         boxSignInHost: builtInCloud.boxSignIn ? new URL(builtInCloud.boxSignIn).host : null,
         dataDir: store.dataDir,
         speechJobs: [...speechJobs.values()].map((j) => ({ ...j, lines: [...j.lines] })),
+        batchJobs: db.batchJobs.filter((j) => db.projects.some((p) => p.id === j.projectId && canSee(p, m))).map((j) => ({ ...j })),
         sync: {
           signedIn: remote(), status: syncStatus, message: syncMessage, pendingAuditEvents: db.outbox.length,
           ...(remote() ? { server: sync.session!.serverUrl, team: sync.session!.team } : {}),
@@ -1424,6 +1508,73 @@ export function createApi(deps: ApiDeps): Api {
         throw new Error(text);
       } finally {
         if (runs.size === 0) evidence.releaseWorkingCopies();
+      }
+    },
+
+    async batchTranscribe(projectId, evidenceId, profileId, from) {
+      const { project, member } = projectFor(projectId, true);
+      const profile = profileById(profileId);
+      if (!batchOf(profile)) throw new Error(`${profile.name} does not take batches. Transcribe it now instead.`);
+      if (!deps.batchClientFor && missingKey({ ...profile, hasKey: secrets.has(modelKeyName(profile.id)) })) {
+        throw new Error(`${profile.name} has no API key saved on this computer. Add it under Settings › AI models, then try again.`);
+      }
+      const batch = batchFor(profile);
+      if (!batch) throw new Error(`${profile.name} does not take batches. Transcribe it now instead.`);
+      if (db.batchJobs.some((j) => j.evidenceId === evidenceId && (j.stage === 'waiting' || j.stage === 'saving'))) {
+        throw new Error('A batch for this document is already waiting for its answers.');
+      }
+      const client = (deps.clientInfo ?? clientInfo)();
+      const record = evidence.open(evidenceId, projectId, {
+        actor: member.id, via: 'transcribe', user: { id: member.id, name: member.name }, client,
+        model: { profile: profile.name, model: profile.model, endpoint: profile.baseUrl ?? 'api.anthropic.com', access: accessOf(profile) },
+      });
+      const runInfo = {
+        profile,
+        client: { clientIp: client.ip, clientHost: client.host, clientPublicIp: accessOf(profile) === 'private' && project.sources.every((s) => s.provider === 'local') ? null : await lookupPublicIp() },
+      };
+      try {
+        const plan = await pageJobFor(from, record, member.id);
+        const { batchId, pages } = await submitBatch({ evidence, audit }, plan, member.id, runInfo, batch);
+        const job: BatchJob = {
+          id: `batch:${evidenceId}:${Date.now()}`, projectId, evidenceId, name: record.name, from, profileId, profileName: profile.name, model: profile.model,
+          batchId, by: member.id, stage: 'waiting', done: 0, total: pages.length, sentAt: now(), client: runInfo.client,
+        };
+        db.batchJobs.push(job);
+        publishBatch(job);
+        return { ...job };
+      } catch (err) {
+        throw new Error(describeModelError(err));
+      } finally {
+        if (runs.size === 0) evidence.releaseWorkingCopies();
+      }
+    },
+
+    async checkBatches() {
+      await checkBatchJobs();
+    },
+
+    async cancelBatch(jobId) {
+      const job = db.batchJobs.find((j) => j.id === jobId);
+      if (!job) return;
+      projectFor(job.projectId, true);
+      if (job.stage !== 'waiting') return;
+      const profile = db.settings.modelProfiles.find((p) => p.id === job.profileId);
+      const batch = profile ? batchFor(profile) : null;
+      if (batch) {
+        await batch.cancel(job.batchId).catch(() => undefined);
+        await batch.remove(job.batchId).catch(() => undefined);
+      }
+      job.stage = 'canceled';
+      job.finishedAt = now();
+      audit.append({ actor: me().id, projectId: job.projectId, action: 'model.batch_cancel', detail: { batchId: job.batchId, evidenceId: job.evidenceId, profile: job.profileName } });
+      publishBatch(job);
+    },
+
+    async dismissBatchJob(jobId) {
+      const i = db.batchJobs.findIndex((j) => j.id === jobId && !['waiting', 'saving'].includes(j.stage));
+      if (i >= 0) {
+        db.batchJobs.splice(i, 1);
+        store.save();
       }
     },
 

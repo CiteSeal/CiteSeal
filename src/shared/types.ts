@@ -687,7 +687,42 @@ export type AgentEvent =
   /** How far a long job has got, such as a transcription. chatId is the job's own id, as "transcribe:<evidenceId>". For speech, done and total are seconds of the recording. */
   | { chatId: string; type: 'progress'; done: number; total: number; step: string }
   /** A speech transcription changed: where it has got to, what it has written so far, or how it ended. */
-  | { chatId: string; type: 'speech_job'; job: SpeechJob };
+  | { chatId: string; type: 'speech_job'; job: SpeechJob }
+  /** A transcript sent as a batch moved on: more pages answered, saved, or ended without a copy. */
+  | { chatId: string; type: 'batch_job'; job: BatchJob };
+
+/**
+ * A transcript sent to the model's service as one batch, to be answered within 24 hours at a lower price. Kept
+ * on disk, so the app picks it up again after a restart and saves the copy when the answers are in.
+ */
+export interface BatchJob {
+  /** "batch:<evidenceId>:<time>". */
+  id: string;
+  projectId: string;
+  evidenceId: string;
+  name: string;
+  from: 'pictures' | 'ocr';
+  profileId: string;
+  /** As the profile was named when the batch was sent. */
+  profileName: string;
+  model: string;
+  /** The batch's id at the service. */
+  batchId: string;
+  /** Who sent it. */
+  by: string;
+  stage: 'waiting' | 'saving' | 'done' | 'failed' | 'canceled';
+  /** Pages answered so far, of the pages sent. */
+  done: number;
+  total: number;
+  sentAt: string;
+  checkedAt?: string;
+  finishedAt?: string;
+  /** The copy, once saved. */
+  resultId?: string;
+  error?: string;
+  /** The computer's addresses when it was sent, recorded with each answer. */
+  client?: Record<string, unknown>;
+}
 
 /**
  * One speech transcription, from the moment it is asked for until it is put away. Kept by the app while it is
@@ -740,6 +775,8 @@ export interface AppState {
   dataDir: string;
   /** Speech transcriptions running, or finished and not yet put away. */
   speechJobs: SpeechJob[];
+  /** Transcripts sent as a batch: waiting for answers, or ended and not yet put away. */
+  batchJobs: BatchJob[];
   sync: SyncState;
   /** Development only: cloud connections are served from a folder on this computer instead of a real provider. */
   demoDrive: boolean;
@@ -889,6 +926,12 @@ export interface Api {
    * text, a formatted PDF of the transcript is made too and its id returned; otherwise the transcript's.
    */
   transcribeDocument(projectId: string, evidenceId: string, profileId: string, from?: 'pictures' | 'ocr'): Promise<string>;
+  /** Sends the pages as one batch, answered within 24 hours for less. The copy is saved when the answers come back. */
+  batchTranscribe(projectId: string, evidenceId: string, profileId: string, from: 'pictures' | 'ocr'): Promise<BatchJob>;
+  /** Asks the services for news of every waiting batch now, instead of at the next regular check. */
+  checkBatches(): Promise<void>;
+  cancelBatch(jobId: string): Promise<void>;
+  dismissBatchJob(jobId: string): Promise<void>;
   /** Keep a still picture captured from a video at a moment, as a document derived from it. `jpeg` is base64. */
   captureFrame(projectId: string, input: { evidenceId: string; atSeconds: number; jpeg: string }): Promise<FrameGrab>;
   /** Change the comment on a captured frame, or the notes placed on it. */
@@ -970,7 +1013,7 @@ export const API_METHODS: (keyof Api)[] = [
   'createProject', 'updateProject', 'addSource', 'addLocalFolder', 'removeSource',
   'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun',
   'listFindings', 'setFindingStatus', 'addFinding', 'listEvidence', 'verifyEvidence',
-  'viewDocument', 'freezeDocument', 'transcribeDocument', 'speechModel', 'downloadSpeechModel', 'transcribeSpeech', 'cancelSpeech', 'dismissSpeechJob', 'saveAnnotation', 'removeAnnotation', 'captureFrame', 'saveFrameGrab', 'removeFrameGrab', 'frameImage',
+  'viewDocument', 'freezeDocument', 'transcribeDocument', 'batchTranscribe', 'checkBatches', 'cancelBatch', 'dismissBatchJob', 'speechModel', 'downloadSpeechModel', 'transcribeSpeech', 'cancelSpeech', 'dismissSpeechJob', 'saveAnnotation', 'removeAnnotation', 'captureFrame', 'saveFrameGrab', 'removeFrameGrab', 'frameImage',
   'searchProject', 'openSourceFile', 'searchIndexStatus', 'deleteSearchIndex',
   'listFileIndex', 'saveFileNote', 'saveDocumentNote', 'removeFileLink', 'uploadFiles', 'setChatModel', 'listProviderModels',
   'listAudit', 'verifyAudit', 'exportProject', 'showExportedFile', 'exportDocumentReview', 'exportChat', 'saveCopyOf', 'showSavedFile',

@@ -123,46 +123,74 @@ export class AnthropicProvider implements ModelProvider {
         continue;
       }
 
-      const text = message.content
-        .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')
-        .map((b) => b.text)
-        .join('');
-      const reasoning = message.content
-        .filter((b): b is Anthropic.Beta.BetaThinkingBlock => b.type === 'thinking')
-        .map((b) => b.thinking)
-        .filter(Boolean)
-        .join('\n\n');
-      const toolCalls = message.content
-        .filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use')
-        .map((b) => ({ id: b.id, name: b.name, input: b.input }));
-
-      let stop: ModelResponse['stop'] = 'end';
-      let note: string | undefined;
-      if (message.stop_reason === 'refusal') {
-        stop = 'refusal';
-        const category = message.stop_details?.category;
-        note = `The model declined this request${category ? ` (${category})` : ''}.`;
-      } else if (message.stop_reason === 'max_tokens') {
-        stop = 'max_tokens';
-      } else if (toolCalls.length > 0) {
-        stop = 'tool_use';
-      }
-      if (message.model !== profile.model) {
-        note = [note, `Served by fallback model ${message.model}.`].filter(Boolean).join(' ');
-      }
-
-      return {
-        text,
-        toolCalls,
-        stop,
-        servedModel: message.model,
-        note,
-        usage: { inputTokens: message.usage.input_tokens, outputTokens: message.usage.output_tokens },
-        raw: message.content,
-        ...(reasoning ? { reasoning } : {}),
-      };
+      return fromAnthropicMessage(message, profile.model);
     }
   }
+
+  /**
+   * The request as one item of a batch: the first settings run() would try, with nothing streamed. A batch
+   * cannot be asked again with other settings, so thinking is left at the model's default unless it is turned
+   * off, and no fallback model is asked for.
+   */
+  batchParams(req: Omit<ModelRequest, 'signal' | 'onText'>): Anthropic.Beta.Messages.MessageCreateParamsNonStreaming {
+    const { profile } = this;
+    const level = req.thinking ? fitThinking(profile, req.thinking) : undefined;
+    const effort: Effort | undefined = level && level !== 'off' && level !== 'minimal' ? level : level === 'minimal' ? 'low' : profile.effort;
+    return {
+      model: profile.model,
+      max_tokens: 64000,
+      system: req.system,
+      messages: toAnthropicMessages(req.turns, profile.id, req.images),
+      tools: req.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema as Anthropic.Beta.BetaTool['input_schema'] })),
+      ...(level === 'off' ? {} : effort ? { output_config: { effort } } : {}),
+    };
+  }
+
+  get batches() {
+    return this.client.beta.messages.batches;
+  }
+}
+
+/** A finished Claude message, in the harness's own terms. */
+export function fromAnthropicMessage(message: Anthropic.Beta.BetaMessage, requested: string): ModelResponse {
+  const text = message.content
+    .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')
+    .map((b) => b.text)
+    .join('');
+  const reasoning = message.content
+    .filter((b): b is Anthropic.Beta.BetaThinkingBlock => b.type === 'thinking')
+    .map((b) => b.thinking)
+    .filter(Boolean)
+    .join('\n\n');
+  const toolCalls = message.content
+    .filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use')
+    .map((b) => ({ id: b.id, name: b.name, input: b.input }));
+
+  let stop: ModelResponse['stop'] = 'end';
+  let note: string | undefined;
+  if (message.stop_reason === 'refusal') {
+    stop = 'refusal';
+    const category = message.stop_details?.category;
+    note = `The model declined this request${category ? ` (${category})` : ''}.`;
+  } else if (message.stop_reason === 'max_tokens') {
+    stop = 'max_tokens';
+  } else if (toolCalls.length > 0) {
+    stop = 'tool_use';
+  }
+  if (message.model !== requested) {
+    note = [note, `Served by fallback model ${message.model}.`].filter(Boolean).join(' ');
+  }
+
+  return {
+    text,
+    toolCalls,
+    stop,
+    servedModel: message.model,
+    note,
+    usage: { inputTokens: message.usage.input_tokens, outputTokens: message.usage.output_tokens },
+    raw: message.content,
+    ...(reasoning ? { reasoning } : {}),
+  };
 }
 
 export function describeAnthropicError(err: unknown): string | null {

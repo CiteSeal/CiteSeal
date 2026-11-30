@@ -149,6 +149,7 @@ npm test                  # from the repo root: includes tests/team.test.ts, two
 - A local workspace is not uploaded when you connect to a server; it is set aside and restored when you disconnect.
 - On a server, a member removed from a project keeps the key they already had; re-keying on removal is not built.
 - Spreadsheets, archives and older Office formats are acquired and hashed but not readable by the assistant. See "Forensic tools" below for pictures, scans, video and sound.
+- Batch transcripts (`src/main/models/batch.ts`, `src/main/forensics/pagejob.ts`) are offered where a preset sets `batch`: Claude, and OpenAI, Qwen and Moonshot through the OpenAI files-and-batches API. Left out on purpose: the zero-retention hosts (Groq, Together, DeepInfra, Cerebras), OpenRouter (batches are not ZDR and take image links only), Gemini (its OpenAI-compatible address cannot upload batch files), Mistral (own format), Azure (needs a separate batch deployment) and Fireworks (batches paused). Z.ai and DeepSeek have none. Checked against each provider's documentation on 2026-11-30.
 
 ## Trying it without a cloud account
 

@@ -49,6 +49,12 @@ export interface ProviderPreset {
   /** Something the person must know before using this preset. */
   caution?: string;
   keyOptional?: boolean;
+  /**
+   * The provider takes batches: many requests sent at once and answered within 24 hours, for less. The app
+   * offers it for transcripts. Batches are not covered by zero data retention, so it is never offered for a
+   * profile that asks for zero-retention hosts only.
+   */
+  batch?: { discount: string; keeps: string };
 }
 
 export type Tier = 'zdr' | 'frontier' | 'eu' | 'china' | 'own';
@@ -129,6 +135,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
   },
   {
     id: 'anthropic', label: 'Claude', tier: 'frontier', zdr: 'agreement', region: 'US', kind: 'anthropic',
+    batch: { discount: '50%', keeps: 'Anthropic keeps batch requests and results for up to 29 days.' },
     text: 'Anthropic API, or your gateway to it.', modelExample: 'claude-opus-5-5', model: 'claude-opus-5-5',
     access: 'public',
     policy: "Anthropic states that API inputs and outputs are not used to train its models by default and are deleted within 30 days unless a longer period is needed for safety or legal reasons. Zero data retention is available by agreement.",
@@ -137,6 +144,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
   },
   {
     id: 'openai', label: 'OpenAI', tier: 'frontier', zdr: 'agreement', region: 'US', kind: 'openai-compatible',
+    batch: { discount: '50%', keeps: 'OpenAI keeps batch files for up to 30 days unless they are deleted.' },
     text: 'OpenAI API.', baseUrl: 'https://api.openai.com/v1', modelExample: 'Choose from the list',
     access: 'public',
     policy: "OpenAI states that API data is not used for training unless you opt in, and that it keeps abuse-monitoring logs for up to 30 days. Zero data retention is available to approved customers. The app asks OpenAI not to store each conversation in your dashboard.",
@@ -187,6 +195,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
   },
   {
     id: 'qwen', label: 'Qwen', tier: 'china', zdr: 'setting', kind: 'openai-compatible',
+    batch: { discount: '50%', keeps: 'Alibaba Cloud keeps batch files until they are deleted.' },
     text: 'Alibaba Cloud Model Studio.', modelExample: 'e.g. qwen-max',
     regions: [
       { label: 'Singapore (international)', baseUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', region: 'SG' },
@@ -216,6 +225,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
   },
   {
     id: 'moonshot', label: 'Moonshot (Kimi)', tier: 'china', region: 'SG', kind: 'openai-compatible',
+    batch: { discount: '40%', keeps: 'Moonshot keeps batch files until they are deleted.' },
     text: 'Kimi models, international platform.', baseUrl: 'https://api.moonshot.ai/v1', modelExample: 'Choose from the list',
     access: 'public',
     policy: "Moonshot is based in China; its international platform is run by a Singapore company and says data is stored in Singapore, with transfers elsewhere permitted. Its pages disagree on whether API content may be used for training, and it offers no zero-retention option. Read the terms before sending anything sensitive.",
@@ -271,6 +281,12 @@ export function presetOf(p: ProfileLike): ProviderPreset {
   if (p.kind === 'anthropic') return PROVIDER_PRESETS.find((x) => x.id === 'anthropic')!;
   const match = PROVIDER_PRESETS.find((x) => x.baseUrl === p.baseUrl || x.regions?.some((r) => r.baseUrl === p.baseUrl));
   return match ?? PROVIDER_PRESETS.find((x) => x.id === 'custom')!;
+}
+
+/** What a profile's provider charges and keeps for a batch, or null where the app does not offer one. */
+export function batchOf(p: ProfileLike & { zdrOnly?: boolean }): ProviderPreset['batch'] | null {
+  if (p.zdrOnly) return null;
+  return presetOf(p).batch ?? null;
 }
 
 /**

@@ -1,10 +1,9 @@
-import { accessOf, privacyParams, regionOf } from '../../shared/providers';
 import type { EvidenceRecord, ScanWord, Turn } from '../../shared/types';
 import type { AuditLog } from '../audit';
 import type { EvidenceStore } from '../evidence';
-import { describeModelError } from '../models';
 import { now, sha256Hex } from '../util';
-import { pageHeading, type RenderPdf, saveTranscript, stripFences, type TranscribeResult, type TranscribeRun, TRANSCRIBE_PARALLEL, withRetry } from './transcribe';
+import { madeWhen, type PageJob, runLive } from './pagejob';
+import { pageHeading, type RenderPdf, stripFences, type TranscribeResult, type TranscribeRun } from './transcribe';
 
 /**
  * Asks a model to add Markdown structure to text OCR already read, without touching the words. It
@@ -138,6 +137,58 @@ export function differenceNote(diff: { added: string[]; missing: string[] }): st
   return `[Check: the model's version of this page differs from the OCR text. It ${parts.join(' and ')}.]`;
 }
 
+/** The plan for a copy formatted from OCR text. Only words leave the computer, so any model can do it. */
+export async function formatJob(
+  deps: { evidence: EvidenceStore; scanLines(rec: EvidenceRecord, page: number): Promise<ScanWord[][] | null> }, rec: EvidenceRecord, actor: string,
+): Promise<PageJob> {
+  const { evidence } = deps;
+  if (rec.derivedFrom) throw new Error(`"${rec.name}" is itself a copy made by the app. Format the original instead.`);
+  const text = await evidence.text(rec);
+  if (text.unit !== 'page' || text.times) throw new Error(`Only scans, photographs and PDFs can be formatted this way; "${rec.name}" is not one.`);
+  return {
+    rec, purpose: 'format-ocr', pages: text.pages.length, step: 'Formatting pages',
+    async plan(i) {
+      const page = i + 1;
+      const pageText = text.pages[i].trim();
+      if (!pageText) return { skip: `${pageHeading(page, 'no text on this page')}\n\n` };
+      // A scanned page is sent with its layout; a page with its own text is sent as the file has it.
+      const lines = text.ocr?.[page] !== undefined ? await deps.scanLines(rec, page).catch(() => null) : null;
+      let source = pageText;
+      if (lines && lines.length > 0) {
+        const layout = layoutText(lines);
+        const onScan = new Set(wordsOf(layout, false));
+        // Text such as an exhibit stamp is in the PDF itself, not in the scan's picture.
+        const digital = pageText.split('\n').filter((l) => { const w = wordsOf(l, false); return w.length > 0 && w.every((x) => !onScan.has(x)); });
+        source = digital.length ? `${layout}\n\nDigital text on top of the scan:\n${digital.join('\n')}` : layout;
+      }
+      const turns: Turn[] = [{ role: 'user', text: `Page ${page} of "${rec.name}":\n\n${source}`, by: actor, at: now() }];
+      return {
+        req: { system: FORMAT_PROMPT, turns, tools: [], thinking: 'off' },
+        sent: { textSha256: sha256Hex(source) },
+        finish(res) {
+          // A scan never holds code, so indentation that Markdown would print as a code block is taken off.
+          const md = stripFences(res.text.trim()).split('\n').map((l) => (/^\s*([-*+]|\d+[.)])\s/.test(l) ? l : l.trimStart())).join('\n');
+          if (res.stop === 'refusal' || !md) throw new Error('no formatted page came back');
+          const diff = compareWords(wordsOf(source.replace(/^Digital text on top of the scan:$/m, '').replace(/\[large\]/g, ''), false), wordsOf(md, true));
+          const notes = [
+            res.stop === 'max_tokens' ? '[The model stopped at its output limit; the end of this page may be missing.]' : '',
+            diff.added.length || diff.missing.length ? differenceNote(diff) : '',
+          ].filter(Boolean).join('\n\n');
+          return `${pageHeading(page, `formatted by ${res.servedModel} from the OCR text`)}\n\n${md}${notes ? `\n\n${notes}` : ''}`;
+        },
+        fail: (why) => `${pageHeading(page, 'not formatted; OCR text as read')}\n\n[The model could not format this page: ${why}]\n\n${pageText}`,
+      };
+    },
+    none: (first) => `No page of "${rec.name}" could be formatted${first ? `: ${first}` : ': it has no text'}.`,
+    engine: (engine) => `${engine} (from OCR text)`,
+    about: (engine, batched) => [
+      `Made from the file with SHA-256 ${rec.sha256}.`,
+      `Formatted by ${engine}, ${madeWhen(batched)}, from the text read by OCR on this computer. No picture of the pages was sent.`,
+      'Its words were compared with the OCR text, and any difference is noted on the page. OCR can misread words. The original is the evidence: check anything that matters against it.',
+    ],
+  };
+}
+
 /**
  * Format a document from its OCR text: no picture leaves the computer, only the words and where
  * they sit, so any model can do it. Each page is a model call of its own, logged like any other.
@@ -147,88 +198,7 @@ export async function formatFromOcr(
   deps: { evidence: EvidenceStore; audit: AuditLog; scanLines(rec: EvidenceRecord, page: number): Promise<ScanWord[][] | null>; render?: RenderPdf },
   rec: EvidenceRecord, actor: string, run: TranscribeRun,
 ): Promise<TranscribeResult> {
-  const { evidence, audit } = deps;
-  if (rec.derivedFrom) throw new Error(`"${rec.name}" is itself a copy made by the app. Format the original instead.`);
   // Reading a long scan for the first time takes a while: say so before it starts.
   run.onProgress?.(0, 0, 'Reading the scan');
-  const text = await evidence.text(rec);
-  if (text.unit !== 'page' || text.times) throw new Error(`Only scans, photographs and PDFs can be formatted this way; "${rec.name}" is not one.`);
-  const { profile, provider } = run;
-  const endpoint = profile.baseUrl ?? 'api.anthropic.com';
-  const engine = `${profile.name} · ${profile.model}`;
-  const out: string[] = new Array(text.pages.length);
-  const transcribed: number[] = [], fromFile: number[] = [], failed: number[] = [];
-  let firstFailure = '';
-
-  const doPage = async (i: number) => {
-    const page = i + 1;
-    if (run.signal.aborted) throw new Error('Canceled before the transcript was finished.');
-    const pageText = text.pages[i].trim();
-    if (!pageText) { fromFile.push(page); out[i] = `${pageHeading(page, 'no text on this page')}\n\n`; return; }
-    // A scanned page is sent with its layout; a page with its own text is sent as the file has it.
-    const lines = text.ocr?.[page] !== undefined ? await deps.scanLines(rec, page).catch(() => null) : null;
-    let source = pageText;
-    if (lines && lines.length > 0) {
-      const layout = layoutText(lines);
-      const onScan = new Set(wordsOf(layout, false));
-      // Text such as an exhibit stamp is in the PDF itself, not in the scan's picture.
-      const digital = pageText.split('\n').filter((l) => { const w = wordsOf(l, false); return w.length > 0 && w.every((x) => !onScan.has(x)); });
-      source = digital.length ? `${layout}\n\nDigital text on top of the scan:\n${digital.join('\n')}` : layout;
-    }
-    audit.append({
-      actor, projectId: rec.projectId, action: 'model.request',
-      detail: {
-        ...(run.chatId ? { chatId: run.chatId } : {}), purpose: 'format-ocr', page, profile: profile.name, requestedModel: profile.model, endpoint,
-        access: accessOf(profile), dataPolicy: profile.dataPolicy, ...(profile.zdrOnly ? { zdrOnlyRequested: true } : {}),
-        ...(regionOf(profile) ? { region: regionOf(profile) } : {}), ...(Object.keys(privacyParams(profile)).length ? { privacyParams: privacyParams(profile) } : {}),
-        evidenceSent: [rec.id], textSha256: sha256Hex(source), ...(run.client ?? {}),
-      },
-    });
-    try {
-      const turns: Turn[] = [{ role: 'user', text: `Page ${page} of "${rec.name}":\n\n${source}`, by: actor, at: now() }];
-      const res = await withRetry(() => provider.run({ system: FORMAT_PROMPT, turns, tools: [], signal: run.signal, onText: () => {}, thinking: 'off' }), run.signal);
-      audit.append({
-        actor, projectId: rec.projectId, action: 'model.response',
-        detail: {
-          ...(run.chatId ? { chatId: run.chatId } : {}), purpose: 'format-ocr', page, profile: profile.name, kind: profile.kind, requestedModel: profile.model,
-          servedModel: res.servedModel, endpoint, access: accessOf(profile), stop: res.stop, textSha256: sha256Hex(res.text), usage: res.usage,
-        },
-      });
-      // A scan never holds code, so indentation that Markdown would print as a code block is taken off.
-      const md = stripFences(res.text.trim()).split('\n').map((l) => (/^\s*([-*+]|\d+[.)])\s/.test(l) ? l : l.trimStart())).join('\n');
-      if (res.stop === 'refusal' || !md) throw new Error('no formatted page came back');
-      const diff = compareWords(wordsOf(source.replace(/^Digital text on top of the scan:$/m, '').replace(/\[large\]/g, ''), false), wordsOf(md, true));
-      const notes = [
-        res.stop === 'max_tokens' ? '[The model stopped at its output limit; the end of this page may be missing.]' : '',
-        diff.added.length || diff.missing.length ? differenceNote(diff) : '',
-      ].filter(Boolean).join('\n\n');
-      transcribed.push(page);
-      out[i] = `${pageHeading(page, `formatted by ${res.servedModel} from the OCR text`)}\n\n${md}${notes ? `\n\n${notes}` : ''}`;
-    } catch (err) {
-      if (run.signal.aborted) throw err;
-      failed.push(page);
-      firstFailure ||= describeModelError(err).slice(0, 300);
-      out[i] = `${pageHeading(page, 'not formatted; OCR text as read')}\n\n[The model could not format this page: ${describeModelError(err).slice(0, 200)}]\n\n${pageText}`;
-    }
-  };
-
-  let next = 0, finished = 0;
-  run.onProgress?.(0, text.pages.length, 'Formatting pages');
-  await Promise.all(Array.from({ length: Math.min(TRANSCRIBE_PARALLEL, text.pages.length) }, async () => {
-    while (next < text.pages.length) {
-      await doPage(next++);
-      finished += 1;
-      run.onProgress?.(finished, text.pages.length, 'Formatting pages');
-    }
-  }));
-  for (const list of [transcribed, fromFile, failed]) list.sort((a, b) => a - b);
-  if (transcribed.length === 0) throw new Error(`No page of "${rec.name}" could be formatted${firstFailure ? `: ${firstFailure}` : ': it has no text'}.`);
-  run.onProgress?.(text.pages.length, text.pages.length, deps.render ? 'Making the PDF' : 'Saving');
-  const about = [
-    `Made from the file with SHA-256 ${rec.sha256}.`,
-    `Formatted by ${engine}, ${now()}, from the text read by OCR on this computer. No picture of the pages was sent.`,
-    'Its words were compared with the OCR text, and any difference is noted on the page. OCR can misread words. The original is the evidence: check anything that matters against it.',
-  ];
-  const record = await saveTranscript(evidence, rec, actor, `${engine} (from OCR text)`, about, out, deps.render);
-  return { record, transcribed, fromFile, failed };
+  return runLive(deps, await formatJob(deps, rec, actor), actor, run);
 }

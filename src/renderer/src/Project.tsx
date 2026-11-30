@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  type AuditEntry, type AuditVerification, CLOUD_LABEL, type EvidenceRecord, type Finding,
+  type AuditEntry, type AuditVerification, type BatchJob, CLOUD_LABEL, type EvidenceRecord, type Finding,
   type ExportFormat, type ExportResult, type Project, type Member,
 } from '../../shared/types';
-import { ACCESS_LABEL, accessOf, usableModel } from '../../shared/providers';
+import { ACCESS_LABEL, accessOf, batchOf, usableModel } from '../../shared/providers';
 import { seesPictures } from '../../shared/vision';
 import { type AuditNames, describeAudit } from '../../shared/auditText';
 import { clock } from '../../shared/time';
@@ -483,6 +483,7 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
           compare before relying on findings that cite it.
         </div>
       )}
+      <BatchList ctx={ctx} project={project} onSaved={reload} openDocument={openDocument} />
       {records.length === 0 ? (
         <Empty icon="hash" title="No documents opened yet">Documents appear here the first time the assistant opens them.</Empty>
       ) : (
@@ -586,6 +587,8 @@ function TranscribeDialog({ ctx, project, record, onClose, onDone }: { ctx: Ctx;
   const usable = from === 'ocr' ? ready : [...sees, ...untested];
   const [profileId, setProfileId] = useState(ready.find((p) => p.id === defaultModelProfileId)?.id ?? ready[0]?.id ?? '');
   const [busy, setBusy] = useState(false);
+  /** Now, live at the usual price; or as a batch, answered within 24 hours for less, where the service takes one. */
+  const [when, setWhen] = useState<'now' | 'batch'>('now');
   const [progress, setProgress] = useState<{ done: number; total: number; step: string } | null>(null);
   useEffect(() => onAgentEvent((ev) => {
     if (ev.type === 'progress' && ev.chatId === `transcribe:${record.id}`) setProgress({ done: ev.done, total: ev.total, step: ev.step });
@@ -597,8 +600,21 @@ function TranscribeDialog({ ctx, project, record, onClose, onDone }: { ctx: Ctx;
     const can = to === 'ocr' ? ready : [...sees, ...untested];
     if (!can.some((p) => p.id === profileId)) setProfileId(can[0]?.id ?? '');
   };
+  const batch = (profile ? batchOf(profile) : null) ?? null;
+  const batched = when === 'batch' && batch !== null;
   const run = async () => {
     setBusy(true);
+    if (batched) {
+      try {
+        await api.batchTranscribe(project.id, record.id, profileId, from);
+        ctx.notify(`The pages of ${record.name} were sent to ${profile!.name} as a batch. The copy is saved here when the answers come back, within 24 hours.`, 'info');
+        onClose();
+      } catch (err) {
+        ctx.notify(errorText(err));
+        setBusy(false);
+      }
+      return;
+    }
     setProgress({ done: 0, total: 0, step: 'Starting' });
     try {
       onDone(await api.transcribeDocument(project.id, record.id, profileId, from));
@@ -657,6 +673,26 @@ function TranscribeDialog({ ctx, project, record, onClose, onDone }: { ctx: Ctx;
             )}
           </>
         )}
+        {batch && (
+          <div className="choices" role="radiogroup" aria-label="When">
+            <button role="radio" aria-checked={!batched} className={`choice${!batched ? ' selected' : ''}`} disabled={busy} onClick={() => setWhen('now')}>
+              <span className="choice-title">Now</span>
+              <span className="choice-text">Wait for it here. Usual price.</span>
+            </button>
+            <button role="radio" aria-checked={batched} className={`choice${batched ? ' selected' : ''}`} disabled={busy} onClick={() => setWhen('batch')}>
+              <span className="choice-title">Within 24 hours</span>
+              <span className="choice-text">Sent as one batch, about {batch.discount} cheaper. Saved here when it's ready.</span>
+            </button>
+          </div>
+        )}
+        {batched && (
+          <div className="banner">
+            <span>
+              A batch is not covered by zero data retention. The service holds the pages until the answers are collected;
+              the app then deletes them there. {batch.keeps}
+            </span>
+          </div>
+        )}
         {busy && progress && (
           <div className="progress-box" role="status" aria-live="polite">
             <div className="progress-line">
@@ -668,10 +704,63 @@ function TranscribeDialog({ ctx, project, record, onClose, onDone }: { ctx: Ctx;
         )}
         <div className="row end">
           <button disabled={busy} onClick={onClose}>Cancel</button>
-          <button className="primary" disabled={busy || !profile} onClick={() => void run()}>{busy ? 'Working…' : 'Transcribe'}</button>
+          <button className="primary" disabled={busy || !profile} onClick={() => void run()}>{busy ? 'Working…' : batched ? 'Send as a batch' : 'Transcribe'}</button>
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** Transcripts sent as a batch for this project: waiting for the service, or ended and not yet put away. */
+function BatchList({ ctx, project, onSaved, openDocument }: { ctx: Ctx; project: Project; onSaved(): void; openDocument(evidenceId: string): void }) {
+  const [jobs, setJobs] = useState<BatchJob[]>(() => ctx.state.batchJobs.filter((j) => j.projectId === project.id));
+  const known = ctx.state.batchJobs.map((j) => `${j.id}:${j.stage}`).join(',');
+  useEffect(() => { setJobs(ctx.state.batchJobs.filter((j) => j.projectId === project.id)); }, [known, project.id]);
+  useEffect(() => onAgentEvent((ev) => {
+    if (ev.type !== 'batch_job' || ev.job.projectId !== project.id) return;
+    const job = ev.job;
+    setJobs((list) => (list.some((j) => j.id === job.id) ? list.map((j) => (j.id === job.id ? job : j)) : [...list, job]));
+    if (job.stage === 'done') { onSaved(); ctx.notify(`The batch for ${job.name} is back. Its copy is saved under it.`, 'info'); }
+    if (job.stage === 'failed') ctx.notify(`The batch for ${job.name} ended without a copy: ${job.error ?? 'no reason given'}`);
+  }), [project.id]);
+  const [checking, setChecking] = useState(false);
+  if (jobs.length === 0) return null;
+  const dismiss = (id: string) => { setJobs((list) => list.filter((j) => j.id !== id)); void api.dismissBatchJob(id); };
+  const status = (j: BatchJob) => {
+    switch (j.stage) {
+      case 'waiting': return `Waiting for ${j.profileName}: ${j.done} of ${count(j.total, 'page', 'pages')} answered. Sent ${fmtDate(j.sentAt)}${j.checkedAt ? `, last checked ${fmtDate(j.checkedAt)}` : ''}.`;
+      case 'saving': return 'The answers are in. Saving the copy…';
+      case 'done': return `Saved ${j.finishedAt ? fmtDate(j.finishedAt) : ''}.`;
+      case 'canceled': return 'Canceled. Nothing was saved.';
+      case 'failed': return `Ended without a copy: ${j.error ?? 'no reason given'}`;
+    }
+  };
+  return (
+    <section className="stack" aria-label="Batches">
+      <div className="row between">
+        <strong>Sent as a batch</strong>
+        {jobs.some((j) => j.stage === 'waiting') && (
+          <button disabled={checking} onClick={async () => { setChecking(true); try { await api.checkBatches(); } catch (err) { ctx.notify(errorText(err)); } finally { setChecking(false); } }}>
+            {checking ? 'Checking…' : 'Check now'}
+          </button>
+        )}
+      </div>
+      {jobs.map((j) => (
+        <div key={j.id} className={`banner${j.stage === 'failed' ? ' bad' : j.stage === 'done' ? ' good' : ''}`} role="status">
+          <span>
+            <strong>{j.name}</strong> · {j.from === 'ocr' ? 'from the scanned text' : 'from page pictures'} · {j.profileName}
+            <br />{status(j)}
+          </span>
+          <span className="row">
+            {j.stage === 'waiting' && <ConfirmButton label="Cancel" title="Cancel this batch?" confirm="Cancel the batch" onConfirm={() => ctx.act(() => api.cancelBatch(j.id))}>
+                Pages the service has already answered are dropped, and nothing is saved.
+              </ConfirmButton>}
+            {j.stage === 'done' && j.resultId && <button onClick={() => openDocument(j.resultId!)}>Open</button>}
+            {['done', 'failed', 'canceled'].includes(j.stage) && <button onClick={() => dismiss(j.id)}>Dismiss</button>}
+          </span>
+        </div>
+      ))}
+    </section>
   );
 }
 

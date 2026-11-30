@@ -60,6 +60,19 @@ which question. For a scan or photograph where that matters, make a transcript i
     turns out not to read pictures is left out after that.
 
   The dialog says whether the model is private or public before anything is sent. Viewers cannot make transcripts.
+
+  With Claude, OpenAI, Qwen or Moonshot (Kimi), the dialog also asks when:
+  - **Now:** you wait while it works, at the usual price.
+  - **Within 24 hours:** every page is sent at once as a batch, which those services charge less for: about half
+    price (Moonshot: about 40% less). You can close the dialog and keep working. The batch is listed under
+    **Sent as a batch** on the Evidence tab, with how many pages are answered. The app checks every few minutes,
+    and also when it starts again after being closed. **Check now** asks straight away. When the answers are in,
+    the transcript is saved under the original as usual. **Cancel** stops a waiting batch and saves nothing.
+
+    A batch is not covered by zero data retention. The service holds the pages until the answers are collected,
+    and the app then deletes them there; Anthropic says it keeps batch requests and results for up to 29 days. So
+    the choice is not offered for a profile set to zero-retention hosts only. Each page is logged when the batch
+    is sent, and each answer when it comes back, with the batch's id.
 - **In a session:** ask the assistant, for example "Transcribe the invoice scan, keeping its table." It uses the
   session's model and works from page pictures, and can also decide to make one itself.
 

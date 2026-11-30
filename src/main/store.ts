@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type {
-  Annotation, Chat, FrameGrab, ChatMeta, Connection, EvidenceRecord, FileLink, FileNote, Finding, Project, Settings, Workspace,
+  Annotation, BatchJob, Chat, FrameGrab, ChatMeta, Connection, EvidenceRecord, FileLink, FileNote, Finding, Project, Settings, Workspace,
 } from '../shared/types';
 import { atomicWrite, newId, readJson } from './util';
 
@@ -17,6 +17,8 @@ export interface Db {
   fileLinks: FileLink[];
   annotations: Annotation[];
   frameGrabs: FrameGrab[];
+  /** Transcripts sent as a batch, kept until they are put away. */
+  batchJobs: BatchJob[];
   /** Log entries waiting to be accepted by the workspace server, already encrypted. */
   outbox: OutboxEvent[];
   /** Conversation ids not yet copied to the workspace server. */
@@ -72,6 +74,7 @@ function defaults(): Db {
     fileLinks: [],
     annotations: [],
     frameGrabs: [],
+    batchJobs: [],
     outbox: [],
     dirtyChats: [],
     dirtyDerived: [],

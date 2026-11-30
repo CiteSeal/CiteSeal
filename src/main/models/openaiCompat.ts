@@ -215,6 +215,63 @@ export class OpenAICompatProvider implements ModelProvider {
   }
 }
 
+/**
+ * The body of one chat request, for a batch: what send() posts, with nothing streamed. The thinking setting is
+ * left out, since a batch cannot be asked again without it if the provider refuses it.
+ */
+export function chatBody(profile: ModelProfile, req: Omit<ModelRequest, 'signal' | 'onText'>): Record<string, unknown> {
+  return {
+    model: profile.model,
+    messages: toWireMessages(req.system, req.turns, req.images),
+    ...privacyParams(profile),
+    ...(req.tools.length > 0
+      ? { tools: req.tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } })) }
+      : {}),
+  };
+}
+
+interface Completion {
+  model?: string;
+  choices?: {
+    message?: { content?: string | null; reasoning_content?: string | null; reasoning?: string | null; tool_calls?: { id?: string; function?: { name?: string; arguments?: string } }[] };
+    finish_reason?: string | null;
+  }[];
+  usage?: { prompt_tokens?: number; completion_tokens?: number } | null;
+}
+
+/** A finished chat completion, as a batch returns it, in the harness's own terms. */
+export function fromCompletion(body: unknown, requested: string): ModelResponse {
+  const c = (body ?? {}) as Completion;
+  const choice = c.choices?.[0];
+  const msg = choice?.message ?? {};
+  const toolCalls: ToolCall[] = (msg.tool_calls ?? []).map((tc, i) => {
+    let input: unknown;
+    try {
+      input = (tc.function?.arguments ?? '').trim() === '' ? {} : JSON.parse(tc.function!.arguments!);
+    } catch {
+      input = { INVALID_JSON: tc.function?.arguments };
+    }
+    return { id: tc.id || `call_${i}`, name: tc.function?.name ?? '', input };
+  });
+  let stop: ModelResponse['stop'] = 'end';
+  let note: string | undefined;
+  if (choice?.finish_reason === 'length') stop = 'max_tokens';
+  else if (choice?.finish_reason === 'content_filter') {
+    stop = 'refusal';
+    note = 'The provider\'s content filter stopped this response.';
+  } else if (toolCalls.length > 0) stop = 'tool_use';
+  const reasoning = msg.reasoning_content ?? msg.reasoning ?? '';
+  return {
+    text: msg.content ?? '',
+    toolCalls,
+    stop,
+    servedModel: c.model ?? requested,
+    note,
+    usage: c.usage ? { inputTokens: c.usage.prompt_tokens ?? 0, outputTokens: c.usage.completion_tokens ?? 0 } : undefined,
+    ...(reasoning.trim() ? { reasoning } : {}),
+  };
+}
+
 /** The model ids an OpenAI-compatible endpoint lists at GET <base>/models. */
 type ModelRow = {
   id?: unknown;
