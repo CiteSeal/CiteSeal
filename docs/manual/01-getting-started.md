@@ -4,12 +4,17 @@ To see the whole flow before you start, watch the [two-minute walkthrough](../sc
 
 ## Install and start
 
-There is no installer yet; the app runs from its source code. You need Node.js and npm.
+Download the installer for your computer from [citeseal.org/download](https://citeseal.org/download/): macOS
+(Apple silicon or Intel) or Windows. Builds for Linux and earlier versions are on the
+[releases page](https://github.com/CiteSeal/CiteSeal/releases).
 
-```bash
-npm install
-npm run build && npm start
-```
+- **macOS:** open the `.dmg` and drag CiteSeal to Applications. New releases are signed and checked by Apple and open
+  like any other app; the download page says whether the current one is. With an older, unsigned release, macOS
+  warns that it cannot check the developer: Control-click the app, choose **Open**, then **Open** again.
+- **Windows:** run the `.exe`. The installer is not signed yet, so Windows may say it protected your PC: choose
+  **More info**, then **Run anyway**.
+
+To run the app from its source code instead, see the `README.md` in the repository.
 
 The app stores its data (projects, evidence copies, audit log, encrypted keys) in your user profile on this
 computer. It needs the operating system's keychain to store API keys and cloud sign-ins, and quits with a message if
