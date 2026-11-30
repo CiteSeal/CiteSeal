@@ -12,3 +12,6 @@ site/.astro
 
 .demo-video
 .screens/
+
+# Local state from `wrangler dev` in site/.
+.wrangler/
