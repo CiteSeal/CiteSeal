@@ -10,6 +10,8 @@ import { type ModelKind, type Thinking, THINKING_ORDER } from './types';
 export interface ProviderPreset {
   id: string;
   label: string;
+  /** Left out of the picker. Profiles made with it earlier keep working. */
+  hidden?: boolean;
   /** Where it sits in the picker. The picker lists the tiers in the order of TIERS. */
   tier: Tier;
   kind: ModelKind;
@@ -175,7 +177,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     policyUrl: 'https://docs.z.ai/legal-agreement/privacy-policy',
   },
   {
-    id: 'zai-coding', label: 'Z.ai Coding Plan', tier: 'china', region: 'SG', kind: 'openai-compatible',
+    id: 'zai-coding', label: 'Z.ai Coding Plan', hidden: true, tier: 'china', region: 'SG', kind: 'openai-compatible',
     text: 'GLM models on a Coding Plan subscription key.', baseUrl: 'https://api.z.ai/api/coding/paas/v4', modelExample: 'e.g. glm-5.1',
     caution: 'A Coding Plan key only works on this address, and the plan is sold for use in coding tools. Check that Z.ai\'s terms allow document review before relying on it.',
     access: 'public',
@@ -197,7 +199,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     termsUrl: 'https://www.alibabacloud.com/help/en/model-studio/data-retention-policy',
   },
   {
-    id: 'qwen-token', label: 'Qwen Token Plan', tier: 'china', kind: 'openai-compatible',
+    id: 'qwen-token', label: 'Qwen Token Plan', hidden: true, tier: 'china', kind: 'openai-compatible',
     text: 'Qwen models on a Token Plan subscription key.', baseUrl: 'https://token-plan.maas.qwencloudapi.com/compatible-mode/v1',
     modelExample: 'Choose from the list',
     caution: 'A Token Plan key is separate from a Model Studio API key and is used on this address. Check that the plan\'s terms allow document review before relying on it.',

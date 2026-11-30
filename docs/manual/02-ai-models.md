@@ -17,7 +17,7 @@ the service says it keeps nothing you send it.
 | Zero data retention | Fireworks, Cerebras, DeepInfra, Groq, Together AI, OpenRouter | US services that run openly published models, including the Qwen, GLM, DeepSeek and Kimi families. Fireworks, Cerebras and DeepInfra state they keep nothing by default (at DeepInfra, not for the Google and Anthropic models it resells). Groq and Together AI have a switch on your account with them; turn it on there, because the app cannot. OpenRouter passes each request on to one of many hosts, and has a **Zero-retention hosts only** switch, on by default. |
 | Frontier models, US | Claude (Anthropic), OpenAI, Google Gemini, Azure OpenAI | What you send is kept for a limited time so the provider can check for misuse. Zero retention only by agreement with the provider (Gemini offers none on its developer API). |
 | Europe | Mistral | Processed in the EU. Zero retention on request. |
-| Chinese model makers | Z.ai, Z.ai Coding Plan, Qwen, Qwen Token Plan, DeepSeek, Moonshot (Kimi) | Check where each processes data. Qwen lets you choose a region; your documents go to that region. The two subscription plans are sold for other uses; check their terms allow document review. For sensitive material, prefer the same model on a zero-retention host. |
+| Chinese model makers | Z.ai, Qwen, DeepSeek, Moonshot (Kimi) | Check where each processes data. Qwen lets you choose a region; your documents go to that region. The two subscription plans are sold for other uses; check their terms allow document review. For sensitive material, prefer the same model on a zero-retention host. |
 | Your own hardware or network | Ollama, LM Studio, Other endpoint | Nothing is sent to a third party. "Other endpoint" is any other model service that accepts requests in OpenAI's chat format, such as a gateway your organization runs or a server using vLLM. |
 
 ### Tags and flags
@@ -27,7 +27,7 @@ the service says it keeps nothing you send it.
   the provider's standard retention applies.
 - **ZDR on request** (gray): only for customers the provider approves. Without that, what you send is kept for a time.
 - **A flag** (United States, European Union, Singapore or China) shows where the provider says it processes
-  requests. No flag means it depends on your account (Azure, a Qwen Token Plan) or is your own hardware. Qwen's
+  requests. No flag means it depends on your account (Azure) or is your own hardware. Qwen's
   flag follows the region you choose. OpenRouter is a US company, but the host it passes a request to may be
   elsewhere.
 

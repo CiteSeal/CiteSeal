@@ -155,7 +155,7 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
             <div key={tier.id} className="stack tight">
               <div className="tier-head"><strong>{tier.label}</strong> <span className="muted">{tier.text}</span></div>
               <div className="choices three">
-                {PROVIDER_PRESETS.filter((p) => p.tier === tier.id).map((p) => (
+                {PROVIDER_PRESETS.filter((p) => p.tier === tier.id && !p.hidden).map((p) => (
                   <button key={p.id} className="choice" onClick={() => edit(blankFor(p), p)}>
                     <span className="choice-title">
                       <RegionFlag region={p.region ?? p.regions?.[0].region} />
