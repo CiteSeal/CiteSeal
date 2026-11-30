@@ -417,3 +417,59 @@ export function useSort<T>(columns: Record<string, (row: T) => SortValue>) {
   };
   return { sorted, th };
 }
+
+/** A notice the app shows for a moment: a confirmation, or a problem to act on. */
+export interface Notice { id: number; message: string; kind: 'error' | 'info'; /** How many times in a row it was said. */ times: number }
+
+/** How long a confirmation stays, unless the pointer or focus is on it. Problems stay until dismissed. */
+const CONFIRM_MS = 6000;
+
+/**
+ * The one place a notice is drawn. A confirmation lands with the seal and lets itself go, its remaining time
+ * shown by a hairline that pauses while you read; a problem stays, says so plainly, and can be copied whole
+ * for whoever helps fix it. The same message again is counted instead of shown twice.
+ */
+export function Toast({ notice, onDismiss }: { notice: Notice; onDismiss(): void }) {
+  const [held, setHeld] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const left = useRef(CONFIRM_MS);
+  const info = notice.kind === 'info';
+  // A repeat restarts the clock.
+  useEffect(() => { left.current = CONFIRM_MS; setCopied(false); }, [notice.id, notice.times]);
+  useEffect(() => {
+    if (!info || held) return;
+    const start = Date.now();
+    const t = setTimeout(onDismiss, left.current);
+    return () => { clearTimeout(t); left.current -= Date.now() - start; };
+  }, [info, held, notice.id, notice.times, onDismiss]);
+  useEffect(() => {
+    const esc = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('[role="dialog"]')) onDismiss(); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [onDismiss]);
+  return (
+    <div
+      key={notice.id}
+      className={`toast ${notice.kind}${held ? ' held' : ''}`}
+      role={info ? 'status' : 'alert'}
+      onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}
+    >
+      <span className="toast-mark">{info ? <SealCheck size={20} pressed /> : <Icon name="alert" size={18} />}</span>
+      <div className="toast-body">
+        <span className="toast-text">{notice.message}</span>
+        {notice.times > 1 && <span key={notice.times} className="toast-again">{notice.times} times</span>}
+        {!info && (
+          <button
+            className="toast-copy"
+            onClick={async () => { try { await navigator.clipboard.writeText(notice.message); setCopied(true); } catch { /* nothing to copy to */ } }}
+          >
+            {copied ? <><Icon name="check" size={13} />Copied</> : <><Icon name="copy" size={13} />Copy the message</>}
+          </button>
+        )}
+      </div>
+      <button className="ghost toast-close" aria-label="Dismiss" onClick={onDismiss}><Icon name="close" size={14} /></button>
+      {info && <span key={`${notice.id}:${notice.times}`} className="toast-time" style={{ animationDuration: `${CONFIRM_MS}ms` }} aria-hidden="true" />}
+    </div>
+  );
+}

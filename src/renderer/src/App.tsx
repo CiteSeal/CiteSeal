@@ -10,7 +10,7 @@ import { Welcome } from './Welcome';
 import { DocumentViewer } from './Viewer';
 import { SpeechTray } from './Speech';
 import { UserMenu } from './UserMenu';
-import { count, errorText, Icon, Logo, Modal } from './ui';
+import { count, errorText, Icon, Logo, Modal, type Notice, Toast } from './ui';
 
 export interface Ctx {
   state: AppState;
@@ -38,12 +38,13 @@ export function App() {
   const [searching, setSearching] = useState(false);
   /** Where in a project a search result pointed; the project view goes there when it changes. */
   const [jump, setJump] = useState<(Jump & { projectId: string }) | null>(null);
-  const [toast, setToast] = useState<{ message: string; kind: 'error' | 'info' } | null>(null);
+  const [toast, setToast] = useState<Notice | null>(null);
 
+  // The same message again is counted on the notice already showing, not drawn over it.
   const notify = useCallback((message: string, kind: 'error' | 'info' = 'error') => {
-    setToast({ message, kind });
-    if (kind === 'info') setTimeout(() => setToast((t) => (t?.message === message ? null : t)), 5000);
+    setToast((t) => (t && t.message === message && t.kind === kind ? { ...t, times: t.times + 1 } : { id: Date.now(), message, kind, times: 1 }));
   }, []);
+  const dismiss = useCallback(() => setToast(null), []);
 
   const refresh = useCallback(async () => {
     try {
@@ -124,18 +125,13 @@ export function App() {
     }
   };
 
-  if (SOLO) return <SoloDocument ctx={ctx} toast={toast} onDismiss={() => setToast(null)} />;
+  if (SOLO) return <SoloDocument ctx={ctx} toast={toast} onDismiss={dismiss} />;
 
   if (state.firstRun) {
     return (
       <>
         <Welcome ctx={ctx} />
-        {toast && (
-          <div className={`toast ${toast.kind}`} role={toast.kind === 'error' ? 'alert' : 'status'}>
-            <span>{toast.message}</span>
-            <button className="ghost" aria-label="Dismiss" onClick={() => setToast(null)}>✕</button>
-          </div>
-        )}
+        {toast && <Toast notice={toast} onDismiss={dismiss} />}
       </>
     );
   }
@@ -208,18 +204,13 @@ export function App() {
         </Modal>
       )}
       {searching && <Palette ctx={ctx} currentProjectId={project?.id ?? null} canCreate={canCreate} onClose={() => setSearching(false)} go={go} />}
-      {toast && (
-        <div className={`toast ${toast.kind}`} role={toast.kind === 'error' ? 'alert' : 'status'}>
-          <span>{toast.message}</span>
-          <button className="ghost" onClick={() => setToast(null)} aria-label="Dismiss">✕</button>
-        </div>
-      )}
+      {toast && <Toast notice={toast} onDismiss={dismiss} />}
     </div>
   );
 }
 
 /** A window that shows one document. Links to other documents open in the same window. */
-function SoloDocument({ ctx, toast, onDismiss }: { ctx: Ctx; toast: { message: string; kind: 'error' | 'info' } | null; onDismiss(): void }) {
+function SoloDocument({ ctx, toast, onDismiss }: { ctx: Ctx; toast: Notice | null; onDismiss(): void }) {
   const [at, setAt] = useState<{ evidenceId: string; page?: number }>({ evidenceId: SOLO!.evidence, page: SOLO!.page });
   const project = ctx.state.projects.find((p) => p.id === SOLO!.project);
   const me = ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId);
@@ -231,12 +222,7 @@ function SoloDocument({ ctx, toast, onDismiss }: { ctx: Ctx; toast: { message: s
             onClose={() => window.close()} onOpen={(evidenceId, page) => setAt({ evidenceId, page })}
           />
         : <div className="viewer-empty muted">This project is no longer available.</div>}
-      {toast && (
-        <div className={`toast ${toast.kind}`} role={toast.kind === 'error' ? 'alert' : 'status'}>
-          <span>{toast.message}</span>
-          <button className="ghost" aria-label="Dismiss" onClick={onDismiss}>✕</button>
-        </div>
-      )}
+      {toast && <Toast notice={toast} onDismiss={onDismiss} />}
     </div>
   );
 }
