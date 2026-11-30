@@ -1156,9 +1156,16 @@ export function createApi(deps: ApiDeps): Api {
       await evidence.ensure(record);
       // Kept while the screen that asked for it opens it (it then says it has it open, see keepOpen).
       evidence.holdBriefly(record);
-      const bytes = evidence.readVerified(record);
+      let bytes = evidence.readVerified(record);
       let kind: ViewedDocument['kind'] = 'other';
-      const type = detectType(bytes);
+      let type = detectType(bytes);
+      // A HEIC photograph is shown through its PNG copy; highlights and comments still go on the original.
+      let shownFrom: EvidenceRecord | null = null;
+      if (evidence.isHeicPhoto(record)) {
+        shownFrom = await evidence.pictureCopy(record, member.id);
+        bytes = evidence.readVerified(shownFrom);
+        type = 'png';
+      }
       if (type === 'pdf') kind = 'pdf';
       else if ((type === 'mp4' || type === 'matroska') && !/\.(m4a|mp3|wav)$/i.test(record.name)) kind = 'video';
       else if (['jpeg', 'png', 'gif', 'webp', 'bmp'].includes(type)) kind = 'image';
@@ -1174,6 +1181,7 @@ export function createApi(deps: ApiDeps): Api {
         ...(sections ? { sections, unit } : {}),
         ...(kind === 'video' && deps.media ? { media: deps.media(evidence.fileOf(record), record.name) } : {}),
         ...(kind === 'image' ? { image: `data:image/${type};base64,${bytes.toString('base64')}` } : {}),
+        ...(shownFrom ? { notice: `Shown from "${shownFrom.name}", a PNG copy of this HEIC photograph made by the app (SHA-256 ${shownFrom.sha256.slice(0, 12)}…). "${record.name}" remains the original.` } : {}),
         // A video shows the frames captured from it; a captured frame's own page shows what was written on it.
         grabs: db.frameGrabs.filter((g) => g.projectId === projectId && (g.evidenceId === record.id || g.frameEvidenceId === record.id)).sort((a, b) => a.atSeconds - b.atSeconds),
         ...(evidence.frozenOf(record) ? { frozenId: evidence.frozenOf(record)!.id } : {}),

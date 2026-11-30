@@ -231,7 +231,12 @@ lines it changed a year and added words that were not there, with no measure of 
 fail in this application.
 
 Not covered yet: sound in videos, a reading of handwriting that can be cited, languages other than English for OCR,
-HEIC photographs, and pixel-level tamper analysis of images.
+the secondary pictures in a HEIC file (bursts, depth maps), and pixel-level tamper analysis of images.
+
+HEIC photographs are decoded with `heic-decode` and `libheif-js` (libheif compiled to WebAssembly, LGPL-3.0, with
+its HEVC decoder) into a PNG copy recorded as a derived document (`src/main/forensics/heic.ts`). The PNG is written by
+the app itself, not a library, so the same pixels always give the same bytes and a lost copy can be made again and
+checked against its fingerprint.
 
 ## License
 

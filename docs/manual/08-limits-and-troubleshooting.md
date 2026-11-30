@@ -7,8 +7,10 @@
 - **Listen to audio**, in videos or audio files.
 - **Read spreadsheets, archives or older Office formats** (.doc, .xls, .ppt). They are acquired and given a fingerprint (a SHA-256
   code that changes if a single character of the file changes), but not read.
-- **Recognize text in languages other than English**, or read HEIC photographs. Text recognition (OCR), where the
-  app reads the printed text in a picture or scan, handles English only.
+- **Recognize text in languages other than English.** Text recognition (OCR), where the app reads the printed text
+  in a picture or scan, handles English only.
+- **Show every picture in a HEIC file.** Only the main picture is copied to PNG for viewing (see
+  [chapter 5](05-file-types.md#heic-photographs)); bursts and depth maps are not shown.
 - **Read handwriting into quotable text with certainty.** A [formatted transcript](05-file-types.md#formatted-transcripts)
   can be quoted, but it is the model's reading; check it against the original. See [chapter 5](05-file-types.md#handwriting).
 - **Watch a whole video for you.** The assistant samples frames. You can play a video yourself and capture frames

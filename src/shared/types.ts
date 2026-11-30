@@ -504,8 +504,10 @@ export interface EvidenceRecord {
      * "assistant-document": a Markdown document the assistant wrote in a session (a timeline, a table, a memo);
      * `engine` names the model, `chatId` the session, `basedOn` every document it names as its sources.
      * It has no single original, so `evidenceId` and `sha256` are empty: it is a document of its own.
+     * "picture-copy": a PNG of the main picture of a HEIC photograph, which the screen and the models cannot read;
+     * `engine` names the decoder. The HEIC is the original; its text is read from this copy.
      */
-    method: 'ocr-text' | 'frozen-pdf' | 'model-transcript' | 'video-frame' | 'assistant-document';
+    method: 'ocr-text' | 'frozen-pdf' | 'model-transcript' | 'video-frame' | 'assistant-document' | 'picture-copy';
     engine: string;
     atSeconds?: number;
     chatId?: string;

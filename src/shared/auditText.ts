@@ -125,7 +125,7 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     }
     case 'evidence.derive': {
       if (d.method === 'assistant-document') return `${who} saved a document it wrote, ${q(str(d.name) ?? 'a new file')}, based on ${series(list(d.basedOn).map((id) => doc(id)))} (SHA-256 ${hash(d.sha256)}).`;
-      const kind = d.method === 'frozen-pdf' ? 'a frozen PDF copy' : d.method === 'model-transcript' ? `a formatted transcript written by ${str(d.engine) ?? 'a model'}` : `a plain-text version read by ${str(d.engine) ?? 'OCR'}`;
+      const kind = d.method === 'frozen-pdf' ? 'a frozen PDF copy' : d.method === 'picture-copy' ? `a PNG copy, decoded by ${str(d.engine) ?? 'a HEIC decoder'}` : d.method === 'video-frame' ? `a still frame at ${num(d.atSeconds) ?? 0} seconds` : d.method === 'model-transcript' ? `a formatted transcript written by ${str(d.engine) ?? 'a model'}` : `a plain-text version read by ${str(d.engine) ?? 'OCR'}`;
       return `${who} made ${kind} of ${doc(d.parentEvidenceId)}, saved as ${q(str(d.name) ?? 'a new file')} (SHA-256 ${hash(d.sha256)}).`;
     }
     case 'evidence.verify': {

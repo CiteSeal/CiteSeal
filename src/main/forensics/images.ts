@@ -47,6 +47,9 @@ export async function evidenceImage(
     const image = await pdfPageImage(evidence.readVerified(rec), page ?? 1);
     if (!image) throw new Error(`Page ${page ?? 1} of "${rec.name}" has no picture on it. Use read_pages for its text.`);
     bytes = image;
+  } else if (evidence.isHeicPhoto(rec)) {
+    // Models do not take HEIC: they are shown the PNG copy of the main picture.
+    bytes = evidence.readVerified(await evidence.pictureCopy(rec));
   } else if (IMAGE_EXT.has(ext) || ['jpeg', 'png', 'webp', 'gif'].includes(detectType(evidence.readVerified(rec)))) {
     bytes = evidence.readVerified(rec);
   } else {

@@ -6,6 +6,7 @@ import type { AuditLog } from './audit';
 import type { Connector } from './connectors/types';
 import { CloudApiError, MAX_DOWNLOAD_BYTES } from './connectors/types';
 import { type ExtractedText, type ExtractOptions, extractPages } from './extract';
+import { HEIC_ENGINE, HEIF_EXT, heicToPng, isHeic } from './forensics/heic';
 import type { VideoOpener } from './forensics/video';
 import type { Store } from './store';
 import { clock } from '../shared/time';
@@ -153,6 +154,14 @@ export class EvidenceStore {
     }
     if (parent && rec.derivedFrom?.method === 'model-transcript') {
       throw new Error(`The transcript "${rec.name}" is kept on the computer that made it and is not on this one. Transcribe "${parent.name}" here to make your own.`);
+    }
+    if (parent && rec.derivedFrom?.method === 'picture-copy') {
+      // Decoding is exact, so the copy is made again from the original and must come out byte for byte the same.
+      await this.ensure(parent);
+      const again = (await heicToPng(this.readVerified(parent))).png;
+      if (sha256Hex(again) !== rec.sha256) throw new IntegrityError(`The PNG copy of "${parent.name}" could not be made again exactly. A different decoder may have been used.`);
+      this.putBytes(rec.sha256, again, true);
+      return;
     }
     if (parent) {
       // A text version was made here from the original, so it is made again the same way.
@@ -361,6 +370,53 @@ export class EvidenceStore {
     return frame;
   }
 
+  /** Whether a document is a HEIC or HEIF photograph, by its name or, failing that, its content. */
+  isHeicPhoto(rec: EvidenceRecord): boolean {
+    if (rec.derivedFrom) return false;
+    if (HEIF_EXT.has(path.extname(rec.name).toLowerCase())) return true;
+    return this.hasCopy(rec) && isHeic(this.readVerified(rec));
+  }
+
+  pictureCopyOf(rec: EvidenceRecord): EvidenceRecord | undefined {
+    return this.store.db.evidence.find((e) => e.derivedFrom?.evidenceId === rec.id && e.derivedFrom.method === 'picture-copy');
+  }
+
+  /**
+   * The PNG copy of a HEIC photograph's main picture, made the first time it is needed and recorded as a
+   * document of its own. The decoding is exact and the PNG is written the same way every time, so a copy
+   * made on another computer has the same fingerprint.
+   */
+  async pictureCopy(parent: EvidenceRecord, actor = 'system'): Promise<EvidenceRecord> {
+    const existing = this.pictureCopyOf(parent);
+    if (existing) {
+      await this.ensure(existing);
+      return existing;
+    }
+    await this.ensure(parent);
+    const made = await heicToPng(this.readVerified(parent));
+    const sha256 = sha256Hex(made.png);
+    this.putBytes(sha256, made.png, true);
+    const copy: EvidenceRecord = {
+      id: newId('ev'), projectId: parent.projectId, sourceId: parent.sourceId, provider: parent.provider,
+      fileRef: `derived:${parent.id}:picture-copy`, name: `${parent.name}.png`, path: `${parent.path}.png`, version: parent.version,
+      size: made.png.length, sha256, providerHash: null, providerHashVerified: null, modifiedAt: null,
+      acquiredAt: now(), acquiredBy: actor,
+      derivedFrom: { evidenceId: parent.id, sha256: parent.sha256, method: 'picture-copy', engine: HEIC_ENGINE },
+    };
+    this.store.db.evidence.push(copy);
+    this.store.save();
+    this.audit.append({
+      actor, projectId: parent.projectId, action: 'evidence.derive',
+      detail: {
+        evidenceId: copy.id, name: copy.name, sha256, size: copy.size, method: 'picture-copy', engine: HEIC_ENGINE,
+        width: made.width, height: made.height, picturesInFile: made.pictures,
+        parentEvidenceId: parent.id, parentSha256: parent.sha256,
+      },
+    });
+    this.onAcquire?.(copy);
+    return copy;
+  }
+
   /** Where the verified copy of a document is on this computer, for something that reads it a piece at a time. */
   fileOf(rec: EvidenceRecord): string {
     this.readVerified(rec);
@@ -565,7 +621,11 @@ export class EvidenceStore {
       this.ensureTextVersion(rec, text);
       return text;
     }
-    const extracted = await extractPages(this.readVerified(rec), rec.name, { ocr: this.ocr, video: this.video });
+    // A HEIC photograph is read through its PNG copy: the same pixels, in a format the recognizer takes.
+    const heic = this.isHeicPhoto(rec) ? await this.pictureCopy(rec) : null;
+    const extracted = heic
+      ? await extractPages(this.readVerified(heic), `${rec.name}.png`, { ocr: this.ocr, video: this.video })
+      : await extractPages(this.readVerified(rec), rec.name, { ocr: this.ocr, video: this.video });
     atomicWrite(cacheFile, JSON.stringify({ ...extracted, name: rec.name, v: 3 }));
     this.ensureTextVersion(rec, extracted);
     return extracted;

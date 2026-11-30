@@ -7,11 +7,28 @@ assistant can read.
 | Kind of file | How it is read | Can be quoted in a finding |
 |---|---|---|
 | PDF with text, Word (.docx), and any plain-text file: text, CSV, HTML, email (.eml), source code, scripts, logs | The text is taken from the file. | Yes |
-| Scanned PDF, photograph or screenshot of a document (PNG, JPEG, WebP, BMP, GIF) | Read by text recognition (OCR) on this computer: the app reads the printed text in the picture or scan. | Yes, labeled "read by OCR" |
+| Scanned PDF, photograph or screenshot of a document (PNG, JPEG, WebP, BMP, GIF, HEIC) | Read by text recognition (OCR) on this computer: the app reads the printed text in the picture or scan. | Yes, labeled "read by OCR" |
 | Photograph of something else | The details stored inside the file (such as its author, dates and the software that made it), and the model can look at it. | No (see below) |
 | Video (MP4, MOV, WebM) | Frames sampled about once a second, on-screen writing read by OCR; the model can look at frames. | On-screen writing only, labeled with frame and time |
 | Handwriting | OCR is unreliable; the model looks at the picture and reads it itself. | No (see below) |
 | Anything else (spreadsheets, archives, audio) | Acquired and fingerprinted; the stored details where available. | No |
+
+## HEIC photographs
+
+HEIC is the format iPhones save photos in by default. Neither the app's screen nor the AI models can show it, so the
+first time a HEIC photograph is opened, looked at or read, the app makes a PNG copy of its main picture:
+
+- the copy is a document of its own, listed under the photograph on the Evidence tab, with its own fingerprint and a
+  note of the decoder that made it. In Dropbox, OneDrive or Box it is saved in the app's `_CiteSeal` folder, like the
+  app's other copies;
+- PNG loses nothing, so the copy has exactly the pixels of the photograph's main picture. The conversion gives the
+  same file every time, so a copy that goes missing is made again and checked against its fingerprint;
+- the HEIC remains the evidence. The review screen shows the copy and says so; highlights, comments and quotes from
+  the text OCR reads in it are recorded against the photograph itself;
+- the photograph's own details (camera, time, place) are read from the HEIC, not the copy, which does not carry them.
+
+A HEIC file can hold more than one picture, such as a burst or the depth map of a portrait. Only the main picture is
+copied; the log records how many the file holds.
 
 ## Text read by OCR
 
