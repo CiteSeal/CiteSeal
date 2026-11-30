@@ -156,7 +156,7 @@ export function createMove(deps: MoveDeps) {
       const t = targets[s.id];
       if (!t) continue;
       const conn = db.connections.find((c) => c.id === t.connectionId);
-      if (!conn || conn.provider === 'local') throw new Error(`Choose a folder in Dropbox, OneDrive or Box for "${labelOf(s)}".`);
+      if (!conn || conn.provider === 'local') throw new Error(`Choose a folder in Dropbox or OneDrive for "${labelOf(s)}".`);
     }
     return { needed, unchosen: needed.filter((s) => !targets[s.id]).map(labelOf) };
   };

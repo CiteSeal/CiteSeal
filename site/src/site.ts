@@ -24,7 +24,7 @@ export function accessLink() {
   const body = [
     'Organisation:',
     'What you review (kinds of matters and documents):',
-    'Where the documents are kept (this computer, Dropbox, OneDrive, Box):',
+    'Where the documents are kept (this computer, Dropbox, OneDrive):',
     'Which AI model you expect to use, if you know:',
     'Team size:',
   ].join('\n\n');

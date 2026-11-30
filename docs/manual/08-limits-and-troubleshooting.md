@@ -43,7 +43,7 @@
 | What you see | Likely cause and what to do |
 |---|---|
 | The app quits at start with "Secure storage unavailable" | The operating system keychain is not available. Unlock or enable it and start again. |
-| A document in a shared project "cannot be opened" | Your own Dropbox, OneDrive or Box account is not connected, or has not been given access to the project's folder. You can still read the findings, quotes, sessions and log. Ask whoever shared the project for access to the folder, then connect that account under **Settings > Cloud storage**. The same message appears if the file was moved or deleted where it is stored. |
+| A document in a shared project "cannot be opened" | Your own Dropbox or OneDrive account is not connected, or has not been given access to the project's folder. You can still read the findings, quotes, sessions and log. Ask whoever shared the project for access to the folder, then connect that account under **Settings > Cloud storage**. The same message appears if the file was moved or deleted where it is stored. |
 | **Save and test** fails for a model | Wrong key, wrong address or a model name the key cannot use. Use **Show available models** to pick a valid name. |
 | The assistant replies but never opens anything | The model does not support tool calling. Choose a different model. |
 | "Looked at picture" fails | The model or endpoint does not accept pictures. Use a model with vision for that session. |

@@ -189,7 +189,7 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
           <div className="welcome-body">
             <h1 className="display">Where are your documents?</h1>
             <p className="lede">
-              The app only ever reads them. If they are in Dropbox, OneDrive or Box, connect it here. If they are on this
+              The app only ever reads them. If they are in Dropbox or OneDrive, connect it here. If they are on this
               computer there is nothing to connect: you will pick the folder when you create a project.
             </p>
             <CloudSetup ctx={ctx} />

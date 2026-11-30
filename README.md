@@ -2,7 +2,7 @@
 
 # CiteSeal
 
-A desktop app (Electron) in which a team creates review projects, points them at folders on this computer or in Dropbox, OneDrive or Box, and has an AI assistant read the documents and propose findings with verbatim citations.
+A desktop app (Electron) in which a team creates review projects, points them at folders on this computer or in Dropbox or OneDrive, and has an AI assistant read the documents and propose findings with verbatim citations.
 
 **Using the app?** Read the [user manual](docs/manual/README.md). It lives in this repository and is updated with the app.
 
@@ -22,7 +22,7 @@ npm run typecheck
 2. **Cloud storage** – a release built with CiteSeal's own registrations (see below) signs in to Dropbox and OneDrive with no setup, and can complete a Box sign-in through a sign-in service. Otherwise each provider needs an app registration your organisation owns, with redirect URI `http://localhost:47823/oauth/callback` and read-only permissions:
    - Dropbox: scoped app with `files.metadata.read`, `files.content.read`, `account_info.read`.
    - OneDrive: Entra ID app, "Mobile and desktop" platform, delegated `Files.Read.All`, `User.Read`, `offline_access`.
-   - Box: Custom App with OAuth 2.0 user authentication and only "Read all files and folders" (client secret required).
+   - Box (hidden in the app for now: `OFFERED_CLOUD_PROVIDERS` in `src/shared/types.ts` leaves it out of **Settings › Cloud storage**; Box connections made earlier keep working): Custom App with OAuth 2.0 user authentication and only "Read all files and folders" (client secret required).
 
 ## App registrations built into a release
 

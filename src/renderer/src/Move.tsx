@@ -125,10 +125,10 @@ function MoveModal({ ctx, project, onClose, onMoved }: { ctx: Ctx; project: Mova
           <div className="stack tight">
             <div className="field-label">Choose where these documents are now</div>
             <p className="muted small">
-              A folder on this computer cannot be shared. Copy its documents to Dropbox, OneDrive or Box yourself first,
+              A folder on this computer cannot be shared. Copy its documents to Dropbox or OneDrive yourself first,
               then choose that folder here. The app finds each document by its fingerprint, not its name, and changes nothing.
             </p>
-            {noCloud && <div className="banner">Connect Dropbox, OneDrive or Box under Settings › Cloud storage first.</div>}
+            {noCloud && <div className="banner">Connect Dropbox or OneDrive under Settings › Cloud storage first.</div>}
             {local.map((s) => (
               <div key={s.id} className="item">
                 <div className="item-icon"><Icon name="folder" /></div>

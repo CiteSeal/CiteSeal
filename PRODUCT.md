@@ -22,7 +22,7 @@ set the app up for a team and run its server are a secondary audience.
 ## Product Purpose
 
 CiteSeal is a desktop app in which a team creates review projects, points them at folders on the computer or in
-Dropbox, OneDrive or Box, and has an AI assistant read the documents and propose findings with verbatim citations.
+Dropbox or OneDrive, and has an AI assistant read the documents and propose findings with verbatim citations.
 A person confirms or rejects each finding. The website exists to explain this and to get people to download the
 app (macOS and Windows installers, free); CiteSeal Cloud, a hosted team server, is coming soon and the site collects
 interest in it.

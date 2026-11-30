@@ -1,7 +1,7 @@
 # 3. Where your documents are: this computer or cloud storage
 
-A project reads documents from folders you add to it. A folder can be on this computer or in Dropbox, OneDrive or
-Box, and one project can have several of either kind.
+A project reads documents from folders you add to it. A folder can be on this computer or in Dropbox or OneDrive,
+and one project can have several of either kind.
 
 ## A folder on this computer
 
@@ -17,7 +17,7 @@ Choose **A folder on this computer** and pick the folder. That is all: there is 
 
 ## Cloud storage
 
-The app reads documents from Dropbox, OneDrive and Box. It never edits, replaces, moves, renames or deletes
+The app reads documents from Dropbox and OneDrive. It never edits, replaces, moves, renames or deletes
 anything there. It does add files of its own, in one folder, described next.
 
 ### What the app adds to your storage
@@ -75,23 +75,6 @@ CiteSeal app.
 If the chooser shows **Needs a one-time app registration**, this copy of the app has no built-in registration for
 that provider.
 
-### Box: sign in through CiteSeal Cloud, or with your own registration
-
-Box works differently from the other two. It only completes a sign-in for an app that holds a secret key, and a key
-cannot be kept safely inside an app on your computer. So there are two ways to connect Box:
-
-- **Ready to connect.** The last step of the sign-in, and each later renewal of it, goes through CiteSeal Cloud
-  (the screen names the address, `cloud.citeseal.org`), which adds the key and passes Box's answer back to your
-  computer. This means the Box sign-in passes through that service. It states that it does not store or log it.
-  Your files do not go through it: they are fetched from Box straight to this computer, as with the other
-  providers. The app contacts the service only when you press to connect Box this way and when that sign-in is
-  renewed, and the audit log entry for the connection names it.
-- **Your organisation's own registration.** Choose **Use your organisation's own app registration** and enter your
-  Box app's client ID and secret. The sign-in then goes to Box directly and CiteSeal Cloud is never contacted. Use
-  this if a sign-in that can read your Box files must not pass through anyone else's service.
-
-If Box shows **Needs a one-time app registration**, only the second way is available in this copy of the app.
-
 ### Registering your organisation's own app
 
 A provider with no built-in registration requires an "app registration" that your organisation owns. This is a one-time task, usually for an
@@ -102,9 +85,8 @@ copy. In short:
 |---|---|---|
 | Dropbox | A scoped app | `files.metadata.read`, `files.content.read`, `account_info.read` |
 | OneDrive | A Microsoft Entra ID app, platform "Mobile and desktop" | Delegated `Files.Read.All`, `User.Read`, `offline_access` |
-| Box | A Custom App with OAuth 2.0 user authentication (needs a client secret) | "Read all files and folders" only |
 
-All three use the redirect address `http://localhost:47823/oauth/callback`.
+Both use the redirect address `http://localhost:47823/oauth/callback`.
 
 Provider consoles change; if a step in the app does not match what you see, the names above are what to look for.
 

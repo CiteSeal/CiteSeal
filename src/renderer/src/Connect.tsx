@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import {
-  CLOUD_LABEL, CLOUD_PROVIDERS, type CloudProvider, type Effort, type ModelProfile,
+  CLOUD_LABEL, OFFERED_CLOUD_PROVIDERS, type CloudProvider, type Effort, type ModelProfile,
   type ModelTestResult,
 } from '../../shared/types';
 import {
@@ -370,8 +370,8 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
       ))}
 
       {connections.length > 0 && <div className="field-label">Connect another account</div>}
-      <div className="choices three">
-        {CLOUD_PROVIDERS.map((p) => (
+      <div className="choices">
+        {OFFERED_CLOUD_PROVIDERS.map((p) => (
           <button key={p} className={`choice${provider === p ? ' selected' : ''}`} aria-pressed={provider === p} onClick={() => { setProvider(provider === p ? null : p); setOwnApp(false); }}>
             <span className="choice-title">{CLOUD_LABEL[p]}</span>
             <span className="choice-text">

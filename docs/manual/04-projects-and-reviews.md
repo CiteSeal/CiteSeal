@@ -207,7 +207,7 @@ where the documents are.
 
 ![Search results across trial transcripts and a brief](../screens/search.png)
 
-**Folders in Dropbox, OneDrive or Box** are searched by that service, inside the project's folder. No file is
+**Folders in Dropbox or OneDrive** are searched by that service, inside the project's folder. No file is
 downloaded to be searched.
 
 - Results are a list of files, with no page and no snippet. The service decides what matches: file names, and file

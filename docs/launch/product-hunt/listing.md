@@ -73,7 +73,7 @@ waits as "proposed" until a person confirms or rejects it.
 
 A few other things it does:
 
-- **It cannot change your files.** It reads folders on your computer or in Dropbox, OneDrive or Box, and
+- **It cannot change your files.** It reads folders on your computer or in Dropbox or OneDrive, and
   can only add new files to a `_CiteSeal` folder of its own: the copies it makes, and documents the assistant
   writes for you, such as a timeline of events.
 - **Every document is fingerprinted** when it is first opened, so a later change shows.

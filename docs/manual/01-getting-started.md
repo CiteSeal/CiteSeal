@@ -29,7 +29,7 @@ later, and **Skip setup** goes straight to the app. The welcome is shown once.
 3. **Where you work.** On this computer alone, or with a team workspace (paste the invite link you were sent). You
    can join a workspace later from Settings.
 4. **AI model.** Connect the model that will read your documents ([chapter 2](02-ai-models.md)).
-5. **Documents.** Connect Dropbox, OneDrive or Box if your documents are there
+5. **Documents.** Connect Dropbox or OneDrive if your documents are there
    ([chapter 3](03-cloud-storage.md)). If they are on this computer there is nothing to connect.
 
 The third step also mentions **CiteSeal Cloud**, a hosted workspace that is not available yet. **Tell me when it's
@@ -83,7 +83,7 @@ creates one from here.
 |---|---|---|
 | Connect an AI model | Pick a provider, enter its key, **Save and test**. | [2](02-ai-models.md) |
 | Create a project | Name it and say what the review is about. | [4](04-projects-and-reviews.md) |
-| Add documents | Choose a folder on this computer, or a folder in Dropbox, OneDrive or Box. | [3](03-cloud-storage.md) |
+| Add documents | Choose a folder on this computer, or a folder in Dropbox or OneDrive. | [3](03-cloud-storage.md) |
 | Ask your first question | Open the project and start a session. | [4](04-projects-and-reviews.md) |
 
 The model step stays open after you save so you can see the test result. A green result means the app reached the

@@ -3,6 +3,8 @@ import type { ReviewerProfile } from './personas';
 
 export type CloudProvider = 'dropbox' | 'onedrive' | 'box';
 export const CLOUD_PROVIDERS: CloudProvider[] = ['dropbox', 'onedrive', 'box'];
+/** The providers a person can connect now. Box is hidden; connections made earlier keep working. */
+export const OFFERED_CLOUD_PROVIDERS: CloudProvider[] = ['dropbox', 'onedrive'];
 /** Where a project's documents can come from: a cloud drive, or a folder on this computer. */
 export type SourceProvider = CloudProvider | 'local';
 export const CLOUD_LABEL: Record<SourceProvider, string> = {

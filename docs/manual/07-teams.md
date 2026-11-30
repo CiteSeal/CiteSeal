@@ -107,8 +107,8 @@ log.
 
 1. On **Home**, under **Bring a project from this computer**, press **Show**, then **Move to the team…** beside the
    project.
-2. If its documents are in a folder on this computer, or are files you added to the project, copy them to Dropbox,
-   OneDrive or Box yourself first. The app cannot copy them for you. Then, under **Choose where these documents are
+2. If its documents are in a folder on this computer, or are files you added to the project, copy them to Dropbox or
+   OneDrive yourself first. The app cannot copy them for you. Then, under **Choose where these documents are
    now**, choose that cloud folder for each folder of the project.
 3. Press **Check the documents**. The app looks for each document on record by its fingerprint, not its name, so a
    renamed or rearranged copy is still found. It reports how many were found and lists any it could not find. A

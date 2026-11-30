@@ -84,7 +84,7 @@ export function AddDocuments({ ctx, project, onAdded }: { ctx: Ctx; project: Pro
         </button>
         <button className={`choice${cloud ? ' selected' : ''}`} aria-pressed={cloud} disabled={busy} onClick={() => setCloud(!cloud)}>
           <span className="choice-title"><Icon name="cloud" size={15} /> A folder in cloud storage</span>
-          <span className="choice-text">Dropbox, OneDrive or Box. The app reads your files and never changes them.</span>
+          <span className="choice-text">Dropbox or OneDrive. The app reads your files and never changes them.</span>
         </button>
       </div>
       {cloud && !hasCloud && <CloudSetup ctx={ctx} />}
@@ -327,7 +327,7 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
 
         <Step
           n={3} icon="cloud" title="Add documents" done={done.documents} open={current === 'documents'} onToggle={() => toggle('documents')}
-          status={done.documents && ready ? ready.sources.map(describeSource).join(' · ') : 'A folder on this computer, or in Dropbox, OneDrive or Box.'}
+          status={done.documents && ready ? ready.sources.map(describeSource).join(' · ') : 'A folder on this computer, or in Dropbox or OneDrive.'}
         >
           {target ? (
             <>
