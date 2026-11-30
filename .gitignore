@@ -9,3 +9,5 @@ dist
 server/.env
 
 site/.astro
+
+.demo-video

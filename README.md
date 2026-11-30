@@ -159,6 +159,33 @@ CITESEAL_DEMO_DRIVE=/path/to/some/documents npm run dev
 
 "Connecting" a provider then opens that folder with no sign-in. The setting is ignored in a packaged build.
 
+## Demo video
+
+`docs/screens/citeseal-sffa-walkthrough.mp4` is a captioned walkthrough of a live review of public records from
+*Students for Fair Admissions v. Harvard*. To record it again (macOS, with ffmpeg installed):
+
+1. Put the three PDFs in one folder (default `/Users/Shared/CiteSeal Demo/SFFA v. Harvard`, or set `DEMO_DOCS`):
+   the [2019 opinion, ECF 672](https://storage.courtlistener.com/recap/gov.uscourts.mad.165519/gov.uscourts.mad.165519.672.0.pdf),
+   the [Card report, ECF 419-33](https://storage.courtlistener.com/recap/gov.uscourts.mad.165519/gov.uscourts.mad.165519.419.33.pdf)
+   and the [Arcidiacono report, ECF 415-1](https://storage.courtlistener.com/recap/gov.uscourts.mad.165519/gov.uscourts.mad.165519.415.1.pdf).
+2. In the app, set up the model profile to use (default name `DeepSeek`, or set `DEMO_MODEL`).
+3. Record, then cut:
+
+```bash
+npm run build && DEMO_WORK=.demo-video/run1 node scripts/demo-video/record.mjs
+```
+
+```bash
+python3 scripts/demo-video/edit.py .demo-video/run1/frames.json .demo-video/run1/marks.json docs/screens/citeseal-sffa-walkthrough.mp4
+```
+
+`record.mjs` drives the built app with Playwright in a fresh data folder under `DEMO_WORK` (gitignored), which
+holds only that one model profile and its stored key, copied from this computer's app. It shows the computer as
+`demo-laptop`, answers the assistant's questions with their first choice, and captures frames through the DevTools
+screencast, since Playwright's own video recording stops this Electron version from opening its window. The run
+makes real model calls (about 700,000 characters of document text) and takes 5–10 minutes. `edit.py` adds a title
+card and captions, and speeds up the waits for the model.
+
 ## Forensic tools
 
 Besides browsing and reading, the AI assistant can:

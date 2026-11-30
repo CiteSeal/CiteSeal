@@ -15,19 +15,49 @@ the keychain is unavailable.
 
 ## The welcome
 
-The first time the app opens it asks four things. Only your name is required; every other step can be left for
+The first time the app opens it asks five things. Only your name is required; every other step can be left for
 later, and **Skip setup** goes straight to the app. The welcome is shown once.
 
-1. **You.** Your name, and optionally your email address. Both are kept on this computer and used to label what you
-   do in the audit log and in exports. The app does not send them anywhere.
-2. **Where you work.** On this computer alone, or with a team workspace (paste the invite link you were sent). You
+1. **You.** Your name, and optionally your email address and organisation. They are kept on this computer. Your name
+   and email label what you do in the audit log and in exports. The app does not send them anywhere.
+2. **Your work.** What kind of forensic work you do, and what you will use CiteSeal for. See
+   [Your field](#your-field) below.
+3. **Where you work.** On this computer alone, or with a team workspace (paste the invite link you were sent). You
    can join a workspace later from Settings.
-3. **AI model.** Connect the model that will read your documents ([chapter 2](02-ai-models.md)).
-4. **Documents.** Connect Dropbox, OneDrive or Box if your documents are there
+4. **AI model.** Connect the model that will read your documents ([chapter 2](02-ai-models.md)).
+5. **Documents.** Connect Dropbox, OneDrive or Box if your documents are there
    ([chapter 3](03-cloud-storage.md)). If they are on this computer there is nothing to connect.
 
-The second step also mentions **CiteSeal Cloud**, a hosted workspace that is not available yet. **Tell me when it's
+The third step also mentions **CiteSeal Cloud**, a hosted workspace that is not available yet. **Tell me when it's
 ready** opens a sign-up page in your browser; the app itself sends nothing.
+
+## Your field
+
+Choose the field closest to yours:
+
+- Audit and forensic accounting
+- Digital forensics and e-discovery
+- Toxicology and drug chemistry
+- DNA and forensic biology
+- Forensic pathology and medicine
+- Questioned documents and handwriting
+- Legal and litigation review
+- Investigations and compliance
+- Another field, which you describe in your own words
+
+Then tick what you will use CiteSeal for. The choices depend on the field; for DNA, for example, they include checking
+interpretation and statistics, and peer or defence review of another analysis. You can add a sentence of your own.
+
+The assistant uses this to review the way your field does. It looks first at what matters in your work (for
+toxicology: specimens, custody, concentrations, methods and quality control) and does not analyse or record findings
+about aspects of the documents that do not bear on it. If it comes across something outside your field that could
+matter, it mentions it in one line and leaves it to you. It also stops asking you about your field at the start of
+each review.
+
+Your field and these answers are sent to the AI model with every message, as part of its instructions. Your name,
+email and organisation are not. Change them under **Settings > Your profile > Your work**; the change applies to the
+next message you send. They are kept on this computer only, also when you work in a team workspace, so each person
+sets their own.
 
 ## The Home screen
 

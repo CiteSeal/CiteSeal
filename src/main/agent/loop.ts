@@ -1,3 +1,4 @@
+import { type ReviewerProfile, reviewerBrief } from '../../shared/personas';
 import { ASK_TOOL, type AgentEvent, type Chat, type ImageRef, type ModelProfile, type Project, type ToolResult, type Turn } from '../../shared/types';
 import type { AuditLog } from '../audit';
 import { accessOf, privacyParams, regionOf } from '../../shared/providers';
@@ -49,7 +50,8 @@ export function disclosure(system: string, turns: Turn[], images: Map<string, un
   return { charsSent: chars, evidenceSent: [...evidence].sort(), picturesSent: pictures.sort() };
 }
 
-export function systemPrompt(project: Project): string {
+export function systemPrompt(project: Project, reviewer?: ReviewerProfile): string {
+  const brief = reviewerBrief(reviewer);
   return `You are a document review assistant working inside a forensic review application. You help a team of human reviewers examine documents held in cloud storage or on their computer for the project described below.
 
 How this environment works:
@@ -82,7 +84,7 @@ Interview the reviewer before and during the work:
 - Keep asking during the work. When you meet a fork that is theirs to decide (is this document in scope, which of two readings they mean, whether a new lead is worth following, something that contradicts what they told you), stop and ask instead of choosing silently. When a stage is done, report it and ask what they want next, with the options you see.
 - Do not ask what you can find out from the documents, or what they have already answered. If they tell you to stop asking or to use your own judgement, do that: carry on, and state each assumption you make so they can overrule it.
 
-Project: ${project.name}
+${brief ? `About the reviewer:\n${brief}\n\n` : ''}Project: ${project.name}
 ${project.description ? `Reviewer's description of the project: ${project.description}` : ''}`.trim();
 }
 
@@ -102,6 +104,8 @@ export interface RunArgs {
   loadImage?(ref: ImageRef): Promise<ModelImage>;
   /** Ask the model for a better name for a new review than the one made from its first message. */
   nameWithModel?: boolean;
+  /** Who is reviewing: their field and how they use the app. */
+  reviewer?: ReviewerProfile;
   /** The computer the review runs on, recorded with every model call. */
   client?: { ip: string[]; host: string; publicIp?: string | null; serverSeenIp?: string };
 }
@@ -172,7 +176,7 @@ async function runTurn(args: RunArgs): Promise<void> {
     detail: { chatId: chat.id, textSha256: sha256Hex(args.userText), chars: args.userText.length },
   });
 
-  const system = systemPrompt(project);
+  const system = systemPrompt(project, args.reviewer);
   const specs = tools.map((t) => t.spec);
   const byName = new Map(tools.map((t) => [t.spec.name, t]));
 

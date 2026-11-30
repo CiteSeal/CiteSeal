@@ -1,18 +1,20 @@
 import { CLOUD_HOST } from '../../shared/brand';
 import { useState } from 'react';
+import type { ReviewerProfile } from '../../shared/personas';
 import { usableModel } from '../../shared/providers';
 import { api } from './api';
 import type { Ctx } from './App';
 import { CloudSetup, ModelSetup } from './Connect';
+import { ReviewerForm } from './Reviewer';
 import { errorText, Field, Icon, Logo } from './ui';
 
 /**
- * The first thing a new person sees: who they are, whether they work alone or with a team, which
+ * The first thing a new person sees: who they are, what kind of forensic work they do, whether they work alone or with a team, which
  * AI reads their documents, and where the documents are. Every step after the name can be left
  * for later, and the whole thing can be skipped; it is never shown again once it has been.
  */
 
-const STEPS = ['You', 'Where you work', 'AI model', 'Documents'] as const;
+const STEPS = ['You', 'Your work', 'Where you work', 'AI model', 'Documents'] as const;
 /** Where people sign up to hear about the hosted service. They enter their own details there; the app sends nothing. */
 const CLOUD_URL = 'https://citeseal.org/cloud';
 
@@ -22,6 +24,7 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
   const [step, setStep] = useState(0);
   const [name, setName] = useState(me && me.name !== 'Owner' ? me.name : '');
   const [email, setEmail] = useState(me?.email ?? '');
+  const [reviewer, setReviewer] = useState<ReviewerProfile>(state.settings.reviewer ?? {});
   const [mode, setMode] = useState<'local' | 'team' | null>(state.sync.signedIn ? 'team' : null);
   const [link, setLink] = useState('');
   const [serverUrl, setServerUrl] = useState('');
@@ -33,7 +36,12 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
 
   const saveProfile = async () => {
     setBusy(true);
-    if (await ctx.act(() => api.setProfile({ name, email }))) setStep(1);
+    if (await ctx.act(async () => { await api.setProfile({ name, email }); await api.setReviewer(reviewer); })) setStep(1);
+    setBusy(false);
+  };
+  const saveWork = async () => {
+    setBusy(true);
+    if (await ctx.act(() => api.setReviewer(reviewer))) setStep(2);
     setBusy(false);
   };
   const join = async (how: 'link' | 'sso') => {
@@ -41,7 +49,7 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
     try {
       await (how === 'link' ? api.syncJoin(link, name) : api.syncJoinSso(serverUrl));
       await ctx.refresh();
-      setStep(2);
+      setStep(3);
     } catch (err) {
       ctx.notify(errorText(err));
     }
@@ -76,6 +84,9 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
             <Field label="Email address (optional)" hint="Shown on exports and to teammates. It is not used to sign you up for anything.">
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
             </Field>
+            <Field label="Organisation (optional)" hint="Kept on this computer.">
+              <input value={reviewer.company ?? ''} onChange={(e) => setReviewer({ ...reviewer, company: e.target.value })} autoComplete="organization" />
+            </Field>
             <div className="welcome-foot">
               <span />
               <button className="primary" disabled={busy || !name.trim()}>Continue <Icon name="arrow" size={14} /></button>
@@ -84,6 +95,23 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
         )}
 
         {step === 1 && (
+          <form className="welcome-body" onSubmit={(e) => { e.preventDefault(); void saveWork(); }}>
+            <h1 className="display">What do you review, {name.trim().split(/\s+/)[0]}?</h1>
+            <p className="lede">
+              So the assistant reviews the way your field does: what it looks at first, what it counts as significant, and
+              what it leaves aside. You can change this under Settings › Your profile.
+            </p>
+            <ReviewerForm value={reviewer} onChange={setReviewer} />
+            <div className="welcome-foot">
+              <button type="button" onClick={() => setStep(0)}>Back</button>
+              <button className="primary" disabled={busy || (reviewer.field === 'other' && !reviewer.fieldOther?.trim())}>
+                {reviewer.field ? 'Continue' : 'Skip this'} <Icon name="arrow" size={14} />
+              </button>
+            </div>
+          </form>
+        )}
+
+        {step === 2 && (
           <div className="welcome-body">
             <h1 className="display">Where will you work, {name.trim().split(/\s+/)[0]}?</h1>
             <p className="lede">You can change this at any time. Your documents stay where they are either way.</p>
@@ -133,7 +161,7 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
             </aside>
 
             <div className="welcome-foot">
-              <button onClick={() => setStep(0)}>Back</button>
+              <button onClick={() => setStep(1)}>Back</button>
               <button className="primary" disabled={mode === null || (mode === 'team' && !state.sync.signedIn && link.trim() !== '')} onClick={next}>
                 {mode === 'team' && !state.sync.signedIn ? 'Continue without joining' : 'Continue'} <Icon name="arrow" size={14} />
               </button>
@@ -141,7 +169,7 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
           </div>
         )}
 
-        {step === 2 && (
+        {step === 3 && (
           <div className="welcome-body">
             <h1 className="display">Choose the AI that reads your documents</h1>
             <p className="lede">
@@ -151,13 +179,13 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
             </p>
             <ModelSetup ctx={ctx} />
             <div className="welcome-foot">
-              <button onClick={() => setStep(1)}>Back</button>
+              <button onClick={() => setStep(2)}>Back</button>
               <button className={hasModel ? 'primary' : ''} onClick={next}>{hasModel ? 'Continue' : 'I\'ll do this later'} <Icon name="arrow" size={14} /></button>
             </div>
           </div>
         )}
 
-        {step === 3 && (
+        {step === 4 && (
           <div className="welcome-body">
             <h1 className="display">Where are your documents?</h1>
             <p className="lede">
@@ -166,7 +194,7 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
             </p>
             <CloudSetup ctx={ctx} />
             <div className="welcome-foot">
-              <button onClick={() => setStep(2)}>Back</button>
+              <button onClick={() => setStep(3)}>Back</button>
               <button className="primary" onClick={finish}>{hasCloud ? 'Finish' : 'My documents are on this computer'} <Icon name="arrow" size={14} /></button>
             </div>
           </div>

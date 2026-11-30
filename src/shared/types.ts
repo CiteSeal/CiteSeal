@@ -1,3 +1,4 @@
+import type { ReviewerProfile } from './personas';
 // Domain types shared by the main process, the preload bridge and the renderer.
 
 export type CloudProvider = 'dropbox' | 'onedrive' | 'box';
@@ -107,6 +108,8 @@ export interface Settings {
   sync: SyncConfig;
   /** Set once the welcome has been finished or skipped, so it is shown only on a first run. */
   onboarded?: boolean;
+  /** Who reviews on this computer: their organisation, field and how they use the app. Kept here, not on a team server. */
+  reviewer?: ReviewerProfile;
   /**
    * What this computer has learned about which models can read pictures, keyed by visionKey().
    * Filled from provider model lists that say so, and from transcriptions that worked or were refused.
@@ -738,6 +741,8 @@ export interface Api {
   syncCreateCloud(input: CloudWorkspaceInput): Promise<void>;
   /** Projects on this computer, set aside while a team workspace is open, that can be moved into it. */
   listMovableProjects(): Promise<MovableProject[]>;
+  /** Save who reviews on this computer: organisation, field and how they use the app. */
+  setReviewer(profile: ReviewerProfile): Promise<void>;
   /** Match the documents on record to files in the cloud folders chosen for the project's folders on this computer. */
   planMove(projectId: string, targets: Record<string, MoveTarget>): Promise<MovePlan>;
   /** Move a project from this computer into the team workspace. `leaveBehind` moves it even with documents not found. */
@@ -853,7 +858,7 @@ export interface Api {
 export const API_METHODS: (keyof Api)[] = [
   'getState', 'openDocumentWindow', 'scanWords', 'keepOpen', 'updateWorkspace', 'saveMember', 'removeMember',
   'saveSettings', 'saveModelProfile', 'testModelProfile', 'listEndpointModels', 'removeModelProfile',
-  'syncJoin', 'syncJoinSso', 'syncCreateCloud', 'listMovableProjects', 'planMove', 'moveProject', 'syncSignOut', 'setProfile', 'finishWelcome', 'inviteMember', 'inviteComputer', 'listComputers', 'setComputerVerified', 'notifyTyping',
+  'syncJoin', 'syncJoinSso', 'syncCreateCloud', 'listMovableProjects', 'setReviewer', 'planMove', 'moveProject', 'syncSignOut', 'setProfile', 'finishWelcome', 'inviteMember', 'inviteComputer', 'listComputers', 'setComputerVerified', 'notifyTyping',
   'connectCloud', 'removeConnection', 'listCloudFolder',
   'createProject', 'updateProject', 'addSource', 'addLocalFolder', 'removeSource',
   'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun',

@@ -2,6 +2,8 @@ import { CLOUD_HOST, cloudAddress, onCiteSealCloud, slugFrom, slugProblem } from
 import { useCallback, useEffect, useState } from 'react';
 import type { Computer, Member, Role } from '../../shared/types';
 import { api } from './api';
+import { ReviewerForm } from './Reviewer';
+import type { ReviewerProfile } from '../../shared/personas';
 import type { Ctx } from './App';
 import { CloudSetup, ModelSetup } from './Connect';
 import { ConfirmButton, CopyValue, errorText, Field, fmtDate, Modal, TabList } from './ui';
@@ -70,6 +72,30 @@ function ProfileSection({ ctx }: { ctx: Ctx }) {
             <button className="primary" disabled={!changed || !name.trim()} onClick={() => void save()}>Save</button>
           </div>
         )}
+      </div>
+      <WorkSection ctx={ctx} />
+    </div>
+  );
+}
+
+/** Organisation, field and use: kept on this computer, so each person sets their own, in a team workspace too. */
+function WorkSection({ ctx }: { ctx: Ctx }) {
+  const saved = ctx.state.settings.reviewer ?? {};
+  const [reviewer, setReviewer] = useState<ReviewerProfile>(saved);
+  useEffect(() => setReviewer(ctx.state.settings.reviewer ?? {}), [ctx.state.settings.reviewer]);
+  const changed = JSON.stringify(reviewer) !== JSON.stringify(saved);
+  const save = async () => {
+    if (await ctx.act(() => api.setReviewer(reviewer))) ctx.notify('Saved. New messages to the assistant use it.', 'info');
+  };
+  return (
+    <div className="card stack">
+      <h3>Your work</h3>
+      <Field label="Organisation (optional)" hint="Kept on this computer. It is not sent to the AI model or to a workspace server.">
+        <input value={reviewer.company ?? ''} onChange={(e) => setReviewer({ ...reviewer, company: e.target.value })} autoComplete="organization" />
+      </Field>
+      <ReviewerForm value={reviewer} onChange={setReviewer} />
+      <div className="row end">
+        <button className="primary" disabled={!changed || (reviewer.field === 'other' && !reviewer.fieldOther?.trim())} onClick={() => void save()}>Save</button>
       </div>
     </div>
   );

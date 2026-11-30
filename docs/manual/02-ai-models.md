@@ -77,6 +77,8 @@ from memory.
 - A picture, each time the assistant chooses to look at one: a photograph, a scanned page, a video frame or a sheet
   of video frames.
 - Your questions and the project name and description.
+- Your field and what you said you use CiteSeal for, if you chose them
+  ([chapter 1](01-getting-started.md#your-field)). Not your name, email or organisation.
 
 API keys are stored encrypted on this computer and are never sent anywhere except to their own provider.
 

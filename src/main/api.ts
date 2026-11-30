@@ -7,6 +7,7 @@ import type {
 } from '../shared/types';
 import { accessOf, missingKey, usableModel } from '../shared/providers';
 import { CLOUD_LABEL } from '../shared/types';
+import { FIELDS, type ReviewerProfile } from '../shared/personas';
 import { runAgentTurn } from './agent/loop';
 import { createTools } from './agent/tools';
 import type { AuditLog } from './audit';
@@ -833,6 +834,23 @@ export function createApi(deps: ApiDeps): Api {
       audit.append({ actor: m.id, projectId: null, action: 'member.update', detail: { memberId: m.id, self: true } });
     },
 
+    async setReviewer(input) {
+      me();
+      const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+      const field = FIELDS.find((f) => f.id === input.field);
+      const reviewer: ReviewerProfile = {
+        ...(text(input.company, 200) ? { company: text(input.company, 200) } : {}),
+        ...(field ? { field: field.id } : {}),
+        ...(field?.id === 'other' && text(input.fieldOther, 200) ? { fieldOther: text(input.fieldOther, 200) } : {}),
+        ...(field ? { uses: (input.uses ?? []).filter((u) => field.uses.some((x) => x.id === u)) } : {}),
+        ...(text(input.purpose, 2000) ? { purpose: text(input.purpose, 2000) } : {}),
+      };
+      db.settings.reviewer = reviewer;
+      store.save();
+      // What the assistant is told about the reviewer changes how it reviews, so the change is on record.
+      audit.append({ actor: me().id, projectId: null, action: 'settings.reviewer', detail: { field: reviewer.field ?? null, uses: reviewer.uses ?? [], purposeSha256: reviewer.purpose ? sha256Hex(reviewer.purpose) : null } });
+    },
+
     async finishWelcome() {
       db.settings.onboarded = true;
       store.save();
@@ -1429,7 +1447,7 @@ export function createApi(deps: ApiDeps): Api {
       // Runs in the background; progress reaches the renderer as events.
       void runAgentTurn({
         chat, project, profile, provider, tools, userText: text, memberId: member.id,
-        store, audit, signal: controller.signal, emit, loadImage, client: access.client, nameWithModel: true,
+        store, audit, signal: controller.signal, emit, loadImage, client: access.client, nameWithModel: true, reviewer: db.settings.reviewer,
       })
         .then(() => emit({ chatId, type: 'done' }))
         .catch((err: unknown) => {
