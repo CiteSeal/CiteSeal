@@ -1,6 +1,6 @@
 import { clip } from '../../shared/text';
 import { useEffect, useRef, useState } from 'react';
-import { type Annotation, type FileNote, type FileNotePatch, type Finding, type FrameGrab, type FrameNote, HIGHLIGHT_COLORS, type HighlightColor } from '../../shared/types';
+import { type Annotation, type DocumentLink, type FileNote, type FileNotePatch, type Finding, type FrameGrab, type FrameNote, HIGHLIGHT_COLORS, type HighlightColor } from '../../shared/types';
 import { MentionArea, type MentionDoc, Mentions } from './Mention';
 import { clock } from '../../shared/time';
 import { Field, fmtDate, Icon, Loading } from './ui';
@@ -56,6 +56,114 @@ export function DetailsForm({ note, onSave, onCancel }: { note: FileNote | null;
       <div className="row end">
         <button type="button" onClick={onCancel}>Cancel</button>
         <button id="details-save" type="submit" className="primary" disabled={busy}>Save</button>
+      </div>
+    </form>
+  );
+}
+
+/** One link between this file and another, read as a sentence, with its grounds. */
+export function LinkCard(props: { l: DocumentLink; readOnly: boolean; by: string; opening: boolean; onOpen(f: FileNote): void; onRemove(): void }) {
+  const { link, outgoing, other } = props.l;
+  const file = other
+    ? <button className="doc-link" disabled={props.opening} title={`Open ${other.path}`} onClick={() => props.onOpen(other)}>{other.title || other.name}</button>
+    : <span className="muted">a file no longer listed</span>;
+  return (
+    <div className="hl-note" data-link={link.id}>
+      <span>{outgoing ? <>This file <strong>{link.relation}</strong> {file}</> : <>{file} <strong>{link.relation}</strong> this file</>}</span>
+      {other?.title && <span className="muted small">{other.name}</span>}
+      {link.note && <p className="hl-note-comment">{link.note}</p>}
+      <span className="muted small">By {props.by} · {fmtDate(link.at)}</span>
+      {!props.readOnly && (
+        <div className="hl-note-tools">
+          <span className="grow" />
+          <button className="small" onClick={props.onRemove}>Remove link</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Ways two files commonly relate, offered as the relation is typed. Any other wording is taken as well. */
+const RELATIONS = ['is attached to', 'replies to', 'refers to', 'is a later version of', 'is a copy of', 'is the signed copy of', 'is a translation of'];
+
+/**
+ * Linking this file to another of the project's files: how it relates, which file, and the grounds.
+ * The other file is found by typing part of its name, title or folder; arrow keys move through the
+ * list, Enter chooses.
+ */
+export function LinkForm(props: { about: string; files(): Promise<FileNote[]>; onCancel(): void; onSave(toKey: string, relation: string, note: string): Promise<void> }) {
+  const [files, setFiles] = useState<FileNote[] | null>(null);
+  const [relation, setRelation] = useState('');
+  const [query, setQuery] = useState('');
+  const [picked, setPicked] = useState<FileNote | null>(null);
+  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState(0);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = useRef(props.files);
+  useEffect(() => {
+    let gone = false;
+    void load.current().then((list) => { if (!gone) setFiles(list); });
+    return () => { gone = true; };
+  }, []);
+  const q = query.trim().toLowerCase();
+  const matching = open && !picked && files ? files.filter((f) => `${f.name} ${f.title ?? ''} ${f.path}`.toLowerCase().includes(q)) : [];
+  const offered = matching.slice(0, 8);
+  const choose = (f: FileNote) => { setPicked(f); setOpen(false); };
+  const save = async () => {
+    if (!picked) return;
+    setBusy(true);
+    await props.onSave(picked.key, relation, note);
+    setBusy(false);
+  };
+  return (
+    <form className="side-form" aria-label="Link this file to another" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <p className="muted small">How {props.about} relates to another file in the project. It reads “this file <em>relation</em> the other file”.</p>
+      <Field label="This file…" hint="In a few words: is attached to, replies to, is a later version of.">
+        <input id="link-relation" value={relation} maxLength={80} list="link-relations" placeholder="replies to" onChange={(e) => setRelation(e.target.value)} autoFocus />
+        <datalist id="link-relations">{RELATIONS.map((r) => <option key={r} value={r} />)}</datalist>
+      </Field>
+      <Field label="The other file" hint={files === null ? 'Listing the project\'s files…' : 'Type part of its name, title or folder.'}>
+        <div className="mention-box">
+          <input
+            id="link-file" value={picked ? picked.name : query} placeholder="Find a file" autoComplete="off"
+            role="combobox" aria-autocomplete="list" aria-expanded={offered.length > 0} aria-controls="link-file-list" aria-activedescendant={offered[at] ? `link-file-list-${at}` : undefined}
+            onChange={(e) => { setPicked(null); setQuery(e.target.value); setOpen(true); setAt(0); }}
+            onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
+            onKeyDown={(e) => {
+              if (offered.length === 0) return;
+              if (e.key === 'ArrowDown') setAt((i) => (i + 1) % offered.length);
+              else if (e.key === 'ArrowUp') setAt((i) => (i - 1 + offered.length) % offered.length);
+              else if (e.key === 'Enter') choose(offered[at]);
+              else if (e.key === 'Escape') setOpen(false);
+              else return;
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+          />
+          {offered.length > 0 && (
+            <ul className="mention-list" id="link-file-list" role="listbox" aria-label="Files to link to">
+              {offered.map((f, i) => (
+                // Chosen on mouse-down so the box keeps the keyboard and is not treated as left.
+                <li key={f.key} id={`link-file-list-${i}`} role="option" aria-selected={i === at} className={i === at ? 'on' : ''}
+                  onMouseDown={(e) => { e.preventDefault(); choose(f); }} onMouseEnter={() => setAt(i)}>
+                  <span>{f.name}</span><span className="muted small">{f.title ? `${f.title} · ${f.path}` : f.path}</span>
+                </li>
+              ))}
+              {matching.length > offered.length && <li className="muted small" role="presentation" style={{ cursor: 'default' }}>{matching.length - offered.length} more. Type more of the name to narrow them.</li>}
+            </ul>
+          )}
+          {open && !picked && files !== null && matching.length === 0 && (
+            <div className="mention-list muted small" role="status">{files.length === 0 ? 'The project has no other file to link to.' : 'No file in this project has that in its name, title or folder.'}</div>
+          )}
+        </div>
+      </Field>
+      <Field label="Grounds" hint="Why you say so. Optional, and shown with the link.">
+        <textarea id="link-note" rows={2} value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />
+      </Field>
+      <div className="row end">
+        <button type="button" onClick={props.onCancel}>Cancel</button>
+        <button id="link-save" type="submit" className="primary" disabled={busy || !picked || relation.trim().length < 3}>Link</button>
       </div>
     </form>
   );

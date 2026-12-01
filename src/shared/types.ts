@@ -288,6 +288,15 @@ export interface FileLink {
   at: string;
 }
 
+/** A link as the review screen shows it on one of the two files it joins. */
+export interface DocumentLink {
+  link: FileLink;
+  /** Whether the link reads from this file to the other ("this file replies to the other") or the other way. */
+  outgoing: boolean;
+  /** The file at the other end, or null when it is no longer listed. */
+  other: FileNote | null;
+}
+
 export interface FileIndex {
   /** Files with labels. */
   files: FileNote[];
@@ -485,6 +494,10 @@ export interface ViewedDocument {
   about: { findingId: string; title: string; status: FindingStatus }[];
   /** The labels on the file this document came from, if it has any yet. */
   note: FileNote | null;
+  /** The key of the file this document came from, as the file list names it. */
+  fileKey: string;
+  /** The links recorded between that file and others, oldest first. */
+  links: DocumentLink[];
 }
 
 // ---------- Evidence ----------

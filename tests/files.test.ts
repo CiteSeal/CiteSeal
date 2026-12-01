@@ -342,6 +342,33 @@ describe('highlights, comments and frozen copies', () => {
     await expect(api.addFinding(project.id, { title: 'x', summary: 'y', severity: 'info', citations: [], aboutEvidenceId: 'ev_nope' })).rejects.toThrow(/not in this project/);
   });
 
+  it('links a document\'s file to another from its review screen, shows the link on both files, and removes it', async () => {
+    const { api, audit, project, original, drive } = await setup();
+    drive.put('/Case/Renewal notice.txt', 'Notice of non-renewal under clause 4 of the Master Services Agreement.');
+    expect(await api.viewDocument(project.id, original.id)).toMatchObject({ links: [], fileKey: `${original.sourceId}:${original.fileRef}` });
+    // The other file is one nobody has opened or labeled: it is named by its key in the file list.
+    const notice = (await api.listFileIndex(project.id)).others.find((f) => f.name === 'Renewal notice.txt')!;
+    // A frozen copy counts as the file it was made from, so the link is the original's.
+    const frozenId = await api.freezeDocument(project.id, original.id);
+    const link = await api.addFileLink(project.id, frozenId, notice.key, ' is the agreement ended by ', ' The notice cites clause 4. ');
+    expect(link).toMatchObject({ from: `${original.sourceId}:${original.fileRef}`, to: notice.key, relation: 'is the agreement ended by', note: 'The notice cites clause 4.' });
+    expect((await api.addFileLink(project.id, original.id, notice.key, 'is the agreement ended by')).id).toBe(link.id);
+    expect((await api.viewDocument(project.id, original.id)).links).toMatchObject([{ link: { id: link.id }, outgoing: true, other: { key: notice.key, name: 'Renewal notice.txt' } }]);
+    // Both ends are now in the labeled files, and the other end shows the same link the other way round.
+    const index = await api.listFileIndex(project.id);
+    expect([index.files.map((f) => f.name).sort(), index.links.map((l) => l.id)]).toEqual([['Master services agreement.txt', 'Renewal notice.txt'], [link.id]]);
+    const noticeId = await api.openSourceFile(project.id, notice.sourceId, notice.fileRef);
+    expect((await api.viewDocument(project.id, noticeId)).links).toMatchObject([{ link: { id: link.id }, outgoing: false, other: { name: 'Master services agreement.txt' } }]);
+    expect(audit.readAll().filter((e) => e.action === 'file.link')).toMatchObject([{ detail: { fromName: 'Master services agreement.txt', toName: 'Renewal notice.txt', relation: 'is the agreement ended by' } }]);
+
+    await expect(api.addFileLink(project.id, original.id, `${original.sourceId}:${original.fileRef}`, 'refers to')).rejects.toThrow(/itself/);
+    await expect(api.addFileLink(project.id, original.id, notice.key, ' a ')).rejects.toThrow(/how the two files relate/);
+    await expect(api.addFileLink(project.id, original.id, `${original.sourceId}:/Case/nothing.txt`, 'refers to')).rejects.toThrow(/not in the project's file list/);
+
+    await api.removeFileLink(project.id, link.id);
+    expect((await api.viewDocument(project.id, original.id)).links).toEqual([]);
+  });
+
   it('lists every file in the folders, labeled or not, with what the app made from each', async () => {
     const { api, project, original } = await setup();
     const fx = (await api.getState()).projects[0].sources[0];

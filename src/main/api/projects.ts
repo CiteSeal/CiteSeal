@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Api, Connection, EvidenceRecord, Project, Source } from '../../shared/types';
 import { CLOUD_LABEL } from '../../shared/types';
-import { fileKey, noteFile } from '../fileindex';
+import { fileKey, linkFiles, noteFile } from '../fileindex';
 import { authorize, endpointsFor, resolveVia, TokenManager } from '../oauth';
 import { newId, now, sha256Hex } from '../util';
 import { clientInfo, type ApiContext, tokenKey } from './context';
@@ -11,7 +11,7 @@ import { clientInfo, type ApiContext, tokenKey } from './context';
 export function projectMethods(
   ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'evidence' | 'db' | 'runs' | 'api'>
     & { storage: Pick<ApiContext['storage'], 'tokenManagers' | 'builtInCloud' | 'fileOfDocument' | 'walkedFiles' | 'folderContents' | 'localDrives' | 'connectorFor' | 'move' | 'search' | 'uploadsSource'>; team: Pick<ApiContext['team'], 'remote' | 'forgetProject' | 'share' | 'freshen'>; access: Pick<ApiContext['access'], 'requireRole' | 'requireLocalAdmin' | 'canSee' | 'projectFor'>; transcripts: Pick<ApiContext['transcripts'], 'batchFor'> },
-): Pick<Api, 'connectCloud' | 'removeConnection' | 'listCloudFolder' | 'createProject' | 'updateProject' | 'deleteProject' | 'addSource' | 'addLocalFolder' | 'removeSource' | 'uploadFiles' | 'searchProject' | 'openSourceFile' | 'openSourceFolder' | 'searchIndexStatus' | 'deleteSearchIndex' | 'listFileIndex' | 'saveFileNote' | 'saveDocumentNote' | 'removeFileLink'> {
+): Pick<Api, 'connectCloud' | 'removeConnection' | 'listCloudFolder' | 'createProject' | 'updateProject' | 'deleteProject' | 'addSource' | 'addLocalFolder' | 'removeSource' | 'uploadFiles' | 'searchProject' | 'openSourceFile' | 'openSourceFolder' | 'searchIndexStatus' | 'deleteSearchIndex' | 'listFileIndex' | 'saveFileNote' | 'saveDocumentNote' | 'addFileLink' | 'removeFileLink'> {
   const { deps, store, secrets, audit, evidence, db, runs } = ctx;
   const { remote, forgetProject, share, freshen } = ctx.team;
   const { requireRole, requireLocalAdmin, canSee, projectFor } = ctx.access;
@@ -281,6 +281,20 @@ export function projectMethods(
       const { project, member } = projectFor(projectId, true);
       const file = fileOfDocument(projectId, evidenceId);
       noteFile(store, audit, member.id, project, { sourceId: file.sourceId, entry: { ref: file.fileRef, name: file.name, path: file.path } }, patch);
+    },
+
+    async addFileLink(projectId, evidenceId, toKey, relation, note) {
+      const { project, member } = projectFor(projectId, true);
+      const from = fileOfDocument(projectId, evidenceId);
+      if (relation.trim().length < 3) throw new Error('Say how the two files relate, in a few words: "is attached to", "replies to".');
+      const to = db.fileNotes.find((n) => n.projectId === projectId && n.key === toKey) ?? (await folderContents(project)).files.find((f) => f.key === toKey);
+      if (!to) throw new Error('That file is not in the project\'s file list.');
+      return linkFiles(
+        store, audit, member.id, project,
+        { sourceId: from.sourceId, entry: { ref: from.fileRef, name: from.name, path: from.path } },
+        { sourceId: to.sourceId, entry: { ref: to.fileRef, name: to.name, path: to.path } },
+        relation, note?.slice(0, 2000),
+      );
     },
 
     async removeFileLink(projectId, linkId) {

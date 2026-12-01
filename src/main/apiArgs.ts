@@ -145,6 +145,7 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   listFileIndex: [id],
   saveFileNote: [id, id, fileNotePatch],
   saveDocumentNote: [id, id, fileNotePatch],
+  addFileLink: [id, id, id, id, opt(id)],
   removeFileLink: [id, id],
   uploadFiles: [id],
   setChatModel: [id, id, opt(id)],

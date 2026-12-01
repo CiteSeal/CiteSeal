@@ -1,7 +1,7 @@
 import type { ReviewerProfile } from './personas';
 import type {
   Annotation, AppState, AuditEntry, AuditVerification, BatchJob, Chat, ChatMeta, CloudEntry, CloudPage, CloudProvider, CloudWorkspaceInput, Computer,
-  Connection, EvidenceRecord, ExportFormat, ExportResult, FileIndex, FileNotePatch, Finding, FindingInput, FindingStatus, FrameGrab, FrameNote,
+  Connection, EvidenceRecord, ExportFormat, ExportResult, FileIndex, FileLink, FileNotePatch, Finding, FindingInput, FindingStatus, FrameGrab, FrameNote,
   HighlightColor, HighlightEntry, Member, ModelProfile, ModelTestResult, MovableProject, MovePlan, MoveTarget, PageRegion, Project, ProviderModels,
   QueuedMessage, Role, ScanWord, SearchIndexStatus, SearchResult, SettingsPatch, SpeechModelState, Thinking, TriageReport, ViewedDocument,
 } from './types';
@@ -163,6 +163,11 @@ export interface Api {
   saveFileNote(projectId: string, key: string, patch: FileNotePatch): Promise<void>;
   /** Label the file a document came from, whether or not it has been labeled before. */
   saveDocumentNote(projectId: string, evidenceId: string, patch: FileNotePatch): Promise<void>;
+  /**
+   * Record how the file a document came from relates to another of the project's files, named by its key in
+   * the file list: "this file [relation] that file". `note` gives the grounds.
+   */
+  addFileLink(projectId: string, evidenceId: string, toKey: string, relation: string, note?: string): Promise<FileLink>;
   removeFileLink(projectId: string, linkId: string): Promise<void>;
   /** Choose files on this computer and add them to the project. They are copied into the app's own folder and go nowhere else. Returns their names. */
   uploadFiles(projectId: string): Promise<string[]>;

@@ -1,7 +1,7 @@
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type FrameNote, HIGHLIGHT_COLORS, type HighlightColor, type PageRegion, type Project } from '../../shared/types';
+import { type FileNote, type FrameNote, HIGHLIGHT_COLORS, type HighlightColor, type PageRegion, type Project } from '../../shared/types';
 import { api } from './api';
 import { useViewedDocument } from './useViewedDocument';
 import { useFrames } from './useFrames';
@@ -13,7 +13,7 @@ import { SpeechDialog, SPOKEN } from './Speech';
 import { TRANSCRIBABLE, TranscribeDialog } from './Transcribe';
 import { count, errorText, Icon, Loading, SealCheck, shortHash, warnFailed } from './ui';
 import { pdfAsset, type Pdf, type Mark, type Tool, placesOf, PdfPage, TextSection, PictureAreas } from './ViewerPages';
-import { Details, DetailsForm, FindingBox, FrameStage, GrabCard, Note } from './ViewerPanel';
+import { Details, DetailsForm, FindingBox, FrameStage, GrabCard, LinkCard, LinkForm, Note } from './ViewerPanel';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -39,6 +39,9 @@ export function DocumentViewer(props: {
   /** The finding being written: about the selected words, or (no quote) about the document as a whole. */
   const [writing, setWriting] = useState<{ page?: number; quote?: string } | null>(null);
   const [editing, setEditing] = useState(false);
+  /** Linking this file to another one, and the linked file being fetched to open it. */
+  const [linking, setLinking] = useState(false);
+  const [openingLinked, setOpeningLinked] = useState(false);
   // Video: the player, the captured frame open over it (if any), and the frames' pictures as they are fetched.
   const video = useRef<HTMLVideoElement>(null);
   const [now, setNow] = useState(0);
@@ -56,7 +59,7 @@ export function DocumentViewer(props: {
   const pages = useRef<HTMLDivElement>(null);
   // The document itself, and the project's others to mention, are kept by useViewedDocument; opening another one starts the page view afresh.
   const { doc, load, others } = useViewedDocument(project.id, evidenceId, readOnly, ctx.notify, props.onClose);
-  useEffect(() => { setPdf(null); }, [project.id, evidenceId]);
+  useEffect(() => { setPdf(null); setLinking(false); }, [project.id, evidenceId]);
 
   const data = doc?.pdf;
   useEffect(() => {
@@ -155,6 +158,17 @@ export function DocumentViewer(props: {
   const { openGrab, setOpenGrab, pictures, capture, saveGrab, seek } = useFrames({
     projectId: project.id, doc, video, startAt: props.page, load, act: ctx.act, notify: ctx.notify, onCaptured: () => setPanel(true),
   });
+
+  /** Open the file at the other end of a link. It is acquired first if nobody has opened it yet. */
+  const openLinked = async (f: FileNote) => {
+    setOpeningLinked(true);
+    try {
+      props.onOpen(await api.openSourceFile(project.id, f.sourceId, f.fileRef));
+    } catch (err) {
+      ctx.notify(errorText(err));
+    }
+    setOpeningLinked(false);
+  };
 
   const startFinding = () => {
     if (!pending) return;
@@ -371,6 +385,25 @@ export function DocumentViewer(props: {
                 if (await ctx.act(() => api.saveDocumentNote(project.id, record.id, patch))) { setEditing(false); void load(); }
               }} />
             : <Details note={doc.note} readOnly={readOnly} />}
+
+          <div className="row between">
+            <h2>Linked files</h2>
+            {!readOnly && !linking && <button id="link-add" className="small" onClick={() => setLinking(true)}><Icon name="plus" size={13} /> Link</button>}
+          </div>
+          {linking && (
+            <LinkForm about={record.name} onCancel={() => setLinking(false)}
+              files={() => api.listFileIndex(project.id).then((index) => [...index.files, ...index.others].filter((f) => f.key !== doc.fileKey), (err) => { ctx.notify(errorText(err)); return []; })}
+              onSave={async (toKey, relation, note) => {
+                if (await ctx.act(() => api.addFileLink(project.id, record.id, toKey, relation, note))) { setLinking(false); void load(); }
+              }} />
+          )}
+          {!linking && doc.links.length === 0 && (
+            <p className="muted small">{readOnly ? 'This file is not linked to any other.' : 'Not linked to any other file yet. Link it to one it replies to, is attached to or is another version of.'}</p>
+          )}
+          {doc.links.map((l) => (
+            <LinkCard key={l.link.id} l={l} readOnly={readOnly} by={name(l.link.by)} opening={openingLinked} onOpen={(f) => void openLinked(f)}
+              onRemove={async () => { if (await ctx.act(() => api.removeFileLink(project.id, l.link.id))) void load(); }} />
+          ))}
 
           <div className="row between">
             <h2>Findings</h2>

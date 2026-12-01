@@ -162,7 +162,8 @@ Click a file's name anywhere in a project to open it on the review screen: on th
 and timeline), under a finding's quote, or in a session's steps. Opening it is recorded like
 any other access. A file nobody has opened yet is acquired and fingerprinted first.
 
-The page is on the left. The panel on the right has three parts: the file's details, findings, and highlights.
+The page is on the left. The panel on the right has four parts: the file's details, the files it is linked to,
+findings, and highlights.
 The button at the top right hides the panel to give the page the full width, and shows it again.
 
 ### File details
@@ -173,6 +174,23 @@ document it was made from. Nothing is written to the file.
 
 **Transcribe…**, beside **Edit** on a scan, PDF or picture, has an AI model write the document out in the layout of
 the original, as a PDF saved beside it (see [Formatted transcripts](05-file-types.md#formatted-transcripts) in chapter 5).
+
+### Linked files
+
+Press **Link** to record how this file relates to another file in the project. The link reads as a sentence, "this
+file *relation* the other file":
+
+1. Under **This file…**, say how it relates in a few words: "replies to", "is attached to", "is a later version
+   of". Common wordings are suggested as you type; any other wording is accepted. It needs at least 3 characters.
+2. Under **The other file**, type part of the other file's name, title or folder and choose it from the list. Any
+   file in the project's folders can be chosen, including one nobody has opened or labeled yet.
+3. Under **Grounds**, say why, if you wish. The grounds are shown with the link.
+
+The link is then listed here on both files, each naming the other; click the other file's name to open it. It is
+also drawn on the **Graph** view of the Files tab, alongside the links the assistant records (see
+[chapter 4](04-projects-and-reviews.md#organizing-files-labels-links-and-a-timeline)). **Remove link** takes it
+away. Making and removing a link are both written to the audit log with your name. A frozen copy shares the links
+of the document it was made from. Nothing is written to either file.
 
 ### Findings from a document
 

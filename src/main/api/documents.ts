@@ -61,6 +61,7 @@ export function documentMethods(
         const text = await evidence.text(record).catch(() => null);
         if (text && text.pages.some((p) => p.trim() !== '')) { kind = 'text'; sections = text.pages; unit = text.unit; }
       }
+      const key = ((file) => fileKey(file.sourceId, file.fileRef))(fileOfDocument(projectId, record.id));
       const out: ViewedDocument = {
         record, kind,
         ...(kind === 'pdf' ? { pdf: bytes.toString('base64') } : {}),
@@ -76,7 +77,12 @@ export function documentMethods(
         citations: db.findings.filter((f) => f.projectId === projectId).flatMap((f) =>
           f.citations.filter((c) => c.evidenceId === record.id).map((c) => ({ findingId: f.id, title: f.title, status: f.status, page: c.page, quote: c.quote }))),
         about: db.findings.filter((f) => f.projectId === projectId && f.about?.evidenceId === record.id).map((f) => ({ findingId: f.id, title: f.title, status: f.status })),
-        note: ((file) => db.fileNotes.find((n) => n.projectId === projectId && n.key === fileKey(file.sourceId, file.fileRef)) ?? null)(fileOfDocument(projectId, record.id)),
+        note: db.fileNotes.find((n) => n.projectId === projectId && n.key === key) ?? null,
+        fileKey: key,
+        links: db.fileLinks.filter((l) => l.projectId === projectId && (l.from === key || l.to === key)).map((link) => {
+          const outgoing = link.from === key;
+          return { link, outgoing, other: db.fileNotes.find((n) => n.projectId === projectId && n.key === (outgoing ? link.to : link.from)) ?? null };
+        }),
       };
       // A video is read by the player as it plays, so its copy is not released here; it goes with the next one.
       if (runs.size === 0 && !out.media) evidence.releaseWorkingCopies();
