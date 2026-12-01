@@ -2,8 +2,8 @@ import { errorText } from '../shared/text';
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, Notification, safeStorage, shell } from 'electron';
-import { API_METHODS, type AgentEvent } from '../shared/types';
-import { apiArgsProblem } from './apiArgs';
+import type { AgentEvent } from '../shared/types';
+import { API_METHODS, apiArgsProblem } from './apiArgs';
 // The same picture the installers use, so the window, taskbar and dock match them.
 import appIcon from '../../build/icon.png?asset';
 import { createApi } from './api';

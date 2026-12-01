@@ -1,12 +1,11 @@
 import { z } from 'zod';
-import type { Api } from '../shared/types';
+import { type Api, HIGHLIGHT_COLORS, THINKING_ORDER } from '../shared/types';
 
 /**
  * What each call from a screen may carry, checked in the main process before the call runs. The
  * screens are the app's own code, but they also draw documents and model output, so the main
  * process does not take their word for the shape of a request: the number of arguments and the
- * type of every id, flag and number are checked here. Objects are checked to be plain objects;
- * their fields are read, one by one, by the method they go to.
+ * type of every id, flag and number are checked here, and every object is checked field by field.
  */
 
 /** An id, a reference, an address or a short name. */
@@ -15,34 +14,78 @@ const id = z.string().max(4000);
 const text = z.string().max(40_000_000);
 const flag = z.boolean();
 const num = z.number().finite();
-const obj = z.record(z.string(), z.unknown()).refine((v) => Object.getPrototypeOf(v) === Object.prototype, 'not a plain object');
 const from = z.enum(['pictures', 'ocr']);
 const opt = <T extends z.ZodType>(t: T) => t.optional();
+/** A plain object whose named fields have these types. Fields it does not name are left for the method, which reads only the ones it knows. */
+const shape = <T extends z.ZodRawShape>(fields: T) => z.looseObject(fields);
+const role = z.enum(['owner', 'reviewer', 'viewer']);
+const cloudEntry = shape({
+  ref: id, kind: z.enum(['file', 'folder']), name: id, path: id, size: opt(num), modifiedAt: opt(id), version: opt(id),
+  providerHash: opt(shape({ algo: id, value: id })), ancestorRefs: opt(z.array(id).max(200)),
+});
+const moveTargets = z.record(id, shape({ connectionId: id, root: cloudEntry.nullable() }));
+const region = shape({ x0: num, y0: num, x1: num, y1: num });
+const fileNotePatch = shape({ title: opt(id), category: opt(id), tags: opt(z.array(id).max(200)), authoredAt: opt(id), authoredBasis: opt(id) });
+
+const workspacePatch = shape({ name: opt(id), currentMemberId: opt(id) });
+const member = shape({ id: opt(id), name: id, email: id, role, status: opt(z.enum(['active', 'invited'])) });
+const settingsPatch = shape({
+  keepCopies: opt(flag),
+  cloud: opt(shape({
+    dropbox: opt(shape({ clientId: id })), onedrive: opt(shape({ clientId: id, tenant: id })), box: opt(shape({ clientId: id, clientSecret: opt(id) })),
+  })),
+  defaultModelProfileId: opt(id.nullable()),
+});
+const modelProfile = shape({
+  id: opt(id), name: id, kind: z.enum(['anthropic', 'openai-compatible']), model: id, baseUrl: opt(id),
+  effort: opt(z.enum(['low', 'medium', 'high', 'xhigh', 'max'])), dataPolicy: text, zdrOnly: opt(flag),
+  // Shown by the screens and sent back with the rest; the main process works it out itself and ignores it.
+  hasKey: opt(flag),
+});
+const endpointModels = shape({ baseUrl: id, apiKey: opt(id), profileId: opt(id), kind: opt(z.literal('anthropic')) });
+const cloudWorkspace = shape({ slug: id, teamName: id, ownerName: id, ownerEmail: opt(id), accessCode: opt(id) });
+const reviewer = shape({ company: opt(id), field: opt(id), fieldOther: opt(id), uses: opt(z.array(id).max(100)), purpose: opt(text) });
+const profile = shape({ name: id, email: id });
+const invite = shape({ name: id, email: id, role });
+const newProject = shape({ name: id, description: text });
+const projectPatch = shape({ name: opt(id), description: opt(text), memberIds: opt(z.array(id).max(5000)) });
+const sendOptions = shape({ thinking: opt(z.enum(THINKING_ORDER)) });
+const finding = shape({
+  title: text, summary: text, severity: id,
+  citations: z.array(shape({ evidenceId: id, page: num, quote: text })).max(1000), aboutEvidenceId: opt(id),
+});
+const frameCapture = shape({ evidenceId: id, atSeconds: num, jpeg: text });
+const frameGrab = shape({ id, comment: opt(text), notes: opt(z.array(shape({ id, x: num, y: num, text })).max(1000)) });
+const annotation = shape({
+  id: opt(id), evidenceId: id, page: num, quote: text, region: opt(region), point: opt(shape({ x: num, y: num })),
+  color: z.enum(HIGHLIGHT_COLORS), comment: text,
+});
+const reviewExtras = shape({ pictures: opt(z.record(id, text)), places: opt(z.record(id, z.array(region).max(10_000))) });
 
 const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   getState: [],
   openDocumentWindow: [id, id, opt(num)],
-  updateWorkspace: [obj],
-  saveMember: [obj],
+  updateWorkspace: [workspacePatch],
+  saveMember: [member],
   removeMember: [id],
 
-  saveSettings: [obj],
-  saveModelProfile: [obj, opt(id)],
+  saveSettings: [settingsPatch],
+  saveModelProfile: [modelProfile, opt(id)],
   testModelProfile: [id],
-  listEndpointModels: [obj],
+  listEndpointModels: [endpointModels],
   removeModelProfile: [id],
 
   syncJoin: [id, id],
   syncJoinSso: [id],
-  syncCreateCloud: [obj],
+  syncCreateCloud: [cloudWorkspace],
   listMovableProjects: [],
-  setReviewer: [obj],
-  planMove: [id, obj],
-  moveProject: [id, obj, flag],
+  setReviewer: [reviewer],
+  planMove: [id, moveTargets],
+  moveProject: [id, moveTargets, flag],
   syncSignOut: [],
-  setProfile: [obj],
+  setProfile: [profile],
   finishWelcome: [],
-  inviteMember: [obj],
+  inviteMember: [invite],
   inviteComputer: [opt(id)],
   listComputers: [],
   notifyTyping: [id, id],
@@ -52,17 +95,17 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   removeConnection: [id],
   listCloudFolder: [id, id.nullable(), opt(id)],
 
-  createProject: [obj],
-  updateProject: [id, obj],
+  createProject: [newProject],
+  updateProject: [id, projectPatch],
   deleteProject: [id],
-  addSource: [id, id, obj.nullable()],
+  addSource: [id, id, cloudEntry.nullable()],
   addLocalFolder: [id],
   removeSource: [id, id],
 
   listChats: [id],
   createChat: [id, id, opt(id)],
   getChat: [id],
-  sendMessage: [id, text, opt(obj)],
+  sendMessage: [id, text, opt(sendOptions)],
   cancelRun: [id],
   listQueued: [id],
   removeQueued: [id, id],
@@ -76,7 +119,7 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   lastCrossCheck: [id],
   crossCheckProgress: [id],
   setFindingStatus: [id, z.enum(['proposed', 'confirmed', 'rejected'])],
-  addFinding: [id, obj],
+  addFinding: [id, finding],
   listEvidence: [id],
   verifyEvidence: [id],
   viewDocument: [id, id],
@@ -88,11 +131,11 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   checkBatches: [],
   cancelBatch: [id],
   dismissBatchJob: [id],
-  captureFrame: [id, obj],
-  saveFrameGrab: [id, obj],
+  captureFrame: [id, frameCapture],
+  saveFrameGrab: [id, frameGrab],
   removeFrameGrab: [id, id],
   frameImage: [id, id],
-  saveAnnotation: [id, obj],
+  saveAnnotation: [id, annotation],
   removeAnnotation: [id, id],
   searchProject: [id, text],
   openSourceFile: [id, id, id],
@@ -100,8 +143,8 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   searchIndexStatus: [id],
   deleteSearchIndex: [id],
   listFileIndex: [id],
-  saveFileNote: [id, id, obj],
-  saveDocumentNote: [id, id, obj],
+  saveFileNote: [id, id, fileNotePatch],
+  saveDocumentNote: [id, id, fileNotePatch],
   removeFileLink: [id, id],
   uploadFiles: [id],
   setChatModel: [id, id, opt(id)],
@@ -115,11 +158,14 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   transcribeSpeech: [id, id, id, opt(id)],
   cancelSpeech: [id],
   dismissSpeechJob: [id],
-  exportDocumentReview: [id, id, opt(obj)],
+  exportDocumentReview: [id, id, opt(reviewExtras)],
   exportChat: [id],
   saveCopyOf: [id, id],
   showSavedFile: [id],
 };
+
+/** Every call the screens can make. The main process registers exactly these. */
+export const API_METHODS = Object.keys(ARGS) as (keyof Api)[];
 
 /** Null when the arguments are what the method takes; otherwise what is wrong with them, for the log. */
 export function apiArgsProblem(method: keyof Api, args: unknown[]): string | null {
@@ -128,7 +174,7 @@ export function apiArgsProblem(method: keyof Api, args: unknown[]): string | nul
   if (args.length > want.length) return `${args.length} arguments, at most ${want.length} expected`;
   for (let i = 0; i < want.length; i += 1) {
     const r = want[i].safeParse(args[i]);
-    if (!r.success) return `argument ${i + 1}: ${r.error.issues[0]?.message ?? 'not accepted'}`;
+    if (!r.success) return `argument ${i + 1}${r.error.issues[0]?.path.length ? ` (${r.error.issues[0].path.join('.')})` : ''}: ${r.error.issues[0]?.message ?? 'not accepted'}`;
   }
   return null;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { apiArgsProblem } from '../src/main/apiArgs';
-import { API_METHODS, API_READS } from '../src/shared/types';
+import { API_METHODS, apiArgsProblem } from '../src/main/apiArgs';
+import { API_READS } from '../src/shared/types';
 
 describe('the list of calls the screens can make', () => {
   it('names each call once, and marks as read-only only calls that exist', () => {
@@ -18,6 +18,11 @@ describe('the list of calls the screens can make', () => {
     expect(apiArgsProblem('viewDocument', ['proj_1'])).toMatch(/argument 2/);
     expect(apiArgsProblem('getState', ['extra'])).toMatch(/at most 0/);
     expect(apiArgsProblem('createProject', [['name']])).toMatch(/argument 1/);
+    // Inside an object: a field of the wrong type, at any depth.
+    expect(apiArgsProblem('createProject', [{ name: 'A', description: 7 }])).toMatch(/argument 1 \(description\)/);
+    expect(apiArgsProblem('saveSettings', [{ cloud: { box: { clientId: ['x'] } } }])).toMatch(/argument 1 \(cloud\.box\.clientId\)/);
+    expect(apiArgsProblem('addSource', ['proj_1', 'conn_1', { ref: 'r', kind: 'symlink', name: 'n', path: 'p' }])).toMatch(/argument 3 \(kind\)/);
+    expect(apiArgsProblem('saveAnnotation', ['proj_1', { evidenceId: 'ev_1', page: 2, quote: 'q', color: 'yellow', comment: '' }])).toBeNull();
     expect(apiArgsProblem('setFindingStatus', ['f_1', 'approved'])).toMatch(/argument 2/);
     expect(apiArgsProblem('listAudit', [null, Number.NaN])).toMatch(/argument 2/);
   });

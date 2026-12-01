@@ -7,7 +7,7 @@ import type {
 } from './types';
 
 // The contract between the screens and the main process: every call a screen can make. The main
-// process registers exactly the methods in API_METHODS and checks their arguments (src/main/apiArgs.ts).
+// process registers each of them and checks what it is sent (src/main/apiArgs.ts).
 
 export interface Api {
   getState(): Promise<AppState>;
@@ -207,20 +207,6 @@ export interface Api {
   /** Shows the file a saved document was written to in a folder on this computer, in the system's file manager. */
   showSavedFile(evidenceId: string): Promise<void>;
 }
-
-export const API_METHODS: (keyof Api)[] = [
-  'getState', 'openDocumentWindow', 'scanWords', 'keepOpen', 'updateWorkspace', 'saveMember', 'removeMember',
-  'saveSettings', 'saveModelProfile', 'testModelProfile', 'listEndpointModels', 'removeModelProfile',
-  'syncJoin', 'syncJoinSso', 'syncCreateCloud', 'listMovableProjects', 'setReviewer', 'planMove', 'moveProject', 'syncSignOut', 'setProfile', 'finishWelcome', 'inviteMember', 'inviteComputer', 'listComputers', 'setComputerVerified', 'notifyTyping',
-  'connectCloud', 'removeConnection', 'listCloudFolder',
-  'createProject', 'updateProject', 'deleteProject', 'addSource', 'addLocalFolder', 'removeSource',
-  'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun', 'listQueued', 'removeQueued', 'resumeQueue', 'setChatShared', 'watchChat',
-  'listFindings', 'listHighlights', 'crossCheckFiles', 'lastCrossCheck', 'crossCheckProgress', 'setFindingStatus', 'addFinding', 'listEvidence', 'verifyEvidence',
-  'viewDocument', 'freezeDocument', 'transcribeDocument', 'batchTranscribe', 'checkBatches', 'cancelBatch', 'dismissBatchJob', 'speechModel', 'downloadSpeechModel', 'transcribeSpeech', 'cancelSpeech', 'dismissSpeechJob', 'saveAnnotation', 'removeAnnotation', 'captureFrame', 'saveFrameGrab', 'removeFrameGrab', 'frameImage',
-  'searchProject', 'openSourceFile', 'openSourceFolder', 'searchIndexStatus', 'deleteSearchIndex',
-  'listFileIndex', 'saveFileNote', 'saveDocumentNote', 'removeFileLink', 'uploadFiles', 'setChatModel', 'listProviderModels',
-  'listAudit', 'verifyAudit', 'exportProject', 'showExportedFile', 'exportDocumentReview', 'exportChat', 'saveCopyOf', 'showSavedFile',
-];
 
 /**
  * The methods that change nothing, on this computer or on the workspace server. Every other method
