@@ -285,7 +285,7 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial, slot, files
                   </li>
                 ))}
               </ul>
-              {tagged.length > 24 && <p className="muted small">And {tagged.length - 24} more; filter the list by this tag to see them all.</p>}
+              {tagged.length > 24 && <p className="tag-more muted small">And {tagged.length - 24} more. Filter the list by this tag to see them all.</p>}
             </section>
           )}
           {hasLocal && <p className="muted">
@@ -311,11 +311,11 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial, slot, files
               </li>
             ))}
           </ol>}
-          {result.providers.map((p) => {
+          {result.providers.filter((p) => p.error || p.matches > 0).map((p) => {
             const files = result.files.filter((f) => f.sourceId === p.sourceId);
             const name = CLOUD_LABEL[p.provider];
             return (
-              <section key={p.sourceId} className={`provider-hits${!p.error && p.matches === 0 ? ' none' : ''}`}>
+              <section key={p.sourceId} className="provider-hits">
                 <p className="muted">
                   {p.error
                     ? `${name} could not be searched: ${p.error}`
@@ -336,6 +336,18 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial, slot, files
               </section>
             );
           })}
+          {result.providers.some((p) => !p.error && p.matches === 0) && (
+            <ul className="source-receipts" aria-label="Also searched">
+              {result.providers.filter((p) => !p.error && p.matches === 0).map((p) => (
+                <li key={p.sourceId}>
+                  <Icon name="cloud" size={14} />
+                  <span>{CLOUD_LABEL[p.provider]}</span>
+                  <span className="receipt-folder" title={p.folder}>{p.folder}</span>
+                  <span className="receipt-result"><Icon name="check" size={12} /> searched, no file matched</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </>
       )}
       {status?.builtAt && (
