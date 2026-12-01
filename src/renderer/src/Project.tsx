@@ -8,7 +8,7 @@ import { ACCESS_LABEL, accessOf, batchOf, usableModel } from '../../shared/provi
 import { seesPictures } from '../../shared/vision';
 import { type AuditNames, describeAudit } from '../../shared/auditText';
 import { clock } from '../../shared/time';
-import { api, onAgentEvent, onStateChanged } from './api';
+import { api, onAgentEvent, onProjectChanged } from './api';
 import { basedOnText, derivedKind, hasParent } from './derived';
 import { MentionArea, Mentions } from './Mention';
 import type { Ctx } from './App';
@@ -317,7 +317,8 @@ export function ProjectView({ ctx, project, openSettings, jump }: { ctx: Ctx; pr
   );
 }
 
-function useLoader<T>(load: () => Promise<T>, notify: Ctx['notify']): [T | null, () => void] {
+/** Something read from one project's log, read again when that log has moved. */
+function useLoader<T>(projectId: string, load: () => Promise<T>, notify: Ctx['notify']): [T | null, () => void] {
   const [value, setValue] = useState<T | null>(null);
   const reload = useCallback(() => {
     load().then(setValue).catch((err: unknown) => notify(errorText(err)));
@@ -325,14 +326,14 @@ function useLoader<T>(load: () => Promise<T>, notify: Ctx['notify']): [T | null,
   }, [notify]);
   useEffect(reload, [reload]);
   // A teammate changed something and this computer has fetched it: show it without a click.
-  useEffect(() => onStateChanged(reload), [reload]);
+  useEffect(() => onProjectChanged(projectId, ['project'], reload), [projectId, reload]);
   return [value, reload];
 }
 
 // ---------- Findings ----------
 
 function FindingsTab({ ctx, project, readOnly, openDocument, focus }: { ctx: Ctx; project: Project; readOnly: boolean; openDocument(evidenceId: string, page?: number): void; focus: Jump | null }) {
-  const [findings, reload] = useLoader<Finding[]>(() => api.listFindings(project.id), ctx.notify);
+  const [findings, reload] = useLoader<Finding[]>(project.id, () => api.listFindings(project.id), ctx.notify);
   const name = (id: string | null) => ctx.state.workspace.members.find((m) => m.id === id)?.name ?? '—';
   const [sealed, setSealed] = useState<string | null>(null);
   // Arriving from a search result: bring that finding into view.
@@ -423,7 +424,7 @@ function CrossChecksTab({ ctx, project, openDocument, goSessions }: { ctx: Ctx; 
   const [busy, setBusy] = useState(false);
   /** How far a running check has got: documents read so far, of how many, and the one being read. */
   const [progress, setProgress] = useState<{ done: number; total: number; step: string } | null>(null);
-  const [records] = useLoader<EvidenceRecord[]>(() => api.listEvidence(project.id), ctx.notify);
+  const [records] = useLoader<EvidenceRecord[]>(project.id, () => api.listEvidence(project.id), ctx.notify);
   // The last check is kept with the project, so it is shown again when the tab or the app is reopened.
   useEffect(() => {
     let live = true;
@@ -432,7 +433,7 @@ function CrossChecksTab({ ctx, project, openDocument, goSessions }: { ctx: Ctx; 
       .catch(warnFailed('lastCrossCheck'));
     void load(false);
     // A teammate's newer check arrives with the project's shared log.
-    const off = onStateChanged(() => void load(true));
+    const off = onProjectChanged(project.id, ['project'], () => void load(true));
     return () => { live = false; off(); };
   }, [project.id]);
   useEffect(() => onAgentEvent((ev) => {
@@ -576,7 +577,7 @@ function CrossChecksTab({ ctx, project, openDocument, goSessions }: { ctx: Ctx; 
 
 /** Every highlight in the project, by document, each opening its document at the place it marks. */
 function HighlightsTab({ ctx, project, openDocument, changed, goFiles }: { ctx: Ctx; project: Project; openDocument(evidenceId: string, page?: number): void; changed: number; goFiles(): void }) {
-  const [highlights, reload] = useLoader<HighlightEntry[]>(() => api.listHighlights(project.id), ctx.notify);
+  const [highlights, reload] = useLoader<HighlightEntry[]>(project.id, () => api.listHighlights(project.id), ctx.notify);
   // Highlights made or removed in the document screen show as soon as it closes.
   useEffect(() => { if (changed > 0) reload(); }, [changed, reload]);
   const [color, setColor] = useState<HighlightColor | null>(null);
@@ -623,7 +624,7 @@ function HighlightsTab({ ctx, project, openDocument, changed, goFiles }: { ctx: 
 
 /** A person's own finding or note. Quotes are optional; each one given is checked against the document before it is saved. */
 function FindingForm({ ctx, project, onClose, onSaved }: { ctx: Ctx; project: Project; onClose(): void; onSaved(): void }) {
-  const [evidence] = useLoader<EvidenceRecord[]>(() => api.listEvidence(project.id), ctx.notify);
+  const [evidence] = useLoader<EvidenceRecord[]>(project.id, () => api.listEvidence(project.id), ctx.notify);
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
   const [severity, setSeverity] = useState<Finding['severity']>('info');
@@ -690,7 +691,7 @@ function FindingForm({ ctx, project, onClose, onSaved }: { ctx: Ctx; project: Pr
 function SourcesTab({ ctx, project, readOnly, openDocument }: { ctx: Ctx; project: Project; readOnly: boolean; openDocument(evidenceId: string): void }) {
   const [adding, setAdding] = useState(false);
   // The files the app made from what is in each folder, listed under it as the Evidence tab lists them under their originals.
-  const [records] = useLoader<EvidenceRecord[]>(() => api.listEvidence(project.id), ctx.notify);
+  const [records] = useLoader<EvidenceRecord[]>(project.id, () => api.listEvidence(project.id), ctx.notify);
   const nameOf = (evidenceId: string) => records?.find((r) => r.id === evidenceId)?.name ?? 'a document no longer on record';
   const conn = (id: string) => ctx.state.connections.find((c) => c.id === id);
   return (
@@ -781,7 +782,7 @@ function SourcesTab({ ctx, project, readOnly, openDocument }: { ctx: Ctx; projec
 const EVIDENCE_PROMPT = 'Open every document in the project folder and tell me in a few lines what each one is.';
 
 function EvidenceTab({ ctx, project, openDocument, ask }: { ctx: Ctx; project: Project; openDocument(evidenceId: string, page?: number): void; ask?(draft: string): void }) {
-  const [records, reload] = useLoader<EvidenceRecord[]>(() => api.listEvidence(project.id), ctx.notify);
+  const [records, reload] = useLoader<EvidenceRecord[]>(project.id, () => api.listEvidence(project.id), ctx.notify);
   const [check, setCheck] = useState<{ checked: number; failed: string[]; unreachable: number } | null>(null);
   const [transcribing, setTranscribing] = useState<EvidenceRecord | null>(null);
   const keep = ctx.state.settings.keepCopies === true;
@@ -947,9 +948,9 @@ function EvidenceTab({ ctx, project, openDocument, ask }: { ctx: Ctx; project: P
 
 
 function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
-  const [entries] = useLoader<AuditEntry[]>(() => api.listAudit(project.id, 500), ctx.notify);
+  const [entries] = useLoader<AuditEntry[]>(project.id, () => api.listAudit(project.id, 500), ctx.notify);
   const [result, setResult] = useState<AuditVerification | null>(null);
-  const [docs] = useLoader<EvidenceRecord[]>(() => api.listEvidence(project.id), ctx.notify);
+  const [docs] = useLoader<EvidenceRecord[]>(project.id, () => api.listEvidence(project.id), ctx.notify);
   const [showJson, setShowJson] = useState(false);
   const names: AuditNames = {
     evidence: (id) => docs?.find((r) => r.id === id)?.name,

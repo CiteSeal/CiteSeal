@@ -1,4 +1,4 @@
-import { type AgentEvent, type Api, API_READS, type Connection, type ModelProfile } from '../shared/types';
+import { type AgentEvent, type Api, API_READS, type Connection, type ModelProfile, type StateChange } from '../shared/types';
 import type { AuditLog } from './audit';
 import type { Connector } from './connectors';
 import type { DerivedStore } from './connectors/derived';
@@ -43,7 +43,7 @@ export interface ApiDeps {
   /** Tell the person about something a teammate did. Absent where there is nothing to show it (tests). */
   notify?(news: { title: string; body: string }): void;
   /** What the screen shows may be out of date: a teammate changed something. */
-  changed?(): void;
+  changed?(change?: StateChange): void;
   /** Gives the review screen an address to play a file on this computer from. Absent where there is no player (tests). */
   media?(file: string, name: string): string;
   /**

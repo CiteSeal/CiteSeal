@@ -66,7 +66,7 @@ export function createProjectWalker({ deps, connectorFor }: { deps: ApiDeps; con
     if (deps.refresh !== 'background') return walkProject(project);
     // Shown as last found; when the folder turns out to have changed, the screen is told.
     const before = kept.files.map((f) => f.key).join('\n');
-    void walkProject(project).then((now) => { if (now.files.map((f) => f.key).join('\n') !== before) deps.changed?.(); }, () => {});
+    void walkProject(project).then((now) => { if (now.files.map((f) => f.key).join('\n') !== before) deps.changed?.({ scope: 'files', projectId: project.id }); }, () => {});
     return kept;
   };
   return { walkedFiles, walkProject, folderContents };

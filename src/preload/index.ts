@@ -9,8 +9,8 @@ contextBridge.exposeInMainWorld('bridge', {
     ipcRenderer.on('agent-event', listener);
     return () => { ipcRenderer.removeListener('agent-event', listener); };
   },
-  onStateChanged: (handler: () => void) => {
-    const listener = () => handler();
+  onStateChanged: (handler: (change: unknown) => void) => {
+    const listener = (_e: unknown, change: unknown) => handler(change);
     ipcRenderer.on('state-changed', listener);
     return () => { ipcRenderer.removeListener('state-changed', listener); };
   },

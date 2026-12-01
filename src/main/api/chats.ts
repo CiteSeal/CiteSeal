@@ -335,7 +335,7 @@ export function chatMethods(ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' |
             // Shown from what was fetched last; the list is fetched again behind it, and the screen told if it differs.
             if (Date.now() - (chatsFetchedAt.get(projectId) ?? 0) > FRESH_MS) {
               chatsFetchedAt.set(projectId, Date.now());
-              void share.listChats(projectId).then((now) => { if (JSON.stringify(now) !== JSON.stringify(kept)) deps.changed?.(); }, () => {});
+              void share.listChats(projectId).then((now) => { if (JSON.stringify(now) !== JSON.stringify(kept)) deps.changed?.({ scope: 'chats', projectId }); }, () => {});
             }
             theirs = kept.filter((c) => !local.has(c.id));
           } else {

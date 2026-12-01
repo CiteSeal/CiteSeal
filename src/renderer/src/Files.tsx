@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Finding, HighlightEntry, FileIndex, FileLink, FileNote, Project, SearchIndexStatus, SearchResult } from '../../shared/types';
 import { CLOUD_LABEL } from '../../shared/types';
 import { termPattern } from '../../shared/searchTerms';
-import { api, onStateChanged } from './api';
+import { api, onProjectChanged } from './api';
 import { derivedKind } from './derived';
 import type { Ctx } from './App';
 import { BatchList } from './Transcribe';
@@ -41,7 +41,7 @@ export function FilesTab({ ctx, project, readOnly, openDocument, search, ask }: 
   const load = useCallback(() => void api.listFileIndex(project.id).then(setIndex).catch((err) => ctx.notify(errorText(err))), [project.id, ctx]);
   useEffect(load, [load]);
   // A teammate's or the assistant's new labels show without leaving the tab.
-  useEffect(() => onStateChanged(load), [load]);
+  useEffect(() => onProjectChanged(project.id, ['project', 'files'], load), [project.id, load]);
   /** Open a labeled file on the review screen. It is acquired first if nobody has opened it yet. */
   const [opening, setOpening] = useState<string | null>(null);
   const [target, setTarget] = useState<string | null>(null);

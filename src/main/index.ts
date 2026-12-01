@@ -180,7 +180,7 @@ void app.whenReady().then(async () => {
     // The speech model is kept beside the data, not in it: it is the same for every workspace on this computer.
     speech: ((modelDir) => ({ modelDir, recognise: createSpeechRecogniser(modelDir), fetch: (url: string, init?: { signal?: AbortSignal }) => net.fetch(url, init) }))(path.join(app.getPath('userData'), 'speech-models')),
     emit: (event: AgentEvent) => broadcast('agent-event', event),
-    changed: () => broadcast('state-changed'),
+    changed: (change) => broadcast('state-changed', change ?? { scope: 'team' }),
     media: createMediaServer(),
     refresh: 'background',
     notify: (news) => {

@@ -73,7 +73,8 @@ export function App() {
     const fetchState = () => void api.getState().then(setState).catch(warnFailed('getState'));
     const timer = setInterval(fetchState, 20_000);
     // Where the server sends change notices, the same fetch happens as soon as one arrives.
-    const stop = onStateChanged(fetchState);
+    // A project's name and folders travel in its log; its sessions and the files in its folders are not part of this state.
+    const stop = onStateChanged((change) => { if (change.scope === 'team' || change.scope === 'project') fetchState(); });
     return () => { clearInterval(timer); stop(); };
   }, [connected]);
 

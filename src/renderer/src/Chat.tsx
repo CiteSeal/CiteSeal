@@ -4,7 +4,7 @@ import { seesPictures } from '../../shared/vision';
 import { ASK_TOOL, type AskQuestion, type Chat, type ChatMeta, type ModelProfile, type Project, type ProviderModels, type QueuedMessage, type Thinking, THINKING_ORDER, type ToolCall, type ToolResult } from '../../shared/types';
 import { plainTools, TOOL_LABEL } from '../../shared/toolLabels';
 import { SEAL_PATH } from '../../shared/brand';
-import { api, onAgentEvent, onStateChanged } from './api';
+import { api, onAgentEvent, onProjectChanged } from './api';
 import type { Ctx } from './App';
 import type { Section } from './Settings';
 import { AccessMark, Empty, errorText, fmtDate, Icon, Markdown, SealCheck, warnFailed } from './ui';
@@ -621,7 +621,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
 
   useEffect(() => { void loadChats(); }, [loadChats]);
   // The list is shown from what this computer has; when a newer one has been fetched, show that.
-  useEffect(() => onStateChanged(() => void loadChats()), [loadChats]);
+  useEffect(() => onProjectChanged(project.id, ['chats'], () => void loadChats()), [project.id, loadChats]);
   useEffect(() => {
     if (open?.draft) { setComposing(true); setDraft(open.draft); return; }
     if (!open?.chatId) return;

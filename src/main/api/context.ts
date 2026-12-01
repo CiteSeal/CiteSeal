@@ -200,7 +200,11 @@ export function createContext(deps: ApiDeps): ApiContext {
   let refreshing: Promise<void> | null = null;
   const FRESH_MS = 4000;
   const chatsFetchedAt = new Map<string, number>();
-  const seen = () => JSON.stringify([db.replica, db.workspace.members, db.projects, db.devices.length, state.syncStatus, state.syncMessage]);
+  /** What the screens show of the team, and how far each shared project's log has got. */
+  const seen = () => ({
+    team: JSON.stringify([db.workspace.members, db.projects, db.devices.length, state.syncStatus, state.syncMessage]),
+    logs: new Map(Object.entries(db.replica).map(([id, head]) => [id, head.seq])),
+  });
   /** Bring teammates' changes in before a screen lists them, without making the screen wait where it need not. */
   /** Cross-checks running on this computer, by project, so leaving the tab neither stops nor loses one. */
   const crossChecks = new Map<string, { promise: Promise<TriageReport>; progress: { done: number; total: number; step: string } }>();
@@ -220,7 +224,10 @@ export function createContext(deps: ApiDeps): ApiContext {
     refreshing = refreshMirror().catch(() => { /* refreshMirror reports its own failures in the sync status */ }).then(() => {
       refreshedAt = Date.now();
       refreshing = null;
-      if (seen() !== before) deps.changed?.();
+      const now = seen();
+      // Only some projects' logs moved: the screens showing those projects read them again, and nothing else does.
+      if (now.team !== before.team) deps.changed?.();
+      else for (const [projectId, seq] of now.logs) if (before.logs.get(projectId) !== seq) deps.changed?.({ scope: 'project', projectId });
     });
   };
 
@@ -279,9 +286,9 @@ export function createContext(deps: ApiDeps): ApiContext {
   };
   share.setEventHooks({
     reconcile: (tell) => void reconcile(tell),
-    pulled: (_projectId, news) => {
+    pulled: (projectId, news) => {
       for (const n of news) deps.notify?.({ title: n.title, body: n.body });
-      deps.changed?.();
+      deps.changed?.({ scope: 'project', projectId });
     },
     // The same signal a connected teammate's computer sends when it has saved a step.
     chat: (_projectId, chatId) => {

@@ -235,3 +235,18 @@ export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
   'speechModel', 'searchProject', 'openSourceFolder', 'searchIndexStatus', 'listFileIndex',
   'listAudit', 'verifyAudit', 'showExportedFile', 'showSavedFile',
 ]);
+
+/**
+ * What the main process tells the screens when something they show may be out of date. "team" is
+ * anything at all (members, projects, keys, the connection); the others name one project and the
+ * part of it that moved: its log (findings, evidence records, labels, cross-checks), its list of
+ * sessions, or the files found in its folders.
+ */
+export type StateChange =
+  | { scope: 'team' }
+  | { scope: 'project' | 'chats' | 'files'; projectId: string };
+
+/** Whether a change is one a screen showing these parts of this project should fetch again for. */
+export function changeTouches(change: StateChange, projectId: string, parts: ('project' | 'chats' | 'files')[]): boolean {
+  return change.scope === 'team' || (change.projectId === projectId && parts.includes(change.scope));
+}
