@@ -7,7 +7,7 @@ import {
 } from './context.ts';
 
 export function register(app: App, ctx: RouteContext): void {
-  const { db, deps, now, iso, requireRole, revokeChatKeys, membersFor } = ctx;
+  const { db, deps, now, iso, changed, requireRole, revokeChatKeys, membersFor } = ctx;
 
   app.get('/me', (c) => c.json(c.get('principal')));
 
@@ -44,6 +44,7 @@ export function register(app: App, ctx: RouteContext): void {
       await log(sql, p.teamId, p.memberId, 'invite.create', { memberId }, iso());
       return { memberId, link: deps.inviteLink(w, token), expiresAt } satisfies InviteAnswer;
     });
+    changed(c, p, { type: 'team.changed' });
     return c.json(result, 201);
   });
 
@@ -62,6 +63,7 @@ export function register(app: App, ctx: RouteContext): void {
       await sql.query('UPDATE members SET name = $1, role = $2 WHERE id = $3', [input.name ?? m.name, input.role ?? m.role, m.id]);
       await log(sql, p.teamId, p.memberId, 'member.update', { memberId: m.id, role: input.role ?? m.role }, iso());
     });
+    changed(c, p, { type: 'team.changed' });
     return c.json({ ok: true });
   });
 
@@ -78,6 +80,7 @@ export function register(app: App, ctx: RouteContext): void {
       if (gone.length === 0) throw new HttpError(404, 'Member not found.');
       await log(sql, p.teamId, p.memberId, 'member.remove', { memberId: id }, iso());
     });
+    changed(c, p, { type: 'team.changed' });
     return c.json({ ok: true });
   });
 
@@ -95,6 +98,7 @@ export function register(app: App, ctx: RouteContext): void {
       await sql.query('DELETE FROM devices WHERE team_id = $1 AND id = $2', [p.teamId, id]);
       await log(sql, p.teamId, p.memberId, 'device.remove', { deviceId: id, memberId: device.member_id }, iso());
     });
+    changed(c, p, { type: 'team.changed' });
     return c.json({ ok: true });
   });
 }

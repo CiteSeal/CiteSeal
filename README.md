@@ -159,6 +159,14 @@ Neither path has been run end to end against a real DigitalOcean account yet.
   and marks the session; the next turn makes a new key. The holder runs with the settings in memory
   (`src/main/sharedChats.ts`, `runShared` in `src/main/api/chats.ts`). Changes are announced as a `chat` event on the
   live stream, which is only a hint: apps also look every 10 s.
+- **Change notices.** `GET /events` is one stream per computer of hints that something changed: `project.head` (new
+  log entries, with how far the log has got), `chat.updated` and `team.changed`. They carry ids only, a project's
+  are sent only to its members' computers, and a computer is not told what it did itself. The app fetches as always
+  when one arrives and still looks on its own, so a missed notice only delays. A request waiting for a session lock
+  listens for the lock's notice the same way and still polls every half second.
+- **Refusals and versions.** A refusal the app must act on carries a `code` beside its words (`stale_key`). A server
+  says the newest and the oldest protocol it speaks (`protocol`, `protocolMin`); the app joins if they have one in
+  common. The app gives a server 30 seconds to answer (three minutes for a conversation or a batch of entries).
 - **Addresses.** With the log encrypted, the server cannot stamp entries with the caller's address. It tells each
   computer the address it sees, and the desktop writes that into its own entries (`serverSeenIp`).
 

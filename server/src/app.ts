@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { CLOCK_SKEW_MS, type ChatNotice, type ErrorBody, type LiveMessage as WireLiveMessage, MAX_REQUEST_BYTES } from '../protocol/index.ts';
+import { CLOCK_SKEW_MS, type ChatNotice, type ErrorBody, type EventNotice, type LiveMessage as WireLiveMessage, MAX_REQUEST_BYTES } from '../protocol/index.ts';
 import { AuthError, type TokenVerifier } from './auth.ts';
 import type { Db } from './db.ts';
 import { newId, requestSigningInput, sha256Hex, verify } from './relay.ts';
@@ -10,6 +10,7 @@ import {
   type App, createRouteContext, type DeviceRow, HttpError, log, type MemberRow, one, type Role, type Workspace,
 } from './routes/context.ts';
 import { register as registerEntries } from './routes/entries.ts';
+import { register as registerEvents } from './routes/events.ts';
 import { register as registerJoin } from './routes/join.ts';
 import { register as registerLive } from './routes/live.ts';
 import { register as registerMembers } from './routes/members.ts';
@@ -73,6 +74,8 @@ export interface LiveMessage extends WireLiveMessage {
    * "chat" says a session's lock or queue changed. Older apps listen only for "live" and skip it.
    */
   event?: 'chat'; notice?: ChatNotice;
+  /** Set for a notice on a workspace's own channel, for GET /events. Each listener is sent only what its member may know. */
+  change?: EventNotice;
 }
 export type { App, ChatNotice, Workspace };
 export { HttpError };
@@ -196,6 +199,7 @@ export function createRelay(deps: RelayDeps): App {
   registerProjects(app, ctx);
   registerEntries(app, ctx);
   registerLive(app, ctx);
+  registerEvents(app, ctx);
   registerChats(app, ctx);
   registerServerLog(app, ctx);
 

@@ -6,7 +6,7 @@ import {
 } from './context.ts';
 
 export function register(app: App, ctx: RouteContext): void {
-  const { db, deps, iso, requireRole, requireProject, storeKeys, revokeChatKeys, membersFor } = ctx;
+  const { db, deps, iso, changed, requireRole, requireProject, storeKeys, revokeChatKeys, membersFor } = ctx;
 
   // ---------- projects and their keys ----------
 
@@ -84,6 +84,7 @@ export function register(app: App, ctx: RouteContext): void {
       await storeKeys(sql, p, input.id, input.keys);
       await log(sql, p.teamId, p.memberId, 'project.create', { projectId: input.id }, iso());
     });
+    changed(c, p, { type: 'team.changed' });
     return c.json({ id: input.id }, 201);
   });
 
@@ -98,6 +99,7 @@ export function register(app: App, ctx: RouteContext): void {
       await sql.query('DELETE FROM projects WHERE team_id = $1 AND id = $2', [p.teamId, projectId]);
       await log(sql, p.teamId, p.memberId, 'project.delete', { projectId }, iso());
     });
+    changed(c, p, { type: 'team.changed' });
     return c.json({ ok: true });
   });
 
@@ -126,6 +128,7 @@ export function register(app: App, ctx: RouteContext): void {
       await storeKeys(sql, p, projectId, input.keys);
       await log(sql, p.teamId, p.memberId, 'project.members', { projectId, added, removed }, iso());
     });
+    changed(c, p, { type: 'team.changed' });
     return c.json({ ok: true });
   });
 
@@ -138,6 +141,7 @@ export function register(app: App, ctx: RouteContext): void {
       await requireProject(sql, p, projectId, true);
       await storeKeys(sql, p, projectId, input.keys);
     });
+    changed(c, p, { type: 'team.changed' });
     return c.json({ ok: true });
   });
 }

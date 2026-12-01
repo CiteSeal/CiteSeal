@@ -102,6 +102,12 @@ async function world() {
       if (opts.at && !u.pathname.startsWith(`${opts.at}/`)) return Response.json({ error: 'There is no workspace at this address.' }, { status: 404 });
       const route = u.pathname.slice(opts.at?.length ?? 0);
       paths.push(route);
+      // Unless a test asks for change notices, the server is one that does not offer them, and the app looks by itself.
+      if (!opts.notices && route === '/info') {
+        const { events: _none, ...info } = await (await server.request('/info')).json() as { events?: number };
+        return Response.json(info);
+      }
+      if (!opts.notices && route === '/events') return Response.json({ error: 'Not found.' }, { status: 404 });
       if (opts.notices && route === '/info') {
         return Response.json({ ...(await (await server.request('/info')).json() as object), events: 1 });
       }

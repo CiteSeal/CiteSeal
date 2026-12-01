@@ -144,7 +144,8 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
       case 'chat.updated':
         if (projectId && typeof d.chatId === 'string' && projectKey(projectId)) hooks?.chat(projectId, d.chatId);
         return;
-      case 'project.added': case 'project.removed': case 'key.needed': case 'key.ready': case 'member.joined': case 'member.removed':
+      // "team.changed" is what servers send; the others are kept for a server that names the change.
+      case 'team.changed': case 'project.added': case 'project.removed': case 'key.needed': case 'key.ready': case 'member.joined': case 'member.removed':
         return hooks?.reconcile(true);
       default: // "ping", and anything a newer server adds
     }

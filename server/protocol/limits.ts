@@ -11,6 +11,9 @@ export function speaksWith(server: { protocol: number; protocolMin?: number }): 
   return (server.protocolMin ?? server.protocol) <= PROTOCOL_VERSION && PROTOCOL_MIN_VERSION <= server.protocol;
 }
 
+/** What a server gives as `events` at GET /info when it offers GET /events. */
+export const EVENTS_VERSION = 1;
+
 /** How long a desktop waits for a server to answer before treating it as unreachable. */
 export const REQUEST_TIMEOUT_MS = 30_000;
 /** The same for a request that carries or fetches a whole conversation, which may be tens of megabytes. */

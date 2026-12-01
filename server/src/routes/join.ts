@@ -1,4 +1,4 @@
-import { type JoinKeys, type Joined, joinRequest, joinSsoRequest, PROTOCOL_MIN_VERSION, PROTOCOL_VERSION, type ServerInfo } from '../../protocol/index.ts';
+import { EVENTS_VERSION, type JoinKeys, type Joined, joinRequest, joinSsoRequest, PROTOCOL_MIN_VERSION, PROTOCOL_VERSION, type ServerInfo } from '../../protocol/index.ts';
 import type { Sql } from '../db.ts';
 import { deviceIdOf, isKeyOfType, sha256Hex } from '../relay.ts';
 import type { App, RouteContext, Workspace } from './context.ts';
@@ -20,13 +20,13 @@ export async function registerDevice(sql: Sql, w: Workspace, member: Pick<Member
 }
 
 export function register(app: App, ctx: RouteContext): void {
-  const { db, deps, iso } = ctx;
+  const { db, deps, iso, changed } = ctx;
 
   // ---------- open endpoints ----------
 
   app.get('/info', (c) => {
     const w = c.env.workspace;
-    return c.json({ service: 'citeseal', protocol: PROTOCOL_VERSION, protocolMin: PROTOCOL_MIN_VERSION, team: w.name, sso: deps.sso(w)?.info ?? null } satisfies ServerInfo);
+    return c.json({ service: 'citeseal', protocol: PROTOCOL_VERSION, protocolMin: PROTOCOL_MIN_VERSION, events: EVENTS_VERSION, team: w.name, sso: deps.sso(w)?.info ?? null } satisfies ServerInfo);
   });
 
   // What a person sees if they open an invite link in a browser instead of pasting it into the app.
@@ -42,7 +42,7 @@ export function register(app: App, ctx: RouteContext): void {
   app.post('/join', async (c) => {
     const w = c.env.workspace;
     const input = joinRequest.parse(await c.req.json());
-    return c.json(await db.tx(async (sql) => {
+    const joined = await db.tx(async (sql) => {
       const invite = await one<{ member_id: string; expires_at: string; used_at: string | null }>(sql,
         'SELECT member_id, expires_at, used_at FROM invites WHERE token_sha256 = $1 FOR UPDATE', [sha256Hex(input.invite)]);
       // A link for another workspace gets the same answer as a made-up one.
@@ -54,7 +54,9 @@ export function register(app: App, ctx: RouteContext): void {
       }
       await sql.query('UPDATE invites SET used_at = $1 WHERE token_sha256 = $2', [iso(), sha256Hex(input.invite)]);
       return registerDevice(sql, w, member, input, 'invite', iso());
-    }), 201);
+    });
+    changed(c, { teamId: w.id, ...joined }, { type: 'team.changed' });
+    return c.json(joined, 201);
   });
 
   app.post('/join/sso', async (c) => {
@@ -63,7 +65,7 @@ export function register(app: App, ctx: RouteContext): void {
     if (!sso) throw new HttpError(404, 'This server was not set up for single sign-on. Ask an owner for an invite link.');
     const input = joinSsoRequest.parse(await c.req.json());
     const identity = await sso.verify(input.idToken);
-    return c.json(await db.tx(async (sql) => {
+    const joined = await db.tx(async (sql) => {
       let member = await one<MemberRow>(sql, 'SELECT * FROM members WHERE team_id = $1 AND subject = $2', [w.id, identity.subject]);
       if (!member) {
         // First sign-in: an owner must already have invited this email address.
@@ -73,6 +75,8 @@ export function register(app: App, ctx: RouteContext): void {
         if (member.name === '') member.name = identity.name;
       }
       return registerDevice(sql, w, member, input, 'sso', iso());
-    }), 201);
+    });
+    changed(c, { teamId: w.id, ...joined }, { type: 'team.changed' });
+    return c.json(joined, 201);
   });
 }

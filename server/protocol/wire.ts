@@ -118,6 +118,19 @@ export interface EntriesAnswer { seenFrom: string | null; entries: RemoteEntry[]
 export const liveRequest = z.object({ ciphertext: blob(MAX_LIVE_CHARS) });
 /** The data of a "live" event. */
 export interface LiveMessage { deviceId: string; memberId: string; ciphertext: string; at: string }
+/**
+ * What GET /events sends a computer, as server-sent events named by `type`: hints that something
+ * changed, with ids only. A notice may be missed or repeated, so nothing is taken from it; the
+ * computer fetches the truth as always.
+ * - project.head: a project the computer's member is in has new log entries, up to `headSeq`.
+ * - chat.updated: a conversation in such a project was saved again.
+ * - team.changed: members, computers, projects or keys changed. It says no more than that.
+ */
+export type EventNotice =
+  | { type: 'project.head'; projectId: string; headSeq: number }
+  | { type: 'chat.updated'; projectId: string; chatId: string }
+  | { type: 'team.changed' };
+
 /** The data of a "chat" event: which session changed, and in what. Never content. */
 export interface ChatNotice { kind: 'chat'; chatId: string; change: 'lock' | 'queue' | 'settings'; at: string }
 

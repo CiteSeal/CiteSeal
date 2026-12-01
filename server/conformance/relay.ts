@@ -282,6 +282,60 @@ export function relaySuite(host: Host): void {
     });
   });
 
+  describe('change notices', () => {
+    it('tells a computer what changed in its own projects and in the team, with ids only, and nothing about other projects', async () => {
+      const h = await host.harness();
+      const rev = await h.member('Rev', 'reviewer');
+      const outsider = await h.member('Out', 'reviewer');
+      await h.owner.call('POST', '/projects', { id: PROJECT, keys: [h.owner.wrapFor(PROJECT, h.owner.id)] });
+      await h.owner.call('PUT', `/projects/${PROJECT}/members`, { memberIds: [h.owner.memberId, rev.memberId], keys: [h.owner.wrapFor(PROJECT, rev.id)] });
+      expect((await h.owner.raw('GET', '/info')).body.events).toBe(1);
+      expect((await h.request('/events', {})).status).toBe(401);
+
+      const listen = async (pc: typeof rev) => {
+        const res = await h.request('/events', { headers: { Authorization: pc.authorization('GET', '/events') } });
+        expect(res.headers.get('content-type')).toMatch(/text\/event-stream/);
+        const reader = res.body!.getReader();
+        const decoder = new TextDecoder();
+        let seen = '';
+        const until = async (text: string) => {
+          while (!seen.includes(text)) {
+            const { value, done } = await reader.read();
+            if (done) throw new Error(`stream ended before "${text}"`);
+            seen += decoder.decode(value);
+          }
+        };
+        await until('event: ready');
+        /** The notices so far, as [event, data]. */
+        const events = () => seen.split('\n\n').map((b) => [/^event: (.*)$/m.exec(b)?.[1], /^data: (.*)$/m.exec(b)?.[1]]).filter(([e]) => e && e !== 'ready' && e !== 'ping');
+        return { until, events, stop: () => reader.cancel() };
+      };
+      const theirs = await listen(rev);
+      const others = await listen(outsider);
+      const own = await listen(h.owner);
+
+      await h.owner.call('POST', `/projects/${PROJECT}/entries`, { entries: [h.owner.entry(PROJECT, 'e-owner-0001', 'CIPHER-A'), h.owner.entry(PROJECT, 'e-owner-0002', 'CIPHER-B')] });
+      await h.owner.call('PUT', '/chats/chat_0001', { projectId: PROJECT, head: 'HEAD', body: 'BODY' });
+      // A retry that adds nothing is not news.
+      await h.owner.call('POST', `/projects/${PROJECT}/entries`, { entries: [h.owner.entry(PROJECT, 'e-owner-0001', 'CIPHER-A')] });
+      await h.owner.call('POST', '/invites', { name: 'New', role: 'viewer' });
+      await theirs.until('team.changed');
+      await others.until('team.changed');
+      // The owner's own stream has nothing to wait for; give anything wrongly sent to it a moment to arrive.
+      await new Promise((r) => setTimeout(r, 100));
+
+      expect(theirs.events()).toEqual([
+        ['project.head', JSON.stringify({ projectId: PROJECT, headSeq: 2 })],
+        ['chat.updated', JSON.stringify({ projectId: PROJECT, chatId: 'chat_0001' })],
+        ['team.changed', '{}'],
+      ]);
+      // Someone outside the project hears that the team changed and nothing of the project. Nobody is told what they did themselves.
+      expect(others.events()).toEqual([['team.changed', '{}']]);
+      expect(own.events()).toEqual([]);
+      await Promise.all([theirs.stop(), others.stop(), own.stop()]);
+    });
+  });
+
   describe('one request for a refresh', () => {
     it('answers /sync with the members and the caller\'s projects, and with nothing while they are unchanged', async () => {
       const h = await host.harness();

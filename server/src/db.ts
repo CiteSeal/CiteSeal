@@ -49,14 +49,14 @@ export async function pgDb(connectionString: string, caCert: string | null = nul
 
 const MIGRATIONS_DIR = path.join(import.meta.dirname, 'migrations');
 
-/** Apply every migration file not yet recorded, in name order, each in its own transaction. */
-export async function migrate(db: Db): Promise<string[]> {
+/** Apply every migration file in `dir` not yet recorded, in name order, each in its own transaction. This server's own by default. */
+export async function migrate(db: Db, dir = MIGRATIONS_DIR): Promise<string[]> {
   await db.query('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at text NOT NULL)');
   const done = new Set((await db.query<{ name: string }>('SELECT name FROM schema_migrations')).rows.map((r) => r.name));
   const applied: string[] = [];
-  for (const name of fs.readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort()) {
+  for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
     if (done.has(name)) continue;
-    const sqlText = fs.readFileSync(path.join(MIGRATIONS_DIR, name), 'utf8');
+    const sqlText = fs.readFileSync(path.join(dir, name), 'utf8');
     await db.tx(async (sql) => {
       await sql.query(sqlText);
       await sql.query('INSERT INTO schema_migrations (name, applied_at) VALUES ($1, $2)', [name, new Date().toISOString()]);

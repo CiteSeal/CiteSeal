@@ -6,7 +6,7 @@ import {
 } from './context.ts';
 
 export function register(app: App, ctx: RouteContext): void {
-  const { db, deps, iso, requireProject } = ctx;
+  const { db, deps, iso, changed, requireProject } = ctx;
 
   // ---------- the encrypted log ----------
 
@@ -49,6 +49,8 @@ export function register(app: App, ctx: RouteContext): void {
       }
       return out;
     });
+    const head = Math.max(...results.map((r) => r.seq));
+    if (results.some((r) => !r.duplicate)) changed(c, p, { type: 'project.head', projectId, headSeq: head });
     return c.json({ results }, 201);
   });
 

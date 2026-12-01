@@ -12,7 +12,7 @@ import {
 } from './context.ts';
 
 export function register(app: App, ctx: RouteContext): void {
-  const { db, now, iso, sleep, live, channel, requireProject } = ctx;
+  const { db, now, iso, sleep, live, channel, announce, changed, requireProject } = ctx;
 
   // ---------- encrypted conversations ----------
 
@@ -30,11 +30,9 @@ export function register(app: App, ctx: RouteContext): void {
   const canWrite = (p: Principal, chat: ChatRow) => isWriter(p) && (chat.member_id === p.memberId || chat.shared);
 
   /** Sent after the transaction commits, as a hint: apps also read the queue and the lock themselves. */
-  const notify = (chat: ChatRow, p: Principal, change: ChatNotice['change']) => {
+  const notify = (c: { executionCtx: unknown }, chat: ChatRow, p: Principal, change: ChatNotice['change']) => {
     const at = iso();
-    // A hint only: a hub that cannot be reached must not fail the request that caused the notice.
-    void Promise.resolve(live.publish(channel(p.teamId, chat.project_id), { deviceId: p.deviceId, memberId: p.memberId, ciphertext: '', at, event: 'chat', notice: { kind: 'chat', chatId: chat.id, change, at } }))
-      .catch((err) => console.warn(`[live] notice for session ${chat.id} not delivered`, err));
+    announce(c, channel(p.teamId, chat.project_id), { deviceId: p.deviceId, memberId: p.memberId, ciphertext: '', at, event: 'chat', notice: { kind: 'chat', chatId: chat.id, change, at } });
   };
   /** Put what a lock had taken and not finished back in the queue, waiting from `at`. */
   const requeue = (sql: Sql, teamId: string, chatId: string, at: string) =>
@@ -88,6 +86,7 @@ export function register(app: App, ctx: RouteContext): void {
       await sql.query('UPDATE chats SET head = $1, body = $2, updated_at = $3, version = version + 1 WHERE team_id = $4 AND id = $5', [input.head, input.body, iso(), p.teamId, id]);
       return chat.version + 1;
     });
+    changed(c, p, { type: 'chat.updated', projectId: input.projectId, chatId: id });
     return c.json({ ok: true, version } satisfies SaveChatAnswer);
   });
 
@@ -132,7 +131,7 @@ export function register(app: App, ctx: RouteContext): void {
       await sql.query('UPDATE chats SET shared = $1 WHERE team_id = $2 AND id = $3', [input.shared, p.teamId, chat.id]);
       return chat;
     });
-    notify(chat, p, 'settings');
+    notify(c, chat, p, 'settings');
     return c.json({ ok: true, shared: input.shared });
   });
 
@@ -178,7 +177,7 @@ export function register(app: App, ctx: RouteContext): void {
       }
       return chat;
     });
-    notify(chat, p, 'settings');
+    notify(c, chat, p, 'settings');
     return c.json({ ok: true });
   });
 
@@ -194,7 +193,7 @@ export function register(app: App, ctx: RouteContext): void {
       await sql.query('UPDATE chats SET config = $1, config_version = config_version + 1 WHERE team_id = $2 AND id = $3', [input.config, p.teamId, chat.id]);
       return { chat, configVersion: chat.config_version + 1 };
     });
-    notify(result.chat, p, 'settings');
+    notify(c, result.chat, p, 'settings');
     return c.json({ version: result.configVersion });
   });
 
@@ -215,7 +214,12 @@ export function register(app: App, ctx: RouteContext): void {
     const input = lockRequest.parse(await c.req.json().catch(() => ({})));
     const waitMs = Math.min(input.waitMs ?? 0, MAX_LOCK_WAIT_MS);
     const started = now().getTime();
-    for (;;) {
+    // While it waits, the request listens for the notice that this session's lock changed, so it
+    // looks again at once instead of at the next poll. The poll stays: a notice can be missed.
+    let wake: (() => void) | null = null;
+    let stopListening: (() => void) | null = null;
+    try {
+     for (;;) {
       const got = await db.tx(async (sql) => {
         const { chat, lock } = await settle(sql, p, chatId);
         if (!canWrite(p, chat)) throw new HttpError(403, p.role === 'viewer' ? 'Viewers cannot add to a review.' : 'Only the person who started this review can add to it.');
@@ -229,14 +233,21 @@ export function register(app: App, ctx: RouteContext): void {
         return { chat, granted };
       });
       if (got.granted) {
-        notify(got.chat, p, 'lock');
+        notify(c, got.chat, p, 'lock');
         return c.json(got.granted, 201);
       }
       const waited = now().getTime() - started;
       if (waited >= waitMs) {
         return c.json({ error: 'Someone else is running this session\'s model.', holder: lockView(got.held), waitedMs: waitMs }, 409);
       }
-      await sleep(Math.min(LOCK_POLL_MS, waitMs - waited));
+      stopListening ??= await Promise.resolve(live.subscribe(channel(p.teamId, got.chat.project_id), (m) => {
+        if (m.notice?.chatId === chatId && m.notice.change === 'lock') wake?.();
+      })).catch(() => () => {});
+      await Promise.race([sleep(Math.min(LOCK_POLL_MS, waitMs - waited)), new Promise<void>((resolve) => { wake = resolve; })]);
+      wake = null;
+     }
+    } finally {
+      stopListening?.();
     }
   });
 
@@ -265,7 +276,7 @@ export function register(app: App, ctx: RouteContext): void {
       await requeue(sql, p.teamId, chat.id, iso());
       return chat;
     });
-    notify(chat, p, 'lock');
+    notify(c, chat, p, 'lock');
     return c.json({ ok: true });
   });
 
@@ -298,7 +309,7 @@ export function register(app: App, ctx: RouteContext): void {
         [p.teamId, id, chat.id, p.memberId, p.deviceId, input.body, at]);
       return { chat, id, seq: Number(row!.seq), state: 'queued', duplicate: false };
     });
-    if (!out.duplicate) notify(out.chat, p, 'queue');
+    if (!out.duplicate) notify(c, out.chat, p, 'queue');
     return c.json({ id: out.id, seq: out.seq, state: out.state, duplicate: out.duplicate }, out.duplicate ? 200 : 201);
   });
 
@@ -344,7 +355,7 @@ export function register(app: App, ctx: RouteContext): void {
       return { chat, item: view(head), fresh: true };
     });
     if ('refused' in out) return c.json({ error: 'The next message is its sender\'s to run. Anyone may run it once it has waited 30 seconds.', head: out.refused }, 409);
-    if (out.fresh) notify(out.chat, p, 'queue');
+    if (out.fresh) notify(c, out.chat, p, 'queue');
     return c.json({ item: out.item } satisfies TakeAnswer);
   });
 
@@ -363,7 +374,7 @@ export function register(app: App, ctx: RouteContext): void {
       await sql.query("UPDATE chat_queue SET state = 'done', done_at = $1, body = '', taken_by = NULL WHERE team_id = $2 AND id = $3", [iso(), p.teamId, c.req.param('itemId')]);
       return chat;
     });
-    if (chat) notify(chat, p, 'queue');
+    if (chat) notify(c, chat, p, 'queue');
     return c.json({ ok: true });
   });
 }
