@@ -22,6 +22,8 @@ export interface Connector {
   within(entry: CloudEntry, root: CloudEntry | null): boolean;
   /** Recompute the provider's content hash over bytes; null when the algorithm is not one we implement. */
   recomputeHash(algo: string, bytes: Buffer): string | null;
+  /** The address of a folder (null: the whole drive) on the provider's own website, for a person to open there. */
+  webUrl?(folder: CloudEntry | null): Promise<string | null>;
 }
 
 export class ReadOnlyViolation extends Error {}

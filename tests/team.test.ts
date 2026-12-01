@@ -245,6 +245,13 @@ describe('a team sharing a project through the server', () => {
     expect(state.projects).toMatchObject([{ name: 'Acme vendor contracts', description: 'Renewal terms', keyState: 'ok', sources: [{ root: { path: '/Case' } }] }]);
     await olive.api.updateProject(project.id, { description: 'Renewal and termination terms' });
     expect((await rev.api.getState()).projects).toMatchObject([{ name: 'Acme vendor contracts', description: 'Renewal and termination terms', sources: [{ root: { path: '/Case' } }] }]);
+
+    // Olive deletes it for everyone. Rev's computer drops it, and everything it kept for it, at its next look.
+    await olive.api.deleteProject(project.id);
+    expect((await rev.api.getState()).projects).toEqual([]);
+    expect([rev.store.db.findings, rev.store.db.chats, rev.store.db.evidence, rev.store.db.outbox].map((rows) => rows.filter((r) => r.projectId === project.id).length)).toEqual([0, 0, 0, 0]);
+    expect(rev.store.db.replica[project.id]).toBeUndefined();
+    expect((await olive.api.getState()).projects).toEqual([]);
   }, 60_000);
 
   it('refuses a log the server has altered, and a key from a computer the team does not know', async () => {

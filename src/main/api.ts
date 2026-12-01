@@ -1751,6 +1751,16 @@ export function createApi(deps: ApiDeps): Api {
       return rec.id;
     },
 
+    async openSourceFolder(projectId, sourceId) {
+      const { project } = projectFor(projectId, false);
+      const source = project.sources.find((s) => s.id === sourceId);
+      if (!source) throw new Error('That source is not part of this project.');
+      if (source.provider === 'local') throw new Error('This folder is on this computer, not in cloud storage.');
+      const url = await connectorFor(source.connectionId).webUrl?.(source.root);
+      if (!url) throw new Error(`${CLOUD_LABEL[source.provider]} did not give a web address for this folder.`);
+      await deps.openUrl(url);
+    },
+
     async searchIndexStatus(projectId) {
       const { project } = projectFor(projectId, false);
       return search.status(project);

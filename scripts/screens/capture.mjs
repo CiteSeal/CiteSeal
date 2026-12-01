@@ -77,7 +77,14 @@ const snap = async (name) => {
 };
 const openProject = async () => { await w.getByRole('button', { name: /SFFA v/ }).first().click(); await w.waitForTimeout(600); };
 const tab = async (name) => { await w.getByRole('tab', { name }).click(); await w.waitForTimeout(800); };
-const session = async (title) => { await tab('Sessions'); await w.getByText(title).first().click(); await w.waitForTimeout(1200); };
+// The named session if this workspace has it, else the most recent one, so a different copy of the data still works.
+const session = async (title) => {
+  await tab('Sessions');
+  const named = w.getByText(title).first();
+  if (await named.count()) await named.click();
+  else await w.locator('.chat-list button.nav-item').first().click();
+  await w.waitForTimeout(1200);
+};
 
 shot('setup', async () => { await w.getByRole('button', { name: 'Home' }).click(); });
 shot('review', async () => {
@@ -101,6 +108,7 @@ shot('new-review', async () => { await openProject(); await tab('Sessions'); awa
 shot('findings', async () => { await openProject(); await tab('Findings'); });
 shot('files-list', async () => { await openProject(); await tab('Files'); });
 shot('evidence', async () => { await openProject(); await tab('Evidence'); });
+shot('highlights', async () => { await openProject(); await tab('Highlights'); });
 shot('providers', async () => {
   await w.keyboard.press('Meta+,');
   await w.waitForTimeout(800);
@@ -119,5 +127,7 @@ for (const s of shots) {
   await w.keyboard.press('Escape').catch(() => {});
   await w.keyboard.press('Escape').catch(() => {});
 }
+// Closing can wait on the app's own shutdown; the pictures are saved by now, so stop waiting after a few seconds.
+setTimeout(() => process.exit(0), 5000).unref();
 await app.close().catch(() => {});
 process.exit(0);

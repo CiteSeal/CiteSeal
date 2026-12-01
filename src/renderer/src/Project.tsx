@@ -665,6 +665,11 @@ function SourcesTab({ ctx, project, readOnly, openDocument }: { ctx: Ctx; projec
               {s.uploads
                 ? 'Kept on this computer only. Added with + in a session.'
                 : `${CLOUD_LABEL[s.provider]}${s.provider === 'local' ? ' · nothing is uploaded' : ` · ${conn(s.connectionId)?.label ?? 'connection removed'}`}`}
+              {s.provider !== 'local' && (
+                <> · <button className="link" onClick={() => void ctx.act(() => api.openSourceFolder(project.id, s.id))}>
+                  Open in {CLOUD_LABEL[s.provider]} <Icon name="external" size={12} />
+                </button></>
+              )}
             </div>
             <div className="muted small">Never changed · added {fmtDate(s.addedAt)}</div>
           </div>

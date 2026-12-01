@@ -92,16 +92,21 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
     }
   };
 
-  // Claude's list comes from Anthropic as soon as there is a key to ask with: the stored one, or one being typed.
-  /** The built-in suggestions still shown: all of them, except for Claude once Anthropic's own list is in. */
-  const builtIn = draft?.kind === 'anthropic' && Array.isArray(models) && models.length > 0 ? [] : (preset.suggestedModels ?? []);
-  const claudeKeyReady = draft?.kind === 'anthropic' && (Boolean(draft.id) || apiKey.trim().length >= 20);
+  const fetched = Array.isArray(models) && models.length > 0 ? models : null;
+  /**
+   * The built-in suggestions still shown. Once the provider's own list is in, Claude's names come from
+   * Anthropic, and OpenAI's suggestions stay on top only where the key can use them.
+   */
+  const builtIn = !fetched ? (preset.suggestedModels ?? [])
+    : draft?.kind === 'anthropic' ? [] : (preset.suggestedModels ?? []).filter((m) => fetched.includes(m.id));
+  // A provider with a list of its own (Claude, OpenAI) is asked as soon as there is a key: the stored one, or one being typed.
+  const keyReady = Boolean(preset.suggestedModels) && Boolean(draft) && (Boolean(draft!.id) || apiKey.trim().length >= 20);
   useEffect(() => {
-    if (!claudeKeyReady) return;
+    if (!keyReady) return;
     const t = setTimeout(() => void loadModels(true), apiKey ? 600 : 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [claudeKeyReady, draft?.id, apiKey]);
+  }, [keyReady, draft?.id, apiKey]);
   const set = (patch: Partial<ProfileDraft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
 
   const test = async (id: string) => {
@@ -228,13 +233,9 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
                       && !builtIn.some((m) => m.id === id))
                     .map((id) => <option key={id} value={id}>{modelLabels[id] ?? id}</option>)}
                 </select>
-                {draft.kind === 'anthropic'
-                  ? models === 'loading' && <span className="muted small">Fetching Anthropic's list…</span>
-                  : (
-                    <button onClick={() => void loadModels()} disabled={models === 'loading'}>
-                      {models === 'loading' ? 'Fetching the list…' : Array.isArray(models) ? `${models.length} found` : 'Show all models'}
-                    </button>
-                  )}
+                {models === 'loading'
+                  ? <span className="muted small">Fetching {preset.label}'s list…</span>
+                  : !fetched && <button onClick={() => void loadModels()}>Show all models</button>}
               </div>
             </Field>
           )}

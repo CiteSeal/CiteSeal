@@ -30,6 +30,8 @@ its entries about the project, so the chain still verifies, and adds one recordi
 The **Sources** tab lists the project's folders. A new project offers two choices there: **A folder on this
 computer** or **A folder in cloud storage** (see [chapter 3](03-cloud-storage.md)). **Add a folder** adds another
 of either kind.
+For a folder in Dropbox, OneDrive or Box, **Open in Dropbox** (or OneDrive, or Box) beside it opens the folder on
+that service's website in your browser.
 Removing a source stops the assistant reaching that folder; documents already acquired stay in Evidence. The app asks you to confirm first.
 
 ## Starting a session

@@ -40,6 +40,11 @@ export function dropboxContentHash(bytes: Buffer): string {
 }
 
 export class DropboxConnector implements Connector {
+  async webUrl(folder: CloudEntry | null): Promise<string> {
+    const p = folder?.path && folder.path !== '/' ? folder.path : '';
+    return `https://www.dropbox.com/home${p.split('/').map(encodeURIComponent).join('/')}`;
+  }
+
   readonly provider = 'dropbox' as const;
   constructor(private readonly deps: ConnectorDeps) {}
 

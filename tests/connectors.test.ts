@@ -110,3 +110,18 @@ describe('box', () => {
     expect(box.within(entries[0], { ref: 'd_8', kind: 'folder', name: 'Other', path: '/Other' })).toBe(false);
   });
 });
+
+describe('opening a source folder on the provider\'s website', () => {
+  const token = async () => 'tok';
+  const folder = (ref: string, path: string) => ({ ref, kind: 'folder' as const, name: path.split('/').pop()!, path });
+  it('builds Dropbox and Box addresses, and asks OneDrive for its own', async () => {
+    const none: FetchLike = async () => { throw new Error('no request expected'); };
+    expect(await createConnector('dropbox', token, none).webUrl!(folder('id:1', '/Apps/Case Files'))).toBe('https://www.dropbox.com/home/Apps/Case%20Files');
+    expect(await createConnector('dropbox', token, none).webUrl!(null)).toBe('https://www.dropbox.com/home');
+    expect(await createConnector('box', token, none).webUrl!(folder('d_123', '/Case'))).toBe('https://app.box.com/folder/123');
+    const asked: string[] = [];
+    const graph: FetchLike = async (url) => { asked.push(String(url)); return new Response(JSON.stringify({ webUrl: 'https://contoso-my.sharepoint.com/personal/x/Documents/Case' })); };
+    expect(await createConnector('onedrive', token, graph).webUrl!(folder('drive1|item9', '/Case'))).toBe('https://contoso-my.sharepoint.com/personal/x/Documents/Case');
+    expect(asked[0]).toContain('/drives/drive1/items/item9?$select=webUrl');
+  });
+});

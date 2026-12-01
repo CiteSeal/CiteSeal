@@ -44,6 +44,10 @@ function toEntry(item: BoxItem): CloudEntry | null {
 }
 
 export class BoxConnector implements Connector {
+  async webUrl(folder: CloudEntry | null): Promise<string> {
+    return `https://app.box.com/folder/${folder ? parseRef(folder.ref).id : '0'}`;
+  }
+
   readonly provider = 'box' as const;
   constructor(private readonly deps: ConnectorDeps) {}
 

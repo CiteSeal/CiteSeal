@@ -49,6 +49,13 @@ function toEntry(item: DriveItem): CloudEntry | null {
 }
 
 export class OneDriveConnector implements Connector {
+  /** OneDrive gives each item its own web address (personal and work accounts differ), so it is asked for. */
+  async webUrl(folder: CloudEntry | null): Promise<string | null> {
+    const url = folder ? `${this.itemUrl(folder.ref)}?$select=webUrl` : `${GRAPH}/me/drive/root?$select=webUrl`;
+    const item = (await (await this.get(url)).json()) as { webUrl?: string };
+    return typeof item.webUrl === 'string' && /^https:\/\//.test(item.webUrl) ? item.webUrl : null;
+  }
+
   readonly provider = 'onedrive' as const;
   constructor(private readonly deps: ConnectorDeps) {}
 

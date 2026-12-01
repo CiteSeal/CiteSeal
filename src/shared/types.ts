@@ -980,6 +980,8 @@ export interface Api {
   searchProject(projectId: string, query: string): Promise<SearchResult>;
   /** Acquire one file from a source as evidence so it can be opened in the viewer. Returns the record's id. */
   openSourceFile(projectId: string, sourceId: string, fileRef: string): Promise<string>;
+  /** Opens a project's cloud folder on its provider's website, in the browser. */
+  openSourceFolder(projectId: string, sourceId: string): Promise<void>;
   searchIndexStatus(projectId: string): Promise<SearchIndexStatus>;
   /** Delete the text kept for searching folders on this computer. The next search reads those files again. */
   deleteSearchIndex(projectId: string): Promise<void>;
@@ -1046,7 +1048,7 @@ export const API_METHODS: (keyof Api)[] = [
   'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun',
   'listFindings', 'listHighlights', 'crossCheckFiles', 'setFindingStatus', 'addFinding', 'listEvidence', 'verifyEvidence',
   'viewDocument', 'freezeDocument', 'transcribeDocument', 'batchTranscribe', 'checkBatches', 'cancelBatch', 'dismissBatchJob', 'speechModel', 'downloadSpeechModel', 'transcribeSpeech', 'cancelSpeech', 'dismissSpeechJob', 'saveAnnotation', 'removeAnnotation', 'captureFrame', 'saveFrameGrab', 'removeFrameGrab', 'frameImage',
-  'searchProject', 'openSourceFile', 'searchIndexStatus', 'deleteSearchIndex',
+  'searchProject', 'openSourceFile', 'openSourceFolder', 'searchIndexStatus', 'deleteSearchIndex',
   'listFileIndex', 'saveFileNote', 'saveDocumentNote', 'removeFileLink', 'uploadFiles', 'setChatModel', 'listProviderModels',
   'listAudit', 'verifyAudit', 'exportProject', 'showExportedFile', 'exportDocumentReview', 'exportChat', 'saveCopyOf', 'showSavedFile',
 ];

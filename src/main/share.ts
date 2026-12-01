@@ -87,6 +87,8 @@ export interface ShareDeps {
   sync: SyncClient;
   /** Which of this user's own cloud connections opens a shared source. */
   resolveConnection(sourceId: string, provider: Source['provider']): string;
+  /** Remove a project and what is kept for it from this computer's store. */
+  forgetProject?(projectId: string): void;
 }
 
 export function createShare(deps: ShareDeps) {
@@ -425,6 +427,13 @@ export function createShare(deps: ShareDeps) {
       });
     }
     const known = new Set(db.projects.map((p) => p.id));
+    // A project the server no longer lists was deleted, or this person was taken off it: nothing of it stays here.
+    const listed = new Set(projects.map((p) => p.id));
+    for (const id of known) {
+      if (listed.has(id)) continue;
+      forgetLocally(id);
+      deps.forgetProject?.(id);
+    }
     db.projects = projects;
     step = 'rebuilding a project from the copy of its log on this computer';
     for (const p of projects) if (!known.has(p.id) && projectKey(p.id)) rebuild(p.id);
@@ -533,6 +542,11 @@ export function createShare(deps: ShareDeps) {
       }
       // Otherwise the server no longer has the project (or never had it), so there is nothing left to delete there.
     }
+    forgetLocally(projectId);
+  };
+
+  /** This computer's key, log copy and unsent entries for a project. */
+  const forgetLocally = (projectId: string): void => {
     db.outbox = db.outbox.filter((e) => e.projectId !== projectId);
     delete db.replica[projectId];
     delete db.keyFrom[projectId];

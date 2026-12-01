@@ -62,11 +62,13 @@ what count.
 
 You may use a public provider. The app does not block it; it records it (see "Keeping track of what was sent").
 
-For **Claude** and **OpenAI**, **Model** is a list. For Claude, the list comes from Anthropic as soon as there is a
-key to ask with (the stored one, or one you are typing), with Anthropic's own names for each model; until then it
-offers Opus 5.5 (the default), Sonnet 5.5, Haiku 5.5 and Fable 5.2. OpenAI offers GPT-5 (the default), GPT-5 mini and
-GPT-5 nano, and **Show all models** adds every other model your key can use. The larger models read most carefully;
-the smaller ones answer faster and cost less.
+For **Claude** and **OpenAI**, **Model** is a list, fetched from the provider as soon as there is a key to ask
+with (the stored one, or one you are typing). Claude's list uses Anthropic's own names for its models. OpenAI's
+starts with GPT-5, GPT-5 mini and GPT-5 nano where your key can use them, then every other chat model it offers.
+Until the list arrives, or if the provider cannot be reached, the app offers its own short list: Claude Opus 5.5
+(the default), Sonnet 5.5, Haiku 5.5 and Fable 5.2, or GPT-5 (the default), GPT-5 mini and GPT-5 nano, with
+**Show all models** to try the provider again. The larger models read most carefully; the smaller ones answer
+faster and cost less.
 To switch a connected model, press **Edit** on it and choose another. Its display name (**Claude** or **OpenAI** to
 start with) stays as it is; change it yourself if you want it to say which model it is.
 
