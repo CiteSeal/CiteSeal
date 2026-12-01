@@ -171,6 +171,20 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial, slot, files
     return files.index.files.filter((f) => f.tags.length > 0 && patterns.every((re) => f.tags.some((tag) => re.test(tag))));
   }, [result, files.index]);
 
+  // When nothing matches, other searches worth trying, built from the words and the project's own tags.
+  const nothing = result !== null && tagged.length === 0 && result.totalPages === 0 && result.files.length === 0 && result.providers.every((p) => !p.error);
+  const alternatives = useMemo(() => {
+    if (!result || !nothing) return [];
+    const out: string[] = [];
+    const plain = result.terms.filter((t) => !t.includes(' '));
+    if (result.terms.length > 1) out.push(...result.terms.map((t) => (t.includes(' ') ? `"${t}"` : t)));
+    if (hasLocal) for (const t of plain) if (!t.includes('*') && t.length >= 5) out.push(`${t.slice(0, Math.max(4, t.length - 3))}*`);
+    const stems = result.terms.map((t) => t.replace(/\*/g, '').slice(0, 3)).filter((t) => t.length === 3);
+    out.push(...suggestions.concat(files.index.files.flatMap((f) => f.tags)).filter((tag) => stems.some((st) => tag.toLowerCase().includes(st))));
+    return [...new Set(out)].filter((q) => q.toLowerCase() !== result.query.trim().toLowerCase()).slice(0, 6);
+  }, [result, nothing, hasLocal, suggestions, files.index]);
+  const retry = (q: string) => { setQuery(q); void run(q); };
+
   const run = async (words = query) => {
     if (!words.trim() || busy) return;
     setBusy(true);
@@ -231,7 +245,34 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial, slot, files
           )}
         </div>
       )}
-      {result && (
+      {result && nothing && (
+        <div className="search-empty search-none" role="status">
+          <svg className="search-mark" viewBox="0 0 120 96" aria-hidden="true">
+            <rect className="sheet back" x="22" y="14" width="50" height="64" rx="4" />
+            <rect className="sheet" x="32" y="8" width="50" height="64" rx="4" />
+            <path className="lines" d="M41 22h32M41 30h32M41 38h22M41 46h28M41 54h18" />
+            <g className="lens"><circle cx="78" cy="54" r="15" /><path d="M89 65l12 12" /><path className="none" d="M72 54h12" /></g>
+          </svg>
+          <h2>Nothing matches {result.terms.map((t) => `“${t}”`).join(' and ')}</h2>
+          <p>
+            {[
+              hasLocal && `Every page of ${count(result.searched.documents, 'document', 'documents')} on this computer was read`,
+              ...result.providers.map((p) => `${CLOUD_LABEL[p.provider]} searched ${p.folder}`),
+              tagged.length === 0 && 'no tag matches',
+            ].filter(Boolean).join('; ')}.
+            {result.searched.notSearchable > 0 && ` ${count(result.searched.notSearchable, 'file has', 'files have')} no readable text and could not be searched.`}
+          </p>
+          {alternatives.length > 0 && (
+            <div className="search-try">
+              <span className="muted small">Try instead</span>
+              <div className="row wrap">
+                {alternatives.map((q) => <button key={q} className="chip" onClick={() => retry(q)}>{q}</button>)}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      {result && !nothing && (
         <>
           {tagged.length > 0 && (
             <section className="tag-hits">
@@ -260,7 +301,7 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial, slot, files
               ))}
             </div>
           )}
-          <ol className="hits">
+          {result.hits.length > 0 && <ol className="hits">
             {result.hits.map((h) => (
               <li key={`${h.evidenceId}-${h.page}`}>
                 <button className="hit" onClick={() => openDocument(h.evidenceId, h.page)}>
@@ -269,12 +310,12 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial, slot, files
                 </button>
               </li>
             ))}
-          </ol>
+          </ol>}
           {result.providers.map((p) => {
             const files = result.files.filter((f) => f.sourceId === p.sourceId);
             const name = CLOUD_LABEL[p.provider];
             return (
-              <section key={p.sourceId} className="provider-hits">
+              <section key={p.sourceId} className={`provider-hits${!p.error && p.matches === 0 ? ' none' : ''}`}>
                 <p className="muted">
                   {p.error
                     ? `${name} could not be searched: ${p.error}`
@@ -282,7 +323,7 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial, slot, files
                       ? `${name} found no file in ${p.folder} for these words.`
                       : `${name} found ${p.capped ? `at least ${p.matches}` : p.matches} ${p.matches === 1 ? 'file' : 'files'} in ${p.folder}${p.capped ? '; narrow the words to see the rest' : ''}. Nothing has been downloaded: open a file to read it.`}
                 </p>
-                <ol className="hits">
+                {files.length > 0 && <ol className="hits">
                   {files.map((f) => (
                     <li key={f.fileRef}>
                       <button className="hit" disabled={opening !== null} onClick={() => void openFile(f.sourceId, f.fileRef)}>
@@ -291,7 +332,7 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial, slot, files
                       </button>
                     </li>
                   ))}
-                </ol>
+                </ol>}
               </section>
             );
           })}

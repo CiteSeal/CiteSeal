@@ -238,7 +238,9 @@ nothing is read until you press **Search**.
 
 The **Files** tab has a **Search** view (the magnifying-glass button at the top right), and the assistant has the same search as a tool. The search box
 sits on the same line as the view buttons. Before you search, the view offers the project's most-used tags; press
-one to search for it. Results start with the files whose tags match the words, then the matches in the documents. How it works depends on where the documents are.
+one to search for it. Results start with the files whose tags match the words, then the matches in the documents. When nothing
+matches, the view says what was searched and offers other searches to try: one word at a time, a word with a `*`
+ending, or tags close to the words. How it works depends on where the documents are.
 
 ![Search results across trial transcripts and a brief](../screens/search.png)
 
