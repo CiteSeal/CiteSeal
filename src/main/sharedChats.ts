@@ -48,6 +48,10 @@ const queueContext = (projectId: string, chatId: string, id: string) => `chat-qu
 const headContext = (projectId: string, chatId: string) => `chat-head|${projectId}|${chatId}`;
 const bodyContext = (projectId: string, chatId: string) => `chat-body|${projectId}|${chatId}`;
 
+/** The server refused settings sent with a key at its current epoch, not a new one: 400 today, 409 later. */
+const isStaleEpoch = (err: unknown) =>
+  err instanceof SyncHttpError && (err.status === 409 || (err.status === 400 && err.message.includes('Settings come with a new key only')));
+
 export function createSharedChats(deps: {
   sync: SyncClient; store: Store;
   projectKey(projectId: string): Buffer | null;
@@ -121,15 +125,30 @@ export function createSharedChats(deps: {
      * encrypted with it. Used when a session is first shared, and when someone who held the key lost
      * write access.
      */
-    async rekey(info: SharedChatInfo, settings: SessionSettings): Promise<void> {
+    async rekey(info: SharedChatInfo, settings: SessionSettings, retried = false): Promise<void> {
       const epoch = (info.keyEpoch ?? 0) + 1;
       const key = crypto.randomBytes(32);
       const devices = writerDevices(info.chat.projectId);
       if (!devices.some((d) => d.id === sync.deviceId)) throw new Error('Only an owner or reviewer of the project can hold a shared session\'s key.');
-      await sync.request('PUT', `/chats/${info.chat.id}/keys`, {
-        epoch, keys: devices.map((d) => wrapFor(info.chat.id, key, d)),
-        config: encrypt(key, JSON.stringify(settings), configContext(info.chat.id, epoch)), configVersion: info.configVersion ?? 0,
-      });
+      try {
+        await sync.request('PUT', `/chats/${info.chat.id}/keys`, {
+          epoch, keys: devices.map((d) => wrapFor(info.chat.id, key, d)),
+          config: encrypt(key, JSON.stringify(settings), configContext(info.chat.id, epoch)), configVersion: info.configVersion ?? 0,
+        });
+      } catch (err) {
+        // Another computer (or an earlier try) changed the key since `info` was read: our epoch is now the current one.
+        if (retried || !isStaleEpoch(err)) throw err;
+        const fresh = await read(info.chat.id);
+        const freshKey = (fresh.keyEpoch ?? 0) > (info.keyEpoch ?? 0) && !fresh.rekeyNeeded ? sessionKey(fresh) : null;
+        if (freshKey && fresh.keyEpoch) {
+          // That new key will do: keep it, and save these settings with it.
+          await sync.request('PUT', `/chats/${info.chat.id}/config`, {
+            config: encrypt(freshKey, JSON.stringify(settings), configContext(info.chat.id, fresh.keyEpoch)), version: fresh.configVersion ?? 0, epoch: fresh.keyEpoch,
+          });
+          return;
+        }
+        return this.rekey(fresh, settings, true);
+      }
       sessionKeys.set(info.chat.id, { epoch, key });
     },
 
