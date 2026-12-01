@@ -52,6 +52,8 @@ export interface Db {
   sourceConnections: Record<string, string>;
   /** The local workspace as it was before signing in to a server; restored on sign-out. */
   localBackup: { workspace: Workspace; projects: Project[] } | null;
+  /** The highest point number given on each document (evidence id), so a removed point's number is never given again. */
+  pointsUsed: Record<string, number>;
 }
 
 export interface OutboxEvent {
@@ -99,6 +101,7 @@ function defaults(): Db {
     keyFrom: {},
     sourceConnections: {},
     localBackup: null,
+    pointsUsed: {},
   };
 }
 

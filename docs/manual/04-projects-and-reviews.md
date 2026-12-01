@@ -247,7 +247,7 @@ ending, or tags close to the words. How it works depends on where the documents 
 
 ![Search results across trial transcripts and a brief](../screens/search.png)
 
-**Folders in Dropbox or OneDrive** are searched by that service, inside the project's folder. No file is
+**Folders in cloud storage** (Dropbox, OneDrive or Box) are searched by that service, inside the project's folder. No file is
 downloaded to be searched.
 
 - Results are a list of files, with no page and no snippet. The service decides what matches: file names, and file
@@ -263,11 +263,11 @@ downloaded to be searched.
 
 **Folders on this computer** are searched page by page. Type words that must all be on the same page, or put an
 exact phrase in "double quotes". A `*` in a word stands for any letters: `admi*` finds admission,
-admitted and admit. Wildcards work only in folders on this computer; Dropbox and OneDrive receive the words without
-them. Results show the page and the words around the match; click one to open the
+admitted and admit. A `*` also works in cloud documents the app has already read; the storage service itself receives
+the words without it. Results show the page and the words around the match; click one to open the
 document at that page.
 
-- **The first search reads every file in those folders.** Each one is fingerprinted and recorded as evidence, the
+- **The first search reads every file in those folders**, up to the first 3,000. Each one is fingerprinted and recorded as evidence, the
   same as if the assistant had opened it, and scans are read by text recognition (OCR): the app reads the printed text in a picture or scan. On a few thousand pages with some scans this
   takes a few minutes. After that, searching is immediate, and a file is read again only if it has changed.
 - **Search keeps the text of those files on this computer** so it does not have to read them every time. This is

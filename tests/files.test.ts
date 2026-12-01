@@ -478,6 +478,10 @@ describe('highlights, comments and frozen copies', () => {
     const edited = await api.saveAnnotation(project.id, { id: two.id, evidenceId: original.id, page: 1, quote: '', color: 'yellow', comment: 'Stamp.' });
     expect(edited).toMatchObject({ point: two.point, color: 'yellow', comment: 'Stamp.' });
     expect(audit.readAll().filter((e) => e.action === 'annotation.save').at(-1)?.detail).toMatchObject({ point: two.point });
+    // Removing the highest-numbered point does not free its number either.
+    await api.removeAnnotation(project.id, three.id);
+    const four = await api.saveAnnotation(project.id, { evidenceId: original.id, page: 1, quote: '', point: { x: 0.1, y: 0.1 }, color: 'teal', comment: '' });
+    expect(four.point?.n).toBe(4);
   });
 
   it('highlights an area of a picture file the same way, and shows it with the picture', async () => {

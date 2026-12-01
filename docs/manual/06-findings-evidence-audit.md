@@ -89,7 +89,7 @@ log with:
 - the model and the address of the service that runs it, marked private or public;
 - the name and network addresses of the computer it happened on.
 
-The **Opened** column counts these and shows the most recent. The addresses recorded are the computer's own
+The addresses recorded are the computer's own
 network addresses and its public internet address. On a workspace server, the entry also records the address the
 server saw the computer calling from.
 
@@ -108,8 +108,8 @@ own right: it has its own fingerprint, is listed under the original with a "↳"
 which recognizer it was made from. It can be opened, searched and quoted like any other document, and quotes from
 it keep the **read by OCR** label.
 
-Opening a text version is always recorded against the original as well, so the original's **Opened** count and
-audit trail include every use of its text version.
+Opening a text version is always recorded against the original as well, so the original's audit trail includes
+every use of its text version.
 
 ### Formatted transcripts written by a model
 
@@ -170,6 +170,9 @@ The button at the top right hides the panel to give the page the full width, and
 Press **Edit** to give the file a title, a category, tags and the date it was written, with where that date comes
 from. These are the same labels the Files tab shows and the assistant sets. A frozen copy shares the labels of the
 document it was made from. Nothing is written to the file.
+
+**Transcribe…**, beside **Edit** on a scan, PDF or picture, has an AI model write the document out in the layout of
+the original, as a PDF saved beside it (see [Formatted transcripts](05-file-types.md#formatted-transcripts) in chapter 5).
 
 ### Findings from a document
 

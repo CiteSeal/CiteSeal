@@ -78,18 +78,21 @@ export async function saveAnnotation(
   }
 
   const db = store.db;
+  // A new point takes the next number on its document, counting every point ever placed there.
+  const nextPoint = () => 1 + Math.max(db.pointsUsed[rec.id] ?? 0, ...db.annotations.filter((a) => a.evidenceId === rec.id && a.point).map((a) => a.point!.n));
   const existing = input.id ? db.annotations.find((a) => a.id === input.id && a.projectId === project.id) : undefined;
   if (input.id && !existing) throw new Error('That highlight no longer exists.');
   const annotation: Annotation = {
     id: existing?.id ?? newId('ann'), projectId: project.id, evidenceId: rec.id, sha256: rec.sha256, page: input.page, quote,
     ...(region ? { region } : {}),
-    // A new point takes the next number on its document; an edited one keeps its own.
-    ...(spot ? { point: { x: spot.x, y: spot.y, n: before?.point?.n ?? 1 + Math.max(0, ...db.annotations.filter((a) => a.evidenceId === rec.id && a.point).map((a) => a.point!.n)) } } : {}),
+    // An edited point keeps its number.
+    ...(spot ? { point: { x: spot.x, y: spot.y, n: before?.point?.n ?? nextPoint() } } : {}),
     color: input.color ?? existing?.color ?? 'yellow', comment: (input.comment ?? existing?.comment ?? '').trim(),
     ...(origin ? { origin } : {}),
     by: existing?.by ?? access.actor, at: existing?.at ?? now(), ...(existing ? { updatedAt: now() } : {}),
   };
   db.annotations = [...db.annotations.filter((a) => a.id !== annotation.id), annotation];
+  if (annotation.point) db.pointsUsed[rec.id] = Math.max(db.pointsUsed[rec.id] ?? 0, annotation.point.n);
   store.save();
   audit.append({
     actor: access.actor, projectId: project.id, action: 'annotation.save',
