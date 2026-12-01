@@ -5,7 +5,7 @@
 | A person can | Owner | Reviewer | Viewer |
 |---|---|---|---|
 | Read projects they belong to, their findings, evidence and sessions | Yes (on one computer: all projects) | Yes | Yes |
-| Start sessions, confirm or reject findings | Yes | Yes | No |
+| Start sessions, send in shared sessions, confirm or reject findings | Yes | Yes | No |
 | Connect their own cloud account, create a project | Yes | Yes | No |
 | Rename a project or change its description | Yes | Yes | No |
 | Delete a project | Yes | No | No |
@@ -151,7 +151,32 @@ locks it with the project's key and passes it through the server to teammates wh
 cannot read it and does not keep it. Nothing is lost if you were not online: the finished session is saved and
 shared as before. A dot beside a session in the list means a teammate's assistant is answering in it now.
 
-Only the person who started a session can write in it, so you watch a teammate's session; you cannot add to it.
+Only the person who started a session can write in it, unless they share it (see below).
+
+### Sharing a session with owners and reviewers
+
+The person who started a session can press **Share with reviewers** at the top of it. From then on the project's
+owners and reviewers can all send in it, and the session is marked **Shared**. Viewers can still read it but not
+send.
+
+- **One turn at a time.** Pressing Send puts your message in the session's queue on the workspace server. Your app
+  then tries for up to 30 seconds to take the session's turn. If it gets it, the assistant answers your message;
+  if someone else's assistant is answering, your message waits in the numbered list above the box.
+- **Each message is run by its sender's app.** When the answer before it is finished, the next message goes to the
+  app of the person who sent it. If their app has not picked it up after 30 seconds, for example because they
+  went offline, the app of any owner or reviewer who has the session open runs it instead.
+- **The session runs with its starter's settings:** their AI model and its API key, and their sign-in to the
+  project's Dropbox or OneDrive folders. Whoever's app runs a turn uses these for that turn only; they are not saved
+  on that computer. They are encrypted with a key that only owners' and reviewers' computers hold, so viewers and
+  the server cannot read them. Changing the session's model changes it for everyone.
+- **It survives a closed app.** The answer is saved to the server after every step. If the app answering a message
+  closes or loses its connection, the message goes back to the front of the queue within a minute and is answered
+  again from the last saved step.
+- **Taking a reviewer's access away.** When someone is made a viewer or taken off the project, the next turn gives
+  the session a new key that they do not have. What they could already read stays with them, so also change the API
+  key with your AI provider.
+- **Stop sharing** makes it the starter's alone again, with everything said in it kept. A message already queued in
+  a shared session cannot be taken back.
 
 ### Notifications
 
@@ -200,9 +225,9 @@ which project.
 Points that follow from this:
 
 - **Shared projects use cloud folders only.** A folder on one person's computer cannot be added.
-- **Each reviewer uses their own cloud account** and their own AI model. A shared folder is a particular folder
+- **Each reviewer uses their own cloud account** and their own AI model, except in a session shared with them. A shared folder is a particular folder
   in a particular Dropbox or OneDrive; you need your own access to it.
-- **Only the person who started a session can add to it.** Others can read it.
+- **Only the person who started a session can add to it**, unless they share it with owners and reviewers. Others can read it.
 - **It works offline.** What you do while the server is unreachable is kept on your computer and sent later.
 - **The app checks the server.** Each entry it receives carries a fingerprint of the one before it, so a changed or deleted
   entry shows, and each must unlock with the project's key. If the server changed, dropped or reordered anything, the app says so and accepts nothing further.

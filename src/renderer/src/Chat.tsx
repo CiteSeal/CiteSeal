@@ -377,7 +377,7 @@ function ModelMenu(props: {
  * Messages waiting for the assistant to finish, oldest first, between the conversation and the box.
  * After a stop they stay put until sent on or removed, so a stop is never undone by the queue.
  */
-function QueuedList({ queue, running, onRemove, onResume }: { queue: QueuedMessage[]; running: boolean; onRemove(id: string): void; onResume(): void }) {
+function QueuedList({ queue, running, removable, onRemove, onResume }: { queue: QueuedMessage[]; running: boolean; removable: boolean; onRemove(id: string): void; onResume(): void }) {
   return (
     <section className="queued" aria-label="Queued messages">
       <header className="queued-head">
@@ -389,7 +389,7 @@ function QueuedList({ queue, running, onRemove, onResume }: { queue: QueuedMessa
           <li key={m.id}>
             <span className="queued-n" aria-hidden="true">{i + 1}</span>
             <span className="queued-text">{m.text}</span>
-            <button className="icon-btn ghost" aria-label="Remove from the queue" title="Remove from the queue" onClick={() => onRemove(m.id)}><Icon name="close" size={13} /></button>
+            {removable && <button className="icon-btn ghost" aria-label="Remove from the queue" title="Remove from the queue" onClick={() => onRemove(m.id)}><Icon name="close" size={13} /></button>}
           </li>
         ))}
       </ol>
@@ -884,7 +884,17 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   const meId = ctx.state.workspace.currentMemberId;
   /** Model profiles are per computer, so a teammate's conversation only carries the label it was started with. */
   const modelName = (c: ChatMeta) => c.modelLabel || profileOf(c.modelProfileId)?.name || 'removed model';
-  const theirs = ctx.state.sync.signedIn && chat !== null && chat.createdBy !== meId;
+  const startedByOther = ctx.state.sync.signedIn && chat !== null && chat.createdBy !== meId;
+  /** Open to the project's owners and reviewers: any of them can send in it, one turn at a time. */
+  const sharedChat = chat !== null && Boolean(chats.find((c) => c.id === chat.id)?.shared || (chat as Chat & { shared?: boolean }).shared);
+  const theirs = startedByOther && !sharedChat;
+  // While a shared session is on screen, this app watches its queue, and runs a waiting message no one else has.
+  const watchId = sharedChat && chat ? chat.id : null;
+  useEffect(() => {
+    if (!watchId) return;
+    void api.watchChat(watchId, true).catch(() => {});
+    return () => { void api.watchChat(watchId, false).catch(() => {}); };
+  }, [watchId]);
 
   if (profiles.length === 0 && chats.length === 0) {
     return (
@@ -953,7 +963,21 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
             <div className="chat-head">
               <strong>{chat.title}</strong>
               {/* The model that answers is shown in the message box, so the heading carries only what that does not. */}
-              {theirs && <span className="muted">{member(chat.createdBy)}</span>}
+              {startedByOther && <span className="muted">{member(chat.createdBy)}</span>}
+              {sharedChat && <span className="badge keep-case" title="The project's owners and reviewers can send in this session, one turn at a time">Shared</span>}
+              {ctx.state.sync.signedIn && !startedByOther && !readOnly && (
+                <button
+                  className="small" disabled={isRunning}
+                  title={sharedChat
+                    ? 'Make this session yours alone again. Everything said in it so far stays.'
+                    : 'Let the project\'s owners and reviewers send in this session. They get its model, API key and cloud sign-ins, encrypted so viewers cannot read them.'}
+                  onClick={() => void ctx.act(async () => {
+                    await api.setChatShared(chat.id, !sharedChat);
+                    await loadChats();
+                    void loadChat(chat.id);
+                  })}
+                >{sharedChat ? 'Stop sharing' : 'Share with reviewers'}</button>
+              )}
               <button
                 className="chat-export small" disabled={isRunning || chat.turns.length === 0}
                 title="Save this session as a PDF: your messages, the replies and every step the assistant took"
@@ -1011,7 +1035,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
             )}
             {!readOnly && !theirs && (queued.get(chat.id)?.length ?? 0) > 0 && (
               <QueuedList
-                queue={queued.get(chat.id)!} running={isRunning}
+                queue={queued.get(chat.id)!} running={isRunning} removable={!sharedChat}
                 onRemove={(id) => void api.removeQueued(chat.id, id).catch((err) => notify(errorText(err)))}
                 onResume={() => void api.resumeQueue(chat.id).catch((err) => notify(errorText(err)))}
               />

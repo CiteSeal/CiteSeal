@@ -1,4 +1,12 @@
-import type { Api, ChatMeta, EvidenceRecord, ImageRef, QueuedMessage, Thinking } from '../../shared/types';
+import type { Api, Chat, ChatMeta, Connection, EvidenceRecord, ImageRef, ModelProfile, Project, QueuedMessage, Thinking } from '../../shared/types';
+import { aroundDerived } from '../connectors/derived';
+import { type Connector, createConnector } from '../connectors';
+import type { ModelProvider } from '../models/types';
+import { BUILT_IN_CLOUD, endpointsForConnection, type OAuthEndpoints, TokenManager } from '../oauth';
+import { MemorySecretStore } from '../secrets';
+import type { SessionSettings } from '../sharedChats';
+import type { Store } from '../store';
+import { SyncHttpError } from '../sync';
 import { accessOf, fitThinking, missingKey } from '../../shared/providers';
 import { THINKING_ORDER } from '../../shared/types';
 import { runAgentTurn } from '../agent/loop';
@@ -8,10 +16,19 @@ import { evidenceImage } from '../forensics/images';
 import { transcribeSpeech } from '../forensics/speech';
 import { SyncOfflineError } from '../sync';
 import { newId, now } from '../util';
-import { clientInfo, type ApiContext } from './context';
+import { clientInfo, tokenKey, type ApiContext } from './context';
+
+/** What a shared session's turn runs with, in place of this computer's own copy and settings. */
+interface SharedTurn {
+  chat: Chat; profile: ModelProfile; provider: ModelProvider; project: Project;
+  connectorFor(connectionId: string): Connector;
+  store: Store;
+  /** Called once the turn has ended, finished or stopped. */
+  onEnd(stopped: boolean): Promise<void>;
+}
 
 /** Review conversations with the assistant, and its runs. */
-export function chatMethods(ctx: ApiContext): Pick<Api, 'setChatModel' | 'listChats' | 'createChat' | 'getChat' | 'sendMessage' | 'cancelRun' | 'listQueued' | 'removeQueued' | 'resumeQueue' | 'notifyTyping'> {
+export function chatMethods(ctx: ApiContext): Pick<Api, 'setChatModel' | 'listChats' | 'createChat' | 'getChat' | 'sendMessage' | 'cancelRun' | 'listQueued' | 'removeQueued' | 'resumeQueue' | 'notifyTyping' | 'setChatShared' | 'watchChat'> {
   const { deps, store, secrets, audit, evidence, db, runs, remote, share, FRESH_MS, chatsFetchedAt, emit, me, projectFor, publicIpFor, connectorFor, saveAssistantDocument, search, freeze, transcribe, speech, modelFor, profileById } = ctx;
   /**
    * Messages sent while the assistant is answering, per session, in order. Kept for as long as the app
@@ -36,18 +53,25 @@ export function chatMethods(ctx: ApiContext): Pick<Api, 'setChatModel' | 'listCh
     });
   };
 
-  const startRun = async (chatId: string, text: string, thinking: Thinking | undefined) => {
-    const chat = store.loadChat(chatId);
-    const { project, member } = projectFor(chat.projectId, true);
-    if (remote() && chat.createdBy !== member.id) throw new Error('Only the person who started this session can add to it.');
+  /**
+   * Run one message through the assistant. A shared session's turn comes with what it runs with:
+   * the conversation as read from the server, the session's own model and cloud sign-ins, and a
+   * store that saves each step to the server under the lock.
+   */
+  const startRun = async (chatId: string, text: string, thinking: Thinking | undefined, shared?: SharedTurn) => {
+    const chat = shared?.chat ?? store.loadChat(chatId);
+    const own = projectFor(chat.projectId, true);
+    const member = own.member;
+    const project = shared?.project ?? own.project;
+    if (!shared && remote() && chat.createdBy !== member.id) throw new Error('Only the person who started this session can add to it.');
     if (project.sources.length === 0) throw new Error('Add a folder under Sources before starting a session.');
     const opts = { thinking };
-    const profile = modelFor(chat.modelProfileId, chat.modelId);
-    if (!deps.modelProviderFor && missingKey({ ...profile, hasKey: secrets.has(modelKeyName(profile.id)) })) {
+    const profile = shared?.profile ?? modelFor(chat.modelProfileId, chat.modelId);
+    if (!shared && !deps.modelProviderFor && missingKey({ ...profile, hasKey: secrets.has(modelKeyName(profile.id)) })) {
       // Said before anything is sent, instead of leaving the endpoint to refuse the request.
       throw new Error(`${profile.name} has no API key saved on this computer. Add it under Settings › AI models, then send again.`);
     }
-    const provider = deps.modelProviderFor?.(profile) ?? createModelProvider(profile, secrets);
+    const provider = shared?.provider ?? deps.modelProviderFor?.(profile) ?? createModelProvider(profile, secrets);
     const controller = new AbortController();
     runs.set(chatId, controller);
     const access = {
@@ -65,7 +89,7 @@ export function chatMethods(ctx: ApiContext): Pick<Api, 'setChatModel' | 'listCh
     const loadImage = (ref: ImageRef) => evidenceImage(evidence, evidence.get(ref.evidenceId, project.id), ref, deps.prepareImage);
     const tools = createTools({
       project, chatId, memberId: member.id, modelLabel: `${profile.name} / ${profile.model}`,
-      store, evidence, audit, connectorFor, loadImage, access, search,
+      store: shared?.store ?? store, evidence, audit, connectorFor: shared?.connectorFor ?? connectorFor, loadImage, access, search,
       ...(deps.freeze ? { freeze: (rec: EvidenceRecord) => freeze(rec, `agent:${member.id}`) } : {}),
       // The assistant's one write: a new Markdown file, recorded here and then added to the app's own
       // folder by the same create-only code that saves every other copy (connectors/derived.ts).
@@ -81,7 +105,7 @@ export function chatMethods(ctx: ApiContext): Pick<Api, 'setChatModel' | 'listCh
     emit({ chatId, type: 'started', text, by: member.id });
     void runAgentTurn({
       chat, project, profile, provider, tools, userText: text, memberId: member.id,
-      store, audit, signal: controller.signal, emit, loadImage, client: access.client, nameWithModel: true, reviewer: db.settings.reviewer,
+      store: shared?.store ?? store, audit, signal: controller.signal, emit, loadImage, client: access.client, nameWithModel: true, reviewer: db.settings.reviewer,
       // The level is fitted to what this model takes, so the request and the audit log say what was actually asked.
       thinking: opts?.thinking && THINKING_ORDER.includes(opts.thinking) ? fitThinking(profile, opts.thinking) : undefined,
     })
@@ -99,10 +123,176 @@ export function chatMethods(ctx: ApiContext): Pick<Api, 'setChatModel' | 'listCh
         runs.delete(chatId);
         // Nothing read for this step stays on disk once no review is running.
         if (runs.size === 0) evidence.releaseWorkingCopies();
+        if (shared) { void shared.onEnd(controller.signal.aborted); return; }
         share.queueChat(chatId, true);
         // A stopped answer pauses the queue; a finished or failed one lets the next message go.
         if (!controller.signal.aborted) setTimeout(() => sendNext(chatId), 0);
       });
+  };
+
+  // ---------- sessions shared with the project's owners and reviewers ----------
+  // Every message goes into the session's queue on the server. Whoever's app holds the session's lock
+  // runs one queued message, saving each step to the server under the lock, then gives the lock up.
+  // A message is its sender's app to run; after 30 seconds any writer's app watching it may.
+
+  const sharedChats = () => share.sharedChats;
+  /** Sessions this app is running a turn of right now, as the lock holder. */
+  const holding = new Set<string>();
+  /** Shared sessions this app keeps an eye on: those it has sent to, and the one on screen. */
+  const watched = new Map<string, { projectId: string; open: boolean }>();
+  const LOCK_BUDGET_MS = 30_000;
+  const FALLBACK_MS = 30_000;
+  let poll: ReturnType<typeof setInterval> | null = null;
+
+  /** What this computer would run the session with: its model, API key and cloud sign-ins. */
+  const settingsFrom = (meta: ChatMeta, project: Project): SessionSettings => {
+    const profile = modelFor(meta.modelProfileId, meta.modelId);
+    const storage: SessionSettings['storage'] = {};
+    for (const source of project.sources) {
+      const conn = db.connections.find((c) => c.id === source.connectionId);
+      const tokens = conn && conn.provider !== 'local' ? secrets.get(tokenKey(conn.id)) : null;
+      if (!conn || !tokens) continue;
+      const endpoints = endpointsForConnection({ ...conn, provider: conn.provider as never }, db.settings.cloud, secrets, deps.builtInCloud ?? BUILT_IN_CLOUD);
+      storage[source.id] = { provider: conn.provider, tokens, endpoints };
+    }
+    const { id: _id, hasKey: _hasKey, ...rest } = profile;
+    return { v: 1, profile: rest, apiKey: secrets.get(modelKeyName(profile.id)) ?? null, storage };
+  };
+
+  /** The model and the folders' connectors a shared session runs with, held in memory for this turn only. */
+  const runWith = (chatId: string, project: Project, settings: SessionSettings) => {
+    const profile: ModelProfile = { id: `shared:${chatId}`, ...settings.profile };
+    const keys = new MemorySecretStore();
+    if (settings.apiKey) keys.set(modelKeyName(profile.id), settings.apiKey);
+    const provider: ModelProvider = deps.modelProviderFor?.(profile) ?? createModelProvider(profile, keys);
+    const tokens = new MemorySecretStore();
+    const managers = new Map<string, TokenManager>();
+    const viaShared = (sourceId: string): Connector => {
+      const s = settings.storage[sourceId];
+      const conn = { id: `shared:${chatId}:${sourceId}`, provider: s.provider } as Connection;
+      if (deps.connectorFor) return aroundDerived(deps.connectorFor(conn));
+      let tm = managers.get(sourceId);
+      if (!tm) {
+        tokens.set(tokenKey(conn.id), s.tokens);
+        managers.set(sourceId, (tm = new TokenManager(tokenKey(conn.id), tokens, () => s.endpoints as OAuthEndpoints)));
+      }
+      return aroundDerived(createConnector(s.provider as never, tm.getToken));
+    };
+    // Each cloud folder is read with the session's own sign-in; folders on someone's computer, as before.
+    const sources = project.sources.map((src) => (settings.storage[src.id] ? { ...src, connectionId: `shared:${src.id}` } : src));
+    const connectorFor = (connectionId: string): Connector =>
+      connectionId.startsWith('shared:') ? viaShared(connectionId.slice('shared:'.length)) : ctx.connectorFor(connectionId);
+    return { profile, provider, connectorFor, project: { ...project, sources } };
+  };
+
+  const queuedView = (items: { id: string; text: string; queuedAt: string; thinking?: Thinking }[]): QueuedMessage[] =>
+    items.map((i) => ({ id: i.id, text: i.text, at: i.queuedAt, ...(i.thinking ? { thinking: i.thinking } : {}) }));
+
+  /**
+   * Take the lock (waiting up to `budgetMs`), run the next queued message, save as it goes, and give
+   * the lock up. Then look at the queue again, for whatever is next.
+   */
+  const runShared = async (chatId: string, projectId: string, budgetMs: number): Promise<void> => {
+    if (holding.has(chatId) || runs.has(chatId)) return;
+    holding.add(chatId);
+    const sc = sharedChats();
+    let token: string | null = null;
+    let item: { id: string; text: string; thinking?: Thinking } | null = null;
+    try {
+      const got = await sc.lock(chatId, budgetMs);
+      if (!got) return;
+      token = got.token;
+      item = await sc.take(projectId, chatId, token);
+      if (!item) return;
+      let info = await sc.read(chatId);
+      // Keep the key with the people who should have it: a new writer gets it, a lost one is shut out.
+      await sc.shareKeyWithNewWriters(info).catch((err: unknown) => console.warn('[shared chat] key not passed on', err));
+      if (info.rekeyNeeded) {
+        const current = sc.settingsOf(info);
+        if (current) { await sc.rekey(info, current); info = await sc.read(chatId); }
+      }
+      const settings = sc.settingsOf(info);
+      if (!settings) throw new Error('This shared session has no model settings yet. Its starter sets them by sharing it.');
+      const { profile, provider, connectorFor: readWith, project } = runWith(chatId, projectFor(projectId, true).project, settings);
+      const chat: Chat = { ...info.chat, modelProfileId: profile.id, modelLabel: `${profile.name} · ${profile.model}` };
+      const lockToken = token;
+      let version = info.version;
+      let saving: Promise<void> = Promise.resolve();
+      let lost = false;
+      const mine = db.chats.some((c) => c.id === chatId);
+      // Every step the assistant saves goes to the server under the lock, in order, from the version last saved.
+      const sharedStore = new Proxy(store, {
+        get(target, prop, receiver) {
+          if (prop !== 'saveChat') return Reflect.get(target, prop, receiver);
+          return (c: Chat) => {
+            if (mine) target.saveChat(c);
+            const copy = JSON.parse(JSON.stringify(c)) as Chat;
+            saving = saving.then(async () => {
+              if (lost) return;
+              try { version = await sc.save(copy, version, lockToken); } catch (err) {
+                lost = true;
+                runs.get(chatId)?.abort();
+                emit({ chatId, type: 'error', message: `This turn stopped: ${(err as Error).message}` });
+              }
+            });
+          };
+        },
+      }) as Store;
+      const renew = setInterval(() => {
+        sc.renew(chatId, lockToken).catch((err: unknown) => {
+          if (err instanceof SyncHttpError && err.status === 409) { lost = true; runs.get(chatId)?.abort(); }
+        });
+      }, 20_000);
+      const ended = await new Promise<boolean>((resolve, reject) => {
+        startRun(chatId, item!.text, item!.thinking, {
+          chat, profile, provider, project, connectorFor: readWith, store: sharedStore,
+          onEnd: async (stopped) => { clearInterval(renew); await saving; resolve(stopped); },
+        }).catch((err: unknown) => { clearInterval(renew); reject(err); });
+      });
+      // Finished, or stopped by the person who sent it: either way this message has had its turn.
+      if (!lost) await sc.done(chatId, item.id, lockToken);
+      void ended;
+      share.chatChanged(chatId);
+    } catch (err) {
+      emit({ chatId, type: 'error', message: (err as Error).message });
+    } finally {
+      if (token) await sc.release(chatId, token).catch(() => { /* runs out on its own within a minute */ });
+      holding.delete(chatId);
+    }
+    if (item) void checkShared(chatId, projectId);
+  };
+
+  /** Look at a shared session's queue: show it, and run the next message if it is this app's to run. */
+  const checkShared = async (chatId: string, projectId: string): Promise<void> => {
+    if (holding.has(chatId) || runs.has(chatId)) return;
+    let state: Awaited<ReturnType<ReturnType<typeof sharedChats>['queue']>>;
+    try { state = await sharedChats().queue(projectId, chatId); } catch { return; }
+    emit({ chatId, type: 'queue', queue: queuedView(state.items) });
+    const head = state.items.find((i) => i.state === 'queued');
+    const watching = watched.get(chatId);
+    if (!head) { if (watching && !watching.open) watched.delete(chatId); return; }
+    if (state.lock) return;
+    const waited = Date.now() - Date.parse(head.queuedAt);
+    if (head.memberId === me().id || (watching && waited >= FALLBACK_MS)) await runShared(chatId, projectId, 0);
+  };
+
+  const watch = (chatId: string, projectId: string, open = false) => {
+    watched.set(chatId, { projectId, open: open || (watched.get(chatId)?.open ?? false) });
+    if (!poll) {
+      // Notices from the server are hints that can be missed, so watched sessions are also looked at every 10 seconds.
+      poll = setInterval(() => { for (const [id, w] of watched) void checkShared(id, w.projectId); }, 10_000);
+      poll.unref?.();
+    }
+  };
+  share.setChatNoticeHandler?.((projectId, chatId) => { if (watched.has(chatId)) void checkShared(chatId, projectId); });
+
+  /** A teammate's or one's own session, read from the server, when it is shared. */
+  const sharedInfo = async (chatId: string) => {
+    const local = db.chats.find((c) => c.id === chatId);
+    if (local && !local.shared) return null;
+    if (!remote()) return null;
+    const info = await sharedChats().read(chatId);
+    return info.shared ? info : null;
   };
 
   return {
@@ -120,6 +310,11 @@ export function chatMethods(ctx: ApiContext): Pick<Api, 'setChatModel' | 'listCh
       else delete meta.modelId;
       store.save();
       share.queueChat(chatId);
+      // A shared session runs with what its starter set: the new model goes to its settings too.
+      if (meta.shared && remote()) {
+        const info = await sharedChats().read(chatId);
+        await sharedChats().saveSettings(info, settingsFrom(meta, projectFor(meta.projectId, true).project));
+      }
       audit.append({
         actor: member.id, projectId: meta.projectId, action: 'chat.model',
         detail: { chatId, profile: profile.name, model: profile.model, endpoint: profile.baseUrl ?? 'default', access: accessOf(profile) },
@@ -179,6 +374,14 @@ export function chatMethods(ctx: ApiContext): Pick<Api, 'setChatModel' | 'listCh
         projectFor(shared.projectId, false);
         return shared;
       }
+      const meta = store.chatMeta(chatId);
+      if (meta.shared && remote()) {
+        // Teammates add to it too: the server's copy is the whole conversation.
+        projectFor(meta.projectId, false);
+        try { return { ...(await share.getChat(chatId)), modelProfileId: meta.modelProfileId, ...(meta.modelId ? { modelId: meta.modelId } : {}), shared: true }; } catch (err) {
+          if (!(err instanceof SyncOfflineError)) throw err; // offline: this computer's copy, up to its last turn
+        }
+      }
       const chat = store.loadChat(chatId);
       projectFor(chat.projectId, false);
       // Provider-native content can be large and is of no use to the renderer.
@@ -186,6 +389,17 @@ export function chatMethods(ctx: ApiContext): Pick<Api, 'setChatModel' | 'listCh
     },
 
     async sendMessage(chatId, text, opts) {
+      const shared = await sharedInfo(chatId);
+      if (shared) {
+        // Queued on the server, then this app tries for the lock for up to 30 seconds to run it.
+        if (!shared.canWrite) throw new Error('Viewers cannot add to a review.');
+        const projectId = shared.chat.projectId;
+        projectFor(projectId, true);
+        await sharedChats().enqueue(projectId, chatId, newId('msg'), text, opts?.thinking);
+        watch(chatId, projectId);
+        void checkShared(chatId, projectId).then(() => runShared(chatId, projectId, LOCK_BUDGET_MS));
+        return { queued: true };
+      }
       if (!db.chats.some((c) => c.id === chatId)) throw new Error('Only the person who started this session can add to it.');
       const meta = store.chatMeta(chatId);
       const { member } = projectFor(meta.projectId, true);
@@ -200,18 +414,55 @@ export function chatMethods(ctx: ApiContext): Pick<Api, 'setChatModel' | 'listCh
     },
 
     async listQueued(chatId) {
+      const shared = await sharedInfo(chatId).catch(() => null);
+      if (shared) return queuedView((await sharedChats().queue(shared.chat.projectId, chatId)).items);
+      if (!db.chats.some((c) => c.id === chatId)) return [];
       projectFor(store.chatMeta(chatId).projectId, false);
       return queueOf(chatId);
     },
 
     async removeQueued(chatId, id) {
+      if (await sharedInfo(chatId)) throw new Error('A message queued in a shared session stays in its queue.');
       projectFor(store.chatMeta(chatId).projectId, true);
       setQueue(chatId, queueOf(chatId).filter((m) => m.id !== id));
     },
 
     async resumeQueue(chatId) {
+      const shared = await sharedInfo(chatId);
+      if (shared) return void runShared(chatId, shared.chat.projectId, LOCK_BUDGET_MS);
       projectFor(store.chatMeta(chatId).projectId, true);
       sendNext(chatId);
+    },
+
+    async setChatShared(chatId, on) {
+      const meta = store.chatMeta(chatId);
+      const { project, member } = projectFor(meta.projectId, true);
+      if (!remote() || !share.isShared(project.id)) throw new Error('Only a session in a project shared through a workspace server can be shared.');
+      if (meta.createdBy !== member.id) throw new Error('Only the person who started this session can share it.');
+      if (runs.has(chatId)) throw new Error('Wait for the current answer to finish before sharing this session.');
+      // Its latest copy goes up first, so the first teammate to run it starts from everything said so far.
+      await share.flush();
+      if (!on) {
+        // Back to this computer only: keep everything said while it was shared.
+        const info = await sharedChats().read(chatId);
+        store.saveChat({ ...store.loadChat(chatId), turns: info.chat.turns });
+      }
+      await sharedChats().setShared(chatId, on);
+      if (on) {
+        const info = await sharedChats().read(chatId);
+        await sharedChats().saveSettings(info, settingsFrom(meta, project));
+      }
+      meta.shared = on;
+      store.save();
+      audit.append({ actor: member.id, projectId: project.id, action: on ? 'chat.share' : 'chat.unshare', detail: { chatId } });
+    },
+
+    async watchChat(chatId, open) {
+      if (!open) { const w = watched.get(chatId); if (w) w.open = false; return; }
+      const shared = await sharedInfo(chatId).catch(() => null);
+      if (!shared) return;
+      watch(chatId, shared.chat.projectId, true);
+      await checkShared(chatId, shared.chat.projectId);
     },
 
     async cancelRun(chatId) {

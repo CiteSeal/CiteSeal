@@ -696,6 +696,8 @@ export interface ChatMeta {
   modelId?: string;
   /** Computed, for this computer's own sessions: the assistant is working in it right now. */
   running?: boolean;
+  /** Open to the project's owners and reviewers, who can all send in it, one turn at a time. */
+  shared?: boolean;
 }
 
 export interface Chat extends ChatMeta {
@@ -948,6 +950,14 @@ export interface Api {
   removeQueued(chatId: string, id: string): Promise<void>;
   /** After a stop: send the queue's first message now, and the rest after it. */
   resumeQueue(chatId: string): Promise<void>;
+  /**
+   * Open a session to the project's owners and reviewers, or close it again. Only its starter can.
+   * Sharing gives them this session's model, its API key and the cloud sign-ins for the project's
+   * folders, encrypted so that only their computers can read them.
+   */
+  setChatShared(chatId: string, shared: boolean): Promise<void>;
+  /** The screen shows this shared session (or no longer does): watch its queue, and run what is this computer's to run. */
+  watchChat(chatId: string, open: boolean): Promise<void>;
 
   listFindings(projectId: string): Promise<Finding[]>;
   /** Every highlight in the project, newest first, with the name of the document each is in. */
@@ -1069,7 +1079,7 @@ export const API_METHODS: (keyof Api)[] = [
   'syncJoin', 'syncJoinSso', 'syncCreateCloud', 'listMovableProjects', 'setReviewer', 'planMove', 'moveProject', 'syncSignOut', 'setProfile', 'finishWelcome', 'inviteMember', 'inviteComputer', 'listComputers', 'setComputerVerified', 'notifyTyping',
   'connectCloud', 'removeConnection', 'listCloudFolder',
   'createProject', 'updateProject', 'deleteProject', 'addSource', 'addLocalFolder', 'removeSource',
-  'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun', 'listQueued', 'removeQueued', 'resumeQueue',
+  'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun', 'listQueued', 'removeQueued', 'resumeQueue', 'setChatShared', 'watchChat',
   'listFindings', 'listHighlights', 'crossCheckFiles', 'lastCrossCheck', 'crossCheckProgress', 'setFindingStatus', 'addFinding', 'listEvidence', 'verifyEvidence',
   'viewDocument', 'freezeDocument', 'transcribeDocument', 'batchTranscribe', 'checkBatches', 'cancelBatch', 'dismissBatchJob', 'speechModel', 'downloadSpeechModel', 'transcribeSpeech', 'cancelSpeech', 'dismissSpeechJob', 'saveAnnotation', 'removeAnnotation', 'captureFrame', 'saveFrameGrab', 'removeFrameGrab', 'frameImage',
   'searchProject', 'openSourceFile', 'openSourceFolder', 'searchIndexStatus', 'deleteSearchIndex',

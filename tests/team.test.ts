@@ -748,4 +748,59 @@ describe('moving a project from this computer into the team', () => {
     expect((await olive.api.listMovableProjects())[0].movedTo).toMatchObject({ team: 'Review team' });
     expect((await olive.api.listFindings(project.id)).map((f) => f.title)).toEqual(['Auto-renewal clause']);
   }, 60_000);
+
+  it('lets owners and reviewers take turns in a shared session, running it with its starter\'s settings, and keeps viewers out', async () => {
+    const w = await world();
+    const olive = w.desktop();
+    const rev = w.desktop();
+    const vic = w.desktop();
+    await olive.api.syncJoin(w.link(w.ownerToken), '');
+    const project = await olive.api.createProject({ name: 'Acme', description: '' });
+    await olive.api.addSource(project.id, 'conn_box', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
+    const chatId = await olive.review(project.id, 'Find renewal clauses.');
+    await rev.api.syncJoin(await olive.api.inviteMember({ name: 'Rev Reviewer', email: '', role: 'reviewer' }), '');
+    await vic.api.syncJoin(await olive.api.inviteMember({ name: 'Vic Viewer', email: '', role: 'viewer' }), '');
+    const members = (await olive.api.getState()).workspace.members;
+    for (const c of (await olive.api.listComputers()).filter((x) => !x.thisComputer)) await olive.api.setComputerVerified(c.deviceId, true);
+    await olive.api.updateProject(project.id, { memberIds: members.map((m) => m.id) });
+    for (const d of [rev, vic]) {
+      await d.api.getState();
+      for (const c of (await d.api.listComputers()).filter((x) => !x.thisComputer)) await d.api.setComputerVerified(c.deviceId, true);
+    }
+    // Olive's model needs a key; it goes to the reviewers with the session, encrypted for their computers only.
+    await olive.api.setChatShared(chatId, true);
+
+    expect((await rev.api.listChats(project.id)).find((c) => c.id === chatId)).toMatchObject({ shared: true });
+    await expect(vic.api.sendMessage(chatId, 'me too')).rejects.toThrow(/Viewers cannot/);
+
+    // Rev sends: it goes into the session's queue, Rev's app takes the lock and runs it with the shared settings.
+    const from = rev.events.length;
+    expect(await rev.api.sendMessage(chatId, 'Anything about termination?')).toEqual({ queued: true });
+    for (let i = 0; i < 600 && !rev.events.slice(from).some((e) => e.chatId === chatId && (e.type === 'done' || e.type === 'error')); i++) await new Promise((r) => setTimeout(r, 10));
+    const failed = rev.events.slice(from).find((e) => e.type === 'error');
+    expect(failed && failed.type === 'error' ? failed.message : null).toBeNull();
+    await new Promise((r) => setTimeout(r, 200));
+
+    // Everyone reads the same conversation: Olive's turn, then Rev's, each answered.
+    const users = (c: { turns: { role: string; text?: string; by?: string }[] }) => c.turns.filter((t) => t.role === 'user').map((t) => [t.text, t.by]);
+    const revMember = members.find((m) => m.name === 'Rev Reviewer')!;
+    const expected = [['Find renewal clauses.', members[0].id], ['Anything about termination?', revMember.id]];
+    expect(users(await olive.api.getChat(chatId))).toEqual(expected);
+    expect(users(await vic.api.getChat(chatId))).toEqual(expected);
+    expect((await olive.api.getChat(chatId)).turns.at(-1)).toMatchObject({ role: 'assistant', text: 'Recorded one finding.' });
+    // The lock was given up, and nothing is left waiting.
+    expect(await rev.api.listQueued(chatId)).toEqual([]);
+
+    // The settings, with the API key and sign-ins, are on the server only as ciphertext, and viewers are not given their key.
+    const row = (await w.db.query<{ config: string }>('SELECT config FROM chats WHERE id = $1', [chatId])).rows[0];
+    expect(row.config).not.toContain('scripted-model');
+    const holders = (await w.db.query<{ name: string }>(
+      'SELECT m.name FROM chat_keys k JOIN devices d ON d.id = k.device_id JOIN members m ON m.id = d.member_id WHERE k.chat_id = $1 ORDER BY m.name', [chatId])).rows.map((r) => r.name);
+    expect(holders).toEqual(['Olive Owner', 'Rev Reviewer']);
+
+    // Unshared, it is Olive's alone again, and keeps Rev's turn.
+    await olive.api.setChatShared(chatId, false);
+    await expect(rev.api.sendMessage(chatId, 'and?')).rejects.toThrow(/Only the person who started/);
+    expect(users(await olive.api.getChat(chatId))).toEqual(expected);
+  }, 60_000);
 });

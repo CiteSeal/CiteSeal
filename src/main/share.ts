@@ -10,6 +10,7 @@ import {
 } from './e2e';
 import type { SecretStore } from './secrets';
 import type { Store } from './store';
+import { createSharedChats } from './sharedChats';
 import { type SyncClient, SyncHttpError } from './sync';
 import { newId } from './util';
 
@@ -581,7 +582,8 @@ export function createShare(deps: ShareDeps) {
       const final = finished.delete(id);
       const meta = db.chats.find((c) => c.id === id);
       const key = meta && projectKey(meta.projectId);
-      if (meta && key && sync.signedIn) {
+      // A shared session is saved by whoever holds its lock, as it runs (sharedChats.save), not copied from here.
+      if (meta && key && sync.signedIn && !meta.shared) {
         const chat = store.loadChat(id);
         const head = { title: chat.title, createdAt: chat.createdAt, createdBy: chat.createdBy, modelLabel: chat.modelLabel ?? '' };
         // Provider-native content (reasoning blocks) is only meaningful to the endpoint that produced it.
@@ -630,14 +632,14 @@ export function createShare(deps: ShareDeps) {
   const listChats = async (projectId: string): Promise<ChatMeta[]> => {
     const key = projectKey(projectId);
     if (!key) return [];
-    const rows = await serial(() => sync.request<{ id: string; memberId: string; head: string; updatedAt?: string }[]>('GET', `/projects/${projectId}/chats`));
+    const rows = await serial(() => sync.request<{ id: string; memberId: string; head: string; updatedAt?: string; shared?: boolean }[]>('GET', `/projects/${projectId}/chats`));
     const out: ChatMeta[] = [];
     for (const r of rows) {
       if (r.updatedAt) chatStamps.set(r.id, r.updatedAt);
       try {
         const head = JSON.parse(decrypt(key, r.head, headContext(projectId, r.id)).toString('utf8')) as { title: string; createdAt: string; modelLabel: string };
         // Who started it is what the server authenticated.
-        out.push({ id: r.id, projectId, title: head.title, createdAt: head.createdAt, createdBy: r.memberId, modelProfileId: '', modelLabel: head.modelLabel });
+        out.push({ id: r.id, projectId, title: head.title, createdAt: head.createdAt, createdBy: r.memberId, modelProfileId: '', modelLabel: head.modelLabel, ...(r.shared ? { shared: true } : {}) });
       } catch (err) { console.debug('[share] chat not readable with this project key: left out', err); }
     }
     chatLists.set(projectId, out);
@@ -674,6 +676,7 @@ export function createShare(deps: ShareDeps) {
   // conversation as before.
 
   let onLive: ((projectId: string, from: { memberId: string; deviceId: string }, message: LiveMessage) => void) | null = null;
+  let onChatNotice: ((projectId: string, chatId: string, change: string) => void) | null = null;
   const listening = new Map<string, AbortController>();
   let liveQueue: Promise<unknown> = Promise.resolve();
   const LIVE_MAX_AGE_MS = 60_000;
@@ -694,6 +697,11 @@ export function createShare(deps: ShareDeps) {
       while (!control.signal.aborted && sync.signedIn) {
         try {
           await sync.stream(`/projects/${projectId}/live`, (event, data) => {
+            if (event === 'chat') {
+              // The server's own notice that a session's lock, queue or settings changed: a hint to look again.
+              try { const n = JSON.parse(data) as { chatId?: string; change?: string }; if (n.chatId) onChatNotice?.(projectId, n.chatId, n.change ?? ''); } catch { /* malformed: ignored */ }
+              return;
+            }
             if (event !== 'live') return;
             try {
               const envelope = JSON.parse(data) as { deviceId: string; memberId: string; ciphertext: string };
@@ -823,6 +831,8 @@ export function createShare(deps: ShareDeps) {
   return {
     publishLive, syncListeners,
     setLiveHandler(handler: typeof onLive): void { onLive = handler; },
+    setChatNoticeHandler(handler: typeof onChatNotice): void { onChatNotice = handler; },
+    sharedChats: createSharedChats({ sync, store, projectKey, isVerified }),
     setEventHooks(h: EventHooks): void { hooks = h; },
     setChatSavedHandler(handler: (chatId: string, final: boolean) => void): void { onChatSaved = handler; },
     isShared, enqueue, flush, refresh, log, verifyReplicas, computers, createProject, deleteProject, setMembers, queueChat, listChats, getChat, adoptProject, enqueuePast, setBatchLimit,
