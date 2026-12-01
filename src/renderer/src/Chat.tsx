@@ -504,8 +504,8 @@ const STREAM_REDRAW_MS = 120;
 
 export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, open, openDocument }: {
   ctx: Ctx; project: Project; readOnly: boolean; openSettings(at: Section): void; goSources(): void; openDocument(evidenceId: string): void;
-  /** A review to show, from a search result. */
-  open?: { chatId?: string; n: number } | null;
+  /** A review to show, from a search result, or a new one with a request already written in. */
+  open?: { chatId?: string; draft?: string; n: number } | null;
 }) {
   const profiles = ctx.state.settings.modelProfiles;
   const { notify } = ctx;
@@ -595,6 +595,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   // The list is shown from what this computer has; when a newer one has been fetched, show that.
   useEffect(() => onStateChanged(() => void loadChats()), [loadChats]);
   useEffect(() => {
+    if (open?.draft) { setComposing(true); setDraft(open.draft); return; }
     if (!open?.chatId) return;
     setChatId(open.chatId);
     setComposing(false);
@@ -898,7 +899,9 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
             />
           </>
         ) : !chat ? (
-          <Empty icon="chat" title={chats.length === 0 ? 'No sessions yet' : 'Select a session'} />
+          <Empty icon="chat" title={chats.length === 0 ? 'No sessions yet' : 'Pick a session'}>
+            {chats.length === 0 ? 'A session is a conversation with the assistant about this project\'s documents.' : 'Choose one on the left to read it, or start a new one.'}
+          </Empty>
         ) : (
           <>
             <div className="chat-head">

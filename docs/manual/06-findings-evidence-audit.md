@@ -262,6 +262,8 @@ the number, type a page, and press Enter to jump straight to it.
 
 ### Every highlight in the project
 
+![The Highlights tab: highlights grouped by trial transcript, each with its quote, comment, color and page](../screens/highlights.png)
+
 The project's **Highlights** tab lists every highlight in every document, grouped by document: the quoted words
 (or "An area of the page"), the comment, the page, who made it and when. Click one to open its document at that
 page; click a document's name to open it at the start. The color buttons at the top show only the highlights of
@@ -281,7 +283,9 @@ the same rule a finding's quote is held to, and it applies to highlights the AI 
 ### Cross-checks across files
 
 The project's **Cross-checks** tab compares every document already acquired in the project with the others. Press
-**Check files**. Nothing is sent to a model: the checks run on this computer from the stored copies, and each document
+**Check _n_ documents** (the button counts them; if the project has opened none yet, the tab sends you to
+**Sessions** instead). While it runs, the tab shows which document it is reading and how many of the total are
+done. Nothing is sent to a model: the checks run on this computer from the stored copies, and each document
 they read is recorded in the audit log like any other access. Cloud files that have never been opened are not
 included. The first check of a large project takes a while, because each document's text is read (by OCR where it is
 a scan); later checks only read documents added since. The results are:

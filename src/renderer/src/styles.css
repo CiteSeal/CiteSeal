@@ -1005,3 +1005,8 @@ body.mac .viewer.standalone .viewer-head { padding-left: 80px; }
 .check-notes { flex-basis: 100%; margin: 2px 0 0; padding-left: 18px; color: var(--text); font-size: 13px; }
 .check-shared summary { cursor: pointer; padding: 3px 0; }
 .check-shared .check-row { padding-left: 16px; }
+
+/* A cross-check under way: the document being read and how many are done. */
+.check-progress { display: flex; flex-direction: column; gap: 8px; max-width: 560px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.check-progress .meter { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.check-progress .meter span { display: block; height: 100%; background: var(--accent); transition: width 0.3s ease-out; }

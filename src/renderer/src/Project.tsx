@@ -223,7 +223,7 @@ const TABS = ['Sessions', 'Findings', 'Highlights', 'Files', 'Cross-checks', 'Ev
 type Tab = (typeof TABS)[number];
 export type ProjectTab = Tab;
 /** A place inside a project to go to, from a search result. `n` changes each time, so the same place can be asked for twice. */
-export interface Jump { tab?: Tab; chatId?: string; findingId?: string; evidenceId?: string; query?: string; n: number }
+export interface Jump { tab?: Tab; chatId?: string; findingId?: string; evidenceId?: string; query?: string; draft?: string; n: number }
 
 export function ProjectView({ ctx, project, openSettings, jump }: { ctx: Ctx; project: Project; openSettings(at: Section): void; jump: Jump | null }) {
   const [tab, setTab] = useState<Tab>(jump?.tab ?? (project.sources.length === 0 ? 'Sources' : 'Sessions'));
@@ -232,6 +232,8 @@ export function ProjectView({ ctx, project, openSettings, jump }: { ctx: Ctx; pr
   /** The document open in the viewer, over whichever tab is showing. */
   const [viewing, setViewing] = useState<{ evidenceId: string; page?: number } | null>(null);
   const openDocument = (evidenceId: string, page?: number) => setViewing({ evidenceId, page });
+  /** Counts each time the document screen is closed, so lists of what was marked in it are read again. */
+  const [closedViewer, setClosedViewer] = useState(0);
   useEffect(() => setViewing(null), [project.id]);
   useEffect(() => {
     if (!jump) return;
@@ -242,13 +244,15 @@ export function ProjectView({ ctx, project, openSettings, jump }: { ctx: Ctx; pr
   const me = ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId);
   // A project moved into a team workspace stays here as it was, for the record.
   const readOnly = me?.role === 'viewer' || Boolean(project.movedTo);
+  /** An empty screen's suggestion: a new session with the request written in, for the person to send or change. */
+  const ask = readOnly ? undefined : (draft: string) => { setTab('Sessions'); setPending({ draft, n: Date.now() }); };
 
   return (
     <div className="project">
       {viewing && (
         <DocumentViewer
           ctx={ctx} project={project} evidenceId={viewing.evidenceId} page={viewing.page} readOnly={readOnly}
-          onClose={() => setViewing(null)} onOpen={openDocument}
+          onClose={() => { setViewing(null); setClosedViewer((n) => n + 1); }} onOpen={openDocument}
         />
       )}
       {/* While a document is open over the project, the project underneath is out of reach of the keyboard and screen readers. */}
@@ -281,13 +285,13 @@ export function ProjectView({ ctx, project, openSettings, jump }: { ctx: Ctx; pr
       </header>
       <TabList label="Project sections" className="tabs" tabs={TABS} value={tab} onChange={(t) => { setTab(t); setPending(null); }} />
       <div className="tab-body">
-        {tab === 'Sessions' && <ReviewTab ctx={ctx} project={project} readOnly={readOnly} openSettings={openSettings} goSources={() => setTab('Sources')} open={pending?.chatId ? pending : null} openDocument={openDocument} />}
-        {tab === 'Cross-checks' && <CrossChecksTab ctx={ctx} project={project} openDocument={openDocument} />}
-        {tab === 'Highlights' && <HighlightsTab ctx={ctx} project={project} openDocument={openDocument} />}
+        {tab === 'Sessions' && <ReviewTab ctx={ctx} project={project} readOnly={readOnly} openSettings={openSettings} goSources={() => setTab('Sources')} open={pending?.chatId || pending?.draft ? pending : null} openDocument={openDocument} />}
+        {tab === 'Cross-checks' && <CrossChecksTab ctx={ctx} project={project} openDocument={openDocument} goSessions={() => setTab('Sessions')} />}
+        {tab === 'Highlights' && <HighlightsTab ctx={ctx} project={project} openDocument={openDocument} changed={closedViewer} goFiles={() => setTab('Files')} />}
         {tab === 'Findings' && <FindingsTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} focus={pending?.findingId ? pending : null} />}
-        {tab === 'Files' && <FilesTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} search={pending?.query ? pending : null} />}
+        {tab === 'Files' && <FilesTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} search={pending?.query ? pending : null} ask={ask} />}
         {tab === 'Sources' && <SourcesTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} />}
-        {tab === 'Evidence' && <EvidenceTab ctx={ctx} project={project} openDocument={openDocument} />}
+        {tab === 'Evidence' && <EvidenceTab ctx={ctx} project={project} openDocument={openDocument} ask={ask} />}
         {tab === 'Audit log' && <AuditTab ctx={ctx} project={project} />}
         {tab === 'Team' && <TeamTab ctx={ctx} project={project} />}
       </div>
@@ -397,34 +401,70 @@ const KIND_LABEL: Record<TriageReport['shared'][number]['kind'], string> = { ref
  * The project's documents checked against one another without a model: copies, versions, numbers and
  * sums found in more than one file, and points about single files. Each entry opens the document it names.
  */
-function CrossChecksTab({ ctx, project, openDocument }: { ctx: Ctx; project: Project; openDocument(evidenceId: string, page?: number): void }) {
+function CrossChecksTab({ ctx, project, openDocument, goSessions }: { ctx: Ctx; project: Project; openDocument(evidenceId: string, page?: number): void; goSessions(): void }) {
   const [report, setReport] = useState<TriageReport | null>(null);
   const [busy, setBusy] = useState(false);
+  /** How far a running check has got: documents read so far, of how many, and the one being read. */
+  const [progress, setProgress] = useState<{ done: number; total: number; step: string } | null>(null);
+  const [records] = useLoader<EvidenceRecord[]>(() => api.listEvidence(project.id), ctx.notify);
+  useEffect(() => onAgentEvent((ev) => {
+    if (ev.type === 'progress' && ev.chatId === `crosscheck:${project.id}`) setProgress({ done: ev.done, total: ev.total, step: ev.step });
+  }), [project.id]);
   const run = async () => {
     setBusy(true);
-    try { setReport(await api.crossCheckFiles(project.id)); } catch (err) { ctx.notify(errorText(err)); } finally { setBusy(false); }
+    setProgress(null);
+    try { setReport(await api.crossCheckFiles(project.id)); } catch (err) { ctx.notify(errorText(err)); } finally { setBusy(false); setProgress(null); }
   };
   const doc = (f: { evidenceId: string; name: string }, page?: number, extra?: string) => (
     <button key={`${f.evidenceId}:${page ?? ''}`} className="doc-link" title={`Open ${f.name}${page ? ` at page ${page}` : ''}`} onClick={() => openDocument(f.evidenceId, page)}>
       {f.name}{page ? <span className="muted small"> p. {page}</span> : null}{extra ? <span className="muted small"> {extra}</span> : null}
     </button>
   );
-  const head = (
-    <div className="row">
-      <button className="primary" disabled={busy} onClick={() => void run()}>{busy ? 'Checking…' : report ? 'Check again' : 'Check files'}</button>
-      <span className="muted small">
-        {report
-          ? `${count(report.documents, 'document', 'documents')} checked ${fmtDate(report.checkedAt)}${report.skipped.length ? `, ${report.skipped.length} could not be read` : ''}.`
-          : 'Compares every document already acquired in this project. Files never opened from cloud storage are not included. Nothing is sent to a model.'}
-      </span>
+  const acquired = records ? records.filter((r) => !r.derivedFrom).length : null;
+  const checking = busy && (
+    <div className="check-progress" role="status">
+      <div className="row between small">
+        <span>{progress && progress.step ? <>Reading <strong>{progress.step}</strong></> : progress && progress.total && progress.done >= progress.total ? 'Comparing the documents' : 'Getting the documents ready'}</span>
+        {progress && progress.total > 0 && <span className="muted">{progress.done} of {progress.total}</span>}
+      </div>
+      <div className="meter"><span style={{ width: `${progress && progress.total ? Math.max(3, (progress.done / progress.total) * 100) : 3}%` }} /></div>
+      <span className="muted small">A document already checked once is not read again, so the next check is faster.</span>
     </div>
   );
-  if (!report) return <div className="scroll pad-lg stack">{head}</div>;
+  if (!report && !busy) {
+    if (acquired === null) return null;
+    if (acquired === 0) {
+      return (
+        <Empty icon="copy" title="Nothing to compare yet" action={<button className="primary" onClick={goSessions}>Go to Sessions</button>}>
+          Cross-checks compare the documents this project has already opened. Start a session and let the assistant read
+          the folder, then come back here.
+        </Empty>
+      );
+    }
+    return (
+      <Empty icon="copy" title="Check the documents against each other" action={<button className="primary" onClick={() => void run()}>Check {count(acquired, 'document', 'documents')}</button>}>
+        Finds copies, versions of one another, and reference numbers, account numbers and sums that appear in more than
+        one file, with points worth a second look. It runs on this computer; nothing is sent to a model.
+      </Empty>
+    );
+  }
+  const head = (
+    <div className="row">
+      <button className="primary" disabled={busy} onClick={() => void run()}>{busy ? 'Checking…' : 'Check again'}</button>
+      {report && !busy && (
+        <span className="muted small">
+          {`${count(report.documents, 'document', 'documents')} checked ${fmtDate(report.checkedAt)}${report.skipped.length ? `, ${report.skipped.length} could not be read` : ''}.`}
+        </span>
+      )}
+    </div>
+  );
+  if (!report) return <div className="scroll pad-lg stack">{checking}</div>;
   const nothing = !report.exactCopies.length && !report.sameText.length && !report.versions.length && !report.shared.length && !report.flags.length;
   return (
     <div className="scroll pad-lg stack">
       {head}
-      {nothing && <Empty icon="file" title="Nothing stood out">No copies, versions, shared numbers or points about single files were found.</Empty>}
+      {checking}
+      {nothing && <Empty icon="check" title="Nothing stood out">No copies, versions, shared numbers or sums, and nothing unusual about a single file, across {count(report.documents, 'document', 'documents')}.</Empty>}
       {report.flags.length > 0 && (
         <section className="card stack tight">
           <h2 className="h3">Worth a second look <span className="muted small">{count(report.flags.length, 'file', 'files')}</span></h2>
@@ -482,13 +522,15 @@ function CrossChecksTab({ ctx, project, openDocument }: { ctx: Ctx; project: Pro
 }
 
 /** Every highlight in the project, by document, each opening its document at the place it marks. */
-function HighlightsTab({ ctx, project, openDocument }: { ctx: Ctx; project: Project; openDocument(evidenceId: string, page?: number): void }) {
-  const [highlights] = useLoader<HighlightEntry[]>(() => api.listHighlights(project.id), ctx.notify);
+function HighlightsTab({ ctx, project, openDocument, changed, goFiles }: { ctx: Ctx; project: Project; openDocument(evidenceId: string, page?: number): void; changed: number; goFiles(): void }) {
+  const [highlights, reload] = useLoader<HighlightEntry[]>(() => api.listHighlights(project.id), ctx.notify);
+  // Highlights made or removed in the document screen show as soon as it closes.
+  useEffect(() => { if (changed > 0) reload(); }, [changed, reload]);
   const [color, setColor] = useState<HighlightColor | null>(null);
   if (!highlights) return null;
   if (highlights.length === 0) {
     return (
-      <Empty icon="file" title="No highlights yet">
+      <Empty icon="pencil" title="No highlights yet" action={<button onClick={goFiles}>Browse the files</button>}>
         Open a document, select words (or drag a box over a scan or picture) and pick a color. Every highlight in the project is listed here.
       </Empty>
     );
@@ -682,7 +724,10 @@ function SourcesTab({ ctx, project, readOnly, openDocument }: { ctx: Ctx; projec
 
 // ---------- Evidence ----------
 
-function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Project; openDocument(evidenceId: string, page?: number): void }) {
+/** What the Evidence screen's empty state suggests asking. */
+const EVIDENCE_PROMPT = 'Open every document in the project folder and tell me in a few lines what each one is.';
+
+function EvidenceTab({ ctx, project, openDocument, ask }: { ctx: Ctx; project: Project; openDocument(evidenceId: string, page?: number): void; ask?(draft: string): void }) {
   const [records, reload] = useLoader<EvidenceRecord[]>(() => api.listEvidence(project.id), ctx.notify);
   const [check, setCheck] = useState<{ checked: number; failed: string[]; unreachable: number } | null>(null);
   const [transcribing, setTranscribing] = useState<EvidenceRecord | null>(null);
@@ -754,7 +799,12 @@ function EvidenceTab({ ctx, project, openDocument }: { ctx: Ctx; project: Projec
       )}
       <BatchList ctx={ctx} project={project} onSaved={reload} openDocument={openDocument} />
       {records.length === 0 ? (
-        <Empty icon="hash" title="No documents opened yet">Documents appear here the first time the assistant opens them.</Empty>
+        <Empty
+          icon="hash" title="No documents opened yet"
+          action={ask && <button className="primary" onClick={() => ask(EVIDENCE_PROMPT)}>Ask the assistant to read them</button>}
+        >
+          Each file the assistant or you open is copied here, fingerprinted and logged, so every quotation can be checked against it.
+        </Empty>
       ) : (
         <div className="table-scroll">
         {transcribing && (

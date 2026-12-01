@@ -22,10 +22,13 @@ const sayDate = (d: string) => {
   return [day && String(Number(day)), m && MONTHS[Number(m) - 1], y].filter(Boolean).join(' ');
 };
 
-export function FilesTab({ ctx, project, readOnly, openDocument, search }: {
+/** What the graph and timeline's empty state suggests asking. */
+const LABEL_PROMPT = 'Label every file with a category, its language and the date it was written, and link the files that belong together.';
+
+export function FilesTab({ ctx, project, readOnly, openDocument, search, ask }: {
   ctx: Ctx; project: Project; readOnly: boolean; openDocument(evidenceId: string, page?: number): void;
   /** Words to search the documents for, from the app-wide search. */
-  search?: { query?: string; n: number } | null;
+  search?: { query?: string; n: number } | null; ask?(draft: string): void;
 }) {
   const [index, setIndex] = useState<FileIndex | null>(null);
   const [view, setView] = useState<View | null>(search?.query ? 'Search' : null);
@@ -66,14 +69,17 @@ export function FilesTab({ ctx, project, readOnly, openDocument, search }: {
       </div>
       {shown === 'Search' && <FileSearch ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} initial={search} />}
       {shown === 'List' && listed === 0 && (
-        <Empty icon="file" title="No files found">
+        <Empty icon="folder" title="No files found">
           {project.sources.length === 0 ? 'Add a folder under Sources first.' : 'The project\'s folders are empty, or could not be read from this computer.'}
         </Empty>
       )}
       {(shown === 'Graph' || shown === 'Timeline') && index.files.length === 0 && (
-        <Empty icon="file" title="No files labeled yet">
-          Ask the assistant to organize the files, for example: “Label every file with a category, its language and the
-          date it was written, and link the files that belong together.” The labels appear here as a list, a graph and a timeline.
+        <Empty
+          icon="area" title="No files labeled yet"
+          action={ask && <button className="primary" onClick={() => ask(LABEL_PROMPT)}>Ask the assistant to label them</button>}
+        >
+          Once the assistant has labeled the files with a category, a language and the date each was written, they appear
+          here as a graph and a timeline.
         </Empty>
       )}
       {shown === 'List' && listed > 0 && <FileList ctx={ctx} project={project} files={files} readOnly={readOnly} reload={load} />}

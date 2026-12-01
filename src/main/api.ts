@@ -152,7 +152,44 @@ export function createApi(deps: ApiDeps): Api {
     if (chosen && db.connections.some((c) => c.id === chosen)) return chosen;
     return db.connections.find((c) => c.provider === provider)?.id ?? '';
   };
-  const share = createShare({ store, secrets, audit, sync, resolveConnection });
+  /**
+   * Remove a project and everything kept for it from this computer: after deleting it here, or when the
+   * workspace server no longer lists it for this person (deleted by an owner, or this person taken off it).
+   */
+  const forgetProject = (id: string): void => {
+    const project = db.projects.find((p) => p.id === id);
+    const mine = <T extends { projectId: string }>(rows: T[]) => rows.filter((r) => r.projectId !== id);
+    const chatIds = db.chats.filter((c) => c.projectId === id).map((c) => c.id);
+    for (const chatId of chatIds) {
+      runs.get(chatId)?.abort();
+      store.removeChatFile(chatId);
+    }
+    db.dirtyChats = db.dirtyChats.filter((c) => !chatIds.includes(c));
+    const evidenceIds = new Set(db.evidence.filter((e) => e.projectId === id).map((e) => e.id));
+    db.dirtyDerived = db.dirtyDerived.filter((e) => !evidenceIds.has(e));
+    db.savedDerived = db.savedDerived.filter((e) => !evidenceIds.has(e));
+    evidence.forgetProject(id);
+    db.chats = mine(db.chats);
+    db.findings = mine(db.findings);
+    db.fileNotes = mine(db.fileNotes);
+    db.fileLinks = mine(db.fileLinks);
+    db.annotations = mine(db.annotations);
+    db.frameGrabs = mine(db.frameGrabs);
+    db.batchJobs = mine(db.batchJobs);
+    db.outbox = mine(db.outbox);
+    // Folders on this computer stay where they are; only the app's own copies of uploaded files are deleted.
+    for (const source of project?.sources ?? []) {
+      delete db.sourceConnections[source.id];
+      if (source.provider !== 'local') continue;
+      db.connections = db.connections.filter((c) => c.id !== source.connectionId);
+      localDrives.delete(source.connectionId);
+    }
+    fs.rmSync(path.join(store.dataDir, 'uploads', id), { recursive: true, force: true });
+    search.drop(id);
+    db.projects = db.projects.filter((p) => p.id !== id);
+    store.save();
+  };
+  const share = createShare({ store, secrets, audit, sync, resolveConnection, forgetProject: (id) => forgetProject(id) });
   audit.onAppend = (entry) => {
     share.enqueue(entry);
     // A document the app has just derived here is saved beside its original, so teammates can open the same copy.
@@ -1076,7 +1113,7 @@ export function createApi(deps: ApiDeps): Api {
       }
       if (!/^https?:\/\//.test(baseUrl)) throw new Error('Enter the base URL first, starting with https:// or http://.');
       const key = input.apiKey?.trim() || (input.profileId ? secrets.get(modelKeyName(input.profileId)) : null);
-      return (await listModels(baseUrl, key)).map((id) => ({ id }));
+      return chatModels(await listModels(baseUrl, key)).map((id) => ({ id }));
     },
 
     async removeModelProfile(id) {
@@ -1281,34 +1318,18 @@ export function createApi(deps: ApiDeps): Api {
       const actor = requireRole('owner');
       const project = store.project(id);
       if (!canSee(project, actor)) throw new Error('You are not a member of this project.');
+      // A batch at a provider is stopped there too, not just forgotten here.
+      for (const job of db.batchJobs.filter((j) => j.projectId === id && j.stage === 'waiting')) {
+        const profile = db.settings.modelProfiles.find((p) => p.id === job.profileId);
+        const batch = profile ? batchFor(profile) : null;
+        if (batch) {
+          await batch.cancel(job.batchId).catch(() => undefined);
+          await batch.remove(job.batchId).catch(() => undefined);
+        }
+      }
       // A copy kept after a move is only this computer's; the team's project is not touched.
       if (remote() && !project.movedTo) await share.deleteProject(id);
-      const mine = <T extends { projectId: string }>(rows: T[]) => rows.filter((r) => r.projectId !== id);
-      const chatIds = db.chats.filter((c) => c.projectId === id).map((c) => c.id);
-      for (const chatId of chatIds) store.removeChatFile(chatId);
-      db.dirtyChats = db.dirtyChats.filter((c) => !chatIds.includes(c));
-      const evidenceIds = new Set(db.evidence.filter((e) => e.projectId === id).map((e) => e.id));
-      db.dirtyDerived = db.dirtyDerived.filter((e) => !evidenceIds.has(e));
-      db.savedDerived = db.savedDerived.filter((e) => !evidenceIds.has(e));
-      evidence.forgetProject(id);
-      db.chats = mine(db.chats);
-      db.findings = mine(db.findings);
-      db.fileNotes = mine(db.fileNotes);
-      db.fileLinks = mine(db.fileLinks);
-      db.annotations = mine(db.annotations);
-      db.frameGrabs = mine(db.frameGrabs);
-      db.batchJobs = mine(db.batchJobs);
-      db.outbox = mine(db.outbox);
-      // Folders on this computer stay where they are; only the app's own copies of uploaded files are deleted.
-      for (const source of project.sources) {
-        if (source.provider !== 'local') continue;
-        db.connections = db.connections.filter((c) => c.id !== source.connectionId);
-        localDrives.delete(source.connectionId);
-      }
-      fs.rmSync(path.join(store.dataDir, 'uploads', id), { recursive: true, force: true });
-      search.drop(id);
-      db.projects = db.projects.filter((p) => p.id !== id);
-      store.save();
+      forgetProject(id);
       // The log keeps every entry about the project, so its chain still verifies; this one says it was deleted.
       audit.append({ actor: actor.id, projectId: null, action: 'project.delete', detail: { projectId: id, name: project.name } });
     },
@@ -1996,7 +2017,12 @@ export function createApi(deps: ApiDeps): Api {
 
     async crossCheckFiles(projectId) {
       const { member } = projectFor(projectId, false);
-      return runTriage(store, evidence, projectId, { actor: member.id, via: 'cross_check', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() });
+      // Each document is reported as it is read, so the screen can say how far the check has got.
+      const job = `crosscheck:${projectId}`;
+      return runTriage(
+        store, evidence, projectId, { actor: member.id, via: 'cross_check', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() },
+        (done, total, step) => deps.emit({ chatId: job, type: 'progress', done, total, step }),
+      );
     },
 
     async listFindings(projectId) {
