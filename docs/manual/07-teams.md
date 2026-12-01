@@ -94,8 +94,10 @@ person.
 
 ### Sharing a project
 
-A project created while connected is a shared project. Open its **Team** tab and tick the people who should have
-it. Each person's computer must be verified first; the app tells you whose is not.
+A project created while connected is a shared project. Open its **Team** tab, headed **Who can open this project**,
+and switch on each person who should have it. Each row says what that person's role lets them do and whether they
+have access. Each person's computer must be verified first; the app tells you whose is not. If you are the only
+member, the tab offers **Invite a colleague**, which opens Settings › Team.
 
 Nobody sees a shared project until they are added to it, owners included, because seeing a project means holding
 its key.
