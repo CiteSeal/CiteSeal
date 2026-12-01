@@ -289,7 +289,9 @@ with the icon buttons at the top right:
 
 - **List:** every file in the project's folders, with its title, category, tags and date where it has them, and
   under each file the copies the app made from it (recognized text, transcripts the model wrote of scans, frozen PDFs, captured frames). Labeled
-  files come first. You can edit the category, tags and date of any file here, which labels it. To narrow the list,
+  files come first. You can edit the category, tags and date of any file here, which labels it. Type a tag in **+ tag** and press
+  Enter (or separate several with commas); the project's existing tags are suggested as you type, and a tag the file
+  already has is pointed out rather than added twice. To narrow the list,
   type in the filter box (it matches name, title, category or tag), choose tags from the **Tags** menu (showing
   files with any of the chosen tags, or with all of them), or open **Filters** to choose categories, a range of
   dates written, and whether a file is labeled, has a date or has tags. Files with no date are left out while a

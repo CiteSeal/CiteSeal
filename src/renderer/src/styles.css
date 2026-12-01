@@ -1171,3 +1171,23 @@ select.fit { width: auto; max-width: 100%; min-width: 160px; align-self: flex-st
 .member-row { gap: 8px 12px; align-items: center; }
 .member-who { flex: 1 1 260px; min-width: 0; }
 .member-actions { gap: 6px; justify-content: flex-end; margin-left: auto; }
+
+/* Tags on a file: chips, then a field shaped like one more, a little apart so it reads as the next one to add. */
+.tag-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tag-cell .chip { transition: border-color 160ms ease-out; }
+.tag-cell .chip-x { border-radius: 99px; transition: color 120ms ease-out, background-color 120ms ease-out; }
+.tag-cell .chip-x:hover { color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
+.tag-add { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; height: 24px; padding: 0 9px 0 8px; border: 1px dashed var(--line); border-radius: 99px; color: var(--muted); cursor: text; transition: border-color 120ms ease-out, color 120ms ease-out; }
+.tag-add:hover, .tag-add:focus-within { border-style: solid; border-color: var(--accent); color: var(--text); }
+.tag-add input { width: 26px; border: none; background: none; padding: 0; font-size: 12px; box-shadow: none; outline: none; transition: width 180ms cubic-bezier(0.16, 1, 0.3, 1); }
+.tag-add input:focus { width: 110px; }
+.tag-add input::-webkit-calendar-picker-indicator { display: none !important; }
+.tag-add input::placeholder { color: var(--muted); }
+/* Pressed on: the tag lands like a stamp, its edge inked in the accent, then settles. */
+.chip.stamped { animation: tag-stamp 520ms cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes tag-stamp {
+  0% { transform: scale(1.14); border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  55% { transform: scale(0.97); border-color: var(--accent); }
+  100% { transform: none; box-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) { .chip.stamped { animation: none; border-color: var(--accent); } }

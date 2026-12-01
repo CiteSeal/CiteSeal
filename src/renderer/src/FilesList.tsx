@@ -76,6 +76,26 @@ export function FileList({ ctx, project, files, readOnly, reload, tallySlot }: {
   };
   const [more, setMore] = useState<Filters>(NO_FILTERS);
   const [advanced, setAdvanced] = useState(false);
+  /** The tag just pressed onto a file, or the one it already had, shown for a moment: "<file key>|<tag>". */
+  const [stamped, setStamped] = useState<string | null>(null);
+  const stamp = (key: string) => {
+    setStamped(null);
+    requestAnimationFrame(() => setStamped(key));
+    setTimeout(() => setStamped((k) => (k === key ? null : k)), 900);
+  };
+  /** Add what was typed: several tags at once when separated by commas; one the file already has is pointed out, not repeated. */
+  const addTags = (f: FileNote, typed: string) => {
+    const wanted = typed.split(',').map((t) => t.trim()).filter(Boolean);
+    const have = new Map(f.tags.map((t) => [t.toLowerCase(), t]));
+    const added = [...new Set(wanted.filter((t) => !have.has(t.toLowerCase())))];
+    const already = wanted.map((t) => have.get(t.toLowerCase())).find(Boolean);
+    if (added.length) {
+      void save(f, { tags: [...f.tags, ...added] });
+      stamp(`${f.key}|${added.at(-1)}`);
+    } else if (already) {
+      stamp(`${f.key}|${already}`);
+    }
+  };
   const tags = useMemo(() => tally(index.files.flatMap((f) => f.tags)), [index]);
   const categoryCounts = useMemo(() => tally(index.files.map((f) => f.category).filter(Boolean) as string[]), [index]);
   const categories = categoryCounts.map(([c]) => c);
@@ -195,22 +215,30 @@ export function FileList({ ctx, project, files, readOnly, reload, tallySlot }: {
                 )}
               </td>
               <td>
-                <div className="row wrap">
+                <div className="tag-cell">
                   {f.tags.map((t) => (
-                    <span key={t} className="chip">
+                    <span key={t} className={`chip${stamped === `${f.key}|${t}` ? ' stamped' : ''}`}>
                       {t}
                       {!readOnly && <button className="chip-x" aria-label={`Remove tag ${t} from ${f.name}`} onClick={() => void save(f, { tags: f.tags.filter((x) => x !== t) })}>×</button>}
                     </span>
                   ))}
                   {!readOnly && (
-                    <input className="cell tag-add" placeholder="add tag" aria-label={`Add a tag to ${f.name}`}
-                      onKeyDown={(e) => {
-                        const value = e.currentTarget.value.trim();
-                        if (e.key === 'Enter' && value) {
-                          void save(f, { tags: [...f.tags, value] });
-                          e.currentTarget.value = '';
-                        }
-                      }} />
+                    <label className="tag-add">
+                      <Icon name="plus" size={11} />
+                      <input placeholder="tag" list="file-tags" aria-label={`Add a tag to ${f.name}`} title="Type a tag and press Enter. Separate several with commas."
+                        onKeyDown={(e) => {
+                          const value = e.currentTarget.value.trim();
+                          if ((e.key === 'Enter' || e.key === ',') && value) {
+                            e.preventDefault();
+                            addTags(f, value);
+                            e.currentTarget.value = '';
+                          } else if (e.key === 'Escape') {
+                            e.currentTarget.value = '';
+                            e.currentTarget.blur();
+                          }
+                        }}
+                        onBlur={(e) => { const value = e.currentTarget.value.trim(); if (value) { addTags(f, value); e.currentTarget.value = ''; } }} />
+                    </label>
                   )}
                 </div>
               </td>
@@ -231,6 +259,7 @@ export function FileList({ ctx, project, files, readOnly, reload, tallySlot }: {
       </table>
       </div>
       <datalist id="file-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
+      <datalist id="file-tags">{tags.map(([t]) => <option key={t} value={t} />)}</datalist>
     </>
   );
 }
