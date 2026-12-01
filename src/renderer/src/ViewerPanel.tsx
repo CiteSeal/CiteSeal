@@ -110,6 +110,12 @@ export function LinkForm(props: { about: string; files(): Promise<FileNote[]>; o
   const matching = open && !picked && files ? files.filter((f) => `${f.name} ${f.title ?? ''} ${f.path}`.toLowerCase().includes(q)) : [];
   const offered = matching.slice(0, 8);
   const choose = (f: FileNote) => { setPicked(f); setOpen(false); };
+  /** The common wordings that hold what is typed so far, offered while the relation box has the keyboard. */
+  const [wording, setWording] = useState(false);
+  const [wordAt, setWordAt] = useState(-1);
+  const typed = relation.trim().toLowerCase();
+  const worded = wording ? RELATIONS.filter((r) => r.includes(typed) && r !== typed) : [];
+  const word = (r: string) => { setRelation(r); setWording(false); setWordAt(-1); };
   const save = async () => {
     if (!picked) return;
     setBusy(true);
@@ -120,8 +126,33 @@ export function LinkForm(props: { about: string; files(): Promise<FileNote[]>; o
     <form className="side-form" aria-label="Link this file to another" onSubmit={(e) => { e.preventDefault(); void save(); }}>
       <p className="muted small">How {props.about} relates to another file in the project. It reads “this file <em>relation</em> the other file”.</p>
       <Field label="This file…" hint="In a few words: is attached to, replies to, is a later version of.">
-        <input id="link-relation" value={relation} maxLength={80} list="link-relations" placeholder="replies to" onChange={(e) => setRelation(e.target.value)} autoFocus />
-        <datalist id="link-relations">{RELATIONS.map((r) => <option key={r} value={r} />)}</datalist>
+        <div className="mention-box">
+          <input
+            id="link-relation" value={relation} maxLength={80} placeholder="replies to" autoComplete="off" autoFocus
+            role="combobox" aria-autocomplete="list" aria-expanded={worded.length > 0} aria-controls="link-relation-list" aria-activedescendant={wordAt >= 0 && worded[wordAt] ? `link-relation-list-${wordAt}` : undefined}
+            onChange={(e) => { setRelation(e.target.value); setWording(true); setWordAt(-1); }}
+            onFocus={() => setWording(true)} onBlur={() => setWording(false)}
+            onKeyDown={(e) => {
+              if (worded.length === 0) return;
+              if (e.key === 'ArrowDown') setWordAt((i) => (i + 1) % worded.length);
+              else if (e.key === 'ArrowUp') setWordAt((i) => (i <= 0 ? worded.length - 1 : i - 1));
+              // Enter takes a suggestion only once one is pointed at: what was typed stands otherwise.
+              else if (e.key === 'Enter' && wordAt >= 0) word(worded[wordAt]);
+              else if (e.key === 'Escape') setWording(false);
+              else return;
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+          />
+          {worded.length > 0 && (
+            <ul className="mention-list" id="link-relation-list" role="listbox" aria-label="Common ways two files relate">
+              {worded.map((r, i) => (
+                <li key={r} id={`link-relation-list-${i}`} role="option" aria-selected={i === wordAt} className={i === wordAt ? 'on' : ''}
+                  onMouseDown={(e) => { e.preventDefault(); word(r); }} onMouseEnter={() => setWordAt(i)}>{r}</li>
+              ))}
+            </ul>
+          )}
+        </div>
       </Field>
       <Field label="The other file" hint={files === null ? 'Listing the project\'s files…' : 'Type part of its name, title or folder.'}>
         <div className="mention-box">
