@@ -1,0 +1,237 @@
+import type { ReviewerProfile } from './personas';
+import type {
+  Annotation, AppState, AuditEntry, AuditVerification, BatchJob, Chat, ChatMeta, CloudEntry, CloudPage, CloudProvider, CloudWorkspaceInput, Computer,
+  Connection, EvidenceRecord, ExportFormat, ExportResult, FileIndex, FileNotePatch, Finding, FindingInput, FindingStatus, FrameGrab, FrameNote,
+  HighlightColor, HighlightEntry, Member, ModelProfile, ModelTestResult, MovableProject, MovePlan, MoveTarget, PageRegion, Project, ProviderModels,
+  QueuedMessage, Role, ScanWord, SearchIndexStatus, SearchResult, SettingsPatch, SpeechModelState, Thinking, TriageReport, ViewedDocument,
+} from './types';
+
+// The contract between the screens and the main process: every call a screen can make. The main
+// process registers exactly the methods in API_METHODS and checks their arguments (src/main/apiArgs.ts).
+
+export interface Api {
+  getState(): Promise<AppState>;
+  /** Opens a document in a window of its own, beside the main one. */
+  openDocumentWindow(projectId: string, evidenceId: string, page?: number): Promise<void>;
+  updateWorkspace(patch: { name?: string; currentMemberId?: string }): Promise<void>;
+  saveMember(member: Omit<Member, 'id'> & { id?: string }): Promise<void>;
+  removeMember(id: string): Promise<void>;
+
+  saveSettings(patch: SettingsPatch): Promise<void>;
+  /** Returns the id of the saved profile. */
+  saveModelProfile(profile: Omit<ModelProfile, 'id' | 'hasKey'> & { id?: string }, apiKey?: string): Promise<string>;
+  /** Sends one short request to the endpoint to prove the address, key and model id work. */
+  testModelProfile(id: string): Promise<ModelTestResult>;
+  /**
+   * Ask an OpenAI-compatible endpoint which models it offers. With no apiKey, the key stored for
+   * profileId is used. Not every endpoint supports this; it throws when one does not.
+   */
+  /** For Claude (`kind: 'anthropic'`) the base URL may be empty: the Anthropic API is asked. */
+  listEndpointModels(input: { baseUrl: string; apiKey?: string; profileId?: string; kind?: 'anthropic' }): Promise<{ id: string; label?: string }[]>;
+  removeModelProfile(id: string): Promise<void>;
+
+  /** Join a workspace server with a one-time invite link. */
+  syncJoin(link: string, name: string): Promise<void>;
+  /** Join by signing in with the organization's identity provider, where the server offers it. */
+  syncJoinSso(serverUrl: string): Promise<void>;
+  /** Create a workspace on CiteSeal Cloud and join it from this computer as its first owner. */
+  syncCreateCloud(input: CloudWorkspaceInput): Promise<void>;
+  /** Projects on this computer, set aside while a team workspace is open, that can be moved into it. */
+  listMovableProjects(): Promise<MovableProject[]>;
+  /** Save who reviews on this computer: organization, field and how they use the app. */
+  setReviewer(profile: ReviewerProfile): Promise<void>;
+  /** Match the documents on record to files in the cloud folders chosen for the project's folders on this computer. */
+  planMove(projectId: string, targets: Record<string, MoveTarget>): Promise<MovePlan>;
+  /** Move a project from this computer into the team workspace. `leaveBehind` moves it even with documents not found. */
+  moveProject(projectId: string, targets: Record<string, MoveTarget>, leaveBehind: boolean): Promise<void>;
+  syncSignOut(): Promise<void>;
+  /** Set the name and email this person is known by on this computer. */
+  setProfile(profile: { name: string; email: string }): Promise<void>;
+  /** Mark the welcome as done, so it is not shown again. */
+  finishWelcome(): Promise<void>;
+  /** Owners: add a person. Returns the one-time link to send them. */
+  inviteMember(input: { name: string; email: string; role: Role }): Promise<string>;
+  /** A one-time link that adds another computer for a member (yourself by default). */
+  inviteComputer(memberId?: string): Promise<string>;
+  listComputers(): Promise<Computer[]>;
+  /** Tell online teammates that this person is typing in a review. Does nothing for a project that is not shared. */
+  notifyTyping(projectId: string, chatId: string): Promise<void>;
+  setComputerVerified(deviceId: string, verified: boolean): Promise<void>;
+
+  connectCloud(provider: CloudProvider): Promise<Connection>;
+  removeConnection(id: string): Promise<void>;
+  listCloudFolder(connectionId: string, folderRef: string | null, cursor?: string): Promise<CloudPage>;
+
+  createProject(input: { name: string; description: string }): Promise<Project>;
+  updateProject(id: string, patch: { name?: string; description?: string; memberIds?: string[] }): Promise<void>;
+  /** Owner only. Deletes the project and everything kept for it; for a shared project, for every member. The audit log keeps its entries. */
+  deleteProject(id: string): Promise<void>;
+  addSource(projectId: string, connectionId: string, root: CloudEntry | null): Promise<void>;
+  /** Asks the person to choose a folder on this computer and adds it to the project. False when they cancel. */
+  addLocalFolder(projectId: string): Promise<boolean>;
+  removeSource(projectId: string, sourceId: string): Promise<void>;
+
+  listChats(projectId: string): Promise<ChatMeta[]>;
+  /** `modelId` picks one of the provider's models other than the one the profile was set up with. */
+  createChat(projectId: string, modelProfileId: string, modelId?: string): Promise<ChatMeta>;
+  getChat(chatId: string): Promise<Chat>;
+  /** thinking: how hard the model thinks for this message; left out, the profile's own setting applies. */
+  /** Sends the message, or, while the assistant is answering, queues it to go out when it has finished. */
+  sendMessage(chatId: string, text: string, opts?: { thinking?: Thinking }): Promise<{ queued: boolean }>;
+  cancelRun(chatId: string): Promise<void>;
+  /** The messages waiting in this session. */
+  listQueued(chatId: string): Promise<QueuedMessage[]>;
+  /** Take a waiting message out of the queue before it is sent. */
+  removeQueued(chatId: string, id: string): Promise<void>;
+  /** After a stop: send the queue's first message now, and the rest after it. */
+  resumeQueue(chatId: string): Promise<void>;
+  /**
+   * Open a session to the project's owners and reviewers, or close it again. Only its starter can.
+   * Sharing gives them this session's model, its API key and the cloud sign-ins for the project's
+   * folders, encrypted so that only their computers can read them.
+   */
+  setChatShared(chatId: string, shared: boolean): Promise<void>;
+  /** The screen shows this shared session (or no longer does): watch its queue, and run what is this computer's to run. */
+  watchChat(chatId: string, open: boolean): Promise<void>;
+
+  listFindings(projectId: string): Promise<Finding[]>;
+  /** Every highlight in the project, newest first, with the name of the document each is in. */
+  listHighlights(projectId: string): Promise<HighlightEntry[]>;
+  /** Check every acquired document against the others: copies, versions, shared numbers and sums, and points about single files. */
+  crossCheckFiles(projectId: string): Promise<TriageReport>;
+  /** The project's latest cross-check on this computer, or null if it has never been run here. */
+  lastCrossCheck(projectId: string): Promise<TriageReport | null>;
+  /** How far a cross-check running on this computer has got, or null when none is running. */
+  crossCheckProgress(projectId: string): Promise<{ done: number; total: number; step: string } | null>;
+  setFindingStatus(findingId: string, status: FindingStatus): Promise<void>;
+  addFinding(projectId: string, input: FindingInput): Promise<Finding>;
+  listEvidence(projectId: string): Promise<EvidenceRecord[]>;
+  verifyEvidence(projectId: string): Promise<{ checked: number; failed: string[]; unreachable: number }>;
+  /** Open a document in the viewer. Recorded as an access, like any other reading of it. */
+  viewDocument(projectId: string, evidenceId: string): Promise<ViewedDocument>;
+  /**
+   * For a scanned page read by OCR: each line's words with their boxes, as fractions of the page.
+   * Null when the page has its own text or no picture to read.
+   */
+  scanWords(projectId: string, evidenceId: string, page: number): Promise<ScanWord[][] | null>;
+  /** A screen has a document open (true) or has closed it (false). While it is open its copy is kept, so it is not fetched again. */
+  keepOpen(projectId: string, evidenceId: string, open: boolean): Promise<void>;
+  /** Make a fixed PDF from a text document so it can be highlighted and commented on. Returns the new record's id. */
+  freezeDocument(projectId: string, evidenceId: string): Promise<string>;
+  /**
+   * Have a model write a scan or photograph out as Markdown in the original's layout, one page picture per call,
+   * and keep it as evidence under the original. Returns the new record's id.
+   */
+  /**
+   * Makes a Markdown transcript of a scan, from pictures of its pages or from its OCR text. From OCR
+   * text, a formatted PDF of the transcript is made too and its id returned; otherwise the transcript's.
+   */
+  transcribeDocument(projectId: string, evidenceId: string, profileId: string, from?: 'pictures' | 'ocr'): Promise<string>;
+  /** Sends the pages as one batch, answered within 24 hours for less. The copy is saved when the answers come back. */
+  batchTranscribe(projectId: string, evidenceId: string, profileId: string, from: 'pictures' | 'ocr'): Promise<BatchJob>;
+  /** Asks the services for news of every waiting batch now, instead of at the next regular check. */
+  checkBatches(): Promise<void>;
+  cancelBatch(jobId: string): Promise<void>;
+  dismissBatchJob(jobId: string): Promise<void>;
+  /** Keep a still picture captured from a video at a moment, as a document derived from it. `jpeg` is base64. */
+  captureFrame(projectId: string, input: { evidenceId: string; atSeconds: number; jpeg: string }): Promise<FrameGrab>;
+  /** Change the comment on a captured frame, or the notes placed on it. */
+  saveFrameGrab(projectId: string, input: { id: string; comment?: string; notes?: FrameNote[] }): Promise<FrameGrab>;
+  removeFrameGrab(projectId: string, grabId: string): Promise<void>;
+  /** A captured frame's picture, as a data address. */
+  frameImage(projectId: string, grabId: string): Promise<string>;
+  saveAnnotation(projectId: string, input: { id?: string; evidenceId: string; page: number; quote: string; region?: PageRegion; point?: { x: number; y: number }; color: HighlightColor; comment: string }): Promise<Annotation>;
+  removeAnnotation(projectId: string, annotationId: string): Promise<void>;
+  /**
+   * Search the project's documents. Cloud folders are searched by their provider, with nothing downloaded;
+   * folders on this computer are read once, which records each file as evidence, and searched from kept text.
+   */
+  searchProject(projectId: string, query: string): Promise<SearchResult>;
+  /** Acquire one file from a source as evidence so it can be opened in the viewer. Returns the record's id. */
+  openSourceFile(projectId: string, sourceId: string, fileRef: string): Promise<string>;
+  /** Opens a project's cloud folder on its provider's website, in the browser. */
+  openSourceFolder(projectId: string, sourceId: string): Promise<void>;
+  searchIndexStatus(projectId: string): Promise<SearchIndexStatus>;
+  /** Delete the text kept for searching folders on this computer. The next search reads those files again. */
+  deleteSearchIndex(projectId: string): Promise<void>;
+  listFileIndex(projectId: string): Promise<FileIndex>;
+  /** Set a file's labels by hand. Fields left out are unchanged; an empty string clears one. */
+  saveFileNote(projectId: string, key: string, patch: FileNotePatch): Promise<void>;
+  /** Label the file a document came from, whether or not it has been labeled before. */
+  saveDocumentNote(projectId: string, evidenceId: string, patch: FileNotePatch): Promise<void>;
+  removeFileLink(projectId: string, linkId: string): Promise<void>;
+  /** Choose files on this computer and add them to the project. They are copied into the app's own folder and go nowhere else. Returns their names. */
+  uploadFiles(projectId: string): Promise<string[]>;
+  /** Change which model answers from now on in a review. */
+  setChatModel(chatId: string, modelProfileId: string, modelId?: string): Promise<void>;
+  /** For each connected provider, the models it offers. A provider that cannot be asked lists only its configured model. */
+  listProviderModels(): Promise<ProviderModels[]>;
+  listAudit(projectId: string | null, limit: number): Promise<AuditEntry[]>;
+  verifyAudit(): Promise<AuditVerification>;
+  /**
+   * Saves the review where the person chooses and returns where it went and its SHA-256 (the same one
+   * the audit log records), or null if they cancel.
+   * "pdf": a report to read, with findings, documents, models and their providers' data policies, every
+   * conversation and the audit trail. "json": the same records as data, without conversations.
+   */
+  exportProject(projectId: string, format?: ExportFormat): Promise<ExportResult | null>;
+  /** Shows a file this app exported in the system's file manager. Refuses any other path. */
+  showExportedFile(file: string): Promise<void>;
+  /**
+   * Saves a PDF where the person chooses: for a PDF, the original with its highlights drawn on and
+   * numbered, followed by the comments and findings; otherwise the comments and findings alone.
+   * pictures: area highlights as PNG data addresses; places: where each quoted highlight sits on its
+   * page; both by highlight id. Returns the path, or null if canceled.
+   */
+  /** Whether the speech model is on this computer, and how big the download is if it is not. */
+  speechModel(): Promise<SpeechModelState>;
+  /** Fetches the speech model, once, after the person agreed to it. Progress arrives as "progress" events for the job "speech-model". */
+  downloadSpeechModel(): Promise<SpeechModelState>;
+  /**
+   * Writes out the speech in a sound recording or a video, on this computer or, given `profileId`, on that model
+   * connection's server, and keeps it as evidence under the original. Returns the new record's id. Progress arrives for the job "speech:<evidenceId>".
+   */
+  transcribeSpeech(projectId: string, evidenceId: string, language: string, profileId?: string): Promise<string>;
+  /** Stops a speech transcript that is being made. */
+  cancelSpeech(evidenceId: string): Promise<void>;
+  /** Put away a finished, stopped or failed transcription, so it no longer shows. */
+  dismissSpeechJob(evidenceId: string): Promise<void>;
+  exportDocumentReview(projectId: string, evidenceId: string, extras?: { pictures?: Record<string, string>; places?: Record<string, PageRegion[]> }): Promise<string | null>;
+  /**
+   * Saves one session as a PDF where the person chooses: every message, every reply and every step the
+   * assistant took with its result. Returns where it went and its SHA-256 (as logged), or null if canceled.
+   */
+  exportChat(chatId: string): Promise<ExportResult | null>;
+  /** Saves a copy of a document the app made (checked against its fingerprint) where the person chooses. Returns the path, or null if canceled. */
+  saveCopyOf(projectId: string, evidenceId: string): Promise<string | null>;
+  /** Shows the file a saved document was written to in a folder on this computer, in the system's file manager. */
+  showSavedFile(evidenceId: string): Promise<void>;
+}
+
+export const API_METHODS: (keyof Api)[] = [
+  'getState', 'openDocumentWindow', 'scanWords', 'keepOpen', 'updateWorkspace', 'saveMember', 'removeMember',
+  'saveSettings', 'saveModelProfile', 'testModelProfile', 'listEndpointModels', 'removeModelProfile',
+  'syncJoin', 'syncJoinSso', 'syncCreateCloud', 'listMovableProjects', 'setReviewer', 'planMove', 'moveProject', 'syncSignOut', 'setProfile', 'finishWelcome', 'inviteMember', 'inviteComputer', 'listComputers', 'setComputerVerified', 'notifyTyping',
+  'connectCloud', 'removeConnection', 'listCloudFolder',
+  'createProject', 'updateProject', 'deleteProject', 'addSource', 'addLocalFolder', 'removeSource',
+  'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun', 'listQueued', 'removeQueued', 'resumeQueue', 'setChatShared', 'watchChat',
+  'listFindings', 'listHighlights', 'crossCheckFiles', 'lastCrossCheck', 'crossCheckProgress', 'setFindingStatus', 'addFinding', 'listEvidence', 'verifyEvidence',
+  'viewDocument', 'freezeDocument', 'transcribeDocument', 'batchTranscribe', 'checkBatches', 'cancelBatch', 'dismissBatchJob', 'speechModel', 'downloadSpeechModel', 'transcribeSpeech', 'cancelSpeech', 'dismissSpeechJob', 'saveAnnotation', 'removeAnnotation', 'captureFrame', 'saveFrameGrab', 'removeFrameGrab', 'frameImage',
+  'searchProject', 'openSourceFile', 'openSourceFolder', 'searchIndexStatus', 'deleteSearchIndex',
+  'listFileIndex', 'saveFileNote', 'saveDocumentNote', 'removeFileLink', 'uploadFiles', 'setChatModel', 'listProviderModels',
+  'listAudit', 'verifyAudit', 'exportProject', 'showExportedFile', 'exportDocumentReview', 'exportChat', 'saveCopyOf', 'showSavedFile',
+];
+
+/**
+ * The methods that change nothing, on this computer or on the workspace server. Every other method
+ * counts as the person having done something, so the next screen fetches teammates' changes before
+ * it shows anything. A new method is a change until it is listed here.
+ */
+export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
+  'getState', 'scanWords', 'keepOpen', 'openDocumentWindow', 'testModelProfile', 'listEndpointModels', 'listProviderModels',
+  'listMovableProjects', 'planMove', 'listComputers', 'notifyTyping', 'listCloudFolder',
+  'listChats', 'getChat', 'cancelRun', 'listQueued',
+  'listFindings', 'listHighlights', 'lastCrossCheck', 'crossCheckProgress', 'listEvidence', 'verifyEvidence', 'viewDocument', 'frameImage',
+  'speechModel', 'searchProject', 'openSourceFolder', 'searchIndexStatus', 'listFileIndex',
+  'listAudit', 'verifyAudit', 'showExportedFile', 'showSavedFile',
+]);
