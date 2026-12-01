@@ -107,7 +107,7 @@ const measureControls = () => [...document.querySelectorAll('button, a.button, i
     const r = el.getBoundingClientRect();
     return { el: el.tagName.toLowerCase() + (el.type && el.tagName === 'INPUT' ? `[${el.type}]` : ''), cls: el.className, text: (el.innerText || el.getAttribute('aria-label') || el.placeholder || '').slice(0, 30), h: Math.round(r.height * 10) / 10, w: Math.round(r.width), radius: cs.borderRadius, font: cs.fontSize, border: cs.borderTopWidth };
   });
-const openProject = async () => { await w.getByRole('button', { name: /SFFA v/ }).first().click(); await w.waitForTimeout(600); };
+const openProject = async () => { await w.locator('.sidebar button.nav-item', { hasText: /SFFA v/ }).first().click(); await w.waitForTimeout(600); };
 const tab = async (name) => { await w.getByRole('tab', { name }).click(); await w.waitForTimeout(800); };
 // The named session if this workspace has it, else the most recent one, so a different copy of the data still works.
 const session = async (title) => {
@@ -170,6 +170,7 @@ shot('form-files-timeline', async () => { await openProject(); await tab('Files'
 shot('form-viewer', async () => { await openProject(); await tab('Files'); await w.getByRole('tab', { name: 'List' }).click(); await w.locator('.files-table .doc-link').first().click(); await w.waitForTimeout(2500); });
 shot('form-palette', async () => { await w.keyboard.press('Meta+k'); await w.waitForTimeout(500); await w.keyboard.type('day'); await w.waitForTimeout(900); });
 shot('form-user-menu', async () => { await w.locator('.user-button').click(); await w.waitForTimeout(400); });
+shot('form-sidebar-menu', async () => { await w.locator('.nav-row').first().hover(); await w.locator('.nav-kebab').first().click(); await w.waitForTimeout(500); });
 shot('form-project-menu', async () => { await openProject(); await w.getByRole('button', { name: /^Actions for/ }).last().click(); await w.waitForTimeout(400); });
 
 for (const s of shots) {

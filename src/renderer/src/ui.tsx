@@ -270,8 +270,19 @@ export function fmtSize(bytes: number | undefined): string {
 
 /** A small "i" that shows a note on hover or focus. */
 export function InfoTip({ text, inert }: { text: string; inert?: boolean }) {
+  const [open, setOpen] = useState(false);
+  // Escape puts the note away without moving the pointer or the focus, and before it closes a dialog around it.
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } };
+    window.addEventListener('keydown', esc, true);
+    return () => window.removeEventListener('keydown', esc, true);
+  }, [open]);
   return (
-    <span className="tip" role="note" aria-label={text} tabIndex={inert ? undefined : 0}>
+    <span
+      className={`tip${open ? ' open' : ''}`} role="note" aria-label={text} tabIndex={inert ? undefined : 0}
+      onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
+    >
       i<span className="tip-body">{text}</span>
     </span>
   );
@@ -391,12 +402,10 @@ const MIN_COLUMN = 48;
  * column takes up whatever the window adds or removes. When the fixed columns no longer fit, the
  * table scrolls sideways. Widths last until the table is shown again.
  */
-function startResize(e: ReactPointerEvent<HTMLSpanElement>) {
-  e.preventDefault();
-  e.stopPropagation();
-  const th = e.currentTarget.parentElement as HTMLTableCellElement;
+function columnSizer(handle: HTMLElement): ((width: number) => void) | null {
+  const th = handle.parentElement as HTMLTableCellElement;
   const table = th.closest('table');
-  if (!table) return;
+  if (!table) return null;
   const cells = [...table.querySelectorAll<HTMLTableCellElement>('thead th')];
   const last = cells[cells.length - 1];
   if (table.style.tableLayout !== 'fixed') {
@@ -404,22 +413,27 @@ function startResize(e: ReactPointerEvent<HTMLSpanElement>) {
     cells.forEach((c, i) => { if (c !== last) c.style.width = `${widths[i]}px`; });
     table.style.tableLayout = 'fixed';
   }
-  // The last column stays flexible; dragging its edge sets how narrow it may get.
-  const startX = e.clientX;
-  const startW = th.offsetWidth;
-  const handle = e.currentTarget;
-  handle.setPointerCapture(e.pointerId);
-  document.body.classList.add('resizing-column');
-  const fit = () => {
+  // The last column stays flexible; resizing it sets how narrow it may get.
+  return (width) => {
+    const w = Math.max(MIN_COLUMN, width);
+    if (th === last) last.dataset.minWidth = String(w);
+    else th.style.width = `${w}px`;
     const fixed = cells.filter((c) => c !== last).reduce((sum, c) => sum + (parseFloat(c.style.width) || c.offsetWidth), 0);
     table.style.minWidth = `${fixed + Math.max(MIN_COLUMN, parseFloat(last.dataset.minWidth ?? '') || MIN_COLUMN)}px`;
   };
-  const move = (ev: PointerEvent) => {
-    const w = Math.max(MIN_COLUMN, startW + ev.clientX - startX);
-    if (th === last) last.dataset.minWidth = String(w);
-    else th.style.width = `${w}px`;
-    fit();
-  };
+}
+
+function startResize(e: ReactPointerEvent<HTMLSpanElement>) {
+  e.preventDefault();
+  e.stopPropagation();
+  const handle = e.currentTarget;
+  const startW = (handle.parentElement as HTMLElement).offsetWidth;
+  const size = columnSizer(handle);
+  if (!size) return;
+  const startX = e.clientX;
+  handle.setPointerCapture(e.pointerId);
+  document.body.classList.add('resizing-column');
+  const move = (ev: PointerEvent) => size(startW + ev.clientX - startX);
   const up = () => {
     handle.removeEventListener('pointermove', move);
     handle.removeEventListener('pointerup', up);
@@ -431,7 +445,17 @@ function startResize(e: ReactPointerEvent<HTMLSpanElement>) {
   handle.addEventListener('pointercancel', up);
 }
 
-function resetColumns(e: ReactMouseEvent<HTMLSpanElement>) {
+/** The same from the keyboard: the arrow keys move a column's edge (further with Shift), Home resets every column. */
+function resizeByKey(e: KeyboardEvent<HTMLSpanElement>) {
+  if (e.key === 'Home') { e.preventDefault(); return resetColumns(e); }
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault();
+  e.stopPropagation();
+  const width = (e.currentTarget.parentElement as HTMLElement).offsetWidth;
+  columnSizer(e.currentTarget)?.(width + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 48 : 16));
+}
+
+function resetColumns(e: { stopPropagation(): void; currentTarget: HTMLElement }) {
   e.stopPropagation();
   const table = e.currentTarget.closest('table');
   if (!table) return;
@@ -467,7 +491,12 @@ export function useSort<T>(columns: Record<string, (row: T) => SortValue>) {
             <path className="to-up" d="M1 4.5l3-3 3 3" /><path className="to-down" d="M1 7.5l3 3 3-3" />
           </svg>
         </button>
-        <span className="col-resize" title="Drag to resize. Double-click to reset every column." onPointerDown={startResize} onDoubleClick={resetColumns} onClick={(e) => e.stopPropagation()} />
+        <span
+          className="col-resize" role="separator" aria-orientation="vertical" tabIndex={0}
+          aria-label={`Width of the ${typeof label === 'string' && label !== '#' ? label : 'number'} column. Arrow keys resize it; Home resets every column.`}
+          title="Drag, or use the arrow keys, to resize. Double-click, or press Home, to reset every column."
+          onPointerDown={startResize} onDoubleClick={resetColumns} onKeyDown={resizeByKey} onClick={(e) => e.stopPropagation()}
+        />
       </th>
     );
   };

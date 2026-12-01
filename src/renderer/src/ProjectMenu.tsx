@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, useEffect, useRef, useState, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { type ExportFormat, type ExportResult, type Project } from '../../shared/types';
 import { api } from './api';
@@ -169,6 +169,15 @@ export function ProjectMenu({ ctx, project, vertical, className }: { ctx: Ctx; p
     setOpen(null);
     if (refocus) trigger.current?.focus();
   };
+  // The menu hangs from the right edge of its button. Beside the sidebar that would run off the left of the
+  // window, so it is brought back inside before it is seen; likewise at the bottom.
+  useLayoutEffect(() => {
+    const el = menu.current;
+    if (!open || !el) return;
+    const EDGE = 8;
+    if (el.offsetLeft < EDGE) { el.style.right = 'auto'; el.style.left = `${EDGE}px`; }
+    if (el.offsetTop + el.offsetHeight > window.innerHeight - EDGE) el.style.top = `${Math.max(EDGE, window.innerHeight - EDGE - el.offsetHeight)}px`;
+  }, [open]);
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
     const items = [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
     const i = items.indexOf(document.activeElement as HTMLElement);

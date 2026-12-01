@@ -45,6 +45,8 @@ export function DocumentViewer(props: {
   const [focusNote, setFocusNote] = useState<string | null>(null);
   /** The panel beside the page can be put away to give the page the width. Remembered on this computer. */
   const [panel, setPanel] = useState(() => {
+    // In a narrow window the details open over the page, so the page is shown first.
+    if (matchMedia('(max-width: 760px)').matches) return false;
     try { return localStorage.getItem('citeseal:review-panel') !== 'hidden'; } catch { return true; }
   });
   const togglePanel = () => setPanel((shown) => {

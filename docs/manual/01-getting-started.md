@@ -108,10 +108,12 @@ sent to that model.
   [chapter 4](04-projects-and-reviews.md#finding-anything-in-the-app).
 - **Tables:** press a column heading to sort by it, again to reverse the order, and a third time to return to the
   table's usual order. Empty cells always sort last. On the Files tab, a text version stays under the document
-  it was made from. Drag the edge of a column heading to make that column wider or narrower; double-click the edge
-  to put every column back.
+  it was made from. Drag the edge of a column heading to make that column wider or narrower, or move to the edge
+  with Tab and use the arrow keys; double-click the edge, or press Home there, to put every column back.
 - **A project:** tabs for Sessions, Findings, Highlights, Files, Cross-checks, Sources, Team and Audit log, and a **⋯** menu at the top right with **Edit project**, **Export review**, **Check every document against its fingerprint** and, for an owner, **Delete project…**. The same menu opens from **⋮** beside each project in the sidebar.
 - **A file:** click a file's name anywhere to open it on the review screen: the page or the video, its title and
   labels, the findings about it, and your highlights and comments. See
   [chapter 6](06-findings-evidence-audit.md#the-file-review-screen).
 - **More room:** the button beside the workspace name hides the sidebar; Cmd+\\ (Ctrl+\\) brings it back.
+  In a narrow window the sidebar starts hidden and opens over the page, the session list becomes a row of titles
+  above the conversation, and a document's details open over the page.

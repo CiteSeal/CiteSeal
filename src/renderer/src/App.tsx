@@ -31,6 +31,9 @@ const SOLO = (() => {
 })();
 if (/mac/i.test(navigator.platform)) document.body.classList.add('mac');
 
+/** Below this width the sidebar opens over the page instead of beside it. The same number is in styles.css. */
+const NARROW = '(max-width: 900px)';
+
 export function App() {
   const [state, setState] = useState<AppState | null>(null);
   const [projectId, setProjectId] = useState<string | null>(null);
@@ -85,10 +88,23 @@ export function App() {
   const [sidebar, setSidebar] = useState(() => {
     try { return localStorage.getItem('citeseal:sidebar') !== 'hidden'; } catch { return true; }
   });
-  const toggleSidebar = useCallback(() => setSidebar((shown) => {
-    try { localStorage.setItem('citeseal:sidebar', shown ? 'hidden' : 'shown'); } catch { /* not remembered */ }
-    return !shown;
-  }), []);
+  // In a narrow window the sidebar would leave no room for the page: it starts put away, and opens over the page.
+  const [narrow, setNarrow] = useState(() => matchMedia(NARROW).matches);
+  const [narrowOpen, setNarrowOpen] = useState(false);
+  useEffect(() => {
+    const media = matchMedia(NARROW);
+    const changed = () => { setNarrow(media.matches); setNarrowOpen(false); };
+    media.addEventListener('change', changed);
+    return () => media.removeEventListener('change', changed);
+  }, []);
+  const toggleSidebar = useCallback(() => {
+    if (matchMedia(NARROW).matches) return setNarrowOpen((open) => !open);
+    setSidebar((shown) => {
+      try { localStorage.setItem('citeseal:sidebar', shown ? 'hidden' : 'shown'); } catch { /* not remembered */ }
+      return !shown;
+    });
+  }, []);
+  const sidebarShown = narrow ? narrowOpen : sidebar;
 
   const ready = state !== null && !state.firstRun;
   useEffect(() => {
@@ -104,7 +120,7 @@ export function App() {
   }, [ready, toggleSidebar]);
 
   if (!state) return <div className="boot"><Loading label="Opening CiteSeal…" /></div>;
-  const lead = sidebar ? undefined : (
+  const lead = sidebarShown ? undefined : (
     <span className="lead">
       <span className="lead-logo" aria-hidden="true"><Logo /></span>
       <button id="sidebar-show" className="icon-btn ghost" aria-label="Show the sidebar" title={`Show the sidebar (${MOD}\\)`} aria-expanded="false" aria-controls="sidebar" onClick={toggleSidebar}><Icon name="panel" /></button>
@@ -141,8 +157,13 @@ export function App() {
   }
 
   return (
-    <div className={`app${sidebar ? '' : ' sidebar-hidden'}`}>
-      <aside className="sidebar" id="sidebar" inert={!sidebar}>
+    <div className={`app${sidebarShown ? '' : ' sidebar-hidden'}`}>
+      {narrow && narrowOpen && <div className="sidebar-scrim" onClick={() => setNarrowOpen(false)} />}
+      <aside
+        className="sidebar" id="sidebar" inert={!sidebarShown}
+        onClick={(e) => { if (narrow && (e.target as HTMLElement).closest('.nav-item, .search-button')) setNarrowOpen(false); }}
+        onKeyDown={(e) => { if (narrow && e.key === 'Escape') setNarrowOpen(false); }}
+      >
         <div className="drag-region" />
         <div className="brand">
           <span className="brand-mark"><Logo /></span>
