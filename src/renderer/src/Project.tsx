@@ -407,6 +407,12 @@ function CrossChecksTab({ ctx, project, openDocument, goSessions }: { ctx: Ctx; 
   /** How far a running check has got: documents read so far, of how many, and the one being read. */
   const [progress, setProgress] = useState<{ done: number; total: number; step: string } | null>(null);
   const [records] = useLoader<EvidenceRecord[]>(() => api.listEvidence(project.id), ctx.notify);
+  // The last check is kept with the project, so it is shown again when the tab or the app is reopened.
+  useEffect(() => {
+    let live = true;
+    api.lastCrossCheck(project.id).then((r) => { if (live) setReport((now) => now ?? r); }).catch(() => {});
+    return () => { live = false; };
+  }, [project.id]);
   useEffect(() => onAgentEvent((ev) => {
     if (ev.type === 'progress' && ev.chatId === `crosscheck:${project.id}`) setProgress({ done: ev.done, total: ev.total, step: ev.step });
   }), [project.id]);
@@ -421,14 +427,27 @@ function CrossChecksTab({ ctx, project, openDocument, goSessions }: { ctx: Ctx; 
     </button>
   );
   const acquired = records ? records.filter((r) => !r.derivedFrom).length : null;
+  // One mark per document, filled in as each is read: the stack being gone through, not a bar standing in for it.
+  const total = progress?.total ?? acquired ?? 0;
+  const done = progress?.done ?? 0;
+  const comparing = progress !== null && total > 0 && done >= total;
   const checking = busy && (
-    <div className="check-progress" role="status">
-      <div className="row between small">
-        <span>{progress && progress.step ? <>Reading <strong>{progress.step}</strong></> : progress && progress.total && progress.done >= progress.total ? 'Comparing the documents' : 'Getting the documents ready'}</span>
-        {progress && progress.total > 0 && <span className="muted">{progress.done} of {progress.total}</span>}
+    <div className="check-progress" role="status" aria-live="polite">
+      <div className="check-progress-head">
+        <span className="check-progress-what">
+          {comparing ? `Comparing ${count(total, 'document', 'documents')} against each other`
+            : progress?.step ? <>Reading <strong>{progress.step}</strong></> : 'Getting the documents ready'}
+        </span>
+        {total > 0 && <span className="muted tabular">{Math.min(done, total)} of {total}</span>}
       </div>
-      <div className="meter"><span style={{ width: `${progress && progress.total ? Math.max(3, (progress.done / progress.total) * 100) : 3}%` }} /></div>
-      <span className="muted small">A document already checked once is not read again, so the next check is faster.</span>
+      {total > 0 && (
+        <div className="check-stack" aria-hidden="true">
+          {Array.from({ length: total }, (_, i) => (
+            <span key={i} className={i < done ? 'read' : i === done && !comparing ? 'reading' : undefined} />
+          ))}
+        </div>
+      )}
+      <span className="muted small">Read on this computer from the stored copies. A document checked before is not read again.</span>
     </div>
   );
   if (!report && !busy) {

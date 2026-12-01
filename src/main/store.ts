@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type {
-  Annotation, BatchJob, Chat, FrameGrab, ChatMeta, Connection, EvidenceRecord, FileLink, FileNote, Finding, Project, Settings, Workspace,
+  TriageReport, Annotation, BatchJob, Chat, FrameGrab, ChatMeta, Connection, EvidenceRecord, FileLink, FileNote, Finding, Project, Settings, Workspace,
 } from '../shared/types';
 import { atomicWrite, newId, readJson } from './util';
 
@@ -19,6 +19,8 @@ export interface Db {
   frameGrabs: FrameGrab[];
   /** Transcripts sent as a batch, kept until they are put away. */
   batchJobs: BatchJob[];
+  /** Each project's latest cross-check, so it is still there when the app is opened again. */
+  crossChecks: Record<string, TriageReport>;
   /** Log entries waiting to be accepted by the workspace server, already encrypted. */
   outbox: OutboxEvent[];
   /** Conversation ids not yet copied to the workspace server. */
@@ -75,6 +77,7 @@ function defaults(): Db {
     annotations: [],
     frameGrabs: [],
     batchJobs: [],
+    crossChecks: {},
     outbox: [],
     dirtyChats: [],
     dirtyDerived: [],

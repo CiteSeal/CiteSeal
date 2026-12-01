@@ -934,6 +934,8 @@ export interface Api {
   listHighlights(projectId: string): Promise<HighlightEntry[]>;
   /** Check every acquired document against the others: copies, versions, shared numbers and sums, and points about single files. */
   crossCheckFiles(projectId: string): Promise<TriageReport>;
+  /** The project's latest cross-check on this computer, or null if it has never been run here. */
+  lastCrossCheck(projectId: string): Promise<TriageReport | null>;
   setFindingStatus(findingId: string, status: FindingStatus): Promise<void>;
   addFinding(projectId: string, input: FindingInput): Promise<Finding>;
   listEvidence(projectId: string): Promise<EvidenceRecord[]>;
@@ -1046,7 +1048,7 @@ export const API_METHODS: (keyof Api)[] = [
   'connectCloud', 'removeConnection', 'listCloudFolder',
   'createProject', 'updateProject', 'deleteProject', 'addSource', 'addLocalFolder', 'removeSource',
   'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun',
-  'listFindings', 'listHighlights', 'crossCheckFiles', 'setFindingStatus', 'addFinding', 'listEvidence', 'verifyEvidence',
+  'listFindings', 'listHighlights', 'crossCheckFiles', 'lastCrossCheck', 'setFindingStatus', 'addFinding', 'listEvidence', 'verifyEvidence',
   'viewDocument', 'freezeDocument', 'transcribeDocument', 'batchTranscribe', 'checkBatches', 'cancelBatch', 'dismissBatchJob', 'speechModel', 'downloadSpeechModel', 'transcribeSpeech', 'cancelSpeech', 'dismissSpeechJob', 'saveAnnotation', 'removeAnnotation', 'captureFrame', 'saveFrameGrab', 'removeFrameGrab', 'frameImage',
   'searchProject', 'openSourceFile', 'openSourceFolder', 'searchIndexStatus', 'deleteSearchIndex',
   'listFileIndex', 'saveFileNote', 'saveDocumentNote', 'removeFileLink', 'uploadFiles', 'setChatModel', 'listProviderModels',

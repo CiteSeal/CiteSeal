@@ -1318,6 +1318,7 @@ export function createApi(deps: ApiDeps): Api {
       const actor = requireRole('owner');
       const project = store.project(id);
       if (!canSee(project, actor)) throw new Error('You are not a member of this project.');
+      delete db.crossChecks[id];
       // A batch at a provider is stopped there too, not just forgotten here.
       for (const job of db.batchJobs.filter((j) => j.projectId === id && j.stage === 'waiting')) {
         const profile = db.settings.modelProfiles.find((p) => p.id === job.profileId);
@@ -2029,10 +2030,18 @@ export function createApi(deps: ApiDeps): Api {
       const { member } = projectFor(projectId, false);
       // Each document is reported as it is read, so the screen can say how far the check has got.
       const job = `crosscheck:${projectId}`;
-      return runTriage(
+      const report = await runTriage(
         store, evidence, projectId, { actor: member.id, via: 'cross_check', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() },
         (done, total, step) => deps.emit({ chatId: job, type: 'progress', done, total, step }),
       );
+      db.crossChecks[projectId] = report;
+      store.save();
+      return report;
+    },
+
+    async lastCrossCheck(projectId) {
+      projectFor(projectId, false);
+      return db.crossChecks[projectId] ?? null;
     },
 
     async listFindings(projectId) {

@@ -1006,7 +1006,13 @@ body.mac .viewer.standalone .viewer-head { padding-left: 80px; }
 .check-shared summary { cursor: pointer; padding: 3px 0; }
 .check-shared .check-row { padding-left: 16px; }
 
-/* A cross-check under way: the document being read and how many are done. */
-.check-progress { display: flex; flex-direction: column; gap: 8px; max-width: 560px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
-.check-progress .meter { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
-.check-progress .meter span { display: block; height: 100%; background: var(--accent); transition: width 0.3s ease-out; }
+/* A cross-check under way: one mark per document, filled as each is read, the one being read glowing. */
+.check-progress { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.check-progress-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.check-progress-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabular { font-variant-numeric: tabular-nums; }
+.check-stack { display: flex; flex-wrap: wrap; gap: 3px; }
+.check-stack span { flex: 1 0 8px; max-width: 28px; height: 14px; border-radius: 2px; background: var(--line); transition: background-color 0.35s ease-out; }
+.check-stack span.read { background: var(--accent); }
+.check-stack span.reading { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .check-stack span { transition: none; } .check-stack span.reading { animation: none; } }
