@@ -64,7 +64,7 @@ not. Without the variable, Box always uses the organization's own registration.
 ## Layout
 
 - `src/main` – Electron main process: `store`, `audit`, `evidence`, `extract`, `speech`, `oauth`, `connectors/`, `models/` (provider adapters), `agent/` (tools and loop), `api` (IPC handlers and permissions).
-- `src/renderer` – React UI. `src/shared/types.ts` – types and the IPC contract.
+- `src/renderer` – React UI. A screen's state that is more than drawing lives in a hook beside it and is tested there, in a DOM, against a stand-in for the main process (`useSessions.ts` and `useSessions.test.tsx` for the review screen; the other large screens are still to follow). `src/shared/types.ts` – types; `src/shared/api.ts` – the IPC contract.
 - `src/main/api/` – the calls the screens can make, grouped by subject. Each group names the parts of the shared context it uses (`Pick<ApiContext, …>`). `src/main/apiArgs.ts` checks what every call carries before it runs; a new method needs an entry there (a compile error says so) and, if it changes nothing, one in `API_READS`.
 - `server/protocol` – what the app and a workspace server agree on; imported by both (see "The protocol, in one place").
 

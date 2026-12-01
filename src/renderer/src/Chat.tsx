@@ -4,7 +4,8 @@ import { seesPictures } from '../../shared/vision';
 import { ASK_TOOL, type AskQuestion, type Chat, type ChatMeta, type ModelProfile, type Project, type ProviderModels, type QueuedMessage, type Thinking, THINKING_ORDER, type ToolCall, type ToolResult } from '../../shared/types';
 import { plainTools, TOOL_LABEL } from '../../shared/toolLabels';
 import { SEAL_PATH } from '../../shared/brand';
-import { api, onAgentEvent, onProjectChanged } from './api';
+import { api } from './api';
+import { useSessions } from './useSessions';
 import type { Ctx } from './App';
 import type { Section } from './Settings';
 import { AccessMark, Empty, errorText, fmtDate, Icon, Markdown, SealCheck, warnFailed } from './ui';
@@ -526,8 +527,6 @@ const Turns = memo(function Turns({ turns, results, members, readOnly, theirs, i
 });
 
 /** How often the answer being written is redrawn. */
-const STREAM_REDRAW_MS = 120;
-
 export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, open, openDocument }: {
   ctx: Ctx; project: Project; readOnly: boolean; openSettings(at: Section): void; goSources(): void; openDocument(evidenceId: string): void;
   /** A review to show, from a search result, or a new one with a request already written in. */
@@ -535,9 +534,11 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
 }) {
   const profiles = ctx.state.settings.modelProfiles;
   const { notify } = ctx;
-  const [chats, setChats] = useState<ChatMeta[]>([]);
-  const [chatId, setChatId] = useState<string | null>(open?.chatId ?? null);
-  const [chat, setChat] = useState<Chat | null>(null);
+  // The sessions themselves, and what the open one's assistant is doing, are kept by useSessions; this screen draws them.
+  const {
+    chats, chatId, setChatId, chat, typing, running, setRunning, queued, streamText, streamReasoning, liveCall, since,
+    composing, setComposing, loadChats, loadChat, results, isRunning,
+  } = useSessions(project, notify, open?.chatId ?? null);
   // Start on the default model, unless it is the built-in Claude profile that was never given a key.
   const usable = (id: string | null | undefined) => profiles.find((p) => p.id === id && usableModel(p));
   const [profileId, setProfileId] = useState(
@@ -553,13 +554,6 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
     void api.listProviderModels().then((list) => { if (live) setOffered(list); }).catch(warnFailed('listProviderModels'));
     return () => { live = false; };
   }, [profileKey]);
-  const [typing, setTyping] = useState<{ chatId: string; by: string; at: number } | null>(null);
-  // "Is typing" fades a few seconds after the last keystroke that was reported.
-  useEffect(() => {
-    if (!typing) return;
-    const timer = setTimeout(() => setTyping((t) => (t === typing ? null : t)), 6000);
-    return () => clearTimeout(timer);
-  }, [typing]);
   const lastTypingSent = useRef(0);
   const reportTyping = (id: string | null) => {
     if (!id || !ctx.state.sync.signedIn || Date.now() - lastTypingSent.current < 2500) return;
@@ -567,152 +561,13 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
     void api.notifyTyping(project.id, id).catch(warnFailed('notifyTyping'));
   };
   const [draft, setDraft] = useState('');
-  const [running, setRunning] = useState<Set<string>>(new Set());
-  /** Messages waiting to go out in each session, sent while its assistant was answering. */
-  const [queued, setQueued] = useState<Map<string, QueuedMessage[]>>(new Map());
-  const [streamText, setStreamText] = useState('');
-  const [streamReasoning, setStreamReasoning] = useState('');
-  const pendingText = useRef('');
-  const pendingReasoning = useRef('');
-  const frame = useRef<number | null>(null);
-  const [liveCall, setLiveCall] = useState<ToolCall | null>(null);
-  /** Results of steps that finished in the batch still running, before that batch is saved with the chat. */
-  const [liveResults, setLiveResults] = useState<Map<string, ToolResult>>(() => new Map());
-  /** When the assistant last did something visible, so the status line can say how long it has been waiting. */
-  const [since, setSince] = useState(() => Date.now());
-  /** True while the "new review" screen is showing instead of a conversation. */
-  const [composing, setComposing] = useState(false);
-  const loaded = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);
-  const chatIdRef = useRef(chatId);
-  chatIdRef.current = chatId;
-
-  const loadChats = useCallback(async () => {
-    try {
-      const list = await api.listChats(project.id);
-      setChats(list);
-      // This screen forgets what is running when it is left and reopened; the list knows for this computer's own sessions.
-      setRunning((s) => {
-        const next = new Set(s);
-        for (const c of list) {
-          if (c.running) next.add(c.id);
-          else if (c.running === false) next.delete(c.id);
-        }
-        return next;
-      });
-      if (!loaded.current) {
-        loaded.current = true;
-        setChatId((current) => current ?? list[0]?.id ?? null);
-        setComposing(list.length === 0);
-      }
-    } catch (err) {
-      notify(errorText(err));
-    }
-  }, [project.id, notify]);
-
-  const loadChat = useCallback(async (id: string) => {
-    try {
-      const c = await api.getChat(id);
-      if (chatIdRef.current === id) setChat(c);
-    } catch (err) {
-      notify(errorText(err));
-    }
-  }, [notify]);
-
-  useEffect(() => { void loadChats(); }, [loadChats]);
-  // The list is shown from what this computer has; when a newer one has been fetched, show that.
-  useEffect(() => onProjectChanged(project.id, ['chats'], () => void loadChats()), [project.id, loadChats]);
   useEffect(() => {
     if (open?.draft) { setComposing(true); setDraft(open.draft); return; }
     if (!open?.chatId) return;
     setChatId(open.chatId);
     setComposing(false);
   }, [open]);
-  useEffect(() => {
-    setChat(null);
-    setStreamText('');
-    setStreamReasoning('');
-    setLiveCall(null);
-    setLiveResults(new Map());
-    if (chatId) {
-      void loadChat(chatId);
-      void api.listQueued(chatId).then((q) => setQueued((m) => new Map(m).set(chatId, q)), () => {});
-    }
-  }, [chatId, loadChat]);
-
-  useEffect(() => onAgentEvent((ev) => {
-    const current = ev.chatId === chatIdRef.current;
-    if (ev.type === 'typing') {
-      setTyping({ chatId: ev.chatId, by: ev.by, at: Date.now() });
-      return;
-    }
-    if (ev.type === 'queue') {
-      setQueued((m) => new Map(m).set(ev.chatId, ev.queue));
-      return;
-    }
-    if (ev.type === 'started') {
-      // A queued message went out: it joins the conversation, and its answer streams in below it.
-      setRunning((s) => new Set(s).add(ev.chatId));
-      if (current) {
-        setStreamText('');
-        setStreamReasoning('');
-        setLiveCall(null);
-        setChat((c) => (c && c.id === ev.chatId && !(c.turns.at(-1)?.role === 'user' && (c.turns.at(-1) as { text?: string }).text === ev.text)
-          ? { ...c, turns: [...c.turns, { role: 'user', text: ev.text, by: ev.by, at: new Date().toISOString() }] } : c));
-      }
-      return;
-    }
-    if (ev.type === 'remote_start') {
-      // A teammate asked something in their review: show the question now and their assistant's answer as it comes.
-      setTyping(null);
-      setRunning((s) => new Set(s).add(ev.chatId));
-      if (current) {
-        setStreamText('');
-        setStreamReasoning('');
-        setChat((c) => (c && c.id === ev.chatId ? { ...c, turns: [...c.turns, { role: 'user', text: ev.text, by: ev.by, at: new Date().toISOString() }] } : c));
-      }
-      void loadChats();
-      return;
-    }
-    if (ev.type === 'done' || ev.type === 'error') {
-      setRunning((s) => { const n = new Set(s); n.delete(ev.chatId); return n; });
-      if (ev.type === 'error') notify(ev.message);
-      void loadChats();
-    }
-    if (!current) return;
-    if (ev.type === 'text' || ev.type === 'reasoning') {
-      // Text arrives in many small pieces. Each redraw re-reads the whole answer so far as Markdown,
-      // so it is redrawn a few times a second: often enough to read as it comes, and seldom enough
-      // that a long answer does not make the message box slow to type in. Thinking comes the same way.
-      if (ev.type === 'text') pendingText.current += ev.delta;
-      else pendingReasoning.current += ev.delta;
-      frame.current ??= window.setTimeout(() => {
-        frame.current = null;
-        const more = pendingText.current, thought = pendingReasoning.current;
-        pendingText.current = '';
-        pendingReasoning.current = '';
-        if (more) setStreamText((t) => t + more);
-        if (thought) setStreamReasoning((t) => t + thought);
-      }, STREAM_REDRAW_MS);
-    }
-    else if (ev.type === 'tool_start') { setLiveCall(ev.call); setSince(Date.now()); }
-    else if (ev.type === 'tool_end') {
-      setLiveCall(null);
-      setSince(Date.now());
-      setLiveResults((m) => new Map(m).set(ev.result.id, ev.result));
-    }
-    else {
-      setSince(Date.now());
-      setLiveResults(new Map());
-      pendingText.current = '';
-      pendingReasoning.current = '';
-      setStreamText('');
-      setStreamReasoning('');
-      setLiveCall(null);
-      void loadChat(ev.chatId);
-    }
-  }), [notify, loadChat, loadChats]);
-
   // Follow the answer as it comes in only while the reader is at the bottom; once they scroll up to
   // read, stay put and offer a button back down, which says so when something new has arrived.
   const [atBottom, setAtBottom] = useState(true);
@@ -763,14 +618,6 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
     else setUnseen(true);
   }, [chat, streamText, streamReasoning, liveCall]);
 
-  const results = useMemo(() => {
-    const map = new Map<string, ToolResult>();
-    for (const r of liveResults.values()) map.set(r.id, r);
-    for (const t of chat?.turns ?? []) if (t.role === 'tool') for (const r of t.results) map.set(r.id, r);
-    return map;
-  }, [chat, liveResults]);
-
-  const isRunning = chatId !== null && running.has(chatId);
   const member = (id: string) => ctx.state.workspace.members.find((m) => m.id === id)?.name ?? 'Unknown';
   const profileOf = (id: string) => profiles.find((p) => p.id === id);
 
