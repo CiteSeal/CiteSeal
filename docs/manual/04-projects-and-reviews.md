@@ -281,7 +281,7 @@ date it was written, and link the files that belong together." The **Files** tab
   type in the filter box (it matches name, title, category or tag), choose tags from the **Tags** menu (showing
   files with any of the chosen tags, or with all of them), or open **Filters** to choose categories, a range of
   dates written, and whether a file is labeled, has a date or has tags. Files with no date are left out while a
-  date range is set. The count beside the filters says how many files are shown; **Clear filters** shows them all
+  date range is set. The count at the top right, beside the view buttons, says how many files are shown; **Clear filters** shows them all
   again. A folder this computer cannot read (no account connected for it) is said so above the
   list. Very large projects list the first 5,000 files.
 

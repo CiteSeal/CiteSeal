@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FileIndex, FileLink, FileNote, Project, SearchIndexStatus, SearchResult } from '../../shared/types';
 import { CLOUD_LABEL } from '../../shared/types';
@@ -40,6 +41,7 @@ export function FilesTab({ ctx, project, readOnly, openDocument, search, ask }: 
   /** Open a labeled file on the review screen. It is acquired first if nobody has opened it yet. */
   const [opening, setOpening] = useState<string | null>(null);
   const [target, setTarget] = useState<string | null>(null);
+  const [tallySlot, setTallySlot] = useState<HTMLElement | null>(null);
   const openFile = useCallback(async (f: FileNote, newWindow?: boolean) => {
     setOpening(f.key);
     try {
@@ -60,11 +62,9 @@ export function FilesTab({ ctx, project, readOnly, openDocument, search, ask }: 
   return (
     <div className="scroll pad-lg stack">
       <div className="row between">
-        <p className="muted">
-          {listed === 0
-            ? 'Search every document in the project, or ask the assistant to label and link the files.'
-            : `${count(index.files.length + index.others.length, 'file', 'files')}, ${index.files.length} labeled${index.derived.length ? `, ${index.derived.length} made by the app` : ''}, ${count(index.links.length, 'link', 'links')}. Labels are kept with the project; nothing is written to the files or where they are stored.`}
-        </p>
+        {listed === 0
+          ? <p className="muted">Search every document in the project, or ask the assistant to label and link the files.</p>
+          : <span ref={setTallySlot} className="filter-tally muted small" aria-live="polite">{shown !== 'List' && count(listed, 'file', 'files')}</span>}
         <TabList label="View" className="segmented" tabs={VIEWS} value={shown} onChange={setView} />
       </div>
       {shown === 'Search' && <FileSearch ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} initial={search} />}
@@ -82,7 +82,7 @@ export function FilesTab({ ctx, project, readOnly, openDocument, search, ask }: 
           here as a graph and a timeline.
         </Empty>
       )}
-      {shown === 'List' && listed > 0 && <FileList ctx={ctx} project={project} files={files} readOnly={readOnly} reload={load} />}
+      {shown === 'List' && listed > 0 && <FileList ctx={ctx} project={project} files={files} readOnly={readOnly} reload={load} tallySlot={tallySlot} />}
       {shown === 'Graph' && index.files.length > 0 && <FileGraph ctx={ctx} project={project} files={files} readOnly={readOnly} reload={load} />}
       {shown === 'Timeline' && index.files.length > 0 && <FileTimeline files={files} />}
     </div>
@@ -387,7 +387,7 @@ function TagPicker({ tags, chosen, every, onChange }: { tags: [string, number][]
   );
 }
 
-function FileList({ ctx, project, files, readOnly, reload }: { ctx: Ctx; project: Project; files: FilesProps; readOnly: boolean; reload(): void }) {
+function FileList({ ctx, project, files, readOnly, reload, tallySlot }: { ctx: Ctx; project: Project; files: FilesProps; readOnly: boolean; reload(): void; tallySlot: HTMLElement | null }) {
   const { index } = files;
   const [filter, setFilter] = useState('');
   const save = async (note: FileNote, patch: Parameters<typeof api.saveFileNote>[2]) => {
@@ -449,6 +449,10 @@ function FileList({ ctx, project, files, readOnly, reload }: { ctx: Ctx; project
           {index.truncated && 'Only the first 5,000 files are listed. Use the filter, or Search, to find others.'}
         </div>
       )}
+      {tallySlot && createPortal(<>
+          {needle || narrowed ? `${shown.length.toLocaleString()} of ${count(all.length, 'file', 'files')}` : count(all.length, 'file', 'files')}
+          {(needle || narrowed) && <> · <button className="link" onClick={clearAll}>Clear filters</button></>}
+      </>, tallySlot)}
       <div className="row filter-row">
         <div className="filter-search">
           <Icon name="search" />
@@ -459,10 +463,6 @@ function FileList({ ctx, project, files, readOnly, reload }: { ctx: Ctx; project
         <button className={`filter-toggle${advanced ? ' open' : ''}${advancedOn ? ' set' : ''}`} aria-expanded={advanced} aria-controls="file-filters" onClick={() => setAdvanced((a) => !a)}>
           <Icon name="sliders" /> Filters{advancedOn > 0 && <span className="filter-count">{advancedOn}</span>}
         </button>
-        <span className="filter-tally muted small" aria-live="polite">
-          {needle || narrowed ? `${shown.length.toLocaleString()} of ${count(all.length, 'file', 'files')}` : count(all.length, 'file', 'files')}
-          {(needle || narrowed) && <> · <button className="link" onClick={clearAll}>Clear filters</button></>}
-        </span>
       </div>
       {advanced && (
         <div className="filter-panel" id="file-filters" role="group" aria-label="More filters">
