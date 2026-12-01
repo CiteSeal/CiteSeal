@@ -256,7 +256,6 @@ tr.bad-row td { background: color-mix(in srgb, var(--bad) 12%, transparent); }
 .turn.user .bubble { background: var(--accent-soft); border-radius: var(--radius); padding: 10px 14px; white-space: pre-wrap; }
 .turn.assistant { display: flex; flex-direction: column; gap: 6px; }
 /* Prose keeps a readable measure; tables and code in an answer may use the full width. */
-.turn.assistant .md :is(p, li, blockquote) { max-width: 60ch; }
 .row.between > p.muted, .pad-lg > p.muted { max-width: 60ch; }
 /* A one-line note under a list runs to the end of its container. */
 .pad-lg > p.muted.small { max-width: none; }
