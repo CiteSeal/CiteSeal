@@ -766,6 +766,7 @@ button.doc-link:hover { color: var(--accent); }
 .hit-where strong { color: var(--text); font-weight: 600; }
 .hit-text { font-family: Georgia, 'Times New Roman', serif; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .hit-text mark { background: color-mix(in srgb, #ffe066 62%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }
+@media (prefers-color-scheme: dark) { .hit-text mark { background: color-mix(in srgb, #ffe066 26%, transparent); color: #fff3c4; box-shadow: inset 0 -1.5px 0 color-mix(in srgb, #ffe066 70%, transparent); } }
 .hit-path { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
 .provider-hits { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .provider-hits > p { margin: 0; }
@@ -1054,9 +1055,9 @@ body.mac .viewer.standalone .viewer-head { padding-left: 80px; }
 .tag-hits { margin-bottom: 0; }
 .tag-more { margin: 8px 0 0 12px; }
 .tag-hits ul { list-style: none; margin: 8px 0 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); }
-.tag-hits li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 12px; }
-.tag-hits li + li { border-top: 1px solid var(--line); }
-.tag-hits li .row { gap: 4px; justify-content: flex-end; }
+.tag-hits ul > li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 12px; }
+.tag-hits ul > li + li { border-top: 1px solid var(--line); }
+.tag-hits ul > li .row { gap: 4px; justify-content: flex-end; }
 .tag-hits .chip { padding: 1px 8px; }
 .search-none .lines { opacity: 0.2; }
 .search-none .lens { animation: lens-search 1.1s cubic-bezier(0.16, 1, 0.3, 1) both; }
@@ -1092,3 +1093,4 @@ body.mac .viewer.standalone .viewer-head { padding-left: 80px; }
 .receipt-result { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; flex: none; }
 .hit-note { display: block; margin-top: 4px; color: var(--muted); font-size: 12.5px; }
 .hit-where .small-swatch { margin-right: 6px; vertical-align: 1px; }
+.tag-hits .hits { margin-top: 8px; }
