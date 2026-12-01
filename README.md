@@ -133,7 +133,7 @@ Neither path has been run end to end against a real DigitalOcean account yet.
   12-digit code out of band. The code is derived from its public keys, so a server (or anyone in the middle)
   cannot substitute a computer of its own.
 - **The log.** A shared project is an ordinary local project whose audit entries are also published, encrypted and
-  signed, and into which teammates' entries are replayed (`src/main/share.ts`). Entries that change what the team
+  signed, and into which teammates' entries are replayed (`src/main/share.ts` and `src/main/share/`: `core` for keys and trust, `replica` for the log, `chatCopies` for conversations, `live` for what arrives while people are online). Entries that change what the team
   sees carry the object with them, so findings, evidence records and the project's name and folders are rebuilt
   identically on every computer.
 - **What the server guarantees.** Only a member's own computer can add to a project, and the log is served in

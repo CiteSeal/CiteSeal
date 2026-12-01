@@ -1,0 +1,308 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { MAX_ENTRIES_PER_FETCH, MAX_ENTRIES_PER_REQUEST } from '../../../server/protocol/limits.ts';
+import type { EntriesAnswer } from '../../../server/protocol/wire.ts';
+import type { Annotation, AuditEntry, EvidenceRecord, FileLink, FileNote, Finding, FrameGrab, Role, Source, TriageReport } from '../../shared/types';
+import type { AuditLog } from '../audit';
+import { chainHash, decrypt, encrypt, entrySigningInput, GENESIS_HASH, sha256Hex, sign, verify } from '../e2e';
+import type { Store } from '../store';
+import { type SyncClient, SyncHttpError } from '../sync';
+import type { ShareCore } from './core';
+
+/**
+ * A shared project's log: this computer's entries encrypted and sent, teammates' entries fetched,
+ * checked against the server's chain, decrypted and applied, and a copy of the whole kept here.
+ */
+
+/** One line of a project's replicated log as kept on this computer: the server's chain fields plus the decrypted entry. */
+export interface ReplicaLine {
+  seq: number; id: string; deviceId: string; memberId: string; receivedAt: string; prevHash: string; hash: string; cipherSha: string; sig: string;
+  entry: { ts: string; actor: string; action: string; detail: Record<string, unknown> };
+  /** What the entry changed for the team, kept so the project can be rebuilt from this file alone. */
+  attach?: Attachment;
+}
+interface Attachment {
+  project?: { name: string; description: string; createdAt: string; createdBy: string; sources: Omit<Source, 'connectionId'>[] };
+  evidence?: EvidenceRecord;
+  finding?: Finding;
+  fileNote?: FileNote;
+  fileLink?: FileLink;
+  fileLinkRemoved?: string;
+  annotation?: Annotation;
+  annotationRemoved?: string;
+  frameGrab?: FrameGrab;
+  frameGrabRemoved?: string;
+  crossCheck?: TriageReport;
+}
+interface Payload { v: 1; entry: ReplicaLine['entry']; attach?: Attachment }
+
+export function createReplica(deps: {
+  core: ShareCore; store: Store; audit: AuditLog; sync: SyncClient;
+  /** The folder the copies of shared logs are kept in. */
+  dir: string;
+  /** Which of this user's own cloud connections opens a shared source. */
+  resolveConnection(sourceId: string, provider: Source['provider']): string;
+}) {
+  const { core, store, audit, sync } = deps;
+  const { serial, projectKey, isShared } = core;
+  const db = store.db;
+  const replicaFile = (projectId: string) => path.join(deps.dir, `${projectId.replace(/[^\w-]/g, '_')}.jsonl`);
+
+  // ---------- publishing ----------
+
+  const attachmentFor = (entry: AuditEntry): Attachment | undefined => {
+    const d = entry.detail as { evidenceId?: string; findingId?: string; key?: string; linkId?: string };
+    const ann = entry.detail as { annotationId?: string };
+    if (entry.action === 'annotation.save') {
+      const annotation = db.annotations.find((a) => a.id === ann.annotationId);
+      return annotation ? { annotation } : undefined;
+    }
+    if (entry.action === 'annotation.remove' && ann.annotationId) return { annotationRemoved: ann.annotationId };
+    const grab = entry.detail as { grabId?: string };
+    if (entry.action === 'frame.capture' || entry.action === 'frame.note') {
+      const frameGrab = db.frameGrabs.find((g) => g.id === grab.grabId);
+      return frameGrab ? { frameGrab } : undefined;
+    }
+    if (entry.action === 'frame.remove' && grab.grabId) return { frameGrabRemoved: grab.grabId };
+    if (entry.action === 'crosscheck.run') {
+      const crossCheck = entry.projectId ? db.crossChecks[entry.projectId] : undefined;
+      return crossCheck ? { crossCheck } : undefined;
+    }
+    if (entry.action === 'file.label') {
+      const fileNote = db.fileNotes.find((n) => n.projectId === entry.projectId && n.key === d.key);
+      return fileNote ? { fileNote } : undefined;
+    }
+    if (entry.action === 'file.link') {
+      const fileLink = db.fileLinks.find((l) => l.id === d.linkId);
+      return fileLink ? { fileLink } : undefined;
+    }
+    if (entry.action === 'file.unlink' && d.linkId) return { fileLinkRemoved: d.linkId };
+    if (/^(project|source)\./.test(entry.action)) {
+      const p = db.projects.find((x) => x.id === entry.projectId);
+      if (!p) return undefined;
+      return {
+        project: {
+          name: p.name, description: p.description, createdAt: p.createdAt, createdBy: p.createdBy,
+          // Which account opens a folder is each person's own; the folder itself is shared.
+          sources: p.sources.filter((s) => s.provider !== 'local').map(({ connectionId: _mine, ...rest }) => rest),
+        },
+      };
+    }
+    if (entry.action === 'evidence.acquire' || entry.action === 'evidence.derive') {
+      const evidence = db.evidence.find((e) => e.id === d.evidenceId);
+      return evidence ? { evidence } : undefined;
+    }
+    if (entry.action === 'finding.record' || entry.action === 'finding.review') {
+      const finding = db.findings.find((f) => f.id === d.findingId);
+      return finding ? { finding } : undefined;
+    }
+    return undefined;
+  };
+
+  /** Encrypt a local audit entry for its project and queue it. Called for every entry as it is written. */
+  const enqueue = (entry: AuditEntry): void => {
+    if (!isShared(entry.projectId)) return;
+    const projectId = entry.projectId;
+    const id = `${sync.deviceId}-${entry.seq}`;
+    const attach = attachmentFor(entry);
+    const payload: Payload = { v: 1, entry: { ts: entry.ts, actor: entry.actor, action: entry.action, detail: entry.detail }, ...(attach ? { attach } : {}) };
+    const ciphertext = encrypt(projectKey(projectId)!, JSON.stringify(payload), `entry|${projectId}|${id}`);
+    db.outbox.push({ id, projectId, ciphertext, sig: sign(sync.keys(), entrySigningInput(projectId, id, ciphertext)) });
+    store.save();
+    void flush().catch(() => { /* offline: kept in the queue */ });
+  };
+
+  /** How many entries one request may carry. A server that says nothing about it takes 100 (older ones refuse more than 200). */
+  let perRequest = 100;
+  /** Servers refuse a request body over 25,000,000 bytes; one entry may be 400,000 characters. */
+  const BATCH_BYTES = 20_000_000;
+  const setBatchLimit = (n: number | undefined): void => { perRequest = n && n > 0 ? Math.min(n, MAX_ENTRIES_PER_FETCH) : 100; };
+
+  const flushOnce = async (): Promise<void> => {
+    while (sync.signedIn && db.outbox.length > 0) {
+      const projectId = db.outbox[0].projectId;
+      const batch: typeof db.outbox = [];
+      let bytes = 0;
+      for (const e of db.outbox) {
+        if (e.projectId !== projectId) continue;
+        const size = e.ciphertext.length + e.sig.length + e.id.length + 64;
+        if (batch.length >= perRequest || (batch.length > 0 && bytes + size > BATCH_BYTES)) break;
+        batch.push(e);
+        bytes += size;
+      }
+      try {
+        await sync.request('POST', `/projects/${projectId}/entries`, { entries: batch.map(({ id, ciphertext, sig }) => ({ id, ciphertext, sig })) });
+      } catch (err) {
+        // Offline, or a server fault: keep the queue. A plain refusal (no longer a member of the
+        // project, say) will not improve on retry, so those entries are set aside and noted locally.
+        if (!(err instanceof SyncHttpError) || err.status === 401 || err.status >= 500) throw err;
+        audit.append({ actor: 'system', projectId: null, action: 'app.sync_rejected', detail: { projectId, entries: batch.length, status: err.status, reason: err.message } });
+      }
+      const sent = new Set(batch.map((e) => e.id));
+      db.outbox = db.outbox.filter((e) => !sent.has(e.id));
+      store.save();
+    }
+  };
+  const flush = () => serial(flushOnce);
+
+  // ---------- replaying ----------
+
+  const readReplica = (projectId: string): ReplicaLine[] => {
+    const file = replicaFile(projectId);
+    if (!fs.existsSync(file)) return [];
+    return fs.readFileSync(file, 'utf8').split('\n').filter((l) => l.trim() !== '').map((l) => JSON.parse(l) as ReplicaLine);
+  };
+
+  const roleOf = (memberId: string): Role | null => db.workspace.members.find((m) => m.id === memberId)?.role ?? null;
+
+  const applyAttachment = (projectId: string, line: ReplicaLine, attach: Attachment): void => {
+    // What a viewer's computer publishes is recorded, but it cannot change what the team sees.
+    const role = roleOf(line.memberId);
+    if (role !== 'owner' && role !== 'reviewer') return;
+    if (attach.project) {
+      const p = db.projects.find((x) => x.id === projectId);
+      if (p) {
+        const mine = new Map(p.sources.map((s) => [s.id, s.connectionId]));
+        Object.assign(p, {
+          name: attach.project.name, description: attach.project.description, createdAt: attach.project.createdAt, createdBy: attach.project.createdBy,
+          sources: attach.project.sources.map((s) => ({ ...s, connectionId: mine.get(s.id) || deps.resolveConnection(s.id, s.provider) })),
+        });
+      }
+    }
+    if (attach.evidence && attach.evidence.projectId === projectId && !db.evidence.some((e) => e.id === attach.evidence!.id)) {
+      db.evidence.push(attach.evidence);
+    }
+    if (attach.annotation && attach.annotation.projectId === projectId) {
+      db.annotations = [...db.annotations.filter((a) => a.id !== attach.annotation!.id), attach.annotation];
+    }
+    if (attach.annotationRemoved) db.annotations = db.annotations.filter((a) => !(a.projectId === projectId && a.id === attach.annotationRemoved));
+    if (attach.frameGrab && attach.frameGrab.projectId === projectId) {
+      db.frameGrabs = [...db.frameGrabs.filter((g) => g.id !== attach.frameGrab!.id), attach.frameGrab];
+    }
+    if (attach.frameGrabRemoved) db.frameGrabs = db.frameGrabs.filter((g) => !(g.projectId === projectId && g.id === attach.frameGrabRemoved));
+    if (attach.fileNote && attach.fileNote.projectId === projectId) {
+      db.fileNotes = [...db.fileNotes.filter((n) => !(n.projectId === projectId && n.key === attach.fileNote!.key)), attach.fileNote];
+    }
+    if (attach.fileLink && attach.fileLink.projectId === projectId && !db.fileLinks.some((l) => l.id === attach.fileLink!.id)) {
+      db.fileLinks.push(attach.fileLink);
+    }
+    if (attach.fileLinkRemoved) db.fileLinks = db.fileLinks.filter((l) => !(l.projectId === projectId && l.id === attach.fileLinkRemoved));
+    // The newest check wins, whichever computer ran it.
+    if (attach.crossCheck && !(db.crossChecks[projectId]?.checkedAt > attach.crossCheck.checkedAt)) {
+      db.crossChecks[projectId] = attach.crossCheck;
+    }
+    if (attach.finding && attach.finding.projectId === projectId) {
+      db.findings = [...db.findings.filter((f) => f.id !== attach.finding!.id), attach.finding];
+    }
+  };
+
+  /** The address the server last saw this computer calling from. */
+  let seenFrom: string | null = null;
+
+  /** Fetch a project's new entries, check them, decrypt them, and apply what teammates did. */
+  const pull = async (projectId: string, fromOthers?: ReplicaLine[]): Promise<void> => {
+    const key = projectKey(projectId);
+    if (!key) return;
+    for (;;) {
+      const head = db.replica[projectId] ?? { seq: 0, hash: GENESIS_HASH };
+      const { entries, seenFrom: from } = await sync.request<EntriesAnswer>('GET', `/projects/${projectId}/entries?after=${head.seq}&limit=${MAX_ENTRIES_PER_REQUEST}`);
+      seenFrom = from ?? seenFrom;
+      if (entries.length === 0) return;
+      const lines: ReplicaLine[] = [];
+      let prev = head;
+      for (const e of entries) {
+        // The chain is recomputed here: a server that dropped, reordered or altered an entry is caught.
+        if (e.seq !== prev.seq + 1 || e.prevHash !== prev.hash || chainHash(prev.hash, { projectId, ...e }) !== e.hash) {
+          throw new Error(`The server's log for this project does not check out at entry ${e.seq}: an entry was changed, dropped or reordered. Nothing after entry ${prev.seq} was accepted.`);
+        }
+        const author = db.devices.find((d) => d.id === e.deviceId);
+        if (author && !verify(author.signPub, entrySigningInput(projectId, e.id, e.ciphertext), e.sig)) {
+          throw new Error(`Entry ${e.seq} in the server's log is not signed by the computer it is attributed to.`);
+        }
+        // Decryption fails unless the entry was made with this project's key and is unaltered.
+        const payload = JSON.parse(decrypt(key, e.ciphertext, `entry|${projectId}|${e.id}`).toString('utf8')) as Payload;
+        // Who wrote it is what the server authenticated, not what the entry claims.
+        const claimed = payload.entry.actor;
+        const actor = claimed === 'system' ? 'system' : claimed.startsWith('agent:') ? `agent:${e.memberId}` : e.memberId;
+        const line: ReplicaLine = {
+          seq: e.seq, id: e.id, deviceId: e.deviceId, memberId: e.memberId, receivedAt: e.receivedAt, prevHash: e.prevHash, hash: e.hash,
+          cipherSha: sha256Hex(e.ciphertext), sig: e.sig, entry: { ...payload.entry, actor },
+          ...(payload.attach ? { attach: payload.attach } : {}),
+        };
+        // This computer's own entries were applied when they were made.
+        if (e.deviceId !== sync.deviceId && payload.attach) applyAttachment(projectId, line, payload.attach);
+        if (e.deviceId !== sync.deviceId) fromOthers?.push(line);
+        lines.push(line);
+        prev = { seq: e.seq, hash: e.hash };
+      }
+      fs.appendFileSync(replicaFile(projectId), lines.map((l) => `${JSON.stringify(l)}\n`).join(''));
+      db.replica[projectId] = prev;
+      store.save();
+      if (entries.length < MAX_ENTRIES_PER_REQUEST) return;
+    }
+  };
+
+  /**
+   * Rebuild a project's name, folders, findings and evidence records from the copy of its log kept
+   * here. Needed when the project is not in the local store although its log is: after
+   * disconnecting and joining again, for instance. Every entry counts, this computer's own included.
+   */
+  const rebuild = (projectId: string): void => {
+    for (const line of readReplica(projectId)) if (line.attach) applyAttachment(projectId, line, line.attach);
+  };
+
+  /** A project's log as the team sees it: the replicated entries, then this computer's entries still waiting to be sent. */
+  const log = (projectId: string): AuditEntry[] => {
+    const replica = readReplica(projectId);
+    const have = new Set(replica.map((l) => l.id));
+    const fromServer: AuditEntry[] = replica.map((l) => ({
+      seq: l.seq, ts: l.entry.ts, actor: l.entry.actor, projectId, action: l.entry.action, detail: l.entry.detail, prevHash: l.prevHash, hash: l.hash,
+    }));
+    const queued = new Set(db.outbox.map((o) => o.id));
+    const waiting = audit.readAll().filter((e) => e.projectId === projectId && !have.has(`${sync.deviceId}-${e.seq}`) && queued.has(`${sync.deviceId}-${e.seq}`));
+    return [...fromServer, ...waiting.map((e) => ({ ...e, seq: 0 }))];
+  };
+
+  /** Recheck every stored replica against its chain. */
+  const verifyReplicas = (): { ok: boolean; count: number; reason?: string } => {
+    let count = 0;
+    for (const p of db.projects) {
+      let prev = { seq: 0, hash: GENESIS_HASH };
+      for (const l of readReplica(p.id)) {
+        if (l.seq !== prev.seq + 1 || l.prevHash !== prev.hash || chainHash(prev.hash, { projectId: p.id, ...l }) !== l.hash) {
+          return { ok: false, count, reason: `The shared log of "${p.name}" breaks at entry ${l.seq}.` };
+        }
+        prev = { seq: l.seq, hash: l.hash };
+        count += 1;
+      }
+    }
+    return { ok: true, count };
+  };
+
+  /** Queue an entry written before the project was shared, as it was, with a note of how it was moved. */
+  const enqueuePast = (entry: AuditEntry, moved: Record<string, unknown>): void => {
+    if (!isShared(entry.projectId)) return;
+    const projectId = entry.projectId;
+    const id = `${sync.deviceId}-${entry.seq}`;
+    if (db.outbox.some((o) => o.id === id)) return;
+    const attach = attachmentFor(entry);
+    const payload: Payload = { v: 1, entry: { ts: entry.ts, actor: entry.actor, action: entry.action, detail: { ...entry.detail, moved } }, ...(attach ? { attach } : {}) };
+    const ciphertext = encrypt(projectKey(projectId)!, JSON.stringify(payload), `entry|${projectId}|${id}`);
+    db.outbox.push({ id, projectId, ciphertext, sig: sign(sync.keys(), entrySigningInput(projectId, id, ciphertext)) });
+  };
+
+  /** Drop this computer's copy of a project's log and its unsent entries. */
+  const forget = (projectId: string): void => {
+    db.outbox = db.outbox.filter((e) => e.projectId !== projectId);
+    delete db.replica[projectId];
+    fs.rmSync(replicaFile(projectId), { force: true });
+  };
+
+  return {
+    enqueue, enqueuePast, flush, flushOnce, setBatchLimit, pull, rebuild, log, verifyReplicas, roleOf, forget,
+    /** The address the server last saw this computer calling from. */
+    seenFrom: (): string | null => seenFrom,
+  };
+}
+
+export type Replica = ReturnType<typeof createReplica>;
