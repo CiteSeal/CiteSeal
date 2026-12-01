@@ -81,7 +81,7 @@ export function transcriptionMethods(ctx: ApiContext): Pick<Api, 'transcribeDocu
         publishBatch(job);
         return { ...job };
       } catch (err) {
-        throw new Error(describeModelError(err));
+        throw new Error(describeModelError(err), { cause: err });
       } finally {
         if (runs.size === 0) evidence.releaseWorkingCopies();
       }

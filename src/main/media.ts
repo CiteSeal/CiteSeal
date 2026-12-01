@@ -20,10 +20,11 @@ const MIME: Record<string, string> = {
 export function createMediaServer(): (file: string, name: string) => string {
   const offered = new Map<string, { file: string; type: string }>();
   let counter = 0;
-  protocol.handle(MEDIA_SCHEME, (request) => {
+  protocol.handle(MEDIA_SCHEME, async (request) => {
     const item = offered.get(new URL(request.url).pathname.slice(1));
-    if (!item || !fs.existsSync(item.file)) return new Response('not found', { status: 404 });
-    const size = fs.statSync(item.file).size;
+    // One non-blocking stat per request: a video being played asks for many ranges.
+    const size = item ? await fs.promises.stat(item.file).then((st) => st.size, () => null) : null;
+    if (!item || size === null) return new Response('not found', { status: 404 });
     // The page may read the picture of a frame back out of the player, which is how a frame is captured.
     const headers: Record<string, string> = { 'content-type': item.type, 'accept-ranges': 'bytes', 'access-control-allow-origin': '*' };
     const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') ?? '');

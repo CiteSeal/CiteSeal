@@ -1,3 +1,4 @@
+import { clip } from '../../shared/text';
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -1041,7 +1042,7 @@ function FindingBox(props: {
         ? (
           <div className="hl-note cited">
             <span className="hl-note-where">{props.unit} {props.page}</span>
-            <span className="hl-note-quote">“{props.quote.length > 400 ? `${props.quote.slice(0, 400)}…` : props.quote}”</span>
+            <span className="hl-note-quote">“{clip(props.quote, 400)}”</span>
             <span className="muted small">The app checks these words against the stored {props.unit} when you save.</span>
           </div>
         )
@@ -1160,7 +1161,7 @@ function Note(props: {
         ? <span className="hl-note-quote muted">Point {a.point.n} on the {props.areaOf ?? 'page'}</span>
         : a.region
         ? <span className="hl-note-quote muted">An area of the {props.areaOf ?? 'page'}</span>
-        : <span className="hl-note-quote">“{a.quote.length > 220 ? `${a.quote.slice(0, 220)}…` : a.quote}”</span>}
+        : <span className="hl-note-quote">“{clip(a.quote, 220)}”</span>}
       {props.readOnly
         ? a.comment && <p className="hl-note-comment"><Mentions text={a.comment} onOpen={props.onOpen} /></p>
         : (

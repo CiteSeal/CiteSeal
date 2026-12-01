@@ -107,7 +107,8 @@ export function createMove(deps: MoveDeps) {
         const sha = sha256Hex(bytes);
         fetched.set(e.ref, sha);
         return { sha, bytes };
-      } catch {
+      } catch (err) {
+        console.warn('[move] download failed', e.ref, err);
         return null;
       }
     };

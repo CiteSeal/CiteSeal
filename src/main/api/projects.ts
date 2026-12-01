@@ -25,7 +25,7 @@ export function projectMethods(ctx: ApiContext): Pick<Api, 'connectCloud' | 'rem
         if (ep.via) conn.signInVia = ep.via;
       }
       // Whose app registration the provider was asked through: the one that came with the app, or the organization's own.
-      const ownId = provider === 'dropbox' ? db.settings.cloud.dropbox.clientId : provider === 'onedrive' ? db.settings.cloud.onedrive.clientId : db.settings.cloud.box.clientId;
+      const ownId = db.settings.cloud[provider].clientId;
       const registration = ownId ? 'own' : 'built-in';
       db.connections.push(conn);
       try {

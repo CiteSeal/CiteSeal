@@ -352,7 +352,8 @@ export function createShare(deps: ShareDeps) {
     const fromServer: AuditEntry[] = replica.map((l) => ({
       seq: l.seq, ts: l.entry.ts, actor: l.entry.actor, projectId, action: l.entry.action, detail: l.entry.detail, prevHash: l.prevHash, hash: l.hash,
     }));
-    const waiting = audit.readAll().filter((e) => e.projectId === projectId && !have.has(`${sync.deviceId}-${e.seq}`) && db.outbox.some((o) => o.id === `${sync.deviceId}-${e.seq}`));
+    const queued = new Set(db.outbox.map((o) => o.id));
+    const waiting = audit.readAll().filter((e) => e.projectId === projectId && !have.has(`${sync.deviceId}-${e.seq}`) && queued.has(`${sync.deviceId}-${e.seq}`));
     return [...fromServer, ...waiting.map((e) => ({ ...e, seq: 0 }))];
   };
 

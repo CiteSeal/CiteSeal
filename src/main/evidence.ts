@@ -149,12 +149,9 @@ export class EvidenceStore {
     const parent = this.parentOf(rec);
     if (rec.derivedFrom && this.fetchShared) {
       // Made on a teammate's computer (or lost from this one): take the saved copy, but only if it is exactly what the record says it is.
-      const bytes = await this.fetchShared(rec).catch((err) => { console.warn(`[evidence] shared copy of ${rec.id} not fetched`, err); return null; });
-      if (bytes) {
-        if (sha256Hex(bytes) !== rec.sha256) throw new IntegrityError(`The copy of "${rec.name}" saved beside the originals does not match its recorded SHA-256 ${rec.sha256}. It may have been changed there.`);
-        this.putBytes(rec.sha256, bytes, true);
-        return;
-      }
+      const shared = await this.adoptShared(rec);
+      if (shared === 'mismatch') throw new IntegrityError(`The copy of "${rec.name}" saved beside the originals does not match its recorded SHA-256 ${rec.sha256}. It may have been changed there.`);
+      if (shared === 'adopted') return;
     }
     if (parent && rec.derivedFrom?.method === 'frozen-pdf') {
       throw new Error(`The frozen copy "${rec.name}" is kept on the computer that made it and is not on this one. Freeze "${parent.name}" here to make your own.`);
@@ -709,10 +706,17 @@ export class EvidenceStore {
     if (this.hasCopy(rec)) return true;
     if (!rec.derivedFrom) return true;
     if (rec.derivedFrom.method !== 'ocr-text') return true;
-    const bytes = this.fetchShared ? await this.fetchShared(rec).catch((err) => { console.warn(`[evidence] shared copy of ${rec.id} not fetched`, err); return null; }) : null;
-    if (!bytes || sha256Hex(bytes) !== rec.sha256) return false;
+    return (await this.adoptShared(rec)) === 'adopted';
+  }
+
+  /** Takes the copy saved beside the originals (made on a teammate's computer), if there is one and it matches its record. */
+  private async adoptShared(rec: EvidenceRecord): Promise<'adopted' | 'missing' | 'mismatch'> {
+    if (!this.fetchShared) return 'missing';
+    const bytes = await this.fetchShared(rec).catch((err) => { console.warn(`[evidence] shared copy of ${rec.id} not fetched`, err); return null; });
+    if (!bytes) return 'missing';
+    if (sha256Hex(bytes) !== rec.sha256) return 'mismatch';
     this.putBytes(rec.sha256, bytes, true);
-    return true;
+    return 'adopted';
   }
 
   /** The document's text if it has already been read while its copy is held, without reading it now. */

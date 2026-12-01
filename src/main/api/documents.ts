@@ -1,3 +1,4 @@
+import { shortHash } from '../../shared/text';
 import path from 'node:path';
 import type { Api, EvidenceRecord, FrameGrab, ViewedDocument } from '../../shared/types';
 import { annotationsFor, removeAnnotation, saveAnnotation } from '../annotations';
@@ -60,7 +61,7 @@ export function documentMethods(ctx: ApiContext): Pick<Api, 'scanWords' | 'viewD
         // A sound recording is played the same way, though it has nothing to show.
         ...((kind === 'video' || (kind === 'other' && AUDIO_EXT.has(path.extname(record.name).toLowerCase()))) && deps.media ? { media: deps.media(evidence.fileOf(record), record.name) } : {}),
         ...(kind === 'image' ? { image: `data:image/${type};base64,${bytes.toString('base64')}` } : {}),
-        ...(shownFrom ? { notice: `Shown from "${shownFrom.name}", a PNG copy of this HEIC photograph made by the app (SHA-256 ${shownFrom.sha256.slice(0, 12)}…). "${record.name}" remains the original.` } : {}),
+        ...(shownFrom ? { notice: `Shown from "${shownFrom.name}", a PNG copy of this HEIC photograph made by the app (SHA-256 ${shortHash(shownFrom.sha256)}). "${record.name}" remains the original.` } : {}),
         // A video shows the frames captured from it; a captured frame's own page shows what was written on it.
         grabs: db.frameGrabs.filter((g) => g.projectId === projectId && (g.evidenceId === record.id || g.frameEvidenceId === record.id)).sort((a, b) => a.atSeconds - b.atSeconds),
         ...(evidence.frozenOf(record) ? { frozenId: evidence.frozenOf(record)!.id } : {}),

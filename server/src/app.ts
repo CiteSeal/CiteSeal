@@ -173,7 +173,7 @@ export function createApp(deps: AppDeps) {
     if (err instanceof HttpError) return c.json({ error: err.message }, err.status);
     if (err instanceof AuthError) return c.json({ error: err.message }, 401);
     if (err instanceof z.ZodError) return c.json({ error: z.prettifyError(err) }, 400);
-    console.error(err);
+    console.error(`[server] ${c.req.method} ${c.req.path} failed`, err);
     return c.json({ error: 'Internal server error' }, 500);
   });
 
@@ -634,7 +634,10 @@ export function createApp(deps: AppDeps) {
             await stream.writeSSE({ event: 'ping', data: '{}' });
           }
         }
-      } catch { /* membership ended or the connection dropped */ } finally {
+      } catch (err) {
+        // Membership ended or the connection dropped; logged in case it was something else.
+        console.debug(`[live] stream for project ${projectId} ended`, err);
+      } finally {
         unsubscribe();
       }
     });

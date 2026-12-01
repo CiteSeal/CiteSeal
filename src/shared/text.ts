@@ -8,3 +8,6 @@ export const plural = (n: number, one: string, many = `${one}s`): string => `${n
 
 /** The first 12 characters of a hash, as shown to people. */
 export const shortHash = (hash: string): string => `${hash.slice(0, 12)}…`;
+
+/** At most `max` characters, then an ellipsis if anything was cut. */
+export const clip = (s: string, max: number): string => (s.length > max ? `${s.slice(0, max)}…` : s);

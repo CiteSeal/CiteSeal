@@ -23,8 +23,9 @@ async function recentImages(turns: Turn[], load: ((ref: ImageRef) => Promise<Mod
   for (const ref of refs.slice(-MAX_LIVE_IMAGES)) {
     try {
       images.set(imageKey(ref), await load(ref));
-    } catch {
+    } catch (err) {
       // The stored copy failed its check or was removed; the model is told the picture is no longer attached.
+      console.warn('[agent] picture not attached', ref, err);
     }
   }
   return images;
@@ -159,8 +160,9 @@ async function nameReview(args: RunArgs, firstMessage: string): Promise<void> {
     chat.title = title;
     store.saveChat(chat);
     emit({ chatId: chat.id, type: 'turn_saved' });
-  } catch {
+  } catch (err) {
     // The review does not depend on its name.
+    console.warn('[agent] chat title not made', err);
   } finally {
     clearTimeout(timer);
     args.signal.removeEventListener('abort', cancel);
