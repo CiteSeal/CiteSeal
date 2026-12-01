@@ -262,6 +262,12 @@ change anything on a workspace server, a cloud drive or a model provider. Your n
 replaced with "John Q. Public" and "My workspace" in the copy and on screen. `SCREENS_ONLY=review,findings` takes
 only those; `SCREENS_OUT` saves elsewhere. Look at every picture before committing it.
 
+For checking the design rather than illustrating the manual: `SCREENS_FORMS=1` adds the forms, dialogs and menus,
+`SCREENS_SCHEME=light` takes the light theme (dark is the default), `SCREENS_SIZE=640x480` takes another window
+size, and `SCREENS_MEASURE=controls.json` writes the height, corner radius and type size of every button and field
+on each screen, so controls of one kind can be checked to be drawn one way. Colors, corner sizes, control heights
+and shadows are named once at the top of `src/renderer/src/styles.css`; use those names rather than new values.
+
 ## Demo video
 
 `docs/screens/citeseal-sffa-walkthrough.mp4` is a captioned walkthrough of a live review of public records from

@@ -55,11 +55,13 @@ await app.evaluate(() => {
   const os = process.getBuiltinModule('os');
   os.hostname = () => 'demo-laptop';
 });
-await w.setViewportSize({ width: 1320, height: 860 });
+// SCREENS_SIZE=640x480 takes the pictures at another window size, e.g. the smallest the app allows.
+const [W, H] = (process.env.SCREENS_SIZE ?? '1320x860').split('x').map(Number);
+await w.setViewportSize({ width: W, height: H });
 // Retina-sized pictures (2640 × 1720), like the rest of docs/screens.
 const cdp = await w.context().newCDPSession(w);
-await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1320, height: 860, deviceScaleFactor: 2, mobile: false });
-await w.emulateMedia({ colorScheme: 'dark' });
+await cdp.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 2, mobile: false });
+await w.emulateMedia({ colorScheme: process.env.SCREENS_SCHEME ?? 'dark' });
 await w.waitForTimeout(1500);
 // The copy is cut off on purpose; its "server cannot be reached" banner is not part of any screen.
 await w.addStyleTag({ content: '.sync-banner { display: none !important; }' });
@@ -93,7 +95,18 @@ const snap = async (name) => {
   const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
   fs.writeFileSync(path.join(OUT, `${name}.png`), Buffer.from(data, 'base64'));
   console.log('saved', name);
+  if (process.env.SCREENS_MEASURE) measures[name] = await w.evaluate(measureControls);
 };
+// With SCREENS_MEASURE=file.json: the size, corner and type of every button and field on each screen, for checking
+// that controls of one kind are drawn one way.
+const measures = {};
+const measureControls = () => [...document.querySelectorAll('button, a.button, input, select, textarea')]
+  .filter((el) => el.offsetParent !== null)
+  .map((el) => {
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return { el: el.tagName.toLowerCase() + (el.type && el.tagName === 'INPUT' ? `[${el.type}]` : ''), cls: el.className, text: (el.innerText || el.getAttribute('aria-label') || el.placeholder || '').slice(0, 30), h: Math.round(r.height * 10) / 10, w: Math.round(r.width), radius: cs.borderRadius, font: cs.fontSize, border: cs.borderTopWidth };
+  });
 const openProject = async () => { await w.getByRole('button', { name: /SFFA v/ }).first().click(); await w.waitForTimeout(600); };
 const tab = async (name) => { await w.getByRole('tab', { name }).click(); await w.waitForTimeout(800); };
 // The named session if this workspace has it, else the most recent one, so a different copy of the data still works.
@@ -137,7 +150,7 @@ shot('providers', async () => {
 
 // Forms, for checking the app's design; not pictures for the manual. Taken only when asked for by name,
 // or with SCREENS_FORMS=1.
-const settings = async (name) => { await w.keyboard.press('Meta+,'); await w.waitForTimeout(800); if (name) { await w.getByRole('tab', { name }).click(); await w.waitForTimeout(600); } };
+const settings = async (name) => { await w.keyboard.press('Meta+,'); await w.waitForTimeout(800); if (name) { await w.getByRole('dialog').getByRole('tab', { name }).click(); await w.waitForTimeout(600); } };
 const scrollDialog = async (text) => { await w.getByText(text).first().scrollIntoViewIfNeeded(); await w.waitForTimeout(300); };
 shot('form-new-project', async () => { await w.getByRole('button', { name: 'New project' }).first().click(); await w.waitForTimeout(600); });
 shot('form-profile', async () => { await settings('Your profile'); });
@@ -150,6 +163,13 @@ shot('form-add-finding', async () => { await openProject(); await tab('Findings'
 shot('form-sources', async () => { await openProject(); await tab('Sources'); });
 shot('form-project-team', async () => { await openProject(); await tab('Team'); });
 shot('form-transcribe', async () => { await openProject(); await tab('Files'); await w.locator('.files-table .doc-link').first().click(); await w.waitForTimeout(1500); await w.getByRole('button', { name: 'Transcribe…' }).first().click(); await w.waitForTimeout(600); });
+shot('form-home', async () => { await w.getByRole('button', { name: 'Home' }).click(); await w.locator('.home').waitFor({ timeout: 30_000 }); });
+shot('form-audit', async () => { await openProject(); await tab('Audit log'); await w.locator('.audit-table').waitFor({ timeout: 30_000 }); await w.getByRole('button', { name: 'Verify the audit log' }).click(); await w.waitForTimeout(1500); });
+shot('form-files-graph', async () => { await openProject(); await tab('Files'); await w.locator('.files-table').waitFor({ timeout: 30_000 }); await w.getByRole('tab', { name: 'Graph' }).click(); await w.waitForTimeout(1500); });
+shot('form-files-timeline', async () => { await openProject(); await tab('Files'); await w.getByRole('tab', { name: 'Timeline' }).click(); await w.waitForTimeout(1000); });
+shot('form-viewer', async () => { await openProject(); await tab('Files'); await w.getByRole('tab', { name: 'List' }).click(); await w.locator('.files-table .doc-link').first().click(); await w.waitForTimeout(2500); });
+shot('form-palette', async () => { await w.keyboard.press('Meta+k'); await w.waitForTimeout(500); await w.keyboard.type('day'); await w.waitForTimeout(900); });
+shot('form-user-menu', async () => { await w.locator('.user-button').click(); await w.waitForTimeout(400); });
 shot('form-project-menu', async () => { await openProject(); await w.getByRole('button', { name: /^Actions for/ }).last().click(); await w.waitForTimeout(400); });
 
 for (const s of shots) {
@@ -164,6 +184,7 @@ for (const s of shots) {
   await w.keyboard.press('Escape').catch(() => {});
   await w.keyboard.press('Escape').catch(() => {});
 }
+if (process.env.SCREENS_MEASURE) fs.writeFileSync(process.env.SCREENS_MEASURE, JSON.stringify(measures, null, 1));
 // Closing can wait on the app's own shutdown; the pictures are saved by now, so stop waiting after a few seconds.
 setTimeout(() => process.exit(0), 5000).unref();
 await app.close().catch(() => {});

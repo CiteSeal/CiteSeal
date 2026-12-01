@@ -78,15 +78,16 @@ h3, h2.h3 { font-size: 14px; font-weight: 650; }
 
 button, input, select, textarea { font: inherit; color: inherit; }
 button, a.button {
-  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); min-height: var(--control);
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md);
   padding: 4px 12px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
   justify-content: center; text-decoration: none; color: inherit;
   transition: background 0.12s, border-color 0.12s, color 0.12s, transform 0.1s var(--ease-out);
 }
-/* Buttons that are a word, a dot or a row of their own set their own size. */
-button:is(.link, .chip-x, .swatch, .mention, .hl-note-head, .toast-copy, .toast-close, .model-pick, .icon-btn, .icon-button, .grab-thumb, .to-latest, .nav-kebab) { min-height: auto; }
+/* One height for every plain control. Named here rather than set on every button: a button that is a card or a
+   row in a scrolling column must keep its own height, and a stated minimum would let that column squeeze it. */
+button:is(:not([class]), [class=""], [class="active"], [class="on"], .primary, .danger, .danger-text, .filter-toggle, .new-review, .search-button, .xc-more, .mm-row, .mm-provider), a.button { min-height: var(--control); }
 /* A control gives a little under the finger. */
-button:is(:not([class]), .primary, .danger, .small, .icon-btn, .send, .filter-toggle):active:not(:disabled) { transform: translateY(0.5px) scale(0.98); }
+button:is(:not([class]), [class=""], .primary, .danger, .small, .icon-btn, .send, .filter-toggle):active:not(:disabled) { transform: translateY(0.5px) scale(0.98); }
 @media (prefers-reduced-motion: reduce) { button:active:not(:disabled) { transform: none !important; } }
 a.button { align-self: flex-start; }
 a.button:hover { background: var(--hover); }
