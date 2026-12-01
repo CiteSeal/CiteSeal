@@ -75,11 +75,18 @@ import { DEPLOY_DO_URL } from '../site';
         </div>
         <div>
           <dt>Everyone brings their own accounts</dt>
-          <dd>Each person signs in to Dropbox or OneDrive as themselves and connects their own AI model. Those sign-ins, and any access keys for the model, stay on their computer and are never shared with the team or the server.</dd>
+          <dd>Each person signs in to Dropbox or OneDrive as themselves and connects their own AI model. Those sign-ins, and any access keys for the model, stay on their computer. The one exception is a session its starter chooses to share, below.</dd>
         </div>
         <div>
           <dt>You decide who sees what</dt>
-          <dd>Nobody sees a project until an owner adds them to it. Teammates can watch a session with the assistant as it happens, but only the person who started it can write in it.</dd>
+          <dd>Nobody sees a project until an owner adds them to it. Teammates can watch a session with the assistant as it happens. Only the person who started it can write in it, unless they share it.</dd>
+        </div>
+        <div>
+          <dt>Work in one session together</dt>
+          <dd>
+            <p>The person who started a session can share it with the project's owners and reviewers. Then any of them can send in it. Messages wait in a queue and are answered one at a time, each by the app of the person who sent it. If that person is away, the app of any colleague who has the session open answers it after 30 seconds.</p>
+            <p>A shared session runs with its starter's AI model and access key, and their sign-in to the project's Dropbox or OneDrive folders. These are encrypted with a key that only owners' and reviewers' computers hold. Viewers and the server cannot read them, and whoever answers a turn keeps them in memory for that turn only. The answer is saved after every step, so if someone's app closes mid-answer, a colleague's picks it up where it stopped.</p>
+          </dd>
         </div>
       </dl>
     </div>
@@ -94,6 +101,7 @@ import { DEPLOY_DO_URL } from '../site';
           <tbody>
             <tr><td>Read the projects they are on: findings, evidence and sessions</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
             <tr><td>Ask the assistant, write findings, confirm or reject them</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+            <tr><td>Send in a session shared with them, and read its model's access key</td><td>Yes</td><td>Yes</td><td>No</td></tr>
             <tr><td>Connect their own cloud account and create a project</td><td>Yes</td><td>Yes</td><td>No</td></tr>
             <tr><td>Add or remove people, and choose who is on a project</td><td>Yes</td><td>No</td><td>No</td></tr>
           </tbody>

@@ -29,7 +29,7 @@ wrote.
 | Billing | Plans, payment, suspension that stops writes but keeps reads. |
 | Team deletion and export | A way for an owner to download the team's ciphertext and delete the team. |
 | Operations | Backups and restore drills, monitoring, an abuse contact, a status page. |
-| A shared live hub | Live messages (typing, streamed answers) are fanned out in the memory of one server process. With several processes behind a load balancer they must share a hub, for example Postgres LISTEN/NOTIFY or Redis. |
+| A shared live hub | Live messages (typing, streamed answers, and the notices that a shared session's lock or queue changed) are fanned out in the memory of one server process. Apps also poll shared sessions, so a missed notice only delays a turn. With several processes behind a load balancer they must share a hub, for example Postgres LISTEN/NOTIFY or Redis. |
 | Key rotation | Re-issue a project key when a member is removed. Needed for self-hosted too. |
 | Recovery | If every computer in a project is lost, its data is unreadable. A printed recovery key per project would cover this. |
 

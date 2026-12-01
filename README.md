@@ -128,6 +128,20 @@ Neither path has been run end to end against a real DigitalOcean account yet.
 - **Removing someone** stops the server giving them anything new. They keep what they already downloaded; project
   keys are not yet re-issued on removal.
 - **Live messages.** Typing notices and the assistant's answer as it is written go from the author's computer, encrypted with the project key, through `POST`/`GET /projects/:id/live` (server-sent events) to teammates who are connected. They are never stored. The hub is in memory in one server process (`LiveHub` in `server/src/app.ts`); several processes need a shared one.
+- **Shared sessions.** A session's starter can open it to the project's owners and reviewers (`PATCH /chats/:id`).
+  Every message goes into a queue on the server (`/chats/:id/messages`, encrypted with the project key). The app
+  that holds the session's lock (`/chats/:id/lock`, a 60-second lease renewed every 20 s; one request waits at most
+  10 s and the app asks again for up to 30 s) takes one message (`/queue/take`), runs the model, and saves after every
+  step with the lock token and the version it read (`PUT /chats/:id`), then marks it done and gives the lock up. A
+  message is its sender's to run until it has waited 30 s. Expired leases are settled inside each request that finds
+  them, and what was taken goes back in the queue. The settings (model profile, API key, each cloud source's token and
+  OAuth endpoints) are encrypted with a per-session key, wrapped with the same signed-wrap format scoped as
+  `chat:<id>` for owners' and reviewers' verified computers only (`PUT /chats/:id/keys`, `PUT /chats/:id/config`).
+  Making someone a viewer, taking them off the project, or removing them or one of their computers drops their wraps
+  and marks the session; the next turn makes a new key. The holder runs with the settings in memory
+  (`src/main/sharedChats.ts`, `runShared` in `src/main/api/chats.ts`). Changes are announced as a `chat` event on the
+  live stream, which is only a hint: apps also look every 10 s. The hosted service (CiteSealCloud) speaks the same
+  protocol; its tests run here as `server/tests/shared-chats.test.ts`.
 - **Addresses.** With the log encrypted, the server cannot stamp entries with the caller's address. It tells each
   computer the address it sees, and the desktop writes that into its own entries (`serverSeenIp`).
 

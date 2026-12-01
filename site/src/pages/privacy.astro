@@ -77,7 +77,9 @@ const mail = `mailto:${PRIVACY_EMAIL}`;
           A shared project's log, its sessions with the assistant, and the project keys are encrypted on members'
           computers before they are sent. We do not hold a key to them, so we cannot read them, and neither could anyone
           who obtained our database. Messages relayed live, such as an answer as it is being written, are encrypted the
-          same way and are not stored.
+          same way and are not stored. When someone shares a session with their team, its AI model access key and cloud
+          sign-ins are encrypted with a key held only by the computers of the project's owners and reviewers, and the
+          messages waiting in the session's queue are encrypted with the project key.
         </p>
         <p><strong>Your documents never reach CiteSeal Cloud.</strong> Each member opens them from their own storage.</p>
         <h3>What we can read</h3>
