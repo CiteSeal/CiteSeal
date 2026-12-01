@@ -349,7 +349,12 @@ text that never changes, when a fixed page is wanted.
 The **Audit log** tab shows what happened in the project: who did what, every step the assistant took, what was sent
 to which model in each call, and which model, at which address, produced each reply. Entries cannot be edited, and each carries a fingerprint of the one before it, so a changed
 or deleted entry shows. This link from entry to entry is the chain. **Verify the audit log** recomputes the chain and reports whether it is
-intact.
+intact, and if not, the entry and time where it stops.
+
+Before December 2026, two copies of the app open on the same computer at once could split the log into two chains
+for a few minutes. The check reports such a split as a side branch, with when it happened and how many entries are
+on it, not as a break: every entry on both sides is intact and links to an earlier one, and none is missing. The
+app now continues a single chain in that case.
 
 The **What happened** column says each entry in a plain sentence, for example: "The AI assistant (for Rey Rodrigues)
 searched “20181015-Day-1.pdf” for “exhibit”." The sentence is worked out by the app from the recorded entry by fixed

@@ -12,7 +12,7 @@ export interface AuditInput {
   detail?: Record<string, unknown>;
 }
 
-function entryHash(e: Omit<AuditEntry, 'hash'>): string {
+export function entryHash(e: Omit<AuditEntry, 'hash'>): string {
   return sha256Hex(canonicalJson(e));
 }
 
@@ -103,6 +103,13 @@ export class AuditLog {
     return filtered.slice(-limit).reverse();
   }
 
+  /**
+   * Check every entry against its hash, and that each links to an entry before it. A log normally
+   * forms one chain. Where two copies of the app wrote at once (before 2026-12-01), it split: two
+   * entries name the same predecessor, and one side stops when that copy closed. Such a split is
+   * reported as a fork, not a break, when every entry on both sides is intact and links back to an
+   * earlier one. A changed, removed or reordered entry is still a break.
+   */
   verify(): AuditVerification {
     let entries: AuditEntry[];
     try {
@@ -110,22 +117,34 @@ export class AuditLog {
     } catch {
       return { ok: false, count: 0, reason: 'The log contains a line that is not valid JSON.' };
     }
-    let prev = GENESIS;
-    let seq = 0;
+    const seen = new Map<string, AuditEntry>([[GENESIS, { seq: 0 } as AuditEntry]]);
+    const children = new Map<string, AuditEntry[]>();
+    const broken = (entry: AuditEntry, reason: string): AuditVerification =>
+      ({ ok: false, count: entries.length, brokenAtSeq: entry.seq, brokenAt: entry.ts, reason });
     for (const entry of entries) {
       const { hash, ...body } = entry;
-      if (entry.seq !== seq + 1) {
-        return { ok: false, count: entries.length, brokenAtSeq: entry.seq, reason: 'Sequence gap: an entry was removed or reordered.' };
-      }
-      if (entry.prevHash !== prev) {
-        return { ok: false, count: entries.length, brokenAtSeq: entry.seq, reason: 'Chain break: the previous entry was changed or removed.' };
-      }
-      if (entryHash(body) !== hash) {
-        return { ok: false, count: entries.length, brokenAtSeq: entry.seq, reason: 'Entry content does not match its hash.' };
-      }
-      prev = hash;
-      seq = entry.seq;
+      if (entryHash(body) !== hash) return broken(entry, 'Entry content does not match its hash.');
+      const parent = seen.get(entry.prevHash);
+      if (!parent) return broken(entry, 'Chain break: the entry before it was changed or removed.');
+      if (entry.seq !== parent.seq + 1) return broken(entry, 'Sequence gap: an entry was removed or reordered.');
+      seen.set(hash, entry);
+      children.set(entry.prevHash, [...(children.get(entry.prevHash) ?? []), entry]);
     }
-    return { ok: true, count: entries.length };
+    // The main chain runs back from the last entry written; anything not on it is a side branch.
+    const main = new Set<string>();
+    for (let e: AuditEntry | undefined = entries.at(-1); e && e.prevHash !== undefined; e = seen.get(e.prevHash)) main.add(e.hash);
+    const forks: NonNullable<AuditVerification['forks']> = [];
+    for (const kids of children.values()) {
+      if (kids.length < 2) continue;
+      for (const kid of kids.filter((k) => !main.has(k.hash))) {
+        // Follow the side branch to its end.
+        const branch: AuditEntry[] = [];
+        for (let e: AuditEntry | undefined = kid; e; e = (children.get(e.hash) ?? []).find((c) => !main.has(c.hash))) branch.push(e);
+        forks.push({ from: branch[0].ts, to: branch.at(-1)!.ts, entries: branch.length });
+      }
+    }
+    forks.sort((a, b) => a.from.localeCompare(b.from));
+    return { ok: true, count: entries.length, ...(forks.length ? { forks } : {}) };
   }
+
 }

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AuditLog } from '../src/main/audit';
+import { AuditLog, entryHash } from '../src/main/audit';
 import { tempDir } from './helpers';
 
 function seeded() {
@@ -57,5 +57,30 @@ describe('audit log', () => {
     lines[4] = JSON.stringify(last);
     fs.writeFileSync(file, `${lines.join('\n')}\n`);
     expect(log.verify()).toMatchObject({ ok: false, brokenAtSeq: 5 });
+  });
+
+  it('reports a log that two copies of the app split before 2026-12-01 as forked, with nothing missing', () => {
+    const { file } = seeded();
+    const lines = fs.readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    // As an older version wrote it: a second copy started from entry 3 and wrote two of its own, numbered on.
+    const write = (prev: { seq: number; hash: string }, action: string, ts: string) => {
+      const body = { seq: prev.seq + 1, ts, actor: 'b', projectId: null, action, detail: {}, prevHash: prev.hash };
+      return { ...body, hash: entryHash(body as never) };
+    };
+    const side1 = write(lines[2], 'app.start', '2026-11-29T22:43:46.000Z');
+    const side2 = write(side1, 'evidence.access', '2026-11-29T22:44:00.000Z');
+    const all = [...lines.slice(0, 3), side1, lines[3], side2, lines[4]];
+    fs.writeFileSync(file, `${all.map((e) => JSON.stringify(e)).join('\n')}\n`);
+    expect(new AuditLog(file).verify()).toEqual({
+      ok: true, count: 7, forks: [{ from: '2026-11-29T22:43:46.000Z', to: '2026-11-29T22:44:00.000Z', entries: 2 }],
+    });
+  });
+
+  it('still calls two swapped entries a break', () => {
+    const { file, log } = seeded();
+    const lines = fs.readFileSync(file, 'utf8').trim().split('\n');
+    [lines[1], lines[2]] = [lines[2], lines[1]];
+    fs.writeFileSync(file, `${lines.join('\n')}\n`);
+    expect(log.verify()).toMatchObject({ ok: false, brokenAtSeq: 3, brokenAt: expect.any(String) });
   });
 });

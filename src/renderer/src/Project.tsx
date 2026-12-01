@@ -975,8 +975,19 @@ function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
         <div className={`banner ${result.ok ? 'good' : 'bad'}`} role="status">
           {result.ok && <SealCheck size={20} pressed />}
           {result.ok
-            ? `Chain intact: all ${result.count} entries in the workspace log verify.`
-            : (result.brokenAtSeq != null ? `Chain broken at entry ${result.brokenAtSeq}: ${result.reason}` : `Chain broken: ${result.reason}`)}
+            ? (
+              <span>
+                Chain intact: all {result.count} entries in the workspace log verify.
+                {result.forks?.map((f, i) => (
+                  <span key={i} className="audit-fork">
+                    {' '}On {fmtDate(f.from)}{f.to !== f.from ? ` to ${new Date(f.to).toLocaleTimeString(undefined, { timeStyle: 'short' })}` : ''}, two copies of
+                    the app wrote to the log at once, so {f.entries === 1 ? '1 entry sits' : `${f.entries} entries sit`} on a side branch.
+                    {i === (result.forks!.length - 1) && ' Every entry links to an earlier one; none is missing. The app now continues one chain.'}
+                  </span>
+                ))}
+              </span>
+            )
+            : `Chain broken at entry ${result.brokenAtSeq ?? '?'}${result.brokenAt ? `, written ${fmtDate(result.brokenAt)}` : ''}: ${result.reason}`}
         </div>
       )}
       <div className="table-scroll">

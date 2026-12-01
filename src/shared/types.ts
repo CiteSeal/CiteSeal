@@ -621,7 +621,15 @@ export interface AuditVerification {
   ok: boolean;
   count: number;
   brokenAtSeq?: number;
+  /** When the entry where the check stopped was written. */
+  brokenAt?: string;
   reason?: string;
+  /**
+   * Places where the log split into two chains because two copies of the app wrote to it at once
+   * (before the app checked for that). Every entry still links to an earlier one; none is missing.
+   * Each gives when the split began and ended, and how many entries are on the side branch.
+   */
+  forks?: { from: string; to: string; entries: number }[];
 }
 
 // ---------- Conversation (provider-neutral) ----------
