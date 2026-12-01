@@ -184,7 +184,7 @@ file *relation* the other file":
    of". Common wordings are suggested as you type; any other wording is accepted. It needs at least 3 characters.
 2. Under **The other file**, type part of the other file's name, title or folder and choose it from the list. Any
    file in the project's folders can be chosen, including one nobody has opened or labeled yet.
-3. Under **Grounds**, say why, if you wish. The grounds are shown with the link.
+3. Under **Grounds (optional)**, say why, if you wish. The grounds are shown with the link.
 
 The link is then listed here on both files, each naming the other; click the other file's name to open it. It is
 also drawn on the **Graph** view of the Files tab, alongside the links the assistant records (see

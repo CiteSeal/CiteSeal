@@ -91,7 +91,7 @@ const RELATIONS = ['is attached to', 'replies to', 'refers to', 'is a later vers
  * The other file is found by typing part of its name, title or folder; arrow keys move through the
  * list, Enter chooses.
  */
-export function LinkForm(props: { about: string; files(): Promise<FileNote[]>; onCancel(): void; onSave(toKey: string, relation: string, note: string): Promise<void> }) {
+export function LinkForm(props: { files(): Promise<FileNote[]>; onCancel(): void; onSave(toKey: string, relation: string, note: string): Promise<void> }) {
   const [files, setFiles] = useState<FileNote[] | null>(null);
   const [relation, setRelation] = useState('');
   const [query, setQuery] = useState('');
@@ -124,8 +124,7 @@ export function LinkForm(props: { about: string; files(): Promise<FileNote[]>; o
   };
   return (
     <form className="side-form" aria-label="Link this file to another" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <p className="muted small">How {props.about} relates to another file in the project. It reads “this file <em>relation</em> the other file”.</p>
-      <Field label="This file…" hint="In a few words: is attached to, replies to, is a later version of.">
+      <Field label="This file…">
         <div className="mention-box">
           <input
             id="link-relation" value={relation} maxLength={80} placeholder="replies to" autoComplete="off" autoFocus
@@ -154,10 +153,10 @@ export function LinkForm(props: { about: string; files(): Promise<FileNote[]>; o
           )}
         </div>
       </Field>
-      <Field label="The other file" hint={files === null ? 'Listing the project\'s files…' : 'Type part of its name, title or folder.'}>
+      <Field label="The other file">
         <div className="mention-box">
           <input
-            id="link-file" value={picked ? picked.name : query} placeholder="Find a file" autoComplete="off"
+            id="link-file" value={picked ? picked.name : query} placeholder={files === null ? 'Listing the project\'s files…' : 'Name, title or folder'} autoComplete="off"
             role="combobox" aria-autocomplete="list" aria-expanded={offered.length > 0} aria-controls="link-file-list" aria-activedescendant={offered[at] ? `link-file-list-${at}` : undefined}
             onChange={(e) => { setPicked(null); setQuery(e.target.value); setOpen(true); setAt(0); }}
             onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
@@ -189,8 +188,8 @@ export function LinkForm(props: { about: string; files(): Promise<FileNote[]>; o
           )}
         </div>
       </Field>
-      <Field label="Grounds" hint="Why you say so. Optional, and shown with the link.">
-        <textarea id="link-note" rows={2} value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />
+      <Field label="Grounds (optional)">
+        <textarea id="link-note" rows={2} value={note} placeholder="Why you say so" maxLength={2000} onChange={(e) => setNote(e.target.value)} />
       </Field>
       <div className="row end">
         <button type="button" onClick={props.onCancel}>Cancel</button>

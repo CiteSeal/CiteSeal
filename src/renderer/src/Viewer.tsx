@@ -391,14 +391,14 @@ export function DocumentViewer(props: {
             {!readOnly && !linking && <button id="link-add" className="small" onClick={() => setLinking(true)}><Icon name="plus" size={13} /> Link</button>}
           </div>
           {linking && (
-            <LinkForm about={record.name} onCancel={() => setLinking(false)}
+            <LinkForm onCancel={() => setLinking(false)}
               files={() => api.listFileIndex(project.id).then((index) => [...index.files, ...index.others].filter((f) => f.key !== doc.fileKey), (err) => { ctx.notify(errorText(err)); return []; })}
               onSave={async (toKey, relation, note) => {
                 if (await ctx.act(() => api.addFileLink(project.id, record.id, toKey, relation, note))) { setLinking(false); void load(); }
               }} />
           )}
           {!linking && doc.links.length === 0 && (
-            <p className="muted small">{readOnly ? 'This file is not linked to any other.' : 'Not linked to any other file yet. Link it to one it replies to, is attached to or is another version of.'}</p>
+            <p className="muted small">{readOnly ? 'This file is not linked to any other.' : 'Not linked to any other file yet.'}</p>
           )}
           {doc.links.map((l) => (
             <LinkCard key={l.link.id} l={l} readOnly={readOnly} by={name(l.link.by)} opening={openingLinked} onOpen={(f) => void openLinked(f)}
