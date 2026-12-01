@@ -2,7 +2,7 @@ import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, useCallback, us
 import { createPortal } from 'react-dom';
 import {
   type AuditEntry, type AuditVerification, type BatchJob, CLOUD_LABEL, type EvidenceRecord, type Finding,
-  type ExportFormat, type ExportResult, type Project, type Member, type HighlightEntry, type HighlightColor, HIGHLIGHT_COLORS,
+  type ExportFormat, type ExportResult, type Project, type Member, type HighlightEntry, type HighlightColor, type TriageReport, HIGHLIGHT_COLORS,
 } from '../../shared/types';
 import { ACCESS_LABEL, accessOf, batchOf, usableModel } from '../../shared/providers';
 import { seesPictures } from '../../shared/vision';
@@ -219,7 +219,7 @@ export function ProjectMenu({ ctx, project, vertical, className }: { ctx: Ctx; p
   );
 }
 
-const TABS = ['Sessions', 'Findings', 'Highlights', 'Files', 'Evidence', 'Sources', 'Team', 'Audit log'] as const;
+const TABS = ['Sessions', 'Findings', 'Highlights', 'Files', 'Cross-checks', 'Evidence', 'Sources', 'Team', 'Audit log'] as const;
 type Tab = (typeof TABS)[number];
 export type ProjectTab = Tab;
 /** A place inside a project to go to, from a search result. `n` changes each time, so the same place can be asked for twice. */
@@ -282,6 +282,7 @@ export function ProjectView({ ctx, project, openSettings, jump }: { ctx: Ctx; pr
       <TabList label="Project sections" className="tabs" tabs={TABS} value={tab} onChange={(t) => { setTab(t); setPending(null); }} />
       <div className="tab-body">
         {tab === 'Sessions' && <ReviewTab ctx={ctx} project={project} readOnly={readOnly} openSettings={openSettings} goSources={() => setTab('Sources')} open={pending?.chatId ? pending : null} openDocument={openDocument} />}
+        {tab === 'Cross-checks' && <CrossChecksTab ctx={ctx} project={project} openDocument={openDocument} />}
         {tab === 'Highlights' && <HighlightsTab ctx={ctx} project={project} openDocument={openDocument} />}
         {tab === 'Findings' && <FindingsTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} focus={pending?.findingId ? pending : null} />}
         {tab === 'Files' && <FilesTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} search={pending?.query ? pending : null} />}
@@ -386,6 +387,96 @@ function FindingsTab({ ctx, project, readOnly, openDocument, focus }: { ctx: Ctx
           </div>
         </article>
       ))}
+    </div>
+  );
+}
+
+const KIND_LABEL: Record<TriageReport['shared'][number]['kind'], string> = { reference: 'Number', iban: 'IBAN', amount: 'Sum', email: 'Email' };
+
+/**
+ * The project's documents checked against one another without a model: copies, versions, numbers and
+ * sums found in more than one file, and points about single files. Each entry opens the document it names.
+ */
+function CrossChecksTab({ ctx, project, openDocument }: { ctx: Ctx; project: Project; openDocument(evidenceId: string, page?: number): void }) {
+  const [report, setReport] = useState<TriageReport | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    try { setReport(await api.crossCheckFiles(project.id)); } catch (err) { ctx.notify(errorText(err)); } finally { setBusy(false); }
+  };
+  const doc = (f: { evidenceId: string; name: string }, page?: number, extra?: string) => (
+    <button key={`${f.evidenceId}:${page ?? ''}`} className="doc-link" title={`Open ${f.name}${page ? ` at page ${page}` : ''}`} onClick={() => openDocument(f.evidenceId, page)}>
+      {f.name}{page ? <span className="muted small"> p. {page}</span> : null}{extra ? <span className="muted small"> {extra}</span> : null}
+    </button>
+  );
+  const head = (
+    <div className="row">
+      <button className="primary" disabled={busy} onClick={() => void run()}>{busy ? 'Checking…' : report ? 'Check again' : 'Check files'}</button>
+      <span className="muted small">
+        {report
+          ? `${count(report.documents, 'document', 'documents')} checked ${fmtDate(report.checkedAt)}${report.skipped.length ? `, ${report.skipped.length} could not be read` : ''}.`
+          : 'Compares every document already acquired in this project. Files never opened from cloud storage are not included. Nothing is sent to a model.'}
+      </span>
+    </div>
+  );
+  if (!report) return <div className="scroll pad-lg stack">{head}</div>;
+  const nothing = !report.exactCopies.length && !report.sameText.length && !report.versions.length && !report.shared.length && !report.flags.length;
+  return (
+    <div className="scroll pad-lg stack">
+      {head}
+      {nothing && <Empty icon="file" title="Nothing stood out">No copies, versions, shared numbers or points about single files were found.</Empty>}
+      {report.flags.length > 0 && (
+        <section className="card stack tight">
+          <h2 className="h3">Worth a second look <span className="muted small">{count(report.flags.length, 'file', 'files')}</span></h2>
+          {report.flags.map((f) => (
+            <div key={f.evidenceId} className="check-row">
+              {doc(f)}
+              <ul className="check-notes">{f.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+            </div>
+          ))}
+        </section>
+      )}
+      {report.versions.length > 0 && (
+        <section className="card stack tight">
+          <h2 className="h3">Versions of one another <span className="muted small">{count(report.versions.length, 'group', 'groups')}, oldest first where dated</span></h2>
+          {report.versions.map((g, i) => (
+            <div key={i} className="check-row">
+              {g.files.map((f) => doc(f, undefined, `${f.date ?? 'no date'} · ${Math.round(f.similarity * 100)}% alike`))}
+            </div>
+          ))}
+        </section>
+      )}
+      {(report.exactCopies.length > 0 || report.sameText.length > 0) && (
+        <section className="card stack tight">
+          <h2 className="h3">Copies</h2>
+          {report.exactCopies.map((g) => <div key={g.sha256} className="check-row"><span className="muted small">Same bytes</span>{g.files.map((f) => doc(f, undefined, f.path))}</div>)}
+          {report.sameText.map((g, i) => <div key={i} className="check-row"><span className="muted small">Same words</span>{g.files.map((f) => doc(f))}</div>)}
+        </section>
+      )}
+      {report.shared.length > 0 && (
+        <section className="card stack tight">
+          <h2 className="h3">In more than one file <span className="muted small">{count(report.shared.length, 'value', 'values')}</span></h2>
+          {report.shared.map((s) => (
+            <details key={`${s.kind}:${s.value}`} className="check-shared">
+              <summary>
+                <span className="muted small">{KIND_LABEL[s.kind]}{s.label ? ` (${s.label})` : ''}</span> <strong>{s.value}</strong> <span className="muted small">in {count(s.files.length, 'file', 'files')}</span>
+              </summary>
+              {s.files.map((f) => (
+                <div key={f.evidenceId} className="check-row">
+                  {doc(f, f.page)}
+                  <span className="muted small">…{f.context}…</span>
+                </div>
+              ))}
+            </details>
+          ))}
+        </section>
+      )}
+      {report.skipped.length > 0 && (
+        <section className="card stack tight">
+          <h2 className="h3">Could not be read</h2>
+          {report.skipped.map((s) => <div key={s.evidenceId} className="check-row">{doc(s)}<span className="muted small">{s.reason}</span></div>)}
+        </section>
+      )}
     </div>
   );
 }

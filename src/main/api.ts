@@ -40,6 +40,7 @@ import { authorize, BUILT_IN_CLOUD, type BuiltInCloud, endpointsFor, endpointsFo
 import { createPublicIpLookup, publicIpUrl } from './publicIp';
 import type { SecretStore } from './secrets';
 import type { Store } from './store';
+import { runTriage } from './triage';
 import { createSearch } from './search';
 import { fetchPage, type PageFetcher, snapshotPage } from './policyPages';
 import { chatHtml, modelsUsed, policyUrls, reportHtml, type ReportInput } from './report';
