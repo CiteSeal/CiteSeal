@@ -128,6 +128,7 @@ shot('findings', async () => { await openProject(); await tab('Findings'); });
 shot('files-list', async () => { await openProject(); await tab('Files'); await w.locator('.files-table').waitFor({ timeout: 30_000 }); });
 shot('highlights', async () => { await openProject(); await tab('Highlights'); });
 shot('cross-checks', async () => { await openProject(); await tab('Cross-checks'); await w.waitForTimeout(800); });
+shot('form-cross-check-flags', async () => { await openProject(); await tab('Cross-checks'); await w.waitForTimeout(800); await w.getByRole('button', { name: /Worth a second look/ }).click(); await w.waitForTimeout(900); });
 shot('providers', async () => {
   await w.keyboard.press('Meta+,');
   await w.waitForTimeout(800);

@@ -3,9 +3,23 @@ import { type EvidenceRecord, type Project, type TriageReport } from '../../shar
 import { api, onAgentEvent, onProjectChanged } from './api';
 import { useLoader } from './useLoader';
 import type { Ctx } from './App';
-import { count, Empty, errorText, fmtDate, SealCheck, warnFailed } from './ui';
+import { count, Empty, errorText, fmtDate, Icon, type IconName, SealCheck, warnFailed } from './ui';
 
 // The Cross-checks tab: the project's documents compared with one another without a model.
+
+/** What kind of sign a note about one file is, so a long list can be read by its shape. */
+function noteKind(note: string): { icon: IconName; label: string } {
+  if (/incremental|earlier states/i.test(note)) return { icon: 'layers', label: 'Saved over itself' };
+  if (/producer|creator|software|tool that can edit|tracked changes|renamed|file type/i.test(note)) return { icon: 'tool', label: 'How it was made' };
+  if (/\d{4}-\d{2}-\d{2}|date|created|modif/i.test(note)) return { icon: 'clock', label: 'Dates' };
+  return { icon: 'alert', label: 'Note' };
+}
+
+/** A note with its dates and times set apart from the words, so they can be compared at a glance. */
+function NoteText({ text }: { text: string }) {
+  const parts = text.split(/(\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})?)?)/);
+  return <>{parts.map((p, i) => (i % 2 ? <time key={i} className="xc-date" dateTime={p}>{p.replace('T', ' ')}</time> : p))}</>;
+}
 
 const KIND_LABEL: Record<TriageReport['shared'][number]['kind'], string> = { reference: 'Number', iban: 'IBAN', amount: 'Sum', email: 'Email' };
 
@@ -192,9 +206,26 @@ export function CrossChecksTab({ ctx, project, openDocument, goSessions }: { ctx
         <section id="xc-flags" className="card stack tight">
           <h2 className="h3">Worth a second look <span className="muted small">{count(report.flags.length, 'file', 'files')}</span></h2>
           {flags.map((f) => (
-            <div key={f.evidenceId} className="check-row">
-              {doc(f)}
-              <ul className="check-notes">{f.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+            <div key={f.evidenceId} className="check-row xc-flag">
+              <div className="xc-flag-head">
+                {doc(f)}
+                <span className="xc-kinds" aria-hidden="true">
+                  {[...new Map(f.notes.map((n) => [noteKind(n).icon, noteKind(n)])).values()].map((k) => (
+                    <span key={k.icon} className={`xc-kind k-${k.icon}`} title={k.label}><Icon name={k.icon} size={12} /></span>
+                  ))}
+                </span>
+              </div>
+              <ul className="xc-notes">
+                {f.notes.map((n, i) => {
+                  const k = noteKind(n);
+                  return (
+                    <li key={i} className={`k-${k.icon}`}>
+                      <span className="xc-note-icon" title={k.label}><Icon name={k.icon} size={13} /></span>
+                      <span><NoteText text={n} /></span>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           ))}
           {report.flags.length > FLAGS_SHOWN && (
