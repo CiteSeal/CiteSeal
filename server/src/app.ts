@@ -64,8 +64,10 @@ export interface LiveMessage {
    * Set for a notice from the server itself, sent as an SSE event of that name with no ciphertext:
    * "chat" says a session's lock or queue changed. Older apps listen only for "live" and skip it.
    */
-  event?: 'chat'; chatId?: string; what?: 'lock' | 'queue' | 'config';
+  event?: 'chat'; notice?: ChatNotice;
 }
+/** What a "chat" event carries: which session changed, and in what. Never content. */
+export interface ChatNotice { kind: 'chat'; chatId: string; change: 'lock' | 'queue' | 'settings'; at: string }
 export class LiveHub {
   private readonly listeners = new Map<string, Set<(m: LiveMessage) => void>>();
   subscribe(projectId: string, listener: (m: LiveMessage) => void): () => void {
@@ -92,13 +94,15 @@ const MAX_ENTRY_CHARS = 400_000;
 const MAX_CHAT_CHARS = 24_000_000;
 /** How long a session lock lasts without being renewed. The holder renews it while its model runs. */
 const LOCK_LEASE_MS = 60_000;
-/** The longest one request waits for a session lock. The app asks again to wait longer. */
-const MAX_LOCK_WAIT_MS = 30_000;
-/** After this long with the lock free, a waiting message may be run by any writer, not only its sender. */
+/** The longest one request waits for a session lock; a waiting request holds a database connection. The app asks again to wait longer. */
+const MAX_LOCK_WAIT_MS = 10_000;
+const LOCK_POLL_MS = 500;
+/** After waiting this long, a message may be run by any writer, not only its sender. */
 const QUEUE_FALLBACK_MS = 30_000;
 /** One queued message, encrypted, and how many may wait in one session. */
 const MAX_QUEUED_CHARS = 400_000;
 const MAX_QUEUE_LENGTH = 100;
+const MAX_CONFIG_CHARS = 100_000;
 
 interface MemberRow { id: string; team_id: string; name: string; email: string | null; role: Role; subject: string | null; created_at: string }
 interface DeviceRow { id: string; member_id: string; sign_pub: string; dh_pub: string; created_at: string }
@@ -587,8 +591,8 @@ export function createApp(deps: AppDeps) {
       const waiting: LiveMessage[] = [];
       let wake: (() => void) | null = null;
       const unsubscribe = live.subscribe(projectId, (m) => {
-        // A computer does not need its own messages back.
-        if (m.deviceId === p.deviceId) return;
+        // A computer does not need its own messages back. Notices about sessions go to everyone, the cause included.
+        if (m.deviceId === p.deviceId && !m.notice) return;
         waiting.push(m);
         wake?.();
       });
@@ -597,7 +601,7 @@ export function createApp(deps: AppDeps) {
       await stream.writeSSE({ event: 'ready', data: '{}' });
       try {
         while (open) {
-          while (waiting.length > 0) { const m = waiting.shift()!; await stream.writeSSE({ event: m.event ?? 'live', data: JSON.stringify(m) }); }
+          while (waiting.length > 0) { const m = waiting.shift()!; await stream.writeSSE(m.notice ? { event: 'chat', data: JSON.stringify(m.notice) } : { event: 'live', data: JSON.stringify(m) }); }
           const timedOut = await new Promise<boolean>((resolve) => {
             const timer = setTimeout(() => resolve(true), LIVE_PING_MS);
             wake = () => { clearTimeout(timer); resolve(false); };
@@ -622,7 +626,7 @@ export function createApp(deps: AppDeps) {
   interface ChatRow {
     id: string; project_id: string; member_id: string; head: string; body: string; updated_at: string;
     shared: boolean; version: number; config: string | null; config_version: number; key_epoch: number;
-    rekey_needed_at: string | null; lock_released_at: string | null;
+    rekey_needed_at: string | null;
   }
   interface LockRow { chat_id: string; member_id: string; device_id: string; token: string; acquired_at: string; expires_at: string }
 
@@ -631,8 +635,14 @@ export function createApp(deps: AppDeps) {
   /** Who may add to a session: its starter, or any writer once it is shared. */
   const canWrite = (p: Principal, chat: ChatRow) => isWriter(p) && (chat.member_id === p.memberId || chat.shared);
 
-  const notify = (chat: ChatRow, p: Principal, what: 'lock' | 'queue' | 'config') =>
-    live.publish(chat.project_id, { deviceId: p.deviceId, memberId: p.memberId, ciphertext: '', at: iso(), event: 'chat', chatId: chat.id, what });
+  /** Sent after the transaction commits, as a hint: apps also read the queue and the lock themselves. */
+  const notify = (chat: ChatRow, p: Principal, change: ChatNotice['change']) => {
+    const at = iso();
+    live.publish(chat.project_id, { deviceId: p.deviceId, memberId: p.memberId, ciphertext: '', at, event: 'chat', notice: { kind: 'chat', chatId: chat.id, change, at } });
+  };
+  /** Put what a lock had taken and not finished back in the queue, waiting from `at`. */
+  const requeue = (sql: Sql, chatId: string, at: string) =>
+    sql.query("UPDATE chat_queue SET state = 'queued', taken_token = NULL, taken_at = NULL, queued_at = $2 WHERE chat_id = $1 AND state = 'taken'", [chatId, at]);
 
   /**
    * The session, locked for the rest of the transaction, with its lock. A lease that has run out is
@@ -646,14 +656,13 @@ export function createApp(deps: AppDeps) {
     let lock: LockRow | null = (await sql.query<LockRow>('SELECT * FROM chat_locks WHERE chat_id = $1', [chatId])).rows[0] ?? null;
     if (lock && lock.expires_at <= iso()) {
       await sql.query('DELETE FROM chat_locks WHERE chat_id = $1', [chatId]);
-      await sql.query("UPDATE chat_queue SET state = 'queued', taken_token = NULL, taken_at = NULL WHERE chat_id = $1 AND state = 'taken'", [chatId]);
-      await sql.query('UPDATE chats SET lock_released_at = $1 WHERE id = $2', [lock.expires_at, chatId]);
-      chat.lock_released_at = lock.expires_at;
+      // It waits again from the moment the lease ended, not from when this request noticed.
+      await requeue(sql, chatId, lock.expires_at);
       lock = null;
     }
     return { chat, lock };
   };
-  const lockView = (lock: LockRow | null) => (lock ? { memberId: lock.member_id, deviceId: lock.device_id, since: lock.acquired_at, expiresAt: lock.expires_at } : null);
+  const lockView = (lock: LockRow | null) => (lock ? { memberId: lock.member_id, deviceId: lock.device_id, acquiredAt: lock.acquired_at, expiresAt: lock.expires_at } : null);
   /** The caller's lock, by its token. */
   const requireLock = (p: Principal, lock: LockRow | null, token: string | undefined) => {
     if (!lock || !token || lock.token !== token || lock.device_id !== p.deviceId) {
@@ -723,7 +732,7 @@ export function createApp(deps: AppDeps) {
   });
 
   /** Open a session to the project's other writers, or close it to them again. Only its starter can. */
-  app.post('/chats/:id/share', async (c) => {
+  app.patch('/chats/:id', async (c) => {
     const p = c.get('principal');
     const input = z.object({ shared: z.boolean() }).parse(await c.req.json());
     const chat = await db.tx(async (sql) => {
@@ -732,8 +741,8 @@ export function createApp(deps: AppDeps) {
       await sql.query('UPDATE chats SET shared = $1 WHERE id = $2', [input.shared, chat.id]);
       return chat;
     });
-    notify(chat, p, 'config');
-    return c.json({ ok: true });
+    notify(chat, p, 'settings');
+    return c.json({ ok: true, shared: input.shared });
   });
 
   const chatKey = z.object({ deviceId: z.string(), wrapped: blob(2000), sig: blob(200) });
@@ -745,7 +754,7 @@ export function createApp(deps: AppDeps) {
     const p = c.get('principal');
     const input = z.object({
       epoch: z.number().int().min(1), keys: z.array(chatKey).min(1).max(500),
-      config: blob(200_000).optional(), configVersion: z.number().int().min(0).optional(),
+      config: blob(MAX_CONFIG_CHARS).optional(), configVersion: z.number().int().min(0).optional(),
     }).parse(await c.req.json());
     const chat = await db.tx(async (sql) => {
       const { chat } = await settle(sql, p, c.req.param('id'));
@@ -778,37 +787,37 @@ export function createApp(deps: AppDeps) {
       }
       return chat;
     });
-    notify(chat, p, 'config');
+    notify(chat, p, 'settings');
     return c.json({ ok: true });
   });
 
   /** Replace the session's settings, encrypted with the current session key. */
   app.put('/chats/:id/config', async (c) => {
     const p = c.get('principal');
-    const input = z.object({ config: blob(200_000), epoch: z.number().int().min(1), configVersion: z.number().int().min(0) }).parse(await c.req.json());
+    // `version` is the configVersion last read; `epoch` the session key the settings are encrypted with.
+    const input = z.object({ config: blob(MAX_CONFIG_CHARS), version: z.number().int().min(0), epoch: z.number().int().min(1) }).parse(await c.req.json());
     const result = await db.tx(async (sql) => {
       const { chat } = await settle(sql, p, c.req.param('id'));
       if (!canWrite(p, chat)) throw new HttpError(403, 'Only the project\'s owners and reviewers can change a shared session\'s settings.');
       if (input.epoch !== chat.key_epoch) throw new HttpError(409, 'The session key has been replaced. Read the session again.');
-      if (input.configVersion !== chat.config_version) throw new HttpError(409, 'Someone changed these settings since they were read. Read them again.');
+      if (input.version !== chat.config_version) throw new HttpError(409, `Someone changed these settings since they were read (now version ${chat.config_version}). Read them again.`);
       await sql.query('UPDATE chats SET config = $1, config_version = config_version + 1 WHERE id = $2', [input.config, chat.id]);
       return { chat, configVersion: chat.config_version + 1 };
     });
-    notify(result.chat, p, 'config');
-    return c.json({ ok: true, configVersion: result.configVersion });
+    notify(result.chat, p, 'settings');
+    return c.json({ version: result.configVersion });
   });
 
-  /** Who holds the session lock, or 404 when nobody does. */
+  /** Who holds the session lock, or null. */
   app.get('/chats/:id/lock', async (c) => {
     const p = c.get('principal');
     const lock = await db.tx(async (sql) => (await settle(sql, p, c.req.param('id'))).lock);
-    if (!lock) return c.json({ lock: null }, 404);
     return c.json({ lock: lockView(lock) });
   });
 
   /**
-   * Get the session lock, waiting up to `waitMs` (at most 30 seconds here) for it to come free. The
-   * answer says how long was waited, so an app that wants to wait longer can ask again.
+   * Get the session lock, waiting up to `waitMs` (at most 10 seconds) for it to come free. A refusal
+   * says how long was waited, so an app that wants to wait longer asks again.
    */
   app.post('/chats/:id/lock', async (c) => {
     const p = c.get('principal');
@@ -819,24 +828,24 @@ export function createApp(deps: AppDeps) {
     for (;;) {
       const got = await db.tx(async (sql) => {
         const { chat, lock } = await settle(sql, p, chatId);
-        if (!canWrite(p, chat)) throw new HttpError(403, 'Only the project\'s owners and reviewers can send in a shared session.');
-        if (lock && lock.device_id !== p.deviceId) return { chat, held: lock };
-        const token = lock?.token ?? randomBytes(24).toString('base64url');
+        if (!canWrite(p, chat)) throw new HttpError(403, p.role === 'viewer' ? 'Viewers cannot add to a review.' : 'Only the person who started this review can add to it.');
+        if (lock) return { chat, held: lock };
+        const token = randomBytes(24).toString('base64url');
+        const acquiredAt = iso();
         const expiresAt = new Date(now().getTime() + LOCK_LEASE_MS).toISOString();
-        await sql.query(
-          `INSERT INTO chat_locks (chat_id, member_id, device_id, token, acquired_at, expires_at) VALUES ($1,$2,$3,$4,$5,$6)
-           ON CONFLICT (chat_id) DO UPDATE SET expires_at = EXCLUDED.expires_at`,
-          [chatId, p.memberId, p.deviceId, token, lock?.acquired_at ?? iso(), expiresAt]);
-        return { chat, token, expiresAt };
+        await sql.query('INSERT INTO chat_locks (chat_id, member_id, device_id, token, acquired_at, expires_at) VALUES ($1,$2,$3,$4,$5,$6)',
+          [chatId, p.memberId, p.deviceId, token, acquiredAt, expiresAt]);
+        return { chat, token, acquiredAt, expiresAt };
       });
       if ('token' in got) {
         notify(got.chat, p, 'lock');
-        return c.json({ token: got.token, expiresAt: got.expiresAt, leaseMs: LOCK_LEASE_MS, waitedMs: Date.now() - started, maxWaitMs: MAX_LOCK_WAIT_MS });
+        return c.json({ token: got.token, acquiredAt: got.acquiredAt, expiresAt: got.expiresAt, leaseMs: LOCK_LEASE_MS }, 201);
       }
-      if (Date.now() - started >= waitMs) {
-        return c.json({ error: 'Someone else is running this session\'s model.', lock: lockView(got.held), waitedMs: Date.now() - started, maxWaitMs: MAX_LOCK_WAIT_MS }, 409);
+      const waited = Date.now() - started;
+      if (waited >= waitMs) {
+        return c.json({ error: 'Someone else is running this session\'s model.', holder: lockView(got.held), waitedMs: waitMs }, 409);
       }
-      await new Promise((resolve) => setTimeout(resolve, Math.min(250, waitMs - (Date.now() - started))));
+      await new Promise((resolve) => setTimeout(resolve, Math.min(LOCK_POLL_MS, waitMs - waited)));
     }
   });
 
@@ -860,34 +869,46 @@ export function createApp(deps: AppDeps) {
     const input = z.object({ token: z.string().max(100) }).parse(await c.req.json());
     const chat = await db.tx(async (sql) => {
       const { chat, lock } = await settle(sql, p, c.req.param('id'));
-      if (!lock) return chat;
       requireLock(p, lock, input.token);
       await sql.query('DELETE FROM chat_locks WHERE chat_id = $1', [chat.id]);
-      await sql.query("UPDATE chat_queue SET state = 'queued', taken_token = NULL, taken_at = NULL WHERE chat_id = $1 AND state = 'taken'", [chat.id]);
-      await sql.query('UPDATE chats SET lock_released_at = $1 WHERE id = $2', [iso(), chat.id]);
+      await requeue(sql, chat.id, iso());
       return chat;
     });
     notify(chat, p, 'lock');
     return c.json({ ok: true });
   });
 
-  /** Add a message to the session's queue. Every message goes through the queue, model running or not. */
+  /**
+   * Add a message to the session's queue. Every message goes through the queue, model running or not.
+   * The app may name it, so a message sent again after a dropped connection is kept once.
+   */
   app.post('/chats/:id/messages', async (c) => {
     const p = c.get('principal');
-    const input = z.object({ body: blob(MAX_QUEUED_CHARS) }).parse(await c.req.json());
+    const input = z.object({ id: z.string().regex(/^msg_[A-Za-z0-9_-]{8,64}$/).optional(), body: blob(MAX_QUEUED_CHARS) }).parse(await c.req.json());
     const out = await db.tx(async (sql) => {
       const { chat } = await settle(sql, p, c.req.param('id'));
-      if (!canWrite(p, chat)) throw new HttpError(403, chat.shared || !isWriter(p) ? 'Viewers cannot add to a review.' : 'Only the person who started this review can add to it.');
+      if (!canWrite(p, chat)) throw new HttpError(403, p.role === 'viewer' ? 'Viewers cannot add to a review.' : 'Only the person who started this review can add to it.');
+      if (input.id) {
+        const had = (await sql.query<{ chat_id: string; seq: string; body: string; state: string; member_id: string }>(
+          'SELECT chat_id, seq, body, state, member_id FROM chat_queue WHERE id = $1', [input.id])).rows[0];
+        if (had) {
+          // A finished message's body is cleared, so it counts as already sent whatever it said.
+          const same = had.chat_id === chat.id && had.member_id === p.memberId && (had.state === 'done' || had.body === input.body);
+          if (!same) throw new HttpError(409, 'A different message was already sent with that id.');
+          return { chat, id: input.id, seq: Number(had.seq), state: had.state, duplicate: true };
+        }
+      }
       const waiting = Number((await sql.query<{ n: string }>("SELECT count(*) AS n FROM chat_queue WHERE chat_id = $1 AND state <> 'done'", [chat.id])).rows[0].n);
-      if (waiting >= MAX_QUEUE_LENGTH) throw new HttpError(429, `${MAX_QUEUE_LENGTH} messages are already waiting in this session. Wait for the model to catch up.`);
-      const id = newId('msg');
+      if (waiting >= MAX_QUEUE_LENGTH) throw new HttpError(409, `${MAX_QUEUE_LENGTH} messages are already waiting in this session. Wait for the model to catch up.`);
+      const id = input.id ?? newId('msg');
+      const at = iso();
       const row = (await sql.query<{ seq: string }>(
-        "INSERT INTO chat_queue (id, chat_id, member_id, device_id, body, state, created_at) VALUES ($1,$2,$3,$4,$5,'queued',$6) RETURNING seq",
-        [id, chat.id, p.memberId, p.deviceId, input.body, iso()])).rows[0];
-      return { chat, id, seq: Number(row.seq) };
+        "INSERT INTO chat_queue (id, chat_id, member_id, device_id, body, state, created_at, queued_at) VALUES ($1,$2,$3,$4,$5,'queued',$6,$6) RETURNING seq",
+        [id, chat.id, p.memberId, p.deviceId, input.body, at])).rows[0];
+      return { chat, id, seq: Number(row.seq), state: 'queued', duplicate: false };
     });
-    notify(out.chat, p, 'queue');
-    return c.json({ id: out.id, seq: out.seq });
+    if (!out.duplicate) notify(out.chat, p, 'queue');
+    return c.json({ id: out.id, seq: out.seq, state: out.state, duplicate: out.duplicate }, out.duplicate ? 200 : 201);
   });
 
   /** The messages not yet answered, oldest first. */
@@ -895,41 +916,44 @@ export function createApp(deps: AppDeps) {
     const p = c.get('principal');
     const out = await db.tx(async (sql) => {
       const { chat, lock } = await settle(sql, p, c.req.param('id'));
-      const rows = (await sql.query<{ id: string; seq: string; member_id: string; body: string; state: string; created_at: string; taken_at: string | null }>(
-        "SELECT id, seq, member_id, body, state, created_at, taken_at FROM chat_queue WHERE chat_id = $1 AND state <> 'done' ORDER BY seq", [chat.id])).rows;
-      return { lock: lockView(lock), items: rows.map((r) => ({ id: r.id, seq: Number(r.seq), memberId: r.member_id, body: r.body, state: r.state, createdAt: r.created_at, takenAt: r.taken_at })) };
+      const rows = (await sql.query<{ id: string; seq: string; member_id: string; device_id: string; body: string; state: string; created_at: string; queued_at: string; taken_at: string | null }>(
+        "SELECT id, seq, member_id, device_id, body, state, created_at, queued_at, taken_at FROM chat_queue WHERE chat_id = $1 AND state <> 'done' ORDER BY seq", [chat.id])).rows;
+      return {
+        lock: lockView(lock),
+        items: rows.map((r) => ({ id: r.id, seq: Number(r.seq), memberId: r.member_id, deviceId: r.device_id, body: r.body, state: r.state, createdAt: r.created_at, queuedAt: r.queued_at, takenAt: r.taken_at })),
+      };
     });
     return c.json(out);
   });
 
   /**
-   * The lock holder takes the next message to run. A message is its sender's to run; once the lock has
-   * been free and the message has waited 30 seconds (counted from the later of its arrival and the
-   * lock's last release), any writer may run it, so it does not stall while its sender is away.
+   * The lock holder takes the next message to run. A message is its sender's to run; once it has waited
+   * 30 seconds (since it was sent, or since it last went back in the queue), any writer may run it, so it
+   * does not stall while its sender is away. Asking again under the same lock returns the same message.
    */
   app.post('/chats/:id/queue/take', async (c) => {
     const p = c.get('principal');
     const input = z.object({ token: z.string().max(100) }).parse(await c.req.json());
+    type Item = { id: string; seq: string; member_id: string; device_id: string; body: string; created_at: string; queued_at: string };
+    const view = (r: Item) => ({ id: r.id, seq: Number(r.seq), memberId: r.member_id, deviceId: r.device_id, body: r.body, createdAt: r.created_at, queuedAt: r.queued_at });
     const out = await db.tx(async (sql) => {
       const { chat, lock } = await settle(sql, p, c.req.param('id'));
       requireLock(p, lock, input.token);
-      if ((await sql.query("SELECT 1 FROM chat_queue WHERE chat_id = $1 AND state = 'taken'", [chat.id])).rows.length > 0) {
-        throw new HttpError(409, 'Finish the message already taken before taking the next.');
-      }
-      const head = (await sql.query<{ id: string; seq: string; member_id: string; body: string; created_at: string }>(
-        "SELECT id, seq, member_id, body, created_at FROM chat_queue WHERE chat_id = $1 AND state = 'queued' ORDER BY seq LIMIT 1", [chat.id])).rows[0];
-      if (!head) return { chat, item: null };
+      const already = (await sql.query<Item>("SELECT * FROM chat_queue WHERE chat_id = $1 AND state = 'taken' AND taken_token = $2", [chat.id, input.token])).rows[0];
+      if (already) return { chat, item: view(already), fresh: false };
+      const head = (await sql.query<Item>("SELECT * FROM chat_queue WHERE chat_id = $1 AND state = 'queued' ORDER BY seq LIMIT 1", [chat.id])).rows[0];
+      if (!head) return { chat, item: null, fresh: false };
       if (head.member_id !== p.memberId) {
-        const since = [head.created_at, chat.lock_released_at ?? ''].sort().at(-1)!;
-        const freeFor = new Date(lock!.acquired_at).getTime() - new Date(since).getTime();
-        if (freeFor < QUEUE_FALLBACK_MS) {
-          throw new HttpError(409, 'The next message is its sender\'s to run. Anyone may run it once it has waited 30 seconds with the lock free.');
+        const retryAfterMs = QUEUE_FALLBACK_MS - (now().getTime() - new Date(head.queued_at).getTime());
+        if (retryAfterMs > 0) {
+          return { chat, refused: { id: head.id, memberId: head.member_id, retryAfterMs } };
         }
       }
       await sql.query("UPDATE chat_queue SET state = 'taken', taken_token = $1, taken_at = $2 WHERE id = $3", [input.token, iso(), head.id]);
-      return { chat, item: { id: head.id, seq: Number(head.seq), memberId: head.member_id, body: head.body, createdAt: head.created_at } };
+      return { chat, item: view(head), fresh: true };
     });
-    if (out.item) notify(out.chat, p, 'queue');
+    if ('refused' in out) return c.json({ error: 'The next message is its sender\'s to run. Anyone may run it once it has waited 30 seconds.', head: out.refused }, 409);
+    if (out.fresh) notify(out.chat, p, 'queue');
     return c.json({ item: out.item });
   });
 
@@ -940,12 +964,15 @@ export function createApp(deps: AppDeps) {
     const chat = await db.tx(async (sql) => {
       const { chat, lock } = await settle(sql, p, c.req.param('id'));
       requireLock(p, lock, input.token);
-      const done = (await sql.query("UPDATE chat_queue SET state = 'done', done_at = $1 WHERE id = $2 AND chat_id = $3 AND state = 'taken' AND taken_token = $4 RETURNING id",
-        [iso(), c.req.param('itemId'), chat.id, input.token])).rows;
-      if (done.length === 0) throw new HttpError(409, 'That message was not taken with this lock.');
+      const item = (await sql.query<{ state: string; taken_token: string | null }>('SELECT state, taken_token FROM chat_queue WHERE id = $1 AND chat_id = $2', [c.req.param('itemId'), chat.id])).rows[0];
+      if (!item) throw new HttpError(404, 'No such message in this session.');
+      if (item.state === 'done') return null;
+      if (item.state !== 'taken' || item.taken_token !== input.token) throw new HttpError(409, 'That message was not taken with this lock.');
+      // The answer is in the saved conversation; the queued copy is not kept.
+      await sql.query("UPDATE chat_queue SET state = 'done', done_at = $1, body = '' WHERE id = $2", [iso(), c.req.param('itemId')]);
       return chat;
     });
-    notify(chat, p, 'queue');
+    if (chat) notify(chat, p, 'queue');
     return c.json({ ok: true });
   });
 

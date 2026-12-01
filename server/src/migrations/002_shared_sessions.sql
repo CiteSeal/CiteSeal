@@ -17,8 +17,6 @@ ALTER TABLE chats ADD COLUMN config_version integer NOT NULL DEFAULT 0;
 ALTER TABLE chats ADD COLUMN key_epoch integer NOT NULL DEFAULT 0;
 -- Set when someone who held the session key lost write access: a writer should make a new key.
 ALTER TABLE chats ADD COLUMN rekey_needed_at text;
--- When the lock was last given up or ran out, for the rule that lets anyone run a message its sender has not.
-ALTER TABLE chats ADD COLUMN lock_released_at text;
 
 -- The session key, wrapped for one computer of a writer, by a computer that already had it.
 CREATE TABLE chat_keys (
@@ -45,7 +43,7 @@ CREATE TABLE chat_locks (
 
 -- Messages waiting for the model, in the order they arrived. Encrypted with the project key.
 CREATE TABLE chat_queue (
-  id          text PRIMARY KEY,
+  id          text PRIMARY KEY,               -- may be chosen by the app, so a message sent twice is kept once
   chat_id     text NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
   seq         bigserial NOT NULL,
   member_id   text NOT NULL,
@@ -54,6 +52,9 @@ CREATE TABLE chat_queue (
   state       text NOT NULL CHECK (state IN ('queued', 'taken', 'done')),
   taken_token text,
   created_at  text NOT NULL,
+  -- When it last started waiting: when it was sent, or when it went back in the queue (the moment a
+  -- lease ended or the lock was given up). The 30-second rule for running someone else's message counts from here.
+  queued_at   text NOT NULL,
   taken_at    text,
   done_at     text
 );
