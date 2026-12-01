@@ -49,6 +49,7 @@
 | What you see | Likely cause and what to do |
 |---|---|
 | The app quits at start with "Secure storage unavailable" | Your computer's own password store (Keychain on a Mac, Credential Manager on Windows) is not available. Unlock or enable it and start again. |
+| The app closes at start with "CiteSeal is already open" | Another copy of the app is already using this workspace, and two copies would overwrite each other's work. Switch to the open window, or quit it and start again. |
 | A document in a shared project "cannot be opened" | Your own Dropbox or OneDrive account is not connected, or has not been given access to the project's folder. You can still read the findings, quotes, sessions and log. Ask whoever shared the project for access to the folder, then connect that account under **Settings > Cloud storage**. The same message appears if the file was moved or deleted where it is stored. |
 | **Save and test** fails for a model | Wrong access key (API key), wrong address for the model, or a model name the access key cannot use. Use **Show available models** to pick a valid name. |
 | The assistant replies but never opens anything | The model cannot use the app's tools to open documents (it lacks "tool calling"). Choose a different model. |

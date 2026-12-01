@@ -6,6 +6,7 @@ import { API_METHODS, type AgentEvent } from '../shared/types';
 // The same picture the installers use, so the window, taskbar and dock match them.
 import appIcon from '../../build/icon.png?asset';
 import { createApi } from './api';
+import { lockDataFolder } from './folderLock';
 import { AuditLog } from './audit';
 import { FolderDrive } from './connectors/demo';
 import { EvidenceStore } from './evidence';
@@ -104,6 +105,17 @@ void app.whenReady().then(async () => {
     app.quit();
     return;
   }
+  const lock = lockDataFolder(dataDir);
+  if ('heldBy' in lock) {
+    splash?.finish(() => {});
+    dialog.showErrorBox(
+      'CiteSeal is already open',
+      'Another copy of CiteSeal is using this workspace. Switch to that window, or quit it first. This copy will close.',
+    );
+    app.exit(0);
+    return;
+  }
+  process.on('exit', lock.release);
   const store = new Store(dataDir);
   const audit = new AuditLog(path.join(dataDir, 'audit.jsonl'));
   const secrets = await FileSecretStore.open(path.join(dataDir, 'secrets.json'), {
