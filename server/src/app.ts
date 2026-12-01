@@ -78,10 +78,11 @@ export type { App, ChatNotice, Workspace };
 export { HttpError };
 /**
  * What the relay needs of a hub. A host with several running copies backs it with something they
- * share; `publish` may then answer later, with how many listeners it reached.
+ * share; `publish` may then answer later, with how many listeners it reached, and `subscribe` once
+ * the listener is really attached, so that nothing published after that is missed.
  */
 export interface Live {
-  subscribe(channel: string, listener: (m: LiveMessage) => void): () => void;
+  subscribe(channel: string, listener: (m: LiveMessage) => void): (() => void) | Promise<() => void>;
   publish(channel: string, message: LiveMessage): number | Promise<number>;
 }
 /** The hub for one server process: listeners kept in memory. */

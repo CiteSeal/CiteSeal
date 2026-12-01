@@ -25,7 +25,7 @@ export function register(app: App, ctx: RouteContext): void {
     return streamSSE(c, async (stream) => {
       const waiting: LiveMessage[] = [];
       let wake: (() => void) | null = null;
-      const unsubscribe = live.subscribe(channel(p.teamId, projectId), (m) => {
+      const unsubscribe = await live.subscribe(channel(p.teamId, projectId), (m) => {
         // A computer does not need its own messages back. Notices about sessions go to everyone, the cause included.
         if (m.deviceId === p.deviceId && !m.notice) return;
         waiting.push(m);
