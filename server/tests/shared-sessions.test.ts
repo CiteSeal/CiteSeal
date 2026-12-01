@@ -158,6 +158,9 @@ describe('shared sessions', () => {
     expect((await h.owner.call('PUT', `/chats/${CHAT}/keys`, { epoch: 2, keys: [h.chatKey(h.owner, h.owner.id, 'K2')], config: 'CONFIG-2', configVersion: 1 })).status).toBe(200);
     expect((await h.owner.call('GET', `/chats/${CHAT}`)).body).toMatchObject({ config: 'CONFIG-2', keyEpoch: 2, rekeyNeeded: false, key: { wrapped: 'K2' } });
     expect((await h.owner.call('PUT', `/chats/${CHAT}/config`, { config: 'OLD-KEY', epoch: 1, version: 2 })).status).toBe(409);
+    // A new key is exactly the next epoch, and settings under the current key go through /config.
+    expect((await h.owner.call('PUT', `/chats/${CHAT}/keys`, { epoch: 4, keys: [h.chatKey(h.owner, h.owner.id, 'K4')], config: 'C', configVersion: 2 })).body.error).toMatch(/epoch 3/);
+    expect((await h.owner.call('PUT', `/chats/${CHAT}/keys`, { epoch: 2, keys: [h.chatKey(h.owner, h.owner.id, 'K2')], config: 'C' })).status).toBe(400);
   });
 
   it('caps how much one session can queue', async () => {

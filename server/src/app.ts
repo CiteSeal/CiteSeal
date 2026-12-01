@@ -759,8 +759,11 @@ export function createApp(deps: AppDeps) {
     const chat = await db.tx(async (sql) => {
       const { chat } = await settle(sql, p, c.req.param('id'));
       if (!canWrite(p, chat)) throw new HttpError(403, 'Only the project\'s owners and reviewers can hold a shared session\'s key.');
-      const fresh = input.epoch > chat.key_epoch;
-      if (!fresh && input.epoch !== chat.key_epoch) throw new HttpError(409, 'That key has been replaced. Read the session again.');
+      const fresh = input.epoch === chat.key_epoch + 1;
+      if (!fresh && input.epoch !== chat.key_epoch) {
+        throw new HttpError(409, `The session key is at epoch ${chat.key_epoch}; a new key must be epoch ${chat.key_epoch + 1}. Read the session again.`);
+      }
+      if (!fresh && input.config !== undefined) throw new HttpError(400, 'Settings under the current key are changed with PUT /chats/:id/config.');
       if (fresh) {
         if (chat.config !== null && input.config === undefined) throw new HttpError(400, 'A new session key needs the settings encrypted with it.');
         if (!input.keys.some((k) => k.deviceId === p.deviceId)) throw new HttpError(400, 'A new session key must be wrapped for the computer making it.');
@@ -799,7 +802,7 @@ export function createApp(deps: AppDeps) {
     const result = await db.tx(async (sql) => {
       const { chat } = await settle(sql, p, c.req.param('id'));
       if (!canWrite(p, chat)) throw new HttpError(403, 'Only the project\'s owners and reviewers can change a shared session\'s settings.');
-      if (input.epoch !== chat.key_epoch) throw new HttpError(409, 'The session key has been replaced. Read the session again.');
+      if (input.epoch !== chat.key_epoch) throw new HttpError(409, `The session key is now at epoch ${chat.key_epoch}. Read the session again.`);
       if (input.version !== chat.config_version) throw new HttpError(409, `Someone changed these settings since they were read (now version ${chat.config_version}). Read them again.`);
       await sql.query('UPDATE chats SET config = $1, config_version = config_version + 1 WHERE id = $2', [input.config, chat.id]);
       return { chat, configVersion: chat.config_version + 1 };
