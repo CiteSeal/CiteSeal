@@ -13,7 +13,7 @@ const builds = [
 ];
 const sums = find(/^SHA256SUMS\.txt$/);
 const version = release?.tag_name.replace(/^v/, '') ?? null;
-const released = release ? new Date(release.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : null;
+const released = release ? new Date(release.published_at).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' }) : null;
 ---
 <Base
   title="Download"

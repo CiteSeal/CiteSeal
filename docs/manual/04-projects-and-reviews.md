@@ -32,7 +32,7 @@ computer** or **A folder in cloud storage** (see [chapter 3](03-cloud-storage.md
 of either kind.
 For a folder in Dropbox, OneDrive or Box, **Open in Dropbox** (or OneDrive, or Box) beside it opens the folder on
 that service's website in your browser.
-Removing a source stops the assistant reaching that folder; documents already acquired stay in Evidence. The app asks you to confirm first.
+Removing a source stops the assistant reaching that folder; documents already acquired keep their evidence records and fingerprints. The app asks you to confirm first.
 
 ## Starting a session
 
@@ -259,7 +259,7 @@ downloaded to be searched.
 - Each service returns up to 50 files. If there may be more, the results say so; narrow the words.
 - **A file is fetched only when you or the assistant opens it.** Click a result to open it: the file is then
   downloaded, fingerprinted and recorded as evidence, and removed from this computer again when it is no longer
-  being read, unless "keep sealed copies" is on.
+  being read, unless **Keep a sealed copy** (Settings › Cloud storage) is on.
 
 **Folders on this computer** are searched page by page. Type words that must all be on the same page, or put an
 exact phrase in "double quotes". A `*` in a word stands for any letters: `admi*` finds admission,
@@ -271,7 +271,7 @@ document at that page.
   same as if the assistant had opened it, and scans are read by text recognition (OCR): the app reads the printed text in a picture or scan. On a few thousand pages with some scans this
   takes a few minutes. After that, searching is immediate, and a file is read again only if it has changed.
 - **Search keeps the text of those files on this computer** so it does not have to read them every time. This is
-  the one place the app keeps document content when "keep sealed copies" is off. **Delete the search text** under the
+  the one place the app keeps document content when **Keep a sealed copy** (Settings › Cloud storage) is off. **Delete the search text** under the
   results removes it; the next search rebuilds it. Text is never kept from files in cloud storage.
 
 A project with both kinds of folder shows both kinds of result.

@@ -110,7 +110,7 @@ sent to that model.
   table's usual order. Empty cells always sort last. On the Files tab, a text version stays under the document
   it was made from. Drag the edge of a column heading to make that column wider or narrower; double-click the edge
   to put every column back.
-- **A project:** tabs for Sessions, Findings, Highlights, Files, Cross-checks, Evidence, Sources, Team and Audit log, and a **⋯** menu at the top right with **Edit project**, **Export review** and, for an owner, **Delete project…**. The same menu opens from **⋮** beside each project in the sidebar.
+- **A project:** tabs for Sessions, Findings, Highlights, Files, Cross-checks, Sources, Team and Audit log, and a **⋯** menu at the top right with **Edit project**, **Export review**, **Check every document against its fingerprint** and, for an owner, **Delete project…**. The same menu opens from **⋮** beside each project in the sidebar.
 - **A file:** click a file's name anywhere to open it on the review screen: the page or the video, its title and
   labels, the findings about it, and your highlights and comments. See
   [chapter 6](06-findings-evidence-audit.md#the-file-review-screen).

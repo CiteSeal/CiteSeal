@@ -199,8 +199,8 @@ npm run build && node scripts/screens/capture.mjs
 ```
 
 `scripts/screens/capture.mjs` copies this computer's app data into `.screens/` (gitignored), opens it in the built
-app and saves 2640 × 1720 pictures of the review screen, the model menu, a new session, the Findings, Highlights, Files and
-Evidence tabs and the AI models settings to `docs/screens/`. The copy never touches the network
+app and saves 2640 × 1720 pictures of the review screen, the model menu, a new session, the Findings, Highlights and Files
+tabs and the AI models settings to `docs/screens/`. The copy never touches the network
 (`scripts/screens/offline.cjs` makes every request fail), so it shows the last workspace data fetched and cannot
 change anything on a workspace server, a cloud drive or a model provider. Your name, email and workspace name are
 replaced with "John Q. Public" and "My workspace" in the copy and on screen. `SCREENS_ONLY=review,findings` takes
