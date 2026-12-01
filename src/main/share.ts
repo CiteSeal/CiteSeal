@@ -420,7 +420,7 @@ export function createShare(deps: ShareDeps) {
           try {
             secrets.set(keyName(r.id), unwrapKey(r.key.wrapped, sync.keys(), wrapContext(r.id, sync.deviceId)).toString('base64'));
             db.keyFrom[r.id] = from.id;
-          } catch { /* not for this computer's key: stays "waiting" */ }
+          } catch (err) { console.debug(`[share] project ${r.id} key not usable here: stays waiting`, err); }
         }
       }
       if (projectKey(r.id)) {
@@ -638,7 +638,7 @@ export function createShare(deps: ShareDeps) {
         const head = JSON.parse(decrypt(key, r.head, headContext(projectId, r.id)).toString('utf8')) as { title: string; createdAt: string; modelLabel: string };
         // Who started it is what the server authenticated.
         out.push({ id: r.id, projectId, title: head.title, createdAt: head.createdAt, createdBy: r.memberId, modelProfileId: '', modelLabel: head.modelLabel });
-      } catch { /* not readable with this project's key: left out */ }
+      } catch (err) { console.debug('[share] chat not readable with this project key: left out', err); }
     }
     chatLists.set(projectId, out);
     return out;
@@ -704,9 +704,9 @@ export function createShare(deps: ShareDeps) {
               if (Math.abs(Date.now() - message.sentAt) > LIVE_MAX_AGE_MS) return;
               // Who sent it is what the server authenticated, not anything the message says.
               onLive?.(projectId, { memberId: envelope.memberId, deviceId: envelope.deviceId }, message);
-            } catch { /* not made with this project's key, or malformed: ignored */ }
+            } catch (err) { console.debug('[share] live message ignored (other key or malformed)', err); }
           }, control.signal);
-        } catch { /* refused or dropped: try again shortly */ }
+        } catch (err) { console.debug('[share] live connection refused or dropped: retrying', err); }
         if (control.signal.aborted) break;
         await new Promise((resolve) => setTimeout(resolve, 3000));
       }

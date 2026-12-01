@@ -1,3 +1,4 @@
+import { escapeHtml } from './util';
 import { plural } from '../shared/text';
 import { type AuditNames, describeAudit } from '../shared/auditText';
 import { plainMentions } from '../shared/mentions';
@@ -92,7 +93,7 @@ export interface ReportInput {
 const INPUT_SHOWN = 600;
 const RESULT_SHOWN = 400;
 
-const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const esc = escapeHtml;
 const when = (iso: string | null | undefined) => (iso ? `${iso.slice(0, 10)} ${iso.slice(11, 19)} UTC` : '');
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max)}…` : s);
 

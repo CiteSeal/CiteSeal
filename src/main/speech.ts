@@ -116,9 +116,11 @@ export function createSpeechRecogniser(modelDir: string): SpeechRecogniser {
       if (pathname === '/') return respond(PAGE, 'text/html', { 'content-security-policy': CSP });
       if (pathname === '/lib/common.js') return respond("export * from 'onnxruntime-web/webgpu';", 'text/javascript');
       const lib = LIBRARY[pathname];
-      if (lib) return respond(new Uint8Array(fs.readFileSync(path.join(modules, lib.file))), lib.type);
+      if (lib) return fs.promises.readFile(path.join(modules, lib.file)).then((b) => respond(new Uint8Array(b), lib.type));
       if (allowed.has(pathname)) {
-        return respond(new Uint8Array(fs.readFileSync(path.join(modelDir, pathname.slice('/models/'.length)))), pathname.endsWith('.json') ? 'application/json' : 'application/octet-stream');
+        // Read without blocking: the model files run to hundreds of MB.
+        return fs.promises.readFile(path.join(modelDir, pathname.slice('/models/'.length)))
+          .then((b) => respond(new Uint8Array(b), pathname.endsWith('.json') ? 'application/json' : 'application/octet-stream'));
       }
       const audio = pathname.startsWith('/audio/') ? pending.get(pathname.slice('/audio/'.length)) : undefined;
       return audio ? respond(new Uint8Array(audio), 'application/octet-stream') : notFound();

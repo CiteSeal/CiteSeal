@@ -1,3 +1,4 @@
+import { escapeHtml } from '../util';
 import path from 'node:path';
 import type { EvidenceRecord } from '../../shared/types';
 import { Marked } from 'marked';
@@ -9,7 +10,7 @@ import type { ExtractedText } from '../extract';
  * the copy can never be mistaken for the original.
  */
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const esc = escapeHtml;
 const CODE = new Set(['.py', '.sh', '.js', '.ts', '.java', '.c', '.cpp', '.h', '.go', '.rs', '.rb', '.php', '.json', '.xml', '.yaml', '.yml', '.sql', '.log', '.csv', '.tsv', '.ini', '.html', '.htm']);
 
 /**

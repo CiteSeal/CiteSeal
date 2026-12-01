@@ -42,7 +42,7 @@ export function createPublicIpLookup(url: string | null, fetchImpl: typeof fetch
         if (typeof parsed?.ip === 'string') value = parsed.ip.trim();
       } catch { /* plain text */ }
       if (res.ok && IP.test(value)) ip = value;
-    } catch { /* offline or refused: recorded as unknown */ }
+    } catch (err) { console.warn('[publicIp] lookup failed: recorded as unknown', err); }
     cached = { at: now(), ip };
     return ip;
   };

@@ -1,3 +1,4 @@
+import { escapeHtml } from '../util';
 import type { Annotation, EvidenceRecord, FileNote, Finding, PageRegion } from '../../shared/types';
 
 /** Everything a reviewer marked on one document, for its PDF. */
@@ -16,7 +17,7 @@ export interface DocReviewInput {
   exportedBy: string;
 }
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const esc = escapeHtml;
 const SWATCH: Record<string, string> = { yellow: '#ffe066', green: '#a6e3a1', blue: '#a5c8ff', pink: '#ffb3d1' };
 const PNG = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
 
