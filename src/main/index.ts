@@ -1,7 +1,7 @@
 import { errorText } from '../shared/text';
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, nativeImage, net, Notification, safeStorage, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, Notification, safeStorage, shell } from 'electron';
 import { API_METHODS, type AgentEvent } from '../shared/types';
 // The same picture the installers use, so the window, taskbar and dock match them.
 import appIcon from '../../build/icon.png?asset';
@@ -86,6 +86,9 @@ function createWindow(splash?: Splash): void {
 }
 
 void app.whenReady().then(async () => {
+  // No File / Edit / View / Window bar on Windows and Linux: everything is in the app itself. On macOS the menu
+  // lives in the system's own bar, and copy, paste and quit go through it, so Electron's default stays.
+  if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
   // Run from source on a Mac, the Dock would otherwise show Electron's own icon. A packaged app has its own.
   if (process.platform === 'darwin' && !app.isPackaged) app.dock?.setIcon(nativeImage.createFromPath(appIcon));
   // Up at once, before the workspace is opened and the main window is built.
