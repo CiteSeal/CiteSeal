@@ -15,6 +15,8 @@ const DATA = path.join(WORK, 'data');
 
 fs.rmSync(WORK, { recursive: true, force: true });
 fs.cpSync(SRC, DATA, { recursive: true });
+// The copy is not the running app's folder: its lock, naming that app's process, would keep the copy from opening.
+fs.rmSync(path.join(DATA, 'app.lock'), { force: true });
 // Every copy of the name, company and email, wherever the workspace keeps them (records, the shared project log).
 const db0 = readAppDb(DATA);
 const me = db0.workspace?.members?.find((m) => m.id === db0.workspace.currentMemberId) ?? db0.workspace?.members?.[0];
@@ -125,6 +127,7 @@ shot('new-review', async () => { await openProject(); await tab('Sessions'); awa
 shot('findings', async () => { await openProject(); await tab('Findings'); });
 shot('files-list', async () => { await openProject(); await tab('Files'); await w.locator('.files-table').waitFor({ timeout: 30_000 }); });
 shot('highlights', async () => { await openProject(); await tab('Highlights'); });
+shot('cross-checks', async () => { await openProject(); await tab('Cross-checks'); await w.waitForTimeout(800); });
 shot('providers', async () => {
   await w.keyboard.press('Meta+,');
   await w.waitForTimeout(800);
