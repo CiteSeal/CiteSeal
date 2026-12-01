@@ -83,7 +83,11 @@ In the data folder (`~/Library/Application Support/citeseal/data` on macOS):
   kind and id, with its position); everything else is one row per key (`value`). `Store` reads it whole into memory
   at start, and each save writes only the rows that changed, in one transaction (WAL, 5 s busy timeout). A `db.json`
   from an earlier version is imported on first start and kept beside it as `db.json.imported-<date>`.
-- `chats/<id>.json` – each session's turns. `audit.jsonl` – the hash-chained audit log, append-only.
+  Sessions are the exception to reading it whole: each turn is a row of `turn` (session id, position, a SHA-256
+  of its JSON, the JSON), read when a session is opened. `saveChat` writes only the turns whose hash changed, which
+  for a growing session is the new ones at its end. `secure_delete` is on, so a deleted session's text is
+  overwritten in the file. A `chats/<id>.json` from an earlier version is imported on start and then removed.
+- `audit.jsonl` – the hash-chained audit log, append-only.
 - `evidence/` – sealed copies by SHA-256. `shared/` – each shared project's replicated log. `index/` – the search index.
 - `secrets.json` – API keys and sign-ins, encrypted with the OS keychain.
 

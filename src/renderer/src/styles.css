@@ -293,7 +293,7 @@ tr.bad-row td { background: color-mix(in srgb, var(--bad) 12%, transparent); }
 .new-review.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .start { max-width: 680px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
 .transcript.empty { justify-content: center; }
-.starters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.starters { display: grid; grid-template-columns: 1fr; gap: 8px; }
 .starters button { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; white-space: normal; text-align: left; padding: 10px 12px; color: var(--muted); line-height: 1.4; }
 .starters button:hover { color: var(--text); border-color: var(--accent); background: var(--panel); }
 .starter-icon { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--r-sm); background: var(--accent-soft); color: var(--accent); transition: background 0.16s, color 0.16s; }
@@ -382,6 +382,8 @@ pre { background: var(--code); border-radius: var(--r-sm); padding: 8px 10px; ma
 .overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4); display: grid; place-items: center; z-index: 10; }
 .modal { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-lg); width: min(520px, 92vw); max-height: 88vh; display: flex; flex-direction: column; box-shadow: var(--shadow-modal); }
 .modal.wide { width: min(840px, 94vw); }
+/* Focus starts on the dialog itself so the keyboard is inside it; the dialog is not a control and draws no ring. */
+.modal:focus { outline: none; }
 /* One size whatever is showing: the sections scroll under their tabs, and the window does not jump about. */
 .modal.fixed { height: min(740px, 88vh); }
 .modal.fixed .modal-body { flex: 1; padding-top: 0; }

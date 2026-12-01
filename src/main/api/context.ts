@@ -200,7 +200,7 @@ export function createContext(deps: ApiDeps): ApiContext {
     const chatIds = db.chats.filter((c) => c.projectId === id).map((c) => c.id);
     for (const chatId of chatIds) {
       runs.get(chatId)?.abort();
-      store.removeChatFile(chatId);
+      store.removeChatTurns(chatId);
     }
     db.dirtyChats = db.dirtyChats.filter((c) => !chatIds.includes(c));
     const evidenceIds = new Set(db.evidence.filter((e) => e.projectId === id).map((e) => e.id));

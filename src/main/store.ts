@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type {
   TriageReport, Annotation, BatchJob, Chat, FrameGrab, ChatMeta, Connection, EvidenceRecord, FileLink, FileNote, Finding, Project, Settings, Workspace,
 } from '../shared/types';
-import { atomicWrite, newId, readJson } from './util';
+import { newId, readJson, sha256Hex } from './util';
 
 /**
  * Lists kept one row per item, by the field that identifies it, so a change writes only the items
@@ -109,10 +109,13 @@ function defaults(): Db {
 const unsaved = new Set<Store>();
 
 /**
- * The local database: everything the app keeps other than secrets, evidence blobs, session
- * transcripts and the audit log, in one SQLite file (citeseal.db). It is read whole into `db` when the
- * app starts and used from memory; changes are written back as rows, only those that changed, in
- * one transaction. A db.json from an earlier version is imported once and kept beside it, renamed.
+ * The local database: everything the app keeps other than secrets, evidence blobs and the audit log,
+ * in one SQLite file (citeseal.db). It is read whole into `db` when the app starts and used from
+ * memory; changes are written back as rows, only those that changed, in one transaction. A db.json
+ * from an earlier version is imported once and kept beside it, renamed.
+ *
+ * Sessions are the exception to "read whole": their turns are large, so each is a row of its own
+ * (`turn`), read when a session is opened and written as it grows.
  */
 export class Store {
   /** Writes every store's pending changes now. Called on quit; safe to call at any time. */
@@ -122,7 +125,10 @@ export class Store {
 
   readonly db: Db;
   private readonly sql: DatabaseSync;
+  /** Where earlier versions kept each session's turns, one file a session. Read once, to bring them in. */
   private readonly chatDir: string;
+  /** The fingerprint of each turn of a session as last written, in order, to tell which have changed. */
+  private readonly turnsWritten = new Map<string, string[]>();
   /** What each row last held on disk, to tell which have changed: "<table>\u0000<id>" -> JSON. */
   private readonly written = new Map<string, string>();
   /** The order of each list as last written, so a reordering is saved too. */
@@ -131,15 +137,16 @@ export class Store {
   constructor(readonly dataDir: string) {
     Store.flushAll();
     this.chatDir = path.join(dataDir, 'chats');
-    fs.mkdirSync(this.chatDir, { recursive: true });
     const file = path.join(dataDir, 'citeseal.db');
     const legacy = path.join(dataDir, 'db.json');
     const fresh = !fs.existsSync(file);
     this.sql = new DatabaseSync(file);
     // WAL lets a second copy of the app read while this one writes; a busy wait rides out its writes.
-    this.sql.exec(`PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;
+    // secure_delete: a deleted session's text is overwritten in the file, not left in pages marked free.
+    this.sql.exec(`PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; PRAGMA secure_delete = ON;
       CREATE TABLE IF NOT EXISTS item (kind TEXT NOT NULL, id TEXT NOT NULL, pos INTEGER NOT NULL, json TEXT NOT NULL, PRIMARY KEY (kind, id));
-      CREATE TABLE IF NOT EXISTS value (key TEXT PRIMARY KEY, json TEXT NOT NULL);`);
+      CREATE TABLE IF NOT EXISTS value (key TEXT PRIMARY KEY, json TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS turn (chat TEXT NOT NULL, pos INTEGER NOT NULL, hash TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY (chat, pos)) WITHOUT ROWID;`);
     let loaded: Partial<Db>;
     let imported = false;
     if (fresh && fs.existsSync(legacy)) {
@@ -158,6 +165,63 @@ export class Store {
       // Kept, not deleted: the earlier version's file stays beside the new one, under a name nothing reads.
       if (imported) fs.renameSync(legacy, path.join(dataDir, `db.json.imported-${new Date().toISOString().slice(0, 10)}`));
     }
+    this.importChatFiles();
+  }
+
+  /**
+   * Brings in the sessions an earlier version kept as chats/<id>.json. Each file is removed once its turns
+   * are in the database: a second copy would outlive the session if it were deleted later. A file that
+   * belongs to no listed session, or cannot be read, is left where it is.
+   */
+  private importChatFiles(): void {
+    if (!fs.existsSync(this.chatDir)) return;
+    for (const chat of this.db.chats) {
+      const file = path.join(this.chatDir, `${chat.id}.json`);
+      if (!fs.existsSync(file)) continue;
+      try {
+        const { turns } = readJson<{ turns?: Chat['turns'] }>(file, {});
+        // Rows already there are newer than the file: a copy of the app that stopped between writing and removing.
+        if (Array.isArray(turns) && this.turnHashes(chat.id).length === 0) this.writeTurns(chat.id, turns);
+        fs.rmSync(file, { force: true });
+      } catch (err) {
+        console.warn('[store] session file not imported', file, err);
+      }
+    }
+    try { fs.rmdirSync(this.chatDir); } catch { /* not empty: files this version does not know */ }
+  }
+
+  private turnHashes(chatId: string): string[] {
+    let hashes = this.turnsWritten.get(chatId);
+    if (!hashes) {
+      hashes = (this.sql.prepare('SELECT hash FROM turn WHERE chat = ? ORDER BY pos').all(chatId) as { hash: string }[]).map((r) => r.hash);
+      this.turnsWritten.set(chatId, hashes);
+    }
+    return hashes;
+  }
+
+  /**
+   * Writes a session's turns: only those that differ from what is stored, which for a session that is
+   * growing is the new ones at its end. Turns no longer there are removed.
+   */
+  private writeTurns(chatId: string, turns: Chat['turns']): void {
+    const before = this.turnHashes(chatId);
+    const rows = turns.map((t) => {
+      const json = JSON.stringify(t);
+      return { json, hash: sha256Hex(json) };
+    });
+    const changed = rows.flatMap((r, pos) => (before[pos] === r.hash ? [] : [{ pos, ...r }]));
+    if (changed.length === 0 && before.length === rows.length) return;
+    const put = this.sql.prepare('INSERT INTO turn (chat, pos, hash, json) VALUES (?, ?, ?, ?) ON CONFLICT (chat, pos) DO UPDATE SET hash = excluded.hash, json = excluded.json');
+    this.sql.exec('BEGIN IMMEDIATE');
+    try {
+      for (const r of changed) put.run(chatId, r.pos, r.hash, r.json);
+      if (before.length > rows.length) this.sql.prepare('DELETE FROM turn WHERE chat = ? AND pos >= ?').run(chatId, rows.length);
+      this.sql.exec('COMMIT');
+    } catch (err) {
+      this.sql.exec('ROLLBACK');
+      throw err;
+    }
+    this.turnsWritten.set(chatId, rows.map((r) => r.hash));
   }
 
   private read(): Partial<Db> {
@@ -265,19 +329,22 @@ export class Store {
 
   loadChat(id: string): Chat {
     const meta = this.chatMeta(id);
-    const body = readJson<{ turns: Chat['turns'] }>(path.join(this.chatDir, `${id}.json`), { turns: [] });
-    return { ...meta, turns: body.turns };
+    const rows = this.sql.prepare('SELECT json FROM turn WHERE chat = ? ORDER BY pos').all(id) as { json: string }[];
+    return { ...meta, turns: rows.map((r) => JSON.parse(r.json) as Chat['turns'][number]) };
   }
 
   /** Delete a conversation's turns from disk. Its listing is removed by the caller. */
-  removeChatFile(id: string): void {
+  removeChatTurns(id: string): void {
+    this.sql.prepare('DELETE FROM turn WHERE chat = ?').run(id);
+    this.turnsWritten.delete(id);
+    // A file an earlier version left, if it was never brought in.
     fs.rmSync(path.join(this.chatDir, `${id}.json`), { force: true });
   }
 
   saveChat(chat: Chat): void {
     const meta = this.chatMeta(chat.id);
     meta.title = chat.title;
-    atomicWrite(path.join(this.chatDir, `${chat.id}.json`), JSON.stringify({ turns: chat.turns }));
+    this.writeTurns(chat.id, chat.turns);
     this.save();
   }
 }
