@@ -967,14 +967,10 @@ function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
   if (!entries) return <Loading label="Loading the audit log…" />;
   return (
     <div className="scroll pad-lg stack">
-      <div className="row between">
-        <p className="muted">
-          A permanent record of who did what in this project, including every step the AI took and which model it
-          used. Entries are linked so any later change can be detected.
-        </p>
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
         <div className="row">
           <label className="row small"><input type="checkbox" checked={showJson} onChange={(e) => setShowJson(e.target.checked)} /> Show the recorded JSON</label>
-          <button onClick={async () => { setResult(null); setResult(await api.verifyAudit().catch(warnFailed('verifyAudit', null))); }}>Verify the audit log</button>
+          <button title="Each entry carries a fingerprint of the one before it, so a changed or removed entry shows" onClick={async () => { setResult(null); setResult(await api.verifyAudit().catch(warnFailed('verifyAudit', null))); }}>Verify the audit log</button>
         </div>
       </div>
       {result && (

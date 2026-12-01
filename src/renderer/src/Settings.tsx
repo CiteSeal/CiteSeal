@@ -21,10 +21,6 @@ export function SettingsModal({ ctx, onClose, initial }: { ctx: Ctx; onClose(): 
       {section === 'Your profile' && <ProfileSection ctx={ctx} />}
       {section === 'AI models' && (
         <>
-          <p className="muted">
-            Each conversation uses one of these AI models. The audit log records which model was used, where it runs,
-            and its data-handling note.
-          </p>
           <ModelSetup ctx={ctx} />
         </>
       )}
@@ -62,14 +58,10 @@ function ProfileSection({ ctx }: { ctx: Ctx }) {
   return (
     <div className="stack">
       <p className="muted">
-        Your name and email identify you in the audit log, in exports and to teammates. They are kept on this computer;
-        the app does not send them anywhere or sign you up for anything.
+        {sync.signedIn
+          ? 'Your name and email come from the workspace\'s team list. Ask an owner to change them.'
+          : 'Shown next to what you do in the audit log and in exports. Kept on this computer and sent nowhere.'}
       </p>
-      {sync.signedIn && (
-        <div className="banner">
-          On a workspace server your name and email come from the server's team list. Ask a workspace owner to change them.
-        </div>
-      )}
       <div className="card stack">
         <div className="grid2">
           <Field label="Name">
@@ -134,11 +126,8 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
   return (
     <div className="stack">
       <p className="muted">
-        Connect to a workspace to share projects with your team: one on CiteSeal Cloud, or on a server your
-        organization runs. Either way the server only passes things along: each
-        project's audit log and conversations are encrypted on your computer before they are sent, and only the
-        computers of that project's members hold the key. The server stores no documents, and cannot read what it
-        does store.
+        Share projects with your team through CiteSeal Cloud or your organization's own server. Everything is encrypted
+        on this computer first: the server never receives documents and cannot read what it stores.
       </p>
       <div className="card row between">
         <div>
@@ -312,10 +301,8 @@ function SharedTeam({ ctx }: { ctx: Ctx }) {
   return (
     <div className="stack">
       <div className="banner info">
-        <span>This is the team on <span className="mono">{sync.server}</span>. Before a project can be shared with someone,
-        confirm their computer: ask them for the verification code on their Settings › Workspace server screen and
-        tick it here if it matches. That check is what stops anyone, including whoever runs the server, from
-        slipping in a computer of their own.</span>
+        <span>Before you share a project with someone, ask for the code on their Settings › Workspace server and tick their
+        computer here if it matches. It stops anyone, the server included, from adding a computer of their own.</span>
       </div>
       {issued && (
         <div className="card stack">
