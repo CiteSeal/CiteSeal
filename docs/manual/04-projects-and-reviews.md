@@ -238,7 +238,7 @@ nothing is read until you press **Search**.
 
 The **Files** tab has a **Search** view (the magnifying-glass button at the top right), and the assistant has the same search as a tool. The search box
 sits on the same line as the view buttons. Before you search, the view offers the project's most-used tags; press
-one to search for it. How it works depends on where the documents are.
+one to search for it. Results start with the files whose tags match the words, then the matches in the documents. How it works depends on where the documents are.
 
 ![Search results across trial transcripts and a brief](../screens/search.png)
 
@@ -254,7 +254,9 @@ downloaded to be searched.
   being read, unless "keep sealed copies" is on.
 
 **Folders on this computer** are searched page by page. Type words that must all be on the same page, or put an
-exact phrase in "double quotes". Results show the page and the words around the match; click one to open the
+exact phrase in "double quotes". A `*` in a word stands for any letters: `admi*` finds admission,
+admitted and admit. Wildcards work only in folders on this computer; Dropbox and OneDrive receive the words without
+them. Results show the page and the words around the match; click one to open the
 document at that page.
 
 - **The first search reads every file in those folders.** Each one is fingerprinted and recorded as evidence, the

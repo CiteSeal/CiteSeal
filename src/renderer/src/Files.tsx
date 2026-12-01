@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FileIndex, FileLink, FileNote, Project, SearchIndexStatus, SearchResult } from '../../shared/types';
 import { CLOUD_LABEL } from '../../shared/types';
+import { termPattern } from '../../shared/searchTerms';
 import { api, onStateChanged } from './api';
 import { derivedKind } from './derived';
 import type { Ctx } from './App';
@@ -70,7 +71,7 @@ export function FilesTab({ ctx, project, readOnly, openDocument, search, ask }: 
         <button className={`icon-btn${shown === 'Search' ? ' active' : ''}`} aria-pressed={shown === 'Search'} aria-label="Search" title="Search every document" onClick={() => setView('Search')}><Icon name="search" /></button>
         <TabList label="View" className="segmented icons" tabs={SHOWN} value={shown === 'Search' ? 'List' : shown} icons={VIEW_ICONS} onChange={setView} />
       </div>
-      {shown === 'Search' && <FileSearch ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} initial={search} slot={tallySlot} suggestions={tally(index.files.flatMap((f) => f.tags)).slice(0, 6).map(([t]) => t)} />}
+      {shown === 'Search' && <FileSearch ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} initial={search} slot={tallySlot} files={files} suggestions={tally(index.files.flatMap((f) => f.tags)).slice(0, 6).map(([t]) => t)} />}
       {shown === 'List' && listed === 0 && (
         <Empty icon="folder" title="No files found">
           {project.sources.length === 0 ? 'Add a folder under Sources first.' : 'The project\'s folders are empty, or could not be read from this computer.'}
@@ -132,15 +133,16 @@ function FileName({ f, files, plain }: { f: FileNote | undefined; files: FilesPr
 }
 
 function Marked({ text, terms }: { text: string; terms: string[] }) {
-  const escaped = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).filter(Boolean);
-  if (escaped.length === 0) return <>{text}</>;
-  const parts = text.split(new RegExp(`(${escaped.join('|')})`, 'gi'));
+  const patterns = terms.map(termPattern).filter(Boolean);
+  if (patterns.length === 0) return <>{text}</>;
+  const parts = text.split(new RegExp(`(${patterns.join('|')})`, 'giu'));
   return <>{parts.map((part, i) => (i % 2 === 1 ? <mark key={i}>{part}</mark> : part))}</>;
 }
 
-function FileSearch({ ctx, project, readOnly, openDocument, initial, slot, suggestions }: {
+function FileSearch({ ctx, project, readOnly, openDocument, initial, slot, files, suggestions }: {
   ctx: Ctx; project: Project; readOnly: boolean; openDocument(evidenceId: string, page?: number): void; initial?: { query?: string; n: number } | null;
   /** Where on the toolbar line the search box goes. */ slot: HTMLElement | null; suggestions: string[];
+  /** The labeled files, so a search also finds the files whose tags match. */ files: FilesProps;
 }) {
   const [query, setQuery] = useState(initial?.query ?? '');
   const [result, setResult] = useState<SearchResult | null>(null);
@@ -161,6 +163,13 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial, slot, sugge
     }
     setOpening(null);
   };
+
+  // Files whose tags carry every word searched for, found in the labels already kept with the project.
+  const tagged = useMemo(() => {
+    if (!result) return [];
+    const patterns = result.terms.map((t) => new RegExp(`(?:^|[^\\p{L}\\p{N}])${termPattern(t)}(?:$|[^\\p{L}\\p{N}])`, 'iu'));
+    return files.index.files.filter((f) => f.tags.length > 0 && patterns.every((re) => f.tags.some((tag) => re.test(tag))));
+  }, [result, files.index]);
 
   const run = async (words = query) => {
     if (!words.trim() || busy) return;
@@ -190,11 +199,9 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial, slot, sugge
   return (
     <>
       {slot && createPortal(
-        <form className="search-row" onSubmit={(e) => { e.preventDefault(); void run(); }}>
-          <div className="filter-search">
-            <Icon name="search" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={hasLocal ? 'Words on the same page, or an "exact phrase"' : 'Words in file names and contents'} aria-label="Search all documents" autoFocus />
-          </div>
+        <form className="search-box" onSubmit={(e) => { e.preventDefault(); void run(); }}>
+          <Icon name="search" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={hasLocal ? 'Words on the same page, an "exact phrase", or admi* for any ending' : 'Words in file names and contents'} aria-label="Search all documents" autoFocus />
           <button className="primary" disabled={busy || !query.trim()}>{busy ? (first ? 'Reading every document…' : 'Searching…') : 'Search'}</button>
         </form>, slot)}
       {!result && (
@@ -210,7 +217,9 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial, slot, sugge
           <p>
             {first
               ? 'The first search reads each file in the project once, so it can take a few minutes. After that, results are immediate.'
-              : hasLocal ? 'Every page is searched. Put words in quotes to find an exact phrase.' : 'File names and contents are searched.'}
+              : hasLocal
+                ? <>Every page is searched. Put words in quotes for an exact phrase, or end a word with <kbd>*</kbd> for any ending: <button className="link" onClick={() => { setQuery('admi*'); void run('admi*'); }}>admi*</button> finds admission, admitted and admit.</>
+                : 'File names and contents are searched.'}
           </p>
           {suggestions.length > 0 && !busy && (
             <div className="search-try">
@@ -224,6 +233,20 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial, slot, sugge
       )}
       {result && (
         <>
+          {tagged.length > 0 && (
+            <section className="tag-hits">
+              <p className="muted">{count(tagged.length, 'file is', 'files are')} tagged {result.terms.map((t) => `“${t}”`).join(' and ')}.</p>
+              <ul>
+                {tagged.slice(0, 24).map((f) => (
+                  <li key={f.key}>
+                    <FileName f={f} files={files} plain />
+                    <span className="row wrap">{f.tags.map((t) => <span key={t} className="chip">{t}</span>)}</span>
+                  </li>
+                ))}
+              </ul>
+              {tagged.length > 24 && <p className="muted small">And {tagged.length - 24} more; filter the list by this tag to see them all.</p>}
+            </section>
+          )}
           {hasLocal && <p className="muted">
             {result.totalPages === 0
               ? `Nothing in ${result.searched.documents} documents (${result.searched.pages} pages) has ${result.terms.map((t) => `“${t}”`).join(' and ')} on one page.`

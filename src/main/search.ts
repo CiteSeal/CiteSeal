@@ -6,6 +6,7 @@ import type { Connector } from './connectors/types';
 import { MAX_DOWNLOAD_BYTES } from './connectors/types';
 import type { AccessInfo, EvidenceStore } from './evidence';
 import { atomicWrite, now, readJson } from './util';
+import { termPattern, withoutWildcards } from '../shared/searchTerms';
 
 /**
  * Search across every document in a project.
@@ -142,7 +143,9 @@ export function createSearch(deps: { dataDir: string; evidence: EvidenceStore; a
         continue;
       }
       try {
-        const found = (await connector.search(query.trim(), source.root, PROVIDER_MATCHES)).filter((e) => e.kind === 'file' && connector.within(e, source.root));
+        const words = withoutWildcards(query);
+        if (!words) { providers.push({ ...base, matches: 0 }); continue; }
+        const found = (await connector.search(words, source.root, PROVIDER_MATCHES)).filter((e) => e.kind === 'file' && connector.within(e, source.root));
         for (const e of found) {
           files.push({
             sourceId: source.id, provider: source.provider, fileRef: e.ref, name: e.name, path: e.path,
@@ -173,13 +176,13 @@ export function createSearch(deps: { dataDir: string; evidence: EvidenceStore; a
 
   /**
    * What to look for: words that must all be on the same page, and "phrases in quotes" that must
-   * appear exactly. Case and spacing are ignored.
+   * appear exactly. A * inside a word stands for any letters. Case and spacing are ignored.
    */
   function parse(query: string): string[] {
     const terms: string[] = [];
     const rest = query.replace(/"([^"]+)"/g, (_m, phrase: string) => { terms.push(phrase); return ' '; });
     terms.push(...rest.split(/\s+/));
-    return [...new Set(terms.map((t) => t.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim()).filter((t) => t.length > 0))];
+    return [...new Set(terms.map((t) => t.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim()).filter((t) => t.replace(/\*/g, '').length > 0))];
   }
 
   function find(projectId: string, query: string, limit: number): Omit<SearchResult, 'files' | 'providers'> {
@@ -188,6 +191,7 @@ export function createSearch(deps: { dataDir: string; evidence: EvidenceStore; a
     const files = Object.values(index.files);
     const searchable = files.filter((f) => f.pages);
     if (terms.length === 0) throw new Error('Say what to search for.');
+    const patterns = terms.map((t) => new RegExp(termPattern(t), 'gu'));
     const hits: (SearchHit & { score: number })[] = [];
     const perDocument = new Map<string, { evidenceId: string; name: string; path: string; pages: number }>();
     for (const f of searchable) {
@@ -196,11 +200,16 @@ export function createSearch(deps: { dataDir: string; evidence: EvidenceStore; a
         const lower = text.toLowerCase();
         let score = 0;
         let first = -1;
-        for (const t of terms) {
-          let at = lower.indexOf(t);
-          if (at < 0) return;
-          if (first < 0 || at < first) first = at;
-          for (; at >= 0; at = lower.indexOf(t, at + t.length)) score += 1;
+        for (const re of patterns) {
+          re.lastIndex = 0;
+          let n = 0;
+          for (let m = re.exec(lower); m; m = re.exec(lower)) {
+            if (first < 0 || m.index < first) first = m.index;
+            n += 1;
+            if (m[0].length === 0) re.lastIndex += 1;
+          }
+          if (n === 0) return;
+          score += n;
         }
         const doc = perDocument.get(f.evidenceId!) ?? { evidenceId: f.evidenceId!, name: f.name, path: f.path, pages: 0 };
         doc.pages += 1;
