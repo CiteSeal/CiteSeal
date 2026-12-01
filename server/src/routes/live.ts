@@ -1,10 +1,7 @@
 import { streamSSE } from 'hono/streaming';
-import { z } from 'zod';
+import { LIVE_PING_MS, liveRequest } from '../../protocol/index.ts';
 import type { LiveMessage } from '../app.ts';
 import type { App, RouteContext } from './context.ts';
-import {
-  MAX_LIVE_CHARS, LIVE_PING_MS, blob,
-} from './context.ts';
 
 export function register(app: App, ctx: RouteContext): void {
   const { db, iso, live, requireProject } = ctx;
@@ -14,7 +11,7 @@ export function register(app: App, ctx: RouteContext): void {
   app.post('/projects/:id/live', async (c) => {
     const p = c.get('principal');
     const projectId = c.req.param('id');
-    const input = z.object({ ciphertext: blob(MAX_LIVE_CHARS) }).parse(await c.req.json());
+    const input = liveRequest.parse(await c.req.json());
     await requireProject(db, p, projectId);
     const delivered = live.publish(projectId, { deviceId: p.deviceId, memberId: p.memberId, ciphertext: input.ciphertext, at: iso() });
     return c.json({ delivered });

@@ -1,11 +1,14 @@
 import { randomBytes } from 'node:crypto';
-import { z } from 'zod';
+import {
+  chatConfigRequest, chatKeyScope, chatKeysRequest, type ChatNotice, LOCK_LEASE_MS, LOCK_POLL_MS, type LockGranted, type LockView, lockRequest, lockTokenRequest,
+  MAX_LOCK_WAIT_MS, MAX_QUEUE_LENGTH, QUEUE_FALLBACK_MS, type QueueAnswer, queueMessageRequest, type RemoteChat, type RemoteChatHead, type RemoteQueueItem,
+  type SaveChatAnswer, saveChatRequest, shareChatRequest, type TakeAnswer,
+} from '../../protocol/index.ts';
 import type { Sql } from '../db.ts';
 import { newId, verify, wrapSigningInput } from '../relay.ts';
-import type { ChatNotice } from '../app.ts';
 import type { App, RouteContext } from './context.ts';
 import {
-  type Role, type Principal, HttpError, MAX_CHAT_CHARS, LOCK_LEASE_MS, MAX_LOCK_WAIT_MS, LOCK_POLL_MS, QUEUE_FALLBACK_MS, MAX_QUEUED_CHARS, MAX_QUEUE_LENGTH, MAX_CONFIG_CHARS, type DeviceRow, key, blob, one,
+  type Role, type Principal, HttpError, type DeviceRow, one,
 } from './context.ts';
 
 export function register(app: App, ctx: RouteContext): void {
@@ -52,7 +55,7 @@ export function register(app: App, ctx: RouteContext): void {
     }
     return { chat, lock };
   };
-  const lockView = (lock: LockRow | null) => (lock ? { memberId: lock.member_id, deviceId: lock.device_id, acquiredAt: lock.acquired_at, expiresAt: lock.expires_at } : null);
+  const lockView = (lock: LockRow | null): LockView | null => (lock ? { memberId: lock.member_id, deviceId: lock.device_id, acquiredAt: lock.acquired_at, expiresAt: lock.expires_at } : null);
   /** The caller's lock, by its token. */
   const requireLock = (p: Principal, lock: LockRow | null, token: string | undefined) => {
     if (!lock || !token || lock.token !== token || lock.device_id !== p.deviceId) {
@@ -64,12 +67,7 @@ export function register(app: App, ctx: RouteContext): void {
   app.put('/chats/:id', async (c) => {
     const p = c.get('principal');
     const id = c.req.param('id');
-    const input = z.object({
-      projectId: z.string(), head: blob(20_000), body: blob(MAX_CHAT_CHARS),
-      /** The version this save was made from. Refused when someone has saved since. */
-      version: z.number().int().min(0).optional(),
-      lockToken: z.string().max(100).optional(),
-    }).parse(await c.req.json());
+    const input = saveChatRequest.parse(await c.req.json());
     const version = await db.tx(async (sql) => {
       await requireProject(sql, p, input.projectId);
       if (!isWriter(p)) throw new HttpError(403, 'Viewers cannot start or add to a review.');
@@ -87,7 +85,7 @@ export function register(app: App, ctx: RouteContext): void {
       await sql.query('UPDATE chats SET head = $1, body = $2, updated_at = $3, version = version + 1 WHERE id = $4', [input.head, input.body, iso(), id]);
       return chat.version + 1;
     });
-    return c.json({ ok: true, version });
+    return c.json({ ok: true, version } satisfies SaveChatAnswer);
   });
 
   app.get('/projects/:id/chats', async (c) => {
@@ -96,7 +94,7 @@ export function register(app: App, ctx: RouteContext): void {
     await requireProject(db, p, projectId);
     const rows = (await db.query<{ id: string; member_id: string; head: string; updated_at: string; shared: boolean }>(
       'SELECT id, member_id, head, updated_at, shared FROM chats WHERE project_id = $1 ORDER BY updated_at DESC', [projectId])).rows;
-    return c.json(rows.map((r) => ({ id: r.id, memberId: r.member_id, head: r.head, updatedAt: r.updated_at, shared: r.shared })));
+    return c.json(rows.map((r): RemoteChatHead => ({ id: r.id, memberId: r.member_id, head: r.head, updatedAt: r.updated_at, shared: r.shared })));
   });
 
   app.get('/chats/:id', async (c) => {
@@ -116,7 +114,7 @@ export function register(app: App, ctx: RouteContext): void {
           /** Computers that already hold this epoch's key, so a writer can see whose are missing. */
           keyHolders: writers,
         } : {}),
-      };
+      } satisfies RemoteChat;
     });
     return c.json(out);
   });
@@ -124,7 +122,7 @@ export function register(app: App, ctx: RouteContext): void {
   /** Open a session to the project's other writers, or close it to them again. Only its starter can. */
   app.patch('/chats/:id', async (c) => {
     const p = c.get('principal');
-    const input = z.object({ shared: z.boolean() }).parse(await c.req.json());
+    const input = shareChatRequest.parse(await c.req.json());
     const chat = await db.tx(async (sql) => {
       const { chat } = await settle(sql, p, c.req.param('id'));
       if (chat.member_id !== p.memberId) throw new HttpError(403, 'Only the person who started this session can share it.');
@@ -135,17 +133,13 @@ export function register(app: App, ctx: RouteContext): void {
     return c.json({ ok: true, shared: input.shared });
   });
 
-  const chatKey = z.object({ deviceId: z.string(), wrapped: blob(2000), sig: blob(200) });
   /**
    * Store the session key wrapped for writers' computers. With a higher epoch it is a new key: the
    * old wraps are dropped and the settings, encrypted with the new key, must come in the same request.
    */
   app.put('/chats/:id/keys', async (c) => {
     const p = c.get('principal');
-    const input = z.object({
-      epoch: z.number().int().min(1), keys: z.array(chatKey).min(1).max(500),
-      config: blob(MAX_CONFIG_CHARS).optional(), configVersion: z.number().int().min(0).optional(),
-    }).parse(await c.req.json());
+    const input = chatKeysRequest.parse(await c.req.json());
     const chat = await db.tx(async (sql) => {
       const { chat } = await settle(sql, p, c.req.param('id'));
       if (!canWrite(p, chat)) throw new HttpError(403, 'Only the project\'s owners and reviewers can hold a shared session\'s key.');
@@ -165,7 +159,7 @@ export function register(app: App, ctx: RouteContext): void {
           `SELECT m.role FROM devices d JOIN members m ON m.id = d.member_id
            JOIN project_members pm ON pm.member_id = m.id AND pm.project_id = $1 WHERE d.id = $2`, [chat.project_id, k.deviceId]);
         if (!target || target.role === 'viewer') throw new HttpError(400, `Computer ${k.deviceId} does not belong to an owner or reviewer of this project.`);
-        if (!verify(signer!.sign_pub, wrapSigningInput(`chat:${chat.id}`, k.deviceId, k.wrapped), k.sig)) throw new HttpError(400, 'A wrapped key is not signed by this computer.');
+        if (!verify(signer!.sign_pub, wrapSigningInput(chatKeyScope(chat.id), k.deviceId, k.wrapped), k.sig)) throw new HttpError(400, 'A wrapped key is not signed by this computer.');
       }
       if (fresh) {
         await sql.query('DELETE FROM chat_keys WHERE chat_id = $1', [chat.id]);
@@ -187,8 +181,7 @@ export function register(app: App, ctx: RouteContext): void {
   /** Replace the session's settings, encrypted with the current session key. */
   app.put('/chats/:id/config', async (c) => {
     const p = c.get('principal');
-    // `version` is the configVersion last read; `epoch` the session key the settings are encrypted with.
-    const input = z.object({ config: blob(MAX_CONFIG_CHARS), version: z.number().int().min(0), epoch: z.number().int().min(1) }).parse(await c.req.json());
+    const input = chatConfigRequest.parse(await c.req.json());
     const result = await db.tx(async (sql) => {
       const { chat } = await settle(sql, p, c.req.param('id'));
       if (!canWrite(p, chat)) throw new HttpError(403, 'Only the project\'s owners and reviewers can change a shared session\'s settings.');
@@ -215,7 +208,7 @@ export function register(app: App, ctx: RouteContext): void {
   app.post('/chats/:id/lock', async (c) => {
     const p = c.get('principal');
     const chatId = c.req.param('id');
-    const input = z.object({ waitMs: z.number().int().min(0).optional() }).parse(await c.req.json().catch(() => ({})));
+    const input = lockRequest.parse(await c.req.json().catch(() => ({})));
     const waitMs = Math.min(input.waitMs ?? 0, MAX_LOCK_WAIT_MS);
     const started = now().getTime();
     for (;;) {
@@ -228,11 +221,12 @@ export function register(app: App, ctx: RouteContext): void {
         const expiresAt = new Date(now().getTime() + LOCK_LEASE_MS).toISOString();
         await sql.query('INSERT INTO chat_locks (chat_id, member_id, device_id, token, acquired_at, expires_at) VALUES ($1,$2,$3,$4,$5,$6)',
           [chatId, p.memberId, p.deviceId, token, acquiredAt, expiresAt]);
-        return { chat, token, acquiredAt, expiresAt };
+        const granted: LockGranted = { token, acquiredAt, expiresAt, leaseMs: LOCK_LEASE_MS };
+        return { chat, granted };
       });
-      if ('token' in got) {
+      if (got.granted) {
         notify(got.chat, p, 'lock');
-        return c.json({ token: got.token, acquiredAt: got.acquiredAt, expiresAt: got.expiresAt, leaseMs: LOCK_LEASE_MS }, 201);
+        return c.json(got.granted, 201);
       }
       const waited = now().getTime() - started;
       if (waited >= waitMs) {
@@ -245,7 +239,7 @@ export function register(app: App, ctx: RouteContext): void {
   /** Keep the lock while the model runs. */
   app.post('/chats/:id/lock/renew', async (c) => {
     const p = c.get('principal');
-    const input = z.object({ token: z.string().max(100) }).parse(await c.req.json());
+    const input = lockTokenRequest.parse(await c.req.json());
     const expiresAt = await db.tx(async (sql) => {
       const { lock } = await settle(sql, p, c.req.param('id'));
       requireLock(p, lock, input.token);
@@ -259,7 +253,7 @@ export function register(app: App, ctx: RouteContext): void {
   /** Give the lock up. Whatever was taken and not finished goes back in the queue. */
   app.delete('/chats/:id/lock', async (c) => {
     const p = c.get('principal');
-    const input = z.object({ token: z.string().max(100) }).parse(await c.req.json());
+    const input = lockTokenRequest.parse(await c.req.json());
     const chat = await db.tx(async (sql) => {
       const { chat, lock } = await settle(sql, p, c.req.param('id'));
       requireLock(p, lock, input.token);
@@ -277,7 +271,7 @@ export function register(app: App, ctx: RouteContext): void {
    */
   app.post('/chats/:id/messages', async (c) => {
     const p = c.get('principal');
-    const input = z.object({ id: z.string().regex(/^msg_[A-Za-z0-9_-]{8,64}$/).optional(), body: blob(MAX_QUEUED_CHARS) }).parse(await c.req.json());
+    const input = queueMessageRequest.parse(await c.req.json());
     const out = await db.tx(async (sql) => {
       const { chat } = await settle(sql, p, c.req.param('id'));
       if (!canWrite(p, chat)) throw new HttpError(403, p.role === 'viewer' ? 'Viewers cannot add to a review.' : 'Only the person who started this review can add to it.');
@@ -309,12 +303,12 @@ export function register(app: App, ctx: RouteContext): void {
     const p = c.get('principal');
     const out = await db.tx(async (sql) => {
       const { chat, lock } = await settle(sql, p, c.req.param('id'));
-      const rows = (await sql.query<{ id: string; seq: string; member_id: string; device_id: string; body: string; state: string; created_at: string; queued_at: string; taken_at: string | null }>(
+      const rows = (await sql.query<{ id: string; seq: string; member_id: string; device_id: string; body: string; state: 'queued' | 'taken'; created_at: string; queued_at: string; taken_at: string | null }>(
         "SELECT id, seq, member_id, device_id, body, state, created_at, queued_at, taken_at FROM chat_queue WHERE chat_id = $1 AND state <> 'done' ORDER BY seq", [chat.id])).rows;
       return {
         lock: lockView(lock),
         items: rows.map((r) => ({ id: r.id, seq: Number(r.seq), memberId: r.member_id, deviceId: r.device_id, body: r.body, state: r.state, createdAt: r.created_at, queuedAt: r.queued_at, takenAt: r.taken_at })),
-      };
+      } satisfies QueueAnswer;
     });
     return c.json(out);
   });
@@ -326,9 +320,9 @@ export function register(app: App, ctx: RouteContext): void {
    */
   app.post('/chats/:id/queue/take', async (c) => {
     const p = c.get('principal');
-    const input = z.object({ token: z.string().max(100) }).parse(await c.req.json());
+    const input = lockTokenRequest.parse(await c.req.json());
     type Item = { id: string; seq: string; member_id: string; device_id: string; body: string; created_at: string; queued_at: string };
-    const view = (r: Item) => ({ id: r.id, seq: Number(r.seq), memberId: r.member_id, deviceId: r.device_id, body: r.body, state: 'taken' as const, createdAt: r.created_at, queuedAt: r.queued_at });
+    const view = (r: Item): RemoteQueueItem => ({ id: r.id, seq: Number(r.seq), memberId: r.member_id, deviceId: r.device_id, body: r.body, state: 'taken' as const, createdAt: r.created_at, queuedAt: r.queued_at });
     const out = await db.tx(async (sql) => {
       const { chat, lock } = await settle(sql, p, c.req.param('id'));
       requireLock(p, lock, input.token);
@@ -347,13 +341,13 @@ export function register(app: App, ctx: RouteContext): void {
     });
     if ('refused' in out) return c.json({ error: 'The next message is its sender\'s to run. Anyone may run it once it has waited 30 seconds.', head: out.refused }, 409);
     if (out.fresh) notify(out.chat, p, 'queue');
-    return c.json({ item: out.item });
+    return c.json({ item: out.item } satisfies TakeAnswer);
   });
 
   /** The message taken has been answered and the answer saved. */
   app.post('/chats/:id/queue/:itemId/done', async (c) => {
     const p = c.get('principal');
-    const input = z.object({ token: z.string().max(100) }).parse(await c.req.json());
+    const input = lockTokenRequest.parse(await c.req.json());
     const chat = await db.tx(async (sql) => {
       const { chat, lock } = await settle(sql, p, c.req.param('id'));
       requireLock(p, lock, input.token);

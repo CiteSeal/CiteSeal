@@ -1,12 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { CLOCK_SKEW_MS, type ChatNotice, type LiveMessage as WireLiveMessage, MAX_REQUEST_BYTES } from '../protocol/index.ts';
 import { AuthError, type TokenVerifier } from './auth.ts';
 import type { Db } from './db.ts';
 import { newId, requestSigningInput, sha256Hex, verify } from './relay.ts';
 import { register as registerChats } from './routes/chats.ts';
 import {
-  CLOCK_SKEW_MS, createRouteContext, type DeviceRow, HttpError, log, MAX_CHAT_CHARS, type MemberRow, one, type Principal, type Role,
+  createRouteContext, type DeviceRow, HttpError, log, type MemberRow, one, type Principal, type Role,
 } from './routes/context.ts';
 import { register as registerEntries } from './routes/entries.ts';
 import { register as registerJoin } from './routes/join.ts';
@@ -50,16 +51,14 @@ export interface AppDeps {
  * else, never stored, and lost if nobody is listening. This hub lives in one server process; to run
  * several processes, back it with something they share (Postgres LISTEN/NOTIFY, Redis).
  */
-export interface LiveMessage {
-  deviceId: string; memberId: string; ciphertext: string; at: string;
+export interface LiveMessage extends WireLiveMessage {
   /**
    * Set for a notice from the server itself, sent as an SSE event of that name with no ciphertext:
    * "chat" says a session's lock or queue changed. Older apps listen only for "live" and skip it.
    */
   event?: 'chat'; notice?: ChatNotice;
 }
-/** What a "chat" event carries: which session changed, and in what. Never content. */
-export interface ChatNotice { kind: 'chat'; chatId: string; change: 'lock' | 'queue' | 'settings'; at: string }
+export type { ChatNotice };
 export class LiveHub {
   private readonly listeners = new Map<string, Set<(m: LiveMessage) => void>>();
   subscribe(projectId: string, listener: (m: LiveMessage) => void): () => void {
@@ -144,7 +143,7 @@ export function createApp(deps: AppDeps) {
     const [scheme, credential] = (c.req.header('Authorization') ?? '').split(' ');
     const [deviceId, timestamp, signature] = (credential ?? '').split(':');
     if (scheme !== 'Device' || !deviceId || !timestamp || !signature) throw new HttpError(401, 'This request is not signed by a registered computer.');
-    if (Number(c.req.header('content-length') ?? 0) > MAX_CHAT_CHARS + 1_000_000) throw new HttpError(413, 'Request too large.');
+    if (Number(c.req.header('content-length') ?? 0) > MAX_REQUEST_BYTES) throw new HttpError(413, 'Request too large.');
     const row = await one<DeviceRow & { team_id: string; role: Role; name: string }>(db,
       'SELECT d.*, m.team_id, m.role, m.name FROM devices d JOIN members m ON m.id = d.member_id WHERE d.id = $1', [deviceId]);
     if (!row) throw new HttpError(401, 'This computer is not registered with the server, or was removed.');

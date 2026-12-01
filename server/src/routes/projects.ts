@@ -1,8 +1,8 @@
-import { z } from 'zod';
+import { createProjectRequest, MAX_ENTRIES_PER_REQUEST, projectKeysRequest, projectMembersRequest, type RemoteProject, type SyncAnswer, type Usage } from '../../protocol/index.ts';
 import { sha256Hex } from '../relay.ts';
 import type { App, RouteContext } from './context.ts';
 import {
-  type Principal, HttpError, MAX_ENTRIES_PER_REQUEST, wrappedKey, groupBy, one, log,
+  type Principal, HttpError, groupBy, one, log,
 } from './context.ts';
 
 export function register(app: App, ctx: RouteContext): void {
@@ -22,7 +22,7 @@ export function register(app: App, ctx: RouteContext): void {
       'SELECT project_id, device_id, wrapped, wrapped_by, sig FROM project_keys WHERE project_id = ANY($1)', [ids])).rows);
     const headSeqOf = new Map((await db.query<{ project_id: string; seq: string }>(
       'SELECT project_id, max(seq) AS seq FROM entries WHERE project_id = ANY($1) GROUP BY project_id', [ids])).rows.map((r) => [r.project_id, r.seq]));
-    const out = [];
+    const out: RemoteProject[] = [];
     for (const pr of projects) {
       const members = membersOf.get(pr.id) ?? [];
       const keys = keysOf.get(pr.id) ?? [];
@@ -48,9 +48,11 @@ export function register(app: App, ctx: RouteContext): void {
    */
   app.get('/sync', async (c) => {
     const p = c.get('principal');
-    const body = JSON.stringify({ members: await membersFor(p), projects: await projectsFor(p) });
+    const body = JSON.stringify({ members: await membersFor(p), projects: await projectsFor(p) } satisfies SyncAnswer);
     const etag = `"${sha256Hex(body)}"`;
-    if (c.req.header('If-None-Match') === etag) return c.body(null, 304, { ETag: etag });
+    // Something between here and the computer may mark the fingerprint as weak (W/"…"); it is still the same one.
+    const known = (c.req.header('If-None-Match') ?? '').split(',').map((t) => t.trim().replace(/^W\//, ''));
+    if (known.includes(etag)) return c.body(null, 304, { ETag: etag });
     return c.body(body, 200, { 'Content-Type': 'application/json', ETag: etag });
   });
 
@@ -64,13 +66,13 @@ export function register(app: App, ctx: RouteContext): void {
       'SELECT count(*) AS n FROM entries e JOIN projects p ON p.id = e.project_id WHERE p.team_id = $1', [team]))?.n ?? 0);
     const chatBytes = Number((await one<{ n: string | null }>(db,
       'SELECT sum(length(c.head) + length(c.body)) AS n FROM chats c JOIN projects p ON p.id = c.project_id WHERE p.team_id = $1', [team]))?.n ?? 0);
-    return c.json({ entries, chatBytes, maxEntriesPerRequest: MAX_ENTRIES_PER_REQUEST, limits: { entries: null, chatBytes: null, projects: null } });
+    return c.json({ entries, chatBytes, maxEntriesPerRequest: MAX_ENTRIES_PER_REQUEST, limits: { entries: null, chatBytes: null, projects: null } } satisfies Usage);
   });
 
   app.post('/projects', async (c) => {
     const p = c.get('principal');
     requireRole(p, 'owner', 'reviewer');
-    const input = z.object({ id: z.string().regex(/^proj_[0-9a-f]{8,40}$/), keys: z.array(wrappedKey).min(1).max(50) }).parse(await c.req.json());
+    const input = createProjectRequest.parse(await c.req.json());
     await db.tx(async (sql) => {
       if ((await sql.query('SELECT 1 FROM projects WHERE id = $1', [input.id])).rows.length > 0) throw new HttpError(409, 'A project with this id already exists.');
       await sql.query('INSERT INTO projects (id, team_id, created_by, created_at) VALUES ($1,$2,$3,$4)', [input.id, p.teamId, p.memberId, iso()]);
@@ -100,7 +102,7 @@ export function register(app: App, ctx: RouteContext): void {
     const p = c.get('principal');
     requireRole(p, 'owner');
     const projectId = c.req.param('id');
-    const input = z.object({ memberIds: z.array(z.string()).min(1).max(500), keys: z.array(wrappedKey).max(500).default([]) }).parse(await c.req.json());
+    const input = projectMembersRequest.parse(await c.req.json());
     await db.tx(async (sql) => {
       await requireProject(sql, p, projectId, true);
       const wanted = [...new Set(input.memberIds)];
@@ -125,7 +127,7 @@ export function register(app: App, ctx: RouteContext): void {
   app.post('/projects/:id/keys', async (c) => {
     const p = c.get('principal');
     const projectId = c.req.param('id');
-    const input = z.object({ keys: z.array(wrappedKey).min(1).max(500) }).parse(await c.req.json());
+    const input = projectKeysRequest.parse(await c.req.json());
     await db.tx(async (sql) => {
       await requireProject(sql, p, projectId, true);
       await storeKeys(sql, p, projectId, input.keys);

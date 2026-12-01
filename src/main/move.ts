@@ -4,6 +4,7 @@
 // record, as for any shared project. See docs/design/move-project-to-team.md.
 
 import type { AuditEntry, CloudEntry, EvidenceRecord, MovableProject, MovePlan, MoveTarget, Project, Source } from '../shared/types';
+import type { Usage } from '../../server/protocol/wire.ts';
 import type { AuditLog } from './audit';
 import type { Connector } from './connectors';
 import type { EvidenceStore } from './evidence';
@@ -214,7 +215,7 @@ export function createMove(deps: MoveDeps) {
     // Will it fit? A server that publishes no limits (404) takes it.
     const pastCount = audit.readAll().filter((e) => e.projectId === projectId).length;
     try {
-      const usage = await sync.request<{ entries: number; maxEntriesPerRequest?: number; limits: { entries: number | null; projects: number | null } }>('GET', '/usage');
+      const usage = await sync.request<Usage>('GET', '/usage');
       share.setBatchLimit(usage.maxEntriesPerRequest);
       if (usage.limits.entries !== null && usage.entries + pastCount + p.matched.length + 2 > usage.limits.entries) {
         throw new Error(`This project's log has ${pastCount} entries, more than the ${usage.limits.entries - usage.entries} the team workspace has room for. Nothing was moved.`);

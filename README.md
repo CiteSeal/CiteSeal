@@ -65,6 +65,7 @@ not. Without the variable, Box always uses the organization's own registration.
 
 - `src/main` – Electron main process: `store`, `audit`, `evidence`, `extract`, `speech`, `oauth`, `connectors/`, `models/` (provider adapters), `agent/` (tools and loop), `api` (IPC handlers and permissions).
 - `src/renderer` – React UI. `src/shared/types.ts` – types and the IPC contract.
+- `server/protocol` – what the app and a workspace server agree on; imported by both (see "The protocol, in one place").
 
 ### What the app keeps on this computer
 
@@ -156,10 +157,27 @@ Neither path has been run end to end against a real DigitalOcean account yet.
   Making someone a viewer, taking them off the project, or removing them or one of their computers drops their wraps
   and marks the session; the next turn makes a new key. The holder runs with the settings in memory
   (`src/main/sharedChats.ts`, `runShared` in `src/main/api/chats.ts`). Changes are announced as a `chat` event on the
-  live stream, which is only a hint: apps also look every 10 s. The hosted service (CiteSealCloud) speaks the same
-  protocol; its tests run here as `server/tests/shared-chats.test.ts`.
+  live stream, which is only a hint: apps also look every 10 s.
 - **Addresses.** With the log encrypted, the server cannot stamp entries with the caller's address. It tells each
   computer the address it sees, and the desktop writes that into its own entries (`serverSeenIp`).
+
+### The protocol, in one place
+
+What a desktop and a server have to agree on is in `server/protocol/`, and both import it; neither keeps a copy.
+
+- `formats.ts` – what computers sign and what the server chains (request, entry and key-wrap signing inputs,
+  `chainHash`, device ids). `src/main/e2e.ts` re-exports these and adds what only a desktop does (encrypting,
+  wrapping keys).
+- `limits.ts` – sizes and timings (`MAX_ENTRY_CHARS`, `LOCK_LEASE_MS`, `MAX_LOCK_WAIT_MS`, …) and `PROTOCOL_VERSION`.
+  The desktop refuses to join a server whose `GET /info` gives another version.
+- `wire.ts` – each route's request as a zod schema, which the server parses with, and each answer as a type, which
+  the routes are checked against (`satisfies`) and the desktop's `sync.request<…>` calls use.
+
+`server/conformance/` is the definition of the protocol as tests: `protocolConformance(host)` takes a `Host` (a
+workspace with its owner joined, a clock, a way to make computers) and runs every protocol test against it.
+`server/tests/conformance.test.ts` runs it against this server; `server/tests/server.test.ts` holds only what is
+this server's own (settings, first start, the recovery link). The hosted service (CiteSealCloud) is still a copy of
+this server from an earlier commit and does not import either folder yet.
 
 ### Many teams on one server
 

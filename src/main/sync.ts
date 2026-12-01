@@ -1,5 +1,8 @@
 import { CLOUD_HOST, slugProblem } from '../shared/brand';
-import type { CloudWorkspaceInput, Role } from '../shared/types';
+import type { CloudWorkspaceInput } from '../shared/types';
+import { deviceAuthorization } from '../../server/protocol/formats.ts';
+import { PROTOCOL_VERSION } from '../../server/protocol/limits.ts';
+import type { Joined, ServerInfo } from '../../server/protocol/wire.ts';
 import { type DeviceKeys, deviceIdOf, generateDeviceKeys, requestSigningInput, sign } from './e2e';
 import { authorize, type OAuthEndpoints } from './oauth';
 import type { SecretStore } from './secrets';
@@ -25,16 +28,7 @@ export interface Session {
   team: string;
 }
 
-export interface ServerInfo {
-  service: string;
-  protocol: number;
-  team: string | null;
-  sso: { issuer: string; clientId: string } | null;
-  /** Set when the server offers one stream of change notices per computer (GET /events). Absent on servers that do not. */
-  events?: number;
-}
-
-interface Joined { memberId: string; deviceId: string; name: string; role: Role; team: string }
+export type { ServerInfo };
 
 /**
  * Splits an invite link into the server address and the one-time token. The address is everything
@@ -122,6 +116,7 @@ export class SyncClient {
   async info(serverUrl: string): Promise<ServerInfo> {
     const info = await this.open<ServerInfo>(serverUrl, 'GET', '/info');
     if (info?.service !== 'citeseal') throw new Error('That address is not a CiteSeal server.');
+    if (info.protocol !== PROTOCOL_VERSION) throw new Error('That server and this app are different versions and cannot work together. Update whichever is older.');
     return info;
   }
 
@@ -203,7 +198,7 @@ export class SyncClient {
     const timestamp = String(Date.now());
     const signature = sign(this.keys(), requestSigningInput('GET', path, timestamp, ''));
     const res = await this.net(`${session.serverUrl}${path}`, {
-      headers: { Authorization: `Device ${session.deviceId}:${timestamp}:${signature}`, Accept: 'text/event-stream' }, signal,
+      headers: { Authorization: deviceAuthorization(session.deviceId, timestamp, signature), Accept: 'text/event-stream' }, signal,
     });
     if (!res.ok || !res.body) throw new SyncHttpError(res.status, `The live connection was refused (${res.status}).`);
     const decoder = new TextDecoder();
@@ -234,7 +229,7 @@ export class SyncClient {
     const timestamp = String(Date.now());
     const signature = sign(this.keys(), requestSigningInput('GET', path, timestamp, ''));
     const res = await this.net(`${session.serverUrl}${path}`, {
-      headers: { Authorization: `Device ${session.deviceId}:${timestamp}:${signature}`, ...(etag ? { 'If-None-Match': etag } : {}) },
+      headers: { Authorization: deviceAuthorization(session.deviceId, timestamp, signature), ...(etag ? { 'If-None-Match': etag } : {}) },
     });
     if (res.status === 304 && etag) return { changed: false };
     return { changed: true, value: await this.read<T>(res), etag: res.headers.get('ETag') };
@@ -248,7 +243,7 @@ export class SyncClient {
     const signature = sign(this.keys(), requestSigningInput(method, path, timestamp, method === 'GET' ? '' : text));
     return this.read<T>(await this.net(`${session.serverUrl}${path}`, {
       method,
-      headers: { Authorization: `Device ${session.deviceId}:${timestamp}:${signature}`, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { Authorization: deviceAuthorization(session.deviceId, timestamp, signature), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
       body: body !== undefined ? text : undefined,
     }));
   }

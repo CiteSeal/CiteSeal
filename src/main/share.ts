@@ -3,6 +3,8 @@ import path from 'node:path';
 import type {
   AgentEvent, Annotation, AuditEntry, Chat, ChatMeta, Computer, EvidenceRecord, FileLink, FileNote, Finding, FrameGrab, Member, Project, Role, Source, TriageReport,
 } from '../shared/types';
+import { MAX_ENTRIES_PER_FETCH, MAX_ENTRIES_PER_REQUEST } from '../../server/protocol/limits.ts';
+import type { EntriesAnswer, RemoteChat, RemoteChatHead, RemoteEntry, RemoteMember, RemoteProject, SyncAnswer } from '../../server/protocol/wire.ts';
 import type { AuditLog } from './audit';
 import {
   chainHash, decrypt, deviceIdOf, encrypt, entrySigningInput, GENESIS_HASH, newProjectKey, sha256Hex, sign, unwrapKey, verificationCode,
@@ -26,15 +28,6 @@ import { newId } from './util';
  * log rebuilds the same findings and evidence list on every computer.
  */
 
-interface RemoteMember extends Member { devices: { id: string; signPub: string; dhPub: string; createdAt: string }[] }
-interface RemoteProject {
-  id: string; createdBy: string; createdAt: string; memberIds: string[];
-  key: { wrapped: string; wrappedBy: string; sig: string } | null;
-  devicesWithKey: string[]; headSeq: number;
-}
-interface RemoteEntry {
-  seq: number; id: string; deviceId: string; memberId: string; ciphertext: string; sig: string; receivedAt: string; prevHash: string; hash: string;
-}
 /** One line of a project's replicated log as kept on this computer: the server's chain fields plus the decrypted entry. */
 export interface ReplicaLine {
   seq: number; id: string; deviceId: string; memberId: string; receivedAt: string; prevHash: string; hash: string; cipherSha: string; sig: string;
@@ -210,7 +203,7 @@ export function createShare(deps: ShareDeps) {
   let perRequest = 100;
   /** Servers refuse a request body over 25,000,000 bytes; one entry may be 400,000 characters. */
   const BATCH_BYTES = 20_000_000;
-  const setBatchLimit = (n: number | undefined): void => { perRequest = n && n > 0 ? Math.min(n, 500) : 100; };
+  const setBatchLimit = (n: number | undefined): void => { perRequest = n && n > 0 ? Math.min(n, MAX_ENTRIES_PER_FETCH) : 100; };
 
   const flushOnce = async (): Promise<void> => {
     while (sync.signedIn && db.outbox.length > 0) {
@@ -299,7 +292,7 @@ export function createShare(deps: ShareDeps) {
     if (!key) return;
     for (;;) {
       const head = db.replica[projectId] ?? { seq: 0, hash: GENESIS_HASH };
-      const { entries, seenFrom: from } = await sync.request<{ entries: RemoteEntry[]; seenFrom: string | null }>('GET', `/projects/${projectId}/entries?after=${head.seq}&limit=200`);
+      const { entries, seenFrom: from } = await sync.request<EntriesAnswer>('GET', `/projects/${projectId}/entries?after=${head.seq}&limit=${MAX_ENTRIES_PER_REQUEST}`);
       seenFrom = from ?? seenFrom;
       if (entries.length === 0) return;
       const lines: ReplicaLine[] = [];
@@ -332,7 +325,7 @@ export function createShare(deps: ShareDeps) {
       fs.appendFileSync(replicaFile(projectId), lines.map((l) => `${JSON.stringify(l)}\n`).join(''));
       db.replica[projectId] = prev;
       store.save();
-      if (entries.length < 200) return;
+      if (entries.length < MAX_ENTRIES_PER_REQUEST) return;
     }
   };
 
@@ -385,7 +378,7 @@ export function createShare(deps: ShareDeps) {
     if (team?.server !== server) team = null;
     if (noSyncAt !== server) {
       try {
-        const answer = await sync.requestIfChanged<{ members: RemoteMember[]; projects: RemoteProject[] }>('/sync', team?.etag ?? null);
+        const answer = await sync.requestIfChanged<SyncAnswer>('/sync', team?.etag ?? null);
         if (!answer.changed) return team!;
         team = { server, etag: answer.etag, members: answer.value.members, remote: answer.value.projects };
         return team;
@@ -633,7 +626,7 @@ export function createShare(deps: ShareDeps) {
   const listChats = async (projectId: string): Promise<ChatMeta[]> => {
     const key = projectKey(projectId);
     if (!key) return [];
-    const rows = await serial(() => sync.request<{ id: string; memberId: string; head: string; updatedAt?: string; shared?: boolean }[]>('GET', `/projects/${projectId}/chats`));
+    const rows = await serial(() => sync.request<RemoteChatHead[]>('GET', `/projects/${projectId}/chats`));
     const out: ChatMeta[] = [];
     for (const r of rows) {
       if (r.updatedAt) chatStamps.set(r.id, r.updatedAt);
@@ -656,7 +649,7 @@ export function createShare(deps: ShareDeps) {
         if (kept.updatedAt === stamp && projectKey(kept.chat.projectId)) return kept.chat;
       } catch { /* not kept yet, or unreadable: fetch it */ }
     }
-    const r = await serial(() => sync.request<{ id: string; projectId: string; memberId: string; head: string; body: string; updatedAt?: string }>('GET', `/chats/${chatId}`));
+    const r = await serial(() => sync.request<RemoteChat>('GET', `/chats/${chatId}`));
     const key = projectKey(r.projectId);
     if (!key) throw new Error('This computer does not have the key for that session\'s project.');
     const head = JSON.parse(decrypt(key, r.head, headContext(r.projectId, r.id)).toString('utf8')) as { title: string; createdAt: string; modelLabel: string };

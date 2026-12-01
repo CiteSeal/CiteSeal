@@ -1,8 +1,8 @@
-import { z } from 'zod';
+import { entriesQuery, type EntriesAnswer, type PostEntriesAnswer, postEntriesRequest } from '../../protocol/index.ts';
 import { chainHash, entrySigningInput, GENESIS_HASH, verify } from '../relay.ts';
 import type { App, RouteContext } from './context.ts';
 import {
-  HttpError, MAX_ENTRY_CHARS, type DeviceRow, type EntryRow, blob, one,
+  HttpError, type DeviceRow, type EntryRow, one,
 } from './context.ts';
 
 export function register(app: App, ctx: RouteContext): void {
@@ -13,9 +13,7 @@ export function register(app: App, ctx: RouteContext): void {
   app.post('/projects/:id/entries', async (c) => {
     const p = c.get('principal');
     const projectId = c.req.param('id');
-    const input = z.object({
-      entries: z.array(z.object({ id: z.string().min(8).max(120), ciphertext: blob(MAX_ENTRY_CHARS), sig: blob(200) })).min(1).max(200),
-    }).parse(await c.req.json());
+    const input = postEntriesRequest().parse(await c.req.json());
     const signer = await one<DeviceRow>(db, 'SELECT * FROM devices WHERE id = $1', [p.deviceId]);
     const results = await db.tx(async (sql) => {
       // The row lock makes arrival order, and so the chain, the same for everyone.
@@ -23,7 +21,7 @@ export function register(app: App, ctx: RouteContext): void {
       const last = await one<EntryRow>(sql, 'SELECT * FROM entries WHERE project_id = $1 ORDER BY seq DESC LIMIT 1', [projectId]);
       let seq = Number(last?.seq ?? 0);
       let prev = last?.hash ?? GENESIS_HASH;
-      const out: { id: string; seq: number; hash: string; duplicate: boolean }[] = [];
+      const out: PostEntriesAnswer['results'] = [];
       // Entries already stored under these ids; those added below join them, so a repeat within one request is a duplicate too.
       const stored = new Map<string, { ciphertext: string; seq: number | string; hash: string }>(
         (await sql.query<EntryRow>('SELECT * FROM entries WHERE project_id = $1 AND id = ANY($2)', [projectId, input.entries.map((e) => e.id)])).rows.map((r) => [r.id, r]));
@@ -54,7 +52,7 @@ export function register(app: App, ctx: RouteContext): void {
   app.get('/projects/:id/entries', async (c) => {
     const p = c.get('principal');
     const projectId = c.req.param('id');
-    const q = z.object({ after: z.coerce.number().int().min(0).default(0), limit: z.coerce.number().int().min(1).max(500).default(200) }).parse(c.req.query());
+    const q = entriesQuery.parse(c.req.query());
     await requireProject(db, p, projectId);
     const rows = (await db.query<EntryRow>('SELECT * FROM entries WHERE project_id = $1 AND seq > $2 ORDER BY seq LIMIT $3', [projectId, q.after, q.limit])).rows;
     // The address this computer is calling from, as the server sees it. The desktops record it in
@@ -67,6 +65,6 @@ export function register(app: App, ctx: RouteContext): void {
         seq: Number(r.seq), id: r.id, deviceId: r.device_id, memberId: r.member_id, ciphertext: r.ciphertext, sig: r.sig,
         receivedAt: r.received_at, prevHash: r.prev_hash, hash: r.hash,
       })),
-    });
+    } satisfies EntriesAnswer);
   });
 }

@@ -4,5 +4,5 @@
     "strict": true, "skipLibCheck": true, "noEmit": true, "types": ["node"],
     "allowImportingTsExtensions": true, "erasableSyntaxOnly": true, "verbatimModuleSyntax": true
   },
-  "include": ["src", "tests"]
+  "include": ["src", "protocol", "conformance", "tests"]
 }

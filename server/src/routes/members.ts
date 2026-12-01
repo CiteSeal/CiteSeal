@@ -1,9 +1,9 @@
-import { z } from 'zod';
+import { INVITE_DAYS, inviteRequest, memberPatch } from '../../protocol/index.ts';
 import { newInviteToken } from '../app.ts';
 import { newId } from '../relay.ts';
 import type { App, RouteContext } from './context.ts';
 import {
-  HttpError, INVITE_DAYS, type MemberRow, type DeviceRow, MAX_ENTRIES_PER_REQUEST, one, log,
+  HttpError, type MemberRow, type DeviceRow, one, log,
 } from './context.ts';
 
 export function register(app: App, ctx: RouteContext): void {
@@ -20,10 +20,7 @@ export function register(app: App, ctx: RouteContext): void {
   /** Invite a new member, or (memberId) get a link that adds another computer for an existing one. */
   app.post('/invites', async (c) => {
     const p = c.get('principal');
-    const input = z.union([
-      z.object({ memberId: z.string() }),
-      z.object({ name: z.string().trim().min(1).max(MAX_ENTRIES_PER_REQUEST), email: z.email().optional(), role: z.enum(['owner', 'reviewer', 'viewer']) }),
-    ]).parse(await c.req.json());
+    const input = inviteRequest.parse(await c.req.json());
     const result = await db.tx(async (sql) => {
       let memberId: string;
       if ('memberId' in input) {
@@ -54,7 +51,7 @@ export function register(app: App, ctx: RouteContext): void {
   app.patch('/members/:id', async (c) => {
     const p = c.get('principal');
     requireRole(p, 'owner');
-    const input = z.object({ name: z.string().trim().min(1).max(200).optional(), role: z.enum(['owner', 'reviewer', 'viewer']).optional() }).parse(await c.req.json());
+    const input = memberPatch.parse(await c.req.json());
     await db.tx(async (sql) => {
       const m = await one<MemberRow>(sql, 'SELECT * FROM members WHERE id = $1 AND team_id = $2 FOR UPDATE', [c.req.param('id'), p.teamId]);
       if (!m) throw new HttpError(404, 'Member not found.');

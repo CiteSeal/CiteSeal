@@ -1,6 +1,9 @@
-import { sha256Hex } from './util';
-export { sha256Hex };
 import crypto from 'node:crypto';
+
+// What computers sign and what the server chains is defined once, in the protocol the server also imports.
+export {
+  chainHash, chatKeyScope, deviceIdOf, entrySigningInput, GENESIS_HASH, requestSigningInput, sha256Hex, verify, wrapSigningInput,
+} from '../../server/protocol/formats.ts';
 
 /**
  * End-to-end encryption for shared projects. The workspace server stores only
@@ -38,11 +41,6 @@ export function generateDeviceKeys(): DeviceKeys {
   };
 }
 
-/** Derived from the public keys, so a server cannot hand out an id that belongs to different keys. */
-export function deviceIdOf(signPublic: string, dhPublic: string): string {
-  return `dev_${sha256Hex(`${signPublic}\n${dhPublic}`).slice(0, 24)}`;
-}
-
 /**
  * Twelve digits two people can read to each other to confirm that the keys the
  * server handed out for a computer are the ones that computer really holds.
@@ -55,14 +53,6 @@ export function verificationCode(signPublic: string, dhPublic: string): string {
 
 export function sign(keys: Pick<DeviceKeys, 'signPrivate'>, data: string): string {
   return b64(crypto.sign(null, Buffer.from(data), privateKey(keys.signPrivate)));
-}
-
-export function verify(signPublic: string, data: string, signature: string): boolean {
-  try {
-    return crypto.verify(null, Buffer.from(data), publicKey(signPublic), Buffer.from(signature, 'base64'));
-  } catch {
-    return false;
-  }
 }
 
 export const newProjectKey = () => crypto.randomBytes(32);
@@ -108,26 +98,4 @@ export function unwrapKey(wrapped: string, keys: Pick<DeviceKeys, 'dhPrivate' | 
   const key = decrypt(wrapKeyFor(shared, Buffer.from(ephemeralPublic, 'base64'), keys.dhPublic, context), sealed, context);
   if (key.length !== 32) throw new Error('The wrapped key has the wrong length.');
   return key;
-}
-
-// ---------- formats shared with the server (server/src/relay.ts keeps the same definitions) ----------
-
-/** What a computer signs to prove a request is its own. */
-export const requestSigningInput = (method: string, pathAndQuery: string, timestamp: string, body: string) =>
-  `request\n${method.toUpperCase()}\n${pathAndQuery}\n${timestamp}\n${sha256Hex(body)}`;
-
-/** What a computer signs when it adds an entry to a project's log. */
-export const entrySigningInput = (projectId: string, entryId: string, ciphertext: string) =>
-  `entry\n${projectId}\n${entryId}\n${sha256Hex(ciphertext)}`;
-
-/** What a computer signs when it hands a project key to another computer. */
-export const wrapSigningInput = (projectId: string, deviceId: string, wrapped: string) =>
-  `wrap\n${projectId}\n${deviceId}\n${sha256Hex(wrapped)}`;
-
-export const GENESIS_HASH = '0'.repeat(64);
-
-/** The server's chain over a project's log: each hash covers the entry and everything before it. */
-export function chainHash(prevHash: string, e: { projectId: string; seq: number; id: string; deviceId: string; ciphertext?: string; cipherSha?: string; sig: string }): string {
-  const cipherSha = e.cipherSha ?? sha256Hex(e.ciphertext ?? '');
-  return sha256Hex(`${prevHash}\n${e.projectId}\n${e.seq}\n${e.id}\n${e.deviceId}\n${cipherSha}\n${e.sig}`);
 }

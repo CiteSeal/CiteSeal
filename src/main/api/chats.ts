@@ -1,4 +1,5 @@
 import type { Api, Chat, ChatMeta, Connection, EvidenceRecord, ImageRef, ModelProfile, Project, QueuedMessage, Thinking } from '../../shared/types';
+import { LOCK_RENEW_MS, QUEUE_FALLBACK_MS } from '../../../server/protocol/limits.ts';
 import { aroundDerived } from '../connectors/derived';
 import { type Connector, createConnector } from '../connectors';
 import type { ModelProvider } from '../models/types';
@@ -141,7 +142,7 @@ export function chatMethods(ctx: ApiContext): Pick<Api, 'setChatModel' | 'listCh
   /** Shared sessions this app keeps an eye on: those it has sent to, and the one on screen. */
   const watched = new Map<string, { projectId: string; open: boolean }>();
   const LOCK_BUDGET_MS = 30_000;
-  const FALLBACK_MS = 30_000;
+  const FALLBACK_MS = QUEUE_FALLBACK_MS;
   let poll: ReturnType<typeof setInterval> | null = null;
 
   /** What this computer would run the session with: its model, API key and cloud sign-ins. */
@@ -242,7 +243,7 @@ export function chatMethods(ctx: ApiContext): Pick<Api, 'setChatModel' | 'listCh
         sc.renew(chatId, lockToken).catch((err: unknown) => {
           if (err instanceof SyncHttpError && err.status === 409) { lost = true; runs.get(chatId)?.abort(); }
         });
-      }, 20_000);
+      }, LOCK_RENEW_MS);
       const ended = await new Promise<boolean>((resolve, reject) => {
         startRun(chatId, item!.text, item!.thinking, {
           chat, profile, provider, project, connectorFor: readWith, store: sharedStore,

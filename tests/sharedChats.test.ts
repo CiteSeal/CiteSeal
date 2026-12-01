@@ -5,7 +5,7 @@ import { createSharedChats, type SessionSettings } from '../src/main/sharedChats
 import type { Store } from '../src/main/store';
 import { SyncHttpError, type SyncClient } from '../src/main/sync';
 
-const settings: SessionSettings = { v: 1, profile: { name: 'Claude', provider: 'anthropic', model: 'm' } as SessionSettings['profile'], apiKey: null, storage: {} };
+const settings: SessionSettings = { v: 1, profile: { name: 'Claude', provider: 'anthropic', model: 'm' } as unknown as SessionSettings['profile'], apiKey: null, storage: {} };
 const STALE = 'Settings come with a new key only; use PUT /chats/:id/config to change them.';
 
 /** A server with one shared chat at epoch `start`, where another computer may already have moved the key on. */

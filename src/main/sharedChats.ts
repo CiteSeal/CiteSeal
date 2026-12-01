@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import type { Chat, ModelProfile, Thinking } from '../shared/types';
-import { decrypt, encrypt, sign, unwrapKey, verify, wrapKey, wrapSigningInput } from './e2e';
+import { MAX_LOCK_WAIT_MS } from '../../server/protocol/limits.ts';
+import type { HeldKey, LockGranted, LockView, QueueAnswer, RemoteChat, SaveChatAnswer, TakeAnswer } from '../../server/protocol/wire.ts';
+import { chatKeyScope as chatScope, decrypt, encrypt, sign, unwrapKey, verify, wrapKey, wrapSigningInput } from './e2e';
 import type { Store } from './store';
 import { SyncHttpError, type SyncClient } from './sync';
 
@@ -36,12 +38,11 @@ export interface SharedChatInfo {
   keyHolders?: string[];
   config?: string | null;
   configVersion?: number;
-  key?: { wrapped: string; wrappedBy: string; sig: string } | null;
+  key?: HeldKey | null;
 }
-export interface LockInfo { memberId: string; deviceId: string; acquiredAt: string; expiresAt: string }
+export type LockInfo = LockView;
 export interface QueueItem { id: string; seq: number; memberId: string; deviceId: string; text: string; thinking?: Thinking; state: 'queued' | 'taken'; queuedAt: string }
 
-const chatScope = (chatId: string) => `chat:${chatId}`;
 const keyContext = (chatId: string, deviceId: string) => `wrap|${chatScope(chatId)}|${deviceId}`;
 const configContext = (chatId: string, epoch: number) => `chat-config|${chatId}|${epoch}`;
 const queueContext = (projectId: string, chatId: string, id: string) => `chat-queue|${projectId}|${chatId}|${id}`;
@@ -80,10 +81,7 @@ export function createSharedChats(deps: {
   };
 
   const read = async (chatId: string): Promise<SharedChatInfo> => {
-    const r = await sync.request<{
-      id: string; projectId: string; memberId: string; head: string; body: string; shared: boolean; version: number; canWrite: boolean; lock: LockInfo | null;
-      keyEpoch?: number; rekeyNeeded?: boolean; keyHolders?: string[]; config?: string | null; configVersion?: number; key?: SharedChatInfo['key'];
-    }>('GET', `/chats/${chatId}`);
+    const r = await sync.request<RemoteChat>('GET', `/chats/${chatId}`);
     const pk = needProjectKey(r.projectId);
     const head = JSON.parse(decrypt(pk, r.head, headContext(r.projectId, r.id)).toString('utf8')) as { title: string; createdAt: string; modelLabel: string };
     const body = JSON.parse(decrypt(pk, r.body, bodyContext(r.projectId, r.id)).toString('utf8')) as { turns: Chat['turns'] };
@@ -178,7 +176,7 @@ export function createSharedChats(deps: {
 
     async queue(projectId: string, chatId: string): Promise<{ lock: LockInfo | null; items: QueueItem[] }> {
       const pk = needProjectKey(projectId);
-      const r = await sync.request<{ lock: LockInfo | null; items: { id: string; seq: number; memberId: string; deviceId: string; body: string; state: 'queued' | 'taken'; queuedAt: string }[] }>('GET', `/chats/${chatId}/queue`);
+      const r = await sync.request<QueueAnswer>('GET', `/chats/${chatId}/queue`);
       const items: QueueItem[] = [];
       for (const i of r.items) {
         try {
@@ -194,7 +192,7 @@ export function createSharedChats(deps: {
       const until = Date.now() + budgetMs;
       for (;;) {
         try {
-          return await sync.request<{ token: string }>('POST', `/chats/${chatId}/lock`, { waitMs: Math.max(0, Math.min(10_000, until - Date.now())) });
+          return await sync.request<LockGranted>('POST', `/chats/${chatId}/lock`, { waitMs: Math.max(0, Math.min(MAX_LOCK_WAIT_MS, until - Date.now())) });
         } catch (err) {
           if (!(err instanceof SyncHttpError) || err.status !== 409) throw err;
           if (Date.now() >= until) return null;
@@ -206,7 +204,7 @@ export function createSharedChats(deps: {
 
     /** The next message to run, or null: none waiting, or the next is its sender's to run for now. */
     async take(projectId: string, chatId: string, token: string): Promise<QueueItem | null> {
-      let r: { item: { id: string; seq: number; memberId: string; deviceId: string; body: string; queuedAt: string } | null };
+      let r: TakeAnswer;
       try {
         r = await sync.request('POST', `/chats/${chatId}/queue/take`, { token });
       } catch (err) {
@@ -215,7 +213,8 @@ export function createSharedChats(deps: {
       }
       if (!r.item) return null;
       const m = JSON.parse(decrypt(needProjectKey(projectId), r.item.body, queueContext(projectId, chatId, r.item.id)).toString('utf8')) as { text: string; thinking?: Thinking };
-      return { ...r.item, text: m.text, ...(m.thinking ? { thinking: m.thinking } : {}), state: 'taken' };
+      const { id, seq, memberId, deviceId, queuedAt } = r.item;
+      return { id, seq, memberId, deviceId, queuedAt, text: m.text, ...(m.thinking ? { thinking: m.thinking } : {}), state: 'taken' };
     },
     done: (chatId: string, itemId: string, token: string) => sync.request('POST', `/chats/${chatId}/queue/${itemId}/done`, { token }),
 
@@ -224,7 +223,7 @@ export function createSharedChats(deps: {
       const pk = needProjectKey(chat.projectId);
       const head = { title: chat.title, createdAt: chat.createdAt, createdBy: chat.createdBy, modelLabel: chat.modelLabel ?? '' };
       const turns = chat.turns.map((t) => (t.role === 'assistant' ? { ...t, raw: undefined } : t));
-      const r = await sync.request<{ version: number }>('PUT', `/chats/${chat.id}`, {
+      const r = await sync.request<SaveChatAnswer>('PUT', `/chats/${chat.id}`, {
         projectId: chat.projectId, version, lockToken: token,
         head: encrypt(pk, JSON.stringify(head), headContext(chat.projectId, chat.id)),
         body: encrypt(pk, JSON.stringify({ turns }), bodyContext(chat.projectId, chat.id)),

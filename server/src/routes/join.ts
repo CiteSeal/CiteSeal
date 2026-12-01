@@ -1,9 +1,9 @@
-import { z } from 'zod';
+import { type JoinKeys, joinRequest, joinSsoRequest, PROTOCOL_VERSION } from '../../protocol/index.ts';
 import type { Sql } from '../db.ts';
 import { deviceIdOf, isKeyOfType, sha256Hex } from '../relay.ts';
 import type { App, RouteContext } from './context.ts';
 import {
-  HttpError, type MemberRow, type DeviceRow, joinKeys, one, log,
+  HttpError, type MemberRow, type DeviceRow, one, log,
 } from './context.ts';
 
 export function register(app: App, ctx: RouteContext): void {
@@ -18,7 +18,7 @@ export function register(app: App, ctx: RouteContext): void {
 
   app.get('/info', async (c) => {
     const team = await one<{ name: string }>(db, 'SELECT name FROM teams ORDER BY created_at LIMIT 1');
-    return c.json({ service: 'citeseal', protocol: 1, team: team?.name ?? null, sso: deps.sso });
+    return c.json({ service: 'citeseal', protocol: PROTOCOL_VERSION, team: team?.name ?? null, sso: deps.sso });
   });
 
   // What a person sees if they open an invite link in a browser instead of pasting it into the app.
@@ -31,7 +31,7 @@ export function register(app: App, ctx: RouteContext): void {
     '<p style="color:#666">The link works once. This page did not receive the secret part of it.</p></body>',
   ));
 
-  const registerDevice = async (sql: Sql, member: MemberRow, keys: z.infer<typeof joinKeys>, how: string) => {
+  const registerDevice = async (sql: Sql, member: MemberRow, keys: JoinKeys, how: string) => {
     if (!isKeyOfType(keys.signPub, 'ed25519') || !isKeyOfType(keys.dhPub, 'x25519')) throw new HttpError(400, 'The computer\'s public keys are not valid.');
     const id = deviceIdOf(keys.signPub, keys.dhPub);
     const existing = await one<DeviceRow>(sql, 'SELECT * FROM devices WHERE id = $1', [id]);
@@ -45,7 +45,7 @@ export function register(app: App, ctx: RouteContext): void {
   };
 
   app.post('/join', async (c) => {
-    const input = joinKeys.extend({ invite: z.string().min(20).max(200), name: z.string().trim().max(200).optional() }).parse(await c.req.json());
+    const input = joinRequest.parse(await c.req.json());
     return c.json(await db.tx(async (sql) => {
       const invite = await one<{ member_id: string; expires_at: string; used_at: string | null }>(sql,
         'SELECT member_id, expires_at, used_at FROM invites WHERE token_sha256 = $1 FOR UPDATE', [sha256Hex(input.invite)]);
@@ -63,7 +63,7 @@ export function register(app: App, ctx: RouteContext): void {
 
   app.post('/join/sso', async (c) => {
     if (!deps.verifyToken) throw new HttpError(404, 'This server was not set up for single sign-on. Ask an owner for an invite link.');
-    const input = joinKeys.extend({ idToken: z.string().min(20) }).parse(await c.req.json());
+    const input = joinSsoRequest.parse(await c.req.json());
     const identity = await deps.verifyToken(input.idToken);
     return c.json(await db.tx(async (sql) => {
       let member = await one<MemberRow>(sql, 'SELECT * FROM members WHERE subject = $1', [identity.subject]);

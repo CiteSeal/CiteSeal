@@ -1,4 +1,5 @@
 import type { Api } from '../../shared/types';
+import type { InviteAnswer } from '../../../server/protocol/wire.ts';
 import { now } from '../util';
 import { type ApiContext } from './context';
 
@@ -52,13 +53,13 @@ export function teamMethods(ctx: ApiContext): Pick<Api, 'syncJoin' | 'syncJoinSs
       requireRole('owner');
       if (!remote()) throw new Error('Connect to a workspace server to invite people. On this computer alone, add a profile instead.');
       const email = input.email.trim();
-      const { link } = await sync.request<{ link: string }>('POST', '/invites', { name: input.name.trim(), role: input.role, ...(email ? { email } : {}) });
+      const { link } = await sync.request<InviteAnswer>('POST', '/invites', { name: input.name.trim(), role: input.role, ...(email ? { email } : {}) });
       return link;
     },
 
     async inviteComputer(memberId) {
       if (!remote()) throw new Error('Connect to a workspace server first.');
-      const { link } = await sync.request<{ link: string }>('POST', '/invites', { memberId: memberId ?? me().id });
+      const { link } = await sync.request<InviteAnswer>('POST', '/invites', { memberId: memberId ?? me().id });
       return link;
     },
 
