@@ -2,6 +2,7 @@ import type { Annotation, HighlightColor, PageRegion, Project } from '../shared/
 import type { AuditLog } from './audit';
 import type { AccessInfo, EvidenceStore } from './evidence';
 import type { Store } from './store';
+import { isMarkdownName, markdownText, quoteAppears } from './extract';
 import { newId, now } from './util';
 
 /**
@@ -11,6 +12,12 @@ import { newId, now } from './util';
 
 /** Line breaks and spacing differ between renderings of the same page, so they are ignored when matching. */
 const squash = (text: string) => text.normalize('NFKC').replace(/\s+/g, '');
+/**
+ * Whether the words are on the page. In a Markdown file they are compared with the words as they read
+ * once formatted too, since that is what is shown and selected: no heading hashes, bullets or asterisks.
+ */
+const onPage = (pageText: string, quote: string, markdown: boolean) =>
+  squash(pageText).includes(squash(quote)) || quoteAppears(pageText, quote, markdown) || (markdown && squash(markdownText(pageText)).includes(squash(quote)));
 
 export interface AnnotationInput {
   id?: string;
@@ -60,7 +67,7 @@ export async function saveAnnotation(
     const text = await evidence.text(rec);
     const pageText = text.pages[input.page - 1];
     if (pageText === undefined) throw new Error(`"${rec.name}" has no ${text.unit} ${input.page}.`);
-    if (!squash(pageText).includes(squash(quote))) {
+    if (!onPage(pageText, quote, isMarkdownName(rec.name))) {
       throw new Error(`Those words do not appear on ${text.unit} ${input.page} of "${rec.name}", so they cannot be highlighted there.`);
     }
   }
@@ -72,7 +79,7 @@ export async function saveAnnotation(
     origin = { evidenceId: parent.id, name: parent.name };
     try {
       const parentText = await evidence.text(parent);
-      const at = parentText.pages.findIndex((p) => squash(p).includes(squash(quote)));
+      const at = parentText.pages.findIndex((p) => onPage(p, quote, isMarkdownName(parent.name)));
       if (at >= 0) origin = { ...origin, unit: parentText.unit, page: at + 1 };
     } catch { /* the original cannot be read right now: the link to it stands without a place */ }
   }

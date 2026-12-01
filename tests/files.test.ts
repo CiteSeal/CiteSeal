@@ -280,6 +280,16 @@ describe('highlights, comments and frozen copies', () => {
     return { api, store, audit, evidence, project, original, printed: () => printed, drive: fx.drive };
   };
 
+  it('highlights words selected in a Markdown file as it reads formatted, without its marks', async () => {
+    const { api, store, evidence, project, drive } = await setup();
+    drive.put('/Case/timeline.md', '# Timeline\n\n- **22 Apr 2013**: OIR results on [P21](https://example.test/p21).\n- 1 May 2013: *draft* circulated.\n');
+    const md = await evidence.acquire({ projectId: project.id, source: store.db.projects[0].sources[0], connector: drive, fileRef: '/Case/timeline.md', actor: store.db.workspace.currentMemberId });
+    // What the screen shows, and so what a person selects: no asterisks, bullets or link target.
+    const mark = await api.saveAnnotation(project.id, { evidenceId: md.id, page: 1, quote: '22 Apr 2013: OIR results on P21.\n1 May 2013: draft circulated.', color: 'yellow', comment: '' });
+    expect(mark.quote).toContain('OIR results on P21');
+    await expect(api.saveAnnotation(project.id, { evidenceId: md.id, page: 1, quote: 'results on P99', color: 'yellow', comment: '' })).rejects.toThrow(/do not appear/);
+  });
+
   it('freezes a text document into a PDF that is kept, linked to the original, and made only once', async () => {
     const { api, store, evidence, project, original, printed } = await setup();
     const before = await api.viewDocument(project.id, original.id);
