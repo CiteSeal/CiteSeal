@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type {
-  AgentEvent, Annotation, AuditEntry, Chat, ChatMeta, Computer, EvidenceRecord, FileLink, FileNote, Finding, FrameGrab, Member, Project, Role, Source,
+  AgentEvent, Annotation, AuditEntry, Chat, ChatMeta, Computer, EvidenceRecord, FileLink, FileNote, Finding, FrameGrab, Member, Project, Role, Source, TriageReport,
 } from '../shared/types';
 import type { AuditLog } from './audit';
 import {
@@ -52,6 +52,7 @@ interface Attachment {
   annotationRemoved?: string;
   frameGrab?: FrameGrab;
   frameGrabRemoved?: string;
+  crossCheck?: TriageReport;
 }
 interface Payload { v: 1; entry: ReplicaLine['entry']; attach?: Attachment }
 
@@ -156,6 +157,10 @@ export function createShare(deps: ShareDeps) {
       return frameGrab ? { frameGrab } : undefined;
     }
     if (entry.action === 'frame.remove' && grab.grabId) return { frameGrabRemoved: grab.grabId };
+    if (entry.action === 'crosscheck.run') {
+      const crossCheck = entry.projectId ? db.crossChecks[entry.projectId] : undefined;
+      return crossCheck ? { crossCheck } : undefined;
+    }
     if (entry.action === 'file.label') {
       const fileNote = db.fileNotes.find((n) => n.projectId === entry.projectId && n.key === d.key);
       return fileNote ? { fileNote } : undefined;
@@ -275,6 +280,10 @@ export function createShare(deps: ShareDeps) {
       db.fileLinks.push(attach.fileLink);
     }
     if (attach.fileLinkRemoved) db.fileLinks = db.fileLinks.filter((l) => !(l.projectId === projectId && l.id === attach.fileLinkRemoved));
+    // The newest check wins, whichever computer ran it.
+    if (attach.crossCheck && !(db.crossChecks[projectId]?.checkedAt > attach.crossCheck.checkedAt)) {
+      db.crossChecks[projectId] = attach.crossCheck;
+    }
     if (attach.finding && attach.finding.projectId === projectId) {
       db.findings = [...db.findings.filter((f) => f.id !== attach.finding!.id), attach.finding];
     }

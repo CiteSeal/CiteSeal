@@ -410,17 +410,36 @@ function CrossChecksTab({ ctx, project, openDocument, goSessions }: { ctx: Ctx; 
   // The last check is kept with the project, so it is shown again when the tab or the app is reopened.
   useEffect(() => {
     let live = true;
-    api.lastCrossCheck(project.id).then((r) => { if (live) setReport((now) => now ?? r); }).catch(() => {});
-    return () => { live = false; };
+    const load = (fresh: boolean) => api.lastCrossCheck(project.id)
+      .then((r) => { if (live) setReport((now) => (fresh ? r ?? now : now ?? r)); })
+      .catch(() => {});
+    void load(false);
+    // A teammate's newer check arrives with the project's shared log.
+    const off = onStateChanged(() => void load(true));
+    return () => { live = false; off(); };
   }, [project.id]);
   useEffect(() => onAgentEvent((ev) => {
     if (ev.type === 'progress' && ev.chatId === `crosscheck:${project.id}`) setProgress({ done: ev.done, total: ev.total, step: ev.step });
   }), [project.id]);
-  const run = async () => {
+  const run = useCallback(async () => {
     setBusy(true);
     setProgress(null);
+    // Joins a check already running for this project (one started before the tab was left) rather than starting another.
     try { setReport(await api.crossCheckFiles(project.id)); } catch (err) { ctx.notify(errorText(err)); } finally { setBusy(false); setProgress(null); }
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.id]);
+  // Coming back to the tab while a check runs picks it up where it is.
+  useEffect(() => {
+    api.crossCheckProgress(project.id).then((p) => { if (p) { setProgress(p.total ? p : null); void run(); } }).catch(() => {});
+  }, [project.id, run]);
+  // Asked for as well as told, so the marks keep moving even if a notice is missed.
+  useEffect(() => {
+    if (!busy) return;
+    const t = window.setInterval(() => {
+      api.crossCheckProgress(project.id).then((p) => { if (p && p.total) setProgress(p); }).catch(() => {});
+    }, 500);
+    return () => window.clearInterval(t);
+  }, [busy, project.id]);
   const doc = (f: { evidenceId: string; name: string }, page?: number, extra?: string) => (
     <button key={`${f.evidenceId}:${page ?? ''}`} className="doc-link" title={`Open ${f.name}${page ? ` at page ${page}` : ''}`} onClick={() => openDocument(f.evidenceId, page)}>
       {f.name}{page ? <span className="muted small"> p. {page}</span> : null}{extra ? <span className="muted small"> {extra}</span> : null}
@@ -472,7 +491,7 @@ function CrossChecksTab({ ctx, project, openDocument, goSessions }: { ctx: Ctx; 
       <button className="primary" disabled={busy} onClick={() => void run()}>{busy ? 'Checking…' : 'Check again'}</button>
       {report && !busy && (
         <span className="muted small">
-          {`${count(report.documents, 'document', 'documents')} checked ${fmtDate(report.checkedAt)}${report.skipped.length ? `, ${report.skipped.length} could not be read` : ''}.`}
+          {`${count(report.documents, 'document', 'documents')} checked ${fmtDate(report.checkedAt)}${report.checkedBy && report.checkedBy !== ctx.state.workspace.currentMemberId ? ` by ${ctx.state.workspace.members.find((m) => m.id === report.checkedBy)?.name ?? 'a teammate'}` : ''}${report.skipped.length ? `, ${report.skipped.length} could not be read` : ''}.`}
         </span>
       )}
     </div>

@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type {
   AgentEvent, Api, AppState, AuditEntry, AuditVerification, Chat, ChatMeta, Citation, CloudEntry, CloudProvider, Connection, Disclosure, EvidenceRecord, FileNote, Finding, FrameGrab,
-  ImageRef, Member, ModelProfile, Project, PageRegion, ProviderModels, Role, ScanWord, Source, SpeechJob, BatchJob, SyncState, ViewedDocument,
+  ImageRef, Member, ModelProfile, Project, PageRegion, ProviderModels, Role, ScanWord, Source, SpeechJob, BatchJob, SyncState, TriageReport, ViewedDocument,
 } from '../shared/types';
 import { accessOf, batchOf, fitThinking, missingKey, usableModel } from '../shared/providers';
 import { CLOUD_LABEL, THINKING_ORDER } from '../shared/types';
@@ -264,6 +264,9 @@ export function createApi(deps: ApiDeps): Api {
   const chatsFetchedAt = new Map<string, number>();
   const seen = () => JSON.stringify([db.replica, db.workspace.members, db.projects, db.devices.length, syncStatus, syncMessage]);
   /** Bring teammates' changes in before a screen lists them, without making the screen wait where it need not. */
+  /** Cross-checks running on this computer, by project, so leaving the tab neither stops nor loses one. */
+  const crossChecks = new Map<string, { promise: Promise<TriageReport>; progress: { done: number; total: number; step: string } }>();
+
   const freshen = async (): Promise<void> => {
     if (!remote() || deps.refresh !== 'background') return refreshMirror();
     // The person has just done something here: they are waiting to see its result, so fetch first.
@@ -2029,25 +2032,39 @@ export function createApi(deps: ApiDeps): Api {
 
     async crossCheckFiles(projectId) {
       const { member } = projectFor(projectId, false);
-      // Each document is reported as it is read, so the screen can say how far the check has got.
+      // A check keeps running when its tab is left; asking again joins the one under way.
+      const running = crossChecks.get(projectId);
+      if (running) return running.promise;
+      const entry: { promise: Promise<TriageReport>; progress: { done: number; total: number; step: string } } = { promise: null!, progress: { done: 0, total: 0, step: '' } };
       const job = `crosscheck:${projectId}`;
-      const report = await runTriage(
-        store, evidence, projectId, { actor: member.id, via: 'cross_check', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() },
-        (done, total, step) => deps.emit({ chatId: job, type: 'progress', done, total, step }),
-      );
-      const saved = { ...report, checkedBy: member.id };
-      db.crossChecks[projectId] = saved;
-      store.save();
-      // In a shared project the entry carries the results, so teammates' computers show the same check.
-      audit.append({
-        actor: member.id, projectId, action: 'crosscheck.run',
-        detail: { documents: report.documents, skipped: report.skipped.length, flags: report.flags.length, versions: report.versions.length, shared: report.shared.length },
-      });
-      return saved;
+      entry.promise = (async () => {
+        const report = await runTriage(
+          store, evidence, projectId, { actor: member.id, via: 'cross_check', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() },
+          (done, total, step) => { entry.progress = { done, total, step }; deps.emit({ chatId: job, type: 'progress', done, total, step }); },
+        );
+        const saved = { ...report, checkedBy: member.id };
+        db.crossChecks[projectId] = saved;
+        store.save();
+        // In a shared project the entry carries the results, so teammates' computers show the same check.
+        audit.append({
+          actor: member.id, projectId, action: 'crosscheck.run',
+          detail: { documents: report.documents, skipped: report.skipped.length, flags: report.flags.length, versions: report.versions.length, shared: report.shared.length },
+        });
+        return saved;
+      })().finally(() => crossChecks.delete(projectId));
+      crossChecks.set(projectId, entry);
+      return entry.promise;
+    },
+
+    async crossCheckProgress(projectId) {
+      projectFor(projectId, false);
+      return crossChecks.get(projectId)?.progress ?? null;
     },
 
     async lastCrossCheck(projectId) {
       projectFor(projectId, false);
+      // A teammate's check arrives with the project's shared log; fetch what is new first.
+      await freshen();
       return db.crossChecks[projectId] ?? null;
     },
 

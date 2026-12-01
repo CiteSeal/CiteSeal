@@ -285,8 +285,11 @@ the same rule a finding's quote is held to, and it applies to highlights the AI 
 The project's **Cross-checks** tab compares every document already acquired in the project with the others. Press
 **Check _n_ documents** (the button counts them; if the project has opened none yet, the tab sends you to
 **Sessions** instead). While it runs, the tab shows one mark per document, filled in as each is read, with the name of the
-one being read and how many of the total are done. The latest results are kept with the project on this
-computer, so they are still there when you come back; press **Check again** to bring them up to date. Nothing is sent to a model: the checks run on this computer from the stored copies, and each document
+one being read and how many of the total are done. A check keeps running if you go to another tab, and the
+progress is there again when you come back. The latest results are kept with the project, so they are still there
+when you reopen the app; press **Check again** to bring them up to date. In a project shared through a workspace
+server, the results go to your colleagues too, encrypted like the rest of the project's log: they see the latest
+check, whoever ran it, with that person's name beside the date. Nothing is sent to a model: the checks run on this computer from the stored copies, and each document
 they read is recorded in the audit log like any other access. Cloud files that have never been opened are not
 included. The first check of a large project takes a while, because each document's text is read (by OCR where it is
 a scan); later checks only read documents added since. The results are:

@@ -373,6 +373,8 @@ export type IdentifierKind = 'reference' | 'iban' | 'amount' | 'email';
 /** What the project's cross-file checks found: leads to read, worked out without a model. */
 export interface TriageReport {
   checkedAt: string;
+  /** Member who ran the check from the Cross-checks tab; the one teammates see in a shared project. */
+  checkedBy?: string;
   documents: number;
   skipped: { evidenceId: string; name: string; reason: string }[];
   /** The same bytes under more than one name or path. */
@@ -935,6 +937,8 @@ export interface Api {
   crossCheckFiles(projectId: string): Promise<TriageReport>;
   /** The project's latest cross-check on this computer, or null if it has never been run here. */
   lastCrossCheck(projectId: string): Promise<TriageReport | null>;
+  /** How far a cross-check running on this computer has got, or null when none is running. */
+  crossCheckProgress(projectId: string): Promise<{ done: number; total: number; step: string } | null>;
   setFindingStatus(findingId: string, status: FindingStatus): Promise<void>;
   addFinding(projectId: string, input: FindingInput): Promise<Finding>;
   listEvidence(projectId: string): Promise<EvidenceRecord[]>;
@@ -1047,7 +1051,7 @@ export const API_METHODS: (keyof Api)[] = [
   'connectCloud', 'removeConnection', 'listCloudFolder',
   'createProject', 'updateProject', 'deleteProject', 'addSource', 'addLocalFolder', 'removeSource',
   'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun',
-  'listFindings', 'listHighlights', 'crossCheckFiles', 'lastCrossCheck', 'setFindingStatus', 'addFinding', 'listEvidence', 'verifyEvidence',
+  'listFindings', 'listHighlights', 'crossCheckFiles', 'lastCrossCheck', 'crossCheckProgress', 'setFindingStatus', 'addFinding', 'listEvidence', 'verifyEvidence',
   'viewDocument', 'freezeDocument', 'transcribeDocument', 'batchTranscribe', 'checkBatches', 'cancelBatch', 'dismissBatchJob', 'speechModel', 'downloadSpeechModel', 'transcribeSpeech', 'cancelSpeech', 'dismissSpeechJob', 'saveAnnotation', 'removeAnnotation', 'captureFrame', 'saveFrameGrab', 'removeFrameGrab', 'frameImage',
   'searchProject', 'openSourceFile', 'openSourceFolder', 'searchIndexStatus', 'deleteSearchIndex',
   'listFileIndex', 'saveFileNote', 'saveDocumentNote', 'removeFileLink', 'uploadFiles', 'setChatModel', 'listProviderModels',
