@@ -47,7 +47,8 @@ export function relaySuite(host: Host): void {
       const off = await host.harness();
       const pc = off.newComputer();
       expect((await pc.raw('POST', '/join/sso', { idToken: 'x'.repeat(30), ...pc.keys })).status).toBe(404);
-      expect((await pc.raw('GET', '/info')).body).toMatchObject({ sso: null, team: 'Test team' });
+      // It says which protocols it speaks, newest and oldest, so a desktop can tell whether they have one in common.
+      expect((await pc.raw('GET', '/info')).body).toMatchObject({ service: 'citeseal', protocol: 1, protocolMin: 1, sso: null, team: 'Test team' });
 
       const h = await host.harness({ sso: true });
       await h.owner.call('POST', '/invites', { name: 'Rev', role: 'reviewer', email: 'Rev@Example.test' });

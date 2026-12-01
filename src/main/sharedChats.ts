@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import type { ChatConfigBody, ChatKeysBody, LockBody, LockTokenBody, QueueMessageBody, SaveChatBody, ShareChatBody } from '../../server/protocol/wire.ts';
 import type { Chat, ModelProfile, Thinking } from '../shared/types';
 import { MAX_LOCK_WAIT_MS } from '../../server/protocol/limits.ts';
 import type { HeldKey, LockGranted, LockView, QueueAnswer, RemoteChat, SaveChatAnswer, TakeAnswer } from '../../server/protocol/wire.ts';
@@ -49,9 +50,11 @@ const queueContext = (projectId: string, chatId: string, id: string) => `chat-qu
 const headContext = (projectId: string, chatId: string) => `chat-head|${projectId}|${chatId}`;
 const bodyContext = (projectId: string, chatId: string) => `chat-body|${projectId}|${chatId}`;
 
-/** The server refused settings sent with a key at its current epoch, not a new one: 400 today, 409 later. */
+/** The server refused the request because the session key it was made with has been replaced. */
 const isStaleEpoch = (err: unknown) =>
-  err instanceof SyncHttpError && (err.status === 409 || (err.status === 400 && err.message.includes('Settings come with a new key only')));
+  err instanceof SyncHttpError && (err.code === 'stale_key' || err.status === 409
+    // Servers from before refusals carried a code said it in these words.
+    || (err.status === 400 && err.message.includes('Settings come with a new key only')));
 
 export function createSharedChats(deps: {
   sync: SyncClient; store: Store;
@@ -132,7 +135,7 @@ export function createSharedChats(deps: {
         await sync.request('PUT', `/chats/${info.chat.id}/keys`, {
           epoch, keys: devices.map((d) => wrapFor(info.chat.id, key, d)),
           config: encrypt(key, JSON.stringify(settings), configContext(info.chat.id, epoch)), configVersion: info.configVersion ?? 0,
-        });
+        } satisfies ChatKeysBody);
       } catch (err) {
         // Another computer (or an earlier try) changed the key since `info` was read: our epoch is now the current one.
         if (retried || !isStaleEpoch(err)) throw err;
@@ -142,7 +145,7 @@ export function createSharedChats(deps: {
           // That new key will do: keep it, and save these settings with it.
           await sync.request('PUT', `/chats/${info.chat.id}/config`, {
             config: encrypt(freshKey, JSON.stringify(settings), configContext(info.chat.id, fresh.keyEpoch)), version: fresh.configVersion ?? 0, epoch: fresh.keyEpoch,
-          });
+          } satisfies ChatConfigBody);
           return;
         }
         return this.rekey(fresh, settings, true);
@@ -156,7 +159,7 @@ export function createSharedChats(deps: {
       if (!key || !info.keyEpoch) return;
       const missing = writerDevices(info.chat.projectId).filter((d) => !(info.keyHolders ?? []).includes(d.id));
       if (missing.length === 0) return;
-      await sync.request('PUT', `/chats/${info.chat.id}/keys`, { epoch: info.keyEpoch, keys: missing.map((d) => wrapFor(info.chat.id, key, d)) });
+      await sync.request('PUT', `/chats/${info.chat.id}/keys`, { epoch: info.keyEpoch, keys: missing.map((d) => wrapFor(info.chat.id, key, d)) } satisfies ChatKeysBody);
     },
 
     async saveSettings(info: SharedChatInfo, settings: SessionSettings): Promise<void> {
@@ -164,14 +167,14 @@ export function createSharedChats(deps: {
       if (!key || !info.keyEpoch) return this.rekey(info, settings);
       await sync.request('PUT', `/chats/${info.chat.id}/config`, {
         config: encrypt(key, JSON.stringify(settings), configContext(info.chat.id, info.keyEpoch)), version: info.configVersion ?? 0, epoch: info.keyEpoch,
-      });
+      } satisfies ChatConfigBody);
     },
 
-    setShared: (chatId: string, shared: boolean) => sync.request('PATCH', `/chats/${chatId}`, { shared }),
+    setShared: (chatId: string, shared: boolean) => sync.request('PATCH', `/chats/${chatId}`, { shared } satisfies ShareChatBody),
 
     async enqueue(projectId: string, chatId: string, id: string, text: string, thinking?: Thinking): Promise<void> {
       const body = encrypt(needProjectKey(projectId), JSON.stringify({ text, ...(thinking ? { thinking } : {}) }), queueContext(projectId, chatId, id));
-      await sync.request('POST', `/chats/${chatId}/messages`, { id, body });
+      await sync.request('POST', `/chats/${chatId}/messages`, { id, body } satisfies QueueMessageBody);
     },
 
     async queue(projectId: string, chatId: string): Promise<{ lock: LockInfo | null; items: QueueItem[] }> {
@@ -192,21 +195,21 @@ export function createSharedChats(deps: {
       const until = Date.now() + budgetMs;
       for (;;) {
         try {
-          return await sync.request<LockGranted>('POST', `/chats/${chatId}/lock`, { waitMs: Math.max(0, Math.min(MAX_LOCK_WAIT_MS, until - Date.now())) });
+          return await sync.request<LockGranted>('POST', `/chats/${chatId}/lock`, { waitMs: Math.max(0, Math.min(MAX_LOCK_WAIT_MS, until - Date.now())) } satisfies LockBody);
         } catch (err) {
           if (!(err instanceof SyncHttpError) || err.status !== 409) throw err;
           if (Date.now() >= until) return null;
         }
       }
     },
-    renew: (chatId: string, token: string) => sync.request('POST', `/chats/${chatId}/lock/renew`, { token }),
-    release: (chatId: string, token: string) => sync.request('DELETE', `/chats/${chatId}/lock`, { token }),
+    renew: (chatId: string, token: string) => sync.request('POST', `/chats/${chatId}/lock/renew`, { token } satisfies LockTokenBody),
+    release: (chatId: string, token: string) => sync.request('DELETE', `/chats/${chatId}/lock`, { token } satisfies LockTokenBody),
 
     /** The next message to run, or null: none waiting, or the next is its sender's to run for now. */
     async take(projectId: string, chatId: string, token: string): Promise<QueueItem | null> {
       let r: TakeAnswer;
       try {
-        r = await sync.request('POST', `/chats/${chatId}/queue/take`, { token });
+        r = await sync.request('POST', `/chats/${chatId}/queue/take`, { token } satisfies LockTokenBody);
       } catch (err) {
         if (err instanceof SyncHttpError && err.status === 409) return null;
         throw err;
@@ -216,7 +219,7 @@ export function createSharedChats(deps: {
       const { id, seq, memberId, deviceId, queuedAt } = r.item;
       return { id, seq, memberId, deviceId, queuedAt, text: m.text, ...(m.thinking ? { thinking: m.thinking } : {}), state: 'taken' };
     },
-    done: (chatId: string, itemId: string, token: string) => sync.request('POST', `/chats/${chatId}/queue/${itemId}/done`, { token }),
+    done: (chatId: string, itemId: string, token: string) => sync.request('POST', `/chats/${chatId}/queue/${itemId}/done`, { token } satisfies LockTokenBody),
 
     /** Save the conversation under the lock, from the version last saved. Returns the new version. */
     async save(chat: Chat, version: number, token: string): Promise<number> {
@@ -227,7 +230,7 @@ export function createSharedChats(deps: {
         projectId: chat.projectId, version, lockToken: token,
         head: encrypt(pk, JSON.stringify(head), headContext(chat.projectId, chat.id)),
         body: encrypt(pk, JSON.stringify({ turns }), bodyContext(chat.projectId, chat.id)),
-      });
+      } satisfies SaveChatBody);
       return r.version;
     },
   };

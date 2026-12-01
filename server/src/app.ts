@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { CLOCK_SKEW_MS, type ChatNotice, type LiveMessage as WireLiveMessage, MAX_REQUEST_BYTES } from '../protocol/index.ts';
+import { CLOCK_SKEW_MS, type ChatNotice, type ErrorBody, type LiveMessage as WireLiveMessage, MAX_REQUEST_BYTES } from '../protocol/index.ts';
 import { AuthError, type TokenVerifier } from './auth.ts';
 import type { Db } from './db.ts';
 import { newId, requestSigningInput, sha256Hex, verify } from './relay.ts';
@@ -146,8 +146,8 @@ export async function newOwnerInvite(db: Db): Promise<string | null> {
 }
 
 /** How the relay answers when something is refused or goes wrong. A host uses the same for its own routes. */
-export function onRelayError(err: Error, c: { req: { method: string; path: string }; json: (body: { error: string }, status: 400 | 401 | 403 | 404 | 409 | 413 | 429 | 500) => Response }): Response {
-  if (err instanceof HttpError) return c.json({ error: err.message }, err.status);
+export function onRelayError(err: Error, c: { req: { method: string; path: string }; json: (body: ErrorBody, status: 400 | 401 | 403 | 404 | 409 | 413 | 429 | 500) => Response }): Response {
+  if (err instanceof HttpError) return c.json({ error: err.message, ...(err.code ? { code: err.code } : {}) }, err.status);
   if (err instanceof AuthError) return c.json({ error: err.message }, 401);
   if (err instanceof z.ZodError) return c.json({ error: z.prettifyError(err) }, 400);
   console.error(`[server] ${c.req.method} ${c.req.path} failed`, err);

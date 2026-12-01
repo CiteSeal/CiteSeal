@@ -1,4 +1,5 @@
 import type { AgentEvent } from '../../shared/types';
+import type { LiveBody } from '../../../server/protocol/wire.ts';
 import { decrypt, encrypt } from '../e2e';
 import type { Store } from '../store';
 import { type SyncClient, SyncHttpError } from '../sync';
@@ -52,7 +53,7 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
     if (!key || !sync.signedIn) return;
     const ciphertext = encrypt(key, JSON.stringify({ ...message, sentAt: Date.now() }), `live|${projectId}`);
     // In order, and never in the way of the review itself: a message that cannot be sent is dropped.
-    liveQueue = liveQueue.then(() => sync.request('POST', `/projects/${projectId}/live`, { ciphertext })).catch((err) => console.warn(`[share] live message for project ${projectId} dropped`, err));
+    liveQueue = liveQueue.then(() => sync.request('POST', `/projects/${projectId}/live`, { ciphertext } satisfies LiveBody)).catch((err) => console.warn(`[share] live message for project ${projectId} dropped`, err));
   };
 
   const listen = (projectId: string): void => {

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import type { SaveChatBody } from '../../../server/protocol/wire.ts';
 import path from 'node:path';
 import type { RemoteChat, RemoteChatHead } from '../../../server/protocol/wire.ts';
 import type { Chat, ChatMeta } from '../../shared/types';
@@ -44,7 +45,7 @@ export function createChatCopies(deps: { core: ShareCore; store: Store; sync: Sy
             projectId: meta.projectId,
             head: encrypt(key, JSON.stringify(head), headContext(meta.projectId, id)),
             body: encrypt(key, JSON.stringify({ turns }), bodyContext(meta.projectId, id)),
-          });
+          } satisfies SaveChatBody);
           onChatSaved?.(id, final);
         } catch (err) {
           if (!(err instanceof SyncHttpError) || err.status === 401 || err.status >= 500) {

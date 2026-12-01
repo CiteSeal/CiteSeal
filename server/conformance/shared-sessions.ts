@@ -172,5 +172,21 @@ export function sharedSessionsSuite(host: Host): void {
       for (let i = 0; i < 100; i++) await h.owner.call('POST', `/chats/${CHAT}/messages`, { body: `Q${i}` });
       expect((await h.owner.call('POST', `/chats/${CHAT}/messages`, { body: 'ONE-TOO-MANY' })).status).toBe(409);
     });
+
+    it('says in a code, not only in words, that a session key has been replaced', async () => {
+      const h = await setup();
+      await h.owner.call('PATCH', `/chats/${CHAT}`, { shared: true });
+      const keys = [h.chatKey(h.owner, h.owner.id)];
+      expect((await h.owner.call('PUT', `/chats/${CHAT}/keys`, { epoch: 1, keys, config: 'C1' })).status).toBe(200);
+      // Settings sent with the key that is already current, a key that skips ahead, and settings under a key that is not the current one.
+      const again = await h.owner.call('PUT', `/chats/${CHAT}/keys`, { epoch: 1, keys, config: 'C2' });
+      expect([again.status, again.body.code]).toEqual([400, 'stale_key']);
+      const ahead = await h.owner.call('PUT', `/chats/${CHAT}/keys`, { epoch: 3, keys, config: 'C3' });
+      expect([ahead.status, ahead.body.code]).toEqual([409, 'stale_key']);
+      const old = await h.owner.call('PUT', `/chats/${CHAT}/config`, { config: 'C4', version: 1, epoch: 2 });
+      expect([old.status, old.body.code]).toEqual([409, 'stale_key']);
+      // Other refusals carry no code.
+      expect((await h.view.call('POST', `/chats/${CHAT}/lock`, {})).body.code).toBeUndefined();
+    });
   });
 }

@@ -22,11 +22,22 @@ export type WrappedKey = z.infer<typeof wrappedKey>;
 /** A wrapped key as the server hands it back. */
 export interface HeldKey { wrapped: string; wrappedBy: string; sig: string }
 
+/**
+ * What a refusal carries besides its words, for a desktop that has to act on it. The words are for
+ * people and may change; a desktop decides on the code.
+ * - stale_key: the session key the request was made with has been replaced. Read the session again.
+ */
+export type ErrorCode = 'stale_key';
+/** The body of every refusal. */
+export interface ErrorBody { error: string; code?: ErrorCode }
+
 // ---------- GET /info, POST /join, POST /join/sso ----------
 
 export interface ServerInfo {
   service: string;
   protocol: number;
+  /** The oldest protocol the server still speaks. Absent on servers that speak only `protocol`. */
+  protocolMin?: number;
   team: string | null;
   sso: { issuer: string; clientId: string } | null;
   /** Set when the server offers one stream of change notices per computer (GET /events). Absent on servers that do not. */
@@ -160,3 +171,23 @@ export interface RemoteQueueItem {
 export interface QueueAnswer { lock: LockView | null; items: RemoteQueueItem[] }
 /** POST /chats/:id/queue/take */
 export interface TakeAnswer { item: RemoteQueueItem | null }
+
+// ---------- request bodies, as a desktop writes them ----------
+// `satisfies` one of these where a request is made, and a body the server would refuse does not compile.
+
+export type JoinBody = z.input<typeof joinRequest>;
+export type JoinSsoBody = z.input<typeof joinSsoRequest>;
+export type InviteBody = z.input<typeof inviteRequest>;
+export type MemberPatchBody = z.input<typeof memberPatch>;
+export type CreateProjectBody = z.input<typeof createProjectRequest>;
+export type ProjectMembersBody = z.input<typeof projectMembersRequest>;
+export type ProjectKeysBody = z.input<typeof projectKeysRequest>;
+export type PostEntriesBody = z.input<ReturnType<typeof postEntriesRequest>>;
+export type LiveBody = z.input<typeof liveRequest>;
+export type SaveChatBody = z.input<typeof saveChatRequest>;
+export type ShareChatBody = z.input<typeof shareChatRequest>;
+export type ChatKeysBody = z.input<typeof chatKeysRequest>;
+export type ChatConfigBody = z.input<typeof chatConfigRequest>;
+export type LockBody = z.input<typeof lockRequest>;
+export type LockTokenBody = z.input<typeof lockTokenRequest>;
+export type QueueMessageBody = z.input<typeof queueMessageRequest>;

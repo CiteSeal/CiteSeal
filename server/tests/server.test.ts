@@ -2,12 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { ensureBootstrap, newOwnerInvite } from '../src/app.ts';
 import { loadConfig } from '../src/config.ts';
 import { poolOptions } from '../src/db.ts';
+import { speaksWith } from '../protocol/index.ts';
 import { harness } from './helpers.ts';
 
 // What only a server you run yourself has: its settings, its first start and its shell. The protocol
 // itself is checked by conformance.test.ts.
 
 describe('setup', () => {
+  it('tells whether a desktop and a server have a protocol in common', () => {
+    expect(speaksWith({ protocol: 1 })).toBe(true);
+    expect(speaksWith({ protocol: 3, protocolMin: 1 })).toBe(true);
+    // A server that has dropped this desktop's protocol, and one that says nothing about older ones.
+    expect(speaksWith({ protocol: 3, protocolMin: 2 })).toBe(false);
+    expect(speaksWith({ protocol: 2 })).toBe(false);
+    expect(speaksWith({ protocol: 0 })).toBe(false);
+  });
+
   it('bootstraps an empty server once', async () => {
     const h = await harness();
     expect(await ensureBootstrap(h.db, { teamName: 'Other', ownerName: 'X', ownerEmail: null })).toBeNull();

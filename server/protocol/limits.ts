@@ -1,5 +1,20 @@
-/** The number a server gives at GET /info. A desktop refuses a server that speaks another. */
+/** The newest protocol this code speaks: what a server gives as `protocol` at GET /info. */
 export const PROTOCOL_VERSION = 1;
+/** The oldest protocol this code still speaks: what a server gives as `protocolMin`. */
+export const PROTOCOL_MIN_VERSION = 1;
+
+/**
+ * Whether a desktop built from this code and a server giving this answer have a protocol in
+ * common. A server that says nothing about the oldest it speaks speaks only its newest.
+ */
+export function speaksWith(server: { protocol: number; protocolMin?: number }): boolean {
+  return (server.protocolMin ?? server.protocol) <= PROTOCOL_VERSION && PROTOCOL_MIN_VERSION <= server.protocol;
+}
+
+/** How long a desktop waits for a server to answer before treating it as unreachable. */
+export const REQUEST_TIMEOUT_MS = 30_000;
+/** The same for a request that carries or fetches a whole conversation, which may be tens of megabytes. */
+export const TRANSFER_TIMEOUT_MS = 180_000;
 
 /** How far a request's timestamp may be from the server's clock. */
 export const CLOCK_SKEW_MS = 5 * 60 * 1000;

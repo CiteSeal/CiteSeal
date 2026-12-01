@@ -1,7 +1,7 @@
 import type { Hono } from 'hono';
 import type { Live, RelayDeps } from '../app.ts';
 import type { Db, Sql } from '../db.ts';
-import type { Principal, RemoteMember, Role, WrappedKey } from '../../protocol/index.ts';
+import type { ErrorCode, Principal, RemoteMember, Role, WrappedKey } from '../../protocol/index.ts';
 import { verify, wrapSigningInput } from '../relay.ts';
 
 export type { Principal, Role };
@@ -11,9 +11,12 @@ export interface Workspace { id: string; name: string }
 
 export class HttpError extends Error {
   readonly status: 400 | 401 | 403 | 404 | 409 | 413 | 429;
-  constructor(status: 400 | 401 | 403 | 404 | 409 | 413 | 429, message: string) {
+  /** Set where a desktop has to tell this refusal from others with the same status. */
+  readonly code: ErrorCode | undefined;
+  constructor(status: 400 | 401 | 403 | 404 | 409 | 413 | 429, message: string, code?: ErrorCode) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 

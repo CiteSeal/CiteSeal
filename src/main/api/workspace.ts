@@ -1,4 +1,5 @@
 import { errorText } from '../../shared/text';
+import type { MemberPatchBody } from '../../../server/protocol/wire.ts';
 import type { Api, AppState, Member, ProviderModels } from '../../shared/types';
 import { missingKey } from '../../shared/providers';
 import { FIELDS, type ReviewerProfile } from '../../shared/personas';
@@ -60,7 +61,7 @@ export function workspaceMethods(ctx: Pick<ApiContext, 'deps' | 'store' | 'secre
       const actor = requireRole('owner');
       if (remote()) {
         if (!input.id) throw new Error('Invite people with an invite link.');
-        await sync.request('PATCH', `/members/${input.id}`, { name: input.name, role: input.role });
+        await sync.request('PATCH', `/members/${input.id}`, { name: input.name, role: input.role } satisfies MemberPatchBody);
         return;
       }
       if (input.id) {
@@ -240,9 +241,11 @@ export function workspaceMethods(ctx: Pick<ApiContext, 'deps' | 'store' | 'secre
         try {
           const key = secrets.get(modelKeyName(p.id)) ?? (p.kind === 'anthropic' ? process.env.ANTHROPIC_API_KEY ?? null : null);
           let ids: string[] = [];
-          if (p.kind === 'anthropic') ids = key ? await listAnthropicModels(p.baseUrl, key) : [];
+          // A provider that does not answer must not keep the model menu waiting: it then offers the profile's own model.
+          const soon = <T>(work: Promise<T>): Promise<T> => Promise.race([work, new Promise<T>((_r, reject) => setTimeout(() => reject(new Error('The provider did not answer in time.')), 15_000))]);
+          if (p.kind === 'anthropic') ids = key ? await soon(listAnthropicModels(p.baseUrl, key)) : [];
           else if (p.baseUrl && !missingKey({ ...p, hasKey: Boolean(key) })) {
-            ids = await listModels(p.baseUrl, key, fetch, (model, sees) => learnVision({ ...p, model }, sees, false));
+            ids = await soon(listModels(p.baseUrl, key, fetch, (model, sees) => learnVision({ ...p, model }, sees, false)));
             store.save();
           }
           // The model the profile was set up with is always offered, and first, even if the provider's list leaves it out.

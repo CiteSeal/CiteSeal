@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import type { CreateProjectBody, ProjectKeysBody, ProjectMembersBody } from '../../server/protocol/wire.ts';
 import path from 'node:path';
 import type { RemoteMember, RemoteProject, SyncAnswer } from '../../server/protocol/wire.ts';
 import type { Project, Source } from '../shared/types';
@@ -145,7 +146,7 @@ export function createShare(deps: ShareDeps) {
       if (r.headSeq > (db.replica[r.id]?.seq ?? 0)) await pull(r.id);
       // Pass the key on to teammates' verified computers that do not have it yet (a new laptop, say).
       const { keys } = keysFor(r.id, key, r.memberIds, new Set(r.devicesWithKey));
-      if (keys.length > 0) await sync.request('POST', `/projects/${r.id}/keys`, { keys }).catch((err) => console.warn(`[share] passing the key for project ${r.id} on failed`, err));
+      if (keys.length > 0) await sync.request('POST', `/projects/${r.id}/keys`, { keys } satisfies ProjectKeysBody).catch((err) => console.warn(`[share] passing the key for project ${r.id} on failed`, err));
     }
     step = 'sending sessions';
     await flushChatsOnce();
@@ -164,7 +165,7 @@ export function createShare(deps: ShareDeps) {
     const key = newProjectKey();
     const me = sync.session!.memberId;
     const { keys } = keysFor(id, key, [me]);
-    await serial(() => sync.request('POST', '/projects', { id, keys }));
+    await serial(() => sync.request('POST', '/projects', { id, keys } satisfies CreateProjectBody));
     secrets.set(keyName(id), key.toString('base64'));
     db.keyFrom[id] = sync.deviceId;
     store.save();
@@ -180,7 +181,7 @@ export function createShare(deps: ShareDeps) {
     const key = newProjectKey();
     const { keys } = keysFor(id, key, [sync.session!.memberId]);
     try {
-      await serial(() => sync.request('POST', '/projects', { id, keys }));
+      await serial(() => sync.request('POST', '/projects', { id, keys } satisfies CreateProjectBody));
     } catch (err) {
       if (!(err instanceof SyncHttpError && err.status === 409)) throw err;
       // Registered by this computer before the move was cut off (the answer never arrived, say): take
@@ -211,7 +212,7 @@ export function createShare(deps: ShareDeps) {
     if (unverified.length > 0) {
       throw new Error(`Verify ${unverified.map(name).join(', ')}'s computer first: in Settings › Team, compare the code shown for their computer with the code they see on theirs.`);
     }
-    await serial(() => sync.request('PUT', `/projects/${projectId}/members`, { memberIds, keys }));
+    await serial(() => sync.request('PUT', `/projects/${projectId}/members`, { memberIds, keys } satisfies ProjectMembersBody));
   };
 
   /** Delete a shared project on the server, for every member, and forget its key and log copy here. */
@@ -221,7 +222,7 @@ export function createShare(deps: ShareDeps) {
     } catch (err) {
       if (!(err instanceof SyncHttpError) || err.status !== 404) throw err;
       // A 404 with no reason of its own means the server has no such route: it predates deleting projects.
-      if (err.message === 'The workspace server returned 404.') {
+      if (err.bare) {
         throw new Error('This workspace server cannot delete projects yet. Ask whoever runs it to update it to the latest version, then try again.');
       }
       // Otherwise the server no longer has the project (or never had it), so there is nothing left to delete there.

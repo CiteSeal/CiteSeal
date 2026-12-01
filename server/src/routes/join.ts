@@ -1,4 +1,4 @@
-import { type JoinKeys, type Joined, joinRequest, joinSsoRequest, PROTOCOL_VERSION, type ServerInfo } from '../../protocol/index.ts';
+import { type JoinKeys, type Joined, joinRequest, joinSsoRequest, PROTOCOL_MIN_VERSION, PROTOCOL_VERSION, type ServerInfo } from '../../protocol/index.ts';
 import type { Sql } from '../db.ts';
 import { deviceIdOf, isKeyOfType, sha256Hex } from '../relay.ts';
 import type { App, RouteContext, Workspace } from './context.ts';
@@ -26,7 +26,7 @@ export function register(app: App, ctx: RouteContext): void {
 
   app.get('/info', (c) => {
     const w = c.env.workspace;
-    return c.json({ service: 'citeseal', protocol: PROTOCOL_VERSION, team: w.name, sso: deps.sso(w)?.info ?? null } satisfies ServerInfo);
+    return c.json({ service: 'citeseal', protocol: PROTOCOL_VERSION, protocolMin: PROTOCOL_MIN_VERSION, team: w.name, sso: deps.sso(w)?.info ?? null } satisfies ServerInfo);
   });
 
   // What a person sees if they open an invite link in a browser instead of pasting it into the app.

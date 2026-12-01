@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import type { PostEntriesBody } from '../../../server/protocol/wire.ts';
 import path from 'node:path';
 import { MAX_ENTRIES_PER_FETCH, MAX_ENTRIES_PER_REQUEST } from '../../../server/protocol/limits.ts';
 import type { EntriesAnswer } from '../../../server/protocol/wire.ts';
@@ -131,7 +132,7 @@ export function createReplica(deps: {
         bytes += size;
       }
       try {
-        await sync.request('POST', `/projects/${projectId}/entries`, { entries: batch.map(({ id, ciphertext, sig }) => ({ id, ciphertext, sig })) });
+        await sync.request('POST', `/projects/${projectId}/entries`, { entries: batch.map(({ id, ciphertext, sig }) => ({ id, ciphertext, sig })) } satisfies PostEntriesBody);
       } catch (err) {
         // Offline, or a server fault: keep the queue. A plain refusal (no longer a member of the
         // project, say) will not improve on retry, so those entries are set aside and noted locally.
