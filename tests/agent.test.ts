@@ -39,6 +39,30 @@ describe('agent tools', () => {
     for (const t of tools) expect(t.spec.inputSchema.type).toBe('object');
   });
 
+  it('lists what is on record a page at a time, so one answer is never more than a model can take in', async () => {
+    const { tool, store, project } = setup();
+    for (let i = 0; i < 650; i++) {
+      store.db.findings.push({ id: `fnd_${i}`, projectId: project.id, chatId: 'chat_1', title: `Finding ${i}`, summary: '', severity: 'info', citations: [], status: 'proposed', createdAt: '', proposedBy: '', reviewedBy: null, reviewedAt: null });
+    }
+    const first = JSON.parse(await tool('list_findings').execute({}));
+    expect(first.findings).toHaveLength(300);
+    expect(first.next_start).toBe(300);
+    expect(first.note).toMatch(/1 to 300 of 650/);
+    const last = JSON.parse(await tool('list_findings').execute({ start: 600 }));
+    expect(last.findings.map((f: { title: string }) => f.title)).toEqual(Array.from({ length: 50 }, (_, i) => `Finding ${600 + i}`));
+    expect(last.next_start).toBeUndefined();
+  });
+
+  it('cuts a result that is still too long, and says so', async () => {
+    const { tool, store, project } = setup();
+    for (let i = 0; i < 300; i++) {
+      store.db.findings.push({ id: `fnd_${i}`, projectId: project.id, chatId: 'chat_1', title: 'x'.repeat(1000), summary: '', severity: 'info', citations: [], status: 'proposed', createdAt: '', proposedBy: '', reviewedBy: null, reviewedAt: null });
+    }
+    const out = await tool('list_findings').execute({});
+    expect(out.length).toBeLessThan(200_200);
+    expect(out).toMatch(/cut here: \d+ more characters are not shown/);
+  });
+
   it('confines listing and search to the source folder', async () => {
     const { tool } = setup();
     const listing = JSON.parse(await tool('list_folder').execute({ source_id: 'src_1' }));

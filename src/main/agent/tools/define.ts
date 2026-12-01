@@ -1,0 +1,135 @@
+import { z } from 'zod';
+import type { EvidenceRecord, Finding, ImageRef, Project, Source } from '../../../shared/types';
+import type { AuditLog } from '../../audit';
+import type { Connector } from '../../connectors/types';
+import type { AccessInfo, EvidenceStore } from '../../evidence';
+import type { ModelImage } from '../../forensics/images';
+import type { TranscribeResult } from '../../forensics/transcribe';
+import type { SpeechResult } from '../../forensics/speech';
+import type { ProjectSearch } from '../../search';
+import type { ToolSpec } from '../../models/types';
+import type { Store } from '../../store';
+import type { CloudEntry } from '../../../shared/types';
+
+export interface ToolContext {
+  project: Project;
+  chatId: string;
+  /** Member the agent is acting for. */
+  memberId: string;
+  /** "<profile name> / <model id>", recorded on findings. */
+  modelLabel: string;
+  store: Store;
+  evidence: EvidenceStore;
+  audit: AuditLog;
+  connectorFor(connectionId: string): Connector;
+  /**
+   * Shared workspaces: copy the finding to the server before it counts as recorded.
+   * If this throws, the finding is not stored and the model is told why.
+   */
+  publishFinding?(finding: Finding): Promise<void>;
+  /** Recorded with every document the tools open: who it is for, which model, and from which computer. */
+  access?: Pick<AccessInfo, 'user' | 'model' | 'client'>;
+  /** Search across every document in the project. Absent in most tests. */
+  search?: ProjectSearch;
+  /** Makes the frozen PDF of a document. Absent where there is no print engine. */
+  freeze?(rec: EvidenceRecord): Promise<EvidenceRecord>;
+  /** Has the review's model write a document out in the layout of the original. Absent in most tests. */
+  transcribe?(rec: EvidenceRecord): Promise<TranscribeResult>;
+  /** Writes out the speech in a recording or a video, on this computer. Absent where there is no recognizer. */
+  transcribeSpeech?(rec: EvidenceRecord, language: string): Promise<{ record: EvidenceRecord; result: SpeechResult }>;
+  /** Loads a picture from the evidence store for the model. Absent where pictures cannot be shown. */
+  loadImage?(ref: ImageRef): Promise<ModelImage>;
+  /**
+   * Saves a document the assistant wrote as a new file in the app's own folder and records it. The
+   * only write the assistant has: it can add a new file there and nothing else. Absent in most tests.
+   */
+  saveDocument?(args: { title: string; markdown: string; basedOn: EvidenceRecord[] }): Promise<{ record: EvidenceRecord; location: string }>;
+}
+
+export interface ToolOutput { content: string; images?: ImageRef[] }
+
+export interface AgentTool {
+  spec: ToolSpec;
+  /** Validates the raw model input and runs the tool. Throws on bad input or failure. */
+  run(input: unknown): Promise<ToolOutput>;
+  /** The text of run(), for callers that have no use for pictures. */
+  execute(input: unknown): Promise<string>;
+}
+
+/** Returned by a tool that also wants pictures shown to the model. */
+export class WithImages {
+  constructor(readonly content: unknown, readonly images: ImageRef[]) {}
+}
+
+/**
+ * What every group of tools is given: the session they act in, and the few ways they all reach the
+ * project's folders and documents, so that scope is checked and access is logged in one place.
+ */
+export interface ToolKit {
+  ctx: ToolContext;
+  project: Project;
+  store: Store;
+  evidence: EvidenceStore;
+  audit: AuditLog;
+  /** The audit actor for what the assistant does: "agent:<member id>". */
+  agentActor: string;
+  sourceById(id: string): Source;
+  /** Every tool reaches a document through here, so every access is logged with who, which model and from where. */
+  open(evidenceId: string, via: string): Promise<EvidenceRecord>;
+  /** A file in one of the project's sources, checked to be inside that source's folder. */
+  fileIn(sourceId: string, fileId: string): Promise<{ sourceId: string; entry: CloudEntry }>;
+}
+
+/**
+ * The most of one result a model is given. Tools keep well under it by paging what they return;
+ * this is the net under one that does not, so that a single result can never be more than a model
+ * can take in and end the session.
+ */
+export const MAX_RESULT_CHARS = 200_000;
+
+/** How many records a tool that lists them returns at a time. */
+export const LIST_PAGE = 300;
+
+/** One page of a list, and where the next one starts if there is more. */
+export function pageOf<T>(list: T[], start = 0): { items: T[]; more: { next_start?: number; note?: string } } {
+  const items = list.slice(start, start + LIST_PAGE);
+  const next = start + items.length;
+  return { items, more: next < list.length ? { next_start: next, note: `Showing ${start + 1} to ${next} of ${list.length}. Call again with start set to next_start for the rest.` } : {} };
+}
+
+export function defineTool<S extends z.ZodType>(
+  name: string,
+  description: string,
+  schema: S,
+  run: (input: z.infer<S>) => Promise<unknown>,
+): AgentTool {
+  const { $schema: _drop, ...inputSchema } = z.toJSONSchema(schema) as Record<string, unknown>;
+  const text = (result: unknown) => (typeof result === 'string' ? result : JSON.stringify(result, null, 1));
+  const capped = (content: string) => (content.length > MAX_RESULT_CHARS
+    ? `${content.slice(0, MAX_RESULT_CHARS)}\n… [cut here: ${content.length - MAX_RESULT_CHARS} more characters are not shown. Ask for less at a time.]`
+    : content);
+  const runTool = async (raw: unknown): Promise<ToolOutput> => {
+    const parsed = schema.safeParse(raw);
+    if (!parsed.success) {
+      throw new Error(`Invalid input for ${name}: ${z.prettifyError(parsed.error)}`);
+    }
+    const result = await run(parsed.data);
+    return result instanceof WithImages ? { content: capped(text(result.content)), images: result.images } : { content: capped(text(result)) };
+  };
+  return {
+    spec: { name, description, inputSchema },
+    run: runTool,
+    execute: async (raw) => (await runTool(raw)).content,
+  };
+}
+
+export function describeEntry(e: CloudEntry) {
+  return {
+    id: e.ref,
+    kind: e.kind,
+    name: e.name,
+    path: e.path,
+    ...(e.size !== undefined ? { size: e.size } : {}),
+    ...(e.modifiedAt ? { modified: e.modifiedAt } : {}),
+  };
+}

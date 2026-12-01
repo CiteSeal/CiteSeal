@@ -17,7 +17,8 @@ describe('how the assistant talks to the reviewer', () => {
 
   it('has a plain name and an on-screen label for every tool', () => {
     // Each tool is declared with its name alone on a line, quoted.
-    const source = fs.readFileSync(path.join(__dirname, '../src/main/agent/tools.ts'), 'utf8');
+    const dir = path.join(__dirname, '../src/main/agent/tools');
+    const source = fs.readdirSync(dir).map((file) => fs.readFileSync(path.join(dir, file), 'utf8')).join('\n');
     const names = [...source.matchAll(/^\s+'([a-z_]+)',$/gm)].map((m) => m[1]);
     expect(names.length).toBeGreaterThan(15);
     for (const name of names) {

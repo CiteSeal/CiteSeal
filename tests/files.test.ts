@@ -135,9 +135,9 @@ describe('labels, links and uploaded files', () => {
     ] });
     expect(out.labeled).toEqual([{ path: '/Case/contract.txt', category: 'contract', tags: ['english', 'renewal'], authored_date: '2024-03-14' }]);
     // A date it cannot place, and a file outside the project's folder, are refused one by one.
-    expect(out.not_labelled).toHaveLength(2);
-    expect(out.not_labelled.join(' ')).toMatch(/not a date/);
-    expect(out.not_labelled.join(' ')).toMatch(/outside the folder/);
+    expect(out.not_labeled).toHaveLength(2);
+    expect(out.not_labeled.join(' ')).toMatch(/not a date/);
+    expect(out.not_labeled.join(' ')).toMatch(/outside the folder/);
     expect(store.db.fileNotes).toHaveLength(1);
     expect(audit.readAll().filter((e) => e.action === 'file.label')).toHaveLength(1);
 

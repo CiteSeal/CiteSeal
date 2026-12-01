@@ -60,4 +60,20 @@ describe('evidence store', () => {
     expect(() => f.evidence.readVerified(rec)).toThrow(IntegrityError);
     expect(await f.evidence.verifyAll(f.project.id)).toEqual({ checked: 1, failed: [rec.id], unreachable: 0 });
   });
+
+  it('deletes a forgotten project\'s copies together with the text read from them, and leaves what another project uses', async () => {
+    const f = fixture();
+    const args = { source: f.source, connector: f.drive, fileRef: '/Case/contract.txt', actor: 'a' };
+    const rec = await f.evidence.acquire({ ...args, projectId: f.project.id });
+    await f.evidence.text(rec);
+    const kept = () => fs.readdirSync(path.join(f.dir, 'evidence')).filter((n) => n.startsWith(rec.sha256)).sort();
+    expect(kept()).toEqual([rec.sha256, `${rec.sha256}.text.json`]);
+    // The same file is on record in a second project: forgetting the first leaves it readable there.
+    await f.evidence.acquire({ ...args, projectId: 'proj_other' });
+    f.evidence.forgetProject(f.project.id);
+    expect(kept()).toHaveLength(2);
+    f.evidence.forgetProject('proj_other');
+    expect(kept()).toEqual([]);
+    expect(f.store.db.evidence).toEqual([]);
+  });
 });

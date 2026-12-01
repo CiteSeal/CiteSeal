@@ -1,0 +1,131 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ASK_TOOL, type Chat, type ToolCall, type ToolResult } from '../../shared/types';
+import { Composer, QueuedList } from './ChatComposer';
+import { answersIn, isAskReply, toolSummary, Turns } from './ChatTurns';
+
+afterEach(cleanup);
+
+const call = (name: string, input: unknown, id = 'c1') => ({ id, name, input }) as ToolCall;
+const ok = (content: string, id = 'c1', name = 'x') => ({ toolCallId: id, name, content, isError: false }) as unknown as ToolResult;
+
+describe('what a step says for itself', () => {
+  it('is the finding\'s title, the words searched for, or the document and how much of it was read', () => {
+    expect(toolSummary(call('record_finding', { title: 'Auto-renewal in the lease' }))).toBe('Auto-renewal in the lease');
+    expect(toolSummary(call('search_files', { query: '"renewal"' }))).toBe('“renewal”');
+    const head = JSON.stringify({ name: 'lease.pdf', unit: 'page', returned: '1-3', total: 9 });
+    expect(toolSummary(call('read_pages', {}), ok(`${head}\nthe pages themselves, which are not JSON`))).toBe('lease.pdf · pages 1-3 of 9');
+    expect(toolSummary(call('list_folder', {}), ok(JSON.stringify({ folder: '/Contracts' })))).toBe('/Contracts');
+  });
+  it('is nothing for a step that failed or has not finished', () => {
+    expect(toolSummary(call('read_pages', {}))).toBe('');
+    expect(toolSummary(call('read_pages', {}), { ...ok('{"name":"a"}'), isError: true })).toBe('');
+    expect(toolSummary(call('read_pages', {}), ok('not json'))).toBe('');
+  });
+});
+
+const questions = [{ question: 'Which year?', options: [{ label: '2024' }, { label: '2025' }] }, { question: 'Which party?', options: [{ label: 'Tenant' }] }];
+const asked: Chat['turns'] = [
+  { role: 'user', by: 'mem_1', text: 'Review the lease.' },
+  { role: 'assistant', text: '', toolCalls: [call(ASK_TOOL, { questions }, 'ask1')] },
+  { role: 'tool', results: [ok('asked', 'ask1', ASK_TOOL)] },
+] as unknown as Chat['turns'];
+
+describe('answers to the assistant\'s questions', () => {
+  it('are read back out of the message they were sent as', () => {
+    expect(answersIn('Which year?\n→ 2024; and part of 2025\n\nWhich party?\n→ Tenant', questions as never)).toEqual([['2024', 'and part of 2025'], ['Tenant']]);
+    expect(answersIn('Which party?\n→ Tenant', questions as never)).toEqual([null, ['Tenant']]);
+    expect(answersIn(undefined, questions as never)).toEqual([null, null]);
+  });
+  it('are not shown a second time as a message, unless the person wrote something else too', () => {
+    const turns = (text: string) => [...asked, { role: 'user', by: 'mem_1', text }] as unknown as Chat['turns'];
+    expect(isAskReply(turns('Which year?\n→ 2024'), 3)).toBe(true);
+    expect(isAskReply(turns('Which year?\n→ 2024\n\nAlso check the deposit.'), 3)).toBe(false);
+    expect(isAskReply(turns('Just read it all.'), 3)).toBe(false);
+    expect(isAskReply(asked, 0)).toBe(false);
+  });
+});
+
+describe('the conversation', () => {
+  const draw = (turns: Chat['turns'], over: Partial<Parameters<typeof Turns>[0]> = {}) => {
+    const onAnswer = vi.fn();
+    const results = new Map<string, ToolResult>();
+    for (const t of turns) if (t.role === 'tool') for (const r of t.results) results.set((r as unknown as { toolCallId: string }).toolCallId, r);
+    render(<Turns turns={turns} results={results} members={[{ id: 'mem_1', name: 'Olive' }]} readOnly={false} theirs={false} isRunning={false} liveCallId={null} onAnswer={onAnswer} onOpen={() => {}} {...over} />);
+    return onAnswer;
+  };
+
+  it('sends the choices made on an open question back as one message', () => {
+    const onAnswer = draw(asked);
+    expect(screen.getByText('2 questions for you')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '2025' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send 1 answer' }));
+    expect(onAnswer).toHaveBeenCalledWith('Which year?\n→ 2025\n\nWhich party?\n→ No preference. Use your judgment and tell me what you assumed.');
+  });
+
+  it('shows an answered question as a record, and takes no more answers in someone else\'s session', () => {
+    draw([...asked, { role: 'user', by: 'mem_1', text: 'Which year?\n→ 2024' }] as unknown as Chat['turns']);
+    expect(screen.queryByRole('button', { name: /Send/ })).toBeNull();
+    expect(screen.getByText('2024').className).toBe('ask-chosen');
+    // The message that carried the answer is not drawn again as a bubble.
+    expect(document.querySelectorAll('.turn.user')).toHaveLength(1);
+    cleanup();
+    draw(asked, { theirs: true });
+    expect(screen.queryByRole('button', { name: /Send/ })).toBeNull();
+  });
+
+  it('names who wrote each message', () => {
+    draw([{ role: 'user', by: 'mem_1', text: 'Hello' }, { role: 'user', by: 'mem_9', text: 'And me' }] as unknown as Chat['turns']);
+    expect([...document.querySelectorAll('.who')].map((e) => e.textContent)).toEqual(['Olive', 'Unknown']);
+  });
+});
+
+describe('the message box', () => {
+  const profile = { id: 'model_1', name: 'Local model', kind: 'openai-compatible', model: 'm-1', baseUrl: 'http://localhost:1234/v1', hasKey: true };
+  const box = (over: Record<string, unknown> = {}) => {
+    const on = { onSend: vi.fn(), onStop: vi.fn(), onChange: vi.fn() };
+    render(<Composer
+      value="" placeholder="Ask…" running={false} profiles={[profile] as never} profileId="model_1" modelId="m-1" offered={[]} attached={[]}
+      onProfile={() => {}} onAttach={() => {}} onDetach={() => {}} openSettings={() => {}} thinking="high" onThinking={() => {}} {...on} {...over}
+    />);
+    return on;
+  };
+
+  it('sends on Enter only when there is something to send, and a new line on Shift+Enter', () => {
+    const empty = box();
+    fireEvent.keyDown(screen.getByLabelText('Message to the assistant'), { key: 'Enter' });
+    expect(empty.onSend).not.toHaveBeenCalled();
+    cleanup();
+    const full = box({ value: 'Find the renewal clause' });
+    fireEvent.keyDown(screen.getByLabelText('Message to the assistant'), { key: 'Enter', shiftKey: true });
+    expect(full.onSend).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByLabelText('Message to the assistant'), { key: 'Enter' });
+    expect(full.onSend).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers to stop a running assistant, and to queue a message behind it once one is written', () => {
+    const on = box({ running: true });
+    expect(screen.queryByLabelText('Queue message')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Stop the assistant'));
+    expect(on.onStop).toHaveBeenCalled();
+    cleanup();
+    box({ running: true, value: 'And the deposit?' });
+    expect(screen.getByLabelText('Queue message')).toBeTruthy();
+  });
+
+  it('lists what is waiting, and offers to send it on only after a stop', () => {
+    const onRemove = vi.fn();
+    const onResume = vi.fn();
+    const queue = [{ id: 'q1', text: 'First' }, { id: 'q2', text: 'Second' }] as never;
+    render(<QueuedList queue={queue} running removable onRemove={onRemove} onResume={onResume} />);
+    expect(screen.queryByText('Send now')).toBeNull();
+    fireEvent.click(screen.getAllByLabelText('Remove from the queue')[1]);
+    expect(onRemove).toHaveBeenCalledWith('q2');
+    cleanup();
+    render(<QueuedList queue={queue} running={false} removable={false} onRemove={onRemove} onResume={onResume} />);
+    expect(screen.queryByLabelText('Remove from the queue')).toBeNull();
+    fireEvent.click(screen.getByText('Send now'));
+    expect(onResume).toHaveBeenCalled();
+  });
+});
