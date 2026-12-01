@@ -302,11 +302,13 @@ export function createApp(deps: AppDeps) {
    * wrapped for their computers, and mark those sessions so a writer makes a new key. What they
    * already decrypted stays with them; a new key keeps them out of settings saved from now on.
    */
-  const revokeChatKeys = async (sql: Sql, memberId: string, projectId?: string) => {
-    const hit = (await sql.query<{ chat_id: string }>(
-      `DELETE FROM chat_keys WHERE device_id IN (SELECT id FROM devices WHERE member_id = $1)
-       ${projectId ? 'AND chat_id IN (SELECT id FROM chats WHERE project_id = $2)' : ''} RETURNING chat_id`,
-      projectId ? [memberId, projectId] : [memberId])).rows.map((r) => r.chat_id);
+  const revokeChatKeys = async (sql: Sql, who: { memberId: string; projectId?: string } | { deviceId: string }) => {
+    const hit = ('deviceId' in who
+      ? await sql.query<{ chat_id: string }>('DELETE FROM chat_keys WHERE device_id = $1 RETURNING chat_id', [who.deviceId])
+      : await sql.query<{ chat_id: string }>(
+        `DELETE FROM chat_keys WHERE device_id IN (SELECT id FROM devices WHERE member_id = $1)
+         ${who.projectId ? 'AND chat_id IN (SELECT id FROM chats WHERE project_id = $2)' : ''} RETURNING chat_id`,
+        who.projectId ? [who.memberId, who.projectId] : [who.memberId])).rows.map((r) => r.chat_id);
     if (hit.length > 0) await sql.query('UPDATE chats SET rekey_needed_at = $1 WHERE id = ANY($2) AND rekey_needed_at IS NULL', [iso(), [...new Set(hit)]]);
   };
 
@@ -373,7 +375,7 @@ export function createApp(deps: AppDeps) {
         const owners = (await sql.query("SELECT 1 FROM members WHERE team_id = $1 AND role = 'owner'", [p.teamId])).rows.length;
         if (owners === 1) throw new HttpError(409, 'A workspace needs at least one owner.');
       }
-      if (input.role === 'viewer' && m.role !== 'viewer') await revokeChatKeys(sql, m.id);
+      if (input.role === 'viewer' && m.role !== 'viewer') await revokeChatKeys(sql, { memberId: m.id });
       await sql.query('UPDATE members SET name = $1, role = $2 WHERE id = $3', [input.name ?? m.name, input.role ?? m.role, m.id]);
       await log(sql, p.teamId, p.memberId, 'member.update', { memberId: m.id, role: input.role ?? m.role }, iso());
     });
@@ -387,10 +389,28 @@ export function createApp(deps: AppDeps) {
     const id = c.req.param('id');
     if (id === p.memberId) throw new HttpError(409, 'Ask another owner to remove you.');
     await db.tx(async (sql) => {
-      if ((await sql.query('SELECT 1 FROM members WHERE id = $1 AND team_id = $2', [id, p.teamId])).rows.length > 0) await revokeChatKeys(sql, id);
+      if ((await sql.query('SELECT 1 FROM members WHERE id = $1 AND team_id = $2', [id, p.teamId])).rows.length > 0) await revokeChatKeys(sql, { memberId: id });
       const gone = (await sql.query('DELETE FROM members WHERE id = $1 AND team_id = $2 RETURNING id', [id, p.teamId])).rows;
       if (gone.length === 0) throw new HttpError(404, 'Member not found.');
       await log(sql, p.teamId, p.memberId, 'member.remove', { memberId: id }, iso());
+    });
+    return c.json({ ok: true });
+  });
+
+  /** Remove one computer: a member's own, or anyone's by an owner. Its wrapped keys go with it. */
+  app.delete('/devices/:id', async (c) => {
+    const p = c.get('principal');
+    const id = c.req.param('id');
+    // So nobody removes the computer they are sitting at and, with it, a workspace's last owner computer.
+    if (id === p.deviceId) throw new HttpError(409, 'A computer cannot remove itself. Do it from another computer, or ask an owner.');
+    await db.tx(async (sql) => {
+      const device = (await sql.query<DeviceRow>(
+        'SELECT d.* FROM devices d JOIN members m ON m.id = d.member_id WHERE m.team_id = $1 AND d.id = $2 FOR UPDATE OF d', [p.teamId, id])).rows[0];
+      if (!device) throw new HttpError(404, 'Computer not found.');
+      if (device.member_id !== p.memberId) requireRole(p, 'owner');
+      await revokeChatKeys(sql, { deviceId: id });
+      await sql.query('DELETE FROM devices WHERE id = $1', [id]);
+      await log(sql, p.teamId, p.memberId, 'device.remove', { deviceId: id, memberId: device.member_id }, iso());
     });
     return c.json({ ok: true });
   });
@@ -493,7 +513,7 @@ export function createApp(deps: AppDeps) {
       for (const id of removed) {
         await sql.query('DELETE FROM project_members WHERE project_id = $1 AND member_id = $2', [projectId, id]);
         await sql.query('DELETE FROM project_keys WHERE project_id = $1 AND device_id IN (SELECT id FROM devices WHERE member_id = $2)', [projectId, id]);
-        await revokeChatKeys(sql, id, projectId);
+        await revokeChatKeys(sql, { memberId: id, projectId });
       }
       await storeKeys(sql, p, projectId, input.keys);
       await log(sql, p.teamId, p.memberId, 'project.members', { projectId, added, removed }, iso());
@@ -716,7 +736,7 @@ export function createApp(deps: AppDeps) {
       // The session key is offered only to a writer's computer it was wrapped for.
       const mine = isWriter(p) ? (await sql.query<{ wrapped: string; wrapped_by: string; sig: string; epoch: number }>(
         'SELECT wrapped, wrapped_by, sig, epoch FROM chat_keys WHERE chat_id = $1 AND device_id = $2', [chat.id, p.deviceId])).rows[0] : undefined;
-      const writers = isWriter(p) ? (await sql.query<{ device_id: string }>('SELECT device_id FROM chat_keys WHERE chat_id = $1 AND epoch = $2', [chat.id, chat.key_epoch])).rows.map((r) => r.device_id) : [];
+      const writers = isWriter(p) ? (await sql.query<{ device_id: string }>('SELECT device_id FROM chat_keys WHERE chat_id = $1 AND epoch = $2', [chat.id, chat.key_epoch])).rows.map((r) => r.device_id).sort() : [];
       return {
         id: chat.id, projectId: chat.project_id, memberId: chat.member_id, head: chat.head, body: chat.body, updatedAt: chat.updated_at,
         shared: chat.shared, version: chat.version, canWrite: canWrite(p, chat), lock: lockView(lock),
@@ -938,7 +958,7 @@ export function createApp(deps: AppDeps) {
     const p = c.get('principal');
     const input = z.object({ token: z.string().max(100) }).parse(await c.req.json());
     type Item = { id: string; seq: string; member_id: string; device_id: string; body: string; created_at: string; queued_at: string };
-    const view = (r: Item) => ({ id: r.id, seq: Number(r.seq), memberId: r.member_id, deviceId: r.device_id, body: r.body, createdAt: r.created_at, queuedAt: r.queued_at });
+    const view = (r: Item) => ({ id: r.id, seq: Number(r.seq), memberId: r.member_id, deviceId: r.device_id, body: r.body, state: 'taken' as const, createdAt: r.created_at, queuedAt: r.queued_at });
     const out = await db.tx(async (sql) => {
       const { chat, lock } = await settle(sql, p, c.req.param('id'));
       requireLock(p, lock, input.token);
