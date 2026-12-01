@@ -1,0 +1,259 @@
+import { errorText } from '../../shared/text';
+import type { Api, AppState, Member, ProviderModels } from '../../shared/types';
+import { missingKey } from '../../shared/providers';
+import { FIELDS, type ReviewerProfile } from '../../shared/personas';
+import { createModelProvider, describeModelError, modelKeyName } from '../models';
+import { chatModels, listAnthropicModelInfo, listAnthropicModels, listModels } from '../models/openaiCompat';
+import { OAUTH_REDIRECT_URI } from '../oauth';
+import { newId, now, sha256Hex } from '../util';
+import { type ApiContext } from './context';
+
+/** The workspace, its members and profiles, settings, and AI model connections. */
+export function workspaceMethods(ctx: ApiContext): Pick<Api, 'getState' | 'updateWorkspace' | 'saveMember' | 'removeMember' | 'saveSettings' | 'saveModelProfile' | 'testModelProfile' | 'listEndpointModels' | 'removeModelProfile' | 'setProfile' | 'setReviewer' | 'finishWelcome' | 'listProviderModels'> {
+  const { deps, store, secrets, audit, db, builtInCloud, learnVision, sync, remote, share, freshen, me, requireRole, requireLocalAdmin, canSee, speechJobs, providerModels, profileById } = ctx;
+  return {
+    async getState(): Promise<AppState> {
+      await freshen();
+      const m = me();
+      return {
+        workspace: db.workspace,
+        settings: {
+          ...db.settings,
+          modelProfiles: db.settings.modelProfiles.map((p) => ({ ...p, hasKey: secrets.has(modelKeyName(p.id)) })),
+          cloud: { ...db.settings.cloud, box: { ...db.settings.cloud.box, hasSecret: secrets.has('cloud:box:clientSecret') } },
+        },
+        // Local folders belong to one project source each; the list of accounts shows cloud sign-ins only.
+        connections: db.connections.filter((c) => c.provider !== 'local'),
+        projects: db.projects.filter((p) => canSee(p, m)),
+        oauthRedirectUri: OAUTH_REDIRECT_URI,
+        builtInCloud: [...(['dropbox', 'onedrive'] as const).filter((p) => Boolean(builtInCloud[p])), ...(builtInCloud.boxSignIn ? ['box' as const] : [])],
+        boxSignInHost: builtInCloud.boxSignIn ? new URL(builtInCloud.boxSignIn).host : null,
+        dataDir: store.dataDir,
+        speechJobs: [...speechJobs.values()].map((j) => ({ ...j, lines: [...j.lines] })),
+        batchJobs: db.batchJobs.filter((j) => db.projects.some((p) => p.id === j.projectId && canSee(p, m))).map((j) => ({ ...j })),
+        sync: {
+          signedIn: remote(), status: ctx.state.syncStatus, message: ctx.state.syncMessage, pendingAuditEvents: db.outbox.length,
+          ...(remote() ? { server: sync.session!.serverUrl, team: sync.session!.team } : {}),
+          deviceCode: share.code(),
+        },
+        demoDrive: Boolean(deps.demoDrive),
+        firstRun: !db.settings.onboarded,
+      };
+    },
+
+    async updateWorkspace(patch) {
+      if (patch.name !== undefined) {
+        requireRole('owner');
+        db.workspace.name = patch.name;
+      }
+      if (patch.currentMemberId !== undefined) {
+        if (remote()) throw new Error('You are connected to a workspace server; disconnect to use local profiles.');
+        if (!db.workspace.members.some((x) => x.id === patch.currentMemberId)) throw new Error('That person is no longer in this workspace.');
+        const from = db.workspace.currentMemberId;
+        db.workspace.currentMemberId = patch.currentMemberId;
+        audit.append({ actor: from, projectId: null, action: 'workspace.switch_profile', detail: { to: patch.currentMemberId } });
+      }
+      store.save();
+    },
+
+    async saveMember(input) {
+      const actor = requireRole('owner');
+      if (remote()) {
+        if (!input.id) throw new Error('Invite people with an invite link.');
+        await sync.request('PATCH', `/members/${input.id}`, { name: input.name, role: input.role });
+        return;
+      }
+      if (input.id) {
+        const m = db.workspace.members.find((x) => x.id === input.id);
+        if (!m) throw new Error('That person is no longer in this workspace.');
+        const owners = db.workspace.members.filter((x) => x.role === 'owner');
+        if (m.role === 'owner' && input.role !== 'owner' && owners.length === 1) {
+          throw new Error('A workspace needs at least one owner.');
+        }
+        Object.assign(m, { name: input.name, email: input.email, role: input.role });
+        audit.append({ actor: actor.id, projectId: null, action: 'member.update', detail: { memberId: m.id, role: m.role } });
+      } else {
+        const m: Member = { id: newId('mem'), name: input.name, email: input.email, role: input.role };
+        db.workspace.members.push(m);
+        audit.append({ actor: actor.id, projectId: null, action: 'member.add', detail: { memberId: m.id, name: m.name, role: m.role } });
+      }
+      store.save();
+    },
+
+    async removeMember(id) {
+      const actor = requireRole('owner');
+      if (remote()) {
+        await sync.request('DELETE', `/members/${id}`);
+        return;
+      }
+      if (id === actor.id) throw new Error('Switch to another owner profile before removing this one.');
+      db.workspace.members = db.workspace.members.filter((x) => x.id !== id);
+      for (const p of db.projects) p.memberIds = p.memberIds.filter((x) => x !== id);
+      store.save();
+      audit.append({ actor: actor.id, projectId: null, action: 'member.remove', detail: { memberId: id } });
+    },
+
+    async saveSettings(patch) {
+      const actor = requireLocalAdmin();
+      if (patch.cloud?.dropbox) db.settings.cloud.dropbox = { clientId: patch.cloud.dropbox.clientId.trim() };
+      if (patch.cloud?.onedrive) {
+        db.settings.cloud.onedrive = {
+          clientId: patch.cloud.onedrive.clientId.trim(),
+          tenant: patch.cloud.onedrive.tenant.trim() || 'common',
+        };
+      }
+      if (patch.cloud?.box) {
+        db.settings.cloud.box = { clientId: patch.cloud.box.clientId.trim() };
+        if (patch.cloud.box.clientSecret) secrets.set('cloud:box:clientSecret', patch.cloud.box.clientSecret.trim());
+      }
+      if (patch.defaultModelProfileId !== undefined) db.settings.defaultModelProfileId = patch.defaultModelProfileId;
+      if (patch.keepCopies !== undefined) db.settings.keepCopies = patch.keepCopies;
+      store.save();
+      audit.append({ actor: actor.id, projectId: null, action: 'settings.update', detail: { sections: Object.keys(patch) } });
+    },
+
+    async saveModelProfile(input, apiKey) {
+      const actor = requireLocalAdmin();
+      if (input.kind === 'openai-compatible' && !input.baseUrl?.trim()) {
+        throw new Error('An OpenAI-compatible profile needs a base URL, for example https://host/v1.');
+      }
+      const clean = {
+        name: input.name.trim() || input.model,
+        kind: input.kind,
+        model: input.model.trim(),
+        baseUrl: input.baseUrl?.trim() || undefined,
+        effort: input.kind === 'anthropic' ? input.effort : undefined,
+        dataPolicy: input.dataPolicy.trim(),
+        zdrOnly: input.kind === 'openai-compatible' && input.zdrOnly ? true : undefined,
+      };
+      if (!clean.model) throw new Error('Enter a model id.');
+      let id = input.id;
+      if (id) {
+        Object.assign(profileById(id), clean);
+      } else {
+        id = newId('model');
+        db.settings.modelProfiles.push({ id, ...clean });
+        db.settings.defaultModelProfileId ??= id;
+      }
+      if (apiKey) secrets.set(modelKeyName(id), apiKey.trim());
+      store.save();
+      audit.append({
+        actor: actor.id, projectId: null, action: 'model_profile.save',
+        detail: { profileId: id, ...clean, endpoint: clean.baseUrl ?? 'default', keyChanged: Boolean(apiKey) },
+      });
+      return id;
+    },
+
+    async testModelProfile(id) {
+      const actor = requireRole('owner', 'reviewer');
+      const profile = profileById(id);
+      const started = Date.now();
+      let result: { ok: boolean; message: string };
+      try {
+        const provider = deps.modelProviderFor?.(profile) ?? createModelProvider(profile, secrets);
+        const res = await provider.run({
+          system: 'This is a connection test. Reply with the single word OK.',
+          turns: [{ role: 'user', text: 'Reply with the single word OK.', by: actor.id, at: now() }],
+          tools: [],
+          signal: AbortSignal.timeout(45_000),
+          onText: () => {},
+        });
+        result = { ok: true, message: res.servedModel };
+      } catch (err) {
+        result = { ok: false, message: errorText(err) };
+      }
+      const ms = Date.now() - started;
+      audit.append({
+        actor: actor.id, projectId: null, action: 'model_profile.test',
+        detail: { profileId: id, model: profile.model, endpoint: profile.baseUrl ?? 'default', ok: result.ok, ms },
+      });
+      return { ...result, ms };
+    },
+
+    async listEndpointModels(input) {
+      requireLocalAdmin();
+      const baseUrl = input.baseUrl.trim();
+      if (input.kind === 'anthropic') {
+        const key = input.apiKey?.trim() || (input.profileId ? secrets.get(modelKeyName(input.profileId)) : null) || process.env.ANTHROPIC_API_KEY;
+        if (!key) throw new Error('Enter the API key first.');
+        const info = await listAnthropicModelInfo(baseUrl || undefined, key);
+        const chat = new Set(chatModels(info.map((m) => m.id)));
+        return info.filter((m) => chat.has(m.id));
+      }
+      if (!/^https?:\/\//.test(baseUrl)) throw new Error('Enter the base URL first, starting with https:// or http://.');
+      const key = input.apiKey?.trim() || (input.profileId ? secrets.get(modelKeyName(input.profileId)) : null);
+      return chatModels(await listModels(baseUrl, key)).map((id) => ({ id }));
+    },
+
+    async removeModelProfile(id) {
+      const actor = requireLocalAdmin();
+      db.settings.modelProfiles = db.settings.modelProfiles.filter((p) => p.id !== id);
+      if (db.settings.defaultModelProfileId === id) {
+        db.settings.defaultModelProfileId = db.settings.modelProfiles[0]?.id ?? null;
+      }
+      secrets.delete(modelKeyName(id));
+      store.save();
+      audit.append({ actor: actor.id, projectId: null, action: 'model_profile.remove', detail: { profileId: id } });
+    },
+
+    async setProfile(profile) {
+      const m = me();
+      const name = profile.name.trim();
+      const email = profile.email.trim();
+      if (!name) throw new Error('Enter your name.');
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('That does not look like an email address.');
+      // On a team server the name belongs to the server's list; this computer's own profile is what changes here.
+      if (remote()) return;
+      Object.assign(m, { name, email });
+      store.save();
+      audit.append({ actor: m.id, projectId: null, action: 'member.update', detail: { memberId: m.id, self: true } });
+    },
+
+    async setReviewer(input) {
+      me();
+      const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+      const field = FIELDS.find((f) => f.id === input.field);
+      const reviewer: ReviewerProfile = {
+        ...(text(input.company, 200) ? { company: text(input.company, 200) } : {}),
+        ...(field ? { field: field.id } : {}),
+        ...(field?.id === 'other' && text(input.fieldOther, 200) ? { fieldOther: text(input.fieldOther, 200) } : {}),
+        ...(field ? { uses: (input.uses ?? []).filter((u) => field.uses.some((x) => x.id === u)) } : {}),
+        ...(text(input.purpose, 2000) ? { purpose: text(input.purpose, 2000) } : {}),
+      };
+      db.settings.reviewer = reviewer;
+      store.save();
+      // What the assistant is told about the reviewer changes how it reviews, so the change is on record.
+      audit.append({ actor: me().id, projectId: null, action: 'settings.reviewer', detail: { field: reviewer.field ?? null, uses: reviewer.uses ?? [], purposeSha256: reviewer.purpose ? sha256Hex(reviewer.purpose) : null } });
+    },
+
+    async finishWelcome() {
+      db.settings.onboarded = true;
+      store.save();
+    },
+
+    async listProviderModels() {
+      me();
+      return Promise.all(db.settings.modelProfiles.map(async (p) => {
+        const cached = providerModels.get(p.id);
+        if (cached && cached.key === `${p.baseUrl}|${p.model}` && Date.now() - cached.at < 10 * 60_000) return cached.value;
+        let value: ProviderModels;
+        try {
+          const key = secrets.get(modelKeyName(p.id)) ?? (p.kind === 'anthropic' ? process.env.ANTHROPIC_API_KEY ?? null : null);
+          let ids: string[] = [];
+          if (p.kind === 'anthropic') ids = key ? await listAnthropicModels(p.baseUrl, key) : [];
+          else if (p.baseUrl && !missingKey({ ...p, hasKey: Boolean(key) })) {
+            ids = await listModels(p.baseUrl, key, fetch, (model, sees) => learnVision({ ...p, model }, sees, false));
+            store.save();
+          }
+          // The model the profile was set up with is always offered, and first, even if the provider's list leaves it out.
+          value = { profileId: p.id, models: [p.model, ...chatModels(ids).filter((id) => id !== p.model)] };
+        } catch (err) {
+          value = { profileId: p.id, models: [p.model], error: describeModelError(err) };
+        }
+        // A failure is tried again on the next look; a good list is kept for a while.
+        if (!value.error) providerModels.set(p.id, { key: `${p.baseUrl}|${p.model}`, at: Date.now(), value });
+        return value;
+      }));
+    },
+  };
+}

@@ -1,0 +1,276 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type { Api, Connection, EvidenceRecord, Project, Source } from '../../shared/types';
+import { CLOUD_LABEL } from '../../shared/types';
+import { fileKey, noteFile } from '../fileindex';
+import { authorize, endpointsFor, resolveVia, TokenManager } from '../oauth';
+import { newId, now, sha256Hex } from '../util';
+import { clientInfo, type ApiContext, tokenKey } from './context';
+
+/** Projects, cloud connections, their sources and files, search, and notes on files. */
+export function projectMethods(ctx: ApiContext): Pick<Api, 'connectCloud' | 'removeConnection' | 'listCloudFolder' | 'createProject' | 'updateProject' | 'deleteProject' | 'addSource' | 'addLocalFolder' | 'removeSource' | 'uploadFiles' | 'searchProject' | 'openSourceFile' | 'openSourceFolder' | 'searchIndexStatus' | 'deleteSearchIndex' | 'listFileIndex' | 'saveFileNote' | 'saveDocumentNote' | 'removeFileLink'> {
+  const { deps, store, secrets, audit, evidence, db, tokenManagers, builtInCloud, runs, remote, forgetProject, share, freshen, fileOfDocument, walkedFiles, folderContents, requireRole, requireLocalAdmin, canSee, projectFor, localDrives, connectorFor, move, search, batchFor, uploadsSource } = ctx;
+  return {
+    async connectCloud(provider) {
+      const actor = requireRole('owner', 'reviewer');
+      // A stand-in drive (tests, demo mode) has no provider to sign in to.
+      let ep = endpointsFor(provider, db.settings.cloud, secrets, builtInCloud);
+      // Only now, when the person has asked to connect, is the sign-in service contacted.
+      if (!deps.connectorFor) ep = await resolveVia(ep);
+      const tokens = deps.connectorFor ? null : await authorize(ep, deps.openUrl);
+      const conn: Connection = { id: newId('conn'), provider, label: CLOUD_LABEL[provider], addedBy: actor.id, addedAt: now() };
+      if (tokens) {
+        TokenManager.save(secrets, tokenKey(conn.id), tokens);
+        conn.clientId = ep.clientId;
+        if (ep.via) conn.signInVia = ep.via;
+      }
+      // Whose app registration the provider was asked through: the one that came with the app, or the organization's own.
+      const ownId = provider === 'dropbox' ? db.settings.cloud.dropbox.clientId : provider === 'onedrive' ? db.settings.cloud.onedrive.clientId : db.settings.cloud.box.clientId;
+      const registration = ownId ? 'own' : 'built-in';
+      db.connections.push(conn);
+      try {
+        conn.label = await connectorFor(conn.id).account();
+      } catch {
+        // The label is cosmetic; the connection itself is usable.
+      }
+      store.save();
+      audit.append({ actor: actor.id, projectId: null, action: 'connection.add', detail: { connectionId: conn.id, provider, account: conn.label, ...(tokens ? { registration, ...(ep.via ? { tokenExchangeVia: new URL(ep.via).host } : {}) } : {}) } });
+      return conn;
+    },
+
+    async removeConnection(id) {
+      const actor = requireLocalAdmin();
+      if (db.projects.some((p) => p.sources.some((s) => s.connectionId === id))) {
+        throw new Error('This connection is used by a project source. Remove the source first.');
+      }
+      db.connections = db.connections.filter((c) => c.id !== id);
+      secrets.delete(tokenKey(id));
+      tokenManagers.delete(id);
+      store.save();
+      audit.append({ actor: actor.id, projectId: null, action: 'connection.remove', detail: { connectionId: id } });
+    },
+
+    async listCloudFolder(connectionId, folderRef, cursor) {
+      requireRole('owner', 'reviewer');
+      const connector = connectorFor(connectionId);
+      const folder = folderRef ? await connector.stat(folderRef) : null;
+      return connector.list(folder, cursor);
+    },
+
+    async createProject(input) {
+      const actor = requireRole('owner', 'reviewer');
+      // A shared project is registered with the server first, with its key wrapped for this computer.
+      const project: Project = {
+        id: remote() ? await share.createProject() : newId('proj'), name: input.name.trim() || 'Untitled project', description: input.description.trim(),
+        createdAt: now(), createdBy: actor.id, memberIds: [actor.id], sources: [],
+      };
+      db.projects.push(project);
+      store.save();
+      audit.append({ actor: actor.id, projectId: project.id, action: 'project.create', detail: { name: project.name } });
+      return project;
+    },
+
+    async updateProject(id, patch) {
+      const { project, member } = projectFor(id, true);
+      if (remote() && patch.memberIds !== undefined) {
+        requireRole('owner');
+        // The server is told first: it must accept the keys for the new members' computers.
+        await share.setMembers(id, patch.memberIds);
+      }
+      if (patch.name !== undefined) project.name = patch.name.trim() || project.name;
+      if (patch.description !== undefined) project.description = patch.description.trim();
+      if (patch.memberIds !== undefined) {
+        requireRole('owner');
+        project.memberIds = patch.memberIds;
+      }
+      store.save();
+      audit.append({ actor: member.id, projectId: id, action: 'project.update', detail: { ...patch } });
+    },
+
+    async deleteProject(id) {
+      const actor = requireRole('owner');
+      const project = store.project(id);
+      if (!canSee(project, actor)) throw new Error('You are not a member of this project.');
+      delete db.crossChecks[id];
+      // A batch at a provider is stopped there too, not just forgotten here.
+      for (const job of db.batchJobs.filter((j) => j.projectId === id && j.stage === 'waiting')) {
+        const profile = db.settings.modelProfiles.find((p) => p.id === job.profileId);
+        const batch = profile ? batchFor(profile) : null;
+        if (batch) {
+          await batch.cancel(job.batchId).catch(() => undefined);
+          await batch.remove(job.batchId).catch(() => undefined);
+        }
+      }
+      // A copy kept after a move is only this computer's; the team's project is not touched.
+      if (remote() && !project.movedTo) await share.deleteProject(id);
+      forgetProject(id);
+      // The log keeps every entry about the project, so its chain still verifies; this one says it was deleted.
+      audit.append({ actor: actor.id, projectId: null, action: 'project.delete', detail: { projectId: id, name: project.name } });
+    },
+
+    async addSource(projectId, connectionId, root) {
+      const { project, member } = projectFor(projectId, true);
+      const conn = db.connections.find((c) => c.id === connectionId);
+      if (!conn) throw new Error('That cloud account is no longer connected. Connect it again under Settings › Cloud storage.');
+      // Re-stat the chosen folder so the stored scope comes from the provider, not from the renderer.
+      const verifiedRoot = root ? await connectorFor(connectionId).stat(root.ref) : null;
+      if (verifiedRoot && verifiedRoot.kind !== 'folder') throw new Error('A source must be a folder.');
+      const source = {
+        id: newId('src'), connectionId, provider: conn.provider, root: verifiedRoot, addedBy: member.id, addedAt: now(),
+      };
+      project.sources.push(source);
+      // Teammates open the shared folder with their own account; this is which of mine opens it.
+      if (remote()) db.sourceConnections[source.id] = connectionId;
+      store.save();
+      audit.append({
+        actor: member.id, projectId, action: 'source.add',
+        detail: { sourceId: source.id, provider: conn.provider, account: conn.label, root: verifiedRoot?.path ?? '/' },
+      });
+    },
+
+    async addLocalFolder(projectId) {
+      const { project, member } = projectFor(projectId, true);
+      if (remote()) {
+        throw new Error('A folder on this computer cannot be added to a shared workspace, because your teammates could not open it. Add a cloud folder instead.');
+      }
+      const chosen = await deps.chooseFolder?.();
+      if (!chosen) return false;
+      const folder = fs.realpathSync(chosen);
+      if (!fs.statSync(folder).isDirectory()) throw new Error('Choose a folder, not a file.');
+      if (project.sources.some((s) => s.localPath === folder)) throw new Error('That folder is already in this project.');
+      // Each local folder is its own read-only "drive": the assistant cannot reach anything outside it.
+      const conn: Connection = { id: newId('conn'), provider: 'local', label: folder, localPath: folder, addedBy: member.id, addedAt: now() };
+      db.connections.push(conn);
+      const source: Source = { id: newId('src'), connectionId: conn.id, provider: 'local', root: null, localPath: folder, addedBy: member.id, addedAt: now() };
+      project.sources.push(source);
+      store.save();
+      audit.append({ actor: member.id, projectId, action: 'source.add', detail: { sourceId: source.id, provider: 'local', folder } });
+      return true;
+    },
+
+    async removeSource(projectId, sourceId) {
+      const { project, member } = projectFor(projectId, true);
+      const removed = project.sources.find((s) => s.id === sourceId);
+      if (removed?.uploads) throw new Error('The uploaded files stay with the project. Delete the project to remove them.');
+      if (removed?.provider === 'local') {
+        db.connections = db.connections.filter((c) => c.id !== removed.connectionId);
+        localDrives.delete(removed.connectionId);
+      }
+      project.sources = project.sources.filter((s) => s.id !== sourceId);
+      store.save();
+      audit.append({ actor: member.id, projectId, action: 'source.remove', detail: { sourceId } });
+    },
+
+    async uploadFiles(projectId) {
+      const { project, member } = projectFor(projectId, true);
+      const chosen = (await deps.chooseFiles?.()) ?? [];
+      if (chosen.length === 0) return [];
+      const source = uploadsSource(project, member);
+      const names: string[] = [];
+      for (const file of chosen) {
+        const stat = fs.statSync(file);
+        if (!stat.isFile()) continue;
+        // Two files of the same name are both kept.
+        const { name: base, ext } = path.parse(path.basename(file));
+        let name = `${base}${ext}`;
+        for (let n = 2; fs.existsSync(path.join(source.localPath!, name)); n++) name = `${base} (${n})${ext}`;
+        const target = path.join(source.localPath!, name);
+        fs.copyFileSync(file, target);
+        fs.chmodSync(target, 0o444);
+        audit.append({
+          actor: member.id, projectId, action: 'upload.add',
+          detail: { name, size: stat.size, sha256: sha256Hex(fs.readFileSync(target)), from: path.dirname(file) },
+        });
+        names.push(name);
+      }
+      return names;
+    },
+
+    async searchProject(projectId, query) {
+      const { project, member } = projectFor(projectId, false);
+      const result = await search.search(project, query, { actor: member.id, via: 'search', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() });
+      if (runs.size === 0) evidence.releaseWorkingCopies();
+      return result;
+    },
+
+    async openSourceFile(projectId, sourceId, fileRef) {
+      const { project, member } = projectFor(projectId, false);
+      const source = project.sources.find((s) => s.id === sourceId);
+      if (!source) throw new Error('That source is not part of this project.');
+      const rec = await evidence.acquire({ projectId: project.id, source, connector: connectorFor(source.connectionId), fileRef, actor: member.id });
+      // It is opened on screen next: keep what was just fetched for that, rather than fetch it again.
+      evidence.holdBriefly(rec);
+      if (runs.size === 0) evidence.releaseWorkingCopies();
+      return rec.id;
+    },
+
+    async openSourceFolder(projectId, sourceId) {
+      const { project } = projectFor(projectId, false);
+      const source = project.sources.find((s) => s.id === sourceId);
+      if (!source) throw new Error('That source is not part of this project.');
+      if (source.provider === 'local') throw new Error('This folder is on this computer, not in cloud storage.');
+      const url = await connectorFor(source.connectionId).webUrl?.(source.root);
+      if (!url) throw new Error(`${CLOUD_LABEL[source.provider]} did not give a web address for this folder.`);
+      await deps.openUrl(url);
+    },
+
+    async searchIndexStatus(projectId) {
+      const { project } = projectFor(projectId, false);
+      return search.status(project);
+    },
+
+    async deleteSearchIndex(projectId) {
+      const { member } = projectFor(projectId, true);
+      search.clear(projectId, member.id);
+    },
+
+    async listFileIndex(projectId) {
+      const { project } = projectFor(projectId, false);
+      await freshen();
+      const walked = await folderContents(project);
+      const files = db.fileNotes.filter((n) => n.projectId === projectId).sort((a, b) => a.path.localeCompare(b.path));
+      const labeled = new Set(files.map((f) => f.key));
+      // The file each derived document ultimately came from, as the folder lists it.
+      const rootOf = (rec: EvidenceRecord): EvidenceRecord => {
+        let r = rec;
+        for (let parent = evidence.parentOf(r); parent; parent = evidence.parentOf(r)) r = parent;
+        return r;
+      };
+      return {
+        files,
+        links: db.fileLinks.filter((l) => l.projectId === projectId),
+        others: walked.files.filter((f) => !labeled.has(f.key)),
+        derived: db.evidence.filter((e) => e.projectId === projectId && e.derivedFrom).map((record) => {
+          const root = rootOf(record);
+          const basedOn = record.derivedFrom!.basedOn?.map((id) => db.evidence.find((e) => e.id === id)?.name ?? 'a document');
+          return { record, parentKey: root === record ? null : fileKey(root.sourceId, root.fileRef), parentName: root.name, ...(basedOn ? { basedOn } : {}) };
+        }),
+        unreachable: walked.unreachable,
+        truncated: walked.truncated,
+      };
+    },
+
+    async saveFileNote(projectId, key, patch) {
+      const { project, member } = projectFor(projectId, true);
+      // A file with no labels yet is labeled for the first time from what its folder listed.
+      const note = db.fileNotes.find((n) => n.projectId === projectId && n.key === key) ?? walkedFiles.get(projectId)?.files.find((f) => f.key === key);
+      if (!note) throw new Error('That file is not in the project\'s file list.');
+      noteFile(store, audit, member.id, project, { sourceId: note.sourceId, entry: { ref: note.fileRef, name: note.name, path: note.path } }, patch);
+    },
+
+    async saveDocumentNote(projectId, evidenceId, patch) {
+      const { project, member } = projectFor(projectId, true);
+      const file = fileOfDocument(projectId, evidenceId);
+      noteFile(store, audit, member.id, project, { sourceId: file.sourceId, entry: { ref: file.fileRef, name: file.name, path: file.path } }, patch);
+    },
+
+    async removeFileLink(projectId, linkId) {
+      const { member } = projectFor(projectId, true);
+      const link = db.fileLinks.find((l) => l.projectId === projectId && l.id === linkId);
+      if (!link) return;
+      db.fileLinks = db.fileLinks.filter((l) => l.id !== linkId);
+      store.save();
+      audit.append({ actor: member.id, projectId, action: 'file.unlink', detail: { linkId, from: link.from, to: link.to, relation: link.relation } });
+    },
+  };
+}

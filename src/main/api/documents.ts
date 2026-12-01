@@ -1,0 +1,177 @@
+import path from 'node:path';
+import type { Api, EvidenceRecord, FrameGrab, ViewedDocument } from '../../shared/types';
+import { annotationsFor, removeAnnotation, saveAnnotation } from '../annotations';
+import { fileKey } from '../fileindex';
+import { AUDIO_EXT } from '../extract';
+import { detectType } from '../forensics/metadata';
+import { newId, now } from '../util';
+import { clientInfo, type ApiContext } from './context';
+
+/** Opening documents in the viewer: scanned words, video frames, frozen copies and annotations. */
+export function documentMethods(ctx: ApiContext): Pick<Api, 'scanWords' | 'viewDocument' | 'captureFrame' | 'saveFrameGrab' | 'removeFrameGrab' | 'frameImage' | 'freezeDocument' | 'saveAnnotation' | 'removeAnnotation' | 'keepOpen' | 'openDocumentWindow'> {
+  const { deps, store, audit, evidence, db, runs, fileOfDocument, projectFor, freeze, scanLines } = ctx;
+  return {
+    async scanWords(projectId, evidenceId, page) {
+      projectFor(projectId, false);
+      return scanLines(evidence.get(evidenceId, projectId), page);
+    },
+
+    async viewDocument(projectId, evidenceId) {
+      const { member } = projectFor(projectId, false);
+      // A text version that is no longer on this computer would have to be made again by reading the
+      // whole scan, which takes minutes and may not come out word for word the same. Show its original,
+      // where the same text lies over each page, and say why.
+      const asked = db.evidence.find((e) => e.id === evidenceId && e.projectId === projectId);
+      if (asked?.derivedFrom?.method === 'ocr-text' && !(await evidence.availableQuickly(asked))) {
+        const original = await ctx.api.viewDocument(projectId, asked.derivedFrom.evidenceId);
+        return {
+          ...original,
+          notice: `The text version "${asked.name}" is not kept on this computer, so its original is shown instead. Its text is read from each page as you go, and you can select and highlight it there. Text versions made from now on are kept.`,
+        };
+      }
+      // Looking at a document is an access like any other, by a person this time.
+      const record = evidence.open(evidenceId, projectId, { actor: member.id, via: 'viewer', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() });
+      await evidence.ensure(record);
+      // Kept while the screen that asked for it opens it (it then says it has it open, see keepOpen).
+      evidence.holdBriefly(record);
+      let bytes = evidence.readVerified(record);
+      let kind: ViewedDocument['kind'] = 'other';
+      let type = detectType(bytes);
+      // A HEIC photograph is shown through its PNG copy; highlights and comments still go on the original.
+      let shownFrom: EvidenceRecord | null = null;
+      if (evidence.isHeicPhoto(record)) {
+        shownFrom = await evidence.pictureCopy(record, member.id);
+        bytes = evidence.readVerified(shownFrom);
+        type = 'png';
+      }
+      if (type === 'pdf') kind = 'pdf';
+      else if ((type === 'mp4' || type === 'matroska') && !/\.(m4a|mp3|wav)$/i.test(record.name)) kind = 'video';
+      else if (['jpeg', 'png', 'gif', 'webp', 'bmp'].includes(type)) kind = 'image';
+      let sections: string[] | undefined;
+      let unit: ViewedDocument['unit'];
+      if (kind === 'other') {
+        const text = await evidence.text(record).catch(() => null);
+        if (text && text.pages.some((p) => p.trim() !== '')) { kind = 'text'; sections = text.pages; unit = text.unit; }
+      }
+      const out: ViewedDocument = {
+        record, kind,
+        ...(kind === 'pdf' ? { pdf: bytes.toString('base64') } : {}),
+        ...(sections ? { sections, unit } : {}),
+        // A sound recording is played the same way, though it has nothing to show.
+        ...((kind === 'video' || (kind === 'other' && AUDIO_EXT.has(path.extname(record.name).toLowerCase()))) && deps.media ? { media: deps.media(evidence.fileOf(record), record.name) } : {}),
+        ...(kind === 'image' ? { image: `data:image/${type};base64,${bytes.toString('base64')}` } : {}),
+        ...(shownFrom ? { notice: `Shown from "${shownFrom.name}", a PNG copy of this HEIC photograph made by the app (SHA-256 ${shownFrom.sha256.slice(0, 12)}…). "${record.name}" remains the original.` } : {}),
+        // A video shows the frames captured from it; a captured frame's own page shows what was written on it.
+        grabs: db.frameGrabs.filter((g) => g.projectId === projectId && (g.evidenceId === record.id || g.frameEvidenceId === record.id)).sort((a, b) => a.atSeconds - b.atSeconds),
+        ...(evidence.frozenOf(record) ? { frozenId: evidence.frozenOf(record)!.id } : {}),
+        annotations: annotationsFor(store, projectId, record.id),
+        citations: db.findings.filter((f) => f.projectId === projectId).flatMap((f) =>
+          f.citations.filter((c) => c.evidenceId === record.id).map((c) => ({ findingId: f.id, title: f.title, status: f.status, page: c.page, quote: c.quote }))),
+        about: db.findings.filter((f) => f.projectId === projectId && f.about?.evidenceId === record.id).map((f) => ({ findingId: f.id, title: f.title, status: f.status })),
+        note: ((file) => db.fileNotes.find((n) => n.projectId === projectId && n.key === fileKey(file.sourceId, file.fileRef)) ?? null)(fileOfDocument(projectId, record.id)),
+      };
+      // A video is read by the player as it plays, so its copy is not released here; it goes with the next one.
+      if (runs.size === 0 && !out.media) evidence.releaseWorkingCopies();
+      return out;
+    },
+
+    async captureFrame(projectId, input) {
+      const { member } = projectFor(projectId, true);
+      const video = evidence.open(input.evidenceId, projectId, { actor: member.id, via: 'viewer', user: { id: member.id, name: member.name } });
+      if (!(input.atSeconds >= 0) || !Number.isFinite(input.atSeconds)) throw new Error('That is not a moment in the video.');
+      const bytes = Buffer.from(input.jpeg, 'base64');
+      if (detectType(bytes) !== 'jpeg') throw new Error('The captured frame is not a picture the app can keep.');
+      if (bytes.length > 12 * 1024 * 1024) throw new Error('The captured frame is too large to keep.');
+      const frame = evidence.addFrame(video, bytes, input.atSeconds, member.id);
+      const existing = db.frameGrabs.find((g) => g.projectId === projectId && g.frameEvidenceId === frame.id);
+      if (existing) return existing;
+      const grab: FrameGrab = {
+        id: newId('grab'), projectId, evidenceId: video.id, sha256: video.sha256, frameEvidenceId: frame.id,
+        atSeconds: frame.derivedFrom!.atSeconds!, comment: '', notes: [], by: member.id, at: now(),
+      };
+      db.frameGrabs.push(grab);
+      store.save();
+      audit.append({
+        actor: member.id, projectId, action: 'frame.capture',
+        detail: { grabId: grab.id, evidenceId: video.id, name: video.name, sha256: video.sha256, atSeconds: grab.atSeconds, frameEvidenceId: frame.id, frameSha256: frame.sha256 },
+      });
+      return grab;
+    },
+
+    async saveFrameGrab(projectId, input) {
+      const { member } = projectFor(projectId, true);
+      const grab = db.frameGrabs.find((g) => g.id === input.id && g.projectId === projectId);
+      if (!grab) throw new Error('That captured frame no longer exists.');
+      if (input.comment !== undefined) grab.comment = input.comment.trim().slice(0, 8000);
+      if (input.notes !== undefined) {
+        grab.notes = input.notes.slice(0, 60).map((n) => ({
+          id: n.id || newId('fn'), text: String(n.text ?? '').trim().slice(0, 2000),
+          x: Math.min(1, Math.max(0, Number(n.x) || 0)), y: Math.min(1, Math.max(0, Number(n.y) || 0)),
+        }));
+      }
+      grab.updatedAt = now();
+      store.save();
+      audit.append({
+        actor: member.id, projectId, action: 'frame.note',
+        detail: { grabId: grab.id, evidenceId: grab.evidenceId, atSeconds: grab.atSeconds, comment: grab.comment, notes: grab.notes },
+      });
+      return grab;
+    },
+
+    async removeFrameGrab(projectId, grabId) {
+      const { member } = projectFor(projectId, true);
+      const gone = db.frameGrabs.find((g) => g.id === grabId && g.projectId === projectId);
+      if (!gone) return;
+      db.frameGrabs = db.frameGrabs.filter((g) => g.id !== grabId);
+      store.save();
+      // What was written stays in the log, and the picture stays on record as a document.
+      audit.append({
+        actor: member.id, projectId, action: 'frame.remove',
+        detail: { grabId, evidenceId: gone.evidenceId, atSeconds: gone.atSeconds, frameEvidenceId: gone.frameEvidenceId, comment: gone.comment, notes: gone.notes, madeBy: gone.by },
+      });
+    },
+
+    async frameImage(projectId, grabId) {
+      projectFor(projectId, false);
+      const grab = db.frameGrabs.find((g) => g.id === grabId && g.projectId === projectId);
+      if (!grab) throw new Error('That captured frame no longer exists.');
+      const frame = evidence.get(grab.frameEvidenceId, projectId);
+      await evidence.ensure(frame);
+      return `data:image/jpeg;base64,${evidence.readVerified(frame).toString('base64')}`;
+    },
+
+    async freezeDocument(projectId, evidenceId) {
+      const { member } = projectFor(projectId, true);
+      const record = evidence.open(evidenceId, projectId, { actor: member.id, via: 'freeze', user: { id: member.id, name: member.name } });
+      const frozen = await freeze(record, member.id);
+      if (runs.size === 0) evidence.releaseWorkingCopies();
+      return frozen.id;
+    },
+
+    async saveAnnotation(projectId, input) {
+      const { project, member } = projectFor(projectId, true);
+      const saved = await saveAnnotation({ store, audit, evidence }, project, input, { actor: member.id, via: 'annotate', user: { id: member.id, name: member.name } });
+      if (runs.size === 0) evidence.releaseWorkingCopies();
+      return saved;
+    },
+
+    async removeAnnotation(projectId, annotationId) {
+      const { project, member } = projectFor(projectId, true);
+      removeAnnotation({ store, audit }, project, annotationId, member.id);
+    },
+
+    async keepOpen(projectId, evidenceId, open) {
+      projectFor(projectId, false);
+      const record = db.evidence.find((e) => e.id === evidenceId && e.projectId === projectId);
+      if (!record) return;
+      evidence.hold(record, open);
+      if (!open && runs.size === 0) evidence.releaseWorkingCopies();
+    },
+
+    async openDocumentWindow(projectId, evidenceId, page) {
+      projectFor(projectId, false);
+      if (!deps.openWindow) throw new Error('Opening a document in a new window is not available here.');
+      deps.openWindow({ project: projectId, evidence: evidenceId, ...(page ? { page: String(page) } : {}) });
+    },
+  };
+}
