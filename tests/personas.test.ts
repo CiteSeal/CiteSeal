@@ -29,6 +29,8 @@ describe("the reviewer's field", () => {
 
   it('adds nothing when no field was chosen, and uses their own words for another field', () => {
     expect(systemPrompt(project)).not.toContain('About the reviewer');
+    // A greeting is answered, not taken as the start of a review.
+    expect(systemPrompt(project)).toMatch(/greeting, thanks, small talk.*no tools/);
     expect(systemPrompt(project, { company: 'Acme' })).not.toContain('About the reviewer');
     const other = reviewerBrief({ field: 'other', fieldOther: 'Fire investigation', uses: ['report'] });
     expect(other).toContain('works in Fire investigation.');
