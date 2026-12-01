@@ -124,6 +124,11 @@ export function clientInfo(): { ip: string[]; host: string } {
 
 const tokenKey = (connectionId: string) => `cloud:${connectionId}:tokens`;
 
+/** A cloud service that refused to take a file (401/403) is remembered so the app stops offering to save there. */
+function noteSaveRefusal(conn: { cannotSave?: string }, err: unknown): void {
+  if (err instanceof CloudApiError && (err.status === 401 || err.status === 403)) conn.cannotSave = err.message;
+}
+
 export function createApi(deps: ApiDeps): Api {
   const { store, secrets, audit, evidence } = deps;
   const db = store.db;
@@ -535,6 +540,12 @@ export function createApi(deps: ApiDeps): Api {
   };
 
   const lookupPublicIp = deps.publicIp ?? createPublicIpLookup(publicIpUrl());
+  /**
+   * The computer's public address, recorded with each model call, unless nothing leaves this
+   * computer at all (a private model reading only local files), in which case it is not looked up.
+   */
+  const publicIpFor = async (profile: Parameters<typeof accessOf>[0], project: { sources: { provider: string }[] }): Promise<string | null> =>
+    accessOf(profile) === 'private' && project.sources.every((s) => s.provider === 'local') ? null : lookupPublicIp();
   const localDrives = new Map<string, FolderDrive>();
   const connectorFor = (connectionId: string): Connector => {
     const conn = db.connections.find((c) => c.id === connectionId);
@@ -601,7 +612,7 @@ export function createApi(deps: ApiDeps): Api {
         });
       } catch (err) {
         // Refused for this sign-in, or the provider cannot be reached: it stays on this computer and is tried again later.
-        if (err instanceof CloudApiError && (err.status === 401 || err.status === 403)) place.conn.cannotSave = err.message;
+        noteSaveRefusal(place.conn, err);
         store.save();
       }
     }
@@ -661,7 +672,7 @@ export function createApi(deps: ApiDeps): Api {
       return { record: rec, location: `a new file named "${name}" in ${where}` };
     } catch (err) {
       // Not reachable now: recorded here and saved under the same name when it can be.
-      if (err instanceof CloudApiError && (err.status === 401 || err.status === 403)) conn.cannotSave = err.message;
+      noteSaveRefusal(conn, err);
       const rec = record(wanted);
       queueDerived(rec.id);
       return { record: rec, location: `"${rec.name}", kept in the app on this computer for now. It could not be saved to ${where} yet (${errorText(err)}); the app will try again` };
@@ -828,6 +839,11 @@ export function createApi(deps: ApiDeps): Api {
     speechJobs.set(job.evidenceId, job);
     deps.emit({ chatId: job.id, type: 'speech_job', job: { ...job, lines: [...job.lines] } });
   };
+  /** Marks a job stopped (if it was cancelled) or failed, with the reason, and publishes it. */
+  const failJob = (job: SpeechJob, signal: AbortSignal, err: unknown): void => {
+    Object.assign(job, { stage: signal.aborted ? 'stopped' : 'failed', finishedAt: now(), error: errorText(err) });
+    publishJob(job);
+  };
   const LINES_KEPT = 4;
   const MAP_STEPS = 160;
   /** Loudness along the recording, in at most 160 steps, on a scale from silence (0) to loud (1). */
@@ -910,8 +926,7 @@ export function createApi(deps: ApiDeps): Api {
       return out;
     } catch (err) {
       logSent(false);
-      Object.assign(state, { stage: signal.aborted ? 'stopped' : 'failed', finishedAt: now(), error: (err as Error).message });
-      publishJob(state);
+      failJob(state, signal, err);
       throw err;
     }
   };
@@ -1575,7 +1590,7 @@ export function createApi(deps: ApiDeps): Api {
         const { record: made } = await runWith(record, member.id, {
           onProgress,
           profile, provider, signal: new AbortController().signal,
-          client: { clientIp: client.ip, clientHost: client.host, clientPublicIp: accessOf(profile) === 'private' && project.sources.every((s) => s.provider === 'local') ? null : await lookupPublicIp() },
+          client: { clientIp: client.ip, clientHost: client.host, clientPublicIp: await publicIpFor(profile, project) },
         });
         if (from === 'pictures') learnVision(profile, true);
         return made.id;
@@ -1607,7 +1622,7 @@ export function createApi(deps: ApiDeps): Api {
       });
       const runInfo = {
         profile,
-        client: { clientIp: client.ip, clientHost: client.host, clientPublicIp: accessOf(profile) === 'private' && project.sources.every((s) => s.provider === 'local') ? null : await lookupPublicIp() },
+        client: { clientIp: client.ip, clientHost: client.host, clientPublicIp: await publicIpFor(profile, project) },
       };
       try {
         const plan = await pageJobFor(from, record, member.id);
@@ -1700,8 +1715,7 @@ export function createApi(deps: ApiDeps): Api {
               onProgress: (done, total) => { Object.assign(job, { done, total }); publishJob(job); },
             });
           } catch (err) {
-            Object.assign(job, { stage: controller.signal.aborted ? 'stopped' : 'failed', finishedAt: now(), error: (err as Error).message });
-            publishJob(job);
+            failJob(job, controller.signal, err);
             throw err;
           }
           audit.append({
@@ -1965,7 +1979,7 @@ export function createApi(deps: ApiDeps): Api {
         // computer, local model and local folders, makes no outside request, so it is skipped there.
         client: {
           ...(deps.clientInfo ?? clientInfo)(),
-          publicIp: accessOf(profile) === 'private' && project.sources.every((s) => s.provider === 'local') ? null : await lookupPublicIp(),
+          publicIp: await publicIpFor(profile, project),
           // On a team server: the address the server says this computer last called from.
           ...(remote() && share.seenFrom() ? { serverSeenIp: share.seenFrom()! } : {}),
         },
