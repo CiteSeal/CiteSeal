@@ -1,5 +1,6 @@
-# Every push and pull request is typechecked and tested. Installers are built only by release.yml, or
-# here when the workflow is run by hand, since the macOS runner costs ten times a Linux one.
+# Every push and pull request is typechecked and tested. A push to main also builds the Linux installer;
+# the macOS and Windows ones are built only by release.yml, or here when the workflow is run by hand,
+# since the macOS runner costs ten times a Linux one.
 name: Build desktop app
 
 on:
@@ -23,4 +24,9 @@ jobs:
     # The macOS signing and notarization secrets; a pull request from a fork gets none and builds unsigned.
     secrets: inherit
     with:
-      package: ${{ github.event_name == 'workflow_dispatch' }}
+      package: ${{ github.event_name != 'pull_request' }}
+      # A push to main builds only Linux; running the workflow by hand builds all three.
+      platforms: >-
+        ${{ github.event_name == 'push'
+          && '[{"name":"Linux","os":"ubuntu-latest"}]'
+          || '[{"name":"macOS","os":"macos-latest"},{"name":"Windows","os":"windows-latest"},{"name":"Linux","os":"ubuntu-latest"}]' }}

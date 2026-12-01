@@ -9,9 +9,13 @@ on:
         type: string
         default: ''
       package:
-        description: Build the installers for macOS, Windows and Linux. Off, only the typecheck and tests run.
+        description: Build the installers named in platforms. Off, only the typecheck and tests run.
         type: boolean
         default: true
+      platforms:
+        description: Which installers to build, as a JSON list of {name, os}. Defaults to macOS, Windows and Linux.
+        type: string
+        default: '[{"name":"macOS","os":"macos-latest"},{"name":"Windows","os":"windows-latest"},{"name":"Linux","os":"ubuntu-latest"}]'
 
 permissions:
   contents: read
@@ -41,10 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: macOS, os: macos-latest }
-          - { name: Windows, os: windows-latest }
-          - { name: Linux, os: ubuntu-latest }
+        include: ${{ fromJSON(inputs.platforms) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
