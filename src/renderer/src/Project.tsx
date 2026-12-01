@@ -9,6 +9,7 @@ import { seesPictures } from '../../shared/vision';
 import { type AuditNames, describeAudit } from '../../shared/auditText';
 import { clock } from '../../shared/time';
 import { api, onAgentEvent, onProjectChanged } from './api';
+import { useLoader } from './useLoader';
 import { basedOnText, derivedKind, hasParent } from './derived';
 import { MentionArea, Mentions } from './Mention';
 import type { Ctx } from './App';
@@ -316,21 +317,6 @@ export function ProjectView({ ctx, project, openSettings, jump }: { ctx: Ctx; pr
     </div>
   );
 }
-
-/** Something read from one project's log, read again when that log has moved. */
-function useLoader<T>(projectId: string, load: () => Promise<T>, notify: Ctx['notify']): [T | null, () => void] {
-  const [value, setValue] = useState<T | null>(null);
-  const reload = useCallback(() => {
-    load().then(setValue).catch((err: unknown) => notify(errorText(err)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notify]);
-  useEffect(reload, [reload]);
-  // A teammate changed something and this computer has fetched it: show it without a click.
-  useEffect(() => onProjectChanged(projectId, ['project'], reload), [projectId, reload]);
-  return [value, reload];
-}
-
-// ---------- Findings ----------
 
 function FindingsTab({ ctx, project, readOnly, openDocument, focus }: { ctx: Ctx; project: Project; readOnly: boolean; openDocument(evidenceId: string, page?: number): void; focus: Jump | null }) {
   const [findings, reload] = useLoader<Finding[]>(project.id, () => api.listFindings(project.id), ctx.notify);

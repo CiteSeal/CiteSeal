@@ -4,6 +4,7 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Annotation, type FileNote, type FileNotePatch, type Finding, type FrameGrab, type FrameNote, HIGHLIGHT_COLORS, type HighlightColor, type PageRegion, type Project, type ScanWord, type ViewedDocument } from '../../shared/types';
 import { api } from './api';
+import { useViewedDocument } from './useViewedDocument';
 import type { Ctx } from './App';
 import { MentionArea, type MentionDoc, Mentions } from './Mention';
 import { clock } from '../../shared/time';
@@ -424,7 +425,6 @@ export function DocumentViewer(props: {
   standalone?: boolean;
 }) {
   const { ctx, project, evidenceId, readOnly } = props;
-  const [doc, setDoc] = useState<ViewedDocument | null>(null);
   const [hearing, setHearing] = useState(false);
   /** Making a formatted transcript of this document with an AI model. */
   const [transcribing, setTranscribing] = useState(false);
@@ -455,29 +455,10 @@ export function DocumentViewer(props: {
     try { localStorage.setItem('citeseal:review-panel', shown ? 'hidden' : 'shown'); } catch { /* not remembered */ }
     return !shown;
   });
-  /** The project's other documents, for mentioning one in a comment or a finding. */
-  const [others, setOthers] = useState<MentionDoc[]>([]);
-  useEffect(() => {
-    if (readOnly) return;
-    void api.listEvidence(project.id).then((list) => setOthers(list.filter((d) => !d.derivedFrom && d.id !== evidenceId).map((d) => ({ id: d.id, name: d.name })))).catch(warnFailed('listEvidence'));
-  }, [project.id, evidenceId, readOnly]);
   const pages = useRef<HTMLDivElement>(null);
-
-  const load = useCallback(async () => {
-    try {
-      setDoc(await api.viewDocument(project.id, evidenceId));
-    } catch (err) {
-      ctx.notify(errorText(err));
-      props.onClose();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [project.id, evidenceId]);
-  useEffect(() => { setDoc(null); setPdf(null); void load(); }, [load]);
-  // While this screen shows the document, its copy is kept, so reading it does not fetch it again.
-  useEffect(() => {
-    void api.keepOpen(project.id, evidenceId, true).catch(warnFailed('keepOpen'));
-    return () => { void api.keepOpen(project.id, evidenceId, false).catch(warnFailed('keepOpen')); };
-  }, [project.id, evidenceId]);
+  // The document itself, and the project's others to mention, are kept by useViewedDocument; opening another one starts the page view afresh.
+  const { doc, load, others } = useViewedDocument(project.id, evidenceId, readOnly, ctx.notify, props.onClose);
+  useEffect(() => { setPdf(null); }, [project.id, evidenceId]);
 
   const data = doc?.pdf;
   useEffect(() => {
