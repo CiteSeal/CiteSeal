@@ -28,7 +28,19 @@ export function SettingsModal({ ctx, onClose, initial }: { ctx: Ctx; onClose(): 
           <ModelSetup ctx={ctx} />
         </>
       )}
-      {section === 'Cloud storage' && <CloudSetup ctx={ctx} />}
+      {section === 'Cloud storage' && (
+        <>
+          <CloudSetup ctx={ctx} />
+          <label className="check">
+            <input type="checkbox" checked={ctx.state.settings.keepCopies === true} onChange={(e) => void ctx.act(() => api.saveSettings({ keepCopies: e.target.checked }))} />
+            <span>
+              <strong>Keep a sealed copy of every document opened.</strong> When on, documents opened from now on are saved on
+              this computer, so you can still check them if the original is changed or deleted. When off, only what the
+              assistant quoted is kept.
+            </span>
+          </label>
+        </>
+      )}
       {section === 'Workspace server' && <ServerSection ctx={ctx} />}
       {section === 'Team' && <TeamSection ctx={ctx} />}
     </Modal>

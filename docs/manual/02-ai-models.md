@@ -114,7 +114,7 @@ The app cannot check any provider's promise. Record what you have confirmed in t
 
 - **When you start a session**, the screen says whether the chosen model is private or public, and that what the
   assistant reads will be sent to it.
-- **A small mark beside a model's name**, in a session and on the Evidence tab, shows the same thing at a glance: a
+- **A small mark beside a model's name**, in a session, shows the same thing at a glance: a
   green circle for a private provider, a yellow warning triangle for a public one or one the app does not
   recognize. Hover over it for the words. Settings spells it out as **private** or **public**.
 - **Every model call is logged before it is made**, with the model, its address, whether it is private or public,
@@ -122,7 +122,7 @@ The app cannot check any provider's promise. Record what you have confirmed in t
   conversation, so a document read early in a session is sent again with each later call.
   The one exception is the short request that gives a new session its title: it sends only your first message, to
   the same model, and is not logged.
-- **The Evidence tab has a "Sent to" column** listing, for each document, the models that received its content and
+- **The audit log records**, for each document, the models that received its content and
   whether a picture of it was sent. It is built from the calls logged on this computer.
 - **The export** includes these log entries. The PDF report also lists every model the project used with its
   data-handling note and a copy of its provider's published policy pages, taken when the report is made (see

@@ -140,7 +140,7 @@ pages, which documents were read, and the project's history. You can hand it to 
 | **Source** | A folder the project reads from. |
 | **Session** | One conversation with the assistant inside a project. |
 | **Finding** | Something the assistant (or you) recorded, with its quote and page. It waits for a person to confirm or reject it. |
-| **Evidence** | The record of every file the assistant opened, with a fingerprint that proves the file hasn't changed since. |
+| **Evidence** | The record of every file the assistant opened, with a fingerprint that proves the file hasn't changed since. Check it from the project's ⋯ menu. |
 | **Audit log** | The project's diary: every file opened, every question sent to the AI, every decision made, and by whom. It can't be quietly edited. |
 | **Model** | The AI service doing the reading, such as DeepSeek or Claude. |
 | **Public / Private** | Whether the model is someone else's service (public) or runs on your own computer (private). |

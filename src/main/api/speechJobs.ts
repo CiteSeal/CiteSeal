@@ -70,7 +70,7 @@ export function createSpeechJobs({ deps, store, secrets, evidence, audit, profil
     if (!SPEECH_LANGUAGES.some((l) => l.code === language)) throw new Error('That is not a language the speech recognizer is offered in.');
     const server = speechServer(profileId);
     if (!server && !speechModelPresent(deps.speech.modelDir)) {
-      throw new Error('The speech model is not on this computer yet. Press Transcribe… under a recording on the Evidence tab to download it once.');
+      throw new Error('The speech model is not on this computer yet. Open a recording and press Transcribe speech… to download it once.');
     }
     const tracked = speechJobs.get(rec.id);
     const state: SpeechJob = tracked && tracked.stage === 'download' ? tracked : {

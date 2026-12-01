@@ -124,7 +124,6 @@ shot('model-menu', async () => {
 shot('new-review', async () => { await openProject(); await tab('Sessions'); await w.getByRole('button', { name: 'New session' }).click(); });
 shot('findings', async () => { await openProject(); await tab('Findings'); });
 shot('files-list', async () => { await openProject(); await tab('Files'); await w.locator('.files-table').waitFor({ timeout: 30_000 }); });
-shot('evidence', async () => { await openProject(); await tab('Evidence'); });
 shot('highlights', async () => { await openProject(); await tab('Highlights'); });
 shot('providers', async () => {
   await w.keyboard.press('Meta+,');
@@ -146,7 +145,7 @@ shot('form-team', async () => { await settings('Team'); });
 shot('form-add-finding', async () => { await openProject(); await tab('Findings'); await w.getByRole('button', { name: /Add a finding/ }).click(); await w.waitForTimeout(500); });
 shot('form-sources', async () => { await openProject(); await tab('Sources'); });
 shot('form-project-team', async () => { await openProject(); await tab('Team'); });
-shot('form-transcribe', async () => { await openProject(); await tab('Evidence'); await w.getByRole('button', { name: 'Transcribe…' }).first().click(); await w.waitForTimeout(600); });
+shot('form-transcribe', async () => { await openProject(); await tab('Files'); await w.locator('.files-table .doc-link').first().click(); await w.waitForTimeout(1500); await w.getByRole('button', { name: 'Transcribe…' }).first().click(); await w.waitForTimeout(600); });
 shot('form-project-menu', async () => { await openProject(); await w.getByRole('button', { name: /^Actions for/ }).last().click(); await w.waitForTimeout(400); });
 
 for (const s of shots) {

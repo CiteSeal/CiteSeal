@@ -40,7 +40,7 @@
   asked to save, as new files in its own `_CiteSeal` folder.
 - **Other formats for saved documents.** The assistant saves what it wrote as Markdown only, not as Word or PDF.
 - **Captured frames in exports.** Frames captured from a video, with their comments and notes, are in the audit log
-  and on the Evidence tab, but are not yet in the PDF report or the JSON export (a data file that other software can read).
+  and on the Files tab, but are not yet in the PDF report or the JSON export (a data file that other software can read).
 - **CiteSeal Cloud without an access code.** Creating a workspace there needs a code while it is open by invitation.
   It has no login through your usual work account (single sign-on) yet, and does not yet send the change notices that produce notifications.
 

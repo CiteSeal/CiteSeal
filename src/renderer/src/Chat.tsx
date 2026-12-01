@@ -456,7 +456,7 @@ function Composer(props: {
         <div className="composer-note">
           {accessOf(picked) === 'private'
             ? `${picked.name} runs on hardware you control. What the assistant reads stays there.`
-            : `What the assistant reads, and any picture it looks at, is sent to ${picked.name}. Each call is logged; the Evidence tab shows which documents went where.`}
+            : `What the assistant reads, and any picture it looks at, is sent to ${picked.name}. Each call is logged; the audit log shows which documents went where.`}
         </div>
       )}
     </div>

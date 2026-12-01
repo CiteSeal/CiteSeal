@@ -52,9 +52,7 @@ see it like any other finding.
 
 ## Evidence
 
-The **Evidence** tab lists every document the assistant has opened. Opening a document:
-
-![The Evidence tab, with each file's fingerprint and the models it was sent to](../screens/evidence.png)
+Every document the assistant opens is recorded as evidence. Opening a document:
 
 1. reads it from its source, without changing it;
 2. computes its SHA-256 fingerprint;
@@ -75,10 +73,10 @@ the logs, the copies the app made itself (text versions read by OCR, transcripts
 which could not be made again word for word), and, once you have searched folders on this computer, the text kept for searching them (which you can
 delete; see [chapter 4](04-projects-and-reviews.md#searching-every-document)).
 
-Turn on **Keep a sealed copy of every document opened** on the Evidence tab if you need the original to survive
+Turn on **Keep a sealed copy of every document opened** under Settings › Cloud storage if you need the original to survive
 being changed or deleted at its source. Each document opened from then on is also stored read-only here.
 
-**Check every document against its fingerprint** re-reads each document (or recomputes the fingerprint of its kept copy) and reports
+**Check every document against its fingerprint**, in the project's ⋯ menu, re-reads each document (or recomputes the fingerprint of its kept copy) and reports
 any that no longer match.
 
 ### Every time a document is opened
@@ -162,7 +160,7 @@ caught. If the file later changes in the cloud, opening it again creates a new r
 ## The file review screen
 
 Click a file's name anywhere in a project to open it on the review screen: on the **Files** tab (list, graph table
-and timeline), the **Evidence** tab, under a finding's quote, or in a session's steps. Opening it is recorded like
+and timeline), under a finding's quote, or in a session's steps. Opening it is recorded like
 any other access. A file nobody has opened yet is acquired and fingerprinted first.
 
 The page is on the left. The panel on the right has three parts: the file's details, findings, and highlights.
@@ -200,7 +198,7 @@ your own review.
 
 Click a frame's time to jump the video to that moment.
 
-A captured frame is a document of its own: it appears on the Evidence tab under the video it came from, with its
+A captured frame is a document of its own: it appears on the Files tab under the video it came from, with its
 own SHA-256 and the moment it was taken, and it is always kept on this computer. Capturing, commenting and removing
 are written to the audit log. Removing a frame takes it off the list; the log still says it was captured and what
 was written, and the picture stays on record. In a shared project teammates see your frames, comments and notes.
@@ -340,7 +338,7 @@ text that never changes, when a fixed page is wanted.
   description only. The first page says so. Highlight the words as they read on the copy; a quote that includes
   Markdown marks will not be found on it.
 - **Comments made on the frozen copy belong to the original too.** Open the original and they are listed there,
-  with where the same words are in it ("section 3 here · page 2 of the copy"). The Evidence tab counts them on
+  with where the same words are in it ("section 3 here · page 2 of the copy"). The Files tab counts them on
   both, and opening or marking the copy is logged as an access to the original.
 - A frozen copy is always kept on the computer that made it, whatever the "keep sealed copies" setting says,
   because it cannot be made again exactly. Teammates see its record and its comments, and can freeze their

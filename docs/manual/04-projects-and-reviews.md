@@ -201,7 +201,7 @@ the words as they read on screen.
   (`evidence.derive`) naming the model, the session and the documents it is based on, then `evidence.save_derived`
   when the file is saved.
 - **Where to find it.** In the session, the **Saved a document** step has **Open**, and for a folder on this
-  computer **Show in folder**. On the **Files** and **Evidence** tabs it is listed on its own, described as written
+  computer **Show in folder**. On the **Files** tab it is listed on its own, described as written
   by the model in a session, with the documents it is based on. Click it to open it, press **Save a copy…** to save it wherever you like, or, for a folder on
   this computer, **Show in folder** to see the file itself. Every copy the app made has **Save a copy…**, and each
   one saved is logged with its fingerprint.

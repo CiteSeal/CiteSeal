@@ -123,7 +123,7 @@ export function Palette({ ctx, currentProjectId, canCreate, onClose, go }: {
       });
     }
     for (const e of loaded?.evidence ?? []) {
-      out.push({ id: `e-${e.id}`, group: 'Documents', icon: 'file', title: e.name, sub: projectName(e.projectId), more: e.path, typedOnly: true, to: { kind: 'project', projectId: e.projectId, tab: 'Evidence', evidenceId: e.id } });
+      out.push({ id: `e-${e.id}`, group: 'Documents', icon: 'file', title: e.name, sub: projectName(e.projectId), more: e.path, typedOnly: true, to: { kind: 'project', projectId: e.projectId, evidenceId: e.id } });
     }
     return out;
   }, [projects, workspace.members, loaded, canCreate]);

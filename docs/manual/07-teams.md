@@ -232,7 +232,7 @@ Points that follow from this:
 - **The app checks the server.** Each entry it receives carries a fingerprint of the one before it, so a changed or deleted
   entry shows, and each must unlock with the project's key. If the server changed, dropped or reordered anything, the app says so and accepts nothing further.
 - **Fingerprint conflicts are flagged.** If two people acquire the same file version and get different
-  fingerprints, both records are marked on the Evidence tab.
+  fingerprints, both records are marked in the audit log.
 - **Removing someone** stops them receiving anything new. They keep what their computer already downloaded. The app asks you to confirm first.
 - **Keep two people in every project that matters.** If every computer that holds a project's key is lost, its
   shared data cannot be recovered by anyone.

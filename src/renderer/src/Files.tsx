@@ -6,6 +6,7 @@ import { termPattern } from '../../shared/searchTerms';
 import { api, onStateChanged } from './api';
 import { derivedKind } from './derived';
 import type { Ctx } from './App';
+import { BatchList } from './Transcribe';
 import { ConfirmButton, count, Empty, errorText, fmtDate, Icon, Loading, fmtSize, SealTrace, TabList, useSort, warnFailed } from './ui';
 
 /**
@@ -71,6 +72,8 @@ export function FilesTab({ ctx, project, readOnly, openDocument, search, ask }: 
         <button className={`icon-btn${shown === 'Search' ? ' active' : ''}`} aria-pressed={shown === 'Search'} aria-label="Search" title="Search every document" onClick={() => setView('Search')}><Icon name="search" /></button>
         <TabList label="View" className="segmented icons" tabs={SHOWN} value={shown === 'Search' ? 'List' : shown} icons={VIEW_ICONS} onChange={setView} />
       </div>
+      {/* Transcripts sent as a batch: shown only while one is waiting or has ended without being put away. */}
+      <BatchList ctx={ctx} project={project} onSaved={load} openDocument={openDocument} />
       {shown === 'Search' && <FileSearch ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} initial={search} slot={tallySlot} files={files} suggestions={tally(index.files.flatMap((f) => f.tags)).slice(0, 6).map(([t]) => t)} />}
       {shown === 'List' && listed === 0 && (
         <Empty icon="folder" title="No files found">

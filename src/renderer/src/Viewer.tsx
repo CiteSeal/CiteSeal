@@ -8,6 +8,7 @@ import type { Ctx } from './App';
 import { MentionArea, type MentionDoc, Mentions } from './Mention';
 import { clock } from '../../shared/time';
 import { SpeechDialog, SPOKEN } from './Speech';
+import { TRANSCRIBABLE, TranscribeDialog } from './Transcribe';
 import { count, errorText, Field, fmtDate, Icon, Loading, Markdown, SealCheck, shortHash, warnFailed } from './ui';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -425,6 +426,8 @@ export function DocumentViewer(props: {
   const { ctx, project, evidenceId, readOnly } = props;
   const [doc, setDoc] = useState<ViewedDocument | null>(null);
   const [hearing, setHearing] = useState(false);
+  /** Making a formatted transcript of this document with an AI model. */
+  const [transcribing, setTranscribing] = useState(false);
   const [pdf, setPdf] = useState<Pdf | null>(null);
   const [ratio, setRatio] = useState(1.414);
   const [zoom, setZoom] = useState(1);
@@ -706,6 +709,7 @@ export function DocumentViewer(props: {
   const { record } = doc;
   const frozenCopy = record.derivedFrom?.method === 'frozen-pdf';
   const canHear = !readOnly && !record.derivedFrom && SPOKEN.test(record.name);
+  const canTranscribe = !readOnly && !record.derivedFrom && TRANSCRIBABLE.test(record.name);
   /** A frame captured from a video: its notes are made on the video's own screen, not highlighted here. */
   const frame = doc.kind === 'image' && doc.grabs.length > 0;
   /** A picture file, which takes area highlights as a page does. */
@@ -867,6 +871,10 @@ export function DocumentViewer(props: {
               <p className="muted">It is fingerprinted and recorded, and the assistant can inspect its metadata, but it has no text or pages to mark.</p>
             </div>
           )}
+          {transcribing && (
+            <TranscribeDialog ctx={ctx} project={project} record={record} onClose={() => setTranscribing(false)}
+              onDone={(id) => { setTranscribing(false); props.onOpen(id); }} />
+          )}
           {hearing && (
             <SpeechDialog ctx={ctx} project={project} record={record} onClose={() => setHearing(false)}
               onDone={(id) => { setHearing(false); props.onOpen(id); }} />
@@ -876,7 +884,12 @@ export function DocumentViewer(props: {
         <aside className="viewer-side" id="review-panel" hidden={!panel}>
           <div className="row between">
             <h2>File details</h2>
-            {!readOnly && !editing && <button id="details-edit" className="small" onClick={() => setEditing(true)}>Edit</button>}
+            <div className="row">
+              {canTranscribe && !editing && (
+                <button className="small" title="Have an AI model write it out in the layout of the original, as a PDF saved beside it" onClick={() => setTranscribing(true)}>Transcribe…</button>
+              )}
+              {!readOnly && !editing && <button id="details-edit" className="small" onClick={() => setEditing(true)}>Edit</button>}
+            </div>
           </div>
           {editing
             ? <DetailsForm note={doc.note} onCancel={() => setEditing(false)} onSave={async (patch) => {

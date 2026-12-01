@@ -19,7 +19,7 @@ assistant can read.
 HEIC is the format iPhones save photos in by default. Neither the app's screen nor the AI models can show it, so the
 first time a HEIC photograph is opened, looked at or read, the app makes a PNG copy of its main picture:
 
-- the copy is a document of its own, listed under the photograph on the Evidence tab, with its own fingerprint and a
+- the copy is a document of its own, listed under the photograph on the Files tab, with its own fingerprint and a
   note of the decoder that made it. In Dropbox or OneDrive it is saved in the app's `_CiteSeal` folder, like the
   app's other copies;
 - PNG loses nothing, so the copy has exactly the pixels of the photograph's main picture. The conversion gives the
@@ -39,7 +39,7 @@ characters, most often digits and names, so:
 - pages read by OCR are marked for the assistant, and it is told to look at the picture before relying on a name,
   date or amount;
 - a finding that quotes OCR text carries a **read by OCR** label. Check it against the original before confirming;
-- the OCR result is saved as a plain-text version of the document, listed under the original on the Evidence tab
+- the OCR result is saved as a plain-text version of the document, listed under the original on the Files tab
   (see [chapter 6](06-findings-evidence-audit.md#text-versions-of-documents-read-by-ocr)).
 
 When OCR was unsure of a page, the assistant is told the text is unreliable. That usually means handwriting, a poor
@@ -50,7 +50,7 @@ scan or a picture with little writing in it.
 OCR gives plain text and loses the layout: a table becomes a run of words, a form loses which answer goes with
 which question. For a scan or photograph where that matters, make a transcript in either of two ways:
 
-- **From the Evidence tab:** press **Transcribe…** under a PDF or picture and choose how:
+- **From the document:** open a PDF or picture and press **Transcribe…** beside File details, then choose how:
   - **From the scanned text:** any AI model. Only the words read on this computer are sent, with where each line
     sits on the page; no picture leaves the computer. The words that come back are compared with the scanned text,
     and any word added, dropped or changed is listed on that page as **[Check: …]**. The model is asked to answer without thinking first, so this takes about
@@ -65,7 +65,7 @@ which question. For a scan or photograph where that matters, make a transcript i
   - **Now:** you wait while it works, at the usual price.
   - **Within 24 hours:** every page is sent at once as a batch, which those services charge less for: about half
     price (Moonshot: about 40% less). You can close the dialog and keep working. The batch is listed under
-    **Sent as a batch** on the Evidence tab, with how many pages are answered. The app checks every few minutes,
+    **Sent as a batch** on the Files tab, with how many pages are answered. The app checks every few minutes,
     and also when it starts again after being closed. **Check now** asks straight away. When the answers are in,
     the transcript is saved under the original as usual. **Cancel** stops a waiting batch and saves nothing.
 
@@ -83,7 +83,7 @@ marked [illegible] rather than guessed.
 
 - **Each page picture is sent to the model**, one call per page (three pages at a time, retried if the provider
   asks to slow down), and logged like every other model call. The
-  document's **Sent to** column on the Evidence tab shows the model's address, marked "+ picture".
+  audit log shows the model's address for that document, marked "+ picture".
 - There is no page limit; a long document simply takes longer. A PDF page with no picture on it keeps the text taken from the file.
 - A page the model could not transcribe keeps its earlier OCR text, and the transcript says so on that page.
 - The transcript is saved as one PDF listed under the original, named after it and ending `.transcribed.pdf`, and
@@ -124,7 +124,7 @@ transcript: a text document with one line for each stretch of speech and the tim
 
 - **From the file review screen:** open the recording or video and press **Transcribe speech…**. A sound recording
   also gets a player there, so you can listen to it.
-- **From the Evidence tab:** press **Transcribe speech…** under a recording or video that has been opened before.
+- **From the recording:** open a recording or video and press **Transcribe speech…**.
 - **In a session:** ask the assistant, for example "Write out what is said in the interview recording." It can do
   this once the speech model is on this computer.
 
