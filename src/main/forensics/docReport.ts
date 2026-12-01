@@ -18,7 +18,7 @@ export interface DocReviewInput {
 }
 
 const esc = escapeHtml;
-const SWATCH: Record<string, string> = { yellow: '#ffe066', green: '#a6e3a1', blue: '#a5c8ff', pink: '#ffb3d1' };
+const SWATCH: Record<string, string> = { yellow: '#ffe066', green: '#a6e3a1', blue: '#a5c8ff', pink: '#ffb3d1', orange: '#ffbe7a', purple: '#cdb8ff', teal: '#8fded3' };
 const PNG = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
 
 const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -30,8 +30,10 @@ export function docReviewHtml(d: DocReviewInput): string {
   const { record } = d;
   const marks = [...d.annotations].sort((a, b) => a.page - b.page || a.at.localeCompare(b.at));
   const highlight = (a: Annotation, i: number) => {
-    const picture = a.region && PNG.test(d.pictures[a.id] ?? '') ? `<img src="${d.pictures[a.id]}" alt="The highlighted area">` : '';
-    const what = a.region
+    const picture = (a.region || a.point) && PNG.test(d.pictures[a.id] ?? '') ? `<img src="${d.pictures[a.id]}" alt="${a.point ? `Around point ${a.point.n}` : 'The highlighted area'}">` : '';
+    const what = a.point
+      ? `<div class="area">${picture}<span class="muted">Point ${a.point.n} on the page</span></div>`
+      : a.region
       ? `<div class="area">${picture || '<span class="muted">An area of the page</span>'}</div>`
       : `<blockquote>“${esc(a.quote)}”</blockquote>`;
     const copy = a.evidenceId !== record.id ? `<div class="muted">Marked on a copy of this document${a.origin?.page ? `; page ${a.origin.page} here` : ''}.</div>` : '';
@@ -90,10 +92,10 @@ ${d.findings.length ? d.findings.map(finding).join('\n') : '<p class="muted">No 
 </html>`;
 }
 
-const RGB: Record<string, [number, number, number]> = { yellow: [1, 0.878, 0.4], green: [0.651, 0.89, 0.631], blue: [0.647, 0.784, 1], pink: [1, 0.702, 0.82] };
+const RGB: Record<string, [number, number, number]> = { yellow: [1, 0.878, 0.4], green: [0.651, 0.89, 0.631], blue: [0.647, 0.784, 1], pink: [1, 0.702, 0.82], orange: [1, 0.745, 0.478], purple: [0.804, 0.722, 1], teal: [0.561, 0.871, 0.827] };
 
 /** A highlight to draw on the original: its number in the list at the end, color, and boxes on its page. */
-export interface DrawnMark { n: number; page: number; color: string; boxes: PageRegion[]; area: boolean }
+export interface DrawnMark { n: number; page: number; color: string; boxes: PageRegion[]; area: boolean; /** A numbered point: drawn as a pin carrying its own number. */ point?: { x: number; y: number; n: number } }
 
 /**
  * The original PDF with each highlight drawn where it is and numbered, followed by the pages of the
@@ -107,7 +109,7 @@ export async function withOriginal(original: Buffer, review: Buffer, marks: Draw
   const pages = doc.getPages();
   for (const m of marks) {
     const page = pages[m.page - 1];
-    if (!page || m.boxes.length === 0) continue;
+    if (!page || (m.boxes.length === 0 && !m.point)) continue;
     // Boxes are fractions of the page as shown, from its top left: map them through the crop box and rotation.
     const box = page.getCropBox();
     const turn = ((page.getRotation().angle % 360) + 360) % 360;
@@ -116,6 +118,16 @@ export async function withOriginal(original: Buffer, review: Buffer, marks: Draw
       return { x: box.x + u * box.width, y: box.y + v * box.height };
     };
     const [r, g, b] = RGB[m.color] ?? [1, 0.878, 0.4];
+    if (m.point) {
+      // A pin: a filled circle in the highlight's color with the point's own number in it.
+      const at = toPdf(m.point.x, m.point.y);
+      const label = String(m.point.n);
+      const size = 8;
+      const radius = Math.max(7, font.widthOfTextAtSize(label, size) / 2 + 3.5);
+      page.drawCircle({ x: at.x, y: at.y, size: radius, color: rgb(r, g, b), borderColor: rgb(0.12, 0.23, 0.37), borderWidth: 1.4 });
+      page.drawText(label, { x: at.x - font.widthOfTextAtSize(label, size) / 2, y: at.y - size * 0.36, size, font, color: rgb(0.12, 0.23, 0.37) });
+      continue;
+    }
     for (const f of m.boxes) {
       const a = toPdf(f.x0, f.y0), c = toPdf(f.x1, f.y1);
       const x = Math.min(a.x, c.x), y = Math.min(a.y, c.y);

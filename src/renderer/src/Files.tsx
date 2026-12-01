@@ -313,7 +313,7 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial, slot, files
                   <li key={h.id}>
                     <button className="hit" onClick={() => openDocument(h.evidenceId, h.page)}>
                       <span className="hit-where"><span className={`swatch small-swatch mark-${h.color}`} aria-hidden="true" /><strong>{h.fileName}</strong> · {h.unit} {h.page}</span>
-                      <span className="hit-text"><Marked text={h.quote ? `“${h.quote}”` : 'An area of the page'} terms={result.terms} />{h.comment && <span className="hit-note"><Marked text={h.comment} terms={result.terms} /></span>}</span>
+                      <span className="hit-text"><Marked text={h.quote ? `“${h.quote}”` : h.point ? `Point ${h.point.n} on the page` : 'An area of the page'} terms={result.terms} />{h.comment && <span className="hit-note"><Marked text={h.comment} terms={result.terms} /></span>}</span>
                     </button>
                   </li>
                 ))}

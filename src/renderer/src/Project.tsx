@@ -595,7 +595,7 @@ function HighlightsTab({ ctx, project, openDocument, changed, goFiles }: { ctx: 
           <h2 className="h3"><button className="doc-link" title="Open the document" onClick={() => openDocument(list[0].evidenceId)}>{list[0].fileName}</button> <span className="muted small">{count(list.length, 'highlight', 'highlights')}</span></h2>
           {[...list].sort((a, b) => a.page - b.page || a.at.localeCompare(b.at)).map((h) => (
             <button key={h.id} className="highlight-row" title={`Open ${h.fileName} at ${h.unit} ${h.page}`} onClick={() => openDocument(h.evidenceId, h.page)}>
-              <span className="highlight-quote">{h.quote ? `“${h.quote}”` : <em>An area of the {h.unit}</em>}</span>
+              <span className="highlight-quote">{h.quote ? `“${h.quote}”` : h.point ? <em>Point {h.point.n} on the {h.unit}</em> : <em>An area of the {h.unit}</em>}</span>
               {h.comment && <span className="highlight-comment">{h.comment}</span>}
               <span className="muted small"><span className="highlight-color"><span className={`swatch small-swatch mark-${h.color}`} aria-hidden="true" />{h.color}</span> · {h.unit} {h.page} · {by(h.by)} · {fmtDate(h.updatedAt ?? h.at)}{h.origin && <> · on a copy of {h.origin.name}</>}</span>
             </button>

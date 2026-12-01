@@ -243,7 +243,8 @@ the number, type a page, and press Enter to jump straight to it.
 
 ![The file review screen: a trial exhibit with a highlighted line, and the panel with the findings that quote it and the comment](../screens/viewer-highlight.png)
 
-- **Highlight:** select words on the page and pick a color.
+- **Highlight:** select words on the page and pick one of seven colors: yellow, green, blue, pink, orange, purple
+  or teal.
 - **Comment:** type in the box that appears beside the page. It saves when you click away. Type **@** to mention
   another document; the mention is listed under the comment as a link that opens it.
 - **Change or remove:** each highlight has color dots and a **Remove highlight** button. Removing a highlight leaves a record
@@ -259,13 +260,18 @@ the number, type a page, and press Enter to jump straight to it.
   picture file "An area of the picture", and takes a comment like any highlight. Press the button again, or Esc, to
   go back to selecting words. An area cannot be quoted in a finding, because there are no words to check. A frame
   captured from a video takes numbered notes instead (see [Reviewing a video](#reviewing-a-video)).
+- **Place a numbered point:** press the pin button beside the area button, click the spot on the page or picture,
+  and pick a color. A pin with a number marks the spot, and it is listed as "Point 3 on the page". Numbers count up
+  on each document and are never reused, so "point 3" keeps meaning the same spot after another point is removed.
+  Like an area, a point takes a comment and cannot be quoted in a finding. When you export a document's comments,
+  each point is drawn on the original as a numbered pin, and the list shows the page around it.
 
 ### Every highlight in the project
 
 ![The Highlights tab: highlights grouped by trial transcript, each with its quote, comment, color and page](../screens/highlights.png)
 
 The project's **Highlights** tab lists every highlight in every document, grouped by document: the quoted words
-(or "An area of the page"), the comment, the page, who made it and when. Click one to open its document at that
+(or "An area of the page", or "Point 3 on the page"), the comment, the page, who made it and when. Click one to open its document at that
 page; click a document's name to open it at the start. The color buttons at the top show only the highlights of
 one color.
 

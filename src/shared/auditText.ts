@@ -142,8 +142,8 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     case 'finding.rejected_unverified': return `The app refused the assistant's finding ${q(str(d.title) ?? 'untitled')} because its quotes could not be found in the documents.`;
     case 'crosscheck.run': return `${who} checked ${str(d.documents) ?? 'the'} documents against each other and shared the results with the project.`;
     case 'finding.review': return `${who} marked a finding as ${str(d.status) ?? 'reviewed'}.`;
-    case 'annotation.save': return `${who} ${d.edited ? 'changed' : 'added'} a ${str(d.color) ?? ''} highlight on page ${num(d.page) ?? '?'} of ${doc(d.evidenceId, d.name)}: ${d.region ? 'an area of the page' : q(short(str(d.quote) ?? ''))}${str(d.comment) ? `, with the comment ${q(short(str(d.comment)!))}` : ''}.`.replace('a  highlight', 'a highlight');
-    case 'annotation.remove': return `${who} removed a highlight on page ${num(d.page) ?? '?'} of ${doc(d.evidenceId)}: ${d.region ? 'an area of the page' : q(short(str(d.quote) ?? ''))}.`;
+    case 'annotation.save': return `${who} ${d.edited ? 'changed' : 'added'} a ${str(d.color) ?? ''} highlight on page ${num(d.page) ?? '?'} of ${doc(d.evidenceId, d.name)}: ${d.point ? `point ${num((d.point as { n?: number }).n) ?? ''}`.trim() : d.region ? 'an area of the page' : q(short(str(d.quote) ?? ''))}${str(d.comment) ? `, with the comment ${q(short(str(d.comment)!))}` : ''}.`.replace('a  highlight', 'a highlight');
+    case 'annotation.remove': return `${who} removed a highlight on page ${num(d.page) ?? '?'} of ${doc(d.evidenceId)}: ${d.point ? `point ${num((d.point as { n?: number }).n) ?? ''}`.trim() : d.region ? 'an area of the page' : q(short(str(d.quote) ?? ''))}.`;
     case 'file.label': {
       const parts = [str(d.title) && `title ${q(str(d.title)!)}`, str(d.category) && `category ${q(str(d.category)!)}`, list(d.tags).length && `tags ${series(list(d.tags).map(String))}`, str(d.authoredAt) && `written ${str(d.authoredAt)}`].filter(Boolean) as string[];
       return `${who} labeled ${q(str(d.name) ?? 'a file')}${parts.length ? `: ${parts.join('; ')}` : ''}.`;

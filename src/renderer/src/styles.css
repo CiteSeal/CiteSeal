@@ -702,6 +702,9 @@ tr.target > td { background: var(--accent-soft); transition: background .3s ease
 .mark-green { background: #a6e3a1; }
 .mark-blue { background: #a5c8ff; }
 .mark-pink { background: #ffb3d1; }
+.mark-orange { background: #ffbe7a; }
+.mark-purple { background: #cdb8ff; }
+.mark-teal { background: #8fded3; }
 .mark.mark-cited { background: none; mix-blend-mode: normal; border-bottom: 2px solid #1f3a5f; border-radius: 0; }
 .mark.active { outline: 2px solid #1f3a5f; outline-offset: 1px; }
 /* The text of the page, laid invisibly over its picture so it can be selected. Sizes come from the PDF library. */
@@ -1094,3 +1097,14 @@ body.mac .viewer.standalone .viewer-head { padding-left: 80px; }
 .hit-note { display: block; margin-top: 4px; color: var(--muted); font-size: 12.5px; }
 .hit-where .small-swatch { margin-right: 6px; vertical-align: 1px; }
 .tag-hits .hits { margin-top: 8px; }
+
+/* A numbered point: a round head on a short stem, its tip on the place marked. */
+.pin { position: absolute; z-index: 2; transform: translate(-50%, calc(-100% - 2px)); min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; display: grid; place-items: center; border: 1.5px solid #1f3a5f; color: #1f3a5f; font-family: inherit; font-size: 11px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; box-shadow: 0 1px 2px rgba(0, 0, 0, .25), 0 3px 8px rgba(0, 0, 0, .18); pointer-events: none; }
+.pin::after { content: ''; position: absolute; left: 50%; top: 100%; width: 2px; height: 5px; margin-left: -1px; background: #1f3a5f; }
+.pin.active { outline: 2px solid #1f3a5f; outline-offset: 2px; }
+.pin.pending { background: color-mix(in srgb, var(--accent) 25%, #fff); border-style: dashed; animation: pin-drop 260ms cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes pin-drop { from { transform: translate(-50%, calc(-100% - 10px)); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pin.pending { animation: none; } }
+.point-draw { cursor: copy; }
+.inline-pin { position: static; display: inline-grid; transform: none; margin-right: 6px; vertical-align: -5px; min-width: 18px; height: 18px; font-size: 10px; box-shadow: none; }
+.inline-pin::after { display: none; }

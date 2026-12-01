@@ -357,7 +357,7 @@ export interface SearchIndexStatus { files: number; searchable: number; pages: n
 
 // ---------- Highlights and comments ----------
 
-export const HIGHLIGHT_COLORS = ['yellow', 'green', 'blue', 'pink'] as const;
+export const HIGHLIGHT_COLORS = ['yellow', 'green', 'blue', 'pink', 'orange', 'purple', 'teal'] as const;
 export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
 
 /**
@@ -399,13 +399,18 @@ export interface Annotation {
   evidenceId: string;
   sha256: string;
   page: number;
-  /** The highlighted words exactly as they appear on the page. Empty for an area highlight. */
+  /** The highlighted words exactly as they appear on the page. Empty for an area or a point. */
   quote: string;
   /**
    * An area of the page instead of words, for scans and pictures: its box as fractions of the page's
    * width and height, from the top left.
    */
   region?: PageRegion;
+  /**
+   * A numbered point on the page instead of words or an area: where it is, as fractions of the page's
+   * width and height. Its number is given when it is placed and kept, so "point 3" always means the same place.
+   */
+  point?: { x: number; y: number; n: number };
   color: HighlightColor;
   comment: string;
   /**

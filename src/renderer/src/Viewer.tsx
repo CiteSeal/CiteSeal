@@ -23,7 +23,15 @@ const pdfAsset = (folder: string) => new URL(`pdfjs/${folder}/`, document.baseUR
 type Pdf = Awaited<ReturnType<typeof pdfjs.getDocument>['promise']>;
 
 /** Something to draw on a page: a highlight, or a passage a finding quotes. */
-interface Mark { id: string; page: number; quote: string; region?: PageRegion; kind: HighlightColor | 'cited' }
+interface Mark { id: string; page: number; quote: string; region?: PageRegion; point?: { x: number; y: number; n: number }; kind: HighlightColor | 'cited' }
+
+/** What the pointer does on a page: nothing special, drag out an area, or place a numbered point. */
+type Tool = false | 'area' | 'point';
+
+/** A numbered point: a pin in its highlight's color, its tip on the place. */
+function Pin({ mark, active, style }: { mark: Mark; active: boolean; style: React.CSSProperties }) {
+  return <span className={`pin mark-${mark.kind}${active ? ' active' : ''}`} style={style}><span>{mark.point!.n}</span></span>;
+}
 
 const squash = (s: string) => s.normalize('NFKC').replace(/\s+/g, '');
 
@@ -127,10 +135,12 @@ function PdfPage(props: {
   /** The OCR words of a scanned page, with their places, when the page has no text of its own. */
   scanWords(page: number): Promise<ScanWord[][] | null>;
   /** While on, dragging on the page draws an area to highlight instead of selecting words. */
-  drawing: boolean;
+  drawing: Tool;
   /** An area just drawn on this page, shown until a color is picked or it is dropped. */
   picked?: PageRegion;
   onArea(page: number, region: PageRegion, at: { x: number; y: number }): void;
+  onPoint(page: number, point: { x: number; y: number }, at: { x: number; y: number }): void;
+  pickedPoint?: { x: number; y: number };
   onPick(id: string): void; onSelect(page: number, quote: string, at: { x: number; y: number }): void;
 }) {
   const { pdf, n, scale } = props;
@@ -218,6 +228,8 @@ function PdfPage(props: {
     if (!window.getSelection()?.isCollapsed || !box.current) return;
     const o = box.current.getBoundingClientRect();
     const [x, y] = [e.clientX - o.left, e.clientY - o.top];
+    const pin = size && props.marks.find((m) => m.point && Math.hypot(m.point.x * size.w - x, m.point.y * size.h - 11 - y) < 14);
+    if (pin) { props.onPick(pin.id); return; }
     const hit = rects.find(({ rect }) => x >= rect.x && x <= rect.right && y >= rect.y && y <= rect.bottom);
     if (hit) props.onPick(hit.mark.id);
   };
@@ -240,10 +252,20 @@ function PdfPage(props: {
           width: (props.picked.x1 - props.picked.x0) * size.w, height: (props.picked.y1 - props.picked.y0) * size.h,
         }} />
       )}
-      {props.drawing && (
+      {size && props.marks.filter((m) => m.point).map((m) => (
+        <Pin key={m.id} mark={m} active={props.active === m.id} style={{ left: m.point!.x * size.w, top: m.point!.y * size.h }} />
+      ))}
+      {props.pickedPoint && size && <span className="pin pending" style={{ left: props.pickedPoint.x * size.w, top: props.pickedPoint.y * size.h }}><span>+</span></span>}
+      {props.drawing === 'area' && (
         <div className="area-draw" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={cancel}>
           {drag && <span className="area-preview" style={{ left: Math.min(drag.x0, drag.x1), top: Math.min(drag.y0, drag.y1), width: Math.abs(drag.x1 - drag.x0), height: Math.abs(drag.y1 - drag.y0) }} />}
         </div>
+      )}
+      {props.drawing === 'point' && (
+        <div className="area-draw point-draw" onClick={(e) => {
+          const o = e.currentTarget.getBoundingClientRect();
+          props.onPoint(n, { x: (e.clientX - o.left) / o.width, y: (e.clientY - o.top) / o.height }, { x: e.clientX, y: e.clientY - 18 });
+        }} />
       )}
       <div className="page-number">page {n}</div>
     </div>
@@ -349,8 +371,8 @@ function TextSection(props: {
 
 /** A picture file, with its area highlights drawn over it and, while drawing, a box to drag out a new one. */
 function PictureAreas(props: {
-  src?: string; alt: string; marks: Mark[]; active: string | null; picked?: PageRegion; drawing: boolean;
-  onPick(id: string): void; onArea(region: PageRegion, at: { x: number; y: number }): void;
+  src?: string; alt: string; marks: Mark[]; active: string | null; picked?: PageRegion; pickedPoint?: { x: number; y: number }; drawing: Tool;
+  onPick(id: string): void; onArea(region: PageRegion, at: { x: number; y: number }): void; onPoint(point: { x: number; y: number }, at: { x: number; y: number }): void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const { drag, onDown, onMove, onUp, cancel } = useAreaDrag(box, props.onArea);
@@ -361,6 +383,8 @@ function PictureAreas(props: {
     if (!box.current) return;
     const o = box.current.getBoundingClientRect();
     const [x, y] = [(e.clientX - o.left) / o.width, (e.clientY - o.top) / o.height];
+    const pin = props.marks.find((m) => m.point && Math.hypot((m.point.x - x) * o.width, (m.point.y - y) * o.height - 11) < 14);
+    if (pin) { props.onPick(pin.id); return; }
     const hit = areas.find((m) => x >= m.region!.x0 && x <= m.region!.x1 && y >= m.region!.y0 && y <= m.region!.y1);
     if (hit) props.onPick(hit.id);
   };
@@ -370,8 +394,16 @@ function PictureAreas(props: {
       <div className="marks" aria-hidden="true">
         {areas.map((m) => <span key={m.id} className={`mark mark-${m.kind} mark-area${props.active === m.id ? ' active' : ''}`} style={pct(m.region!)} />)}
       </div>
+      {props.marks.filter((m) => m.point).map((m) => <Pin key={m.id} mark={m} active={props.active === m.id} style={{ left: `${m.point!.x * 100}%`, top: `${m.point!.y * 100}%` }} />)}
+      {props.pickedPoint && <span className="pin pending" style={{ left: `${props.pickedPoint.x * 100}%`, top: `${props.pickedPoint.y * 100}%` }}><span>+</span></span>}
       {props.picked && !drag && <span className="area-preview picked" style={pct(props.picked)} />}
-      {props.drawing && (
+      {props.drawing === 'point' && (
+        <div className="area-draw point-draw" onClick={(e) => {
+          const o = e.currentTarget.getBoundingClientRect();
+          props.onPoint({ x: (e.clientX - o.left) / o.width, y: (e.clientY - o.top) / o.height }, { x: e.clientX, y: e.clientY - 18 });
+        }} />
+      )}
+      {props.drawing === 'area' && (
         <div className="area-draw" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={cancel}>
           {drag && <span className="area-preview" style={{ left: Math.min(drag.x0, drag.x1), top: Math.min(drag.y0, drag.y1), width: Math.abs(drag.x1 - drag.x0), height: Math.abs(drag.y1 - drag.y0) }} />}
         </div>
@@ -393,9 +425,9 @@ export function DocumentViewer(props: {
   const [zoom, setZoom] = useState(1);
   const [base, setBase] = useState(1);
   const [active, setActive] = useState<string | null>(null);
-  const [pending, setPending] = useState<{ page: number; quote: string; region?: PageRegion; x: number; y: number } | null>(null);
+  const [pending, setPending] = useState<{ page: number; quote: string; region?: PageRegion; point?: { x: number; y: number }; x: number; y: number } | null>(null);
   /** Drawing areas to highlight, for scans and other pages without words to select. */
-  const [drawing, setDrawing] = useState(false);
+  const [drawing, setDrawing] = useState<Tool>(false);
   const drawingRef = useRef(drawing);
   drawingRef.current = drawing;
   /** The finding being written: about the selected words, or (no quote) about the document as a whole. */
@@ -468,7 +500,7 @@ export function DocumentViewer(props: {
   const areaPictures = async (): Promise<Record<string, string>> => {
     const out: Record<string, string> = {};
     if (!pdf || !doc) return out;
-    for (const a of doc.annotations.filter((x) => x.region && x.evidenceId === doc.record.id)) {
+    for (const a of doc.annotations.filter((x) => (x.region || x.point) && x.evidenceId === doc.record.id)) {
       try {
         const page = await pdf.getPage(a.page);
         const viewport = page.getViewport({ scale: 2 });
@@ -476,7 +508,8 @@ export function DocumentViewer(props: {
         c.width = Math.floor(viewport.width);
         c.height = Math.floor(viewport.height);
         await page.render({ canvas: c, canvasContext: c.getContext('2d')!, viewport }).promise;
-        const r = a.region!;
+        // A point is shown with the page around it, so the reader can see what it marks.
+        const r = a.region ?? { x0: Math.max(0, a.point!.x - 0.12), y0: Math.max(0, a.point!.y - 0.06), x1: Math.min(1, a.point!.x + 0.12), y1: Math.min(1, a.point!.y + 0.06) };
         const [x, y] = [Math.floor(r.x0 * c.width), Math.floor(r.y0 * c.height)];
         const [w, h] = [Math.max(1, Math.ceil((r.x1 - r.x0) * c.width)), Math.max(1, Math.ceil((r.y1 - r.y0) * c.height))];
         const crop = document.createElement('canvas');
@@ -493,7 +526,7 @@ export function DocumentViewer(props: {
     if (!doc) return;
     setExporting(true);
     try {
-      const words = doc.annotations.filter((a) => !a.region && a.evidenceId === doc.record.id);
+      const words = doc.annotations.filter((a) => !a.region && !a.point && a.evidenceId === doc.record.id);
       const places = pdf ? await placesOf(pdf, words, scanWords) : {};
       const file = await api.exportDocumentReview(project.id, doc.record.id, { pictures: await areaPictures(), places });
       if (file) ctx.notify(`Comments saved to ${file}.`, 'info');
@@ -555,7 +588,7 @@ export function DocumentViewer(props: {
   const fromCopies = useMemo(() => (doc ? doc.annotations.filter((a) => a.evidenceId !== doc.record.id) : []), [doc]);
   const marks = useMemo<Mark[]>(() => (doc ? [
     ...doc.citations.map((c, i) => ({ id: `cite-${i}`, page: c.page, quote: c.quote, kind: 'cited' as const })),
-    ...here.map((a) => ({ id: a.id, page: a.page, quote: a.quote, region: a.region, kind: a.color })),
+    ...here.map((a) => ({ id: a.id, page: a.page, quote: a.quote, region: a.region, point: a.point, kind: a.color })),
   ] : []), [doc, here]);
   const marksByPage = useMemo(() => {
     const map = new Map<number, Mark[]>();
@@ -579,12 +612,12 @@ export function DocumentViewer(props: {
   };
   const highlight = async (color: HighlightColor) => {
     if (!pending || !doc) return;
-    const { page, quote, region } = pending;
+    const { page, quote, region, point } = pending;
     setPending(null);
     // The comment box for it is in the panel.
     setPanel(true);
     window.getSelection()?.removeAllRanges();
-    await save({ evidenceId: doc.record.id, page, quote, ...(region ? { region } : {}), color, comment: '' });
+    await save({ evidenceId: doc.record.id, page, quote, ...(region ? { region } : {}), ...(point ? { point } : {}), color, comment: '' });
   };
   // Each captured frame's picture is fetched once, as the list shows it.
   const grabIds = doc ? doc.grabs.map((g) => g.id).join(' ') : '';
@@ -717,11 +750,18 @@ export function DocumentViewer(props: {
           </div>
         )}
         {(pdf || picture) && !readOnly && (
-          <button
-            className={`icon-btn${drawing ? ' on' : ''}`} aria-pressed={drawing} aria-label="Highlight an area"
-            title={drawing ? 'Stop highlighting areas (Esc)' : `Highlight an area: drag a box on the ${picture ? 'picture' : 'page'}`}
-            onClick={() => { setDrawing((d) => !d); setPending(null); }}
-          ><Icon name="area" /></button>
+          <>
+            <button
+              className={`icon-btn${drawing === 'area' ? ' on' : ''}`} aria-pressed={drawing === 'area'} aria-label="Highlight an area"
+              title={drawing === 'area' ? 'Stop highlighting areas (Esc)' : `Highlight an area: drag a box on the ${picture ? 'picture' : 'page'}`}
+              onClick={() => { setDrawing((d) => (d === 'area' ? false : 'area')); setPending(null); }}
+            ><Icon name="area" /></button>
+            <button
+              className={`icon-btn${drawing === 'point' ? ' on' : ''}`} aria-pressed={drawing === 'point'} aria-label="Place a numbered point"
+              title={drawing === 'point' ? 'Stop placing points (Esc)' : `Place a numbered point: click a spot on the ${picture ? 'picture' : 'page'}`}
+              onClick={() => { setDrawing((d) => (d === 'point' ? false : 'point')); setPending(null); }}
+            ><Icon name="pin" /></button>
+          </>
         )}
         {pdf && (
           <div className="segmented" aria-label="Zoom">
@@ -744,7 +784,8 @@ export function DocumentViewer(props: {
             <PdfPage
               key={i + 1} pdf={pdf} n={i + 1} scale={base * zoom} ratio={ratio} marks={marksByPage.get(i + 1) ?? []} active={active}
               onPick={setActive} onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at })}
-              scanWords={scanWords} drawing={drawing && !readOnly} picked={pending?.region && pending.page === i + 1 ? pending.region : undefined} onArea={(page, region, at) => setPending({ page, quote: '', region, ...at })}
+              scanWords={scanWords} drawing={readOnly ? false : drawing} picked={pending?.region && pending.page === i + 1 ? pending.region : undefined} onArea={(page, region, at) => setPending({ page, quote: '', region, ...at })}
+              pickedPoint={pending?.point && pending.page === i + 1 ? pending.point : undefined} onPoint={(page, point, at) => setPending({ page, quote: '', point, ...at })}
             />
           ))}
           {doc.kind === 'pdf' && !pdf && <div className="viewer-empty muted">Drawing the pages…</div>}
@@ -792,9 +833,11 @@ export function DocumentViewer(props: {
                 ? <FrameStage grab={doc.grabs[0]} picture={doc.image} readOnly onAdd={() => {}} />
                 : (
                   <PictureAreas
-                    src={doc.image} alt={record.name} marks={marksByPage.get(1) ?? []} active={active} drawing={drawing && !readOnly}
+                    src={doc.image} alt={record.name} marks={marksByPage.get(1) ?? []} active={active} drawing={readOnly ? false : drawing}
                     picked={pending?.region && pending.page === 1 ? pending.region : undefined}
+                    pickedPoint={pending?.point && pending.page === 1 ? pending.point : undefined}
                     onPick={setActive} onArea={(region, at) => setPending({ page: 1, quote: '', region, ...at })}
+                    onPoint={(point, at) => setPending({ page: 1, quote: '', point, ...at })}
                   />
                 )}
               {doc.grabs[0] && (
@@ -918,7 +961,7 @@ export function DocumentViewer(props: {
           {HIGHLIGHT_COLORS.map((c) => (
             <button key={c} className={`swatch mark-${c}`} aria-label={`Highlight in ${c}`} title={`Highlight in ${c}`} onMouseDown={(e) => e.preventDefault()} onClick={() => void highlight(c)} />
           ))}
-          {!pending.region && <button id="select-finding" className="small" onMouseDown={(e) => e.preventDefault()} onClick={startFinding}>Add a finding</button>}
+          {!pending.region && !pending.point && <button id="select-finding" className="small" onMouseDown={(e) => e.preventDefault()} onClick={startFinding}>Add a finding</button>}
         </div>
       )}
     </div>
@@ -1113,7 +1156,9 @@ function Note(props: {
         <span className={`swatch mark-${a.color}`} aria-hidden="true" />
         <span className="hl-note-where">{props.where}</span>
       </button>
-      {a.region
+      {a.point
+        ? <span className="hl-note-quote muted"><span className={`pin inline-pin mark-${a.color}`} aria-hidden="true"><span>{a.point.n}</span></span>Point {a.point.n} on the {props.areaOf ?? 'page'}</span>
+        : a.region
         ? <span className="hl-note-quote muted">An area of the {props.areaOf ?? 'page'}</span>
         : <span className="hl-note-quote">“{a.quote.length > 220 ? `${a.quote.slice(0, 220)}…` : a.quote}”</span>}
       {props.readOnly

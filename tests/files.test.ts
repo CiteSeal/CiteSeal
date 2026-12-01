@@ -463,6 +463,23 @@ describe('highlights, comments and frozen copies', () => {
     expect(audit.readAll().filter((e) => e.action === 'annotation.save').map((e) => e.detail.region)).toEqual([saved.region, saved.region]);
   });
 
+  it('places numbered points that keep their numbers when one is removed or edited', async () => {
+    const { api, audit, project, original } = await setup();
+    await expect(api.saveAnnotation(project.id, { evidenceId: original.id, page: 1, quote: '', point: { x: 1.2, y: 0.5 }, color: 'teal', comment: '' }))
+      .rejects.toThrow(/not on the page/);
+    const one = await api.saveAnnotation(project.id, { evidenceId: original.id, page: 1, quote: 'ignored', point: { x: 0.25, y: 0.5 }, color: 'teal', comment: 'Initials.' });
+    const two = await api.saveAnnotation(project.id, { evidenceId: original.id, page: 1, quote: '', point: { x: 0.5, y: 0.5 }, color: 'orange', comment: '' });
+    expect(one).toMatchObject({ quote: '', point: { x: 0.25, y: 0.5, n: 1 }, color: 'teal' });
+    expect(two.point?.n).toBe(2);
+    expect(two.region).toBeUndefined();
+    await api.removeAnnotation(project.id, one.id);
+    const three = await api.saveAnnotation(project.id, { evidenceId: original.id, page: 1, quote: '', point: { x: 0.7, y: 0.2 }, color: 'purple', comment: '' });
+    expect(three.point?.n).toBe(3);
+    const edited = await api.saveAnnotation(project.id, { id: two.id, evidenceId: original.id, page: 1, quote: '', color: 'yellow', comment: 'Stamp.' });
+    expect(edited).toMatchObject({ point: two.point, color: 'yellow', comment: 'Stamp.' });
+    expect(audit.readAll().filter((e) => e.action === 'annotation.save').at(-1)?.detail).toMatchObject({ point: two.point });
+  });
+
   it('highlights an area of a picture file the same way, and shows it with the picture', async () => {
     const { api, project, drive } = await setup();
     drive.put('/Case/photo.jpg', fs.readFileSync(path.join(__dirname, 'fixtures', 'photo.jpg')));
