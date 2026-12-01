@@ -5,14 +5,14 @@ import {
   type SaveChatAnswer, saveChatRequest, shareChatRequest, type TakeAnswer,
 } from '../../protocol/index.ts';
 import type { Sql } from '../db.ts';
-import { newId, verify, wrapSigningInput } from '../relay.ts';
+import { newId, sha256Hex, verify, wrapSigningInput } from '../relay.ts';
 import type { App, RouteContext } from './context.ts';
 import {
   type Role, type Principal, HttpError, type DeviceRow, one,
 } from './context.ts';
 
 export function register(app: App, ctx: RouteContext): void {
-  const { db, now, iso, sleep, live, requireProject } = ctx;
+  const { db, now, iso, sleep, live, channel, requireProject } = ctx;
 
   // ---------- encrypted conversations ----------
 
@@ -21,7 +21,8 @@ export function register(app: App, ctx: RouteContext): void {
     shared: boolean; version: number; config: string | null; config_version: number; key_epoch: number;
     rekey_needed_at: string | null;
   }
-  interface LockRow { chat_id: string; member_id: string; device_id: string; token: string; acquired_at: string; expires_at: string }
+  /** Only the hash of a lock's token is kept. */
+  interface LockRow { chat_id: string; member_id: string; device_id: string; token_sha256: string; acquired_at: string; expires_at: string }
 
   /** Owners and reviewers write; viewers only read. */
   const isWriter = (p: Principal) => p.role === 'owner' || p.role === 'reviewer';
@@ -31,11 +32,11 @@ export function register(app: App, ctx: RouteContext): void {
   /** Sent after the transaction commits, as a hint: apps also read the queue and the lock themselves. */
   const notify = (chat: ChatRow, p: Principal, change: ChatNotice['change']) => {
     const at = iso();
-    live.publish(chat.project_id, { deviceId: p.deviceId, memberId: p.memberId, ciphertext: '', at, event: 'chat', notice: { kind: 'chat', chatId: chat.id, change, at } });
+    live.publish(channel(p.teamId, chat.project_id), { deviceId: p.deviceId, memberId: p.memberId, ciphertext: '', at, event: 'chat', notice: { kind: 'chat', chatId: chat.id, change, at } });
   };
   /** Put what a lock had taken and not finished back in the queue, waiting from `at`. */
-  const requeue = (sql: Sql, chatId: string, at: string) =>
-    sql.query("UPDATE chat_queue SET state = 'queued', taken_token = NULL, taken_at = NULL, queued_at = $2 WHERE chat_id = $1 AND state = 'taken'", [chatId, at]);
+  const requeue = (sql: Sql, teamId: string, chatId: string, at: string) =>
+    sql.query("UPDATE chat_queue SET state = 'queued', taken_by = NULL, taken_at = NULL, queued_at = $3 WHERE team_id = $1 AND chat_id = $2 AND state = 'taken'", [teamId, chatId, at]);
 
   /**
    * The session, locked for the rest of the transaction, with its lock. A lease that has run out is
@@ -43,14 +44,14 @@ export function register(app: App, ctx: RouteContext): void {
    * so the next holder carries on where the run stopped. Nothing sweeps in the background.
    */
   const settle = async (sql: Sql, p: Principal, chatId: string) => {
-    const chat = await one<ChatRow>(sql, 'SELECT * FROM chats WHERE id = $1 FOR UPDATE', [chatId]);
+    const chat = await one<ChatRow>(sql, 'SELECT * FROM chats WHERE team_id = $1 AND id = $2 FOR UPDATE', [p.teamId, chatId]);
     if (!chat) throw new HttpError(404, 'Conversation not found.');
     await requireProject(sql, p, chat.project_id);
-    let lock: LockRow | null = (await one<LockRow>(sql, 'SELECT * FROM chat_locks WHERE chat_id = $1', [chatId])) ?? null;
+    let lock: LockRow | null = (await one<LockRow>(sql, 'SELECT * FROM chat_locks WHERE team_id = $1 AND chat_id = $2', [p.teamId, chatId])) ?? null;
     if (lock && lock.expires_at <= iso()) {
-      await sql.query('DELETE FROM chat_locks WHERE chat_id = $1', [chatId]);
+      await sql.query('DELETE FROM chat_locks WHERE team_id = $1 AND chat_id = $2', [p.teamId, chatId]);
       // It waits again from the moment the lease ended, not from when this request noticed.
-      await requeue(sql, chatId, lock.expires_at);
+      await requeue(sql, p.teamId, chatId, lock.expires_at);
       lock = null;
     }
     return { chat, lock };
@@ -58,7 +59,7 @@ export function register(app: App, ctx: RouteContext): void {
   const lockView = (lock: LockRow | null): LockView | null => (lock ? { memberId: lock.member_id, deviceId: lock.device_id, acquiredAt: lock.acquired_at, expiresAt: lock.expires_at } : null);
   /** The caller's lock, by its token. */
   const requireLock = (p: Principal, lock: LockRow | null, token: string | undefined) => {
-    if (!lock || !token || lock.token !== token || lock.device_id !== p.deviceId) {
+    if (!lock || !token || lock.token_sha256 !== sha256Hex(token) || lock.device_id !== p.deviceId) {
       throw new HttpError(409, 'This computer does not hold the session lock, or it ran out. Get the lock again.');
     }
   };
@@ -71,9 +72,9 @@ export function register(app: App, ctx: RouteContext): void {
     const version = await db.tx(async (sql) => {
       await requireProject(sql, p, input.projectId);
       if (!isWriter(p)) throw new HttpError(403, 'Viewers cannot start or add to a review.');
-      const exists = (await sql.query('SELECT 1 FROM chats WHERE id = $1', [id])).rows.length > 0;
+      const exists = (await sql.query('SELECT 1 FROM chats WHERE team_id = $1 AND id = $2', [p.teamId, id])).rows.length > 0;
       if (!exists) {
-        await sql.query('INSERT INTO chats (id, project_id, member_id, head, body, updated_at, version) VALUES ($1,$2,$3,$4,$5,$6,1)', [id, input.projectId, p.memberId, input.head, input.body, iso()]);
+        await sql.query('INSERT INTO chats (team_id, id, project_id, member_id, head, body, updated_at, version) VALUES ($1,$2,$3,$4,$5,$6,$7,1)', [p.teamId, id, input.projectId, p.memberId, input.head, input.body, iso()]);
         return 1;
       }
       const { chat, lock } = await settle(sql, p, id);
@@ -82,7 +83,7 @@ export function register(app: App, ctx: RouteContext): void {
       if (input.version !== undefined && input.version !== chat.version) {
         throw new HttpError(409, 'Someone saved this session since this copy was read. Read it again before saving.');
       }
-      await sql.query('UPDATE chats SET head = $1, body = $2, updated_at = $3, version = version + 1 WHERE id = $4', [input.head, input.body, iso(), id]);
+      await sql.query('UPDATE chats SET head = $1, body = $2, updated_at = $3, version = version + 1 WHERE team_id = $4 AND id = $5', [input.head, input.body, iso(), p.teamId, id]);
       return chat.version + 1;
     });
     return c.json({ ok: true, version } satisfies SaveChatAnswer);
@@ -93,7 +94,7 @@ export function register(app: App, ctx: RouteContext): void {
     const projectId = c.req.param('id');
     await requireProject(db, p, projectId);
     const rows = (await db.query<{ id: string; member_id: string; head: string; updated_at: string; shared: boolean }>(
-      'SELECT id, member_id, head, updated_at, shared FROM chats WHERE project_id = $1 ORDER BY updated_at DESC', [projectId])).rows;
+      'SELECT id, member_id, head, updated_at, shared FROM chats WHERE team_id = $1 AND project_id = $2 ORDER BY updated_at DESC', [p.teamId, projectId])).rows;
     return c.json(rows.map((r): RemoteChatHead => ({ id: r.id, memberId: r.member_id, head: r.head, updatedAt: r.updated_at, shared: r.shared })));
   });
 
@@ -103,8 +104,8 @@ export function register(app: App, ctx: RouteContext): void {
       const { chat, lock } = await settle(sql, p, c.req.param('id'));
       // The session key is offered only to a writer's computer it was wrapped for.
       const mine = isWriter(p) ? (await one<{ wrapped: string; wrapped_by: string; sig: string; epoch: number }>(sql,
-        'SELECT wrapped, wrapped_by, sig, epoch FROM chat_keys WHERE chat_id = $1 AND device_id = $2', [chat.id, p.deviceId])) : undefined;
-      const writers = isWriter(p) ? (await sql.query<{ device_id: string }>('SELECT device_id FROM chat_keys WHERE chat_id = $1 AND epoch = $2', [chat.id, chat.key_epoch])).rows.map((r) => r.device_id).sort() : [];
+        'SELECT wrapped, wrapped_by, sig, epoch FROM chat_keys WHERE team_id = $1 AND chat_id = $2 AND device_id = $3', [p.teamId, chat.id, p.deviceId])) : undefined;
+      const writers = isWriter(p) ? (await sql.query<{ device_id: string }>('SELECT device_id FROM chat_keys WHERE team_id = $1 AND chat_id = $2 AND epoch = $3', [p.teamId, chat.id, chat.key_epoch])).rows.map((r) => r.device_id).sort() : [];
       return {
         id: chat.id, projectId: chat.project_id, memberId: chat.member_id, head: chat.head, body: chat.body, updatedAt: chat.updated_at,
         shared: chat.shared, version: chat.version, canWrite: canWrite(p, chat), lock: lockView(lock),
@@ -126,7 +127,7 @@ export function register(app: App, ctx: RouteContext): void {
     const chat = await db.tx(async (sql) => {
       const { chat } = await settle(sql, p, c.req.param('id'));
       if (chat.member_id !== p.memberId) throw new HttpError(403, 'Only the person who started this session can share it.');
-      await sql.query('UPDATE chats SET shared = $1 WHERE id = $2', [input.shared, chat.id]);
+      await sql.query('UPDATE chats SET shared = $1 WHERE team_id = $2 AND id = $3', [input.shared, p.teamId, chat.id]);
       return chat;
     });
     notify(chat, p, 'settings');
@@ -147,30 +148,31 @@ export function register(app: App, ctx: RouteContext): void {
       if (!fresh && input.epoch !== chat.key_epoch) {
         throw new HttpError(409, `The session key is at epoch ${chat.key_epoch}; a new key must be epoch ${chat.key_epoch + 1}. Read the session again.`);
       }
-      if (!fresh && input.config !== undefined) throw new HttpError(400, 'Settings under the current key are changed with PUT /chats/:id/config.');
+      if (!fresh && input.config !== undefined) throw new HttpError(400, 'Settings come with a new key only; use PUT /chats/:id/config to change them.');
       if (fresh) {
         if (chat.config !== null && input.config === undefined) throw new HttpError(400, 'A new session key needs the settings encrypted with it.');
         if (!input.keys.some((k) => k.deviceId === p.deviceId)) throw new HttpError(400, 'A new session key must be wrapped for the computer making it.');
         if (input.configVersion !== undefined && input.configVersion !== chat.config_version) throw new HttpError(409, 'The settings changed since they were read.');
       }
-      const signer = await one<DeviceRow>(sql, 'SELECT * FROM devices WHERE id = $1', [p.deviceId]);
+      const signer = await one<DeviceRow>(sql, 'SELECT * FROM devices WHERE team_id = $1 AND id = $2', [p.teamId, p.deviceId]);
       for (const k of input.keys) {
         const target = await one<{ role: Role }>(sql,
-          `SELECT m.role FROM devices d JOIN members m ON m.id = d.member_id
-           JOIN project_members pm ON pm.member_id = m.id AND pm.project_id = $1 WHERE d.id = $2`, [chat.project_id, k.deviceId]);
+          `SELECT m.role FROM devices d JOIN members m ON m.team_id = d.team_id AND m.id = d.member_id
+           JOIN project_members pm ON pm.team_id = m.team_id AND pm.member_id = m.id AND pm.project_id = $2
+           WHERE d.team_id = $1 AND d.id = $3`, [p.teamId, chat.project_id, k.deviceId]);
         if (!target || target.role === 'viewer') throw new HttpError(400, `Computer ${k.deviceId} does not belong to an owner or reviewer of this project.`);
         if (!verify(signer!.sign_pub, wrapSigningInput(chatKeyScope(chat.id), k.deviceId, k.wrapped), k.sig)) throw new HttpError(400, 'A wrapped key is not signed by this computer.');
       }
       if (fresh) {
-        await sql.query('DELETE FROM chat_keys WHERE chat_id = $1', [chat.id]);
-        await sql.query('UPDATE chats SET key_epoch = $1, rekey_needed_at = NULL WHERE id = $2', [input.epoch, chat.id]);
-        if (input.config !== undefined) await sql.query('UPDATE chats SET config = $1, config_version = config_version + 1 WHERE id = $2', [input.config, chat.id]);
+        await sql.query('DELETE FROM chat_keys WHERE team_id = $1 AND chat_id = $2', [p.teamId, chat.id]);
+        await sql.query('UPDATE chats SET key_epoch = $1, rekey_needed_at = NULL WHERE team_id = $2 AND id = $3', [input.epoch, p.teamId, chat.id]);
+        if (input.config !== undefined) await sql.query('UPDATE chats SET config = $1, config_version = config_version + 1 WHERE team_id = $2 AND id = $3', [input.config, p.teamId, chat.id]);
       }
       for (const k of input.keys) {
         await sql.query(
-          `INSERT INTO chat_keys (chat_id, device_id, epoch, wrapped, wrapped_by, sig, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7)
-           ON CONFLICT (chat_id, device_id) DO UPDATE SET epoch = EXCLUDED.epoch, wrapped = EXCLUDED.wrapped, wrapped_by = EXCLUDED.wrapped_by, sig = EXCLUDED.sig, created_at = EXCLUDED.created_at`,
-          [chat.id, k.deviceId, input.epoch, k.wrapped, p.deviceId, k.sig, iso()]);
+          `INSERT INTO chat_keys (team_id, chat_id, device_id, epoch, wrapped, wrapped_by, sig, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+           ON CONFLICT (team_id, chat_id, device_id) DO UPDATE SET epoch = EXCLUDED.epoch, wrapped = EXCLUDED.wrapped, wrapped_by = EXCLUDED.wrapped_by, sig = EXCLUDED.sig, created_at = EXCLUDED.created_at`,
+          [p.teamId, chat.id, k.deviceId, input.epoch, k.wrapped, p.deviceId, k.sig, iso()]);
       }
       return chat;
     });
@@ -187,7 +189,7 @@ export function register(app: App, ctx: RouteContext): void {
       if (!canWrite(p, chat)) throw new HttpError(403, 'Only the project\'s owners and reviewers can change a shared session\'s settings.');
       if (input.epoch !== chat.key_epoch) throw new HttpError(409, `The session key is now at epoch ${chat.key_epoch}. Read the session again.`);
       if (input.version !== chat.config_version) throw new HttpError(409, `Someone changed these settings since they were read (now version ${chat.config_version}). Read them again.`);
-      await sql.query('UPDATE chats SET config = $1, config_version = config_version + 1 WHERE id = $2', [input.config, chat.id]);
+      await sql.query('UPDATE chats SET config = $1, config_version = config_version + 1 WHERE team_id = $2 AND id = $3', [input.config, p.teamId, chat.id]);
       return { chat, configVersion: chat.config_version + 1 };
     });
     notify(result.chat, p, 'settings');
@@ -219,8 +221,8 @@ export function register(app: App, ctx: RouteContext): void {
         const token = randomBytes(24).toString('base64url');
         const acquiredAt = iso();
         const expiresAt = new Date(now().getTime() + LOCK_LEASE_MS).toISOString();
-        await sql.query('INSERT INTO chat_locks (chat_id, member_id, device_id, token, acquired_at, expires_at) VALUES ($1,$2,$3,$4,$5,$6)',
-          [chatId, p.memberId, p.deviceId, token, acquiredAt, expiresAt]);
+        await sql.query('INSERT INTO chat_locks (team_id, chat_id, member_id, device_id, token_sha256, acquired_at, expires_at) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+          [p.teamId, chatId, p.memberId, p.deviceId, sha256Hex(token), acquiredAt, expiresAt]);
         const granted: LockGranted = { token, acquiredAt, expiresAt, leaseMs: LOCK_LEASE_MS };
         return { chat, granted };
       });
@@ -244,7 +246,7 @@ export function register(app: App, ctx: RouteContext): void {
       const { lock } = await settle(sql, p, c.req.param('id'));
       requireLock(p, lock, input.token);
       const expiresAt = new Date(now().getTime() + LOCK_LEASE_MS).toISOString();
-      await sql.query('UPDATE chat_locks SET expires_at = $1 WHERE chat_id = $2', [expiresAt, lock!.chat_id]);
+      await sql.query('UPDATE chat_locks SET expires_at = $1 WHERE team_id = $2 AND chat_id = $3', [expiresAt, p.teamId, lock!.chat_id]);
       return expiresAt;
     });
     return c.json({ expiresAt });
@@ -257,8 +259,8 @@ export function register(app: App, ctx: RouteContext): void {
     const chat = await db.tx(async (sql) => {
       const { chat, lock } = await settle(sql, p, c.req.param('id'));
       requireLock(p, lock, input.token);
-      await sql.query('DELETE FROM chat_locks WHERE chat_id = $1', [chat.id]);
-      await requeue(sql, chat.id, iso());
+      await sql.query('DELETE FROM chat_locks WHERE team_id = $1 AND chat_id = $2', [p.teamId, chat.id]);
+      await requeue(sql, p.teamId, chat.id, iso());
       return chat;
     });
     notify(chat, p, 'lock');
@@ -277,7 +279,7 @@ export function register(app: App, ctx: RouteContext): void {
       if (!canWrite(p, chat)) throw new HttpError(403, p.role === 'viewer' ? 'Viewers cannot add to a review.' : 'Only the person who started this review can add to it.');
       if (input.id) {
         const had = await one<{ chat_id: string; seq: string; body: string; state: string; member_id: string }>(sql,
-          'SELECT chat_id, seq, body, state, member_id FROM chat_queue WHERE id = $1', [input.id]);
+          'SELECT chat_id, seq, body, state, member_id FROM chat_queue WHERE team_id = $1 AND id = $2', [p.teamId, input.id]);
         if (had) {
           // A finished message's body is cleared, so it counts as already sent whatever it said.
           const same = had.chat_id === chat.id && had.member_id === p.memberId && (had.state === 'done' || had.body === input.body);
@@ -285,13 +287,13 @@ export function register(app: App, ctx: RouteContext): void {
           return { chat, id: input.id, seq: Number(had.seq), state: had.state, duplicate: true };
         }
       }
-      const waiting = Number((await one<{ n: string }>(sql, "SELECT count(*) AS n FROM chat_queue WHERE chat_id = $1 AND state <> 'done'", [chat.id]))!.n);
+      const waiting = Number((await one<{ n: string }>(sql, "SELECT count(*) AS n FROM chat_queue WHERE team_id = $1 AND chat_id = $2 AND state <> 'done'", [p.teamId, chat.id]))!.n);
       if (waiting >= MAX_QUEUE_LENGTH) throw new HttpError(409, `${MAX_QUEUE_LENGTH} messages are already waiting in this session. Wait for the model to catch up.`);
       const id = input.id ?? newId('msg');
       const at = iso();
       const row = await one<{ seq: string }>(sql,
-        "INSERT INTO chat_queue (id, chat_id, member_id, device_id, body, state, created_at, queued_at) VALUES ($1,$2,$3,$4,$5,'queued',$6,$6) RETURNING seq",
-        [id, chat.id, p.memberId, p.deviceId, input.body, at]);
+        "INSERT INTO chat_queue (team_id, id, chat_id, member_id, device_id, body, state, created_at, queued_at) VALUES ($1,$2,$3,$4,$5,$6,'queued',$7,$7) RETURNING seq",
+        [p.teamId, id, chat.id, p.memberId, p.deviceId, input.body, at]);
       return { chat, id, seq: Number(row!.seq), state: 'queued', duplicate: false };
     });
     if (!out.duplicate) notify(out.chat, p, 'queue');
@@ -304,7 +306,7 @@ export function register(app: App, ctx: RouteContext): void {
     const out = await db.tx(async (sql) => {
       const { chat, lock } = await settle(sql, p, c.req.param('id'));
       const rows = (await sql.query<{ id: string; seq: string; member_id: string; device_id: string; body: string; state: 'queued' | 'taken'; created_at: string; queued_at: string; taken_at: string | null }>(
-        "SELECT id, seq, member_id, device_id, body, state, created_at, queued_at, taken_at FROM chat_queue WHERE chat_id = $1 AND state <> 'done' ORDER BY seq", [chat.id])).rows;
+        "SELECT id, seq, member_id, device_id, body, state, created_at, queued_at, taken_at FROM chat_queue WHERE team_id = $1 AND chat_id = $2 AND state <> 'done' ORDER BY seq", [p.teamId, chat.id])).rows;
       return {
         lock: lockView(lock),
         items: rows.map((r) => ({ id: r.id, seq: Number(r.seq), memberId: r.member_id, deviceId: r.device_id, body: r.body, state: r.state, createdAt: r.created_at, queuedAt: r.queued_at, takenAt: r.taken_at })),
@@ -326,9 +328,9 @@ export function register(app: App, ctx: RouteContext): void {
     const out = await db.tx(async (sql) => {
       const { chat, lock } = await settle(sql, p, c.req.param('id'));
       requireLock(p, lock, input.token);
-      const already = await one<Item>(sql, "SELECT * FROM chat_queue WHERE chat_id = $1 AND state = 'taken' AND taken_token = $2", [chat.id, input.token]);
+      const already = await one<Item>(sql, "SELECT * FROM chat_queue WHERE team_id = $1 AND chat_id = $2 AND state = 'taken' AND taken_by = $3 ORDER BY seq LIMIT 1", [p.teamId, chat.id, sha256Hex(input.token)]);
       if (already) return { chat, item: view(already), fresh: false };
-      const head = await one<Item>(sql, "SELECT * FROM chat_queue WHERE chat_id = $1 AND state = 'queued' ORDER BY seq LIMIT 1", [chat.id]);
+      const head = await one<Item>(sql, "SELECT * FROM chat_queue WHERE team_id = $1 AND chat_id = $2 AND state = 'queued' ORDER BY seq LIMIT 1", [p.teamId, chat.id]);
       if (!head) return { chat, item: null, fresh: false };
       if (head.member_id !== p.memberId) {
         const retryAfterMs = QUEUE_FALLBACK_MS - (now().getTime() - new Date(head.queued_at).getTime());
@@ -336,7 +338,7 @@ export function register(app: App, ctx: RouteContext): void {
           return { chat, refused: { id: head.id, memberId: head.member_id, retryAfterMs } };
         }
       }
-      await sql.query("UPDATE chat_queue SET state = 'taken', taken_token = $1, taken_at = $2 WHERE id = $3", [input.token, iso(), head.id]);
+      await sql.query("UPDATE chat_queue SET state = 'taken', taken_by = $1, taken_at = $2 WHERE team_id = $3 AND id = $4", [sha256Hex(input.token), iso(), p.teamId, head.id]);
       return { chat, item: view(head), fresh: true };
     });
     if ('refused' in out) return c.json({ error: 'The next message is its sender\'s to run. Anyone may run it once it has waited 30 seconds.', head: out.refused }, 409);
@@ -351,12 +353,12 @@ export function register(app: App, ctx: RouteContext): void {
     const chat = await db.tx(async (sql) => {
       const { chat, lock } = await settle(sql, p, c.req.param('id'));
       requireLock(p, lock, input.token);
-      const item = await one<{ state: string; taken_token: string | null }>(sql, 'SELECT state, taken_token FROM chat_queue WHERE id = $1 AND chat_id = $2', [c.req.param('itemId'), chat.id]);
+      const item = await one<{ state: string; taken_by: string | null }>(sql, 'SELECT state, taken_by FROM chat_queue WHERE team_id = $1 AND chat_id = $2 AND id = $3', [p.teamId, chat.id, c.req.param('itemId')]);
       if (!item) throw new HttpError(404, 'No such message in this session.');
       if (item.state === 'done') return null;
-      if (item.state !== 'taken' || item.taken_token !== input.token) throw new HttpError(409, 'That message was not taken with this lock.');
+      if (item.state !== 'taken' || item.taken_by !== sha256Hex(input.token)) throw new HttpError(409, 'That message was not taken with this lock.');
       // The answer is in the saved conversation; the queued copy is not kept.
-      await sql.query("UPDATE chat_queue SET state = 'done', done_at = $1, body = '' WHERE id = $2", [iso(), c.req.param('itemId')]);
+      await sql.query("UPDATE chat_queue SET state = 'done', done_at = $1, body = '', taken_by = NULL WHERE team_id = $2 AND id = $3", [iso(), p.teamId, c.req.param('itemId')]);
       return chat;
     });
     if (chat) notify(chat, p, 'queue');

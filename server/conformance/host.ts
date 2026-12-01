@@ -72,6 +72,4 @@ export interface Host {
   harness(opts?: { sso?: boolean; trustForwardedFor?: boolean }): Promise<Harness>;
   /** What an invite link looks like, token included. */
   inviteLink: RegExp;
-  /** Columns this server adds to the tables that hold project data, as "table.column": none of them may hold anything readable. */
-  extraColumns: string[];
 }

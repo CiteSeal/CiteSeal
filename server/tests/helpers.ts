@@ -70,4 +70,4 @@ export async function harness(opts: { sso?: boolean; trustForwardedFor?: boolean
 }
 
 /** This server, as the conformance suite sees it. */
-export const host: Host = { harness, inviteLink: /^https:\/\/review\.example\.test\/join#[\w-]{40,}$/, extraColumns: [] };
+export const host: Host = { harness, inviteLink: /^https:\/\/review\.example\.test\/join#[\w-]{40,}$/ };

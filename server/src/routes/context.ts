@@ -1,10 +1,13 @@
 import type { Hono } from 'hono';
-import type { AppDeps, LiveHub } from '../app.ts';
+import type { LiveHub, RelayDeps } from '../app.ts';
 import type { Db, Sql } from '../db.ts';
 import type { Principal, RemoteMember, Role, WrappedKey } from '../../protocol/index.ts';
 import { verify, wrapSigningInput } from '../relay.ts';
 
 export type { Principal, Role };
+
+/** The workspace a request is for. A host may keep more on it (an address, its single sign-on). */
+export interface Workspace { id: string; name: string }
 
 export class HttpError extends Error {
   readonly status: 400 | 401 | 403 | 404 | 409 | 413 | 429;
@@ -15,7 +18,7 @@ export class HttpError extends Error {
 }
 
 export interface MemberRow { id: string; team_id: string; name: string; email: string | null; role: Role; subject: string | null; created_at: string }
-export interface DeviceRow { id: string; member_id: string; sign_pub: string; dh_pub: string; created_at: string }
+export interface DeviceRow { team_id: string; id: string; member_id: string; sign_pub: string; dh_pub: string; created_at: string }
 export interface EntryRow {
   project_id: string; seq: string; id: string; device_id: string; member_id: string; ciphertext: string; sig: string;
   received_at: string; prev_hash: string; hash: string;
@@ -37,36 +40,40 @@ export async function log(sql: Sql, teamId: string, actor: string, action: strin
   await sql.query('INSERT INTO server_log (team_id, at, actor, action, detail) VALUES ($1,$2,$3,$4,$5)', [teamId, at, actor, action, JSON.stringify(detail)]);
 }
 
-export type App = Hono<{ Variables: { principal: Principal } }>;
+/** The relay as one workspace sees it. The host says which workspace each request is for (`env.workspace`). */
+export type App = Hono<{ Bindings: { workspace: Workspace }; Variables: { principal: Principal } }>;
 
-/** What the route modules share: the app's dependencies, its clock, the live hub, and the checks most routes make. */
+/** What the route modules share: the relay's dependencies, its clock, the live hub, and the checks most routes make. */
 export interface RouteContext {
   db: Db;
-  deps: AppDeps;
+  deps: RelayDeps;
   now: () => Date;
   iso: () => string;
   sleep: (ms: number) => Promise<void>;
   live: LiveHub;
+  /** The live hub's channel for a project. Project ids are unique only within a workspace. */
+  channel: (teamId: string, projectId: string) => string;
   requireRole: (p: Principal, ...roles: Role[]) => void;
   requireProject: (sql: Sql, p: Principal, projectId: string, lock?: boolean) => Promise<{ id: string; team_id: string; created_by: string; created_at: string }>;
   storeKeys: (sql: Sql, p: Principal, projectId: string, keys: WrappedKey[]) => Promise<void>;
-  revokeChatKeys: (sql: Sql, who: { memberId: string; projectId?: string } | { deviceId: string }) => Promise<void>;
+  revokeChatKeys: (sql: Sql, teamId: string, who: { memberId: string; projectId?: string } | { deviceId: string }) => Promise<void>;
   membersFor: (p: Principal) => Promise<RemoteMember[]>;
 }
 
-export function createRouteContext(deps: AppDeps, base: Pick<RouteContext, 'now' | 'iso' | 'sleep' | 'live'>): RouteContext {
+export function createRouteContext(deps: RelayDeps, base: Pick<RouteContext, 'now' | 'iso' | 'sleep' | 'live'>): RouteContext {
   const { db } = deps;
   const { iso } = base;
+  const channel = (teamId: string, projectId: string) => `${teamId}/${projectId}`;
 
   const requireRole = (p: Principal, ...roles: Role[]) => {
     if (!roles.includes(p.role)) throw new HttpError(403, `This needs the ${roles.join(' or ')} role; you are a ${p.role}.`);
   };
 
-  /** The project, if it is in the caller's team and the caller is a member of it. */
+  /** The project, if it is in the caller's workspace and the caller is a member of it. */
   const requireProject = async (sql: Sql, p: Principal, projectId: string, lock = false) => {
     const project = await one<{ id: string; team_id: string; created_by: string; created_at: string }>(sql,
-      `SELECT * FROM projects WHERE id = $1 AND team_id = $2${lock ? ' FOR UPDATE' : ''}`, [projectId, p.teamId]);
-    const member = project && (await one(sql, 'SELECT 1 FROM project_members WHERE project_id = $1 AND member_id = $2', [projectId, p.memberId]));
+      `SELECT * FROM projects WHERE team_id = $1 AND id = $2${lock ? ' FOR UPDATE' : ''}`, [p.teamId, projectId]);
+    const member = project && (await one(sql, 'SELECT 1 FROM project_members WHERE team_id = $1 AND project_id = $2 AND member_id = $3', [p.teamId, projectId, p.memberId]));
     // The same answer for "no such project" and "not yours", so ids cannot be probed.
     if (!project || !member) throw new HttpError(404, 'Project not found, or you are not a member of it.');
     return project;
@@ -74,38 +81,41 @@ export function createRouteContext(deps: AppDeps, base: Pick<RouteContext, 'now'
 
   /** Store keys wrapped for computers that belong to members of the project. Each must be signed by the caller's computer. */
   const storeKeys = async (sql: Sql, p: Principal, projectId: string, keys: WrappedKey[]) => {
-    const signer = await one<DeviceRow>(sql, 'SELECT * FROM devices WHERE id = $1', [p.deviceId]);
+    const signer = await one<DeviceRow>(sql, 'SELECT * FROM devices WHERE team_id = $1 AND id = $2', [p.teamId, p.deviceId]);
     for (const k of keys) {
       const target = await one<{ member_id: string }>(sql,
-        'SELECT d.member_id FROM devices d JOIN project_members pm ON pm.member_id = d.member_id AND pm.project_id = $1 WHERE d.id = $2', [projectId, k.deviceId]);
+        `SELECT d.member_id FROM devices d JOIN project_members pm ON pm.team_id = d.team_id AND pm.member_id = d.member_id AND pm.project_id = $2
+         WHERE d.team_id = $1 AND d.id = $3`, [p.teamId, projectId, k.deviceId]);
       if (!target) throw new HttpError(400, `Computer ${k.deviceId} does not belong to a member of this project.`);
       if (!verify(signer!.sign_pub, wrapSigningInput(projectId, k.deviceId, k.wrapped), k.sig)) throw new HttpError(400, 'A wrapped key is not signed by this computer.');
       await sql.query(
-        `INSERT INTO project_keys (project_id, device_id, wrapped, wrapped_by, sig, created_at) VALUES ($1,$2,$3,$4,$5,$6)
-         ON CONFLICT (project_id, device_id) DO UPDATE SET wrapped = EXCLUDED.wrapped, wrapped_by = EXCLUDED.wrapped_by, sig = EXCLUDED.sig, created_at = EXCLUDED.created_at`,
-        [projectId, k.deviceId, k.wrapped, p.deviceId, k.sig, iso()]);
+        `INSERT INTO project_keys (team_id, project_id, device_id, wrapped, wrapped_by, sig, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7)
+         ON CONFLICT (team_id, project_id, device_id) DO UPDATE SET wrapped = EXCLUDED.wrapped, wrapped_by = EXCLUDED.wrapped_by, sig = EXCLUDED.sig, created_at = EXCLUDED.created_at`,
+        [p.teamId, projectId, k.deviceId, k.wrapped, p.deviceId, k.sig, iso()]);
     }
   };
 
   /**
-   * Someone lost write access (made a viewer, taken off a project, removed): drop the session keys
-   * wrapped for their computers, and mark those sessions so a writer makes a new key. What they
-   * already decrypted stays with them; a new key keeps them out of settings saved from now on.
+   * Someone lost write access (made a viewer, taken off a project, removed), or a computer was
+   * removed: drop the session keys wrapped for those computers, and mark those sessions so a writer
+   * makes a new key. What they already decrypted stays with them; a new key keeps them out of
+   * settings saved from now on.
    */
-  const revokeChatKeys = async (sql: Sql, who: { memberId: string; projectId?: string } | { deviceId: string }) => {
-    const hit = ('deviceId' in who
-      ? await sql.query<{ chat_id: string }>('DELETE FROM chat_keys WHERE device_id = $1 RETURNING chat_id', [who.deviceId])
-      : await sql.query<{ chat_id: string }>(
-        `DELETE FROM chat_keys WHERE device_id IN (SELECT id FROM devices WHERE member_id = $1)
-         ${who.projectId ? 'AND chat_id IN (SELECT id FROM chats WHERE project_id = $2)' : ''} RETURNING chat_id`,
-        who.projectId ? [who.memberId, who.projectId] : [who.memberId])).rows.map((r) => r.chat_id);
-    if (hit.length > 0) await sql.query('UPDATE chats SET rekey_needed_at = $1 WHERE id = ANY($2) AND rekey_needed_at IS NULL', [iso(), [...new Set(hit)]]);
+  const revokeChatKeys = async (sql: Sql, teamId: string, who: { memberId: string; projectId?: string } | { deviceId: string }) => {
+    const projectId = 'memberId' in who ? who.projectId : undefined;
+    const devices = 'memberId' in who ? 'device_id IN (SELECT id FROM devices WHERE team_id = $1 AND member_id = $2)' : 'device_id = $2';
+    const hit = (await sql.query<{ chat_id: string }>(
+      `DELETE FROM chat_keys WHERE team_id = $1 AND ${devices}
+       ${projectId ? 'AND chat_id IN (SELECT id FROM chats WHERE team_id = $1 AND project_id = $3)' : ''} RETURNING chat_id`,
+      [teamId, 'memberId' in who ? who.memberId : who.deviceId, ...(projectId ? [projectId] : [])])).rows.map((r) => r.chat_id);
+    if (hit.length > 0) {
+      await sql.query('UPDATE chats SET rekey_needed_at = $1 WHERE team_id = $2 AND id = ANY($3) AND rekey_needed_at IS NULL', [iso(), teamId, [...new Set(hit)]]);
+    }
   };
 
   const membersFor = async (p: Principal): Promise<RemoteMember[]> => {
     const members = (await db.query<MemberRow>('SELECT * FROM members WHERE team_id = $1 ORDER BY created_at, id', [p.teamId])).rows;
-    const devices = (await db.query<DeviceRow>(
-      'SELECT d.* FROM devices d JOIN members m ON m.id = d.member_id WHERE m.team_id = $1 ORDER BY d.created_at, d.id', [p.teamId])).rows;
+    const devices = (await db.query<DeviceRow>('SELECT * FROM devices WHERE team_id = $1 ORDER BY created_at, id', [p.teamId])).rows;
     return members.map((m) => {
       const own = devices.filter((d) => d.member_id === m.id);
       return {
@@ -114,5 +124,5 @@ export function createRouteContext(deps: AppDeps, base: Pick<RouteContext, 'now'
       };
     });
   };
-  return { db, deps, ...base, requireRole, requireProject, storeKeys, revokeChatKeys, membersFor };
+  return { db, deps, ...base, channel, requireRole, requireProject, storeKeys, revokeChatKeys, membersFor };
 }

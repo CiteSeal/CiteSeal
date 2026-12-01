@@ -7,7 +7,7 @@ import type { Db } from './db.ts';
 import { newId, requestSigningInput, sha256Hex, verify } from './relay.ts';
 import { register as registerChats } from './routes/chats.ts';
 import {
-  createRouteContext, type DeviceRow, HttpError, log, type MemberRow, one, type Principal, type Role,
+  type App, createRouteContext, type DeviceRow, HttpError, log, type MemberRow, one, type Role, type Workspace,
 } from './routes/context.ts';
 import { register as registerEntries } from './routes/entries.ts';
 import { register as registerJoin } from './routes/join.ts';
@@ -28,6 +28,25 @@ import { register as registerServerLog } from './routes/server-log.ts';
  */
 
 
+/** What the relay needs from whoever hosts it: this server for one workspace, the hosted service for many. */
+export interface RelayDeps {
+  db: Db;
+  /** The link a new computer joins the workspace with, for this one-time token. */
+  inviteLink(workspace: Workspace, token: string): string;
+  /** The workspace's single sign-on, or null when it has none. `info` is told to desktops so they can start a sign-in. */
+  sso(workspace: Workspace): { info: { issuer: string; clientId: string }; verify: TokenVerifier } | null;
+  /** Read the caller's address from X-Forwarded-For. Only safe behind a reverse proxy that sets it. */
+  trustForwardedFor?: boolean;
+  /** How many log entries one request may carry, when the host allows more than the protocol's default. */
+  maxEntriesPerRequest?: number;
+  now?: () => Date;
+  /** Waits between lock checks. Tests pass one that moves their clock instead of waiting. */
+  sleep?: (ms: number) => Promise<void>;
+  /** Shared between server processes when there is more than one. Defaults to one in memory. */
+  live?: LiveHub;
+}
+
+/** What this server is started with: one workspace, at its root. */
 export interface AppDeps {
   db: Db;
   /** Checks a single sign-on token. Null when the server was set up without SSO. */
@@ -36,12 +55,9 @@ export interface AppDeps {
   sso: { issuer: string; clientId: string } | null;
   /** The address people reach the server at, used in invite links. */
   publicUrl: string;
-  /** Read the caller's address from X-Forwarded-For. Only safe behind a reverse proxy that sets it. */
   trustForwardedFor?: boolean;
   now?: () => Date;
-  /** Waits between lock checks. Tests pass one that moves their clock instead of waiting. */
   sleep?: (ms: number) => Promise<void>;
-  /** Shared between server processes when there is more than one. Defaults to one in memory. */
   live?: LiveHub;
 }
 
@@ -58,7 +74,8 @@ export interface LiveMessage extends WireLiveMessage {
    */
   event?: 'chat'; notice?: ChatNotice;
 }
-export type { ChatNotice };
+export type { App, ChatNotice, Workspace };
+export { HttpError };
 export class LiveHub {
   private readonly listeners = new Map<string, Set<(m: LiveMessage) => void>>();
   subscribe(projectId: string, listener: (m: LiveMessage) => void): () => void {
@@ -118,21 +135,28 @@ export async function newOwnerInvite(db: Db): Promise<string | null> {
   });
 }
 
-export function createApp(deps: AppDeps) {
+/** How the relay answers when something is refused or goes wrong. A host uses the same for its own routes. */
+export function onRelayError(err: Error, c: { req: { method: string; path: string }; json: (body: { error: string }, status: 400 | 401 | 403 | 404 | 409 | 413 | 429 | 500) => Response }): Response {
+  if (err instanceof HttpError) return c.json({ error: err.message }, err.status);
+  if (err instanceof AuthError) return c.json({ error: err.message }, 401);
+  if (err instanceof z.ZodError) return c.json({ error: z.prettifyError(err) }, 400);
+  console.error(`[server] ${c.req.method} ${c.req.path} failed`, err);
+  return c.json({ error: 'Internal server error' }, 500);
+}
+
+/**
+ * The relay as one workspace sees it, with the workspace's own address as its root. The host works
+ * out which workspace a request is for and passes it as `env.workspace`; every query is scoped to it.
+ */
+export function createRelay(deps: RelayDeps): App {
   const { db } = deps;
   const now = () => (deps.now?.() ?? new Date());
   const iso = () => now().toISOString();
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-  const app = new Hono<{ Variables: { principal: Principal } }>();
+  const app: App = new Hono();
   const live = deps.live ?? new LiveHub();
 
-  app.onError((err, c) => {
-    if (err instanceof HttpError) return c.json({ error: err.message }, err.status);
-    if (err instanceof AuthError) return c.json({ error: err.message }, 401);
-    if (err instanceof z.ZodError) return c.json({ error: z.prettifyError(err) }, 400);
-    console.error(`[server] ${c.req.method} ${c.req.path} failed`, err);
-    return c.json({ error: 'Internal server error' }, 500);
-  });
+  app.onError(onRelayError);
   const ctx = createRouteContext(deps, { now, iso, sleep, live });
 
   registerJoin(app, ctx);
@@ -140,12 +164,13 @@ export function createApp(deps: AppDeps) {
   // ---------- everything below is signed by a registered computer ----------
 
   app.use('*', async (c, next) => {
+    const w = c.env.workspace;
     const [scheme, credential] = (c.req.header('Authorization') ?? '').split(' ');
     const [deviceId, timestamp, signature] = (credential ?? '').split(':');
     if (scheme !== 'Device' || !deviceId || !timestamp || !signature) throw new HttpError(401, 'This request is not signed by a registered computer.');
     if (Number(c.req.header('content-length') ?? 0) > MAX_REQUEST_BYTES) throw new HttpError(413, 'Request too large.');
-    const row = await one<DeviceRow & { team_id: string; role: Role; name: string }>(db,
-      'SELECT d.*, m.team_id, m.role, m.name FROM devices d JOIN members m ON m.id = d.member_id WHERE d.id = $1', [deviceId]);
+    const row = await one<DeviceRow & { role: Role; name: string }>(db,
+      'SELECT d.*, m.role, m.name FROM devices d JOIN members m ON m.team_id = d.team_id AND m.id = d.member_id WHERE d.team_id = $1 AND d.id = $2', [w.id, deviceId]);
     if (!row) throw new HttpError(401, 'This computer is not registered with the server, or was removed.');
     if (Math.abs(now().getTime() - Number(timestamp)) > CLOCK_SKEW_MS) throw new HttpError(401, 'The request is too old or this computer\'s clock is wrong.');
     const url = new URL(c.req.url);
@@ -153,7 +178,7 @@ export function createApp(deps: AppDeps) {
     if (!verify(row.sign_pub, requestSigningInput(c.req.method, `${url.pathname}${url.search}`, timestamp, body), signature)) {
       throw new HttpError(401, 'The request signature does not match this computer\'s key.');
     }
-    c.set('principal', { memberId: row.member_id, deviceId, teamId: row.team_id, role: row.role, name: row.name });
+    c.set('principal', { memberId: row.member_id, deviceId, teamId: w.id, role: row.role, name: row.name });
     return next();
   });
 
@@ -163,6 +188,34 @@ export function createApp(deps: AppDeps) {
   registerLive(app, ctx);
   registerChats(app, ctx);
   registerServerLog(app, ctx);
+
+  return app;
+}
+
+/** This server: the relay for its one workspace, at the root of its address. */
+export function createApp(deps: AppDeps) {
+  const { db } = deps;
+  const publicUrl = deps.publicUrl.replace(/\/+$/, '');
+  const sso = deps.verifyToken && deps.sso ? { info: deps.sso, verify: deps.verifyToken } : null;
+  const relay = createRelay({
+    db, inviteLink: (_w, token) => `${publicUrl}/join#${token}`, sso: () => sso,
+    trustForwardedFor: deps.trustForwardedFor, now: deps.now, sleep: deps.sleep, live: deps.live,
+  });
+  const app = new Hono();
+  app.onError(onRelayError);
+
+  app.get('/healthz', async (c) => {
+    await db.query('SELECT 1');
+    return c.json({ ok: true });
+  });
+
+  // The workspace made when the server first started. It is never renamed or replaced, so it is read once.
+  let workspace: Workspace | undefined;
+  app.all('*', async (c) => {
+    workspace ??= await one<Workspace>(db, 'SELECT id, name FROM teams ORDER BY created_at LIMIT 1');
+    if (!workspace) return c.json({ error: 'This server has no workspace yet. Start it once to set it up.' }, 503);
+    return relay.fetch(c.req.raw, { ...(c.env as object), workspace });
+  });
 
   return app;
 }

@@ -4,7 +4,7 @@ import type { LiveMessage } from '../app.ts';
 import type { App, RouteContext } from './context.ts';
 
 export function register(app: App, ctx: RouteContext): void {
-  const { db, iso, live, requireProject } = ctx;
+  const { db, iso, live, channel, requireProject } = ctx;
 
   // ---------- live messages: passed on, never stored ----------
 
@@ -13,7 +13,7 @@ export function register(app: App, ctx: RouteContext): void {
     const projectId = c.req.param('id');
     const input = liveRequest.parse(await c.req.json());
     await requireProject(db, p, projectId);
-    const delivered = live.publish(projectId, { deviceId: p.deviceId, memberId: p.memberId, ciphertext: input.ciphertext, at: iso() });
+    const delivered = live.publish(channel(p.teamId, projectId), { deviceId: p.deviceId, memberId: p.memberId, ciphertext: input.ciphertext, at: iso() });
     return c.json({ delivered });
   });
 
@@ -25,7 +25,7 @@ export function register(app: App, ctx: RouteContext): void {
     return streamSSE(c, async (stream) => {
       const waiting: LiveMessage[] = [];
       let wake: (() => void) | null = null;
-      const unsubscribe = live.subscribe(projectId, (m) => {
+      const unsubscribe = live.subscribe(channel(p.teamId, projectId), (m) => {
         // A computer does not need its own messages back. Notices about sessions go to everyone, the cause included.
         if (m.deviceId === p.deviceId && !m.notice) return;
         waiting.push(m);
@@ -44,8 +44,9 @@ export function register(app: App, ctx: RouteContext): void {
           wake = null;
           if (!open) break;
           if (timedOut) {
-            // Someone removed from the project stops receiving at the next ping at the latest.
+            // Someone removed from the project, or a computer that was removed, stops receiving at the next ping at the latest.
             await requireProject(db, p, projectId);
+            if ((await db.query('SELECT 1 FROM devices WHERE team_id = $1 AND id = $2', [p.teamId, p.deviceId])).rows.length === 0) break;
             await stream.writeSSE({ event: 'ping', data: '{}' });
           }
         }

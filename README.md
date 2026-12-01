@@ -176,13 +176,28 @@ What a desktop and a server have to agree on is in `server/protocol/`, and both 
 `server/conformance/` is the definition of the protocol as tests: `protocolConformance(host)` takes a `Host` (a
 workspace with its owner joined, a clock, a way to make computers) and runs every protocol test against it.
 `server/tests/conformance.test.ts` runs it against this server; `server/tests/server.test.ts` holds only what is
-this server's own (settings, first start, the recovery link). The hosted service (CiteSealCloud) is still a copy of
-this server from an earlier commit and does not import either folder yet.
+this server's own (settings, first start, the recovery link).
+
+### One relay, two hosts
+
+`createRelay` (`server/src/app.ts`, routes in `server/src/routes/`) is the relay as one workspace sees it: every
+query is scoped to the workspace the host passes in as `env.workspace`. A host supplies the database, how an invite
+link is written, and the workspace's single sign-on if it has one (`RelayDeps`).
+
+- **This server** is `createApp`: the relay for its one workspace at the root of its address, plus `/healthz`.
+- **The hosted service** (CiteSealCloud) keeps many workspaces, each at `<address>/<slug>`, and adds what only a
+  hosted service has (creating a workspace, access codes, single sign-on per workspace).
+
+Both databases have the same tables for what the relay touches: every row names its workspace, and ids a computer
+chooses or derives (device, project, conversation and queued-message ids) are unique within a workspace.
+`003_workspace_keys.sql` brings a database from before that to this shape; `server/tests/migration.test.ts` fills
+one in the old shape, upgrades it and reads everything back through the server. Only the hash of a session lock's
+token is stored.
 
 ### Many teams on one server
 
-Every row carries a team id and every request is scoped to the caller's team, so one deployment can hold many
-separate teams. What a hosted service still needs is in [docs/hosting.md](docs/hosting.md).
+Every row carries a team id and every request is scoped to the workspace the host resolved, so one deployment can
+hold many separate teams. The server in this folder serves one; CiteSealCloud is the host that serves many. What a hosted service still needs is in [docs/hosting.md](docs/hosting.md).
 
 ### Tests
 

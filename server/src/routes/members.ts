@@ -1,4 +1,4 @@
-import { INVITE_DAYS, inviteRequest, memberPatch } from '../../protocol/index.ts';
+import { INVITE_DAYS, type InviteAnswer, inviteRequest, memberPatch } from '../../protocol/index.ts';
 import { newInviteToken } from '../app.ts';
 import { newId } from '../relay.ts';
 import type { App, RouteContext } from './context.ts';
@@ -9,8 +9,6 @@ import {
 export function register(app: App, ctx: RouteContext): void {
   const { db, deps, now, iso, requireRole, revokeChatKeys, membersFor } = ctx;
 
-  const inviteLink = (token: string) => `${deps.publicUrl.replace(/\/+$/, '')}/join#${token}`;
-
   app.get('/me', (c) => c.json(c.get('principal')));
 
   // ---------- members, computers and invites ----------
@@ -20,6 +18,7 @@ export function register(app: App, ctx: RouteContext): void {
   /** Invite a new member, or (memberId) get a link that adds another computer for an existing one. */
   app.post('/invites', async (c) => {
     const p = c.get('principal');
+    const w = c.env.workspace;
     const input = inviteRequest.parse(await c.req.json());
     const result = await db.tx(async (sql) => {
       let memberId: string;
@@ -43,7 +42,7 @@ export function register(app: App, ctx: RouteContext): void {
       const expiresAt = new Date(now().getTime() + INVITE_DAYS * 86_400_000).toISOString();
       await sql.query('INSERT INTO invites (token_sha256, member_id, created_by, created_at, expires_at) VALUES ($1,$2,$3,$4,$5)', [hash, memberId, p.memberId, iso(), expiresAt]);
       await log(sql, p.teamId, p.memberId, 'invite.create', { memberId }, iso());
-      return { memberId, link: inviteLink(token), expiresAt };
+      return { memberId, link: deps.inviteLink(w, token), expiresAt } satisfies InviteAnswer;
     });
     return c.json(result, 201);
   });
@@ -59,7 +58,7 @@ export function register(app: App, ctx: RouteContext): void {
         const owners = (await sql.query("SELECT 1 FROM members WHERE team_id = $1 AND role = 'owner'", [p.teamId])).rows.length;
         if (owners === 1) throw new HttpError(409, 'A workspace needs at least one owner.');
       }
-      if (input.role === 'viewer' && m.role !== 'viewer') await revokeChatKeys(sql, { memberId: m.id });
+      if (input.role === 'viewer' && m.role !== 'viewer') await revokeChatKeys(sql, p.teamId, { memberId: m.id });
       await sql.query('UPDATE members SET name = $1, role = $2 WHERE id = $3', [input.name ?? m.name, input.role ?? m.role, m.id]);
       await log(sql, p.teamId, p.memberId, 'member.update', { memberId: m.id, role: input.role ?? m.role }, iso());
     });
@@ -73,7 +72,8 @@ export function register(app: App, ctx: RouteContext): void {
     const id = c.req.param('id');
     if (id === p.memberId) throw new HttpError(409, 'Ask another owner to remove you.');
     await db.tx(async (sql) => {
-      if ((await sql.query('SELECT 1 FROM members WHERE id = $1 AND team_id = $2', [id, p.teamId])).rows.length > 0) await revokeChatKeys(sql, { memberId: id });
+      // Marked before the delete, which takes the keys with it but would leave no trace that a new one is needed.
+      await revokeChatKeys(sql, p.teamId, { memberId: id });
       const gone = (await sql.query('DELETE FROM members WHERE id = $1 AND team_id = $2 RETURNING id', [id, p.teamId])).rows;
       if (gone.length === 0) throw new HttpError(404, 'Member not found.');
       await log(sql, p.teamId, p.memberId, 'member.remove', { memberId: id }, iso());
@@ -88,12 +88,11 @@ export function register(app: App, ctx: RouteContext): void {
     // So nobody removes the computer they are sitting at and, with it, a workspace's last owner computer.
     if (id === p.deviceId) throw new HttpError(409, 'A computer cannot remove itself. Do it from another computer, or ask an owner.');
     await db.tx(async (sql) => {
-      const device = await one<DeviceRow>(sql,
-        'SELECT d.* FROM devices d JOIN members m ON m.id = d.member_id WHERE m.team_id = $1 AND d.id = $2 FOR UPDATE OF d', [p.teamId, id]);
+      const device = await one<DeviceRow>(sql, 'SELECT * FROM devices WHERE team_id = $1 AND id = $2 FOR UPDATE', [p.teamId, id]);
       if (!device) throw new HttpError(404, 'Computer not found.');
       if (device.member_id !== p.memberId) requireRole(p, 'owner');
-      await revokeChatKeys(sql, { deviceId: id });
-      await sql.query('DELETE FROM devices WHERE id = $1', [id]);
+      await revokeChatKeys(sql, p.teamId, { deviceId: id });
+      await sql.query('DELETE FROM devices WHERE team_id = $1 AND id = $2', [p.teamId, id]);
       await log(sql, p.teamId, p.memberId, 'device.remove', { deviceId: id, memberId: device.member_id }, iso());
     });
     return c.json({ ok: true });

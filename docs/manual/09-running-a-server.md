@@ -78,7 +78,7 @@ It stores no documents, no access keys for AI models and no cloud sign-ins.
 | Task | How |
 |---|---|
 | Back up | Back up the `harness-db` Docker volume, where the database keeps its data. The backup is unreadable without members' computers, by design. |
-| Update | Replace the `server` folder with the new version and run `./install.sh` again. Data and settings are kept. |
+| Update | Back up first. Then replace the `server` folder with the new version and run `./install.sh` again. Data and settings are kept. When a new version needs the database laid out differently, the server changes it as it starts and names what it applied in its log (`Applied migrations: …`). |
 | Turn on single sign-on | So people can join with their usual work login (single sign-on): set `OIDC_ISSUER` and `OIDC_AUDIENCE` (your login service's details) in `.env`, the server's settings file, and run `./install.sh` again. Invite people with their email address; they join with **Sign in with your organization's account**. |
 | An owner lost every computer | `docker compose run --rm server node src/index.ts new-owner-invite` prints a fresh owner link, valid for a day. |
 | See what is running | `docker compose ps`, and `docker compose logs server` or `docker compose logs web`. |
