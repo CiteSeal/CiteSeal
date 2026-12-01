@@ -98,7 +98,11 @@ export interface Api {
   /** Every highlight in the project, newest first, with the name of the document each is in. */
   listHighlights(projectId: string): Promise<HighlightEntry[]>;
   /** Check every acquired document against the others: copies, versions, shared numbers and sums, and points about single files. */
-  crossCheckFiles(projectId: string): Promise<TriageReport>;
+  /**
+   * Compare the project's documents against one another. With readFolders, the project's folders on
+   * this computer are read first, so files never opened are compared too; cloud folders are not downloaded.
+   */
+  crossCheckFiles(projectId: string, opts?: { readFolders?: boolean }): Promise<TriageReport>;
   /** The project's latest cross-check on this computer, or null if it has never been run here. */
   lastCrossCheck(projectId: string): Promise<TriageReport | null>;
   /** How far a cross-check running on this computer has got, or null when none is running. */

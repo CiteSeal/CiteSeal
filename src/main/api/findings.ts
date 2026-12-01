@@ -8,7 +8,7 @@ import { clientInfo, type ApiContext } from './context';
 /** Findings, cross-checks, highlights, the evidence list and the audit log. */
 export function findingMethods(
   ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs' | 'crossChecks'>
-    & { team: Pick<ApiContext['team'], 'remote' | 'share' | 'freshen' | 'projectLog'>; access: Pick<ApiContext['access'], 'me' | 'requireRole' | 'projectFor'> },
+    & { team: Pick<ApiContext['team'], 'remote' | 'share' | 'freshen' | 'projectLog'>; access: Pick<ApiContext['access'], 'me' | 'requireRole' | 'projectFor'>; storage: Pick<ApiContext['storage'], 'search'> },
 ): Pick<Api, 'listHighlights' | 'crossCheckFiles' | 'crossCheckProgress' | 'lastCrossCheck' | 'listFindings' | 'setFindingStatus' | 'addFinding' | 'listEvidence' | 'verifyEvidence' | 'listAudit' | 'verifyAudit'> {
   const { deps, store, audit, evidence, db, runs, crossChecks } = ctx;
   const { remote, share, freshen, projectLog } = ctx.team;
@@ -27,7 +27,7 @@ export function findingMethods(
         });
     },
 
-    async crossCheckFiles(projectId) {
+    async crossCheckFiles(projectId, opts) {
       const { member } = projectFor(projectId, false);
       // A check keeps running when its tab is left; asking again joins the one under way.
       const running = crossChecks.get(projectId);
@@ -35,8 +35,16 @@ export function findingMethods(
       const entry: { promise: Promise<TriageReport>; progress: { done: number; total: number; step: string } } = { promise: null!, progress: { done: 0, total: 0, step: '' } };
       const job = `crosscheck:${projectId}`;
       entry.promise = (async () => {
+        const access = { actor: member.id, via: 'cross_check', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() };
+        if (opts?.readFolders) {
+          // Files never opened are read here first, so a new folder is compared in full. Shown as "Reading …".
+          await ctx.storage.search.readLocalFolders(projectFor(projectId, false).project, access, (done, name) => {
+            entry.progress = { done, total: 0, step: name };
+            deps.emit({ chatId: job, type: 'progress', done, total: 0, step: name });
+          });
+        }
         const report = await runTriage(
-          store, evidence, projectId, { actor: member.id, via: 'cross_check', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() },
+          store, evidence, projectId, access,
           (done, total, step) => { entry.progress = { done, total, step }; deps.emit({ chatId: job, type: 'progress', done, total, step }); },
         );
         const saved = { ...report, checkedBy: member.id };

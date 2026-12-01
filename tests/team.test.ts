@@ -228,8 +228,7 @@ describe('a team sharing a project through the server', () => {
     expect(both.map((r) => [r.name, r.acquiredBy.replace(/^agent:/, ''), Boolean(r.hashConflict)]).sort()).toEqual(
       [['contract.txt', oliveId, false], ['contract.txt', revMember.id, false]].sort());
     expect(new Set(both.map((r) => r.sha256)).size).toBe(1);
-    // Olive cross-checks the files; Rev's computer shows the same results, marked as hers.
-    expect(await rev.api.lastCrossCheck(project.id)).toBeNull();
+    // Olive cross-checks the files (one already ran when she added the folder); Rev's computer shows the same results, marked as hers.
     const checked = await olive.api.crossCheckFiles(project.id);
     expect(checked).toMatchObject({ documents: 1, checkedBy: oliveId });
     expect(await rev.api.lastCrossCheck(project.id)).toEqual(checked);

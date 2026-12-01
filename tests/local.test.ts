@@ -57,6 +57,24 @@ describe('a project that reviews a folder on this computer', () => {
   });
 });
 
+describe('adding a folder', () => {
+  it('reads the new folder on this computer and cross-checks it, without being asked', async () => {
+    const { api, picked } = desktop();
+    const docs = fs.realpathSync(tempDir());
+    fs.writeFileSync(path.join(docs, 'a.txt'), 'Invoice INV-2024-0042 for 48,500 USD, payable to Northwind.');
+    fs.writeFileSync(path.join(docs, 'b.txt'), 'Northwind confirms invoice INV-2024-0042 was received.');
+    const project = await api.createProject({ name: 'Local case', description: '' });
+    picked.folder = docs;
+    await api.addLocalFolder(project.id);
+    let report = null;
+    for (let i = 0; i < 400 && !report; i++) { await new Promise((r) => setTimeout(r, 10)); report = await api.lastCrossCheck(project.id); }
+    expect(report).toMatchObject({ documents: 2 });
+    // Both files were read and recorded as evidence, though nobody opened them.
+    expect((await api.listEvidence(project.id)).map((r) => r.name).sort()).toEqual(['a.txt', 'b.txt']);
+    expect(report!.shared.map((v) => v.value)).toContain('INV-2024-0042');
+  });
+});
+
 describe('editing and deleting a project', () => {
   it('renames it, then deletes it and what it kept, leaving the folder and the audit chain intact', async () => {
     const { api, store, audit, picked } = desktop();

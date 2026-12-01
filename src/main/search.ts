@@ -241,6 +241,13 @@ export function createSearch(deps: { dataDir: string; evidence: EvidenceStore; a
   }
 
   return {
+    /**
+     * Read, fingerprint and record as evidence every file in the project's folders on this computer
+     * that is new or changed, as the first search does. Cloud folders are left alone: nothing is downloaded.
+     */
+    async readLocalFolders(project: Project, access: AccessInfo, onProgress?: (done: number, name: string) => void): Promise<void> {
+      if (project.sources.some((s) => !isCloudSource(s))) await refresh(project, access, onProgress);
+    },
     /** Search folders on this computer through the index, and cloud folders through their provider. */
     async search(project: Project, query: string, access: AccessInfo, limit = 30, onProgress?: (done: number, name: string) => void): Promise<SearchResult> {
       if (query.trim().length === 0) throw new Error('Say what to search for.');

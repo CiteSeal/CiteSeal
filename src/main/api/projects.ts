@@ -9,7 +9,7 @@ import { clientInfo, type ApiContext, tokenKey } from './context';
 
 /** Projects, cloud connections, their sources and files, search, and notes on files. */
 export function projectMethods(
-  ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'evidence' | 'db' | 'runs'>
+  ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'evidence' | 'db' | 'runs' | 'api'>
     & { storage: Pick<ApiContext['storage'], 'tokenManagers' | 'builtInCloud' | 'fileOfDocument' | 'walkedFiles' | 'folderContents' | 'localDrives' | 'connectorFor' | 'move' | 'search' | 'uploadsSource'>; team: Pick<ApiContext['team'], 'remote' | 'forgetProject' | 'share' | 'freshen'>; access: Pick<ApiContext['access'], 'requireRole' | 'requireLocalAdmin' | 'canSee' | 'projectFor'>; transcripts: Pick<ApiContext['transcripts'], 'batchFor'> },
 ): Pick<Api, 'connectCloud' | 'removeConnection' | 'listCloudFolder' | 'createProject' | 'updateProject' | 'deleteProject' | 'addSource' | 'addLocalFolder' | 'removeSource' | 'uploadFiles' | 'searchProject' | 'openSourceFile' | 'openSourceFolder' | 'searchIndexStatus' | 'deleteSearchIndex' | 'listFileIndex' | 'saveFileNote' | 'saveDocumentNote' | 'removeFileLink'> {
   const { deps, store, secrets, audit, evidence, db, runs } = ctx;
@@ -17,6 +17,16 @@ export function projectMethods(
   const { requireRole, requireLocalAdmin, canSee, projectFor } = ctx.access;
   const { tokenManagers, builtInCloud, fileOfDocument, walkedFiles, folderContents, localDrives, connectorFor, move, search, uploadsSource } = ctx.storage;
   const { batchFor } = ctx.transcripts;
+  /**
+   * A folder was added: cross-check the project in the background, reading the folders on this computer
+   * first so their files are compared too. The Cross-checks tab picks the run up if it is open.
+   */
+  const checkAfterAdding = (projectId: string) => {
+    if (deps.crossCheckOnAdd === false) return;
+    setTimeout(() => {
+      void ctx.api.crossCheckFiles(projectId, { readFolders: true }).catch((err: unknown) => console.warn('[cross-check] after adding a folder', err));
+    }, 0);
+  };
   return {
     async connectCloud(provider) {
       const actor = requireRole('owner', 'reviewer');
@@ -133,6 +143,7 @@ export function projectMethods(
         actor: member.id, projectId, action: 'source.add',
         detail: { sourceId: source.id, provider: conn.provider, account: conn.label, root: verifiedRoot?.path ?? '/' },
       });
+      checkAfterAdding(projectId);
     },
 
     async addLocalFolder(projectId) {
@@ -152,6 +163,7 @@ export function projectMethods(
       project.sources.push(source);
       store.save();
       audit.append({ actor: member.id, projectId, action: 'source.add', detail: { sourceId: source.id, provider: 'local', folder } });
+      checkAfterAdding(projectId);
       return true;
     },
 

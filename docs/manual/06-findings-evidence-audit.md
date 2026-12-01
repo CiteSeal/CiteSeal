@@ -298,20 +298,27 @@ server, the results go to your colleagues too, encrypted like the rest of the pr
 check, whoever ran it, with that person's name beside the date. Nothing is sent to a model: the checks run on this computer from the stored copies, and each document
 they read is recorded in the audit log like any other access. Cloud files that have never been opened are not
 included. The first check of a large project takes a while, because each document's text is read (by OCR where it is
-a scan); later checks only read documents added since. The results are:
+a scan); later checks only read documents added since.
 
+**A check runs by itself when you add a folder.** For a folder on this computer, every file in it is read and
+fingerprinted first, so the whole folder is compared; for a Dropbox or OneDrive folder nothing is downloaded, and the
+check covers the documents already opened. Open the Cross-checks tab to watch it.
+
+The results open with four counts, **Copies**, **Versions**, **Shared values** and **Worth a second look**; click one to
+jump to its list. Long lists show their first entries and a **Show all** button. The lists are, strongest signs first:
+
+- **Copies:** the same bytes under different names or paths, and different files holding the same words (a PDF and
+  the Word file it was printed from, for example), ignoring spacing, capitals and quote styles.
+- **Versions of one another:** files that share most of their wording, such as drafts and redlines, oldest first
+  where the file records a date, each with how alike it is to its closest version. Ask the assistant to compare two
+  of them to see what changed.
+- **In more than one file:** numbers next to a label such as "Invoice No.", "PO", "Case No." or "Account", IBANs, sums of
+  1,000 or more, and email addresses found in two or more files. Open one to see the words around it in each file, and
+  click a file to open it at that page. Values found in almost every file, such as a letterhead's address, are listed last.
 - **Worth a second look:** points about single files. These are the same observations **inspect metadata** makes
   (an editing tool as the producer, incremental saves, tracked changes, a renamed file type), plus a date written in
   the text that is later than the date the file records being created, a file modified before it was created, and
   versions of one document made with different software.
-- **Versions of one another:** files that share most of their wording, such as drafts and redlines, oldest first
-  where the file records a date, each with how alike it is to its closest version. Ask the assistant to compare two
-  of them to see what changed.
-- **Copies:** the same bytes under different names or paths, and different files holding the same words (a PDF and
-  the Word file it was printed from, for example), ignoring spacing, capitals and quote styles.
-- **In more than one file:** numbers next to a label such as "Invoice No.", "PO", "Case No." or "Account", IBANs, sums of
-  1,000 or more, and email addresses found in two or more files. Open one to see the words around it in each file, and
-  click a file to open it at that page. Values found in almost every file, such as a letterhead's address, are listed last.
 
 Only dates written in a way that cannot be misread (2024-06-15, June 15, 2024, 15 June 2024) are compared; 06/07/2024
 is left out because it could be either day first or month first. Each result is a lead to read and confirm, not a

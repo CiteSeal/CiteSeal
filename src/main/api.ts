@@ -30,6 +30,8 @@ import { exportMethods } from './api/exports';
 export { clientInfo } from './api/context';
 
 export interface ApiDeps {
+  /** Cross-check a project in the background when a folder is added to it. On unless set to false. */
+  crossCheckOnAdd?: boolean;
   store: Store;
   secrets: SecretStore;
   audit: AuditLog;
