@@ -7,7 +7,7 @@ import type { Ctx } from './App';
 import { CloudSetup, ModelSetup } from './Connect';
 import { describeChoice, FolderBrowser, type FolderChoice } from './Folders';
 import { MoveOffer } from './Move';
-import { count as countOf, errorText, Field, fmtDate, Icon, type IconName, SealCheck } from './ui';
+import { count as countOf, errorText, Field, fmtDate, Icon, Loading, type IconName, SealCheck } from './ui';
 
 /** One place a project's documents live, as shown in lists. */
 export function describeSource(s: Source): string {
@@ -262,6 +262,8 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
   const count = order.filter((s) => done[s]).length;
   const allDone = count === order.length;
   const Steps = allDone ? SetupFold : Fragment;
+  // Until every project's sessions are read, whether setup is finished is not known: wait rather than show the setup steps.
+  if (!loaded) return <div className="scroll"><Loading label="Loading your workspace…" /></div>;
 
   return (
     <div className="scroll">

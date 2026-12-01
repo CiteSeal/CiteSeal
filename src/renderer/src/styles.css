@@ -179,6 +179,11 @@ h2.display { font-size: 22px; line-height: 1.25; }
 .tab-body { flex: 1; min-height: 0; }
 
 .empty { margin: 0 auto; max-width: 440px; text-align: center; padding: 12vh 24px 40px; color: var(--muted); display: flex; flex-direction: column; align-items: center; }
+.loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 40vh; padding: 12vh 24px 40px; color: var(--muted); opacity: 0; animation: loading-in .2s ease .15s forwards; }
+.loading-spinner { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--accent-soft); border-top-color: var(--accent); animation: loading-spin .8s linear infinite; }
+@keyframes loading-in { to { opacity: 1; } }
+@keyframes loading-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .loading-spinner { animation: none; } }
 .empty-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); margin-bottom: 14px; }
 .empty h2 { color: var(--text); font-size: 16px; margin-bottom: 8px; }
 .empty button { margin-top: 16px; }

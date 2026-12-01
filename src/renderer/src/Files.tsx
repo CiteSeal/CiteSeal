@@ -6,7 +6,7 @@ import { termPattern } from '../../shared/searchTerms';
 import { api, onStateChanged } from './api';
 import { derivedKind } from './derived';
 import type { Ctx } from './App';
-import { ConfirmButton, count, Empty, errorText, fmtDate, Icon, fmtSize, TabList, useSort, warnFailed } from './ui';
+import { ConfirmButton, count, Empty, errorText, fmtDate, Icon, Loading, fmtSize, TabList, useSort, warnFailed } from './ui';
 
 /**
  * The project's files as the reviewers have labeled them: a list to sort and edit, a graph of
@@ -57,7 +57,7 @@ export function FilesTab({ ctx, project, readOnly, openDocument, search, ask }: 
     setOpening(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id]);
-  if (!index) return null;
+  if (!index) return <Loading label="Loading files…" />;
   const files: FilesProps = { index, openFile, openRecord: openDocument, opening, target, showInList: (key) => { setTarget(key); setView('List'); } };
   const listed = index.files.length + index.others.length + index.derived.length;
   // With no files found at all, searching is the useful place to start.

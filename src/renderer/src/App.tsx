@@ -10,7 +10,7 @@ import { Welcome } from './Welcome';
 import { DocumentViewer } from './Viewer';
 import { SpeechTray } from './Speech';
 import { UserMenu } from './UserMenu';
-import { count, errorText, Icon, Logo, Modal, type Notice, Toast, warnFailed } from './ui';
+import { count, errorText, Icon, Loading, Logo, Modal, type Notice, Toast, warnFailed } from './ui';
 
 export interface Ctx {
   state: AppState;
@@ -99,7 +99,7 @@ export function App() {
     return () => window.removeEventListener('keydown', keys);
   }, [ready, toggleSidebar]);
 
-  if (!state) return <div className="boot">Loading…</div>;
+  if (!state) return <div className="boot"><Loading /></div>;
   const lead = sidebar ? undefined : (
     <span className="lead">
       <span className="lead-logo" aria-hidden="true"><Logo /></span>

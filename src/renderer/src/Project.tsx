@@ -18,7 +18,7 @@ import { DocumentViewer } from './Viewer';
 import { SpeechDialog, SPOKEN } from './Speech';
 import { AddDocuments } from './Setup';
 import type { Section } from './Settings';
-import { AccessMark, ConfirmButton, CopyValue, count, Empty, errorText, Field, fmtDate, fmtSize, Icon, Modal, SealCheck, shortHash, TabList, useSort, warnFailed } from './ui';
+import { AccessMark, ConfirmButton, CopyValue, count, Empty, errorText, Field, fmtDate, fmtSize, Icon, Loading, Modal, SealCheck, shortHash, TabList, useSort, warnFailed } from './ui';
 
 /** Asks which kind of export to make, and says what the report fetches before it does. */
 function ExportReview({ ctx, project, onClose }: { ctx: Ctx; project: Project; onClose(): void }) {
@@ -324,7 +324,7 @@ function FindingsTab({ ctx, project, readOnly, openDocument, focus }: { ctx: Ctx
     if (focus?.findingId && shownOnce) document.getElementById(`finding-${focus.findingId}`)?.scrollIntoView({ block: 'center' });
   }, [focus, shownOnce]);
   const [adding, setAdding] = useState(false);
-  if (!findings) return null;
+  if (!findings) return <Loading label="Loading findings…" />;
   const addButton = !readOnly && <button onClick={() => setAdding(true)}><Icon name="plus" size={14} /> Add a finding or note</button>;
   if (findings.length === 0 && !adding) {
     return (
@@ -565,7 +565,7 @@ function HighlightsTab({ ctx, project, openDocument, changed, goFiles }: { ctx: 
   // Highlights made or removed in the document screen show as soon as it closes.
   useEffect(() => { if (changed > 0) reload(); }, [changed, reload]);
   const [color, setColor] = useState<HighlightColor | null>(null);
-  if (!highlights) return null;
+  if (!highlights) return <Loading label="Loading highlights…" />;
   if (highlights.length === 0) {
     return (
       <Empty icon="pencil" title="No highlights yet" action={<button onClick={goFiles}>Browse the files</button>}>
@@ -789,7 +789,7 @@ function EvidenceTab({ ctx, project, openDocument, ask }: { ctx: Ctx; project: P
     provider: (r) => (r.providerHashVerified === true ? 0 : r.providerHashVerified === null ? 1 : 2), version: (r) => r.version,
     acquired: (r) => r.acquiredAt, opened: (r) => r.opened?.lastAt, sent: (r) => (r.sentTo ?? []).map((d) => d.profile).join(', '), by: (r) => who(r.acquiredBy),
   });
-  if (!records) return null;
+  if (!records) return <Loading label="Loading documents…" />;
   const conflicts = records.filter((r) => r.hashConflict).length;
   // A derived document is listed directly under the one it was made from.
   const children = (id: string) => records.filter((r) => r.derivedFrom?.evidenceId === id);
@@ -1142,7 +1142,7 @@ function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
     return name ?? actor;
   };
   const sort = useSort<AuditEntry>({ seq: (e) => e.seq, time: (e) => e.ts, actor: (e) => actorName(e.actor), action: (e) => e.action, detail: (e) => describeAudit(e, names) });
-  if (!entries) return null;
+  if (!entries) return <Loading label="Loading the audit log…" />;
   return (
     <div className="scroll pad-lg stack">
       <div className="row between">

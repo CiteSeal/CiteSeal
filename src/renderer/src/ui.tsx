@@ -214,6 +214,16 @@ export function Empty(props: { title: string; icon?: IconName; children?: ReactN
   );
 }
 
+/** Shown while a screen's data is read from this computer or the workspace server. It fades in after a moment, so a quick load shows nothing at all. */
+export function Loading({ label = 'Loading…' }: { label?: string }) {
+  return (
+    <div className="loading" role="status" aria-live="polite">
+      <span className="loading-spinner" aria-hidden="true" />
+      <span>{label}</span>
+    </div>
+  );
+}
+
 export const fmtDate = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
 

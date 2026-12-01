@@ -7,7 +7,7 @@ import type { Ctx } from './App';
 import { MentionArea, type MentionDoc, Mentions } from './Mention';
 import { clock } from '../../shared/time';
 import { SpeechDialog, SPOKEN } from './Speech';
-import { count, errorText, Field, fmtDate, Icon, Markdown, SealCheck, shortHash, warnFailed } from './ui';
+import { count, errorText, Field, fmtDate, Icon, Loading, Markdown, SealCheck, shortHash, warnFailed } from './ui';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 // Shipped with the app (see pdf-assets in electron.vite.config.ts): decoders for scanned pages, and
@@ -664,7 +664,7 @@ export function DocumentViewer(props: {
     return () => { document.removeEventListener('keydown', onKey); before?.focus?.(); };
   }, []);
 
-  if (!doc) return <div className="viewer"><div className="viewer-empty muted">Opening the document…</div></div>;
+  if (!doc) return <div className="viewer"><Loading label="Opening the document…" /></div>;
   const { record } = doc;
   const frozenCopy = record.derivedFrom?.method === 'frozen-pdf';
   const canHear = !readOnly && !record.derivedFrom && SPOKEN.test(record.name);
