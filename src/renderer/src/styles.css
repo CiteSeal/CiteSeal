@@ -9,8 +9,8 @@
   --accent: #1f3a5f;
   --accent-text: #ffffff;
   --hover: rgba(0, 0, 0, 0.05);
-  --good: #23704a;
-  --bad: #b3372c;
+  --good: #1f6642;
+  --bad: #a8322a;
   --warn: #7d5600;
   --code: #f0eee8;
   --radius: 10px;
@@ -83,7 +83,7 @@ textarea { resize: vertical; }
 .muted { color: var(--muted); }
 /* Explanatory paragraphs keep a readable measure however wide the window is. */
 /* Text runs the full width of whatever holds it; the holder sets the measure. */
-p.muted, .policy-box > div { text-wrap: pretty; }
+p, li, .md p, .policy-box > div { text-wrap: pretty; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Wide tables scroll sideways inside this. It must never be squeezed: in a column of fixed height a box that
    scrolls is allowed to shrink to nothing, which left a table showing only its first row. */
@@ -239,6 +239,9 @@ tr.bad-row td { background: color-mix(in srgb, var(--bad) 12%, transparent); }
 .turn.user .who { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
 .turn.user .bubble { background: var(--accent-soft); border-radius: var(--radius); padding: 10px 14px; white-space: pre-wrap; }
 .turn.assistant { display: flex; flex-direction: column; gap: 6px; }
+/* Prose keeps a readable measure; tables and code in an answer may use the full width. */
+.turn.assistant .md :is(p, li, blockquote) { max-width: 60ch; }
+.row.between > p.muted, .pad-lg > p.muted { max-width: 60ch; }
 .note { font-size: 12px; color: var(--warn); }
 .composer { padding: 4px 24px 14px; max-width: 868px; width: 100%; margin: 0 auto; }
 .composer-box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 10px 10px 8px; display: flex; flex-direction: column; gap: 6px; }
@@ -282,7 +285,7 @@ button.link { border: none; background: none; padding: 0; color: var(--accent); 
 .tool.error .tool-dot { background: var(--bad); }
 .tool.running .tool-dot { background: var(--warn); animation: pulse 1s infinite; }
 @keyframes pulse { 50% { opacity: 0.3; } }
-@media (prefers-reduced-motion: reduce) { .tool.running .tool-dot { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tool.running .tool-dot, .reasoning.live .reasoning-label { animation: none; } }
 .tool-name { font-weight: 550; }
 .tool-sum { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
 .tool-flag { font-size: 11px; color: var(--muted); }
@@ -483,6 +486,10 @@ td.derived { padding-left: 26px; }
 /* Under a source: the files the app made from it. Takes the full width of the card, below its heading row. */
 .source-derived { flex: 0 0 100%; min-width: 0; display: flex; flex-direction: column; gap: 8px; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
 .source-derived h3 { margin: 0; font-size: 13px; }
+.item-heading { margin: 0; font-size: inherit; font-weight: 650; overflow-wrap: anywhere; }
+/* Inside a folder's box the table is part of it, not a second box. */
+.source-derived table { border: none; border-radius: 0; background: none; }
+.source-derived .table-scroll thead th { background: var(--panel); }
 .source-derived p { margin: 0; max-width: none; }
 
 .code-big { font-size: 22px; letter-spacing: 1px; margin: 4px 0 6px; }
@@ -723,12 +730,9 @@ button.mention::before { content: "@"; opacity: .6; }
 .swatch { width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .25); flex: none; mix-blend-mode: normal; display: inline-block; }
 button.swatch:hover:not(:disabled) { transform: scale(1.12); }
 .swatch.small-swatch { width: 10px; height: 10px; }
-.highlight-row { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; text-align: left; white-space: normal; background: none; border: none; border-left: 4px solid; border-radius: 0 6px 6px 0; padding: 6px 10px; }
+.highlight-row { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; text-align: left; white-space: normal; background: none; border: none; border-radius: 6px; padding: 6px 10px; }
 .highlight-row:hover:not(:disabled) { background: var(--accent-soft); }
-.highlight-row.hl-yellow { border-left-color: #ffe066; }
-.highlight-row.hl-green { border-left-color: #a6e3a1; }
-.highlight-row.hl-blue { border-left-color: #a5c8ff; }
-.highlight-row.hl-pink { border-left-color: #ffb3d1; }
+.highlight-color { display: inline-flex; align-items: center; gap: 5px; text-transform: capitalize; }
 .highlight-quote { font-family: var(--serif, Georgia, serif); }
 .highlight-comment { color: var(--text); }
 .swatch.on { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -840,6 +844,9 @@ th .sort-mark { font-size: 9px; opacity: 0.45; }
 th .sort-head.on .sort-mark { opacity: 1; }
 button.transcribe { margin-top: 4px; }
 .audit-json { margin-top: 4px; font-size: 11px; }
+.audit-detail { max-width: 72ch; }
+/* Hundreds of rows: those off screen are laid out only when scrolled to. */
+.audit-table tbody tr { content-visibility: auto; contain-intrinsic-size: auto 64px; }
 .audit-json-toggle summary { cursor: pointer; font-size: 11px; margin-top: 2px; width: fit-content; }
 th { position: relative; }
 th .col-resize { position: absolute; top: 0; right: -3px; width: 7px; height: 100%; cursor: col-resize; z-index: 1; touch-action: none; }

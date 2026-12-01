@@ -506,7 +506,7 @@ function HighlightsTab({ ctx, project, openDocument }: { ctx: Ctx; project: Proj
         <button className={`small${color === null ? ' on' : ''}`} aria-pressed={color === null} onClick={() => setColor(null)}>All {highlights.length}</button>
         {HIGHLIGHT_COLORS.filter((c) => highlights.some((h) => h.color === c)).map((c) => (
           <button key={c} className={`small${color === c ? ' on' : ''}`} aria-pressed={color === c} onClick={() => setColor(color === c ? null : c)}>
-            <span className={`swatch small-swatch mark-${c}`} /> {c} {highlights.filter((h) => h.color === c).length}
+            <span className={`swatch small-swatch mark-${c}`} aria-hidden="true" /> <span className="highlight-color">{c}</span> {highlights.filter((h) => h.color === c).length}
           </button>
         ))}
       </div>
@@ -514,10 +514,10 @@ function HighlightsTab({ ctx, project, openDocument }: { ctx: Ctx; project: Proj
         <section key={list[0].evidenceId} className="card stack tight">
           <h2 className="h3"><button className="doc-link" title="Open the document" onClick={() => openDocument(list[0].evidenceId)}>{list[0].fileName}</button> <span className="muted small">{count(list.length, 'highlight', 'highlights')}</span></h2>
           {[...list].sort((a, b) => a.page - b.page || a.at.localeCompare(b.at)).map((h) => (
-            <button key={h.id} className={`highlight-row hl-${h.color}`} title={`Open ${h.fileName} at ${h.unit} ${h.page}`} onClick={() => openDocument(h.evidenceId, h.page)}>
+            <button key={h.id} className="highlight-row" title={`Open ${h.fileName} at ${h.unit} ${h.page}`} onClick={() => openDocument(h.evidenceId, h.page)}>
               <span className="highlight-quote">{h.quote ? `“${h.quote}”` : <em>An area of the {h.unit}</em>}</span>
               {h.comment && <span className="highlight-comment">{h.comment}</span>}
-              <span className="muted small">{h.unit} {h.page} · {by(h.by)} · {fmtDate(h.updatedAt ?? h.at)}{h.origin && <> · on a copy of {h.origin.name}</>}</span>
+              <span className="muted small"><span className="highlight-color"><span className={`swatch small-swatch mark-${h.color}`} aria-hidden="true" />{h.color}</span> · {h.unit} {h.page} · {by(h.by)} · {fmtDate(h.updatedAt ?? h.at)}{h.origin && <> · on a copy of {h.origin.name}</>}</span>
             </button>
           ))}
         </section>
@@ -618,7 +618,7 @@ function SourcesTab({ ctx, project, readOnly, openDocument }: { ctx: Ctx; projec
         <div key={s.id} className="item">
           <div className="item-icon"><Icon name="folder" /></div>
           <div className="item-main">
-            <div><strong>{s.uploads ? 'Files added to this project' : s.provider === 'local' ? s.localPath : s.root ? s.root.path : 'Entire drive'}</strong></div>
+            <h2 className="item-heading">{s.uploads ? 'Files added to this project' : s.provider === 'local' ? s.localPath : s.root ? s.root.path : 'Entire drive'}</h2>
             <div className="muted">
               {s.uploads
                 ? 'Kept on this computer only. Added with + in a session.'
@@ -1071,7 +1071,7 @@ function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
         </div>
       )}
       <div className="table-scroll">
-      <table>
+      <table className="audit-table">
         <thead><tr>{sort.th('seq', '#')}{sort.th('time', 'Time')}{sort.th('actor', 'Actor')}{sort.th('action', 'Action')}{sort.th('detail', 'What happened')}</tr></thead>
         <tbody>
           {sort.sorted(entries).map((e) => (
@@ -1081,7 +1081,7 @@ function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
               <td className="small">{actorName(e.actor)}</td>
               <td className="mono small">{e.action}</td>
               <td className="small">
-                <div>{describeAudit(e, names)}</div>
+                <div className="audit-detail">{describeAudit(e, names)}</div>
                 {showJson ? <div className="mono detail audit-json">{JSON.stringify(e.detail)}</div> : (
                   <details className="audit-json-toggle"><summary className="muted">Recorded JSON</summary><div className="mono detail audit-json">{JSON.stringify(e.detail)}</div></details>
                 )}
