@@ -258,6 +258,8 @@ tr.bad-row td { background: color-mix(in srgb, var(--bad) 12%, transparent); }
 /* Prose keeps a readable measure; tables and code in an answer may use the full width. */
 .turn.assistant .md :is(p, li, blockquote) { max-width: 60ch; }
 .row.between > p.muted, .pad-lg > p.muted { max-width: 60ch; }
+/* A one-line note under a list runs to the end of its container. */
+.pad-lg > p.muted.small { max-width: none; }
 .note { font-size: 12px; color: var(--warn); }
 .composer { padding: 4px 24px 14px; max-width: 868px; width: 100%; margin: 0 auto; }
 .composer-box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 10px 10px 8px; display: flex; flex-direction: column; gap: 6px; }
