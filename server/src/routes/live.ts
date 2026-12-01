@@ -1,0 +1,63 @@
+import { streamSSE } from 'hono/streaming';
+import { z } from 'zod';
+import type { LiveMessage } from '../app.ts';
+import type { App, RouteContext } from './context.ts';
+import {
+  MAX_LIVE_CHARS, LIVE_PING_MS, blob,
+} from './context.ts';
+
+export function register(app: App, ctx: RouteContext): void {
+  const { db, iso, live, requireProject } = ctx;
+
+  // ---------- live messages: passed on, never stored ----------
+
+  app.post('/projects/:id/live', async (c) => {
+    const p = c.get('principal');
+    const projectId = c.req.param('id');
+    const input = z.object({ ciphertext: blob(MAX_LIVE_CHARS) }).parse(await c.req.json());
+    await requireProject(db, p, projectId);
+    const delivered = live.publish(projectId, { deviceId: p.deviceId, memberId: p.memberId, ciphertext: input.ciphertext, at: iso() });
+    return c.json({ delivered });
+  });
+
+  /** A stream of the project's live messages for as long as the connection stays open. */
+  app.get('/projects/:id/live', async (c) => {
+    const p = c.get('principal');
+    const projectId = c.req.param('id');
+    await requireProject(db, p, projectId);
+    return streamSSE(c, async (stream) => {
+      const waiting: LiveMessage[] = [];
+      let wake: (() => void) | null = null;
+      const unsubscribe = live.subscribe(projectId, (m) => {
+        // A computer does not need its own messages back. Notices about sessions go to everyone, the cause included.
+        if (m.deviceId === p.deviceId && !m.notice) return;
+        waiting.push(m);
+        wake?.();
+      });
+      let open = true;
+      stream.onAbort(() => { open = false; wake?.(); });
+      await stream.writeSSE({ event: 'ready', data: '{}' });
+      try {
+        while (open) {
+          while (waiting.length > 0) { const m = waiting.shift()!; await stream.writeSSE(m.notice ? { event: 'chat', data: JSON.stringify(m.notice) } : { event: 'live', data: JSON.stringify(m) }); }
+          const timedOut = await new Promise<boolean>((resolve) => {
+            const timer = setTimeout(() => resolve(true), LIVE_PING_MS);
+            wake = () => { clearTimeout(timer); resolve(false); };
+          });
+          wake = null;
+          if (!open) break;
+          if (timedOut) {
+            // Someone removed from the project stops receiving at the next ping at the latest.
+            await requireProject(db, p, projectId);
+            await stream.writeSSE({ event: 'ping', data: '{}' });
+          }
+        }
+      } catch (err) {
+        // Membership ended or the connection dropped; logged in case it was something else.
+        console.debug(`[live] stream for project ${projectId} ended`, err);
+      } finally {
+        unsubscribe();
+      }
+    });
+  });
+}

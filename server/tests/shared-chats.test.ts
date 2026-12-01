@@ -104,15 +104,17 @@ describe('the lock', () => {
     expect((await h.rev.call('GET', `/chats/${CHAT}/lock`)).body.lock).toMatchObject({ memberId: h.owner.memberId });
 
     // Waiting gives up after the time asked for.
-    const started = Date.now();
+    const started = h.clock.now;
     const gaveUp = await h.lock(h.rev, 600);
     expect([gaveUp.status, gaveUp.body.waitedMs]).toEqual([409, 600]);
-    expect(Date.now() - started).toBeGreaterThanOrEqual(550);
+    expect(h.clock.now - started).toBeGreaterThanOrEqual(600);
 
     // And gets the lock as soon as it is given up.
+    const wait = h.holdNextWait();
     const waiting = h.lock(h.rev, 5_000);
-    await new Promise((r) => setTimeout(r, 100));
+    await wait.reached;
     expect((await h.owner.call('DELETE', `/chats/${CHAT}/lock`, { token: t })).status).toBe(200);
+    wait.release();
     const got = await waiting;
     expect(got.status).toBe(201);
     expect(got.body).toMatchObject({ leaseMs: 60_000 });
@@ -122,11 +124,10 @@ describe('the lock', () => {
   it('caps how long a request may wait', async () => {
     const h = await team();
     await h.token(h.owner);
-    // Asking for a minute is cut to the server's limit; give up quickly here by freeing nothing.
-    const res = await Promise.race([h.lock(h.rev, 60_000), new Promise<null>((r) => setTimeout(() => r(null), 11_500))]);
-    expect(res).not.toBeNull();
-    expect([res!.status, res!.body.waitedMs]).toEqual([409, 10_000]);
-  }, 15_000);
+    // Asking for a minute is cut to the server's limit. The test clock moves while the server waits, so this takes no real time.
+    const res = await h.lock(h.rev, 60_000);
+    expect([res.status, res.body.waitedMs]).toEqual([409, 10_000]);
+  });
 
   it('lasts as long as it is renewed, and counts as free once its lease runs out', async () => {
     const h = await team();

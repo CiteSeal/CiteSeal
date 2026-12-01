@@ -47,17 +47,19 @@ describe('shared sessions', () => {
     expect(mine.body).toMatchObject({ leaseMs: 60_000 });
     // Asking again while holding it is refused too: the token already given is the one to use.
     expect((await h.owner.call('POST', `/chats/${CHAT}/lock`, {})).status).toBe(409);
-    const started = Date.now();
+    const started = h.clock.now;
     const theirs = await h.rev.call('POST', `/chats/${CHAT}/lock`, { waitMs: 600 });
     expect(theirs.status).toBe(409);
-    expect(Date.now() - started).toBeGreaterThanOrEqual(550);
+    expect(h.clock.now - started).toBeGreaterThanOrEqual(600);
     expect(theirs.body).toMatchObject({ waitedMs: 600, holder: { memberId: h.owner.memberId, deviceId: h.owner.id } });
     expect((await h.rev.call('GET', `/chats/${CHAT}/lock`)).body.lock).toMatchObject({ memberId: h.owner.memberId, acquiredAt: expect.any(String) });
 
     // Released, the next asker gets it while still waiting.
+    const wait = h.holdNextWait();
     const waiting = h.rev.call('POST', `/chats/${CHAT}/lock`, { waitMs: 5000 });
-    await new Promise((r) => setTimeout(r, 300));
+    await wait.reached;
     expect((await h.owner.call('DELETE', `/chats/${CHAT}/lock`, { token: mine.body.token })).status).toBe(200);
+    wait.release();
     const got = await waiting;
     expect(got.status).toBe(201);
     expect(got.body.token).not.toBe(mine.body.token);

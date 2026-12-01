@@ -59,11 +59,27 @@ export async function harness(opts: { sso?: boolean; trustForwardedFor?: boolean
   const { publicKey, privateKey } = await generateKeyPair('RS256');
   const jwk: JWK = { ...(await exportJWK(publicKey)), kid: 'k1', alg: 'RS256' };
   const clock = { now: Date.parse('2026-11-28T12:00:00.000Z') };
+  // A test can stop the server's next wait for a lock until it has done something (freed the lock, say).
+  let held: { entered: () => void; until: Promise<void> } | null = null;
+  const holdNextWait = () => {
+    let entered!: () => void;
+    let release!: () => void;
+    const reached = new Promise<void>((r) => { entered = r; });
+    held = { entered, until: new Promise<void>((r) => { release = r; }) };
+    return { reached, release };
+  };
   const app = createApp({
     db,
     verifyToken: opts.sso ? oidcVerifier({ issuer: ISSUER, audience: AUDIENCE, keys: createLocalJWKSet({ keys: [jwk] }), emailClaims: ['email', 'preferred_username'] }) : null,
     sso: opts.sso ? { issuer: ISSUER, clientId: AUDIENCE } : null,
     publicUrl: 'https://review.example.test', trustForwardedFor: opts.trustForwardedFor, now: () => new Date(clock.now),
+    // Waiting for a lock moves the test clock instead of taking real time.
+    sleep: async (ms: number) => {
+      const hold = held;
+      held = null;
+      if (hold) { hold.entered(); await hold.until; }
+      clock.now += ms;
+    },
   });
   const idToken = (email: string, o: { audience?: string } = {}) =>
     new SignJWT({ sub: `sub-${email}`, email, name: email.split('@')[0] })
@@ -82,5 +98,5 @@ export async function harness(opts: { sso?: boolean; trustForwardedFor?: boolean
     const invite = await owner.call('POST', '/invites', { name, role, ...(email ? { email } : {}) });
     return join(invite.body.link as string);
   };
-  return { db, app, clock, owner, ownerToken, join, member, idToken, newComputer: () => computer(app, clock) };
+  return { db, app, clock, holdNextWait, owner, ownerToken, join, member, idToken, newComputer: () => computer(app, clock) };
 }
