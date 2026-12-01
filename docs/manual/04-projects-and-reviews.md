@@ -238,7 +238,8 @@ nothing is read until you press **Search**.
 
 The **Files** tab has a **Search** view (the magnifying-glass button at the top right), and the assistant has the same search as a tool. The search box
 sits on the same line as the view buttons. Before you search, the view offers the project's most-used tags; press
-one to search for it. Results start with the files whose tags match the words, then the matches in the documents. When nothing
+one to search for it. Results start with the findings and highlights whose words match (rejected findings are left out), then the files
+whose tags match, then the matches in the documents. When nothing
 matches, the view says what was searched and offers other searches to try: one word at a time, a word with a `*`
 ending, or tags close to the words. How it works depends on where the documents are.
 
@@ -248,7 +249,10 @@ ending, or tags close to the words. How it works depends on where the documents 
 downloaded to be searched.
 
 - Results are a list of files, with no page and no snippet. The service decides what matches: file names, and file
-  contents where it indexes them. It may not read scans or every file type.
+  contents where it indexes them. Dropbox searches inside documents only on some plans, and may not read scans or
+  every file type, so a word that is only inside a PDF often finds nothing there.
+- Documents the app has already read (opened by you, a colleague or the assistant) are also searched page by page,
+  from the text the app already holds. Nothing is fetched for this; a document never read is not searched this way.
 - **The words you type are sent to the service.** The audit log records the search and which service received it.
 - Each service returns up to 50 files. If there may be more, the results say so; narrow the words.
 - **A file is fetched only when you or the assistant opens it.** Click a result to open it: the file is then

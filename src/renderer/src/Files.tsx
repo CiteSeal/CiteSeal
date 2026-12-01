@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { FileIndex, FileLink, FileNote, Project, SearchIndexStatus, SearchResult } from '../../shared/types';
+import type { Finding, HighlightEntry, FileIndex, FileLink, FileNote, Project, SearchIndexStatus, SearchResult } from '../../shared/types';
 import { CLOUD_LABEL } from '../../shared/types';
 import { termPattern } from '../../shared/searchTerms';
 import { api, onStateChanged } from './api';
@@ -171,8 +171,20 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial, slot, files
     return files.index.files.filter((f) => f.tags.length > 0 && patterns.every((re) => f.tags.some((tag) => re.test(tag))));
   }, [result, files.index]);
 
+  // Findings and highlights whose words match: what the team has already read and marked.
+  const [marked, setMarked] = useState<{ findings: Finding[]; highlights: HighlightEntry[] }>({ findings: [], highlights: [] });
+  useEffect(() => {
+    if (!result) return;
+    const patterns = result.terms.map((t) => new RegExp(termPattern(t), 'iu'));
+    const matches = (...texts: string[]) => { const all = texts.join(' \n '); return patterns.every((re) => re.test(all)); };
+    void Promise.all([api.listFindings(project.id).catch(() => []), api.listHighlights(project.id).catch(() => [])]).then(([fs, hs]) => setMarked({
+      findings: fs.filter((f) => f.status !== 'rejected' && matches(f.title, f.summary, ...f.citations.map((c) => c.quote))),
+      highlights: hs.filter((h) => matches(h.quote, h.comment, h.fileName)),
+    }));
+  }, [result, project.id]);
+
   // When nothing matches, other searches worth trying, built from the words and the project's own tags.
-  const nothing = result !== null && tagged.length === 0 && result.totalPages === 0 && result.files.length === 0 && result.providers.every((p) => !p.error);
+  const nothing = result !== null && tagged.length === 0 && marked.findings.length === 0 && marked.highlights.length === 0 && result.totalPages === 0 && result.files.length === 0 && result.providers.every((p) => !p.error);
   const alternatives = useMemo(() => {
     if (!result || !nothing) return [];
     const out: string[] = [];
@@ -274,6 +286,40 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial, slot, files
       )}
       {result && !nothing && (
         <>
+          {marked.findings.length > 0 && (
+            <section className="tag-hits">
+              <p className="muted">{count(marked.findings.length, 'finding mentions', 'findings mention')} {result.terms.map((t) => `“${t}”`).join(' and ')}.</p>
+              <ol className="hits">
+                {marked.findings.slice(0, 12).map((f) => {
+                  const c = f.citations.find((x) => result.terms.every((t) => new RegExp(termPattern(t), 'iu').test(x.quote))) ?? f.citations[0];
+                  const to = c?.evidenceId ?? f.about?.evidenceId;
+                  return (
+                    <li key={f.id}>
+                      <button className="hit" disabled={!to} onClick={() => to && openDocument(to, c?.page)}>
+                        <span className="hit-where"><strong>{f.title}</strong> · <span className={`badge status-${f.status}`}>{f.status}</span>{c && <> · {c.fileName}, {c.unit} {c.page}</>}</span>
+                        <span className="hit-text"><Marked text={c ? `“${c.quote}”` : f.summary} terms={result.terms} /></span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          )}
+          {marked.highlights.length > 0 && (
+            <section className="tag-hits">
+              <p className="muted">{count(marked.highlights.length, 'highlight matches', 'highlights match')}.</p>
+              <ol className="hits">
+                {marked.highlights.slice(0, 12).map((h) => (
+                  <li key={h.id}>
+                    <button className="hit" onClick={() => openDocument(h.evidenceId, h.page)}>
+                      <span className="hit-where"><span className={`swatch small-swatch mark-${h.color}`} aria-hidden="true" /><strong>{h.fileName}</strong> · {h.unit} {h.page}</span>
+                      <span className="hit-text"><Marked text={h.quote ? `“${h.quote}”` : 'An area of the page'} terms={result.terms} />{h.comment && <span className="hit-note"><Marked text={h.comment} terms={result.terms} /></span>}</span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
           {tagged.length > 0 && (
             <section className="tag-hits">
               <p className="muted">{count(tagged.length, 'file is', 'files are')} tagged {result.terms.map((t) => `“${t}”`).join(' and ')}.</p>

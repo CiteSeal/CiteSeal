@@ -636,6 +636,27 @@ export class EvidenceStore {
     return ours === null ? null : ours === providerHash.value;
   }
 
+  /**
+   * The text already read from a project's documents in the given sources, latest version of each
+   * file only. Nothing is fetched or read again: a document whose text was never read is left out.
+   * For search, which only points at pages; opening one still checks its bytes.
+   */
+  textsOnRecord(projectId: string, sourceIds: Set<string>): { rec: EvidenceRecord; text: ExtractedText }[] {
+    const latest = new Map<string, EvidenceRecord>();
+    for (const e of this.store.db.evidence) {
+      if (e.projectId !== projectId || e.derivedFrom || !sourceIds.has(e.sourceId)) continue;
+      const k = `${e.sourceId}:${e.fileRef}`;
+      const had = latest.get(k);
+      if (!had || had.acquiredAt < e.acquiredAt) latest.set(k, e);
+    }
+    const out: { rec: EvidenceRecord; text: ExtractedText }[] = [];
+    for (const rec of latest.values()) {
+      const cached = readJson<(ExtractedText & { name: string }) | null>(`${this.blobPath(rec.sha256)}.text.json`, null);
+      if (cached?.pages?.length) out.push({ rec, text: { unit: cached.unit, pages: cached.pages, ...(cached.ocr ? { ocr: cached.ocr } : {}) } });
+    }
+    return out;
+  }
+
   /** Extracted text is derived from the verified bytes and cached beside them. */
   async text(rec: EvidenceRecord): Promise<ExtractedText> {
     // A text version reads as the document it was made from, page for page, once its own copy checks out.

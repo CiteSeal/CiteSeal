@@ -185,10 +185,16 @@ export function createSearch(deps: { dataDir: string; evidence: EvidenceStore; a
     return [...new Set(terms.map((t) => t.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim()).filter((t) => t.replace(/\*/g, '').length > 0))];
   }
 
-  function find(projectId: string, query: string, limit: number): Omit<SearchResult, 'files' | 'providers'> {
+  function find(project: Project, query: string, limit: number): Omit<SearchResult, 'files' | 'providers'> {
     const terms = parse(query);
-    const index = load(projectId);
-    const files = Object.values(index.files);
+    const index = load(project.id);
+    // Folders on this computer come from the index; cloud documents only where the app has already read them.
+    const cloud = new Set(project.sources.filter(isCloudSource).map((s) => s.id));
+    const onRecord = deps.evidence.textsOnRecord(project.id, cloud).map(({ rec, text }) => ({
+      name: rec.name, path: rec.path, sourceId: rec.sourceId, version: rec.version, evidenceId: rec.id, unit: text.unit, pages: text.pages,
+      ...(text.ocr ? { ocr: Object.keys(text.ocr).map(Number) } : {}),
+    }));
+    const files = [...Object.values(index.files), ...onRecord];
     const searchable = files.filter((f) => f.pages);
     if (terms.length === 0) throw new Error('Say what to search for.');
     const patterns = terms.map((t) => new RegExp(termPattern(t), 'gu'));
@@ -241,7 +247,7 @@ export function createSearch(deps: { dataDir: string; evidence: EvidenceStore; a
       dropCloudText(project);
       const hasLocal = project.sources.some((s) => !isCloudSource(s));
       const built = hasLocal ? await refresh(project, access, onProgress) : { read: 0 };
-      const local = find(project.id, query, limit);
+      const local = find(project, query, limit);
       const remote = await atProviders(project, query);
       const result: SearchResult = { ...local, ...remote };
       deps.audit.append({

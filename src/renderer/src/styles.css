@@ -1085,3 +1085,5 @@ body.mac .viewer.standalone .viewer-head { padding-left: 80px; }
 .source-receipts li > span:first-of-type { color: var(--text); font-weight: 500; }
 .receipt-folder { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .receipt-result { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.hit-note { display: block; margin-top: 4px; color: var(--muted); font-size: 12.5px; }
+.hit-where .small-swatch { margin-right: 6px; vertical-align: 1px; }
