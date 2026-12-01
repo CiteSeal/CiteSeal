@@ -24,20 +24,50 @@ function entryHash(e: Omit<AuditEntry, 'hash'>): string {
 export class AuditLog {
   private lastHash = GENESIS;
   private seq = 0;
+  /** The file's size after this process last read or wrote it. A different size means another process wrote to it. */
+  private size = 0;
   /** Called after each entry is durably written; used to forward entries to a workspace server. */
   onAppend: ((entry: AuditEntry) => void) | null = null;
 
   constructor(private readonly file: string) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    const entries = this.readAll();
-    const last = entries[entries.length - 1];
-    if (last) {
-      this.lastHash = last.hash;
-      this.seq = last.seq;
+    this.catchUp();
+  }
+
+  /**
+   * Continues from the last entry actually in the file. Done again before each append whenever the
+   * file has changed size, so two copies of the app on the same data folder keep one unbroken chain
+   * instead of each numbering from where it last saw the log.
+   */
+  private catchUp(): void {
+    const size = fs.existsSync(this.file) ? fs.statSync(this.file).size : 0;
+    if (size === this.size) return;
+    const last = this.lastEntry(size);
+    this.lastHash = last?.hash ?? GENESIS;
+    this.seq = last?.seq ?? 0;
+    this.size = size;
+  }
+
+  /** The last line of the file, read from its end so a long log is not read in full. */
+  private lastEntry(size: number): AuditEntry | null {
+    if (size === 0) return null;
+    const fd = fs.openSync(this.file, 'r');
+    try {
+      for (let chunk = 64 * 1024; ; chunk *= 4) {
+        const start = Math.max(0, size - chunk);
+        const buf = Buffer.alloc(size - start);
+        fs.readSync(fd, buf, 0, buf.length, start);
+        const lines = buf.toString('utf8').split('\n').filter((l) => l.trim() !== '');
+        // The first line of a chunk may be cut; the last one is whole unless it is the only one and the chunk is not the file.
+        if (lines.length > 1 || start === 0) return lines.length ? (JSON.parse(lines[lines.length - 1]) as AuditEntry) : null;
+      }
+    } finally {
+      fs.closeSync(fd);
     }
   }
 
   append(input: AuditInput): AuditEntry {
+    this.catchUp();
     const body: Omit<AuditEntry, 'hash'> = {
       seq: this.seq + 1,
       ts: now(),
@@ -48,7 +78,9 @@ export class AuditLog {
       prevHash: this.lastHash,
     };
     const entry: AuditEntry = { ...body, hash: entryHash(body) };
-    fs.appendFileSync(this.file, `${JSON.stringify(entry)}\n`);
+    const line = `${JSON.stringify(entry)}\n`;
+    fs.appendFileSync(this.file, line);
+    this.size += Buffer.byteLength(line);
     this.seq = entry.seq;
     this.lastHash = entry.hash;
     this.onAppend?.(entry);

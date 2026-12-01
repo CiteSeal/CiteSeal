@@ -21,6 +21,18 @@ describe('audit log', () => {
     expect(reopened.verify()).toEqual({ ok: true, count: 6 });
   });
 
+  it('keeps one unbroken chain when two copies of the app write to the same log', () => {
+    const file = path.join(tempDir(), 'audit.jsonl');
+    const first = new AuditLog(file);
+    const second = new AuditLog(file);
+    first.append({ actor: 'a', projectId: null, action: 'one' });
+    second.append({ actor: 'b', projectId: null, action: 'two' });
+    first.append({ actor: 'a', projectId: null, action: 'three' });
+    second.append({ actor: 'b', projectId: null, action: 'four' });
+    expect(new AuditLog(file).verify()).toMatchObject({ ok: true, count: 4 });
+    expect(new AuditLog(file).readAll().map((e) => e.seq)).toEqual([1, 2, 3, 4]);
+  });
+
   it('detects an edited entry', () => {
     const { file, log } = seeded();
     const lines = fs.readFileSync(file, 'utf8').trim().split('\n');
