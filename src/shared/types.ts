@@ -729,7 +729,15 @@ export interface ChatMeta {
 
 export interface Chat extends ChatMeta {
   turns: Turn[];
+  /**
+   * Computed, for this computer's own sessions: how many tokens of the session the next model call carries, and
+   * the size at which it is summarized for the model.
+   */
+  context?: { used: number; limit: number };
 }
+
+/** Sent as a message, it has the session summarized for the model now instead of when it has grown too long. */
+export const COMPACT_COMMAND = '/compact';
 
 /** A message sent while the assistant was answering: it goes out when the answer is finished. */
 export interface QueuedMessage { id: string; text: string; at: string; thinking?: Thinking }
@@ -741,6 +749,8 @@ export type AgentEvent =
   | { chatId: string; type: 'tool_start'; call: ToolCall }
   | { chatId: string; type: 'tool_end'; result: ToolResult }
   | { chatId: string; type: 'turn_saved' }
+  /** The session is being summarized for the model; the next saved turn is the summary. */
+  | { chatId: string; type: 'compacting' }
   | { chatId: string; type: 'done' }
   /** A queued message has gone out: the assistant is answering it now. */
   | { chatId: string; type: 'started'; text: string; by: string }

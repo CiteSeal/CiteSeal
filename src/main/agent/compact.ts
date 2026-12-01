@@ -1,7 +1,7 @@
 import type { ModelProfile, Turn } from '../../shared/types';
 import { contextWindow } from '../../shared/context';
 import { isContextOverflow } from '../models';
-import type { ModelResponse, ModelTurn, ToolSpec } from '../models/types';
+import type { ModelResponse, ModelTurn } from '../models/types';
 import { now } from '../util';
 
 /**
@@ -46,10 +46,13 @@ function turnChars(t: ModelTurn): number {
   return t.results.reduce((n, r) => n + r.content.length, 0);
 }
 
-/** The size of the next model call in tokens: what the provider last counted, plus an estimate of what was added since. */
-export function contextSize(system: string, tools: ToolSpec[], turns: ModelTurn[]): number {
+/**
+ * The size of the next model call in tokens: what the provider last counted, plus an estimate of what was added
+ * since. `overheadChars` is what every call carries besides the conversation: the instructions and the tools.
+ */
+export function contextSize(overheadChars: number, turns: ModelTurn[]): number {
   const known = turns.findLastIndex((t) => t.role === 'assistant' && t.contextTokens !== undefined);
-  const counted = known >= 0 ? (turns[known] as { contextTokens: number }).contextTokens : (system.length + JSON.stringify(tools).length) / CHARS_PER_TOKEN;
+  const counted = known >= 0 ? (turns[known] as { contextTokens: number }).contextTokens : overheadChars / CHARS_PER_TOKEN;
   const since = turns.slice(known + 1);
   const pictures = Math.min(MAX_IMAGES_COUNTED, since.reduce((n, t) => n + (t.role === 'tool' ? t.results.reduce((m, r) => m + (r.images?.length ?? 0), 0) : 0), 0));
   return Math.round(counted + (since.reduce((n, t) => n + turnChars(t), 0) + pictures * IMAGE_CHARS) / CHARS_PER_TOKEN);
@@ -67,7 +70,11 @@ export function modelTurns(turns: Turn[]): ModelTurn[] {
   const at = turns.findLastIndex((t) => t.role === 'summary');
   if (at < 0) return [...turns] as ModelTurn[];
   const s = turns[at] as SummaryTurn;
-  return [{ role: 'user', text: summaryMessage(s), by: '', at: s.at }, ...(turns.slice(at + 1) as ModelTurn[])];
+  const rest = turns.slice(at + 1) as ModelTurn[];
+  const next = rest[0];
+  // Two messages in a row from the same side are refused by some models, so the reviewer's next message joins the summary's.
+  if (next?.role === 'user') return [{ ...next, text: `${summaryMessage(s)}\n\nThe reviewer's next message:\n\n${next.text}` }, ...rest.slice(1)];
+  return [{ role: 'user', text: summaryMessage(s), by: '', at: s.at }, ...rest];
 }
 
 const SUMMARY_PROMPT = `[From the application, not the reviewer.] Stop here, and do not use any tools. This conversation has grown too long to send in full, so everything above is about to be replaced by a summary that you write now. You will carry on the review from that summary alone, so write it for yourself, inside <summary></summary> tags.
@@ -114,6 +121,8 @@ export interface CompactArgs {
   profile: ModelProfile;
   /** True when the model has just refused the conversation as too long: asking with it whole again is pointless. */
   overflowed: boolean;
+  /** True when the reviewer's latest message is still being answered: it is sent on with the summary, word for word. */
+  open: boolean;
   /** One model call with these turns, written to the audit log as a request for a summary. */
   call(turns: ModelTurn[]): Promise<ModelResponse>;
 }
@@ -122,7 +131,7 @@ export interface CompactArgs {
  * Asks the model for a summary of the conversation so far and returns it as a turn to append, or null when there
  * is nothing to summarize or the model gave nothing usable. Errors other than "too long" are the caller's.
  */
-export async function summarize({ turns, profile, overflowed, call }: CompactArgs): Promise<SummaryTurn | null> {
+export async function summarize({ turns, profile, overflowed, open, call }: CompactArgs): Promise<SummaryTurn | null> {
   const view = modelTurns(turns);
   // Only a summary and the reviewer's message since: there is nothing more to take out.
   if (!view.some((t) => t.role !== 'user')) return null;
@@ -140,8 +149,7 @@ export async function summarize({ turns, profile, overflowed, call }: CompactArg
   const text = (/<summary>([\s\S]*?)(?:<\/summary>|$)/.exec(res.text)?.[1] ?? res.text).trim();
   if (!text) return null;
 
-  // Compaction only runs inside the answer to a message, so the latest one is always still open.
-  const pending = turns.findLast((t) => t.role === 'user');
+  const pending = open ? turns.findLast((t) => t.role === 'user') : undefined;
   return {
     role: 'summary', text, at: now(), profileId: profile.id, model: res.servedModel,
     ...(pending?.role === 'user' ? { pending: pending.text } : {}),

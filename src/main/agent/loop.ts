@@ -1,6 +1,6 @@
 import { TOOL_PLAIN } from '../../shared/toolLabels';
 import { type ReviewerProfile, reviewerBrief } from '../../shared/personas';
-import { ASK_TOOL, type AgentEvent, type Chat, type ImageRef, type ModelProfile, type Project, type Thinking, type ToolResult, type Turn } from '../../shared/types';
+import { ASK_TOOL, COMPACT_COMMAND, type AgentEvent, type Chat, type ImageRef, type ModelProfile, type Project, type Thinking, type ToolResult, type Turn } from '../../shared/types';
 import type { AuditLog } from '../audit';
 import { accessOf, privacyParams, regionOf } from '../../shared/providers';
 import { imageKey, type ModelImage } from '../forensics/images';
@@ -177,6 +177,7 @@ async function nameReview(args: RunArgs, firstMessage: string): Promise<void> {
 
 /** One user message through to the model's final answer, running tools in between. */
 export async function runAgentTurn(args: RunArgs): Promise<void> {
+  if (args.userText.trim() === COMPACT_COMMAND) return compactNow(args);
   const first = args.chat.turns.length === 0;
   // Starts synchronously: the review has its provisional name and the message before anything is awaited.
   const turn = runTurn(args);
@@ -188,27 +189,32 @@ export async function runAgentTurn(args: RunArgs): Promise<void> {
   }
 }
 
-async function runTurn(args: RunArgs): Promise<void> {
+/** The reviewer asked for the session to be summarized for the model now. Nothing is added to it but the summary. */
+async function compactNow(args: RunArgs): Promise<void> {
+  if (await modelCalls(args).compact('manual')) return;
+  args.emit({ chatId: args.chat.id, type: 'error', message: 'The session was not summarized: there is nothing in it to summarize yet, or the model did not write a summary.' });
+}
+
+/** What the tools add to every model call, in characters, as of the last run. A session's size is shown before any run with this. */
+let specChars = 40_000;
+
+/** How much of a session the next model call carries, against the size at which it is summarized. */
+export function contextUse(chat: Chat, project: Project, profile: ModelProfile, learned?: Record<string, number>, reviewer?: ReviewerProfile): { used: number; limit: number } {
+  return { used: contextSize(systemPrompt(project, reviewer).length + specChars, modelTurns(chat.turns)), limit: compactAt(profile, learned) };
+}
+
+/** The calls one message makes to the model: an ordinary one, and the one that summarizes the session. */
+function modelCalls(args: RunArgs) {
   const { chat, project, profile, provider, tools, store, audit, signal, emit } = args;
   const actor = `agent:${args.memberId}`;
   const save = () => {
     store.saveChat(chat);
     emit({ chatId: chat.id, type: 'turn_saved' });
   };
-
-  if (chat.turns.length === 0) {
-    chat.title = reviewTitle(args.userText, store.db.chats.filter((c) => c.projectId === project.id && c.id !== chat.id).map((c) => c.title));
-  }
-  chat.turns.push({ role: 'user', text: args.userText, by: args.memberId, at: now() });
-  save();
-  audit.append({
-    actor: args.memberId, projectId: project.id, action: 'chat.user_message',
-    detail: { chatId: chat.id, textSha256: sha256Hex(args.userText), chars: args.userText.length },
-  });
-
   const system = systemPrompt(project, args.reviewer);
   const specs = tools.map((t) => t.spec);
-  const byName = new Map(tools.map((t) => [t.spec.name, t]));
+  specChars = JSON.stringify(specs).length;
+  const overhead = system.length + specChars;
 
   /** One model call, written to the audit log before it goes and after it answers. */
   const callModel = async (turns: ModelTurn[], purpose?: 'compact'): Promise<ModelResponse> => {
@@ -248,9 +254,12 @@ async function runTurn(args: RunArgs): Promise<void> {
    * Replaces what the model is sent with a summary of it, when the conversation has grown too long. The
    * transcript keeps every turn; the summary is added to it as a turn of its own. False when nothing changed.
    */
-  const compact = async (reason: 'size' | 'overflow'): Promise<boolean> => {
+  const compact = async (reason: 'size' | 'overflow' | 'manual'): Promise<boolean> => {
     const before = modelTurns(chat.turns);
-    const summary = await summarize({ turns: chat.turns, profile, overflowed: reason === 'overflow', call: (turns) => callModel(turns, 'compact') });
+    emit({ chatId: chat.id, type: 'compacting' });
+    const summary = await summarize({
+      turns: chat.turns, profile, overflowed: reason === 'overflow', open: reason !== 'manual', call: (turns) => callModel(turns, 'compact'),
+    });
     if (!summary) return false;
     chat.turns.push(summary);
     save();
@@ -263,11 +272,30 @@ async function runTurn(args: RunArgs): Promise<void> {
     });
     return true;
   };
+  return { actor, save, overhead, callModel, compact };
+}
+
+async function runTurn(args: RunArgs): Promise<void> {
+  const { chat, project, profile, tools, store, audit, signal, emit } = args;
+  const { actor, save, overhead, callModel, compact } = modelCalls(args);
+
+  if (chat.turns.length === 0) {
+    chat.title = reviewTitle(args.userText, store.db.chats.filter((c) => c.projectId === project.id && c.id !== chat.id).map((c) => c.title));
+  }
+  chat.turns.push({ role: 'user', text: args.userText, by: args.memberId, at: now() });
+  save();
+  audit.append({
+    actor: args.memberId, projectId: project.id, action: 'chat.user_message',
+    detail: { chatId: chat.id, textSha256: sha256Hex(args.userText), chars: args.userText.length },
+  });
+
+  const byName = new Map(tools.map((t) => [t.spec.name, t]));
+
   // A model that will not write a usable summary is not asked again for every step of this answer.
   let mayCompact = true;
 
   for (let call = 0; call < MAX_MODEL_CALLS; call++) {
-    if (mayCompact && contextSize(system, specs, modelTurns(chat.turns)) > compactAt(profile, store.db.settings.contextModels)) mayCompact = await compact('size');
+    if (mayCompact && contextSize(overhead, modelTurns(chat.turns)) > compactAt(profile, store.db.settings.contextModels)) mayCompact = await compact('size');
     let res: ModelResponse;
     try {
       res = await callModel(modelTurns(chat.turns));

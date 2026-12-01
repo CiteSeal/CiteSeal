@@ -117,7 +117,7 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     }
     case 'chat.compact': {
       const docs = list(d.evidenceSent).length;
-      const why = d.reason === 'overflow' ? 'the model refused it as too long' : 'it had grown too long to keep sending';
+      const why = d.reason === 'overflow' ? 'the model refused it as too long' : d.reason === 'manual' ? 'the reviewer asked for it' : 'it had grown too long to keep sending';
       return `The conversation so far (${plural(num(d.charsSent) ?? 0, 'character')}${docs ? `, with text from ${plural(docs, 'document')}` : ''}) was replaced, for the model only, by a summary of ${plural(num(d.summaryChars) ?? 0, 'character')} (SHA-256 ${hash(d.summarySha256)}), because ${why}. The session itself keeps every message.`;
     }
     case 'model.error': return `The model call failed: ${short(str(d.message) ?? 'unknown error', 160)}`;

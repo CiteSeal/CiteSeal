@@ -124,6 +124,52 @@ function ModelMenu(props: {
   );
 }
 
+const tokens = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${Math.round(n / 1_000)}k` : String(n));
+
+/**
+ * How full the session is for its model: a ring that fills as the session grows toward the size at which it is
+ * summarized. Click it for the numbers, and to have it summarized now.
+ */
+function ContextMeter({ context, onCompact }: { context: { used: number; limit: number }; onCompact(): void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  const share = Math.min(1, context.used / context.limit);
+  const percent = Math.round(share * 100);
+  const R = 6.5;
+  const round = 2 * Math.PI * R;
+  return (
+    <div className="context-wrap" ref={box}>
+      <button
+        className={`context-meter${share >= 0.8 ? ' near' : ''}`} aria-haspopup="dialog" aria-expanded={open}
+        aria-label={`The session fills ${percent}% of what the model is sent before it is summarized`} title="How much of the session the model is sent"
+        onClick={() => setOpen((o) => !o)}
+      >
+        <svg width={16} height={16} viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx={8} cy={8} r={R} fill="none" stroke="var(--line)" strokeWidth={2} />
+          <circle cx={8} cy={8} r={R} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeDasharray={`${share * round} ${round}`} transform="rotate(-90 8 8)" />
+        </svg>
+        <span>{percent}%</span>
+      </button>
+      {open && (
+        <div className="context-pop" role="dialog" aria-label="Session size">
+          <div className="context-pop-head"><span>Session size</span><strong>{tokens(context.used)} of {tokens(context.limit)} tokens</strong></div>
+          <p>Every message sends the whole session to the model. At {tokens(context.limit)} tokens the earlier part is summarized for the model; the session itself keeps everything.</p>
+          <button className="small" onClick={() => { setOpen(false); onCompact(); }}>Summarize now</button>
+          <p className="context-pop-hint">Or send <code>/compact</code> as a message.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
  * Messages waiting for the assistant to finish, oldest first, between the conversation and the box.
  * After a stop they stay put until sent on or removed, so a stop is never undone by the queue.
@@ -158,6 +204,8 @@ export function Composer(props: {
   onChange(text: string): void; onSend(): void; onStop(): void; onProfile(id: string, model: string): void; onAttach(): void; onDetach(name: string): void;
   openSettings(at: Section): void;
   thinking: Thinking; onThinking(level: Thinking): void; visionModels?: Record<string, boolean>;
+  /** How full the session is for its model, and how to have it summarized now. Absent before a session exists. */
+  context?: { used: number; limit: number }; onCompact?(): void;
 }) {
   const picked = props.profiles.find((p) => p.id === props.profileId);
   const lines = Math.min(10, Math.max(2, props.value.split('\n').length));
@@ -195,6 +243,7 @@ export function Composer(props: {
           />
           {picked && <AccessMark access={accessOf(picked)} />}
           <span className="grow" />
+          {props.context && props.onCompact && <ContextMeter context={props.context} onCompact={props.onCompact} />}
           {props.running && <button className="send stop" aria-label="Stop the assistant" title="Stop the assistant" onClick={props.onStop}><span /></button>}
           {(!props.running || canSend) && (
             <button

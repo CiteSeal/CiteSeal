@@ -173,8 +173,21 @@ gives in its list of models, when it gives one. When it does not, the app assume
 family: for example 128,000 for DeepSeek, 200,000 for current GLM, 256,000 for Kimi and 1,000,000 for current
 Claude models. A model it knows nothing about is summarized at 90,000 tokens. A service that takes less than
 that refuses the session as too long when it gets there; the app then has it summarized and asks again.
-Writing the summary is one more call to the same model and can take a minute or more, during which the session
-shows that it is waiting for the model.
+Writing the summary is one more call to the same model and can take a minute or more, during which the line at
+the bottom of the session reads **Summarizing the session for the model**.
+
+**How full the session is.** A small ring with a percentage, to the right in the message box, shows how much of the
+session the model is sent, as a share of the size at which it is summarized. It turns amber from 80%. Click it for
+the figures in tokens. The figure is the provider's own count as of the assistant's last answer, where the provider
+gives one, with an estimate for what was added since; before the first answer it is all an estimate. It is shown
+for your own sessions, not a teammate's.
+
+**Summarizing when you choose.** You do not have to wait for the session to fill up. Click the ring, then
+**Summarize now**, or send `/compact` as a message on its own. This is worth doing before you change subject in a
+long session: the summary is made at a point you chose, not in the middle of an answer. It works as it does when
+the app decides: one call to the model, nothing removed from the session, the same line marking the place, and an
+entry in the audit log saying you asked for it. Sent while the assistant is answering, it waits its turn like any
+message. A session with nothing in it yet cannot be summarized, and the app says so.
 
 ### Exporting a session
 

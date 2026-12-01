@@ -86,7 +86,7 @@ export const ToolRow = memo(function ToolRow({ call, result, running, onOpen }: 
  */
 export function RunStatus({ turns, results, liveCall, phase, since }: {
   turns: Chat['turns']; results: Map<string, ToolResult>; liveCall: ToolCall | null;
-  phase: 'tool' | 'writing' | 'thinking' | 'waiting'; since: number;
+  phase: 'tool' | 'writing' | 'thinking' | 'waiting' | 'summarizing'; since: number;
 }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -101,7 +101,8 @@ export function RunStatus({ turns, results, liveCall, phase, since }: {
   if (phase === 'tool' && liveCall) {
     const label = (TOOL_LABEL[liveCall.name] ?? liveCall.name).replace(/^Opened/, 'Opening').replace(/^Read /, 'Reading ').replace(/^Searched/, 'Searching');
     text = batch.length > 1 ? `Step ${Math.min(done + 1, batch.length)} of ${batch.length}: ${label.toLowerCase()}` : label;
-  } else if (phase === 'thinking') text = 'Thinking';
+  } else if (phase === 'summarizing') text = 'Summarizing the session for the model';
+  else if (phase === 'thinking') text = 'Thinking';
   else if (phase === 'writing') text = 'Writing the answer';
   else if (batch.length && done === batch.length) text = `All ${batch.length} steps done · the model is reading the results`;
   else text = 'Waiting for the model';

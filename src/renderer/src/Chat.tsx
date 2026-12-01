@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usableModel } from '../../shared/providers';
-import { ASK_TOOL, type Chat, type ChatMeta, type Project, type ProviderModels, type Thinking, THINKING_ORDER } from '../../shared/types';
+import { ASK_TOOL, COMPACT_COMMAND, type Chat, type ChatMeta, type Project, type ProviderModels, type Thinking, THINKING_ORDER } from '../../shared/types';
 import { plainTools } from '../../shared/toolLabels';
 import { api } from './api';
 import { Composer, QueuedList } from './ChatComposer';
@@ -29,7 +29,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   const { notify } = ctx;
   // The sessions themselves, and what the open one's assistant is doing, are kept by useSessions; this screen draws them.
   const {
-    chats, chatId, setChatId, chat, typing, running, setRunning, queued, streamText, streamReasoning, liveCall, since,
+    chats, chatId, setChatId, chat, typing, running, setRunning, queued, streamText, streamReasoning, liveCall, compacting, since,
     composing, setComposing, loadChats, loadChat, results, isRunning,
   } = useSessions(project, notify, open?.chatId ?? null);
   // Start on the default model, unless it is the built-in Claude profile that was never given a key.
@@ -123,6 +123,10 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   const begin = async () => {
     const text = draft.trim();
     if (!text || !profileId) return;
+    if (text === COMPACT_COMMAND) {
+      notify('There is no session to summarize yet. Start one with a question.');
+      return;
+    }
     try {
       const c = await api.createChat(project.id, profileId, modelId || undefined);
       setDraft('');
@@ -301,7 +305,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
               {isRunning && (
                 <RunStatus
                   turns={chat.turns} results={results} liveCall={liveCall} since={since}
-                  phase={liveCall ? 'tool' : streamText ? 'writing' : streamReasoning ? 'thinking' : 'waiting'}
+                  phase={compacting ? 'summarizing' : liveCall ? 'tool' : streamText ? 'writing' : streamReasoning ? 'thinking' : 'waiting'}
                 />
               )}
             </div>
@@ -337,6 +341,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
                 onChange={(text) => { setDraft(text); reportTyping(chatId); }} onSend={() => void send()} onStop={() => chatId && void api.cancelRun(chatId)}
                 onProfile={(id, model) => void changeModel(id, model)} onAttach={() => void attach()} onDetach={(n) => setAttached((a) => a.filter((x) => x !== n))}
                 openSettings={openSettings} thinking={thinking} onThinking={changeThinking} visionModels={ctx.state.settings.visionModels}
+                context={chat.context} onCompact={() => chatId && void sendTo(chatId, COMPACT_COMMAND)}
               />
             )}
           </>

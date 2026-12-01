@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { errorText } from '../../shared/text';
-import type { Chat, ChatMeta, QueuedMessage, ToolCall, ToolResult } from '../../shared/types';
+import { type Chat, type ChatMeta, COMPACT_COMMAND, type QueuedMessage, type ToolCall, type ToolResult } from '../../shared/types';
 import { api, onAgentEvent, onProjectChanged } from './api';
 
 /** How often an answer being written is redrawn. */
@@ -32,6 +32,8 @@ export function useSessions(project: { id: string }, notify: (message: string) =
   const pendingReasoning = useRef('');
   const frame = useRef<number | null>(null);
   const [liveCall, setLiveCall] = useState<ToolCall | null>(null);
+  /** True while the open session is being summarized for the model. */
+  const [compacting, setCompacting] = useState(false);
   /** Results of steps that finished in the batch still running, before that batch is saved with the chat. */
   const [liveResults, setLiveResults] = useState<Map<string, ToolResult>>(() => new Map());
   /** When the assistant last did something visible, so the status line can say how long it has been waiting. */
@@ -82,6 +84,7 @@ export function useSessions(project: { id: string }, notify: (message: string) =
     setStreamText('');
     setStreamReasoning('');
     setLiveCall(null);
+    setCompacting(false);
     setLiveResults(new Map());
     if (chatId) {
       void loadChat(chatId);
@@ -106,7 +109,8 @@ export function useSessions(project: { id: string }, notify: (message: string) =
         setStreamText('');
         setStreamReasoning('');
         setLiveCall(null);
-        setChat((c) => (c && c.id === ev.chatId && !(c.turns.at(-1)?.role === 'user' && (c.turns.at(-1) as { text?: string }).text === ev.text)
+        // A request to summarize the session is not a message in it.
+        setChat((c) => (c && c.id === ev.chatId && ev.text.trim() !== COMPACT_COMMAND && !(c.turns.at(-1)?.role === 'user' && (c.turns.at(-1) as { text?: string }).text === ev.text)
           ? { ...c, turns: [...c.turns, { role: 'user', text: ev.text, by: ev.by, at: new Date().toISOString() }] } : c));
       }
       return;
@@ -118,7 +122,7 @@ export function useSessions(project: { id: string }, notify: (message: string) =
       if (current) {
         setStreamText('');
         setStreamReasoning('');
-        setChat((c) => (c && c.id === ev.chatId ? { ...c, turns: [...c.turns, { role: 'user', text: ev.text, by: ev.by, at: new Date().toISOString() }] } : c));
+        setChat((c) => (c && c.id === ev.chatId && ev.text.trim() !== COMPACT_COMMAND ? { ...c, turns: [...c.turns, { role: 'user', text: ev.text, by: ev.by, at: new Date().toISOString() }] } : c));
       }
       void loadChats();
       return;
@@ -129,6 +133,13 @@ export function useSessions(project: { id: string }, notify: (message: string) =
       void loadChats();
     }
     if (!current) return;
+    if (ev.type === 'compacting') {
+      setCompacting(true);
+      setSince(Date.now());
+      return;
+    }
+    // Anything else means the summary is written, or was given up.
+    if (ev.type !== 'text' && ev.type !== 'reasoning') setCompacting(false);
     if (ev.type === 'text' || ev.type === 'reasoning') {
       // Text arrives in many small pieces. Each redraw re-reads the whole answer so far as Markdown,
       // so it is redrawn a few times a second: often enough to read as it comes, and seldom enough
@@ -170,7 +181,7 @@ export function useSessions(project: { id: string }, notify: (message: string) =
   }, [chat, liveResults]);
 
   return {
-    chats, chatId, setChatId, chat, typing, running, setRunning, queued, streamText, streamReasoning, liveCall, since,
+    chats, chatId, setChatId, chat, typing, running, setRunning, queued, streamText, streamReasoning, liveCall, compacting, since,
     composing, setComposing, loadChats, loadChat, results, isRunning: chatId !== null && running.has(chatId),
   };
 }

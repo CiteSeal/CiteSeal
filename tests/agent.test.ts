@@ -258,6 +258,48 @@ describe('agent loop', () => {
     expect(stuck.requests).toHaveLength(1);
   });
 
+  it('summarizes a session when the reviewer asks for it, and shows how full the session is', async () => {
+    const f = setup();
+    const { contextUse } = await import('../src/main/agent/loop');
+    const run = (provider: ModelProvider, userText: string, events: AgentEvent[] = []) => runAgentTurn({
+      chat: f.store.loadChat('chat_1'), project: f.project, profile, provider, tools: f.tools, userText, memberId: 'mem_1',
+      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: (e) => events.push(e),
+    }).then(() => events);
+
+    // Nothing to summarize yet: said to the reviewer, with no call to the model and nothing added to the session.
+    const idle = scripted([]);
+    expect((await run(idle, '/compact')).map((e) => e.type)).toEqual(['compacting', 'error']);
+    expect(idle.requests).toHaveLength(0);
+    expect(f.store.loadChat('chat_1').turns).toEqual([]);
+
+    await run(scripted([() => ({ text: 'Two files.', usage: { inputTokens: 20_000, outputTokens: 5, contextTokens: 20_005 } })]), 'What is in the folder?');
+    const before = contextUse(f.store.loadChat('chat_1'), f.project, profile);
+    expect(before).toEqual({ used: 20_005, limit: 90_000 });
+
+    const summarizer = scripted([(req) => {
+      expect(req.turns.map((t) => t.role)).toEqual(['user', 'assistant', 'user']);
+      return { text: '<summary>The folder holds two files.</summary>' };
+    }]);
+    const events = await run(summarizer, ' /compact ');
+    expect(events.map((e) => e.type)).toEqual(['compacting', 'turn_saved']);
+    const saved = f.store.loadChat('chat_1');
+    expect(saved.turns.map((t) => t.role)).toEqual(['user', 'assistant', 'summary']);
+    expect(saved.turns[2]).not.toHaveProperty('pending');
+    expect(saved.title).toBe('What is in the folder');
+    expect(f.audit.readAll().find((e) => e.action === 'chat.compact')!.detail).toMatchObject({ reason: 'manual' });
+    expect(f.audit.readAll().filter((e) => e.action === 'chat.user_message')).toHaveLength(1);
+    expect(contextUse(saved, f.project, profile).used).toBeLessThan(before.used);
+
+    // The next message reaches the model in one message with the summary, since nothing was open when it was made.
+    const next = scripted([(req) => {
+      expect(req.turns).toHaveLength(1);
+      const only = req.turns[0];
+      expect(only.role === 'user' && only.text).toMatch(/The folder holds two files\.[\s\S]*The reviewer's next message:\n\nOnly two\?$/);
+      return { text: 'Yes.' };
+    }]);
+    await run(next, 'Only two?');
+  });
+
   it('lets the model look up what was said before a summary, word for word', async () => {
     const f = setup();
     const search = (input: unknown) => f.tool('search_conversation').execute(input).then((out) => JSON.parse(out));

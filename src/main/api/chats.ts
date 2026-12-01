@@ -10,7 +10,7 @@ import type { Store } from '../store';
 import { SyncHttpError } from '../sync';
 import { accessOf, fitThinking, missingKey } from '../../shared/providers';
 import { THINKING_ORDER } from '../../shared/types';
-import { runAgentTurn } from '../agent/loop';
+import { contextUse, runAgentTurn } from '../agent/loop';
 import { createTools } from '../agent/tools';
 import { createModelProvider, describeModelError, modelKeyName } from '../models';
 import { evidenceImage } from '../forensics/images';
@@ -44,6 +44,14 @@ export function chatMethods(
    * Messages sent while the assistant is answering, per session, in order. Kept for as long as the app
    * runs; each goes out when the answer before it has finished. A stopped answer pauses the queue.
    */
+  /** How full a session is for its model, for the screen. Left out when its model is no longer set up here. */
+  const contextOf = (chat: Chat): { context?: Chat['context'] } => {
+    try {
+      return { context: contextUse(chat, store.project(chat.projectId), modelFor(chat.modelProfileId, chat.modelId), db.settings.contextModels, db.settings.reviewer) };
+    } catch {
+      return {};
+    }
+  };
   const queues = new Map<string, QueuedMessage[]>();
   const queueOf = (chatId: string) => queues.get(chatId) ?? [];
   const setQueue = (chatId: string, queue: QueuedMessage[]) => {
@@ -394,14 +402,17 @@ export function chatMethods(
       if (meta.shared && remote()) {
         // Teammates add to it too: the server's copy is the whole conversation.
         projectFor(meta.projectId, false);
-        try { return { ...(await share.getChat(chatId)), modelProfileId: meta.modelProfileId, ...(meta.modelId ? { modelId: meta.modelId } : {}), shared: true }; } catch (err) {
+        try {
+          const whole = { ...(await share.getChat(chatId)), modelProfileId: meta.modelProfileId, ...(meta.modelId ? { modelId: meta.modelId } : {}), shared: true };
+          return { ...whole, ...contextOf(whole) };
+        } catch (err) {
           if (!(err instanceof SyncOfflineError)) throw err; // offline: this computer's copy, up to its last turn
         }
       }
       const chat = store.loadChat(chatId);
       projectFor(chat.projectId, false);
       // Provider-native content can be large and is of no use to the renderer.
-      return { ...chat, turns: chat.turns.map((t) => (t.role === 'assistant' ? { ...t, raw: undefined } : t)) };
+      return { ...chat, turns: chat.turns.map((t) => (t.role === 'assistant' ? { ...t, raw: undefined } : t)), ...contextOf(chat) };
     },
 
     async sendMessage(chatId, text, opts) {
