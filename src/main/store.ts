@@ -105,6 +105,14 @@ function defaults(): Db {
   };
 }
 
+/**
+ * The fingerprint of a turn's JSON, by the turn itself, so that a turn already written is not written out and
+ * fingerprinted again on every save. It rests on a turn not being changed once it is in a session, which holds
+ * throughout: a session grows by new turns, and a changed turn is put in as a new object. Turns are frozen when
+ * they are saved or loaded, so that code which changes one in place fails where it does so, not silently on save.
+ */
+const turnHash = new WeakMap<object, string>();
+
 /** Stores with changes not yet on disk. Written together on quit, and before another store reads the same folder. */
 const unsaved = new Set<Store>();
 
@@ -146,7 +154,13 @@ export class Store {
     this.sql.exec(`PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; PRAGMA secure_delete = ON;
       CREATE TABLE IF NOT EXISTS item (kind TEXT NOT NULL, id TEXT NOT NULL, pos INTEGER NOT NULL, json TEXT NOT NULL, PRIMARY KEY (kind, id));
       CREATE TABLE IF NOT EXISTS value (key TEXT PRIMARY KEY, json TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS turn (chat TEXT NOT NULL, pos INTEGER NOT NULL, hash TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY (chat, pos)) WITHOUT ROWID;`);
+      CREATE TABLE IF NOT EXISTS turn (chat TEXT NOT NULL, pos INTEGER NOT NULL, hash TEXT NOT NULL, json TEXT NOT NULL, role TEXT, PRIMARY KEY (chat, pos)) WITHOUT ROWID;`);
+    // The table was first made without the role: add it, and fill it in from each turn.
+    if (!(this.sql.prepare('PRAGMA table_info(turn)').all() as { name: string }[]).some((c) => c.name === 'role')) {
+      this.sql.exec(`ALTER TABLE turn ADD COLUMN role TEXT; UPDATE turn SET role = json_extract(json, '$.role');`);
+    }
+    // Finds a session's summaries without reading its turns.
+    this.sql.exec('CREATE INDEX IF NOT EXISTS turn_role ON turn (chat, role, pos);');
     let loaded: Partial<Db>;
     let imported = false;
     if (fresh && fs.existsSync(legacy)) {
@@ -205,23 +219,48 @@ export class Store {
    */
   private writeTurns(chatId: string, turns: Chat['turns']): void {
     const before = this.turnHashes(chatId);
-    const rows = turns.map((t) => {
-      const json = JSON.stringify(t);
-      return { json, hash: sha256Hex(json) };
+    const changed: { pos: number; hash: string; json: string; role: string }[] = [];
+    const hashes = turns.map((t, pos) => {
+      let hash = turnHash.get(t);
+      // Only a turn not seen before, or one that is not what is stored at its place, is written out as JSON.
+      if (hash === undefined || hash !== before[pos]) {
+        const json = JSON.stringify(t);
+        hash = sha256Hex(json);
+        turnHash.set(Object.freeze(t), hash);
+        if (hash !== before[pos]) changed.push({ pos, hash, json, role: t.role });
+      }
+      return hash;
     });
-    const changed = rows.flatMap((r, pos) => (before[pos] === r.hash ? [] : [{ pos, ...r }]));
-    if (changed.length === 0 && before.length === rows.length) return;
-    const put = this.sql.prepare('INSERT INTO turn (chat, pos, hash, json) VALUES (?, ?, ?, ?) ON CONFLICT (chat, pos) DO UPDATE SET hash = excluded.hash, json = excluded.json');
+    if (changed.length === 0 && before.length === hashes.length) return;
+    const put = this.sql.prepare('INSERT INTO turn (chat, pos, hash, json, role) VALUES (?, ?, ?, ?, ?) ON CONFLICT (chat, pos) DO UPDATE SET hash = excluded.hash, json = excluded.json, role = excluded.role');
     this.sql.exec('BEGIN IMMEDIATE');
     try {
-      for (const r of changed) put.run(chatId, r.pos, r.hash, r.json);
-      if (before.length > rows.length) this.sql.prepare('DELETE FROM turn WHERE chat = ? AND pos >= ?').run(chatId, rows.length);
+      for (const r of changed) put.run(chatId, r.pos, r.hash, r.json, r.role);
+      if (before.length > hashes.length) this.sql.prepare('DELETE FROM turn WHERE chat = ? AND pos >= ?').run(chatId, hashes.length);
       this.sql.exec('COMMIT');
     } catch (err) {
       this.sql.exec('ROLLBACK');
       throw err;
     }
-    this.turnsWritten.set(chatId, rows.map((r) => r.hash));
+    this.turnsWritten.set(chatId, hashes);
+  }
+
+  /** Turns as they are stored, each known by its fingerprint from here on. */
+  private readTurns(sql: string, ...args: (string | number)[]): Chat['turns'] {
+    return (this.sql.prepare(sql).all(...args) as { hash: string; json: string }[]).map((r) => {
+      const turn = Object.freeze(JSON.parse(r.json) as Chat['turns'][number]);
+      turnHash.set(turn, r.hash);
+      return turn;
+    });
+  }
+
+  /**
+   * The part of a session that came before its latest summary, which the model is no longer sent, read without
+   * the rest. Null when the session has never been summarized.
+   */
+  turnsBeforeSummary(id: string): Chat['turns'] | null {
+    const cut = (this.sql.prepare("SELECT MAX(pos) AS pos FROM turn WHERE chat = ? AND role = 'summary'").get(id) as { pos: number | null }).pos;
+    return cut === null ? null : this.readTurns('SELECT hash, json FROM turn WHERE chat = ? AND pos < ? ORDER BY pos', id, cut);
   }
 
   private read(): Partial<Db> {
@@ -329,8 +368,7 @@ export class Store {
 
   loadChat(id: string): Chat {
     const meta = this.chatMeta(id);
-    const rows = this.sql.prepare('SELECT json FROM turn WHERE chat = ? ORDER BY pos').all(id) as { json: string }[];
-    return { ...meta, turns: rows.map((r) => JSON.parse(r.json) as Chat['turns'][number]) };
+    return { ...meta, turns: this.readTurns('SELECT hash, json FROM turn WHERE chat = ? ORDER BY pos', id) };
   }
 
   /** Delete a conversation's turns from disk. Its listing is removed by the caller. */

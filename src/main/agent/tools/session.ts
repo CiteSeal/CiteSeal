@@ -76,10 +76,10 @@ export function sessionTools(kit: ToolKit): AgentTool[] {
         start: z.number().int().min(0).optional().describe('With query: how many matches to skip, from next_start. With message: the character to start from, from next_start.'),
       }),
       async ({ query, message, start = 0 }) => {
-        const turns = store.loadChat(ctx.chatId).turns;
-        const cut = turns.findLastIndex((t) => t.role === 'summary');
-        if (cut < 0) return { note: 'Nothing in this session has been summarized: the whole conversation is in front of you.' };
-        const messages = sessionMessages(turns.slice(0, cut));
+        // Only the part before the latest summary is read: the rest of a long session is not needed here.
+        const earlier = store.turnsBeforeSummary(ctx.chatId);
+        if (!earlier) return { note: 'Nothing in this session has been summarized: the whole conversation is in front of you.' };
+        const messages = sessionMessages(earlier);
 
         if (message !== undefined) {
           const m = messages[message - 1];

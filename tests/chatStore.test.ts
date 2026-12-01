@@ -52,6 +52,35 @@ describe('session turns in the database', () => {
     expect(again.loadChat('chat_b').turns).toHaveLength(1);
   });
 
+  it('writes a turn out once, and reads the part before a summary without the rest', () => {
+    const dir = tempDir();
+    const store = new Store(dir);
+    store.db.chats.push(meta('chat_a'));
+    const chat = store.loadChat('chat_a');
+    let written = 0;
+    const counted = (text: string): Turn => {
+      const turn = said(text);
+      return Object.defineProperty(turn, 'toJSON', { enumerable: false, value: () => { written++; return { ...turn }; } });
+    };
+    chat.turns.push(counted('one'), counted('two'));
+    store.saveChat(chat);
+    expect(store.turnsBeforeSummary('chat_a')).toBeNull();
+    chat.turns.push({ role: 'summary', text: 'So far.', at: '2026-12-01T10:01:00Z', profileId: 'model_1', model: 'test-model' }, counted('three'));
+    store.saveChat(chat);
+    store.saveChat(chat);
+    expect(written).toBe(3);
+    // A turn cannot be changed in place, which would go unsaved: it is replaced.
+    expect(() => { (chat.turns[0] as { text: string }).text = 'changed'; }).toThrow(TypeError);
+
+    expect(store.turnsBeforeSummary('chat_a')!.map((t) => t.role === 'user' && t.text)).toEqual(['one', 'two']);
+    // A session read back and added to writes only what is new.
+    const again = store.loadChat('chat_a');
+    again.turns.push(counted('four'));
+    store.saveChat(again);
+    expect(written).toBe(4);
+    expect(rows(dir, 'chat_a')).toHaveLength(5);
+  });
+
   it('brings in the session files of an earlier version, and removes them once they are in', () => {
     const dir = tempDir();
     const first = new Store(dir);
