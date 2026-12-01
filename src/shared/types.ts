@@ -1094,3 +1094,17 @@ export const API_METHODS: (keyof Api)[] = [
   'listFileIndex', 'saveFileNote', 'saveDocumentNote', 'removeFileLink', 'uploadFiles', 'setChatModel', 'listProviderModels',
   'listAudit', 'verifyAudit', 'exportProject', 'showExportedFile', 'exportDocumentReview', 'exportChat', 'saveCopyOf', 'showSavedFile',
 ];
+
+/**
+ * The methods that change nothing, on this computer or on the workspace server. Every other method
+ * counts as the person having done something, so the next screen fetches teammates' changes before
+ * it shows anything. A new method is a change until it is listed here.
+ */
+export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
+  'getState', 'scanWords', 'keepOpen', 'openDocumentWindow', 'testModelProfile', 'listEndpointModels', 'listProviderModels',
+  'listMovableProjects', 'planMove', 'listComputers', 'notifyTyping', 'listCloudFolder',
+  'listChats', 'getChat', 'cancelRun', 'listQueued',
+  'listFindings', 'listHighlights', 'lastCrossCheck', 'crossCheckProgress', 'listEvidence', 'verifyEvidence', 'viewDocument', 'frameImage',
+  'speechModel', 'searchProject', 'openSourceFolder', 'searchIndexStatus', 'listFileIndex',
+  'listAudit', 'verifyAudit', 'showExportedFile', 'showSavedFile',
+]);

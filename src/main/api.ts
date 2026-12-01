@@ -1,4 +1,4 @@
-import type { AgentEvent, Api, Connection, ModelProfile } from '../shared/types';
+import { type AgentEvent, type Api, API_READS, type Connection, type ModelProfile } from '../shared/types';
 import type { AuditLog } from './audit';
 import type { Connector } from './connectors';
 import type { DerivedStore } from './connectors/derived';
@@ -108,9 +108,8 @@ export function createApi(deps: ApiDeps): Api {
   ctx.api = api;
   // Whatever this computer changes may change what the server holds, so the next screen fetches before
   // it shows anything, however recently the last fetch was. Calls that only read do not.
-  const READS = /^(getState|list|get|view|search|verify|test|notifyTyping|cancelRun|frameImage|keepOpen|scanWords)/;
   for (const name of Object.keys(api) as (keyof Api)[]) {
-    if (READS.test(name)) continue;
+    if (API_READS.has(name)) continue;
     const run = api[name] as (...args: unknown[]) => Promise<unknown>;
     (api as unknown as Record<string, unknown>)[name] = async (...args: unknown[]) => {
       try {
