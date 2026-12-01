@@ -678,6 +678,8 @@ export interface Chat extends ChatMeta {
 
 export type AgentEvent =
   | { chatId: string; type: 'text'; delta: string }
+  /** What the model writes while thinking, as it writes it. */
+  | { chatId: string; type: 'reasoning'; delta: string }
   | { chatId: string; type: 'tool_start'; call: ToolCall }
   | { chatId: string; type: 'tool_end'; result: ToolResult }
   | { chatId: string; type: 'turn_saved' }

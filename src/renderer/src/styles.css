@@ -264,6 +264,16 @@ button.link { border: none; background: none; padding: 0; color: var(--accent); 
 .chip-x { border: none; background: none; padding: 0 5px; font-size: 14px; line-height: 1; color: var(--muted); }
 .composer-locked { padding: 12px 24px 16px; border-top: 1px solid var(--line); }
 
+.reasoning { font-size: 13px; color: var(--muted); }
+.reasoning summary { display: flex; align-items: baseline; gap: 8px; cursor: pointer; list-style: none; padding: 2px 0; min-width: 0; }
+.reasoning summary::-webkit-details-marker { display: none; }
+.reasoning summary::before { content: '▸'; font-size: 10px; transition: transform 0.15s; }
+.reasoning[open] summary::before { transform: rotate(90deg); }
+.reasoning-label { font-weight: 550; flex: none; }
+.reasoning.live .reasoning-label { animation: pulse 1.4s infinite; }
+.reasoning[open] .reasoning-peek { display: none; }
+.reasoning-peek { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.reasoning-body { white-space: pre-wrap; border-left: 2px solid var(--line); padding: 4px 0 4px 12px; margin: 4px 0 8px 4px; max-height: 360px; overflow-y: auto; }
 .tool { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-size: 13px; }
 .tool summary { display: flex; align-items: center; gap: 8px; padding: 5px 10px; cursor: pointer; list-style: none; }
 .tool summary::-webkit-details-marker { display: none; }

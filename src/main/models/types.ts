@@ -15,6 +15,8 @@ export interface ModelRequest {
   images?: Map<string, { mediaType: string; base64: string }>;
   signal: AbortSignal;
   onText(delta: string): void;
+  /** What the model writes while thinking, as it writes it, where the provider streams it. */
+  onReasoning?(delta: string): void;
   /**
    * 'off' asks the model to answer without thinking first, for plain jobs where thinking only adds
    * time, such as formatting text already read. Each provider has its own setting; a provider that

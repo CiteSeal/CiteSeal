@@ -88,6 +88,10 @@ the least thinking the model allows.
 response (`reasoning`, with its length and fingerprint, a SHA-256 code that changes if a single character changes), where the provider returns it. Claude returns a summary of its
 thinking, not the whole of it; most services that run openly published models return the full text; OpenAI returns none.
 
+In the review, that thinking appears above the answer under **Thinking**, closed. While the model is still
+thinking the line reads **Thinking…** with its latest line beside it; click it to open the whole of it, as it is
+written and afterwards. Teammates watching the review live see it too.
+
 ## Questions from the assistant
 
 Before it starts reading, and whenever a decision is yours to make, the assistant asks you questions: what the

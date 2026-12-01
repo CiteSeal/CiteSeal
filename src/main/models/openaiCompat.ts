@@ -156,7 +156,10 @@ export class OpenAICompatProvider implements ModelProvider {
       const choice = chunk.choices?.[0];
       if (!choice) return;
       const thought = choice.delta?.reasoning_content ?? choice.delta?.reasoning;
-      if (typeof thought === 'string') reasoning += thought;
+      if (typeof thought === 'string' && thought) {
+        reasoning += thought;
+        req.onReasoning?.(thought);
+      }
       if (choice.delta?.content) {
         text += choice.delta.content;
         req.onText(choice.delta.content);

@@ -246,7 +246,8 @@ export function createApi(deps: ApiDeps): Api {
 
   // Live relay to online teammates: what the assistant writes as it writes it, and who is typing.
   // Text arrives in many small pieces, so it is gathered and sent a few times a second.
-  const liveText = new Map<string, { text: string; timer: NodeJS.Timeout }>();
+  // Thinking and answer are gathered apart, and the thinking is sent first: the model thinks before it answers.
+  const liveText = new Map<string, { text: string; reasoning: string; timer: NodeJS.Timeout }>();
   const projectOfChat = (chatId: string) => db.chats.find((c) => c.id === chatId)?.projectId ?? null;
   const flushLiveText = (chatId: string) => {
     const pending = liveText.get(chatId);
@@ -254,6 +255,7 @@ export function createApi(deps: ApiDeps): Api {
     if (!pending) return;
     clearTimeout(pending.timer);
     liveText.delete(chatId);
+    if (projectId && pending.reasoning) share.publishLive(projectId, { kind: 'event', event: { chatId, type: 'reasoning', delta: pending.reasoning } });
     if (projectId && pending.text) share.publishLive(projectId, { kind: 'event', event: { chatId, type: 'text', delta: pending.text } });
   };
   /** Everything the review tells this computer's screen also goes, encrypted, to teammates watching it. */
@@ -261,10 +263,15 @@ export function createApi(deps: ApiDeps): Api {
     deps.emit(ev);
     const projectId = projectOfChat(ev.chatId);
     if (!share.isShared(projectId)) return;
-    if (ev.type === 'text') {
-      const pending = liveText.get(ev.chatId);
-      if (pending) pending.text += ev.delta;
-      else liveText.set(ev.chatId, { text: ev.delta, timer: setTimeout(() => flushLiveText(ev.chatId), 200) });
+    if (ev.type === 'text' || ev.type === 'reasoning') {
+      let pending = liveText.get(ev.chatId);
+      if (!pending) liveText.set(ev.chatId, pending = { text: '', reasoning: '', timer: setTimeout(() => flushLiveText(ev.chatId), 200) });
+      // Thinking that arrives after answer text has been gathered belongs to a later step: send what came before it first.
+      if (ev.type === 'reasoning' && pending.text) {
+        flushLiveText(ev.chatId);
+        liveText.set(ev.chatId, pending = { text: '', reasoning: '', timer: setTimeout(() => flushLiveText(ev.chatId), 200) });
+      }
+      pending[ev.type === 'text' ? 'text' : 'reasoning'] += ev.delta;
       return;
     }
     flushLiveText(ev.chatId);
@@ -289,7 +296,7 @@ export function createApi(deps: ApiDeps): Api {
     if (message.kind === 'typing') deps.emit({ chatId: message.chatId, type: 'typing', by: from.memberId });
     else if (message.kind === 'start') deps.emit({ chatId: message.chatId, type: 'remote_start', by: from.memberId, text: message.text });
     // Only the kinds a teammate's computer is meant to send; nothing here can act on this computer's own reviews.
-    else if (['text', 'tool_start', 'tool_end', 'turn_saved', 'done'].includes(message.event.type) && !db.chats.some((c) => c.id === message.event.chatId)) {
+    else if (['text', 'reasoning', 'tool_start', 'tool_end', 'turn_saved', 'done'].includes(message.event.type) && !db.chats.some((c) => c.id === message.event.chatId)) {
       deps.emit(message.event);
     }
   });

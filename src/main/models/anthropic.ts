@@ -102,6 +102,7 @@ export class AnthropicProvider implements ModelProvider {
         { signal: req.signal },
       );
       stream.on('text', (delta) => req.onText(delta));
+      stream.on('thinking', (delta) => req.onReasoning?.(delta));
 
       let message: Anthropic.Beta.BetaMessage;
       try {

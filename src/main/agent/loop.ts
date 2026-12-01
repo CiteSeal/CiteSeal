@@ -219,6 +219,7 @@ async function runTurn(args: RunArgs): Promise<void> {
     const res = await provider.run({
       system, turns: chat.turns, tools: specs, signal, images, thinking: args.thinking,
       onText: (delta) => emit({ chatId: chat.id, type: 'text', delta }),
+      onReasoning: (delta) => emit({ chatId: chat.id, type: 'reasoning', delta }),
     });
 
     chat.turns.push({

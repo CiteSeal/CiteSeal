@@ -396,6 +396,20 @@ const STARTERS = [
  * What has been said so far. Kept apart and remembered so that typing a message, or the assistant's
  * answer arriving piece by piece, does not redraw every earlier step: a long session has hundreds.
  */
+/** What the model wrote while thinking: closed until the reader opens it. While it is still thinking, the last line shows. */
+function Reasoning({ text, live }: { text: string; live?: boolean }) {
+  const last = live ? text.trim().split('\n').filter(Boolean).pop() ?? '' : '';
+  return (
+    <details className={`reasoning${live ? ' live' : ''}`}>
+      <summary>
+        <span className="reasoning-label">{live ? 'Thinking…' : 'Thinking'}</span>
+        {last && <span className="reasoning-peek">{last}</span>}
+      </summary>
+      <div className="reasoning-body">{text.trim()}</div>
+    </details>
+  );
+}
+
 const Turns = memo(function Turns({ turns, results, members, readOnly, theirs, isRunning, liveCallId, onAnswer, onOpen }: {
   turns: Chat['turns']; results: Map<string, ToolResult>; members: { id: string; name: string }[]; readOnly: boolean; theirs: boolean;
   isRunning: boolean; liveCallId: string | null; onAnswer(text: string): void; onOpen(evidenceId: string): void;
@@ -415,6 +429,7 @@ const Turns = memo(function Turns({ turns, results, members, readOnly, theirs, i
       if (t.role === 'assistant') {
         return (
           <div key={i} className="turn assistant">
+            {t.reasoning && <Reasoning text={t.reasoning} />}
             {t.text && <Markdown text={plainTools(t.text)} />}
             {t.toolCalls.map((c) => c.name === ASK_TOOL && results.get(c.id) && !results.get(c.id)!.isError
               ? <AskCard key={c.id} call={c} open={!readOnly && !theirs && !isRunning && i === turns.length - 2} reply={replyAfter(turns, i)} onAnswer={onAnswer} />
@@ -475,7 +490,9 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   const [draft, setDraft] = useState('');
   const [running, setRunning] = useState<Set<string>>(new Set());
   const [streamText, setStreamText] = useState('');
+  const [streamReasoning, setStreamReasoning] = useState('');
   const pendingText = useRef('');
+  const pendingReasoning = useRef('');
   const frame = useRef<number | null>(null);
   const [liveCall, setLiveCall] = useState<ToolCall | null>(null);
   /** True while the "new review" screen is showing instead of a conversation. */
@@ -528,6 +545,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   useEffect(() => {
     setChat(null);
     setStreamText('');
+    setStreamReasoning('');
     setLiveCall(null);
     if (chatId) void loadChat(chatId);
   }, [chatId, loadChat]);
@@ -544,6 +562,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
       setRunning((s) => new Set(s).add(ev.chatId));
       if (current) {
         setStreamText('');
+        setStreamReasoning('');
         setChat((c) => (c && c.id === ev.chatId ? { ...c, turns: [...c.turns, { role: 'user', text: ev.text, by: ev.by, at: new Date().toISOString() }] } : c));
       }
       void loadChats();
@@ -555,23 +574,28 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
       void loadChats();
     }
     if (!current) return;
-    if (ev.type === 'text') {
+    if (ev.type === 'text' || ev.type === 'reasoning') {
       // Text arrives in many small pieces. Each redraw re-reads the whole answer so far as Markdown,
       // so it is redrawn a few times a second: often enough to read as it comes, and seldom enough
-      // that a long answer does not make the message box slow to type in.
-      pendingText.current += ev.delta;
+      // that a long answer does not make the message box slow to type in. Thinking comes the same way.
+      if (ev.type === 'text') pendingText.current += ev.delta;
+      else pendingReasoning.current += ev.delta;
       frame.current ??= window.setTimeout(() => {
         frame.current = null;
-        const more = pendingText.current;
+        const more = pendingText.current, thought = pendingReasoning.current;
         pendingText.current = '';
-        setStreamText((t) => t + more);
+        pendingReasoning.current = '';
+        if (more) setStreamText((t) => t + more);
+        if (thought) setStreamReasoning((t) => t + thought);
       }, STREAM_REDRAW_MS);
     }
     else if (ev.type === 'tool_start') setLiveCall(ev.call);
     else if (ev.type === 'tool_end') setLiveCall(null);
     else {
       pendingText.current = '';
+      pendingReasoning.current = '';
       setStreamText('');
+      setStreamReasoning('');
       setLiveCall(null);
       void loadChat(ev.chatId);
     }
@@ -625,7 +649,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   useEffect(() => {
     if (following.current) pin();
     else setUnseen(true);
-  }, [chat, streamText, liveCall]);
+  }, [chat, streamText, streamReasoning, liveCall]);
 
   const results = useMemo(() => {
     const map = new Map<string, ToolResult>();
@@ -841,9 +865,10 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
               />
               {isRunning && (
                 <div className="turn assistant live">
+                  {streamReasoning && <Reasoning text={streamReasoning} live={!streamText} />}
                   {streamText && <Markdown text={plainTools(streamText)} />}
                   {liveCall && !results.has(liveCall.id) && <ToolRow call={liveCall} running />}
-                  {!streamText && !liveCall && <div className="muted">Working…</div>}
+                  {!streamText && !streamReasoning && !liveCall && <div className="muted">Working…</div>}
                 </div>
               )}
             </div>
