@@ -4,7 +4,7 @@
 #
 # The first owner joins with the link printed in the server's log. Invite reviewer@example.test from
 # Settings > Team; that person can then sign in through Dex (password "password") from
-# Settings > Workspace server > "Sign in with your organisation's account", server http://localhost:8787.
+# Settings > Workspace server > "Sign in with your organization's account instead", server http://localhost:8787.
 #
 # Everything here uses fixed, public credentials. Do not deploy it.
 name: citeseal-dev

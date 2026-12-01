@@ -1,6 +1,6 @@
 # SAMPLE SIGN-IN PROVIDER FOR LOCAL DEVELOPMENT ONLY.
 # Dex with three fixed accounts that all use the password "password".
-# Never point a real workspace at this; use your organisation's identity provider instead.
+# Never point a real workspace at this; use your organization's identity provider instead.
 issuer: http://localhost:5556/dex
 
 storage:

@@ -8,9 +8,9 @@ it have it.
 
 Imagine handing a stack of documents to a very fast junior colleague and asking, "When did Harvard change what its
 readers were told about race?" They read everything, come back with answers, and for every claim they show you the
-exact sentence and the page it came from. You then decide, one by one, whether each claim holds up. CiteSeal is that,
-on your computer. The "colleague" is an AI model. It suggests; you decide. And CiteSeal checks that every quote it
-shows you really is, word for word, on the page it says.
+exact sentence and the page it came from. You then decide, one by one, whether each claim holds up. CiteSeal works
+like that, on your computer. The "colleague" is an AI model that suggests answers, and you make the decisions.
+CiteSeal also checks that every quote it shows you really is, word for word, on the page it says.
 
 ## The example we'll use
 

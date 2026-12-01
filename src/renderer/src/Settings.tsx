@@ -260,9 +260,9 @@ function TeamSection({ ctx }: { ctx: Ctx }) {
 
 const ROLE_OPTIONS = (
   <>
-    <option value="owner">Owner — manages people and settings</option>
-    <option value="reviewer">Reviewer — runs reviews and confirms findings</option>
-    <option value="viewer">Viewer — read-only</option>
+    <option value="owner">Owner: manages people and settings</option>
+    <option value="reviewer">Reviewer: runs reviews and confirms findings</option>
+    <option value="viewer">Viewer: read-only</option>
   </>
 );
 

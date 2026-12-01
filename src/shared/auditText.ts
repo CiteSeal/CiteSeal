@@ -150,7 +150,7 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     }
     case 'file.link': return `${who} linked ${q(str(d.fromName) ?? 'a file')} to ${q(str(d.toName) ?? 'a file')} as ${q(str(d.relation) ?? 'related')}.`;
     case 'file.unlink': return `${who} removed a ${q(str(d.relation) ?? '')} link between two files.`;
-    default: return `${who} — ${e.action}.`;
+    default: return `${who}: ${e.action}.`;
   }
 }
 

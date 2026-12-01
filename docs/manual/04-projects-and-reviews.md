@@ -100,7 +100,7 @@ written and afterwards. Teammates watching the review live see it too.
 
 Before it starts reading, and whenever a decision is yours to make, the assistant asks you questions: what the
 session is for, which folders, people and dates are in scope, what counts as a finding, how deep to go, how you want
-the answer. Expect several rounds at the start of a session. The more it knows, the less it guesses.
+the answer. Expect several rounds at the start of a session; each answer is one less thing it has to guess.
 
 ![The assistant's questions, each with choices and room for your own words](../screens/ask.png)
 

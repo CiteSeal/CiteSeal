@@ -32,6 +32,6 @@ describe('audit descriptions', () => {
   it('is deterministic and falls back to the action name for anything it does not know', () => {
     const entry = { actor: 'system', action: 'something.new', detail: { a: 1 } };
     expect(describeAudit(entry, names)).toBe(describeAudit(entry, names));
-    expect(describeAudit(entry, names)).toBe('The app — something.new.');
+    expect(describeAudit(entry, names)).toBe('The app: something.new.');
   });
 });
