@@ -80,6 +80,8 @@ export interface SyncState {
   message?: string;
   /** Log entries recorded on this computer and not yet accepted by the server. */
   pendingAuditEvents: number;
+  /** True while the workspace server's change notices are arriving, so the screens need not keep asking. */
+  notices?: boolean;
   server?: string;
   team?: string;
   /** Twelve digits that identify this computer's keys. A teammate confirms them before sharing a project with it. */

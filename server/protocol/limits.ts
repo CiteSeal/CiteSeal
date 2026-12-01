@@ -11,8 +11,12 @@ export function speaksWith(server: { protocol: number; protocolMin?: number }): 
   return (server.protocolMin ?? server.protocol) <= PROTOCOL_VERSION && PROTOCOL_MIN_VERSION <= server.protocol;
 }
 
-/** What a server gives as `events` at GET /info when it offers GET /events. */
-export const EVENTS_VERSION = 1;
+/**
+ * What a server gives as `events` at GET /info when it offers GET /events: 1 for change notices, 2 when
+ * the same stream also carries the live messages and session notices of the computer's projects, so that
+ * a computer needs no stream per project.
+ */
+export const EVENTS_VERSION = 2;
 
 /** How long a desktop waits for a server to answer before treating it as unreachable. */
 export const REQUEST_TIMEOUT_MS = 30_000;
@@ -47,6 +51,8 @@ export const LOCK_RENEW_MS = LOCK_LEASE_MS / 3;
 /** The longest one request waits for a session lock; a waiting request holds a database connection. The app asks again to wait longer. */
 export const MAX_LOCK_WAIT_MS = 10_000;
 export const LOCK_POLL_MS = 500;
+/** The same while the request is listening for the lock's notice: the look is then only a net under a missed notice. */
+export const LOCK_POLL_LISTENING_MS = 2_000;
 /** After waiting this long, a message may be run by any writer, not only its sender. */
 export const QUEUE_FALLBACK_MS = 30_000;
 /** One queued message, encrypted, and how many may wait in one session. */

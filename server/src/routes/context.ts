@@ -54,8 +54,6 @@ export interface RouteContext {
   iso: () => string;
   sleep: (ms: number) => Promise<void>;
   live: Live;
-  /** The live hub's channel for a project. Project ids are unique only within a workspace. */
-  channel: (teamId: string, projectId: string) => string;
   /**
    * Pass a message to whoever is listening on a channel, without making the request wait for it or
    * fail with it. Where the host can keep work going after the answer (`waitUntil`), it is asked to.
@@ -63,7 +61,7 @@ export interface RouteContext {
   announce: (c: { executionCtx: unknown }, channel: string, message: LiveMessage) => void;
   /** Tell the computers listening at GET /events that something changed. `by` is left out of what its own computer is sent. */
   changed: (c: { executionCtx: unknown }, by: { teamId: string; deviceId: string; memberId: string }, change: EventNotice) => void;
-  /** The channel of a workspace's change notices. */
+  /** A workspace's channel on the live hub. Everything passed on within a workspace goes through it, named by project where it belongs to one. */
   eventsChannel: (teamId: string) => string;
   requireRole: (p: Principal, ...roles: Role[]) => void;
   requireProject: (sql: Sql, p: Principal, projectId: string, lock?: boolean) => Promise<{ id: string; team_id: string; created_by: string; created_at: string }>;
@@ -75,8 +73,6 @@ export interface RouteContext {
 export function createRouteContext(deps: RelayDeps, base: Pick<RouteContext, 'now' | 'iso' | 'sleep' | 'live'>): RouteContext {
   const { db } = deps;
   const { iso } = base;
-  const channel = (teamId: string, projectId: string) => `${teamId}/${projectId}`;
-  // No project id can collide with it: project ids start with "proj_".
   const eventsChannel = (teamId: string) => `${teamId}/events`;
   const announce: RouteContext['announce'] = (c, to, message) => {
     const sent = Promise.resolve().then(() => base.live.publish(to, message)).then(() => undefined, (err) => console.warn(`[live] message for ${to} not delivered`, err));
@@ -146,5 +142,5 @@ export function createRouteContext(deps: RelayDeps, base: Pick<RouteContext, 'no
       };
     });
   };
-  return { db, deps, ...base, channel, eventsChannel, announce, changed, requireRole, requireProject, storeKeys, revokeChatKeys, membersFor };
+  return { db, deps, ...base, eventsChannel, announce, changed, requireRole, requireProject, storeKeys, revokeChatKeys, membersFor };
 }

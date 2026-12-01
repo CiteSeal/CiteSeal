@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import {
-  chatConfigRequest, chatKeyScope, chatKeysRequest, type ChatNotice, LOCK_LEASE_MS, LOCK_POLL_MS, type LockGranted, type LockView, lockRequest, lockTokenRequest,
+  chatConfigRequest, chatKeyScope, chatKeysRequest, type ChatNotice, LOCK_LEASE_MS, LOCK_POLL_LISTENING_MS, LOCK_POLL_MS, type LockGranted, type LockView, lockRequest, lockTokenRequest,
   MAX_LOCK_WAIT_MS, MAX_QUEUE_LENGTH, QUEUE_FALLBACK_MS, type QueueAnswer, queueMessageRequest, type RemoteChat, type RemoteChatHead, type RemoteQueueItem,
   type SaveChatAnswer, saveChatRequest, shareChatRequest, type TakeAnswer,
 } from '../../protocol/index.ts';
@@ -12,7 +12,7 @@ import {
 } from './context.ts';
 
 export function register(app: App, ctx: RouteContext): void {
-  const { db, now, iso, sleep, live, channel, announce, changed, requireProject } = ctx;
+  const { db, now, iso, sleep, live, eventsChannel, announce, changed, requireProject } = ctx;
 
   // ---------- encrypted conversations ----------
 
@@ -32,7 +32,7 @@ export function register(app: App, ctx: RouteContext): void {
   /** Sent after the transaction commits, as a hint: apps also read the queue and the lock themselves. */
   const notify = (c: { executionCtx: unknown }, chat: ChatRow, p: Principal, change: ChatNotice['change']) => {
     const at = iso();
-    announce(c, channel(p.teamId, chat.project_id), { deviceId: p.deviceId, memberId: p.memberId, ciphertext: '', at, event: 'chat', notice: { kind: 'chat', chatId: chat.id, change, at } });
+    announce(c, eventsChannel(p.teamId), { deviceId: p.deviceId, memberId: p.memberId, ciphertext: '', at, event: 'chat', notice: { kind: 'chat', chatId: chat.id, change, at }, projectId: chat.project_id });
   };
   /** Put what a lock had taken and not finished back in the queue, waiting from `at`. */
   const requeue = (sql: Sql, teamId: string, chatId: string, at: string) =>
@@ -218,6 +218,8 @@ export function register(app: App, ctx: RouteContext): void {
     // looks again at once instead of at the next poll. The poll stays: a notice can be missed.
     let wake: (() => void) | null = null;
     let stopListening: (() => void) | null = null;
+    // How long to wait before looking again: longer once the notice is being listened for.
+    let listeningPoll = LOCK_POLL_MS;
     try {
      for (;;) {
       const got = await db.tx(async (sql) => {
@@ -240,10 +242,10 @@ export function register(app: App, ctx: RouteContext): void {
       if (waited >= waitMs) {
         return c.json({ error: 'Someone else is running this session\'s model.', holder: lockView(got.held), waitedMs: waitMs }, 409);
       }
-      stopListening ??= await Promise.resolve(live.subscribe(channel(p.teamId, got.chat.project_id), (m) => {
+      stopListening ??= await Promise.resolve(live.subscribe(eventsChannel(p.teamId), (m) => {
         if (m.notice?.chatId === chatId && m.notice.change === 'lock') wake?.();
-      })).catch(() => () => {});
-      await Promise.race([sleep(Math.min(LOCK_POLL_MS, waitMs - waited)), new Promise<void>((resolve) => { wake = resolve; })]);
+      })).then((stop) => { listeningPoll = LOCK_POLL_LISTENING_MS; return stop; }, () => () => {});
+      await Promise.race([sleep(Math.min(listeningPoll, waitMs - waited)), new Promise<void>((resolve) => { wake = resolve; })]);
       wake = null;
      }
     } finally {

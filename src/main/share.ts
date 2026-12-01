@@ -238,7 +238,7 @@ export function createShare(deps: ShareDeps) {
   };
 
   return {
-    publishLive: live.publishLive, syncListeners, setLiveHandler: live.setLiveHandler, setChatNoticeHandler: live.setChatNoticeHandler, setEventHooks: live.setEventHooks,
+    publishLive: live.publishLive, syncListeners, setLiveHandler: live.setLiveHandler, setChatNoticeHandler: live.setChatNoticeHandler, setEventHooks: live.setEventHooks, noticesConnected: live.noticesConnected,
     sharedChats: createSharedChats({ sync, store, projectKey, isVerified }),
     isShared, refresh, computers, createProject, adoptProject, deleteProject, setMembers,
     enqueue: replica.enqueue, enqueuePast: replica.enqueuePast, flush: replica.flush, setBatchLimit: replica.setBatchLimit, log: replica.log,

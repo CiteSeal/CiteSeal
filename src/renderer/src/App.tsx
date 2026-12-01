@@ -69,15 +69,17 @@ export function App() {
   useEffect(() => { void refresh(); }, [refresh]);
   // On a team server, pick up what teammates did (new projects, findings, people) without waiting for a click.
   const connected = state?.sync.signedIn ?? false;
+  const noticed = state?.sync.notices ?? false;
   useEffect(() => {
     if (!connected) return;
     const fetchState = () => void api.getState().then(setState).catch(warnFailed('getState'));
-    const timer = setInterval(fetchState, 20_000);
+    // While the server's notices are arriving they say when to look; looking anyway is then a rare net under a missed one.
+    const timer = setInterval(fetchState, noticed ? 120_000 : 20_000);
     // Where the server sends change notices, the same fetch happens as soon as one arrives.
     // A project's name and folders travel in its log; its sessions and the files in its folders are not part of this state.
     const stop = onStateChanged((change) => { if (change.scope === 'team' || change.scope === 'project') fetchState(); });
     return () => { clearInterval(timer); stop(); };
-  }, [connected]);
+  }, [connected, noticed]);
 
   // The sidebar can be put away to give a document or the graph the whole window. Remembered on this computer.
   const [sidebar, setSidebar] = useState(() => {

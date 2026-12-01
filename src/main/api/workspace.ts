@@ -41,7 +41,7 @@ export function workspaceMethods(
         speechJobs: [...speechJobs.values()].map((j) => ({ ...j, lines: [...j.lines] })),
         batchJobs: db.batchJobs.filter((j) => db.projects.some((p) => p.id === j.projectId && canSee(p, m))).map((j) => ({ ...j })),
         sync: {
-          signedIn: remote(), status: ctx.state.syncStatus, message: ctx.state.syncMessage, pendingAuditEvents: db.outbox.length,
+          signedIn: remote(), status: ctx.state.syncStatus, message: ctx.state.syncMessage, pendingAuditEvents: db.outbox.length, notices: remote() && share.noticesConnected(),
           ...(remote() ? { server: sync.session!.serverUrl, team: sync.session!.team } : {}),
           deviceCode: share.code(),
         },

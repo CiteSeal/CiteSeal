@@ -1,5 +1,6 @@
 import { streamSSE } from 'hono/streaming';
-import { type EventNotice, LIVE_PING_MS } from '../../protocol/index.ts';
+import { LIVE_PING_MS } from '../../protocol/index.ts';
+import type { LiveMessage } from '../app.ts';
 import type { App, RouteContext } from './context.ts';
 
 export function register(app: App, ctx: RouteContext): void {
@@ -8,9 +9,11 @@ export function register(app: App, ctx: RouteContext): void {
   // ---------- change notices: one stream per computer ----------
 
   /**
-   * Hints that something changed, for as long as the connection stays open, so a computer need not
-   * keep asking. A notice names a project only to the computers of that project's members, and
-   * what a computer did itself is not sent back to it.
+   * Everything the server passes on to one computer, for as long as the connection stays open: hints
+   * that something changed, so it need not keep asking, and the live messages and session notices of
+   * its projects, so it needs no stream per project. Whatever names a project goes only to the
+   * computers of that project's members, and what a computer did itself is not sent back to it
+   * (a session notice excepted, which its cause wants too).
    */
   app.get('/events', async (c) => {
     const p = c.get('principal');
@@ -18,11 +21,11 @@ export function register(app: App, ctx: RouteContext): void {
       'SELECT project_id FROM project_members WHERE team_id = $1 AND member_id = $2', [p.teamId, p.memberId])).rows.map((r) => r.project_id));
     let mine = await projectsOf();
     return streamSSE(c, async (stream) => {
-      const waiting: EventNotice[] = [];
+      const waiting: LiveMessage[] = [];
       let wake: (() => void) | null = null;
       const unsubscribe = await live.subscribe(eventsChannel(p.teamId), (m) => {
-        if (!m.change || m.deviceId === p.deviceId) return;
-        waiting.push(m.change);
+        if (m.deviceId === p.deviceId && !m.notice) return;
+        waiting.push(m);
         wake?.();
       });
       let open = true;
@@ -31,12 +34,19 @@ export function register(app: App, ctx: RouteContext): void {
       try {
         while (open) {
           while (waiting.length > 0) {
-            const change = waiting.shift()!;
-            // Which projects this member is in may be the very thing that changed.
-            if (change.type === 'team.changed') mine = await projectsOf();
-            else if (!mine.has(change.projectId)) continue;
-            const { type, ...data } = change;
-            await stream.writeSSE({ event: type, data: JSON.stringify(data) });
+            const m = waiting.shift()!;
+            const change = m.change;
+            if (change) {
+              // Which projects this member is in may be the very thing that changed.
+              if (change.type === 'team.changed') mine = await projectsOf();
+              else if (!mine.has(change.projectId)) continue;
+              const { type, ...data } = change;
+              await stream.writeSSE({ event: type, data: JSON.stringify(data) });
+            } else if (m.projectId && mine.has(m.projectId)) {
+              await stream.writeSSE(m.notice
+                ? { event: 'chat', data: JSON.stringify({ ...m.notice, projectId: m.projectId }) }
+                : { event: 'live', data: JSON.stringify({ projectId: m.projectId, deviceId: m.deviceId, memberId: m.memberId, ciphertext: m.ciphertext, at: m.at }) });
+            }
           }
           const timedOut = await new Promise<boolean>((resolve) => {
             const timer = setTimeout(() => resolve(true), LIVE_PING_MS);

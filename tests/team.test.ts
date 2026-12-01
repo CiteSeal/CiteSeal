@@ -63,10 +63,13 @@ async function world() {
   /** What the server is allowed to do to replies on their way back. Used to play a dishonest server. */
   const wire: { tamper: ((path: string, body: string) => string) | null; refuse: ((path: string, method: string) => boolean) | null; lose: ((path: string, method: string) => boolean) | null } = { tamper: null, refuse: null, lose: null };
 
-  /** `notices`: this desktop's server also offers the stream of change notices, fed by the test. */
+  /**
+   * `notices`: this desktop's server also offers the stream of change notices, fed by the test.
+   * `real`: the server is reached as it is, with the notices it sends itself.
+   */
   /** `at`: this desktop reaches the server as a hosted workspace kept at that path, such as "/acme". */
   /** `background`: lists show what the computer has and fetch behind, as the real app does. `slow`: each request to the server takes this long. */
-  const desktop = (opts: { notices?: boolean; at?: string; background?: boolean; slow?: number } = {}) => {
+  const desktop = (opts: { notices?: boolean; real?: boolean; at?: string; background?: boolean; slow?: number } = {}) => {
     const feed = { opened: 0, controller: null as ReadableStreamDefaultController<Uint8Array> | null };
     /** Send one notice down the open stream, as the hosted server would. */
     const notice = (event: string, data: unknown) => feed.controller!.enqueue(new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
@@ -103,11 +106,11 @@ async function world() {
       const route = u.pathname.slice(opts.at?.length ?? 0);
       paths.push(route);
       // Unless a test asks for change notices, the server is one that does not offer them, and the app looks by itself.
-      if (!opts.notices && route === '/info') {
+      if (!opts.notices && !opts.real && route === '/info') {
         const { events: _none, ...info } = await (await server.request('/info')).json() as { events?: number };
         return Response.json(info);
       }
-      if (!opts.notices && route === '/events') return Response.json({ error: 'Not found.' }, { status: 404 });
+      if (!opts.notices && !opts.real && route === '/events') return Response.json({ error: 'Not found.' }, { status: 404 });
       if (opts.notices && route === '/info') {
         return Response.json({ ...(await (await server.request('/info')).json() as object), events: 1 });
       }
@@ -406,6 +409,47 @@ describe('a team sharing a project through the server', () => {
     // Every reconnect starts with a catch-up, which tells the person nothing by itself.
     await rev.api.syncSignOut();
     expect(rev.notes).toHaveLength(2);
+  }, 60_000);
+  it('hears from the server itself, on one stream, what teammates did: added to a project, a finding confirmed, someone typing', async () => {
+    const w = await world();
+    const olive = w.desktop({ real: true });
+    const rev = w.desktop({ real: true });
+    const until = async (ok: () => boolean) => { for (let i = 0; i < 500 && !ok(); i++) await new Promise((r) => setTimeout(r, 10)); };
+
+    await olive.api.syncJoin(w.link(w.ownerToken), '');
+    const me = (await olive.api.getState()).workspace.currentMemberId;
+    const project = await olive.api.createProject({ name: 'Acme vendor contracts', description: '' });
+    await olive.api.addSource(project.id, 'conn_box', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
+    const chatId = await olive.review(project.id, 'Find renewal clauses.');
+    const [finding] = await olive.api.listFindings(project.id);
+
+    await rev.api.syncJoin(await olive.api.inviteMember({ name: 'Rev Reviewer', email: '', role: 'reviewer' }), '');
+    await until(() => rev.paths.includes('/events'));
+    // The notices are arriving, and the screens are told so they need not keep asking.
+    await until(() => rev.store.db.projects.length === 0 && rev.paths.filter((p) => p === '/events').length === 1);
+    expect((await rev.api.getState()).sync.notices).toBe(true);
+
+    // Olive verifies Rev's computer and adds Rev to the project. Nobody tells Rev's computer but the server.
+    const revMember = (await olive.api.getState()).workspace.members.find((m) => m.name === 'Rev Reviewer')!;
+    await olive.api.setComputerVerified((await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId, true);
+    await olive.api.updateProject(project.id, { memberIds: [me, revMember.id] });
+    await until(() => rev.notes.length === 1);
+    expect(rev.notes).toEqual([{ title: 'You were added to a project', body: 'Acme vendor contracts' }]);
+    expect(rev.store.db.findings).toMatchObject([{ title: 'Auto-renewal clause', status: 'proposed' }]);
+
+    // Olive confirms the finding: Rev's computer hears the log moved, fetches it and words the news.
+    await olive.api.setFindingStatus(finding.id, 'confirmed');
+    await until(() => rev.notes.length === 2);
+    expect(rev.notes[1]).toEqual({ title: 'Acme vendor contracts', body: 'Olive Owner confirmed a finding: Auto-renewal clause' });
+    expect(rev.store.db.findings).toMatchObject([{ status: 'confirmed' }]);
+
+    // Typing comes down the same stream: no stream of the project's own was ever opened.
+    await olive.api.notifyTyping(project.id, chatId);
+    await until(() => rev.events.some((e) => e.type === 'typing'));
+    expect(rev.events.filter((e) => e.type === 'typing')).toEqual([{ chatId, type: 'typing', by: me }]);
+    // Rev's computer sent no live message of its own, so anything of a project's live address in what it asked for would be a stream.
+    expect(rev.paths.some((p) => p.endsWith('/live'))).toBe(false);
+    expect([olive, rev].map((pc) => pc.paths.filter((p) => p === '/events').length)).toEqual([1, 1]);
   }, 60_000);
 });
 

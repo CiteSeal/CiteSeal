@@ -56,34 +56,52 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
     liveQueue = liveQueue.then(() => sync.request('POST', `/projects/${projectId}/live`, { ciphertext } satisfies LiveBody)).catch((err) => console.warn(`[share] live message for project ${projectId} dropped`, err));
   };
 
+  /** A live message as the server passed it on: decrypted with the project's key, and dropped if it is old or not readable. */
+  const heardLive = (projectId: string, data: string): void => {
+    try {
+      const envelope = JSON.parse(data) as { deviceId: string; memberId: string; ciphertext: string };
+      const key = projectKey(projectId);
+      if (!key) return;
+      const message = JSON.parse(decrypt(key, envelope.ciphertext, `live|${projectId}`).toString('utf8')) as LiveMessage & { sentAt: number };
+      // An old message played back by the server is ignored.
+      if (Math.abs(Date.now() - message.sentAt) > LIVE_MAX_AGE_MS) return;
+      // Who sent it is what the server authenticated, not anything the message says.
+      onLive?.(projectId, { memberId: envelope.memberId, deviceId: envelope.deviceId }, message);
+    } catch (err) { console.debug('[share] live message ignored (other key or malformed)', err); }
+  };
+  /** The server's own notice that a session's lock, queue or settings changed: a hint to look again. */
+  const heardChat = (projectId: string, data: string): void => {
+    try { const n = JSON.parse(data) as { chatId?: string; change?: string }; if (n.chatId) onChatNotice?.(projectId, n.chatId, n.change ?? ''); } catch { /* malformed: ignored */ }
+  };
+
+  /**
+   * How long to wait before connecting again after a stream ended: longer each time it fails, up to
+   * a minute, and never the same for two computers, so that a server coming back is not met by
+   * every computer at once.
+   */
+  const pause = (failures: number, signal: AbortSignal): Promise<void> => new Promise((resolve) => {
+    const ms = Math.min(60_000, 2000 * 2 ** Math.min(failures, 5)) * (0.5 + Math.random());
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
+  });
+
+  // One stream per project, for a server whose stream per computer does not carry live messages.
   const listen = (projectId: string): void => {
     if (listening.has(projectId)) return;
     const control = new AbortController();
     listening.set(projectId, control);
     void (async () => {
+      let failures = 0;
       while (!control.signal.aborted && sync.signedIn) {
         try {
           await sync.stream(`/projects/${projectId}/live`, (event, data) => {
-            if (event === 'chat') {
-              // The server's own notice that a session's lock, queue or settings changed: a hint to look again.
-              try { const n = JSON.parse(data) as { chatId?: string; change?: string }; if (n.chatId) onChatNotice?.(projectId, n.chatId, n.change ?? ''); } catch { /* malformed: ignored */ }
-              return;
-            }
-            if (event !== 'live') return;
-            try {
-              const envelope = JSON.parse(data) as { deviceId: string; memberId: string; ciphertext: string };
-              const key = projectKey(projectId);
-              if (!key) return;
-              const message = JSON.parse(decrypt(key, envelope.ciphertext, `live|${projectId}`).toString('utf8')) as LiveMessage & { sentAt: number };
-              // An old message played back by the server is ignored.
-              if (Math.abs(Date.now() - message.sentAt) > LIVE_MAX_AGE_MS) return;
-              // Who sent it is what the server authenticated, not anything the message says.
-              onLive?.(projectId, { memberId: envelope.memberId, deviceId: envelope.deviceId }, message);
-            } catch (err) { console.debug('[share] live message ignored (other key or malformed)', err); }
+            if (event === 'ready') failures = 0;
+            else if (event === 'chat') heardChat(projectId, data);
+            else if (event === 'live') heardLive(projectId, data);
           }, control.signal);
         } catch (err) { console.debug('[share] live connection refused or dropped: retrying', err); }
         if (control.signal.aborted) break;
-        await new Promise((resolve) => setTimeout(resolve, 3000));
+        await pause(failures++, control.signal);
       }
       listening.delete(projectId);
     })();
@@ -121,9 +139,13 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
   let watching: AbortController | null = null;
   /** The server this computer last found to offer no notices, so it is not asked again on every refresh. */
   let noEventsAt: string | null = null;
+  /** What the server's stream per computer carries (its `events` at /info); null until this computer has asked. */
+  let eventsVersion: number | null = null;
+  /** True from the moment the stream says it is ready until it ends: notices are arriving, so looking can be rare. */
+  let connected = false;
 
   const onNotice = (event: string, data: string): void => {
-    if (event === 'ready') return hooks?.reconcile(false);
+    if (event === 'ready') { connected = true; return hooks?.reconcile(false); }
     let d: { projectId?: unknown; headSeq?: unknown; chatId?: unknown };
     try {
       d = JSON.parse(data || '{}') as typeof d;
@@ -132,6 +154,9 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
     }
     const projectId = typeof d.projectId === 'string' ? d.projectId : null;
     switch (event) {
+      // Where the stream carries them, a project's live messages and session notices come here too.
+      case 'live': if (projectId) heardLive(projectId, data); return;
+      case 'chat': if (projectId) heardChat(projectId, data); return;
       case 'project.head': {
         if (!projectId) return;
         // A project this computer cannot read yet: find out why (a key may be waiting for it).
@@ -157,35 +182,43 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
     const control = new AbortController();
     watching = control;
     void (async () => {
-      let offered: boolean | null = null;
+      let failures = 0;
       while (!control.signal.aborted && sync.signedIn) {
         try {
-          offered ??= Boolean((await sync.info(serverUrl)).events);
-          if (!offered) {
+          if (eventsVersion === null) {
+            eventsVersion = Number((await sync.info(serverUrl)).events ?? 0);
+            // Now it is known whether each project needs a stream of its own.
+            syncListeners();
+          }
+          if (!eventsVersion) {
             noEventsAt = serverUrl;
             break;
           }
-          await sync.stream('/events', onNotice, control.signal);
+          await sync.stream('/events', (event, data) => { if (event === 'ready') failures = 0; onNotice(event, data); }, control.signal);
         } catch (err) {
           // 401: this computer was removed. 404: the server does not offer notices after all. Either way, stop.
           if (err instanceof SyncHttpError && (err.status === 401 || err.status === 404)) {
-            if (err.status === 404) noEventsAt = serverUrl;
+            if (err.status === 404) { noEventsAt = serverUrl; eventsVersion = 0; syncListeners(); }
             break;
           }
+        } finally {
+          connected = false;
         }
         if (control.signal.aborted) break;
-        await new Promise<void>((resolve) => {
-          const timer = setTimeout(resolve, 3000);
-          control.signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
-        });
+        await pause(failures++, control.signal);
       }
       if (watching === control) watching = null;
     })();
   };
 
-  /** Listen on every project this computer has the key for, and stop for the rest. */
+  /**
+   * Listen for what teammates' computers send. Where the server's stream per computer carries live
+   * messages, that one stream is all; otherwise there is one more for every project this computer
+   * has the key for. Until the server has said which, no stream per project is opened.
+   */
   const syncListeners = (): void => {
-    const wanted = new Set(sync.signedIn ? db.projects.filter((p) => projectKey(p.id)).map((p) => p.id) : []);
+    const perProject = sync.signedIn && eventsVersion !== null && eventsVersion < 2;
+    const wanted = new Set(perProject ? db.projects.filter((p) => projectKey(p.id)).map((p) => p.id) : []);
     for (const [id, control] of listening) if (!wanted.has(id)) control.abort();
     for (const id of wanted) listen(id);
     if (sync.signedIn) watch();
@@ -193,6 +226,7 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
       watching?.abort();
       watching = null;
       noEventsAt = null;
+      eventsVersion = null;
     }
   };
 
@@ -201,5 +235,7 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
     setLiveHandler(handler: typeof onLive): void { onLive = handler; },
     setChatNoticeHandler(handler: typeof onChatNotice): void { onChatNotice = handler; },
     setEventHooks(h: EventHooks): void { hooks = h; },
+    /** Whether the server's notices are arriving right now. */
+    noticesConnected: (): boolean => connected,
   };
 }

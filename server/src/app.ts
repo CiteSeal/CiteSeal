@@ -74,6 +74,8 @@ export interface LiveMessage extends WireLiveMessage {
    * "chat" says a session's lock or queue changed. Older apps listen only for "live" and skip it.
    */
   event?: 'chat'; notice?: ChatNotice;
+  /** The project a live message or a session notice belongs to. Everything in a workspace goes through one channel, and each listener is sent its own projects' only. */
+  projectId?: string;
   /** Set for a notice on a workspace's own channel, for GET /events. Each listener is sent only what its member may know. */
   change?: EventNotice;
 }

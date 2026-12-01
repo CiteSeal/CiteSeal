@@ -4,7 +4,7 @@ import type { LiveMessage } from '../app.ts';
 import type { App, RouteContext } from './context.ts';
 
 export function register(app: App, ctx: RouteContext): void {
-  const { db, iso, live, channel, requireProject } = ctx;
+  const { db, iso, live, eventsChannel, requireProject } = ctx;
 
   // ---------- live messages: passed on, never stored ----------
 
@@ -13,11 +13,15 @@ export function register(app: App, ctx: RouteContext): void {
     const projectId = c.req.param('id');
     const input = liveRequest.parse(await c.req.json());
     await requireProject(db, p, projectId);
-    const delivered = await live.publish(channel(p.teamId, projectId), { deviceId: p.deviceId, memberId: p.memberId, ciphertext: input.ciphertext, at: iso() });
+    // How many streams in the workspace it was handed to; each passes it on only to a computer of the project.
+    const delivered = await live.publish(eventsChannel(p.teamId), { deviceId: p.deviceId, memberId: p.memberId, ciphertext: input.ciphertext, at: iso(), projectId });
     return c.json({ delivered });
   });
 
-  /** A stream of the project's live messages for as long as the connection stays open. */
+  /**
+   * A stream of one project's live messages for as long as the connection stays open. A computer that
+   * holds GET /events gets the same there for all its projects and has no need of this.
+   */
   app.get('/projects/:id/live', async (c) => {
     const p = c.get('principal');
     const projectId = c.req.param('id');
@@ -25,7 +29,8 @@ export function register(app: App, ctx: RouteContext): void {
     return streamSSE(c, async (stream) => {
       const waiting: LiveMessage[] = [];
       let wake: (() => void) | null = null;
-      const unsubscribe = await live.subscribe(channel(p.teamId, projectId), (m) => {
+      const unsubscribe = await live.subscribe(eventsChannel(p.teamId), (m) => {
+        if (m.projectId !== projectId || m.change) return;
         // A computer does not need its own messages back. Notices about sessions go to everyone, the cause included.
         if (m.deviceId === p.deviceId && !m.notice) return;
         waiting.push(m);
@@ -36,7 +41,7 @@ export function register(app: App, ctx: RouteContext): void {
       await stream.writeSSE({ event: 'ready', data: '{}' });
       try {
         while (open) {
-          while (waiting.length > 0) { const m = waiting.shift()!; await stream.writeSSE(m.notice ? { event: 'chat', data: JSON.stringify(m.notice) } : { event: 'live', data: JSON.stringify(m) }); }
+          while (waiting.length > 0) { const m = waiting.shift()!; await stream.writeSSE(m.notice ? { event: 'chat', data: JSON.stringify(m.notice) } : { event: 'live', data: JSON.stringify({ deviceId: m.deviceId, memberId: m.memberId, ciphertext: m.ciphertext, at: m.at }) }); }
           const timedOut = await new Promise<boolean>((resolve) => {
             const timer = setTimeout(() => resolve(true), LIVE_PING_MS);
             wake = () => { clearTimeout(timer); resolve(false); };

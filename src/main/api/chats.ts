@@ -290,7 +290,13 @@ export function chatMethods(
     watched.set(chatId, { projectId, open: open || (watched.get(chatId)?.open ?? false) });
     if (!poll) {
       // Notices from the server are hints that can be missed, so watched sessions are also looked at every 10 seconds.
-      poll = setInterval(() => { for (const [id, w] of watched) void checkShared(id, w.projectId); }, 10_000);
+      // The server's notices say when a session's lock or queue changed; while they are arriving, looking is a net under a missed one.
+      let turn = 0;
+      poll = setInterval(() => {
+        turn += 1;
+        if (share.noticesConnected() && turn % 6 !== 0) return;
+        for (const [id, w] of watched) void checkShared(id, w.projectId);
+      }, 10_000);
       poll.unref?.();
     }
   };

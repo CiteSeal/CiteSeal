@@ -1,7 +1,7 @@
 {
   "name": "citeseal-server",
   "version": "0.1.0",
-  "description": "Self-hosted sync server: sign-in, roles, shared projects and the authoritative audit chain",
+  "description": "CiteSeal workspace server: a relay for end-to-end encrypted project logs and conversations, with the account directory a team needs to share them",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",

@@ -289,7 +289,7 @@ export function relaySuite(host: Host): void {
       const outsider = await h.member('Out', 'reviewer');
       await h.owner.call('POST', '/projects', { id: PROJECT, keys: [h.owner.wrapFor(PROJECT, h.owner.id)] });
       await h.owner.call('PUT', `/projects/${PROJECT}/members`, { memberIds: [h.owner.memberId, rev.memberId], keys: [h.owner.wrapFor(PROJECT, rev.id)] });
-      expect((await h.owner.raw('GET', '/info')).body.events).toBe(1);
+      expect((await h.owner.raw('GET', '/info')).body.events).toBe(2);
       expect((await h.request('/events', {})).status).toBe(401);
 
       const listen = async (pc: typeof rev) => {
@@ -310,28 +310,34 @@ export function relaySuite(host: Host): void {
         const events = () => seen.split('\n\n').map((b) => [/^event: (.*)$/m.exec(b)?.[1], /^data: (.*)$/m.exec(b)?.[1]]).filter(([e]) => e && e !== 'ready' && e !== 'ping');
         return { until, events, stop: () => reader.cancel() };
       };
+      const at = new Date(h.clock.now).toISOString();
       const theirs = await listen(rev);
       const others = await listen(outsider);
       const own = await listen(h.owner);
 
       await h.owner.call('POST', `/projects/${PROJECT}/entries`, { entries: [h.owner.entry(PROJECT, 'e-owner-0001', 'CIPHER-A'), h.owner.entry(PROJECT, 'e-owner-0002', 'CIPHER-B')] });
       await h.owner.call('PUT', '/chats/chat_0001', { projectId: PROJECT, head: 'HEAD', body: 'BODY' });
+      // The same stream carries the project's live messages and session notices, so a computer needs no stream per project.
+      await h.owner.call('POST', `/projects/${PROJECT}/live`, { ciphertext: 'CIPHER-LIVE' });
+      await h.owner.call('PATCH', '/chats/chat_0001', { shared: true });
       // A retry that adds nothing is not news.
       await h.owner.call('POST', `/projects/${PROJECT}/entries`, { entries: [h.owner.entry(PROJECT, 'e-owner-0001', 'CIPHER-A')] });
       await h.owner.call('POST', '/invites', { name: 'New', role: 'viewer' });
       await theirs.until('team.changed');
       await others.until('team.changed');
-      // The owner's own stream has nothing to wait for; give anything wrongly sent to it a moment to arrive.
-      await new Promise((r) => setTimeout(r, 100));
+      await own.until('event: chat');
 
       expect(theirs.events()).toEqual([
         ['project.head', JSON.stringify({ projectId: PROJECT, headSeq: 2 })],
         ['chat.updated', JSON.stringify({ projectId: PROJECT, chatId: 'chat_0001' })],
+        ['live', JSON.stringify({ projectId: PROJECT, deviceId: h.owner.id, memberId: h.owner.memberId, ciphertext: 'CIPHER-LIVE', at })],
+        ['chat', JSON.stringify({ kind: 'chat', chatId: 'chat_0001', change: 'settings', at, projectId: PROJECT })],
         ['team.changed', '{}'],
       ]);
       // Someone outside the project hears that the team changed and nothing of the project. Nobody is told what they did themselves.
       expect(others.events()).toEqual([['team.changed', '{}']]);
-      expect(own.events()).toEqual([]);
+      // except a session's notice, which the computer that caused it wants too.
+      expect(own.events()).toEqual([['chat', JSON.stringify({ kind: 'chat', chatId: 'chat_0001', change: 'settings', at, projectId: PROJECT })]]);
       await Promise.all([theirs.stop(), others.stop(), own.stop()]);
     });
   });

@@ -125,6 +125,10 @@ export interface LiveMessage { deviceId: string; memberId: string; ciphertext: s
  * - project.head: a project the computer's member is in has new log entries, up to `headSeq`.
  * - chat.updated: a conversation in such a project was saved again.
  * - team.changed: members, computers, projects or keys changed. It says no more than that.
+ *
+ * Where the server gives `events: 2` the stream also carries, for the projects the computer's member
+ * is in, what GET /projects/:id/live carries for one: "live" events (a LiveMessage and its `projectId`)
+ * and "chat" events (a ChatNotice and its `projectId`).
  */
 export type EventNotice =
   | { type: 'project.head'; projectId: string; headSeq: number }
