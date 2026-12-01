@@ -1191,3 +1191,22 @@ select.fit { width: auto; max-width: 100%; min-width: 160px; align-self: flex-st
   100% { transform: none; box-shadow: none; }
 }
 @media (prefers-reduced-motion: reduce) { .chip.stamped { animation: none; border-color: var(--accent); } }
+
+/* Cross-checks: when it was checked, then what was found as piles to jump to, strongest first. */
+.xc-when { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--text); }
+.xc-when .seal-check { color: var(--good); }
+.xc-piles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.xc-pile { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); text-align: left; white-space: normal; }
+.xc-pile:hover:not(:disabled) { border-color: var(--accent); }
+.xc-pile-n { font-size: 22px; font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--text); }
+.xc-pile-label { font-size: 12.5px; color: var(--muted); }
+.xc-pile.empty { opacity: 0.55; }
+.xc-pile.empty .xc-pile-n { color: var(--muted); }
+/* Fresh from a check: the piles settle in one after another, as a file sorted into stacks. */
+.xc-piles.fresh .xc-pile { animation: xc-settle 460ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(var(--i) * 70ms); }
+@keyframes xc-settle { from { opacity: 0; transform: translateY(-8px) scale(0.98); } }
+@media (prefers-reduced-motion: reduce) { .xc-piles.fresh .xc-pile { animation: none; } }
+@media (max-width: 760px) { .xc-piles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.check-notes { max-width: 96ch; }
+.xc-more { align-self: flex-start; margin-top: 4px; }
+section[id^="xc-"] { scroll-margin-top: 12px; }

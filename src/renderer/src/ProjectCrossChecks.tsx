@@ -3,7 +3,7 @@ import { type EvidenceRecord, type Project, type TriageReport } from '../../shar
 import { api, onAgentEvent, onProjectChanged } from './api';
 import { useLoader } from './useLoader';
 import type { Ctx } from './App';
-import { count, Empty, errorText, fmtDate, warnFailed } from './ui';
+import { count, Empty, errorText, fmtDate, SealCheck, warnFailed } from './ui';
 
 // The Cross-checks tab: the project's documents compared with one another without a model.
 
@@ -16,6 +16,11 @@ const KIND_LABEL: Record<TriageReport['shared'][number]['kind'], string> = { ref
 export function CrossChecksTab({ ctx, project, openDocument, goSessions }: { ctx: Ctx; project: Project; openDocument(evidenceId: string, page?: number): void; goSessions(): void }) {
   const [report, setReport] = useState<TriageReport | null>(null);
   const [busy, setBusy] = useState(false);
+  /** A check finished while this tab was open: its result is pressed on, once. */
+  const [justRan, setJustRan] = useState(false);
+  /** The long list of single-file notes shows its first few until asked for the rest. */
+  const [allFlags, setAllFlags] = useState(false);
+  const [allShared, setAllShared] = useState(false);
   /** How far a running check has got: documents read so far, of how many, and the one being read. */
   const [progress, setProgress] = useState<{ done: number; total: number; step: string } | null>(null);
   const [records] = useLoader<EvidenceRecord[]>(project.id, () => api.listEvidence(project.id), ctx.notify);
@@ -37,7 +42,7 @@ export function CrossChecksTab({ ctx, project, openDocument, goSessions }: { ctx
     setBusy(true);
     setProgress(null);
     // Joins a check already running for this project (one started before the tab was left) rather than starting another.
-    try { setReport(await api.crossCheckFiles(project.id)); } catch (err) { ctx.notify(errorText(err)); } finally { setBusy(false); setProgress(null); }
+    try { setReport(await api.crossCheckFiles(project.id)); setJustRan(true); setAllFlags(false); setAllShared(false); } catch (err) { ctx.notify(errorText(err)); } finally { setBusy(false); setProgress(null); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id]);
   // Coming back to the tab while a check runs picks it up where it is.
@@ -100,32 +105,58 @@ export function CrossChecksTab({ ctx, project, openDocument, goSessions }: { ctx
   }
   const head = (
     <div className="row between">
-      <span className="muted small">
-        {report && !busy && `${count(report.documents, 'document', 'documents')} checked ${fmtDate(report.checkedAt)}${report.checkedBy && report.checkedBy !== ctx.state.workspace.currentMemberId ? ` by ${ctx.state.workspace.members.find((m) => m.id === report.checkedBy)?.name ?? 'a teammate'}` : ''}${report.skipped.length ? `, ${report.skipped.length} could not be read` : ''}.`}
+      <span className={`xc-when${justRan && !busy ? ' fresh' : ''}`}>
+        {report && !busy && (
+          <>
+            <SealCheck size={16} pressed={justRan} />
+            {justRan ? 'Checked just now' : `Checked ${fmtDate(report.checkedAt)}`}
+            {report.checkedBy && report.checkedBy !== ctx.state.workspace.currentMemberId ? ` by ${ctx.state.workspace.members.find((m) => m.id === report.checkedBy)?.name ?? 'a teammate'}` : ''}
+            <span className="muted"> · {count(report.documents, 'document', 'documents')}{report.skipped.length ? `, ${report.skipped.length} could not be read` : ''}</span>
+          </>
+        )}
       </span>
       <button className="primary" disabled={busy} onClick={() => void run()}>{busy ? 'Checking…' : 'Check again'}</button>
     </div>
   );
   if (!report) return <div className="scroll pad-lg stack">{checking}</div>;
-  const nothing = !report.exactCopies.length && !report.sameText.length && !report.versions.length && !report.shared.length && !report.flags.length;
+  const copies = report.exactCopies.length + report.sameText.length;
+  const nothing = !copies && !report.versions.length && !report.shared.length && !report.flags.length;
+  /** What was found, as piles to jump to: the strongest signs first. */
+  const piles = [
+    { id: 'xc-copies', label: 'Copies', n: copies },
+    { id: 'xc-versions', label: 'Versions', n: report.versions.length },
+    { id: 'xc-shared', label: 'Shared values', n: report.shared.length },
+    { id: 'xc-flags', label: 'Worth a second look', n: report.flags.length },
+  ];
+  const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  const FLAGS_SHOWN = 8;
+  const SHARED_SHOWN = 10;
+  const shared = allShared ? report.shared : report.shared.slice(0, SHARED_SHOWN);
+  const flags = allFlags ? report.flags : report.flags.slice(0, FLAGS_SHOWN);
   return (
     <div className="scroll pad-lg stack">
       {head}
       {checking}
       {nothing && <Empty icon="check" title="Nothing stood out">No copies, versions, shared numbers or sums, and nothing unusual about a single file, across {count(report.documents, 'document', 'documents')}.</Empty>}
-      {report.flags.length > 0 && (
-        <section className="card stack tight">
-          <h2 className="h3">Worth a second look <span className="muted small">{count(report.flags.length, 'file', 'files')}</span></h2>
-          {report.flags.map((f) => (
-            <div key={f.evidenceId} className="check-row">
-              {doc(f)}
-              <ul className="check-notes">{f.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
-            </div>
+      {!nothing && !busy && (
+        <nav className={`xc-piles${justRan ? ' fresh' : ''}`} aria-label="What the check found">
+          {piles.map((p, i) => (
+            <button key={p.id} className={`xc-pile${p.n ? '' : ' empty'}`} disabled={!p.n} style={{ ['--i' as string]: i }} onClick={() => go(p.id)}>
+              <span className="xc-pile-n">{p.n}</span>
+              <span className="xc-pile-label">{p.label}</span>
+            </button>
           ))}
+        </nav>
+      )}
+      {copies > 0 && (
+        <section id="xc-copies" className="card stack tight">
+          <h2 className="h3">Copies <span className="muted small">{count(copies, 'group', 'groups')}</span></h2>
+          {report.exactCopies.map((g) => <div key={g.sha256} className="check-row"><span className="muted small">Same bytes</span>{g.files.map((f) => doc(f, undefined, f.path))}</div>)}
+          {report.sameText.map((g, i) => <div key={i} className="check-row"><span className="muted small">Same words</span>{g.files.map((f) => doc(f))}</div>)}
         </section>
       )}
       {report.versions.length > 0 && (
-        <section className="card stack tight">
+        <section id="xc-versions" className="card stack tight">
           <h2 className="h3">Versions of one another <span className="muted small">{count(report.versions.length, 'group', 'groups')}, oldest first where dated</span></h2>
           {report.versions.map((g, i) => (
             <div key={i} className="check-row">
@@ -134,17 +165,10 @@ export function CrossChecksTab({ ctx, project, openDocument, goSessions }: { ctx
           ))}
         </section>
       )}
-      {(report.exactCopies.length > 0 || report.sameText.length > 0) && (
-        <section className="card stack tight">
-          <h2 className="h3">Copies</h2>
-          {report.exactCopies.map((g) => <div key={g.sha256} className="check-row"><span className="muted small">Same bytes</span>{g.files.map((f) => doc(f, undefined, f.path))}</div>)}
-          {report.sameText.map((g, i) => <div key={i} className="check-row"><span className="muted small">Same words</span>{g.files.map((f) => doc(f))}</div>)}
-        </section>
-      )}
       {report.shared.length > 0 && (
-        <section className="card stack tight">
+        <section id="xc-shared" className="card stack tight">
           <h2 className="h3">In more than one file <span className="muted small">{count(report.shared.length, 'value', 'values')}</span></h2>
-          {report.shared.map((s) => (
+          {shared.map((s) => (
             <details key={`${s.kind}:${s.value}`} className="check-shared">
               <summary>
                 <span className="muted small">{KIND_LABEL[s.kind]}{s.label ? ` (${s.label})` : ''}</span> <strong>{s.value}</strong> <span className="muted small">in {count(s.files.length, 'file', 'files')}</span>
@@ -157,6 +181,27 @@ export function CrossChecksTab({ ctx, project, openDocument, goSessions }: { ctx
               ))}
             </details>
           ))}
+          {report.shared.length > SHARED_SHOWN && (
+            <button className="xc-more" onClick={() => setAllShared((a) => !a)}>
+              {allShared ? 'Show fewer' : `Show all ${report.shared.length}`}
+            </button>
+          )}
+        </section>
+      )}
+      {report.flags.length > 0 && (
+        <section id="xc-flags" className="card stack tight">
+          <h2 className="h3">Worth a second look <span className="muted small">{count(report.flags.length, 'file', 'files')}</span></h2>
+          {flags.map((f) => (
+            <div key={f.evidenceId} className="check-row">
+              {doc(f)}
+              <ul className="check-notes">{f.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+            </div>
+          ))}
+          {report.flags.length > FLAGS_SHOWN && (
+            <button className="xc-more" onClick={() => setAllFlags((a) => !a)}>
+              {allFlags ? 'Show fewer' : `Show all ${report.flags.length}`}
+            </button>
+          )}
         </section>
       )}
       {report.skipped.length > 0 && (
