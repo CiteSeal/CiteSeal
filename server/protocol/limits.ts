@@ -38,11 +38,15 @@ export const MAX_ENTRIES_PER_FETCH = 500;
 export const MAX_LIVE_CHARS = 100_000;
 /** How often an open live stream is pinged, and its membership checked again. */
 export const LIVE_PING_MS = 20_000;
+/** A desktop that has heard nothing on an open stream for this long, three pings, takes it for dead and connects again. */
+export const LIVE_IDLE_MS = 3 * LIVE_PING_MS;
 
 export const MAX_CHAT_HEAD_CHARS = 20_000;
 export const MAX_CHAT_CHARS = 24_000_000;
 /** Above the largest conversation, to leave room for the rest of the request. */
 export const MAX_REQUEST_BYTES = MAX_CHAT_CHARS + 1_000_000;
+/** A request from a computer that is not registered yet: joining, or creating a workspace. */
+export const MAX_UNSIGNED_REQUEST_BYTES = 64_000;
 
 /** How long a session lock lasts without being renewed. */
 export const LOCK_LEASE_MS = 60_000;

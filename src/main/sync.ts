@@ -2,7 +2,7 @@ import { CLOUD_HOST, slugProblem } from '../shared/brand';
 import type { JoinBody, JoinSsoBody } from '../../server/protocol/wire.ts';
 import type { CloudWorkspaceInput } from '../shared/types';
 import { deviceAuthorization } from '../../server/protocol/formats.ts';
-import { REQUEST_TIMEOUT_MS, speaksWith, TRANSFER_TIMEOUT_MS } from '../../server/protocol/limits.ts';
+import { LIVE_IDLE_MS, REQUEST_TIMEOUT_MS, speaksWith, TRANSFER_TIMEOUT_MS } from '../../server/protocol/limits.ts';
 import type { ErrorBody, ErrorCode, Joined, ServerInfo } from '../../server/protocol/wire.ts';
 import { type DeviceKeys, deviceIdOf, generateDeviceKeys, requestSigningInput, sign } from './e2e';
 import { authorize, type OAuthEndpoints } from './oauth';
@@ -209,19 +209,29 @@ export class SyncClient {
    * Hold a server-sent event stream open and hand each event to `onEvent`. Resolves when the server
    * closes it or `signal` aborts; throws if it could not be opened.
    */
-  async stream(path: string, onEvent: (event: string, data: string) => void, signal: AbortSignal): Promise<void> {
+  async stream(path: string, onEvent: (event: string, data: string) => void, signal: AbortSignal, idleMs = LIVE_IDLE_MS): Promise<void> {
     const session = this.session;
     if (!session) throw new SyncHttpError(401, 'Not connected to a workspace server.');
     const timestamp = String(Date.now());
     const signature = sign(this.keys(), requestSigningInput('GET', path, timestamp, ''));
+    // A connection can die without either end being told (the computer slept, the network changed).
+    // The server pings an open stream; one that has said nothing for three pings is dropped here.
+    const silent = new AbortController();
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    const heard = () => {
+      clearTimeout(idle);
+      idle = setTimeout(() => silent.abort(new SyncOfflineError('The live connection went quiet.')), idleMs);
+    };
     const res = await this.net(`${session.serverUrl}${path}`, {
-      headers: { Authorization: deviceAuthorization(session.deviceId, timestamp, signature), Accept: 'text/event-stream' }, signal,
+      headers: { Authorization: deviceAuthorization(session.deviceId, timestamp, signature), Accept: 'text/event-stream' }, signal: AbortSignal.any([signal, silent.signal]),
     }, null);
     if (!res.ok || !res.body) throw new SyncHttpError(res.status, `The live connection was refused (${res.status}).`);
     const decoder = new TextDecoder();
     let buffer = '';
     try {
+      heard();
       for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+        heard();
         buffer += decoder.decode(chunk, { stream: true });
         for (let end = buffer.indexOf('\n\n'); end >= 0; end = buffer.indexOf('\n\n')) {
           const block = buffer.slice(0, end);
@@ -233,6 +243,8 @@ export class SyncClient {
       }
     } catch (err) {
       if (!signal.aborted) throw err;
+    } finally {
+      clearTimeout(idle);
     }
   }
 

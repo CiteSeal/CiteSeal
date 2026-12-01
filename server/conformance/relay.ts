@@ -282,6 +282,25 @@ export function relaySuite(host: Host): void {
     });
   });
 
+  describe('request size', () => {
+    it('holds a request that does not say how long it is to the same limit, counted as it is read', async () => {
+      const h = await host.harness();
+      // Sent in pieces, so there is no Content-Length to go by. Joining is open to anyone, so its limit is small.
+      const pieces = (bytes: number) => new ReadableStream<Uint8Array>({
+        start(controller) {
+          const piece = new TextEncoder().encode('x'.repeat(10_000));
+          for (let sent = 0; sent < bytes; sent += piece.length) controller.enqueue(piece);
+          controller.close();
+        },
+      });
+      const res = await h.request('/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: pieces(200_000), duplex: 'half' } as RequestInit);
+      expect(res.status).toBe(413);
+      expect(await res.json()).toEqual({ error: 'Request too large.' });
+      // An ordinary one is still read.
+      expect((await h.newComputer().raw('POST', '/join', { invite: 'made-up-token-made-up-token-made-up-token-1', signPub: 'x', dhPub: 'y' })).status).not.toBe(413);
+    });
+  });
+
   describe('change notices', () => {
     it('tells a computer what changed in its own projects and in the team, with ids only, and nothing about other projects', async () => {
       const h = await host.harness();

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { ensureBootstrap, newOwnerInvite } from '../src/app.ts';
+import { createApp, ensureBootstrap, LiveHub, type LiveMessage, newOwnerInvite } from '../src/app.ts';
 import { loadConfig } from '../src/config.ts';
 import { poolOptions } from '../src/db.ts';
 import { speaksWith } from '../protocol/index.ts';
+import { computer } from '../conformance/index.ts';
 import { harness } from './helpers.ts';
 
 // What only a server you run yourself has: its settings, its first start and its shell. The protocol
@@ -46,5 +47,26 @@ describe('setup', () => {
     const token = (await newOwnerInvite(h.db))!;
     const recovered = await h.join(`x#${token}`);
     expect(recovered.joined.body).toMatchObject({ role: 'owner', memberId: h.owner.memberId });
+  });
+});
+
+describe('a hub that loses a listener', () => {
+  it('ends that computer\'s stream, so that it connects again', async () => {
+    const h = await harness();
+    // A hub shared between copies of a server reaches its listeners over a connection that can drop.
+    let drop: (() => void) | undefined;
+    class Dropping extends LiveHub {
+      override subscribe(channel: string, listener: (m: LiveMessage) => void, lost?: () => void): () => void {
+        drop = lost;
+        return super.subscribe(channel, listener);
+      }
+    }
+    const app = createApp({ db: h.db, verifyToken: null, sso: null, publicUrl: 'https://review.example.test', now: () => new Date(h.clock.now), live: new Dropping() });
+    const pc = computer((path, init) => app.request(path, init), h.clock, h.owner.identity);
+    const res = await app.request('/events', { headers: { Authorization: pc.authorization('GET', '/events') } });
+    const reader = res.body!.getReader();
+    expect(new TextDecoder().decode((await reader.read()).value)).toContain('event: ready');
+    drop!();
+    expect((await reader.read()).done).toBe(true);
   });
 });

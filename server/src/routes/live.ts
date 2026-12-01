@@ -29,14 +29,15 @@ export function register(app: App, ctx: RouteContext): void {
     return streamSSE(c, async (stream) => {
       const waiting: LiveMessage[] = [];
       let wake: (() => void) | null = null;
+      // Ends when the computer goes, or when the hub loses this listener: the computer then connects again.
+      let open = true;
       const unsubscribe = await live.subscribe(eventsChannel(p.teamId), (m) => {
         if (m.projectId !== projectId || m.change) return;
         // A computer does not need its own messages back. Notices about sessions go to everyone, the cause included.
         if (m.deviceId === p.deviceId && !m.notice) return;
         waiting.push(m);
         wake?.();
-      });
-      let open = true;
+      }, () => { open = false; wake?.(); });
       stream.onAbort(() => { open = false; wake?.(); });
       await stream.writeSSE({ event: 'ready', data: '{}' });
       try {

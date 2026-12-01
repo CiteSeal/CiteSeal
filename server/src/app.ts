@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
-import { CLOCK_SKEW_MS, type ChatNotice, type ErrorBody, type EventNotice, type LiveMessage as WireLiveMessage, MAX_REQUEST_BYTES } from '../protocol/index.ts';
+import { CLOCK_SKEW_MS, type ChatNotice, type ErrorBody, type EventNotice, type LiveMessage as WireLiveMessage, MAX_REQUEST_BYTES, MAX_UNSIGNED_REQUEST_BYTES } from '../protocol/index.ts';
 import { AuthError, type TokenVerifier } from './auth.ts';
 import type { Db } from './db.ts';
 import { newId, requestSigningInput, sha256Hex, verify } from './relay.ts';
@@ -84,10 +85,12 @@ export { HttpError };
 /**
  * What the relay needs of a hub. A host with several running copies backs it with something they
  * share; `publish` may then answer later, with how many listeners it reached, and `subscribe` once
- * the listener is really attached, so that nothing published after that is missed.
+ * the listener is really attached, so that nothing published after that is missed. A hub that can
+ * lose a listener without being asked to (its connection to what the copies share dropped) calls
+ * `lost`, and the stream that was listening ends, so the computer on it connects again.
  */
 export interface Live {
-  subscribe(channel: string, listener: (m: LiveMessage) => void): (() => void) | Promise<() => void>;
+  subscribe(channel: string, listener: (m: LiveMessage) => void, lost?: () => void): (() => void) | Promise<() => void>;
   publish(channel: string, message: LiveMessage): number | Promise<number>;
 }
 /** The hub for one server process: listeners kept in memory. */
@@ -174,6 +177,13 @@ export function createRelay(deps: RelayDeps): App {
   app.onError(onRelayError);
   const ctx = createRouteContext(deps, { now, iso, sleep, live });
 
+  // Counted as the request is read, so a request that does not say how long it is is held to the same limit.
+  const tooLarge = () => { throw new HttpError(413, 'Request too large.'); };
+  // Joining is open to computers that are not registered yet, and what they send is small.
+  app.use('/join/*', bodyLimit({ maxSize: MAX_UNSIGNED_REQUEST_BYTES, onError: tooLarge }));
+  app.use('/join', bodyLimit({ maxSize: MAX_UNSIGNED_REQUEST_BYTES, onError: tooLarge }));
+  app.use('*', bodyLimit({ maxSize: MAX_REQUEST_BYTES, onError: tooLarge }));
+
   registerJoin(app, ctx);
 
   // ---------- everything below is signed by a registered computer ----------
@@ -183,7 +193,6 @@ export function createRelay(deps: RelayDeps): App {
     const [scheme, credential] = (c.req.header('Authorization') ?? '').split(' ');
     const [deviceId, timestamp, signature] = (credential ?? '').split(':');
     if (scheme !== 'Device' || !deviceId || !timestamp || !signature) throw new HttpError(401, 'This request is not signed by a registered computer.');
-    if (Number(c.req.header('content-length') ?? 0) > MAX_REQUEST_BYTES) throw new HttpError(413, 'Request too large.');
     const row = await one<DeviceRow & { role: Role; name: string }>(db,
       'SELECT d.*, m.role, m.name FROM devices d JOIN members m ON m.team_id = d.team_id AND m.id = d.member_id WHERE d.team_id = $1 AND d.id = $2', [w.id, deviceId]);
     if (!row) throw new HttpError(401, 'This computer is not registered with the server, or was removed.');

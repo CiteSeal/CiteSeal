@@ -10,6 +10,7 @@ import { createApi } from './api';
 import { AuditLog } from './audit';
 import { FolderDrive } from './connectors/demo';
 import { EvidenceStore } from './evidence';
+import { mayOpenExternally } from './externalUrl';
 import { localOcr, localOcrWords, stopOcr, warmOcr } from './forensics/ocr';
 import { createVideoOpener, registerFrameScheme } from './frames';
 import { createMediaServer } from './media';
@@ -26,7 +27,7 @@ let win: BrowserWindow | null = null;
 /** What every window of the app gets: links open in the system browser, and the page never navigates away. */
 function guard(w: BrowserWindow): void {
   w.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https:\/\//.test(url)) void shell.openExternal(url);
+    if (mayOpenExternally(url)) void shell.openExternal(url);
     return { action: 'deny' };
   });
   w.webContents.on('will-navigate', (event) => event.preventDefault());
@@ -161,7 +162,11 @@ void app.whenReady().then(async () => {
           },
         }
       : {}),
-    openUrl: (url) => shell.openExternal(url),
+    // Some of these addresses are given by a server or a provider, so only web pages are opened.
+    openUrl: async (url) => {
+      if (!mayOpenExternally(url)) throw new Error('That address is not a web page, so it was not opened.');
+      await shell.openExternal(url);
+    },
     showInFolder: (file) => shell.showItemInFolder(file),
     openWindow: createDocumentWindow,
     ocrWords: localOcrWords,

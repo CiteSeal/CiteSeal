@@ -4,6 +4,9 @@ import { discoverKeys, oidcVerifier } from './auth.ts';
 import { loadConfig } from './config.ts';
 import { migrate, pgDb } from './db.ts';
 
+/** Less than the ten seconds Docker allows before it kills a container that was asked to stop. */
+const SHUTDOWN_GRACE_MS = 4000;
+
 const config = loadConfig();
 const db = await pgDb(config.databaseUrl, config.databaseCaCert);
 const link = (token: string) => `${config.publicUrl}/join#${token}`;
@@ -46,5 +49,8 @@ const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
     server.close(() => void db.close().then(() => process.exit(0)));
+    // Every connected computer holds a stream open, and a server waits for open connections before it
+    // closes. Requests under way get a few seconds to finish; then the streams are ended.
+    setTimeout(() => (server as unknown as { closeAllConnections(): void }).closeAllConnections(), SHUTDOWN_GRACE_MS).unref();
   });
 }
