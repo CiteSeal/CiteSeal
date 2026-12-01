@@ -297,6 +297,15 @@ export const Turns = memo(function Turns({ turns, results, members, readOnly, th
           </div>
         );
       }
+      if (t.role === 'summary') {
+        return (
+          <details key={i} className="turn compacted">
+            <summary>Earlier conversation summarized for the model</summary>
+            <p className="compacted-why">This session grew too long to send to the model in full. From here the model works from this summary of everything above, which it wrote, and no longer has the text of the documents it read before. Everything above stays on record.</p>
+            <Markdown text={t.text} />
+          </details>
+        );
+      }
       return null;
     })}
     </>

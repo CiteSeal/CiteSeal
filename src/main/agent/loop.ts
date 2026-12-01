@@ -4,11 +4,13 @@ import { ASK_TOOL, type AgentEvent, type Chat, type ImageRef, type ModelProfile,
 import type { AuditLog } from '../audit';
 import { accessOf, privacyParams, regionOf } from '../../shared/providers';
 import { imageKey, type ModelImage } from '../forensics/images';
-import type { ModelProvider } from '../models/types';
+import { isContextOverflow } from '../models';
+import type { ModelProvider, ModelResponse, ModelTurn } from '../models/types';
 import { reviewTitle, TITLE_PROMPT, titleFromModel } from '../../shared/title';
 import type { Store } from '../store';
 import { now, sha256Hex, truncate } from '../util';
 import type { AgentTool } from './tools';
+import { compactAt, contextSize, modelTurns, summarize } from './compact';
 
 export const MAX_MODEL_CALLS = 60;
 
@@ -16,7 +18,7 @@ export const MAX_MODEL_CALLS = 60;
 /** Pictures are large, so only the most recent few travel with each model call. */
 const MAX_LIVE_IMAGES = 4;
 
-async function recentImages(turns: Turn[], load: ((ref: ImageRef) => Promise<ModelImage>) | undefined) {
+async function recentImages(turns: ModelTurn[], load: ((ref: ImageRef) => Promise<ModelImage>) | undefined) {
   const images = new Map<string, ModelImage>();
   if (!load) return images;
   const refs = turns.flatMap((t) => (t.role === 'tool' ? t.results.flatMap((r) => r.images ?? []) : []));
@@ -32,10 +34,10 @@ async function recentImages(turns: Turn[], load: ((ref: ImageRef) => Promise<Mod
 }
 
 /**
- * What one model call discloses: every call carries the whole conversation, so every document the
- * assistant has read so far in this review goes to the endpoint again.
+ * What one model call discloses: every call carries the whole conversation, or its summary and what came
+ * after, so every document the assistant has read since then goes to the endpoint again.
  */
-export function disclosure(system: string, turns: Turn[], images: Map<string, unknown>) {
+export function disclosure(system: string, turns: ModelTurn[], images: Map<string, unknown>) {
   const evidence = new Set<string>();
   let chars = system.length;
   for (const t of turns) {
@@ -208,42 +210,80 @@ async function runTurn(args: RunArgs): Promise<void> {
   const specs = tools.map((t) => t.spec);
   const byName = new Map(tools.map((t) => [t.spec.name, t]));
 
-  for (let call = 0; call < MAX_MODEL_CALLS; call++) {
-    const images = await recentImages(chat.turns, args.loadImage);
+  /** One model call, written to the audit log before it goes and after it answers. */
+  const callModel = async (turns: ModelTurn[], purpose?: 'compact'): Promise<ModelResponse> => {
+    const images = await recentImages(turns, args.loadImage);
     // Written before the call: the data has left this computer whether or not a reply comes back.
     audit.append({
       actor, projectId: project.id, action: 'model.request',
       detail: {
-        chatId: chat.id, profile: profile.name, requestedModel: profile.model, endpoint: profile.baseUrl ?? 'api.anthropic.com',
+        chatId: chat.id, ...(purpose ? { purpose } : {}), profile: profile.name, requestedModel: profile.model, endpoint: profile.baseUrl ?? 'api.anthropic.com',
         access: accessOf(profile), dataPolicy: profile.dataPolicy, ...(profile.zdrOnly ? { zdrOnlyRequested: true } : {}),
         ...(args.thinking ? { thinking: args.thinking } : {}),
         ...(regionOf(profile) ? { region: regionOf(profile) } : {}), ...(Object.keys(privacyParams(profile)).length ? { privacyParams: privacyParams(profile) } : {}),
-        ...disclosure(system, chat.turns, images),
+        ...disclosure(system, turns, images),
         ...(args.client ? { clientIp: args.client.ip, clientHost: args.client.host, clientPublicIp: args.client.publicIp ?? null, ...(args.client.serverSeenIp ? { serverSeenIp: args.client.serverSeenIp } : {}) } : {}),
       },
     });
+    // The summary is not an answer to the reviewer, so it is not shown as one while it is written.
     const res = await provider.run({
-      system, turns: chat.turns, tools: specs, signal, images, thinking: args.thinking,
-      onText: (delta) => emit({ chatId: chat.id, type: 'text', delta }),
-      onReasoning: (delta) => emit({ chatId: chat.id, type: 'reasoning', delta }),
+      system, turns, tools: specs, signal, images, thinking: args.thinking,
+      onText: (delta) => { if (!purpose) emit({ chatId: chat.id, type: 'text', delta }); },
+      onReasoning: (delta) => { if (!purpose) emit({ chatId: chat.id, type: 'reasoning', delta }); },
     });
-
-    chat.turns.push({
-      role: 'assistant', text: res.text, toolCalls: res.toolCalls, profileId: profile.id,
-      model: res.servedModel, at: now(), note: res.note, raw: res.raw,
-      ...(res.reasoning ? { reasoning: res.reasoning } : {}), ...(args.thinking ? { thinking: args.thinking } : {}),
-    });
-    save();
     audit.append({
       actor, projectId: project.id, action: 'model.response',
       detail: {
-        chatId: chat.id, profile: profile.name, kind: profile.kind, requestedModel: profile.model,
+        chatId: chat.id, ...(purpose ? { purpose } : {}), profile: profile.name, kind: profile.kind, requestedModel: profile.model,
         servedModel: res.servedModel, endpoint: profile.baseUrl ?? 'api.anthropic.com', access: accessOf(profile),
         dataPolicy: profile.dataPolicy, ...(profile.zdrOnly ? { zdrOnlyRequested: true } : {}), stop: res.stop, textSha256: sha256Hex(res.text),
         ...(res.reasoning ? { reasoning: res.reasoning, reasoningSha256: sha256Hex(res.reasoning), reasoningChars: res.reasoning.length } : {}),
         toolCalls: res.toolCalls.map((c) => c.name), usage: res.usage,
       },
     });
+    return res;
+  };
+
+  /**
+   * Replaces what the model is sent with a summary of it, when the conversation has grown too long. The
+   * transcript keeps every turn; the summary is added to it as a turn of its own. False when nothing changed.
+   */
+  const compact = async (reason: 'size' | 'overflow'): Promise<boolean> => {
+    const before = modelTurns(chat.turns);
+    const summary = await summarize({ turns: chat.turns, profile, overflowed: reason === 'overflow', call: (turns) => callModel(turns, 'compact') });
+    if (!summary) return false;
+    chat.turns.push(summary);
+    save();
+    audit.append({
+      actor, projectId: project.id, action: 'chat.compact',
+      detail: {
+        chatId: chat.id, reason, turns: before.length, ...disclosure(system, before, new Map()),
+        summarySha256: sha256Hex(summary.text), summaryChars: summary.text.length, model: summary.model,
+      },
+    });
+    return true;
+  };
+  // A model that will not write a usable summary is not asked again for every step of this answer.
+  let mayCompact = true;
+
+  for (let call = 0; call < MAX_MODEL_CALLS; call++) {
+    if (mayCompact && contextSize(system, specs, modelTurns(chat.turns)) > compactAt(profile)) mayCompact = await compact('size');
+    let res: ModelResponse;
+    try {
+      res = await callModel(modelTurns(chat.turns));
+    } catch (err) {
+      // The model's limit is lower than assumed, or one step brought back more than expected.
+      if (!isContextOverflow(err) || signal.aborted || !(await compact('overflow'))) throw err;
+      res = await callModel(modelTurns(chat.turns));
+    }
+
+    chat.turns.push({
+      role: 'assistant', text: res.text, toolCalls: res.toolCalls, profileId: profile.id,
+      model: res.servedModel, at: now(), note: res.note, raw: res.raw,
+      ...(res.reasoning ? { reasoning: res.reasoning } : {}), ...(args.thinking ? { thinking: args.thinking } : {}),
+      ...(res.usage?.contextTokens ? { contextTokens: res.usage.contextTokens } : {}),
+    });
+    save();
 
     // A refusal can cut a tool call off mid-input, so that turn's tools are never run.
     if (res.stop === 'refusal' || res.toolCalls.length === 0) return;

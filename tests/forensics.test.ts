@@ -14,7 +14,7 @@ import type { BatchClient, BatchItem } from '../src/main/models/batch';
 import type { ModelProvider, ModelRequest } from '../src/main/models/types';
 import { toAnthropicMessages } from '../src/main/models/anthropic';
 import { toWireMessages } from '../src/main/models/openaiCompat';
-import type { Turn } from '../src/shared/types';
+import type { ModelTurn as Turn } from '../src/main/models/types';
 import { fixture } from './helpers';
 
 const file = (name: string) => fs.readFileSync(path.join(__dirname, 'fixtures', name));

@@ -1,8 +1,8 @@
-import type { ModelProfile, ToolCall, Turn } from '../../shared/types';
+import type { ModelProfile, ToolCall } from '../../shared/types';
 import { privacyParams } from '../../shared/providers';
 import { imageKey } from '../forensics/images';
 import { thinkingParams } from '../../shared/providers';
-import { IMAGE_DROPPED, type ModelProvider, type ModelRequest, type ModelResponse } from './types';
+import { IMAGE_DROPPED, type ModelProvider, type ModelRequest, type ModelResponse, type ModelTurn } from './types';
 
 /**
  * Adapter for any endpoint that speaks the OpenAI Chat Completions wire format:
@@ -22,7 +22,7 @@ interface WireToolCall {
   function: { name: string; arguments: string };
 }
 
-export function toWireMessages(system: string, turns: Turn[], images?: ModelRequest['images']): WireMessage[] {
+export function toWireMessages(system: string, turns: ModelTurn[], images?: ModelRequest['images']): WireMessage[] {
   const out: WireMessage[] = [{ role: 'system', content: system }];
   for (const turn of turns) {
     if (turn.role === 'user') {
@@ -152,6 +152,7 @@ export class OpenAICompatProvider implements ModelProvider {
       if (chunk.model) servedModel = chunk.model;
       if (chunk.usage) {
         usage = { inputTokens: chunk.usage.prompt_tokens ?? 0, outputTokens: chunk.usage.completion_tokens ?? 0 };
+        if (chunk.usage.prompt_tokens) usage.contextTokens = chunk.usage.prompt_tokens + (chunk.usage.completion_tokens ?? 0);
       }
       const choice = chunk.choices?.[0];
       if (!choice) return;

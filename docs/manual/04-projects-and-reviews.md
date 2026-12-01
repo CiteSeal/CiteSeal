@@ -128,7 +128,8 @@ public one, what the assistant reads from them is sent to that model, as with an
 
 Each step the assistant takes is shown as a line you can expand: the folder it listed, the document it opened, the
 picture it looked at, the finding it recorded. Its answer follows. You can ask follow-up questions in the same
-session; it keeps what it has already read.
+session; it keeps what it has already read, until the session grows too long for the model (see
+[Long sessions](#long-sessions)).
 
 The assistant is told to answer briefly and plainly, and to stop once the question is answered. If you want more
 detail, ask for it. It names what it does the way the app does ("file labels", "highlights", "a frozen copy"); if
@@ -143,6 +144,29 @@ While the assistant works, a line with a turning seal at the bottom of the sessi
 step of the current batch it is on (for example "Step 4 of 6: opening document"), or that it is thinking, writing
 its answer, or waiting for the model, with the seconds since it last did something. Each step fills in its document
 name as soon as that step finishes, without waiting for the rest of the batch.
+
+### Long sessions
+
+Every call to the model carries the whole session: your messages, its answers and the text of every page it has
+read. A long review outgrows what a model can take in at once. Before that happens, the app asks the model to
+write a summary of the session so far: what you asked for, which documents and pages it has read, what they
+established, what is on record and what is still open. From then on the model is sent that summary and whatever
+follows it, in place of the earlier conversation.
+
+Nothing is removed from the session. Every message, step and answer above stays on screen, in the exports and in
+the audit log. A line reading **Earlier conversation summarized for the model** marks the place; click it to read
+the summary the model works from.
+
+After that line the model no longer has the text of the documents it read before. It is told so, and told to read
+a page again before it quotes it or records a finding from it, so expect it to reopen documents. Quotes in
+findings are still checked against the stored page text. If a detail from early in a long session matters, say it
+again or point the assistant at the document.
+
+The summary is asked for when the session reaches about 400,000 tokens with a current Claude model, 140,000 with an
+older Claude model and 90,000 with any other model (a token is about three quarters of a word). A model with a
+smaller limit refuses the session as too long when it gets there; the app then has it summarized and asks again.
+Writing the summary is one more call to the same model and can take a minute or more, during which the session
+shows that it is waiting for the model.
 
 ### Exporting a session
 

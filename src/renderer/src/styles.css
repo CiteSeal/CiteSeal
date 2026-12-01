@@ -293,6 +293,12 @@ button.link { border: none; background: none; padding: 0; color: var(--accent); 
 .reasoning.live .reasoning-label { animation: pulse 1.4s infinite; }
 .reasoning[open] .reasoning-peek { display: none; }
 .reasoning-peek { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.compacted { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 6px 0; }
+.compacted summary { cursor: pointer; list-style: none; font-weight: 550; }
+.compacted summary::-webkit-details-marker { display: none; }
+.compacted summary::before { content: '▸'; font-size: 10px; display: inline-block; margin-right: 8px; transition: transform 0.15s; }
+.compacted[open] summary::before { transform: rotate(90deg); }
+.compacted-why { margin: 6px 0 8px; }
 .reasoning-body { white-space: pre-wrap; border-left: 2px solid var(--line); padding: 4px 0 4px 12px; margin: 4px 0 8px 4px; max-height: 360px; overflow-y: auto; }
 .tool { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-size: 13px; }
 .tool summary { display: flex; align-items: center; gap: 8px; padding: 5px 10px; cursor: pointer; list-style: none; }

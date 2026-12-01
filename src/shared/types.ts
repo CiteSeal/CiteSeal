@@ -689,8 +689,23 @@ export type Turn =
       reasoning?: string;
       /** The thinking level asked for, when the reviewer chose one. */
       thinking?: Thinking;
+      /** How many tokens the conversation came to with this answer, where the provider says. */
+      contextTokens?: number;
     }
-  | { role: 'tool'; results: ToolResult[] };
+  | { role: 'tool'; results: ToolResult[] }
+  /**
+   * Where the conversation had grown too long for the model and was summarized. Everything before it stays on
+   * record and on screen; from here the model is sent this summary in place of what came before.
+   */
+  | {
+      role: 'summary';
+      text: string;
+      at: string;
+      profileId: string;
+      model: string;
+      /** The reviewer's message that was still being answered when the summary was made, sent on with it word for word. */
+      pending?: string;
+    };
 
 export interface ChatMeta {
   id: string;

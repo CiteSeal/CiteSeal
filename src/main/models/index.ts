@@ -1,3 +1,4 @@
+import Anthropic from '@anthropic-ai/sdk';
 import { errorText } from '../../shared/text';
 import type { ModelProfile } from '../../shared/types';
 import type { SecretStore } from '../secrets';
@@ -13,6 +14,16 @@ export function createModelProvider(profile: ModelProfile, secrets: SecretStore)
     case 'anthropic': return new AnthropicProvider(profile, apiKey);
     case 'openai-compatible': return new OpenAICompatProvider(profile, apiKey);
   }
+}
+
+/**
+ * Whether a model call failed because the conversation is longer than the model can take in. Every provider
+ * words this its own way and few give it a code, so it is read from the status and the message.
+ */
+export function isContextOverflow(err: unknown): boolean {
+  if (!(err instanceof Anthropic.APIError) && !(err instanceof OpenAICompatError)) return false;
+  if (err.status === 413) return true;
+  return /prompt is too long|input is too long|context[ _-]?(length|window|size)|maximum context|too many (input |prompt )?tokens|exceeds? [^.]{0,60}(tokens?|context)|reduce the length/i.test(err.message);
 }
 
 export function describeModelError(err: unknown): string {

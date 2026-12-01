@@ -31,6 +31,9 @@
 - **Unlimited steps on one message.** The assistant takes at most 60 steps (each a call to the AI model) per message.
   If it reaches that, it pauses and shows **The assistant has paused** with **Keep going** and **Stop here**.
   **Keep going** sends a message asking it to carry on where it left off.
+- **Keeping every page in the model's view for a whole long session.** When a session grows too long for the model,
+  the earlier part is replaced, for the model only, by a summary it wrote; the session itself keeps everything. See
+  [chapter 4](04-projects-and-reviews.md#long-sessions).
 - **Several people writing in one session.** A session belongs to the person who started it; teammates watch it live.
 - **Instant updates of everything.** Typing and the assistant's answer arrive live. New projects, findings and people arrive within about 20 seconds, or as soon as you act.
 - **Re-keying a project when someone is removed.** They keep the key their computer already had.

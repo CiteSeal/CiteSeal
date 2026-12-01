@@ -1,4 +1,5 @@
-import type { EvidenceRecord, ScanWord, Turn } from '../../shared/types';
+import type { EvidenceRecord, ScanWord } from '../../shared/types';
+import type { ModelTurn } from '../models/types';
 import type { AuditLog } from '../audit';
 import type { EvidenceStore } from '../evidence';
 import { now, sha256Hex } from '../util';
@@ -161,7 +162,7 @@ export async function formatJob(
         const digital = pageText.split('\n').filter((l) => { const w = wordsOf(l, false); return w.length > 0 && w.every((x) => !onScan.has(x)); });
         source = digital.length ? `${layout}\n\nDigital text on top of the scan:\n${digital.join('\n')}` : layout;
       }
-      const turns: Turn[] = [{ role: 'user', text: `Page ${page} of "${rec.name}":\n\n${source}`, by: actor, at: now() }];
+      const turns: ModelTurn[] = [{ role: 'user', text: `Page ${page} of "${rec.name}":\n\n${source}`, by: actor, at: now() }];
       return {
         req: { system: FORMAT_PROMPT, turns, tools: [], thinking: 'off' },
         sent: { textSha256: sha256Hex(source) },

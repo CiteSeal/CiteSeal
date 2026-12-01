@@ -1,8 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
-import type { Effort, ModelProfile, Turn } from '../../shared/types';
+import type { Effort, ModelProfile } from '../../shared/types';
 import { fitThinking } from '../../shared/providers';
 import { imageKey } from '../forensics/images';
-import { IMAGE_DROPPED, type ModelProvider, type ModelRequest, type ModelResponse } from './types';
+import { IMAGE_DROPPED, type ModelProvider, type ModelRequest, type ModelResponse, type ModelTurn } from './types';
 
 type MessageParam = Anthropic.Beta.BetaMessageParam;
 type ContentBlockParam = Anthropic.Beta.BetaContentBlockParam;
@@ -11,7 +11,7 @@ const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 /** Models whose safety classifiers can decline a request and that accept server-side fallbacks. */
 const SUPPORTS_FALLBACK = /^claude-(fable-5|mythos-5|opus-5|sonnet-5-5)/;
 
-export function toAnthropicMessages(turns: Turn[], profileId: string, images?: ModelRequest['images']): MessageParam[] {
+export function toAnthropicMessages(turns: ModelTurn[], profileId: string, images?: ModelRequest['images']): MessageParam[] {
   const out: MessageParam[] = [];
   for (const turn of turns) {
     if (turn.role === 'user') {
@@ -188,7 +188,11 @@ export function fromAnthropicMessage(message: Anthropic.Beta.BetaMessage, reques
     stop,
     servedModel: message.model,
     note,
-    usage: { inputTokens: message.usage.input_tokens, outputTokens: message.usage.output_tokens },
+    usage: {
+      inputTokens: message.usage.input_tokens, outputTokens: message.usage.output_tokens,
+      // input_tokens leaves out what was read from or written to the cache.
+      contextTokens: message.usage.input_tokens + (message.usage.cache_read_input_tokens ?? 0) + (message.usage.cache_creation_input_tokens ?? 0) + message.usage.output_tokens,
+    },
     raw: message.content,
     ...(reasoning ? { reasoning } : {}),
   };

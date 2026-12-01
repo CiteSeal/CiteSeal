@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toAnthropicMessages } from '../src/main/models/anthropic';
 import { listAnthropicModelInfo, OpenAICompatProvider, toWireMessages } from '../src/main/models/openaiCompat';
-import type { Turn } from '../src/shared/types';
+import type { ModelTurn as Turn } from '../src/main/models/types';
 
 const turns: Turn[] = [
   { role: 'user', text: 'Review it', by: 'm', at: '' },

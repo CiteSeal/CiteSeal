@@ -63,7 +63,8 @@ not. Without the variable, Box always uses the organization's own registration.
 
 ## Layout
 
-- `src/main` – Electron main process: `store`, `audit`, `evidence`, `extract`, `speech`, `oauth`, `connectors/`, `models/` (provider adapters), `agent/` (tools and loop), `api` (IPC handlers and permissions).
+- `src/main` – Electron main process: `store`, `audit`, `evidence`, `extract`, `speech`, `oauth`, `connectors/`, `models/` (provider adapters), `agent/` (tools, loop and compaction), `api` (IPC handlers and permissions).
+- `src/main/agent/compact.ts` – what happens when a session outgrows the model. `chat.turns` is append-only and is never trimmed: a `summary` turn marks where the model wrote a summary, and `modelTurns()` gives the loop the conversation as the model is sent it (the latest summary as the opening message, then what follows). Providers take `ModelTurn[]` and never see a summary turn. The whole view is summarized with no recent turns kept, because Claude's thinking blocks are refused after edited history. The thresholds are in `compactAt()`; a provider's own "too long" error (`isContextOverflow()` in `models/index.ts`) triggers the same path.
 - `src/renderer` – React UI. Each large screen is a short file that composes its parts: `Project.tsx` with one
   `Project*.tsx` per tab, `Files.tsx` with `FilesSearch`, `FilesList`, `FilesGraph` and `FilesTimeline`,
   `Viewer.tsx` with `ViewerPages` (how pages are drawn) and `ViewerPanel` (what is beside them). State that is

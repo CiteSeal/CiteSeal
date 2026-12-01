@@ -103,7 +103,7 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       const pics = list(d.picturesSent).length;
       const what = d.purpose === 'transcribe'
         ? `page ${num(d.page) ?? '?'} of ${doc(list(d.picturesSent)[0])} as a picture, to transcribe it`
-        : `${plural(num(d.charsSent) ?? 0, 'character')} of conversation${docs ? `, including text from ${plural(docs, 'document')}` : ''}${pics ? ` and ${plural(pics, 'picture')}` : ''}`;
+        : `${plural(num(d.charsSent) ?? 0, 'character')} of conversation${docs ? `, including text from ${plural(docs, 'document')}` : ''}${pics ? ` and ${plural(pics, 'picture')}` : ''}${d.purpose === 'compact' ? ', to have it summarized' : ''}`;
       return `${who} sent ${what} to ${model()} at ${where()}${computer()}.`;
     }
     case 'model.response': {
@@ -111,8 +111,14 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       const u = d.usage as D | undefined;
       const tokens = u && num(u.inputTokens) !== undefined ? ` (${num(u.inputTokens)} tokens in, ${num(u.outputTokens) ?? 0} out)` : '';
       const stop = d.stop === 'max_tokens' ? ' It was cut off at the output limit.' : d.stop === 'refusal' ? ' It declined to answer.' : '';
+      if (d.purpose === 'compact') return `${model()} returned its summary of the conversation so far${tokens}.${stop}`;
       if (d.purpose === 'transcribe') return `${model()} returned its transcript of page ${num(d.page) ?? '?'}${tokens}.${stop}`;
       return `${model()} answered${tools.length ? ` and asked to use ${series(tools)}` : ' with text only'}${tokens}.${stop}`;
+    }
+    case 'chat.compact': {
+      const docs = list(d.evidenceSent).length;
+      const why = d.reason === 'overflow' ? 'the model refused it as too long' : 'it had grown too long to keep sending';
+      return `The conversation so far (${plural(num(d.charsSent) ?? 0, 'character')}${docs ? `, with text from ${plural(docs, 'document')}` : ''}) was replaced, for the model only, by a summary of ${plural(num(d.summaryChars) ?? 0, 'character')} (SHA-256 ${hash(d.summarySha256)}), because ${why}. The session itself keeps every message.`;
     }
     case 'model.error': return `The model call failed: ${short(str(d.message) ?? 'unknown error', 160)}`;
     case 'agent.tool_call': return describeTool(who, d, doc);

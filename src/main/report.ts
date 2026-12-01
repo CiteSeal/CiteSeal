@@ -101,12 +101,18 @@ function place(c: Finding['citations'][number]): string {
   return `${c.unit} ${c.page}`;
 }
 
+/** Where a long conversation was summarized for the model: said plainly, with the summary it was sent from then on. */
+function summaryBlock(t: { text: string; model: string; at: string }): string {
+  return `<div class="turn"><div class="who">Summary for the model · ${esc(t.model)} · ${when(t.at)}</div><div class="meta">This session had grown too long to send to the model in full. The model wrote this summary of everything above, and from here it was sent the summary in place of the earlier conversation.</div><div class="said">${esc(t.text)}</div></div>`;
+}
+
 /** One conversation: each message, each reply, and each step the assistant took with what came back. */
 function chatArticle(c: ReportInput['chats'][number], name: (id: string | null | undefined) => string, shown = { input: INPUT_SHOWN, result: RESULT_SHOWN }): string {
   const head = `<h3>${esc(c.title)}</h3><div class="meta">Started ${when(c.createdAt)} by ${esc(name(c.createdBy))}${c.modelLabel ? ` · ${esc(c.modelLabel)}` : ''} · id <span class="mono">${esc(c.id)}</span></div>`;
   if ('unavailable' in c) return `<article class="chat">${head}<p><i>This conversation could not be read for the report: ${esc(c.unavailable)}</i></p></article>`;
   const out: string[] = [];
   c.turns.forEach((t, i) => {
+    if (t.role === 'summary') out.push(summaryBlock(t));
     if (t.role === 'user') out.push(`<div class="turn user"><div class="who">${esc(name(t.by))} · ${when(t.at)}</div><div class="said">${esc(t.text)}</div></div>`);
     if (t.role !== 'assistant') return;
     const next = c.turns[i + 1];
@@ -352,6 +358,7 @@ export function chatHtml(r: ChatExportInput): string {
   const appendix: string[] = [];
   const body: string[] = [];
   r.chat.turns.forEach((t, n) => {
+    if (t.role === 'summary') body.push(summaryBlock(t));
     if (t.role === 'user') body.push(`<div class="turn user"><div class="who">${esc(name(t.by))} · ${when(t.at)}</div><div class="said">${esc(t.text)}</div></div>`);
     if (t.role !== 'assistant') return;
     const next = r.chat.turns[n + 1];
@@ -367,7 +374,7 @@ export function chatHtml(r: ChatExportInput): string {
     }).join('');
     body.push(`<div class="turn"><div class="who">AI assistant · ${esc(t.model)} · ${when(t.at)}</div>${t.text ? `<div class="reply">${md(plainTools(t.text))}</div>` : ''}${t.note ? `<div class="meta">${esc(t.note)}</div>` : ''}${steps ? `<ol class="steps">${steps}</ol>` : ''}</div>`);
   });
-  const messages = r.chat.turns.filter((t) => t.role !== 'tool').length;
+  const messages = r.chat.turns.filter((t) => t.role !== 'tool' && t.role !== 'summary').length;
   return `<!doctype html><html lang="en"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>${esc(r.chat.title)}: session</title>

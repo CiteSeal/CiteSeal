@@ -7,9 +7,12 @@ export interface ToolSpec {
   inputSchema: Record<string, unknown>;
 }
 
+/** A turn as a model is sent it. A summary never reaches a provider as such: modelTurns() turns it into a message. */
+export type ModelTurn = Exclude<Turn, { role: 'summary' }>;
+
 export interface ModelRequest {
   system: string;
-  turns: Turn[];
+  turns: ModelTurn[];
   tools: ToolSpec[];
   /** Pictures referenced by tool results in turns, keyed by imageKey(). A reference missing here is described in words instead. */
   images?: Map<string, { mediaType: string; base64: string }>;
@@ -32,7 +35,8 @@ export interface ModelResponse {
   /** Model that actually produced the response (may differ from the requested one after a fallback). */
   servedModel: string;
   note?: string;
-  usage?: { inputTokens: number; outputTokens: number };
+  /** contextTokens is everything this call read and wrote, cached or not: the size of the conversation after it. */
+  usage?: { inputTokens: number; outputTokens: number; contextTokens?: number };
   /** What the model wrote while thinking, where the provider returns it (Claude returns a summary). */
   reasoning?: string;
   /** Provider-native assistant content, kept so the same provider can replay it verbatim. */

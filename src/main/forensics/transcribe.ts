@@ -1,7 +1,7 @@
-import type { EvidenceRecord, ImageRef, ModelProfile, Turn } from '../../shared/types';
+import type { EvidenceRecord, ImageRef, ModelProfile } from '../../shared/types';
 import type { AuditLog } from '../audit';
 import type { EvidenceStore } from '../evidence';
-import type { ModelProvider, ToolSpec } from '../models/types';
+import type { ModelProvider, ModelTurn, ToolSpec } from '../models/types';
 import { now } from '../util';
 import { madeWhen, type PageJob, runLive } from './pagejob';
 import { transcriptHtml } from './freeze';
@@ -91,7 +91,7 @@ export async function transcribePage(
   provider: ModelProvider, ref: ImageRef, image: ModelImage, label: string, signal: AbortSignal, by: string,
 ): Promise<TranscribedPage> {
   const at = now();
-  const turns: Turn[] = [
+  const turns: ModelTurn[] = [
     { role: 'user', text: `Transcribe ${label}.`, by, at },
     { role: 'assistant', text: '', toolCalls: [{ id: 'page', name: VIEW_PAGE.name, input: { page: ref.page ?? 1 } }], profileId: '', model: '', at },
     { role: 'tool', results: [{ id: 'page', name: VIEW_PAGE.name, content: `${label} follows.`, isError: false, images: [ref] }] },
@@ -160,7 +160,7 @@ export async function transcribeJob(deps: { evidence: EvidenceStore; prepareImag
       if (!image) return { skip: `${pageHeading(page, 'no picture on this page; text taken from the file')}\n\n${text.pages[i].trim()}` };
       const label = `page ${page} of "${rec.name}"`;
       const at = now();
-      const turns: Turn[] = [
+      const turns: ModelTurn[] = [
         { role: 'user', text: `Transcribe ${label}.`, by: actor, at },
         { role: 'assistant', text: '', toolCalls: [{ id: 'page', name: VIEW_PAGE.name, input: { page } }], profileId: '', model: '', at },
         { role: 'tool', results: [{ id: 'page', name: VIEW_PAGE.name, content: `${label} follows.`, isError: false, images: [ref] }] },

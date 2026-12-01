@@ -360,6 +360,10 @@ to which model in each call, and which model, at which address, produced each re
 or deleted entry shows. This link from entry to entry is the chain. **Verify the audit log** recomputes the chain and reports whether it is
 intact, and if not, the entry and time where it stops.
 
+When a [long session is summarized for the model](04-projects-and-reviews.md#long-sessions), the log records the
+call that asked for the summary, the model's reply, and an entry saying how much conversation the summary replaced
+and why, with the summary's fingerprint. The calls after it list only what was sent from then on.
+
 Before December 2026, two copies of the app open on the same computer at once could split the log into two chains
 for a few minutes. The check reports such a split as a side branch, with when it happened and how many entries are
 on it, not as a break: every entry on both sides is intact and links to an earlier one, and none is missing. The

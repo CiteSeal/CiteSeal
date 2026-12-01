@@ -170,6 +170,93 @@ describe('agent loop', () => {
     expect(f.audit.verify().ok).toBe(true);
   });
 
+  it('summarizes a conversation that has grown too long, and sends the summary in its place from then on', async () => {
+    const f = setup();
+    const call = (id: string, name: string, input: unknown): ToolCall => ({ id, name, input });
+    const provider = scripted([
+      // The provider counts the conversation as larger than this model is trusted with.
+      () => ({ text: 'Looking.', toolCalls: [call('t1', 'list_folder', { source_id: 'src_1' })], usage: { inputTokens: 95_000, outputTokens: 10, contextTokens: 95_010 } }),
+      (req) => {
+        const last = req.turns[req.turns.length - 1];
+        expect(last.role === 'user' && last.text).toMatch(/do not use any tools[\s\S]*<summary>/);
+        expect(req.turns.map((t) => t.role)).toEqual(['user', 'assistant', 'tool', 'user']);
+        return { text: 'Noted.<summary>\nThe folder holds contract.txt and notes.md.\n</summary>' };
+      },
+      (req) => {
+        expect(req.turns).toHaveLength(1);
+        const only = req.turns[0];
+        expect(only.role === 'user' && only.text).toContain('The folder holds contract.txt and notes.md.');
+        expect(only.role === 'user' && only.text).toContain('<message>\nWhat is in the folder?\n</message>');
+        return { text: 'Two files.' };
+      },
+    ]);
+    const events: AgentEvent[] = [];
+    const chat = f.store.loadChat('chat_1');
+    await runAgentTurn({
+      chat, project: f.project, profile, provider, tools: f.tools, userText: 'What is in the folder?', memberId: 'mem_1',
+      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: (e) => events.push(e),
+    });
+
+    const saved = f.store.loadChat('chat_1');
+    expect(saved.turns.map((t) => t.role)).toEqual(['user', 'assistant', 'tool', 'summary', 'assistant']);
+    expect(saved.turns[3]).toMatchObject({ text: 'The folder holds contract.txt and notes.md.', pending: 'What is in the folder?', model: 'test-model' });
+    // The summary is not shown as an answer while it is written.
+    expect(events.filter((e) => e.type === 'text').map((e) => e.type === 'text' && e.delta)).toEqual(['Looking.', 'Two files.']);
+    const log = f.audit.readAll();
+    expect(log.map((e) => e.action)).toEqual([
+      'chat.user_message', 'model.request', 'model.response', 'agent.tool_call',
+      'model.request', 'model.response', 'chat.compact', 'model.request', 'model.response',
+    ]);
+    expect(log[4].detail).toMatchObject({ purpose: 'compact' });
+    expect(log[6].detail).toMatchObject({ reason: 'size', turns: 3 });
+
+    // The next message goes out after the summary, with nothing from before it.
+    const next = scripted([(req) => {
+      expect(req.turns.map((t) => t.role)).toEqual(['user', 'assistant', 'user']);
+      return { text: 'Yes.' };
+    }]);
+    await runAgentTurn({
+      chat: f.store.loadChat('chat_1'), project: f.project, profile, provider: next, tools: f.tools, userText: 'Only two?', memberId: 'mem_1',
+      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: () => {},
+    });
+    expect(next.requests).toHaveLength(1);
+  });
+
+  it('summarizes when the model refuses the conversation as too long, cutting tool results until the request fits', async () => {
+    const f = setup();
+    const { OpenAICompatError } = await import('../src/main/models/openaiCompat');
+    const tooLong = () => { throw new OpenAICompatError(400, "Scripted returned 400: This model's maximum context length is 8192 tokens."); };
+    const provider = scripted([
+      () => ({ toolCalls: [{ id: 't1', name: 'open_document', input: { source_id: 'src_1', file_id: '/Case/contract.txt' } }] }),
+      tooLong,
+      (req) => {
+        // Asked again with the tool results cut, since whole they were just refused.
+        expect(req.turns.at(-1)).toMatchObject({ role: 'user' });
+        return { text: '<summary>Opened contract.txt.</summary>' };
+      },
+      (req) => {
+        expect(req.turns).toHaveLength(1);
+        return { text: 'Done.' };
+      },
+    ]);
+    const chat = f.store.loadChat('chat_1');
+    await runAgentTurn({
+      chat, project: f.project, profile, provider, tools: f.tools, userText: 'Open the contract', memberId: 'mem_1',
+      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: () => {},
+    });
+    expect(f.store.loadChat('chat_1').turns.map((t) => t.role)).toEqual(['user', 'assistant', 'tool', 'summary', 'assistant']);
+    expect(f.audit.readAll().find((e) => e.action === 'chat.compact')!.detail).toMatchObject({ reason: 'overflow' });
+
+    // Any other failure, or a conversation with nothing left to summarize, is passed on as it is.
+    const g = setup();
+    const stuck = scripted([tooLong]);
+    await expect(runAgentTurn({
+      chat: g.store.loadChat('chat_1'), project: g.project, profile, provider: stuck, tools: g.tools, userText: 'Hello', memberId: 'mem_1',
+      store: g.store, audit: g.audit, signal: new AbortController().signal, emit: () => {},
+    })).rejects.toThrow(/maximum context length/);
+    expect(stuck.requests).toHaveLength(1);
+  });
+
   it('names a review from the first message, briefly and uniquely', async () => {
     const { reviewTitle } = await import('../src/shared/title');
     expect(reviewTitle('Check the payment notice.')).toBe('Check the payment notice');

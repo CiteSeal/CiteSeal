@@ -162,7 +162,7 @@ export function exportMethods(
         actor: member.id, projectId: project.id, action: 'chat.export',
         detail: {
           chatId, title: chat.title, format: 'pdf', sha256, bytes: bytes.length,
-          turns: chat.turns.filter((t) => t.role !== 'tool').length,
+          turns: chat.turns.filter((t) => t.role !== 'tool' && t.role !== 'summary').length,
           steps: chat.turns.reduce((n, t) => n + (t.role === 'assistant' ? t.toolCalls.length : 0), 0),
         },
       });
