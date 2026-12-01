@@ -128,9 +128,11 @@ const tokens = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M`
 
 /**
  * How full the session is for its model: a ring that fills as the session grows toward the size at which it is
- * summarized. Click it for the numbers, and to have it summarized now.
+ * summarized, and empties when it has been. Click it for the numbers, and to have it summarized now.
  */
-function ContextMeter({ context, onCompact }: { context: { used: number; limit: number }; onCompact(): void }) {
+function ContextMeter({ context, running, nothingNew, onCompact }: {
+  context: { used: number; limit: number }; running: boolean; nothingNew?: 'empty' | 'summarized'; onCompact(): void;
+}) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -143,27 +145,35 @@ function ContextMeter({ context, onCompact }: { context: { used: number; limit: 
   }, [open]);
   const share = Math.min(1, context.used / context.limit);
   const percent = Math.round(share * 100);
+  const near = share >= 0.8;
+  const canCompact = !nothingNew;
   const R = 6.5;
   const round = 2 * Math.PI * R;
+  const what = `This session is at ${percent}% of the size where it is summarized for the model`;
   return (
     <div className="context-wrap" ref={box}>
-      <button
-        className={`context-meter${share >= 0.8 ? ' near' : ''}`} aria-haspopup="dialog" aria-expanded={open}
-        aria-label={`The session fills ${percent}% of what the model is sent before it is summarized`} title="How much of the session the model is sent"
-        onClick={() => setOpen((o) => !o)}
-      >
+      <button className={`context-meter${near ? ' near' : ''}`} aria-haspopup="dialog" aria-expanded={open} aria-label={what} title={what} onClick={() => setOpen((o) => !o)}>
         <svg width={16} height={16} viewBox="0 0 16 16" aria-hidden="true">
-          <circle cx={8} cy={8} r={R} fill="none" stroke="var(--line)" strokeWidth={2} />
-          <circle cx={8} cy={8} r={R} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeDasharray={`${share * round} ${round}`} transform="rotate(-90 8 8)" />
+          <circle className="context-ring-track" cx={8} cy={8} r={R} />
+          <circle className="context-ring-fill" cx={8} cy={8} r={R} strokeDasharray={`${share * round} ${round}`} transform="rotate(-90 8 8)" />
         </svg>
         <span>{percent}%</span>
       </button>
       {open && (
         <div className="context-pop" role="dialog" aria-label="Session size">
           <div className="context-pop-head"><span>Session size</span><strong>{tokens(context.used)} of {tokens(context.limit)} tokens</strong></div>
-          <p>Every message sends the whole session to the model. At {tokens(context.limit)} tokens the earlier part is summarized for the model; the session itself keeps everything.</p>
-          <button className="small" onClick={() => { setOpen(false); onCompact(); }}>Summarize now</button>
-          <p className="context-pop-hint">Or send <code>/compact</code> as a message.</p>
+          <div className={`context-bar${near ? ' near' : ''}`} aria-hidden="true"><span style={{ width: `${Math.max(2, percent)}%` }} /></div>
+          {near && <p className="context-pop-near">Nearly there: the session will be summarized for the model soon.</p>}
+          <p>
+            The model is sent the whole session with every message. At {tokens(context.limit)} tokens, about {tokens(context.limit * 0.75)} words,
+            it is asked to summarize the session, and is sent that summary from then on.
+          </p>
+          <p>Nothing is removed from the session. After a summary the model reads a page again before it quotes it.</p>
+          <div className="context-pop-act">
+            <button className="small" disabled={!canCompact} onClick={() => { setOpen(false); onCompact(); }}>{running ? 'Summarize after this answer' : 'Summarize now'}</button>
+            <span>{nothingNew === 'summarized' ? 'Already summarized.' : nothingNew === 'empty' ? 'Nothing to summarize yet.' : 'Takes a minute or so.'}</span>
+          </div>
+          {canCompact && <p className="context-pop-hint">Or send <code>/compact</code> as a message.</p>}
         </div>
       )}
     </div>
@@ -205,7 +215,7 @@ export function Composer(props: {
   openSettings(at: Section): void;
   thinking: Thinking; onThinking(level: Thinking): void; visionModels?: Record<string, boolean>;
   /** How full the session is for its model, and how to have it summarized now. Absent before a session exists. */
-  context?: { used: number; limit: number }; onCompact?(): void;
+  context?: { used: number; limit: number }; nothingNew?: 'empty' | 'summarized'; onCompact?(): void;
 }) {
   const picked = props.profiles.find((p) => p.id === props.profileId);
   const lines = Math.min(10, Math.max(2, props.value.split('\n').length));
@@ -243,7 +253,7 @@ export function Composer(props: {
           />
           {picked && <AccessMark access={accessOf(picked)} />}
           <span className="grow" />
-          {props.context && props.onCompact && <ContextMeter context={props.context} onCompact={props.onCompact} />}
+          {props.context && props.onCompact && <ContextMeter context={props.context} running={props.running} nothingNew={props.nothingNew} onCompact={props.onCompact} />}
           {props.running && <button className="send stop" aria-label="Stop the assistant" title="Stop the assistant" onClick={props.onStop}><span /></button>}
           {(!props.running || canSend) && (
             <button

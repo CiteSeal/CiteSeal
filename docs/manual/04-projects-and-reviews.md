@@ -174,16 +174,19 @@ family: for example 128,000 for DeepSeek, 200,000 for current GLM, 256,000 for K
 Claude models. A model it knows nothing about is summarized at 90,000 tokens. A service that takes less than
 that refuses the session as too long when it gets there; the app then has it summarized and asks again.
 Writing the summary is one more call to the same model and can take a minute or more, during which the line at
-the bottom of the session reads **Summarizing the session for the model**.
+the bottom of the session reads **Summarizing the session for the model**, with the app's seal being drawn beside
+it and a reminder that nothing is removed from the session.
 
 **How full the session is.** A small ring with a percentage, to the right in the message box, shows how much of the
-session the model is sent, as a share of the size at which it is summarized. It turns amber from 80%. Click it for
-the figures in tokens. The figure is the provider's own count as of the assistant's last answer, where the provider
+session the model is sent, as a share of the size at which it is summarized. It turns amber from 80%, and runs
+back down when the session has been summarized. Click it for the figures in tokens and in words, and for what a
+summary changes. The figure is the provider's own count as of the assistant's last answer, where the provider
 gives one, with an estimate for what was added since; before the first answer it is all an estimate. It is shown
 for your own sessions, not a teammate's.
 
 **Summarizing when you choose.** You do not have to wait for the session to fill up. Click the ring, then
-**Summarize now**, or send `/compact` as a message on its own. This is worth doing before you change subject in a
+**Summarize now**, or send `/compact` as a message on its own. While the assistant is answering the button reads
+**Summarize after this answer**; when there is nothing new to summarize it cannot be clicked and says why. This is worth doing before you change subject in a
 long session: the summary is made at a point you chose, not in the middle of an answer. It works as it does when
 the app decides: one call to the model, nothing removed from the session, the same line marking the place, and an
 entry in the audit log saying you asked for it. Sent while the assistant is answering, it waits its turn like any
@@ -348,7 +351,9 @@ with the icon buttons at the top right:
   ![The Files list: every file in the project, with the text version the app made from D002.pdf listed under it](../screens/files-list.png)
 
 - **Graph:** a map of the files joined by the relationships recorded between them ("is a later version of", "is
-  attached to", "replies to"). The table below it gives the grounds for each link.
+  attached to", "replies to"). The table below it gives the grounds for each link. The assistant records links
+  when asked, and you can add one yourself from a file's review screen (see
+  [Linked files](06-findings-evidence-audit.md#linked-files) in chapter 6).
   - **Move around:** pinch on a trackpad, or hold Ctrl (⌘ on a Mac) and scroll, to zoom; drag the background to
     move; or use the **−**, **+** and **Fit** buttons. A plain scroll moves the page, so the table below stays in
     reach.
@@ -371,7 +376,7 @@ is never changed; the title appears beside it.
 
 Every file name on these views opens the file on the review screen (see
 [chapter 6](06-findings-evidence-audit.md#the-file-review-screen)), where you can also edit its title and other
-labels. So does the name of a document in a session's steps.
+labels and link it to another file. So does the name of a document in a session's steps.
 
 Labels belong to the project. Nothing is written to the files or to where they are stored. In a shared project,
 labels and links are shared with the project's members.

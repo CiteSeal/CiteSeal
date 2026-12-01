@@ -4,7 +4,7 @@ import { _electron } from 'playwright-core';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { readAppDb, writeAppDbForImport } from '../lib/appdb.mjs';
+import { readAppDb, unpackSessions, writeAppDbForImport } from '../lib/appdb.mjs';
 
 const R = path.resolve(import.meta.dirname, '../..');
 const SRC = process.env.SCREENS_SOURCE_DATA ?? path.join(os.homedir(), 'Library/Application Support/citeseal/data');
@@ -19,6 +19,8 @@ fs.cpSync(SRC, DATA, { recursive: true });
 fs.rmSync(path.join(DATA, 'app.lock'), { force: true });
 // Every copy of the name, company and email, wherever the workspace keeps them (records, the shared project log).
 const db0 = readAppDb(DATA);
+// Sessions live in the database, which is replaced below: they go out as files first, to be swapped and brought back in.
+unpackSessions(DATA);
 const me = db0.workspace?.members?.find((m) => m.id === db0.workspace.currentMemberId) ?? db0.workspace?.members?.[0];
 // Also the identity kept from before joining a server, cloud account labels (an email or a folder path),
 // and the workspace's own web address, which carries the organization's name.

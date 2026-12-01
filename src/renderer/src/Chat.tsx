@@ -341,7 +341,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
                 onChange={(text) => { setDraft(text); reportTyping(chatId); }} onSend={() => void send()} onStop={() => chatId && void api.cancelRun(chatId)}
                 onProfile={(id, model) => void changeModel(id, model)} onAttach={() => void attach()} onDetach={(n) => setAttached((a) => a.filter((x) => x !== n))}
                 openSettings={openSettings} thinking={thinking} onThinking={changeThinking} visionModels={ctx.state.settings.visionModels}
-                context={chat.context} onCompact={() => chatId && void sendTo(chatId, COMPACT_COMMAND)}
+                context={chat.context} nothingNew={chat.turns.at(-1)?.role === 'summary' ? 'summarized' : chat.turns.some((t) => t.role === 'assistant') ? undefined : 'empty'} onCompact={() => chatId && void sendTo(chatId, COMPACT_COMMAND)}
               />
             )}
           </>

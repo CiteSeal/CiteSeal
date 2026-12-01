@@ -3,7 +3,7 @@ import { ASK_TOOL, type AskQuestion, type Chat, type ToolCall, type ToolResult }
 import { plainTools, TOOL_LABEL } from '../../shared/toolLabels';
 import { SEAL_PATH } from '../../shared/brand';
 import { api } from './api';
-import { Icon, Markdown, SealCheck, warnFailed } from './ui';
+import { Icon, Markdown, SealCheck, SealTrace, warnFailed } from './ui';
 
 // What has been said in a session, as it is drawn: the person's messages, the assistant's answers,
 // each step it took, and the questions it put to the person.
@@ -106,6 +106,17 @@ export function RunStatus({ turns, results, liveCall, phase, since }: {
   else if (phase === 'writing') text = 'Writing the answer';
   else if (batch.length && done === batch.length) text = `All ${batch.length} steps done · the model is reading the results`;
   else text = 'Waiting for the model';
+  // Summarizing is the session being set down and sealed, so it is shown with the seal being inked, and says what is safe.
+  if (phase === 'summarizing') {
+    return (
+      <div className="run-status summarizing" aria-hidden="true">
+        <SealTrace size={18} />
+        <span>{text}</span>
+        <span className="muted">Nothing is removed from the session</span>
+        {secs >= 5 && <span className="muted">{secs}s</span>}
+      </div>
+    );
+  }
   return (
     <div className="run-status" aria-hidden="true">
       <span className="run-seal"><svg width={18} height={18} viewBox="0 0 64 64" aria-hidden="true"><path d={SEAL_PATH} fill="currentColor" /></svg></span>
@@ -115,6 +126,9 @@ export function RunStatus({ turns, results, liveCall, phase, since }: {
     </div>
   );
 }
+
+/** How long after it was made a summary still counts as just arrived. */
+const FRESH_MS = 15_000;
 
 /** The person's next message after turn `i`, if they have sent one. */
 const replyAfter = (turns: Chat['turns'], i: number): string | undefined => {
@@ -300,8 +314,12 @@ export const Turns = memo(function Turns({ turns, results, members, readOnly, th
       }
       if (t.role === 'summary') {
         return (
-          <details key={i} className="turn compacted">
-            <summary>Earlier conversation summarized for the model</summary>
+          // The mark is pressed on once, as the summary arrives; a session opened later shows it already set.
+          <details key={i} className={`turn compacted${Date.now() - Date.parse(t.at) < FRESH_MS ? ' fresh' : ''}`}>
+            <summary>
+              <svg className="compacted-seal" width={14} height={14} viewBox="0 0 64 64" aria-hidden="true"><path d={SEAL_PATH} fill="currentColor" /></svg>
+              <span>Earlier conversation summarized for the model</span>
+            </summary>
             <p className="compacted-why">This session grew too long to send to the model in full. From here the model works from this summary of everything above, which it wrote, and no longer has the text of the documents it read before. Everything above stays on record.</p>
             <Markdown text={t.text} />
           </details>
