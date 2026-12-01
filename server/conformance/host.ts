@@ -1,4 +1,4 @@
-import { generateKeyPairSync, sign as edSign } from 'node:crypto';
+import { generateKeyPairSync, type KeyObject, sign as edSign } from 'node:crypto';
 import { deviceAuthorization, deviceIdOf, entrySigningInput, requestSigningInput, wrapSigningInput } from '../protocol/index.ts';
 
 /**
@@ -12,14 +12,20 @@ export interface Answer { status: number; body: any } // eslint-disable-line @ty
 /** Sends one request to the workspace. `path` is the route alone, as a desktop signs it. */
 export type Send = (path: string, init: RequestInit) => Response | Promise<Response>;
 
-/** A computer: its own keys, and requests signed with them. */
-export function computer(send: Send, clock: { now: number }) {
+/** A computer's keys. The same computer keeps them when it joins a second workspace. */
+export interface Identity { signPrivate: KeyObject; keys: { signPub: string; dhPub: string } }
+export function newIdentity(): Identity {
   const s = generateKeyPairSync('ed25519');
   const d = generateKeyPairSync('x25519');
   const der = (k: { export(o: { format: 'der'; type: 'spki' }): Buffer }) => k.export({ format: 'der', type: 'spki' }).toString('base64');
-  const keys = { signPub: der(s.publicKey), dhPub: der(d.publicKey) };
+  return { signPrivate: s.privateKey, keys: { signPub: der(s.publicKey), dhPub: der(d.publicKey) } };
+}
+
+/** A computer: its own keys, and requests signed with them. */
+export function computer(send: Send, clock: { now: number }, identity: Identity = newIdentity()) {
+  const { keys } = identity;
   const id = deviceIdOf(keys.signPub, keys.dhPub);
-  const sign = (data: string) => edSign(null, Buffer.from(data), s.privateKey).toString('base64');
+  const sign = (data: string) => edSign(null, Buffer.from(data), identity.signPrivate).toString('base64');
   const raw = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Answer> => {
     const res = await send(path, {
       method, headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
@@ -39,7 +45,7 @@ export function computer(send: Send, clock: { now: number }) {
   const call = (method: string, path: string, body?: unknown, opts: { at?: number; signAs?: string; headers?: Record<string, string> } = {}) =>
     raw(method, path, body, { Authorization: authorization(method, path, body !== undefined ? JSON.stringify(body) : '', opts.at, opts.signAs), ...opts.headers });
   return {
-    id, keys, raw, call, sign, authorization,
+    id, keys, identity, raw, call, sign, authorization,
     wrapFor: (scope: string, deviceId: string, wrapped = `wrapped-for-${deviceId}`) => ({ deviceId, wrapped, sig: sign(wrapSigningInput(scope, deviceId, wrapped)) }),
     entry: (projectId: string, entryId: string, ciphertext: string) => ({ id: entryId, ciphertext, sig: sign(entrySigningInput(projectId, entryId, ciphertext)) }),
   };
