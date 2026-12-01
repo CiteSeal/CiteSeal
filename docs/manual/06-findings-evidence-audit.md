@@ -278,6 +278,32 @@ a case number) is read by OCR as well, and keeps the stamp's text.
 A highlight is tied to the page and the exact words, and is refused if those words are not on that page. That is
 the same rule a finding's quote is held to, and it applies to highlights the AI assistant makes too.
 
+### Cross-checks across files
+
+The project's **Cross-checks** tab compares every document already acquired in the project with the others. Press
+**Check files**. Nothing is sent to a model: the checks run on this computer from the stored copies, and each document
+they read is recorded in the audit log like any other access. Cloud files that have never been opened are not
+included. The first check of a large project takes a while, because each document's text is read (by OCR where it is
+a scan); later checks only read documents added since. The results are:
+
+- **Worth a second look:** points about single files. These are the same observations **inspect metadata** makes
+  (an editing tool as the producer, incremental saves, tracked changes, a renamed file type), plus a date written in
+  the text that is later than the date the file records being created, a file modified before it was created, and
+  versions of one document made with different software.
+- **Versions of one another:** files that share most of their wording, such as drafts and redlines, oldest first
+  where the file records a date, each with how alike it is to its closest version. Ask the assistant to compare two
+  of them to see what changed.
+- **Copies:** the same bytes under different names or paths, and different files holding the same words (a PDF and
+  the Word file it was printed from, for example), ignoring spacing, capitals and quote styles.
+- **In more than one file:** numbers next to a label such as "Invoice No.", "PO", "Case No." or "Account", IBANs, sums of
+  1,000 or more, and email addresses found in two or more files. Open one to see the words around it in each file, and
+  click a file to open it at that page. Values found in almost every file, such as a letterhead's address, are listed last.
+
+Only dates written in a way that cannot be misread (2024-06-15, June 15, 2024, 15 June 2024) are compared; 06/07/2024
+is left out because it could be either day first or month first. Each result is a lead to read and confirm, not a
+finding. The assistant can run the same checks (**Cross-checked files** in a session), and is told to start there
+when a review covers many files.
+
 ### Text and Word documents
 
 A text document (plain text, Word, source code, a transcript) is shown as its text, split into numbered sections of

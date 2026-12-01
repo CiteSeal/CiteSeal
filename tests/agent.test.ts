@@ -22,7 +22,7 @@ describe('agent tools', () => {
     const { tools } = setup();
     expect(tools.map((t) => t.spec.name)).toEqual([
       'list_sources', 'list_folder', 'search_files', 'open_document', 'read_pages', 'search_document',
-      'record_finding', 'list_findings', 'list_evidence', 'inspect_metadata', 'compare_documents', 'extract_facts',
+      'record_finding', 'list_findings', 'list_evidence', 'cross_check_files', 'inspect_metadata', 'compare_documents', 'extract_facts',
       'view_image',
       'transcribe_document',
       'transcribe_speech',

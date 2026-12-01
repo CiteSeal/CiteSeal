@@ -157,7 +157,7 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
 const VIA: Record<string, string> = {
   open_document: 'to read it', read_pages: 'to read more pages', search_document: 'to search in it', view_image: 'to look at a picture',
   video_overview: 'to look at the video', extract_facts: 'to pull out dates and amounts', compare_documents: 'to compare it',
-  inspect_metadata: 'to inspect its metadata', viewer: 'in the viewer', freeze: 'to freeze it', transcribe: 'to transcribe it', speech: 'to write out its speech', transcribe_speech: 'to write out its speech',
+  inspect_metadata: 'to inspect its metadata', cross_check_files: 'to check it against the other files', cross_check: 'to check it against the other files', viewer: 'in the viewer', freeze: 'to freeze it', transcribe: 'to transcribe it', speech: 'to write out its speech', transcribe_speech: 'to write out its speech',
   transcribe_document: 'to transcribe it', highlight_passage: 'to highlight a passage', annotate: 'to highlight it',
 };
 
@@ -177,6 +177,7 @@ function describeTool(who: string, d: D, doc: (id: unknown, fallback?: unknown) 
     case 'record_finding': return end(`proposed the finding ${q(str(i.title) ?? 'untitled')}`);
     case 'list_findings': return end('listed the findings');
     case 'list_evidence': return end('listed the documents opened so far');
+    case 'cross_check_files': return end('checked every acquired document against the others');
     case 'inspect_metadata': return end(`inspected the metadata of ${doc(i.evidence_id)}`);
     case 'compare_documents': return end(`compared ${doc(i.evidence_id_a)} with ${doc(i.evidence_id_b)}`);
     case 'extract_facts': return end(`pulled dates, amounts and contacts out of ${doc(i.evidence_id)}`);
