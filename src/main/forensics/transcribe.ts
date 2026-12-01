@@ -90,7 +90,7 @@ export interface TranscribedPage { text: string; servedModel: string; stop: stri
 export async function transcribePage(
   provider: ModelProvider, ref: ImageRef, image: ModelImage, label: string, signal: AbortSignal, by: string,
 ): Promise<TranscribedPage> {
-  const at = new Date().toISOString();
+  const at = now();
   const turns: Turn[] = [
     { role: 'user', text: `Transcribe ${label}.`, by, at },
     { role: 'assistant', text: '', toolCalls: [{ id: 'page', name: VIEW_PAGE.name, input: { page: ref.page ?? 1 } }], profileId: '', model: '', at },
@@ -159,7 +159,7 @@ export async function transcribeJob(deps: { evidence: EvidenceStore; prepareImag
       const image = await evidenceImage(evidence, rec, ref, deps.prepareImage).catch(() => null);
       if (!image) return { skip: `${pageHeading(page, 'no picture on this page; text taken from the file')}\n\n${text.pages[i].trim()}` };
       const label = `page ${page} of "${rec.name}"`;
-      const at = new Date().toISOString();
+      const at = now();
       const turns: Turn[] = [
         { role: 'user', text: `Transcribe ${label}.`, by: actor, at },
         { role: 'assistant', text: '', toolCalls: [{ id: 'page', name: VIEW_PAGE.name, input: { page } }], profileId: '', model: '', at },

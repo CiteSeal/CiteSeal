@@ -1,3 +1,4 @@
+import { plural, shortHash } from './text';
 import type { AuditEntry } from './types';
 
 /**
@@ -19,9 +20,8 @@ const str = (v: unknown): string | undefined => (typeof v === 'string' && v !== 
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const q = (s: string) => `“${s}”`;
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const short = (s: string, max = 80) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
-const hash = (v: unknown) => (str(v) ? `${str(v)!.slice(0, 12)}…` : 'unknown');
+const hash = (v: unknown) => { const s = str(v); return s ? shortHash(s) : 'unknown'; };
 
 function bytes(n: number | undefined): string {
   if (n === undefined) return 'an unknown size';
@@ -140,6 +140,7 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       return `${who} recorded the finding ${q(str(d.title) ?? 'untitled')}${str(d.severity) ? ` (${str(d.severity)})` : ''}${cites.length ? `, citing ${series(cites)}` : ''}.`;
     }
     case 'finding.rejected_unverified': return `The app refused the assistant's finding ${q(str(d.title) ?? 'untitled')} because its quotes could not be found in the documents.`;
+    case 'crosscheck.run': return `${who} checked ${str(d.documents) ?? 'the'} documents against each other and shared the results with the project.`;
     case 'finding.review': return `${who} marked a finding as ${str(d.status) ?? 'reviewed'}.`;
     case 'annotation.save': return `${who} ${d.edited ? 'changed' : 'added'} a ${str(d.color) ?? ''} highlight on page ${num(d.page) ?? '?'} of ${doc(d.evidenceId, d.name)}: ${d.region ? 'an area of the page' : q(short(str(d.quote) ?? ''))}${str(d.comment) ? `, with the comment ${q(short(str(d.comment)!))}` : ''}.`.replace('a  highlight', 'a highlight');
     case 'annotation.remove': return `${who} removed a highlight on page ${num(d.page) ?? '?'} of ${doc(d.evidenceId)}: ${d.region ? 'an area of the page' : q(short(str(d.quote) ?? ''))}.`;

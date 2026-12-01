@@ -1,3 +1,4 @@
+export { errorText, shortHash } from '../../shared/text';
 import { type Access, ACCESS_TEXT } from '../../shared/providers';
 import { QUOTE_TAIL, SEAL_PATH } from '../../shared/brand';
 import DOMPurify from 'dompurify';
@@ -208,7 +209,6 @@ export const fmtDate = (iso: string | null | undefined) =>
 /** "1 file", "3 files": both forms are written out in full so each can be translated. */
 export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export const shortHash = (hash: string) => `${hash.slice(0, 12)}…`;
 
 export function fmtSize(bytes: number | undefined): string {
   if (bytes === undefined) return '';
@@ -217,7 +217,6 @@ export function fmtSize(bytes: number | undefined): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** A small "i" that shows a note on hover or focus. */
 export function InfoTip({ text, inert }: { text: string; inert?: boolean }) {

@@ -1,3 +1,4 @@
+import { plural } from '../../shared/text';
 import { missingKey, usableModel } from '../../shared/providers';
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import { type ChatMeta, CLOUD_LABEL, type Finding, type Project, type Source } from '../../shared/types';
@@ -126,7 +127,6 @@ function Step(props: {
 
 interface ProjectStats { chats: ChatMeta[]; findings: Finding[]; evidence: number }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** The one thing about a project that most needs a person, if anything does. */
 function attention(p: Project, s: ProjectStats | undefined): { text: string; tone: 'warn' | 'todo' | 'ok' } {

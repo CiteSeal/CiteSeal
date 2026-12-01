@@ -1,3 +1,4 @@
+import { errorText } from '../shared/text';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -660,7 +661,7 @@ export function createApi(deps: ApiDeps): Api {
       if (err instanceof CloudApiError && (err.status === 401 || err.status === 403)) conn.cannotSave = err.message;
       const rec = record(wanted);
       queueDerived(rec.id);
-      return { record: rec, location: `"${rec.name}", kept in the app on this computer for now. It could not be saved to ${where} yet (${err instanceof Error ? err.message : String(err)}); the app will try again` };
+      return { record: rec, location: `"${rec.name}", kept in the app on this computer for now. It could not be saved to ${where} yet (${errorText(err)}); the app will try again` };
     }
   };
 
@@ -1091,7 +1092,7 @@ export function createApi(deps: ApiDeps): Api {
         });
         result = { ok: true, message: res.servedModel };
       } catch (err) {
-        result = { ok: false, message: err instanceof Error ? err.message : String(err) };
+        result = { ok: false, message: errorText(err) };
       }
       const ms = Date.now() - started;
       audit.append({
@@ -2034,9 +2035,15 @@ export function createApi(deps: ApiDeps): Api {
         store, evidence, projectId, { actor: member.id, via: 'cross_check', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() },
         (done, total, step) => deps.emit({ chatId: job, type: 'progress', done, total, step }),
       );
-      db.crossChecks[projectId] = report;
+      const saved = { ...report, checkedBy: member.id };
+      db.crossChecks[projectId] = saved;
       store.save();
-      return report;
+      // In a shared project the entry carries the results, so teammates' computers show the same check.
+      audit.append({
+        actor: member.id, projectId, action: 'crosscheck.run',
+        detail: { documents: report.documents, skipped: report.skipped.length, flags: report.flags.length, versions: report.versions.length, shared: report.shared.length },
+      });
+      return saved;
     },
 
     async lastCrossCheck(projectId) {
@@ -2275,19 +2282,18 @@ export function createApi(deps: ApiDeps): Api {
             detail: { url: page.url, ok: page.ok, ...(page.status ? { status: page.status } : {}), ...(page.sha256 ? { sha256: page.sha256, bytes: page.bytes } : {}), ...(page.error ? { error: page.error } : {}) },
           });
         }
-        const chats: ReportInput['chats'] = [];
-        for (const meta of (await api.listChats(projectId)).reverse()) {
-          try {
-            chats.push(await api.getChat(meta.id));
-          } catch (err) {
-            chats.push({ ...meta, unavailable: err instanceof Error ? err.message : String(err) });
-          }
-        }
+        // Independent reads, so they run together.
+        const metas = (await api.listChats(projectId)).reverse();
+        const [chats, findings, evidence, verification] = await Promise.all([
+          Promise.all(metas.map((meta): Promise<ReportInput['chats'][number]> =>
+            api.getChat(meta.id).catch((err) => ({ ...meta, unavailable: errorText(err) })))),
+          api.listFindings(projectId), api.listEvidence(projectId), api.verifyAudit(),
+        ]);
         const exportedAt = now();
         const html = reportHtml({
           project, workspace: db.workspace.name, members: db.workspace.members, exportedAt, exportedBy: member.name, recordSource,
-          findings: await api.listFindings(projectId), evidence: await api.listEvidence(projectId), chats,
-          audit: projectLog(projectId), verification: await api.verifyAudit(), models, pages,
+          findings, evidence, chats,
+          audit: projectLog(projectId), verification, models, pages,
         });
         const bytes = await print(html, `${project.name} · CiteSeal review report · generated ${exportedAt}`);
         fs.writeFileSync(file, bytes);

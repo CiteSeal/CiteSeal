@@ -1,3 +1,4 @@
+import { errorText } from '../../shared/text';
 import type { ModelProfile } from '../../shared/types';
 import type { SecretStore } from '../secrets';
 import { AnthropicProvider, describeAnthropicError } from './anthropic';
@@ -24,7 +25,7 @@ export function describeModelError(err: unknown): string {
     }
     return err.message;
   }
-  return err instanceof Error ? err.message : String(err);
+  return errorText(err);
 }
 
 export type { ModelProvider } from './types';

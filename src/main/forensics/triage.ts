@@ -1,4 +1,4 @@
-import crypto from 'node:crypto';
+import { sha256Hex } from '../util';
 import type { IdentifierKind, TriageReport } from '../../shared/types';
 import type { MetadataReport } from './metadata';
 
@@ -162,7 +162,7 @@ export function docFeatures(pages: string[] | null, meta: MetadataReport | null)
     const list = words(pages.join('\n'));
     f.words = list.length;
     if (list.length >= MIN_WORDS) {
-      f.textHash = crypto.createHash('sha256').update(list.join(' ')).digest('hex');
+      f.textHash = sha256Hex(list.join(' '));
       f.minhash = minhash(list);
     }
     f.identifiers = identifiersIn(pages);

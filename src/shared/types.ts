@@ -2,7 +2,6 @@ import type { ReviewerProfile } from './personas';
 // Domain types shared by the main process, the preload bridge and the renderer.
 
 export type CloudProvider = 'dropbox' | 'onedrive' | 'box';
-export const CLOUD_PROVIDERS: CloudProvider[] = ['dropbox', 'onedrive', 'box'];
 /** The providers a person can connect now. Box is hidden; connections made earlier keep working. */
 export const OFFERED_CLOUD_PROVIDERS: CloudProvider[] = ['dropbox', 'onedrive'];
 /** Where a project's documents can come from: a cloud drive, or a folder on this computer. */

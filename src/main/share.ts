@@ -449,7 +449,7 @@ export function createShare(deps: ShareDeps) {
       if (r.headSeq > (db.replica[r.id]?.seq ?? 0)) await pull(r.id);
       // Pass the key on to teammates' verified computers that do not have it yet (a new laptop, say).
       const { keys } = keysFor(r.id, key, r.memberIds, new Set(r.devicesWithKey));
-      if (keys.length > 0) await sync.request('POST', `/projects/${r.id}/keys`, { keys }).catch(() => undefined);
+      if (keys.length > 0) await sync.request('POST', `/projects/${r.id}/keys`, { keys }).catch((err) => console.warn(`[share] passing the key for project ${r.id} on failed`, err));
     }
     step = 'sending sessions';
     await flushChatsOnce();
@@ -674,7 +674,7 @@ export function createShare(deps: ShareDeps) {
     if (!key || !sync.signedIn) return;
     const ciphertext = encrypt(key, JSON.stringify({ ...message, sentAt: Date.now() }), `live|${projectId}`);
     // In order, and never in the way of the review itself: a message that cannot be sent is dropped.
-    liveQueue = liveQueue.then(() => sync.request('POST', `/projects/${projectId}/live`, { ciphertext })).catch(() => undefined);
+    liveQueue = liveQueue.then(() => sync.request('POST', `/projects/${projectId}/live`, { ciphertext })).catch((err) => console.warn(`[share] live message for project ${projectId} dropped`, err));
   };
 
   const listen = (projectId: string): void => {

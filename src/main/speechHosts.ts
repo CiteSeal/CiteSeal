@@ -1,4 +1,4 @@
-import crypto from 'node:crypto';
+import { sha256Hex } from './util';
 import { presetOf } from '../shared/providers';
 import type { ModelProfile } from '../shared/types';
 import type { HeardChunk, Piece, RemoteHearing } from './forensics/speech';
@@ -66,7 +66,7 @@ export function remoteHearing(host: SpeechHost, apiKey: string, onSent: (p: Sent
         const body = (await res!.text().catch(() => '')).slice(0, 300);
         throw new Error(`${host.host} did not write out the speech (${res!.status}${body ? `: ${body}` : ''}).`);
       }
-      onSent({ start: piece.start, end: piece.end, bytes: sound.length, sha256: crypto.createHash('sha256').update(sound).digest('hex'), ms: Date.now() - started });
+      onSent({ start: piece.start, end: piece.end, bytes: sound.length, sha256: sha256Hex(sound), ms: Date.now() - started });
       return heardChunks(await res!.json());
     },
   };

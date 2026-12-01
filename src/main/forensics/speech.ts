@@ -52,7 +52,6 @@ export interface RemoteHearing {
 export type SpeechRecogniser = (bytes: Buffer, fileName: string, options: SpeechOptions) => Promise<SpeechResult>;
 
 /** The recognizer hears at most this much at once. */
-export const WINDOW_SECONDS = 30;
 const MAX_PIECE = 28;
 const MIN_PIECE = 18;
 /** Loudness (root mean square, 0 to 1) below which a stretch holds no speech: about -50 dB. */

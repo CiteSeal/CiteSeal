@@ -1,3 +1,4 @@
+import { errorText } from '../shared/text';
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, net, Notification, safeStorage, shell } from 'electron';
@@ -202,7 +203,9 @@ void app.whenReady().then(async () => {
         const fn = api[method] as (...a: unknown[]) => Promise<unknown>;
         return { ok: true, value: await fn(...args) };
       } catch (err) {
-        return { ok: false, error: err instanceof Error ? err.message : String(err) };
+        // Log the full error (stack, cause) here; the renderer only gets the message.
+        console.error(`[api:${method}]`, err);
+        return { ok: false, error: errorText(err) };
       }
     });
   }

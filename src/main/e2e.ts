@@ -1,3 +1,5 @@
+import { sha256Hex } from './util';
+export { sha256Hex };
 import crypto from 'node:crypto';
 
 /**
@@ -22,7 +24,6 @@ export interface DeviceKeys {
 
 const b64 = (b: Buffer) => b.toString('base64');
 const sha256 = (data: Buffer | string) => crypto.createHash('sha256').update(data).digest();
-export const sha256Hex = (data: Buffer | string) => sha256(data).toString('hex');
 
 const privateKey = (der: string) => crypto.createPrivateKey({ key: Buffer.from(der, 'base64'), format: 'der', type: 'pkcs8' });
 const publicKey = (der: string) => crypto.createPublicKey({ key: Buffer.from(der, 'base64'), format: 'der', type: 'spki' });
