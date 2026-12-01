@@ -226,10 +226,15 @@ describe('the encrypted log', () => {
     const h = await shared();
     await h.rev.call('POST', `/projects/${PROJECT}/entries`, { entries: [h.rev.entry(PROJECT, 'e-rev-0001', 'CIPHERTEXT-ONLY')] });
     const columns = (await h.db.query<{ table_name: string; column_name: string }>(
-      `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name IN ('projects','entries','chats','project_keys')`, [])).rows;
+      `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name IN ('projects','entries','chats','project_keys','chat_keys','chat_locks','chat_queue')`, [])).rows;
     // No column exists that could hold a project name, a finding, a file name or a message.
     expect(columns.map((c) => `${c.table_name}.${c.column_name}`).sort()).toEqual([
-      'chats.body', 'chats.head', 'chats.id', 'chats.member_id', 'chats.project_id', 'chats.updated_at',
+      'chat_keys.chat_id', 'chat_keys.created_at', 'chat_keys.device_id', 'chat_keys.epoch', 'chat_keys.sig', 'chat_keys.wrapped', 'chat_keys.wrapped_by',
+      'chat_locks.acquired_at', 'chat_locks.chat_id', 'chat_locks.device_id', 'chat_locks.expires_at', 'chat_locks.member_id', 'chat_locks.token',
+      'chat_queue.body', 'chat_queue.chat_id', 'chat_queue.created_at', 'chat_queue.device_id', 'chat_queue.done_at', 'chat_queue.id', 'chat_queue.member_id',
+      'chat_queue.seq', 'chat_queue.state', 'chat_queue.taken_at', 'chat_queue.taken_token',
+      'chats.body', 'chats.config', 'chats.config_version', 'chats.head', 'chats.id', 'chats.key_epoch', 'chats.lock_released_at', 'chats.member_id',
+      'chats.project_id', 'chats.rekey_needed_at', 'chats.shared', 'chats.updated_at', 'chats.version',
       'entries.ciphertext', 'entries.device_id', 'entries.hash', 'entries.id', 'entries.member_id', 'entries.prev_hash', 'entries.project_id',
       'entries.received_at', 'entries.seq', 'entries.sig',
       'project_keys.created_at', 'project_keys.device_id', 'project_keys.project_id', 'project_keys.sig', 'project_keys.wrapped', 'project_keys.wrapped_by',
