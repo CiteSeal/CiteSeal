@@ -83,6 +83,41 @@ const ToolRow = memo(function ToolRow({ call, result, running, onOpen }: { call:
   );
 });
 
+/**
+ * One line under the live answer saying what the assistant is doing right now: which step of the
+ * current batch it is on and how many are done, or that it is thinking, writing, or waiting on the model.
+ */
+function RunStatus({ turns, results, liveCall, phase, since }: {
+  turns: Chat['turns']; results: Map<string, ToolResult>; liveCall: ToolCall | null;
+  phase: 'tool' | 'writing' | 'thinking' | 'waiting'; since: number;
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  const last = turns[turns.length - 1];
+  const batch = last?.role === 'assistant' ? last.toolCalls.filter((c) => c.name !== ASK_TOOL) : [];
+  const done = batch.filter((c) => results.has(c.id)).length;
+  const secs = Math.max(0, Math.round((now - since) / 1000));
+  let text: string;
+  if (phase === 'tool' && liveCall) {
+    const label = (TOOL_LABEL[liveCall.name] ?? liveCall.name).replace(/^Opened/, 'Opening').replace(/^Read /, 'Reading ').replace(/^Searched/, 'Searching');
+    text = batch.length > 1 ? `Step ${Math.min(done + 1, batch.length)} of ${batch.length}: ${label.toLowerCase()}` : label;
+  } else if (phase === 'thinking') text = 'Thinking';
+  else if (phase === 'writing') text = 'Writing the answer';
+  else if (batch.length && done === batch.length) text = `All ${batch.length} steps done · the model is reading the results`;
+  else text = 'Waiting for the model';
+  return (
+    <div className="run-status" aria-hidden="true">
+      <span className="run-seal"><SealCheck size={18} /></span>
+      <span>{text}</span>
+      {batch.length > 1 && phase !== 'tool' && done < batch.length && <span className="muted">{done} of {batch.length} steps done</span>}
+      {secs >= 5 && <span className="muted">{secs}s</span>}
+    </div>
+  );
+}
+
 /** The person's next message after turn `i`, if they have sent one. */
 const replyAfter = (turns: Chat['turns'], i: number): string | undefined => {
   const next = turns.slice(i + 1).find((t) => t.role === 'user');
@@ -512,6 +547,10 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   const pendingReasoning = useRef('');
   const frame = useRef<number | null>(null);
   const [liveCall, setLiveCall] = useState<ToolCall | null>(null);
+  /** Results of steps that finished in the batch still running, before that batch is saved with the chat. */
+  const [liveResults, setLiveResults] = useState<Map<string, ToolResult>>(() => new Map());
+  /** When the assistant last did something visible, so the status line can say how long it has been waiting. */
+  const [since, setSince] = useState(() => Date.now());
   /** True while the "new review" screen is showing instead of a conversation. */
   const [composing, setComposing] = useState(false);
   const loaded = useRef(false);
@@ -564,6 +603,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
     setStreamText('');
     setStreamReasoning('');
     setLiveCall(null);
+    setLiveResults(new Map());
     if (chatId) void loadChat(chatId);
   }, [chatId, loadChat]);
 
@@ -606,9 +646,15 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
         if (thought) setStreamReasoning((t) => t + thought);
       }, STREAM_REDRAW_MS);
     }
-    else if (ev.type === 'tool_start') setLiveCall(ev.call);
-    else if (ev.type === 'tool_end') setLiveCall(null);
+    else if (ev.type === 'tool_start') { setLiveCall(ev.call); setSince(Date.now()); }
+    else if (ev.type === 'tool_end') {
+      setLiveCall(null);
+      setSince(Date.now());
+      setLiveResults((m) => new Map(m).set(ev.result.id, ev.result));
+    }
     else {
+      setSince(Date.now());
+      setLiveResults(new Map());
       pendingText.current = '';
       pendingReasoning.current = '';
       setStreamText('');
@@ -670,9 +716,10 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
 
   const results = useMemo(() => {
     const map = new Map<string, ToolResult>();
+    for (const r of liveResults.values()) map.set(r.id, r);
     for (const t of chat?.turns ?? []) if (t.role === 'tool') for (const r of t.results) map.set(r.id, r);
     return map;
-  }, [chat]);
+  }, [chat, liveResults]);
 
   const isRunning = chatId !== null && running.has(chatId);
   const member = (id: string) => ctx.state.workspace.members.find((m) => m.id === id)?.name ?? 'Unknown';
@@ -885,8 +932,13 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
                   {streamReasoning && <Reasoning text={streamReasoning} live={!streamText} />}
                   {streamText && <Markdown text={plainTools(streamText)} />}
                   {liveCall && !results.has(liveCall.id) && <ToolRow call={liveCall} running />}
-                  {!streamText && !streamReasoning && !liveCall && <div className="muted">Working…</div>}
                 </div>
+              )}
+              {isRunning && (
+                <RunStatus
+                  turns={chat.turns} results={results} liveCall={liveCall} since={since}
+                  phase={liveCall ? 'tool' : streamText ? 'writing' : streamReasoning ? 'thinking' : 'waiting'}
+                />
               )}
             </div>
             {!atBottom && (

@@ -1993,6 +1993,11 @@ export function createApi(deps: ApiDeps): Api {
         });
     },
 
+    async crossCheckFiles(projectId) {
+      const { member } = projectFor(projectId, false);
+      return runTriage(store, evidence, projectId, { actor: member.id, via: 'cross_check', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() });
+    },
+
     async listFindings(projectId) {
       projectFor(projectId, false);
       // Teammates' findings arrive through the shared log; fetch what is new before listing.

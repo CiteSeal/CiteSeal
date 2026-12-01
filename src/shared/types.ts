@@ -368,6 +368,26 @@ export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
 /** A box on a page, as fractions of its width and height from the top left. */
 export interface PageRegion { x0: number; y0: number; x1: number; y1: number }
 
+/** The kinds of value the cross-file checks look for in more than one file. */
+export type IdentifierKind = 'reference' | 'iban' | 'amount' | 'email';
+
+/** What the project's cross-file checks found: leads to read, worked out without a model. */
+export interface TriageReport {
+  checkedAt: string;
+  documents: number;
+  skipped: { evidenceId: string; name: string; reason: string }[];
+  /** The same bytes under more than one name or path. */
+  exactCopies: { sha256: string; files: { evidenceId: string; name: string; path: string }[] }[];
+  /** Different files holding the same words, such as a PDF and the Word file it was made from. */
+  sameText: { files: { evidenceId: string; name: string; path: string }[] }[];
+  /** Files that share most of their wording: drafts, versions, redlines. Oldest first where dates are known. */
+  versions: { files: { evidenceId: string; name: string; path: string; date?: string; similarity: number }[] }[];
+  /** A value that appears in more than one file. */
+  shared: { kind: IdentifierKind; label?: string; value: string; files: { evidenceId: string; name: string; page: number; context: string }[] }[];
+  /** Points about single files, and about versions that disagree with one another. */
+  flags: { evidenceId: string; name: string; notes: string[] }[];
+}
+
 /** A highlight as listed across a project. */
 export type HighlightEntry = Annotation & { fileName: string; unit: 'page' | 'section' | 'frame' };
 
@@ -912,6 +932,8 @@ export interface Api {
   listFindings(projectId: string): Promise<Finding[]>;
   /** Every highlight in the project, newest first, with the name of the document each is in. */
   listHighlights(projectId: string): Promise<HighlightEntry[]>;
+  /** Check every acquired document against the others: copies, versions, shared numbers and sums, and points about single files. */
+  crossCheckFiles(projectId: string): Promise<TriageReport>;
   setFindingStatus(findingId: string, status: FindingStatus): Promise<void>;
   addFinding(projectId: string, input: FindingInput): Promise<Finding>;
   listEvidence(projectId: string): Promise<EvidenceRecord[]>;
@@ -1022,7 +1044,7 @@ export const API_METHODS: (keyof Api)[] = [
   'connectCloud', 'removeConnection', 'listCloudFolder',
   'createProject', 'updateProject', 'deleteProject', 'addSource', 'addLocalFolder', 'removeSource',
   'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun',
-  'listFindings', 'listHighlights', 'setFindingStatus', 'addFinding', 'listEvidence', 'verifyEvidence',
+  'listFindings', 'listHighlights', 'crossCheckFiles', 'setFindingStatus', 'addFinding', 'listEvidence', 'verifyEvidence',
   'viewDocument', 'freezeDocument', 'transcribeDocument', 'batchTranscribe', 'checkBatches', 'cancelBatch', 'dismissBatchJob', 'speechModel', 'downloadSpeechModel', 'transcribeSpeech', 'cancelSpeech', 'dismissSpeechJob', 'saveAnnotation', 'removeAnnotation', 'captureFrame', 'saveFrameGrab', 'removeFrameGrab', 'frameImage',
   'searchProject', 'openSourceFile', 'searchIndexStatus', 'deleteSearchIndex',
   'listFileIndex', 'saveFileNote', 'saveDocumentNote', 'removeFileLink', 'uploadFiles', 'setChatModel', 'listProviderModels',

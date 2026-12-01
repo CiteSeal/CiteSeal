@@ -9,6 +9,7 @@ import { OutOfScopeError } from '../evidence';
 import { isMarkdownName, normalizeForMatch, quoteAppears, VIDEO_EXT } from '../extract';
 import { compareTexts, extractFacts, FACT_KINDS } from '../forensics/analysis';
 import { type ModelImage, sheetTimes } from '../forensics/images';
+import { runTriage } from '../triage';
 import { inspectMetadata } from '../forensics/metadata';
 import type { TranscribeResult } from '../forensics/transcribe';
 import { hasSoundtrack, SPEECH_LANGUAGES, type SpeechResult } from '../forensics/speech';
@@ -419,6 +420,22 @@ export function createTools(ctx: ToolContext): AgentTool[] {
           })),
           identical_content: [...byHash.entries()].filter(([, paths]) => paths.length > 1).map(([sha256, paths]) => ({ sha256, paths })),
         };
+      },
+    ),
+
+    defineTool(
+      'cross_check_files',
+      'Check every document acquired in this project against the others, without a model: files with the same bytes or ' +
+        'the same words under different names, files that are versions of one another (sharing most of their wording, ' +
+        'oldest first, so compare_documents can show what changed), reference numbers, IBANs, sums of 1,000 or more and ' +
+        'email addresses found in more than one file, and points about single files (metadata observations, a date in the ' +
+        'text later than the file records being created, versions made with different software). Use it early in a ' +
+        'review of many files to decide what to read first and what to compare. Only files already acquired are checked; ' +
+        'cloud files never opened are not. Each result is a lead to read and confirm, not a finding.',
+      z.object({}),
+      async () => {
+        const report = await runTriage(store, evidence, project.id, { actor: agentActor, via: 'cross_check_files', chatId: ctx.chatId, ...ctx.access });
+        return { ...report, shared: report.shared.slice(0, 80) };
       },
     ),
 

@@ -133,6 +133,13 @@ answers exactly as it wrote them.
 
 Each session is listed on the left with its model and start time. Sessions are kept; nothing is overwritten.
 
+### Following the assistant while it works
+
+While the assistant works, a line with a turning seal at the bottom of the session says what it is doing: which
+step of the current batch it is on (for example "Step 4 of 6: opening document"), or that it is thinking, writing
+its answer, or waiting for the model, with the seconds since it last did something. Each step fills in its document
+name as soon as that step finishes, without waiting for the rest of the batch.
+
 ### Exporting a session
 
 Press **Export session** at the top of a session to save it as a PDF to hand over: your messages, the assistant's

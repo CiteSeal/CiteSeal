@@ -986,3 +986,9 @@ body.mac .viewer.standalone .viewer-head { padding-left: 80px; }
   .speech-dot, .sound-strip .playhead.waiting, .speech-lines li { animation: none; }
   .sound-strip.pending.indeterminate > span, .tray-bar.indeterminate > span { animation: none; width: 100%; opacity: .45; }
 }
+
+/* What the assistant is doing right now, under the live answer. */
+.run-status { display: flex; align-items: center; gap: 10px; padding: 8px 2px; font-size: 13px; }
+.run-seal { display: inline-flex; color: var(--accent, var(--good)); animation: seal-turn 2.4s ease-in-out infinite; }
+@keyframes seal-turn { 0% { transform: rotate(0) scale(1); } 50% { transform: rotate(180deg) scale(0.88); opacity: 0.7; } 100% { transform: rotate(360deg) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .run-seal { animation: pulse 2s infinite; } }
