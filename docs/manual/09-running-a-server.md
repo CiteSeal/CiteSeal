@@ -18,7 +18,7 @@ Copy the `server` folder to the machine and run:
 ```
 
 The script starts the database, the server and a web server that handles HTTPS on its own, then prints an
-**owner invite link**. Open the app, go to **Settings > Workspace server**, paste the link under **Invite link**
+**owner invite link**. Open the app, go to **Settings › Workspace server**, paste the link under **Invite link**
 and press **Join the workspace**. You are now the team's first owner. The link works once.
 
 To try it on your own computer first:
@@ -43,7 +43,7 @@ domain name: DigitalOcean gives the server an HTTPS address ending in `ondigital
 1. Follow the link, change **TEAM_NAME** if you like, and create the app.
 2. When the first deployment finishes, open the app's **Runtime Logs** and copy the line that starts
    `OWNER INVITE LINK:`. Do this straight away; the link is printed once.
-3. In the app, go to **Settings > Workspace server**, paste the link under **Invite link** and press **Join the workspace**.
+3. In the app, go to **Settings › Workspace server**, paste the link under **Invite link** and press **Join the workspace**.
 
 Keep the app at one instance. Live updates between teammates pass through the memory of a single server process,
 so a second instance would make them unreliable. A development database is DigitalOcean's smallest kind; read

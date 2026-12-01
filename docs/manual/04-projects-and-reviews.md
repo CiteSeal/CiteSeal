@@ -227,7 +227,7 @@ keys and Enter, or click a result, to go to it.
 | What was said in sessions | The words of a question or of the assistant's answer; all the words must be in the same message | That session |
 | Findings | Title, summary, severity and the quoted passages | The Findings tab, at that finding |
 | Documents | Name and path of every document on record as evidence | The document in the viewer |
-| People | Name, email and role | Settings > Team |
+| People | Name, email and role | Settings › Team |
 | Settings and actions | Name | That settings page, Home, or a new project |
 
 This search looks at names and at what is already on record; it does not read inside documents. It reads the

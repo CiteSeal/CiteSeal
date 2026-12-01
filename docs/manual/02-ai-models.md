@@ -4,7 +4,7 @@ The assistant is whichever model you connect. You can connect several and choose
 
 ## Connecting a model
 
-Go to **Settings > AI models** (or the first step on Home), choose a provider (the company or service that runs the model), fill in the form and press
+Go to **Settings › AI models** (or the first step on Home), choose a provider (the company or service that runs the model), fill in the form and press
 **Save and test**.
 
 ![Provider picker](../screens/providers.png)

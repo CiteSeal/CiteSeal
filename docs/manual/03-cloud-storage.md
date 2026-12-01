@@ -57,7 +57,7 @@ time; the app keeps its own copy of each file it made.
 
 **If you connected an account before this was added,** that sign-in allows reading only. The app keeps working, and
 keeps the copies it derives on this computer. To have them saved beside your documents, disconnect the account
-under Settings > Cloud storage and connect it again.
+under Settings › Cloud storage and connect it again.
 
 ### Dropbox and OneDrive: just sign in
 
@@ -79,7 +79,7 @@ that provider.
 
 Without a built-in registration, Dropbox or OneDrive needs an "app registration": a record, owned by your
 organization, that tells the service which app is asking for access. This is a one-time task, usually for an
-administrator. **Settings > Cloud storage** shows step-by-step instructions for each provider with the values to
+administrator. **Settings › Cloud storage** shows step-by-step instructions for each provider with the values to
 copy. In short:
 
 | Provider | What to create | Permissions |
@@ -94,7 +94,7 @@ The services' settings pages change; if a step in the app does not match what yo
 
 ### Connecting
 
-1. Choose **A folder in cloud storage** when adding documents, or go to **Settings > Cloud storage**. Choose the provider and, if it asks for them, enter the values from its registration.
+1. Choose **A folder in cloud storage** when adding documents, or go to **Settings › Cloud storage**. Choose the provider and, if it asks for them, enter the values from its registration.
 2. Press connect. Your browser opens the provider's sign-in page.
 3. Sign in and approve. The browser hands control back to the app.
 

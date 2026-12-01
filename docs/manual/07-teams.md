@@ -17,7 +17,7 @@ There must always be at least one owner.
 
 ## On one computer
 
-Without a server, **Settings > Team** holds a list of people who share this computer, and **Acting as** in the
+Without a server, **Settings › Team** holds a list of people who share this computer, and **Acting as** in the
 menu under your name at the foot of the sidebar switches between them. There is no sign-in: this mode records who did what on trust, and suits one person or
 a trial.
 
@@ -35,7 +35,7 @@ members have the key that unlocks them. Whoever runs the server cannot read them
 
 ### Creating a workspace on CiteSeal Cloud
 
-1. Open **Settings > Workspace server** and find **Create a workspace on CiteSeal Cloud**.
+1. Open **Settings › Workspace server** and find **Create a workspace on CiteSeal Cloud**.
 2. Give the workspace a name. The app suggests an address from it, such as `cloud.citeseal.org/acme-review`; you can
    change it. An address is 3 to 32 lowercase letters, digits and single hyphens.
 3. Check your name, add an email address if you want to be reachable about the workspace, and enter the **access
@@ -46,7 +46,7 @@ members have the key that unlocks them. Whoever runs the server cannot read them
 
 You become the workspace's first owner. There is no password and no account to sign in to: the keys on this
 computer are what prove you are the owner, so add a second computer or a second owner before you rely on it (see
-[Inviting people](#inviting-people-owners)). Then invite your team under **Settings > Team**.
+[Inviting people](#inviting-people-owners)). Then invite your team under **Settings › Team**.
 
 Nothing is sent to CiteSeal Cloud until you press Create. That one request carries the workspace's name and
 address, your name, your email address if you gave one, the access code and this computer's two public keys (codes that identify this computer; its private keys never leave
@@ -60,7 +60,7 @@ If the address is taken, or the code is not accepted, the app shows what the ser
 1. An owner sends you a one-time **invite link**. A CiteSeal Cloud link looks like
    `https://cloud.citeseal.org/your-team/join#…`; a link to your organization's own server starts with that server's
    address.
-2. In the app, open **Settings > Workspace server**, paste it under **Invite link**, and press **Join the workspace**. Joining
+2. In the app, open **Settings › Workspace server**, paste it under **Invite link**, and press **Join the workspace**. Joining
    can take a few seconds.
 
 The app contacts a server only when you paste a link or an address and ask to connect. Once you are connected to a
@@ -75,9 +75,9 @@ single sign-on yet.
 
 ### Verification codes
 
-Every computer has a 12-digit **verification code**, shown under Settings > Workspace server. Before a project can
+Every computer has a 12-digit **verification code**, shown under Settings › Workspace server. Before a project can
 be shared with your computer, a teammate who already has the project asks you for the code and ticks it under
-**Settings > Team** if it matches what their app shows.
+**Settings › Team** if it matches what their app shows.
 
 ![Team list with each person's computers and their codes](../screens/team-computers.png)
 
@@ -88,7 +88,7 @@ someone whose computer you have not verified, the project shows a notice until y
 
 ### Inviting people (owners)
 
-Under **Settings > Team**, press **Invite someone**, enter a name and a role, and send them the link that appears.
+Under **Settings › Team**, press **Invite someone**, enter a name and a role, and send them the link that appears.
 It works once and expires after seven days. **Add a computer** gives a link for a second computer for the same
 person.
 

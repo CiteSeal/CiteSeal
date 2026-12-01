@@ -59,7 +59,7 @@ matter, it mentions it in one line and leaves it to you. It also stops asking yo
 each review.
 
 Your field and these answers are sent to the AI model with every message, as part of its instructions. Your name,
-email and organization are not. Change them under **Settings > Your profile > Your work**; the change applies to the
+email and organization are not. Change them under **Settings › Your profile › Your work**; the change applies to the
 next message you send. They are kept on this computer only, also when you work in a team workspace, so each person
 sets their own.
 
