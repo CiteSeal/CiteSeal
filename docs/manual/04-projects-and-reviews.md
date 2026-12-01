@@ -236,8 +236,9 @@ nothing is read until you press **Search**.
 
 ## Searching every document
 
-The **Files** tab has a **Search** view (the magnifying-glass button at the top right), and the assistant has the same search as a tool. How it works depends on
-where the documents are.
+The **Files** tab has a **Search** view (the magnifying-glass button at the top right), and the assistant has the same search as a tool. The search box
+sits on the same line as the view buttons. Before you search, the view offers the project's most-used tags; press
+one to search for it. How it works depends on where the documents are.
 
 ![Search results across trial transcripts and a brief](../screens/search.png)
 

@@ -66,11 +66,11 @@ export function FilesTab({ ctx, project, readOnly, openDocument, search, ask }: 
       <div className="row files-bar">
         {listed === 0
           ? <p className="muted">Search every document in the project, or ask the assistant to label and link the files.</p>
-          : <div ref={setTallySlot} className="files-bar-slot">{shown !== 'List' && <span className="filter-tally muted small">{count(listed, 'file', 'files')}</span>}</div>}
+          : <div ref={setTallySlot} className="files-bar-slot">{shown !== 'List' && shown !== 'Search' && <span className="filter-tally muted small">{count(listed, 'file', 'files')}</span>}</div>}
         <button className={`icon-btn${shown === 'Search' ? ' active' : ''}`} aria-pressed={shown === 'Search'} aria-label="Search" title="Search every document" onClick={() => setView('Search')}><Icon name="search" /></button>
         <TabList label="View" className="segmented icons" tabs={SHOWN} value={shown === 'Search' ? 'List' : shown} icons={VIEW_ICONS} onChange={setView} />
       </div>
-      {shown === 'Search' && <FileSearch ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} initial={search} />}
+      {shown === 'Search' && <FileSearch ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} initial={search} slot={tallySlot} suggestions={tally(index.files.flatMap((f) => f.tags)).slice(0, 6).map(([t]) => t)} />}
       {shown === 'List' && listed === 0 && (
         <Empty icon="folder" title="No files found">
           {project.sources.length === 0 ? 'Add a folder under Sources first.' : 'The project\'s folders are empty, or could not be read from this computer.'}
@@ -138,8 +138,9 @@ function Marked({ text, terms }: { text: string; terms: string[] }) {
   return <>{parts.map((part, i) => (i % 2 === 1 ? <mark key={i}>{part}</mark> : part))}</>;
 }
 
-function FileSearch({ ctx, project, readOnly, openDocument, initial }: {
+function FileSearch({ ctx, project, readOnly, openDocument, initial, slot, suggestions }: {
   ctx: Ctx; project: Project; readOnly: boolean; openDocument(evidenceId: string, page?: number): void; initial?: { query?: string; n: number } | null;
+  /** Where on the toolbar line the search box goes. */ slot: HTMLElement | null; suggestions: string[];
 }) {
   const [query, setQuery] = useState(initial?.query ?? '');
   const [result, setResult] = useState<SearchResult | null>(null);
@@ -148,7 +149,6 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial }: {
   const refreshStatus = useCallback(() => void api.searchIndexStatus(project.id).then(setStatus).catch(warnFailed('searchIndexStatus')), [project.id]);
   useEffect(refreshStatus, [refreshStatus]);
   const hasLocal = project.sources.some((s) => s.provider === 'local');
-  const cloud = [...new Set(project.sources.filter((s) => s.provider !== 'local').map((s) => CLOUD_LABEL[s.provider]))];
   const first = hasLocal && status !== null && status.builtAt === null;
   const [opening, setOpening] = useState<string | null>(null);
   const openFile = async (sourceId: string, fileRef: string) => {
@@ -189,21 +189,38 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial }: {
 
   return (
     <>
-      <form className="search-row" onSubmit={(e) => { e.preventDefault(); void run(); }}>
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={hasLocal ? 'Words that must be on the same page, or an "exact phrase"' : 'Words to look for in file names and contents'} aria-label="Search all documents" autoFocus />
-        <button className="primary" disabled={busy || !query.trim()}>{busy ? (first ? 'Reading every document…' : 'Searching…') : 'Search'}</button>
-      </form>
-      {first && !busy && (
-        <p className="muted small">
-          The first search reads every file in the project's folders on this computer, which records each one as
-          evidence and can take a few minutes if there are scans to read by OCR. After that, searching is immediate.
-        </p>
-      )}
-      {cloud.length > 0 && !result && !busy && (
-        <p className="muted small">
-          Files in {cloud.join(', ')} are searched by {cloud.length === 1 ? 'that service' : 'those services'}, inside the project's
-          folder. The words you type are sent there; no file is downloaded until you open one.
-        </p>
+      {slot && createPortal(
+        <form className="search-row" onSubmit={(e) => { e.preventDefault(); void run(); }}>
+          <div className="filter-search">
+            <Icon name="search" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={hasLocal ? 'Words on the same page, or an "exact phrase"' : 'Words in file names and contents'} aria-label="Search all documents" autoFocus />
+          </div>
+          <button className="primary" disabled={busy || !query.trim()}>{busy ? (first ? 'Reading every document…' : 'Searching…') : 'Search'}</button>
+        </form>, slot)}
+      {!result && (
+        <div className="search-empty" aria-busy={busy}>
+          <svg className="search-mark" viewBox="0 0 120 96" aria-hidden="true">
+            <rect className="sheet back" x="22" y="14" width="50" height="64" rx="4" />
+            <rect className="sheet" x="32" y="8" width="50" height="64" rx="4" />
+            <path className="lines" d="M41 22h32M41 30h32M41 38h22M41 46h28M41 54h18" />
+            <path className="hit-line" d="M41 38h22" />
+            <g className="lens"><circle cx="78" cy="54" r="15" /><path d="M89 65l12 12" /></g>
+          </svg>
+          <h2>{busy ? (first ? 'Reading every document…' : 'Searching…') : `Search every document in ${project.name}`}</h2>
+          <p>
+            {first
+              ? 'The first search reads each file in the project once, so it can take a few minutes. After that, results are immediate.'
+              : hasLocal ? 'Every page is searched. Put words in quotes to find an exact phrase.' : 'File names and contents are searched.'}
+          </p>
+          {suggestions.length > 0 && !busy && (
+            <div className="search-try">
+              <span className="muted small">Start from a tag</span>
+              <div className="row wrap">
+                {suggestions.map((t) => <button key={t} className="chip" onClick={() => { setQuery(t); void run(t); }}>{t}</button>)}
+              </div>
+            </div>
+          )}
+        </div>
       )}
       {result && (
         <>
