@@ -20,10 +20,12 @@ import type { Store } from '../store';
 import { createSearch } from '../search';
 import { createMove } from '../move';
 import { createShare } from '../share';
-import { SyncClient, SyncHttpError, SyncOfflineError } from '../sync';
+import { SyncClient } from '../sync';
 import { newId, now } from '../util';
 import type { ApiDeps } from '../api';
 import { createProjectWalker } from './projectFiles';
+import { createSyncStatus } from './syncStatus';
+import { createLiveText } from './liveText';
 import { createDerivedCopies } from './derivedCopies';
 import { createBatchJobs } from './batchJobs';
 import { createSpeechJobs } from './speechJobs';
@@ -191,62 +193,7 @@ export function createContext(deps: ApiDeps): ApiContext {
     if (entry.action === 'evidence.derive' && entry.detail.method !== 'assistant-document') queueDerived((entry.detail as { evidenceId?: string }).evidenceId ?? '');
   };
 
-  const refreshMirror = async (): Promise<void> => {
-    if (!remote()) {
-      state.syncStatus = 'local';
-      state.syncMessage = undefined;
-      return;
-    }
-    try {
-      await share.refresh();
-      // An account this person connected after a source was shared now opens it.
-      for (const p of db.projects) for (const src of p.sources) src.connectionId ||= resolveConnection(src.id, src.provider);
-      state.syncStatus = 'online';
-      state.syncMessage = undefined;
-    } catch (err) {
-      if (err instanceof SyncHttpError && err.status === 401) {
-        // Removed from the workspace, or this computer was: nothing more will be accepted from it.
-        state.syncStatus = 'error';
-        state.syncMessage = `The server no longer accepts this computer: ${err.message}`;
-        return;
-      }
-      // Keep showing the last copy fetched; what is recorded meanwhile is sent when the server answers again.
-      state.syncStatus = err instanceof SyncOfflineError ? 'offline' : 'error';
-      const where = share.lastStep();
-      const said = describeError(err);
-      state.syncMessage = err instanceof SyncHttpError
-        ? `The workspace server refused the request${where ? ` while ${where}` : ''}: ${said}`
-        : `Something went wrong on this computer${where ? ` while ${where}` : ''}: ${said}`;
-      noteSyncFailure(where, err);
-    }
-  };
-  /** Words for any error, including a thrown value that is not an Error or an Error with no message. */
-  const describeError = (err: unknown): string => {
-    if (err instanceof Error) return err.message || err.name || 'an error with no description';
-    if (typeof err === 'string' && err) return err;
-    try { return JSON.stringify(err) ?? String(err); } catch { return String(err); }
-  };
-  /**
-   * Keeps the last failures of talking to the workspace server, with their technical detail, in a file in the app's
-   * data folder, so a failure can be looked into after the fact. Nothing in it comes from the documents.
-   */
-  let lastNoted = '';
-  const noteSyncFailure = (where: string, err: unknown): void => {
-    const line = JSON.stringify({
-      at: now(), where, kind: err instanceof Error ? err.constructor.name : typeof err, message: describeError(err),
-      status: err instanceof SyncHttpError ? err.status : undefined,
-      stack: err instanceof Error ? err.stack?.split('\n').slice(0, 8).join('\n') : undefined,
-    });
-    // The same failure every 20 seconds is written once.
-    const key = `${where}|${describeError(err)}`;
-    if (key === lastNoted) return;
-    lastNoted = key;
-    try {
-      const file = path.join(store.dataDir, 'sync-errors.log');
-      const kept = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).slice(-99) : [];
-      fs.writeFileSync(file, `${[...kept, line].join('\n')}\n`);
-    } catch { /* the log is a help, not a requirement */ }
-  };
+  const { refreshMirror } = createSyncStatus({ store, state, share, remote, resolveConnection });
 
   /** When this computer last finished fetching from the server, and the fetch under way if there is one. */
   let refreshedAt = 0;
@@ -277,45 +224,7 @@ export function createContext(deps: ApiDeps): ApiContext {
     });
   };
 
-  // Live relay to online teammates: what the assistant writes as it writes it, and who is typing.
-  // Text arrives in many small pieces, so it is gathered and sent a few times a second.
-  // Thinking and answer are gathered apart, and the thinking is sent first: the model thinks before it answers.
-  const liveText = new Map<string, { text: string; reasoning: string; timer: NodeJS.Timeout }>();
-  const projectOfChat = (chatId: string) => db.chats.find((c) => c.id === chatId)?.projectId ?? null;
-  const flushLiveText = (chatId: string) => {
-    const pending = liveText.get(chatId);
-    const projectId = projectOfChat(chatId);
-    if (!pending) return;
-    clearTimeout(pending.timer);
-    liveText.delete(chatId);
-    if (projectId && pending.reasoning) share.publishLive(projectId, { kind: 'event', event: { chatId, type: 'reasoning', delta: pending.reasoning } });
-    if (projectId && pending.text) share.publishLive(projectId, { kind: 'event', event: { chatId, type: 'text', delta: pending.text } });
-  };
-  /** Everything the review tells this computer's screen also goes, encrypted, to teammates watching it. */
-  const emit = (ev: AgentEvent): void => {
-    deps.emit(ev);
-    const projectId = projectOfChat(ev.chatId);
-    if (!share.isShared(projectId)) return;
-    if (ev.type === 'text' || ev.type === 'reasoning') {
-      let pending = liveText.get(ev.chatId);
-      if (!pending) liveText.set(ev.chatId, pending = { text: '', reasoning: '', timer: setTimeout(() => flushLiveText(ev.chatId), 200) });
-      // Thinking that arrives after answer text has been gathered belongs to a later step: send what came before it first.
-      if (ev.type === 'reasoning' && pending.text) {
-        flushLiveText(ev.chatId);
-        liveText.set(ev.chatId, pending = { text: '', reasoning: '', timer: setTimeout(() => flushLiveText(ev.chatId), 200) });
-      }
-      pending[ev.type === 'text' ? 'text' : 'reasoning'] += ev.delta;
-      return;
-    }
-    flushLiveText(ev.chatId);
-    if (ev.type === 'tool_start') share.publishLive(projectId, { kind: 'event', event: ev });
-    // The full result reaches teammates with the saved conversation; live, a short excerpt is enough.
-    else if (ev.type === 'tool_end') share.publishLive(projectId, { kind: 'event', event: { ...ev, result: { ...ev.result, content: ev.result.content.slice(0, 2000), images: undefined } } });
-    // Teammates are told to fetch a step once it has actually been saved to the server (see below).
-    else if (ev.type === 'turn_saved') share.queueChat(ev.chatId);
-    // "Done" is passed on once the finished conversation has been saved to the server (below), so
-    // a teammate who fetches it on hearing "done" gets the whole of it.
-  };
+  const { emit, projectOfChat } = createLiveText({ deps, store, share });
   share.setChatSavedHandler((chatId, final) => {
     const projectId = projectOfChat(chatId);
     if (!projectId) return;

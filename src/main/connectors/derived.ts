@@ -1,5 +1,5 @@
 import type { CloudEntry, CloudProvider } from '../../shared/types';
-import { CloudApiError, type Connector, type FetchLike, ReadOnlyViolation } from './types';
+import { CloudApiError, type Connector, ensureOk, type FetchLike, ReadOnlyViolation } from './types';
 
 /**
  * The one thing the app adds to a person's cloud storage: copies it derived from their documents (a
@@ -41,16 +41,17 @@ const ok = (name: string) => SAFE_NAME.test(name) && name !== '.' && name !== '.
 /** HTTP header values must be ASCII; Dropbox takes the rest as \uXXXX. */
 const headerJson = (value: unknown) => JSON.stringify(value).replace(/[\u007f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
-const refuse = (method: string, url: string, why: string): never => {
-  throw new ReadOnlyViolation(`Blocked ${method} ${url.split('?')[0]}: ${why}. The app may only add new files to its own "${DERIVED_FOLDER}" folder.`);
+const refuse = (method: string, url: string, why: string, cause?: unknown): never => {
+  throw new ReadOnlyViolation(`Blocked ${method} ${url.split('?')[0]}: ${why}. The app may only add new files to its own "${DERIVED_FOLDER}" folder.`, cause === undefined ? undefined : { cause });
 };
 
+/** A failed response as an error, telling a refused permission apart so the user knows to reconnect. */
 async function fail(res: Response, what: string): Promise<never> {
-  const body = await res.text().catch(() => '');
-  if (res.status === 401 || res.status === 403 || /insufficient_scope|missing_scope|accessDenied|access_denied_insufficient_permissions/i.test(body)) {
-    throw new CloudApiError(res.status, `${what} was refused: this account has not allowed the app to add files. Disconnect and connect the account again under Settings > Cloud storage.`);
-  }
-  throw new CloudApiError(res.status, `${what} failed (${res.status}): ${body.slice(0, 300)}`);
+  await ensureOk(res, what, (status, body) =>
+    status === 401 || status === 403 || /insufficient_scope|missing_scope|accessDenied|access_denied_insufficient_permissions/i.test(body)
+      ? `${what} was refused: this account has not allowed the app to add files. Disconnect and connect the account again under Settings > Cloud storage.`
+      : null);
+  throw new CloudApiError(res.status, `${what} failed (${res.status})`); // only reached for a successful response, which callers never pass
 }
 
 /** What each provider does: create a file (false when the name is taken; never replaces) and read one back. */
@@ -76,10 +77,13 @@ function dropboxGuard(base: FetchLike): FetchLike {
   return (url, init) => {
     const method = (init?.method ?? 'GET').toUpperCase();
     let arg: { path?: unknown; mode?: unknown; autorename?: unknown } = {};
+    let parseError: unknown;
     try {
       arg = JSON.parse((init?.headers as Record<string, string> | undefined)?.['Dropbox-API-Arg'] ?? '{}') as typeof arg;
-    } catch { /* refused below */ }
-    if (method !== 'POST' || !inFolder(arg.path)) return refuse(method, url, 'not a file in the app\'s folder');
+    } catch (e) {
+      parseError = e; // refused below, with this as the cause
+    }
+    if (method !== 'POST' || !inFolder(arg.path)) return refuse(method, url, 'not a file in the app\'s folder', parseError);
     if (url === `${DBX_CONTENT}/download`) return base(url, init);
     if (url === `${DBX_CONTENT}/upload` && arg.mode === 'add' && arg.autorename === false) return base(url, init);
     return refuse(method, url, 'not an upload that only adds');

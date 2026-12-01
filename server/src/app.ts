@@ -118,6 +118,18 @@ const MAX_ENTRIES_PER_REQUEST = 200;
 const wrappedKey = z.object({ deviceId: z.string(), wrapped: blob(2000), sig: blob(200) });
 const joinKeys = z.object({ signPub: key, dhPub: key });
 
+/** Rows grouped by their project_id, each group in the order the rows came. */
+function groupBy<T extends { project_id: string }>(rows: T[]): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const r of rows) out.set(r.project_id, [...(out.get(r.project_id) ?? []), r]);
+  return out;
+}
+
+/** The first row a query returns, if any. */
+async function one<T = Record<string, unknown>>(sql: Sql, text: string, params?: unknown[]): Promise<T | undefined> {
+  return (await sql.query<T>(text, params)).rows[0];
+}
+
 async function log(sql: Sql, teamId: string, actor: string, action: string, detail: Record<string, unknown>, at: string): Promise<void> {
   await sql.query('INSERT INTO server_log (team_id, at, actor, action, detail) VALUES ($1,$2,$3,$4,$5)', [teamId, at, actor, action, JSON.stringify(detail)]);
 }
@@ -151,7 +163,7 @@ export async function ensureBootstrap(db: Db, opts: { teamName: string; ownerNam
 /** A fresh one-time link for an existing owner, for when every owner computer has been lost. Run from the server's shell. */
 export async function newOwnerInvite(db: Db): Promise<string | null> {
   return db.tx(async (sql) => {
-    const owner = (await sql.query<MemberRow>("SELECT * FROM members WHERE role = 'owner' ORDER BY created_at LIMIT 1")).rows[0];
+    const owner = await one<MemberRow>(sql, "SELECT * FROM members WHERE role = 'owner' ORDER BY created_at LIMIT 1");
     if (!owner) return null;
     const at = new Date().toISOString();
     const { token, hash } = newInviteToken();
@@ -187,7 +199,7 @@ export function createApp(deps: AppDeps) {
   });
 
   app.get('/info', async (c) => {
-    const team = (await db.query<{ name: string }>('SELECT name FROM teams ORDER BY created_at LIMIT 1')).rows[0];
+    const team = await one<{ name: string }>(db, 'SELECT name FROM teams ORDER BY created_at LIMIT 1');
     return c.json({ service: 'citeseal', protocol: 1, team: team?.name ?? null, sso: deps.sso });
   });
 
@@ -204,23 +216,23 @@ export function createApp(deps: AppDeps) {
   const registerDevice = async (sql: Sql, member: MemberRow, keys: z.infer<typeof joinKeys>, how: string) => {
     if (!isKeyOfType(keys.signPub, 'ed25519') || !isKeyOfType(keys.dhPub, 'x25519')) throw new HttpError(400, 'The computer\'s public keys are not valid.');
     const id = deviceIdOf(keys.signPub, keys.dhPub);
-    const existing = (await sql.query<DeviceRow>('SELECT * FROM devices WHERE id = $1', [id])).rows[0];
+    const existing = await one<DeviceRow>(sql, 'SELECT * FROM devices WHERE id = $1', [id]);
     if (existing && existing.member_id !== member.id) throw new HttpError(409, 'This computer is already registered to another member.');
     if (!existing) {
       await sql.query('INSERT INTO devices (id, member_id, sign_pub, dh_pub, created_at) VALUES ($1,$2,$3,$4,$5)', [id, member.id, keys.signPub, keys.dhPub, iso()]);
       await log(sql, member.team_id, member.id, 'device.join', { deviceId: id, how }, iso());
     }
-    const team = (await sql.query<{ name: string }>('SELECT name FROM teams WHERE id = $1', [member.team_id])).rows[0];
-    return { memberId: member.id, deviceId: id, name: member.name, role: member.role, team: team.name };
+    const team = await one<{ name: string }>(sql, 'SELECT name FROM teams WHERE id = $1', [member.team_id]);
+    return { memberId: member.id, deviceId: id, name: member.name, role: member.role, team: team!.name };
   };
 
   app.post('/join', async (c) => {
     const input = joinKeys.extend({ invite: z.string().min(20).max(200), name: z.string().trim().max(200).optional() }).parse(await c.req.json());
     return c.json(await db.tx(async (sql) => {
-      const invite = (await sql.query<{ member_id: string; expires_at: string; used_at: string | null }>(
-        'SELECT member_id, expires_at, used_at FROM invites WHERE token_sha256 = $1 FOR UPDATE', [sha256Hex(input.invite)])).rows[0];
+      const invite = await one<{ member_id: string; expires_at: string; used_at: string | null }>(sql,
+        'SELECT member_id, expires_at, used_at FROM invites WHERE token_sha256 = $1 FOR UPDATE', [sha256Hex(input.invite)]);
       if (!invite || invite.used_at || invite.expires_at < iso()) throw new HttpError(403, 'This invite link is not valid. It may have been used already or have expired; ask for a new one.');
-      const member = (await sql.query<MemberRow>('SELECT * FROM members WHERE id = $1', [invite.member_id])).rows[0];
+      const member = await one<MemberRow>(sql, 'SELECT * FROM members WHERE id = $1', [invite.member_id]);
       if (!member) throw new HttpError(403, 'This invite link is not valid.');
       if (input.name && member.name === '') {
         await sql.query('UPDATE members SET name = $1 WHERE id = $2', [input.name, member.id]);
@@ -236,10 +248,10 @@ export function createApp(deps: AppDeps) {
     const input = joinKeys.extend({ idToken: z.string().min(20) }).parse(await c.req.json());
     const identity = await deps.verifyToken(input.idToken);
     return c.json(await db.tx(async (sql) => {
-      let member = (await sql.query<MemberRow>('SELECT * FROM members WHERE subject = $1', [identity.subject])).rows[0];
+      let member = await one<MemberRow>(sql, 'SELECT * FROM members WHERE subject = $1', [identity.subject]);
       if (!member) {
         // First sign-in: an owner must already have invited this email address.
-        member = (await sql.query<MemberRow>('SELECT * FROM members WHERE lower(email) = $1 AND subject IS NULL', [identity.email])).rows[0];
+        member = await one<MemberRow>(sql, 'SELECT * FROM members WHERE lower(email) = $1 AND subject IS NULL', [identity.email]);
         if (!member) throw new HttpError(403, `${identity.email} has not been invited to this workspace. Ask an owner to invite that address.`);
         await sql.query('UPDATE members SET subject = $1, name = CASE WHEN name = \'\' THEN $2 ELSE name END WHERE id = $3', [identity.subject, identity.name, member.id]);
         if (member.name === '') member.name = identity.name;
@@ -255,8 +267,8 @@ export function createApp(deps: AppDeps) {
     const [deviceId, timestamp, signature] = (credential ?? '').split(':');
     if (scheme !== 'Device' || !deviceId || !timestamp || !signature) throw new HttpError(401, 'This request is not signed by a registered computer.');
     if (Number(c.req.header('content-length') ?? 0) > MAX_CHAT_CHARS + 1_000_000) throw new HttpError(413, 'Request too large.');
-    const row = (await db.query<DeviceRow & { team_id: string; role: Role; name: string }>(
-      'SELECT d.*, m.team_id, m.role, m.name FROM devices d JOIN members m ON m.id = d.member_id WHERE d.id = $1', [deviceId])).rows[0];
+    const row = await one<DeviceRow & { team_id: string; role: Role; name: string }>(db,
+      'SELECT d.*, m.team_id, m.role, m.name FROM devices d JOIN members m ON m.id = d.member_id WHERE d.id = $1', [deviceId]);
     if (!row) throw new HttpError(401, 'This computer is not registered with the server, or was removed.');
     if (Math.abs(now().getTime() - Number(timestamp)) > CLOCK_SKEW_MS) throw new HttpError(401, 'The request is too old or this computer\'s clock is wrong.');
     const url = new URL(c.req.url);
@@ -274,9 +286,9 @@ export function createApp(deps: AppDeps) {
 
   /** The project, if it is in the caller's team and the caller is a member of it. */
   const requireProject = async (sql: Sql, p: Principal, projectId: string, lock = false) => {
-    const project = (await sql.query<{ id: string; team_id: string; created_by: string; created_at: string }>(
-      `SELECT * FROM projects WHERE id = $1 AND team_id = $2${lock ? ' FOR UPDATE' : ''}`, [projectId, p.teamId])).rows[0];
-    const member = project && (await sql.query('SELECT 1 FROM project_members WHERE project_id = $1 AND member_id = $2', [projectId, p.memberId])).rows[0];
+    const project = await one<{ id: string; team_id: string; created_by: string; created_at: string }>(sql,
+      `SELECT * FROM projects WHERE id = $1 AND team_id = $2${lock ? ' FOR UPDATE' : ''}`, [projectId, p.teamId]);
+    const member = project && (await one(sql, 'SELECT 1 FROM project_members WHERE project_id = $1 AND member_id = $2', [projectId, p.memberId]));
     // The same answer for "no such project" and "not yours", so ids cannot be probed.
     if (!project || !member) throw new HttpError(404, 'Project not found, or you are not a member of it.');
     return project;
@@ -284,12 +296,12 @@ export function createApp(deps: AppDeps) {
 
   /** Store keys wrapped for computers that belong to members of the project. Each must be signed by the caller's computer. */
   const storeKeys = async (sql: Sql, p: Principal, projectId: string, keys: z.infer<typeof wrappedKey>[]) => {
-    const signer = (await sql.query<DeviceRow>('SELECT * FROM devices WHERE id = $1', [p.deviceId])).rows[0];
+    const signer = await one<DeviceRow>(sql, 'SELECT * FROM devices WHERE id = $1', [p.deviceId]);
     for (const k of keys) {
-      const target = (await sql.query<{ member_id: string }>(
-        'SELECT d.member_id FROM devices d JOIN project_members pm ON pm.member_id = d.member_id AND pm.project_id = $1 WHERE d.id = $2', [projectId, k.deviceId])).rows[0];
+      const target = await one<{ member_id: string }>(sql,
+        'SELECT d.member_id FROM devices d JOIN project_members pm ON pm.member_id = d.member_id AND pm.project_id = $1 WHERE d.id = $2', [projectId, k.deviceId]);
       if (!target) throw new HttpError(400, `Computer ${k.deviceId} does not belong to a member of this project.`);
-      if (!verify(signer.sign_pub, wrapSigningInput(projectId, k.deviceId, k.wrapped), k.sig)) throw new HttpError(400, 'A wrapped key is not signed by this computer.');
+      if (!verify(signer!.sign_pub, wrapSigningInput(projectId, k.deviceId, k.wrapped), k.sig)) throw new HttpError(400, 'A wrapped key is not signed by this computer.');
       await sql.query(
         `INSERT INTO project_keys (project_id, device_id, wrapped, wrapped_by, sig, created_at) VALUES ($1,$2,$3,$4,$5,$6)
          ON CONFLICT (project_id, device_id) DO UPDATE SET wrapped = EXCLUDED.wrapped, wrapped_by = EXCLUDED.wrapped_by, sig = EXCLUDED.sig, created_at = EXCLUDED.created_at`,
@@ -342,7 +354,7 @@ export function createApp(deps: AppDeps) {
       if ('memberId' in input) {
         // Anyone may add a computer for themselves; adding one for someone else is an owner's call.
         if (input.memberId !== p.memberId) requireRole(p, 'owner');
-        const m = (await sql.query('SELECT 1 FROM members WHERE id = $1 AND team_id = $2', [input.memberId, p.teamId])).rows[0];
+        const m = await one(sql, 'SELECT 1 FROM members WHERE id = $1 AND team_id = $2', [input.memberId, p.teamId]);
         if (!m) throw new HttpError(404, 'Member not found.');
         memberId = input.memberId;
       } else {
@@ -369,7 +381,7 @@ export function createApp(deps: AppDeps) {
     requireRole(p, 'owner');
     const input = z.object({ name: z.string().trim().min(1).max(200).optional(), role: z.enum(['owner', 'reviewer', 'viewer']).optional() }).parse(await c.req.json());
     await db.tx(async (sql) => {
-      const m = (await sql.query<MemberRow>('SELECT * FROM members WHERE id = $1 AND team_id = $2 FOR UPDATE', [c.req.param('id'), p.teamId])).rows[0];
+      const m = await one<MemberRow>(sql, 'SELECT * FROM members WHERE id = $1 AND team_id = $2 FOR UPDATE', [c.req.param('id'), p.teamId]);
       if (!m) throw new HttpError(404, 'Member not found.');
       if (m.role === 'owner' && input.role && input.role !== 'owner') {
         const owners = (await sql.query("SELECT 1 FROM members WHERE team_id = $1 AND role = 'owner'", [p.teamId])).rows.length;
@@ -404,8 +416,8 @@ export function createApp(deps: AppDeps) {
     // So nobody removes the computer they are sitting at and, with it, a workspace's last owner computer.
     if (id === p.deviceId) throw new HttpError(409, 'A computer cannot remove itself. Do it from another computer, or ask an owner.');
     await db.tx(async (sql) => {
-      const device = (await sql.query<DeviceRow>(
-        'SELECT d.* FROM devices d JOIN members m ON m.id = d.member_id WHERE m.team_id = $1 AND d.id = $2 FOR UPDATE OF d', [p.teamId, id])).rows[0];
+      const device = await one<DeviceRow>(sql,
+        'SELECT d.* FROM devices d JOIN members m ON m.id = d.member_id WHERE m.team_id = $1 AND d.id = $2 FOR UPDATE OF d', [p.teamId, id]);
       if (!device) throw new HttpError(404, 'Computer not found.');
       if (device.member_id !== p.memberId) requireRole(p, 'owner');
       await revokeChatKeys(sql, { deviceId: id });
@@ -421,13 +433,20 @@ export function createApp(deps: AppDeps) {
     const projects = (await db.query<{ id: string; created_by: string; created_at: string }>(
       `SELECT pr.* FROM projects pr JOIN project_members pm ON pm.project_id = pr.id AND pm.member_id = $1
        WHERE pr.team_id = $2 ORDER BY pr.created_at, pr.id`, [p.memberId, p.teamId])).rows;
+    // Each project's members, keys and log head, fetched for all of them at once and grouped here.
+    const ids = projects.map((pr) => pr.id);
+    const membersOf = groupBy((await db.query<{ project_id: string; member_id: string }>(
+      'SELECT project_id, member_id FROM project_members WHERE project_id = ANY($1) ORDER BY member_id', [ids])).rows);
+    const keysOf = groupBy((await db.query<{ project_id: string; device_id: string; wrapped: string; wrapped_by: string; sig: string }>(
+      'SELECT project_id, device_id, wrapped, wrapped_by, sig FROM project_keys WHERE project_id = ANY($1)', [ids])).rows);
+    const headSeqOf = new Map((await db.query<{ project_id: string; seq: string }>(
+      'SELECT project_id, max(seq) AS seq FROM entries WHERE project_id = ANY($1) GROUP BY project_id', [ids])).rows.map((r) => [r.project_id, r.seq]));
     const out = [];
     for (const pr of projects) {
-      const members = (await db.query<{ member_id: string }>('SELECT member_id FROM project_members WHERE project_id = $1 ORDER BY member_id', [pr.id])).rows;
-      const keys = (await db.query<{ device_id: string; wrapped: string; wrapped_by: string; sig: string }>(
-        'SELECT device_id, wrapped, wrapped_by, sig FROM project_keys WHERE project_id = $1', [pr.id])).rows;
+      const members = membersOf.get(pr.id) ?? [];
+      const keys = keysOf.get(pr.id) ?? [];
       const mine = keys.find((k) => k.device_id === p.deviceId);
-      const head = (await db.query<{ seq: string }>('SELECT max(seq) AS seq FROM entries WHERE project_id = $1', [pr.id])).rows[0];
+      const head = headSeqOf.has(pr.id) ? { seq: headSeqOf.get(pr.id)! } : undefined;
       out.push({
         id: pr.id, createdBy: pr.created_by, createdAt: pr.created_at, memberIds: members.map((m) => m.member_id),
         key: mine ? { wrapped: mine.wrapped, wrappedBy: mine.wrapped_by, sig: mine.sig } : null,
@@ -460,10 +479,10 @@ export function createApp(deps: AppDeps) {
    */
   app.get('/usage', async (c) => {
     const team = c.get('principal').teamId;
-    const entries = Number((await db.query<{ n: string }>(
-      'SELECT count(*) AS n FROM entries e JOIN projects p ON p.id = e.project_id WHERE p.team_id = $1', [team])).rows[0]?.n ?? 0);
-    const chatBytes = Number((await db.query<{ n: string | null }>(
-      'SELECT sum(length(c.head) + length(c.body)) AS n FROM chats c JOIN projects p ON p.id = c.project_id WHERE p.team_id = $1', [team])).rows[0]?.n ?? 0);
+    const entries = Number((await one<{ n: string }>(db,
+      'SELECT count(*) AS n FROM entries e JOIN projects p ON p.id = e.project_id WHERE p.team_id = $1', [team]))?.n ?? 0);
+    const chatBytes = Number((await one<{ n: string | null }>(db,
+      'SELECT sum(length(c.head) + length(c.body)) AS n FROM chats c JOIN projects p ON p.id = c.project_id WHERE p.team_id = $1', [team]))?.n ?? 0);
     return c.json({ entries, chatBytes, maxEntriesPerRequest: MAX_ENTRIES_PER_REQUEST, limits: { entries: null, chatBytes: null, projects: null } });
   });
 
@@ -541,29 +560,33 @@ export function createApp(deps: AppDeps) {
     const input = z.object({
       entries: z.array(z.object({ id: z.string().min(8).max(120), ciphertext: blob(MAX_ENTRY_CHARS), sig: blob(200) })).min(1).max(200),
     }).parse(await c.req.json());
-    const signer = (await db.query<DeviceRow>('SELECT * FROM devices WHERE id = $1', [p.deviceId])).rows[0];
+    const signer = await one<DeviceRow>(db, 'SELECT * FROM devices WHERE id = $1', [p.deviceId]);
     const results = await db.tx(async (sql) => {
       // The row lock makes arrival order, and so the chain, the same for everyone.
       await requireProject(sql, p, projectId, true);
-      const last = (await sql.query<EntryRow>('SELECT * FROM entries WHERE project_id = $1 ORDER BY seq DESC LIMIT 1', [projectId])).rows[0];
+      const last = await one<EntryRow>(sql, 'SELECT * FROM entries WHERE project_id = $1 ORDER BY seq DESC LIMIT 1', [projectId]);
       let seq = Number(last?.seq ?? 0);
       let prev = last?.hash ?? GENESIS_HASH;
       const out: { id: string; seq: number; hash: string; duplicate: boolean }[] = [];
+      // Entries already stored under these ids; those added below join them, so a repeat within one request is a duplicate too.
+      const stored = new Map<string, { ciphertext: string; seq: number | string; hash: string }>(
+        (await sql.query<EntryRow>('SELECT * FROM entries WHERE project_id = $1 AND id = ANY($2)', [projectId, input.entries.map((e) => e.id)])).rows.map((r) => [r.id, r]));
       for (const e of input.entries) {
-        const dup = (await sql.query<EntryRow>('SELECT * FROM entries WHERE project_id = $1 AND id = $2', [projectId, e.id])).rows[0];
+        const dup = stored.get(e.id);
         if (dup) {
           // A retry after a lost reply. The same id with different content is refused.
           if (dup.ciphertext !== e.ciphertext) throw new HttpError(409, `Entry ${e.id} already exists with different content.`);
           out.push({ id: e.id, seq: Number(dup.seq), hash: dup.hash, duplicate: true });
           continue;
         }
-        if (!verify(signer.sign_pub, entrySigningInput(projectId, e.id, e.ciphertext), e.sig)) throw new HttpError(400, `Entry ${e.id} is not signed by this computer.`);
+        if (!verify(signer!.sign_pub, entrySigningInput(projectId, e.id, e.ciphertext), e.sig)) throw new HttpError(400, `Entry ${e.id} is not signed by this computer.`);
         seq += 1;
         const hash = chainHash(prev, { projectId, seq, id: e.id, deviceId: p.deviceId, ciphertext: e.ciphertext, sig: e.sig });
         await sql.query(
           `INSERT INTO entries (project_id, seq, id, device_id, member_id, ciphertext, sig, received_at, prev_hash, hash)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
           [projectId, seq, e.id, p.deviceId, p.memberId, e.ciphertext, e.sig, iso(), prev, hash]);
+        stored.set(e.id, { ciphertext: e.ciphertext, seq, hash });
         prev = hash;
         out.push({ id: e.id, seq, hash, duplicate: false });
       }
@@ -673,10 +696,10 @@ export function createApp(deps: AppDeps) {
    * so the next holder carries on where the run stopped. Nothing sweeps in the background.
    */
   const settle = async (sql: Sql, p: Principal, chatId: string) => {
-    const chat = (await sql.query<ChatRow>('SELECT * FROM chats WHERE id = $1 FOR UPDATE', [chatId])).rows[0];
+    const chat = await one<ChatRow>(sql, 'SELECT * FROM chats WHERE id = $1 FOR UPDATE', [chatId]);
     if (!chat) throw new HttpError(404, 'Conversation not found.');
     await requireProject(sql, p, chat.project_id);
-    let lock: LockRow | null = (await sql.query<LockRow>('SELECT * FROM chat_locks WHERE chat_id = $1', [chatId])).rows[0] ?? null;
+    let lock: LockRow | null = (await one<LockRow>(sql, 'SELECT * FROM chat_locks WHERE chat_id = $1', [chatId])) ?? null;
     if (lock && lock.expires_at <= iso()) {
       await sql.query('DELETE FROM chat_locks WHERE chat_id = $1', [chatId]);
       // It waits again from the moment the lease ended, not from when this request noticed.
@@ -737,8 +760,8 @@ export function createApp(deps: AppDeps) {
     const out = await db.tx(async (sql) => {
       const { chat, lock } = await settle(sql, p, c.req.param('id'));
       // The session key is offered only to a writer's computer it was wrapped for.
-      const mine = isWriter(p) ? (await sql.query<{ wrapped: string; wrapped_by: string; sig: string; epoch: number }>(
-        'SELECT wrapped, wrapped_by, sig, epoch FROM chat_keys WHERE chat_id = $1 AND device_id = $2', [chat.id, p.deviceId])).rows[0] : undefined;
+      const mine = isWriter(p) ? (await one<{ wrapped: string; wrapped_by: string; sig: string; epoch: number }>(sql,
+        'SELECT wrapped, wrapped_by, sig, epoch FROM chat_keys WHERE chat_id = $1 AND device_id = $2', [chat.id, p.deviceId])) : undefined;
       const writers = isWriter(p) ? (await sql.query<{ device_id: string }>('SELECT device_id FROM chat_keys WHERE chat_id = $1 AND epoch = $2', [chat.id, chat.key_epoch])).rows.map((r) => r.device_id).sort() : [];
       return {
         id: chat.id, projectId: chat.project_id, memberId: chat.member_id, head: chat.head, body: chat.body, updatedAt: chat.updated_at,
@@ -792,13 +815,13 @@ export function createApp(deps: AppDeps) {
         if (!input.keys.some((k) => k.deviceId === p.deviceId)) throw new HttpError(400, 'A new session key must be wrapped for the computer making it.');
         if (input.configVersion !== undefined && input.configVersion !== chat.config_version) throw new HttpError(409, 'The settings changed since they were read.');
       }
-      const signer = (await sql.query<DeviceRow>('SELECT * FROM devices WHERE id = $1', [p.deviceId])).rows[0];
+      const signer = await one<DeviceRow>(sql, 'SELECT * FROM devices WHERE id = $1', [p.deviceId]);
       for (const k of input.keys) {
-        const target = (await sql.query<{ role: Role }>(
+        const target = await one<{ role: Role }>(sql,
           `SELECT m.role FROM devices d JOIN members m ON m.id = d.member_id
-           JOIN project_members pm ON pm.member_id = m.id AND pm.project_id = $1 WHERE d.id = $2`, [chat.project_id, k.deviceId])).rows[0];
+           JOIN project_members pm ON pm.member_id = m.id AND pm.project_id = $1 WHERE d.id = $2`, [chat.project_id, k.deviceId]);
         if (!target || target.role === 'viewer') throw new HttpError(400, `Computer ${k.deviceId} does not belong to an owner or reviewer of this project.`);
-        if (!verify(signer.sign_pub, wrapSigningInput(`chat:${chat.id}`, k.deviceId, k.wrapped), k.sig)) throw new HttpError(400, 'A wrapped key is not signed by this computer.');
+        if (!verify(signer!.sign_pub, wrapSigningInput(`chat:${chat.id}`, k.deviceId, k.wrapped), k.sig)) throw new HttpError(400, 'A wrapped key is not signed by this computer.');
       }
       if (fresh) {
         await sql.query('DELETE FROM chat_keys WHERE chat_id = $1', [chat.id]);
@@ -915,8 +938,8 @@ export function createApp(deps: AppDeps) {
       const { chat } = await settle(sql, p, c.req.param('id'));
       if (!canWrite(p, chat)) throw new HttpError(403, p.role === 'viewer' ? 'Viewers cannot add to a review.' : 'Only the person who started this review can add to it.');
       if (input.id) {
-        const had = (await sql.query<{ chat_id: string; seq: string; body: string; state: string; member_id: string }>(
-          'SELECT chat_id, seq, body, state, member_id FROM chat_queue WHERE id = $1', [input.id])).rows[0];
+        const had = await one<{ chat_id: string; seq: string; body: string; state: string; member_id: string }>(sql,
+          'SELECT chat_id, seq, body, state, member_id FROM chat_queue WHERE id = $1', [input.id]);
         if (had) {
           // A finished message's body is cleared, so it counts as already sent whatever it said.
           const same = had.chat_id === chat.id && had.member_id === p.memberId && (had.state === 'done' || had.body === input.body);
@@ -924,14 +947,14 @@ export function createApp(deps: AppDeps) {
           return { chat, id: input.id, seq: Number(had.seq), state: had.state, duplicate: true };
         }
       }
-      const waiting = Number((await sql.query<{ n: string }>("SELECT count(*) AS n FROM chat_queue WHERE chat_id = $1 AND state <> 'done'", [chat.id])).rows[0].n);
+      const waiting = Number((await one<{ n: string }>(sql, "SELECT count(*) AS n FROM chat_queue WHERE chat_id = $1 AND state <> 'done'", [chat.id]))!.n);
       if (waiting >= MAX_QUEUE_LENGTH) throw new HttpError(409, `${MAX_QUEUE_LENGTH} messages are already waiting in this session. Wait for the model to catch up.`);
       const id = input.id ?? newId('msg');
       const at = iso();
-      const row = (await sql.query<{ seq: string }>(
+      const row = await one<{ seq: string }>(sql,
         "INSERT INTO chat_queue (id, chat_id, member_id, device_id, body, state, created_at, queued_at) VALUES ($1,$2,$3,$4,$5,'queued',$6,$6) RETURNING seq",
-        [id, chat.id, p.memberId, p.deviceId, input.body, at])).rows[0];
-      return { chat, id, seq: Number(row.seq), state: 'queued', duplicate: false };
+        [id, chat.id, p.memberId, p.deviceId, input.body, at]);
+      return { chat, id, seq: Number(row!.seq), state: 'queued', duplicate: false };
     });
     if (!out.duplicate) notify(out.chat, p, 'queue');
     return c.json({ id: out.id, seq: out.seq, state: out.state, duplicate: out.duplicate }, out.duplicate ? 200 : 201);
@@ -965,9 +988,9 @@ export function createApp(deps: AppDeps) {
     const out = await db.tx(async (sql) => {
       const { chat, lock } = await settle(sql, p, c.req.param('id'));
       requireLock(p, lock, input.token);
-      const already = (await sql.query<Item>("SELECT * FROM chat_queue WHERE chat_id = $1 AND state = 'taken' AND taken_token = $2", [chat.id, input.token])).rows[0];
+      const already = await one<Item>(sql, "SELECT * FROM chat_queue WHERE chat_id = $1 AND state = 'taken' AND taken_token = $2", [chat.id, input.token]);
       if (already) return { chat, item: view(already), fresh: false };
-      const head = (await sql.query<Item>("SELECT * FROM chat_queue WHERE chat_id = $1 AND state = 'queued' ORDER BY seq LIMIT 1", [chat.id])).rows[0];
+      const head = await one<Item>(sql, "SELECT * FROM chat_queue WHERE chat_id = $1 AND state = 'queued' ORDER BY seq LIMIT 1", [chat.id]);
       if (!head) return { chat, item: null, fresh: false };
       if (head.member_id !== p.memberId) {
         const retryAfterMs = QUEUE_FALLBACK_MS - (now().getTime() - new Date(head.queued_at).getTime());
@@ -990,7 +1013,7 @@ export function createApp(deps: AppDeps) {
     const chat = await db.tx(async (sql) => {
       const { chat, lock } = await settle(sql, p, c.req.param('id'));
       requireLock(p, lock, input.token);
-      const item = (await sql.query<{ state: string; taken_token: string | null }>('SELECT state, taken_token FROM chat_queue WHERE id = $1 AND chat_id = $2', [c.req.param('itemId'), chat.id])).rows[0];
+      const item = await one<{ state: string; taken_token: string | null }>(sql, 'SELECT state, taken_token FROM chat_queue WHERE id = $1 AND chat_id = $2', [c.req.param('itemId'), chat.id]);
       if (!item) throw new HttpError(404, 'No such message in this session.');
       if (item.state === 'done') return null;
       if (item.state !== 'taken' || item.taken_token !== input.token) throw new HttpError(409, 'That message was not taken with this lock.');

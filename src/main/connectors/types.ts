@@ -60,10 +60,14 @@ export function readOnlyFetch(provider: CloudProvider, base: FetchLike): FetchLi
   };
 }
 
-export async function ensureOk(res: Response, what: string): Promise<Response> {
+/**
+ * The response if it succeeded; otherwise throws a CloudApiError. `explain` may give a more specific
+ * message for a failure it recognizes (from the status and body); otherwise the generic one is used.
+ */
+export async function ensureOk(res: Response, what: string, explain?: (status: number, body: string) => string | null): Promise<Response> {
   if (res.ok) return res;
   const body = await res.text().catch(() => '');
-  throw new CloudApiError(res.status, `${what} failed (${res.status}): ${body.slice(0, 300)}`);
+  throw new CloudApiError(res.status, explain?.(res.status, body) ?? `${what} failed (${res.status}): ${body.slice(0, 300)}`);
 }
 
 export function pathWithin(entryPath: string, rootPath: string): boolean {

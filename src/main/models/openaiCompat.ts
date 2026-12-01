@@ -196,14 +196,7 @@ export class OpenAICompatProvider implements ModelProvider {
     const toolCalls: ToolCall[] = [...partial.entries()]
       .sort(([a], [b]) => a - b)
       .map(([index, c]) => {
-        let input: unknown;
-        try {
-          input = c.args.trim() === '' ? {} : JSON.parse(c.args);
-        } catch {
-          // Left unparseable on purpose: schema validation rejects it and the model is told to retry.
-          input = { INVALID_JSON: c.args };
-        }
-        return { id: c.id || `call_${index}`, name: c.name, input };
+        return { id: c.id || `call_${index}`, name: c.name, input: parseToolArgs(c.args) };
       });
 
     let stop: ModelResponse['stop'] = 'end';
@@ -248,13 +241,7 @@ export function fromCompletion(body: unknown, requested: string): ModelResponse 
   const choice = c.choices?.[0];
   const msg = choice?.message ?? {};
   const toolCalls: ToolCall[] = (msg.tool_calls ?? []).map((tc, i) => {
-    let input: unknown;
-    try {
-      input = (tc.function?.arguments ?? '').trim() === '' ? {} : JSON.parse(tc.function!.arguments!);
-    } catch {
-      input = { INVALID_JSON: tc.function?.arguments };
-    }
-    return { id: tc.id || `call_${i}`, name: tc.function?.name ?? '', input };
+    return { id: tc.id || `call_${i}`, name: tc.function?.name ?? '', input: parseToolArgs(tc.function?.arguments ?? '') };
   });
   let stop: ModelResponse['stop'] = 'end';
   let note: string | undefined;
@@ -337,4 +324,13 @@ export async function listAnthropicModelInfo(baseUrl: string | undefined, apiKey
   return (json.data ?? []).flatMap((r) => (typeof r.id === 'string' && r.id !== ''
     ? [{ id: r.id, ...(typeof r.display_name === 'string' && r.display_name ? { label: r.display_name } : {}) }]
     : []));
+}
+
+/** A tool call's arguments; empty means none. Unparseable JSON is kept on purpose: schema validation rejects it and the model is told to retry. */
+function parseToolArgs(args: string): unknown {
+  try {
+    return args.trim() === '' ? {} : JSON.parse(args);
+  } catch {
+    return { INVALID_JSON: args };
+  }
 }
