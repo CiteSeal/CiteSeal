@@ -159,8 +159,13 @@ the summary the model works from.
 
 After that line the model no longer has the text of the documents it read before. It is told so, and told to read
 a page again before it quotes it or records a finding from it, so expect it to reopen documents. Quotes in
-findings are still checked against the stored page text. If a detail from early in a long session matters, say it
-again or point the assistant at the document.
+findings are still checked against the stored page text.
+
+The assistant can also look back. When the summary leaves out something it needs, such as your exact instruction or
+a passage it read, it searches the earlier part of the session for the words and reads that message again, word
+for word. This shows in the session as a step named **Looked back in this session** and is written to the audit
+log like any other step. It only does so when it notices something is missing, so if a detail from early in a long
+session matters, say it again or point the assistant at the document.
 
 The summary is asked for when the session reaches about 70% of how many tokens the model takes in one request,
 and never later than 400,000 (a token is about three quarters of a word). The app uses the figure the provider
@@ -188,6 +193,7 @@ is greyed out while the assistant is answering. The PDF review report (chapter 6
 | List folders and search for files in the project's sources | Listed folder, Searched files |
 | Open a document, which acquires it as evidence, and read it | Opened document, Read pages |
 | Search inside a document | Searched document |
+| Look up what was said earlier in a [long session](#long-sessions), after that part was summarized for it | Looked back in this session |
 | Read the details stored inside a file: authors, software, dates, save history, tracked changes, camera, location | Inspected metadata |
 | Compare two documents and list what differs | Compared documents |
 | Pull out dates, amounts, emails, phone numbers and web addresses | Extracted dates and amounts |

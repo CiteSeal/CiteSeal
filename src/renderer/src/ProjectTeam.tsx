@@ -2,7 +2,7 @@ import { type Project, type Member } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
 import type { Section } from './Settings';
-import { count } from './ui';
+import { avatarTone, count } from './ui';
 
 // The Team tab: who is in the project and what each may do.
 
@@ -46,7 +46,7 @@ export function TeamTab({ ctx, project, openSettings }: { ctx: Ctx; project: Pro
           const on = always(m) || project.memberIds.includes(m.id);
           return (
             <label key={m.id} className={`team-row${on ? ' in' : ''}`}>
-              <span className="avatar team-avatar" aria-hidden="true">{initials(m.name)}</span>
+              <span className={`avatar team-avatar ${avatarTone(m.id)}`} aria-hidden="true">{initials(m.name)}</span>
               <span className="team-who">
                 <span>
                   <strong>{m.name}</strong>{m.id === currentMemberId && <span className="muted"> (you)</span>}

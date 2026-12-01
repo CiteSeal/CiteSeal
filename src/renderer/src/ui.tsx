@@ -49,7 +49,7 @@ export function Modal(props: { title: string; onClose(): void; children: ReactNo
       <div ref={box} className={`modal${props.wide ? ' wide' : ''}${props.fixed ? ' fixed' : ''}`} role="dialog" aria-modal="true" aria-label={props.title} tabIndex={-1} onKeyDown={keys}>
         <header>
           <h2>{props.title}</h2>
-          <button className="ghost" onClick={props.onClose} aria-label="Close">✕</button>
+          <button className="ghost icon-btn" onClick={props.onClose} aria-label="Close"><Icon name="close" size={16} /></button>
         </header>
         <div className="modal-body">{props.children}</div>
       </div>
@@ -178,7 +178,7 @@ export function CopyValue({ value }: { value: string }) {
     <span className="copy-value">
       <span className="mono">{value}</span>
       <button
-        className="small"
+        className={`small${copied ? ' copied' : ''}`}
         onClick={() => {
           void navigator.clipboard.writeText(value).then(() => {
             setCopied(true);
@@ -210,7 +210,12 @@ export function Markdown({ text }: { text: string }) {
 export function Empty(props: { title: string; icon?: IconName; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="empty">
-      {props.icon && <div className="empty-icon"><Icon name={props.icon} size={22} /></div>}
+      {props.icon && (
+        <div className="empty-icon">
+          <svg className="empty-seal" viewBox="0 0 64 64" aria-hidden="true"><path d={SEAL_PATH} /></svg>
+          <Icon name={props.icon} size={22} />
+        </div>
+      )}
       <h2>{props.title}</h2>
       {props.children && <p>{props.children}</p>}
       {props.action}
@@ -236,6 +241,16 @@ export function SealTrace({ size = 30 }: { size?: number }) {
       <path className="seal-trace-ink" d={SEAL_PATH} pathLength={100} />
     </svg>
   );
+}
+
+/**
+ * One of six quiet colors for a person's initials, always the same for the same person, so two
+ * people with the same initial can be told apart wherever they appear.
+ */
+export function avatarTone(id: string | null | undefined): string {
+  let sum = 0;
+  for (const ch of id ?? '') sum = (sum * 31 + ch.charCodeAt(0)) >>> 0;
+  return `tone-${sum % 6}`;
 }
 
 export const fmtDate = (iso: string | null | undefined) =>
@@ -447,7 +462,10 @@ export function useSort<T>(columns: Record<string, (row: T) => SortValue>) {
     return (
       <th aria-sort={on === 1 ? 'ascending' : on === -1 ? 'descending' : 'none'}>
         <button className={`sort-head${on ? ' on' : ''}`} onClick={press}>
-          {label}<span className="sort-mark" aria-hidden>{on === 1 ? '▲' : on === -1 ? '▼' : '↕'}</span>
+          {label}
+          <svg className={`sort-mark${on === 1 ? ' up' : on === -1 ? ' down' : ''}`} width="8" height="12" viewBox="0 0 8 12" aria-hidden="true">
+            <path className="to-up" d="M1 4.5l3-3 3 3" /><path className="to-down" d="M1 7.5l3 3 3-3" />
+          </svg>
         </button>
         <span className="col-resize" title="Drag to resize. Double-click to reset every column." onPointerDown={startResize} onDoubleClick={resetColumns} onClick={(e) => e.stopPropagation()} />
       </th>

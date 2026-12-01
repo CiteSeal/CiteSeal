@@ -35,6 +35,7 @@ describe('agent tools', () => {
       'save_document',
       'ask_reviewer',
       'search_project',
+      'search_conversation',
     ]);
     for (const t of tools) expect(t.spec.inputSchema.type).toBe('object');
   });
@@ -255,6 +256,41 @@ describe('agent loop', () => {
       store: g.store, audit: g.audit, signal: new AbortController().signal, emit: () => {},
     })).rejects.toThrow(/maximum context length/);
     expect(stuck.requests).toHaveLength(1);
+  });
+
+  it('lets the model look up what was said before a summary, word for word', async () => {
+    const f = setup();
+    const search = (input: unknown) => f.tool('search_conversation').execute(input).then((out) => JSON.parse(out));
+    const chat = f.store.loadChat('chat_1');
+    chat.turns = [
+      { role: 'user', text: 'Only look at invoices from Acme Ltd, never the Baker file.', by: 'mem_1', at: '2026-12-01T10:00:00Z' },
+      { role: 'assistant', text: 'Reading.', toolCalls: [{ id: 't1', name: 'read_pages', input: { evidence_id: 'ev_12345678' } }], profileId: 'model_1', model: 'test-model', at: '2026-12-01T10:00:05Z' },
+      { role: 'tool', results: [{ id: 't1', name: 'read_pages', content: `--- page 1 ---\n${'x'.repeat(1000)} Invoice 4471 for 9,300 EUR, due 3 March. ${'y'.repeat(1000)}`, isError: false }] },
+    ];
+    f.store.saveChat(chat);
+    expect((await search({ query: 'invoice' })).note).toMatch(/whole conversation is in front of you/);
+
+    chat.turns.push({ role: 'summary', text: 'Read one invoice.', at: '2026-12-01T10:01:00Z', profileId: 'model_1', model: 'test-model' });
+    chat.turns.push({ role: 'user', text: 'What was the invoice number?', by: 'mem_1', at: '2026-12-01T10:02:00Z' });
+    f.store.saveChat(chat);
+
+    const hits = await search({ query: 'invoice 44*' });
+    expect(hits.searched).toBe('3 messages from before the summary');
+    expect(hits.matches).toHaveLength(1);
+    expect(hits.matches[0]).toMatchObject({ message: 3, from: 'result of read_pages with {"evidence_id":"ev_12345678"}' });
+    expect(hits.matches[0].excerpts[0]).toMatch(/^…x+ Invoice 4471 for 9,300 EUR, due 3 March\. y+…$/);
+    expect(hits.matches[0].excerpts[0].length).toBeLessThan(900);
+    // Every word must be there; a phrase in quotes must be there as written; what came after the summary is not searched.
+    expect((await search({ query: 'acme baker' })).matches.map((m: { message: number }) => m.message)).toEqual([1]);
+    expect((await search({ query: '"Baker Ltd"' })).matches).toEqual([]);
+    expect((await search({ query: 'number' })).matches).toEqual([]);
+    // A step is found by what it was called with.
+    expect((await search({ query: 'ev_12345678' })).matches.map((m: { message: number }) => m.message)).toEqual([2]);
+
+    const whole = await search({ message: 1 });
+    expect(whole).toMatchObject({ message: 1, from: 'reviewer', text: 'Only look at invoices from Acme Ltd, never the Baker file.' });
+    await expect(search({ message: 9 })).rejects.toThrow(/no message 9/);
+    await expect(search({})).rejects.toThrow(/Give query/);
   });
 
   it('names a review from the first message, briefly and uniquely', async () => {

@@ -57,7 +57,7 @@ export function contextSize(system: string, tools: ToolSpec[], turns: ModelTurn[
 
 /** What the model reads in place of the conversation a summary stands for. */
 function summaryMessage(s: SummaryTurn): string {
-  const head = `[From the application, not the reviewer.] The earlier part of this session grew too long to keep sending, so it has been replaced by the summary below, which you wrote. The reviewer still sees the whole conversation. The text of the documents you read before this point is no longer in front of you: read a page again before you quote it, record a finding from it or rely on its exact wording.\n\n<summary>\n${s.text}\n</summary>`;
+  const head = `[From the application, not the reviewer.] The earlier part of this session grew too long to keep sending, so it has been replaced by the summary below, which you wrote. The reviewer still sees the whole conversation. The text of the documents you read before this point is no longer in front of you: read a page again before you quote it, record a finding from it or rely on its exact wording. What was said and returned before this point can still be looked up word for word with search_conversation.\n\n<summary>\n${s.text}\n</summary>`;
   if (s.pending === undefined) return head;
   return `${head}\n\nThe reviewer's latest message, which you had not finished answering:\n\n<message>\n${s.pending}\n</message>\n\nCarry on with it from where the summary leaves off. Do not ask the reviewer to repeat anything.`;
 }

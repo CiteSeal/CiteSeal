@@ -219,7 +219,7 @@ export function FileList({ ctx, project, files, readOnly, reload, tallySlot }: {
                   {f.tags.map((t) => (
                     <span key={t} className={`chip${stamped === `${f.key}|${t}` ? ' stamped' : ''}`}>
                       {t}
-                      {!readOnly && <button className="chip-x" aria-label={`Remove tag ${t} from ${f.name}`} onClick={() => void save(f, { tags: f.tags.filter((x) => x !== t) })}>×</button>}
+                      {!readOnly && <button className="chip-x" aria-label={`Remove tag ${t} from ${f.name}`} onClick={() => void save(f, { tags: f.tags.filter((x) => x !== t) })}><Icon name="close" size={11} /></button>}
                     </span>
                   ))}
                   {!readOnly && (

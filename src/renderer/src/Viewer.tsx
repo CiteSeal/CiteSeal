@@ -216,7 +216,7 @@ export function DocumentViewer(props: {
         {doc.frozenId && <button onClick={() => props.onOpen(doc.frozenId!)}>Open the frozen copy</button>}
         {pdf && pdf.numPages > 1 && (
           <div className="page-nav" role="group" aria-label="Go to page">
-            <button className="icon-btn" aria-label="Previous page" title="Previous page" disabled={current <= 1} onClick={() => jump(current - 1)}>‹</button>
+            <button className="icon-btn" aria-label="Previous page" title="Previous page" disabled={current <= 1} onClick={() => jump(current - 1)}><span className="flip"><Icon name="chevron" /></span></button>
             <input
               aria-label="Page number" inputMode="numeric" value={typed ?? String(current)}
               onFocus={(e) => { setTyped(String(current)); e.currentTarget.select(); }}
@@ -228,7 +228,7 @@ export function DocumentViewer(props: {
               }}
             />
             <span className="muted small">of {pdf.numPages}</span>
-            <button className="icon-btn" aria-label="Next page" title="Next page" disabled={current >= pdf.numPages} onClick={() => jump(current + 1)}>›</button>
+            <button className="icon-btn" aria-label="Next page" title="Next page" disabled={current >= pdf.numPages} onClick={() => jump(current + 1)}><Icon name="chevron" /></button>
           </div>
         )}
         {(pdf || picture) && !readOnly && (

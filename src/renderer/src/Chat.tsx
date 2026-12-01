@@ -9,15 +9,15 @@ import { useSessions } from './useSessions';
 import { useTranscriptScroll } from './useTranscriptScroll';
 import type { Ctx } from './App';
 import type { Section } from './Settings';
-import { Empty, errorText, fmtDate, Icon, Markdown, warnFailed } from './ui';
+import { Empty, errorText, fmtDate, Icon, type IconName, Markdown, warnFailed } from './ui';
 
 // The Review tab: the project's sessions on the left, and the open one's conversation and message box.
 
-const STARTERS = [
-  'List every document in this project with a one-line description of each.',
-  'Find clauses about renewal or termination and record a finding for each, with citations.',
-  'Build a timeline of the dated events in these documents, citing the page for each.',
-  'Flag anything that is inconsistent between documents: amounts, dates, names or signatures.',
+const STARTERS: { icon: IconName; text: string }[] = [
+  { icon: 'list', text: 'List every document in this project with a one-line description of each.' },
+  { icon: 'search', text: 'Find clauses about renewal or termination and record a finding for each, with citations.' },
+  { icon: 'timeline', text: 'Build a timeline of the dated events in these documents, citing the page for each.' },
+  { icon: 'layers', text: 'Flag anything that is inconsistent between documents: amounts, dates, names or signatures.' },
 ];
 
 export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, open, openDocument }: {
@@ -232,7 +232,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
                   documents, quote them and label them. It cannot write to, change or delete anything in them.
                 </p>
                 <div className="starters">
-                  {STARTERS.map((s) => <button key={s} onClick={() => setDraft(s)}>{s}</button>)}
+                  {STARTERS.map((s) => <button key={s.text} onClick={() => setDraft(s.text)}><span className="starter-icon"><Icon name={s.icon} size={15} /></span><span>{s.text}</span></button>)}
                 </div>
               </div>
             </div>

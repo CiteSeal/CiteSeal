@@ -181,6 +181,7 @@ function describeTool(who: string, d: D, doc: (id: unknown, fallback?: unknown) 
     case 'read_pages': return end(`read ${doc(i.evidence_id)} from page ${num(i.start_page) ?? 1}`);
     case 'search_document': return end(`searched ${doc(i.evidence_id)} for ${q(String(i.query ?? ''))}`);
     case 'search_project': return end(`searched every document for ${q(String(i.query ?? ''))}`);
+    case 'search_conversation': return end(num(i.message) !== undefined ? `read message ${num(i.message)} of the session again, from before it was summarized` : `searched the session from before it was summarized for ${q(String(i.query ?? ''))}`);
     case 'record_finding': return end(`proposed the finding ${q(str(i.title) ?? 'untitled')}`);
     case 'list_findings': return end('listed the findings');
     case 'list_evidence': return end('listed the documents opened so far');

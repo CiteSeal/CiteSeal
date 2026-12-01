@@ -155,7 +155,7 @@ export function CrossChecksTab({ ctx, project, openDocument, goSessions }: { ctx
       {!nothing && !busy && (
         <nav className={`xc-piles${justRan ? ' fresh' : ''}`} aria-label="What the check found">
           {piles.map((p, i) => (
-            <button key={p.id} className={`xc-pile${p.n ? '' : ' empty'}`} disabled={!p.n} style={{ ['--i' as string]: i }} onClick={() => go(p.id)}>
+            <button key={p.id} className={`xc-pile ${p.id}${p.n ? '' : ' empty'}`} disabled={!p.n} style={{ ['--i' as string]: i }} onClick={() => go(p.id)}>
               <span className="xc-pile-n">{p.n}</span>
               <span className="xc-pile-label">{p.label}</span>
             </button>

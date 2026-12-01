@@ -270,7 +270,6 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
       <div className="home">
         {allDone ? <Overview ctx={ctx} stats={stats} openProject={props.openProject} /> : (
           <header className="home-head">
-            <div className="eyebrow">Getting started</div>
             <div className="title-row">{ctx.lead}<h1 className="display">Set up your review workspace</h1></div>
             <p className="lede">
               Four steps: choose the AI that reads your documents, create a project, point it at the documents, and ask your first question.

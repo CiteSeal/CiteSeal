@@ -27,7 +27,7 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
   if (!entries) return <Loading label="Loading the audit log…" />;
   return (
     <div className="scroll pad-lg stack">
-      <div className="row" style={{ justifyContent: 'flex-end' }}>
+      <div className="row end">
         <div className="row">
           <label className="row small"><input type="checkbox" checked={showJson} onChange={(e) => setShowJson(e.target.checked)} /> Show the recorded JSON</label>
           <button title="Each entry carries a fingerprint of the one before it, so a changed or removed entry shows" onClick={async () => { setResult(null); setResult(await api.verifyAudit().catch(warnFailed('verifyAudit', null))); }}>Verify the audit log</button>

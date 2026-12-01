@@ -20,7 +20,7 @@ export function SourcesTab({ ctx, project, readOnly, openDocument }: { ctx: Ctx;
   return (
     <div className="scroll pad-lg stack">
       {!readOnly && project.sources.length > 0 && (
-        <div className="row" style={{ justifyContent: 'flex-end' }}><button className="primary" onClick={() => setAdding(true)}>Add a folder</button></div>
+        <div className="row end"><button className="primary" onClick={() => setAdding(true)}>Add a folder</button></div>
       )}
       {project.sources.length === 0 && (
         <Empty icon="folder" title="Where are the documents?">

@@ -45,7 +45,7 @@ export function FindingsTab({ ctx, project, readOnly, openDocument, focus }: { c
         ? <FindingForm ctx={ctx} project={project} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); reload(); }} />
         : addButton && <div className="row end">{addButton}</div>}
       {findings.map((f) => (
-        <article key={f.id} id={`finding-${f.id}`} className={`card finding${focus?.findingId === f.id ? ' found' : ''}`}>
+        <article key={f.id} id={`finding-${f.id}`} className={`card finding is-${f.status}${focus?.findingId === f.id ? ' found' : ''}${sealed === f.id ? ' just-sealed' : ''}`}>
           <div className="row between">
             <h2 className="h3">{f.title}</h2>
             <div className="row">

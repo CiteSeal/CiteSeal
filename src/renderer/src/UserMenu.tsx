@@ -2,7 +2,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import type { Ctx } from './App';
 import { MOD } from './Palette';
-import { Icon } from './ui';
+import { avatarTone, Icon } from './ui';
 
 /**
  * The person at the foot of the sidebar. Pressing it opens a menu above it with Settings, Search,
@@ -76,7 +76,7 @@ export function UserMenu({ ctx, openSettings, openSearch }: { ctx: Ctx; openSett
         </div>
       )}
       <button ref={trigger} className="user-button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <span className={`avatar${sync.signedIn ? ` ${sync.status}` : ''}`} aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span>
+        <span className={`avatar ${avatarTone(me?.id)}${sync.signedIn ? ` ${sync.status}` : ''}`} aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span>
         <span className="user-name">{name}</span>
         {me && <span className="user-role">{me.role}</span>}
         <span className={`user-chevron${open ? ' open' : ''}`}><Icon name="chevron" size={14} /></span>

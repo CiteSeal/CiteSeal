@@ -78,6 +78,8 @@ export class AnthropicProvider implements ModelProvider {
     // Older models and some gateways do not know adaptive thinking; they are asked again without it.
     let adaptive = true;
     let effort: Effort | undefined = level && level !== 'off' && level !== 'minimal' ? level : level === 'minimal' ? 'low' : profile.effort;
+    // Earlier answers go back as Claude wrote them, thinking included, unless Claude refuses that thinking.
+    let native = true;
 
     for (let attempt = 0; ; attempt++) {
       const stream = this.client.beta.messages.stream(
@@ -85,7 +87,7 @@ export class AnthropicProvider implements ModelProvider {
           model: profile.model,
           max_tokens: 64000,
           system: req.system,
-          messages: toAnthropicMessages(req.turns, profile.id, req.images),
+          messages: toAnthropicMessages(req.turns, native ? profile.id : '', req.images),
           tools: req.tools.map((t) => ({
             name: t.name,
             description: t.description,
@@ -110,6 +112,12 @@ export class AnthropicProvider implements ModelProvider {
       } catch (err) {
         // A tool input that could not be parsed, or a dropped connection, is worth re-issuing;
         // API errors (auth, rate limit, bad request, user abort) are not.
+        // Thinking is only valid after the exact instructions, tools and messages it was written under. A session begun
+        // before any of those changed (an update that adds a tool, say) is asked again with its text and steps alone.
+        if (native && err instanceof Anthropic.APIError && err.status === 400 && /signature|different conversation/i.test(err.message) && !req.signal.aborted) {
+          native = false;
+          continue;
+        }
         // A model or gateway that refuses to have thinking turned off is asked again with its usual settings.
         if (noThinking && err instanceof Anthropic.APIError && err.status === 400 && /thinking/i.test(err.message) && !req.signal.aborted) {
           noThinking = false;

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { type Annotation, type FileNote, type FileNotePatch, type Finding, type FrameGrab, type FrameNote, HIGHLIGHT_COLORS, type HighlightColor } from '../../shared/types';
 import { MentionArea, type MentionDoc, Mentions } from './Mention';
 import { clock } from '../../shared/time';
-import { Field, fmtDate, Loading } from './ui';
+import { Field, fmtDate, Icon, Loading } from './ui';
 
 // The panel beside the page on the review screen: the file's details, findings, and the frames taken from a video.
 
@@ -160,7 +160,7 @@ export function GrabCard(props: {
                     <input defaultValue={n.text} autoFocus={props.focusNote === n.id} placeholder="What is at this spot?" aria-label={`Note ${g.notes.indexOf(n) + 1} on the frame`}
                       onBlur={(e) => e.target.value.trim() !== n.text && setNote(n.id, e.target.value)}
                       onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-                    <button className="chip-x" aria-label={`Remove note ${g.notes.indexOf(n) + 1}`} onClick={() => props.onSave({ notes: g.notes.filter((x) => x.id !== n.id) })}>×</button>
+                    <button className="chip-x" aria-label={`Remove note ${g.notes.indexOf(n) + 1}`} onClick={() => props.onSave({ notes: g.notes.filter((x) => x.id !== n.id) })}><Icon name="close" size={11} /></button>
                   </>
                 )}
             </li>

@@ -180,7 +180,7 @@ export function Composer(props: {
             {props.attached.map((name) => (
               <span key={name} className="chip">
                 <Icon name="file" size={13} /> {name}
-                <button className="chip-x" aria-label={`Do not mention ${name}`} onClick={() => props.onDetach(name)}>×</button>
+                <button className="chip-x" aria-label={`Do not mention ${name}`} onClick={() => props.onDetach(name)}><Icon name="close" size={11} /></button>
               </span>
             ))}
           </div>
