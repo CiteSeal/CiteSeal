@@ -8,7 +8,7 @@ import { newId, now, sha256Hex } from '../util';
 import { clientInfo, type ApiContext, tokenKey } from './context';
 
 /** Projects, cloud connections, their sources and files, search, and notes on files. */
-export function projectMethods(ctx: ApiContext): Pick<Api, 'connectCloud' | 'removeConnection' | 'listCloudFolder' | 'createProject' | 'updateProject' | 'deleteProject' | 'addSource' | 'addLocalFolder' | 'removeSource' | 'uploadFiles' | 'searchProject' | 'openSourceFile' | 'openSourceFolder' | 'searchIndexStatus' | 'deleteSearchIndex' | 'listFileIndex' | 'saveFileNote' | 'saveDocumentNote' | 'removeFileLink'> {
+export function projectMethods(ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'evidence' | 'db' | 'tokenManagers' | 'builtInCloud' | 'runs' | 'remote' | 'forgetProject' | 'share' | 'freshen' | 'fileOfDocument' | 'walkedFiles' | 'folderContents' | 'requireRole' | 'requireLocalAdmin' | 'canSee' | 'projectFor' | 'localDrives' | 'connectorFor' | 'move' | 'search' | 'batchFor' | 'uploadsSource'>): Pick<Api, 'connectCloud' | 'removeConnection' | 'listCloudFolder' | 'createProject' | 'updateProject' | 'deleteProject' | 'addSource' | 'addLocalFolder' | 'removeSource' | 'uploadFiles' | 'searchProject' | 'openSourceFile' | 'openSourceFolder' | 'searchIndexStatus' | 'deleteSearchIndex' | 'listFileIndex' | 'saveFileNote' | 'saveDocumentNote' | 'removeFileLink'> {
   const { deps, store, secrets, audit, evidence, db, tokenManagers, builtInCloud, runs, remote, forgetProject, share, freshen, fileOfDocument, walkedFiles, folderContents, requireRole, requireLocalAdmin, canSee, projectFor, localDrives, connectorFor, move, search, batchFor, uploadsSource } = ctx;
   return {
     async connectCloud(provider) {

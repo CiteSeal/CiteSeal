@@ -12,7 +12,7 @@ import { now } from '../util';
 import { clientInfo, type ApiContext } from './context';
 
 /** Transcripts: by a model page by page, as a batch, and of speech in recordings. */
-export function transcriptionMethods(ctx: ApiContext): Pick<Api, 'transcribeDocument' | 'batchTranscribe' | 'checkBatches' | 'cancelBatch' | 'dismissBatchJob' | 'speechModel' | 'downloadSpeechModel' | 'transcribeSpeech' | 'cancelSpeech' | 'dismissSpeechJob'> {
+export function transcriptionMethods(ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'evidence' | 'db' | 'runs' | 'learnVision' | 'share' | 'me' | 'projectFor' | 'publicIpFor' | 'scanLines' | 'transcribe' | 'batchFor' | 'pageJobFor' | 'publishBatch' | 'checkBatchJobs' | 'speechState' | 'speechRuns' | 'speechJobs' | 'publishJob' | 'failJob' | 'speech' | 'profileById' | 'state'>): Pick<Api, 'transcribeDocument' | 'batchTranscribe' | 'checkBatches' | 'cancelBatch' | 'dismissBatchJob' | 'speechModel' | 'downloadSpeechModel' | 'transcribeSpeech' | 'cancelSpeech' | 'dismissSpeechJob'> {
   const { deps, store, secrets, audit, evidence, db, runs, learnVision, share, me, projectFor, publicIpFor, scanLines, transcribe, batchFor, pageJobFor, publishBatch, checkBatchJobs, speechState, speechRuns, speechJobs, publishJob, failJob, speech, profileById } = ctx;
   return {
     async transcribeDocument(projectId, evidenceId, profileId, from = 'pictures') {

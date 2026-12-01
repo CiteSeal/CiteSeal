@@ -4,7 +4,7 @@ import { now } from '../util';
 import { type ApiContext } from './context';
 
 /** The workspace server: joining and leaving a team, moving projects to one, invitations and computers. */
-export function teamMethods(ctx: ApiContext): Pick<Api, 'syncJoin' | 'syncJoinSso' | 'syncCreateCloud' | 'listMovableProjects' | 'planMove' | 'moveProject' | 'syncSignOut' | 'inviteMember' | 'inviteComputer' | 'listComputers' | 'setComputerVerified'> {
+export function teamMethods(ctx: Pick<ApiContext, 'deps' | 'audit' | 'sync' | 'remote' | 'share' | 'refreshMirror' | 'enterTeam' | 'leaveTeam' | 'me' | 'requireRole' | 'move'>): Pick<Api, 'syncJoin' | 'syncJoinSso' | 'syncCreateCloud' | 'listMovableProjects' | 'planMove' | 'moveProject' | 'syncSignOut' | 'inviteMember' | 'inviteComputer' | 'listComputers' | 'setComputerVerified'> {
   const { deps, audit, sync, remote, share, refreshMirror, enterTeam, leaveTeam, me, requireRole, move } = ctx;
   return {
     async syncJoin(link, name) {

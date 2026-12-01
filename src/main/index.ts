@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, Notification, safeStorage, shell } from 'electron';
 import { API_METHODS, type AgentEvent } from '../shared/types';
+import { apiArgsProblem } from './apiArgs';
 // The same picture the installers use, so the window, taskbar and dock match them.
 import appIcon from '../../build/icon.png?asset';
 import { createApi } from './api';
@@ -217,6 +218,11 @@ void app.whenReady().then(async () => {
 
   for (const method of API_METHODS) {
     ipcMain.handle(`api:${method}`, async (_event, ...args: unknown[]) => {
+      const problem = apiArgsProblem(method, args);
+      if (problem) {
+        console.error(`[api:${method}] refused: ${problem}`);
+        return { ok: false, error: 'The app asked for something in a form it does not accept. Nothing was done.' };
+      }
       try {
         const fn = api[method] as (...a: unknown[]) => Promise<unknown>;
         return { ok: true, value: await fn(...args) };

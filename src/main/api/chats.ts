@@ -29,7 +29,7 @@ interface SharedTurn {
 }
 
 /** Review conversations with the assistant, and its runs. */
-export function chatMethods(ctx: ApiContext): Pick<Api, 'setChatModel' | 'listChats' | 'createChat' | 'getChat' | 'sendMessage' | 'cancelRun' | 'listQueued' | 'removeQueued' | 'resumeQueue' | 'notifyTyping' | 'setChatShared' | 'watchChat'> {
+export function chatMethods(ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'evidence' | 'db' | 'runs' | 'remote' | 'share' | 'FRESH_MS' | 'chatsFetchedAt' | 'emit' | 'me' | 'projectFor' | 'publicIpFor' | 'connectorFor' | 'saveAssistantDocument' | 'search' | 'freeze' | 'transcribe' | 'speech' | 'modelFor' | 'profileById'>): Pick<Api, 'setChatModel' | 'listChats' | 'createChat' | 'getChat' | 'sendMessage' | 'cancelRun' | 'listQueued' | 'removeQueued' | 'resumeQueue' | 'notifyTyping' | 'setChatShared' | 'watchChat'> {
   const { deps, store, secrets, audit, evidence, db, runs, remote, share, FRESH_MS, chatsFetchedAt, emit, me, projectFor, publicIpFor, connectorFor, saveAssistantDocument, search, freeze, transcribe, speech, modelFor, profileById } = ctx;
   /**
    * Messages sent while the assistant is answering, per session, in order. Kept for as long as the app

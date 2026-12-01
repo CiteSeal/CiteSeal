@@ -9,7 +9,7 @@ import { newId, now, sha256Hex } from '../util';
 import { type ApiContext } from './context';
 
 /** The workspace, its members and profiles, settings, and AI model connections. */
-export function workspaceMethods(ctx: ApiContext): Pick<Api, 'getState' | 'updateWorkspace' | 'saveMember' | 'removeMember' | 'saveSettings' | 'saveModelProfile' | 'testModelProfile' | 'listEndpointModels' | 'removeModelProfile' | 'setProfile' | 'setReviewer' | 'finishWelcome' | 'listProviderModels'> {
+export function workspaceMethods(ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'db' | 'builtInCloud' | 'learnVision' | 'sync' | 'remote' | 'share' | 'freshen' | 'me' | 'requireRole' | 'requireLocalAdmin' | 'canSee' | 'speechJobs' | 'providerModels' | 'profileById' | 'state'>): Pick<Api, 'getState' | 'updateWorkspace' | 'saveMember' | 'removeMember' | 'saveSettings' | 'saveModelProfile' | 'testModelProfile' | 'listEndpointModels' | 'removeModelProfile' | 'setProfile' | 'setReviewer' | 'finishWelcome' | 'listProviderModels'> {
   const { deps, store, secrets, audit, db, builtInCloud, learnVision, sync, remote, share, freshen, me, requireRole, requireLocalAdmin, canSee, speechJobs, providerModels, profileById } = ctx;
   return {
     async getState(): Promise<AppState> {

@@ -9,7 +9,7 @@ import { newId, now } from '../util';
 import { clientInfo, type ApiContext } from './context';
 
 /** Opening documents in the viewer: scanned words, video frames, frozen copies and annotations. */
-export function documentMethods(ctx: ApiContext): Pick<Api, 'scanWords' | 'viewDocument' | 'captureFrame' | 'saveFrameGrab' | 'removeFrameGrab' | 'frameImage' | 'freezeDocument' | 'saveAnnotation' | 'removeAnnotation' | 'keepOpen' | 'openDocumentWindow'> {
+export function documentMethods(ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs' | 'fileOfDocument' | 'projectFor' | 'freeze' | 'scanLines'> & { api: Pick<Api, 'viewDocument'> }): Pick<Api, 'scanWords' | 'viewDocument' | 'captureFrame' | 'saveFrameGrab' | 'removeFrameGrab' | 'frameImage' | 'freezeDocument' | 'saveAnnotation' | 'removeAnnotation' | 'keepOpen' | 'openDocumentWindow'> {
   const { deps, store, audit, evidence, db, runs, fileOfDocument, projectFor, freeze, scanLines } = ctx;
   return {
     async scanWords(projectId, evidenceId, page) {

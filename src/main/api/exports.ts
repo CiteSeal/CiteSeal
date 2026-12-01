@@ -11,7 +11,7 @@ import { now, sha256Hex } from '../util';
 import { clientInfo, type ApiContext } from './context';
 
 /** Exports and reports, and showing saved files. */
-export function exportMethods(ctx: ApiContext): Pick<Api, 'exportDocumentReview' | 'exportProject' | 'exportChat' | 'saveCopyOf' | 'showSavedFile' | 'showExportedFile'> {
+export function exportMethods(ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs' | 'sync' | 'remote' | 'refreshMirror' | 'fileOfDocument' | 'projectLog' | 'exported' | 'projectFor'> & { api: Pick<Api, 'listFindings' | 'listChats' | 'getChat' | 'listEvidence' | 'verifyAudit'> }): Pick<Api, 'exportDocumentReview' | 'exportProject' | 'exportChat' | 'saveCopyOf' | 'showSavedFile' | 'showExportedFile'> {
   const { deps, store, audit, evidence, db, runs, sync, remote, refreshMirror, fileOfDocument, projectLog, exported, projectFor } = ctx;
   return {
     async exportDocumentReview(projectId, evidenceId, extras = {}) {

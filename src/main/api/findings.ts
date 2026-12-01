@@ -6,7 +6,7 @@ import { newId, now } from '../util';
 import { clientInfo, type ApiContext } from './context';
 
 /** Findings, cross-checks, highlights, the evidence list and the audit log. */
-export function findingMethods(ctx: ApiContext): Pick<Api, 'listHighlights' | 'crossCheckFiles' | 'crossCheckProgress' | 'lastCrossCheck' | 'listFindings' | 'setFindingStatus' | 'addFinding' | 'listEvidence' | 'verifyEvidence' | 'listAudit' | 'verifyAudit'> {
+export function findingMethods(ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs' | 'remote' | 'share' | 'crossChecks' | 'freshen' | 'projectLog' | 'me' | 'requireRole' | 'projectFor'>): Pick<Api, 'listHighlights' | 'crossCheckFiles' | 'crossCheckProgress' | 'lastCrossCheck' | 'listFindings' | 'setFindingStatus' | 'addFinding' | 'listEvidence' | 'verifyEvidence' | 'listAudit' | 'verifyAudit'> {
   const { deps, store, audit, evidence, db, runs, remote, share, crossChecks, freshen, projectLog, me, requireRole, projectFor } = ctx;
   return {
     async listHighlights(projectId) {
