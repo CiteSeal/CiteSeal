@@ -11,8 +11,15 @@ import { now, sha256Hex } from '../util';
 import { clientInfo, type ApiContext } from './context';
 
 /** Exports and reports, and showing saved files. */
-export function exportMethods(ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs' | 'sync' | 'remote' | 'refreshMirror' | 'fileOfDocument' | 'projectLog' | 'exported' | 'projectFor'> & { api: Pick<Api, 'listFindings' | 'listChats' | 'getChat' | 'listEvidence' | 'verifyAudit'> }): Pick<Api, 'exportDocumentReview' | 'exportProject' | 'exportChat' | 'saveCopyOf' | 'showSavedFile' | 'showExportedFile'> {
-  const { deps, store, audit, evidence, db, runs, sync, remote, refreshMirror, fileOfDocument, projectLog, exported, projectFor } = ctx;
+export function exportMethods(
+  ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs' | 'exported'>
+    & { team: Pick<ApiContext['team'], 'sync' | 'remote' | 'refreshMirror' | 'projectLog'>; storage: Pick<ApiContext['storage'], 'fileOfDocument'>; access: Pick<ApiContext['access'], 'projectFor'> }
+    & { api: Pick<Api, 'listFindings' | 'listChats' | 'getChat' | 'listEvidence' | 'verifyAudit'> },
+): Pick<Api, 'exportDocumentReview' | 'exportProject' | 'exportChat' | 'saveCopyOf' | 'showSavedFile' | 'showExportedFile'> {
+  const { deps, store, audit, evidence, db, runs, exported } = ctx;
+  const { sync, remote, refreshMirror, projectLog } = ctx.team;
+  const { projectFor } = ctx.access;
+  const { fileOfDocument } = ctx.storage;
   return {
     async exportDocumentReview(projectId, evidenceId, extras = {}) {
       const { member } = projectFor(projectId, false);

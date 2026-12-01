@@ -9,8 +9,15 @@ import { newId, now } from '../util';
 import { clientInfo, type ApiContext } from './context';
 
 /** Opening documents in the viewer: scanned words, video frames, frozen copies and annotations. */
-export function documentMethods(ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs' | 'fileOfDocument' | 'projectFor' | 'freeze' | 'scanLines'> & { api: Pick<Api, 'viewDocument'> }): Pick<Api, 'scanWords' | 'viewDocument' | 'captureFrame' | 'saveFrameGrab' | 'removeFrameGrab' | 'frameImage' | 'freezeDocument' | 'saveAnnotation' | 'removeAnnotation' | 'keepOpen' | 'openDocumentWindow'> {
-  const { deps, store, audit, evidence, db, runs, fileOfDocument, projectFor, freeze, scanLines } = ctx;
+export function documentMethods(
+  ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs'>
+    & { storage: Pick<ApiContext['storage'], 'fileOfDocument'>; access: Pick<ApiContext['access'], 'projectFor'>; transcripts: Pick<ApiContext['transcripts'], 'freeze' | 'scanLines'> }
+    & { api: Pick<Api, 'viewDocument'> },
+): Pick<Api, 'scanWords' | 'viewDocument' | 'captureFrame' | 'saveFrameGrab' | 'removeFrameGrab' | 'frameImage' | 'freezeDocument' | 'saveAnnotation' | 'removeAnnotation' | 'keepOpen' | 'openDocumentWindow'> {
+  const { deps, store, audit, evidence, db, runs } = ctx;
+  const { projectFor } = ctx.access;
+  const { fileOfDocument } = ctx.storage;
+  const { freeze, scanLines } = ctx.transcripts;
   return {
     async scanWords(projectId, evidenceId, page) {
       projectFor(projectId, false);

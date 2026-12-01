@@ -41,47 +41,56 @@ export interface ApiState {
   speechDownload: Promise<void> | null;
 }
 
-/** What the groups of API methods share: the stores, and the helpers built once by createContext. */
-export interface ApiContext {
-  deps: ApiDeps;
-  store: Store;
-  secrets: SecretStore;
-  audit: AuditLog;
-  evidence: EvidenceStore;
-  db: Store['db'];
-  tokenManagers: Map<string, TokenManager>;
-  builtInCloud: BuiltInCloud;
-  /** Assistant runs under way, by chat id. */
-  runs: Map<string, AbortController>;
-  learnVision(p: { kind: string; baseUrl?: string; model: string }, sees: boolean, save?: boolean): void;
+/** The workspace server, when this computer is connected to one: the connection, the shared projects, and bringing teammates' changes in. */
+export interface TeamServices {
   sync: SyncClient;
   remote(): boolean;
-  forgetProject(id: string): void;
   share: ReturnType<typeof createShare>;
   refreshMirror(): Promise<void>;
-  FRESH_MS: number;
-  chatsFetchedAt: Map<string, number>;
-  crossChecks: Map<string, { promise: Promise<TriageReport>; progress: { done: number; total: number; step: string } }>;
   freshen(): Promise<void>;
-  emit(ev: AgentEvent): void;
-  fileOfDocument(projectId: string, evidenceId: string): EvidenceRecord;
-  walkedFiles: ProjectWalker['walkedFiles'];
-  folderContents: ProjectWalker['folderContents'];
-  projectLog(projectId: string): AuditEntry[];
   enterTeam(): Promise<void>;
   leaveTeam(): void;
+  forgetProject(id: string): void;
+  FRESH_MS: number;
+  chatsFetchedAt: Map<string, number>;
+  projectLog(projectId: string): AuditEntry[];
+}
+
+/** Who is asking, and what they may see and change. */
+export interface AccessServices {
   me(): Member;
-  exported: Set<string>;
   requireRole(...roles: Role[]): Member;
   requireLocalAdmin(): Member;
   canSee(p: Project, m: Member): boolean;
   projectFor(id: string, write: boolean): { project: Project; member: Member };
-  publicIpFor(profile: Parameters<typeof accessOf>[0], project: { sources: { provider: string }[] }): Promise<string | null>;
+}
+
+/** Where documents live: the folders and cloud accounts they are read from, and what the app has found in them. */
+export interface StorageServices {
+  tokenManagers: Map<string, TokenManager>;
+  builtInCloud: BuiltInCloud;
   localDrives: Map<string, FolderDrive>;
   connectorFor(connectionId: string): Connector;
+  fileOfDocument(projectId: string, evidenceId: string): EvidenceRecord;
+  walkedFiles: ProjectWalker['walkedFiles'];
+  folderContents: ProjectWalker['folderContents'];
+  uploadsSource(project: Project, actor: Member): Source;
   saveAssistantDocument: DerivedCopies['saveAssistantDocument'];
   move: ReturnType<typeof createMove>;
   search: ReturnType<typeof createSearch>;
+}
+
+/** The model profiles and what is known about each model. */
+export interface ModelsServices {
+  learnVision(p: { kind: string; baseUrl?: string; model: string }, sees: boolean, save?: boolean): void;
+  publicIpFor(profile: Parameters<typeof accessOf>[0], project: { sources: { provider: string }[] }): Promise<string | null>;
+  providerModels: Map<string, { key: string; at: number; value: ProviderModels }>;
+  modelFor(profileId: string, modelId?: string): ModelProfile;
+  profileById(id: string): ModelProfile;
+}
+
+/** Reading pictures and scans into text, one page at a time or as a batch. */
+export interface TranscriptsServices {
   freeze(rec: EvidenceRecord, actor: string): Promise<EvidenceRecord>;
   scanLines(record: EvidenceRecord, page: number): Promise<ScanWord[][] | null>;
   transcribe(rec: EvidenceRecord, actor: string, run: TranscribeRun): ReturnType<typeof transcribeDocument>;
@@ -89,19 +98,43 @@ export interface ApiContext {
   pageJobFor: BatchJobs['pageJobFor'];
   publishBatch: BatchJobs['publishBatch'];
   checkBatchJobs: BatchJobs['checkBatchJobs'];
+}
+
+/** Writing out speech from sound and video. */
+export interface SpeechWorkServices {
   speechState: SpeechJobs['speechState'];
   speechRuns: SpeechJobs['speechRuns'];
   speechJobs: SpeechJobs['speechJobs'];
   publishJob: SpeechJobs['publishJob'];
   failJob: SpeechJobs['failJob'];
   speech: SpeechJobs['speech'];
-  uploadsSource(project: Project, actor: Member): Source;
-  providerModels: Map<string, { key: string; at: number; value: ProviderModels }>;
-  modelFor(profileId: string, modelId?: string): ModelProfile;
-  profileById(id: string): ModelProfile;
+}
+
+/**
+ * What the groups of API methods share: the stores, and the services built once by createContext.
+ * Each group of methods names the parts it uses.
+ */
+export interface ApiContext {
+  deps: ApiDeps;
+  store: Store;
+  secrets: SecretStore;
+  audit: AuditLog;
+  evidence: EvidenceStore;
+  db: Store['db'];
+  /** Assistant runs under way, by chat id. */
+  runs: Map<string, AbortController>;
+  crossChecks: Map<string, { promise: Promise<TriageReport>; progress: { done: number; total: number; step: string } }>;
+  emit(ev: AgentEvent): void;
+  exported: Set<string>;
   state: ApiState;
   /** The finished API, for methods that call other methods. */
   api: Api;
+  team: TeamServices;
+  access: AccessServices;
+  storage: StorageServices;
+  models: ModelsServices;
+  transcripts: TranscriptsServices;
+  speechWork: SpeechWorkServices;
 }
 type ProjectWalker = ReturnType<typeof createProjectWalker>;
 type DerivedCopies = ReturnType<typeof createDerivedCopies>;
@@ -507,62 +540,13 @@ export function createContext(deps: ApiDeps): ApiContext {
     return p;
   };
   return {
-    deps,
-    store,
-    secrets,
-    audit,
-    evidence,
-    db,
-    tokenManagers,
-    builtInCloud,
-    runs,
-    learnVision,
-    sync,
-    remote,
-    forgetProject,
-    share,
-    refreshMirror,
-    FRESH_MS,
-    chatsFetchedAt,
-    crossChecks,
-    freshen,
-    emit,
-    fileOfDocument,
-    walkedFiles,
-    folderContents,
-    projectLog,
-    enterTeam,
-    leaveTeam,
-    me,
-    exported,
-    requireRole,
-    requireLocalAdmin,
-    canSee,
-    projectFor,
-    publicIpFor,
-    localDrives,
-    connectorFor,
-    saveAssistantDocument,
-    move,
-    search,
-    freeze,
-    scanLines,
-    transcribe,
-    batchFor,
-    pageJobFor,
-    publishBatch,
-    checkBatchJobs,
-    speechState,
-    speechRuns,
-    speechJobs,
-    publishJob,
-    failJob,
-    speech,
-    uploadsSource,
-    providerModels,
-    modelFor,
-    profileById,
-    state,
+    deps, store, secrets, audit, evidence, db, runs, crossChecks, emit, exported, state,
+    team: { sync, remote, share, refreshMirror, freshen, enterTeam, leaveTeam, forgetProject, FRESH_MS, chatsFetchedAt, projectLog },
+    access: { me, requireRole, requireLocalAdmin, canSee, projectFor },
+    storage: { tokenManagers, builtInCloud, localDrives, connectorFor, fileOfDocument, walkedFiles, folderContents, uploadsSource, saveAssistantDocument, move, search },
+    models: { learnVision, publicIpFor, providerModels, modelFor, profileById },
+    transcripts: { freeze, scanLines, transcribe, batchFor, pageJobFor, publishBatch, checkBatchJobs },
+    speechWork: { speechState, speechRuns, speechJobs, publishJob, failJob, speech },
     // Set by createApi once the methods are put together; nothing calls a method before then.
     api: undefined as unknown as Api,
   };

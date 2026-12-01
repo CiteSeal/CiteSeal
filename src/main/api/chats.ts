@@ -29,8 +29,17 @@ interface SharedTurn {
 }
 
 /** Review conversations with the assistant, and its runs. */
-export function chatMethods(ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'evidence' | 'db' | 'runs' | 'remote' | 'share' | 'FRESH_MS' | 'chatsFetchedAt' | 'emit' | 'me' | 'projectFor' | 'publicIpFor' | 'connectorFor' | 'saveAssistantDocument' | 'search' | 'freeze' | 'transcribe' | 'speech' | 'modelFor' | 'profileById'>): Pick<Api, 'setChatModel' | 'listChats' | 'createChat' | 'getChat' | 'sendMessage' | 'cancelRun' | 'listQueued' | 'removeQueued' | 'resumeQueue' | 'notifyTyping' | 'setChatShared' | 'watchChat'> {
-  const { deps, store, secrets, audit, evidence, db, runs, remote, share, FRESH_MS, chatsFetchedAt, emit, me, projectFor, publicIpFor, connectorFor, saveAssistantDocument, search, freeze, transcribe, speech, modelFor, profileById } = ctx;
+export function chatMethods(
+  ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'evidence' | 'db' | 'runs' | 'emit'>
+    & { team: Pick<ApiContext['team'], 'remote' | 'share' | 'FRESH_MS' | 'chatsFetchedAt'>; access: Pick<ApiContext['access'], 'me' | 'projectFor'>; models: Pick<ApiContext['models'], 'publicIpFor' | 'modelFor' | 'profileById'>; storage: Pick<ApiContext['storage'], 'connectorFor' | 'saveAssistantDocument' | 'search'>; transcripts: Pick<ApiContext['transcripts'], 'freeze' | 'transcribe'>; speechWork: Pick<ApiContext['speechWork'], 'speech'> },
+): Pick<Api, 'setChatModel' | 'listChats' | 'createChat' | 'getChat' | 'sendMessage' | 'cancelRun' | 'listQueued' | 'removeQueued' | 'resumeQueue' | 'notifyTyping' | 'setChatShared' | 'watchChat'> {
+  const { deps, store, secrets, audit, evidence, db, runs, emit } = ctx;
+  const { remote, share, FRESH_MS, chatsFetchedAt } = ctx.team;
+  const { me, projectFor } = ctx.access;
+  const { connectorFor, saveAssistantDocument, search } = ctx.storage;
+  const { publicIpFor, modelFor, profileById } = ctx.models;
+  const { freeze, transcribe } = ctx.transcripts;
+  const { speech } = ctx.speechWork;
   /**
    * Messages sent while the assistant is answering, per session, in order. Kept for as long as the app
    * runs; each goes out when the answer before it has finished. A stopped answer pauses the queue.
@@ -182,7 +191,7 @@ export function chatMethods(ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' |
     // Each cloud folder is read with the session's own sign-in; folders on someone's computer, as before.
     const sources = project.sources.map((src) => (settings.storage[src.id] ? { ...src, connectionId: `shared:${src.id}` } : src));
     const connectorFor = (connectionId: string): Connector =>
-      connectionId.startsWith('shared:') ? viaShared(connectionId.slice('shared:'.length)) : ctx.connectorFor(connectionId);
+      connectionId.startsWith('shared:') ? viaShared(connectionId.slice('shared:'.length)) : ctx.storage.connectorFor(connectionId);
     return { profile, provider, connectorFor, project: { ...project, sources } };
   };
 

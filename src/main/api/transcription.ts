@@ -12,8 +12,16 @@ import { now } from '../util';
 import { clientInfo, type ApiContext } from './context';
 
 /** Transcripts: by a model page by page, as a batch, and of speech in recordings. */
-export function transcriptionMethods(ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'evidence' | 'db' | 'runs' | 'learnVision' | 'share' | 'me' | 'projectFor' | 'publicIpFor' | 'scanLines' | 'transcribe' | 'batchFor' | 'pageJobFor' | 'publishBatch' | 'checkBatchJobs' | 'speechState' | 'speechRuns' | 'speechJobs' | 'publishJob' | 'failJob' | 'speech' | 'profileById' | 'state'>): Pick<Api, 'transcribeDocument' | 'batchTranscribe' | 'checkBatches' | 'cancelBatch' | 'dismissBatchJob' | 'speechModel' | 'downloadSpeechModel' | 'transcribeSpeech' | 'cancelSpeech' | 'dismissSpeechJob'> {
-  const { deps, store, secrets, audit, evidence, db, runs, learnVision, share, me, projectFor, publicIpFor, scanLines, transcribe, batchFor, pageJobFor, publishBatch, checkBatchJobs, speechState, speechRuns, speechJobs, publishJob, failJob, speech, profileById } = ctx;
+export function transcriptionMethods(
+  ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'evidence' | 'db' | 'runs' | 'state'>
+    & { models: Pick<ApiContext['models'], 'learnVision' | 'publicIpFor' | 'profileById'>; team: Pick<ApiContext['team'], 'share'>; access: Pick<ApiContext['access'], 'me' | 'projectFor'>; transcripts: Pick<ApiContext['transcripts'], 'scanLines' | 'transcribe' | 'batchFor' | 'pageJobFor' | 'publishBatch' | 'checkBatchJobs'>; speechWork: Pick<ApiContext['speechWork'], 'speechState' | 'speechRuns' | 'speechJobs' | 'publishJob' | 'failJob' | 'speech'> },
+): Pick<Api, 'transcribeDocument' | 'batchTranscribe' | 'checkBatches' | 'cancelBatch' | 'dismissBatchJob' | 'speechModel' | 'downloadSpeechModel' | 'transcribeSpeech' | 'cancelSpeech' | 'dismissSpeechJob'> {
+  const { deps, store, secrets, audit, evidence, db, runs } = ctx;
+  const { share } = ctx.team;
+  const { me, projectFor } = ctx.access;
+  const { learnVision, publicIpFor, profileById } = ctx.models;
+  const { scanLines, transcribe, batchFor, pageJobFor, publishBatch, checkBatchJobs } = ctx.transcripts;
+  const { speechState, speechRuns, speechJobs, publishJob, failJob, speech } = ctx.speechWork;
   return {
     async transcribeDocument(projectId, evidenceId, profileId, from = 'pictures') {
       const { project, member } = projectFor(projectId, true);

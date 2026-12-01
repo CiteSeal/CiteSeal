@@ -10,8 +10,16 @@ import { newId, now, sha256Hex } from '../util';
 import { type ApiContext } from './context';
 
 /** The workspace, its members and profiles, settings, and AI model connections. */
-export function workspaceMethods(ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'db' | 'builtInCloud' | 'learnVision' | 'sync' | 'remote' | 'share' | 'freshen' | 'me' | 'requireRole' | 'requireLocalAdmin' | 'canSee' | 'speechJobs' | 'providerModels' | 'profileById' | 'state'>): Pick<Api, 'getState' | 'updateWorkspace' | 'saveMember' | 'removeMember' | 'saveSettings' | 'saveModelProfile' | 'testModelProfile' | 'listEndpointModels' | 'removeModelProfile' | 'setProfile' | 'setReviewer' | 'finishWelcome' | 'listProviderModels'> {
-  const { deps, store, secrets, audit, db, builtInCloud, learnVision, sync, remote, share, freshen, me, requireRole, requireLocalAdmin, canSee, speechJobs, providerModels, profileById } = ctx;
+export function workspaceMethods(
+  ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'db' | 'state'>
+    & { storage: Pick<ApiContext['storage'], 'builtInCloud'>; models: Pick<ApiContext['models'], 'learnVision' | 'providerModels' | 'profileById'>; team: Pick<ApiContext['team'], 'sync' | 'remote' | 'share' | 'freshen'>; access: Pick<ApiContext['access'], 'me' | 'requireRole' | 'requireLocalAdmin' | 'canSee'>; speechWork: Pick<ApiContext['speechWork'], 'speechJobs'> },
+): Pick<Api, 'getState' | 'updateWorkspace' | 'saveMember' | 'removeMember' | 'saveSettings' | 'saveModelProfile' | 'testModelProfile' | 'listEndpointModels' | 'removeModelProfile' | 'setProfile' | 'setReviewer' | 'finishWelcome' | 'listProviderModels'> {
+  const { deps, store, secrets, audit, db } = ctx;
+  const { sync, remote, share, freshen } = ctx.team;
+  const { me, requireRole, requireLocalAdmin, canSee } = ctx.access;
+  const { builtInCloud } = ctx.storage;
+  const { learnVision, providerModels, profileById } = ctx.models;
+  const { speechJobs } = ctx.speechWork;
   return {
     async getState(): Promise<AppState> {
       await freshen();

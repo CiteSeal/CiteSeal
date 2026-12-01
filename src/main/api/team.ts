@@ -5,8 +5,14 @@ import { now } from '../util';
 import { type ApiContext } from './context';
 
 /** The workspace server: joining and leaving a team, moving projects to one, invitations and computers. */
-export function teamMethods(ctx: Pick<ApiContext, 'deps' | 'audit' | 'sync' | 'remote' | 'share' | 'refreshMirror' | 'enterTeam' | 'leaveTeam' | 'me' | 'requireRole' | 'move'>): Pick<Api, 'syncJoin' | 'syncJoinSso' | 'syncCreateCloud' | 'listMovableProjects' | 'planMove' | 'moveProject' | 'syncSignOut' | 'inviteMember' | 'inviteComputer' | 'listComputers' | 'setComputerVerified'> {
-  const { deps, audit, sync, remote, share, refreshMirror, enterTeam, leaveTeam, me, requireRole, move } = ctx;
+export function teamMethods(
+  ctx: Pick<ApiContext, 'deps' | 'audit'>
+    & { team: Pick<ApiContext['team'], 'sync' | 'remote' | 'share' | 'refreshMirror' | 'enterTeam' | 'leaveTeam'>; access: Pick<ApiContext['access'], 'me' | 'requireRole'>; storage: Pick<ApiContext['storage'], 'move'> },
+): Pick<Api, 'syncJoin' | 'syncJoinSso' | 'syncCreateCloud' | 'listMovableProjects' | 'planMove' | 'moveProject' | 'syncSignOut' | 'inviteMember' | 'inviteComputer' | 'listComputers' | 'setComputerVerified'> {
+  const { deps, audit } = ctx;
+  const { sync, remote, share, refreshMirror, enterTeam, leaveTeam } = ctx.team;
+  const { me, requireRole } = ctx.access;
+  const { move } = ctx.storage;
   return {
     async syncJoin(link, name) {
       if (remote()) throw new Error('Disconnect from the current workspace server first.');

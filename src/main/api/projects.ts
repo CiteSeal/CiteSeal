@@ -8,8 +8,15 @@ import { newId, now, sha256Hex } from '../util';
 import { clientInfo, type ApiContext, tokenKey } from './context';
 
 /** Projects, cloud connections, their sources and files, search, and notes on files. */
-export function projectMethods(ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'evidence' | 'db' | 'tokenManagers' | 'builtInCloud' | 'runs' | 'remote' | 'forgetProject' | 'share' | 'freshen' | 'fileOfDocument' | 'walkedFiles' | 'folderContents' | 'requireRole' | 'requireLocalAdmin' | 'canSee' | 'projectFor' | 'localDrives' | 'connectorFor' | 'move' | 'search' | 'batchFor' | 'uploadsSource'>): Pick<Api, 'connectCloud' | 'removeConnection' | 'listCloudFolder' | 'createProject' | 'updateProject' | 'deleteProject' | 'addSource' | 'addLocalFolder' | 'removeSource' | 'uploadFiles' | 'searchProject' | 'openSourceFile' | 'openSourceFolder' | 'searchIndexStatus' | 'deleteSearchIndex' | 'listFileIndex' | 'saveFileNote' | 'saveDocumentNote' | 'removeFileLink'> {
-  const { deps, store, secrets, audit, evidence, db, tokenManagers, builtInCloud, runs, remote, forgetProject, share, freshen, fileOfDocument, walkedFiles, folderContents, requireRole, requireLocalAdmin, canSee, projectFor, localDrives, connectorFor, move, search, batchFor, uploadsSource } = ctx;
+export function projectMethods(
+  ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'evidence' | 'db' | 'runs'>
+    & { storage: Pick<ApiContext['storage'], 'tokenManagers' | 'builtInCloud' | 'fileOfDocument' | 'walkedFiles' | 'folderContents' | 'localDrives' | 'connectorFor' | 'move' | 'search' | 'uploadsSource'>; team: Pick<ApiContext['team'], 'remote' | 'forgetProject' | 'share' | 'freshen'>; access: Pick<ApiContext['access'], 'requireRole' | 'requireLocalAdmin' | 'canSee' | 'projectFor'>; transcripts: Pick<ApiContext['transcripts'], 'batchFor'> },
+): Pick<Api, 'connectCloud' | 'removeConnection' | 'listCloudFolder' | 'createProject' | 'updateProject' | 'deleteProject' | 'addSource' | 'addLocalFolder' | 'removeSource' | 'uploadFiles' | 'searchProject' | 'openSourceFile' | 'openSourceFolder' | 'searchIndexStatus' | 'deleteSearchIndex' | 'listFileIndex' | 'saveFileNote' | 'saveDocumentNote' | 'removeFileLink'> {
+  const { deps, store, secrets, audit, evidence, db, runs } = ctx;
+  const { remote, forgetProject, share, freshen } = ctx.team;
+  const { requireRole, requireLocalAdmin, canSee, projectFor } = ctx.access;
+  const { tokenManagers, builtInCloud, fileOfDocument, walkedFiles, folderContents, localDrives, connectorFor, move, search, uploadsSource } = ctx.storage;
+  const { batchFor } = ctx.transcripts;
   return {
     async connectCloud(provider) {
       const actor = requireRole('owner', 'reviewer');
