@@ -89,6 +89,22 @@ const replyAfter = (turns: Chat['turns'], i: number): string | undefined => {
   return next?.role === 'user' ? next.text : undefined;
 };
 
+/**
+ * True when a person's message is only their answers to the questions just above it, which the question card
+ * already shows: every part of it answers one of those questions. Anything else they wrote keeps it on screen.
+ */
+const isAskReply = (turns: Chat['turns'], i: number): boolean => {
+  const t = turns[i];
+  if (t?.role !== 'user') return false;
+  let j = i - 1;
+  while (j >= 0 && turns[j].role === 'tool') j--;
+  const prev = turns[j];
+  if (prev?.role !== 'assistant') return false;
+  const questions = prev.toolCalls.filter((c) => c.name === ASK_TOOL).flatMap(askQuestions);
+  if (!questions.length) return false;
+  return t.text.split('\n\n').every((b) => questions.some((q) => b.startsWith(`${q.question}\n→ `)));
+};
+
 const askQuestions = (call: ToolCall): AskQuestion[] => {
   const list = (call.input as { questions?: unknown } | null)?.questions;
   return Array.isArray(list) ? (list as AskQuestion[]).filter((q) => q && typeof q.question === 'string' && Array.isArray(q.options)) : [];
@@ -419,6 +435,7 @@ const Turns = memo(function Turns({ turns, results, members, readOnly, theirs, i
     <>
     {turns.map((t, i) => {
       if (t.role === 'user') {
+        if (isAskReply(turns, i)) return null;
         return (
           <div key={i} className="turn user">
             <div className="who">{member(t.by)}</div>

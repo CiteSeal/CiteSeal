@@ -106,7 +106,7 @@ the assistant's judgment, and it will tell you what it assumed. You can also ign
 the message box.
 
 Your answers are sent as a message of yours, so they are part of the session and the audit log. Once sent, the form
-stays in the session as a record, with the answers you chose marked. To cut the
+stays in the session as a record, with the answers you chose marked; the message itself is not shown again below it. To cut the
 questions short, tell the assistant to use its own judgment; it will carry on and state its assumptions.
 
 In a teammate's session you see the questions but cannot answer them.
