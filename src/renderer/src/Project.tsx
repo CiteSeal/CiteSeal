@@ -680,14 +680,9 @@ function SourcesTab({ ctx, project, readOnly, openDocument }: { ctx: Ctx; projec
   const conn = (id: string) => ctx.state.connections.find((c) => c.id === id);
   return (
     <div className="scroll pad-lg stack">
-      <div className="row between">
-        <p className="muted">
-          The AI assistant can only list and read files inside these folders. Nothing in them is ever changed or deleted.
-          In cloud folders the app adds copies it makes itself (frozen PDFs, text read from scans, video frames) in a
-          folder of its own, _CiteSeal.
-        </p>
-        {!readOnly && project.sources.length > 0 && <button className="primary" onClick={() => setAdding(true)}>Add a folder</button>}
-      </div>
+      {!readOnly && project.sources.length > 0 && (
+        <div className="row" style={{ justifyContent: 'flex-end' }}><button className="primary" onClick={() => setAdding(true)}>Add a folder</button></div>
+      )}
       {project.sources.length === 0 && (
         <Empty icon="folder" title="Where are the documents?">
           {readOnly ? 'No folder has been added to this project yet.' : 'Choose a folder on this computer or in cloud storage for this project to review.'}
