@@ -10,39 +10,37 @@ import type { Section } from './Settings';
 import { AccessMark, Empty, errorText, fmtDate, Icon, Markdown, SealCheck, warnFailed } from './ui';
 
 
+/** A finished step's parsed JSON head: the first line for paged reads, the whole content otherwise; null if failed or unparsable. */
+function parseHead(call: ToolCall, result?: ToolResult): any {
+  if (!result || result.isError) return null;
+  try {
+    return JSON.parse(['open_document', 'read_pages'].includes(call.name) ? result.content.split('\n')[0] : result.content);
+  } catch {
+    return null;
+  }
+}
+
 function toolSummary(call: ToolCall, result?: ToolResult): string {
   const input = (call.input ?? {}) as Record<string, unknown>;
   if (call.name === 'record_finding' && typeof input.title === 'string') return input.title;
-  if (typeof input.query === 'string') return `“${input.query}”`;
-  if (result && !result.isError && (call.name === 'open_document' || call.name === 'read_pages')) {
-    try {
-      const head = JSON.parse(result.content.split('\n')[0]) as { name: string; unit: string; returned: string; total: number };
-      return `${head.name} · ${head.unit}s ${head.returned} of ${head.total}`;
-    } catch { /* fall through */ }
+  if (typeof input.query === 'string') return `“${input.query.replace(/^"(.*)"$/s, '$1')}”`;
+  const head = parseHead(call, result);
+  if (head === null) return '';
+  if (call.name === 'open_document' || call.name === 'read_pages') {
+    const h = head as { name: string; unit: string; returned: string; total: number };
+    return `${h.name} · ${h.unit}s ${h.returned} of ${h.total}`;
   }
-  if (result && !result.isError && ['inspect_metadata', 'extract_facts', 'view_image', 'video_overview'].includes(call.name)) {
-    try {
-      return (JSON.parse(result.content) as { name: string }).name;
-    } catch { /* fall through */ }
-  }
-  if (result && !result.isError && call.name === 'list_folder') {
-    try {
-      return (JSON.parse(result.content) as { folder: string }).folder;
-    } catch { /* fall through */ }
-  }
+  if (['inspect_metadata', 'extract_facts', 'view_image', 'video_overview'].includes(call.name)) return (head as { name: string }).name;
+  if (call.name === 'list_folder') return (head as { folder: string }).folder;
   return '';
 }
 
 /** The document a finished step opened or examined, so its name can lead to the review screen. */
 function documentOf(call: ToolCall, result?: ToolResult): { evidenceId: string; name: string } | null {
-  if (!result || result.isError) return null;
-  try {
-    const head = JSON.parse(['open_document', 'read_pages'].includes(call.name) ? result.content.split('\n')[0] : result.content) as { evidence_id?: unknown; name?: unknown };
-    const evidenceId = head.evidence_id ?? (call.input as { evidence_id?: unknown } | null)?.evidence_id;
-    return typeof evidenceId === 'string' && typeof head.name === 'string' ? { evidenceId, name: head.name } : null;
-  } catch {
-    return null;
-  }
+  const head = parseHead(call, result) as { evidence_id?: unknown; name?: unknown } | null;
+  if (head === null) return null;
+  const evidenceId = head.evidence_id ?? (call.input as { evidence_id?: unknown } | null)?.evidence_id;
+  return typeof evidenceId === 'string' && typeof head.name === 'string' ? { evidenceId, name: head.name } : null;
 }
 
 const ToolRow = memo(function ToolRow({ call, result, running, onOpen }: { call: ToolCall; result?: ToolResult; running: boolean; onOpen?(evidenceId: string): void }) {
@@ -923,9 +921,10 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
         {chats.map((c) => (
           <button key={c.id} className={`nav-item${!showStart && c.id === chatId ? ' active' : ''}`} onClick={() => { setComposing(false); setChatId(c.id); }}>
             <span className="nav-title">{running.has(c.id) && c.createdBy !== meId ? '● ' : ''}{c.title}</span>
-            <span className="nav-sub">
-              {ctx.state.sync.signedIn && c.createdBy !== meId ? `${member(c.createdBy)} · ` : ''}{modelName(c)} · {fmtDate(c.createdAt)}
+            <span className="nav-sub nav-sub-line" title={modelName(c)}>
+              {ctx.state.sync.signedIn && c.createdBy !== meId ? `${member(c.createdBy)} · ` : ''}{modelName(c)}
             </span>
+            <span className="nav-sub">{fmtDate(c.createdAt)}</span>
           </button>
         ))}
         {chats.length === 0 && <div className="muted pad small">Sessions you start appear here.</div>}

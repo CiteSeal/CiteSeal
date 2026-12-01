@@ -92,6 +92,24 @@ function drawScanWords(layer: HTMLElement, lines: ScanWord[][], w: number, h: nu
 }
 
 /**
+ * Lay a page's own text over it, and when it has too little (maybe a scan), the words OCR read, so they can
+ * be selected and highlighted. Stops before drawing the OCR words once `canceled()` is true.
+ */
+async function layTextLayer(
+  page: Awaited<ReturnType<Pdf['getPage']>>, container: HTMLElement, viewport: ReturnType<Awaited<ReturnType<Pdf['getPage']>>['getViewport']>,
+  scan: () => Promise<ScanWord[][] | null>, canceled: () => boolean = () => false,
+): Promise<void> {
+  const content = await page.getTextContent();
+  await new pdfjs.TextLayer({ textContentSource: content, container, viewport }).render();
+  const own = content.items.map((i) => ('str' in i ? i.str : '')).join('').trim();
+  if (own.length < SCAN_TEXT_CHARS) {
+    const lines = await scan().catch(warnFailed('scanWords', null));
+    if (canceled()) return;
+    if (lines) drawScanWords(container, lines, viewport.width, viewport.height);
+  }
+}
+
+/**
  * Where each highlighted quote sits on its page, as boxes in fractions of the page, for drawing the
  * highlights onto a copy of the PDF. Each page's text is laid out off screen as the viewer lays it out.
  */
@@ -112,13 +130,7 @@ async function placesOf(pdf: Pdf, marks: { id: string; page: number; quote: stri
       const viewport = page.getViewport({ scale: 1 });
       host.style.width = `${viewport.width}px`;
       host.style.height = `${viewport.height}px`;
-      const content = await page.getTextContent();
-      await new pdfjs.TextLayer({ textContentSource: content, container: layer, viewport }).render();
-      const own = content.items.map((i) => ('str' in i ? i.str : '')).join('').trim();
-      if (own.length < SCAN_TEXT_CHARS) {
-        const lines = await scanWords(n).catch(warnFailed('scanWords', null));
-        if (lines) drawScanWords(layer, lines, viewport.width, viewport.height);
-      }
+      await layTextLayer(page, layer, viewport, () => scanWords(n));
       for (const m of list) {
         out[m.id] = locate(layer, m.quote).map((r) => ({
           x0: r.x / viewport.width, y0: r.y / viewport.height, x1: (r.x + r.width) / viewport.width, y1: (r.y + r.height) / viewport.height,
@@ -184,15 +196,7 @@ function PdfPage(props: {
       if (canceled) return;
       const text = layer.current!;
       text.replaceChildren();
-      const content = await page.getTextContent();
-      const own = content.items.map((i) => ('str' in i ? i.str : '')).join('').trim();
-      await new pdfjs.TextLayer({ textContentSource: content, container: text, viewport }).render();
-      if (own.length < SCAN_TEXT_CHARS) {
-        // Maybe a scan: lay the words OCR read over the picture, so they can be selected and highlighted.
-        const lines = await props.scanWords(n).catch(warnFailed('scanWords', null));
-        if (canceled) return;
-        if (lines) drawScanWords(text, lines, viewport.width, viewport.height);
-      }
+      await layTextLayer(page, text, viewport, () => props.scanWords(n), () => canceled);
       if (!canceled) setReady((r) => r + 1);
     })();
     return () => {

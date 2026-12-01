@@ -858,7 +858,7 @@ function EvidenceTab({ ctx, project, openDocument, ask }: { ctx: Ctx; project: P
           <SpeechDialog ctx={ctx} project={project} record={hearing} onClose={() => setHearing(null)}
             onDone={(id) => { setHearing(null); reload(); openDocument(id); }} />
         )}
-        <table>
+        <div className="table-scroll"><table className="evidence-table">
           <thead>
             <tr>{sort.th('name', 'Document')}{sort.th('source', 'Source')}{sort.th('sha', 'SHA-256')}{sort.th('provider', 'Provider hash')}{sort.th('version', 'Version')}{sort.th('acquired', 'Acquired')}{sort.th('opened', 'Opened')}{sort.th('sent', 'Sent to')}{shared && sort.th('by', 'By')}</tr>
           </thead>
@@ -898,7 +898,7 @@ function EvidenceTab({ ctx, project, openDocument, ask }: { ctx: Ctx; project: P
                     </span>
                   )}
                 </td>
-                <td className="mono small">{r.version ?? '—'}</td>
+                <td className="mono small" title={r.version ?? undefined}>{r.version ? (r.version.length > 14 ? `${r.version.slice(0, 12)}…` : r.version) : '—'}</td>
                 <td className="small">{fmtDate(r.acquiredAt)}</td>
                 <td className="small">
                   {r.opened ? (
@@ -926,7 +926,7 @@ function EvidenceTab({ ctx, project, openDocument, ask }: { ctx: Ctx; project: P
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         </div>
       )}
     </div>

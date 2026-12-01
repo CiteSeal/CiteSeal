@@ -106,7 +106,7 @@ shot('model-menu', async () => {
 });
 shot('new-review', async () => { await openProject(); await tab('Sessions'); await w.getByRole('button', { name: 'New session' }).click(); });
 shot('findings', async () => { await openProject(); await tab('Findings'); });
-shot('files-list', async () => { await openProject(); await tab('Files'); });
+shot('files-list', async () => { await openProject(); await tab('Files'); await w.locator('.files-table').waitFor({ timeout: 30_000 }); });
 shot('evidence', async () => { await openProject(); await tab('Evidence'); });
 shot('highlights', async () => { await openProject(); await tab('Highlights'); });
 shot('providers', async () => {
