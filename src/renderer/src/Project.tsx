@@ -18,7 +18,7 @@ import { DocumentViewer } from './Viewer';
 import { SpeechDialog, SPOKEN } from './Speech';
 import { AddDocuments } from './Setup';
 import type { Section } from './Settings';
-import { AccessMark, ConfirmButton, CopyValue, count, Empty, errorText, Field, fmtDate, fmtSize, Icon, Modal, SealCheck, shortHash, TabList, useSort } from './ui';
+import { AccessMark, ConfirmButton, CopyValue, count, Empty, errorText, Field, fmtDate, fmtSize, Icon, Modal, SealCheck, shortHash, TabList, useSort, warnFailed } from './ui';
 
 /** Asks which kind of export to make, and says what the report fetches before it does. */
 function ExportReview({ ctx, project, onClose }: { ctx: Ctx; project: Project; onClose(): void }) {
@@ -412,7 +412,7 @@ function CrossChecksTab({ ctx, project, openDocument, goSessions }: { ctx: Ctx; 
     let live = true;
     const load = (fresh: boolean) => api.lastCrossCheck(project.id)
       .then((r) => { if (live) setReport((now) => (fresh ? r ?? now : now ?? r)); })
-      .catch(() => {});
+      .catch(warnFailed('lastCrossCheck'));
     void load(false);
     // A teammate's newer check arrives with the project's shared log.
     const off = onStateChanged(() => void load(true));
@@ -430,13 +430,13 @@ function CrossChecksTab({ ctx, project, openDocument, goSessions }: { ctx: Ctx; 
   }, [project.id]);
   // Coming back to the tab while a check runs picks it up where it is.
   useEffect(() => {
-    api.crossCheckProgress(project.id).then((p) => { if (p) { setProgress(p.total ? p : null); void run(); } }).catch(() => {});
+    api.crossCheckProgress(project.id).then((p) => { if (p) { setProgress(p.total ? p : null); void run(); } }).catch(warnFailed('crossCheckProgress'));
   }, [project.id, run]);
   // Asked for as well as told, so the marks keep moving even if a notice is missed.
   useEffect(() => {
     if (!busy) return;
     const t = window.setInterval(() => {
-      api.crossCheckProgress(project.id).then((p) => { if (p && p.total) setProgress(p); }).catch(() => {});
+      api.crossCheckProgress(project.id).then((p) => { if (p && p.total) setProgress(p); }).catch(warnFailed('crossCheckProgress'));
     }, 500);
     return () => window.clearInterval(t);
   }, [busy, project.id]);
@@ -1152,7 +1152,7 @@ function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
         </p>
         <div className="row">
           <label className="row small"><input type="checkbox" checked={showJson} onChange={(e) => setShowJson(e.target.checked)} /> Show the recorded JSON</label>
-          <button onClick={async () => { setResult(null); setResult(await api.verifyAudit().catch(() => null)); }}>Verify the audit log</button>
+          <button onClick={async () => { setResult(null); setResult(await api.verifyAudit().catch(warnFailed('verifyAudit', null))); }}>Verify the audit log</button>
         </div>
       </div>
       {result && (

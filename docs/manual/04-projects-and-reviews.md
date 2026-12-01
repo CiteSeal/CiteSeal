@@ -236,7 +236,7 @@ nothing is read until you press **Search**.
 
 ## Searching every document
 
-The **Files** tab has a **Search** view, and the assistant has the same search as a tool. How it works depends on
+The **Files** tab has a **Search** view (the magnifying-glass button at the top right), and the assistant has the same search as a tool. How it works depends on
 where the documents are.
 
 ![Search results across trial transcripts and a brief](../screens/search.png)
@@ -271,7 +271,8 @@ A project with both kinds of folder shows both kinds of result.
 ## Organizing files: labels, links and a timeline
 
 Ask the assistant to organize the project, for example: "Give every file a title, a category, its language and the
-date it was written, and link the files that belong together." The **Files** tab then shows:
+date it was written, and link the files that belong together." The **Files** tab then shows three views, chosen
+with the icon buttons at the top right:
 
 ![The timeline, ordered by the date each document carries](../screens/timeline.png)
 
@@ -281,7 +282,7 @@ date it was written, and link the files that belong together." The **Files** tab
   type in the filter box (it matches name, title, category or tag), choose tags from the **Tags** menu (showing
   files with any of the chosen tags, or with all of them), or open **Filters** to choose categories, a range of
   dates written, and whether a file is labeled, has a date or has tags. Files with no date are left out while a
-  date range is set. The count at the top right, beside the view buttons, says how many files are shown; **Clear filters** shows them all
+  date range is set. The filters and the count of files shown sit on one line with the view buttons; the count says how many files are shown; **Clear filters** shows them all
   again. A folder this computer cannot read (no account connected for it) is said so above the
   list. Very large projects list the first 5,000 files.
 

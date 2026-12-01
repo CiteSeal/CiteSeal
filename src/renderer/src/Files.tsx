@@ -5,7 +5,7 @@ import { CLOUD_LABEL } from '../../shared/types';
 import { api, onStateChanged } from './api';
 import { derivedKind } from './derived';
 import type { Ctx } from './App';
-import { ConfirmButton, count, Empty, errorText, fmtDate, Icon, fmtSize, TabList, useSort } from './ui';
+import { ConfirmButton, count, Empty, errorText, fmtDate, Icon, fmtSize, TabList, useSort, warnFailed } from './ui';
 
 /**
  * The project's files as the reviewers have labeled them: a list to sort and edit, a graph of
@@ -13,6 +13,8 @@ import { ConfirmButton, count, Empty, errorText, fmtDate, Icon, fmtSize, TabList
  */
 
 const VIEWS = ['Search', 'List', 'Graph', 'Timeline'] as const;
+const SHOWN = ['List', 'Graph', 'Timeline'] as const;
+const VIEW_ICONS = { List: 'list', Graph: 'graph', Timeline: 'timeline' } as const;
 const MOD_KEY = /mac/i.test(navigator.platform) ? '⌘' : 'Ctrl';
 type View = (typeof VIEWS)[number];
 
@@ -61,11 +63,12 @@ export function FilesTab({ ctx, project, readOnly, openDocument, search, ask }: 
   const shown = view ?? (listed === 0 ? 'Search' : 'List');
   return (
     <div className="scroll pad-lg stack">
-      <div className="row between">
+      <div className="row files-bar">
         {listed === 0
           ? <p className="muted">Search every document in the project, or ask the assistant to label and link the files.</p>
-          : <span ref={setTallySlot} className="filter-tally muted small" aria-live="polite">{shown !== 'List' && count(listed, 'file', 'files')}</span>}
-        <TabList label="View" className="segmented" tabs={VIEWS} value={shown} onChange={setView} />
+          : <div ref={setTallySlot} className="files-bar-slot">{shown !== 'List' && <span className="filter-tally muted small">{count(listed, 'file', 'files')}</span>}</div>}
+        <button className={`icon-btn${shown === 'Search' ? ' active' : ''}`} aria-pressed={shown === 'Search'} aria-label="Search" title="Search every document" onClick={() => setView('Search')}><Icon name="search" /></button>
+        <TabList label="View" className="segmented icons" tabs={SHOWN} value={shown === 'Search' ? 'List' : shown} icons={VIEW_ICONS} onChange={setView} />
       </div>
       {shown === 'Search' && <FileSearch ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} initial={search} />}
       {shown === 'List' && listed === 0 && (
@@ -142,7 +145,7 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial }: {
   const [result, setResult] = useState<SearchResult | null>(null);
   const [status, setStatus] = useState<SearchIndexStatus | null>(null);
   const [busy, setBusy] = useState(false);
-  const refreshStatus = useCallback(() => void api.searchIndexStatus(project.id).then(setStatus).catch(() => {}), [project.id]);
+  const refreshStatus = useCallback(() => void api.searchIndexStatus(project.id).then(setStatus).catch(warnFailed('searchIndexStatus')), [project.id]);
   useEffect(refreshStatus, [refreshStatus]);
   const hasLocal = project.sources.some((s) => s.provider === 'local');
   const cloud = [...new Set(project.sources.filter((s) => s.provider !== 'local').map((s) => CLOUD_LABEL[s.provider]))];
@@ -450,10 +453,6 @@ function FileList({ ctx, project, files, readOnly, reload, tallySlot }: { ctx: C
         </div>
       )}
       {tallySlot && createPortal(<>
-          {needle || narrowed ? `${shown.length.toLocaleString()} of ${count(all.length, 'file', 'files')}` : count(all.length, 'file', 'files')}
-          {(needle || narrowed) && <> · <button className="link" onClick={clearAll}>Clear filters</button></>}
-      </>, tallySlot)}
-      <div className="row filter-row">
         <div className="filter-search">
           <Icon name="search" />
           <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter by name, title, category or tag" aria-label="Filter files" />
@@ -463,7 +462,11 @@ function FileList({ ctx, project, files, readOnly, reload, tallySlot }: { ctx: C
         <button className={`filter-toggle${advanced ? ' open' : ''}${advancedOn ? ' set' : ''}`} aria-expanded={advanced} aria-controls="file-filters" onClick={() => setAdvanced((a) => !a)}>
           <Icon name="sliders" /> Filters{advancedOn > 0 && <span className="filter-count">{advancedOn}</span>}
         </button>
-      </div>
+        <span className="filter-tally muted small" aria-live="polite">
+          {needle || narrowed ? `${shown.length.toLocaleString()} of ${count(all.length, 'file', 'files')}` : count(all.length, 'file', 'files')}
+          {(needle || narrowed) && <> · <button className="link" onClick={clearAll}>Clear filters</button></>}
+        </span>
+      </>, tallySlot)}
       {advanced && (
         <div className="filter-panel" id="file-filters" role="group" aria-label="More filters">
           <fieldset>

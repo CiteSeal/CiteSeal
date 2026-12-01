@@ -1016,3 +1016,8 @@ body.mac .viewer.standalone .viewer-head { padding-left: 80px; }
 .check-stack span.read { background: var(--accent); }
 .check-stack span.reading { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); animation: pulse 1.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .check-stack span { transition: none; } .check-stack span.reading { animation: none; } }
+.files-bar { gap: 8px; flex-wrap: nowrap; }
+.files-bar-slot { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.files-bar-slot .filter-search { flex: 1; min-width: 160px; }
+.files-bar .icon-btn.active { background: var(--accent-soft); color: var(--accent); }
+.segmented.icons button { padding: 5px 9px; display: inline-flex; align-items: center; }

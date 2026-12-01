@@ -7,7 +7,7 @@ import type { Ctx } from './App';
 import { MentionArea, type MentionDoc, Mentions } from './Mention';
 import { clock } from '../../shared/time';
 import { SpeechDialog, SPOKEN } from './Speech';
-import { count, errorText, Field, fmtDate, Icon, Markdown, SealCheck, shortHash } from './ui';
+import { count, errorText, Field, fmtDate, Icon, Markdown, SealCheck, shortHash, warnFailed } from './ui';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 // Shipped with the app (see pdf-assets in electron.vite.config.ts): decoders for scanned pages, and
@@ -107,7 +107,7 @@ async function placesOf(pdf: Pdf, marks: { id: string; page: number; quote: stri
       await new pdfjs.TextLayer({ textContentSource: content, container: layer, viewport }).render();
       const own = content.items.map((i) => ('str' in i ? i.str : '')).join('').trim();
       if (own.length < SCAN_TEXT_CHARS) {
-        const lines = await scanWords(n).catch(() => null);
+        const lines = await scanWords(n).catch(warnFailed('scanWords', null));
         if (lines) drawScanWords(layer, lines, viewport.width, viewport.height);
       }
       for (const m of list) {
@@ -178,7 +178,7 @@ function PdfPage(props: {
       await new pdfjs.TextLayer({ textContentSource: content, container: text, viewport }).render();
       if (own.length < SCAN_TEXT_CHARS) {
         // Maybe a scan: lay the words OCR read over the picture, so they can be selected and highlighted.
-        const lines = await props.scanWords(n).catch(() => null);
+        const lines = await props.scanWords(n).catch(warnFailed('scanWords', null));
         if (canceled) return;
         if (lines) drawScanWords(text, lines, viewport.width, viewport.height);
       }
@@ -419,7 +419,7 @@ export function DocumentViewer(props: {
   const [others, setOthers] = useState<MentionDoc[]>([]);
   useEffect(() => {
     if (readOnly) return;
-    void api.listEvidence(project.id).then((list) => setOthers(list.filter((d) => !d.derivedFrom && d.id !== evidenceId).map((d) => ({ id: d.id, name: d.name })))).catch(() => {});
+    void api.listEvidence(project.id).then((list) => setOthers(list.filter((d) => !d.derivedFrom && d.id !== evidenceId).map((d) => ({ id: d.id, name: d.name })))).catch(warnFailed('listEvidence'));
   }, [project.id, evidenceId, readOnly]);
   const pages = useRef<HTMLDivElement>(null);
 
@@ -435,8 +435,8 @@ export function DocumentViewer(props: {
   useEffect(() => { setDoc(null); setPdf(null); void load(); }, [load]);
   // While this screen shows the document, its copy is kept, so reading it does not fetch it again.
   useEffect(() => {
-    void api.keepOpen(project.id, evidenceId, true).catch(() => {});
-    return () => { void api.keepOpen(project.id, evidenceId, false).catch(() => {}); };
+    void api.keepOpen(project.id, evidenceId, true).catch(warnFailed('keepOpen'));
+    return () => { void api.keepOpen(project.id, evidenceId, false).catch(warnFailed('keepOpen')); };
   }, [project.id, evidenceId]);
 
   const data = doc?.pdf;
@@ -594,7 +594,7 @@ export function DocumentViewer(props: {
     void (async () => {
       for (const g of doc.grabs) {
         if (canceled || pictures[g.id]) continue;
-        const url = await api.frameImage(project.id, g.id).catch(() => null);
+        const url = await api.frameImage(project.id, g.id).catch(warnFailed('frameImage', null));
         if (url && !canceled) setPictures((p) => ({ ...p, [g.id]: url }));
       }
     })();

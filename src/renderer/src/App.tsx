@@ -10,7 +10,7 @@ import { Welcome } from './Welcome';
 import { DocumentViewer } from './Viewer';
 import { SpeechTray } from './Speech';
 import { UserMenu } from './UserMenu';
-import { count, errorText, Icon, Logo, Modal, type Notice, Toast } from './ui';
+import { count, errorText, Icon, Logo, Modal, type Notice, Toast, warnFailed } from './ui';
 
 export interface Ctx {
   state: AppState;
@@ -70,7 +70,7 @@ export function App() {
   const connected = state?.sync.signedIn ?? false;
   useEffect(() => {
     if (!connected) return;
-    const fetchState = () => void api.getState().then(setState).catch(() => {});
+    const fetchState = () => void api.getState().then(setState).catch(warnFailed('getState'));
     const timer = setInterval(fetchState, 20_000);
     // Where the server sends change notices, the same fetch happens as soon as one arrives.
     const stop = onStateChanged(fetchState);

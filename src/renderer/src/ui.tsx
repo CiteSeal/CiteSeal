@@ -1,4 +1,12 @@
 export { errorText, shortHash } from '../../shared/text';
+
+/**
+ * For calls whose failure the screen can ignore: logs it to DevTools under a name, then
+ * returns the fallback, so an empty panel can always be traced to the call that failed.
+ */
+export function warnFailed<T = undefined>(what: string, fallback?: T): (err: unknown) => T {
+  return (err) => { console.warn(`[${what}] failed`, err); return fallback as T; };
+}
 import { type Access, ACCESS_TEXT } from '../../shared/providers';
 import { QUOTE_TAIL, SEAL_PATH } from '../../shared/brand';
 import DOMPurify from 'dompurify';
@@ -93,7 +101,7 @@ export function ConfirmButton(props: {
  * A row of tabs that works from the keyboard the way tabs do everywhere else: one stop in the
  * Tab order, and the arrow keys, Home and End move between the tabs.
  */
-export function TabList<T extends string>(props: { label: string; tabs: readonly NoInfer<T>[]; value: T; onChange: (tab: T) => void; className: string }) {
+export function TabList<T extends string>(props: { label: string; tabs: readonly NoInfer<T>[]; value: T; onChange: (tab: T) => void; className: string; icons?: Partial<Record<NoInfer<T>, IconName>> }) {
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
     const at = props.tabs.indexOf(props.value);
     const to = e.key === 'ArrowRight' ? at + 1 : e.key === 'ArrowLeft' ? at - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? props.tabs.length - 1 : null;
@@ -106,7 +114,7 @@ export function TabList<T extends string>(props: { label: string; tabs: readonly
   return (
     <div className={props.className} role="tablist" aria-label={props.label} onKeyDown={keys}>
       {props.tabs.map((t) => (
-        <button key={t} role="tab" data-tab={t} aria-selected={t === props.value} tabIndex={t === props.value ? 0 : -1} className={t === props.value ? 'active' : ''} onClick={() => props.onChange(t)}>{t}</button>
+        <button key={t} role="tab" data-tab={t} aria-selected={t === props.value} tabIndex={t === props.value ? 0 : -1} className={t === props.value ? 'active' : ''} onClick={() => props.onChange(t)} {...(props.icons?.[t] ? { 'aria-label': t, title: t } : {})}>{props.icons?.[t] ? <Icon name={props.icons[t]!} /> : t}</button>
       ))}
     </div>
   );
@@ -139,6 +147,9 @@ const ICONS = {
   sliders: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>,
   eye: <><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.8" /></>,
   hash: <path d="M9 4L7 20M17 4l-2 16M4.5 9h16M3.5 15h16" />,
+  list: <path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" />,
+  graph: <><circle cx="6" cy="6.5" r="2.2" /><circle cx="18" cy="9" r="2.2" /><circle cx="9.5" cy="17.5" r="2.2" /><path d="M8.1 7l7.8 1.5M7 8.5l1.7 6.9M16.4 10.6l-5.3 5.4" /></>,
+  timeline: <><path d="M3.5 12h17" /><path d="M7 12V7.5M12 12v5M17 12V8.5" /><circle cx="7" cy="6.5" r="1.3" /><circle cx="12" cy="18" r="1.3" /><circle cx="17" cy="7.5" r="1.3" /></>,
   search: <><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></>,
   user: <><circle cx="12" cy="8.5" r="3.8" /><path d="M4.5 20c.8-3.8 3.8-5.5 7.5-5.5s6.7 1.7 7.5 5.5" /></>,
   gear: <><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></>,

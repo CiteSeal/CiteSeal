@@ -7,7 +7,7 @@ import { SEAL_PATH } from '../../shared/brand';
 import { api, onAgentEvent, onStateChanged } from './api';
 import type { Ctx } from './App';
 import type { Section } from './Settings';
-import { AccessMark, Empty, errorText, fmtDate, Icon, Markdown, SealCheck } from './ui';
+import { AccessMark, Empty, errorText, fmtDate, Icon, Markdown, SealCheck, warnFailed } from './ui';
 
 
 function toolSummary(call: ToolCall, result?: ToolResult): string {
@@ -64,7 +64,7 @@ const ToolRow = memo(function ToolRow({ call, result, running, onOpen }: { call:
         {saved && (
           <span className="tool-actions">
             <button className="small" title="Open the document in the app" onClick={(e) => { e.preventDefault(); onOpen!(saved.evidenceId); }}>Open</button>
-            {saved.local && <button className="small" title="Show the file in its folder" onClick={(e) => { e.preventDefault(); void api.showSavedFile(saved.evidenceId).catch(() => {}); }}>Show in folder</button>}
+            {saved.local && <button className="small" title="Show the file in its folder" onClick={(e) => { e.preventDefault(); void api.showSavedFile(saved.evidenceId).catch(warnFailed('showSavedFile')); }}>Show in folder</button>}
           </span>
         )}
         {status === 'error' && <span className="tool-flag">failed</span>}
@@ -524,7 +524,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   const profileKey = profiles.map((p) => `${p.id}:${p.model}:${p.hasKey}`).join(',');
   useEffect(() => {
     let live = true;
-    void api.listProviderModels().then((list) => { if (live) setOffered(list); }).catch(() => {});
+    void api.listProviderModels().then((list) => { if (live) setOffered(list); }).catch(warnFailed('listProviderModels'));
     return () => { live = false; };
   }, [profileKey]);
   const [typing, setTyping] = useState<{ chatId: string; by: string; at: number } | null>(null);
@@ -538,7 +538,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   const reportTyping = (id: string | null) => {
     if (!id || !ctx.state.sync.signedIn || Date.now() - lastTypingSent.current < 2500) return;
     lastTypingSent.current = Date.now();
-    void api.notifyTyping(project.id, id).catch(() => {});
+    void api.notifyTyping(project.id, id).catch(warnFailed('notifyTyping'));
   };
   const [draft, setDraft] = useState('');
   const [running, setRunning] = useState<Set<string>>(new Set());
