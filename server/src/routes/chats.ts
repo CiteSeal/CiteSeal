@@ -32,7 +32,9 @@ export function register(app: App, ctx: RouteContext): void {
   /** Sent after the transaction commits, as a hint: apps also read the queue and the lock themselves. */
   const notify = (chat: ChatRow, p: Principal, change: ChatNotice['change']) => {
     const at = iso();
-    live.publish(channel(p.teamId, chat.project_id), { deviceId: p.deviceId, memberId: p.memberId, ciphertext: '', at, event: 'chat', notice: { kind: 'chat', chatId: chat.id, change, at } });
+    // A hint only: a hub that cannot be reached must not fail the request that caused the notice.
+    void Promise.resolve(live.publish(channel(p.teamId, chat.project_id), { deviceId: p.deviceId, memberId: p.memberId, ciphertext: '', at, event: 'chat', notice: { kind: 'chat', chatId: chat.id, change, at } }))
+      .catch((err) => console.warn(`[live] notice for session ${chat.id} not delivered`, err));
   };
   /** Put what a lock had taken and not finished back in the queue, waiting from `at`. */
   const requeue = (sql: Sql, teamId: string, chatId: string, at: string) =>

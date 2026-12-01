@@ -43,7 +43,7 @@ export interface RelayDeps {
   /** Waits between lock checks. Tests pass one that moves their clock instead of waiting. */
   sleep?: (ms: number) => Promise<void>;
   /** Shared between server processes when there is more than one. Defaults to one in memory. */
-  live?: LiveHub;
+  live?: Live;
 }
 
 /** What this server is started with: one workspace, at its root. */
@@ -76,19 +76,28 @@ export interface LiveMessage extends WireLiveMessage {
 }
 export type { App, ChatNotice, Workspace };
 export { HttpError };
-export class LiveHub {
+/**
+ * What the relay needs of a hub. A host with several running copies backs it with something they
+ * share; `publish` may then answer later, with how many listeners it reached.
+ */
+export interface Live {
+  subscribe(channel: string, listener: (m: LiveMessage) => void): () => void;
+  publish(channel: string, message: LiveMessage): number | Promise<number>;
+}
+/** The hub for one server process: listeners kept in memory. */
+export class LiveHub implements Live {
   private readonly listeners = new Map<string, Set<(m: LiveMessage) => void>>();
-  subscribe(projectId: string, listener: (m: LiveMessage) => void): () => void {
-    const set = this.listeners.get(projectId) ?? new Set();
-    this.listeners.set(projectId, set);
+  subscribe(channel: string, listener: (m: LiveMessage) => void): () => void {
+    const set = this.listeners.get(channel) ?? new Set();
+    this.listeners.set(channel, set);
     set.add(listener);
     return () => {
       set.delete(listener);
-      if (set.size === 0) this.listeners.delete(projectId);
+      if (set.size === 0) this.listeners.delete(channel);
     };
   }
-  publish(projectId: string, message: LiveMessage): number {
-    const set = this.listeners.get(projectId);
+  publish(channel: string, message: LiveMessage): number {
+    const set = this.listeners.get(channel);
     for (const listener of set ?? []) listener(message);
     return set?.size ?? 0;
   }
@@ -154,7 +163,7 @@ export function createRelay(deps: RelayDeps): App {
   const iso = () => now().toISOString();
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const app: App = new Hono();
-  const live = deps.live ?? new LiveHub();
+  const live: Live = deps.live ?? new LiveHub();
 
   app.onError(onRelayError);
   const ctx = createRouteContext(deps, { now, iso, sleep, live });

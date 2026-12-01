@@ -13,7 +13,7 @@ export function register(app: App, ctx: RouteContext): void {
     const projectId = c.req.param('id');
     const input = liveRequest.parse(await c.req.json());
     await requireProject(db, p, projectId);
-    const delivered = live.publish(channel(p.teamId, projectId), { deviceId: p.deviceId, memberId: p.memberId, ciphertext: input.ciphertext, at: iso() });
+    const delivered = await live.publish(channel(p.teamId, projectId), { deviceId: p.deviceId, memberId: p.memberId, ciphertext: input.ciphertext, at: iso() });
     return c.json({ delivered });
   });
 

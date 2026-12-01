@@ -1,5 +1,5 @@
 import type { Hono } from 'hono';
-import type { LiveHub, RelayDeps } from '../app.ts';
+import type { Live, RelayDeps } from '../app.ts';
 import type { Db, Sql } from '../db.ts';
 import type { Principal, RemoteMember, Role, WrappedKey } from '../../protocol/index.ts';
 import { verify, wrapSigningInput } from '../relay.ts';
@@ -50,7 +50,7 @@ export interface RouteContext {
   now: () => Date;
   iso: () => string;
   sleep: (ms: number) => Promise<void>;
-  live: LiveHub;
+  live: Live;
   /** The live hub's channel for a project. Project ids are unique only within a workspace. */
   channel: (teamId: string, projectId: string) => string;
   requireRole: (p: Principal, ...roles: Role[]) => void;
