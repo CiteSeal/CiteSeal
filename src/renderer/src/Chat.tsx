@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ACCESS_LABEL, ACCESS_TEXT, accessOf, fitThinking, missingKey, thinkingStops, usableModel } from '../../shared/providers';
 import { seesPictures } from '../../shared/vision';
-import { ASK_TOOL, type AskQuestion, type Chat, type ChatMeta, type ModelProfile, type Project, type ProviderModels, type Thinking, THINKING_ORDER, type ToolCall, type ToolResult } from '../../shared/types';
+import { ASK_TOOL, type AskQuestion, type Chat, type ChatMeta, type ModelProfile, type Project, type ProviderModels, type QueuedMessage, type Thinking, THINKING_ORDER, type ToolCall, type ToolResult } from '../../shared/types';
 import { plainTools, TOOL_LABEL } from '../../shared/toolLabels';
 import { SEAL_PATH } from '../../shared/brand';
 import { api, onAgentEvent, onStateChanged } from './api';
@@ -373,6 +373,30 @@ function ModelMenu(props: {
   );
 }
 
+/**
+ * Messages waiting for the assistant to finish, oldest first, between the conversation and the box.
+ * After a stop they stay put until sent on or removed, so a stop is never undone by the queue.
+ */
+function QueuedList({ queue, running, onRemove, onResume }: { queue: QueuedMessage[]; running: boolean; onRemove(id: string): void; onResume(): void }) {
+  return (
+    <section className="queued" aria-label="Queued messages">
+      <header className="queued-head">
+        <span>{running ? `Queued · sent when the answer is finished` : 'Queued · paused after you stopped the assistant'}</span>
+        {!running && <button className="small" onClick={onResume}>Send now</button>}
+      </header>
+      <ol>
+        {queue.map((m, i) => (
+          <li key={m.id}>
+            <span className="queued-n" aria-hidden="true">{i + 1}</span>
+            <span className="queued-text">{m.text}</span>
+            <button className="icon-btn ghost" aria-label="Remove from the queue" title="Remove from the queue" onClick={() => onRemove(m.id)}><Icon name="close" size={13} /></button>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 function Composer(props: {
   value: string; placeholder: string; running: boolean; autoFocus?: boolean;
   profiles: ModelProfile[]; profileId: string; modelId: string; offered: ProviderModels[]; attached: string[];
@@ -382,7 +406,7 @@ function Composer(props: {
 }) {
   const picked = props.profiles.find((p) => p.id === props.profileId);
   const lines = Math.min(10, Math.max(2, props.value.split('\n').length));
-  const canSend = props.value.trim() !== '' && Boolean(picked) && !props.running;
+  const canSend = props.value.trim() !== '' && Boolean(picked);
   return (
     <div className="composer">
       <div className="composer-box">
@@ -416,9 +440,13 @@ function Composer(props: {
           />
           {picked && <AccessMark access={accessOf(picked)} />}
           <span className="grow" />
-          {props.running
-            ? <button className="send stop" aria-label="Stop the assistant" title="Stop the assistant" onClick={props.onStop}><span /></button>
-            : <button className="send primary" aria-label="Send message" title="Send (Enter)" disabled={!canSend} onClick={props.onSend}><Icon name="arrow" size={16} /></button>}
+          {props.running && <button className="send stop" aria-label="Stop the assistant" title="Stop the assistant" onClick={props.onStop}><span /></button>}
+          {(!props.running || canSend) && (
+            <button
+              className="send primary" aria-label={props.running ? 'Queue message' : 'Send message'} disabled={!canSend} onClick={props.onSend}
+              title={props.running ? 'Queue (Enter): it goes out when the assistant has finished' : 'Send (Enter)'}
+            ><Icon name="arrow" size={16} /></button>
+          )}
         </div>
       </div>
       {picked && missingKey(picked) ? (
@@ -542,6 +570,8 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   };
   const [draft, setDraft] = useState('');
   const [running, setRunning] = useState<Set<string>>(new Set());
+  /** Messages waiting to go out in each session, sent while its assistant was answering. */
+  const [queued, setQueued] = useState<Map<string, QueuedMessage[]>>(new Map());
   const [streamText, setStreamText] = useState('');
   const [streamReasoning, setStreamReasoning] = useState('');
   const pendingText = useRef('');
@@ -606,13 +636,32 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
     setStreamReasoning('');
     setLiveCall(null);
     setLiveResults(new Map());
-    if (chatId) void loadChat(chatId);
+    if (chatId) {
+      void loadChat(chatId);
+      void api.listQueued(chatId).then((q) => setQueued((m) => new Map(m).set(chatId, q)), () => {});
+    }
   }, [chatId, loadChat]);
 
   useEffect(() => onAgentEvent((ev) => {
     const current = ev.chatId === chatIdRef.current;
     if (ev.type === 'typing') {
       setTyping({ chatId: ev.chatId, by: ev.by, at: Date.now() });
+      return;
+    }
+    if (ev.type === 'queue') {
+      setQueued((m) => new Map(m).set(ev.chatId, ev.queue));
+      return;
+    }
+    if (ev.type === 'started') {
+      // A queued message went out: it joins the conversation, and its answer streams in below it.
+      setRunning((s) => new Set(s).add(ev.chatId));
+      if (current) {
+        setStreamText('');
+        setStreamReasoning('');
+        setLiveCall(null);
+        setChat((c) => (c && c.id === ev.chatId && !(c.turns.at(-1)?.role === 'user' && (c.turns.at(-1) as { text?: string }).text === ev.text)
+          ? { ...c, turns: [...c.turns, { role: 'user', text: ev.text, by: ev.by, at: new Date().toISOString() }] } : c));
+      }
       return;
     }
     if (ev.type === 'remote_start') {
@@ -770,8 +819,8 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   const sendTo = async (id: string, text: string) => {
     // Your own message brings you back to the bottom to watch the answer.
     following.current = true;
-    setRunning((s) => new Set(s).add(id));
     try {
+      // While the assistant is answering, the message waits its turn in the queue instead.
       await api.sendMessage(id, text, { thinking });
       return true;
     } catch (err) {
@@ -801,13 +850,10 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
 
   const send = async () => {
     const text = draft.trim();
-    if (!text || !chatId || isRunning) return;
+    if (!text || !chatId) return;
     setDraft('');
     if (!(await sendTo(chatId, withAttached(text)))) setDraft(text);
-    else {
-      setAttached([]);
-      void loadChat(chatId);
-    }
+    else setAttached([]);
   };
 
   /** Answers to the assistant's questions go back as a message of the person's own. */
@@ -962,6 +1008,13 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
                 {member(chat.createdBy)} started this session, so only they can add to it. Start your own with “New session”.
                 {isRunning && ' You are watching their assistant answer live.'}
               </div>
+            )}
+            {!readOnly && !theirs && (queued.get(chat.id)?.length ?? 0) > 0 && (
+              <QueuedList
+                queue={queued.get(chat.id)!} running={isRunning}
+                onRemove={(id) => void api.removeQueued(chat.id, id).catch((err) => notify(errorText(err)))}
+                onResume={() => void api.resumeQueue(chat.id).catch((err) => notify(errorText(err)))}
+              />
             )}
             {!readOnly && !theirs && (
               <Composer

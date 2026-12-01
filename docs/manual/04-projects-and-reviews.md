@@ -49,7 +49,9 @@ The message box is at the bottom, the same in a new session and a running one. I
   "deepseek-v4.1-flash-1017 · thinking low". Models that cannot hold a conversation (for example those that only handle speech or images) are
   left out. You can change model between messages; each answer records which model gave it. If a provider's list
   cannot be fetched, the menu shows the model you set it up with.
-- **Send** (or Enter). While the assistant is working it becomes **Stop**.
+- **Send** (or Enter). While the assistant is working, **Stop** appears beside it, and Send queues your message
+  instead: it waits in a numbered list above the box and goes out when the answer is finished, then the next, in
+  order. Remove one with its ×. After you press Stop, the queue pauses; **Send now** sends it on.
 
 Pick one of the suggested questions in the middle of the screen or type your own. Good first questions:
 

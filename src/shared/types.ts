@@ -702,6 +702,9 @@ export interface Chat extends ChatMeta {
   turns: Turn[];
 }
 
+/** A message sent while the assistant was answering: it goes out when the answer is finished. */
+export interface QueuedMessage { id: string; text: string; at: string; thinking?: Thinking }
+
 export type AgentEvent =
   | { chatId: string; type: 'text'; delta: string }
   /** What the model writes while thinking, as it writes it. */
@@ -710,6 +713,10 @@ export type AgentEvent =
   | { chatId: string; type: 'tool_end'; result: ToolResult }
   | { chatId: string; type: 'turn_saved' }
   | { chatId: string; type: 'done' }
+  /** A queued message has gone out: the assistant is answering it now. */
+  | { chatId: string; type: 'started'; text: string; by: string }
+  /** The messages waiting to be sent in this session once the assistant has finished, oldest first. */
+  | { chatId: string; type: 'queue'; queue: QueuedMessage[] }
   | { chatId: string; type: 'error'; message: string }
   /** A teammate sent a message in their review; what follows is their assistant's answer as it is written. */
   | { chatId: string; type: 'remote_start'; by: string; text: string }
@@ -932,8 +939,15 @@ export interface Api {
   createChat(projectId: string, modelProfileId: string, modelId?: string): Promise<ChatMeta>;
   getChat(chatId: string): Promise<Chat>;
   /** thinking: how hard the model thinks for this message; left out, the profile's own setting applies. */
-  sendMessage(chatId: string, text: string, opts?: { thinking?: Thinking }): Promise<void>;
+  /** Sends the message, or, while the assistant is answering, queues it to go out when it has finished. */
+  sendMessage(chatId: string, text: string, opts?: { thinking?: Thinking }): Promise<{ queued: boolean }>;
   cancelRun(chatId: string): Promise<void>;
+  /** The messages waiting in this session. */
+  listQueued(chatId: string): Promise<QueuedMessage[]>;
+  /** Take a waiting message out of the queue before it is sent. */
+  removeQueued(chatId: string, id: string): Promise<void>;
+  /** After a stop: send the queue's first message now, and the rest after it. */
+  resumeQueue(chatId: string): Promise<void>;
 
   listFindings(projectId: string): Promise<Finding[]>;
   /** Every highlight in the project, newest first, with the name of the document each is in. */
@@ -981,7 +995,7 @@ export interface Api {
   removeFrameGrab(projectId: string, grabId: string): Promise<void>;
   /** A captured frame's picture, as a data address. */
   frameImage(projectId: string, grabId: string): Promise<string>;
-  saveAnnotation(projectId: string, input: { id?: string; evidenceId: string; page: number; quote: string; region?: PageRegion; color: HighlightColor; comment: string }): Promise<Annotation>;
+  saveAnnotation(projectId: string, input: { id?: string; evidenceId: string; page: number; quote: string; region?: PageRegion; point?: { x: number; y: number }; color: HighlightColor; comment: string }): Promise<Annotation>;
   removeAnnotation(projectId: string, annotationId: string): Promise<void>;
   /**
    * Search the project's documents. Cloud folders are searched by their provider, with nothing downloaded;
@@ -1055,7 +1069,7 @@ export const API_METHODS: (keyof Api)[] = [
   'syncJoin', 'syncJoinSso', 'syncCreateCloud', 'listMovableProjects', 'setReviewer', 'planMove', 'moveProject', 'syncSignOut', 'setProfile', 'finishWelcome', 'inviteMember', 'inviteComputer', 'listComputers', 'setComputerVerified', 'notifyTyping',
   'connectCloud', 'removeConnection', 'listCloudFolder',
   'createProject', 'updateProject', 'deleteProject', 'addSource', 'addLocalFolder', 'removeSource',
-  'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun',
+  'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun', 'listQueued', 'removeQueued', 'resumeQueue',
   'listFindings', 'listHighlights', 'crossCheckFiles', 'lastCrossCheck', 'crossCheckProgress', 'setFindingStatus', 'addFinding', 'listEvidence', 'verifyEvidence',
   'viewDocument', 'freezeDocument', 'transcribeDocument', 'batchTranscribe', 'checkBatches', 'cancelBatch', 'dismissBatchJob', 'speechModel', 'downloadSpeechModel', 'transcribeSpeech', 'cancelSpeech', 'dismissSpeechJob', 'saveAnnotation', 'removeAnnotation', 'captureFrame', 'saveFrameGrab', 'removeFrameGrab', 'frameImage',
   'searchProject', 'openSourceFile', 'openSourceFolder', 'searchIndexStatus', 'deleteSearchIndex',
