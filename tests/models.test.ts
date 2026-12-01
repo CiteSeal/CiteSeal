@@ -197,6 +197,24 @@ describe('provider presets and model lookup', () => {
   });
 });
 
+describe('reading context windows from model lists', () => {
+  it('takes the figure each provider names it by', async () => {
+    const { listModels } = await import('../src/main/models/openaiCompat');
+    const fake = (async () => new Response(JSON.stringify({ data: [
+      { id: 'or', context_length: 262144 }, { id: 'groq', context_window: 131072 }, { id: 'mistral', max_context_length: 32768 },
+      { id: 'vllm', max_model_len: 65536 }, { id: 'deepinfra', metadata: { context_length: 163840 } },
+      { id: 'routed', top_provider: { context_length: 200000 } }, { id: 'silent' }, { id: 'odd', context_length: 'big' },
+    ] }))) as unknown as typeof fetch;
+    const got: Record<string, number> = {};
+    await listModels('https://host/v1', null, fake, { window: (id, n) => { got[id] = n; } });
+    expect(got).toEqual({ or: 262144, groq: 131072, mistral: 32768, vllm: 65536, deepinfra: 163840, routed: 200000 });
+  });
+  it('reads Anthropic\'s max_input_tokens', async () => {
+    const fetchImpl = (async () => new Response(JSON.stringify({ data: [{ id: 'claude-opus-5-5', max_input_tokens: 1000000 }] }))) as unknown as typeof fetch;
+    expect(await listAnthropicModelInfo(undefined, 'k', fetchImpl)).toEqual([{ id: 'claude-opus-5-5', window: 1000000 }]);
+  });
+});
+
 describe('listing Claude models', () => {
   it('keeps the names Anthropic gives them, in its order', async () => {
     const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ data: [

@@ -11,6 +11,7 @@ import type { EvidenceStore } from '../evidence';
 import { modelKeyName } from '../models';
 import { transcribeDocument, type TranscribeRun } from '../forensics/transcribe';
 import { frozenHtml } from '../forensics/freeze';
+import { contextKey } from '../../shared/context';
 import { visionKey } from '../../shared/vision';
 import { pdfPageScan } from '../extract';
 import { BUILT_IN_CLOUD, type BuiltInCloud, endpointsForConnection, TokenManager } from '../oauth';
@@ -83,6 +84,8 @@ export interface StorageServices {
 /** The model profiles and what is known about each model. */
 export interface ModelsServices {
   learnVision(p: { kind: string; baseUrl?: string; model: string }, sees: boolean, save?: boolean): void;
+  /** Remember how many tokens a model takes, as its provider reports it. */
+  learnWindow(p: { kind: string; baseUrl?: string; model: string }, tokens: number): void;
   publicIpFor(profile: Parameters<typeof accessOf>[0], project: { sources: { provider: string }[] }): Promise<string | null>;
   providerModels: Map<string, { key: string; at: number; value: ProviderModels }>;
   modelFor(profileId: string, modelId?: string): ModelProfile;
@@ -165,6 +168,12 @@ export function createContext(deps: ApiDeps): ApiContext {
     if (db.settings.visionModels?.[key] === sees) return;
     db.settings.visionModels = { ...db.settings.visionModels, [key]: sees };
     if (save) store.save();
+  };
+
+  const learnWindow = (p: { kind: string; baseUrl?: string; model: string }, tokens: number) => {
+    const key = contextKey(p);
+    if (db.settings.contextModels?.[key] === tokens) return;
+    db.settings.contextModels = { ...db.settings.contextModels, [key]: tokens };
   };
 
   // ---------- workspace server ----------
@@ -544,7 +553,7 @@ export function createContext(deps: ApiDeps): ApiContext {
     team: { sync, remote, share, refreshMirror, freshen, enterTeam, leaveTeam, forgetProject, FRESH_MS, chatsFetchedAt, projectLog },
     access: { me, requireRole, requireLocalAdmin, canSee, projectFor },
     storage: { tokenManagers, builtInCloud, localDrives, connectorFor, fileOfDocument, walkedFiles, folderContents, uploadsSource, saveAssistantDocument, move, search },
-    models: { learnVision, publicIpFor, providerModels, modelFor, profileById },
+    models: { learnVision, learnWindow, publicIpFor, providerModels, modelFor, profileById },
     transcripts: { freeze, scanLines, transcribe, batchFor, pageJobFor, publishBatch, checkBatchJobs },
     speechWork: { speechState, speechRuns, speechJobs, publishJob, failJob, speech },
     // Set by createApi once the methods are put together; nothing calls a method before then.

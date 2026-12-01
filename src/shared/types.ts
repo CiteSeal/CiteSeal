@@ -121,6 +121,8 @@ export interface Settings {
    * Filled from provider model lists that say so, and from transcriptions that worked or were refused.
    */
   visionModels?: Record<string, boolean>;
+  /** What provider model lists have said about how many tokens each model takes, keyed by contextKey(). */
+  contextModels?: Record<string, number>;
 }
 
 // ---------- Cloud storage ----------

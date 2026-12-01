@@ -267,7 +267,7 @@ async function runTurn(args: RunArgs): Promise<void> {
   let mayCompact = true;
 
   for (let call = 0; call < MAX_MODEL_CALLS; call++) {
-    if (mayCompact && contextSize(system, specs, modelTurns(chat.turns)) > compactAt(profile)) mayCompact = await compact('size');
+    if (mayCompact && contextSize(system, specs, modelTurns(chat.turns)) > compactAt(profile, store.db.settings.contextModels)) mayCompact = await compact('size');
     let res: ModelResponse;
     try {
       res = await callModel(modelTurns(chat.turns));

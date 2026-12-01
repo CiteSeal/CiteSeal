@@ -162,9 +162,12 @@ a page again before it quotes it or records a finding from it, so expect it to r
 findings are still checked against the stored page text. If a detail from early in a long session matters, say it
 again or point the assistant at the document.
 
-The summary is asked for when the session reaches about 400,000 tokens with a current Claude model, 140,000 with an
-older Claude model and 90,000 with any other model (a token is about three quarters of a word). A model with a
-smaller limit refuses the session as too long when it gets there; the app then has it summarized and asks again.
+The summary is asked for when the session reaches about 70% of how many tokens the model takes in one request,
+and never later than 400,000 (a token is about three quarters of a word). The app uses the figure the provider
+gives in its list of models, when it gives one. When it does not, the app assumes the usual figure for the model's
+family: for example 128,000 for DeepSeek, 200,000 for current GLM, 256,000 for Kimi and 1,000,000 for current
+Claude models. A model it knows nothing about is summarized at 90,000 tokens. A service that takes less than
+that refuses the session as too long when it gets there; the app then has it summarized and asks again.
 Writing the summary is one more call to the same model and can take a minute or more, during which the session
 shows that it is waiting for the model.
 

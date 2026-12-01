@@ -270,6 +270,9 @@ type ModelRow = {
   capabilities?: { vision?: unknown };
   input_modalities?: unknown;
   modalities?: unknown;
+  context_length?: unknown; context_window?: unknown; max_context_length?: unknown; max_model_len?: unknown;
+  top_provider?: { context_length?: unknown };
+  metadata?: { context_length?: unknown };
 };
 
 /** Whether a listed model takes pictures, where the provider says (OpenRouter, Together, LM Studio and others do). */
@@ -281,7 +284,16 @@ function rowSees(r: ModelRow): boolean | undefined {
   return undefined;
 }
 
-export async function listModels(baseUrl: string, apiKey: string | null, fetchImpl: typeof fetch = fetch, onVision?: (id: string, sees: boolean) => void): Promise<string[]> {
+/** How many tokens a listed model takes, where the provider says. Each names it differently: OpenRouter, Together, Fireworks and Moonshot `context_length`, Groq `context_window`, Mistral `max_context_length`, vLLM `max_model_len`, DeepInfra `metadata.context_length`. */
+function rowWindow(r: ModelRow): number | undefined {
+  const n = r.context_length ?? r.context_window ?? r.max_context_length ?? r.max_model_len ?? r.metadata?.context_length ?? r.top_provider?.context_length;
+  return typeof n === 'number' && Number.isFinite(n) && n >= 1_000 ? Math.floor(n) : undefined;
+}
+
+export async function listModels(
+  baseUrl: string, apiKey: string | null, fetchImpl: typeof fetch = fetch,
+  on: { vision?: (id: string, sees: boolean) => void; window?: (id: string, tokens: number) => void } = {},
+): Promise<string[]> {
   const headers: Record<string, string> = {};
   if (apiKey) {
     headers.Authorization = `Bearer ${apiKey}`;
@@ -295,8 +307,12 @@ export async function listModels(baseUrl: string, apiKey: string | null, fetchIm
   const json = (await res.json()) as { data?: ModelRow[] } | ModelRow[];
   const rows = Array.isArray(json) ? json : (json.data ?? []);
   for (const r of rows) {
+    if (typeof r.id !== 'string') continue;
+    const id = r.id.replace(/^models\//, '');
     const sees = rowSees(r);
-    if (typeof r.id === 'string' && sees !== undefined) onVision?.(r.id.replace(/^models\//, ''), sees);
+    if (sees !== undefined) on.vision?.(id, sees);
+    const tokens = rowWindow(r);
+    if (tokens !== undefined) on.window?.(id, tokens);
   }
   const ids = rows.map((r) => r.id).filter((id): id is string => typeof id === 'string' && id !== '');
   // Some providers prefix ids with "models/"; the chat endpoint wants the bare id.
@@ -310,20 +326,15 @@ export async function listModels(baseUrl: string, apiKey: string | null, fetchIm
 const NOT_CHAT = /(embed|rerank|whisper|tts|speech|audio|transcri|moderation|dall-?e|image|imagen|veo|sora|video|ocr|guard|bge-|clip)/i;
 export const chatModels = (ids: string[]): string[] => ids.filter((id) => !NOT_CHAT.test(id));
 
-/** The models an Anthropic key can use. */
-export async function listAnthropicModels(baseUrl: string | undefined, apiKey: string, fetchImpl: typeof fetch = fetch): Promise<string[]> {
-  return (await listAnthropicModelInfo(baseUrl, apiKey, fetchImpl)).map((m) => m.id);
-}
-
-/** Anthropic's models with the names it gives them, newest first, as the API lists them. */
-export async function listAnthropicModelInfo(baseUrl: string | undefined, apiKey: string, fetchImpl: typeof fetch = fetch): Promise<{ id: string; label?: string }[]> {
+/** The models an Anthropic key can use, with the names it gives them and how many tokens each takes, newest first, as the API lists them. */
+export async function listAnthropicModelInfo(baseUrl: string | undefined, apiKey: string, fetchImpl: typeof fetch = fetch): Promise<{ id: string; label?: string; window?: number }[]> {
   const res = await fetchImpl(`${(baseUrl ?? 'https://api.anthropic.com').replace(/\/+$/, '')}/v1/models?limit=100`, {
     headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }, signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) throw new OpenAICompatError(res.status, `The endpoint returned ${res.status} when asked for its models.`);
-  const json = (await res.json()) as { data?: { id?: unknown; display_name?: unknown }[] };
+  const json = (await res.json()) as { data?: { id?: unknown; display_name?: unknown; max_input_tokens?: unknown }[] };
   return (json.data ?? []).flatMap((r) => (typeof r.id === 'string' && r.id !== ''
-    ? [{ id: r.id, ...(typeof r.display_name === 'string' && r.display_name ? { label: r.display_name } : {}) }]
+    ? [{ id: r.id, ...(typeof r.display_name === 'string' && r.display_name ? { label: r.display_name } : {}), ...(typeof r.max_input_tokens === 'number' && r.max_input_tokens >= 1_000 ? { window: r.max_input_tokens } : {}) }]
     : []));
 }
 

@@ -4,7 +4,7 @@ import type { Api, AppState, Member, ProviderModels } from '../../shared/types';
 import { missingKey } from '../../shared/providers';
 import { FIELDS, type ReviewerProfile } from '../../shared/personas';
 import { createModelProvider, describeModelError, modelKeyName } from '../models';
-import { chatModels, listAnthropicModelInfo, listAnthropicModels, listModels } from '../models/openaiCompat';
+import { chatModels, listAnthropicModelInfo, listModels } from '../models/openaiCompat';
 import { OAUTH_REDIRECT_URI } from '../oauth';
 import { newId, now, sha256Hex } from '../util';
 import { type ApiContext } from './context';
@@ -12,13 +12,13 @@ import { type ApiContext } from './context';
 /** The workspace, its members and profiles, settings, and AI model connections. */
 export function workspaceMethods(
   ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'db' | 'state'>
-    & { storage: Pick<ApiContext['storage'], 'builtInCloud'>; models: Pick<ApiContext['models'], 'learnVision' | 'providerModels' | 'profileById'>; team: Pick<ApiContext['team'], 'sync' | 'remote' | 'share' | 'freshen'>; access: Pick<ApiContext['access'], 'me' | 'requireRole' | 'requireLocalAdmin' | 'canSee'>; speechWork: Pick<ApiContext['speechWork'], 'speechJobs'> },
+    & { storage: Pick<ApiContext['storage'], 'builtInCloud'>; models: Pick<ApiContext['models'], 'learnVision' | 'learnWindow' | 'providerModels' | 'profileById'>; team: Pick<ApiContext['team'], 'sync' | 'remote' | 'share' | 'freshen'>; access: Pick<ApiContext['access'], 'me' | 'requireRole' | 'requireLocalAdmin' | 'canSee'>; speechWork: Pick<ApiContext['speechWork'], 'speechJobs'> },
 ): Pick<Api, 'getState' | 'updateWorkspace' | 'saveMember' | 'removeMember' | 'saveSettings' | 'saveModelProfile' | 'testModelProfile' | 'listEndpointModels' | 'removeModelProfile' | 'setProfile' | 'setReviewer' | 'finishWelcome' | 'listProviderModels'> {
   const { deps, store, secrets, audit, db } = ctx;
   const { sync, remote, share, freshen } = ctx.team;
   const { me, requireRole, requireLocalAdmin, canSee } = ctx.access;
   const { builtInCloud } = ctx.storage;
-  const { learnVision, providerModels, profileById } = ctx.models;
+  const { learnVision, learnWindow, providerModels, profileById } = ctx.models;
   const { speechJobs } = ctx.speechWork;
   return {
     async getState(): Promise<AppState> {
@@ -251,9 +251,17 @@ export function workspaceMethods(
           let ids: string[] = [];
           // A provider that does not answer must not keep the model menu waiting: it then offers the profile's own model.
           const soon = <T>(work: Promise<T>): Promise<T> => Promise.race([work, new Promise<T>((_r, reject) => setTimeout(() => reject(new Error('The provider did not answer in time.')), 15_000))]);
-          if (p.kind === 'anthropic') ids = key ? await soon(listAnthropicModels(p.baseUrl, key)) : [];
+          if (p.kind === 'anthropic') {
+            const info = key ? await soon(listAnthropicModelInfo(p.baseUrl, key)) : [];
+            for (const m of info) if (m.window) learnWindow({ ...p, model: m.id }, m.window);
+            ids = info.map((m) => m.id);
+            store.save();
+          }
           else if (p.baseUrl && !missingKey({ ...p, hasKey: Boolean(key) })) {
-            ids = await soon(listModels(p.baseUrl, key, fetch, (model, sees) => learnVision({ ...p, model }, sees, false)));
+            ids = await soon(listModels(p.baseUrl, key, fetch, {
+              vision: (model, sees) => learnVision({ ...p, model }, sees, false),
+              window: (model, tokens) => learnWindow({ ...p, model }, tokens),
+            }));
             store.save();
           }
           // The model the profile was set up with is always offered, and first, even if the provider's list leaves it out.
