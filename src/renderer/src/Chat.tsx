@@ -3,6 +3,7 @@ import { ACCESS_LABEL, ACCESS_TEXT, accessOf, fitThinking, missingKey, thinkingS
 import { seesPictures } from '../../shared/vision';
 import { ASK_TOOL, type AskQuestion, type Chat, type ChatMeta, type ModelProfile, type Project, type ProviderModels, type Thinking, THINKING_ORDER, type ToolCall, type ToolResult } from '../../shared/types';
 import { plainTools, TOOL_LABEL } from '../../shared/toolLabels';
+import { SEAL_PATH } from '../../shared/brand';
 import { api, onAgentEvent, onStateChanged } from './api';
 import type { Ctx } from './App';
 import type { Section } from './Settings';
@@ -110,7 +111,7 @@ function RunStatus({ turns, results, liveCall, phase, since }: {
   else text = 'Waiting for the model';
   return (
     <div className="run-status" aria-hidden="true">
-      <span className="run-seal"><SealCheck size={18} /></span>
+      <span className="run-seal"><svg width={18} height={18} viewBox="0 0 64 64" aria-hidden="true"><path d={SEAL_PATH} fill="currentColor" /></svg></span>
       <span>{text}</span>
       {batch.length > 1 && phase !== 'tool' && done < batch.length && <span className="muted">{done} of {batch.length} steps done</span>}
       {secs >= 5 && <span className="muted">{secs}s</span>}
