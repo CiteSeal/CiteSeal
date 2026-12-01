@@ -64,7 +64,12 @@ not. Without the variable, Box always uses the organization's own registration.
 ## Layout
 
 - `src/main` – Electron main process: `store`, `audit`, `evidence`, `extract`, `speech`, `oauth`, `connectors/`, `models/` (provider adapters), `agent/` (tools and loop), `api` (IPC handlers and permissions).
-- `src/renderer` – React UI. A screen's state that is more than drawing lives in a hook beside it and is tested there, in a DOM, against a stand-in for the main process (`useSessions.ts` for the review screen's sessions, `useViewedDocument.ts` for the document on screen, `useLoader.ts` for what a project tab reads, `fileFilters.ts` for the file list's filter rules; their tests sit beside them). `src/shared/types.ts` – types; `src/shared/api.ts` – the IPC contract.
+- `src/renderer` – React UI. Each large screen is a short file that composes its parts: `Project.tsx` with one
+  `Project*.tsx` per tab, `Files.tsx` with `FilesSearch`, `FilesList`, `FilesGraph` and `FilesTimeline`,
+  `Viewer.tsx` with `ViewerPages` (how pages are drawn) and `ViewerPanel` (what is beside them). State that is
+  more than drawing lives in a hook or a plain module beside the screen and is tested there, in a DOM, against a
+  stand-in for the main process: `useSessions`, `useViewedDocument`, `usePageTracking`, `useFrames`, `useLoader`,
+  `viewerMarks`, `fileFilters`. `src/shared/types.ts` – types; `src/shared/api.ts` – the IPC contract.
 - `src/main/api/` – the calls the screens can make, grouped by subject. The shared context (`api/context.ts`) is a few stores plus six services (`team`, `access`, `storage`, `models`, `transcripts`, `speechWork`), and each group names the parts of each it uses. `src/main/apiArgs.ts` checks what every call carries before it runs; a new method needs an entry there (a compile error says so) and, if it changes nothing, one in `API_READS`.
 - `server/protocol` – what the app and a workspace server agree on; imported by both (see "The protocol, in one place").
 

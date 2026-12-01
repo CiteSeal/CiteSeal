@@ -1,0 +1,154 @@
+import { useEffect, useState } from 'react';
+import { type EvidenceRecord, type Finding, type Project } from '../../shared/types';
+import { clock } from '../../shared/time';
+import { api } from './api';
+import { useLoader } from './useLoader';
+import { MentionArea, Mentions } from './Mention';
+import type { Ctx } from './App';
+import { Empty, errorText, Field, fmtDate, Icon, Loading, SealCheck, shortHash } from './ui';
+import type { Jump } from './Project';
+
+// The Findings tab, and the form a person writes a finding in.
+
+export function FindingsTab({ ctx, project, readOnly, openDocument, focus }: { ctx: Ctx; project: Project; readOnly: boolean; openDocument(evidenceId: string, page?: number): void; focus: Jump | null }) {
+  const [findings, reload] = useLoader<Finding[]>(project.id, () => api.listFindings(project.id), ctx.notify);
+  const name = (id: string | null) => ctx.state.workspace.members.find((m) => m.id === id)?.name ?? '—';
+  const [sealed, setSealed] = useState<string | null>(null);
+  // Arriving from a search result: bring that finding into view.
+  const shownOnce = findings !== null;
+  useEffect(() => {
+    if (focus?.findingId && shownOnce) document.getElementById(`finding-${focus.findingId}`)?.scrollIntoView({ block: 'center' });
+  }, [focus, shownOnce]);
+  const [adding, setAdding] = useState(false);
+  if (!findings) return <Loading label="Loading findings…" />;
+  const addButton = !readOnly && <button onClick={() => setAdding(true)}><Icon name="plus" size={14} /> Add a finding or note</button>;
+  if (findings.length === 0 && !adding) {
+    return (
+      <Empty icon="shield" title="No findings yet" action={addButton}>
+        Findings the AI assistant records appear here as “proposed”. Each one carries verbatim citations for a human to confirm or reject. You can also write your own.
+      </Empty>
+    );
+  }
+  const setStatus = async (id: string, status: Finding['status']) => {
+    try {
+      await api.setFindingStatus(id, status);
+      // Confirming is the moment a person puts their name to a finding: the seal lands on it, once.
+      setSealed(status === 'confirmed' ? id : null);
+      reload();
+    } catch (err) {
+      ctx.notify(errorText(err));
+    }
+  };
+  return (
+    <div className="scroll pad-lg stack">
+      {adding
+        ? <FindingForm ctx={ctx} project={project} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); reload(); }} />
+        : addButton && <div className="row end">{addButton}</div>}
+      {findings.map((f) => (
+        <article key={f.id} id={`finding-${f.id}`} className={`card finding${focus?.findingId === f.id ? ' found' : ''}`}>
+          <div className="row between">
+            <h2 className="h3">{f.title}</h2>
+            <div className="row">
+              {f.author && f.citations.length === 0 && <span className="badge kind-note" title="Written by a person, with no quote from a document behind it.">note</span>}
+              <span className={`badge sev-${f.severity}`}>{f.severity}</span>
+              <span className={`badge status-${f.status}`}>
+                {f.status === 'confirmed' && <SealCheck size={14} pressed={sealed === f.id} />}
+                {f.status}
+              </span>
+            </div>
+          </div>
+          <p className="pre-wrap"><Mentions text={f.summary} onOpen={openDocument} /></p>
+          {f.about && (
+            <div className="cite-meta">About <button className="doc-link" title="Open the document" onClick={() => openDocument(f.about!.evidenceId)}>{f.about.fileName}</button> as a whole</div>
+          )}
+          {f.citations.map((c, i) => (
+            <blockquote key={i} className="citation">
+              <div className="quote">“{c.quote}”</div>
+              <div className="cite-meta">
+                <span className="cite-checked" title="This quote was checked word for word against the stored page when the finding was recorded."><SealCheck size={13} /></span>
+                <button className="doc-link" title="Open the document at this passage" onClick={() => openDocument(c.evidenceId, c.page)}>{c.fileName}</button> · {c.unit} {c.page}{c.atSeconds !== undefined && <> at {clock(c.atSeconds)}</>} · <span className="mono" title={c.sha256}>SHA-256 {shortHash(c.sha256)}</span>
+                {c.version && <> · version <span className="mono">{c.version}</span></>}
+                {c.ocr && <> · <span className="badge status-proposed keep-case" title="This text was read from a picture by OCR. Check it against the original before relying on it.">read by OCR</span></>}
+              </div>
+            </blockquote>
+          ))}
+          <div className="row between">
+            <span className="muted small">
+              {f.author ? `Written by ${name(f.author)}` : `Proposed by ${f.proposedBy}`} · {fmtDate(f.createdAt)}
+              {f.reviewedBy && !(f.reviewedBy === f.author && f.status === 'confirmed') && <> · {f.status} by {name(f.reviewedBy)} {fmtDate(f.reviewedAt)}</>}
+            </span>
+            {!readOnly && (
+              <div className="row">
+                {f.status !== 'proposed' && <button onClick={() => void setStatus(f.id, 'proposed')}>Reopen</button>}
+                {f.status !== 'rejected' && <button onClick={() => void setStatus(f.id, 'rejected')}>Reject</button>}
+                {f.status !== 'confirmed' && <button className="primary" onClick={() => void setStatus(f.id, 'confirmed')}>Confirm</button>}
+              </div>
+            )}
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+/** A person's own finding or note. Quotes are optional; each one given is checked against the document before it is saved. */
+function FindingForm({ ctx, project, onClose, onSaved }: { ctx: Ctx; project: Project; onClose(): void; onSaved(): void }) {
+  const [evidence] = useLoader<EvidenceRecord[]>(project.id, () => api.listEvidence(project.id), ctx.notify);
+  const [title, setTitle] = useState('');
+  const [summary, setSummary] = useState('');
+  const [severity, setSeverity] = useState<Finding['severity']>('info');
+  const [quotes, setQuotes] = useState<{ evidenceId: string; page: string; quote: string }[]>([]);
+  const [busy, setBusy] = useState(false);
+  const docs = evidence ?? [];
+  const change = (i: number, patch: Partial<(typeof quotes)[number]>) => setQuotes(quotes.map((q, at) => (at === i ? { ...q, ...patch } : q)));
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api.addFinding(project.id, {
+        title, summary, severity,
+        citations: quotes.filter((q) => q.quote.trim()).map((q) => ({ evidenceId: q.evidenceId, page: Math.max(1, Number(q.page) || 1), quote: q.quote })),
+      });
+      onSaved();
+    } catch (err) {
+      ctx.notify(errorText(err));
+    }
+    setBusy(false);
+  };
+  return (
+    <section className="card stack finding-form" aria-label="Add a finding or note">
+      <h2 className="h3">Your own finding or note</h2>
+      <p className="muted small">
+        Add a quote and the app checks it word for word against the document, as it does for the AI assistant. Without a
+        quote it is saved as a note, marked as having no document behind it. Either way it carries your name.
+      </p>
+      <Field label="Title"><input id="finding-title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus /></Field>
+      <Field label="What you found" hint="Type @ to mention another document."><MentionArea id="finding-summary" rows={3} value={summary} docs={docs.filter((d) => !d.derivedFrom)} onChange={setSummary} /></Field>
+      <Field label="Severity">
+        <select id="finding-severity" className="fit" value={severity} onChange={(e) => setSeverity(e.target.value as Finding['severity'])}>
+          <option value="info">Info</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
+        </select>
+      </Field>
+      {quotes.map((q, i) => (
+        <div key={i} className="quote-row">
+          <Field label="Document">
+            <select id={`finding-doc-${i}`} value={q.evidenceId} onChange={(e) => change(i, { evidenceId: e.target.value })}>
+              {docs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Page, section or frame"><input id={`finding-page-${i}`} type="number" min={1} value={q.page} onChange={(e) => change(i, { page: e.target.value })} /></Field>
+          <Field label="Quote, exactly as written"><textarea id={`finding-quote-${i}`} rows={2} value={q.quote} onChange={(e) => change(i, { quote: e.target.value })} /></Field>
+          <button className="link" onClick={() => setQuotes(quotes.filter((_, at) => at !== i))}>Remove this quote</button>
+        </div>
+      ))}
+      <div className="row between">
+        {docs.length > 0
+          ? <button onClick={() => setQuotes([...quotes, { evidenceId: docs[0].id, page: '1', quote: '' }])}><Icon name="plus" size={14} /> Add a quote</button>
+          : <span className="muted small">No document has been opened in this project yet, so there is nothing to quote from.</span>}
+        <div className="row">
+          <button onClick={onClose}>Cancel</button>
+          <button className="primary" disabled={busy || !title.trim() || !summary.trim()} onClick={() => void save()}>Save</button>
+        </div>
+      </div>
+    </section>
+  );
+}
