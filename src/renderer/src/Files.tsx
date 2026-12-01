@@ -6,7 +6,7 @@ import { termPattern } from '../../shared/searchTerms';
 import { api, onStateChanged } from './api';
 import { derivedKind } from './derived';
 import type { Ctx } from './App';
-import { ConfirmButton, count, Empty, errorText, fmtDate, Icon, Loading, fmtSize, TabList, useSort, warnFailed } from './ui';
+import { ConfirmButton, count, Empty, errorText, fmtDate, Icon, Loading, fmtSize, SealTrace, TabList, useSort, warnFailed } from './ui';
 
 /**
  * The project's files as the reviewers have labeled them: a list to sort and edit, a graph of
@@ -228,7 +228,7 @@ function FileSearch({ ctx, project, readOnly, openDocument, initial, slot, files
         <form className="search-box" onSubmit={(e) => { e.preventDefault(); void run(); }}>
           <Icon name="search" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={hasLocal ? 'Words on the same page, an "exact phrase", or admi* for any ending' : 'Words in file names and contents'} aria-label="Search all documents" autoFocus />
-          <button className="primary" disabled={busy || !query.trim()}>{busy ? (first ? 'Reading every document…' : 'Searching…') : 'Search'}</button>
+          <button className="primary" aria-busy={busy} disabled={busy || !query.trim()}>{busy && <SealTrace size={13} />}{busy ? (first ? 'Reading every document…' : 'Searching…') : 'Search'}</button>
         </form>, slot)}
       {!result && (
         <div className="search-empty" aria-busy={busy}>

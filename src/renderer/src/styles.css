@@ -180,10 +180,21 @@ h2.display { font-size: 22px; line-height: 1.25; }
 
 .empty { margin: 0 auto; max-width: 440px; text-align: center; padding: 12vh 24px 40px; color: var(--muted); display: flex; flex-direction: column; align-items: center; }
 .loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 40vh; padding: 12vh 24px 40px; color: var(--muted); opacity: 0; animation: loading-in .2s ease .15s forwards; }
-.loading-spinner { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--accent-soft); border-top-color: var(--accent); animation: loading-spin .8s linear infinite; }
+.loading.compact { flex-direction: row; min-height: 0; padding: 14px 16px; gap: 9px; justify-content: flex-start; font-size: 13px; }
 @keyframes loading-in { to { opacity: 1; } }
-@keyframes loading-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .loading-spinner { animation: none; } }
+/* The seal's outline is inked in from one point, filled for a beat, then lifted, and again. */
+.seal-trace { flex: none; overflow: visible; }
+.seal-trace path { fill: none; stroke-width: 3.2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.loading.compact .seal-trace path { stroke-width: 1.8; }
+.seal-trace-base { stroke: var(--accent-soft); }
+.seal-trace-ink { stroke: var(--accent); stroke-dasharray: 100; stroke-dashoffset: 100; fill: var(--accent); fill-opacity: 0; animation: seal-ink 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+@keyframes seal-ink {
+  0% { stroke-dashoffset: 100; fill-opacity: 0; opacity: 1; }
+  62% { stroke-dashoffset: 0; fill-opacity: 0; }
+  74% { stroke-dashoffset: 0; fill-opacity: 0.22; opacity: 1; }
+  100% { stroke-dashoffset: 0; fill-opacity: 0; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .seal-trace-ink { animation: none; stroke-dashoffset: 0; opacity: 0.6; } }
 .empty-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); margin-bottom: 14px; }
 .empty h2 { color: var(--text); font-size: 16px; margin-bottom: 8px; }
 .empty button { margin-top: 16px; }
@@ -1122,3 +1133,8 @@ button.swatch.mark-teal:hover:not(:disabled) { background: #8fded3; }
 .hl-note > * { margin: 0; }
 .hl-note-tools { margin-top: 2px; }
 .hl-note-tools .swatch { width: 16px; height: 16px; }
+.busy-line { display: inline-flex; align-items: center; gap: 6px; }
+.busy-line .seal-trace path, button[aria-busy="true"] .seal-trace path { stroke-width: 1.6; }
+button[aria-busy="true"] { display: inline-flex; align-items: center; gap: 7px; }
+button.primary[aria-busy="true"] .seal-trace-base { stroke: color-mix(in srgb, currentColor 30%, transparent); }
+button.primary[aria-busy="true"] .seal-trace-ink { stroke: currentColor; fill: currentColor; }

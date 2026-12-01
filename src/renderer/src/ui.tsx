@@ -216,12 +216,22 @@ export function Empty(props: { title: string; icon?: IconName; children?: ReactN
 }
 
 /** Shown while a screen's data is read from this computer or the workspace server. It fades in after a moment, so a quick load shows nothing at all. */
-export function Loading({ label = 'Loading…' }: { label?: string }) {
+export function Loading({ label = 'Loading…', compact = false }: { label?: string; compact?: boolean }) {
   return (
-    <div className="loading" role="status" aria-live="polite">
-      <span className="loading-spinner" aria-hidden="true" />
+    <div className={`loading${compact ? ' compact' : ''}`} role="status" aria-live="polite">
+      <SealTrace size={compact ? 16 : 30} />
       <span>{label}</span>
     </div>
+  );
+}
+
+/** The seal's outline being inked in, round and round: the app's mark for waiting on work. */
+export function SealTrace({ size = 30 }: { size?: number }) {
+  return (
+    <svg className="seal-trace" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+      <path className="seal-trace-base" d={SEAL_PATH} pathLength={100} />
+      <path className="seal-trace-ink" d={SEAL_PATH} pathLength={100} />
+    </svg>
   );
 }
 

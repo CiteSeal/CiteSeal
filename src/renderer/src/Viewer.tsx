@@ -788,7 +788,7 @@ export function DocumentViewer(props: {
               pickedPoint={pending?.point && pending.page === i + 1 ? pending.point : undefined} onPoint={(page, point, at) => setPending({ page, quote: '', point, ...at })}
             />
           ))}
-          {doc.kind === 'pdf' && !pdf && <div className="viewer-empty muted">Drawing the pages…</div>}
+          {doc.kind === 'pdf' && !pdf && <Loading label="Drawing the pages…" />}
           {doc.kind === 'text' && (doc.sections ?? []).map((text, i) => (
             <TextSection
               key={i + 1} n={i + 1} unit={unit} text={text} marks={marksByPage.get(i + 1) ?? []} active={active} markdown={/\.(md|markdown)$/i.test(doc.record.name)}
@@ -1063,7 +1063,7 @@ function FindingBox(props: {
 
 /** A captured frame, large, with the notes placed on it. Clicking the picture places a new one. */
 function FrameStage({ grab, picture, readOnly, onAdd }: { grab: FrameGrab; picture?: string; readOnly: boolean; onAdd(x: number, y: number): void }) {
-  if (!picture) return <div className="viewer-empty muted">Fetching the picture…</div>;
+  if (!picture) return <Loading compact label="Fetching the picture…" />;
   return (
     <div className="frame-wrap">
       <img

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CLOUD_LABEL, type CloudEntry } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
-import { errorText, fmtSize, Icon, Modal } from './ui';
+import { errorText, fmtSize, Icon, Loading, Modal } from './ui';
 
 export interface FolderChoice {
   connectionId: string;
@@ -57,7 +57,7 @@ export function FolderBrowser({ ctx, onChange }: { ctx: Ctx; onChange(choice: Fo
           ))}
         </div>
         <div className="browser-list">
-          {entries === null && <div className="muted pad">Loading…</div>}
+          {entries === null && <Loading compact label="Reading the folder…" />}
           {error && <div className="error pad">{error}</div>}
           {folders.map((e) => (
             <button key={e.ref} className="browser-row" onClick={() => setTrail([...trail, e])}>

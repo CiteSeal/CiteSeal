@@ -99,7 +99,7 @@ export function App() {
     return () => window.removeEventListener('keydown', keys);
   }, [ready, toggleSidebar]);
 
-  if (!state) return <div className="boot"><Loading /></div>;
+  if (!state) return <div className="boot"><Loading label="Opening CiteSeal…" /></div>;
   const lead = sidebar ? undefined : (
     <span className="lead">
       <span className="lead-logo" aria-hidden="true"><Logo /></span>

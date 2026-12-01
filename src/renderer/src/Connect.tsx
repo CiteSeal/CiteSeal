@@ -9,7 +9,7 @@ import {
 } from '../../shared/providers';
 import { api } from './api';
 import type { Ctx } from './App';
-import { ConfirmButton, CopyValue, errorText, Field, Flag, Icon, InfoTip } from './ui';
+import { ConfirmButton, CopyValue, errorText, Field, Flag, Icon, InfoTip, SealTrace } from './ui';
 
 // ---------- AI models ----------
 
@@ -234,7 +234,7 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
                     .map((id) => <option key={id} value={id}>{modelLabels[id] ?? id}</option>)}
                 </select>
                 {models === 'loading'
-                  ? <span className="muted small">Fetching {preset.label}'s list…</span>
+                  ? <span className="muted small busy-line"><SealTrace size={14} /> Fetching {preset.label}'s list…</span>
                   : !fetched && <button onClick={() => void loadModels()}>Show all models</button>}
               </div>
             </Field>
