@@ -1106,5 +1106,19 @@ body.mac .viewer.standalone .viewer-head { padding-left: 80px; }
 @keyframes pin-drop { from { transform: translate(-50%, calc(-100% - 10px)); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pin.pending { animation: none; } }
 .point-draw { cursor: copy; }
-.inline-pin { position: static; display: inline-grid; transform: none; margin-right: 6px; vertical-align: -5px; min-width: 18px; height: 18px; font-size: 10px; box-shadow: none; }
-.inline-pin::after { display: none; }
+
+/* A color dot keeps its color when hovered: the generic button hover must not paint over it. */
+button.swatch.mark-yellow:hover:not(:disabled) { background: #ffe066; }
+button.swatch.mark-green:hover:not(:disabled) { background: #a6e3a1; }
+button.swatch.mark-blue:hover:not(:disabled) { background: #a5c8ff; }
+button.swatch.mark-pink:hover:not(:disabled) { background: #ffb3d1; }
+button.swatch.mark-orange:hover:not(:disabled) { background: #ffbe7a; }
+button.swatch.mark-purple:hover:not(:disabled) { background: #cdb8ff; }
+button.swatch.mark-teal:hover:not(:disabled) { background: #8fded3; }
+/* The card's header dot: the same size as the text beside it, carrying a point's number. */
+.hl-note-head { min-height: 20px; }
+.hl-note-dot { width: 18px; height: 18px; display: inline-grid; place-items: center; font-size: 10px; font-weight: 700; line-height: 1; color: #1f3a5f; font-variant-numeric: tabular-nums; }
+.hl-note-dot:not(:empty) { border-color: #1f3a5f; }
+.hl-note > * { margin: 0; }
+.hl-note-tools { margin-top: 2px; }
+.hl-note-tools .swatch { width: 16px; height: 16px; }

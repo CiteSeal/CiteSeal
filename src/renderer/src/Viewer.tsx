@@ -1153,11 +1153,11 @@ function Note(props: {
   return (
     <div className={`hl-note${props.active ? ' active' : ''}`}>
       <button className="hl-note-head" onClick={props.onPick}>
-        <span className={`swatch mark-${a.color}`} aria-hidden="true" />
+        <span className={`swatch hl-note-dot mark-${a.color}`} aria-hidden="true">{a.point?.n}</span>
         <span className="hl-note-where">{props.where}</span>
       </button>
       {a.point
-        ? <span className="hl-note-quote muted"><span className={`pin inline-pin mark-${a.color}`} aria-hidden="true"><span>{a.point.n}</span></span>Point {a.point.n} on the {props.areaOf ?? 'page'}</span>
+        ? <span className="hl-note-quote muted">Point {a.point.n} on the {props.areaOf ?? 'page'}</span>
         : a.region
         ? <span className="hl-note-quote muted">An area of the {props.areaOf ?? 'page'}</span>
         : <span className="hl-note-quote">“{a.quote.length > 220 ? `${a.quote.slice(0, 220)}…` : a.quote}”</span>}
