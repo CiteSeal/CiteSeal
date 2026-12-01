@@ -60,7 +60,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
     setChatId(open.chatId);
     setComposing(false);
   }, [open]);
-  const { scroller, atBottom, unseen, toBottom, onScroll: onTranscriptScroll, follow } = useTranscriptScroll(chatId, [chat, streamText, streamReasoning, liveCall]);
+  const { scroller, atBottom, unseen, toBottom, handlers: transcriptHandlers, follow } = useTranscriptScroll(chatId, [chat, streamText, streamReasoning, liveCall]);
 
   const member = (id: string) => ctx.state.workspace.members.find((m) => m.id === id)?.name ?? 'Unknown';
   const profileOf = (id: string) => profiles.find((p) => p.id === id);
@@ -284,7 +284,7 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
               </button>
             </div>
             <div className="transcript-wrap">
-            <div className="transcript" ref={scroller} onScroll={onTranscriptScroll}>
+            <div className="transcript" ref={scroller} {...transcriptHandlers}>
               {chat.turns.length === 0 && (
                 <div className="muted pad">
                   Ask a question about the documents, or describe what to look for. For example: “List the agreements in

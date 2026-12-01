@@ -5,14 +5,24 @@ import { type DependencyList, useEffect, useRef, useState } from 'react';
  * reader is at the bottom; once they scroll up to read, it stays put and says, through `atBottom`
  * and `unseen`, that there is a way back down and whether something new has arrived.
  *
+ * Only the reader can stop it following. A transcript also moves off its bottom by itself: off-screen
+ * turns are laid out late, so its height keeps growing after it has been scrolled, and a session's
+ * turns arrive a moment after it is opened. Those are answered by going back to the bottom, not
+ * taken for the reader scrolling up.
+ *
  * `session` is what is on screen (a change of it opens at the latest message); `content` is whatever
- * makes the transcript longer.
+ * makes the transcript longer. `handlers` go on the scrolling element.
  */
 export function useTranscriptScroll(session: unknown, content: DependencyList) {
   const scroller = useRef<HTMLDivElement>(null);
   const [atBottom, setAtBottom] = useState(true);
   const [unseen, setUnseen] = useState(false);
   const following = useRef(true);
+  /** When the reader last moved the transcript themselves: a wheel, a touch, a key, or a hold on the scrollbar. */
+  const touched = useRef(0);
+  const held = useRef(false);
+  /** True while a smooth scroll to the bottom is on its way there. */
+  const gliding = useRef(false);
   // Off-screen turns are laid out lazily (content-visibility), so the height keeps growing for a few frames after
   // the first jump. Keep pinning to the bottom until it stops changing.
   const settle = useRef(0);
@@ -30,22 +40,54 @@ export function useTranscriptScroll(session: unknown, content: DependencyList) {
     settle.current = requestAnimationFrame(step);
   };
   const toBottom = (smooth = false) => {
-    const el = scroller.current;
-    if (!el) return;
     following.current = true;
     setAtBottom(true);
     setUnseen(false);
-    if (smooth) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
-    else pin();
+    const el = scroller.current;
+    if (!el) return;
+    if (smooth) {
+      gliding.current = true;
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    } else pin();
   };
+  const byReader = () => held.current || Date.now() - touched.current < 400;
   const onScroll = () => {
     const el = scroller.current;
     if (!el) return;
     const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
-    following.current = bottom;
-    setAtBottom(bottom);
-    if (bottom) setUnseen(false);
+    if (bottom) {
+      gliding.current = false;
+      following.current = true;
+      setAtBottom(true);
+      setUnseen(false);
+    } else if (byReader()) {
+      gliding.current = false;
+      cancelAnimationFrame(settle.current);
+      following.current = false;
+      setAtBottom(false);
+    } else if (following.current && !gliding.current) {
+      // The transcript grew under it, or was moved by the page: back to the latest message.
+      pin();
+    }
   };
+  const touch = () => { touched.current = Date.now(); };
+  const handlers = {
+    onScroll,
+    onWheel: touch,
+    onTouchMove: touch,
+    onKeyDown: touch,
+    // A hold on the scrollbar scrolls for as long as it lasts, with no other sign of the reader.
+    onPointerDown: () => { held.current = true; },
+  };
+  useEffect(() => {
+    const release = () => {
+      if (held.current) touch();
+      held.current = false;
+    };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    return () => { window.removeEventListener('pointerup', release); window.removeEventListener('pointercancel', release); };
+  }, []);
   // A session opens at its latest message, and comes back to it whenever the window regains focus.
   useEffect(() => { toBottom(); }, [session]);
   useEffect(() => {
@@ -59,5 +101,5 @@ export function useTranscriptScroll(session: unknown, content: DependencyList) {
   }, content);
   /** The reader's own message brings them back to the bottom to watch the answer. */
   const follow = () => { following.current = true; };
-  return { scroller, atBottom, unseen, toBottom, onScroll, follow };
+  return { scroller, atBottom, unseen, toBottom, handlers, follow };
 }
