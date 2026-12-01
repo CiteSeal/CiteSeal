@@ -728,9 +728,10 @@ export class EvidenceStore {
   async derived(rec: EvidenceRecord, key: string, make: (bytes: Buffer) => Promise<Buffer>): Promise<Buffer> {
     await this.ensure(rec);
     const file = `${this.blobPath(rec.sha256)}.${key}`;
-    const bytes = this.readVerified(rec);
+    // A copy already made is returned as it is: re-reading and re-hashing a whole video to hand back one still is
+    // wasted. The original is still checked whenever something new is made from it, and by "Verify evidence".
     if (fs.existsSync(file)) return fs.readFileSync(file);
-    const made = await make(bytes);
+    const made = await make(this.readVerified(rec));
     atomicWrite(file, made);
     return made;
   }

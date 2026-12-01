@@ -118,6 +118,9 @@ void app.whenReady().then(async () => {
   evidence.ocrEngine = 'tesseract.js 7, English';
   evidence.video = createVideoOpener();
   app.on('will-quit', () => void stopOcr());
+  // Database changes are written in batches; whatever is still pending reaches the disk before the app exits.
+  app.on('will-quit', () => Store.flushAll());
+  process.on('exit', () => Store.flushAll());
   // Started a little after the window, so it does not slow the start, and is ready by the first scan.
   setTimeout(warmOcr, 4000);
   // A key or sign-in saved just before quitting may still be being encrypted; let it reach the disk.

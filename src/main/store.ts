@@ -91,13 +91,22 @@ function defaults(): Db {
   };
 }
 
+/** Stores with changes not yet on disk. Written together on quit, and before another store reads the same folder. */
+const unsaved = new Set<Store>();
+
 /** Local JSON store. Everything the app persists other than secrets, evidence blobs and the audit log. */
 export class Store {
+  /** Writes every store's pending changes now. Called on quit; safe to call at any time. */
+  static flushAll(): void {
+    for (const store of [...unsaved]) store.flush();
+  }
+
   readonly db: Db;
   private readonly dbFile: string;
   private readonly chatDir: string;
 
   constructor(readonly dataDir: string) {
+    Store.flushAll();
     this.dbFile = path.join(dataDir, 'db.json');
     this.chatDir = path.join(dataDir, 'chats');
     fs.mkdirSync(this.chatDir, { recursive: true });
@@ -110,8 +119,20 @@ export class Store {
     if (!existed) this.save();
   }
 
+  /**
+   * Marks the database changed. Changes made in the same turn of the event loop are written to
+   * disk together, once, right after it, instead of one whole-file write per call.
+   */
   save(): void {
-    atomicWrite(this.dbFile, JSON.stringify(this.db, null, 2));
+    if (unsaved.has(this)) return;
+    unsaved.add(this);
+    setImmediate(() => this.flush());
+  }
+
+  /** Writes pending changes now, if there are any. */
+  flush(): void {
+    if (!unsaved.delete(this)) return;
+    atomicWrite(this.dbFile, JSON.stringify(this.db));
   }
 
   project(id: string): Project {
