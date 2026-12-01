@@ -190,15 +190,15 @@ function PdfPage(props: {
     };
   }, [pdf, n, scale, near]);
 
-  // Find each marked passage in the text now on the page.
+  // Find each marked passage in the text now on the page. Areas need only the page's size, so they are
+  // drawn as soon as it is known, without waiting for the text (on a scan, for OCR) to be laid over it.
   useEffect(() => {
-    if (!ready || !layer.current) return;
-    setRects(props.marks.flatMap((mark) => {
-      if (!mark.region) return mark.quote ? locate(layer.current!, mark.quote).map((rect) => ({ mark, rect })) : [];
-      if (!size) return [];
-      const r = mark.region;
-      return [{ mark, rect: new DOMRect(r.x0 * size.w, r.y0 * size.h, (r.x1 - r.x0) * size.w, (r.y1 - r.y0) * size.h) }];
-    }));
+    const words = ready && layer.current ? props.marks.filter((m) => !m.region && m.quote).flatMap((mark) => locate(layer.current!, mark.quote).map((rect) => ({ mark, rect }))) : [];
+    const areas = size ? props.marks.filter((m) => m.region).map((mark) => {
+      const r = mark.region!;
+      return { mark, rect: new DOMRect(r.x0 * size.w, r.y0 * size.h, (r.x1 - r.x0) * size.w, (r.y1 - r.y0) * size.h) };
+    }) : [];
+    setRects([...areas, ...words]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, props.marks, size]);
 
