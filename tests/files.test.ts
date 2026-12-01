@@ -293,7 +293,10 @@ describe('highlights, comments and frozen copies', () => {
     const mark = await api.saveAnnotation(project.id, { evidenceId: original.id, page: 1, quote: words, color: 'yellow', comment: '' });
     expect(mark).toMatchObject({ evidenceId: original.id, page: 1, quote: words });
     expect(printed()).toBe(0);
+    // Listed across the project with its document's name and the unit it is in.
+    expect(await api.listHighlights(project.id)).toMatchObject([{ id: mark.id, evidenceId: original.id, fileName: original.name, unit: 'section', page: 1 }]);
     await api.removeAnnotation(project.id, mark.id);
+    expect(await api.listHighlights(project.id)).toEqual([]);
 
     const frozenId = await api.freezeDocument(project.id, original.id);
     expect(await api.freezeDocument(project.id, original.id)).toBe(frozenId);

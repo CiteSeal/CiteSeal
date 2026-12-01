@@ -2,7 +2,7 @@ import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, useCallback, us
 import { createPortal } from 'react-dom';
 import {
   type AuditEntry, type AuditVerification, type BatchJob, CLOUD_LABEL, type EvidenceRecord, type Finding,
-  type ExportFormat, type ExportResult, type Project, type Member,
+  type ExportFormat, type ExportResult, type Project, type Member, type HighlightEntry, type HighlightColor, HIGHLIGHT_COLORS,
 } from '../../shared/types';
 import { ACCESS_LABEL, accessOf, batchOf, usableModel } from '../../shared/providers';
 import { seesPictures } from '../../shared/vision';
@@ -219,7 +219,7 @@ export function ProjectMenu({ ctx, project, vertical, className }: { ctx: Ctx; p
   );
 }
 
-const TABS = ['Sessions', 'Findings', 'Files', 'Evidence', 'Sources', 'Team', 'Audit log'] as const;
+const TABS = ['Sessions', 'Findings', 'Highlights', 'Files', 'Evidence', 'Sources', 'Team', 'Audit log'] as const;
 type Tab = (typeof TABS)[number];
 export type ProjectTab = Tab;
 /** A place inside a project to go to, from a search result. `n` changes each time, so the same place can be asked for twice. */
@@ -282,6 +282,7 @@ export function ProjectView({ ctx, project, openSettings, jump }: { ctx: Ctx; pr
       <TabList label="Project sections" className="tabs" tabs={TABS} value={tab} onChange={(t) => { setTab(t); setPending(null); }} />
       <div className="tab-body">
         {tab === 'Sessions' && <ReviewTab ctx={ctx} project={project} readOnly={readOnly} openSettings={openSettings} goSources={() => setTab('Sources')} open={pending?.chatId ? pending : null} openDocument={openDocument} />}
+        {tab === 'Highlights' && <HighlightsTab ctx={ctx} project={project} openDocument={openDocument} />}
         {tab === 'Findings' && <FindingsTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} focus={pending?.findingId ? pending : null} />}
         {tab === 'Files' && <FilesTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} search={pending?.query ? pending : null} />}
         {tab === 'Sources' && <SourcesTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} />}
@@ -384,6 +385,51 @@ function FindingsTab({ ctx, project, readOnly, openDocument, focus }: { ctx: Ctx
             )}
           </div>
         </article>
+      ))}
+    </div>
+  );
+}
+
+/** Every highlight in the project, by document, each opening its document at the place it marks. */
+function HighlightsTab({ ctx, project, openDocument }: { ctx: Ctx; project: Project; openDocument(evidenceId: string, page?: number): void }) {
+  const [highlights] = useLoader<HighlightEntry[]>(() => api.listHighlights(project.id), ctx.notify);
+  const [color, setColor] = useState<HighlightColor | null>(null);
+  if (!highlights) return null;
+  if (highlights.length === 0) {
+    return (
+      <Empty icon="file" title="No highlights yet">
+        Open a document, select words (or drag a box over a scan or picture) and pick a color. Every highlight in the project is listed here.
+      </Empty>
+    );
+  }
+  const by = (id: string) => {
+    const member = ctx.state.workspace.members.find((m) => m.id === id.replace(/^agent:/, ''))?.name ?? 'someone';
+    return id.startsWith('agent:') ? `the AI assistant (for ${member})` : member;
+  };
+  const shown = highlights.filter((h) => !color || h.color === color);
+  const docs = new Map<string, HighlightEntry[]>();
+  for (const h of shown) docs.set(h.evidenceId, [...(docs.get(h.evidenceId) ?? []), h]);
+  return (
+    <div className="scroll pad-lg stack">
+      <div className="row" role="group" aria-label="Show highlights of one color">
+        <button className={`small${color === null ? ' on' : ''}`} aria-pressed={color === null} onClick={() => setColor(null)}>All {highlights.length}</button>
+        {HIGHLIGHT_COLORS.filter((c) => highlights.some((h) => h.color === c)).map((c) => (
+          <button key={c} className={`small${color === c ? ' on' : ''}`} aria-pressed={color === c} onClick={() => setColor(color === c ? null : c)}>
+            <span className={`swatch small-swatch mark-${c}`} /> {c} {highlights.filter((h) => h.color === c).length}
+          </button>
+        ))}
+      </div>
+      {[...docs.values()].map((list) => (
+        <section key={list[0].evidenceId} className="card stack tight">
+          <h2 className="h3"><button className="doc-link" title="Open the document" onClick={() => openDocument(list[0].evidenceId)}>{list[0].fileName}</button> <span className="muted small">{count(list.length, 'highlight', 'highlights')}</span></h2>
+          {[...list].sort((a, b) => a.page - b.page || a.at.localeCompare(b.at)).map((h) => (
+            <button key={h.id} className={`highlight-row hl-${h.color}`} title={`Open ${h.fileName} at ${h.unit} ${h.page}`} onClick={() => openDocument(h.evidenceId, h.page)}>
+              <span className="highlight-quote">{h.quote ? `“${h.quote}”` : <em>An area of the {h.unit}</em>}</span>
+              {h.comment && <span className="highlight-comment">{h.comment}</span>}
+              <span className="muted small">{h.unit} {h.page} · {by(h.by)} · {fmtDate(h.updatedAt ?? h.at)}{h.origin && <> · on a copy of {h.origin.name}</>}</span>
+            </button>
+          ))}
+        </section>
       ))}
     </div>
   );

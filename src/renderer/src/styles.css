@@ -712,6 +712,15 @@ button.mention::before { content: "@"; opacity: .6; }
 .select-bar { position: fixed; z-index: 30; transform: translate(-50%, calc(-100% - 8px)); display: flex; gap: 6px; padding: 6px 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
 .swatch { width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .25); flex: none; mix-blend-mode: normal; display: inline-block; }
 button.swatch:hover:not(:disabled) { transform: scale(1.12); }
+.swatch.small-swatch { width: 10px; height: 10px; }
+.highlight-row { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; text-align: left; white-space: normal; background: none; border: none; border-left: 4px solid; border-radius: 0 6px 6px 0; padding: 6px 10px; }
+.highlight-row:hover:not(:disabled) { background: var(--accent-soft); }
+.highlight-row.hl-yellow { border-left-color: #ffe066; }
+.highlight-row.hl-green { border-left-color: #a6e3a1; }
+.highlight-row.hl-blue { border-left-color: #a5c8ff; }
+.highlight-row.hl-pink { border-left-color: #ffb3d1; }
+.highlight-quote { font-family: var(--serif, Georgia, serif); }
+.highlight-comment { color: var(--text); }
 .swatch.on { outline: 2px solid var(--accent); outline-offset: 1px; }
 .hl-note { display: flex; flex-direction: column; gap: 5px; align-items: stretch; text-align: left; white-space: normal; padding: 10px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 .hl-note.active { border-color: var(--accent); }

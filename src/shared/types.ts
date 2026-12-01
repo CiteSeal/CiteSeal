@@ -368,6 +368,9 @@ export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
 /** A box on a page, as fractions of its width and height from the top left. */
 export interface PageRegion { x0: number; y0: number; x1: number; y1: number }
 
+/** A highlight as listed across a project. */
+export type HighlightEntry = Annotation & { fileName: string; unit: 'page' | 'section' | 'frame' };
+
 export interface Annotation {
   id: string;
   projectId: string;
@@ -905,6 +908,8 @@ export interface Api {
   cancelRun(chatId: string): Promise<void>;
 
   listFindings(projectId: string): Promise<Finding[]>;
+  /** Every highlight in the project, newest first, with the name of the document each is in. */
+  listHighlights(projectId: string): Promise<HighlightEntry[]>;
   setFindingStatus(findingId: string, status: FindingStatus): Promise<void>;
   addFinding(projectId: string, input: FindingInput): Promise<Finding>;
   listEvidence(projectId: string): Promise<EvidenceRecord[]>;
@@ -1015,7 +1020,7 @@ export const API_METHODS: (keyof Api)[] = [
   'connectCloud', 'removeConnection', 'listCloudFolder',
   'createProject', 'updateProject', 'deleteProject', 'addSource', 'addLocalFolder', 'removeSource',
   'listChats', 'createChat', 'getChat', 'sendMessage', 'cancelRun',
-  'listFindings', 'setFindingStatus', 'addFinding', 'listEvidence', 'verifyEvidence',
+  'listFindings', 'listHighlights', 'setFindingStatus', 'addFinding', 'listEvidence', 'verifyEvidence',
   'viewDocument', 'freezeDocument', 'transcribeDocument', 'batchTranscribe', 'checkBatches', 'cancelBatch', 'dismissBatchJob', 'speechModel', 'downloadSpeechModel', 'transcribeSpeech', 'cancelSpeech', 'dismissSpeechJob', 'saveAnnotation', 'removeAnnotation', 'captureFrame', 'saveFrameGrab', 'removeFrameGrab', 'frameImage',
   'searchProject', 'openSourceFile', 'searchIndexStatus', 'deleteSearchIndex',
   'listFileIndex', 'saveFileNote', 'saveDocumentNote', 'removeFileLink', 'uploadFiles', 'setChatModel', 'listProviderModels',

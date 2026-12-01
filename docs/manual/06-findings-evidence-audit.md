@@ -260,6 +260,13 @@ the number, type a page, and press Enter to jump straight to it.
   go back to selecting words. An area cannot be quoted in a finding, because there are no words to check. A frame
   captured from a video takes numbered notes instead (see [Reviewing a video](#reviewing-a-video)).
 
+### Every highlight in the project
+
+The project's **Highlights** tab lists every highlight in every document, grouped by document: the quoted words
+(or "An area of the page"), the comment, the page, who made it and when. Click one to open its document at that
+page; click a document's name to open it at the start. The color buttons at the top show only the highlights of
+one color.
+
 ![An area highlight drawn around a trial exhibit sticker, listed in the panel as "An area of the page" with its comment](../screens/area-highlight.png)
 
 **Scanned PDFs** can be highlighted by their words too. The words OCR read on each page are laid invisibly over the picture, so

@@ -1973,6 +1973,19 @@ export function createApi(deps: ApiDeps): Api {
       audit.append({ actor: me().id, projectId: store.chatMeta(chatId).projectId, action: 'chat.cancel', detail: { chatId } });
     },
 
+    async listHighlights(projectId) {
+      projectFor(projectId, false);
+      await freshen();
+      return db.annotations
+        .filter((a) => a.projectId === projectId)
+        .sort((a, b) => (b.updatedAt ?? b.at).localeCompare(a.updatedAt ?? a.at))
+        .map((a) => {
+          const rec = db.evidence.find((e) => e.id === a.evidenceId && e.projectId === projectId);
+          const unit = rec ? (evidence.textIfRead(rec)?.unit ?? 'page') : 'page';
+          return { ...a, fileName: rec?.name ?? 'A document no longer in the project', unit };
+        });
+    },
+
     async listFindings(projectId) {
       projectFor(projectId, false);
       // Teammates' findings arrive through the shared log; fetch what is new before listing.
