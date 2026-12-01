@@ -1054,7 +1054,7 @@ function FindingBox(props: {
       <Field label="Title"><input id="doc-finding-title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus /></Field>
       <Field label="What you found" hint="Type @ to mention another document."><MentionArea id="doc-finding-summary" rows={3} value={summary} docs={props.docs} onChange={setSummary} /></Field>
       <Field label="Severity">
-        <select id="doc-finding-severity" value={severity} onChange={(e) => setSeverity(e.target.value as Finding['severity'])}>
+        <select className="fit" id="doc-finding-severity" value={severity} onChange={(e) => setSeverity(e.target.value as Finding['severity'])}>
           <option value="info">Info</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
         </select>
       </Field>

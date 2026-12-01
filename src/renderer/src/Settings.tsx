@@ -299,7 +299,7 @@ function SharedTeam({ ctx }: { ctx: Ctx }) {
 
   return (
     <div className="stack">
-      <div className="banner good">
+      <div className="banner info">
         <span>This is the team on <span className="mono">{sync.server}</span>. Before a project can be shared with someone,
         confirm their computer: ask them for the verification code on their Settings › Workspace server screen and
         tick it here if it matches. That check is what stops anyone, including whoever runs the server, from
@@ -317,15 +317,15 @@ function SharedTeam({ ctx }: { ctx: Ctx }) {
         const own = computers.filter((c) => c.memberId === m.id);
         return (
           <div key={m.id} className="card stack tight">
-            <div className="row between">
-              <span>
+            <div className="row between wrap member-row">
+              <span className="member-who">
                 <strong>{m.name || m.email}</strong> <span className="muted">{m.email}</span> <span className="badge">{m.role}</span>
                 {m.status === 'invited' && <span className="badge status-proposed">has not joined yet</span>}
               </span>
-              <div className="row">
+              <div className="row wrap member-actions">
                 {(isOwner || m.id === workspace.currentMemberId) && <button onClick={() => void anotherComputer(m.id, m.name)}>Add a computer</button>}
                 {isOwner && (
-                  <select value={m.role} aria-label={`Role of ${m.name}`} onChange={(e) => void ctx.act(() => api.saveMember({ id: m.id, name: m.name, email: m.email, role: e.target.value as Role }))}>
+                  <select className="fit" value={m.role} aria-label={`Role of ${m.name}`} onChange={(e) => void ctx.act(() => api.saveMember({ id: m.id, name: m.name, email: m.email, role: e.target.value as Role }))}>
                     {ROLE_OPTIONS}
                   </select>
                 )}

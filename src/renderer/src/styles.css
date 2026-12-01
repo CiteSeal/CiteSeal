@@ -329,6 +329,8 @@ pre { background: var(--code); border-radius: 6px; padding: 8px 10px; margin: 0;
 .confirm-text { display: flex; flex-direction: column; gap: 8px; }
 .confirm-text p { margin: 0; max-width: 60ch; }
 .modal .tabs { padding: 0; }
+/* The section tabs stay put while a long section scrolls under them. */
+.modal-body > .tabs { position: sticky; top: -8px; z-index: 3; background: var(--bg); margin-top: -8px; padding-top: 8px; }
 .field { display: flex; flex-direction: column; gap: 4px; }
 .field-label { font-size: 12px; font-weight: 600; }
 .hint { font-size: 12px; color: var(--muted); }
@@ -453,7 +455,7 @@ h1.display { margin: 0; }
 .item-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); flex: none; }
 .item-main { flex: 1 1 300px; min-width: 0; overflow-wrap: anywhere; }
 .item-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
-.item:has(> .item-icon) > .item-actions { flex-basis: 100%; }
+.item.stacked > .item-actions { flex-basis: 100%; }
 .item.as-button { flex-wrap: nowrap; }
 .test-line { display: flex; align-items: center; gap: 5px; font-size: 13px; margin-top: 4px; color: var(--muted); }
 .test-line.good { color: var(--good); }
@@ -1156,3 +1158,14 @@ button.primary[aria-busy="true"] .seal-trace-ink { stroke: currentColor; fill: c
 /* A category field offers the project's categories as you type; its arrow only took room from the word. */
 input.cell::-webkit-calendar-picker-indicator { display: none !important; }
 .files-table td:nth-child(2) { min-width: 150px; }
+
+/* Explanations that are neither good news nor a warning. Green stays for what is confirmed or private. */
+.banner.info { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, var(--panel)); }
+/* A choice among a few short options is as wide as its longest one, not the whole form. */
+select.fit { width: auto; max-width: 100%; min-width: 160px; align-self: flex-start; }
+.derived-link { display: inline-flex; align-items: baseline; gap: 4px; }
+
+/* A member's name and email stay on one line; their buttons move under it when there is no room beside it. */
+.member-row { gap: 8px 12px; align-items: center; }
+.member-who { flex: 1 1 260px; min-width: 0; }
+.member-actions { gap: 6px; justify-content: flex-end; margin-left: auto; }

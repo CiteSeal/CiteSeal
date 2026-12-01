@@ -17,8 +17,17 @@ fs.cpSync(SRC, DATA, { recursive: true });
 // Every copy of the name, company and email, wherever the workspace keeps them (records, the shared project log).
 const db0 = JSON.parse(fs.readFileSync(path.join(DATA, 'db.json'), 'utf8'));
 const me = db0.workspace?.members?.find((m) => m.id === db0.workspace.currentMemberId) ?? db0.workspace?.members?.[0];
+// Also the identity kept from before joining a server, cloud account labels (an email or a folder path),
+// and the workspace's own web address, which carries the organization's name.
+const local = db0.localBackup?.workspace;
+const localMe = local?.members?.find((m) => m.id === local.currentMemberId) ?? local?.members?.[0];
+const serverPaths = [...new Set(JSON.stringify(db0).match(/https:\/\/[\w.-]+\/[\w-]+(?=["\/])/g) ?? [])].filter((u) => /citeseal|workspace/.test(u));
 const swaps = [[me?.name, 'John Q. Public'], [me?.email, 'john@example.com'], [db0.workspace?.name, 'My workspace'],
-  [db0.settings?.reviewer?.company, 'My workspace']].filter(([from]) => from && from.length > 2);
+  [localMe?.name, 'John Q. Public'], [localMe?.email, 'john@example.com'], [local?.name, 'My workspace'],
+  [db0.settings?.reviewer?.company, 'My workspace'],
+  ...(db0.connections ?? []).map((c) => [c.label, c.label?.includes('@') ? 'john@example.com' : '/Users/demo/Documents']),
+  ...serverPaths.map((u) => [u, u.replace(/\/[\w-]+$/, '/my-workspace')]),
+  [os.userInfo().username, 'demo']].filter(([from]) => from && from.length > 2);
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]);
 for (const file of walk(DATA).filter((f) => /\.(json|jsonl)$/.test(f))) {
   let text = fs.readFileSync(file, 'utf8');
@@ -57,6 +66,11 @@ await w.evaluate((pairs) => {
       let v = t.nodeValue;
       for (const [from, to] of pairs) v = v.split(from).join(to);
       if (v !== t.nodeValue) t.nodeValue = v;
+    }
+    for (const el of (node.querySelectorAll ? node.querySelectorAll('input, textarea') : [])) {
+      let v = el.value;
+      for (const [from, to] of pairs) v = v.split(from).join(to);
+      if (v !== el.value) el.value = v;
     }
     // Avatars show the first letter of the name.
     for (const a of document.querySelectorAll('.avatar')) if (a.firstChild?.nodeType === 3 && a.firstChild.nodeValue !== 'J') a.firstChild.nodeValue = 'J';
@@ -115,8 +129,25 @@ shot('providers', async () => {
   await w.getByRole('button', { name: /Add|Connect/ }).first().click().catch(() => {});
 });
 
+// Forms, for checking the app's design; not pictures for the manual. Taken only when asked for by name,
+// or with SCREENS_FORMS=1.
+const settings = async (name) => { await w.keyboard.press('Meta+,'); await w.waitForTimeout(800); if (name) { await w.getByRole('tab', { name }).click(); await w.waitForTimeout(600); } };
+const scrollDialog = async (text) => { await w.getByText(text).first().scrollIntoViewIfNeeded(); await w.waitForTimeout(300); };
+shot('form-new-project', async () => { await w.getByRole('button', { name: 'New project' }).first().click(); await w.waitForTimeout(600); });
+shot('form-profile', async () => { await settings('Your profile'); });
+shot('form-model-edit', async () => { await settings('AI models'); await w.getByRole('button', { name: 'Edit' }).first().click(); await w.waitForTimeout(500); });
+shot('form-model-add', async () => { await settings('AI models'); await scrollDialog('Add another'); });
+shot('form-cloud', async () => { await settings('Cloud storage'); });
+shot('form-server', async () => { await settings('Workspace server'); });
+shot('form-team', async () => { await settings('Team'); });
+shot('form-add-finding', async () => { await openProject(); await tab('Findings'); await w.getByRole('button', { name: /Add a finding/ }).click(); await w.waitForTimeout(500); });
+shot('form-sources', async () => { await openProject(); await tab('Sources'); });
+shot('form-project-team', async () => { await openProject(); await tab('Team'); });
+shot('form-transcribe', async () => { await openProject(); await tab('Evidence'); await w.getByRole('button', { name: 'Transcribe…' }).first().click(); await w.waitForTimeout(600); });
+shot('form-project-menu', async () => { await openProject(); await w.getByRole('button', { name: /^Actions for/ }).last().click(); await w.waitForTimeout(400); });
+
 for (const s of shots) {
-  if (ONLY && !ONLY.includes(s.name)) continue;
+  if (ONLY ? !ONLY.includes(s.name) : s.name.startsWith('form-') && !process.env.SCREENS_FORMS) continue;
   try {
     await s.fn();
     await snap(s.name);

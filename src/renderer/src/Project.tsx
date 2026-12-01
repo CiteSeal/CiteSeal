@@ -639,7 +639,7 @@ function FindingForm({ ctx, project, onClose, onSaved }: { ctx: Ctx; project: Pr
       <Field label="Title"><input id="finding-title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus /></Field>
       <Field label="What you found" hint="Type @ to mention another document."><MentionArea id="finding-summary" rows={3} value={summary} docs={docs.filter((d) => !d.derivedFrom)} onChange={setSummary} /></Field>
       <Field label="Severity">
-        <select id="finding-severity" value={severity} onChange={(e) => setSeverity(e.target.value as Finding['severity'])}>
+        <select id="finding-severity" className="fit" value={severity} onChange={(e) => setSeverity(e.target.value as Finding['severity'])}>
           <option value="info">Info</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
         </select>
       </Field>
@@ -738,7 +738,7 @@ function SourcesTab({ ctx, project, readOnly, openDocument }: { ctx: Ctx; projec
                       {made.map((r) => (
                         <tr key={r.id}>
                           <td className="derived">
-                            <div>↳ <button className="doc-link" title="Open" onClick={() => openDocument(r.id)}>{r.name}</button></div>
+                            <div className="derived-link"><span aria-hidden="true">↳</span><button className="doc-link" title="Open" onClick={() => openDocument(r.id)}>{r.name}</button></div>
                             <div className="muted small">{derivedKind(r)} · {fmtSize(r.size)}</div>
                           </td>
                           <td>{hasParent(r)

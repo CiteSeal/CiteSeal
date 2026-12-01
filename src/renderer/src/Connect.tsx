@@ -138,7 +138,7 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
       {modelProfiles.map((p) => {
         const t = tests[p.id];
         return (
-          <div key={p.id} className="item">
+          <div key={p.id} className="item stacked">
             <div className="item-icon"><Icon name="ai" /></div>
             <div className="item-main">
               <div><strong>{p.name}</strong> {p.id === defaultModelProfileId && modelProfiles.length > 1 && <span className="badge">default</span>}</div>
