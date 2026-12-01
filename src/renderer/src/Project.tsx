@@ -504,13 +504,11 @@ function CrossChecksTab({ ctx, project, openDocument, goSessions }: { ctx: Ctx; 
     );
   }
   const head = (
-    <div className="row">
+    <div className="row between">
+      <span className="muted small">
+        {report && !busy && `${count(report.documents, 'document', 'documents')} checked ${fmtDate(report.checkedAt)}${report.checkedBy && report.checkedBy !== ctx.state.workspace.currentMemberId ? ` by ${ctx.state.workspace.members.find((m) => m.id === report.checkedBy)?.name ?? 'a teammate'}` : ''}${report.skipped.length ? `, ${report.skipped.length} could not be read` : ''}.`}
+      </span>
       <button className="primary" disabled={busy} onClick={() => void run()}>{busy ? 'Checking…' : 'Check again'}</button>
-      {report && !busy && (
-        <span className="muted small">
-          {`${count(report.documents, 'document', 'documents')} checked ${fmtDate(report.checkedAt)}${report.checkedBy && report.checkedBy !== ctx.state.workspace.currentMemberId ? ` by ${ctx.state.workspace.members.find((m) => m.id === report.checkedBy)?.name ?? 'a teammate'}` : ''}${report.skipped.length ? `, ${report.skipped.length} could not be read` : ''}.`}
-        </span>
-      )}
     </div>
   );
   if (!report) return <div className="scroll pad-lg stack">{checking}</div>;
