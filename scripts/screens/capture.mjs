@@ -4,6 +4,7 @@ import { _electron } from 'playwright-core';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { readAppDb, writeAppDbForImport } from '../lib/appdb.mjs';
 
 const R = path.resolve(import.meta.dirname, '../..');
 const SRC = process.env.SCREENS_SOURCE_DATA ?? path.join(os.homedir(), 'Library/Application Support/citeseal/data');
@@ -15,7 +16,7 @@ const DATA = path.join(WORK, 'data');
 fs.rmSync(WORK, { recursive: true, force: true });
 fs.cpSync(SRC, DATA, { recursive: true });
 // Every copy of the name, company and email, wherever the workspace keeps them (records, the shared project log).
-const db0 = JSON.parse(fs.readFileSync(path.join(DATA, 'db.json'), 'utf8'));
+const db0 = readAppDb(DATA);
 const me = db0.workspace?.members?.find((m) => m.id === db0.workspace.currentMemberId) ?? db0.workspace?.members?.[0];
 // Also the identity kept from before joining a server, cloud account labels (an email or a folder path),
 // and the workspace's own web address, which carries the organization's name.
@@ -34,12 +35,14 @@ for (const file of walk(DATA).filter((f) => /\.(json|jsonl)$/.test(f))) {
   for (const [from, to] of swaps) text = text.split(from).join(to);
   fs.writeFileSync(file, text);
 }
-const dbFile = path.join(DATA, 'db.json');
-const db = JSON.parse(fs.readFileSync(dbFile, 'utf8'));
+// The database itself, with the same names swapped, goes back as a db.json for the app to import.
+let dbText = JSON.stringify(db0);
+for (const [from, to] of swaps) dbText = dbText.split(from).join(to);
+const db = JSON.parse(dbText);
 db.workspace.name = 'My workspace';
 for (const m of db.workspace.members ?? []) Object.assign(m, { name: 'John Q. Public', email: 'john@example.com' });
 if (db.settings.reviewer) db.settings.reviewer.company = '';
-fs.writeFileSync(dbFile, JSON.stringify(db));
+writeAppDbForImport(DATA, db);
 
 const app = await _electron.launch({
   executablePath: R + '/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron', args: ['.'], cwd: R,

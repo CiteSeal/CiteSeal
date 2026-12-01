@@ -3,6 +3,7 @@ import { _electron } from 'playwright-core';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { readAppDb, writeAppDbForImport } from '../lib/appdb.mjs';
 
 const R = path.resolve(import.meta.dirname, '../..');
 const WORK = path.resolve(process.env.DEMO_WORK ?? path.join(R, '.demo-video'));
@@ -19,7 +20,7 @@ for (const d of [DATA, FRAMES, EXPORT]) {
 }
 // Start from an empty workspace that keeps only one model profile (and its stored key) from this computer's app.
 const SRC = process.env.DEMO_SOURCE_DATA ?? path.join(os.homedir(), 'Library/Application Support/citeseal/data');
-const db = JSON.parse(fs.readFileSync(path.join(SRC, 'db.json'), 'utf8'));
+const db = readAppDb(SRC);
 for (const [k, v] of Object.entries(db)) {
   if (['settings', 'deviceId', 'keyFrom', 'workspace'].includes(k)) continue;
   db[k] = Array.isArray(v) ? [] : v && typeof v === 'object' ? {} : v;
@@ -34,7 +35,7 @@ db.workspace = { name: 'My workspace', members: [{ ...(me ?? { id: 'mem_demo', r
 for (const k of ['deviceId', 'keyFrom']) delete db[k];
 // No team workspace set aside to come back to: the app would "restore" it at start.
 db.localBackup = null;
-fs.writeFileSync(path.join(DATA, 'db.json'), JSON.stringify(db));
+writeAppDbForImport(DATA, db);
 // Only that profile's stored key. A server sign-in, project keys or cloud tokens copied here would put the
 // recording on the team's server, as a shared project in the real workspace.
 const keyName = `model:${db.settings.modelProfiles[0].id}:apiKey`;

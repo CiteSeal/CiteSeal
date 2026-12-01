@@ -66,6 +66,22 @@ not. Without the variable, Box always uses the organization's own registration.
 - `src/main` – Electron main process: `store`, `audit`, `evidence`, `extract`, `speech`, `oauth`, `connectors/`, `models/` (provider adapters), `agent/` (tools and loop), `api` (IPC handlers and permissions).
 - `src/renderer` – React UI. `src/shared/types.ts` – types and the IPC contract.
 
+### What the app keeps on this computer
+
+In the data folder (`~/Library/Application Support/citeseal/data` on macOS):
+
+- `citeseal.db` – projects, findings, evidence records, highlights, file labels, settings and sync bookkeeping, in
+  SQLite through Node's built-in `node:sqlite` (no native module). Each list is one row per item (`item`, keyed by
+  kind and id, with its position); everything else is one row per key (`value`). `Store` reads it whole into memory
+  at start, and each save writes only the rows that changed, in one transaction (WAL, 5 s busy timeout). A `db.json`
+  from an earlier version is imported on first start and kept beside it as `db.json.imported-<date>`.
+- `chats/<id>.json` – each session's turns. `audit.jsonl` – the hash-chained audit log, append-only.
+- `evidence/` – sealed copies by SHA-256. `shared/` – each shared project's replicated log. `index/` – the search index.
+- `secrets.json` – API keys and sign-ins, encrypted with the OS keychain.
+
+Scripts that prepare a copy of this folder (`scripts/screens`, `scripts/demo-video`) read the database with
+`scripts/lib/appdb.mjs` and hand their edited copy back as a `db.json` for the app to import.
+
 ## Workspace server (`server/`)
 
 A relay that lets a team share projects. It stores **only encrypted project logs and encrypted conversations**, and

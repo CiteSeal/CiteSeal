@@ -1,9 +1,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import type {
   TriageReport, Annotation, BatchJob, Chat, FrameGrab, ChatMeta, Connection, EvidenceRecord, FileLink, FileNote, Finding, Project, Settings, Workspace,
 } from '../shared/types';
 import { atomicWrite, newId, readJson } from './util';
+
+/**
+ * Lists kept one row per item, by the field that identifies it, so a change writes only the items
+ * that changed. Everything else (the workspace, settings, cross-checks, sync bookkeeping) is a row of
+ * its own, written when it changes.
+ */
+const ROWS: Partial<Record<keyof Db, string>> = {
+  connections: 'id', projects: 'id', findings: 'id', evidence: 'id', chats: 'id', fileNotes: 'key', fileLinks: 'id',
+  annotations: 'id', frameGrabs: 'id', batchJobs: 'id', outbox: 'id', devices: 'id',
+};
 
 export interface Db {
   workspace: Workspace;
@@ -94,7 +105,12 @@ function defaults(): Db {
 /** Stores with changes not yet on disk. Written together on quit, and before another store reads the same folder. */
 const unsaved = new Set<Store>();
 
-/** Local JSON store. Everything the app persists other than secrets, evidence blobs and the audit log. */
+/**
+ * The local database: everything the app keeps other than secrets, evidence blobs, session
+ * transcripts and the audit log, in one SQLite file (citeseal.db). It is read whole into `db` when the
+ * app starts and used from memory; changes are written back as rows, only those that changed, in
+ * one transaction. A db.json from an earlier version is imported once and kept beside it, renamed.
+ */
 export class Store {
   /** Writes every store's pending changes now. Called on quit; safe to call at any time. */
   static flushAll(): void {
@@ -102,26 +118,65 @@ export class Store {
   }
 
   readonly db: Db;
-  private readonly dbFile: string;
+  private readonly sql: DatabaseSync;
   private readonly chatDir: string;
+  /** What each row last held on disk, to tell which have changed: "<table>\u0000<id>" -> JSON. */
+  private readonly written = new Map<string, string>();
+  /** The order of each list as last written, so a reordering is saved too. */
+  private readonly order = new Map<string, string>();
 
   constructor(readonly dataDir: string) {
     Store.flushAll();
-    this.dbFile = path.join(dataDir, 'db.json');
     this.chatDir = path.join(dataDir, 'chats');
     fs.mkdirSync(this.chatDir, { recursive: true });
-    const existed = fs.existsSync(this.dbFile);
-    this.db = { ...defaults(), ...readJson<Partial<Db>>(this.dbFile, {}) };
+    const file = path.join(dataDir, 'citeseal.db');
+    const legacy = path.join(dataDir, 'db.json');
+    const fresh = !fs.existsSync(file);
+    this.sql = new DatabaseSync(file);
+    // WAL lets a second copy of the app read while this one writes; a busy wait rides out its writes.
+    this.sql.exec(`PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;
+      CREATE TABLE IF NOT EXISTS item (kind TEXT NOT NULL, id TEXT NOT NULL, pos INTEGER NOT NULL, json TEXT NOT NULL, PRIMARY KEY (kind, id));
+      CREATE TABLE IF NOT EXISTS value (key TEXT PRIMARY KEY, json TEXT NOT NULL);`);
+    let loaded: Partial<Db>;
+    let imported = false;
+    if (fresh && fs.existsSync(legacy)) {
+      loaded = readJson<Partial<Db>>(legacy, {});
+      imported = true;
+    } else {
+      loaded = this.read();
+    }
+    this.db = { ...defaults(), ...loaded };
     // Databases written before the workspace server existed have no sync settings.
     this.db.settings.sync ??= { serverUrl: '' };
     // Entries queued by an earlier version of the app were not encrypted and cannot be sent as they are.
     this.db.outbox = this.db.outbox.filter((e) => typeof e.ciphertext === 'string');
-    if (!existed) this.save();
+    if (fresh) {
+      this.flushNow();
+      // Kept, not deleted: the earlier version's file stays beside the new one, under a name nothing reads.
+      if (imported) fs.renameSync(legacy, path.join(dataDir, `db.json.imported-${new Date().toISOString().slice(0, 10)}`));
+    }
+  }
+
+  private read(): Partial<Db> {
+    const out: Record<string, unknown> = {};
+    for (const r of this.sql.prepare('SELECT key, json FROM value').all() as { key: string; json: string }[]) {
+      out[r.key] = JSON.parse(r.json);
+      this.written.set(`\u0000${r.key}`, r.json);
+    }
+    for (const kind of Object.keys(ROWS)) {
+      const rows = this.sql.prepare('SELECT id, json FROM item WHERE kind = ? ORDER BY pos').all(kind) as { id: string; json: string }[];
+      out[kind] = rows.map((r) => {
+        this.written.set(`${kind}\u0000${r.id}`, r.json);
+        return JSON.parse(r.json);
+      });
+      this.order.set(kind, rows.map((r) => r.id).join('\u0000'));
+    }
+    return out as Partial<Db>;
   }
 
   /**
    * Marks the database changed. Changes made in the same turn of the event loop are written to
-   * disk together, once, right after it, instead of one whole-file write per call.
+   * disk together, once, right after it.
    */
   save(): void {
     if (unsaved.has(this)) return;
@@ -132,7 +187,65 @@ export class Store {
   /** Writes pending changes now, if there are any. */
   flush(): void {
     if (!unsaved.delete(this)) return;
-    atomicWrite(this.dbFile, JSON.stringify(this.db));
+    this.flushNow();
+  }
+
+  /** Write what differs from disk: changed and new rows, removed rows, and a list's new order. */
+  private flushNow(): void {
+    const upsertItem = this.sql.prepare('INSERT INTO item (kind, id, pos, json) VALUES (?, ?, ?, ?) ON CONFLICT (kind, id) DO UPDATE SET pos = excluded.pos, json = excluded.json');
+    const movePos = this.sql.prepare('UPDATE item SET pos = ? WHERE kind = ? AND id = ?');
+    const dropItem = this.sql.prepare('DELETE FROM item WHERE kind = ? AND id = ?');
+    const upsertValue = this.sql.prepare('INSERT INTO value (key, json) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET json = excluded.json');
+    const dropValue = this.sql.prepare('DELETE FROM value WHERE key = ?');
+    const db = this.db as unknown as Record<string, unknown>;
+    const done = new Map<string, string | null>();
+    const orders = new Map<string, string>();
+    this.sql.exec('BEGIN IMMEDIATE');
+    try {
+      for (const [key, value] of Object.entries(db)) {
+        const field = (ROWS as Record<string, string>)[key];
+        if (field && Array.isArray(value)) {
+          const ids = value.map((x) => String((x as Record<string, unknown>)[field]));
+          const ordered = ids.join('\u0000');
+          const moved = ordered !== this.order.get(key);
+          const seen = new Set<string>();
+          value.forEach((x, i) => {
+            const id = ids[i];
+            seen.add(id);
+            const k = `${key}\u0000${id}`;
+            const json = JSON.stringify(x);
+            if (this.written.get(k) !== json) {
+              upsertItem.run(key, id, i, json);
+              done.set(k, json);
+            } else if (moved) {
+              movePos.run(i, key, id);
+            }
+          });
+          for (const k of this.written.keys()) {
+            if (!k.startsWith(`${key}\u0000`)) continue;
+            const id = k.slice(key.length + 1);
+            if (!seen.has(id)) { dropItem.run(key, id); done.set(k, null); }
+          }
+          if (moved) orders.set(key, ordered);
+          continue;
+        }
+        const k = `\u0000${key}`;
+        const json = JSON.stringify(value ?? null);
+        if (this.written.get(k) !== json) { upsertValue.run(key, json); done.set(k, json); }
+      }
+      for (const k of this.written.keys()) {
+        if (k.startsWith('\u0000') && !(k.slice(1) in db)) { dropValue.run(k.slice(1)); done.set(k, null); }
+      }
+      this.sql.exec('COMMIT');
+    } catch (err) {
+      this.sql.exec('ROLLBACK');
+      throw err;
+    }
+    for (const [k, json] of done) {
+      if (json === null) this.written.delete(k);
+      else this.written.set(k, json);
+    }
+    for (const [key, ordered] of orders) this.order.set(key, ordered);
   }
 
   project(id: string): Project {
