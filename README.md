@@ -16,6 +16,7 @@ npm test           # unit tests
 npm run typecheck
 npm run lint       # ESLint
 npm run format     # Prettier, over the whole repo; format:check only reports
+# a pre-commit hook (husky + lint-staged) runs Prettier on staged files; npm install sets it up
 ```
 
 ## First-time setup (in the app, under Settings)
