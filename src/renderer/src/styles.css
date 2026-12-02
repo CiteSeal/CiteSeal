@@ -5732,6 +5732,14 @@ button.transcribe {
   border-radius: var(--r-md);
   background: var(--panel);
 }
+.audit-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  padding: 6px 0 18px;
+}
 .audit-none-actions {
   justify-content: center;
   gap: 8px;

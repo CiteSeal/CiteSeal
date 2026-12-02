@@ -336,6 +336,13 @@ shot('audit-entry-verified', async () => {
   await w.getByRole('dialog').waitFor({ timeout: 10_000 });
   await w.locator('.audit-chain').scrollIntoViewIfNeeded();
 });
+// The end of the loaded log, where older entries are offered.
+shot('audit-end', async () => {
+  await openProject();
+  await tab('Audit log');
+  await w.locator('.audit-table').waitFor({ timeout: 30_000 });
+  await w.locator('.audit-end').scrollIntoViewIfNeeded();
+});
 shot('providers', async () => {
   await w.keyboard.press('Meta+,');
   await w.waitForTimeout(800);

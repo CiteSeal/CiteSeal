@@ -597,8 +597,10 @@ Above the log, three filters narrow it:
   one; with nothing typed it lists the documents named most often. It keeps every entry that names that document,
   whether it was opened, sent to a model, cited, compared or checked. Escape, or the cross in the box, clears it.
 
-The tab reads the latest 500 entries at first, and the filters apply to those; **Load older entries** reads 2,000
-more each time it is pressed.
+The tab reads the latest 500 entries at first, and the filters apply to those. **Load 500 older entries**, above
+the log and again at its end, reads the next 500 each time it is pressed; once every entry is loaded, the end of the
+log says so. In an open entry, **Next** on the last entry loaded becomes **Load older entries**: it reads them and
+moves on to the next entry.
 
 A filter that is on is drawn in the accent color, and **Clear filters** shows the whole log again.
 

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AppState, AuditEntry, Project } from '../../shared/types';
 import type { Ctx } from './App';
@@ -125,4 +125,33 @@ describe('the audit log tab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Details of entry 2' }));
     expect(screen.getByText(/Recomputed by Verify in this visit/)).toBeTruthy();
   });
+
+  it('reads older entries from the end of the table and from Next on the last entry loaded', async () => {
+    // A log longer than one read (drawing 1,200 rows in this DOM is slow when the whole suite runs at once): 1,200 entries, newest first, served as many as asked for.
+    const long = Array.from({ length: 1200 }, (_, i) => entry(1200 - i, 'mem_1', 'chat.user_message', { chars: 10 }));
+    const asked: number[] = [];
+    window.bridge.invoke = async (method, ...args) => {
+      if (method === 'listAudit') asked.push(args[1] as number);
+      return { ok: true, value: method === 'listAudit' ? long.slice(0, args[1] as number) : null };
+    };
+    render(<AuditTab ctx={ctx} project={project} />);
+    await waitFor(() => expect(rows()).toHaveLength(500), { timeout: 10_000 });
+
+    // The end of the table offers the next 500.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Load 500 older entries' }).at(-1)!);
+    await waitFor(() => expect(rows()).toHaveLength(1000), { timeout: 10_000 });
+
+    // On the last entry loaded, Next reads older entries and steps on to the first of them.
+    fireEvent.click(screen.getByRole('button', { name: 'Details of entry 201' }));
+    const last = screen.getByRole('dialog', { name: 'Audit entry 201' });
+    fireEvent.click(within(last).getByRole('button', { name: /Load older entries/ }));
+    await screen.findByRole('dialog', { name: 'Audit entry 200' }, { timeout: 10_000 });
+    expect(rows()).toHaveLength(1200);
+    expect(asked).toEqual([500, 1000, 1500]);
+
+    // With the whole log loaded, the end says so and offers nothing more.
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.getByText(/whole log of this project/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /older entries/ })).toBeNull();
+  }, 30_000);
 });

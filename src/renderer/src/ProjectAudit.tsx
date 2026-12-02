@@ -1,4 +1,13 @@
-import { Fragment, type KeyboardEvent, type MouseEvent, useMemo, useRef, useState } from 'react';
+import {
+  Fragment,
+  type KeyboardEvent,
+  type MouseEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { type AuditEntry, type AuditVerification, type EvidenceRecord, type Project } from '../../shared/types';
 import {
   AUDIT_STATUS_LABEL,
@@ -17,18 +26,26 @@ import { CopyValue, count, fmtDate, Icon, Loading, Modal, SealCheck, useSort, wa
 
 /** Entries read at first, and how many more each press of "Load older entries" reads. */
 const FIRST = 500;
-const MORE = 2000;
+const MORE = 500;
 
 const STATUSES: AuditStatus[] = ['problem', 'warning', 'ok'];
 
 export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
   // useLoader keeps its first loader, so the number to read lives where that loader can see it change.
   const limit = useRef(FIRST);
-  const [entries, reload] = useLoader<AuditEntry[]>(
-    project.id,
-    () => api.listAudit(project.id, limit.current),
-    ctx.notify,
+  const [loadingMore, setLoadingMore] = useState(false);
+  // A failed read ends the wait as well as saying so; kept stable, since useLoader reads again when it changes.
+  const { notify: tell } = ctx;
+  const notify = useCallback(
+    (message: string) => {
+      setLoadingMore(false);
+      tell(message);
+    },
+    [tell],
   );
+  const [entries, reload] = useLoader<AuditEntry[]>(project.id, () => api.listAudit(project.id, limit.current), notify);
+  /** The entry the dialog was on when its Next asked for older entries: it moves on from there once they arrive. */
+  const advanceFrom = useRef<number | null>(null);
   const [result, setResult] = useState<AuditVerification | null>(null);
   const [docs] = useLoader<EvidenceRecord[]>(project.id, () => api.listEvidence(project.id), ctx.notify);
   const [showJson, setShowJson] = useState(false);
@@ -112,8 +129,31 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
         (!file || index.files.get(e.seq)?.some((f) => f.id === file)),
     );
 
+  // Older entries have arrived: the wait ends, and a dialog that asked for them steps on to the next one shown.
+  useEffect(() => {
+    setLoadingMore(false);
+    const from = advanceFrom.current;
+    advanceFrom.current = null;
+    if (from === null) return;
+    const i = shown.findIndex((e) => e.seq === from);
+    if (i >= 0 && i < shown.length - 1) setOpenSeq(shown[i + 1].seq);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entries]);
+
   if (!entries) return <Loading label="Loading the audit log…" />;
   const more = entries.length >= limit.current;
+  const loadMore = (advance?: number) => {
+    if (loadingMore) return;
+    limit.current = entries.length + MORE;
+    advanceFrom.current = advance ?? null;
+    setLoadingMore(true);
+    reload();
+  };
+  const loadButton = (label: string, className?: string) => (
+    <button className={className} onClick={() => loadMore()} disabled={loadingMore}>
+      {loadingMore ? 'Loading older entries…' : label}
+    </button>
+  );
   const at = openSeq === null ? -1 : shown.findIndex((e) => e.seq === openSeq);
   const open = at >= 0 ? shown[at] : (entries.find((e) => e.seq === openSeq) ?? null);
 
@@ -219,17 +259,7 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
           {more &&
             ` These are the latest ${entries.length}; older entries are not loaded${narrowed ? ' or filtered' : ''}.`}
         </span>
-        {more && (
-          <button
-            className="link"
-            onClick={() => {
-              limit.current += MORE;
-              reload();
-            }}
-          >
-            Load older entries
-          </button>
-        )}
+        {more && loadButton(`Load ${MORE} older entries`, 'link')}
         <span className="grow" />
         <label className="row small">
           <input type="checkbox" checked={showJson} onChange={(e) => setShowJson(e.target.checked)} /> Show the recorded
@@ -241,16 +271,7 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
           <span>No entry {more ? 'among those loaded ' : ''}matches these filters.</span>
           <span className="row audit-none-actions">
             <button onClick={clear}>Clear filters</button>
-            {more && (
-              <button
-                onClick={() => {
-                  limit.current += MORE;
-                  reload();
-                }}
-              >
-                Look in older entries
-              </button>
-            )}
+            {more && loadButton('Look in older entries')}
           </span>
         </div>
       ) : (
@@ -312,6 +333,20 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
           </table>
         </div>
       )}
+      {shown.length > 0 && (
+        <div className="audit-end muted small">
+          {more ? (
+            <>
+              <span>
+                That is the latest {count(entries.length, 'entry', 'entries')}; older ones are not loaded yet.
+              </span>
+              {loadButton(`Load ${MORE} older entries`)}
+            </>
+          ) : (
+            <span>{entries.length > 0 && 'That is the whole log of this project, back to its first entry.'}</span>
+          )}
+        </div>
+      )}
       {open && (
         <AuditEntryDetails
           entry={open}
@@ -333,6 +368,8 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
           files={index.files.get(open.seq) ?? auditFiles(open)}
           newer={at > 0 ? () => setOpenSeq(shown[at - 1].seq) : undefined}
           older={at >= 0 && at < shown.length - 1 ? () => setOpenSeq(shown[at + 1].seq) : undefined}
+          loadOlder={more ? () => loadMore(at >= 0 ? open.seq : undefined) : undefined}
+          loadingOlder={loadingMore}
           position={at >= 0 ? { at: at + 1, of: shown.length } : undefined}
           onClose={() => setOpenSeq(null)}
         />
@@ -378,6 +415,9 @@ function AuditEntryDetails(props: {
   verified: boolean;
   newer?: () => void;
   older?: () => void;
+  /** Reads older entries, offered where the entries loaded run out. */
+  loadOlder?: () => void;
+  loadingOlder?: boolean;
   position?: { at: number; of: number };
   onJump(seq: number): void;
   onOnlyFile(id: string): void;
@@ -392,7 +432,7 @@ function AuditEntryDetails(props: {
   const keys = (ev: KeyboardEvent) => {
     if ((ev.target as HTMLElement).closest('input, select, textarea')) return;
     if (ev.key === 'ArrowLeft' && props.newer) props.newer();
-    else if (ev.key === 'ArrowRight' && props.older) props.older();
+    else if (ev.key === 'ArrowRight') (props.older ?? props.loadOlder)?.();
   };
   const neighbor = (x: AuditEntry | undefined, missing: string) =>
     x ? (
@@ -452,9 +492,18 @@ function AuditEntryDetails(props: {
             <li>
               <span className="audit-chain-role">Links back to</span>
               <span className="audit-chain-what">
-                {e.prevHash === GENESIS
-                  ? neighbor(undefined, 'Nothing: this is the first entry in the log')
-                  : neighbor(before, 'An entry not shown here, from another project or not yet loaded')}
+                {e.prevHash === GENESIS ? (
+                  neighbor(undefined, 'Nothing: this is the first entry in the log')
+                ) : before || !props.loadOlder ? (
+                  neighbor(
+                    before,
+                    "Not in this project's log: the workspace log is shared, and this entry follows one from elsewhere",
+                  )
+                ) : (
+                  <button className="link" onClick={props.loadOlder} disabled={props.loadingOlder}>
+                    {props.loadingOlder ? 'Loading older entries…' : 'Not loaded yet: load older entries'}
+                  </button>
+                )}
                 <span className="mono small audit-hash">{e.prevHash}</span>
               </span>
             </li>
@@ -510,9 +559,15 @@ function AuditEntryDetails(props: {
             <span className="muted small">
               {props.position.at} of {props.position.of}
             </span>
-            <button onClick={props.older} disabled={!props.older}>
-              Next <Icon name="chevron" size={14} />
-            </button>
+            {props.older || !props.loadOlder ? (
+              <button onClick={props.older} disabled={!props.older}>
+                Next <Icon name="chevron" size={14} />
+              </button>
+            ) : (
+              <button onClick={props.loadOlder} disabled={props.loadingOlder}>
+                {props.loadingOlder ? 'Loading older entries…' : 'Load older entries'} <Icon name="chevron" size={14} />
+              </button>
+            )}
           </div>
         )}
       </div>
