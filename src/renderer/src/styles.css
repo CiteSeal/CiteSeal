@@ -2543,6 +2543,12 @@ label.check strong {
   margin-right: 14px;
 }
 
+/* Above copies whose original is not in the folder listing, so they do not read as the row above's. */
+.files-table tr.group-row td {
+  padding-top: 18px;
+  font-weight: 600;
+}
+
 td.derived {
   padding-left: 26px;
 }

@@ -127,7 +127,8 @@ sent to that model.
   [chapter 4](04-projects-and-reviews.md#finding-anything-in-the-app).
 - **Tables:** press a column heading to sort by it, again to reverse the order, and a third time to return to the
   table's usual order. Empty cells always sort last. On the Files tab, a text version stays under the document
-  it was made from. Drag the edge of a column heading to make that column wider or narrower, or move to the edge
+  it was made from; one whose original is not in the folder listing is grouped at the end under **Made by the app
+  from files not listed here**. Drag the edge of a column heading to make that column wider or narrower, or move to the edge
   with Tab and use the arrow keys; double-click the edge, or press Home there, to put every column back.
 - **A project:** tabs for Sessions, Findings, Highlights, Files, Cross-checks, Sources, Team and Audit log, and a **⋯** menu at the top right with **Edit project**, **Export review**, **Check every document against its fingerprint** and, for an owner, **Delete project…**. The same menu opens from **⋮** beside each project in the sidebar.
 - **A file:** click a file's name anywhere to open it on the review screen: the page or the video, its title and

@@ -249,7 +249,7 @@ export function FileList({
     <tr key={d.record.id} className="derived-row">
       <td className="derived">
         <div>
-          {d.parentKey && '↳ '}
+          {d.parentKey && listedKeys.has(d.parentKey) && '↳ '}
           <button className="doc-link" title="Open" onClick={() => files.openRecord(d.record.id)}>
             {d.record.name}
           </button>
@@ -544,6 +544,13 @@ export function FileList({
               </tr>,
               ...(madeFrom.get(f.key) ?? []).map(derivedRow),
             ])}
+            {loose.length > 0 && (
+              <tr className="group-row">
+                <td colSpan={4} className="muted small">
+                  Made by the app from files not listed here
+                </td>
+              </tr>
+            )}
             {loose.map(derivedRow)}
             {shown.length === 0 && loose.length === 0 && (needle || narrowed) && (
               <tr>
