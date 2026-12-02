@@ -65,6 +65,11 @@ export interface ModelProfile {
   contextWindow?: number;
   /** The share of the window, in percent, at which a session is summarized for the model. Unset: COMPACT_PERCENT, capped. */
   compactPercent?: number;
+  /**
+   * OpenAI-compatible only: what the service returns as the model's thinking is not read, for a service that sends
+   * it encrypted. It is not shown, kept with the session or shared; the audit log records only its length and hash.
+   */
+  skipReasoning?: boolean;
   /** Computed: whether an API key is stored for this profile. */
   hasKey?: boolean;
 }

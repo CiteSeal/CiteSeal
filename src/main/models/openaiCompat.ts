@@ -2,6 +2,7 @@ import type { ModelProfile, ToolCall } from '../../shared/types';
 import { privacyParams } from '../../shared/providers';
 import { imageKey } from '../forensics/images';
 import { thinkingParams } from '../../shared/providers';
+import { sha256Hex } from '../util';
 import { IMAGE_DROPPED, type ModelProvider, type ModelRequest, type ModelResponse, type ModelTurn } from './types';
 
 /**
@@ -219,7 +220,8 @@ export class OpenAICompatProvider implements ModelProvider {
       const thought = choice.delta?.reasoning_content ?? choice.delta?.reasoning;
       if (typeof thought === 'string' && thought) {
         reasoning += thought;
-        req.onReasoning?.(thought);
+        // Encrypted thinking is not passed on: it would show as a block of characters no one can read.
+        if (!this.profile.skipReasoning) req.onReasoning?.(thought);
       }
       if (choice.delta?.content) {
         text += choice.delta.content;
@@ -268,7 +270,12 @@ export class OpenAICompatProvider implements ModelProvider {
       note = "The provider's content filter stopped this response.";
     } else if (toolCalls.length > 0) stop = 'tool_use';
 
-    return { text, toolCalls, stop, servedModel, note, usage, ...(reasoning.trim() ? { reasoning } : {}) };
+    const thought = !reasoning.trim()
+      ? {}
+      : this.profile.skipReasoning
+        ? { reasoningSkipped: { chars: reasoning.length, sha256: sha256Hex(reasoning) } }
+        : { reasoning };
+    return { text, toolCalls, stop, servedModel, note, usage, ...thought };
   }
 }
 

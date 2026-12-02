@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Anthropic from '@anthropic-ai/sdk';
 import { describeModelError, DROPPED_CONNECTION_MESSAGE, isDroppedConnection } from '../src/main/models';
@@ -423,6 +424,65 @@ describe('listing Claude models', () => {
     expect((fetchImpl as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls[0][0]).toBe(
       'https://api.anthropic.com/v1/models?limit=100',
     );
+  });
+});
+
+describe('a model whose thinking is not read', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('passes none of it on and keeps only its length and hash, while the answer comes through as usual', async () => {
+    const enc = new TextEncoder();
+    const lines = [
+      { choices: [{ delta: { reasoning: 'rt1.0.RAa+xvU/I4kLPmKy' } }] },
+      { choices: [{ delta: { reasoning: 'bGqwArWTYP80FCCOYPg43S' } }] },
+      { choices: [{ delta: { content: 'The answer.' }, finish_reason: 'stop' }] },
+    ];
+    const body = () =>
+      new ReadableStream<Uint8Array>({
+        start(c) {
+          for (const l of lines) c.enqueue(enc.encode(`data: ${JSON.stringify(l)}\n\n`));
+          c.enqueue(enc.encode('data: [DONE]\n\n'));
+          c.close();
+        },
+      });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(body(), { status: 200 })),
+    );
+    const profile = {
+      id: 'p',
+      name: 'SubQ',
+      kind: 'openai-compatible' as const,
+      model: 'm',
+      baseUrl: 'http://x/v1',
+      dataPolicy: '',
+    };
+    const thoughts: string[] = [];
+    const ask = (p: typeof profile & { skipReasoning?: boolean }) =>
+      new OpenAICompatProvider(p, null).run({
+        system: '',
+        turns: [],
+        tools: [],
+        signal: new AbortController().signal,
+        onText: () => {},
+        onReasoning: (d) => thoughts.push(d),
+      });
+
+    const skipped = await ask({ ...profile, skipReasoning: true });
+    expect(thoughts).toEqual([]);
+    expect(skipped.text).toBe('The answer.');
+    expect(skipped.reasoning).toBeUndefined();
+    const all = 'rt1.0.RAa+xvU/I4kLPmKybGqwArWTYP80FCCOYPg43S';
+    expect(skipped.reasoningSkipped).toEqual({
+      chars: all.length,
+      sha256: createHash('sha256').update(all).digest('hex'),
+    });
+
+    // Without the setting, the same thinking is read as before.
+    const read = await ask(profile);
+    expect(read.reasoning).toBe(all);
+    expect(read.reasoningSkipped).toBeUndefined();
+    expect(thoughts.join('')).toBe(all);
   });
 });
 

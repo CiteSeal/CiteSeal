@@ -27,6 +27,21 @@ describe('audit descriptions', () => {
     );
   });
 
+  it('accounts for thinking that was not read by its length and hash', () => {
+    const text = say('agent:mem_1', 'model.response', {
+      profile: 'SubQ',
+      requestedModel: 'subq-savant-1.4',
+      servedModel: 'subq-savant-1.4',
+      toolCalls: [],
+      reasoningSkipped: true,
+      reasoningChars: 1246,
+      reasoningSha256: '6a286104fb7323bbacb955eb0b0d5ca53b9330402c9b32b52676a8d503cc6217',
+    });
+    expect(text).toMatch(
+      /Its thinking \(1246 characters, SHA-256 6a286104fb73…\) was not read, as the model's settings ask\.$/,
+    );
+  });
+
   it('names documents from their ids and describes tool calls, including failures', () => {
     expect(
       say('agent:mem_1', 'agent.tool_call', {

@@ -319,6 +319,7 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
                 {p.zdrOnly && ' · zero-retention hosts only'}
                 {p.contextWindow && ` · ${p.contextWindow.toLocaleString('en-US')}-token context`}
                 {p.compactPercent && ` · summarized at ${p.compactPercent}%`}
+                {p.skipReasoning && ' · thinking not read'}
                 {p.dataPolicy && ` · ${p.dataPolicy}`}
               </div>
               {t === 'running' && <div className="test-line">Sending a test request…</div>}
@@ -593,6 +594,20 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
                 }}
                 onPercent={(compactPercent) => set({ compactPercent })}
               />
+              {draft.kind === 'openai-compatible' && (
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(draft.skipReasoning)}
+                    onChange={(e) => set({ skipReasoning: e.target.checked || undefined })}
+                  />
+                  <span>
+                    <strong>Don't read the model's thinking.</strong> For a service that sends its thinking encrypted,
+                    which shows up as a block of random characters. The thinking isn't shown or kept with the session;
+                    the audit log records only its length and fingerprint (SHA-256).
+                  </span>
+                </label>
+              )}
             </div>
           </details>
           <div className="row end">

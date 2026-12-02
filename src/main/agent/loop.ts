@@ -407,6 +407,13 @@ function modelCalls(args: LoopArgs) {
               reasoningChars: res.reasoning.length,
             }
           : {}),
+        ...(res.reasoningSkipped
+          ? {
+              reasoningSkipped: true,
+              reasoningSha256: res.reasoningSkipped.sha256,
+              reasoningChars: res.reasoningSkipped.chars,
+            }
+          : {}),
         toolCalls: res.toolCalls.map((c) => c.name),
         usage: res.usage,
       },

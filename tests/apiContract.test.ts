@@ -21,6 +21,7 @@ describe('the list of calls the screens can make', () => {
     expect(apiArgsProblem('saveModelProfile', [{ ...model, contextWindow: 64_000, compactPercent: 80 }])).toBeNull();
     expect(apiArgsProblem('saveModelProfile', [{ ...model, contextWindow: 500 }])).toMatch(/argument 1/);
     expect(apiArgsProblem('saveModelProfile', [{ ...model, compactPercent: 99 }])).toMatch(/argument 1/);
+    expect(apiArgsProblem('saveModelProfile', [{ ...model, skipReasoning: true }])).toBeNull();
     expect(apiArgsProblem('createProject', [['name']])).toMatch(/argument 1/);
     // Inside an object: a field of the wrong type, at any depth.
     expect(apiArgsProblem('createProject', [{ name: 'A', description: 7 }])).toMatch(/argument 1 \(description\)/);

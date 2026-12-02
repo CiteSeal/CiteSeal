@@ -1037,6 +1037,29 @@ describe('agent loop', () => {
     expect(bad.requests).toHaveLength(2);
   });
 
+  it('keeps thinking that was not read out of the session and the log, recording only its length and hash', async () => {
+    const f = setup();
+    const provider = scripted([() => ({ text: 'Done.', reasoningSkipped: { chars: 44, sha256: 'ab'.repeat(32) } })]);
+    await runAgentTurn({
+      chat: f.store.loadChat('chat_1'),
+      project: f.project,
+      profile: { ...profile, skipReasoning: true },
+      provider,
+      tools: f.tools,
+      userText: 'x',
+      memberId: 'mem_1',
+      store: f.store,
+      audit: f.audit,
+      signal: new AbortController().signal,
+      emit: () => {},
+    });
+    const answer = f.store.loadChat('chat_1').turns.at(-1)!;
+    expect(answer.role === 'assistant' && answer.reasoning).toBeFalsy();
+    const logged = f.audit.readAll().find((e) => e.action === 'model.response')!.detail;
+    expect(logged).toMatchObject({ reasoningSkipped: true, reasoningChars: 44, reasoningSha256: 'ab'.repeat(32) });
+    expect(logged).not.toHaveProperty('reasoning');
+  });
+
   it('never runs the tools of a refused turn', async () => {
     const f = setup();
     const provider = scripted([

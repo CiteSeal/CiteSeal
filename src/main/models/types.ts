@@ -39,6 +39,8 @@ export interface ModelResponse {
   usage?: { inputTokens: number; outputTokens: number; contextTokens?: number };
   /** What the model wrote while thinking, where the provider returns it (Claude returns a summary). */
   reasoning?: string;
+  /** Thinking the provider returned that was not read, as its profile asks (skipReasoning): only how long it was and its hash. */
+  reasoningSkipped?: { chars: number; sha256: string };
   /** Provider-native assistant content, kept so the same provider can replay it verbatim. */
   raw?: unknown;
 }

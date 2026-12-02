@@ -192,10 +192,16 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
           : d.stop === 'refusal'
             ? ' It declined to answer.'
             : '';
-      if (d.purpose === 'compact') return `${model()} returned its summary of the conversation so far${tokens}.${stop}`;
+      // Thinking returned encrypted, and left unread as the model's settings ask, is accounted for by size and hash.
+      const unread =
+        d.reasoningSkipped === true
+          ? ` Its thinking (${plural(num(d.reasoningChars) ?? 0, 'character')}, SHA-256 ${hash(d.reasoningSha256)}) was not read, as the model's settings ask.`
+          : '';
+      if (d.purpose === 'compact')
+        return `${model()} returned its summary of the conversation so far${tokens}.${stop}${unread}`;
       if (d.purpose === 'transcribe')
         return `${model()} returned its transcript of page ${num(d.page) ?? '?'}${tokens}.${stop}`;
-      return `${model()} answered${tools.length ? ` and asked to use ${series(tools)}` : ' with text only'}${tokens}.${stop}`;
+      return `${model()} answered${tools.length ? ` and asked to use ${series(tools)}` : ' with text only'}${tokens}.${stop}${unread}`;
     }
     case 'chat.compact': {
       const docs = list(d.evidenceSent).length;

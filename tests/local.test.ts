@@ -210,7 +210,23 @@ describe('first run', () => {
       contextWindow: 32_000,
       compactPercent: 60,
     });
-    await api.saveModelProfile({ ...local, contextWindow: undefined, compactPercent: undefined });
+    // Thinking left unread is kept for an OpenAI-compatible model, and never set on a Claude one.
+    await api.saveModelProfile({ ...local, skipReasoning: true });
+    expect((await api.getState()).settings.modelProfiles.find((p) => p.id === local.id)?.skipReasoning).toBe(true);
+    const claudeId = await api.saveModelProfile({
+      name: 'C',
+      kind: 'anthropic',
+      model: 'claude-opus-5-5',
+      dataPolicy: '',
+      skipReasoning: true,
+    });
+    expect((await api.getState()).settings.modelProfiles.find((p) => p.id === claudeId)?.skipReasoning).toBeUndefined();
+    await api.saveModelProfile({
+      ...local,
+      contextWindow: undefined,
+      compactPercent: undefined,
+      skipReasoning: undefined,
+    });
     const cleared = (await api.getState()).settings.modelProfiles.find((p) => p.id === local.id)!;
     expect([cleared.contextWindow, cleared.compactPercent]).toEqual([undefined, undefined]);
     await api.finishWelcome();

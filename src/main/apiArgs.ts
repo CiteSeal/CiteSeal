@@ -65,6 +65,7 @@ const modelProfile = shape({
   zdrOnly: opt(flag),
   contextWindow: opt(z.number().int().min(CONTEXT_WINDOW_MIN).max(CONTEXT_WINDOW_MAX)),
   compactPercent: opt(z.number().int().min(COMPACT_PERCENT_MIN).max(COMPACT_PERCENT_MAX)),
+  skipReasoning: opt(flag),
   // Shown by the screens and sent back with the rest; the main process works it out itself and ignores it.
   hasKey: opt(flag),
 });

@@ -192,6 +192,7 @@ export function workspaceMethods(
         zdrOnly: input.kind === 'openai-compatible' && input.zdrOnly ? true : undefined,
         contextWindow: input.contextWindow || undefined,
         compactPercent: input.compactPercent || undefined,
+        skipReasoning: input.kind === 'openai-compatible' && input.skipReasoning ? true : undefined,
       };
       if (!clean.model) throw new Error('Enter a model id.');
       let id = input.id;
