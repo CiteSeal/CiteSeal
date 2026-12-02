@@ -83,6 +83,24 @@ have to type a model name from memory.
   accept pictures still reads text, including text recognition (OCR): text the app reads from a picture or scan on
   your computer.
 
+### Context size and when a session is summarized
+
+Under **More options** in a model's form are two settings for long sessions. Most people can leave both empty.
+
+- **Context size (tokens)** is how many tokens the model takes in one request (a token is about three quarters of a
+  word). Left empty, the app uses the figure in the provider's list of models, or the usual figure for the model's
+  family, and the hint under the box says which. Set it for a model on your own server or another endpoint the app
+  knows nothing about, or when your host serves less than the model's makers publish. You can type it as `32000`,
+  `32,000` or `32k`.
+- **Summarize at (% of context)** is how full a session may get before the app has the model summarize it
+  ([chapter 4](04-projects-and-reviews.md#long-sessions)). Left empty, it is 70%, and never more than 400,000 tokens.
+  Any figure from 20% to 95% can be set, and is followed without that limit. Lower means the model is sent less
+  each time, so it costs less and answers sooner, but summarizes more often. Higher keeps more of the session word
+  for word, but leaves less room for a long document read in one step. The hint under the box gives the result in
+  tokens.
+
+The model list shows either setting once it is set, for example "32,000-token context · summarized at 60%".
+
 ## What is sent to the model
 
 - The text of each document the assistant opens, and its file name and the folder it is in.

@@ -190,6 +190,8 @@ export function workspaceMethods(
         effort: input.kind === 'anthropic' ? input.effort : undefined,
         dataPolicy: input.dataPolicy.trim(),
         zdrOnly: input.kind === 'openai-compatible' && input.zdrOnly ? true : undefined,
+        contextWindow: input.contextWindow || undefined,
+        compactPercent: input.compactPercent || undefined,
       };
       if (!clean.model) throw new Error('Enter a model id.');
       let id = input.id;

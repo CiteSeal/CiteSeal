@@ -216,7 +216,9 @@ The summary is asked for when the session reaches about 70% of how many tokens t
 and never later than 400,000 (a token is about three quarters of a word). The app uses the figure the provider
 gives in its list of models, when it gives one. When it does not, the app assumes the usual figure for the model's
 family: for example 128,000 for DeepSeek, 200,000 for current GLM, 256,000 for Kimi and 1,000,000 for current
-Claude models. A model it knows nothing about is summarized at 90,000 tokens. A service that takes less than
+Claude models. A model it knows nothing about is taken to have 128,000, so it is summarized at about 90,000 tokens.
+You can set both figures for a model yourself, its context size and the share at which it is summarized, under
+**More options** in its settings ([chapter 2](02-ai-models.md#context-size-and-when-a-session-is-summarized)). A service that takes less than
 that refuses the session as too long when it gets there; the app then has it summarized and asks again.
 When you send a message, the session is summarized first if it has already reached three quarters of that size.
 A summary made then, before the assistant has started on your message, costs it nothing it has just read; one made

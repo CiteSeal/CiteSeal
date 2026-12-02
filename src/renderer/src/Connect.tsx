@@ -25,6 +25,16 @@ import {
   ZDR_TEXT,
   zdrOf,
 } from '../../shared/providers';
+import {
+  COMPACT_PERCENT,
+  COMPACT_PERCENT_MAX,
+  COMPACT_PERCENT_MIN,
+  compactAt,
+  CONTEXT_WINDOW_MAX,
+  CONTEXT_WINDOW_MIN,
+  contextSource,
+  parseTokens,
+} from '../../shared/context';
 import { api } from './api';
 import type { Ctx } from './App';
 import { ConfirmButton, CopyValue, errorText, Field, Flag, Icon, InfoTip, SealTrace } from './ui';
@@ -116,8 +126,84 @@ function PolicyBox({
   );
 }
 
+/** What is wrong with the context size and the summary level as entered; both empty when they can be saved. */
+function contextProblems(windowText: string, percent: number | undefined): { window?: string; percent?: string } {
+  const tokens = parseTokens(windowText);
+  return {
+    ...(tokens !== undefined && !(tokens >= CONTEXT_WINDOW_MIN && tokens <= CONTEXT_WINDOW_MAX)
+      ? {
+          window: `Enter a number of tokens from ${CONTEXT_WINDOW_MIN.toLocaleString('en-US')} to ${CONTEXT_WINDOW_MAX.toLocaleString('en-US')}, such as 128000 or 128k.`,
+        }
+      : {}),
+    ...(percent !== undefined && !(percent >= COMPACT_PERCENT_MIN && percent <= COMPACT_PERCENT_MAX)
+      ? { percent: `Enter a share from ${COMPACT_PERCENT_MIN}% to ${COMPACT_PERCENT_MAX}%.` }
+      : {}),
+  };
+}
+
+const SOURCE_TEXT = {
+  set: '',
+  listed: "from the provider's model list",
+  assumed: "assumed from the model's name",
+} as const;
+
+/** The model's context size and the point at which a session is summarized for it, each with what applies when left empty. */
+function ContextFields(props: {
+  draft: ProfileDraft;
+  learned?: Record<string, number>;
+  windowText: string;
+  onWindowText(text: string): void;
+  onPercent(percent: number | undefined): void;
+}) {
+  const { draft } = props;
+  const otherwise = contextSource({ ...draft, contextWindow: undefined }, props.learned);
+  const problems = contextProblems(props.windowText, draft.compactPercent);
+  const tokens = (n: number) => n.toLocaleString('en-US');
+  return (
+    <div className="grid2">
+      <Field
+        label="Context size (tokens)"
+        hint={
+          problems.window ??
+          (otherwise
+            ? `How many tokens the model takes in one request. Leave empty to use ${tokens(otherwise.tokens)}, ${SOURCE_TEXT[otherwise.from]}.`
+            : 'How many tokens the model takes in one request. Leave empty to assume 128,000: nothing is known about this model.')
+        }
+      >
+        <input
+          inputMode="numeric"
+          value={props.windowText}
+          aria-invalid={Boolean(problems.window) || undefined}
+          onChange={(e) => props.onWindowText(e.target.value)}
+          placeholder={otherwise ? tokens(otherwise.tokens) : '128,000'}
+        />
+      </Field>
+      <Field
+        label="Summarize at (% of context)"
+        hint={
+          (problems.percent ??
+            // With no size to go by, there is no figure in tokens to give.
+            `${problems.window ? '' : `The session is summarized for the model at ${tokens(compactAt(draft, props.learned))} tokens. `}${draft.compactPercent ? '' : `Leave empty for ${COMPACT_PERCENT}%, and 400,000 tokens at most.`}`.trim()) ||
+          undefined
+        }
+      >
+        <input
+          type="number"
+          min={COMPACT_PERCENT_MIN}
+          max={COMPACT_PERCENT_MAX}
+          step={5}
+          value={draft.compactPercent ?? ''}
+          aria-invalid={Boolean(problems.percent) || undefined}
+          onChange={(e) => props.onPercent(e.target.value === '' ? undefined : Math.round(Number(e.target.value)))}
+          placeholder={String(COMPACT_PERCENT)}
+        />
+      </Field>
+    </div>
+  );
+}
+
 export function ModelSetup({ ctx }: { ctx: Ctx }) {
-  const { modelProfiles, defaultModelProfileId } = ctx.state.settings;
+  const { modelProfiles, defaultModelProfileId, contextModels } = ctx.state.settings;
   const [draft, setDraft] = useState<ProfileDraft | null>(null);
   const [apiKey, setApiKey] = useState('');
   const [saving, setSaving] = useState(false);
@@ -127,8 +213,11 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
   const [modelsError, setModelsError] = useState<string | null>(null);
   /** The names a provider gave its models, by id, from the last list fetched. */
   const [modelLabels, setModelLabels] = useState<Record<string, string>>({});
+  /** The context size as typed, so "128k" or "128,000" can be written as it is read. */
+  const [windowText, setWindowText] = useState('');
   const edit = (d: ProfileDraft | null, from?: ProviderPreset) => {
     setDraft(d);
+    setWindowText(d?.contextWindow ? d.contextWindow.toLocaleString('en-US') : '');
     setApiKey('');
     setModels(null);
     setModelsError(null);
@@ -228,6 +317,8 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
                 {' · '}
                 <AccessBadge access={accessOf(p)} /> <ZdrBadge zdr={zdrOf(p)} /> <RegionFlag region={regionOf(p)} />
                 {p.zdrOnly && ' · zero-retention hosts only'}
+                {p.contextWindow && ` · ${p.contextWindow.toLocaleString('en-US')}-token context`}
+                {p.compactPercent && ` · summarized at ${p.compactPercent}%`}
                 {p.dataPolicy && ` · ${p.dataPolicy}`}
               </div>
               {t === 'running' && <div className="test-line">Sending a test request…</div>}
@@ -489,11 +580,28 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
                   </Field>
                 </div>
               )}
+              <ContextFields
+                draft={draft}
+                learned={contextModels}
+                windowText={windowText}
+                onWindowText={(text) => {
+                  setWindowText(text);
+                  // Only a size that can be saved is used, here and in the figures shown beside it.
+                  const tokens = parseTokens(text);
+                  const valid = tokens !== undefined && tokens >= CONTEXT_WINDOW_MIN && tokens <= CONTEXT_WINDOW_MAX;
+                  set({ contextWindow: valid ? tokens : undefined });
+                }}
+                onPercent={(compactPercent) => set({ compactPercent })}
+              />
             </div>
           </details>
           <div className="row end">
             <button onClick={() => edit(null)}>Cancel</button>
-            <button className="primary" disabled={saving} onClick={() => void saveAndTest()}>
+            <button
+              className="primary"
+              disabled={saving || Object.keys(contextProblems(windowText, draft.compactPercent)).length > 0}
+              onClick={() => void saveAndTest()}
+            >
               Save and test
             </button>
           </div>

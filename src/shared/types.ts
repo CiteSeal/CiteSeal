@@ -58,6 +58,13 @@ export interface ModelProfile {
    * policy, and fails when none serves the model. It rests on what each host declares.
    */
   zdrOnly?: boolean;
+  /**
+   * How many tokens the model takes in one request, as whoever set it up says. Overrides what the provider's model
+   * list said and what is assumed from the model's name. Unset: those decide.
+   */
+  contextWindow?: number;
+  /** The share of the window, in percent, at which a session is summarized for the model. Unset: COMPACT_PERCENT, capped. */
+  compactPercent?: number;
   /** Computed: whether an API key is stored for this profile. */
   hasKey?: boolean;
 }

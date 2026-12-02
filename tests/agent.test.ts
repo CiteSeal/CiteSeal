@@ -678,7 +678,7 @@ describe('agent loop', () => {
       'What is in the folder?',
     );
     const before = contextUse(f.store.loadChat('chat_1'), f.project, profile);
-    expect(before).toEqual({ used: 20_005, limit: 90_000 });
+    expect(before).toEqual({ used: 20_005, limit: 89_600 });
 
     const summarizer = scripted([
       (req) => {

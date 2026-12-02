@@ -203,6 +203,16 @@ describe('first run', () => {
     });
     await api.createProject({ name: 'P', description: '' });
     expect((await api.getState()).firstRun).toBe(true);
+    // A context size and summary level set on a model are kept, and cleared when left empty.
+    const local = (await api.getState()).settings.modelProfiles.find((p) => p.name === 'Local')!;
+    await api.saveModelProfile({ ...local, contextWindow: 32_000, compactPercent: 60 });
+    expect((await api.getState()).settings.modelProfiles.find((p) => p.id === local.id)).toMatchObject({
+      contextWindow: 32_000,
+      compactPercent: 60,
+    });
+    await api.saveModelProfile({ ...local, contextWindow: undefined, compactPercent: undefined });
+    const cleared = (await api.getState()).settings.modelProfiles.find((p) => p.id === local.id)!;
+    expect([cleared.contextWindow, cleared.compactPercent]).toEqual([undefined, undefined]);
     await api.finishWelcome();
     expect((await api.getState()).firstRun).toBe(false);
 

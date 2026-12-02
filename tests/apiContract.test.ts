@@ -17,6 +17,10 @@ describe('the list of calls the screens can make', () => {
     expect(apiArgsProblem('viewDocument', ['proj_1', { path: '/etc/passwd' }])).toMatch(/argument 2/);
     expect(apiArgsProblem('viewDocument', ['proj_1'])).toMatch(/argument 2/);
     expect(apiArgsProblem('getState', ['extra'])).toMatch(/at most 0/);
+    const model = { name: 'Local', kind: 'openai-compatible', model: 'm', baseUrl: 'http://x/v1', dataPolicy: '' };
+    expect(apiArgsProblem('saveModelProfile', [{ ...model, contextWindow: 64_000, compactPercent: 80 }])).toBeNull();
+    expect(apiArgsProblem('saveModelProfile', [{ ...model, contextWindow: 500 }])).toMatch(/argument 1/);
+    expect(apiArgsProblem('saveModelProfile', [{ ...model, compactPercent: 99 }])).toMatch(/argument 1/);
     expect(apiArgsProblem('createProject', [['name']])).toMatch(/argument 1/);
     // Inside an object: a field of the wrong type, at any depth.
     expect(apiArgsProblem('createProject', [{ name: 'A', description: 7 }])).toMatch(/argument 1 \(description\)/);

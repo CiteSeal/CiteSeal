@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { COMPACT_PERCENT_MAX, COMPACT_PERCENT_MIN, CONTEXT_WINDOW_MAX, CONTEXT_WINDOW_MIN } from '../shared/context';
 import { type Api, HIGHLIGHT_COLORS, THINKING_ORDER } from '../shared/types';
 
 /**
@@ -62,6 +63,8 @@ const modelProfile = shape({
   effort: opt(z.enum(['low', 'medium', 'high', 'xhigh', 'max'])),
   dataPolicy: text,
   zdrOnly: opt(flag),
+  contextWindow: opt(z.number().int().min(CONTEXT_WINDOW_MIN).max(CONTEXT_WINDOW_MAX)),
+  compactPercent: opt(z.number().int().min(COMPACT_PERCENT_MIN).max(COMPACT_PERCENT_MAX)),
   // Shown by the screens and sent back with the rest; the main process works it out itself and ignores it.
   hasKey: opt(flag),
 });

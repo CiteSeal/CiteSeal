@@ -1,6 +1,5 @@
 import type { EvidenceRecord, Fact, Finding, ModelProfile, Person, Turn } from '../../shared/types';
 import { clip } from '../../shared/text';
-import { contextWindow } from '../../shared/context';
 import { isContextOverflow } from '../models';
 import type { ModelResponse, ModelTurn } from '../models/types';
 import { now } from '../util';
@@ -25,21 +24,10 @@ type SummaryTurn = Extract<Turn, { role: 'summary' }>;
 export const BETWEEN_MESSAGES_SHARE = 0.75;
 
 /**
- * How large a conversation may grow, in tokens, before it is summarized: most of the model's window, but well
- * under it, because a single step can add a long document and the summary itself has to be asked for with the
- * whole conversation attached. Past a point a longer wait on every call buys little, so it is capped. A model
- * with a smaller window than assumed says so when it is reached, and is summarized for then.
+ * How large a conversation may grow, in tokens, before it is summarized (see compactAt in shared/context). A
+ * model with a smaller window than assumed says so when it is reached, and is summarized for then.
  */
-export function compactAt(profile: ModelProfile, learned?: Record<string, number>): number {
-  const window = contextWindow(profile, learned);
-  return window === undefined ? COMPACT_AT_UNKNOWN : Math.min(Math.floor(window * COMPACT_SHARE), COMPACT_AT_MOST);
-}
-
-/** The share of a model's window used before summarizing. */
-const COMPACT_SHARE = 0.7;
-const COMPACT_AT_MOST = 400_000;
-/** For a model nothing is known about: small enough for the 128,000-token windows most models have. */
-const COMPACT_AT_UNKNOWN = 90_000;
+export { compactAt } from '../../shared/context';
 
 /** Text runs at three to four characters a token; the low end errs toward summarizing early. */
 const CHARS_PER_TOKEN = 3;

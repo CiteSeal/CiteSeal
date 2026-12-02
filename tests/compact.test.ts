@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compactAt } from '../src/main/agent/compact';
-import { assumedContext, contextKey } from '../src/shared/context';
+import { assumedContext, contextKey, contextSource, parseTokens } from '../src/shared/context';
 import type { ModelProfile } from '../src/shared/types';
 
 const profile = (model: string, kind: ModelProfile['kind'] = 'openai-compatible'): ModelProfile => ({
@@ -46,10 +46,44 @@ describe('compactAt', () => {
     expect(compactAt(profile('deepseek-chat'))).toBe(89_600);
   });
   it('caps a very long window', () => expect(compactAt(profile('claude-fable-5-2', 'anthropic'))).toBe(400_000));
-  it('uses 90,000 when nothing is known', () => expect(compactAt(profile('acme-chat-7b'))).toBe(90_000));
+  it('takes 128,000 tokens when nothing is known', () => expect(compactAt(profile('acme-chat-7b'))).toBe(89_600));
   it('prefers what the provider reported over the assumption', () => {
     const p = profile('deepseek-chat');
     expect(compactAt(p, { [contextKey(p)]: 32_768 })).toBe(22_937);
     expect(compactAt(p, { [contextKey({ ...p, baseUrl: 'https://other/v1' })]: 32_768 })).toBe(89_600);
+  });
+});
+
+describe('a context size and summary level set on the profile', () => {
+  it('follows the size set over what the provider listed and what the name suggests', () => {
+    const p = { ...profile('deepseek-chat'), contextWindow: 64_000 };
+    expect(contextSource(p, { [contextKey(p)]: 32_768 })).toEqual({ tokens: 64_000, from: 'set' });
+    expect(compactAt(p, { [contextKey(p)]: 32_768 })).toBe(44_800);
+    expect(contextSource(profile('deepseek-chat'), { [contextKey(p)]: 32_768 })).toEqual({
+      tokens: 32_768,
+      from: 'listed',
+    });
+    expect(contextSource(profile('deepseek-chat'))?.from).toBe('assumed');
+    expect(contextSource(profile('acme-chat-7b'))).toBeUndefined();
+  });
+
+  it('summarizes at the share set, without the cap the default share has', () => {
+    expect(compactAt({ ...profile('glm-4.6'), compactPercent: 50 })).toBe(100_000);
+    expect(compactAt({ ...profile('claude-fable-5-2', 'anthropic'), compactPercent: 80 })).toBe(800_000);
+    expect(compactAt({ ...profile('acme-chat-7b'), compactPercent: 50 })).toBe(64_000);
+    expect(compactAt({ ...profile('acme-chat-7b'), contextWindow: 32_000, compactPercent: 90 })).toBe(28_800);
+  });
+
+  it('reads a size as people write it', () => {
+    expect(['128000', '128,000', '128k', '128K', ' 1m ', '1.5m', '', 'lots'].map(parseTokens)).toEqual([
+      128_000,
+      128_000,
+      128_000,
+      128_000,
+      1_000_000,
+      1_500_000,
+      undefined,
+      NaN,
+    ]);
   });
 });
