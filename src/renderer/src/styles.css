@@ -4683,7 +4683,11 @@ button.icon-button {
   margin-top: 0;
 }
 /* Beside a document the panel is narrow: the two dates go one above the other. */
-.side-form .fact-dates {
+.side-form .chron-more {
+  padding: 8px 0 24px;
+  text-align: center;
+}
+.fact-dates {
   grid-template-columns: minmax(0, 1fr);
 }
 .chron-year {
@@ -4693,6 +4697,9 @@ button.icon-button {
   margin: 10px 0 -2px;
 }
 .card.fact {
+  /* A long chronology: facts out of view are not laid out or painted until they scroll near. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px;
   display: grid;
   grid-template-columns: 12rem minmax(0, 1fr);
   gap: 18px;

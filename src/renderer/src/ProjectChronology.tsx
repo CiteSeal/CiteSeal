@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { chronologyGaps, factDateLabel, factWhen, gapLength } from '../../shared/chronology';
 import type { EvidenceRecord, ExportResult, Fact, Project } from '../../shared/types';
 import { draftInput, draftOf, draftReady, EMPTY_DRAFT, type FactDraft, FactFields } from './FactFields';
@@ -11,6 +11,9 @@ import { useLoader } from './useLoader';
 import { count, Empty, errorText, Field, fmtDate, Icon, Loading, Modal, SealCheck } from './ui';
 
 // The Chronology tab: the project's dated events, each with the passages that show it.
+
+/** How many facts are drawn at first, and how many more each time the list is scrolled near its end. */
+const PAGE = 150;
 
 export function ChronologyTab({
   ctx,
@@ -35,6 +38,8 @@ export function ChronologyTab({
     if (changed > 0) reload();
   }, [changed, reload]);
   const [words, setWords] = useState('');
+  // Typing stays quick in a long chronology: the list catches up with the filter a moment later.
+  const needle = useDeferredValue(words.trim().toLowerCase());
   const [person, setPerson] = useState('');
   const [issue, setIssue] = useState('');
   const [showRejected, setShowRejected] = useState(false);
@@ -42,11 +47,73 @@ export function ChronologyTab({
   const [editing, setEditing] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [sealed, setSealed] = useState<string | null>(null);
+  const [limit, setLimit] = useState(PAGE);
+  const scroller = useRef<HTMLDivElement>(null);
+  const more = useRef<HTMLDivElement>(null);
+
+  // Worked out once per load: the lists for the menus, and each fact's words in one string for the filter.
+  const index = useMemo(() => {
+    if (!facts) return null;
+    const sorted = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
+    return {
+      people: sorted(facts.flatMap((f) => f.people)),
+      issues: sorted(facts.flatMap((f) => f.issues)),
+      words: new Map(
+        facts.map((f) => [
+          f.id,
+          [f.statement, ...f.people, ...f.issues, ...f.citations.map((c) => `${c.quote} ${c.fileName}`)]
+            .join(' ')
+            .toLowerCase(),
+        ]),
+      ),
+      rejected: facts.filter((f) => f.status === 'rejected').length,
+      proposed: facts.filter((f) => f.status === 'proposed').length,
+    };
+  }, [facts]);
+  const filtered = Boolean(needle || person || issue);
+  const shown = useMemo(
+    () =>
+      (facts ?? []).filter(
+        (f) =>
+          (showRejected || f.status !== 'rejected') &&
+          (!person || f.people.includes(person)) &&
+          (!issue || f.issues.includes(issue)) &&
+          (!needle || index!.words.get(f.id)!.includes(needle)),
+      ),
+    [facts, index, needle, person, issue, showRejected],
+  );
+  // A long stretch with nothing on record is marked only on the whole chronology: with a filter on, it would
+  // describe the filter.
+  const gaps = useMemo(
+    () =>
+      new Map(filtered ? [] : chronologyGaps(shown.filter((f) => f.status !== 'rejected')).map((g) => [g.afterId, g])),
+    [shown, filtered],
+  );
+
+  // A changed filter starts again from the top of the list.
+  useEffect(() => setLimit(PAGE), [needle, person, issue, showRejected]);
+  // A fact asked for by a search result is drawn, however far down it is.
+  const focusAt = focus?.factId ? shown.findIndex((f) => f.id === focus.factId) : -1;
+  const drawn = Math.max(limit, focusAt + 1);
   const shownOnce = facts !== null;
   useEffect(() => {
     if (focus?.factId && shownOnce)
       document.getElementById(`fact-${focus.factId}`)?.scrollIntoView({ block: 'center' });
   }, [focus, shownOnce]);
+  // More facts are drawn as the end of those drawn comes near.
+  const hasMore = drawn < shown.length;
+  useEffect(() => {
+    if (!hasMore || !more.current || !scroller.current) return;
+    const watch = new IntersectionObserver(
+      (seen) => {
+        if (seen.some((e) => e.isIntersecting)) setLimit((n) => n + PAGE);
+      },
+      { root: scroller.current, rootMargin: '1200px 0px' },
+    );
+    watch.observe(more.current);
+    return () => watch.disconnect();
+  }, [hasMore, drawn]);
+
   // Facts already listed when the tab opens are simply there; one added while it is open arrives.
   const seen = useRef<{ list: Fact[] | null; ids: Set<string> | null; arrived: Set<string> }>({
     list: null,
@@ -62,7 +129,7 @@ export function ChronologyTab({
     };
   }
   const arrived = seen.current.arrived;
-  if (!facts) return <Loading label="Loading the chronology…" />;
+  if (!facts || !index) return <Loading label="Loading the chronology…" />;
 
   const name = (id: string | null | undefined) => ctx.state.workspace.members.find((m) => m.id === id)?.name ?? '—';
   const addButton = !readOnly && (
@@ -121,32 +188,10 @@ export function ChronologyTab({
       ctx.notify(errorText(err));
     }
   };
-
-  const people = [...new Set(facts.flatMap((f) => f.people))].sort((a, b) => a.localeCompare(b));
-  const issues = [...new Set(facts.flatMap((f) => f.issues))].sort((a, b) => a.localeCompare(b));
-  const rejected = facts.filter((f) => f.status === 'rejected').length;
-  const needle = words.trim().toLowerCase();
-  const filtered = Boolean(needle || person || issue);
-  const shown = facts.filter(
-    (f) =>
-      (showRejected || f.status !== 'rejected') &&
-      (!person || f.people.includes(person)) &&
-      (!issue || f.issues.includes(issue)) &&
-      (!needle ||
-        [f.statement, ...f.people, ...f.issues, ...f.citations.map((c) => `${c.quote} ${c.fileName}`)]
-          .join(' ')
-          .toLowerCase()
-          .includes(needle)),
-  );
-  // A long stretch with nothing on record is marked only on the whole chronology: with a filter on, it would
-  // describe the filter.
-  const gaps = filtered
-    ? new Map()
-    : new Map(chronologyGaps(shown.filter((f) => f.status !== 'rejected')).map((g) => [g.afterId, g]));
-  const proposed = facts.filter((f) => f.status === 'proposed').length;
+  const { people, issues, rejected, proposed } = index;
 
   return (
-    <div className="scroll pad-lg stack chronology">
+    <div ref={scroller} className="scroll pad-lg stack chronology">
       <div className="chron-bar">
         <div className="filter-search">
           <Icon name="search" />
@@ -207,7 +252,7 @@ export function ChronologyTab({
       {form}
       {exporting && <ExportChronology ctx={ctx} project={project} onClose={() => setExporting(false)} />}
       {shown.length === 0 && <p className="muted">No fact matches. Clear the filter to see them all.</p>}
-      {shown.map((f, i) => {
+      {shown.slice(0, drawn).map((f, i) => {
         const year = f.date.slice(0, 4);
         const newYear = i === 0 || shown[i - 1].date.slice(0, 4) !== year;
         const gap = gaps.get(f.id);
@@ -226,92 +271,20 @@ export function ChronologyTab({
                 }}
               />
             ) : (
-              <article
-                id={`fact-${f.id}`}
-                className={`card fact is-${f.status}${focus?.factId === f.id ? ' found' : ''}${sealed === f.id ? ' just-sealed' : ''}${arrived.has(f.id) ? ' arrived' : ''}`}
-              >
-                <div className="fact-when">{factWhen(f)}</div>
-                <div className="fact-body stack tight">
-                  <div className="row between fact-head">
-                    <p className="fact-statement">{f.statement}</p>
-                    <div className="row">
-                      {f.author && f.citations.length === 0 && (
-                        <span
-                          className="badge kind-note"
-                          title="Written by a person, with no quote from a document behind it."
-                        >
-                          note
-                        </span>
-                      )}
-                      <span className={`badge status-${f.status}`}>
-                        {f.status === 'confirmed' && <SealCheck size={14} pressed={sealed === f.id} />}
-                        {f.status}
-                      </span>
-                    </div>
-                  </div>
-                  {(f.people.length > 0 || f.issues.length > 0) && (
-                    <div className="row wrap fact-tags">
-                      {f.people.map((p) => (
-                        <button
-                          key={`p-${p}`}
-                          className="chip person"
-                          title={`Show only facts naming ${p}`}
-                          onClick={() => setPerson(person === p ? '' : p)}
-                        >
-                          <Icon name="user" size={12} /> {p}
-                        </button>
-                      ))}
-                      {f.issues.map((x) => (
-                        <button
-                          key={`i-${x}`}
-                          className="chip"
-                          title={`Show only facts about ${x}`}
-                          onClick={() => setIssue(issue === x ? '' : x)}
-                        >
-                          {x}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {f.citations.map((c, at) => (
-                    <CitationQuote key={at} c={c} openDocument={openDocument} />
-                  ))}
-                  <div className="row between">
-                    <span className="muted small">
-                      {f.author ? `Written by ${name(f.author)}` : `Proposed by ${f.proposedBy}`} ·{' '}
-                      {fmtDate(f.createdAt)}
-                      {f.reviewedBy && !(f.reviewedBy === f.author && f.status === 'confirmed') && (
-                        <>
-                          {' '}
-                          · {f.status} by {name(f.reviewedBy)} {fmtDate(f.reviewedAt)}
-                        </>
-                      )}
-                      {f.edited && (
-                        <>
-                          {' '}
-                          · changed by {name(f.edited.by)} {fmtDate(f.edited.at)}
-                        </>
-                      )}
-                    </span>
-                    {!readOnly && (
-                      <div className="row">
-                        <button onClick={() => setEditing(f.id)}>Edit</button>
-                        {f.status !== 'proposed' && (
-                          <button onClick={() => void setStatus(f.id, 'proposed')}>Reopen</button>
-                        )}
-                        {f.status !== 'rejected' && (
-                          <button onClick={() => void setStatus(f.id, 'rejected')}>Reject</button>
-                        )}
-                        {f.status !== 'confirmed' && (
-                          <button className="primary" onClick={() => void setStatus(f.id, 'confirmed')}>
-                            Confirm
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </article>
+              <FactRow
+                f={f}
+                className={`${focus?.factId === f.id ? ' found' : ''}${sealed === f.id ? ' just-sealed' : ''}${arrived.has(f.id) ? ' arrived' : ''}`}
+                pressed={sealed === f.id}
+                readOnly={readOnly}
+                name={name}
+                person={person}
+                issue={issue}
+                onPerson={setPerson}
+                onIssue={setIssue}
+                onEdit={() => setEditing(f.id)}
+                onStatus={(status) => void setStatus(f.id, status)}
+                openDocument={openDocument}
+              />
             )}
             {gap && (
               <div className="chron-gap" role="note">
@@ -321,7 +294,119 @@ export function ChronologyTab({
           </Fragment>
         );
       })}
+      {hasMore && (
+        <div ref={more} className="muted small chron-more">
+          {count(shown.length - drawn, 'more fact', 'more facts')} below
+        </div>
+      )}
     </div>
+  );
+}
+
+/** One fact: its date, what happened, who and what it concerns, the passages that show it, and who decided. */
+function FactRow({
+  f,
+  className,
+  pressed,
+  readOnly,
+  name,
+  person,
+  issue,
+  onPerson,
+  onIssue,
+  onEdit,
+  onStatus,
+  openDocument,
+}: {
+  f: Fact;
+  className: string;
+  pressed: boolean;
+  readOnly: boolean;
+  name(id: string | null | undefined): string;
+  person: string;
+  issue: string;
+  onPerson(p: string): void;
+  onIssue(i: string): void;
+  onEdit(): void;
+  onStatus(status: Fact['status']): void;
+  openDocument(evidenceId: string, page?: number): void;
+}) {
+  return (
+    <article id={`fact-${f.id}`} className={`card fact is-${f.status}${className}`}>
+      <div className="fact-when">{factWhen(f)}</div>
+      <div className="fact-body stack tight">
+        <div className="row between fact-head">
+          <p className="fact-statement">{f.statement}</p>
+          <div className="row">
+            {f.author && f.citations.length === 0 && (
+              <span className="badge kind-note" title="Written by a person, with no quote from a document behind it.">
+                note
+              </span>
+            )}
+            <span className={`badge status-${f.status}`}>
+              {f.status === 'confirmed' && <SealCheck size={14} pressed={pressed} />}
+              {f.status}
+            </span>
+          </div>
+        </div>
+        {(f.people.length > 0 || f.issues.length > 0) && (
+          <div className="row wrap fact-tags">
+            {f.people.map((p) => (
+              <button
+                key={`p-${p}`}
+                className="chip person"
+                title={`Show only facts naming ${p}`}
+                onClick={() => onPerson(person === p ? '' : p)}
+              >
+                <Icon name="user" size={12} /> {p}
+              </button>
+            ))}
+            {f.issues.map((x) => (
+              <button
+                key={`i-${x}`}
+                className="chip"
+                title={`Show only facts about ${x}`}
+                onClick={() => onIssue(issue === x ? '' : x)}
+              >
+                {x}
+              </button>
+            ))}
+          </div>
+        )}
+        {f.citations.map((c, at) => (
+          <CitationQuote key={at} c={c} openDocument={openDocument} />
+        ))}
+        <div className="row between">
+          <span className="muted small">
+            {f.author ? `Written by ${name(f.author)}` : `Proposed by ${f.proposedBy}`} · {fmtDate(f.createdAt)}
+            {f.reviewedBy && !(f.reviewedBy === f.author && f.status === 'confirmed') && (
+              <>
+                {' '}
+                · {f.status} by {name(f.reviewedBy)} {fmtDate(f.reviewedAt)}
+              </>
+            )}
+            {f.edited && (
+              <>
+                {' '}
+                · changed by {name(f.edited.by)} {fmtDate(f.edited.at)}
+              </>
+            )}
+          </span>
+          {!readOnly && (
+            <div className="row">
+              <button onClick={onEdit}>Edit</button>
+              {f.status !== 'proposed' && <button onClick={() => onStatus('proposed')}>Reopen</button>}
+              {f.status !== 'rejected' && <button onClick={() => onStatus('rejected')}>Reject</button>}
+              {f.status !== 'confirmed' && (
+                <button className="primary" onClick={() => onStatus('confirmed')}>
+                  Confirm
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </article>
   );
 }
 
