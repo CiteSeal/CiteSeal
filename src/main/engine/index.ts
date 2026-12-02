@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { errorText } from '../../shared/text';
@@ -16,6 +17,10 @@ import { type Cipher, FileSecretStore } from '../secrets';
 import { Store } from '../store';
 import type { Api } from '../../shared/types';
 import type { EngineCalls, EngineInit, ShellCalls } from './contract';
+
+// A development run's preload (see CITESEAL_DEV_PRELOAD in ../index.ts), loaded before the engine does any work.
+// The shell passes it only when the app is not packaged.
+if (process.env.CITESEAL_DEV_PRELOAD) createRequire(__filename)(process.env.CITESEAL_DEV_PRELOAD);
 
 /**
  * The app's backend, in a process of its own (see contract.ts). It is the only process that opens the data

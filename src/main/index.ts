@@ -28,6 +28,15 @@ import { createSpeechRecogniser } from './speech';
 import { printToPdf } from './print';
 import { showSplash, type Splash } from './splash';
 import { createTray } from './tray';
+import { createRequire } from 'node:module';
+
+/**
+ * A development run can load a script into this process and the engine before anything else runs: the screenshot
+ * copy loads one that cuts both off from the network. Passed by name, not through NODE_OPTIONS, which tools that
+ * drive the app (Playwright) remove. Never in a packaged build.
+ */
+const devPreload = !app.isPackaged ? process.env.CITESEAL_DEV_PRELOAD : undefined;
+if (devPreload) createRequire(__filename)(devPreload);
 
 registerFrameScheme();
 
@@ -183,6 +192,10 @@ function startEngineProcess(): RpcPeer<EngineCalls & Record<string, never>> {
   const child = utilityProcess.fork(path.join(__dirname, 'engine.js'), [], {
     serviceName: 'CiteSeal engine',
     stdio: 'inherit',
+    // Only a development run hands the engine its preload; a packaged one never passes it on.
+    env: Object.fromEntries(
+      Object.entries(process.env).filter(([k]) => k !== 'CITESEAL_DEV_PRELOAD' || devPreload),
+    ) as Record<string, string>,
   });
   const media = createMediaServer();
   const videoOpener = createVideoOpener();

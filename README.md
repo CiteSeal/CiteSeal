@@ -264,9 +264,13 @@ npm run build && node scripts/screens/capture.mjs
 
 `scripts/screens/capture.mjs` copies this computer's app data into `.screens/` (gitignored), opens it in the built
 app and saves 2640 × 1720 pictures of the review screen, the model menu, a new session, the Findings, Highlights and Files
-tabs and the AI models settings to `docs/screens/`. The copy never touches the network
-(`scripts/screens/offline.cjs` makes every request fail), so it shows the last workspace data fetched and cannot
-change anything on a workspace server, a cloud drive or a model provider. Your name, email and workspace name are
+tabs (list, search, timeline and graph), the finding form and the AI models settings to `docs/screens/`. The copy never touches the network:
+`scripts/screens/offline.cjs` makes every request fail, and the app loads it into the main process and the engine
+through `CITESEAL_DEV_PRELOAD` (honored only when the app is not packaged; Playwright removes `NODE_OPTIONS`, so that
+cannot carry it). Each process that loads it leaves a mark, and the script takes no picture unless both have. So the
+copy shows the last workspace data fetched and cannot change anything on a workspace server, a cloud drive or a model
+provider. A document in cloud storage cannot be opened in the copy unless a sealed copy of it is kept, so pictures of
+the file review screen need one. Your name, email and workspace name are
 replaced with "John Q. Public" and "My workspace" in the copy and on screen. `SCREENS_ONLY=review,findings` takes
 only those; `SCREENS_OUT` saves elsewhere. Look at every picture before committing it.
 

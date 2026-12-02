@@ -12,8 +12,10 @@ const WORK = path.resolve(process.env.SCREENS_WORK ?? path.join(R, '.screens'));
 const OUT = path.resolve(process.env.SCREENS_OUT ?? path.join(R, 'docs/screens'));
 const ONLY = process.env.SCREENS_ONLY?.split(',');
 const DATA = path.join(WORK, 'data');
+const MARKS = path.join(WORK, 'offline-marks');
 
 fs.rmSync(WORK, { recursive: true, force: true });
+fs.mkdirSync(MARKS, { recursive: true });
 fs.cpSync(SRC, DATA, { recursive: true });
 // The copy is not the running app's folder: its lock, naming that app's process, would keep the copy from opening.
 fs.rmSync(path.join(DATA, 'app.lock'), { force: true });
@@ -68,13 +70,29 @@ const app = await _electron.launch({
   cwd: R,
   env: {
     ...process.env,
-    NODE_OPTIONS: `--require ${path.join(import.meta.dirname, 'offline.cjs')}`,
+    CITESEAL_DEV_PRELOAD: path.join(import.meta.dirname, 'offline.cjs'),
+    CITESEAL_OFFLINE_MARKS: MARKS,
     CITESEAL_DATA_DIR: DATA,
     CITESEAL_PUBLIC_IP_URL: 'off',
     CITESEAL_NO_SPLASH: '1',
   },
 });
 const w = await app.firstWindow();
+// Both processes must have loaded the offline script (the engine makes the requests); if not, stop before either
+// can reach anything.
+for (
+  let i = 0;
+  i < 50 && !['engine-', 'browser-'].every((k) => fs.readdirSync(MARKS).some((f) => f.startsWith(k)));
+  i++
+)
+  await new Promise((r) => setTimeout(r, 100));
+if (!['engine-', 'browser-'].every((k) => fs.readdirSync(MARKS).some((f) => f.startsWith(k)))) {
+  await app.close().catch(() => {});
+  console.error(
+    'The app did not load offline.cjs in both processes, so the copy could reach the network. Nothing was taken.',
+  );
+  process.exit(1);
+}
 await app.evaluate(() => {
   const os = process.getBuiltinModule('os');
   os.hostname = () => 'demo-laptop';
@@ -233,6 +251,45 @@ shot('form-cross-check-flags', async () => {
   await w.waitForTimeout(800);
   await w.getByRole('button', { name: /Worth a second look/ }).click();
   await w.waitForTimeout(900);
+});
+shot('search', async () => {
+  await openProject();
+  await tab('Files');
+  await w.getByRole('button', { name: 'Search', exact: true }).click();
+  await w.getByLabel('Search all documents').fill('personal rating');
+  await w.getByLabel('Search all documents').press('Enter');
+  await w.waitForTimeout(2500);
+});
+shot('timeline', async () => {
+  await openProject();
+  await tab('Files');
+  await w.getByRole('tab', { name: 'Timeline' }).click();
+  await w.waitForTimeout(1200);
+});
+shot('graph', async () => {
+  await openProject();
+  await tab('Files');
+  await w.getByRole('tab', { name: 'Graph' }).click();
+  await w.waitForTimeout(1800);
+});
+shot('finding-form', async () => {
+  await openProject();
+  await tab('Findings');
+  await w.getByRole('button', { name: /Add a finding/ }).click();
+  await w.waitForTimeout(500);
+  await w
+    .getByRole('button', { name: /Add a quote/ })
+    .first()
+    .click()
+    .catch(() => {});
+  await w.waitForTimeout(400);
+});
+shot('audit', async () => {
+  await openProject();
+  await tab('Audit log');
+  await w.locator('.audit-table').waitFor({ timeout: 30_000 });
+  await w.getByRole('button', { name: 'Verify the audit log' }).click();
+  await w.waitForTimeout(1500);
 });
 shot('providers', async () => {
   await w.keyboard.press('Meta+,');
