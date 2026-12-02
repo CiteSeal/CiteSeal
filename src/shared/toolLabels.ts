@@ -1,8 +1,9 @@
-import { ASK_TOOL } from './types';
+import { ASK_TOOL, HELPER_ASK_TOOL } from './types';
 
 /** What each of the assistant's tools is called on screen and in the exported report. */
 export const TOOL_LABEL: Record<string, string> = {
   [ASK_TOOL]: 'Asked you',
+  [HELPER_ASK_TOOL]: 'Asked for guidance',
   list_sources: 'Listed sources',
   list_folder: 'Listed folder',
   search_files: 'Searched files',
@@ -40,6 +41,7 @@ export const TOOL_LABEL: Record<string, string> = {
  */
 export const TOOL_PLAIN: Record<string, string> = {
   [ASK_TOOL]: 'questions for you',
+  [HELPER_ASK_TOOL]: "a helper's question",
   list_sources: 'the list of folders',
   list_folder: 'the folder listing',
   search_files: 'a file search',

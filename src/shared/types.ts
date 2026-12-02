@@ -777,6 +777,22 @@ export interface DelegatedRun {
   outcome: 'done' | 'limit' | 'stopped' | 'failed';
 }
 
+/** The tool a helper asks the assistant that started it a question with. The reviewer is asked when the assistant cannot answer. */
+export const HELPER_ASK_TOOL = 'ask_assistant';
+
+/** Where a helper is in its task, for the reviewer's screen while it works. */
+export interface HelperStatus {
+  /** The delegate_task call the helper is answering. */
+  callId: string;
+  title: string;
+  /** Model calls it has made so far. */
+  steps: number;
+  /** The tool it is running now, or null while it waits on the model. */
+  doing: ToolCall | null;
+  /** A question it is waiting on an answer to: the assistant's, or, when the assistant cannot answer, the reviewer's. */
+  question?: { id: string; text: string; to: 'assistant' | 'reviewer' };
+}
+
 /** The tool the assistant uses to put questions to the person. Its turn ends when it is called. */
 export const ASK_TOOL = 'ask_reviewer';
 export interface AskQuestion {
@@ -870,6 +886,8 @@ export interface LiveStep {
   text: string;
   reasoning: string;
   call: ToolCall | null;
+  /** Helpers still at work, by the delegate_task call each is answering. */
+  helpers: HelperStatus[];
 }
 
 export type AgentEvent =
@@ -878,6 +896,8 @@ export type AgentEvent =
   | { chatId: string; type: 'reasoning'; delta: string }
   | { chatId: string; type: 'tool_start'; call: ToolCall }
   | { chatId: string; type: 'tool_end'; result: ToolResult }
+  /** A helper moved on: a step taken, a tool started, a question asked or answered. */
+  | { chatId: string; type: 'helper'; status: HelperStatus }
   | { chatId: string; type: 'turn_saved' }
   /** The session is being summarized for the model; the next saved turn is the summary. */
   | { chatId: string; type: 'compacting' }

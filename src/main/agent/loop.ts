@@ -6,12 +6,14 @@ import {
   DELEGATE_TOOL,
   type AgentEvent,
   type Chat,
+  type HelperStatus,
   type ImageRef,
   type ModelProfile,
   type Project,
   type Thinking,
   type ToolCall,
   type ToolResult,
+  type Turn,
 } from '../../shared/types';
 import type { AuditLog } from '../audit';
 import { accessOf, privacyParams, regionOf } from '../../shared/providers';
@@ -20,7 +22,7 @@ import { isContextOverflow } from '../models';
 import type { ModelProvider, ModelResponse, ModelTurn, ToolSpec } from '../models/types';
 import { reviewTitle, TITLE_PROMPT, titleFromModel } from '../../shared/title';
 import type { Store } from '../store';
-import { now, sha256Hex, truncate } from '../util';
+import { newId, now, sha256Hex, truncate } from '../util';
 import type { AgentTool } from './tools';
 import { type AgentHost, type AgentRunner, localHost, type TurnRequest } from './host';
 import { BETWEEN_MESSAGES_SHARE, compactAt, contextSize, modelTurns, summarize } from './compact';
@@ -146,6 +148,8 @@ export interface RunArgs {
   audit: AuditLog;
   signal: AbortSignal;
   emit(event: AgentEvent): void;
+  /** Puts a helper's question to the reviewer (AgentHost.askReviewer). */
+  askReviewer?: AgentHost['askReviewer'];
   /** Loads a picture a tool result refers to, so it can be shown to the model. */
   loadImage?(ref: ImageRef): Promise<ModelImage>;
   /** Ask the model for a better name for a new review than the one made from its first message. */
@@ -205,13 +209,13 @@ async function nameReview(args: LoopArgs, firstMessage: string): Promise<void> {
  * and tools. The same as executeTurn() behind a localHost().
  */
 export function runAgentTurn(args: RunArgs): Promise<void> {
-  const { store, audit, tools, emit, loadImage, chat, project } = args;
+  const { store, audit, tools, emit, loadImage, chat, project, askReviewer } = args;
   return executeTurn({
     ...args,
     tools: tools.map((t) => t.spec),
     contextModels: store.db.settings.contextModels,
     otherTitles: store.db.chats.filter((c) => c.projectId === project.id && c.id !== chat.id).map((c) => c.title),
-    host: localHost({ store, audit, tools, emit, loadImage, chatId: chat.id }),
+    host: localHost({ store, audit, tools, emit, loadImage, askReviewer, chatId: chat.id }),
   });
 }
 
@@ -268,6 +272,9 @@ export function contextUse(
   };
 }
 
+/** What the assistant replies when only the reviewer can answer a helper's question. */
+const ASK_REVIEWER_MARK = 'ASK_REVIEWER';
+
 /** The calls one message makes to the model: an ordinary one, and the one that summarizes the session. */
 function modelCalls(args: LoopArgs) {
   const { chat, project, profile, provider, host, signal } = args;
@@ -288,7 +295,7 @@ function modelCalls(args: LoopArgs) {
    */
   const callModel = async (
     turns: ModelTurn[],
-    purpose?: 'compact',
+    purpose?: 'compact' | 'guide',
     delegated?: { runId: string; tools: ToolSpec[] },
   ): Promise<ModelResponse> => {
     const images = await recentImages(turns, host.loadImage?.bind(host));
@@ -441,10 +448,89 @@ function modelCalls(args: LoopArgs) {
    * Hands a task to a helper and waits for its report. The helper's steps are audited as they happen, each
    * entry carrying the run's id; its history is kept on the result and never sent to this session's model.
    */
+  /**
+   * A helper's question, put first to this session's assistant in a call of its own: the session as it stands,
+   * with the step that started the helpers answered "still running" and the question on the helper's own call.
+   * What the assistant cannot answer goes to the reviewer. Both are audited; the exchange is kept in the
+   * helper's history as the question's result.
+   */
+  const guide = async (
+    toolCall: ToolCall,
+    run: { id: string; title: string },
+    question: string,
+    show: (q?: HelperStatus['question']) => void,
+  ): Promise<string> => {
+    const qid = newId('hq');
+    const note = (stage: string, extra: Record<string, unknown>) =>
+      host.audit({
+        actor,
+        projectId: project.id,
+        action: 'agent.delegate',
+        detail: { chatId: chat.id, delegatedRun: run.id, stage, questionId: qid, ...extra },
+      });
+    await note('question', { questionSha256: sha256Hex(question), questionChars: question.length });
+    show({ id: qid, text: question, to: 'assistant' });
+    const last = chat.turns[chat.turns.length - 1];
+    let answer = '';
+    if (last?.role === 'assistant') {
+      const pending: Turn = {
+        role: 'tool',
+        results: last.toolCalls.map((c) => ({
+          id: c.id,
+          name: c.name,
+          isError: false,
+          content:
+            c.id === toolCall.id
+              ? `[From the application.] This helper is still working and asks you:\n\n${question}\n\nAnswer it in a few sentences from what you know of this session and the reviewer's instructions; call no tools. If only the reviewer can settle it, reply with exactly ${ASK_REVIEWER_MARK} and nothing else.`
+              : '[From the application.] Still running.',
+        })),
+      };
+      try {
+        const res = await callModel(modelTurns([...chat.turns, pending]), 'guide');
+        if (res.toolCalls.length === 0) answer = res.text.trim();
+      } catch {
+        answer = '';
+      }
+    }
+    if (answer && !answer.includes(ASK_REVIEWER_MARK)) {
+      await note('answer', { by: 'assistant', answerSha256: sha256Hex(answer), answerChars: answer.length });
+      show(undefined);
+      return `The assistant answers: ${answer}`;
+    }
+    if (!host.askReviewer) {
+      show(undefined);
+      return 'No one could answer. Take the narrower reading and say in your report what you decided.';
+    }
+    show({ id: qid, text: question, to: 'reviewer' });
+    const reply = await Promise.race([
+      host.askReviewer({ id: qid, chatId: chat.id, title: run.title, question }),
+      new Promise<null>((resolve) =>
+        signal.aborted ? resolve(null) : signal.addEventListener('abort', () => resolve(null), { once: true }),
+      ),
+    ]);
+    show(undefined);
+    if (reply === null) return 'The reviewer stopped the assistant before answering.';
+    await note('answer', { by: 'reviewer', answerSha256: sha256Hex(reply), answerChars: reply.length });
+    return `The reviewer answers: ${reply}`;
+  };
+
   const delegate = async (toolCall: ToolCall): Promise<ToolResult> => {
+    const title = (toolCall.input as { title?: unknown } | null)?.title;
+    let status: HelperStatus = {
+      callId: toolCall.id,
+      title: typeof title === 'string' ? title : 'A task',
+      steps: 0,
+      doing: null,
+    };
+    const tell = (patch: Partial<HelperStatus>) => {
+      status = { ...status, ...patch };
+      emit({ chatId: chat.id, type: 'helper', status });
+    };
     const out = await runDelegated(toolCall.input, {
       callModel: (turns, tools, runId) => callModel(turns, undefined, { runId, tools }),
       runTool: (call, runId) => runTool(call, runId),
+      progress: (p) => tell({ ...p, question: status.question }),
+      ask: (question, run) => guide(toolCall, run, question, (q) => tell({ question: q, doing: null })),
       tools: specs,
       signal,
       memberId: args.memberId,

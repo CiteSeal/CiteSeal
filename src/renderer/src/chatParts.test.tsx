@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ASK_TOOL, type Chat, type ToolCall, type ToolResult } from '../../shared/types';
 import { Composer, QueuedList } from './ChatComposer';
-import { answersIn, isAskReply, toolSummary, Turns } from './ChatTurns';
+import { answersIn, HelperRow, isAskReply, toolSummary, Turns } from './ChatTurns';
 
 afterEach(cleanup);
 
@@ -67,6 +67,7 @@ describe('the conversation', () => {
         for (const r of t.results) results.set((r as unknown as { toolCallId: string }).toolCallId, r);
     render(
       <Turns
+        chatId="chat_1"
         turns={turns}
         results={results}
         members={[{ id: 'mem_1', name: 'Olive' }]}
@@ -184,5 +185,69 @@ describe('the message box', () => {
     expect(screen.queryByLabelText('Remove from the queue')).toBeNull();
     fireEvent.click(screen.getByText('Send now'));
     expect(onResume).toHaveBeenCalled();
+  });
+});
+
+describe('a task handed to a helper', () => {
+  const task = call('delegate_task', { title: 'Read the exhibits', task: 'Describe each exhibit.' }, 'd1');
+  it('says what it is doing while it works, and offers a box when it waits on the reviewer', () => {
+    render(
+      <HelperRow
+        chatId="chat_1"
+        call={task}
+        status={{ callId: 'd1', title: 'Read the exhibits', steps: 2, doing: call('read_pages', {}, 'r1') }}
+        readOnly={false}
+      />,
+    );
+    expect(screen.getByText('Read the exhibits')).toBeTruthy();
+    expect(screen.getByText('step 2 · reading pages')).toBeTruthy();
+    cleanup();
+    render(
+      <HelperRow
+        chatId="chat_1"
+        call={task}
+        status={{
+          callId: 'd1',
+          title: 'Read the exhibits',
+          steps: 3,
+          doing: null,
+          question: { id: 'hq1', text: 'Is P-12 in scope?', to: 'reviewer' },
+        }}
+        readOnly={false}
+      />,
+    );
+    expect(screen.getByText('waiting for your answer')).toBeTruthy();
+    expect(screen.getByLabelText('Answer the helper working on Read the exhibits')).toBeTruthy();
+  });
+  it('says how many steps it took once it has reported', () => {
+    const run = {
+      id: 'dlg1',
+      title: 'Read the exhibits',
+      task: 'Describe each exhibit.',
+      startedAt: '',
+      endedAt: '',
+      outcome: 'limit' as const,
+      turns: [
+        {
+          role: 'assistant' as const,
+          text: '',
+          toolCalls: [call('list_folder', {}, 'l1')],
+          profileId: 'p',
+          model: 'm',
+          at: '',
+        },
+        { role: 'assistant' as const, text: 'Report', toolCalls: [], profileId: 'p', model: 'm', at: '' },
+      ],
+    };
+    render(
+      <HelperRow
+        chatId="chat_1"
+        call={task}
+        result={{ id: 'd1', name: 'delegate_task', content: 'Report', isError: false, delegated: run }}
+        readOnly={false}
+      />,
+    );
+    expect(screen.getByText('2 steps · stopped at its step limit')).toBeTruthy();
+    expect(screen.getByText('Listed folder')).toBeTruthy();
   });
 });

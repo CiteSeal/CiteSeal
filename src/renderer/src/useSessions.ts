@@ -3,6 +3,7 @@ import { errorText } from '../../shared/text';
 import {
   type Chat,
   type ChatMeta,
+  type HelperStatus,
   COMPACT_COMMAND,
   type QueuedMessage,
   type ToolCall,
@@ -39,6 +40,8 @@ export function useSessions(project: { id: string }, notify: (message: string) =
   const pendingReasoning = useRef('');
   const frame = useRef<number | null>(null);
   const [liveCall, setLiveCall] = useState<ToolCall | null>(null);
+  /** Helpers at work in the open session, by the delegate_task call each answers. */
+  const [helpers, setHelpers] = useState<Map<string, HelperStatus>>(() => new Map());
   /** True while the open session is being summarized for the model. */
   const [compacting, setCompacting] = useState(false);
   /** Results of steps that finished in the batch still running, before that batch is saved with the chat. */
@@ -96,6 +99,7 @@ export function useSessions(project: { id: string }, notify: (message: string) =
     setStreamText('');
     setStreamReasoning('');
     setLiveCall(null);
+    setHelpers(new Map());
     setCompacting(false);
     setLiveResults(new Map());
     pendingText.current = '';
@@ -112,6 +116,7 @@ export function useSessions(project: { id: string }, notify: (message: string) =
           setStreamText(step.text);
           setStreamReasoning(step.reasoning);
           setLiveCall(step.call);
+          setHelpers(new Map(step.helpers.map((h) => [h.callId, h])));
         },
         () => {},
       );
@@ -182,9 +187,15 @@ export function useSessions(project: { id: string }, notify: (message: string) =
             return n;
           });
           if (ev.type === 'error') notify(ev.message);
+          if (current) setHelpers(new Map());
           void loadChats();
         }
         if (!current) return;
+        if (ev.type === 'helper') {
+          setHelpers((m) => new Map(m).set(ev.status.callId, ev.status));
+          setSince(Date.now());
+          return;
+        }
         if (ev.type === 'compacting') {
           setCompacting(true);
           setSince(Date.now());
@@ -211,7 +222,13 @@ export function useSessions(project: { id: string }, notify: (message: string) =
           setLiveCall(ev.call);
           setSince(Date.now());
         } else if (ev.type === 'tool_end') {
-          setLiveCall(null);
+          setLiveCall((c) => (c?.id === ev.result.id ? null : c));
+          setHelpers((m) => {
+            if (!m.has(ev.result.id)) return m;
+            const n = new Map(m);
+            n.delete(ev.result.id);
+            return n;
+          });
           setSince(Date.now());
           setLiveResults((m) => new Map(m).set(ev.result.id, ev.result));
         } else {
@@ -247,6 +264,7 @@ export function useSessions(project: { id: string }, notify: (message: string) =
     streamText,
     streamReasoning,
     liveCall,
+    helpers,
     compacting,
     since,
     composing,

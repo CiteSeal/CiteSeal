@@ -132,6 +132,8 @@ export interface Api {
   listQueued(chatId: string): Promise<QueuedMessage[]>;
   /** What the assistant has written so far in the step it is taking now, or null when nothing is being written. */
   liveStep(chatId: string): Promise<LiveStep | null>;
+  /** Answer a question a helper of this session put to the reviewer, when the assistant could not answer it. */
+  answerHelper(chatId: string, questionId: string, text: string): Promise<void>;
   /** Take a waiting message out of the queue before it is sent. */
   removeQueued(chatId: string, id: string): Promise<void>;
   /** After a stop: send the queue's first message now, and the rest after it. */

@@ -62,6 +62,7 @@ export function chatMethods(
   | 'cancelRun'
   | 'listQueued'
   | 'liveStep'
+  | 'answerHelper'
   | 'removeQueued'
   | 'resumeQueue'
   | 'notifyTyping'
@@ -73,6 +74,8 @@ export function chatMethods(
   const { me, projectFor } = ctx.access;
   const { connectorFor, saveAssistantDocument, search } = ctx.storage;
   const { publicIpFor, modelFor, profileById } = ctx.models;
+  /** Helpers' questions waiting on the reviewer, by question id. */
+  const helperQuestions = new Map<string, { chatId: string; answer(text: string): void }>();
   const { freeze, transcribe } = ctx.transcripts;
   const { speech } = ctx.speechWork;
   /**
@@ -203,7 +206,15 @@ export function chatMethods(
     // The loop sees the app only through this host, and is sent only plain data (agent/host.ts), so it can
     // later run in a process of its own. The runner here answers in this process.
     const turnStore = shared?.store ?? store;
-    const host = localHost({ store: turnStore, audit, tools, emit, loadImage, chatId });
+    const host = localHost({
+      store: turnStore,
+      audit,
+      tools,
+      emit,
+      loadImage,
+      chatId,
+      askReviewer: (q) => new Promise((answer) => helperQuestions.set(q.id, { chatId: q.chatId, answer })),
+    });
     const run = inProcessRunner(() => provider).start(
       {
         chat,
@@ -244,6 +255,7 @@ export function chatMethods(
       })
       .finally(() => {
         runs.delete(chatId);
+        for (const [id, q] of helperQuestions) if (q.chatId === chatId) helperQuestions.delete(id);
         // Nothing read for this step stays on disk once no review is running.
         if (runs.size === 0) evidence.releaseWorkingCopies();
         if (shared) {
@@ -639,6 +651,17 @@ export function chatMethods(
 
     async liveStep(chatId) {
       return ctx.liveSteps.get(chatId);
+    },
+
+    async answerHelper(chatId, questionId, text) {
+      const q = helperQuestions.get(questionId);
+      if (!q || q.chatId !== chatId)
+        throw new Error('That question has already been answered, or the answer was stopped.');
+      projectFor(store.chatMeta(chatId).projectId, true);
+      const reply = text.trim();
+      if (!reply) throw new Error('Write an answer first.');
+      helperQuestions.delete(questionId);
+      q.answer(reply);
     },
 
     async listQueued(chatId) {

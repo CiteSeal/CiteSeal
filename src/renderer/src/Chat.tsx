@@ -65,6 +65,7 @@ export function ReviewTab({
     streamText,
     streamReasoning,
     liveCall,
+    helpers,
     compacting,
     since,
     composing,
@@ -459,6 +460,8 @@ export function ReviewTab({
                   theirs={theirs}
                   isRunning={isRunning}
                   liveCallId={liveCall?.id ?? null}
+                  helpers={helpers}
+                  chatId={chat.id}
                   onAnswer={onAnswer}
                   onOpen={onOpen}
                 />
@@ -466,7 +469,15 @@ export function ReviewTab({
                   <div className="turn assistant live">
                     {streamReasoning && <Reasoning text={streamReasoning} live={!streamText} />}
                     {streamText && <Markdown text={plainTools(streamText)} />}
-                    {liveCall && !results.has(liveCall.id) && <ToolRow call={liveCall} running />}
+                    {liveCall &&
+                      !results.has(liveCall.id) &&
+                      // Already drawn with the step it belongs to, once that step is saved.
+                      !(
+                        chat.turns.at(-1)?.role === 'assistant' &&
+                        (chat.turns.at(-1) as { toolCalls: { id: string }[] }).toolCalls.some(
+                          (c) => c.id === liveCall.id,
+                        )
+                      ) && <ToolRow call={liveCall} running />}
                   </div>
                 )}
                 {isRunning && (
@@ -474,6 +485,7 @@ export function ReviewTab({
                     turns={chat.turns}
                     results={results}
                     liveCall={liveCall}
+                    helpers={helpers}
                     since={since}
                     phase={
                       compacting

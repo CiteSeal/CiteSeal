@@ -153,12 +153,25 @@ again. Only **Quit CiteSeal** from that icon stops it ([chapter 1](01-getting-st
 
 For a large job, such as going through every contract in a folder, the assistant can hand self-contained parts of
 it to helpers. A helper is a fresh run of the same model with the same tools, started from a brief the assistant
-writes: it reads, searches and records findings and highlights like the assistant does, but it cannot put questions
-to you, and it cannot hand work on to helpers of its own. The assistant can start up to four helpers in one step,
+writes: it reads, searches and records findings and highlights like the assistant does, but it cannot hand work on
+to helpers of its own. The assistant can start up to four helpers in one step,
 and they work at the same time. Each helper has up to 40 steps; one that runs out writes a report of what it got
 done and says the task may be incomplete.
 
-In the session this shows as a step named **Delegated a task**. When the helper is done, the assistant receives
+In the session this shows as a step named **Delegated a task**, with the task's title. While the helper works, the
+row says which step it is on and what it is doing ("step 4 · reading pages"), and the line under the answer says
+how many helpers are at work. Once it is done, the row says how many steps it took, and whether it stopped at its
+step limit or failed. Open the row to see the brief, each step the helper took (with a link to each document it
+opened), the questions it asked and their answers, and its report.
+
+When the brief leaves something open that changes the work, such as which of two documents is meant, a helper can
+ask (up to three times). The question goes first to the assistant, which answers from what it knows of the session;
+the row says **asking the assistant** meanwhile. If only you can settle it, the question appears under the
+helper's row with a box for your answer, the row says **waiting for your answer**, and that helper waits while the
+others carry on. Write your answer and press **Send to the helper** (or Enter). Stopping the assistant ends the
+wait.
+
+When the helper is done, the assistant receives
 only its report: what it established, with document names and pages, the findings it recorded and what it could
 not do. The helper's own steps and the pages it read are not sent to the assistant, which keeps a long review from
 filling up. They are kept with the session: every one of them is in the audit log, and the assistant can look them

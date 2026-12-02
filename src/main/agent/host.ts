@@ -56,6 +56,11 @@ export interface AgentHost {
   loadImage?(ref: ImageRef): Promise<ModelImage>;
   /** The app's own record of what the session has read and recorded, kept with a summary (compact.ts). */
   ledger(turns: Turn[]): string | Promise<string>;
+  /**
+   * Shows a helper's question to the reviewer and resolves to their reply. Absent: no one can be asked, and the
+   * helper decides for itself. It may never settle; the loop stops waiting when the answer is stopped.
+   */
+  askReviewer?(q: { id: string; chatId: string; title: string; question: string }): Promise<string>;
 }
 
 /** A message being answered. */
@@ -78,12 +83,14 @@ export function localHost(args: {
   tools: AgentTool[];
   emit(event: AgentEvent): void;
   loadImage?(ref: ImageRef): Promise<ModelImage>;
+  askReviewer?: AgentHost['askReviewer'];
   chatId: string;
 }): AgentHost {
-  const { store, audit, tools, emit, loadImage, chatId } = args;
+  const { store, audit, tools, emit, loadImage, chatId, askReviewer } = args;
   const byName = new Map(tools.map((t) => [t.spec.name, t]));
   return {
     emit,
+    ...(askReviewer ? { askReviewer } : {}),
     saveChat: (chat) => store.saveChat(chat),
     audit: (entry) => void audit.append(entry),
     runTool: async (call) => {

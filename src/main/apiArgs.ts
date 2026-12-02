@@ -151,6 +151,7 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   cancelRun: [id],
   listQueued: [id],
   liveStep: [id],
+  answerHelper: [id, id, text],
   removeQueued: [id, id],
   resumeQueue: [id],
   setChatShared: [id, flag],

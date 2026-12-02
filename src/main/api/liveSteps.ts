@@ -1,12 +1,13 @@
-import type { AgentEvent, LiveStep, ToolCall } from '../../shared/types';
+import type { AgentEvent, HelperStatus, LiveStep, ToolCall } from '../../shared/types';
 
 /**
- * What each session's assistant is in the middle of writing, kept here so a screen that was left and
- * opened again mid-answer shows the thinking and answer written so far, not only what comes after.
- * It follows the same events the screen does and forgets a step once it has been saved.
+ * What each session's assistant is in the middle of writing, and where each of its helpers has got to, kept here
+ * so a screen that was left and opened again mid-answer shows it, not only what comes after. It follows the
+ * same events the screen does. The step written so far is forgotten once it is saved; helpers, once they report.
  */
 export function createLiveSteps() {
   const steps = new Map<string, { text: string; reasoning: string; call: ToolCall | null }>();
+  const helpers = new Map<string, Map<string, HelperStatus>>();
   const track = (ev: AgentEvent): void => {
     switch (ev.type) {
       case 'text':
@@ -23,7 +24,14 @@ export function createLiveSteps() {
       }
       case 'tool_end': {
         const step = steps.get(ev.chatId);
-        if (step) step.call = null;
+        if (step?.call?.id === ev.result.id) step.call = null;
+        helpers.get(ev.chatId)?.delete(ev.result.id);
+        return;
+      }
+      case 'helper': {
+        let mine = helpers.get(ev.chatId);
+        if (!mine) helpers.set(ev.chatId, (mine = new Map()));
+        mine.set(ev.status.callId, ev.status);
         return;
       }
       // Not about what is being written.
@@ -34,13 +42,22 @@ export function createLiveSteps() {
       case 'speech_job':
       case 'batch_job':
         return;
+      case 'started':
+      case 'remote_start':
+      case 'done':
+      case 'error':
+        helpers.delete(ev.chatId);
+        steps.delete(ev.chatId);
+        return;
       default:
         steps.delete(ev.chatId);
     }
   };
   const get = (chatId: string): LiveStep | null => {
     const step = steps.get(chatId);
-    return step ? { ...step } : null;
+    const working = [...(helpers.get(chatId)?.values() ?? [])];
+    if (!step && working.length === 0) return null;
+    return { text: '', reasoning: '', call: null, ...step, helpers: working };
   };
   return { track, get };
 }

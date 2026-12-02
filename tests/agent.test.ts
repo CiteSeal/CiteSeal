@@ -1183,6 +1183,86 @@ describe('delegated tasks', () => {
   });
 });
 
+describe('a helper asking for guidance', () => {
+  it('asks the assistant first, the reviewer when the assistant cannot answer, and keeps both answers in its history', async () => {
+    const f = setup();
+    const isHelper = (req: ModelRequest) => req.system.includes('working as a helper');
+    const guideReqs: ModelRequest[] = [];
+    let helper = 0;
+    let main = 0;
+    const base = { text: '', toolCalls: [] as ToolCall[], stop: 'end' as const, servedModel: 'test-model' };
+    const provider: ModelProvider = {
+      async run(req) {
+        if (isHelper(req)) {
+          helper++;
+          const ask = (q: string) => ({
+            ...base,
+            stop: 'tool_use' as const,
+            toolCalls: [{ id: `q${helper}`, name: 'ask_assistant', input: { question: q } }],
+          });
+          if (helper === 1) return ask('Which folder holds the exhibits?');
+          if (helper === 2) return ask('Should sealed exhibits be included?');
+          return { ...base, text: 'Report: done.' };
+        }
+        const last = req.turns[req.turns.length - 1];
+        if (last?.role === 'tool' && last.results.some((r) => r.content.includes('This helper is still working'))) {
+          guideReqs.push(req);
+          return { ...base, text: guideReqs.length === 1 ? 'TrialExhibits.' : 'ASK_REVIEWER' };
+        }
+        main++;
+        if (main === 1)
+          return {
+            ...base,
+            stop: 'tool_use',
+            toolCalls: [
+              { id: 'd1', name: 'delegate_task', input: { title: 'Exhibits', task: 'Describe the exhibits.' } },
+            ],
+          };
+        return { ...base, text: 'All described.' };
+      },
+    };
+    const events: AgentEvent[] = [];
+    const asked: string[] = [];
+    await runAgentTurn({
+      chat: f.store.loadChat('chat_1'),
+      project: f.project,
+      profile,
+      provider,
+      tools: f.tools,
+      userText: 'Describe the exhibits.',
+      memberId: 'mem_1',
+      store: f.store,
+      audit: f.audit,
+      signal: new AbortController().signal,
+      emit: (e) => void events.push(e),
+      askReviewer: async (q) => {
+        asked.push(q.question);
+        return 'Leave sealed exhibits out.';
+      },
+    });
+
+    expect(guideReqs).toHaveLength(2);
+    expect(asked).toEqual(['Should sealed exhibits be included?']);
+    const saved = f.store.loadChat('chat_1').turns[2];
+    const run = saved.role === 'tool' ? saved.results[0].delegated : undefined;
+    const answers = run!.turns.flatMap((t) => (t.role === 'tool' ? t.results.map((r) => r.content) : []));
+    expect(answers).toEqual([
+      'The assistant answers: TrialExhibits.',
+      'The reviewer answers: Leave sealed exhibits out.',
+    ]);
+    // The screen heard where the helper was, including the question waiting on the reviewer.
+    const statuses = events.flatMap((e) => (e.type === 'helper' ? [e.status] : []));
+    expect(statuses.some((s) => s.question?.to === 'reviewer')).toBe(true);
+    // Questions and answers are audited, by hash.
+    const stages = f.audit
+      .readAll()
+      .filter((e) => e.action === 'agent.delegate')
+      .map((e) => (e.detail as { stage: string; by?: string }).stage + ((e.detail as { by?: string }).by ?? ''));
+    expect(stages).toEqual(['start', 'question', 'answerassistant', 'question', 'answerreviewer', 'end']);
+    expect(f.audit.verify().ok).toBe(true);
+  });
+});
+
 describe('agent runner boundary', () => {
   // The loop is meant to be able to move to a process of its own: what crosses to and from it must survive JSON.
   it('reaches the app only through the host, with plain data both ways', async () => {

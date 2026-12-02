@@ -3,6 +3,8 @@ import {
   ASK_TOOL,
   DELEGATE_TOOL,
   type DelegatedRun,
+  HELPER_ASK_TOOL,
+  type HelperStatus,
   type ToolCall,
   type ToolResult,
   type Turn,
@@ -22,6 +24,32 @@ import { newId, now } from '../util';
 export const DELEGATE_MAX_CALLS = 40;
 /** How many helpers one step of the assistant may start at once. The rest are refused, with a reason. */
 export const DELEGATE_MAX_PARALLEL = 4;
+/** How many questions one helper may ask. Past that it decides for itself. */
+export const HELPER_MAX_QUESTIONS = 3;
+
+const askInput = z.object({
+  question: z
+    .string()
+    .min(1)
+    .max(2_000)
+    .describe(
+      'One question, with what you found that raises it and the choices you see, so it can be answered without your notes.',
+    ),
+});
+
+/** The tool a helper asks the assistant that started it a question with. */
+export const HELPER_ASK_SPEC: ToolSpec = (() => {
+  const { $schema: _drop, ...inputSchema } = z.toJSONSchema(askInput) as Record<string, unknown>;
+  return {
+    name: HELPER_ASK_TOOL,
+    description:
+      'Ask the assistant that gave you this task a question, when the brief leaves open something that changes what ' +
+      'you do and a narrower reading would not do: which of two documents is meant, whether something is in scope. ' +
+      'The assistant answers from what it knows of the session and passes to the reviewer what only they can answer; ' +
+      `the answer comes back as this tool's result. You may ask ${HELPER_MAX_QUESTIONS} times in all. Do not ask for permission to go on.`,
+    inputSchema,
+  };
+})();
 
 const input = z.object({
   title: z.string().min(1).max(120).describe('A few words naming the task, shown to the reviewer.'),
@@ -43,8 +71,8 @@ export const DELEGATE_SPEC: ToolSpec = (() => {
       'Use it for work that would fill this session with reading you do not need to keep in front of you: going ' +
       'through many files, a long document section by section, a cross-check of one set of documents. Call it ' +
       'several times in one step to have several helpers work at the same time, on parts that do not depend on each ' +
-      'other. The helper starts from nothing but your brief and cannot ask the reviewer anything, so settle scope ' +
-      'with the reviewer first. You get back only its report: findings it recorded, what it established with ' +
+      'other. The helper starts from nothing but your brief, so settle scope with the reviewer first; if the brief ' +
+      'leaves something open, the helper may ask, and you will be asked to answer it. You get back only its report: findings it recorded, what it established with ' +
       'document names and pages, ids you will need, and what it could not do. Its every step is in the audit log, ' +
       'and search_conversation finds what it read and said, word for word. Before quoting a page it reported, ' +
       'read the page yourself.',
@@ -56,7 +84,7 @@ export const DELEGATE_SPEC: ToolSpec = (() => {
 export const DELEGATE_INSTRUCTIONS = `
 
 You are now working as a helper on one task delegated by the assistant of this session, not with the reviewer. The first message is your brief.
-- No one can answer questions: the tool for asking the reviewer is not available. Where the brief leaves a choice open, take the narrower reading and say so in your report.
+- You cannot ask the reviewer directly. Where the brief leaves a choice open, take the narrower reading and say so in your report; only when that would not do, ask the assistant with ${HELPER_ASK_TOOL}.
 - Work through the task with the tools, to the standards above. Record findings and highlights yourself where the brief calls for them.
 - When you are done, your last message is your report, and it is all the assistant will see of your work. Put in it only what it needs: what you established, each point with document name, page and evidence id; findings you recorded, by title; ids it will need; what you could not read or did not get to. Do not narrate your steps.`;
 
@@ -69,6 +97,10 @@ export interface DelegateDeps {
   signal: AbortSignal;
   memberId: string;
   profileId: string;
+  /** Where the helper is, for the reviewer's screen. */
+  progress(status: Omit<HelperStatus, 'callId' | 'title'>): void;
+  /** Puts the helper's question to the assistant, and to the reviewer if need be. Resolves to the answer. */
+  ask(question: string, run: DelegatedRun): Promise<string>;
   started(run: DelegatedRun): void | Promise<void>;
   ended(run: DelegatedRun, report: string): void | Promise<void>;
 }
@@ -83,7 +115,24 @@ export async function runDelegated(
     return { report: `Invalid input for ${DELEGATE_TOOL}: ${z.prettifyError(parsed.error)}`, isError: true };
   }
   const { title, task } = parsed.data;
-  const tools = deps.tools.filter((t) => t.name !== DELEGATE_TOOL && t.name !== ASK_TOOL);
+  const tools = [...deps.tools.filter((t) => t.name !== DELEGATE_TOOL && t.name !== ASK_TOOL), HELPER_ASK_SPEC];
+  let asked = 0;
+  let steps = 0;
+  /** A question the helper asked: answered by the assistant or the reviewer, or refused past the limit. */
+  const askFor = async (c: ToolCall): Promise<ToolResult> => {
+    const q = askInput.safeParse(c.input);
+    if (!q.success)
+      return { id: c.id, name: c.name, content: `Invalid input: ${z.prettifyError(q.error)}`, isError: true };
+    if (asked >= HELPER_MAX_QUESTIONS)
+      return {
+        id: c.id,
+        name: c.name,
+        content: `You have asked ${HELPER_MAX_QUESTIONS} questions. Decide for yourself, and say in your report what you decided.`,
+        isError: true,
+      };
+    asked++;
+    return { id: c.id, name: c.name, content: await deps.ask(q.data.question, run), isError: false };
+  };
   const turns: Turn[] = [{ role: 'user', text: task, by: deps.memberId, at: now() }];
   const run: DelegatedRun = {
     id: newId('dlg'),
@@ -118,8 +167,10 @@ export async function runDelegated(
     for (let call = 0; call < DELEGATE_MAX_CALLS; call++) {
       if (deps.signal.aborted)
         return finish('stopped', 'The reviewer stopped the assistant before the helper finished.', true);
+      deps.progress({ steps, doing: null });
       const res = await deps.callModel(turns as ModelTurn[], tools, run.id);
       answer(res);
+      steps++;
       if (res.stop === 'refusal') return finish('failed', 'The helper declined the task.', true);
       if (res.toolCalls.length === 0)
         return finish('done', res.text.trim() || 'The helper finished without writing a report.');
@@ -135,7 +186,9 @@ export async function runDelegated(
               }
             : !tools.some((t) => t.name === c.name)
               ? { id: c.id, name: c.name, content: `The tool "${c.name}" is not available to a helper.`, isError: true }
-              : await deps.runTool(c, run.id),
+              : c.name === HELPER_ASK_TOOL
+                ? await askFor(c)
+                : (deps.progress({ steps, doing: c }), await deps.runTool(c, run.id)),
         );
       }
       turns.push({ role: 'tool', results });

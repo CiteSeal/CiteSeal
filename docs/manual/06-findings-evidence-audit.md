@@ -403,7 +403,8 @@ and why, with the summary's fingerprint. The calls after it list only what was s
 
 When the assistant [delegates a task](04-projects-and-reviews.md#delegated-tasks), the log records the hand-over
 with the brief's fingerprint, then each of the helper's model calls and steps as it makes them, marked as done by a
-helper on that task, and finally how the helper ended, how many steps it took, and fingerprints of its report and of
+helper on that task, each question the helper asked and who answered it (the assistant or you), with
+fingerprints of both, and finally how the helper ended, how many steps it took, and fingerprints of its report and of
 its whole working history.
 
 Before December 2026, two copies of the app open on the same computer at once could split the log into two chains

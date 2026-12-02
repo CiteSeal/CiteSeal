@@ -1,5 +1,14 @@
 import { memo, useEffect, useState } from 'react';
-import { ASK_TOOL, type AskQuestion, type Chat, type ToolCall, type ToolResult } from '../../shared/types';
+import {
+  ASK_TOOL,
+  type AskQuestion,
+  type Chat,
+  DELEGATE_TOOL,
+  HELPER_ASK_TOOL,
+  type HelperStatus,
+  type ToolCall,
+  type ToolResult,
+} from '../../shared/types';
 import { plainTools, TOOL_LABEL } from '../../shared/toolLabels';
 import { SEAL_PATH } from '../../shared/brand';
 import { api } from './api';
@@ -23,6 +32,7 @@ function parseHead(call: ToolCall, result?: ToolResult): any {
 
 export function toolSummary(call: ToolCall, result?: ToolResult): string {
   const input = (call.input ?? {}) as Record<string, unknown>;
+  if (call.name === DELEGATE_TOOL && typeof input.title === 'string') return input.title;
   if (call.name === 'record_finding' && typeof input.title === 'string') return input.title;
   if (typeof input.query === 'string') return `“${input.query.replace(/^"(.*)"$/s, '$1')}”`;
   const head = parseHead(call, result);
@@ -137,6 +147,157 @@ export const ToolRow = memo(function ToolRow({
   );
 });
 
+/** A step a helper is taking, as the status line says it: "reading pages", "searching files". */
+const doingLabel = (call: ToolCall) =>
+  (TOOL_LABEL[call.name] ?? call.name)
+    .replace(/^Opened/, 'Opening')
+    .replace(/^Read /, 'Reading ')
+    .replace(/^Searched/, 'Searching')
+    .replace(/^Listed/, 'Listing')
+    .replace(/^Looked/, 'Looking')
+    .replace(/^Recorded/, 'Recording')
+    .replace(/^Highlighted/, 'Highlighting')
+    .toLowerCase();
+
+const OUTCOME: Record<string, string> = {
+  limit: 'stopped at its step limit',
+  stopped: 'stopped',
+  failed: 'failed',
+};
+
+/** A question a helper put to the reviewer, with a box to answer it in. */
+function HelperQuestion({ chatId, status }: { chatId: string; status: HelperStatus }) {
+  const [text, setText] = useState('');
+  const [sending, setSending] = useState(false);
+  const q = status.question!;
+  const send = async () => {
+    if (!text.trim()) return;
+    setSending(true);
+    try {
+      await api.answerHelper(chatId, q.id, text);
+    } catch (err) {
+      warnFailed('answerHelper')(err);
+      setSending(false);
+    }
+  };
+  return (
+    <div className="helper-question">
+      <div className="label">The helper asks you (the assistant could not answer)</div>
+      <Markdown text={q.text} />
+      <textarea
+        value={text}
+        rows={2}
+        placeholder="Your answer"
+        aria-label={`Answer the helper working on ${status.title}`}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            void send();
+          }
+        }}
+      />
+      <div className="row">
+        <button className="primary small" disabled={sending || !text.trim()} onClick={() => void send()}>
+          Send to the helper
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A task the assistant handed to a helper: its title, and while it works, how far it has got and what it is
+ * doing; a question it is waiting on; once done, how many steps it took. Opened: the brief, each step the helper
+ * took, the questions it asked and their answers, and its report.
+ */
+export const HelperRow = memo(function HelperRow({
+  chatId,
+  call,
+  result,
+  status,
+  readOnly,
+  onOpen,
+}: {
+  chatId: string;
+  call: ToolCall;
+  result?: ToolResult;
+  status?: HelperStatus;
+  readOnly: boolean;
+  onOpen?(evidenceId: string): void;
+}) {
+  const input = (call.input ?? {}) as { title?: string; task?: string };
+  const run = result?.delegated;
+  const state = result ? (result.isError ? 'error' : 'ok') : status ? 'running' : 'pending';
+  const steps = run ? run.turns.filter((t) => t.role === 'assistant').length : (status?.steps ?? 0);
+  let flag = '';
+  if (run) flag = `${steps} step${steps === 1 ? '' : 's'}${OUTCOME[run.outcome] ? ` · ${OUTCOME[run.outcome]}` : ''}`;
+  else if (status?.question?.to === 'reviewer') flag = 'waiting for your answer';
+  else if (status?.question) flag = 'asking the assistant';
+  else if (status)
+    flag = `step ${status.steps + (status.doing ? 0 : 1)} · ${status.doing ? doingLabel(status.doing) : 'thinking'}`;
+  // Each step the helper took, with what it returned, from its history.
+  const done = new Map<string, ToolResult>();
+  for (const t of run?.turns ?? []) if (t.role === 'tool') for (const r of t.results) done.set(r.id, r);
+  const taken = (run?.turns ?? []).flatMap((t) => (t.role === 'assistant' ? t.toolCalls : []));
+  return (
+    <>
+      <details className={`tool helper ${state}`}>
+        <summary>
+          <span className="tool-dot" />
+          <span className="tool-name">{TOOL_LABEL[call.name] ?? call.name}</span>
+          <span className="tool-sum">{input.title ?? ''}</span>
+          {flag && <span className={`tool-flag${state === 'running' ? ' live' : ''}`}>{flag}</span>}
+        </summary>
+        <div className="tool-detail">
+          <div className="label">Brief</div>
+          <pre>{input.task ?? JSON.stringify(call.input, null, 2)}</pre>
+          {taken.length > 0 && (
+            <>
+              <div className="label">What the helper did</div>
+              <ol className="helper-steps">
+                {taken.map((c) =>
+                  c.name === HELPER_ASK_TOOL ? (
+                    <li key={c.id}>
+                      <b>Asked:</b> {(c.input as { question?: string }).question}
+                      {done.get(c.id) && <div className="muted">{done.get(c.id)!.content}</div>}
+                    </li>
+                  ) : (
+                    <li key={c.id} className={done.get(c.id)?.isError ? 'failed' : ''}>
+                      {TOOL_LABEL[c.name] ?? c.name}
+                      {toolSummary(c, done.get(c.id)) && (
+                        <span className="muted"> · {toolSummary(c, done.get(c.id))}</span>
+                      )}
+                      {done.get(c.id)?.isError && <span className="tool-flag">failed</span>}
+                      {onOpen && documentOf(c, done.get(c.id)) && (
+                        <button
+                          className="doc-link small"
+                          onClick={() => onOpen(documentOf(c, done.get(c.id))!.evidenceId)}
+                        >
+                          open
+                        </button>
+                      )}
+                    </li>
+                  ),
+                )}
+              </ol>
+            </>
+          )}
+          {result && (
+            <>
+              <div className="label">{result.isError ? 'What went wrong' : 'Report given to the assistant'}</div>
+              <Markdown text={result.content} />
+            </>
+          )}
+        </div>
+      </details>
+      {status?.question?.to === 'reviewer' && !result && !readOnly && (
+        <HelperQuestion chatId={chatId} status={status} />
+      )}
+    </>
+  );
+});
+
 /**
  * One line under the live answer saying what the assistant is doing right now: which step of the
  * current batch it is on and how many are done, or that it is thinking, writing, or waiting on the model.
@@ -147,10 +308,12 @@ export function RunStatus({
   liveCall,
   phase,
   since,
+  helpers,
 }: {
   turns: Chat['turns'];
   results: Map<string, ToolResult>;
   liveCall: ToolCall | null;
+  helpers?: Map<string, HelperStatus>;
   phase: 'tool' | 'writing' | 'thinking' | 'waiting' | 'summarizing';
   since: number;
 }) {
@@ -164,7 +327,13 @@ export function RunStatus({
   const done = batch.filter((c) => results.has(c.id)).length;
   const secs = Math.max(0, Math.round((now - since) / 1000));
   let text: string;
-  if (phase === 'tool' && liveCall) {
+  const working = [...(helpers?.values() ?? [])].filter((h) => !results.has(h.callId));
+  if (working.length > 0 && (phase === 'waiting' || liveCall?.name === DELEGATE_TOOL)) {
+    const asking = working.filter((h) => h.question?.to === 'reviewer').length;
+    text = asking
+      ? `${asking === 1 ? 'A helper is' : `${asking} helpers are`} waiting for your answer`
+      : `${working.length} helper${working.length === 1 ? '' : 's'} at work`;
+  } else if (phase === 'tool' && liveCall) {
     const label = (TOOL_LABEL[liveCall.name] ?? liveCall.name)
       .replace(/^Opened/, 'Opening')
       .replace(/^Read /, 'Reading ')
@@ -431,9 +600,13 @@ export const Turns = memo(function Turns({
   theirs,
   isRunning,
   liveCallId,
+  helpers,
+  chatId,
   onAnswer,
   onOpen,
 }: {
+  chatId: string;
+  helpers?: Map<string, HelperStatus>;
   turns: Chat['turns'];
   results: Map<string, ToolResult>;
   members: { id: string; name: string }[];
@@ -470,6 +643,16 @@ export const Turns = memo(function Turns({
                     open={!readOnly && !theirs && !isRunning && i === turns.length - 2}
                     reply={replyAfter(turns, i)}
                     onAnswer={onAnswer}
+                  />
+                ) : c.name === DELEGATE_TOOL ? (
+                  <HelperRow
+                    key={c.id}
+                    chatId={chatId}
+                    call={c}
+                    result={results.get(c.id)}
+                    status={isRunning ? helpers?.get(c.id) : undefined}
+                    readOnly={readOnly || theirs}
+                    onOpen={onOpen}
                   />
                 ) : (
                   <ToolRow
