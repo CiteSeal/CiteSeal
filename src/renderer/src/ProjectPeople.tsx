@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { factDateLabel, factWhen, splitList } from '../../shared/chronology';
 import { type Appearance, appearances, nameKey, unlistedNames } from '../../shared/people';
 import type { EvidenceRecord, Fact, Person, PersonInput, Project } from '../../shared/types';
@@ -13,6 +13,8 @@ import { count, Empty, errorText, Field, fmtDate, Icon, Loading, SealCheck } fro
 
 /** How many of a person's facts are listed before "Show all". */
 const FACTS_SHOWN = 3;
+/** How many entries are drawn at first, and how many more each time the list is scrolled near its end. */
+const PAGE = 100;
 
 export function PeopleTab({
   ctx,
@@ -42,23 +44,70 @@ export function PeopleTab({
   const [sealed, setSealed] = useState<string | null>(null);
   const [landed, setLanded] = useState<string | null>(null);
   const unlistedRef = useRef<HTMLElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const more = useRef<HTMLDivElement>(null);
+  const [limit, setLimit] = useState(PAGE);
+  /** Counts each press of the link to the names not listed yet, which are drawn only once every entry is. */
+  const [toUnlisted, setToUnlisted] = useState(0);
 
   const seen = useMemo(
     () => (people && facts ? appearances(people, facts) : new Map<string, Appearance>()),
     [people, facts],
   );
   const unlisted = useMemo(() => (people && facts ? unlistedNames(people, facts) : []), [people, facts]);
-  const needle = words.trim().toLowerCase();
+  // Typing stays quick in a long list: the entries catch up with the filter a moment later.
+  const needle = useDeferredValue(words.trim().toLowerCase());
+  // Each entry's words in one string, worked out once per load.
+  const haystack = useMemo(
+    () =>
+      new Map(
+        (people ?? []).map((p) => [p.id, [p.name, p.role ?? '', ...p.aliases, p.note ?? ''].join(' ').toLowerCase()]),
+      ),
+    [people],
+  );
+  // People first, then organizations, each by name: the order they are drawn in.
   const shown = useMemo(
     () =>
-      (people ?? []).filter(
-        (p) =>
-          (status === 'all' || (status === 'open' ? p.status !== 'rejected' : p.status === status)) &&
-          (!kind || p.kind === kind) &&
-          (!needle || [p.name, p.role ?? '', ...p.aliases, p.note ?? ''].join(' ').toLowerCase().includes(needle)),
-      ),
-    [people, status, kind, needle],
+      (people ?? [])
+        .filter(
+          (p) =>
+            (status === 'all' || (status === 'open' ? p.status !== 'rejected' : p.status === status)) &&
+            (!kind || p.kind === kind) &&
+            (!needle || haystack.get(p.id)!.includes(needle)),
+        )
+        .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'person' ? -1 : 1)),
+    [people, haystack, status, kind, needle],
   );
+  // A changed filter starts again from the top; an entry asked for, or just added, is drawn wherever it is.
+  useEffect(() => setLimit(PAGE), [needle, kind, status]);
+  const wantedAt = Math.max(
+    landed ? shown.findIndex((p) => p.id === landed) : -1,
+    focus?.personId ? shown.findIndex((p) => p.id === focus.personId) : -1,
+  );
+  const drawn = Math.max(limit, wantedAt + 1);
+  const hasMore = drawn < shown.length;
+  const ready = Boolean(people && facts);
+  useEffect(() => {
+    if (!hasMore || !more.current || !scroller.current) return;
+    const watch = new IntersectionObserver(
+      (seenNow) => {
+        if (seenNow.some((e) => e.isIntersecting)) setLimit((n) => n + PAGE);
+      },
+      { root: scroller.current, rootMargin: '1200px 0px' },
+    );
+    watch.observe(more.current);
+    return () => watch.disconnect();
+    // `ready`: the list is drawn only once both the entries and the facts have arrived, which may be a render after
+    // the entries alone made hasMore true.
+  }, [hasMore, drawn, ready]);
+  useEffect(() => {
+    if (toUnlisted === 0) return;
+    // Entries drawn on the way take their real height as they come into view, which moves the section: look again.
+    const look = () => unlistedRef.current?.scrollIntoView({ block: 'start' });
+    look();
+    const again = [100, 250, 500, 900].map((ms) => setTimeout(look, ms));
+    return () => again.forEach(clearTimeout);
+  }, [toUnlisted]);
   // Arriving from a search result, or after adding or changing someone: bring the entry into view.
   const target = landed ?? focus?.personId ?? null;
   useEffect(() => {
@@ -148,13 +197,17 @@ export function PeopleTab({
   const filtered = Boolean(needle || kind || status !== 'open');
   const waiting = shown.filter((p) => p.status === 'proposed').length;
   const groups = (['person', 'organization'] as const)
-    .map((k) => ({ kind: k, rows: shown.filter((p) => p.kind === k) }))
+    .map((k) => ({
+      kind: k,
+      rows: shown.slice(0, drawn).filter((p) => p.kind === k),
+      total: shown.filter((p) => p.kind === k).length,
+    }))
     .filter((g) => g.rows.length > 0);
   const persons = shown.filter((p) => p.kind === 'person').length;
   const orgs = shown.length - persons;
 
   return (
-    <div className="scroll pad-lg stack people">
+    <div ref={scroller} className="scroll pad-lg stack people">
       <div className="chron-bar">
         <div className="filter-search">
           <Icon name="search" />
@@ -192,7 +245,13 @@ export function PeopleTab({
           ? 'No one matches these filters. '
           : `${filtered ? `${shown.length} of ${people.length}: ` : ''}${count(persons, 'person', 'people')} and ${count(orgs, 'organization', 'organizations')}${waiting > 0 && status === 'open' ? `, ${waiting} of them proposed` : ''}. `}
         {unlisted.length > 0 && (
-          <button className="link" onClick={() => unlistedRef.current?.scrollIntoView({ block: 'start' })}>
+          <button
+            className="link"
+            onClick={() => {
+              setLimit(Infinity);
+              setToUnlisted((n) => n + 1);
+            }}
+          >
             {count(unlisted.length, 'name', 'names')} in the chronology {unlisted.length === 1 ? 'is' : 'are'} not
             listed yet
           </button>
@@ -215,7 +274,7 @@ export function PeopleTab({
       {groups.map((g) => (
         <section key={g.kind} className="chron-section" aria-label={g.kind === 'person' ? 'People' : 'Organizations'}>
           <h2 className="chron-year">
-            {g.kind === 'person' ? 'People' : 'Organizations'} <span className="chron-year-count">{g.rows.length}</span>
+            {g.kind === 'person' ? 'People' : 'Organizations'} <span className="chron-year-count">{g.total}</span>
           </h2>
           <ol className="chron-list card">
             {g.rows.map((p) =>
@@ -252,7 +311,12 @@ export function PeopleTab({
           </ol>
         </section>
       ))}
-      {unlisted.length > 0 && (
+      {hasMore && (
+        <div ref={more} className="muted small chron-more">
+          {count(shown.length - drawn, 'more entry', 'more entries')} below
+        </div>
+      )}
+      {!hasMore && unlisted.length > 0 && (
         <section ref={unlistedRef} className="chron-section" aria-label="Named in the chronology, not listed yet">
           <h2 className="chron-year">
             Named in the chronology, not listed yet <span className="chron-year-count">{unlisted.length}</span>
