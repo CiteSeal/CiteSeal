@@ -37,7 +37,8 @@ import {
 } from '../../shared/context';
 import { api } from './api';
 import type { Ctx } from './App';
-import { ConfirmButton, CopyValue, errorText, Field, Flag, Icon, InfoTip, SealTrace } from './ui';
+import { ConfirmButton, CopyValue, errorText, Field, Flag, Icon, InfoTip, Modal, SealCheck, SealTrace } from './ui';
+import { Overflow } from './Overflow';
 
 // ---------- AI models ----------
 
@@ -208,6 +209,8 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
   const [apiKey, setApiKey] = useState('');
   const [saving, setSaving] = useState(false);
   const [tests, setTests] = useState<Record<string, ModelTestResult | 'running'>>({});
+  /** The saved model whose removal is being confirmed. */
+  const [removing, setRemoving] = useState<ModelProfile | null>(null);
   const [preset, setPreset] = useState<ProviderPreset>(PROVIDER_PRESETS[0]);
   const [models, setModels] = useState<string[] | 'loading' | null>(null);
   const [modelsError, setModelsError] = useState<string | null>(null);
@@ -313,31 +316,49 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
       {modelProfiles.map((p) => {
         const t = tests[p.id];
         return (
-          <div key={p.id} className="item stacked">
-            <div className="item-icon">
-              <Icon name="ai" />
+          <div key={p.id} className="item model-row">
+            {/* The tile answers the test: the seal is inked while it runs, pressed when the model answers. */}
+            <div
+              className={`item-icon model-mark${t && t !== 'running' ? (t.ok ? ' good' : ' bad') : ''}`}
+              aria-hidden="true"
+            >
+              {t === 'running' ? (
+                <SealTrace size={20} />
+              ) : t?.ok ? (
+                <SealCheck size={20} pressed />
+              ) : t ? (
+                <Icon name="alert" />
+              ) : (
+                <Icon name="ai" />
+              )}
             </div>
             <div className="item-main">
-              <div>
-                <strong>{p.name}</strong>{' '}
+              <div
+                className="model-line"
+                title={[
+                  p.hasKey
+                    ? 'API key stored in the OS keychain'
+                    : p.kind === 'anthropic'
+                      ? 'No key stored; uses ANTHROPIC_API_KEY from the environment'
+                      : 'No API key',
+                  p.zdrOnly && 'zero-retention hosts only',
+                  p.contextWindow && `${p.contextWindow.toLocaleString('en-US')}-token context`,
+                  p.compactPercent && `summarized at ${p.compactPercent}%`,
+                  p.skipReasoning && 'thinking not read',
+                  p.dataPolicy,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              >
+                <strong>{p.name}</strong>
+                <span className="mono muted model-id">
+                  {p.model}
+                  {/* The address matters only for a server of your own; a known provider's is always the same. */}
+                  {presetOf(p).id === 'custom' && p.baseUrl ? ` · ${p.baseUrl}` : ''}
+                </span>
                 {p.id === defaultModelProfileId && modelProfiles.length > 1 && <span className="badge">default</span>}
-              </div>
-              <div className="mono muted">
-                {p.model} · {p.kind === 'anthropic' ? (p.baseUrl ?? 'api.anthropic.com') : p.baseUrl}
-              </div>
-              <div className="muted small">
-                {p.hasKey
-                  ? 'API key stored in the OS keychain'
-                  : p.kind === 'anthropic'
-                    ? 'No key stored; uses ANTHROPIC_API_KEY from the environment'
-                    : 'No API key'}
-                {' · '}
+                {!p.hasKey && p.kind !== 'anthropic' && <span className="badge">no key</span>}
                 <AccessBadge access={accessOf(p)} /> <ZdrBadge zdr={zdrOf(p)} /> <RegionFlag region={regionOf(p)} />
-                {p.zdrOnly && ' · zero-retention hosts only'}
-                {p.contextWindow && ` · ${p.contextWindow.toLocaleString('en-US')}-token context`}
-                {p.compactPercent && ` · summarized at ${p.compactPercent}%`}
-                {p.skipReasoning && ' · thinking not read'}
-                {p.dataPolicy && ` · ${p.dataPolicy}`}
               </div>
               {t === 'running' && <div className="test-line">Sending a test request…</div>}
               {t && t !== 'running' && (
@@ -347,43 +368,81 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
                       <Icon name="check" size={14} /> Working. {t.message} answered in {(t.ms / 1000).toFixed(1)} s.
                     </>
                   ) : (
-                    `Test failed: ${t.message}`
+                    `Test failed: ${/Could not resolve authentication method/.test(t.message) ? 'there is no API key. Add one, or set ANTHROPIC_API_KEY before starting the app.' : t.message}`
                   )}
                 </div>
               )}
             </div>
             <div className="item-actions">
-              <button onClick={() => void test(p.id)} disabled={t === 'running'}>
-                Test connection
-              </button>
-              {p.id !== defaultModelProfileId && (
-                <button onClick={() => void ctx.act(() => api.saveSettings({ defaultModelProfileId: p.id }))}>
-                  Make default
+              {/* One action on the row: the key a model still needs, or else the test. The rest wait in the menu. */}
+              {!p.hasKey && p.kind === 'anthropic' ? (
+                <button className="primary" onClick={() => edit({ ...p })}>
+                  Add API key
+                </button>
+              ) : (
+                <button onClick={() => void test(p.id)} disabled={t === 'running'}>
+                  {t === 'running' ? 'Testing…' : 'Test connection'}
                 </button>
               )}
-              <button className={!p.hasKey && p.kind === 'anthropic' ? 'primary' : ''} onClick={() => edit({ ...p })}>
-                {!p.hasKey && p.kind === 'anthropic' ? 'Add API key' : 'Edit'}
-              </button>
-              <ConfirmButton
-                label="Remove model"
-                title={`Remove ${p.name}?`}
-                confirm="Remove model"
-                onConfirm={() => ctx.act(() => api.removeModelProfile(p.id))}
-              >
-                <p>
-                  {p.hasKey
-                    ? 'The profile and its API key are deleted from this computer.'
-                    : 'The profile is deleted from this computer.'}
-                </p>
-                <p>
-                  Sessions that used it cannot continue; start a new session with another model. The audit log still
-                  records which model answered.
-                </p>
-              </ConfirmButton>
+              <Overflow
+                label={`More for ${p.name}`}
+                items={[
+                  ...(!p.hasKey && p.kind === 'anthropic'
+                    ? [{ label: 'Test connection', icon: 'check' as const, onSelect: () => void test(p.id) }]
+                    : []),
+                  { label: 'Edit', icon: 'pencil' as const, onSelect: () => edit({ ...p }) },
+                  ...(p.id !== defaultModelProfileId
+                    ? [
+                        {
+                          label: 'Make default',
+                          icon: 'pin' as const,
+                          onSelect: () => void ctx.act(() => api.saveSettings({ defaultModelProfileId: p.id })),
+                        },
+                      ]
+                    : []),
+                  {
+                    label: 'Remove model…',
+                    icon: 'trash' as const,
+                    danger: true,
+                    apart: true,
+                    onSelect: () => setRemoving(p),
+                  },
+                ]}
+              />
             </div>
           </div>
         );
       })}
+      {removing && (
+        <Modal title={`Remove ${removing.name}?`} onClose={() => setRemoving(null)}>
+          <div className="confirm-text">
+            <p>
+              {removing.hasKey
+                ? 'The profile and its API key are deleted from this computer.'
+                : 'The profile is deleted from this computer.'}
+            </p>
+            <p>
+              Sessions that used it cannot continue; start a new session with another model. The audit log still records
+              which model answered.
+            </p>
+          </div>
+          <div className="row end">
+            <button autoFocus onClick={() => setRemoving(null)}>
+              Cancel
+            </button>
+            <button
+              className="danger"
+              onClick={async () => {
+                const id = removing.id;
+                setRemoving(null);
+                await ctx.act(() => api.removeModelProfile(id));
+              }}
+            >
+              Remove model
+            </button>
+          </div>
+        </Modal>
+      )}
 
       {!draft && (
         <>

@@ -7881,3 +7881,43 @@ details[open] > :not(summary) {
 .check.card {
   padding: 14px 16px;
 }
+
+/* A saved model's tile answers its connection test in the seal's own terms. */
+.model-mark {
+  transition:
+    background-color 0.3s var(--ease-out),
+    color 0.3s var(--ease-out);
+}
+.model-mark.good {
+  background: var(--good-soft);
+  color: var(--good);
+  --seal-cut: var(--good-soft);
+}
+.model-mark.bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+/* A saved model on one line: name, model, what kind of host it is; the action and menu at the end. */
+.model-row {
+  align-items: center;
+  flex-wrap: nowrap;
+  padding: 8px 10px 8px 12px;
+}
+.model-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.model-id {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  font-size: 12px;
+}
+.model-row .item-actions {
+  flex-wrap: nowrap;
+  align-items: center;
+}

@@ -12,7 +12,7 @@ const SECTIONS = ['Your profile', 'This computer', 'AI models', 'Cloud storage',
 export type Section = (typeof SECTIONS)[number];
 
 export function SettingsModal({ ctx, onClose, initial }: { ctx: Ctx; onClose(): void; initial?: Section }) {
-  const [section, setSection] = useState<Section>(initial ?? 'AI models');
+  const [section, setSection] = useState<Section>(initial ?? 'Your profile');
   const isOwner =
     ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId)?.role === 'owner';
   return (

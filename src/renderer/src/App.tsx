@@ -161,7 +161,7 @@ export function App() {
       } else if (e.key === ',') {
         e.preventDefault();
         setSearching(false);
-        setSettingsAt((s) => s ?? 'AI models');
+        setSettingsAt((s) => s ?? 'Your profile');
       } else if (e.key === '\\') {
         e.preventDefault();
         toggleSidebar();
@@ -300,7 +300,11 @@ export function App() {
             ctx={ctx}
             openDocument={(projectId, evidenceId) => go({ kind: 'project', projectId, evidenceId })}
           />
-          <UserMenu ctx={ctx} openSettings={() => setSettingsAt('AI models')} openSearch={() => setSearching(true)} />
+          <UserMenu
+            ctx={ctx}
+            openSettings={() => setSettingsAt('Your profile')}
+            openSearch={() => setSearching(true)}
+          />
         </div>
       </aside>
 

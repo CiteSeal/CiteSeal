@@ -27,6 +27,13 @@ name is filled in, and you can change it under **More options**.
 When you edit a model that has an API key saved, the key box says "A key is saved". Leave it empty to keep that
 key, or type a new one to replace it. A model with no key saved says "No key saved".
 
+Each saved model takes one line: its name, the model id, and its tags. The address is shown only for **Other
+endpoint**, since a named provider's address never changes. Hold the pointer over the line to see the rest: where the
+key is kept, the context size and any other options. The button on the right is **Add API key** when the model still
+needs one, and **Test connection** otherwise. While a test runs the seal is drawn on the model's tile; when the model
+answers the seal is pressed on in green, with how long it took. **⋯** holds **Edit**, **Make default** and **Remove
+model**.
+
 ### Tags and flags
 
 - **ZDR** (green): the provider states it keeps nothing you send and none of the model's replies by default.
