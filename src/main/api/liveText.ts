@@ -3,6 +3,9 @@ import type { Share } from '../share';
 import type { Store } from '../store';
 import type { ApiDeps } from '../api';
 
+/** The most of a step's input relayed live; the server takes 100,000 characters of ciphertext per message. */
+const LIVE_INPUT_CHARS = 20_000;
+
 /** The review's events for this computer's screen, relayed live (text batched) to teammates watching it. */
 export function createLiveText({ deps, store, share }: { deps: ApiDeps; store: Store; share: Share }) {
   const db = store.db;
@@ -46,12 +49,24 @@ export function createLiveText({ deps, store, share }: { deps: ApiDeps; store: S
       return;
     }
     flushLiveText(ev.chatId);
-    if (ev.type === 'tool_start') share.publishLive(projectId, { kind: 'event', event: ev });
-    // The full result reaches teammates with the saved conversation; live, a short excerpt is enough.
+    // A step's input can be long (a helper's brief, a document to save); live, its start is enough.
+    if (ev.type === 'tool_start')
+      share.publishLive(projectId, {
+        kind: 'event',
+        event:
+          JSON.stringify(ev.call.input ?? null).length > LIVE_INPUT_CHARS
+            ? { ...ev, call: { ...ev.call, input: { shortened: true } } }
+            : ev,
+      });
+    // The full result reaches teammates with the saved conversation; live, a short excerpt is enough. A helper's
+    // whole working history rides on its result and would be too big to relay, so it is left for the saved copy.
     else if (ev.type === 'tool_end')
       share.publishLive(projectId, {
         kind: 'event',
-        event: { ...ev, result: { ...ev.result, content: ev.result.content.slice(0, 2000), images: undefined } },
+        event: {
+          ...ev,
+          result: { ...ev.result, content: ev.result.content.slice(0, 2000), images: undefined, delegated: undefined },
+        },
       });
     // Teammates are told to fetch a step once it has actually been saved to the server (see below).
     else if (ev.type === 'turn_saved') share.queueChat(ev.chatId);
