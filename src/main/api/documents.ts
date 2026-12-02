@@ -1,7 +1,13 @@
 import { compareFacts } from '../../shared/chronology';
 import { shortHash } from '../../shared/text';
 import path from 'node:path';
-import type { Api, EvidenceRecord, FrameGrab, ViewedDocument } from '../../shared/types';
+import {
+  type Api,
+  type EvidenceRecord,
+  type FrameGrab,
+  HIGHLIGHT_COLORS,
+  type ViewedDocument,
+} from '../../shared/types';
 import { annotationsFor, removeAnnotation, saveAnnotation } from '../annotations';
 import { fileKey } from '../fileindex';
 import { deleteThreadReply, dropThread, editThreadReply, repliesUnder, replyToThread, resolveThread } from '../threads';
@@ -230,6 +236,7 @@ export function documentMethods(
             .slice(0, 2000),
           x: Math.min(1, Math.max(0, Number(n.x) || 0)),
           y: Math.min(1, Math.max(0, Number(n.y) || 0)),
+          ...(n.color && HIGHLIGHT_COLORS.includes(n.color) ? { color: n.color } : {}),
         }));
       }
       grab.updatedAt = now();

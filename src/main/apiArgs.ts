@@ -125,7 +125,11 @@ const personPatch = shape({
   note: opt(text),
 });
 const frameCapture = shape({ evidenceId: id, atSeconds: num, jpeg: text });
-const frameGrab = shape({ id, comment: opt(text), notes: opt(z.array(shape({ id, x: num, y: num, text })).max(1000)) });
+const frameGrab = shape({
+  id,
+  comment: opt(text),
+  notes: opt(z.array(shape({ id, x: num, y: num, text, color: opt(z.enum(HIGHLIGHT_COLORS)) })).max(1000)),
+});
 const annotation = shape({
   id: opt(id),
   evidenceId: id,

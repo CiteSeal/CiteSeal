@@ -387,7 +387,9 @@ your own review.
    [Highlighting and commenting](#highlighting-and-commenting)).
 4. To point at something in the picture, open the frame (click its small picture) and click the spot. A numbered
    note appears there; write what it marks in the panel. Click a note's number on the picture to go to what is
-   written about it; the note you are reading or writing is marked on the picture. **Back to the video** returns
+   written about it; the note you are reading or writing is marked on the picture. To tell points apart, click a
+   note's number in the panel and pick one of the seven colors; a new point is yellow. The frame's small picture
+   in the panel shows where its points are. **Back to the video** returns
    to where you paused.
 
 ![A frame captured from a video, with two numbered notes on the picture and a comment in the panel](../screens/video-frames.png)

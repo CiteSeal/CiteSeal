@@ -602,7 +602,7 @@ export function FrameStage({
       {grab.notes.map((n, i) => (
         <button
           key={n.id}
-          className={`frame-pin${hot === n.id ? ' hot' : ''}${fresh === n.id ? ' fresh' : ''}`}
+          className={`frame-pin mark-${n.color ?? 'yellow'}${hot === n.id ? ' hot' : ''}${fresh === n.id ? ' fresh' : ''}`}
           style={{ left: `${n.x * 100}%`, top: `${n.y * 100}%` }}
           title={n.text || 'A note with nothing written yet'}
           aria-label={`Note ${i + 1}: ${n.text || 'nothing written yet'}`}
@@ -614,6 +614,10 @@ export function FrameStage({
     </div>
   );
 }
+
+/** The size of a picture of that shape shown whole inside a frame's small picture (94 by 54 within its border). */
+const fit = (shape: number) =>
+  shape > 94 / 54 ? { width: 94, height: Math.round(94 / shape) } : { width: Math.round(54 * shape), height: 54 };
 
 /** One captured frame in the panel: its picture and moment, a comment, and the notes placed on the picture. */
 export function GrabCard(props: {
@@ -640,6 +644,10 @@ export function GrabCard(props: {
   const g = props.grab;
   const [comment, setComment] = useState(g.comment);
   useEffect(() => setComment(g.comment), [g.comment]);
+  /** The note whose point is being given a color. */
+  const [coloring, setColoring] = useState<string | null>(null);
+  /** The picture's width over its height, known once it has loaded. */
+  const [shape, setShape] = useState(16 / 9);
   const setNote = (id: string, text: string) =>
     props.onSave({ notes: g.notes.map((n) => (n.id === id ? { ...n, text } : n)) });
   return (
@@ -651,7 +659,25 @@ export function GrabCard(props: {
           aria-pressed={props.open}
           aria-label={`${props.open ? 'Close' : 'Open'} the frame at ${clock(g.atSeconds)}`}
         >
-          {props.picture ? <img src={props.picture} alt="" /> : <span className="muted small">…</span>}
+          {props.picture ? (
+            // The whole picture, so each note's point sits where it is on the frame.
+            <span className="grab-pic" style={fit(shape)}>
+              <img
+                src={props.picture}
+                alt=""
+                onLoad={(e) => setShape(e.currentTarget.naturalWidth / Math.max(1, e.currentTarget.naturalHeight))}
+              />
+              {g.notes.map((n) => (
+                <span
+                  key={n.id}
+                  className={`grab-dot mark-${n.color ?? 'yellow'}${props.hot === n.id ? ' hot' : ''}`}
+                  style={{ left: `${n.x * 100}%`, top: `${n.y * 100}%` }}
+                />
+              ))}
+            </span>
+          ) : (
+            <span className="muted small">…</span>
+          )}
         </button>
         <div className="grab-meta">
           <button className="doc-link" title="Go to this moment in the video" onClick={props.onSeek}>
@@ -699,9 +725,21 @@ export function GrabCard(props: {
               onMouseEnter={() => props.onHot?.(n.id)}
               onMouseLeave={() => props.onHot?.(null)}
             >
-              <span className="frame-pin inline" aria-hidden="true">
-                {i + 1}
-              </span>
+              {props.readOnly ? (
+                <span className={`frame-pin inline mark-${n.color ?? 'yellow'}`} aria-hidden="true">
+                  {i + 1}
+                </span>
+              ) : (
+                <button
+                  className={`frame-pin inline mark-${n.color ?? 'yellow'}`}
+                  aria-label={`Note ${i + 1} is ${n.color ?? 'yellow'}. Change its color`}
+                  title="Change this point's color"
+                  aria-expanded={coloring === n.id}
+                  onClick={() => setColoring(coloring === n.id ? null : n.id)}
+                >
+                  {i + 1}
+                </button>
+              )}
               {props.readOnly ? (
                 <span>{n.text || <span className="muted">Nothing written</span>}</span>
               ) : (
@@ -729,6 +767,24 @@ export function GrabCard(props: {
                     <Icon name="close" size={11} />
                   </button>
                 </>
+              )}
+              {coloring === n.id && !props.readOnly && (
+                <div className="grab-colors" role="group" aria-label={`Color of note ${i + 1}`}>
+                  {HIGHLIGHT_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      className={`swatch mark-${c}${c === (n.color ?? 'yellow') ? ' on' : ''}`}
+                      aria-label={c}
+                      aria-pressed={c === (n.color ?? 'yellow')}
+                      title={c}
+                      onClick={() => {
+                        setColoring(null);
+                        if (c !== (n.color ?? 'yellow'))
+                          props.onSave({ notes: g.notes.map((x) => (x.id === n.id ? { ...x, color: c } : x)) });
+                      }}
+                    />
+                  ))}
+                </div>
               )}
             </li>
           ))}

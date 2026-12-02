@@ -534,6 +534,8 @@ export interface FrameNote {
   x: number;
   y: number;
   text: string;
+  /** The color of its point on the picture. Yellow when none was chosen. */
+  color?: HighlightColor;
 }
 
 /**
