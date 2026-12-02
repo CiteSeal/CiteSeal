@@ -14,10 +14,10 @@ Download the installer for your computer from [citeseal.org/download](https://ci
 To run the app from its source code instead, see the `README.md` in the repository.
 
 The app stores its data (projects, evidence copies, audit log, locked access keys) in your user profile on this
-computer. It keeps access keys for AI models (API keys) and cloud sign-ins in your computer's own password store
-(Keychain on a Mac, Credential Manager on Windows), and quits with a message if that store is unavailable. What
-is kept there is one entry named **CiteSeal**: the key the app locks your saved access keys with. Deleting it
-makes every saved access key unreadable, and they have to be entered again.
+computer. Access keys for AI models (API keys) and cloud sign-ins are saved locked (encrypted). The key that
+unlocks them is kept in your computer's own password store (Keychain on a Mac, Credential Manager on Windows) as
+one entry named **CiteSeal**. If that store is unavailable, the app quits with a message. If you delete the entry,
+every saved access key becomes unreadable and has to be entered again.
 
 ## Closing and quitting
 
@@ -51,8 +51,10 @@ later, and **Skip setup** goes straight to the app. The welcome is shown once.
 5. **Documents.** Connect Dropbox or OneDrive if your documents are there
    ([chapter 3](03-cloud-storage.md)). If they are on this computer there is nothing to connect.
 
-The third step also mentions **CiteSeal Cloud**, a hosted workspace that is not available yet. **Tell me when it's
-ready** opens a sign-up page in your browser; the app itself sends nothing.
+The third step also mentions **CiteSeal Cloud**, a team workspace run for you, so nobody on your team has to look
+after a server. It is open by invitation. **Ask for an access code** opens a sign-up page in your browser; the app
+itself sends nothing. With an access code you can create a workspace under **Settings › Workspace server**. If you
+were sent an invite link, paste it in this step instead.
 
 ## Your field
 
@@ -86,12 +88,12 @@ sets their own.
 
 Until setup is finished, Home walks you through four steps and ticks each one off.
 
-Once all four are done, Home shows where every project stands instead, most recently used first. Each project
+Once all four are done, Home shows where every project stands, most recently used first. Each project
 lists its documents, how many sessions it has and when the latest started, its findings (to decide, confirmed,
 rejected) and how many files are on record as evidence. A label on the right names the one thing that needs you:
 findings waiting for your decision, no documents yet, or no session started. A project with nothing waiting is marked
-**Up to date**. Click a project to open it. A notice
-appears above the list if a connected AI model has no access key on this computer.
+**Up to date**. Click a project to open it. A notice appears above the list if a connected AI model has no access
+key on this computer.
 
 The four steps stay available under **Setup: add another AI model or folder** below the list, and **New project**
 creates one from here.
@@ -118,7 +120,7 @@ sent to that model.
 
 ## Finding your way around
 
-- **Sidebar:** **Search**, Home, your projects, and at the foot your name. Press your name for a menu with
+- **Sidebar:** **Search**, Home, your projects, and your name at the bottom. Press your name for a menu with
   **Settings**, **Search** and, when you are not on a workspace server, the people you can act as.
 - **Settings:** Your profile, AI models, Cloud storage, Workspace server, Team. Open it from the menu under your name, or press
   Cmd+, (Ctrl+, on Windows and Linux).
@@ -126,11 +128,13 @@ sent to that model.
   session, finding, document on record, person or settings page by name and go straight to it. See
   [chapter 4](04-projects-and-reviews.md#finding-anything-in-the-app).
 - **Tables:** press a column heading to sort by it, again to reverse the order, and a third time to return to the
-  table's usual order. Empty cells always sort last. On the Files tab, a text version stays under the document
-  it was made from; one whose original is not in the folder listing is grouped at the end under **Made by the app
+  table's usual order. Empty cells always sort last. The Files tab lists files only, not folders. A text version
+  the app made stays under the document it was made from; one whose original is not in the folder listing is grouped at the end under **Made by the app
   from files not listed here**. Drag the edge of a column heading to make that column wider or narrower, or move to the edge
   with Tab and use the arrow keys; double-click the edge, or press Home there, to put every column back.
-- **A project:** tabs for Sessions, Findings, Highlights, Files, Cross-checks, Sources, Team and Audit log, and a **⋯** menu at the top right with **Edit project**, **Export review**, **Check every document against its fingerprint** and, for an owner, **Delete project…**. The same menu opens from **⋮** beside each project in the sidebar.
+- **A project:** tabs for Sessions, Findings, Highlights, Files, Cross-checks, Sources, Team and Audit log, and a
+  **⋯** menu at the top right with **Edit project**, **Export review**, **Check every document against its
+  fingerprint** and, for an owner, **Delete project…**. The same menu opens from **⋮** beside each project in the sidebar.
 - **A file:** click a file's name anywhere to open it on the review screen: the page or the video, its title and
   labels, the files it is linked to, the findings about it, and your highlights and comments. See
   [chapter 6](06-findings-evidence-audit.md#the-file-review-screen).

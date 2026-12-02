@@ -33,8 +33,8 @@ Class of 2023?*
 
 1. **The documents**, in a folder on your computer, or in Dropbox or OneDrive.
 2. **An AI model to do the reading.** This is a service you sign up for separately, such as Claude, DeepSeek or Qwen.
-   It gives you an access key (an **API key**): a long password that lets CiteSeal use your account. If your documents must never
-   leave your computer, you can instead run a model on the computer itself with a free program such as Ollama.
+   It gives you an access key (an **API key**): a long password that lets CiteSeal use your account.
+   If your documents must never leave your computer, you can instead run a model on the computer itself with a free program such as Ollama.
    [Chapter 2](02-ai-models.md) helps you choose.
 3. **About ten minutes** for the first setup.
 
@@ -129,8 +129,8 @@ character, against the stored document; what you're checking is whether the *con
 
 ## Step 8: Share the result
 
-Open the **⋯** menu at the top right of the project and choose **Export review**. You get a report with the confirmed findings, their quotes and
-pages, which documents were read, and the project's history. You can hand it to a colleague, a client or the court.
+Open the **⋯** menu at the top right of the project and choose **Export review**, then **PDF report**. You get a report with the
+confirmed findings, their quotes and pages, which documents were read, and the project's history. You can hand it to a colleague, a client or the court.
 
 ## Words you'll see
 

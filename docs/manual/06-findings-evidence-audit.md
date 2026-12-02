@@ -9,9 +9,7 @@ does not match, the finding is refused and the refusal is logged.
 ![Findings: a person's note, a person's finding with a quote, and one from the AI assistant](../screens/findings.png)
 
 On the **Findings** tab each finding shows its title, severity, summary and quotes. Under each quote: the file, the
-page (or section, or video frame and time), the file's SHA-256 fingerprint (a code that changes if a single character of the file changes), its version at
-Dropbox or OneDrive, and a
-**read by OCR** label where that applies.
+page (or section, or video frame and time), the file's SHA-256 fingerprint (a code that changes if a single character of the file changes), its version at Dropbox or OneDrive, and a **read by OCR** label where that applies.
 
 Every finding starts as **proposed**. A person then presses **Confirm** or **Reject**; either can be undone with
 **Reopen**. Who decided and when is recorded.
@@ -89,16 +87,14 @@ log with:
 - the model and the address of the service that runs it, marked private or public;
 - the name and network addresses of the computer it happened on.
 
-The addresses recorded are the computer's own
-network addresses and its public internet address. On a workspace server, the entry also records the address the
+The addresses recorded are the computer's own network addresses and its public internet address. On a workspace server, the entry also records the address the
 server saw the computer calling from.
 
 The public address is found by asking a lookup service, `icanhazip.com`, which is run by Cloudflare. That service
 sees that your computer asked and nothing else: no document, user or project detail is sent. It is asked at most
 once every ten minutes during a session, and if it cannot be reached the address is recorded as unknown and the
 session carries on. It is not asked at all when a session uses a private model and only folders on this computer.
-Whoever installs the app can name a different service, or turn the lookup off, with the installation setting
-`CITESEAL_PUBLIC_IP_URL` (set it to `off`). In a shared workspace the server also stamps each entry with the
+Whoever installs the app can point it at a different service or turn the lookup off; the README explains how. In a shared workspace the server also stamps each entry with the
 address the report arrived from, which the desktop cannot alter.
 
 ### Text versions of documents read by OCR
@@ -285,9 +281,7 @@ the number, type a page, and press Enter to jump straight to it.
 - **Resolve:** press **Resolve** once the question in a thread is settled. The thread folds into one line, marked with a seal,
   saying who resolved it and when; press **Show** to read it, and **Reopen** to start it again. Changing a highlight's color or
   comment does not reopen its thread. Owners and reviewers can reply and resolve; viewers can read the threads.
-- **Quoted in findings:** passages that findings quote are underlined on the page and listed under Findings in the
-  side panel,
-  with a seal on those a person has confirmed.
+- **Quoted in findings:** passages that findings quote are underlined on the page and listed under Findings in the side panel, with a seal on those a person has confirmed.
 
 - **Highlight an area:** press the area button at the top of the review screen (a square inside corners), drag a
   box on the page, and pick a color. Use it for a signature, a stamp, a face in a photograph or part of a
@@ -416,7 +410,7 @@ The **What happened** column says each entry in a plain sentence, for example: "
 searched “20181015-Day-1.pdf” for “exhibit”." The sentence is worked out by the app from the recorded entry by fixed
 rules, with no AI model involved, so the same entry always reads the same and anyone can check it against the
 entry. Documents and people are named from the identifiers in the entry. **Recorded JSON** under each sentence shows the entry
-itself as a data file (JSON) that other software can read, and **Show the recorded JSON** shows it for every row. The JSON is the record; the sentence is a reading
+itself as a data file (JSON) that other software can read; tick **Show the recorded JSON** to show it for every row. The JSON is the record; the sentence is a reading
 aid. The PDF export prints both.
 
 ## Exporting a review

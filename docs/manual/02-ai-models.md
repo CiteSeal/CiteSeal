@@ -4,8 +4,8 @@ The assistant is whichever model you connect. You can connect several and choose
 
 ## Connecting a model
 
-Go to **Settings › AI models** (or the first step on Home), choose a provider (the company or service that runs the model), fill in the form and press
-**Save and test**.
+Go to **Settings › AI models** (or the first step on Home). Choose a provider (the company or service that runs the
+model), fill in the form and press **Save and test**.
 
 ![Provider picker](../screens/providers.png)
 
@@ -17,8 +17,8 @@ the service says it keeps nothing you send it.
 | Zero data retention | Fireworks, Cerebras, DeepInfra, Groq, Together AI, OpenRouter | US services that run openly published models, including the Qwen, GLM, DeepSeek and Kimi families. Fireworks, Cerebras and DeepInfra state they keep nothing by default (at DeepInfra, not for the Google and Anthropic models it resells). Groq and Together AI have a switch on your account with them; turn it on there, because the app cannot. OpenRouter passes each request on to one of many hosts, and has a **Zero-retention hosts only** switch, on by default. |
 | Frontier models, US | Claude (Anthropic), OpenAI, Google Gemini, Azure OpenAI | What you send is kept for a limited time so the provider can check for misuse. Zero retention only by agreement with the provider (Gemini offers none on its developer API). |
 | Europe | Mistral | Processed in the EU. Zero retention on request. |
-| Chinese model makers | Z.ai, Qwen, DeepSeek, Moonshot (Kimi) | Check where each processes data. Qwen lets you choose a region; your documents go to that region. The two subscription plans are sold for other uses; check their terms allow document review. For sensitive material, prefer the same model on a zero-retention host. |
-| Your own hardware or network | Ollama, LM Studio, Other endpoint | Nothing is sent to a third party. "Other endpoint" is any other model service that accepts requests in OpenAI's chat format, such as a gateway your organization runs or a server using vLLM. |
+| Chinese model makers | Z.ai, Z.ai Coding Plan, Qwen, Qwen Token Plan, DeepSeek, Moonshot (Kimi) | Check where each processes data. Qwen lets you choose a region; your documents go to that region. The two subscription plans (Z.ai Coding Plan and Qwen Token Plan) are sold for other uses; check their terms allow document review. For sensitive material, prefer the same model on a zero-retention host. |
+| On your own hardware or network | Ollama, LM Studio, Other endpoint | Nothing is sent to a third party. "Other endpoint" is any other model service that accepts requests in OpenAI's chat format, such as a gateway your organization runs or a server using vLLM. |
 
 ### Tags and flags
 
@@ -37,9 +37,9 @@ The same tag and flag appear beside each model you have connected.
 
 Where a provider accepts a privacy setting on the request itself, the app always sends it:
 
-- **OpenAI:** asks that the conversation is not saved in your account's dashboard (`store: false`).
-- **OpenRouter:** never routes to a host that stores or trains on data (`data_collection: deny`), and with
-  **Zero-retention hosts only** on, only to hosts that declare zero retention (`zdr: true`). Some models, mostly free
+- **OpenAI:** asks that the conversation is not saved in your account's dashboard.
+- **OpenRouter:** never routes to a host that stores or trains on data. With **Zero-retention hosts only** on, it
+  routes only to hosts that declare zero retention. Some models, mostly free
   ones, become unavailable as a result.
 
 Other providers decide retention by account, not by request, so there is nothing for the app to send. Each model
@@ -60,7 +60,7 @@ for a provider repeats it with links to the provider's **Terms of use** and, whe
 page. The summaries are a starting point and carry the date they were last checked; the provider's own pages are
 what count.
 
-You may use a public provider. The app does not block it; it records it (see "Keeping track of what was sent").
+You may use a public provider. The app does not block it, but it records it (see "Keeping track of what was sent").
 
 For **Claude** and **OpenAI**, **Model** is a list, fetched from the provider as soon as there is a key to ask
 with (the stored one, or one you are typing). Claude's list uses Anthropic's own names for its models. OpenAI's

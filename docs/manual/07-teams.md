@@ -19,8 +19,8 @@ There must always be at least one owner.
 ## On one computer
 
 Without a server, **Settings › Team** holds a list of people who share this computer, and **Acting as** in the
-menu under your name at the foot of the sidebar switches between them. There is no sign-in: this mode records who did what on trust, and suits one person or
-a trial.
+menu under your name at the bottom of the sidebar switches between them. There is no sign-in, so the app records
+who did what on trust. This mode suits one person or a trial.
 
 ## Across computers: the workspace server
 
@@ -51,8 +51,7 @@ computer are what prove you are the owner, so add a second computer or a second 
 
 Nothing is sent to CiteSeal Cloud until you press Create. That one request carries the workspace's name and
 address, your name, your email address if you gave one, the access code and this computer's two public keys (codes that identify this computer; its private keys never leave
-it). Your
-local workspace is set aside untouched and comes back when you disconnect.
+it). Your local workspace is set aside untouched and comes back when you disconnect.
 
 If the address is taken, or the code is not accepted, the app shows what the service answered and nothing changes.
 
@@ -117,8 +116,7 @@ log.
    OneDrive yourself first. The app cannot copy them for you. Then, under **Choose where these documents are
    now**, choose that cloud folder for each folder of the project.
 3. Press **Check the documents**. The app looks for each document on record by its fingerprint (a SHA-256 code that changes if a single character of
-   the file changes), not its name, so a
-   renamed or rearranged copy is still found. It reports how many were found and lists any it could not find. A
+   the file changes), not its name, so a renamed or rearranged copy is still found. It reports how many were found and lists any it could not find. A
    file with the same name but different content is named, because it is not the document that was reviewed.
 4. If some are missing, find them or tick **Leave these behind**: their records and findings move, but the team
    cannot open those files.
@@ -181,10 +179,9 @@ send.
 
 ### Notifications
 
-While you are connected, the app asks the server for teammates' changes every 20 seconds.
-
-A workspace server can also tell your computer the moment something changes. Where it does, the change appears at
-once, and when the app's window is not in front you get a notification from your operating system for:
+A workspace server can tell your computer the moment something changes. The server you run yourself
+([chapter 9](09-running-a-server.md)) does this. Where it does, the change appears at once, and when the app's window
+is not in front you get a notification from your operating system for:
 
 - a finding a teammate's reviewer proposed, or a finding or note a teammate added
 - a finding a teammate confirmed, rejected or reopened
@@ -200,9 +197,9 @@ The server's message says only that something changed, and where. It never carri
 a file name, because the server cannot read them. Your computer fetches the change, checks and unlocks it as
 usual, and writes the notification itself.
 
-The server you run yourself ([chapter 9](09-running-a-server.md)) does not send these messages yet, so with it
-there are no notifications and changes appear within 20 seconds. To turn notifications off, use your operating
-system's notification settings for CiteSeal.
+CiteSeal Cloud does not send these messages yet. With a server that does not, there are no notifications, and the
+app asks for teammates' changes every 20 seconds instead, so they appear within that time. To turn notifications off,
+use your operating system's notification settings for CiteSeal.
 
 ### What is shared and what stays on your computer
 
@@ -217,8 +214,8 @@ system's notification settings for CiteSeal.
 
 **Copies the app makes.** A frozen copy (a PDF the app makes of a document so its pages, and your highlights on them,
 stay fixed), a transcript a model wrote of a scan, text read by text recognition (OCR), a frame captured from a
-video and a document the assistant saved are made on one computer, and another computer could not make exactly the same file again. They do not go to
-the server. The app saves each one in the shared cloud folder itself, in a folder of its own named `_CiteSeal`,
+video and a document the assistant saved are made on one computer, and another computer could not make exactly the
+same file again. They do not go to the server. The app saves each one in the shared cloud folder itself, in a folder of its own named `_CiteSeal`,
 beside the documents it came from (see [chapter 3](03-cloud-storage.md#what-the-app-adds-to-your-storage)). A
 teammate's app reads it from there with their own account and checks it against the fingerprint in the evidence
 record before showing it. A copy that does not match is refused.
@@ -229,12 +226,13 @@ which project.
 Points that follow from this:
 
 - **Shared projects use cloud folders only.** A folder on one person's computer cannot be added.
-- **Each reviewer uses their own cloud account** and their own AI model, except in a session shared with them. A shared folder is a particular folder
-  in a particular Dropbox or OneDrive; you need your own access to it.
+- **Each reviewer uses their own cloud account** and their own AI model, except in a session shared with them. A
+  shared folder is a particular folder in a particular Dropbox or OneDrive, and you need your own access to it.
 - **Only the person who started a session can add to it**, unless they share it with owners and reviewers. Others can read it.
 - **It works offline.** What you do while the server is unreachable is kept on your computer and sent later.
-- **The app checks the server.** Each entry it receives carries a fingerprint of the one before it, so a changed or deleted
-  entry shows, and each must unlock with the project's key. If the server changed, dropped or reordered anything, the app says so and accepts nothing further.
+- **The app checks the server.** Each entry it receives carries a fingerprint of the one before it, so a changed or
+  deleted entry shows, and each must unlock with the project's key. If the server changed, dropped or reordered
+  anything, the app says so and accepts nothing further.
 - **Replies written at the same time both stand.** If you and a colleague reply under the same highlight while
   one of you is offline, both replies appear, in the order they were written.
 - **Fingerprint conflicts are flagged.** If two people acquire the same file version and get different

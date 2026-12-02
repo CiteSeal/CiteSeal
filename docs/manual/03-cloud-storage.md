@@ -22,8 +22,8 @@ anything there. It does add files of its own, in one folder, described next.
 
 ### What the app adds to your storage
 
-Some documents the app makes itself from yours: a **frozen PDF** of a text document (a frozen copy: a PDF the app makes of a document so its pages, and your
-highlights on them, stay fixed), the **text read by OCR** (text recognition: the app reads the printed text in a
+Some documents the app makes itself from yours: a **frozen PDF** of a text document (a PDF the app makes so the pages, and your highlights on them, stay
+fixed), the **text read by OCR** (text recognition: the app reads the printed text in a
 picture or scan) or written out by a model from a scan or handwriting, a **frame captured from a video**, and a **document the AI
 assistant wrote** in a session and was asked to save, such as a timeline (see
 [chapter 4](04-projects-and-reviews.md#saving-what-the-assistant-wrote)). Each is saved as a new
@@ -33,17 +33,15 @@ documents they came from, and in a shared project your teammates' apps read the 
 - **Only that folder, only new files.** A copy is named after the app's record of the original document, for example
   `ev_3f2a… P001.pdf.frozen.pdf`. If a file of that name is already there it is left as it is. A document the
   assistant saved is named after its title instead, with " (2)" and so on added if that name is taken.
-- **Nothing else is touched.** The part of the app that saves these can create a file in `_CiteSeal` and read one
-  back. It cannot replace, change, move, rename or delete, there or anywhere else, and every request it makes is
-  checked against that rule before it is sent.
-- **The AI assistant can only add new files there.** Its tools read your storage through a separate part of the
-  app that can only read, and only in ways the app allows. When the assistant freezes or
-  transcribes a document, or saves a document it wrote, it is the app that saves the result, under a name the app
-  chooses, in that folder, through the same create-only code. The assistant cannot change, replace, move or delete
-  any file.
+- **Nothing else is touched.** The app can create a file in `_CiteSeal` and read it back. It cannot replace,
+  change, move, rename or delete anything, there or anywhere else, and every request is checked against that rule
+  before it is sent.
+- **The AI assistant can only read.** When it freezes or transcribes a document, or saves a document it wrote, the
+  app saves the result in that folder, under a name the app chooses. The assistant cannot change, replace, move or
+  delete any file.
 - **The folder is passed over when reading.** It is not listed, searched or opened as documents, so a copy is never
   taken for an original.
-- **It is recorded.** Each save is an entry in the audit log (`evidence.save_derived`) with the file's name and
+- **It is recorded.** Each save is an entry in the audit log with the file's name and
   fingerprint. A copy read back is checked against that fingerprint and refused if it differs.
 - **You can see them in the app.** The **Sources** tab lists, under each folder, the files the app made from what
   is in it: what each one is, the document it was made from, its SHA-256 and when it was made. Click one to open it.
@@ -84,8 +82,8 @@ copy. In short:
 
 | Provider | What to create | Permissions |
 |---|---|---|
-| Dropbox | A scoped app | `files.metadata.read`, `files.content.read`, `account_info.read` |
-| OneDrive | A Microsoft Entra ID app, platform "Mobile and desktop" | Delegated `Files.Read.All`, `User.Read`, `offline_access` |
+| Dropbox | A scoped app with Full Dropbox access | `files.metadata.read`, `files.content.read` |
+| OneDrive | A Microsoft Entra ID app, platform "Public client/native (mobile & desktop)" | Delegated `Files.Read.All`, `User.Read` |
 
 Both use the redirect address `http://localhost:47823/oauth/callback`: the address on this computer where your
 browser hands the sign-in back to the app.
@@ -94,9 +92,10 @@ The services' settings pages change; if a step in the app does not match what yo
 
 ### Connecting
 
-1. Choose **A folder in cloud storage** when adding documents, or go to **Settings › Cloud storage**. Choose the provider and, if it asks for them, enter the values from its registration.
-2. Press connect. Your browser opens the provider's sign-in page.
-3. Sign in and approve. The browser hands control back to the app.
+1. Choose **A folder in cloud storage** when adding documents, or go to **Settings › Cloud storage**.
+2. Choose the provider and, if it asks for them, enter the values from its registration.
+3. Press connect. Your browser opens the provider's sign-in page.
+4. Sign in and approve. The browser hands control back to the app.
 
 The connection appears in the list with the account it belongs to. You can connect more than one provider.
 Removing a connection deletes the stored sign-in from this computer; it does not affect files or evidence already

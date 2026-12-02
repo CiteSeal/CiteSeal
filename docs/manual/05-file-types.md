@@ -36,6 +36,7 @@ copied; the log records how many the file holds.
 OCR runs on your computer; the picture is not sent anywhere for it. It reads printed English. It can misread
 characters, most often digits and names, so:
 
+- in a PDF, up to 300 scanned pages are read by OCR; pages after that are not;
 - pages read by OCR are marked for the assistant, and it is told to look at the picture before relying on a name,
   date or amount;
 - a finding that quotes OCR text carries a **read by OCR** label. Check it against the original before confirming;
@@ -54,7 +55,7 @@ scan or a picture with little writing in it.
 OCR gives plain text and loses the layout: a table becomes a run of words, a form loses which answer goes with
 which question. For a scan or photograph where that matters, make a transcript in either of two ways:
 
-- **From the document:** open a PDF or picture and press **Transcribe…** beside File details, then choose how:
+- **From the document:** open a PDF or picture and press **Transcribe…** beside File details (it is also on the file's row on the Files tab), then choose how:
   - **From the scanned text:** any AI model. Only the words read on this computer are sent, with where each line
     sits on the page; no picture leaves the computer. The words that come back are compared with the scanned text,
     and any word added, dropped or changed is listed on that page as **[Check: …]**. The model is asked to answer without thinking first, so this takes about
@@ -126,9 +127,8 @@ The app can write out what is said in a sound recording or in a video's soundtra
 transcript: a text document with one line for each stretch of speech and the time it was said, for example
 `[0:42 - 0:51] We agreed to delay the shipment.`
 
-- **From the file review screen:** open the recording or video and press **Transcribe speech…**. A sound recording
-  also gets a player there, so you can listen to it.
-- **From the recording:** open a recording or video and press **Transcribe speech…**.
+- **From the recording:** open the recording or video, or find it on the Files tab, and press **Transcribe speech…**. A sound recording
+  also gets a player on its review screen, so you can listen to it.
 - **In a session:** ask the assistant, for example "Write out what is said in the interview recording." It can do
   this once the speech model is on this computer.
 
@@ -136,7 +136,7 @@ Choose the **language spoken** before you start. The recognizer writes in that l
 a recording in two languages comes out poorly in one of them. Viewers cannot make speech transcripts.
 
 **It runs on your computer, unless you choose a server.** The recording is not sent to any AI model or service. The work is done by Whisper
-base, a speech model published by OpenAI, running inside the app in a hidden page that has no network access.
+base, a speech model published by OpenAI, running inside the app with no network access.
 
 **Or on a model server.** If you have connected **Groq**, **DeepInfra** or **OpenRouter** as an AI model
 ([chapter 2](02-ai-models.md)), the dialog has a **Where it is done** choice. Pick one of them and the speech is

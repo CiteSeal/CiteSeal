@@ -89,7 +89,7 @@ switch to a model without that level, the nearest one it has below it is used. T
 the least thinking the model allows.
 
 **What the model wrote while thinking** is kept with its answer and written in full to the audit log with each
-response (`reasoning`, with its length and fingerprint, a SHA-256 code that changes if a single character changes), where the provider returns it. Claude returns a summary of its
+response, with its length and fingerprint (a SHA-256 code that changes if a single character changes), where the provider returns it. Claude returns a summary of its
 thinking, not the whole of it; most services that run openly published models return the full text; OpenAI returns none.
 
 In the review, that thinking appears above the answer under **Thinking**, closed. While the model is still
@@ -142,7 +142,7 @@ Each session is listed on the left with its model and start time. Sessions are k
 
 While the assistant works, a line with a turning seal at the bottom of the session says what it is doing: which
 step of the current batch it is on (for example "Step 4 of 6: opening document"), or that it is thinking, writing
-its answer, or waiting for the model, with the seconds since it last did something. Each step fills in its document
+its answer, or waiting for the model, with the seconds since it last did something. If the model's service says it is busy or has had too many requests, the app waits (as long as the service asks, up to two minutes, or a little longer each time) and asks again, up to five times, before the step fails. Each step fills in its document
 name as soon as that step finishes, without waiting for the rest of the batch.
 
 You do not have to watch. Closing the window, or quitting from the app menu, leaves CiteSeal running in the menu bar
@@ -245,7 +245,7 @@ Press **Export session** at the top of a session to save it as a PDF to hand ove
 replies, and each step it took, in plain words (for example "Opened document 01-email.txt, 1 page"). A document the
 assistant saved is printed in full, with its tables laid out. An appendix at the end lists each step as recorded,
 with the fingerprint of the result the model received. The export is recorded in the audit log
-(`chat.export`) with the file's fingerprint, and the app shows that fingerprint when the file is saved. The button
+with the file's fingerprint, and the app shows that fingerprint when the file is saved. The button
 is greyed out while the assistant is answering. The PDF review report (chapter 6) also contains every session.
 
 ## What the assistant can do
@@ -268,7 +268,7 @@ is greyed out while the assistant is answering. The PDF review report (chapter 6
 | Highlight a passage in a document, with a comment | Highlighted a passage |
 | Reply in the thread under a highlight or a captured frame, when you ask it to or when it found something about the passage (it cannot resolve a thread) | Replied in a thread |
 | Make a frozen copy (a PDF of a text document whose pages, and highlights on them, stay fixed) | Froze a copy |
-| Label files with a category, tags and the date they were written | Labeled files |
+| Label files (not folders) with a category, tags and the date they were written | Labeled files |
 | Record how two files relate | Linked files |
 | Record a finding with quotes | Recorded finding |
 | Read what is already on record, yours as well as its own: findings and notes in full, highlights with their comments and replies, notes on captured frames, and labels and links with who made each | Listed findings, Read a finding, Read highlights and comments, Listed file labels |
@@ -301,8 +301,7 @@ the words as they read on screen.
   file; the first is left as it was. If cloud storage cannot be reached, the app keeps the document and saves it
   when it can.
 - **How it is recorded.** Like the app's other copies, it gets its own fingerprint and an audit-log entry
-  (`evidence.derive`) naming the model, the session and the documents it is based on, then `evidence.save_derived`
-  when the file is saved.
+  naming the model, the session and the documents it is based on, and another when the file is saved.
 - **Where to find it.** In the session, the **Saved a document** step has **Open**, and for a folder on this
   computer **Show in folder**. On the **Files** tab it is listed on its own, described as written
   by the model in a session, with the documents it is based on. Click it to open it, press **Save a copy…** to save it wherever you like, or, for a folder on
@@ -427,6 +426,8 @@ with the icon buttons at the top right:
 A **title** says what a document is when its file name does not: "Reading Procedures, Class of 2018" for
 `P001.pdf`. The assistant is told to take it from the document's own heading, after opening the file. The file name
 is never changed; the title appears beside it.
+
+Only files are labeled and linked. A folder labeled in an earlier version of the app is left out of the list and the graph.
 
 Every file name on these views opens the file on the review screen (see
 [chapter 6](06-findings-evidence-audit.md#the-file-review-screen)), where you can also edit its title and other
