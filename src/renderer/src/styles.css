@@ -7921,3 +7921,77 @@ details[open] > :not(summary) {
   flex-wrap: nowrap;
   align-items: center;
 }
+
+/* Relocating a folder: the fingerprint check read as a custody ledger. A document found intact is sealed, in turn;
+   one that changed is marked, one not found is an empty ring. */
+.custody-checking {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.custody-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.custody-head .seal-check {
+  color: var(--good);
+  --seal-cut: var(--panel);
+}
+.custody {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 280px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel);
+}
+.custody li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.custody li + li {
+  border-top: 1px solid var(--line);
+}
+.custody-mark {
+  display: grid;
+  place-items: center;
+}
+.custody-name {
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.custody-where {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.custody li.good .seal-check {
+  color: var(--good);
+  --seal-cut: var(--panel);
+  animation-delay: calc(var(--i, 0) * 60ms + 120ms);
+}
+.custody li.bad {
+  background: var(--bad-soft);
+}
+.custody li.bad .custody-mark,
+.custody li.bad .custody-where {
+  color: var(--bad);
+}
+.custody-ring {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+}

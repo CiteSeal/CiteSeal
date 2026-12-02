@@ -3,7 +3,7 @@ import { CLOUD_LABEL, type CloudProvider, type Project, type RelocatePlan, type 
 import { api } from './api';
 import type { Ctx } from './App';
 import { describeChoice, FolderBrowser, type FolderChoice } from './Folders';
-import { count, errorText, Modal } from './ui';
+import { count, errorText, Icon, Modal, SealCheck, SealTrace } from './ui';
 
 // A cloud folder whose documents are now somewhere else: moved within the same account, or the account is
 // no longer connected on this computer. The reviewer chooses where the folder is now; each document on
@@ -110,58 +110,69 @@ export function RelocateDialog({
             />
             <div className="muted small">Chosen: {describeChoice(ctx, choice)}</div>
 
-            {plan && current && (
+            {busy === 'checking' && (
+              <div className="custody-checking" role="status">
+                <SealTrace size={18} /> Reading the folder and comparing fingerprints…
+              </div>
+            )}
+            {plan && current && busy !== 'checking' && (
               <div className="stack tight" role="status">
-                <div className="field-label">What was found</div>
-                <div>
-                  {count(plan.plan.matched.length, 'document', 'documents')} found with the same fingerprint
-                  {moved.length < plan.plan.matched.length
-                    ? `; ${count(plan.plan.matched.length - moved.length, 'is', 'are')} already where the record says`
-                    : ''}
-                  .
+                <div className="custody-head">
+                  {plan.plan.missing.length === 0 && plan.plan.matched.length > 0 ? (
+                    <>
+                      <SealCheck size={20} pressed />
+                      <span>
+                        {plan.plan.matched.length === 1
+                          ? 'The document was found, and its fingerprint matches.'
+                          : `All ${plan.plan.matched.length} documents were found, and every fingerprint matches.`}
+                      </span>
+                    </>
+                  ) : (
+                    <span>
+                      {plan.plan.matched.length} of {plan.plan.matched.length + plan.plan.missing.length} documents
+                      found with the same fingerprint.
+                    </span>
+                  )}
                 </div>
-                {moved.length > 0 && (
-                  <ul className="small">
-                    {moved.map((m) => (
-                      <li key={m.evidenceId}>
-                        {m.name}{' '}
-                        <span className="muted">
-                          · {m.from} → {m.to}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                {moved.length < plan.plan.matched.length && (
+                  <div className="muted small">
+                    {count(plan.plan.matched.length - moved.length, 'is', 'are')} already where the record says.
+                  </div>
                 )}
-                {changed.length > 0 && (
-                  <>
-                    <div className="error">
-                      {count(changed.length, 'document has', 'documents have')} a file of the same name whose content is
-                      different. They are not re-pointed:
-                    </div>
-                    <ul className="small">
-                      {changed.map((m) => (
-                        <li key={m.evidenceId}>
-                          {m.name}{' '}
-                          <span className="muted">
-                            · on record at {m.from}; differs at {m.changed}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-                {missing.length > 0 && (
-                  <>
-                    <div className="error">{count(missing.length, 'document was', 'documents were')} not found:</div>
-                    <ul className="small">
-                      {missing.map((m) => (
-                        <li key={m.evidenceId}>
-                          {m.name} <span className="muted">· on record at {m.from}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
+                {/* Problems first, then each document found, sealed in turn as the eye reaches it. */}
+                <ul className="custody">
+                  {changed.map((m) => (
+                    <li key={m.evidenceId} className="bad">
+                      <span className="custody-mark">
+                        <Icon name="alert" size={15} />
+                      </span>
+                      <span className="custody-name">{m.name}</span>
+                      <span className="custody-where">
+                        Same name, different content at {m.changed}. Not re-pointed.
+                      </span>
+                    </li>
+                  ))}
+                  {missing.map((m) => (
+                    <li key={m.evidenceId} className="missing">
+                      <span className="custody-mark">
+                        <span className="custody-ring" />
+                      </span>
+                      <span className="custody-name">{m.name}</span>
+                      <span className="custody-where">Not found. On record at {m.from}</span>
+                    </li>
+                  ))}
+                  {moved.map((m, i) => (
+                    <li key={m.evidenceId} className="good" style={{ ['--i' as string]: Math.min(i, 14) }}>
+                      <span className="custody-mark">
+                        <SealCheck size={16} pressed />
+                      </span>
+                      <span className="custody-name">{m.name}</span>
+                      <span className="custody-where">
+                        {m.from} → {m.to}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
                 {plan.plan.missing.length > 0 && (
                   <p className="muted small">
                     Documents not found keep their records and findings. Their record still names where they were.
