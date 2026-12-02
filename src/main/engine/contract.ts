@@ -1,5 +1,5 @@
 import type { StateChange } from '../../shared/api';
-import type { AgentEvent } from '../../shared/types';
+import type { AgentEvent, Theme } from '../../shared/types';
 import type { HeardChunk, Piece, SpeechResult, SpeechSegment } from '../forensics/speech';
 import type { VideoFrame, VideoInfo } from '../forensics/video';
 
@@ -52,6 +52,8 @@ export interface ShellCalls {
 
   openUrl(url: string): Promise<void>;
   showInFolder(file: string): void;
+  openFolder(folder: string): void;
+  setTheme(theme: Theme): void;
   openWindow(query: Record<string, string>): void;
   chooseFolder(): Promise<string | null>;
   chooseFiles(): Promise<string[]>;

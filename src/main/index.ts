@@ -8,6 +8,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  nativeTheme,
   powerMonitor,
   Notification,
   safeStorage,
@@ -254,6 +255,10 @@ function startEngineProcess(): RpcPeer<EngineCalls & Record<string, never>> {
       await shell_.openExternal(url);
     },
     showInFolder: (file) => shell_.showItemInFolder(file),
+    openFolder: (folder) => void shell_.openPath(folder),
+    setTheme: (theme) => {
+      nativeTheme.themeSource = theme;
+    },
     openWindow: createDocumentWindow,
     chooseFolder: async () => {
       // Development only: lets an automated run pick a folder without the system dialog.

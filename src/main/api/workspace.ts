@@ -31,6 +31,8 @@ export function workspaceMethods(
   | 'removeModelProfile'
   | 'setProfile'
   | 'setReviewer'
+  | 'setTheme'
+  | 'openDataFolder'
   | 'finishWelcome'
   | 'listProviderModels'
 > {
@@ -285,6 +287,18 @@ export function workspaceMethods(
       Object.assign(m, { name, email });
       store.save();
       audit.append({ actor: m.id, projectId: null, action: 'member.update', detail: { memberId: m.id, self: true } });
+    },
+
+    async setTheme(theme) {
+      me();
+      db.settings.theme = theme === 'system' ? undefined : theme;
+      store.save();
+      deps.setTheme?.(theme);
+    },
+
+    async openDataFolder() {
+      me();
+      deps.openFolder?.(store.dataDir);
     },
 
     async setReviewer(input) {

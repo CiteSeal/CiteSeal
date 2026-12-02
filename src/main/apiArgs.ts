@@ -159,6 +159,8 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   syncCreateCloud: [cloudWorkspace],
   listMovableProjects: [],
   setReviewer: [reviewer],
+  setTheme: [z.enum(['system', 'light', 'dark'])],
+  openDataFolder: [],
   planMove: [id, moveTargets],
   moveProject: [id, moveTargets, flag],
   syncSignOut: [],

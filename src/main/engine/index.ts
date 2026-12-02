@@ -119,6 +119,8 @@ export function startEngine(
         : {}),
       openUrl: (url) => shell.call('openUrl', url),
       showInFolder: (file) => shell.note('showInFolder', file),
+      openFolder: (folder) => shell.note('openFolder', folder),
+      setTheme: (theme) => shell.note('setTheme', theme),
       openWindow: (query) => shell.note('openWindow', query),
       ocrWords: localOcrWords,
       ...(init.speechModelDir ? { speech: { modelDir: init.speechModelDir, recognise, fetch } } : {}),
@@ -137,6 +139,7 @@ export function startEngine(
       chooseFiles: () => shell.call('chooseFiles'),
       chooseSavePath: (name) => shell.call('chooseSavePath', name),
     });
+    if (store.db.settings.theme) shell.note('setTheme', store.db.settings.theme);
     audit.append({ actor: 'system', projectId: null, action: 'app.start', detail: { version: init.appVersion } });
   };
 

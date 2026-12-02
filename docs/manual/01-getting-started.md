@@ -88,6 +88,15 @@ email and organization are not. Change them under **Settings › Your profile �
 next message you send. They are kept on this computer only, also when you work in a team workspace, so each person
 sets their own.
 
+### Appearance and the data folder
+
+Under **Settings › Your profile › This computer**:
+
+- **Appearance** shows the app **Light**, **Dark**, or **As the system is set** (the default). It applies at once and
+  is kept on this computer.
+- **Data folder** shows where the app keeps its projects, its copies of documents and the audit log on this computer.
+  **Open the folder** opens it in Finder, File Explorer or your file manager.
+
 ## The Home screen
 
 Until setup is finished, Home walks you through four steps and ticks each one off.

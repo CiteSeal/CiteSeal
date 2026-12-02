@@ -1,6 +1,7 @@
 import type { ReviewerProfile } from './personas';
 import type {
   Annotation,
+  Theme,
   AppState,
   AuditEntry,
   AuditVerification,
@@ -95,6 +96,10 @@ export interface Api {
   listMovableProjects(): Promise<MovableProject[]>;
   /** Save who reviews on this computer: organization, field and how they use the app. */
   setReviewer(profile: ReviewerProfile): Promise<void>;
+  /** Show the app light, dark, or as the system is set. Kept on this computer. */
+  setTheme(theme: Theme): Promise<void>;
+  /** Open the folder on this computer that holds the app's data. */
+  openDataFolder(): Promise<void>;
   /** Match the documents on record to files in the cloud folders chosen for the project's folders on this computer. */
   planMove(projectId: string, targets: Record<string, MoveTarget>): Promise<MovePlan>;
   /** Move a project from this computer into the team workspace. `leaveBehind` moves it even with documents not found. */

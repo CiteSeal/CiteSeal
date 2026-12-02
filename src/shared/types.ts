@@ -35,6 +35,7 @@ export interface Workspace {
 
 export type ModelKind = 'anthropic' | 'openai-compatible';
 /** How hard the model thinks before answering. 'off' asks it not to; the others set its effort where the provider takes one. */
+export type Theme = 'system' | 'light' | 'dark';
 export type Thinking = 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 export const THINKING_ORDER: Thinking[] = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
@@ -131,6 +132,8 @@ export interface Settings {
   onboarded?: boolean;
   /** Who reviews on this computer: their organization, field and how they use the app. Kept here, not on a team server. */
   reviewer?: ReviewerProfile;
+  /** Light, dark, or as the system is set. Unset is as the system is set. */
+  theme?: Theme;
   /**
    * What this computer has learned about which models can read pictures, keyed by visionKey().
    * Filled from provider model lists that say so, and from transcriptions that worked or were refused.

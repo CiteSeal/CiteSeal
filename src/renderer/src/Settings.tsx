@@ -1,6 +1,6 @@
 import { CLOUD_HOST, cloudAddress, onCiteSealCloud, slugFrom, slugProblem } from '../../shared/brand';
 import { useCallback, useEffect, useState } from 'react';
-import type { Computer, Member, Role } from '../../shared/types';
+import type { Computer, Member, Role, Theme } from '../../shared/types';
 import { api } from './api';
 import { ReviewerForm } from './Reviewer';
 import type { ReviewerProfile } from '../../shared/personas';
@@ -101,6 +101,42 @@ function ProfileSection({ ctx }: { ctx: Ctx }) {
         )}
       </div>
       <WorkSection ctx={ctx} />
+      <ComputerSection ctx={ctx} />
+    </div>
+  );
+}
+
+const THEMES: { id: Theme; label: string }[] = [
+  { id: 'system', label: 'As the system is set' },
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
+];
+
+/** How the app looks on this computer, and where it keeps its data. */
+function ComputerSection({ ctx }: { ctx: Ctx }) {
+  const [theme, setTheme] = useState<Theme>(ctx.state.settings.theme ?? 'system');
+  const choose = async (next: Theme) => {
+    setTheme(next);
+    await ctx.act(() => api.setTheme(next));
+  };
+  return (
+    <div className="card stack">
+      <h3>This computer</h3>
+      <Field label="Appearance">
+        <select value={theme} onChange={(e) => void choose(e.target.value as Theme)}>
+          {THEMES.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Data folder" hint="Projects, copies of documents and the audit log are kept here.">
+        <div className="row">
+          <code className="small">{ctx.state.dataDir}</code>
+          <button onClick={() => void ctx.act(() => api.openDataFolder())}>Open the folder</button>
+        </div>
+      </Field>
     </div>
   );
 }

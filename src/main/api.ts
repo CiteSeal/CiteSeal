@@ -5,6 +5,7 @@ import {
   type Connection,
   type ModelProfile,
   type StateChange,
+  type Theme,
 } from '../shared/types';
 import type { AuditLog } from './audit';
 import type { Connector } from './connectors';
@@ -68,6 +69,10 @@ export interface ApiDeps {
   chooseSavePath(defaultName: string): Promise<string | null>;
   /** Shows a file in the system's file manager. Absent in tests. */
   showInFolder?(file: string): void;
+  /** Opens a folder in the system's file manager. Absent in tests. */
+  openFolder?(folder: string): void;
+  /** Shows the app light, dark, or as the system is set. Absent in tests. */
+  setTheme?(theme: Theme): void;
   /** Asks the person to pick a folder on this computer. Null when they cancel. */
   chooseFolder?(): Promise<string | null>;
   /** Prints a page to PDF, for frozen copies and the review report. Absent where there is no print engine (tests). */
