@@ -8,28 +8,24 @@ import {
   ipcMain,
   Menu,
   nativeImage,
-  net,
   Notification,
   safeStorage,
-  shell,
+  shell as shell_,
+  utilityProcess,
 } from 'electron';
-import type { AgentEvent } from '../shared/types';
 import { API_METHODS, apiArgsProblem } from './apiArgs';
 // The same picture the installers use, so the window, taskbar and dock match them.
 import appIcon from '../../build/icon.png?asset';
-import { createApi } from './api';
-import { AuditLog } from './audit';
-import { FolderDrive } from './connectors/demo';
-import { EvidenceStore } from './evidence';
 import { mayOpenExternally } from './externalUrl';
-import { localOcr, localOcrWords, stopOcr, warmOcr } from './forensics/ocr';
+import type { EngineCalls, ShellCalls } from './engine/contract';
+import type { SpeechRecogniser } from './forensics/speech';
+import type { VideoSession } from './forensics/video';
 import { createVideoOpener, registerFrameScheme } from './frames';
 import { createMediaServer } from './media';
+import { type RpcPeer, rpcPeer } from './rpc';
 import { createSpeechRecogniser } from './speech';
-import { FileSecretStore } from './secrets';
 import { printToPdf } from './print';
 import { showSplash, type Splash } from './splash';
-import { Store } from './store';
 
 registerFrameScheme();
 
@@ -38,7 +34,7 @@ let win: BrowserWindow | null = null;
 /** What every window of the app gets: links open in the system browser, and the page never navigates away. */
 function guard(w: BrowserWindow): void {
   w.webContents.setWindowOpenHandler(({ url }) => {
-    if (mayOpenExternally(url)) void shell.openExternal(url);
+    if (mayOpenExternally(url)) void shell_.openExternal(url);
     return { action: 'deny' };
   });
   w.webContents.on('will-navigate', (event) => event.preventDefault());
@@ -114,6 +110,144 @@ function createWindow(splash?: Splash): void {
   });
 }
 
+/** Starts the engine and answers what it asks of this process (engine/contract.ts). */
+function startEngineProcess(): RpcPeer<EngineCalls & Record<string, never>> {
+  const child = utilityProcess.fork(path.join(__dirname, 'engine.js'), [], {
+    serviceName: 'CiteSeal engine',
+    stdio: 'inherit',
+  });
+  const media = createMediaServer();
+  const videoOpener = createVideoOpener();
+  const videos = new Map<string, VideoSession>();
+  let videoCount = 0;
+  let recognise: SpeechRecogniser | undefined;
+  const speechStops = new Map<string, AbortController>();
+  const buf = (b: Uint8Array) => Buffer.from(b.buffer, b.byteOffset, b.byteLength);
+  const video = (id: string) => {
+    const v = videos.get(id);
+    if (!v) throw new Error('That video is no longer open.');
+    return v;
+  };
+
+  const shell: ShellCalls = {
+    encrypt: (plain) => safeStorage.encryptStringAsync(plain),
+    decrypt: async (data) => {
+      const out = await safeStorage.decryptStringAsync(buf(data));
+      return { plain: out.result, stale: out.shouldReEncrypt };
+    },
+    emit: (event) => broadcast('agent-event', event),
+    changed: (change) => broadcast('state-changed', change),
+    notify: (news) => {
+      // Someone looking at the app sees the change itself.
+      if (!Notification.isSupported() || !win || win.isFocused()) return;
+      const note = new Notification({ title: news.title, body: news.body });
+      note.on('click', () => {
+        if (win?.isMinimized()) win.restore();
+        win?.show();
+        win?.focus();
+      });
+      note.show();
+    },
+    // Some of these addresses are given by a server or a provider, so only web pages are opened.
+    openUrl: async (url) => {
+      if (!mayOpenExternally(url)) throw new Error('That address is not a web page, so it was not opened.');
+      await shell_.openExternal(url);
+    },
+    showInFolder: (file) => shell_.showItemInFolder(file),
+    openWindow: createDocumentWindow,
+    chooseFolder: async () => {
+      // Development only: lets an automated run pick a folder without the system dialog.
+      if (!app.isPackaged && process.env.CITESEAL_PICK_FOLDER) return process.env.CITESEAL_PICK_FOLDER;
+      const r = await dialog.showOpenDialog({ title: 'Choose the folder to review', properties: ['openDirectory'] });
+      return r.canceled ? null : (r.filePaths[0] ?? null);
+    },
+    chooseFiles: async () => {
+      // Development only: lets an automated run add files without the system dialog.
+      if (!app.isPackaged && process.env.CITESEAL_PICK_FILES)
+        return process.env.CITESEAL_PICK_FILES.split(path.delimiter);
+      const r = await dialog.showOpenDialog({
+        title: 'Add files to this project',
+        properties: ['openFile', 'multiSelections'],
+      });
+      return r.canceled ? [] : r.filePaths;
+    },
+    chooseSavePath: async (defaultName) => {
+      // Development only: lets an automated run save without the system dialog, into this folder.
+      if (!app.isPackaged && process.env.CITESEAL_SAVE_DIR)
+        return path.join(process.env.CITESEAL_SAVE_DIR, defaultName);
+      const ext = path.extname(defaultName).slice(1) || 'json';
+      const r = await dialog.showSaveDialog({
+        defaultPath: defaultName,
+        filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
+      });
+      return r.canceled ? null : (r.filePath ?? null);
+    },
+    // Models accept pictures up to a limited size; 1568 px on the long side keeps text legible.
+    prepareImage: async (bytes) => {
+      const image = nativeImage.createFromBuffer(buf(bytes));
+      if (image.isEmpty()) return null;
+      const { width, height } = image.getSize();
+      const scale = Math.min(1, 1568 / Math.max(width, height));
+      const sized =
+        scale < 1
+          ? image.resize({ width: Math.round(width * scale), height: Math.round(height * scale), quality: 'best' })
+          : image;
+      return { mediaType: 'image/jpeg', bytes: sized.toJPEG(88) };
+    },
+    freeze: (html, footer) => printToPdf(html, footer),
+    offerMedia: (token, file, name) => media.offer(token, file, name),
+    openVideo: async (bytes, fileName) => {
+      const session = await videoOpener(buf(bytes), fileName);
+      const id = `v${++videoCount}`;
+      videos.set(id, session);
+      return { id, info: session.info };
+    },
+    videoFrames: (id, times, maxSide) => video(id).frames(times, maxSide),
+    videoSheet: (id, times) => video(id).sheet(times),
+    closeVideo: (id) => {
+      videos.get(id)?.close();
+      videos.delete(id);
+    },
+    hearSpeech: async (job, bytes, fileName, options) => {
+      recognise ??= createSpeechRecogniser(path.join(app.getPath('userData'), 'speech-models'));
+      const stop = new AbortController();
+      speechStops.set(job, stop);
+      try {
+        return await recognise(buf(bytes), fileName, {
+          language: options.language,
+          signal: stop.signal,
+          onProgress: (done, total, step) => engine.note('speechProgress', job, done, total, step),
+          onPlan: (plan) => engine.note('speechPlan', job, plan),
+          onSegments: (segments) => engine.note('speechSegments', job, segments),
+          ...(options.remote
+            ? { remote: { hear: (sound, piece, language) => engine.call('speechHear', job, sound, piece, language) } }
+            : {}),
+        });
+      } finally {
+        speechStops.delete(job);
+      }
+    },
+    stopSpeech: (job) => speechStops.get(job)?.abort(),
+  };
+
+  const engine = rpcPeer<EngineCalls & Record<string, never>>(
+    (msg) => child.postMessage(msg),
+    shell as unknown as Record<string, (...args: never[]) => unknown>,
+  );
+  child.on('message', (msg) => engine.receive(msg));
+  child.on('exit', (code) => {
+    engine.fail("The app's engine stopped.");
+    if (code !== 0) {
+      dialog.showErrorBox(
+        'CiteSeal stopped',
+        `The part of the app that holds your work stopped (code ${code}). The app will quit.`,
+      );
+      app.exit(1);
+    }
+  });
+  return engine;
+}
+
 void app.whenReady().then(async () => {
   // No File / Edit / View / Window bar on Windows and Linux: everything is in the app itself. On macOS the menu
   // lives in the system's own bar, and copy, paste and quit go through it, so Electron's default stays.
@@ -137,126 +271,23 @@ void app.whenReady().then(async () => {
     app.quit();
     return;
   }
-  const store = new Store(dataDir);
-  const audit = new AuditLog(path.join(dataDir, 'audit.jsonl'));
-  const secrets = await FileSecretStore.open(path.join(dataDir, 'secrets.json'), {
-    encrypt: (plain) => safeStorage.encryptStringAsync(plain),
-    decrypt: async (data) => {
-      const out = await safeStorage.decryptStringAsync(data);
-      return { plain: out.result, stale: out.shouldReEncrypt };
-    },
-  });
-  const evidence = new EvidenceStore(dataDir, store, audit);
-  evidence.ocr = localOcr;
-  evidence.ocrEngine = 'tesseract.js 7, English';
-  evidence.video = createVideoOpener();
-  app.on('will-quit', () => void stopOcr());
-  // Database changes are written in batches; whatever is still pending reaches the disk before the app exits.
-  app.on('will-quit', () => Store.flushAll());
-  process.on('exit', () => Store.flushAll());
-  // Started a little after the window, so it does not slow the start, and is ready by the first scan.
-  setTimeout(warmOcr, 4000);
-  // A key or sign-in saved just before quitting may still be being encrypted; let it reach the disk.
-  let secretsSaved = false;
-  app.on('will-quit', (event) => {
-    if (secretsSaved) return;
-    event.preventDefault();
-    void secrets.settled().then(() => {
-      secretsSaved = true;
-      app.quit();
-    });
-  });
+
+  // The backend runs in a process of its own (engine/): the data folder, saved keys, the assistant, its tools
+  // and its model calls are all there. This process keeps the windows and does what only Electron can.
+  const engine = startEngineProcess();
 
   // Development only: `CITESEAL_DEMO_DRIVE=<folder> npm run dev` serves that folder in place of
   // Dropbox, OneDrive and Box, so the app can be tried without registering an app with a provider.
   const demoFolder = app.isPackaged ? undefined : process.env.CITESEAL_DEMO_DRIVE;
-  const demoDrives = new Map<string, FolderDrive>();
-
-  const api = createApi({
-    store,
-    secrets,
-    audit,
-    evidence,
-    // Models accept pictures up to a limited size; 1568 px on the long side keeps text legible.
-    prepareImage: (bytes) => {
-      const image = nativeImage.createFromBuffer(bytes);
-      if (image.isEmpty()) return null;
-      const { width, height } = image.getSize();
-      const scale = Math.min(1, 1568 / Math.max(width, height));
-      const sized =
-        scale < 1
-          ? image.resize({ width: Math.round(width * scale), height: Math.round(height * scale), quality: 'best' })
-          : image;
-      return { mediaType: 'image/jpeg', bytes: sized.toJPEG(88) };
-    },
-    ...(demoFolder
-      ? {
-          demoDrive: true,
-          connectorFor: (conn) => {
-            let drive = demoDrives.get(conn.provider);
-            if (!drive) demoDrives.set(conn.provider, (drive = new FolderDrive(conn.provider, demoFolder)));
-            return drive;
-          },
-        }
-      : {}),
-    // Some of these addresses are given by a server or a provider, so only web pages are opened.
-    openUrl: async (url) => {
-      if (!mayOpenExternally(url)) throw new Error('That address is not a web page, so it was not opened.');
-      await shell.openExternal(url);
-    },
-    showInFolder: (file) => shell.showItemInFolder(file),
-    openWindow: createDocumentWindow,
-    ocrWords: localOcrWords,
-    // The speech model is kept beside the data, not in it: it is the same for every workspace on this computer.
-    speech: ((modelDir) => ({
-      modelDir,
-      recognise: createSpeechRecogniser(modelDir),
-      fetch: (url: string, init?: { signal?: AbortSignal }) => net.fetch(url, init),
-    }))(path.join(app.getPath('userData'), 'speech-models')),
-    emit: (event: AgentEvent) => broadcast('agent-event', event),
-    changed: (change) => broadcast('state-changed', change ?? { scope: 'team' }),
-    media: createMediaServer(),
-    refresh: 'background',
-    notify: (news) => {
-      // Someone looking at the app sees the change itself.
-      if (!Notification.isSupported() || !win || win.isFocused()) return;
-      const note = new Notification({ title: news.title, body: news.body });
-      note.on('click', () => {
-        if (win?.isMinimized()) win.restore();
-        win?.show();
-        win?.focus();
-      });
-      note.show();
-    },
-    chooseFolder: async () => {
-      // Development only: lets an automated run pick a folder without the system dialog.
-      if (!app.isPackaged && process.env.CITESEAL_PICK_FOLDER) return process.env.CITESEAL_PICK_FOLDER;
-      const r = await dialog.showOpenDialog({ title: 'Choose the folder to review', properties: ['openDirectory'] });
-      return r.canceled ? null : (r.filePaths[0] ?? null);
-    },
-    freeze: printToPdf,
-    chooseFiles: async () => {
-      // Development only: lets an automated run add files without the system dialog.
-      if (!app.isPackaged && process.env.CITESEAL_PICK_FILES)
-        return process.env.CITESEAL_PICK_FILES.split(path.delimiter);
-      const r = await dialog.showOpenDialog({
-        title: 'Add files to this project',
-        properties: ['openFile', 'multiSelections'],
-      });
-      return r.canceled ? [] : r.filePaths;
-    },
-    chooseSavePath: async (defaultName) => {
-      // Development only: lets an automated run save without the system dialog, into this folder.
-      if (!app.isPackaged && process.env.CITESEAL_SAVE_DIR)
-        return path.join(process.env.CITESEAL_SAVE_DIR, defaultName);
-      const ext = path.extname(defaultName).slice(1) || 'json';
-      const r = await dialog.showSaveDialog({
-        defaultPath: defaultName,
-        filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
-      });
-      return r.canceled ? null : (r.filePath ?? null);
-    },
-  });
+  // The speech model is kept beside the data, not in it: it is the same for every workspace on this computer.
+  const speechModelDir = path.join(app.getPath('userData'), 'speech-models');
+  try {
+    await engine.call('init', { dataDir, appVersion: app.getVersion(), speechModelDir, demoFolder });
+  } catch (err) {
+    dialog.showErrorBox('CiteSeal could not open its data', `${errorText(err)}\n\nThe app will quit.`);
+    app.exit(1);
+    return;
+  }
 
   for (const method of API_METHODS) {
     ipcMain.handle(`api:${method}`, async (_event, ...args: unknown[]) => {
@@ -266,17 +297,27 @@ void app.whenReady().then(async () => {
         return { ok: false, error: 'The app asked for something in a form it does not accept. Nothing was done.' };
       }
       try {
-        const fn = api[method] as (...a: unknown[]) => Promise<unknown>;
-        return { ok: true, value: await fn(...args) };
+        return await engine.call('api', method, args);
       } catch (err) {
-        // Log the full error (stack, cause) here; the renderer only gets the message.
-        console.error(`[api:${method}]`, err);
         return { ok: false, error: errorText(err) };
       }
     });
   }
 
-  audit.append({ actor: 'system', projectId: null, action: 'app.start', detail: { version: app.getVersion() } });
+  // Whatever the engine has not yet written reaches the disk before the app exits.
+  let engineStopped = false;
+  app.on('will-quit', (event) => {
+    if (engineStopped) return;
+    event.preventDefault();
+    void engine
+      .call('shutdown')
+      .catch((err) => console.error('[engine] shutdown', err))
+      .finally(() => {
+        engineStopped = true;
+        app.quit();
+      });
+  });
+
   createWindow(splash);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

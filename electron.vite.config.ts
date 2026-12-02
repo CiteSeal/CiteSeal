@@ -59,7 +59,13 @@ const pdfAssets: Plugin = {
 
 export default defineConfig({
   // unpdf is ESM-only, so it is bundled into the CommonJS main build instead of required at runtime.
-  main: { build: { externalizeDeps: { exclude: ['unpdf'] } } },
+  // The engine (src/main/engine) is the app's backend and runs as a process of its own, so it is built beside index.js.
+  main: {
+    build: {
+      externalizeDeps: { exclude: ['unpdf'] },
+      rollupOptions: { input: { index: 'src/main/index.ts', engine: 'src/main/engine/index.ts' } },
+    },
+  },
   preload: {},
   renderer: { plugins: [react(), devCsp, pdfAssets] },
 });

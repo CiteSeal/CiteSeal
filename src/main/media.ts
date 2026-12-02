@@ -9,7 +9,9 @@ import { protocol } from 'electron';
  * it, under an address made up for that one viewing; nothing else on disk is reachable this way.
  */
 
-export const MEDIA_SCHEME = 'evidence-media';
+import { MEDIA_SCHEME } from './mediaAddress';
+
+export { MEDIA_SCHEME };
 
 const MIME: Record<string, string> = {
   '.mp4': 'video/mp4',
@@ -28,9 +30,9 @@ const MIME: Record<string, string> = {
   '.weba': 'audio/webm',
 };
 
-export function createMediaServer(): (file: string, name: string) => string {
+/** Serves files the engine has offered. `offer` is told each one under the token of the address made for it (mediaAddress.ts). */
+export function createMediaServer(): { offer(token: string, file: string, name: string): void } {
   const offered = new Map<string, { file: string; type: string }>();
-  let counter = 0;
   protocol.handle(MEDIA_SCHEME, async (request) => {
     const item = offered.get(new URL(request.url).pathname.slice(1));
     // One non-blocking stat per request: a video being played asks for many ranges.
@@ -66,11 +68,11 @@ export function createMediaServer(): (file: string, name: string) => string {
       },
     });
   });
-  return (file, name) => {
-    const token = `m${++counter}-${Date.now().toString(36)}`;
-    offered.set(token, { file, type: MIME[path.extname(name).toLowerCase()] ?? 'video/mp4' });
-    // Only the last few viewings stay playable.
-    for (const old of [...offered.keys()].slice(0, -6)) offered.delete(old);
-    return `${MEDIA_SCHEME}://play/${token}`;
+  return {
+    offer(token, file, name) {
+      offered.set(token, { file, type: MIME[path.extname(name).toLowerCase()] ?? 'video/mp4' });
+      // Only the last few viewings stay playable.
+      for (const old of [...offered.keys()].slice(0, -6)) offered.delete(old);
+    },
   };
 }

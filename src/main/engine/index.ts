@@ -1,0 +1,161 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { errorText } from '../../shared/text';
+import { createApi } from '../api';
+import { AuditLog } from '../audit';
+import { FolderDrive } from '../connectors/demo';
+import { EvidenceStore } from '../evidence';
+import { localOcr, localOcrWords, stopOcr, warmOcr } from '../forensics/ocr';
+import type { SpeechOptions, SpeechRecogniser } from '../forensics/speech';
+import type { VideoOpener } from '../forensics/video';
+import { newMediaAddress } from '../mediaAddress';
+import { type RpcMessage, type RpcPeer, rpcPeer } from '../rpc';
+import { FileSecretStore } from '../secrets';
+import { Store } from '../store';
+import type { Api } from '../../shared/types';
+import type { EngineCalls, EngineInit, ShellCalls } from './contract';
+
+/**
+ * The app's backend, in a process of its own (see contract.ts). It is the only process that opens the data
+ * folder, holds decrypted keys, runs the assistant and its tools, and talks to models and cloud storage.
+ * `send` and the returned `receive` are the transport to the shell; the engine has no other tie to it.
+ */
+export function startEngine(send: (msg: RpcMessage) => void): { receive(msg: unknown): boolean } {
+  let api: Api | undefined;
+  let store: Store | undefined;
+  let secrets: FileSecretStore | undefined;
+  const speechJobs = new Map<string, SpeechOptions>();
+  let jobs = 0;
+
+  const bytes = (b: Uint8Array) => Buffer.from(b.buffer, b.byteOffset, b.byteLength);
+
+  const video: VideoOpener = async (data, fileName) => {
+    const { id, info } = await shell.call('openVideo', data, fileName);
+    return {
+      info,
+      frames: async (times, maxSide) =>
+        (await shell.call('videoFrames', id, times, maxSide)).map((f) => ({ time: f.time, jpeg: bytes(f.jpeg) })),
+      sheet: async (times) => bytes(await shell.call('videoSheet', id, times)),
+      close: () => shell.note('closeVideo', id),
+    };
+  };
+
+  const recognise: SpeechRecogniser = async (data, fileName, options) => {
+    const job = `s${++jobs}`;
+    speechJobs.set(job, options);
+    const stop = () => shell.note('stopSpeech', job);
+    options.signal?.addEventListener('abort', stop);
+    try {
+      return await shell.call('hearSpeech', job, data, fileName, {
+        language: options.language,
+        remote: !!options.remote,
+      });
+    } finally {
+      options.signal?.removeEventListener('abort', stop);
+      speechJobs.delete(job);
+    }
+  };
+
+  const init = async (init: EngineInit) => {
+    const { dataDir } = init;
+    fs.mkdirSync(dataDir, { recursive: true });
+    store = new Store(dataDir);
+    const audit = new AuditLog(path.join(dataDir, 'audit.jsonl'));
+    secrets = await FileSecretStore.open(path.join(dataDir, 'secrets.json'), {
+      encrypt: async (plain) => bytes(await shell.call('encrypt', plain)),
+      decrypt: (data) => shell.call('decrypt', data),
+    });
+    const evidence = new EvidenceStore(dataDir, store, audit);
+    evidence.ocr = localOcr;
+    evidence.ocrEngine = 'tesseract.js 7, English';
+    evidence.video = video;
+    // Started a little after the window, so it does not slow the start, and is ready by the first scan.
+    setTimeout(warmOcr, 4000);
+    const demoDrives = new Map<string, FolderDrive>();
+    const { demoFolder } = init;
+
+    api = createApi({
+      store,
+      secrets,
+      audit,
+      evidence,
+      prepareImage: async (data) => {
+        const out = await shell.call('prepareImage', data);
+        return out && { mediaType: out.mediaType, bytes: bytes(out.bytes) };
+      },
+      ...(demoFolder
+        ? {
+            demoDrive: true,
+            connectorFor: (conn) => {
+              let drive = demoDrives.get(conn.provider);
+              if (!drive) demoDrives.set(conn.provider, (drive = new FolderDrive(conn.provider, demoFolder)));
+              return drive;
+            },
+          }
+        : {}),
+      openUrl: (url) => shell.call('openUrl', url),
+      showInFolder: (file) => shell.note('showInFolder', file),
+      openWindow: (query) => shell.note('openWindow', query),
+      ocrWords: localOcrWords,
+      ...(init.speechModelDir ? { speech: { modelDir: init.speechModelDir, recognise, fetch } } : {}),
+      emit: (event) => shell.note('emit', event),
+      changed: (change) => shell.note('changed', change ?? { scope: 'team' }),
+      media: (file, name) => {
+        const { token, url } = newMediaAddress();
+        // Sent before the address reaches the screen, so the shell knows the file when it is asked for it.
+        shell.note('offerMedia', token, file, name);
+        return url;
+      },
+      refresh: 'background',
+      notify: (news) => shell.note('notify', news),
+      chooseFolder: () => shell.call('chooseFolder'),
+      freeze: async (html, footer) => bytes(await shell.call('freeze', html, footer)),
+      chooseFiles: () => shell.call('chooseFiles'),
+      chooseSavePath: (name) => shell.call('chooseSavePath', name),
+    });
+    audit.append({ actor: 'system', projectId: null, action: 'app.start', detail: { version: init.appVersion } });
+  };
+
+  const local: EngineCalls = {
+    init,
+    api: async (method, args) => {
+      if (!api) return { ok: false, error: 'The app is still starting.' };
+      try {
+        const fn = api[method as keyof Api] as (...a: unknown[]) => Promise<unknown>;
+        return { ok: true, value: await fn(...args) };
+      } catch (err) {
+        // Log the full error (stack, cause) here; the screen only gets the message.
+        console.error(`[api:${method}]`, err);
+        return { ok: false, error: errorText(err) };
+      }
+    },
+    shutdown: async () => {
+      // Database changes are written in batches; whatever is pending reaches the disk before the app exits.
+      Store.flushAll();
+      // A key or sign-in saved just before quitting may still be being encrypted.
+      await secrets?.settled();
+      await stopOcr();
+    },
+    speechProgress: (job, done, total, step) => speechJobs.get(job)?.onProgress?.(done, total, step),
+    speechPlan: (job, plan) => speechJobs.get(job)?.onPlan?.(plan),
+    speechSegments: (job, segments) => speechJobs.get(job)?.onSegments?.(segments),
+    speechHear: async (job, sound, piece, language) => {
+      const remote = speechJobs.get(job)?.remote;
+      if (!remote) throw new Error('That speech job is not being written out by a model server.');
+      return remote.hear(bytes(sound), piece, language, speechJobs.get(job)?.signal);
+    },
+  };
+  const shell: RpcPeer<ShellCalls & Record<string, never>> = rpcPeer(
+    send,
+    local as unknown as Record<string, (...args: never[]) => unknown>,
+  );
+  process.on('exit', () => Store.flushAll());
+  return shell;
+}
+
+// Started by the shell as an Electron utility process: its transport is the parent port.
+const parentPort = (process as NodeJS.Process & { parentPort?: Electron.ParentPort }).parentPort;
+if (parentPort) {
+  const engine = startEngine((msg) => parentPort.postMessage(msg));
+  parentPort.on('message', (e) => engine.receive(e.data));
+}

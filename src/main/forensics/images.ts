@@ -10,7 +10,9 @@ export interface ModelImage {
   base64: string;
 }
 /** Shrinks and re-encodes a picture for a model. Returns null when the bytes are not a picture it can decode. */
-export type PrepareImage = (bytes: Buffer) => { mediaType: string; bytes: Buffer } | null;
+export type PrepareImage = (
+  bytes: Buffer,
+) => { mediaType: string; bytes: Buffer } | null | Promise<{ mediaType: string; bytes: Buffer } | null>;
 
 export const imageKey = (ref: ImageRef) =>
   `${ref.evidenceId}#${ref.page ?? ''}${ref.atSeconds !== undefined ? `@${ref.atSeconds}` : ''}${ref.sheet ? `~${ref.sheet.start}-${ref.sheet.end}x${ref.sheet.count}` : ''}`;
@@ -66,7 +68,7 @@ export async function evidenceImage(
   } else {
     throw new Error(`"${rec.name}" is not a picture, a PDF or a video.`);
   }
-  const prepared = prepare?.(bytes);
+  const prepared = await prepare?.(bytes);
   if (prepared) return { mediaType: prepared.mediaType, base64: prepared.bytes.toString('base64') };
   const type = detectType(bytes);
   if (!['jpeg', 'png', 'webp', 'gif'].includes(type) || bytes.length > MAX_RAW_BYTES) {
