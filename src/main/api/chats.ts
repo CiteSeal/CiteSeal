@@ -21,7 +21,8 @@ import type { Store } from '../store';
 import { SyncHttpError } from '../sync';
 import { accessOf, fitThinking, missingKey } from '../../shared/providers';
 import { THINKING_ORDER } from '../../shared/types';
-import { contextUse, runAgentTurn } from '../agent/loop';
+import { contextUse, inProcessRunner } from '../agent/loop';
+import { localHost } from '../agent/host';
 import { createTools } from '../agent/tools';
 import { createModelProvider, describeModelError, modelKeyName } from '../models';
 import { evidenceImage } from '../forensics/images';
@@ -198,26 +199,33 @@ export function chatMethods(
     if (share.isShared(project.id)) share.publishLive(project.id, { kind: 'start', chatId, text });
     // Runs in the background; progress reaches the renderer as events.
     emit({ chatId, type: 'started', text, by: member.id });
-    void runAgentTurn({
-      chat,
-      project,
-      profile,
-      provider,
-      tools,
-      userText: text,
-      memberId: member.id,
-      store: shared?.store ?? store,
-      audit,
-      signal: controller.signal,
-      emit,
-      loadImage,
-      client: access.client,
-      nameWithModel: true,
-      reviewer: db.settings.reviewer,
-      // The level is fitted to what this model takes, so the request and the audit log say what was actually asked.
-      thinking:
-        opts?.thinking && THINKING_ORDER.includes(opts.thinking) ? fitThinking(profile, opts.thinking) : undefined,
-    })
+    // The loop sees the app only through this host, and is sent only plain data (agent/host.ts), so it can
+    // later run in a process of its own. The runner here answers in this process.
+    const turnStore = shared?.store ?? store;
+    const host = localHost({ store: turnStore, audit, tools, emit, loadImage, chatId });
+    const run = inProcessRunner(() => provider).start(
+      {
+        chat,
+        project,
+        profile,
+        tools: tools.map((t) => t.spec),
+        userText: text,
+        memberId: member.id,
+        client: access.client,
+        nameWithModel: true,
+        reviewer: db.settings.reviewer,
+        contextModels: turnStore.db.settings.contextModels,
+        otherTitles: turnStore.db.chats
+          .filter((c) => c.projectId === project.id && c.id !== chatId)
+          .map((c) => c.title),
+        // The level is fitted to what this model takes, so the request and the audit log say what was actually asked.
+        thinking:
+          opts?.thinking && THINKING_ORDER.includes(opts.thinking) ? fitThinking(profile, opts.thinking) : undefined,
+      },
+      host,
+    );
+    controller.signal.addEventListener('abort', () => run.cancel());
+    void run.done
       .then(() => emit({ chatId, type: 'done' }))
       .catch((err: unknown) => {
         if (controller.signal.aborted) {

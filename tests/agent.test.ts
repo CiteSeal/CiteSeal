@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { runAgentTurn } from '../src/main/agent/loop';
+import { inProcessRunner, runAgentTurn } from '../src/main/agent/loop';
+import { type AgentHost, localHost } from '../src/main/agent/host';
 import { createTools } from '../src/main/agent/tools';
 import type { ModelProvider, ModelRequest, ModelResponse } from '../src/main/models/types';
 import type { AgentEvent, ModelProfile, ToolCall } from '../src/shared/types';
@@ -1080,5 +1081,49 @@ describe('agent loop', () => {
     expect(f.drive.downloads).toBe(0);
     const t = f.store.loadChat('chat_1').turns[2];
     expect(t.role === 'tool' && t.results[0].isError).toBe(true);
+  });
+});
+
+describe('agent runner boundary', () => {
+  // The loop is meant to be able to move to a process of its own: what crosses to and from it must survive JSON.
+  it('reaches the app only through the host, with plain data both ways', async () => {
+    const f = setup();
+    const provider = scripted([
+      () => ({ text: 'Looking.', toolCalls: [{ id: 't1', name: 'list_sources', input: {} }] }),
+      () => ({ text: 'Done.' }),
+    ]);
+    const wire = <T>(v: T): T => JSON.parse(JSON.stringify(v));
+    const local = localHost({ store: f.store, audit: f.audit, tools: f.tools, emit: () => {}, chatId: 'chat_1' });
+    const crossed: string[] = [];
+    const host: AgentHost = {
+      emit: (e) => void crossed.push(`emit:${wire(e).type}`),
+      saveChat: (chat) => {
+        crossed.push('saveChat');
+        return local.saveChat(wire(chat));
+      },
+      audit: (entry) => {
+        crossed.push(`audit:${entry.action}`);
+        return local.audit(wire(entry));
+      },
+      runTool: async (call) => {
+        crossed.push(`tool:${call.name}`);
+        return wire(await local.runTool(wire(call)));
+      },
+      ledger: async (turns) => wire(await local.ledger(wire(turns))),
+    };
+    const req = wire({
+      chat: f.store.loadChat('chat_1'),
+      project: f.project,
+      profile,
+      tools: f.tools.map((t) => t.spec),
+      userText: 'Which sources?',
+      memberId: 'mem_1',
+      otherTitles: [],
+    });
+    await inProcessRunner(() => provider).start(req, host).done;
+
+    expect(crossed).toContain('tool:list_sources');
+    expect(crossed.filter((c) => c === 'audit:model.request')).toHaveLength(2);
+    expect(f.store.loadChat('chat_1').turns.map((t) => t.role)).toEqual(['user', 'assistant', 'tool', 'assistant']);
   });
 });

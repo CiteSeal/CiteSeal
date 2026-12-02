@@ -20,7 +20,8 @@ import { reviewTitle, TITLE_PROMPT, titleFromModel } from '../../shared/title';
 import type { Store } from '../store';
 import { now, sha256Hex, truncate } from '../util';
 import type { AgentTool } from './tools';
-import { BETWEEN_MESSAGES_SHARE, compactAt, contextSize, modelTurns, sessionLedger, summarize } from './compact';
+import { type AgentHost, type AgentRunner, localHost, type TurnRequest } from './host';
+import { BETWEEN_MESSAGES_SHARE, compactAt, contextSize, modelTurns, summarize } from './compact';
 
 export const MAX_MODEL_CALLS = 60;
 
@@ -28,7 +29,7 @@ export const MAX_MODEL_CALLS = 60;
 /** Pictures are large, so only the most recent few travel with each model call. */
 const MAX_LIVE_IMAGES = 4;
 
-async function recentImages(turns: ModelTurn[], load: ((ref: ImageRef) => Promise<ModelImage>) | undefined) {
+async function recentImages(turns: ModelTurn[], load: AgentHost['loadImage']) {
   const images = new Map<string, ModelImage>();
   if (!load) return images;
   const refs = turns.flatMap((t) => (t.role === 'tool' ? t.results.flatMap((r) => r.images ?? []) : []));
@@ -153,6 +154,9 @@ export interface RunArgs {
   client?: { ip: string[]; host: string; publicIp?: string | null; serverSeenIp?: string };
 }
 
+/** What the loop itself runs with: the request, the app it reports to, the model, and the reviewer's stop. */
+type LoopArgs = TurnRequest & { host: AgentHost; provider: ModelProvider; signal: AbortSignal };
+
 const TITLE_TIMEOUT_MS = 20_000;
 /** A long first message is not needed in full to name the review. */
 const TITLE_INPUT_CHARS = 2_000;
@@ -163,8 +167,8 @@ const TITLE_INPUT_CHARS = 2_000;
  * first logged call does not. Any failure leaves the name
  * made from the message in place.
  */
-async function nameReview(args: RunArgs, firstMessage: string): Promise<void> {
-  const { chat, project, provider, store, emit } = args;
+async function nameReview(args: LoopArgs, firstMessage: string): Promise<void> {
+  const { chat, provider, host } = args;
   const text = firstMessage.split('\n\nI have just added ')[0].slice(0, TITLE_INPUT_CHARS);
   const stop = new AbortController();
   const cancel = () => stop.abort();
@@ -178,12 +182,11 @@ async function nameReview(args: RunArgs, firstMessage: string): Promise<void> {
       signal: stop.signal,
       onText: () => {},
     });
-    const others = store.db.chats.filter((c) => c.projectId === project.id && c.id !== chat.id).map((c) => c.title);
-    const title = res.stop === 'refusal' ? null : titleFromModel(res.text, others);
+    const title = res.stop === 'refusal' ? null : titleFromModel(res.text, args.otherTitles);
     if (!title || title === chat.title) return;
     chat.title = title;
-    store.saveChat(chat);
-    emit({ chatId: chat.id, type: 'turn_saved' });
+    await host.saveChat(chat);
+    host.emit({ chatId: chat.id, type: 'turn_saved' });
   } catch (err) {
     // The review does not depend on its name.
     console.warn('[agent] chat title not made', err);
@@ -193,8 +196,34 @@ async function nameReview(args: RunArgs, firstMessage: string): Promise<void> {
   }
 }
 
-/** One user message through to the model's final answer, running tools in between. */
-export async function runAgentTurn(args: RunArgs): Promise<void> {
+/**
+ * One user message through to the model's final answer, in this process, with the app's own store, audit log
+ * and tools. The same as executeTurn() behind a localHost().
+ */
+export function runAgentTurn(args: RunArgs): Promise<void> {
+  const { store, audit, tools, emit, loadImage, chat, project } = args;
+  return executeTurn({
+    ...args,
+    tools: tools.map((t) => t.spec),
+    contextModels: store.db.settings.contextModels,
+    otherTitles: store.db.chats.filter((c) => c.projectId === project.id && c.id !== chat.id).map((c) => c.title),
+    host: localHost({ store, audit, tools, emit, loadImage, chatId: chat.id }),
+  });
+}
+
+/** Answers messages in this process. providerFor makes the model client for a profile; it holds the API key. */
+export function inProcessRunner(providerFor: (profile: ModelProfile) => ModelProvider): AgentRunner {
+  return {
+    start(req, host) {
+      const controller = new AbortController();
+      const done = executeTurn({ ...req, host, provider: providerFor(req.profile), signal: controller.signal });
+      return { done, cancel: () => controller.abort() };
+    },
+  };
+}
+
+/** One user message through to the model's final answer, running tools in between. Speaks to the app only through host. */
+export async function executeTurn(args: LoopArgs): Promise<void> {
   if (args.userText.trim() === COMPACT_COMMAND) return compactNow(args);
   const first = args.chat.turns.length === 0;
   // Starts synchronously: the review has its provisional name and the message before anything is awaited.
@@ -208,9 +237,9 @@ export async function runAgentTurn(args: RunArgs): Promise<void> {
 }
 
 /** The reviewer asked for the session to be summarized for the model now. Nothing is added to it but the summary. */
-async function compactNow(args: RunArgs): Promise<void> {
+async function compactNow(args: LoopArgs): Promise<void> {
   if (await modelCalls(args).compact('manual')) return;
-  args.emit({
+  args.host.emit({
     chatId: args.chat.id,
     type: 'error',
     message:
@@ -236,23 +265,23 @@ export function contextUse(
 }
 
 /** The calls one message makes to the model: an ordinary one, and the one that summarizes the session. */
-function modelCalls(args: RunArgs) {
-  const { chat, project, profile, provider, tools, store, audit, signal, emit } = args;
+function modelCalls(args: LoopArgs) {
+  const { chat, project, profile, provider, tools: specs, host, signal } = args;
+  const { emit } = host;
   const actor = `agent:${args.memberId}`;
-  const save = () => {
-    store.saveChat(chat);
+  const save = async () => {
+    await host.saveChat(chat);
     emit({ chatId: chat.id, type: 'turn_saved' });
   };
   const system = systemPrompt(project, args.reviewer);
-  const specs = tools.map((t) => t.spec);
   specChars = JSON.stringify(specs).length;
   const overhead = system.length + specChars;
 
   /** One model call, written to the audit log before it goes and after it answers. */
   const callModel = async (turns: ModelTurn[], purpose?: 'compact'): Promise<ModelResponse> => {
-    const images = await recentImages(turns, args.loadImage);
+    const images = await recentImages(turns, host.loadImage?.bind(host));
     // Written before the call: the data has left this computer whether or not a reply comes back.
-    audit.append({
+    await host.audit({
       actor,
       projectId: project.id,
       action: 'model.request',
@@ -294,7 +323,7 @@ function modelCalls(args: RunArgs) {
         if (!purpose) emit({ chatId: chat.id, type: 'reasoning', delta });
       },
     });
-    audit.append({
+    await host.audit({
       actor,
       projectId: project.id,
       action: 'model.response',
@@ -338,12 +367,12 @@ function modelCalls(args: RunArgs) {
       overflowed: reason === 'overflow',
       open: reason !== 'manual',
       call: (turns) => callModel(turns, 'compact'),
-      ledger: sessionLedger(chat.turns, chat.id, store.db),
+      ledger: await host.ledger(chat.turns),
     });
     if (!summary) return false;
     chat.turns.push(summary);
-    save();
-    audit.append({
+    await save();
+    await host.audit({
       actor,
       projectId: project.id,
       action: 'chat.compact',
@@ -363,33 +392,29 @@ function modelCalls(args: RunArgs) {
   return { actor, save, overhead, callModel, compact };
 }
 
-async function runTurn(args: RunArgs): Promise<void> {
-  const { chat, project, profile, tools, store, audit, signal, emit } = args;
+async function runTurn(args: LoopArgs): Promise<void> {
+  const { chat, project, profile, host, signal } = args;
+  const { emit } = host;
   const { actor, save, overhead, callModel, compact } = modelCalls(args);
 
   if (chat.turns.length === 0) {
-    chat.title = reviewTitle(
-      args.userText,
-      store.db.chats.filter((c) => c.projectId === project.id && c.id !== chat.id).map((c) => c.title),
-    );
+    chat.title = reviewTitle(args.userText, args.otherTitles);
   }
   chat.turns.push({ role: 'user', text: args.userText, by: args.memberId, at: now() });
-  save();
-  audit.append({
+  await save();
+  await host.audit({
     actor: args.memberId,
     projectId: project.id,
     action: 'chat.user_message',
     detail: { chatId: chat.id, textSha256: sha256Hex(args.userText), chars: args.userText.length },
   });
 
-  const byName = new Map(tools.map((t) => [t.spec.name, t]));
-
   // A model that will not write a usable summary is not asked again for every step of this answer.
   let mayCompact = true;
 
   for (let call = 0; call < MAX_MODEL_CALLS; call++) {
     // Before the first step of an answer the session is summarized sooner than in the middle of one.
-    const limit = compactAt(profile, store.db.settings.contextModels) * (call === 0 ? BETWEEN_MESSAGES_SHARE : 1);
+    const limit = compactAt(profile, args.contextModels) * (call === 0 ? BETWEEN_MESSAGES_SHARE : 1);
     if (mayCompact && contextSize(overhead, modelTurns(chat.turns)) > limit) mayCompact = await compact('size');
     let res: ModelResponse;
     try {
@@ -413,7 +438,7 @@ async function runTurn(args: RunArgs): Promise<void> {
       ...(args.thinking ? { thinking: args.thinking } : {}),
       ...(res.usage?.contextTokens ? { contextTokens: res.usage.contextTokens } : {}),
     });
-    save();
+    await save();
 
     // A refusal can cut a tool call off mid-input, so that turn's tools are never run.
     if (res.stop === 'refusal' || res.toolCalls.length === 0) return;
@@ -438,10 +463,8 @@ async function runTurn(args: RunArgs): Promise<void> {
         };
       } else {
         emit({ chatId: chat.id, type: 'tool_start', call: toolCall });
-        const tool = byName.get(toolCall.name);
         try {
-          if (!tool) throw new Error(`Unknown tool "${toolCall.name}".`);
-          const out = await tool.run(toolCall.input);
+          const out = await host.runTool(toolCall);
           result = {
             id: toolCall.id,
             name: toolCall.name,
@@ -452,7 +475,7 @@ async function runTurn(args: RunArgs): Promise<void> {
         } catch (err) {
           result = { id: toolCall.id, name: toolCall.name, content: (err as Error).message, isError: true };
         }
-        audit.append({
+        await host.audit({
           actor,
           projectId: project.id,
           action: 'agent.tool_call',
@@ -471,7 +494,7 @@ async function runTurn(args: RunArgs): Promise<void> {
     }
     // All results go back in a single turn so the transcript stays valid for every provider.
     chat.turns.push({ role: 'tool', results });
-    save();
+    await save();
     if (signal.aborted) return;
     // Questions are on the reviewer's screen: the turn is theirs now.
     if (results.some((r) => r.name === ASK_TOOL && !r.isError)) return;
@@ -487,5 +510,5 @@ async function runTurn(args: RunArgs): Promise<void> {
     note: `Paused after ${MAX_MODEL_CALLS} steps.`,
     limitReached: true,
   });
-  save();
+  await save();
 }
