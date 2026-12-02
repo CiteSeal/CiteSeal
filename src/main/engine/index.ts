@@ -26,6 +26,7 @@ export function startEngine(send: (msg: RpcMessage) => void): { receive(msg: unk
   let secrets: FileSecretStore | undefined;
   const speechJobs = new Map<string, SpeechOptions>();
   let jobs = 0;
+  let warming: NodeJS.Timeout | undefined;
 
   const bytes = (b: Uint8Array) => Buffer.from(b.buffer, b.byteOffset, b.byteLength);
 
@@ -70,7 +71,7 @@ export function startEngine(send: (msg: RpcMessage) => void): { receive(msg: unk
     evidence.ocrEngine = 'tesseract.js 7, English';
     evidence.video = video;
     // Started a little after the window, so it does not slow the start, and is ready by the first scan.
-    setTimeout(warmOcr, 4000);
+    warming = setTimeout(warmOcr, 4000);
     const demoDrives = new Map<string, FolderDrive>();
     const { demoFolder } = init;
 
@@ -131,6 +132,7 @@ export function startEngine(send: (msg: RpcMessage) => void): { receive(msg: unk
     },
     shutdown: async () => {
       // Database changes are written in batches; whatever is pending reaches the disk before the app exits.
+      clearTimeout(warming);
       Store.flushAll();
       // A key or sign-in saved just before quitting may still be being encrypted.
       await secrets?.settled();
