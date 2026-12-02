@@ -754,6 +754,27 @@ export interface ToolResult {
   isError: boolean;
   /** Pictures shown to the model with this result. Stored as references; the bytes stay in the evidence store. */
   images?: ImageRef[];
+  /**
+   * For a delegated task: the helper's whole working history. Kept with the session and searchable, never sent
+   * to the model that delegated it, which sees only content, the helper's report.
+   */
+  delegated?: DelegatedRun;
+}
+
+/** The tool the assistant hands a self-contained piece of work to a helper with. */
+export const DELEGATE_TOOL = 'delegate_task';
+
+/** One piece of work done by a helper the assistant started, from the brief it was given to its report. */
+export interface DelegatedRun {
+  id: string;
+  title: string;
+  /** The brief, as the helper was given it. */
+  task: string;
+  /** Every step the helper took: its model turns and what its tools returned. */
+  turns: Turn[];
+  startedAt: string;
+  endedAt: string;
+  outcome: 'done' | 'limit' | 'stopped' | 'failed';
 }
 
 /** The tool the assistant uses to put questions to the person. Its turn ends when it is called. */

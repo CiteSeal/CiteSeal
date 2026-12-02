@@ -149,6 +149,22 @@ You do not have to watch. Closing the window, or quitting from the app menu, lea
 or notification area, and the assistant finishes its answer there. The session shows it when you open the window
 again. Only **Quit CiteSeal** from that icon stops it ([chapter 1](01-getting-started.md#closing-and-quitting)).
 
+### Delegated tasks
+
+For a large job, such as going through every contract in a folder, the assistant can hand self-contained parts of
+it to helpers. A helper is a fresh run of the same model with the same tools, started from a brief the assistant
+writes: it reads, searches and records findings and highlights like the assistant does, but it cannot put questions
+to you, and it cannot hand work on to helpers of its own. The assistant can start up to four helpers in one step,
+and they work at the same time. Each helper has up to 40 steps; one that runs out writes a report of what it got
+done and says the task may be incomplete.
+
+In the session this shows as a step named **Delegated a task**. When the helper is done, the assistant receives
+only its report: what it established, with document names and pages, the findings it recorded and what it could
+not do. The helper's own steps and the pages it read are not sent to the assistant, which keeps a long review from
+filling up. They are kept with the session: every one of them is in the audit log, and the assistant can look them
+up word for word when it needs a detail the report left out, the same way it looks back in a summarized session
+(below). Stopping the assistant stops its helpers too.
+
 ### Long sessions
 
 Every call to the model carries the whole session: your messages, its answers and the text of every page it has
@@ -173,7 +189,8 @@ findings are still checked against the stored page text.
 
 The assistant can also look back. When the summary leaves out something it needs, such as your exact instruction or
 a passage it read, it searches the earlier part of the session for the words and reads that message again, word
-for word. It can narrow the search to your messages, its own, or what one of its tools returned. This shows in the session as a step named **Looked back in this session** and is written to the audit
+for word. It can narrow the search to your messages, its own, what one of its tools returned, or the work of its
+[helpers](#delegated-tasks), which it can search whether or not the session has been summarized. This shows in the session as a step named **Looked back in this session** and is written to the audit
 log like any other step. It only does so when it notices something is missing, so if a detail from early in a long
 session matters, say it again or point the assistant at the document.
 

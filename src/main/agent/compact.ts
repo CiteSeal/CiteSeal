@@ -106,7 +106,13 @@ function summaryMessage(s: SummaryTurn, before: Turn[]): string {
 }
 
 /** The conversation as the model is sent it: from the latest summary on, with the summary as the opening message. */
-export function modelTurns(turns: Turn[]): ModelTurn[] {
+export function modelTurns(all: Turn[]): ModelTurn[] {
+  // A delegated task's history stays with the session and never goes to the model: only its report does.
+  const turns = all.map((t) =>
+    t.role === 'tool' && t.results.some((r) => r.delegated)
+      ? { ...t, results: t.results.map(({ delegated: _history, ...r }) => r) }
+      : t,
+  );
   const at = turns.findLastIndex((t) => t.role === 'summary');
   if (at < 0) return [...turns] as ModelTurn[];
   const s = turns[at] as SummaryTurn;

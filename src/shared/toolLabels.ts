@@ -31,6 +31,7 @@ export const TOOL_LABEL: Record<string, string> = {
   read_finding: 'Read a finding',
   list_highlights: 'Read highlights and comments',
   reply_in_thread: 'Replied in a thread',
+  delegate_task: 'Delegated a task',
 };
 
 /**
@@ -67,6 +68,7 @@ export const TOOL_PLAIN: Record<string, string> = {
   read_finding: 'reading a finding',
   list_highlights: 'the highlights and comments',
   reply_in_thread: 'a reply in a thread',
+  delegate_task: 'a task handed to a helper',
 };
 
 const TOOL_NAME = new RegExp(`\`?\\b(${Object.keys(TOOL_PLAIN).join('|')})\\b(\\(\\))?\`?`, 'g');

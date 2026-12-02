@@ -64,6 +64,7 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     return `${str(d.endpoint) ?? 'its endpoint'}${access ? `, a ${access} endpoint` : ''}`;
   };
   const computer = () => (str(d.clientHost) ? ` from ${str(d.clientHost)}` : '');
+  const helper = () => (str(d.delegatedRun) ? ` (as a helper on a delegated task, ${str(d.delegatedRun)})` : '');
 
   switch (e.action) {
     case 'app.start':
@@ -150,7 +151,7 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
         d.purpose === 'transcribe'
           ? `page ${num(d.page) ?? '?'} of ${doc(list(d.picturesSent)[0])} as a picture, to transcribe it`
           : `${plural(num(d.charsSent) ?? 0, 'character')} of conversation${docs ? `, including text from ${plural(docs, 'document')}` : ''}${pics ? ` and ${plural(pics, 'picture')}` : ''}${d.purpose === 'compact' ? ', to have it summarized' : ''}`;
-      return `${who} sent ${what} to ${model()} at ${where()}${computer()}.`;
+      return `${who} sent ${what} to ${model()} at ${where()}${computer()}${helper()}.`;
     }
     case 'model.response': {
       const tools = list(d.toolCalls).map(String);
@@ -183,7 +184,11 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     case 'model.error':
       return `The model call failed: ${short(str(d.message) ?? 'unknown error', 160)}`;
     case 'agent.tool_call':
-      return describeTool(who, d, doc);
+      return describeTool(str(d.delegatedRun) ? `${who}, as a helper on a delegated task,` : who, d, doc);
+    case 'agent.delegate':
+      return d.stage === 'start'
+        ? `${who} handed the task ${q(str(d.title) ?? 'untitled')} to a helper (${plural(num(d.taskChars) ?? 0, 'character')} of brief, SHA-256 ${hash(d.taskSha256)}).`
+        : `The helper on ${q(str(d.title) ?? 'untitled')} ${d.outcome === 'done' ? 'finished' : d.outcome === 'limit' ? 'reached its step limit' : d.outcome === 'stopped' ? 'was stopped' : 'failed'} after ${plural(num(d.steps) ?? 0, 'step')} and reported back ${plural(num(d.reportChars) ?? 0, 'character')} (SHA-256 ${hash(d.reportSha256)}); its full history is kept with the session (SHA-256 ${hash(d.historySha256)}).`;
     case 'evidence.acquire':
       return `${who} acquired ${q(str(d.path) ?? 'a file')} from ${str(d.provider) ?? 'a source'} (${bytes(num(d.size))}, SHA-256 ${hash(d.sha256)})${d.providerHashVerified === true ? "; it matched the provider's own hash" : d.providerHashVerified === false ? "; it did NOT match the provider's own hash" : ''}.`;
     case 'evidence.access': {
@@ -317,6 +322,8 @@ function describeTool(who: string, d: D, doc: (id: unknown, fallback?: unknown) 
       return end(`searched ${doc(i.evidence_id)} for ${q(String(i.query ?? ''))}`);
     case 'search_project':
       return end(`searched every document for ${q(String(i.query ?? ''))}`);
+    case 'delegate_task':
+      return end(`handed the task ${q(str(i.title) ?? 'untitled')} to a helper and received its report`);
     case 'search_conversation':
       return end(
         num(i.message) !== undefined

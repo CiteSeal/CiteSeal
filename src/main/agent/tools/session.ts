@@ -13,42 +13,77 @@ interface Message {
   tools: string[];
   at?: string;
   text: string;
+  /** Set for a step of a delegated task: the task's title. Its history is never in front of the model. */
+  delegated?: string;
+  /** Before the latest summary, so no longer in front of the model. */
+  earlier: boolean;
 }
 
-/** Every message, step and result of a run of turns, in order. A result is a message of its own: it is what is searched for most. */
+/**
+ * Every message, step and result of a run of turns, in order. A result is a message of its own: it is what is
+ * searched for most. A delegated task's whole history follows the report it returned, numbered with the rest.
+ */
 export function sessionMessages(turns: Turn[]): Message[] {
   const out: Message[] = [];
-  const add = (kind: Message['kind'], from: string, text: string, at?: string, tools: string[] = []) =>
-    out.push({ n: out.length + 1, kind, tools, from, text, ...(at ? { at } : {}) });
-  const calls = new Map<string, string>();
-  for (const t of turns) {
-    if (t.role === 'user') add('reviewer', 'reviewer', t.text, t.at);
-    else if (t.role === 'summary')
-      add('summary', 'summary of the session up to there', [t.text, t.ledger].filter(Boolean).join('\n\n'), t.at);
-    else if (t.role === 'assistant') {
-      for (const c of t.toolCalls) calls.set(c.id, JSON.stringify(c.input ?? {}));
-      const steps = t.toolCalls.map((c) => `[called ${c.name} with ${calls.get(c.id)}]`).join('\n');
-      // Numbered even when empty, so that a message's number does not depend on what it holds.
-      add(
-        'assistant',
-        'you',
-        [t.text, steps].filter(Boolean).join('\n'),
-        t.at,
-        t.toolCalls.map((c) => c.name),
-      );
-    } else {
-      for (const r of t.results)
+  const cut = turns.findLastIndex((t) => t.role === 'summary');
+  const walk = (list: Turn[], earlierUpTo: number, task?: string) => {
+    const calls = new Map<string, string>();
+    const who = (whose: string) => (task ? `helper on "${task}": ${whose}` : whose);
+    list.forEach((t, i) => {
+      const earlier = i < earlierUpTo;
+      const add = (kind: Message['kind'], from: string, text: string, at?: string, tools: string[] = []) =>
+        out.push({
+          n: out.length + 1,
+          kind,
+          tools,
+          from,
+          text,
+          earlier,
+          ...(at ? { at } : {}),
+          ...(task ? { delegated: task } : {}),
+        });
+      if (t.role === 'user')
         add(
-          'result',
-          `result of ${r.name}${calls.has(r.id) ? ` with ${calls.get(r.id)}` : ''}${r.isError ? ' (failed)' : ''}`,
-          r.content,
-          undefined,
-          [r.name],
+          task ? 'assistant' : 'reviewer',
+          task && i === 0 ? `your brief for "${task}"` : who('reviewer'),
+          t.text,
+          t.at,
         );
-    }
-  }
+      else if (t.role === 'summary')
+        add('summary', 'summary of the session up to there', [t.text, t.ledger].filter(Boolean).join('\n\n'), t.at);
+      else if (t.role === 'assistant') {
+        for (const c of t.toolCalls) calls.set(c.id, JSON.stringify(c.input ?? {}));
+        const steps = t.toolCalls.map((c) => `[called ${c.name} with ${calls.get(c.id)}]`).join('\n');
+        // Numbered even when empty, so that a message's number does not depend on what it holds.
+        add(
+          'assistant',
+          who('you'),
+          [t.text, steps].filter(Boolean).join('\n'),
+          t.at,
+          t.toolCalls.map((c) => c.name),
+        );
+      } else {
+        for (const r of t.results) {
+          add(
+            'result',
+            who(
+              `result of ${r.name}${calls.has(r.id) ? ` with ${calls.get(r.id)}` : ''}${r.isError ? ' (failed)' : ''}`,
+            ),
+            r.content,
+            undefined,
+            [r.name],
+          );
+          if (r.delegated) walk(r.delegated.turns, Infinity, r.delegated.title);
+        }
+      }
+    });
+  };
+  walk(turns, cut);
   return out;
 }
+
+/** What search_conversation reaches: everything before the latest summary, and every delegated task's history. */
+const reachable = (m: Message) => m.earlier || m.delegated !== undefined;
 
 /** How much is shown on each side of a match. */
 const AROUND = 400;
@@ -80,22 +115,25 @@ export function sessionTools(kit: ToolKit): AgentTool[] {
   return [
     defineTool(
       'search_conversation',
-      "Look up what was said or returned earlier in this session, before it was summarized for you: the reviewer's " +
+      'Look up what was said or returned earlier in this session, before it was summarized for you, and everything ' +
+        "the helpers of your delegated tasks did and read, which you were given only the reports of: the reviewer's " +
         'messages, your answers and steps, and the results your tools returned, word for word. Use it when the summary ' +
         "you were given leaves out a detail you need, such as the reviewer's exact instruction, an id, or a passage " +
         'you read. Give query to search: a message matches when it holds every word, in any order and any case; put a ' +
         'phrase in double quotes to match it exactly, and * stands for the rest of a word. Each match comes with its ' +
         "message number and the text around it. Narrow a search with from (the reviewer's messages, your own, or " +
         'what tools returned) and with tool (only steps and results of that tool, such as read_pages). With from or ' +
-        'tool and no query, every such message is listed, oldest first. Give message to read one in full. Only the part of the ' +
-        'session that is no longer in front of you is covered. To quote a document in a finding, read the page again ' +
+        "tool and no query, every such message is listed, oldest first; from delegated lists only the helpers' work. " +
+        'Give message to read one in full. Only what is no longer, or never was, in front of you is covered. To quote a document in a finding, read the page again ' +
         'with read_pages: an old result shows what the page said then, cut to what was returned.',
       z.object({
         query: z.string().min(1).max(500).optional().describe('Words to find. Omit when reading one message.'),
         from: z
-          .enum(['reviewer', 'assistant', 'results'])
+          .enum(['reviewer', 'assistant', 'results', 'delegated'])
           .optional()
-          .describe("Only the reviewer's messages, only your own answers and steps, or only what tools returned."),
+          .describe(
+            "Only the reviewer's messages, only your own answers and steps, only what tools returned, or only the work of your delegated tasks.",
+          ),
         tool: z
           .string()
           .max(100)
@@ -117,17 +155,22 @@ export function sessionTools(kit: ToolKit): AgentTool[] {
           ),
       }),
       async ({ query, from, tool, message, start = 0 }) => {
-        // Only the part before the latest summary is read: the rest of a long session is not needed here.
-        const earlier = store.turnsBeforeSummary(ctx.chatId);
-        if (!earlier)
-          return { note: 'Nothing in this session has been summarized: the whole conversation is in front of you.' };
-        const messages = sessionMessages(earlier);
+        const all = sessionMessages(store.loadChat(ctx.chatId).turns);
+        const messages = all.filter(reachable);
+        const helpers = messages.some((m) => m.delegated !== undefined);
+        if (messages.length === 0)
+          return {
+            note: 'Nothing in this session has been summarized or delegated: the whole conversation is in front of you.',
+          };
+        const where = helpers ? 'from before the summary and from delegated tasks' : 'from before the summary';
 
         if (message !== undefined) {
-          const m = messages[message - 1];
-          if (!m)
+          const m = all[message - 1];
+          if (!m || !reachable(m))
             throw new Error(
-              `There is no message ${message} before the summary. The earlier part of the session has ${messages.length} messages.`,
+              m
+                ? `Message ${message} is in front of you already; only what was summarized or delegated is looked up here.`
+                : `There is no message ${message} ${where}. The session has ${all.length} messages.`,
             );
           const end = Math.min(m.text.length, start + READ_CHARS);
           return {
@@ -146,8 +189,13 @@ export function sessionTools(kit: ToolKit): AgentTool[] {
         if (!query && !from && !tool)
           throw new Error('Give query to search the earlier conversation, or message to read one message of it.');
 
-        const kind = from === 'results' ? 'result' : from;
-        const within = messages.filter((m) => (!kind || m.kind === kind) && (!tool || m.tools.includes(tool)));
+        const kind = from === 'results' ? 'result' : from === 'delegated' ? undefined : from;
+        const within = messages.filter(
+          (m) =>
+            (!kind || m.kind === kind) &&
+            (from !== 'delegated' || m.delegated !== undefined) &&
+            (!tool || m.tools.includes(tool)),
+        );
         const terms = [...(query ?? '').matchAll(/"([^"]+)"|(\S+)/g)]
           .map((m) => m[1] ?? m[2])
           .filter((term) => term.replace(/\*/g, '').trim());
@@ -165,7 +213,7 @@ export function sessionTools(kit: ToolKit): AgentTool[] {
         const page = found.slice(start, start + MATCHES_PER_CALL);
         const next = start + page.length;
         return {
-          searched: `${within.length} ${within.length === messages.length ? '' : `of ${messages.length} `}messages from before the summary`,
+          searched: `${within.length} ${within.length === messages.length ? '' : `of ${messages.length} `}messages ${where}`,
           matches: page,
           ...(next < found.length
             ? {
@@ -177,7 +225,7 @@ export function sessionTools(kit: ToolKit): AgentTool[] {
             ? {
                 note:
                   within.length === 0
-                    ? 'No message of that kind is in the earlier part of the session.'
+                    ? `No message of that kind is ${where}.`
                     : 'No message holds all of these words. Try fewer or other words: the wording then may have been different.',
               }
             : {}),

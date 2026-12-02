@@ -1085,6 +1085,104 @@ describe('agent loop', () => {
   });
 });
 
+describe('delegated tasks', () => {
+  it('runs a helper to its report, audits its every step, keeps its history out of the session the model sees, and lets search_conversation find it', async () => {
+    const f = setup();
+    const isHelper = (req: ModelRequest) => req.system.includes('working as a helper');
+    let main = 0;
+    let helper = 0;
+    const requests: ModelRequest[] = [];
+    const provider: ModelProvider = {
+      async run(req) {
+        requests.push({ ...req, turns: structuredClone(req.turns) });
+        const base = { text: '', toolCalls: [] as ToolCall[], stop: 'end' as const, servedModel: 'test-model' };
+        if (isHelper(req)) {
+          helper++;
+          if (helper === 1)
+            return {
+              ...base,
+              stop: 'tool_use',
+              toolCalls: [
+                { id: 'h1', name: 'open_document', input: { source_id: 'src_1', file_id: '/Case/contract.txt' } },
+              ],
+            };
+          return { ...base, text: 'Report: the contract allows termination on 90 days notice (contract.txt, page 1).' };
+        }
+        main++;
+        if (main === 1)
+          return {
+            ...base,
+            stop: 'tool_use',
+            toolCalls: [
+              {
+                id: 'd1',
+                name: 'delegate_task',
+                input: {
+                  title: 'Termination terms',
+                  task: 'Read /Case/contract.txt in src_1 and report its termination terms.',
+                },
+              },
+            ],
+          };
+        return { ...base, text: 'Ninety days.' };
+      },
+    };
+    await runAgentTurn({
+      chat: f.store.loadChat('chat_1'),
+      project: f.project,
+      profile,
+      provider,
+      tools: f.tools,
+      userText: 'How can the contract be ended?',
+      memberId: 'mem_1',
+      store: f.store,
+      audit: f.audit,
+      signal: new AbortController().signal,
+      emit: () => {},
+    });
+
+    // The helper got the brief alone, without delegating or asking tools; the main model got only the report.
+    const helperReqs = requests.filter(isHelper);
+    expect(helperReqs[0].turns).toHaveLength(1);
+    expect(helperReqs[0].tools.map((t) => t.name)).not.toContain('delegate_task');
+    expect(helperReqs[0].tools.map((t) => t.name)).not.toContain('ask_reviewer');
+    const mainReqs = requests.filter((r) => !isHelper(r));
+    expect(mainReqs[0].tools.map((t) => t.name)).toContain('delegate_task');
+    const back = mainReqs[1].turns;
+    expect(back).toHaveLength(3);
+    const report = back[2];
+    expect(report.role === 'tool' && report.results[0].content).toMatch(/^Report: the contract allows/);
+    expect(JSON.stringify(back)).not.toContain('Either party may terminate'); // the page text the helper read
+
+    // Its history is kept on the result.
+    const saved = f.store.loadChat('chat_1').turns[2];
+    const run = saved.role === 'tool' ? saved.results[0].delegated : undefined;
+    expect(run).toMatchObject({ title: 'Termination terms', outcome: 'done' });
+    expect(run!.turns.map((t) => t.role)).toEqual(['user', 'assistant', 'tool', 'assistant']);
+
+    // Every step is audited, tied to the run.
+    const entries = f.audit.readAll();
+    const tied = entries.filter((e) => (e.detail as { delegatedRun?: string }).delegatedRun === run!.id);
+    expect(tied.map((e) => e.action)).toEqual([
+      'agent.delegate',
+      'model.request',
+      'model.response',
+      'agent.tool_call',
+      'model.request',
+      'model.response',
+      'agent.delegate',
+    ]);
+    expect(f.audit.verify().ok).toBe(true);
+
+    // search_conversation reaches the helper's reading, though nothing was summarized.
+    const hits = JSON.parse(await f.tool('search_conversation').execute({ query: 'terminate', from: 'delegated' }));
+    expect(hits.matches.length).toBeGreaterThan(0);
+    expect(hits.matches[0].from).toMatch(/^helper on "Termination terms": result of open_document/);
+    const own = JSON.parse(await f.tool('search_conversation').execute({ query: 'contract', from: 'reviewer' }));
+    expect(own.matches).toEqual([]); // the reviewer's message is in front of the model, so it is not looked up
+  });
+});
+
 describe('agent runner boundary', () => {
   // The loop is meant to be able to move to a process of its own: what crosses to and from it must survive JSON.
   it('reaches the app only through the host, with plain data both ways', async () => {

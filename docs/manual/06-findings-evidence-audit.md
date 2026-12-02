@@ -399,6 +399,11 @@ When a [long session is summarized for the model](04-projects-and-reviews.md#lon
 call that asked for the summary, the model's reply, and an entry saying how much conversation the summary replaced
 and why, with the summary's fingerprint. The calls after it list only what was sent from then on.
 
+When the assistant [delegates a task](04-projects-and-reviews.md#delegated-tasks), the log records the hand-over
+with the brief's fingerprint, then each of the helper's model calls and steps as it makes them, marked as done by a
+helper on that task, and finally how the helper ended, how many steps it took, and fingerprints of its report and of
+its whole working history.
+
 Before December 2026, two copies of the app open on the same computer at once could split the log into two chains
 for a few minutes. The check reports such a split as a side branch, with when it happened and how many entries are
 on it, not as a break: every entry on both sides is intact and links to an earlier one, and none is missing. The
