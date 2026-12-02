@@ -191,9 +191,11 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
               <div className="muted small">
                 {sync.status === 'online'
                   ? 'Connected'
-                  : sync.status === 'offline'
-                    ? 'Server unreachable; changes are kept here and sent later'
-                    : sync.message}
+                  : sync.status === 'connecting'
+                    ? 'Connecting…'
+                    : sync.status === 'offline'
+                      ? 'Server unreachable; changes are kept here and sent later'
+                      : sync.message}
                 {sync.pendingAuditEvents > 0 &&
                   (sync.pendingAuditEvents === 1
                     ? ' · 1 audit log entry waiting to be sent'

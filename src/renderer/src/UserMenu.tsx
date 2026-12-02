@@ -70,9 +70,11 @@ export function UserMenu({ ctx, openSettings, openSearch }: { ctx: Ctx; openSett
               <span className={`sync-status ${sync.status}`}>
                 {sync.status === 'online'
                   ? 'Connected to the server'
-                  : sync.status === 'offline'
-                    ? 'Server unreachable'
-                    : 'Server problem'}
+                  : sync.status === 'connecting'
+                    ? 'Connecting to the server…'
+                    : sync.status === 'offline'
+                      ? 'Server unreachable'
+                      : 'Server problem'}
                 {sync.pendingAuditEvents > 0 &&
                   (sync.pendingAuditEvents === 1
                     ? ' · 1 audit log entry waiting to be sent'

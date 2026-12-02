@@ -1,7 +1,7 @@
 import { usableModel } from '../../shared/providers';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import type { AppState } from '../../shared/types';
-import { api, onStateChanged } from './api';
+import { api, onStateChanged, windowReady } from './api';
 import { type Destination, MOD, Palette } from './Palette';
 import { type Jump, ProjectView } from './Project';
 import { ProjectMenu } from './ProjectMenu';
@@ -34,6 +34,9 @@ if (/mac/i.test(navigator.platform)) document.body.classList.add('mac');
 
 /** Below this width the sidebar opens over the page instead of beside it. The same number is in styles.css. */
 const NARROW = '(max-width: 900px)';
+
+/** How long the splash waits for a workspace server's first answer once Home is loaded. */
+const SERVER_WAIT_MS = 3000;
 
 export function App() {
   const [state, setState] = useState<AppState | null>(null);
@@ -131,6 +134,21 @@ export function App() {
     });
   }, []);
   const sidebarShown = narrow ? narrowOpen : sidebar;
+
+  // The window opens in place of the splash once Home has what it shows and the first fetch from a workspace server
+  // is in, so neither its loading screen nor a connecting server is the first thing seen. A slow server is not
+  // waited on for long: the window opens and the server's copy arrives in it.
+  const [homeLoaded, setHomeLoaded] = useState(false);
+  const homeIsLoaded = useCallback(() => setHomeLoaded(true), []);
+  const connecting = state?.sync.status === 'connecting';
+  useEffect(() => {
+    if (!state) return;
+    if (state.firstRun) return windowReady();
+    if (!homeLoaded) return;
+    if (!connecting) return windowReady();
+    const timer = setTimeout(windowReady, SERVER_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [state, homeLoaded, connecting]);
 
   const ready = state !== null && !state.firstRun;
   useEffect(() => {
@@ -288,7 +306,8 @@ export function App() {
 
       <main className="main">
         <div className="drag-region" />
-        {state.sync.signedIn && state.sync.status !== 'online' && (
+        {/* Only a real problem: while the first fetch is under way, there is nothing to report yet. */}
+        {state.sync.signedIn && (state.sync.status === 'offline' || state.sync.status === 'error') && (
           <div className="banner bad sync-banner">
             {state.sync.status === 'offline'
               ? 'The workspace server cannot be reached. You are seeing the last copy fetched; changes to projects and members will fail until it is back.'
@@ -307,7 +326,7 @@ export function App() {
             jump={jump?.projectId === project.id ? jump : null}
           />
         ) : (
-          <Home ctx={ctx} openProject={setProjectId} />
+          <Home ctx={ctx} openProject={setProjectId} onLoaded={homeIsLoaded} />
         )}
       </main>
 

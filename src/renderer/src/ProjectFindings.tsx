@@ -5,7 +5,7 @@ import { api } from './api';
 import { useLoader } from './useLoader';
 import { MentionArea, Mentions } from './Mention';
 import type { Ctx } from './App';
-import { Empty, errorText, Field, fmtDate, Icon, Loading, SealCheck, shortHash } from './ui';
+import { count, Empty, errorText, Field, fmtDate, Icon, Loading, SealCheck, shortHash } from './ui';
 import type { Jump } from './Project';
 
 // The Findings tab, and the form a person writes a finding in.
@@ -86,7 +86,10 @@ export function FindingsTab({
           }}
         />
       ) : (
-        addButton && <div className="row end">{addButton}</div>
+        <div className="row findings-head">
+          <FindingsLedger findings={findings} justSealed={sealed !== null} />
+          {addButton}
+        </div>
       )}
       {findings.map((f) => (
         <article
@@ -149,6 +152,35 @@ export function FindingsTab({
         </article>
       ))}
     </div>
+  );
+}
+
+/**
+ * Where the review stands: how many findings still wait for a person, or, once none do, the
+ * seal on the whole list. It is pressed only when the last decision is made here, not on every visit.
+ */
+function FindingsLedger({ findings, justSealed }: { findings: Finding[]; justSealed: boolean }) {
+  const of = (s: Finding['status']) => findings.filter((f) => f.status === s).length;
+  const proposed = of('proposed');
+  if (proposed > 0)
+    return (
+      <p className="findings-ledger muted" aria-live="polite">
+        {count(proposed, 'finding waits', 'findings wait')} for a decision
+      </p>
+    );
+  const confirmed = of('confirmed');
+  const rejected = of('rejected');
+  return (
+    <p className={`findings-ledger done${justSealed ? ' fresh' : ''}`} aria-live="polite">
+      <SealCheck size={18} pressed={justSealed} />
+      <span>
+        Every finding has a decision
+        <span className="muted">
+          {' '}
+          · {confirmed} confirmed{rejected > 0 && `, ${rejected} rejected`}
+        </span>
+      </span>
+    </p>
   );
 }
 

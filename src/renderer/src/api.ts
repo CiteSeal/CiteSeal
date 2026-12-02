@@ -4,6 +4,8 @@ interface Bridge {
   invoke(method: string, ...args: unknown[]): Promise<{ ok: true; value: unknown } | { ok: false; error: string }>;
   onAgentEvent(handler: (event: AgentEvent) => void): () => void;
   onStateChanged(handler: (change?: StateChange) => void): () => void;
+  /** Absent in windows opened without the app's preload, such as tests. */
+  ready?(): void;
 }
 
 declare global {
@@ -21,6 +23,17 @@ export const api = new Proxy({} as Api, {
       return r.value;
     },
 });
+
+let shown = false;
+/**
+ * Tells the app that the first screen has what it shows, so the main window takes the splash's place already
+ * filled in rather than with its loading screens. Once per page; later calls do nothing.
+ */
+export function windowReady(): void {
+  if (shown) return;
+  shown = true;
+  window.bridge.ready?.();
+}
 
 export const onAgentEvent = (handler: (event: AgentEvent) => void) => window.bridge.onAgentEvent(handler);
 /** Something the screens show may be out of date. The handler is told what. */

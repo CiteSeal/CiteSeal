@@ -14,7 +14,8 @@ On the **Findings** tab each finding shows its title, severity, summary and quot
 page (or section, or video frame and time), the file's SHA-256 fingerprint (a code that changes if a single character of the file changes), its version at Dropbox or OneDrive, and a **read by OCR** label where that applies.
 
 Every finding starts as **proposed**. A person then presses **Confirm** or **Reject**; either can be undone with
-**Reopen**. Who decided and when is recorded.
+**Reopen**. Who decided and when is recorded. The top of the tab says how many findings still wait for a decision;
+once none do, it reads **Every finding has a decision**, with how many were confirmed and rejected.
 
 What the check does and does not tell you:
 

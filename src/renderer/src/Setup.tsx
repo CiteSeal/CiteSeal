@@ -320,7 +320,12 @@ function SetupFold({ children }: { children: ReactNode }) {
   );
 }
 
-export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
+export function Home(props: {
+  ctx: Ctx;
+  openProject(id: string): void;
+  /** Every project's sessions, findings and documents are read: Home shows what it will go on showing. */
+  onLoaded?(): void;
+}) {
   const { ctx } = props;
   const { settings, projects, workspace } = ctx.state;
   const me = workspace.members.find((m) => m.id === workspace.currentMemberId);
@@ -336,6 +341,10 @@ export function Home(props: { ctx: Ctx; openProject(id: string): void }) {
   useEffect(() => {
     if (loaded) localStorage.setItem(seenKey, reviewed ? '1' : '0');
   }, [loaded, reviewed, seenKey]);
+  const { onLoaded } = props;
+  useEffect(() => {
+    if (loaded) onLoaded?.();
+  }, [loaded, onLoaded]);
 
   const projectIds = projects.map((p) => p.id).join(',');
   useEffect(() => {

@@ -7503,3 +7503,40 @@ mark.hl-ink {
     animation: none;
   }
 }
+
+/* Findings: where the review stands. Once nothing waits, the list is sealed; the seal comes down only as the last decision is made. */
+.findings-head {
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.findings-ledger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.findings-ledger.done {
+  --seal-cut: var(--bg);
+  color: var(--good);
+  font-weight: 600;
+}
+.findings-ledger.done .muted {
+  font-weight: 400;
+}
+.findings-ledger.fresh {
+  animation: ledger-settle 0.6s var(--ease-out) 0.25s both;
+}
+@keyframes ledger-settle {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+    filter: blur(2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .findings-ledger.fresh {
+    animation: none;
+  }
+}
