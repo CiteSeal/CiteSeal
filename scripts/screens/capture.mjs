@@ -306,6 +306,15 @@ shot('audit', async () => {
   await w.getByRole('button', { name: 'Verify the audit log' }).click();
   await w.waitForTimeout(1500);
 });
+// One entry in full: a document opened by the assistant, so the dialog lists the file it names.
+shot('audit-entry', async () => {
+  await openProject();
+  await tab('Audit log');
+  await w.locator('.audit-table').waitFor({ timeout: 30_000 });
+  const opened = w.locator('.audit-row', { hasText: 'evidence.access' }).first();
+  await ((await opened.count()) ? opened : w.locator('.audit-row').first()).locator('.audit-open button').click();
+  await w.getByRole('dialog').waitFor({ timeout: 10_000 });
+});
 shot('providers', async () => {
   await w.keyboard.press('Meta+,');
   await w.waitForTimeout(800);

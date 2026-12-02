@@ -5493,6 +5493,93 @@ button.transcribe {
   margin-top: 2px;
   width: fit-content;
 }
+/* The filters sit on one line with the log's own controls; the file menu gives way first. */
+.audit-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.audit-bar select.fit {
+  flex: none;
+  width: auto;
+  min-width: 0;
+  max-width: 230px;
+}
+.audit-bar select.audit-file {
+  flex: 0 1 auto;
+  max-width: 300px;
+}
+.audit-bar .grow,
+.audit-count .grow {
+  flex: 1 1 0;
+}
+.audit-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.audit-row {
+  cursor: pointer;
+}
+.audit-row:hover > td {
+  background: var(--hover);
+}
+.audit-open {
+  width: 1%;
+  vertical-align: middle;
+}
+.badge.audit-status {
+  margin-top: 4px;
+}
+.badge.audit-status.problem {
+  color: var(--bad);
+  border-color: var(--bad-line);
+  background: var(--bad-soft);
+}
+.badge.audit-status.warning {
+  color: var(--warn);
+  border-color: var(--warn-line);
+  background: var(--warn-soft);
+}
+.audit-entry-sentence {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.audit-entry h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.audit-entry dd .muted.mono {
+  margin-left: 4px;
+  overflow-wrap: anywhere;
+}
+.audit-files {
+  margin: 0;
+  padding-left: 18px;
+}
+.audit-value {
+  white-space: pre-wrap;
+}
+.audit-json-block {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 11px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel);
+}
+.audit-entry-nav {
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
 th .col-resize {
   position: absolute;
   top: 0;

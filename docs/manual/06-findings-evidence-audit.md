@@ -557,6 +557,27 @@ entry. Documents and people are named from the identifiers in the entry. **Recor
 itself as a data file (JSON) that other software can read; tick **Show the recorded JSON** to show it for every row. The JSON is the record; the sentence is a reading
 aid. The PDF export prints both.
 
+### Filtering the log and opening an entry
+
+Above the log, three menus narrow it:
+
+- **Status**: **Failed or refused** (a model call that failed, a step of the assistant that failed, a quote the app
+  refused, a file that did not match its fingerprint or its provider's hash), **Cut short or retried** (a call sent
+  again after the connection dropped, a stopped assistant, a reply cut off at the output limit, a document not found
+  where it was looked for) or **Completed**. The app works the status out from the entry by fixed rules, as it does
+  the sentence. Entries that are not completed are marked in the **Action** column.
+- **Person**: a person, with everything the assistant did for them; the assistant alone, for one person; or **The
+  app**, for what it did by itself.
+- **File**: every entry that names a document, whether it was opened, sent to a model, cited, compared or checked.
+
+**Clear filters** shows the whole log again. The tab reads the latest 500 entries at first, and the filters apply to
+those; **Load older entries** reads 2,000 more each time it is pressed.
+
+Click a row, or the arrow at its end, to see everything recorded in that entry: the sentence, the exact time, who
+acted and their identifier, the action, its status, the project, the documents it names, the entry's fingerprint and
+the fingerprint of the entry before it, each recorded field, and the whole entry as JSON with a button to copy it.
+**Previous** and **Next**, or the left and right arrow keys, move through the entries the filters show.
+
 ## Exporting a review
 
 **Export review** asks which kind of file you want. Either way the export is written to the audit log with the

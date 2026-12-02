@@ -482,3 +482,66 @@ function describeTool(who: string, d: D, doc: (id: unknown, fallback?: unknown) 
       return end(`used the tool ${tool}`);
   }
 }
+
+/**
+ * How an entry turned out, read from the entry alone. Most entries record something that simply
+ * happened; a few record a failure, a refusal or a mismatch (`problem`), or a step that was cut
+ * short or had to be tried again (`warning`).
+ */
+export type AuditStatus = 'ok' | 'warning' | 'problem';
+
+export const AUDIT_STATUS_LABEL: Record<AuditStatus, string> = {
+  ok: 'Completed',
+  warning: 'Cut short or retried',
+  problem: 'Failed or refused',
+};
+
+const PROBLEM_ACTIONS = new Set([
+  'model.error',
+  'app.sync_rejected',
+  'evidence.integrity_failure',
+  'evidence.changed_at_source',
+  'finding.rejected_unverified',
+  'document.rejected_unverified',
+  'fact.rejected_unverified',
+  'person.rejected_unverified',
+]);
+const WARNING_ACTIONS = new Set(['model.retry', 'chat.cancel', 'evidence.not_found']);
+
+export function auditStatus(e: Pick<AuditEntry, 'action' | 'detail'>): AuditStatus {
+  const d = e.detail as D;
+  if (PROBLEM_ACTIONS.has(e.action)) return 'problem';
+  if (d.isError === true) return 'problem';
+  if ((e.action === 'model_profile.test' || e.action === 'policy.snapshot') && d.ok === false) return 'problem';
+  if (e.action === 'evidence.acquire' && d.providerHashVerified === false) return 'problem';
+  if (e.action === 'evidence.verify' && list(d.failed).length > 0) return 'problem';
+  if (e.action === 'agent.delegate' && d.outcome === 'failed') return 'problem';
+  if (WARNING_ACTIONS.has(e.action)) return 'warning';
+  if (e.action === 'model.response' && (d.stop === 'max_tokens' || d.stop === 'refusal')) return 'warning';
+  if (e.action === 'agent.delegate' && (d.outcome === 'limit' || d.outcome === 'stopped')) return 'warning';
+  if (e.action === 'evidence.verify' && (num(d.unreachable) ?? 0) > 0) return 'warning';
+  return 'ok';
+}
+
+/**
+ * The documents an entry names, by evidence id, each with the file name the entry itself recorded
+ * when it has one. Used to filter the log by file and to list them in an entry's details.
+ */
+export function auditFiles(e: Pick<AuditEntry, 'detail'>): { id: string; name?: string }[] {
+  const d = e.detail as D;
+  const input = (d.input ?? {}) as D;
+  const found = new Map<string, string | undefined>();
+  const add = (id: unknown, name?: unknown) => {
+    const s = str(id);
+    if (s && (!found.has(s) || (!found.get(s) && str(name)))) found.set(s, str(name));
+  };
+  add(d.evidenceId, d.name);
+  add(d.parentEvidenceId);
+  add(d.throughDerivative, d.derivativeName);
+  for (const v of [d.evidenceSent, d.picturesSent, d.basedOn, d.failed]) list(v).forEach((id) => add(id));
+  for (const c of list(d.citations)) add((c as D).evidenceId);
+  add(input.evidence_id);
+  add(input.evidence_id_a);
+  add(input.evidence_id_b);
+  return [...found].map(([id, name]) => (name ? { id, name } : { id }));
+}

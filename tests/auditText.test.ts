@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeAudit } from '../src/shared/auditText';
+import { auditFiles, auditStatus, describeAudit } from '../src/shared/auditText';
 
 const names = {
   evidence: (id: string) =>
@@ -91,5 +91,45 @@ describe('audit descriptions', () => {
     const entry = { actor: 'system', action: 'something.new', detail: { a: 1 } };
     expect(describeAudit(entry, names)).toBe(describeAudit(entry, names));
     expect(describeAudit(entry, names)).toBe('The app: something.new.');
+  });
+});
+
+describe('audit status and files', () => {
+  const st = (action: string, detail: Record<string, unknown> = {}) => auditStatus({ action, detail });
+
+  it('reads failures, refusals and mismatches as problems', () => {
+    expect(st('model.error', { message: 'boom' })).toBe('problem');
+    expect(st('finding.rejected_unverified')).toBe('problem');
+    expect(st('agent.tool_call', { tool: 'read_pages', isError: true })).toBe('problem');
+    expect(st('model_profile.test', { ok: false })).toBe('problem');
+    expect(st('evidence.acquire', { providerHashVerified: false })).toBe('problem');
+    expect(st('evidence.verify', { checked: 3, failed: ['ev_1'], unreachable: 0 })).toBe('problem');
+    expect(st('agent.delegate', { stage: 'end', outcome: 'failed' })).toBe('problem');
+  });
+
+  it('reads steps cut short or tried again as warnings, and the rest as completed', () => {
+    expect(st('model.retry')).toBe('warning');
+    expect(st('chat.cancel')).toBe('warning');
+    expect(st('model.response', { stop: 'max_tokens' })).toBe('warning');
+    expect(st('agent.delegate', { stage: 'end', outcome: 'limit' })).toBe('warning');
+    expect(st('evidence.verify', { checked: 3, failed: [], unreachable: 1 })).toBe('warning');
+    expect(st('evidence.access', { evidenceId: 'ev_1' })).toBe('ok');
+    expect(st('agent.tool_call', { tool: 'read_pages', isError: false })).toBe('ok');
+    expect(st('model_profile.test', { ok: true })).toBe('ok');
+  });
+
+  it('finds every document an entry names, once each, with the name it recorded', () => {
+    expect(
+      auditFiles({
+        detail: {
+          evidenceId: 'ev_1',
+          name: 'contract.pdf',
+          evidenceSent: ['ev_1', 'ev_2'],
+          citations: [{ evidenceId: 'ev_3', page: 2 }],
+          input: { evidence_id_a: 'ev_4', evidence_id_b: 'ev_2' },
+        },
+      }),
+    ).toEqual([{ id: 'ev_1', name: 'contract.pdf' }, { id: 'ev_2' }, { id: 'ev_3' }, { id: 'ev_4' }]);
+    expect(auditFiles({ detail: { query: 'exhibit' } })).toEqual([]);
   });
 });
