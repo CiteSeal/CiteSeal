@@ -411,8 +411,19 @@ safeMarkdown.use({ renderer: { html: ({ text }: { text: string }) => esc(text) }
 const md = (text: string) => safeMarkdown.parse(text) as string;
 
 const plural2 = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
-const pick = (text: string, key: string): string | undefined =>
-  new RegExp(`"${key}"\\s*:\\s*"([^"]{0,300})"`).exec(text)?.[1];
+/**
+ * A string field of a tool result's JSON, read without parsing the whole (it may be cut short). Escapes are read as
+ * JSON reads them: a file name in quotes, "a new file named \"x.md\"", comes out whole.
+ */
+const pick = (text: string, key: string): string | undefined => {
+  const raw = new RegExp(`"${key}"\\s*:\\s*"((?:[^"\\\\]|\\\\.){0,600})"`).exec(text)?.[1];
+  if (raw === undefined) return undefined;
+  try {
+    return JSON.parse(`"${raw}"`) as string;
+  } catch {
+    return raw;
+  }
+};
 const pickNum = (text: string, key: string): number | undefined => {
   const m = new RegExp(`"${key}"\\s*:\\s*(\\d+)`).exec(text);
   return m ? Number(m[1]) : undefined;
@@ -503,6 +514,12 @@ export function chatHtml(r: ChatExportInput): string {
   .saved { list-style: none; margin: 6pt 0 6pt -14pt; }
   .saved-head { font-weight: bold; }
   .doc { border: .6pt solid #999; padding: 6pt 10pt; margin-top: 3pt; font: 10pt/1.5 Georgia, serif; color: #111; }
+  /* Headings written by the assistant, in an answer or a saved document, flow with the text: only the export's own
+     sections start a page, or a document with a heading every few lines leaves pages nearly empty. */
+  .doc h1 { font-size: 14pt; margin: 4pt 0 6pt; }
+  .doc h2, .doc h3, .reply h2, .reply h3 { break-before: auto; break-after: avoid; margin: 12pt 0 4pt; }
+  .doc h2, .reply h2 { font-size: 11.5pt; }
+  .doc h3, .reply h3 { font-size: 10.5pt; }
   .appendix td { font-size: 7.5pt; }
 </style>
 <h1>${esc(r.chat.title)}</h1>

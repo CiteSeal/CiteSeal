@@ -359,3 +359,54 @@ describe('exporting from the app', () => {
     });
   });
 });
+
+describe('a session exported as a PDF', () => {
+  it('names a saved document whole, and lets the headings inside it flow instead of starting a page each', async () => {
+    const { chatHtml } = await import('../src/main/report');
+    const saved = {
+      name: 'SFFA v Harvard - Timeline of Dated Events.md',
+      saved_in: 'a new file named "SFFA v Harvard - Timeline of Dated Events.md" in the "_CiteSeal" folder',
+    };
+    const html = chatHtml({
+      chat: {
+        id: 'chat_1',
+        projectId: 'prj_1',
+        title: 'Timeline',
+        createdBy: 'mem_1',
+        createdAt: '2026-12-02T13:31:52Z',
+        turns: [
+          { role: 'user', text: 'Build a timeline.', by: 'mem_1', at: '2026-12-02T13:31:52Z' },
+          {
+            role: 'assistant',
+            text: '',
+            toolCalls: [
+              {
+                id: 's1',
+                name: 'save_document',
+                input: {
+                  title: 'Timeline',
+                  markdown: '# Timeline\n\n## How to read this\n\nText.\n\n## A. Master chronology',
+                },
+              },
+            ],
+            profileId: 'p',
+            model: 'm',
+            at: '2026-12-02T14:58:05Z',
+          },
+          {
+            role: 'tool',
+            results: [{ id: 's1', name: 'save_document', content: JSON.stringify(saved), isError: false }],
+          },
+        ],
+      } as never,
+      project: { id: 'prj_1', name: 'SFFA v Harvard v2' } as never,
+      members: [{ id: 'mem_1', name: 'Rey', email: '', role: 'owner' }],
+      evidence: [],
+      exportedAt: '2026-12-02T15:12:28Z',
+      exportedBy: 'Rey',
+    });
+    expect(html).toContain('Saved as a new file named &quot;SFFA v Harvard - Timeline of Dated Events.md&quot; in the');
+    expect(html).toMatch(/\.doc h2, \.doc h3, \.reply h2, \.reply h3 \{ break-before: auto;/);
+    expect(html).toContain('<h2>How to read this</h2>');
+  });
+});

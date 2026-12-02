@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toAnthropicMessages } from '../src/main/models/anthropic';
-import { listAnthropicModelInfo, OpenAICompatProvider, toWireMessages } from '../src/main/models/openaiCompat';
+import {
+  BUSY_RETRY,
+  listAnthropicModelInfo,
+  OpenAICompatProvider,
+  retryAfterMs,
+  toWireMessages,
+} from '../src/main/models/openaiCompat';
 import type { ModelTurn as Turn } from '../src/main/models/types';
 
 const turns: Turn[] = [
@@ -147,11 +153,13 @@ describe('openai-compatible adapter', () => {
     });
   });
 
-  it('surfaces HTTP errors with the endpoint name', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response('model not loaded', { status: 503 })),
-    );
+  it('surfaces HTTP errors with the endpoint name, once asking again while it stays busy has not helped', async () => {
+    const waited: number[] = [];
+    vi.spyOn(BUSY_RETRY, 'sleep').mockImplementation(async (ms) => {
+      waited.push(ms);
+    });
+    const fetchMock = vi.fn(async () => new Response('model not loaded', { status: 503 }));
+    vi.stubGlobal('fetch', fetchMock);
     const provider = new OpenAICompatProvider(
       { id: 'p', name: 'Private', kind: 'openai-compatible', model: 'm', baseUrl: 'http://x/v1', dataPolicy: '' },
       null,
@@ -159,6 +167,51 @@ describe('openai-compatible adapter', () => {
     await expect(
       provider.run({ system: '', turns: [], tools: [], signal: new AbortController().signal, onText: () => {} }),
     ).rejects.toThrow(/Private returned 503: model not loaded/);
+    expect(waited).toEqual(BUSY_RETRY.waits);
+    expect(fetchMock).toHaveBeenCalledTimes(BUSY_RETRY.waits.length + 1);
+    vi.restoreAllMocks();
+  });
+
+  it('waits out a rate limit, as long as the provider asks, and carries on', async () => {
+    const waited: number[] = [];
+    vi.spyOn(BUSY_RETRY, 'sleep').mockImplementation(async (ms) => {
+      waited.push(ms);
+    });
+    const ok = `data: ${JSON.stringify({ choices: [{ delta: { content: 'Done.' }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`;
+    const answers = [
+      () => new Response('{"error":{"code":"1302","message":"Rate limit reached for requests"}}', { status: 429 }),
+      () => new Response('slow down', { status: 429, headers: { 'Retry-After': '7' } }),
+      () => new Response(ok, { status: 200 }),
+    ];
+    const fetchMock = vi.fn(async () => answers.shift()!());
+    vi.stubGlobal('fetch', fetchMock);
+    const provider = new OpenAICompatProvider(
+      { id: 'p', name: 'Z', kind: 'openai-compatible', model: 'm', baseUrl: 'http://x/v1', dataPolicy: '' },
+      null,
+    );
+    const res = await provider.run({
+      system: '',
+      turns: [],
+      tools: [],
+      signal: new AbortController().signal,
+      onText: () => {},
+    });
+    expect(res.text).toBe('Done.');
+    expect(waited).toEqual([BUSY_RETRY.waits[0], 7000]);
+    // A provider asking for longer than is worth waiting, or a request already stopped, is not waited on.
+    expect(retryAfterMs('Wed, 21 Oct 2015 07:28:00 GMT', Date.parse('Wed, 21 Oct 2015 07:27:30 GMT'))).toBe(30_000);
+    answers.push(() => new Response('later', { status: 429, headers: { 'Retry-After': '3600' } }));
+    await expect(
+      provider.run({ system: '', turns: [], tools: [], signal: new AbortController().signal, onText: () => {} }),
+    ).rejects.toThrow(/Z returned 429/);
+    const stopped = new AbortController();
+    stopped.abort();
+    answers.push(() => new Response('busy', { status: 429 }));
+    await expect(
+      provider.run({ system: '', turns: [], tools: [], signal: stopped.signal, onText: () => {} }),
+    ).rejects.toThrow(/Z returned 429/);
+    expect(waited).toHaveLength(2);
+    vi.restoreAllMocks();
   });
 });
 

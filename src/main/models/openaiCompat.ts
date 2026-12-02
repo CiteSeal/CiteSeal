@@ -90,6 +90,40 @@ export class OpenAICompatError extends Error {
   }
 }
 
+/**
+ * How long to wait before asking again when a provider says it is busy or rate-limited (429, 503, 529): what it asks
+ * for in Retry-After when it says, otherwise a few seconds more each time. After the last wait the error stands.
+ */
+export const BUSY_RETRY = {
+  waits: [4_000, 10_000, 20_000, 40_000, 60_000],
+  /** Retry-After is followed up to this long; a provider asking for longer is not waited on. */
+  longest: 120_000,
+  sleep: (ms: number, signal: AbortSignal) =>
+    new Promise<void>((resolve) => {
+      if (signal.aborted) return resolve();
+      const t = setTimeout(resolve, ms);
+      signal.addEventListener(
+        'abort',
+        () => {
+          clearTimeout(t);
+          resolve();
+        },
+        { once: true },
+      );
+    }),
+};
+
+/** The wait a Retry-After header asks for, in milliseconds: seconds, or an HTTP date. */
+export function retryAfterMs(header: string | null, nowMs = Date.now()): number | null {
+  if (!header) return null;
+  const secs = Number(header.trim());
+  if (Number.isFinite(secs)) return Math.max(0, secs * 1000);
+  const at = Date.parse(header);
+  return Number.isNaN(at) ? null : Math.max(0, at - nowMs);
+}
+
+const BUSY = new Set([429, 503, 529]);
+
 /** Profiles whose provider refused the thinking setting once, so it is not sent again this session. */
 const refusesThinking = new Set<string>();
 
@@ -116,6 +150,20 @@ export class OpenAICompatProvider implements ModelProvider {
     }
   }
 
+  /** One request, asked again while the provider says it is busy or rate-limited, up to the waits in BUSY_RETRY. */
+  private async post(url: string, signal: AbortSignal, init: RequestInit): Promise<Response> {
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetch(url, init);
+      const wait = BUSY_RETRY.waits[attempt];
+      if (!BUSY.has(res.status) || wait === undefined || signal.aborted) return res;
+      const asked = retryAfterMs(res.headers.get('retry-after'));
+      if (asked !== null && asked > BUSY_RETRY.longest) return res;
+      await res.body?.cancel().catch(() => {});
+      await BUSY_RETRY.sleep(asked ?? wait, signal);
+      if (signal.aborted) return res;
+    }
+  }
+
   private async send(req: ModelRequest, extra: Record<string, unknown>): Promise<ModelResponse> {
     const url = `${this.profile.baseUrl!.replace(/\/+$/, '')}/chat/completions`;
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -123,7 +171,7 @@ export class OpenAICompatProvider implements ModelProvider {
       headers.Authorization = `Bearer ${this.apiKey}`;
       headers['api-key'] = this.apiKey; // Azure OpenAI key header
     }
-    const res = await fetch(url, {
+    const res = await this.post(url, req.signal, {
       method: 'POST',
       headers,
       signal: req.signal,
