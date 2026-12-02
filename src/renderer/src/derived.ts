@@ -1,5 +1,8 @@
-import type { EvidenceRecord } from '../../shared/types';
+import type { EvidenceRecord, Member, Workspace } from '../../shared/types';
 import { clock } from '../../shared/time';
+
+/** The person using the app, among the workspace's members. */
+export const currentMember = (w: Workspace): Member | undefined => w.members.find((m) => m.id === w.currentMemberId);
 
 /** Whether it was made from one original (a document the assistant wrote stands on its own). */
 export const hasParent = (r: EvidenceRecord): boolean => Boolean(r.derivedFrom?.evidenceId);

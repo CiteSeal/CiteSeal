@@ -1,3 +1,4 @@
+import { errorText } from '../shared/text';
 import type { EvidenceRecord } from '../shared/types';
 import type { AccessInfo, EvidenceStore } from './evidence';
 import { inspectMetadata } from './forensics/metadata';
@@ -50,7 +51,7 @@ export async function runTriage(
       });
       docs.push({ ...base, features: JSON.parse(raw.toString('utf8')) as DocFeatures });
     } catch (err) {
-      docs.push({ ...base, features: null, skipped: (err as Error).message.slice(0, 200) });
+      docs.push({ ...base, features: null, skipped: errorText(err).slice(0, 200) });
     }
   }
   onProgress?.(records.length, records.length, '');

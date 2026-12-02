@@ -1,3 +1,4 @@
+import { errorText } from '../../shared/text';
 import type {
   Api,
   Chat,
@@ -119,7 +120,7 @@ export function chatMethods(
     setQueue(chatId, rest);
     startRun(chatId, next.text, next.thinking).catch((err: unknown) => {
       setQueue(chatId, [next, ...queueOf(chatId)]);
-      emit({ chatId, type: 'error', message: (err as Error).message });
+      emit({ chatId, type: 'error', message: errorText(err) });
     });
   };
 
@@ -406,7 +407,7 @@ export function chatMethods(
               } catch (err) {
                 lost = true;
                 runs.get(chatId)?.abort();
-                emit({ chatId, type: 'error', message: `This turn stopped: ${(err as Error).message}` });
+                emit({ chatId, type: 'error', message: `This turn stopped: ${errorText(err)}` });
               }
             });
           };
@@ -443,7 +444,7 @@ export function chatMethods(
       void ended;
       share.chatChanged(chatId);
     } catch (err) {
-      emit({ chatId, type: 'error', message: (err as Error).message });
+      emit({ chatId, type: 'error', message: errorText(err) });
     } finally {
       if (token)
         await sc.release(chatId, token).catch(() => {

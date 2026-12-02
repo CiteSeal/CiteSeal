@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { appearances, nameKey, namesOf, unlistedNames } from '../../../shared/people';
-import { clip } from '../../../shared/text';
+import { clip, errorText } from '../../../shared/text';
 import type { Citation, Person } from '../../../shared/types';
 import { nameClash, namesNotQuoted, personDetail, personFields } from '../../people';
 import { checkQuote } from '../../quoteCheck';
@@ -40,7 +40,7 @@ export function peopleTools(kit: ToolKit): AgentTool[] {
         if ('problem' in checked) problems.push(`Citation ${i + 1}: ${checked.problem}`);
         else verified.push(checked.citation);
       } catch (err) {
-        problems.push(`Citation ${i + 1}: ${(err as Error).message}`);
+        problems.push(`Citation ${i + 1}: ${errorText(err)}`);
       }
     }
     if (problems.length === 0) {

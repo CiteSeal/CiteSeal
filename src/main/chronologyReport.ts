@@ -5,12 +5,23 @@ import { escapeHtml as esc } from './util';
 
 /** The chronology as it is printed (in the review report and on its own) and as a CSV file for a spreadsheet. */
 
-const when = (iso: string | null | undefined) => (iso ? `${iso.slice(0, 10)} ${iso.slice(11, 19)} UTC` : '');
+export const when = (iso: string | null | undefined) => (iso ? `${iso.slice(0, 10)} ${iso.slice(11, 19)} UTC` : '');
 
-const place = (c: Citation) =>
+export const place = (c: Citation) =>
   c.unit === 'frame'
     ? `frame ${c.page}${c.atSeconds !== undefined ? ` at ${Math.floor(c.atSeconds / 60)}:${String(Math.floor(c.atSeconds % 60)).padStart(2, '0')}` : ''}`
     : `${c.unit} ${c.page}`;
+
+/** The passages behind a fact or an entry, each with where it is and the fingerprint of its file. */
+const sourcesHtml = (cs: Citation[]) =>
+  cs.length
+    ? cs
+        .map(
+          (c) =>
+            `<div class="src">“${esc(c.quote)}”<div class="meta">${esc(c.fileName)} · ${esc(place(c))}${c.ocr ? ' · <b>read by OCR</b>' : ''} · SHA-256 <span class="mono">${esc(c.sha256)}</span></div></div>`,
+        )
+        .join('')
+    : '<div class="meta"><i>No quotation: written from what a person knows.</i></div>';
 
 type NameOf = (id: string | null | undefined) => string;
 
@@ -32,14 +43,7 @@ export function chronologyTable(facts: Fact[], name: NameOf): string {
   const gaps = new Map(chronologyGaps(shown).map((g) => [g.afterId, g]));
   const rows = shown.map((f) => {
     const gap = gaps.get(f.id);
-    const sources = f.citations.length
-      ? f.citations
-          .map(
-            (c) =>
-              `<div class="src">“${esc(c.quote)}”<div class="meta">${esc(c.fileName)} · ${esc(place(c))}${c.ocr ? ' · <b>read by OCR</b>' : ''} · SHA-256 <span class="mono">${esc(c.sha256)}</span></div></div>`,
-          )
-          .join('')
-      : '<div class="meta"><i>No quotation: written from what a person knows.</i></div>';
+    const sources = sourcesHtml(f.citations);
     return `<tr>
     <td class="when">${esc(factWhen(f))}</td>
     <td><div>${esc(f.statement)} <span class="tag ${f.status}">${f.status}</span></div>
@@ -173,14 +177,7 @@ export function peopleTable(people: Person[], facts: Fact[], name: NameOf): stri
   const seen = appearances(people, facts);
   const rows = standing.map((p) => {
     const a = seen.get(p.id);
-    const sources = p.citations.length
-      ? p.citations
-          .map(
-            (c) =>
-              `<div class="src">“${esc(c.quote)}”<div class="meta">${esc(c.fileName)} · ${esc(place(c))}${c.ocr ? ' · <b>read by OCR</b>' : ''} · SHA-256 <span class="mono">${esc(c.sha256)}</span></div></div>`,
-          )
-          .join('')
-      : '<div class="meta"><i>No quotation: written from what a person knows.</i></div>';
+    const sources = sourcesHtml(p.citations);
     return `<tr>
     <td><b>${esc(p.name)}</b> <span class="tag ${p.status}">${p.status}</span><div class="meta">${p.kind === 'organization' ? 'Organization' : 'Person'}${p.aliases.length ? ` · also named ${esc(p.aliases.join(', '))}` : ''}</div></td>
     <td>${p.role ? esc(p.role) : '<span class="meta">No role recorded.</span>'}${sources}

@@ -33,7 +33,7 @@ import type {
 } from '../shared/types';
 import type { PageSnapshot } from './policyPages';
 import { sha256Hex } from './util';
-import { CHRONOLOGY_STYLE, chronologyTable, peopleTable, rejectedFacts } from './chronologyReport';
+import { CHRONOLOGY_STYLE, chronologyTable, peopleTable, place, rejectedFacts, when } from './chronologyReport';
 
 /**
  * The page the PDF report of a review is printed from: findings, the documents behind them, the
@@ -135,13 +135,6 @@ const INPUT_SHOWN = 600;
 const RESULT_SHOWN = 400;
 
 const esc = escapeHtml;
-const when = (iso: string | null | undefined) => (iso ? `${iso.slice(0, 10)} ${iso.slice(11, 19)} UTC` : '');
-
-function place(c: Finding['citations'][number]): string {
-  if (c.unit === 'frame')
-    return `frame ${c.page}${c.atSeconds !== undefined ? ` at ${Math.floor(c.atSeconds / 60)}:${String(Math.floor(c.atSeconds % 60)).padStart(2, '0')}` : ''}`;
-  return `${c.unit} ${c.page}`;
-}
 
 /** Where a long conversation was summarized for the model: said plainly, with the summary it was sent from then on. */
 function summaryBlock(t: { text: string; model: string; at: string; ledger?: string }): string {
@@ -443,7 +436,7 @@ function savedDoc(markdown: string): { html: string; checked: string } {
   const html = md(rewriteCitations(markdown, (c) => `${c.label}${c.checked ? ' ✓' : ''}`));
   const checked =
     quotations > 0
-      ? `Quotations marked ✓ (${quotations}) were found word for word on the page cited when it was saved${links ? `; ${plural2(links, 'link')} to a page with no quotation ${links === 1 ? 'was' : 'were'} not checked` : ''}. Nothing else in it was checked.`
+      ? `Quotations marked ✓ (${quotations}) were found word for word on the page cited when it was saved${links ? `; ${plural(links, 'link')} to a page with no quotation ${links === 1 ? 'was' : 'were'} not checked` : ''}. Nothing else in it was checked.`
       : 'No quotation in it was checked against the documents.';
   return { html, checked };
 }
@@ -453,7 +446,6 @@ const safeMarkdown = new Marked({ gfm: true, breaks: true, async: false });
 safeMarkdown.use({ renderer: { html: ({ text }: { text: string }) => esc(text) } });
 const md = (text: string) => safeMarkdown.parse(text) as string;
 
-const plural2 = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 /**
  * A string field of a tool result's JSON, read without parsing the whole (it may be cut short). Escapes are read as
  * JSON reads them: a file name in quotes, "a new file named \"x.md\"", comes out whole.
@@ -489,8 +481,8 @@ function stepWords(call: ToolCall, res: ToolResult | undefined, nameOf: (id: str
   const total = pickNum(res.content, 'total');
   const unit = pick(res.content, 'unit');
   const hits = pickNum(res.content, 'total_hits_shown') ?? pickNum(res.content, 'pages_matching');
-  if (total !== undefined && unit) out += `, ${plural2(total, unit)}`;
-  else if (hits !== undefined) out += `, ${plural2(hits, 'match')}`.replace('matchs', 'matches');
+  if (total !== undefined && unit) out += `, ${plural(total, unit)}`;
+  else if (hits !== undefined) out += `, ${plural(hits, 'match', 'matches')}`;
   return `${out}.`;
 }
 
@@ -571,7 +563,7 @@ export function chatHtml(r: ChatExportInput): string {
 <table class="facts">
   <tr><th>Project</th><td>${esc(r.project.name)}</td></tr>
   <tr><th>Started</th><td>${when(r.chat.createdAt)} by ${esc(name(r.chat.createdBy))}</td></tr>
-  <tr><th>Contents</th><td>${messages} messages and replies, ${plural2(appendix.length, 'step')} by the assistant</td></tr>
+  <tr><th>Contents</th><td>${messages} messages and replies, ${plural(appendix.length, 'step')} by the assistant</td></tr>
   <tr><th>Exported</th><td>${when(r.exportedAt)} by ${esc(r.exportedBy)}</td></tr>
 </table>
 <p class="meta">What the assistant writes is its own reading of the documents. Findings recorded in the project, with quotes checked word for word, are the record.</p>

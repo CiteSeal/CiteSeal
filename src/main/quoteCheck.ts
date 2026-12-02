@@ -1,6 +1,7 @@
 import type { Citation, EvidenceRecord } from '../shared/types';
 import type { EvidenceStore } from './evidence';
 import { isMarkdownName, quoteAppears } from './extract';
+import { errorText } from '../shared/text';
 
 /**
  * A quotation checked word for word against the stored text of the page it names (spacing aside): the
@@ -31,4 +32,36 @@ export async function checkQuote(
       ...(ocr?.[page] !== undefined ? { ocr: true } : {}),
     },
   };
+}
+
+/**
+ * The quotes a person typed, each opened (and so logged) as they read it and held to the same check as the AI
+ * assistant's: the citations that passed, and why each other one did not.
+ */
+export async function checkTypedQuotes(
+  evidence: EvidenceStore,
+  projectId: string,
+  member: { id: string; name: string },
+  via: string,
+  quotes: { evidenceId: string; page: number; quote: string }[],
+): Promise<{ citations: Citation[]; problems: string[] }> {
+  const citations: Citation[] = [];
+  const problems: string[] = [];
+  for (const c of quotes) {
+    const quote = c.quote.trim();
+    try {
+      if (quote.length < 8) throw new Error('A quote needs at least 8 characters.');
+      const rec = evidence.open(c.evidenceId, projectId, {
+        actor: member.id,
+        via,
+        user: { id: member.id, name: member.name },
+      });
+      const checked = await checkQuote(evidence, rec, c.page, quote);
+      if ('problem' in checked) problems.push(checked.problem);
+      else citations.push(checked.citation);
+    } catch (err) {
+      problems.push(errorText(err));
+    }
+  }
+  return { citations, problems };
 }

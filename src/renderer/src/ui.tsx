@@ -10,6 +10,7 @@ export function warnFailed<T = undefined>(what: string, fallback?: T): (err: unk
     return fallback as T;
   };
 }
+import { plural } from '../../shared/text';
 import { type Access, ACCESS_TEXT } from '../../shared/providers';
 import { QUOTE_TAIL, SEAL_PATH } from '../../shared/brand';
 import { APP_CITE, appCitations } from '../../shared/citations';
@@ -530,13 +531,24 @@ export const fmtDate = (iso: string | null | undefined) => {
 };
 
 /** "1 file", "3 files": both forms are written out in full so each can be translated. */
-export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+export const count: (n: number, one: string, many: string) => string = plural;
 
 export function fmtSize(bytes: number | undefined): string {
   if (bytes === undefined) return '';
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** The time now, moved on every second while `live`, for the clocks. */
+export function useNow(live: boolean): number {
+  const [at, setAt] = useState(() => Date.now());
+  useEffect(() => {
+    if (!live) return;
+    const t = window.setInterval(() => setAt(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [live]);
+  return at;
 }
 
 /** A small "i" that shows a note on hover or focus. */

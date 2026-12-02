@@ -1,6 +1,6 @@
-import type { Api, Citation, Person } from '../../shared/types';
+import type { Api, Person } from '../../shared/types';
 import { nameClash, personDetail, personFields } from '../people';
-import { checkQuote } from '../quoteCheck';
+import { checkTypedQuotes } from '../quoteCheck';
 import { newId, now } from '../util';
 import type { ApiContext } from './context';
 
@@ -37,24 +37,13 @@ export function peopleMethods(
       const clash = nameClash(db.people, projectId, fields);
       if (clash) throw new Error(`Not saved. ${clash} Add the name to that entry instead.`);
       // A reviewer's quote is held to the same check as the assistant's: word for word on the page named.
-      const citations: Citation[] = [];
-      const problems: string[] = [];
-      for (const c of input.citations) {
-        const quote = c.quote.trim();
-        try {
-          if (quote.length < 8) throw new Error('A quote needs at least 8 characters.');
-          const rec = evidence.open(c.evidenceId, project.id, {
-            actor: member.id,
-            via: 'add_person',
-            user: { id: member.id, name: member.name },
-          });
-          const checked = await checkQuote(evidence, rec, c.page, quote);
-          if ('problem' in checked) problems.push(checked.problem);
-          else citations.push(checked.citation);
-        } catch (err) {
-          problems.push((err as Error).message);
-        }
-      }
+      const { citations, problems } = await checkTypedQuotes(
+        evidence,
+        project.id,
+        member,
+        'add_person',
+        input.citations,
+      );
       if (runs.size === 0) evidence.releaseWorkingCopies();
       if (problems.length > 0) throw new Error(`Not saved. ${problems.join(' ')}`);
       const at = now();

@@ -4,7 +4,7 @@ import { SPEECH_LANGUAGES } from '../../shared/speech';
 import { clock } from '../../shared/time';
 import { api, onAgentEvent } from './api';
 import type { Ctx } from './App';
-import { errorText, Field, Icon, Modal, SealCheck } from './ui';
+import { errorText, Field, Icon, Modal, SealCheck, useNow } from './ui';
 
 /** Sound recordings, and videos for their soundtrack. */
 export const SPOKEN = /\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|weba|mp4|mov|m4v|mkv|webm)$/i;
@@ -55,17 +55,6 @@ export function timeLeft(job: SpeechJob, now: number): number | null {
 }
 const leftWords = (s: number) =>
   s < 60 ? 'less than a minute left' : `about ${Math.round(s / 60)} minute${Math.round(s / 60) === 1 ? '' : 's'} left`;
-
-/** Re-renders every second while something is running, for the clocks. */
-function useTick(active: boolean): number {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (!active) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [active]);
-  return now;
-}
 
 /** One sentence for where a transcription is, and one line of detail under it. */
 export function jobWords(job: SpeechJob, now: number): { title: string; detail: string } {
@@ -157,7 +146,7 @@ function SoundStrip({ job }: { job: SpeechJob }) {
 
 /** Where a transcription is: in words, on the strip, and the latest lines it wrote. */
 export function SpeechProgress({ job }: { job: SpeechJob }) {
-  const now = useTick(isRunning(job));
+  const now = useNow(isRunning(job));
   const { title, detail } = jobWords(job, now);
   const skippedSeconds = (job.skipped ?? []).reduce((n, [a, b]) => n + (b - a), 0);
   return (
@@ -409,7 +398,7 @@ export function SpeechTray({
 }) {
   const jobs = useSpeechJobs(ctx);
   const [open, setOpen] = useState<string | null>(null);
-  const now = useTick(jobs.some(isRunning));
+  const now = useNow(jobs.some(isRunning));
   const told = useRef(
     new Set<string>(ctx.state.speechJobs.filter((j) => !isRunning(j)).map((j) => `${j.id}:${j.finishedAt}`)),
   );

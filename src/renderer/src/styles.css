@@ -400,7 +400,6 @@ button.danger-text {
 }
 /* An intro beside its button fills the row; the reading-width limit is for text standing alone. */
 .row.between > p.muted {
-  max-width: none;
   flex: 1;
   min-width: 0;
 }
@@ -1111,13 +1110,14 @@ tr.bad-row td {
   min-width: 0;
   min-height: 0;
 }
+/* The heading keeps the name on the left and its buttons together on the right; a long name is cut short, not the row broken. */
 .chat-head {
   padding: 10px 24px;
   border-bottom: 1px solid var(--line);
   display: flex;
   gap: 12px;
-  align-items: baseline;
-  flex-wrap: wrap;
+  align-items: center;
+  flex-wrap: nowrap;
 }
 .tool-actions {
   display: inline-flex;
@@ -1181,7 +1181,6 @@ tr.bad-row td {
   gap: 6px;
 }
 /* Prose keeps a readable measure; tables and code in an answer may use the full width. */
-.row.between > p.muted,
 .pad-lg > p.muted {
   max-width: 60ch;
 }
@@ -2143,11 +2142,6 @@ button.browser-row .row .icon {
   }
 }
 
-.signed-in {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
 .sync-status {
   font-size: 12px;
   color: var(--muted);
@@ -2495,9 +2489,6 @@ button.browser-row .row .icon {
   flex-wrap: wrap;
   justify-content: flex-end;
   margin-left: auto;
-}
-.item.stacked > .item-actions {
-  flex-basis: 100%;
 }
 .test-line {
   display: flex;
@@ -3027,11 +3018,6 @@ textarea {
 .row.wrap {
   flex-wrap: wrap;
   gap: 5px;
-}
-.filter-row {
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
 }
 .filter-search {
   position: relative;
@@ -4310,15 +4296,6 @@ button.doc-link:hover {
 }
 
 /* ---- Search across a project ---- */
-.search-row {
-  display: flex;
-  gap: 8px;
-}
-.search-row input {
-  flex: 1;
-  font-size: 15px;
-  padding: 4px 12px;
-}
 .hits {
   list-style: none;
   margin: 0;
@@ -5030,14 +5007,8 @@ button.icon-button {
   bottom: 0;
   border-left: 1px solid var(--edge);
 }
-.chron-row.spine-start .fact-spine::before {
-  top: 21px;
-}
 .chron-row.spine-end .fact-spine::before {
   bottom: calc(100% - 21px);
-}
-.chron-row.spine-start.spine-end .fact-spine::before {
-  display: none;
 }
 .fact-node,
 .fact-seal {
@@ -6256,14 +6227,6 @@ body.mac .viewer.standalone .viewer-head {
 .check-row:first-of-type {
   border-top: none;
 }
-.check-notes {
-  flex-basis: 100%;
-  margin: 2px 0 0;
-  padding-left: 18px;
-  color: var(--text);
-  font-size: 13px;
-  max-width: 96ch;
-}
 .check-shared summary {
   cursor: pointer;
   padding: 3px 0;
@@ -7287,7 +7250,6 @@ mark.hl-ink {
 }
 
 /* ---------- Things that open arrive; they are not simply there ---------- */
-.modal,
 .palette {
   animation: rise-in 0.3s var(--ease-out);
 }
@@ -7454,11 +7416,6 @@ mark.hl-ink {
 .chat-list .archived-toggle {
   align-self: flex-start;
   margin: 4px 0;
-}
-/* The heading keeps the name on the left and its buttons together on the right; a long name is cut short, not the row broken. */
-.chat-head {
-  align-items: center;
-  flex-wrap: nowrap;
 }
 .chat-head .chat-title {
   min-width: 0;

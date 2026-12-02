@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useState } from 'react';
 import {
   ASK_TOOL,
   type AskQuestion,
@@ -12,7 +12,7 @@ import {
 import { plainTools, TOOL_LABEL } from '../../shared/toolLabels';
 import { SEAL_PATH } from '../../shared/brand';
 import { api } from './api';
-import { Icon, Markdown, SealCheck, SealTrace, warnFailed } from './ui';
+import { Icon, Markdown, SealCheck, SealTrace, useNow, warnFailed } from './ui';
 
 // What has been said in a session, as it is drawn: the person's messages, the assistant's answers,
 // each step it took, and the questions it put to the person.
@@ -185,17 +185,6 @@ export function span(ms: number): string {
   if (secs < 3600) return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
   const mins = Math.floor(secs / 60);
   return `${Math.floor(mins / 60)} h ${mins % 60} min`;
-}
-
-/** The time now, moved on every second while `live`. */
-function useNow(live: boolean): number {
-  const [at, setAt] = useState(() => Date.now());
-  useEffect(() => {
-    if (!live) return;
-    const t = window.setInterval(() => setAt(Date.now()), 1000);
-    return () => window.clearInterval(t);
-  }, [live]);
-  return at;
 }
 
 const OUTCOME: Record<string, string> = {
@@ -385,11 +374,7 @@ export function RunStatus({
   phase: 'tool' | 'writing' | 'thinking' | 'waiting' | 'summarizing';
   since: number;
 }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(t);
-  }, []);
+  const now = useNow(true);
   const last = turns[turns.length - 1];
   const batch = last?.role === 'assistant' ? last.toolCalls.filter((c) => c.name !== ASK_TOOL) : [];
   const done = batch.filter((c) => results.has(c.id)).length;

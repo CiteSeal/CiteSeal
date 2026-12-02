@@ -1,6 +1,7 @@
 import * as pdfjs from 'pdfjs-dist';
 import { useEffect, useRef, useState } from 'react';
 import { type HighlightColor, type PageRegion, type ScanWord } from '../../shared/types';
+import { SCAN_TEXT_CHARS } from '../../shared/text';
 import { Markdown, warnFailed } from './ui';
 
 // How a document's pages are drawn on the review screen: PDF pages with their text and marks, plain text, and pictures.
@@ -69,9 +70,6 @@ function locate(layer: HTMLElement, quote: string): DOMRect[] {
     .filter((r) => r.width > 1 && r.height > 1)
     .map((r) => new DOMRect(r.left - origin.left, r.top - origin.top, r.width, r.height));
 }
-
-/** Below this many characters a PDF page may be a scan; the same rule as when its text is read. */
-const SCAN_TEXT_CHARS = 200;
 
 /**
  * Invisible words placed over a scan where OCR found them. Each is stretched to reach the next word,

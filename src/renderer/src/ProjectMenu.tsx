@@ -1,3 +1,4 @@
+import { currentMember } from './derived';
 import {
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -204,7 +205,7 @@ export function ProjectMenu({
   const [dialog, setDialog] = useState<'edit' | 'export' | 'delete' | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const me = ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId);
+  const me = currentMember(ctx.state.workspace);
   const canEdit = me?.role !== 'viewer' && !project.movedTo;
   const canDelete = me?.role === 'owner';
 

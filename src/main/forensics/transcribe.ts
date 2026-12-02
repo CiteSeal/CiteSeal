@@ -1,11 +1,11 @@
-import type { EvidenceRecord, ImageRef, ModelProfile } from '../../shared/types';
+import type { EvidenceRecord, ModelProfile } from '../../shared/types';
 import type { AuditLog } from '../audit';
 import type { EvidenceStore } from '../evidence';
 import type { ModelProvider, ModelTurn, ToolSpec } from '../models/types';
 import { now } from '../util';
 import { madeWhen, type PageJob, runLive } from './pagejob';
 import { transcriptHtml } from './freeze';
-import { evidenceImage, imageKey, type ModelImage, type PrepareImage } from './images';
+import { evidenceImage, imageKey, type PrepareImage } from './images';
 
 /** The review a transcript is made for: its model, and what to record with each call. */
 export interface TranscribeRun {
@@ -93,52 +93,6 @@ const VIEW_PAGE: ToolSpec = {
   description: 'Shows a page of the document.',
   inputSchema: { type: 'object', properties: { page: { type: 'number' } }, required: ['page'] },
 };
-
-export interface TranscribedPage {
-  text: string;
-  servedModel: string;
-  stop: string;
-  usage?: { inputTokens: number; outputTokens: number };
-}
-
-/**
- * Transcribe one page picture. Providers attach pictures to tool results, so the picture is put to
- * the model as the result of a call to view the page.
- */
-export async function transcribePage(
-  provider: ModelProvider,
-  ref: ImageRef,
-  image: ModelImage,
-  label: string,
-  signal: AbortSignal,
-  by: string,
-): Promise<TranscribedPage> {
-  const at = now();
-  const turns: ModelTurn[] = [
-    { role: 'user', text: `Transcribe ${label}.`, by, at },
-    {
-      role: 'assistant',
-      text: '',
-      toolCalls: [{ id: 'page', name: VIEW_PAGE.name, input: { page: ref.page ?? 1 } }],
-      profileId: '',
-      model: '',
-      at,
-    },
-    {
-      role: 'tool',
-      results: [{ id: 'page', name: VIEW_PAGE.name, content: `${label} follows.`, isError: false, images: [ref] }],
-    },
-  ];
-  const res = await provider.run({
-    system: TRANSCRIBE_PROMPT,
-    turns,
-    tools: [VIEW_PAGE],
-    images: new Map([[imageKey(ref), image]]),
-    signal,
-    onText: () => {},
-  });
-  return { text: stripFences(res.text.trim()), servedModel: res.servedModel, stop: res.stop, usage: res.usage };
-}
 
 /** Some models wrap Markdown in a code fence despite being asked not to. */
 export function stripFences(text: string): string {

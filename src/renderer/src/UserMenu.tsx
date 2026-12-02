@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { currentMember } from './derived';
 import { api } from './api';
 import type { Ctx } from './App';
 import { MOD } from './Palette';
@@ -15,7 +16,7 @@ export function UserMenu({ ctx, openSettings, openSearch }: { ctx: Ctx; openSett
   const wrap = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const me = state.workspace.members.find((m) => m.id === state.workspace.currentMemberId);
+  const me = currentMember(state.workspace);
   const name = me?.name || me?.email || 'No one';
   const { sync } = state;
 

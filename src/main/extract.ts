@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { spreadTimes, type VideoOpener, withVideo } from './forensics/video';
 import { withoutLineNumbers } from './forensics/transcript';
+import { SCAN_TEXT_CHARS, errorText } from '../shared/text';
 
 export interface ExtractedText {
   /** "page" for paginated formats (PDF); "section" for formats we split ourselves; "frame" for stills sampled from a video. */
@@ -28,13 +29,6 @@ export const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gi
 /** Sound recordings: read only once their speech has been written out (see forensics/speech.ts). */
 export const AUDIO_EXT = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.oga', '.opus', '.flac', '.weba']);
 export const VIDEO_EXT = new Set(['.mp4', '.mov', '.m4v', '.mkv', '.webm', '.avi']);
-/** A PDF page with less text than this is treated as a scan. */
-/**
- * A PDF page with less text than this, and a large picture on it, is read by OCR too. Court exhibits
- * are often scans with a short digital stamp ("DX002.0001", a case number), so a little text does
- * not mean the page has its words as text.
- */
-export const SCAN_TEXT_CHARS = 200;
 const MAX_OCR_PAGES = 300;
 /** Videos are sampled for on-screen text at most this often and this many times. */
 const VIDEO_TEXT_GAP_SECONDS = 1;
@@ -157,7 +151,7 @@ export async function extractPages(
       read = await options.ocr(bytes);
     } catch (err) {
       throw new UnsupportedDocument(
-        `The image could not be read for text (${(err as Error).message}). Use inspect_metadata or view_image instead.`,
+        `The image could not be read for text (${errorText(err)}). Use inspect_metadata or view_image instead.`,
       );
     }
     return { unit: 'page', pages: [read.text], ocr: { 1: read.confidence } };
@@ -176,7 +170,7 @@ export async function extractPages(
         v.frames(spreadTimes(0, v.info.duration, VIDEO_TEXT_FRAMES, VIDEO_TEXT_GAP_SECONDS), 1280),
       );
     } catch (err) {
-      throw new UnsupportedDocument((err as Error).message);
+      throw new UnsupportedDocument(errorText(err));
     }
     const pages: string[] = [];
     const confidence: Record<number, number> = {};

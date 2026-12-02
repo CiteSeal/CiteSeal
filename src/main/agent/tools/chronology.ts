@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { compareFacts, factDateBounds, FACT_DATE_HINT, normalFactDate } from '../../../shared/chronology';
-import { clip } from '../../../shared/text';
+import { clip, errorText } from '../../../shared/text';
 import type { Citation, Fact } from '../../../shared/types';
 import { factDetail, factFields, sameFact } from '../../facts';
 import { checkQuote } from '../../quoteCheck';
@@ -74,7 +74,7 @@ export function chronologyTools(kit: ToolKit): AgentTool[] {
             if ('problem' in checked) problems.push(`Citation ${i + 1}: ${checked.problem}`);
             else verified.push(checked.citation);
           } catch (err) {
-            problems.push(`Citation ${i + 1}: ${(err as Error).message}`);
+            problems.push(`Citation ${i + 1}: ${errorText(err)}`);
           }
         }
         if (problems.length > 0) {

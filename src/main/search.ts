@@ -1,3 +1,4 @@
+import { errorText } from '../shared/text';
 import fs from 'node:fs';
 import path from 'node:path';
 import type {
@@ -113,6 +114,7 @@ export function createSearch(deps: {
     let read = 0;
     let unchanged = 0;
     let count = 0;
+    let sinceSave = 0;
     for (const source of project.sources) {
       // Cloud files are searched where they are stored; text kept from them by an earlier version is dropped below.
       if (isCloudSource(source)) continue;
@@ -157,10 +159,13 @@ export function createSearch(deps: {
           };
           read += 1;
         } catch (err) {
-          index.files[k] = { ...base, skipped: (err as Error).message.slice(0, 160) };
+          index.files[k] = { ...base, skipped: errorText(err).slice(0, 160) };
         }
-        // Saved as it goes, so a long first pass that is interrupted does not start over.
-        if (read % 10 === 0) atomicWrite(fileOf(project.id), JSON.stringify(index));
+        // Saved every ten files as it goes, so a long first pass that is interrupted does not start over.
+        if (++sinceSave >= 10) {
+          atomicWrite(fileOf(project.id), JSON.stringify(index));
+          sinceSave = 0;
+        }
       }
     }
     for (const k of Object.keys(index.files)) if (!seen.has(k)) delete index.files[k];
@@ -211,7 +216,7 @@ export function createSearch(deps: {
           ...(found.length >= PROVIDER_MATCHES ? { capped: true } : {}),
         });
       } catch (err) {
-        providers.push({ ...base, matches: 0, error: (err as Error).message.slice(0, 200) });
+        providers.push({ ...base, matches: 0, error: errorText(err).slice(0, 200) });
       }
     }
     return { files, providers };

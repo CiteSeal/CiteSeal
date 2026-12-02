@@ -2,6 +2,7 @@
 // model APIs do not take them, so the app makes a PNG copy of the main picture, recorded as a document of
 // its own. The original stays the evidence.
 
+import { errorText } from '../../shared/text';
 import zlib from 'node:zlib';
 import { createRequire } from 'node:module';
 
@@ -49,7 +50,7 @@ export async function heicToPng(bytes: Buffer): Promise<ConvertedPicture> {
   try {
     images = await decodeAll({ buffer: bytes });
   } catch (err) {
-    throw new Error(`The HEIC picture could not be decoded (${(err as Error).message || 'unknown reason'}).`, {
+    throw new Error(`The HEIC picture could not be decoded (${errorText(err) || 'unknown reason'}).`, {
       cause: err,
     });
   }

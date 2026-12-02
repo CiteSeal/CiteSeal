@@ -1,3 +1,4 @@
+import { errorText } from '../../../shared/text';
 import { z } from 'zod';
 import { clock } from '../../../shared/time';
 import { normalizeForMatch } from '../../extract';
@@ -121,7 +122,7 @@ export function readTools(kit: ToolKit): AgentTool[] {
             path: rec.path,
             sha256: rec.sha256,
             size: rec.size,
-            text_unavailable: (err as Error).message,
+            text_unavailable: errorText(err),
           };
         }
       },

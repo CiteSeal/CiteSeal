@@ -1,4 +1,5 @@
 import { CLOUD_HOST, cloudAddress, onCiteSealCloud, slugFrom, slugProblem } from '../../shared/brand';
+import { currentMember } from './derived';
 import { useCallback, useEffect, useState } from 'react';
 import type { Computer, Member, Role, Theme } from '../../shared/types';
 import { api } from './api';
@@ -13,8 +14,7 @@ export type Section = (typeof SECTIONS)[number];
 
 export function SettingsModal({ ctx, onClose, initial }: { ctx: Ctx; onClose(): void; initial?: Section }) {
   const [section, setSection] = useState<Section>(initial ?? 'Your profile');
-  const isOwner =
-    ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId)?.role === 'owner';
+  const isOwner = currentMember(ctx.state.workspace)?.role === 'owner';
   return (
     <Modal title="Settings" onClose={onClose} wide fixed>
       <TabList label="Settings sections" className="tabs" tabs={SECTIONS} value={section} onChange={setSection} />
@@ -57,7 +57,7 @@ export function SettingsModal({ ctx, onClose, initial }: { ctx: Ctx; onClose(): 
 
 function ProfileSection({ ctx }: { ctx: Ctx }) {
   const { workspace, sync } = ctx.state;
-  const me = workspace.members.find((m) => m.id === workspace.currentMemberId);
+  const me = currentMember(workspace);
   const [name, setName] = useState(me?.name ?? '');
   const [email, setEmail] = useState(me?.email ?? '');
   useEffect(() => {
@@ -245,7 +245,7 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
   const [busy, setBusy] = useState<'link' | 'sso' | null>(null);
   // Someone with an invite joins; someone without one starts a workspace. One form at a time.
   const [path, setPath] = useState<'join' | 'create'>('join');
-  const me = ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId);
+  const me = currentMember(ctx.state.workspace);
 
   const join = async (how: 'link' | 'sso') => {
     setBusy(how);
@@ -383,7 +383,7 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
 
 /** Start a workspace on CiteSeal Cloud. Nothing is sent until Create is pressed. */
 function CreateCloud({ ctx, disabled }: { ctx: Ctx; disabled: boolean }) {
-  const me = ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId);
+  const me = currentMember(ctx.state.workspace);
   const [teamName, setTeamName] = useState('');
   /** Follows the team's name until the person types an address of their own. */
   const [slug, setSlug] = useState<string | null>(null);
@@ -484,7 +484,7 @@ const ROLE_OPTIONS = (
 /** The team on a workspace server: people, their computers, and the invite links that let them in. */
 function SharedTeam({ ctx }: { ctx: Ctx }) {
   const { workspace } = ctx.state;
-  const isOwner = workspace.members.find((m) => m.id === workspace.currentMemberId)?.role === 'owner';
+  const isOwner = currentMember(workspace)?.role === 'owner';
   const [computers, setComputers] = useState<Computer[]>([]);
   const [draft, setDraft] = useState<{ name: string; email: string; role: Role } | null>(null);
   const [issued, setIssued] = useState<{ what: string; link: string } | null>(null);

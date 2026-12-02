@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { BrowserWindow, session } from 'electron';
 import type { Freezer } from './forensics/freeze';
+import { escapeHtml } from './util';
 
 /**
  * Prints a page to PDF with the print engine that ships inside the app, in a hidden window with no
@@ -25,7 +26,7 @@ export const printToPdf: Freezer = async (html, footer) => {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   try {
     await win.loadFile(file);
-    const safe = footer.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const safe = escapeHtml(footer);
     return await win.webContents.printToPDF({
       pageSize: 'A4',
       printBackground: true,

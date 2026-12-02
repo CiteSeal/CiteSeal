@@ -12,7 +12,7 @@ export const FACT_DATE_HINT =
 /** The forms a date is written in, for a field's hint and its correction. */
 export const FACT_DATE_FORMS = '2019, 2019-03 or 2019-03-04';
 
-const MONTHS = [
+export const MONTHS = [
   'January',
   'February',
   'March',

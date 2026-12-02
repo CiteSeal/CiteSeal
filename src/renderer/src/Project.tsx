@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { currentMember } from './derived';
 import { type Project } from '../../shared/types';
 import type { Ctx } from './App';
 import { ReviewTab } from './Chat';
@@ -76,7 +77,7 @@ export function ProjectView({
     if (jump.tab) setTab(jump.tab);
     setViewing(jump.evidenceId ? { evidenceId: jump.evidenceId } : null);
   }, [jump]);
-  const me = ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId);
+  const me = currentMember(ctx.state.workspace);
   // A project moved into a team workspace stays here as it was, for the record.
   const readOnly = me?.role === 'viewer' || Boolean(project.movedTo);
   /** An empty screen's suggestion: a new session with the request written in, for the person to send or change. */

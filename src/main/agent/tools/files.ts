@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { findCitations, savedMarkdown } from '../../../shared/citations';
-import { clip } from '../../../shared/text';
+import { clip, errorText } from '../../../shared/text';
 import type { EvidenceRecord } from '../../../shared/types';
 import { type ExtractedText, isMarkdownName, normalizeForMatch, quoteAppears } from '../../extract';
 import { linkFiles, noteFile } from '../../fileindex';
@@ -66,7 +66,7 @@ export function fileTools(kit: ToolKit): AgentTool[] {
               ...(note.authoredAt ? { authored_date: note.authoredAt } : {}),
             });
           } catch (err) {
-            problems.push(`${f.file_id}: ${(err as Error).message}`);
+            problems.push(`${f.file_id}: ${errorText(err)}`);
           }
         }
         return {
@@ -220,7 +220,7 @@ export function fileTools(kit: ToolKit): AgentTool[] {
                 `${which}: the quotation does not appear verbatim on ${text.unit} ${c.page} of "${rec.name}".`,
               );
           } catch (err) {
-            problems.push(`${which}: ${(err as Error).message}`);
+            problems.push(`${which}: ${errorText(err)}`);
           }
         }
         if (problems.length > 0) {

@@ -1,3 +1,4 @@
+import { errorText } from '../shared/text';
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, session } from 'electron';
@@ -220,7 +221,7 @@ export function createSpeechRecogniser(modelDir: string): SpeechRecogniser {
       );
     };
     const reason = (err: unknown) =>
-      (err as Error).message
+      errorText(err)
         .replace(/^Error invoking remote method.*?: /, '')
         .replace(/^Script failed to execute.*?: /, '')
         .replace(/^Error: /, '');

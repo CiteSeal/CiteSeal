@@ -1,3 +1,4 @@
+import { errorText } from '../../shared/text';
 import path from 'node:path';
 
 /**
@@ -357,7 +358,7 @@ export async function inspectMetadata(bytes: Buffer, fileName: string): Promise<
     else report.observations.push('This file type carries no embedded metadata that this tool reads.');
   } catch (err) {
     report.observations.push(
-      `The embedded metadata could not be fully read (${(err as Error).message}). A damaged or unusual structure is itself worth noting.`,
+      `The embedded metadata could not be fully read (${errorText(err)}). A damaged or unusual structure is itself worth noting.`,
     );
   }
   return report;

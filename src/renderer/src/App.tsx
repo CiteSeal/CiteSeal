@@ -1,4 +1,5 @@
 import { usableModel } from '../../shared/providers';
+import { currentMember } from './derived';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import type { AppState } from '../../shared/types';
 import { api, onStateChanged, windowReady } from './api';
@@ -197,7 +198,7 @@ export function App() {
   );
   const ctx: Ctx = { state, refresh, act, notify, lead };
   const project = state.projects.find((p) => p.id === projectId) ?? null;
-  const me = state.workspace.members.find((m) => m.id === state.workspace.currentMemberId);
+  const me = currentMember(state.workspace);
   const canCreate = me?.role !== 'viewer';
   const setupDone = [
     state.settings.modelProfiles.some(usableModel),
@@ -365,7 +366,7 @@ export function App() {
 function SoloDocument({ ctx, toast, onDismiss }: { ctx: Ctx; toast: Notice | null; onDismiss(): void }) {
   const [at, setAt] = useState<{ evidenceId: string; page?: number }>({ evidenceId: SOLO!.evidence, page: SOLO!.page });
   const project = ctx.state.projects.find((p) => p.id === SOLO!.project);
-  const me = ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId);
+  const me = currentMember(ctx.state.workspace);
   return (
     <div className="app solo">
       {project ? (

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { currentMember } from './derived';
 import { CLOUD_LABEL, type MovableProject, type MovePlan, type MoveTarget, type Source } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
@@ -15,7 +16,7 @@ const labelOf = (s: Source) =>
  */
 export function MoveOffer({ ctx, openProject }: { ctx: Ctx; openProject(id: string): void }) {
   const { sync, workspace } = ctx.state;
-  const me = workspace.members.find((m) => m.id === workspace.currentMemberId);
+  const me = currentMember(workspace);
   const [movable, setMovable] = useState<MovableProject[]>([]);
   const [moving, setMoving] = useState<MovableProject | null>(null);
   const [open, setOpen] = useState(false);

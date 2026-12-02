@@ -1,6 +1,6 @@
-import type { Api, Citation, Disclosure, EvidenceRecord, Finding, TriageReport } from '../../shared/types';
+import type { Api, Disclosure, EvidenceRecord, Finding, TriageReport } from '../../shared/types';
 import { annotationsFor } from '../annotations';
-import { isMarkdownName, quoteAppears } from '../extract';
+import { checkTypedQuotes } from '../quoteCheck';
 import { runTriage } from '../triage';
 import { newId, now } from '../util';
 import { clientInfo, type ApiContext } from './context';
@@ -140,40 +140,13 @@ export function findingMethods(
       if (!title) throw new Error('Enter a title.');
       if (!summary) throw new Error('Say what you found or want to note.');
       // A person's quote is held to the same check as the AI assistant's: word for word on the page named.
-      const citations: Citation[] = [];
-      const problems: string[] = [];
-      for (const c of input.citations) {
-        const quote = c.quote.trim();
-        try {
-          if (quote.length < 8) throw new Error('A quote needs at least 8 characters.');
-          const rec = evidence.open(c.evidenceId, project.id, {
-            actor: member.id,
-            via: 'record_finding',
-            user: { id: member.id, name: member.name },
-          });
-          const { unit, pages, ocr, times } = await evidence.text(rec);
-          const pageText = pages[c.page - 1];
-          if (pageText === undefined) problems.push(`"${rec.name}" has no ${unit} ${c.page}; it has ${pages.length}.`);
-          else if (!quoteAppears(pageText, quote, isMarkdownName(rec.name)))
-            problems.push(`The quote does not appear word for word on ${unit} ${c.page} of "${rec.name}".`);
-          else {
-            citations.push({
-              evidenceId: rec.id,
-              page: c.page,
-              quote,
-              fileName: rec.name,
-              filePath: rec.path,
-              sha256: rec.sha256,
-              version: rec.version,
-              unit,
-              ...(times ? { atSeconds: times[c.page - 1] } : {}),
-              ...(ocr?.[c.page] !== undefined ? { ocr: true } : {}),
-            });
-          }
-        } catch (err) {
-          problems.push((err as Error).message);
-        }
-      }
+      const { citations, problems } = await checkTypedQuotes(
+        evidence,
+        project.id,
+        member,
+        'record_finding',
+        input.citations,
+      );
       let about: Finding['about'];
       if (input.aboutEvidenceId) {
         const rec = db.evidence.find((e) => e.id === input.aboutEvidenceId && e.projectId === project.id);

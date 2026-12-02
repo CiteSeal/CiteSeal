@@ -40,14 +40,13 @@ async function recentImages(turns: ModelTurn[], load: AgentHost['loadImage']) {
   const images = new Map<string, ModelImage>();
   if (!load) return images;
   const refs = turns.flatMap((t) => (t.role === 'tool' ? t.results.flatMap((r) => r.images ?? []) : []));
-  for (const ref of refs.slice(-MAX_LIVE_IMAGES)) {
-    try {
-      images.set(imageKey(ref), await load(ref));
-    } catch (err) {
-      // The stored copy failed its check or was removed; the model is told the picture is no longer attached.
-      console.warn('[agent] picture not attached', ref, err);
-    }
-  }
+  const recent = refs.slice(-MAX_LIVE_IMAGES);
+  const loaded = await Promise.allSettled(recent.map((ref) => load(ref)));
+  loaded.forEach((r, i) => {
+    if (r.status === 'fulfilled') images.set(imageKey(recent[i]), r.value);
+    // The stored copy failed its check or was removed; the model is told the picture is no longer attached.
+    else console.warn('[agent] picture not attached', recent[i], r.reason);
+  });
   return images;
 }
 
@@ -478,7 +477,7 @@ function modelCalls(args: LoopArgs) {
         ...(out.images ? { images: out.images } : {}),
       };
     } catch (err) {
-      result = { id: toolCall.id, name: toolCall.name, content: (err as Error).message, isError: true };
+      result = { id: toolCall.id, name: toolCall.name, content: errorText(err), isError: true };
     }
     result = { ...result, startedAt: new Date(started).toISOString(), ms: Date.now() - started };
     await host.audit({

@@ -543,11 +543,21 @@ export class EvidenceStore {
     );
   }
 
-  /** Whether a document is a HEIC or HEIF photograph, by its name or, failing that, its content. */
+  /**
+   * Whether a document is a HEIC or HEIF photograph, by its name or, failing that, the first bytes of its content: only
+   * the header is read, and every read of the picture itself is verified.
+   */
   isHeicPhoto(rec: EvidenceRecord): boolean {
     if (rec.derivedFrom) return false;
     if (HEIF_EXT.has(path.extname(rec.name).toLowerCase())) return true;
-    return this.hasCopy(rec) && isHeic(this.readVerified(rec));
+    if (!this.hasCopy(rec)) return false;
+    const head = Buffer.alloc(12);
+    const fd = fs.openSync(this.blobPath(rec.sha256), 'r');
+    try {
+      return isHeic(head.subarray(0, fs.readSync(fd, head, 0, 12, 0)));
+    } finally {
+      fs.closeSync(fd);
+    }
   }
 
   pictureCopyOf(rec: EvidenceRecord): EvidenceRecord | undefined {

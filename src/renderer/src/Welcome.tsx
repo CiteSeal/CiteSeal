@@ -1,4 +1,5 @@
 import { CLOUD_HOST } from '../../shared/brand';
+import { currentMember } from './derived';
 import { useState } from 'react';
 import type { ReviewerProfile } from '../../shared/personas';
 import { usableModel } from '../../shared/providers';
@@ -20,7 +21,7 @@ const CLOUD_URL = 'https://citeseal.org/cloud';
 
 export function Welcome({ ctx }: { ctx: Ctx }) {
   const { state } = ctx;
-  const me = state.workspace.members.find((m) => m.id === state.workspace.currentMemberId);
+  const me = currentMember(state.workspace);
   const [step, setStep] = useState(0);
   const [name, setName] = useState(me && me.name !== 'Owner' ? me.name : '');
   const [email, setEmail] = useState(me?.email ?? '');

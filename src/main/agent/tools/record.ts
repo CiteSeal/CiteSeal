@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { clip } from '../../../shared/text';
+import { clip, errorText } from '../../../shared/text';
 import {
   ASK_TOOL,
   type Citation,
@@ -78,7 +78,7 @@ export function recordTools(kit: ToolKit): AgentTool[] {
               });
             }
           } catch (err) {
-            problems.push(`Citation ${i + 1}: ${(err as Error).message}`);
+            problems.push(`Citation ${i + 1}: ${errorText(err)}`);
           }
         }
         if (problems.length > 0) {

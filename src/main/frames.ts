@@ -1,8 +1,8 @@
-import path from 'node:path';
+import { errorText } from '../shared/text';
 import { BrowserWindow, protocol, session } from 'electron';
 import { clock } from '../shared/time';
 import type { VideoInfo, VideoOpener } from './forensics/video';
-import { MEDIA_SCHEME } from './media';
+import { MEDIA_SCHEME, mimeOf } from './media';
 import { SPEECH_SCHEME } from './speech';
 
 /**
@@ -14,14 +14,6 @@ import { SPEECH_SCHEME } from './speech';
 const SCHEME = 'evidence-video';
 const ORIGIN = `${SCHEME}://frames`;
 const TIMEOUT_MS = 120_000;
-
-const MIME: Record<string, string> = {
-  '.mp4': 'video/mp4',
-  '.m4v': 'video/mp4',
-  '.mov': 'video/mp4',
-  '.webm': 'video/webm',
-  '.mkv': 'video/x-matroska',
-};
 
 /** Must run before the app is ready. */
 export function registerFrameScheme(): void {
@@ -129,9 +121,8 @@ export function createVideoOpener(): VideoOpener {
   };
 
   return async (bytes, fileName) => {
-    const ext = path.extname(fileName).toLowerCase();
     const token = `v${++counter}`;
-    pending.set(token, { bytes, type: MIME[ext] ?? 'video/mp4' });
+    pending.set(token, { bytes, type: mimeOf(fileName) });
     const win = new BrowserWindow({
       show: false,
       width: 640,
@@ -178,7 +169,7 @@ export function createVideoOpener(): VideoOpener {
       };
     } catch (err) {
       close();
-      const reason = (err as Error).message
+      const reason = errorText(err)
         .replace(/^Error invoking remote method.*?: /, '')
         .replace(/^Script failed to execute.*?: /, '');
       throw new Error(

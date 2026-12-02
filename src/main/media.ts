@@ -13,6 +13,9 @@ import { MEDIA_SCHEME } from './mediaAddress';
 
 export { MEDIA_SCHEME };
 
+/** The type a video or sound file is played as, by its extension. */
+export const mimeOf = (name: string): string => MIME[path.extname(name).toLowerCase()] ?? 'video/mp4';
+
 const MIME: Record<string, string> = {
   '.mp4': 'video/mp4',
   '.m4v': 'video/mp4',
@@ -70,7 +73,7 @@ export function createMediaServer(): { offer(token: string, file: string, name: 
   });
   return {
     offer(token, file, name) {
-      offered.set(token, { file, type: MIME[path.extname(name).toLowerCase()] ?? 'video/mp4' });
+      offered.set(token, { file, type: mimeOf(name) });
       // Only the last few viewings stay playable.
       for (const old of [...offered.keys()].slice(0, -6)) offered.delete(old);
     },

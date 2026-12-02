@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CLOUD_LABEL, type EvidenceRecord, type Project, type Source } from '../../shared/types';
 import { api } from './api';
 import { useLoader } from './useLoader';
-import { basedOnText, derivedKind, hasParent } from './derived';
+import { basedOnText, derivedKind, hasParent, currentMember } from './derived';
 import type { Ctx } from './App';
 import { SpeechDialog, SPOKEN } from './Speech';
 import { BatchList, TRANSCRIBABLE, TranscribeDialog } from './Transcribe';
@@ -220,7 +220,7 @@ function EvidenceTab({
   const [check, setCheck] = useState<{ checked: number; failed: string[]; unreachable: number } | null>(null);
   const [transcribing, setTranscribing] = useState<EvidenceRecord | null>(null);
   const keep = ctx.state.settings.keepCopies === true;
-  const me = ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId);
+  const me = currentMember(ctx.state.workspace);
   const canTranscribe = (r: EvidenceRecord) => !r.derivedFrom && me?.role !== 'viewer' && TRANSCRIBABLE.test(r.name);
   const [hearing, setHearing] = useState<EvidenceRecord | null>(null);
   const canHear = (r: EvidenceRecord) => !r.derivedFrom && me?.role !== 'viewer' && SPOKEN.test(r.name);

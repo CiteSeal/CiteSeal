@@ -1,25 +1,11 @@
 import type { FileIndex, FileNote } from '../../shared/types';
 import { termPattern } from '../../shared/searchTerms';
+import { MONTHS } from '../../shared/chronology';
 import { Icon } from './ui';
 
 // What the views of a project's files share: the files themselves as handed to each view, and how a file's name and date are shown.
 
 export const MOD_KEY = /mac/i.test(navigator.platform) ? '⌘' : 'Ctrl';
-
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
 
 /** "2024-03-14" -> "14 March 2024"; "2024-03" -> "March 2024"; "2024" -> "2024". */
 export const sayDate = (d: string) => {

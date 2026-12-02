@@ -1,3 +1,4 @@
+import { errorText } from '../shared/text';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -131,7 +132,7 @@ export async function downloadSpeechModel(
     } catch (err) {
       if (options.signal?.aborted) throw new Error('The download was cancelled.', { cause: err });
       throw new Error(
-        `The speech model could not be downloaded (${(err as Error).message}). Check the internet connection and try again.`,
+        `The speech model could not be downloaded (${errorText(err)}). Check the internet connection and try again.`,
         { cause: err },
       );
     }
@@ -157,7 +158,7 @@ export async function downloadSpeechModel(
       fs.rmSync(part, { force: true });
       if (options.signal?.aborted) throw new Error('The download was cancelled.', { cause: err });
       throw new Error(
-        `The download of the speech model stopped part way (${(err as Error).message}). Try again: files already fetched are kept.`,
+        `The download of the speech model stopped part way (${errorText(err)}). Try again: files already fetched are kept.`,
         { cause: err },
       );
     }

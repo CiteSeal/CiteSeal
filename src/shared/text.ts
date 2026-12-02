@@ -6,6 +6,13 @@ export const errorText = (err: unknown): string => (err instanceof Error ? err.m
 /** "1 file", "3 files". */
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
+/**
+ * A PDF page with less text than this, and a large picture on it, is read by OCR too. Court exhibits
+ * are often scans with a short digital stamp ("DX002.0001", a case number), so a little text does
+ * not mean the page has its words as text. The review screen applies the same rule.
+ */
+export const SCAN_TEXT_CHARS = 200;
+
 /** The first 12 characters of a hash, as shown to people. */
 export const shortHash = (hash: string): string => `${hash.slice(0, 12)}…`;
 

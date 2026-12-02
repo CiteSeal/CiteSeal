@@ -1,4 +1,5 @@
 import { plural } from '../../shared/text';
+import { currentMember } from './derived';
 import { missingKey, usableModel } from '../../shared/providers';
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import { type ChatMeta, CLOUD_LABEL, type Finding, type Project, type Source } from '../../shared/types';
@@ -328,7 +329,7 @@ export function Home(props: {
 }) {
   const { ctx } = props;
   const { settings, projects, workspace } = ctx.state;
-  const me = workspace.members.find((m) => m.id === workspace.currentMemberId);
+  const me = currentMember(workspace);
   const isOwner = me?.role === 'owner';
   const [stats, setStats] = useState<Record<string, ProjectStats>>({});
   // Whether a review was ever started is known only once every project's sessions are loaded. Until then Home starts

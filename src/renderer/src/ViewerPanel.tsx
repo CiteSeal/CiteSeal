@@ -15,29 +15,10 @@ import {
 import { MentionArea, type MentionDoc, Mentions } from './Mention';
 import { clock } from '../../shared/time';
 import { Field, fmtDate, Icon, Loading } from './ui';
+import { sayDate } from './filesShared';
 import { draftInput, draftReady, EMPTY_DRAFT, type FactDraft, FactFields } from './FactFields';
 
 // The panel beside the page on the review screen: the file's details, findings, and the frames taken from a video.
-
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
-const sayDate = (d: string) => {
-  const [y, m, day] = d.split('-');
-  return [day && String(Number(day)), m && MONTHS[Number(m) - 1], y].filter(Boolean).join(' ');
-};
 
 /** The file's labels, as they stand. */
 export function Details({ note, readOnly }: { note: FileNote | null; readOnly: boolean }) {

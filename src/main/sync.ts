@@ -1,3 +1,4 @@
+import { errorText } from '../shared/text';
 import { CLOUD_HOST, slugProblem } from '../shared/brand';
 import type { JoinBody, JoinSsoBody } from '../../server/protocol/wire.ts';
 import type { CloudWorkspaceInput } from '../shared/types';
@@ -112,7 +113,7 @@ export class SyncClient {
         throw new SyncOfflineError(
           `${new URL(url).host} did not answer within ${Math.round(timeoutMs! / 1000)} seconds.`,
         );
-      throw new SyncOfflineError(`Could not reach ${new URL(url).host}: ${(err as Error).message}`);
+      throw new SyncOfflineError(`Could not reach ${new URL(url).host}: ${errorText(err)}`);
     }
   }
 
