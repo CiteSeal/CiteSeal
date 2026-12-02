@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createTools } from '../src/main/agent/tools';
+import type { SpeechPlaces } from '../src/main/agent/tools/define';
 import {
   placeSegments,
   planPieces,
@@ -128,13 +129,15 @@ describe('making a speech transcript', () => {
       segments: [{ start: 1, end: 6, text: 'We agreed to delay the shipment.' }],
     };
   };
-  const setup = () => {
+  const here = { ready: true, model: 'Whisper base', downloadBytes: 132_000_000, source: 'huggingface.co/x' };
+  const setup = (places: SpeechPlaces = { thisComputer: here, servers: [] }) => {
     const fx = fixture();
     fx.drive.put(
       '/Case/call.m4a',
       Buffer.from([0, 0, 0, 32, 102, 116, 121, 112, 77, 52, 65, 32, 0, 0, 0, 0, 255, 241]),
     );
     const calls: string[] = [];
+    const on: string[] = [];
     const tools = createTools({
       project: fx.project,
       chatId: 'chat_1',
@@ -144,8 +147,10 @@ describe('making a speech transcript', () => {
       evidence: fx.evidence,
       audit: fx.audit,
       connectorFor: () => fx.drive,
-      transcribeSpeech: (r, language) => {
+      speechPlaces: () => places,
+      transcribeSpeech: (r, language, where) => {
         calls.push(language);
+        on.push(where);
         return transcribeSpeech({ evidence: fx.evidence, recognise: heard }, r, 'agent:mem_1', {
           engine: 'Whisper base, on this computer',
           language,
@@ -155,11 +160,11 @@ describe('making a speech transcript', () => {
     const tool = (name: string) => tools.find((t) => t.spec.name === name)!;
     const open = async (file: string) =>
       /"evidence_id":\s*"([^"]+)"/.exec(await tool('open_document').execute({ source_id: 'src_1', file_id: file }))![1];
-    return { ...fx, tool, open, calls };
+    return { ...fx, tool, open, calls, on };
   };
 
   it('keeps it as a text document under the recording, readable and citable with its times', async () => {
-    const { tool, open, store, audit, evidence, project, calls } = setup();
+    const { tool, open, store, audit, evidence, project, calls, on } = setup();
     const id = await open('/Case/call.m4a');
     const out = JSON.parse(await tool('transcribe_speech').execute({ evidence_id: id })) as {
       evidence_id: string;
@@ -167,6 +172,8 @@ describe('making a speech transcript', () => {
     };
     expect(out.lines).toBe(1);
     expect(calls).toEqual(['en']);
+    // Nothing to decide: the model is here and no server is connected, so it was done on this computer.
+    expect(on).toEqual(['this_computer']);
     const made = store.db.evidence.find((e) => e.id === out.evidence_id)!;
     expect(made).toMatchObject({
       name: 'call.m4a.speech.txt',
@@ -217,6 +224,37 @@ describe('making a speech transcript', () => {
     await expect(
       transcribeSpeech({ evidence, recognise: heard }, made, 'mem_1', { engine: 'W', language: 'en' }),
     ).rejects.toThrow(/Transcribe the original/);
+  });
+
+  it('asks where to do it when a model server could, and does it where the reviewer chose', async () => {
+    const groq = { id: 'prof_groq', name: 'Groq', host: 'Groq', model: 'Whisper large v3 turbo' };
+    const { tool, open, calls, on } = setup({ thisComputer: here, servers: [groq] });
+    const id = await open('/Case/call.m4a');
+    const asked = JSON.parse(await tool('transcribe_speech').execute({ evidence_id: id }));
+    expect(asked).toMatchObject({ started: false, needs_reviewer_choice: true });
+    expect(asked.where_it_can_be_done.map((c: { on: string }) => c.on)).toEqual(['this_computer', 'prof_groq']);
+    expect(asked.where_it_can_be_done[1].what).toMatch(/sent to Groq/);
+    expect(calls).toEqual([]);
+
+    await expect(tool('transcribe_speech').execute({ evidence_id: id, on: 'prof_other' })).rejects.toThrow(
+      /not a place speech can be written out/,
+    );
+    const out = JSON.parse(await tool('transcribe_speech').execute({ evidence_id: id, on: 'prof_groq' }));
+    expect(out.lines).toBe(1);
+    expect(on).toEqual(['prof_groq']);
+  });
+
+  it('asks before fetching the speech model, and fetches it as part of the job once this computer is chosen', async () => {
+    const { tool, open, on } = setup({ thisComputer: { ...here, ready: false }, servers: [] });
+    const id = await open('/Case/call.m4a');
+    const asked = JSON.parse(await tool('transcribe_speech').execute({ evidence_id: id }));
+    expect(asked.needs_reviewer_choice).toBe(true);
+    expect(asked.where_it_can_be_done).toEqual([
+      expect.objectContaining({ on: 'this_computer', first_downloads: expect.stringMatching(/132 MB, once/) }),
+    ]);
+    const out = JSON.parse(await tool('transcribe_speech').execute({ evidence_id: id, on: 'this_computer' }));
+    expect(out).toMatchObject({ speech_model_downloaded: true, lines: 1 });
+    expect(on).toEqual(['this_computer']);
   });
 
   it('tells the assistant a recording has to be written out before it can be read', async () => {

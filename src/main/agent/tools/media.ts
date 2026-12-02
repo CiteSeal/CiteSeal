@@ -5,8 +5,7 @@ import { VIDEO_EXT } from '../../extract';
 import { sheetTimes } from '../../forensics/images';
 import { inspectMetadata } from '../../forensics/metadata';
 import { hasSoundtrack, SPEECH_LANGUAGES } from '../../forensics/speech';
-import { WithImages } from './define';
-import { type AgentTool, defineTool, type ToolKit } from './define';
+import { type AgentTool, defineTool, THIS_COMPUTER, type ToolKit, WithImages } from './define';
 
 // Pictures, scans, recordings and videos: looking at them, and having them written out.
 export function mediaTools(kit: ToolKit): AgentTool[] {
@@ -103,10 +102,17 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
     defineTool(
       'transcribe_speech',
       'Write out what is said in a sound recording (MP3, WAV, M4A, OGG, FLAC) or in the soundtrack of a video, with the ' +
-        "time each line was spoken. A speech recognizer on the reviewer's own computer does it: no sound is sent to any " +
-        'endpoint. The transcript is kept as evidence beside the recording and can be read, searched and cited like any ' +
-        'text document; each line starts with its times, as "[0:42 - 0:51]". It takes about a minute for every ten ' +
-        'minutes of recording. The recognizer can mishear names and numbers, can write words nobody said over noise, and ' +
+        'time each line was spoken. It can be done in one of two places, and the reviewer decides which. ' +
+        '"this_computer": a speech recognizer (Whisper base) on the reviewer\'s own computer; no sound leaves it, but ' +
+        "the first time the recognizer's model (about 132 MB) is downloaded once from huggingface.co, and it takes " +
+        'about a minute for every ten minutes of recording. Or a model server the reviewer has connected (Groq, ' +
+        'DeepInfra, OpenRouter): a larger model (Whisper large v3 turbo), faster and usually more accurate, but the ' +
+        'pieces of the recording that hold sound are sent to that company. Call it without on and, when there is a ' +
+        'choice to make, it answers with the places it can be done instead of starting: ask the reviewer with ' +
+        'ask_reviewer which one, then call again with on. Once the reviewer has chosen, use that place for the ' +
+        'other recordings in this session unless they say otherwise. The transcript is kept as evidence beside the ' +
+        'recording and can be read, searched and cited like any text document; each line starts with its times, as ' +
+        '"[0:42 - 0:51]". The recognizer can mishear names and numbers, can write words nobody said over noise, and ' +
         'does not tell speakers apart.',
       z.object({
         evidence_id: z.string(),
@@ -116,6 +122,12 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
           .describe(
             `The language spoken, as a code: ${SPEECH_LANGUAGES.map((l) => `${l.code} (${l.label})`).join(', ')}. Defaults to en. Ask the reviewer if you cannot tell.`,
           ),
+        on: z
+          .string()
+          .optional()
+          .describe(
+            `Where to write it out: "${THIS_COMPUTER}", or the id of a model server from the places this tool listed. Only a place the reviewer chose.`,
+          ),
         again: z
           .boolean()
           .optional()
@@ -123,9 +135,10 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
             'Make a new transcript even though one exists. Only when the reviewer asks, or the first was made in the wrong language.',
           ),
       }),
-      async ({ evidence_id, language, again }) => {
+      async ({ evidence_id, language, on, again }) => {
         const rec = await open(evidence_id, 'transcribe_speech');
-        if (!ctx.transcribeSpeech) throw new Error('Speech cannot be written out in this session.');
+        if (!ctx.transcribeSpeech || !ctx.speechPlaces)
+          throw new Error('Speech cannot be written out in this session.');
         if (!hasSoundtrack(rec.name)) throw new Error(`"${rec.name}" is not a sound recording or a video.`);
         const existing = evidence.speechTranscriptOf(rec);
         if (existing && !again) {
@@ -138,12 +151,49 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
             note: 'A speech transcript of this recording already exists. Read it with read_pages; pass again: true only if the reviewer wants a new one.',
           };
         }
-        const { record, result } = await ctx.transcribeSpeech(rec, language ?? 'en');
+        const places = ctx.speechPlaces();
+        const local = places.thisComputer;
+        const choices = [
+          {
+            on: THIS_COMPUTER,
+            what: `${local.model}, on the reviewer's computer. No sound leaves it.`,
+            ...(local.ready
+              ? {}
+              : {
+                  first_downloads: `The speech model, about ${Math.round(local.downloadBytes / 1e6)} MB, once, from ${local.source}. Nothing about the reviewer or the documents is sent.`,
+                }),
+          },
+          ...places.servers.map((s) => ({
+            on: s.id,
+            what: `${s.model}, on ${s.host}'s servers, through the connection "${s.name}". Faster and usually more accurate; the pieces of the recording that hold sound are sent to ${s.host}.`,
+          })),
+        ];
+        // Nothing to decide when the only place is this computer and the model is already here.
+        const place = on ?? (local.ready && places.servers.length === 0 ? THIS_COMPUTER : undefined);
+        if (!place) {
+          return {
+            evidence_id: rec.id,
+            name: rec.name,
+            started: false,
+            needs_reviewer_choice: true,
+            where_it_can_be_done: choices,
+            note:
+              'Nothing was written out yet. Ask the reviewer with ask_reviewer where to do it, one option for each place ' +
+              'above, saying what each sends or downloads. Then call again with on set to the place they chose.',
+          };
+        }
+        if (place !== THIS_COMPUTER && !places.servers.some((s) => s.id === place)) {
+          throw new Error(
+            `"${place}" is not a place speech can be written out. Use one of: ${choices.map((c) => c.on).join(', ')}.`,
+          );
+        }
+        const { record, result } = await ctx.transcribeSpeech(rec, language ?? 'en', place);
         return {
           evidence_id: record.id,
           name: record.name,
           sha256: record.sha256,
           made_by: record.derivedFrom?.engine,
+          ...(place === THIS_COMPUTER && !local.ready ? { speech_model_downloaded: true } : {}),
           recording_seconds: Math.round(result.duration),
           lines: result.segments.length,
           ...(result.quietSeconds >= 1 ? { seconds_too_quiet_to_hold_speech: Math.round(result.quietSeconds) } : {}),

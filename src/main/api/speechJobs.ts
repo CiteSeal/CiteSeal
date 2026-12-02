@@ -6,7 +6,7 @@ import type { EvidenceStore } from '../evidence';
 import { modelKeyName } from '../models';
 import { SPEECH_LANGUAGES, transcribeSpeech } from '../forensics/speech';
 import { remoteHearing, type SentPiece, speechHostOf } from '../speechHosts';
-import { modelBytes, SPEECH_MODEL, speechModelPresent } from '../speechModel';
+import { downloadSpeechModel, modelBytes, SPEECH_MODEL, speechModelPresent } from '../speechModel';
 import type { SecretStore } from '../secrets';
 import type { Store } from '../store';
 import { now } from '../util';
@@ -84,44 +84,78 @@ export function createSpeechJobs({
     return out.map((v) => Math.round(v * 100) / 100);
   };
 
-  /** Writes out a recording's speech for a person or for the assistant acting for one. */
+  /** Records that the speech model was fetched, with the fingerprint of every file. */
+  const recordModelDownload = (actor: string): void => {
+    audit.append({
+      actor,
+      projectId: null,
+      action: 'speech.model_download',
+      detail: {
+        model: SPEECH_MODEL.label,
+        source: `huggingface.co/${SPEECH_MODEL.repo}`,
+        revision: SPEECH_MODEL.revision,
+        bytes: modelBytes(SPEECH_MODEL),
+        files: SPEECH_MODEL.files.map((f) => ({ path: f.path, sha256: f.sha256 })),
+      },
+    });
+  };
+
+  /**
+   * Writes out a recording's speech for a person or for the assistant acting for one: on a model server
+   * when profileId names one, else on this computer. With download, a missing speech model is fetched
+   * first as part of the same job, so it can be followed and stopped too.
+   */
   const speech = async (
     rec: EvidenceRecord,
     actor: string,
     language: string,
     signal: AbortSignal,
-    job?: string,
-    profileId?: string,
+    { job, profileId, download = false }: { job?: string; profileId?: string; download?: boolean } = {},
   ) => {
     if (!deps.speech) throw new Error('Speech cannot be written out in this session.');
     if (!SPEECH_LANGUAGES.some((l) => l.code === language))
       throw new Error('That is not a language the speech recognizer is offered in.');
     const server = speechServer(profileId);
-    if (!server && !speechModelPresent(deps.speech.modelDir)) {
+    const needsModel = !server && !speechModelPresent(deps.speech.modelDir);
+    if (needsModel && !download) {
       throw new Error(
         'The speech model is not on this computer yet. Open a recording and press Transcribe speech… to download it once.',
       );
     }
-    const tracked = speechJobs.get(rec.id);
-    const state: SpeechJob =
-      tracked && tracked.stage === 'download'
-        ? tracked
-        : {
-            id: `speech:${rec.id}`,
-            projectId: rec.projectId,
-            evidenceId: rec.id,
-            name: rec.name,
-            language,
-            by: actor.startsWith('agent:') ? 'assistant' : 'person',
-            stage: 'reading',
-            done: 0,
-            total: 0,
-            heard: 0,
-            toHear: 0,
-            startedAt: now(),
-            lines: [],
-            lineCount: 0,
-          };
+    const state: SpeechJob = {
+      id: `speech:${rec.id}`,
+      projectId: rec.projectId,
+      evidenceId: rec.id,
+      name: rec.name,
+      language,
+      by: actor.startsWith('agent:') ? 'assistant' : 'person',
+      stage: 'reading',
+      done: 0,
+      total: 0,
+      heard: 0,
+      toHear: 0,
+      startedAt: now(),
+      lines: [],
+      lineCount: 0,
+    };
+    if (needsModel) {
+      Object.assign(state, { stage: 'download', total: modelBytes(SPEECH_MODEL) });
+      publishJob(state);
+      try {
+        await downloadSpeechModel(deps.speech.modelDir, {
+          fetch: deps.speech.fetch ?? ((url, init) => fetch(url, init)),
+          signal,
+          onProgress: (done, total) => {
+            Object.assign(state, { done, total });
+            publishJob(state);
+          },
+        });
+      } catch (err) {
+        failJob(state, signal, err);
+        throw err;
+      }
+      recordModelDownload(actor);
+    }
     state.stage = 'reading';
     state.done = 0;
     state.total = 0;
@@ -209,5 +243,16 @@ export function createSpeechJobs({
       throw err;
     }
   };
-  return { speechEngine, speechState, speechServer, speechRuns, speechJobs, publishJob, failJob, loudnessMap, speech };
+  return {
+    speechEngine,
+    speechState,
+    speechServer,
+    speechRuns,
+    speechJobs,
+    publishJob,
+    failJob,
+    loudnessMap,
+    recordModelDownload,
+    speech,
+  };
 }

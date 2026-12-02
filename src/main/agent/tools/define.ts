@@ -35,8 +35,17 @@ export interface ToolContext {
   freeze?(rec: EvidenceRecord): Promise<EvidenceRecord>;
   /** Has the review's model write a document out in the layout of the original. Absent in most tests. */
   transcribe?(rec: EvidenceRecord): Promise<TranscribeResult>;
-  /** Writes out the speech in a recording or a video, on this computer. Absent where there is no recognizer. */
-  transcribeSpeech?(rec: EvidenceRecord, language: string): Promise<{ record: EvidenceRecord; result: SpeechResult }>;
+  /**
+   * Writes out the speech in a recording or a video: on this computer (fetching the speech model first if it is
+   * not there yet), or on the model server of the connection `on` names. Absent where there is no recognizer.
+   */
+  transcribeSpeech?(
+    rec: EvidenceRecord,
+    language: string,
+    on: SpeechPlace,
+  ): Promise<{ record: EvidenceRecord; result: SpeechResult }>;
+  /** Where speech can be written out: this computer, and the model servers connected that can do it. */
+  speechPlaces?(): SpeechPlaces;
   /** Loads a picture from the evidence store for the model. Absent where pictures cannot be shown. */
   loadImage?(ref: ImageRef): Promise<ModelImage>;
   /**
@@ -50,6 +59,16 @@ export interface ToolContext {
     /** How many quotations in it were checked word for word, and how many links to a page it has with no quotation. */
     checked?: { quotations: number; pageLinks: number };
   }): Promise<{ record: EvidenceRecord; location: string }>;
+}
+
+/** "this_computer", or the id of a model connection whose server writes out speech. */
+export type SpeechPlace = string;
+export const THIS_COMPUTER = 'this_computer';
+
+export interface SpeechPlaces {
+  /** Whether the speech model is on this computer, and what fetching it once would take. */
+  thisComputer: { ready: boolean; model: string; downloadBytes: number; source: string };
+  servers: { id: string; name: string; host: string; model: string }[];
 }
 
 export interface ToolOutput {

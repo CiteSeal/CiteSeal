@@ -1,8 +1,8 @@
-import type { Api, EvidenceRecord, SpeechJob, BatchJob } from '../../shared/types';
+import type { Api, EvidenceRecord, BatchJob } from '../../shared/types';
 import { accessOf, batchOf, missingKey } from '../../shared/providers';
 import { createModelProvider, describeModelError, modelKeyName } from '../models';
 import { type TranscribeRun } from '../forensics/transcribe';
-import { downloadSpeechModel, modelBytes, SPEECH_MODEL, speechModelPresent } from '../speechModel';
+import { downloadSpeechModel, speechModelPresent } from '../speechModel';
 import { NO_PICTURES } from '../../shared/vision';
 import { formatFromOcr } from '../forensics/format';
 import { submitBatch } from '../forensics/pagejob';
@@ -21,7 +21,7 @@ export function transcriptionMethods(
     >;
     speechWork: Pick<
       ApiContext['speechWork'],
-      'speechState' | 'speechRuns' | 'speechJobs' | 'publishJob' | 'failJob' | 'speech'
+      'speechState' | 'speechRuns' | 'speechJobs' | 'recordModelDownload' | 'speech'
     >;
   },
 ): Pick<
@@ -41,7 +41,7 @@ export function transcriptionMethods(
   const { me, projectFor } = ctx.access;
   const { learnVision, publicIpFor, profileById } = ctx.models;
   const { scanLines, transcribe, batchFor, pageJobFor, publishBatch, checkBatchJobs } = ctx.transcripts;
-  const { speechState, speechRuns, speechJobs, publishJob, failJob, speech } = ctx.speechWork;
+  const { speechState, speechRuns, speechJobs, recordModelDownload, speech } = ctx.speechWork;
   return {
     async transcribeDocument(projectId, evidenceId, profileId, from = 'pictures') {
       const { project, member } = projectFor(projectId, true);
@@ -203,20 +203,7 @@ export function transcriptionMethods(
         onProgress: (done, total) =>
           deps.emit({ chatId: 'speech-model', type: 'progress', done, total, step: 'Downloading the speech model' }),
       })
-        .then(() => {
-          audit.append({
-            actor: member.id,
-            projectId: null,
-            action: 'speech.model_download',
-            detail: {
-              model: SPEECH_MODEL.label,
-              source: `huggingface.co/${SPEECH_MODEL.repo}`,
-              revision: SPEECH_MODEL.revision,
-              bytes: modelBytes(SPEECH_MODEL),
-              files: SPEECH_MODEL.files.map((f) => ({ path: f.path, sha256: f.sha256 })),
-            },
-          });
-        })
+        .then(() => recordModelDownload(member.id))
         .finally(() => {
           ctx.state.speechDownload = null;
         });
@@ -231,60 +218,20 @@ export function transcriptionMethods(
       const controller = new AbortController();
       speechRuns.set(evidenceId, controller);
       try {
-        // The first time, the speech model is downloaded as part of the same job, so it can be followed and stopped too.
-        if (!profileId && !speechModelPresent(deps.speech.modelDir)) {
-          const name = evidence.get(evidenceId, projectId).name;
-          const job: SpeechJob = {
-            id: `speech:${evidenceId}`,
-            projectId,
-            evidenceId,
-            name,
-            language,
-            by: 'person',
-            stage: 'download',
-            done: 0,
-            total: modelBytes(SPEECH_MODEL),
-            heard: 0,
-            toHear: 0,
-            startedAt: now(),
-            lines: [],
-            lineCount: 0,
-          };
-          publishJob(job);
-          try {
-            await downloadSpeechModel(deps.speech.modelDir, {
-              fetch: deps.speech.fetch ?? ((url, init) => fetch(url, init)),
-              signal: controller.signal,
-              onProgress: (done, total) => {
-                Object.assign(job, { done, total });
-                publishJob(job);
-              },
-            });
-          } catch (err) {
-            failJob(job, controller.signal, err);
-            throw err;
-          }
-          audit.append({
-            actor: member.id,
-            projectId: null,
-            action: 'speech.model_download',
-            detail: {
-              model: SPEECH_MODEL.label,
-              source: `huggingface.co/${SPEECH_MODEL.repo}`,
-              revision: SPEECH_MODEL.revision,
-              bytes: modelBytes(SPEECH_MODEL),
-              files: SPEECH_MODEL.files.map((f) => ({ path: f.path, sha256: f.sha256 })),
-            },
-          });
-        }
         const record = evidence.open(evidenceId, projectId, {
           actor: member.id,
           via: 'speech',
           user: { id: member.id, name: member.name },
           client: (deps.clientInfo ?? clientInfo)(),
         });
-        return (await speech(record, member.id, language, controller.signal, `speech:${evidenceId}`, profileId)).record
-          .id;
+        return (
+          await speech(record, member.id, language, controller.signal, {
+            job: `speech:${evidenceId}`,
+            profileId,
+            // The first time, the speech model is downloaded as part of the same job.
+            download: true,
+          })
+        ).record.id;
       } finally {
         speechRuns.delete(evidenceId);
         if (runs.size === 0 && speechRuns.size === 0) evidence.releaseWorkingCopies();

@@ -129,8 +129,11 @@ transcript: a text document with one line for each stretch of speech and the tim
 
 - **From the recording:** open the recording or video, or find it on the Files tab, and press **Transcribe speech…**. A sound recording
   also gets a player on its review screen, so you can listen to it.
-- **In a session:** ask the assistant, for example "Write out what is said in the interview recording." It can do
-  this once the speech model is on this computer.
+- **In a session:** ask the assistant, for example "Write out what is said in the interview recording." It asks you
+  where to do it (on this computer, or on a model server you have connected) and then does it, downloading the speech
+  model first if this computer does not have it yet. It asks once per session and uses your answer for the other
+  recordings. If the speech model is already here and no server that can write out speech is connected, it does not
+  ask.
 
 Choose the **language spoken** before you start. The recognizer writes in that language; it does not translate, and
 a recording in two languages comes out poorly in one of them. Viewers cannot make speech transcripts.
@@ -146,11 +149,11 @@ stretches; only the pieces with sound in them are sent, each up to half a minute
 key. Each piece is sent as FLAC, which compresses the sound without losing any of it: the server hears exactly what
 the app decoded. The dialog shows a warning before you start, the company's data policy for that connection applies, and the
 audit log lists every piece sent, with its times and fingerprint. Nothing needs downloading for this. The transcript
-names the server it was made on. The assistant always makes its speech transcripts on your computer. The app
-remembers your choice for next time.
+names the server it was made on. The app remembers your choice for next time; the assistant asks you instead.
 
 **The speech model is downloaded once.** It does not come with the app. The first time you make a speech
-transcript, the dialog says so and the button reads **Download and transcribe**: the app then fetches about 132 MB
+transcript on this computer, the dialog says so and the button reads **Download and transcribe** (or the assistant
+tells you it will download it, when you ask it): the app then fetches about 132 MB
 from `huggingface.co/onnx-community/whisper-base`, checks every file against the fingerprint the app expects, and
 records the download in the audit log. Nothing about you or your documents is sent, but that site learns that your
 computer asked. After that no connection is needed. On a computer with no internet connection, the dialog lists

@@ -26,6 +26,7 @@ import { contextUse, inProcessRunner } from '../agent/loop';
 import { liveStepForScreen, turnsForScreen } from './screenCopy';
 import { localHost } from '../agent/host';
 import { createTools } from '../agent/tools';
+import { THIS_COMPUTER } from '../agent/tools/define';
 import { createModelProvider, describeModelError, modelKeyName } from '../models';
 import { evidenceImage } from '../forensics/images';
 import { SyncOfflineError } from '../sync';
@@ -55,7 +56,7 @@ export function chatMethods(
     models: Pick<ApiContext['models'], 'publicIpFor' | 'modelFor' | 'profileById'>;
     storage: Pick<ApiContext['storage'], 'connectorFor' | 'saveAssistantDocument' | 'search'>;
     transcripts: Pick<ApiContext['transcripts'], 'freeze' | 'transcribe'>;
-    speechWork: Pick<ApiContext['speechWork'], 'speech'>;
+    speechWork: Pick<ApiContext['speechWork'], 'speech' | 'speechState'>;
   },
 ): Pick<
   Api,
@@ -84,7 +85,7 @@ export function chatMethods(
   /** Helpers' questions waiting on the reviewer, by question id. */
   const helperQuestions = new Map<string, { chatId: string; answer(text: string): void }>();
   const { freeze, transcribe } = ctx.transcripts;
-  const { speech } = ctx.speechWork;
+  const { speech, speechState } = ctx.speechWork;
   /**
    * Messages sent while the assistant is answering, per session, in order. Kept for as long as the app
    * runs; each goes out when the answer before it has finished. A stopped answer pauses the queue.
@@ -198,8 +199,18 @@ export function chatMethods(
         ),
       ...(deps.speech
         ? {
-            transcribeSpeech: (rec: EvidenceRecord, language: string) =>
-              speech(rec, `agent:${member.id}`, language, controller.signal),
+            transcribeSpeech: (rec: EvidenceRecord, language: string, on: string) =>
+              speech(rec, `agent:${member.id}`, language, controller.signal, {
+                profileId: on === THIS_COMPUTER ? undefined : on,
+                download: true,
+              }),
+            speechPlaces: () => {
+              const s = speechState();
+              return {
+                thisComputer: { ready: s.ready, model: s.label, downloadBytes: s.bytes, source: s.source },
+                servers: s.hosts.map((h) => ({ id: h.profileId, name: h.name, host: h.host, model: h.label })),
+              };
+            },
           }
         : {}),
       transcribe: (rec: EvidenceRecord) =>

@@ -327,7 +327,7 @@ is greyed out while the assistant is answering. The PDF review report (chapter 6
 | Look at a picture, a scanned page or a moment of a video | Looked at picture |
 | See frames spread across a video | Looked through video |
 | Write out a scan or photograph as a transcript that keeps its layout (see [chapter 5](05-file-types.md#formatted-transcripts)) | Made a formatted transcript |
-| Write out what is said in a sound recording or a video, on this computer (see [chapter 5](05-file-types.md#speech-in-recordings-and-video)) | Wrote out the speech |
+| Write out what is said in a sound recording or a video, on this computer or on a model server you chose (see [chapter 5](05-file-types.md#speech-in-recordings-and-video)) | Wrote out the speech |
 | Highlight a passage in a document, with a comment | Highlighted a passage |
 | Reply in the thread under a highlight or a captured frame, when you ask it to or when it found something about the passage (it cannot resolve a thread) | Replied in a thread |
 | Make a frozen copy (a PDF of a text document whose pages, and highlights on them, stay fixed) | Froze a copy |

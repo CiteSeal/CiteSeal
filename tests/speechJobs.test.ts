@@ -44,13 +44,16 @@ const endless: SpeechRecogniser = (_bytes, _name, o) =>
     o.signal?.addEventListener('abort', () => reject(new Error('Cancelled before the transcript was finished.')));
   });
 
-function desktop(recognise: SpeechRecogniser) {
+function desktop(
+  recognise: SpeechRecogniser,
+  { model = true, fetch }: { model?: boolean; fetch?: typeof globalThis.fetch } = {},
+) {
   const dir = tempDir();
   const docs = fs.realpathSync(tempDir());
   fs.writeFileSync(path.join(docs, 'meeting.wav'), Buffer.alloc(64));
   // The model counts as present when its files have the expected sizes.
   const modelDir = tempDir();
-  for (const f of SPEECH_MODEL.files) {
+  for (const f of model ? SPEECH_MODEL.files : []) {
     const file = path.join(modelDir, SPEECH_MODEL.id, f.path);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, '');
@@ -68,7 +71,7 @@ function desktop(recognise: SpeechRecogniser) {
     emit: (e) => events.push(e),
     chooseSavePath: async () => null,
     chooseFolder: async () => docs,
-    speech: { recognise, modelDir },
+    speech: { recognise, modelDir, ...(fetch ? { fetch } : {}) },
   });
   const jobs = () =>
     events.filter((e): e is Extract<AgentEvent, { type: 'speech_job' }> => e.type === 'speech_job').map((e) => e.job);
@@ -106,6 +109,21 @@ describe('following a speech transcription', () => {
     expect((await api.getState()).speechJobs.map((j: SpeechJob) => j.stage)).toEqual(['done']);
     await api.dismissSpeechJob(evidenceId);
     expect((await api.getState()).speechJobs).toEqual([]);
+  });
+
+  it('fetches the speech model first, as a stage of the same job, when it is not on this computer', async () => {
+    const asked: string[] = [];
+    const { api, jobs } = desktop(heard, {
+      model: false,
+      fetch: async (url) => {
+        asked.push(String(url));
+        return new Response('no', { status: 404 });
+      },
+    });
+    const { projectId, evidenceId } = await recording(api);
+    await expect(api.transcribeSpeech(projectId, evidenceId, 'en')).rejects.toThrow(/could not be downloaded/);
+    expect(asked[0]).toContain(`huggingface.co/${SPEECH_MODEL.repo}/resolve/`);
+    expect(jobs().map((j) => j.stage)).toEqual(['download', 'failed']);
   });
 
   it('says it was stopped, and keeps nothing, when stopped', async () => {
