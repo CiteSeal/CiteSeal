@@ -5793,8 +5793,8 @@ body.mac .viewer.standalone .viewer-head {
   padding: 0;
   border: 1px solid var(--line);
   background:
-    linear-gradient(90deg, color-mix(in srgb, var(--good) 40%, transparent), var(--good)) 0 0 / var(--fill, 0px) 100%
-      no-repeat,
+    linear-gradient(90deg, color-mix(in srgb, var(--accent) 40%, transparent), var(--accent)) 0 0 / var(--fill, 0px)
+      100% no-repeat,
     var(--hover);
   cursor: pointer;
   box-shadow: none;
@@ -7541,4 +7541,40 @@ mark.hl-ink {
   .findings-ledger.fresh {
     animation: none;
   }
+}
+
+/* Every fold opens on the same chevron as Thinking, never the browser's own triangle. */
+.more > summary,
+.audit-json-toggle > summary,
+.check-shared > summary,
+details.muted > summary {
+  list-style: none;
+}
+.more > summary::-webkit-details-marker,
+.audit-json-toggle > summary::-webkit-details-marker,
+.check-shared > summary::-webkit-details-marker,
+details.muted > summary::-webkit-details-marker {
+  display: none;
+}
+.more > summary::before,
+.audit-json-toggle > summary::before,
+.check-shared > summary::before,
+details.muted > summary::before {
+  content: '';
+  display: inline-block;
+  vertical-align: 0.18em;
+  width: 5px;
+  height: 5px;
+  margin: 0 8px 0 1px;
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  opacity: 0.7;
+  transform: rotate(-45deg);
+  transition: transform 0.15s var(--ease-out);
+}
+.more[open] > summary::before,
+.audit-json-toggle[open] > summary::before,
+.check-shared[open] > summary::before,
+details.muted[open] > summary::before {
+  transform: rotate(45deg);
 }
