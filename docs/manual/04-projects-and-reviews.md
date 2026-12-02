@@ -247,8 +247,8 @@ The app names a session from your first message. To give it a better name:
 2. Type the new name (up to 120 characters).
 3. Press **Save**, or Enter. Escape or **Cancel** keeps the old name.
 
-To clear a session out of the list without deleting anything, press **Archive** at the top of it. The session is
-hidden from the list, and everything in it stays: its messages, findings, highlights and its place in the audit log
+To clear a session out of the list without deleting anything, press **Archive** at the top of it. The session
+folds out of the list and the next one opens. Everything in it stays: its messages, findings, highlights and its place in the audit log
 and the exported review. When a project has archived sessions, a **Show archived** button appears above the list, with
 how many there are. Press it to list them again, marked **Archived**, and press **Unarchive** in one to put it back.
 

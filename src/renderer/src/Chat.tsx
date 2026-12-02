@@ -109,6 +109,30 @@ export function ReviewTab({
   // The new name being typed for the open session, while it is being renamed.
   const [renaming, setRenaming] = useState<string | null>(null);
   useEffect(() => setRenaming(null), [chatId]);
+  // A session being filed away folds out of the list; one just renamed or brought back takes a wash of ink.
+  const [filing, setFiling] = useState<string | null>(null);
+  const [inked, setInked] = useState<string | null>(null);
+  // Bumped on each archive, so the count on Show archived ticks over where the session went.
+  const [filedCount, setFiledCount] = useState(0);
+  const archive = async (id: string, on: boolean) => {
+    await api.setChatArchived(id, on);
+    if (!on) {
+      setInked(id);
+      await loadChats();
+      void loadChat(id);
+      return;
+    }
+    // Saved first; only then does the row fold away, toward the count it joins.
+    setFiling(id);
+    setFiledCount((n) => n + 1);
+    const motion = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (motion) await new Promise((r) => setTimeout(r, 280));
+    const next = chats.find((c) => c.id !== id && !c.archived);
+    setFiling(null);
+    await loadChats();
+    if (next) setChatId(next.id);
+    else setComposing(true);
+  };
   useEffect(() => {
     if (open?.draft) {
       setComposing(true);
@@ -323,7 +347,8 @@ export function ReviewTab({
         )}
         {chats.some((c) => c.archived) && (
           <button
-            className="small archived-toggle"
+            key={filedCount}
+            className={`small archived-toggle${filedCount ? ' ticked' : ''}`}
             aria-pressed={showArchived}
             onClick={() => setShowArchived((v) => !v)}
           >
@@ -333,7 +358,10 @@ export function ReviewTab({
         {chats.filter((c) => showArchived || !c.archived || (!showStart && c.id === chatId)).map((c) => (
           <button
             key={c.id}
-            className={`nav-item${!showStart && c.id === chatId ? ' active' : ''}`}
+            className={`nav-item${!showStart && c.id === chatId ? ' active' : ''}${c.id === filing ? ' filing' : ''}${c.id === inked ? ' inked' : ''}`}
+            onAnimationEnd={(e) => {
+              if (e.animationName === 'session-inked') setInked(null);
+            }}
             onClick={() => {
               setComposing(false);
               setChatId(c.id);
@@ -418,6 +446,7 @@ export function ReviewTab({
                     void ctx.act(async () => {
                       await api.renameChat(chat.id, renaming);
                       setRenaming(null);
+                      setInked(chat.id);
                       await loadChats();
                       void loadChat(chat.id);
                     });
@@ -441,7 +470,9 @@ export function ReviewTab({
                   </button>
                 </form>
               ) : (
-                <strong>{chat.title}</strong>
+                <strong key={chat.title} className={inked === chat.id ? 'inked' : undefined}>
+                  {chat.title}
+                </strong>
               )}
               {chat.archived && <span className="badge keep-case">Archived</span>}
               {/* The model that answers is shown in the message box, so the heading carries only what that does not. */}
@@ -493,11 +524,7 @@ export function ReviewTab({
                         : 'Take this session out of the session list. Nothing in it is deleted, and Show archived brings it back.'
                     }
                     onClick={() =>
-                      void ctx.act(async () => {
-                        await api.setChatArchived(chat.id, !chat.archived);
-                        await loadChats();
-                        void loadChat(chat.id);
-                      })
+                      void ctx.act(() => archive(chat.id, !chat.archived))
                     }
                   >
                     {chat.archived ? 'Unarchive' : 'Archive'}

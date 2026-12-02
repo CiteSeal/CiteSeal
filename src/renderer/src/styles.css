@@ -6657,3 +6657,51 @@ mark.hl-ink {
   flex: 1;
   min-width: 0;
 }
+
+/* Archiving files a session away: its row folds shut and drifts toward Show archived, whose count ticks over.
+   Renaming or bringing one back washes the name in ink that dries, like a fresh label. */
+.chat-list .nav-item.filing {
+  animation: session-filed 0.28s var(--ease-out) forwards;
+  pointer-events: none;
+  overflow: hidden;
+}
+@keyframes session-filed {
+  to {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+    max-height: 0;
+    padding-block: 0;
+    margin-block: 0;
+  }
+}
+.chat-list .nav-item.filing {
+  max-height: 120px;
+}
+.archived-toggle.ticked {
+  animation: count-tick 0.42s var(--ease-out);
+}
+@keyframes count-tick {
+  30% {
+    border-color: var(--accent);
+    color: var(--text);
+    transform: translateY(1px);
+  }
+}
+.chat-list .nav-item.inked,
+.chat-head strong.inked {
+  animation: session-inked 1.1s var(--ease-out);
+}
+@keyframes session-inked {
+  from {
+    background: var(--accent-soft);
+    box-shadow: 0 0 0 4px var(--accent-soft);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-list .nav-item.filing,
+  .archived-toggle.ticked,
+  .chat-list .nav-item.inked,
+  .chat-head strong.inked {
+    animation: none;
+  }
+}
