@@ -1633,6 +1633,14 @@ tr.bad-row td {
 .tool-flag {
   font-size: 11px;
   color: var(--muted);
+  /* The clock on a helper ticks every second; even digits keep the line from shivering. */
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Handed over, waiting for a helper to be free: an empty ring, not yet a mark. */
+.tool.helper.queued .tool-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--muted);
 }
 .tool.error .tool-flag {
   color: var(--bad);

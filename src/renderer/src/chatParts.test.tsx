@@ -250,4 +250,46 @@ describe('a task handed to a helper', () => {
     expect(screen.getByText('2 steps · stopped at its step limit')).toBeTruthy();
     expect(screen.getByText('Listed folder')).toBeTruthy();
   });
+  it('shows how long the model has been answering, that a task is queued, and how long a finished one took', () => {
+    const ago = (secs: number) => new Date(Date.now() - secs * 1000).toISOString();
+    render(
+      <HelperRow
+        chatId="chat_1"
+        call={task}
+        status={{
+          callId: 'd1',
+          title: 'Read the exhibits',
+          steps: 7,
+          doing: null,
+          startedAt: ago(1500),
+          stepSince: ago(185),
+        }}
+        readOnly={false}
+      />,
+    );
+    const flag = screen.getByText(/^step 8 · waiting on the model 3:0\d$/);
+    expect(flag.getAttribute('title')).toMatch(/^Working on this for 2(4|5):\d\d$/);
+    cleanup();
+    render(<HelperRow chatId="chat_1" call={task} queued readOnly={false} />);
+    expect(screen.getByText('queued · starts when a helper is free')).toBeTruthy();
+    cleanup();
+    const run = {
+      id: 'dlg1',
+      title: 'Read the exhibits',
+      task: 'Describe each exhibit.',
+      startedAt: '2026-12-02T13:40:35.000Z',
+      endedAt: '2026-12-02T14:04:49.000Z',
+      outcome: 'done' as const,
+      turns: [{ role: 'assistant' as const, text: 'Report', toolCalls: [], profileId: 'p', model: 'm', at: '' }],
+    };
+    render(
+      <HelperRow
+        chatId="chat_1"
+        call={task}
+        result={{ id: 'd1', name: 'delegate_task', content: 'Report', isError: false, delegated: run }}
+        readOnly={false}
+      />,
+    );
+    expect(screen.getByText('1 step · 24 min')).toBeTruthy();
+  });
 });

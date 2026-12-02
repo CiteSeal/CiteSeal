@@ -159,9 +159,13 @@ and they work at the same time. Each helper has up to 40 steps; one that runs ou
 done and says the task may be incomplete.
 
 In the session this shows as a step named **Delegated a task**, with the task's title. While the helper works, the
-row says which step it is on and what it is doing ("step 4 · reading pages"), and the line under the answer says
-how many helpers are at work. Once it is done, the row says how many steps it took, and whether it stopped at its
-step limit or failed. Open the row to see the brief, each step the helper took (with a link to each document it
+row says which step it is on, what it is doing, and for how long, counting up every second ("step 4 · reading pages
+0:12", "step 5 · waiting on the model 2:41"); point at it to see how long the helper has been on the task. Some
+models take minutes to answer a single step, so a clock that keeps counting means the helper is waiting, not stuck.
+A task handed over while four helpers are already at work says **queued · starts when a helper is free**, with an
+empty dot, and starts as soon as one finishes. The line under the answer counts them all, for example "4 helpers at
+work · 4 queued · 1 of 9 done". Once a helper is done, its row says how many steps it took and how long, and whether
+it stopped at its step limit or failed. Open the row to see the brief, each step the helper took (with a link to each document it
 opened), the questions it asked and their answers, and its report.
 
 When the brief leaves something open that changes the work, such as which of two documents is meant, a helper can

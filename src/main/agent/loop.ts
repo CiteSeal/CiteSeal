@@ -523,7 +523,17 @@ function modelCalls(args: LoopArgs) {
       doing: null,
     };
     const tell = (patch: Partial<HelperStatus>) => {
-      status = { ...status, ...patch };
+      const at = now();
+      // A new step, or a new tool within one, restarts the step's clock; a question asked or answered does not.
+      const moved =
+        (patch.steps !== undefined && patch.steps !== status.steps) ||
+        ('doing' in patch && (patch.doing?.id ?? null) !== (status.doing?.id ?? null));
+      status = {
+        ...status,
+        ...patch,
+        startedAt: status.startedAt ?? at,
+        stepSince: moved || !status.stepSince ? at : status.stepSince,
+      };
       emit({ chatId: chat.id, type: 'helper', status });
     };
     const out = await runDelegated(toolCall.input, {
