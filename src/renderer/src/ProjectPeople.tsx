@@ -44,6 +44,8 @@ export function PeopleTab({
   const [editing, setEditing] = useState<string | null>(null);
   const [sealed, setSealed] = useState<string | null>(null);
   const [landed, setLanded] = useState<string | null>(null);
+  /** Facts a merge has just joined to someone, marked as they arrive in that person's list. */
+  const [joined, setJoined] = useState<Set<string>>(new Set());
   const unlistedRef = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLDivElement>(null);
@@ -152,10 +154,15 @@ export function PeopleTab({
       ctx.notify(errorText(err));
     }
   };
-  /** A name the chronology uses becomes another name of someone listed: their facts then include its facts. */
+  /**
+   * A name the chronology uses becomes another name of someone listed: their facts then include its facts, and those
+   * facts arrive in their list marked for a moment, so the merge shows what it did.
+   */
   const merge = async (into: Person, alias: string) => {
+    const joining = facts.filter((f) => f.status !== 'rejected' && f.people.some((n) => nameKey(n) === nameKey(alias)));
     if (await ctx.act(() => api.editPerson(into.id, { aliases: [...into.aliases, alias] }))) {
       setLanded(into.id);
+      setJoined(new Set(joining.map((f) => f.id)));
       refresh();
     }
   };
@@ -320,6 +327,7 @@ export function PeopleTab({
                   key={p.id}
                   p={p}
                   seen={seen.get(p.id)}
+                  joined={landed === p.id ? joined : undefined}
                   className={`${focus?.personId === p.id ? ' found' : ''}${sealed === p.id ? ' just-sealed' : ''}${landed === p.id ? ' landed' : ''}`}
                   pressed={sealed === p.id}
                   readOnly={readOnly}
@@ -390,6 +398,7 @@ export function PeopleTab({
 function PersonRow({
   p,
   seen,
+  joined,
   className,
   pressed,
   readOnly,
@@ -401,6 +410,8 @@ function PersonRow({
 }: {
   p: Person;
   seen: Appearance | undefined;
+  /** Facts just joined to this entry by a merge. */
+  joined?: Set<string>;
   className: string;
   pressed: boolean;
   readOnly: boolean;
@@ -413,7 +424,8 @@ function PersonRow({
   const [allFacts, setAllFacts] = useState(false);
   const [allQuotes, setAllQuotes] = useState(false);
   const factList = seen?.facts ?? [];
-  const listed = allFacts ? factList : factList.slice(0, FACTS_SHOWN);
+  // Facts a merge just brought in are listed even past the first few, so the merge can be seen.
+  const listed = allFacts ? factList : factList.filter((f, i) => i < FACTS_SHOWN || joined?.has(f.id));
   const quotes = allQuotes ? p.citations : p.citations.slice(0, 1);
   const decided = p.status !== 'proposed';
   return (
@@ -455,6 +467,45 @@ function PersonRow({
             <span className="person-note-label">Reviewer’s note</span> {p.note}
           </p>
         )}
+        <div className="person-foot">
+          <span className="muted small">
+            {p.author ? `Written by ${name(p.author)}` : `Proposed by ${p.proposedBy}`} · {fmtDate(p.createdAt)}
+            {p.reviewedBy && !(p.reviewedBy === p.author && p.status === 'confirmed') && (
+              <>
+                {' '}
+                · {p.status} by {name(p.reviewedBy)} {fmtDate(p.reviewedAt)}
+              </>
+            )}
+            {p.edited && (
+              <>
+                {' '}
+                · changed by {name(p.edited.by)} {fmtDate(p.edited.at)}
+              </>
+            )}
+          </span>
+          {!readOnly && (
+            <div className="row tight">
+              <button className="small" onClick={onEdit}>
+                Edit
+              </button>
+              {decided && (
+                <button className="small" onClick={() => onStatus('proposed')}>
+                  Reopen
+                </button>
+              )}
+              {p.status !== 'rejected' && (
+                <button className="small" onClick={() => onStatus('rejected')}>
+                  Reject
+                </button>
+              )}
+              {p.status !== 'confirmed' && (
+                <button className={`small${decided ? '' : ' primary'}`} onClick={() => onStatus('confirmed')}>
+                  Confirm
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
       <div className="person-facts">
         {factList.length === 0 ? (
@@ -463,20 +514,15 @@ function PersonRow({
           </p>
         ) : (
           <>
-            <div className="person-facts-head">
-              <span>
-                In {count(factList.length, 'fact', 'facts')},{' '}
-                {seen!.first === seen!.last
-                  ? `dated ${factDateLabel(seen!.first!)}`
-                  : `from ${factDateLabel(seen!.first!)} to ${factDateLabel(seen!.last!)}`}
-              </span>
-              <button className="link small" onClick={() => goChronology({ person: p.name })}>
-                Open in the chronology
-              </button>
-            </div>
+            <p className="person-facts-head">
+              Named in {count(factList.length, 'fact', 'facts')},{' '}
+              {seen!.first === seen!.last
+                ? `dated ${factDateLabel(seen!.first!)}`
+                : `from ${factDateLabel(seen!.first!)} to ${factDateLabel(seen!.last!)}`}
+            </p>
             <ol className="person-fact-list">
               {listed.map((f) => (
-                <li key={f.id}>
+                <li key={f.id} className={joined?.has(f.id) ? 'joined' : undefined}>
                   <button
                     className="person-fact"
                     title="Open this fact in the chronology"
@@ -489,73 +535,32 @@ function PersonRow({
                 </li>
               ))}
             </ol>
-            {factList.length > FACTS_SHOWN && (
-              <button className="link small fact-more" onClick={() => setAllFacts(!allFacts)}>
-                {allFacts ? `Show the first ${FACTS_SHOWN} only` : `Show all ${factList.length} facts`}
+            <div className="row wrap person-facts-more">
+              {factList.length > FACTS_SHOWN && (
+                <button className="link small" onClick={() => setAllFacts(!allFacts)}>
+                  {allFacts ? `Show the first ${FACTS_SHOWN} only` : `Show all ${factList.length}`}
+                </button>
+              )}
+              <button className="link small" onClick={() => goChronology({ person: p.name })}>
+                Open in the chronology
               </button>
-            )}
+            </div>
             {seen!.documents.length > 0 && (
               <p className="person-docs small">
-                In{' '}
+                Quoted from{' '}
                 {seen!.documents.map((d, i) => (
+                  // The comma stays with the name before it, so a line never starts with one.
                   <span key={d.evidenceId}>
-                    {i > 0 && ', '}
                     <button className="doc-link" onClick={() => openDocument(d.evidenceId)}>
                       {d.name}
                     </button>
+                    {i < seen!.documents.length - 1 && ', '}
                   </span>
                 ))}
               </p>
             )}
-            {seen!.issues.length > 0 && (
-              <div className="row wrap fact-tags">
-                {seen!.issues.map((x) => (
-                  <span key={x} className="chip">
-                    {x}
-                  </span>
-                ))}
-              </div>
-            )}
+            {seen!.issues.length > 0 && <p className="person-docs small">Bears on {seen!.issues.join(', ')}</p>}
           </>
-        )}
-      </div>
-      <div className="fact-foot person-foot">
-        <span className="muted small">
-          {p.author ? `Written by ${name(p.author)}` : `Proposed by ${p.proposedBy}`} · {fmtDate(p.createdAt)}
-          {p.reviewedBy && !(p.reviewedBy === p.author && p.status === 'confirmed') && (
-            <>
-              {' '}
-              · {p.status} by {name(p.reviewedBy)} {fmtDate(p.reviewedAt)}
-            </>
-          )}
-          {p.edited && (
-            <>
-              {' '}
-              · changed by {name(p.edited.by)} {fmtDate(p.edited.at)}
-            </>
-          )}
-        </span>
-        {!readOnly && (
-          <div className="row tight">
-            <button className="small" onClick={onEdit}>
-              Edit
-            </button>
-            {decided && (
-              <button className="small" onClick={() => onStatus('proposed')}>
-                Reopen
-              </button>
-            )}
-            {p.status !== 'rejected' && (
-              <button className="small" onClick={() => onStatus('rejected')}>
-                Reject
-              </button>
-            )}
-            {p.status !== 'confirmed' && (
-              <button className={`small${decided ? '' : ' primary'}`} onClick={() => onStatus('confirmed')}>
-                Confirm
-              </button>
-            )}
-          </div>
         )}
       </div>
     </li>

@@ -164,10 +164,11 @@ rejected entry gives its names up.
 
 **Names the chronology uses that are not listed yet** are gathered at the end of the tab, each with how many facts use
 it; the line under the filters links there. For each one, **Add** starts a new entry with that name, or **Same as…**
-makes it another name of someone already listed, so that its facts become theirs. This is how "T. Becker" and
+makes it another name of someone already listed, so that its facts become theirs; they are marked in that person's list
+for a moment as they arrive. This is how "T. Becker" and
 "Tom Becker" become one person.
 
-**Checking and changing an entry** work as for a fact: **Confirm**, **Reject** and **Reopen**, and **Edit** for the
+Each entry's buttons, and who recorded it, are under its name. **Checking and changing an entry** work as for a fact: **Confirm**, **Reject** and **Reopen**, and **Edit** for the
 name, kind, role, other names and note, while the quotes stay as checked. A change to someone else's entry puts it back
 to proposed, so that someone confirms it as it now reads, unless only the note changed; one you wrote stays confirmed in
 your name. Type in the search box to find someone by name, role, other names or note, or open **Filters** to show only

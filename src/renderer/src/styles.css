@@ -5003,9 +5003,9 @@ input.invalid {
   contain-intrinsic-size: auto 220px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-areas: 'who facts' 'foot foot';
+  grid-template-areas: 'who facts';
   gap: 12px 32px;
-  padding: 16px 18px 12px;
+  padding: 16px 18px 14px;
   border-top: 1px solid var(--line);
 }
 .person-row:first-child {
@@ -5028,8 +5028,17 @@ input.invalid {
 .person-facts {
   grid-area: facts;
 }
+/* Who recorded the entry, and what can be done with it, under who they are: the left column's foot. */
 .person-foot {
-  grid-area: foot;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+.person-foot .row {
+  gap: 6px;
 }
 .person-head {
   display: grid;
@@ -5089,13 +5098,24 @@ input.invalid {
   font-size: 14px;
 }
 .person-facts-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
+  margin: 0;
   font-size: 13px;
   font-weight: 600;
+}
+.person-facts-more {
+  gap: 4px 14px;
+}
+/* Facts a merge has just joined to someone: their dot takes the accent, and the row is washed as it arrives. */
+.person-fact-list li.joined::before {
+  background: var(--accent);
+}
+.person-fact-list li.joined .person-fact {
+  animation: fact-landed 1.6s var(--ease-out) 0.35s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .person-fact-list li.joined .person-fact {
+    animation: none;
+  }
 }
 .person-fact-list {
   position: relative;
@@ -5197,7 +5217,7 @@ button.person-fact:hover:not(:disabled) {
 @media (max-width: 960px) {
   .person-row {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'who' 'facts' 'foot';
+    grid-template-areas: 'who' 'facts';
   }
 }
 th .sort-head {
