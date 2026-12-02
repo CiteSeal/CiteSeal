@@ -1,11 +1,13 @@
 import { escapeHtml } from '../util';
-import type { Annotation, EvidenceRecord, FileNote, Finding, PageRegion } from '../../shared/types';
+import type { Annotation, EvidenceRecord, FileNote, Finding, PageRegion, ThreadReply } from '../../shared/types';
 
 /** Everything a reviewer marked on one document, for its PDF. */
 export interface DocReviewInput {
   record: EvidenceRecord;
   note: FileNote | null;
   annotations: Annotation[];
+  /** The replies under those highlights. Deleted ones are printed as deleted, in their place. */
+  replies?: ThreadReply[];
   /** Findings that quote this document, or are about it as a whole. */
   findings: Finding[];
   /** Pictures of area highlights, as PNG data addresses, by highlight id. Made by the viewer. */
@@ -44,6 +46,20 @@ const byWho = (by: string, name: (id: string) => string) =>
 export function docReviewHtml(d: DocReviewInput): string {
   const { record } = d;
   const marks = [...d.annotations].sort((a, b) => a.page - b.page || a.at.localeCompare(b.at));
+  const thread = (a: Annotation) => {
+    const replies = (d.replies ?? [])
+      .filter((r) => r.target.kind === 'annotation' && r.target.id === a.id)
+      .sort((x, y) => x.at.localeCompare(y.at));
+    const lines = replies.map((r) =>
+      r.deletedAt
+        ? `<div class="reply muted">A reply by ${esc(byWho(r.by, d.memberName))} was deleted.</div>`
+        : `<div class="reply"><p>${esc(r.body).replace(/\n/g, '<br>')}</p><div class="by">${esc(byWho(r.by, d.memberName))} · ${esc(when(r.at))}${r.editedAt ? ' (edited)' : ''}</div></div>`,
+    );
+    const settled = a.resolved
+      ? `<div class="by">Resolved by ${esc(byWho(a.resolved.by, d.memberName))} · ${esc(when(a.resolved.at))}</div>`
+      : '';
+    return lines.length || settled ? `<div class="thread">${lines.join('')}${settled}</div>` : '';
+  };
   const highlight = (a: Annotation, i: number) => {
     const picture =
       (a.region || a.point) && PNG.test(d.pictures[a.id] ?? '')
@@ -63,6 +79,7 @@ export function docReviewHtml(d: DocReviewInput): string {
   ${what}${copy}
   ${a.comment ? `<p class="comment">${esc(a.comment).replace(/\n/g, '<br>')}</p>` : '<p class="muted">No comment.</p>'}
   <div class="by">${esc(byWho(a.by, d.memberName))} · ${esc(when(a.updatedAt ?? a.at))}${a.updatedAt ? ' (edited)' : ''}</div>
+  ${thread(a)}
 </article>`;
   };
   const finding = (f: Finding) => {
@@ -103,6 +120,8 @@ export function docReviewHtml(d: DocReviewInput): string {
   blockquote { margin: 3pt 0; padding: 2pt 0 2pt 8pt; border-left: 3px solid #ccc; }
   .area img { max-width: 100%; max-height: 90mm; border: 1px solid #ccc; display: block; }
   .comment { margin: 5pt 0 3pt; } p { margin: 3pt 0; }
+  .thread { margin-top: 5pt; padding-left: 8pt; border-left: 2px solid #e2e2e2; }
+  .reply { margin-top: 4pt; } .reply p { margin: 0 0 1pt; }
   .by, .muted { font: 8pt Helvetica, Arial, sans-serif; color: #777; }
 </style>
 <h1>${d.withPages ? 'Comments and findings: ' : ''}${esc(n?.title || record.name)}</h1>

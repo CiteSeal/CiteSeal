@@ -5,7 +5,10 @@ import {
   type FileNote,
   HIGHLIGHT_COLORS,
   type HighlightColor,
+  type Annotation,
   type PageRegion,
+  type Resolution,
+  type ThreadTarget,
   type Project,
 } from '../../shared/types';
 import { api } from './api';
@@ -13,6 +16,7 @@ import { useViewedDocument } from './useViewedDocument';
 import { useFrames } from './useFrames';
 import { usePageTracking } from './usePageTracking';
 import { marksOf } from './viewerMarks';
+import { Thread } from './Thread';
 import type { Ctx } from './App';
 import { clock } from '../../shared/time';
 import { SpeechDialog, SPOKEN } from './Speech';
@@ -197,15 +201,77 @@ export function DocumentViewer(props: {
     return by.startsWith('agent:') ? `the AI assistant (for ${member})` : member;
   };
 
+  /** The thread under a highlight or captured frame, with what it takes to add to it. */
+  const people = ctx.state.workspace.members
+    .filter((m) => m.role === 'owner' || project.memberIds.includes(m.id))
+    .map((m) => ({ id: m.id, name: m.name }));
+  const threadOf = (
+    target: ThreadTarget,
+    resolved: Resolution | undefined,
+    about: string,
+    opening: { text: string; canEdit: boolean; onSave(text: string): Promise<boolean> },
+  ) => {
+    if (!doc) return null;
+    const replies = doc.replies.filter((r) => r.target.kind === target.kind && r.target.id === target.id);
+    // A thread that has nothing in it yet is offered only to those who can start it.
+    if (readOnly && !opening.text && replies.length === 0 && !resolved) return null;
+    const then = async (fn: () => Promise<unknown>) => {
+      const ok = await ctx.act(fn);
+      if (ok) await load();
+      return ok;
+    };
+    return (
+      <Thread
+        key={`${target.kind}:${target.id}`}
+        replies={replies}
+        resolved={resolved}
+        canWrite={!readOnly}
+        me={ctx.state.workspace.currentMemberId}
+        about={about}
+        opening={opening}
+        startWriting={justMade === target.id}
+        name={name}
+        docs={others}
+        people={people}
+        onOpenDoc={props.onOpen}
+        onReply={(body) => then(() => api.replyToThread(project.id, target, body))}
+        onEdit={(id, body) => then(() => api.editThreadReply(project.id, id, body))}
+        onDelete={(id) => then(() => api.deleteThreadReply(project.id, id))}
+        onResolve={(yes) => then(() => api.resolveThread(project.id, target, yes))}
+      />
+    );
+  };
+
+  /** The highlight just made, whose comment box opens by itself. */
+  const [justMade, setJustMade] = useState<string | null>(null);
   const save = async (input: Parameters<typeof api.saveAnnotation>[1]) => {
     try {
       const saved = await api.saveAnnotation(project.id, input);
       setActive(saved.id);
+      if (!input.id) setJustMade(saved.id);
       await load();
+      return true;
     } catch (err) {
       ctx.notify(errorText(err));
+      return false;
     }
   };
+  /** The comment that opens a highlight's thread, saved as the highlight's own. */
+  const openingOf = (a: Annotation) => ({
+    text: a.comment,
+    canEdit: !readOnly,
+    onSave: (comment: string) => {
+      setJustMade(null);
+      return save({
+        id: a.id,
+        evidenceId: a.evidenceId,
+        page: a.page,
+        quote: a.quote,
+        color: a.color,
+        comment,
+      });
+    },
+  });
   const highlight = async (color: HighlightColor) => {
     if (!pending || !doc) return;
     const { page, quote, region, point } = pending;
@@ -839,6 +905,15 @@ export function DocumentViewer(props: {
                   }}
                   onSeek={() => (doc.kind === 'video' ? seek(g.atSeconds) : props.onOpen(g.evidenceId, g.atSeconds))}
                   onSave={(patch) => void saveGrab(g.id, patch)}
+                  thread={threadOf({ kind: 'frame', id: g.id }, g.resolved, `the frame at ${clock(g.atSeconds)}`, {
+                    text: g.comment,
+                    // A frame's comment is written on the video's own page.
+                    canEdit: !readOnly && doc.kind === 'video',
+                    onSave: async (comment) => {
+                      await saveGrab(g.id, { comment });
+                      return true;
+                    },
+                  })}
                   onRemove={async () => {
                     if (await ctx.act(() => api.removeFrameGrab(project.id, g.id))) {
                       setOpenGrab(null);
@@ -892,6 +967,12 @@ export function DocumentViewer(props: {
                 if (await ctx.act(() => api.removeAnnotation(project.id, a.id))) void load();
               }}
               where={picture ? 'the picture' : `${unit} ${a.page}`}
+              thread={threadOf(
+                { kind: 'annotation', id: a.id },
+                a.resolved,
+                `the highlight on ${picture ? 'the picture' : `${unit} ${a.page}`}`,
+                openingOf(a),
+              )}
               areaOf={picture ? 'picture' : 'page'}
               also={
                 a.origin
@@ -919,6 +1000,12 @@ export function DocumentViewer(props: {
                   : `page ${a.page} of the copy`
               }
               also="Select to open it on the frozen copy"
+              thread={threadOf(
+                { kind: 'annotation', id: a.id },
+                a.resolved,
+                `the highlight on page ${a.page} of the copy`,
+                openingOf(a),
+              )}
             />
           ))}
         </aside>

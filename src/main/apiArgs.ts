@@ -98,6 +98,7 @@ const annotation = shape({
   color: z.enum(HIGHLIGHT_COLORS),
   comment: text,
 });
+const threadTarget = shape({ kind: z.enum(['annotation', 'frame']), id });
 const reviewExtras = shape({
   pictures: opt(z.record(id, text)),
   places: opt(z.record(id, z.array(region).max(10_000))),
@@ -178,6 +179,10 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   frameImage: [id, id],
   saveAnnotation: [id, annotation],
   removeAnnotation: [id, id],
+  replyToThread: [id, threadTarget, text],
+  editThreadReply: [id, id, text],
+  deleteThreadReply: [id, id],
+  resolveThread: [id, threadTarget, flag],
   searchProject: [id, text],
   openSourceFile: [id, id, id],
   openSourceFolder: [id, id],

@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { Api, EvidenceRecord, FrameGrab, ViewedDocument } from '../../shared/types';
 import { annotationsFor, removeAnnotation, saveAnnotation } from '../annotations';
 import { fileKey } from '../fileindex';
+import { deleteThreadReply, dropThread, editThreadReply, repliesUnder, replyToThread, resolveThread } from '../threads';
 import { AUDIO_EXT } from '../extract';
 import { detectType } from '../forensics/metadata';
 import { newId, now } from '../util';
@@ -26,6 +27,10 @@ export function documentMethods(
   | 'freezeDocument'
   | 'saveAnnotation'
   | 'removeAnnotation'
+  | 'replyToThread'
+  | 'editThreadReply'
+  | 'deleteThreadReply'
+  | 'resolveThread'
   | 'keepOpen'
   | 'openDocumentWindow'
 > {
@@ -86,6 +91,10 @@ export function documentMethods(
         }
       }
       const key = ((file) => fileKey(file.sourceId, file.fileRef))(fileOfDocument(projectId, record.id));
+      const grabs = db.frameGrabs
+        .filter((g) => g.projectId === projectId && (g.evidenceId === record.id || g.frameEvidenceId === record.id))
+        .sort((a, b) => a.atSeconds - b.atSeconds);
+      const annotations = annotationsFor(store, projectId, record.id);
       const out: ViewedDocument = {
         record,
         kind,
@@ -103,11 +112,13 @@ export function documentMethods(
             }
           : {}),
         // A video shows the frames captured from it; a captured frame's own page shows what was written on it.
-        grabs: db.frameGrabs
-          .filter((g) => g.projectId === projectId && (g.evidenceId === record.id || g.frameEvidenceId === record.id))
-          .sort((a, b) => a.atSeconds - b.atSeconds),
+        grabs,
+        replies: repliesUnder(store, projectId, [
+          ...annotations.map((a) => ({ kind: 'annotation' as const, id: a.id })),
+          ...grabs.map((g) => ({ kind: 'frame' as const, id: g.id })),
+        ]),
         ...(evidence.frozenOf(record) ? { frozenId: evidence.frozenOf(record)!.id } : {}),
-        annotations: annotationsFor(store, projectId, record.id),
+        annotations,
         citations: db.findings
           .filter((f) => f.projectId === projectId)
           .flatMap((f) =>
@@ -221,6 +232,7 @@ export function documentMethods(
       const gone = db.frameGrabs.find((g) => g.id === grabId && g.projectId === projectId);
       if (!gone) return;
       db.frameGrabs = db.frameGrabs.filter((g) => g.id !== grabId);
+      const replies = dropThread(store, projectId, { kind: 'frame', id: grabId });
       store.save();
       // What was written stays in the log, and the picture stays on record as a document.
       audit.append({
@@ -234,6 +246,7 @@ export function documentMethods(
           frameEvidenceId: gone.frameEvidenceId,
           comment: gone.comment,
           notes: gone.notes,
+          ...(replies ? { replies } : {}),
           madeBy: gone.by,
         },
       });
@@ -274,6 +287,26 @@ export function documentMethods(
     async removeAnnotation(projectId, annotationId) {
       const { project, member } = projectFor(projectId, true);
       removeAnnotation({ store, audit }, project, annotationId, member.id);
+    },
+
+    async replyToThread(projectId, target, body) {
+      const { project, member } = projectFor(projectId, true);
+      return replyToThread({ store, audit }, project, target, body, member.id);
+    },
+
+    async editThreadReply(projectId, replyId, body) {
+      const { project, member } = projectFor(projectId, true);
+      return editThreadReply({ store, audit }, project, replyId, body, member.id);
+    },
+
+    async deleteThreadReply(projectId, replyId) {
+      const { project, member } = projectFor(projectId, true);
+      deleteThreadReply({ store, audit }, project, replyId, member.id);
+    },
+
+    async resolveThread(projectId, target, resolved) {
+      const { project, member } = projectFor(projectId, true);
+      resolveThread({ store, audit }, project, target, resolved, member.id);
     },
 
     async keepOpen(projectId, evidenceId, open) {

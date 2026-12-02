@@ -1,5 +1,5 @@
 import { clip } from '../../shared/text';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   type Annotation,
   type DocumentLink,
@@ -591,6 +591,8 @@ export function GrabCard(props: {
   onSave(patch: { comment?: string; notes?: FrameNote[] }): void;
   onRemove(): void;
   onOpenDoc(evidenceId: string): void;
+  /** The replies under it. */
+  thread?: ReactNode;
 }) {
   const g = props.grab;
   const [comment, setComment] = useState(g.comment);
@@ -617,23 +619,27 @@ export function GrabCard(props: {
           </span>
         </div>
       </div>
-      {props.readOnly ? (
-        g.comment && (
-          <p className="hl-note-comment">
-            <Mentions text={g.comment} onOpen={props.onOpenDoc} />
-          </p>
-        )
-      ) : (
-        <MentionArea
-          id={`grab-comment-${g.id}`}
-          rows={2}
-          value={comment}
-          docs={props.docs}
-          placeholder="What does this frame show? Type @ to mention a document."
-          ariaLabel={`Comment on the frame at ${clock(g.atSeconds)}`}
-          onChange={setComment}
-          onBlur={() => comment.trim() !== g.comment && props.onSave({ comment })}
-        />
+      {!props.thread && (
+        <>
+          {props.readOnly ? (
+            g.comment && (
+              <p className="hl-note-comment">
+                <Mentions text={g.comment} onOpen={props.onOpenDoc} />
+              </p>
+            )
+          ) : (
+            <MentionArea
+              id={`grab-comment-${g.id}`}
+              rows={2}
+              value={comment}
+              docs={props.docs}
+              placeholder="What does this frame show? Type @ to mention a document."
+              ariaLabel={`Comment on the frame at ${clock(g.atSeconds)}`}
+              onChange={setComment}
+              onBlur={() => comment.trim() !== g.comment && props.onSave({ comment })}
+            />
+          )}
+        </>
       )}
       {g.notes.length > 0 && (
         <ol className="grab-notes">
@@ -666,6 +672,7 @@ export function GrabCard(props: {
           ))}
         </ol>
       )}
+      {props.thread}
       {!props.readOnly && (
         <div className="hl-note-tools">
           <span className="muted small">
@@ -695,6 +702,8 @@ export function Note(props: {
   onPick(): void;
   onSave(patch: { comment?: string; color?: HighlightColor }): void;
   onRemove(): void;
+  /** The replies under it. */
+  thread?: ReactNode;
 }) {
   const { a } = props;
   const [comment, setComment] = useState(a.comment);
@@ -721,30 +730,35 @@ export function Note(props: {
       ) : (
         <span className="hl-note-quote">“{clip(a.quote, 220)}”</span>
       )}
-      {props.readOnly ? (
-        a.comment && (
-          <p className="hl-note-comment">
-            <Mentions text={a.comment} onOpen={props.onOpen} />
-          </p>
-        )
-      ) : (
+      {/* With a thread, the comment opens it and is written there. */}
+      {!props.thread && (
         <>
-          <MentionArea
-            boxRef={box}
-            id={`comment-${a.id}`}
-            rows={Math.min(6, Math.max(2, comment.split('\n').length))}
-            value={comment}
-            docs={props.docs}
-            placeholder="Add a comment. Type @ to mention another document."
-            ariaLabel={`Comment on the highlight on ${props.where}`}
-            onChange={setComment}
-            onBlur={() => comment.trim() !== a.comment && props.onSave({ comment })}
-          />
-          {/* While it can be edited the comment shows as typed; what it mentions is offered as links beneath. */}
-          {/@\[/.test(a.comment) && (
-            <div className="hl-note-mentions">
-              <Mentions text={a.comment} onOpen={props.onOpen} />
-            </div>
+          {props.readOnly ? (
+            a.comment && (
+              <p className="hl-note-comment">
+                <Mentions text={a.comment} onOpen={props.onOpen} />
+              </p>
+            )
+          ) : (
+            <>
+              <MentionArea
+                boxRef={box}
+                id={`comment-${a.id}`}
+                rows={Math.min(6, Math.max(2, comment.split('\n').length))}
+                value={comment}
+                docs={props.docs}
+                placeholder="Add a comment. Type @ to mention another document."
+                ariaLabel={`Comment on the highlight on ${props.where}`}
+                onChange={setComment}
+                onBlur={() => comment.trim() !== a.comment && props.onSave({ comment })}
+              />
+              {/* While it can be edited the comment shows as typed; what it mentions is offered as links beneath. */}
+              {/@\[/.test(a.comment) && (
+                <div className="hl-note-mentions">
+                  <Mentions text={a.comment} onOpen={props.onOpen} />
+                </div>
+              )}
+            </>
           )}
         </>
       )}
@@ -752,6 +766,7 @@ export function Note(props: {
         By {props.by} · {fmtDate(a.updatedAt ?? a.at)}
       </span>
       {props.also && <span className="muted small">{props.also}</span>}
+      {props.thread}
       {!props.readOnly && (
         <div className="hl-note-tools">
           {HIGHLIGHT_COLORS.map((c) => (

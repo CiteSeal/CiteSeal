@@ -30,6 +30,7 @@ export const TOOL_LABEL: Record<string, string> = {
   list_file_labels: 'Listed file labels',
   read_finding: 'Read a finding',
   list_highlights: 'Read highlights and comments',
+  reply_in_thread: 'Replied in a thread',
 };
 
 /**
@@ -65,6 +66,7 @@ export const TOOL_PLAIN: Record<string, string> = {
   list_file_labels: 'the file labels',
   read_finding: 'reading a finding',
   list_highlights: 'the highlights and comments',
+  reply_in_thread: 'a reply in a thread',
 };
 
 const TOOL_NAME = new RegExp(`\`?\\b(${Object.keys(TOOL_PLAIN).join('|')})\\b(\\(\\))?\`?`, 'g');

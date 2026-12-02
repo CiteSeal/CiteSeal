@@ -39,7 +39,10 @@ export function findingMethods(
         .map((a) => {
           const rec = db.evidence.find((e) => e.id === a.evidenceId && e.projectId === projectId);
           const unit = rec ? (evidence.textIfRead(rec)?.unit ?? 'page') : 'page';
-          return { ...a, fileName: rec?.name ?? 'A document no longer in the project', unit };
+          const replies = db.threadReplies.filter(
+            (r) => r.projectId === projectId && r.target.kind === 'annotation' && r.target.id === a.id && !r.deletedAt,
+          ).length;
+          return { ...a, fileName: rec?.name ?? 'A document no longer in the project', unit, replies };
         });
     },
 

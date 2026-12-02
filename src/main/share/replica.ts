@@ -13,12 +13,15 @@ import type {
   FrameGrab,
   Role,
   Source,
+  ThreadReply,
+  ThreadTarget,
   TriageReport,
 } from '../../shared/types';
 import type { AuditLog } from '../audit';
 import { chainHash, decrypt, encrypt, entrySigningInput, GENESIS_HASH, sha256Hex, sign, verify } from '../e2e';
 import type { Store } from '../store';
 import { type SyncClient, SyncHttpError } from '../sync';
+import { dropThread, mayApplyReply, setResolution, threadTarget } from '../threads';
 import type { ShareCore } from './core';
 
 /**
@@ -59,6 +62,10 @@ interface Attachment {
   frameGrab?: FrameGrab;
   frameGrabRemoved?: string;
   crossCheck?: TriageReport;
+  /** A reply added, changed or deleted: the whole reply, which only its writer can send. */
+  reply?: ThreadReply;
+  /** A thread resolved (with who and when) or reopened (null). Only this changes whether a thread is resolved. */
+  threadState?: { target: ThreadTarget; resolved: { by: string; at: string } | null };
 }
 interface Payload {
   v: 1;
@@ -97,6 +104,15 @@ export function createReplica(deps: {
       return frameGrab ? { frameGrab } : undefined;
     }
     if (entry.action === 'frame.remove' && grab.grabId) return { frameGrabRemoved: grab.grabId };
+    const t = entry.detail as { replyId?: string; target?: ThreadTarget };
+    if (entry.action === 'thread.reply' || entry.action === 'thread.edit' || entry.action === 'thread.delete') {
+      const reply = db.threadReplies.find((r) => r.id === t.replyId);
+      return reply ? { reply } : undefined;
+    }
+    if ((entry.action === 'thread.resolve' || entry.action === 'thread.reopen') && t.target) {
+      const on = threadTarget(store, entry.projectId ?? '', t.target);
+      return { threadState: { target: t.target, resolved: on?.item.resolved ?? null } };
+    }
     if (entry.action === 'crosscheck.run') {
       const crossCheck = entry.projectId ? db.crossChecks[entry.projectId] : undefined;
       return crossCheck ? { crossCheck } : undefined;
@@ -237,16 +253,44 @@ export function createReplica(deps: {
     ) {
       db.evidence.push(attach.evidence);
     }
+    // Whether a thread is resolved is changed only by resolving or reopening it (threadState below), so an edit
+    // to a highlight made before its sender saw it resolved does not reopen it.
+    const keepResolution = <T extends { id: string; resolved?: { by: string; at: string } }>(
+      incoming: T,
+      list: T[],
+    ): T => {
+      const { resolved: _theirs, ...rest } = incoming;
+      const mine = list.find((x) => x.id === incoming.id)?.resolved;
+      return (mine ? { ...rest, resolved: mine } : rest) as T;
+    };
     if (attach.annotation && attach.annotation.projectId === projectId) {
-      db.annotations = [...db.annotations.filter((a) => a.id !== attach.annotation!.id), attach.annotation];
+      const annotation = keepResolution(attach.annotation, db.annotations);
+      db.annotations = [...db.annotations.filter((a) => a.id !== annotation.id), annotation];
     }
-    if (attach.annotationRemoved)
+    if (attach.annotationRemoved) {
       db.annotations = db.annotations.filter((a) => !(a.projectId === projectId && a.id === attach.annotationRemoved));
-    if (attach.frameGrab && attach.frameGrab.projectId === projectId) {
-      db.frameGrabs = [...db.frameGrabs.filter((g) => g.id !== attach.frameGrab!.id), attach.frameGrab];
+      dropThread(store, projectId, { kind: 'annotation', id: attach.annotationRemoved });
     }
-    if (attach.frameGrabRemoved)
+    if (attach.frameGrab && attach.frameGrab.projectId === projectId) {
+      const grab = keepResolution(attach.frameGrab, db.frameGrabs);
+      db.frameGrabs = [...db.frameGrabs.filter((g) => g.id !== grab.id), grab];
+    }
+    if (attach.frameGrabRemoved) {
       db.frameGrabs = db.frameGrabs.filter((g) => !(g.projectId === projectId && g.id === attach.frameGrabRemoved));
+      dropThread(store, projectId, { kind: 'frame', id: attach.frameGrabRemoved });
+    }
+    // A reply stands only under a highlight or frame that is still there, and only from the member who wrote it.
+    if (
+      attach.reply &&
+      threadTarget(store, projectId, attach.reply.target) &&
+      mayApplyReply(store, projectId, attach.reply, line.memberId)
+    ) {
+      const reply = attach.reply;
+      db.threadReplies = [...db.threadReplies.filter((r) => r.id !== reply.id), reply];
+    }
+    if (attach.threadState && threadTarget(store, projectId, attach.threadState.target)) {
+      setResolution(store, projectId, attach.threadState.target, attach.threadState.resolved);
+    }
     if (attach.fileNote && attach.fileNote.projectId === projectId) {
       db.fileNotes = [
         ...db.fileNotes.filter((n) => !(n.projectId === projectId && n.key === attach.fileNote!.key)),

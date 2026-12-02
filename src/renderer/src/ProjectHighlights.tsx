@@ -105,6 +105,8 @@ export function HighlightsTab({
                   </span>{' '}
                   · {h.unit} {h.page} · {by(h.by)} · {fmtDate(h.updatedAt ?? h.at)}
                   {h.origin && <> · on a copy of {h.origin.name}</>}
+                  {h.replies > 0 && <> · {h.replies === 1 ? '1 reply' : `${h.replies} replies`}</>}
+                  {h.resolved && <> · resolved</>}
                 </span>
               </button>
             ))}

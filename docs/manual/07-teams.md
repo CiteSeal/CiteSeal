@@ -6,6 +6,7 @@
 |---|---|---|---|
 | Read projects they belong to, their findings, evidence and sessions | Yes (on one computer: all projects) | Yes | Yes |
 | Start sessions, send in shared sessions, confirm or reject findings | Yes | Yes | No |
+| Reply under highlights and captured frames, and resolve their threads | Yes | Yes | No |
 | Connect their own cloud account, create a project | Yes | Yes | No |
 | Rename a project or change its description | Yes | Yes | No |
 | Delete a project | Yes | No | No |
@@ -187,6 +188,8 @@ once, and when the app's window is not in front you get a notification from your
 
 - a finding a teammate's reviewer proposed, or a finding or note a teammate added
 - a finding a teammate confirmed, rejected or reopened
+- a comment or reply in which a teammate mentioned you with **@**, and a teammate's reply under a highlight or
+  captured frame you made
 - a project you were added to or removed from
 - a new computer that needs verifying before it can be given a project's key
 
@@ -210,6 +213,7 @@ system's notification settings for CiteSeal.
 | Evidence records (file, version, fingerprint, who acquired it) | The copies of the documents |
 | The project's audit log, including every document access and model call | Your computer's private keys |
 | Sessions, read-only to teammates | |
+| Highlights, captured frames and the replies under them | |
 
 **Copies the app makes.** A frozen copy (a PDF the app makes of a document so its pages, and your highlights on them,
 stay fixed), a transcript a model wrote of a scan, text read by text recognition (OCR), a frame captured from a
@@ -231,6 +235,8 @@ Points that follow from this:
 - **It works offline.** What you do while the server is unreachable is kept on your computer and sent later.
 - **The app checks the server.** Each entry it receives carries a fingerprint of the one before it, so a changed or deleted
   entry shows, and each must unlock with the project's key. If the server changed, dropped or reordered anything, the app says so and accepts nothing further.
+- **Replies written at the same time both stand.** If you and a colleague reply under the same highlight while
+  one of you is offline, both replies appear, in the order they were written.
 - **Fingerprint conflicts are flagged.** If two people acquire the same file version and get different
   fingerprints, both records are marked in the audit log.
 - **Removing someone** stops them receiving anything new. They keep what their computer already downloaded. The app asks you to confirm first.

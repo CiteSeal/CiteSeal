@@ -63,6 +63,7 @@ describe('agent tools', () => {
       'search_conversation',
       'read_finding',
       'list_highlights',
+      'reply_in_thread',
     ]);
     for (const t of tools) expect(t.spec.inputSchema.type).toBe('object');
   });

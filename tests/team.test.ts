@@ -13,6 +13,7 @@ import type { ModelProvider, ModelResponse } from '../src/main/models/types';
 import { MemorySecretStore } from '../src/main/secrets';
 import { Store } from '../src/main/store';
 import { parseInviteLink, SyncClient } from '../src/main/sync';
+import { mayApplyReply } from '../src/main/threads';
 import type { AgentEvent, ToolCall, Turn } from '../src/shared/types';
 import { FakeDrive, tempDir } from './helpers';
 
@@ -592,9 +593,44 @@ describe('a team sharing a project through the server', () => {
     expect(rev.paths.slice(before)).toEqual([`/projects/${project.id}/entries`]);
     expect(await rev.api.listFindings(project.id)).toMatchObject([{ status: 'confirmed' }]);
 
+    // Olive mentions Rev in a highlight's comment; Rev hears of it, once, even when its color changes after.
+    const [doc] = await olive.api.listEvidence(project.id);
+    const asked = await olive.api.saveAnnotation(project.id, {
+      evidenceId: doc.id,
+      page: 1,
+      quote: QUOTE,
+      color: 'yellow',
+      comment: `Can you check this, @[Rev Reviewer](${revMember.id})?`,
+    });
+    await olive.api.saveAnnotation(project.id, { ...asked, color: 'pink' });
+    await olive.api.getState();
+    rev.notice('project.head', { projectId: project.id, headSeq: 9999 });
+    await until(() => rev.notes.length === 3);
+    expect(rev.notes[2]).toEqual({
+      title: 'Acme vendor contracts',
+      body: 'Olive Owner mentioned you in a comment: Can you check this, Rev Reviewer?',
+    });
+
+    // A reply on Rev's own highlight is news to Rev; Rev's own reply is not.
+    const mine = await rev.api.saveAnnotation(project.id, {
+      evidenceId: doc.id,
+      page: 1,
+      quote: 'terminate on 90 days notice',
+      color: 'blue',
+      comment: 'Notice period',
+    });
+    await rev.api.replyToThread(project.id, { kind: 'annotation', id: asked.id }, 'Checked: it is 90 days.');
+    await olive.api.getState();
+    await olive.api.replyToThread(project.id, { kind: 'annotation', id: mine.id }, 'Agreed, thanks.');
+    rev.notice('project.head', { projectId: project.id, headSeq: 99999 });
+    await until(() => rev.notes.length === 4);
+    expect(rev.notes.slice(3)).toEqual([
+      { title: 'Acme vendor contracts', body: 'Olive Owner replied on your highlight: Agreed, thanks.' },
+    ]);
+
     // Every reconnect starts with a catch-up, which tells the person nothing by itself.
     await rev.api.syncSignOut();
-    expect(rev.notes).toHaveLength(2);
+    expect(rev.notes).toHaveLength(4);
   }, 60_000);
   it('hears from the server itself, on one stream, what teammates did: added to a project, a finding confirmed, someone typing', async () => {
     const w = await world();
@@ -644,6 +680,64 @@ describe('a team sharing a project through the server', () => {
     // Rev's computer sent no live message of its own, so anything of a project's live address in what it asked for would be a stream.
     expect(rev.paths.some((p) => p.endsWith('/live'))).toBe(false);
     expect([olive, rev].map((pc) => pc.paths.filter((p) => p === '/events').length)).toEqual([1, 1]);
+  }, 60_000);
+});
+
+describe('threads under highlights in a shared project', () => {
+  it('keeps both replies written at once on two computers, and an edit made before a resolve was seen does not reopen it', async () => {
+    const w = await world();
+    const olive = w.desktop();
+    const rev = w.desktop();
+    await olive.api.syncJoin(w.link(w.ownerToken), '');
+    const project = await olive.api.createProject({ name: 'Acme', description: '' });
+    await olive.api.addSource(project.id, 'conn_box', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
+    await rev.api.syncJoin(await olive.api.inviteMember({ name: 'Rev', email: '', role: 'reviewer' }), '');
+    const me = (await olive.api.getState()).workspace;
+    const revId = me.members.find((m) => m.name === 'Rev')!.id;
+    await olive.api.setComputerVerified(
+      (await olive.api.listComputers()).find((c) => c.memberId === revId)!.deviceId,
+      true,
+    );
+    await olive.api.updateProject(project.id, { memberIds: [me.currentMemberId, revId] });
+    await rev.api.setComputerVerified((await rev.api.listComputers()).find((c) => !c.thisComputer)!.deviceId, true);
+
+    const source = (await olive.api.getState()).projects[0].sources[0];
+    const docId = await olive.api.openSourceFile(project.id, source.id, '/Case/contract.txt');
+    const mark = await olive.api.saveAnnotation(project.id, {
+      evidenceId: docId,
+      page: 1,
+      quote: QUOTE,
+      color: 'yellow',
+      comment: 'Which notice applies?',
+    });
+    await rev.api.getState();
+    const on = { kind: 'annotation' as const, id: mark.id };
+    expect((await rev.api.viewDocument(project.id, docId)).annotations.map((a) => a.id)).toEqual([mark.id]);
+
+    // The server takes nothing for a while: each writes on their own computer without seeing the other.
+    w.wire.refuse = (route, method) => method === 'POST' && route.endsWith('/entries');
+    await olive.api.replyToThread(project.id, on, 'The 90 days in clause 4.');
+    await rev.api.replyToThread(project.id, on, 'Clause 4, and the side letter.');
+    await rev.api.resolveThread(project.id, on, true);
+    await olive.api.saveAnnotation(project.id, { ...mark, color: 'pink' });
+    w.wire.refuse = null;
+    await rev.api.getState();
+    await olive.api.getState();
+    await rev.api.getState();
+
+    for (const desk of [olive, rev]) {
+      const view = await desk.api.viewDocument(project.id, docId);
+      expect(view.replies.map((r) => r.body).sort()).toEqual([
+        'Clause 4, and the side letter.',
+        'The 90 days in clause 4.',
+      ]);
+      expect(view.annotations[0]).toMatchObject({ color: 'pink', resolved: { by: revId } });
+    }
+
+    // A reply arriving from one member's computer cannot stand in for another member's.
+    const revReply = rev.store.db.threadReplies.find((r) => r.by === revId)!;
+    expect(mayApplyReply(olive.store, project.id, { ...revReply, body: 'forged' }, me.currentMemberId)).toBe(false);
+    expect(mayApplyReply(olive.store, project.id, { ...revReply, body: 'edited' }, revId)).toBe(true);
   }, 60_000);
 });
 

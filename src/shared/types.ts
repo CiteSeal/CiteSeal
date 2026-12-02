@@ -429,7 +429,41 @@ export interface TriageReport {
 }
 
 /** A highlight as listed across a project. */
-export type HighlightEntry = Annotation & { fileName: string; unit: 'page' | 'section' | 'frame' };
+export type HighlightEntry = Annotation & {
+  fileName: string;
+  unit: 'page' | 'section' | 'frame';
+  /** Replies in the highlight's thread, not counting deleted ones. */
+  replies: number;
+};
+
+/** What a thread of replies hangs from: a highlight, or a frame captured from a video. */
+export interface ThreadTarget {
+  kind: 'annotation' | 'frame';
+  id: string;
+}
+
+/** Marked when a thread's question is settled. Changed only by resolving or reopening, never by editing the mark. */
+export interface Resolution {
+  by: string;
+  at: string;
+}
+
+/**
+ * One reply in the thread under a highlight or captured frame. The highlight's or frame's own comment opens the
+ * thread; each reply is a record of its own, so replies written at once on two computers both stand.
+ */
+export interface ThreadReply {
+  id: string;
+  projectId: string;
+  target: ThreadTarget;
+  body: string;
+  /** A member id, or "agent:<member id>" when the assistant wrote it. Only its writer can change it. */
+  by: string;
+  at: string;
+  editedAt?: string;
+  /** A deleted reply stays in its place as "deleted"; what it said stays in the audit log. */
+  deletedAt?: string;
+}
 
 export interface Annotation {
   id: string;
@@ -461,6 +495,8 @@ export interface Annotation {
   by: string;
   at: string;
   updatedAt?: string;
+  /** Set when the thread under it is resolved. */
+  resolved?: Resolution;
 }
 
 // ---------- Frames captured from a video ----------
@@ -492,6 +528,8 @@ export interface FrameGrab {
   by: string;
   at: string;
   updatedAt?: string;
+  /** Set when the thread under it is resolved. */
+  resolved?: Resolution;
 }
 
 /** What the document viewer needs to show one document. */
@@ -507,6 +545,8 @@ export interface ViewedDocument {
   image?: string;
   /** Frames captured from this video; for a captured frame's own page, the one capture it is. */
   grabs: FrameGrab[];
+  /** The replies under this document's highlights and frames, oldest first. */
+  replies: ThreadReply[];
   /** Base64 of the PDF, when kind is "pdf". */
   pdf?: string;
   /**

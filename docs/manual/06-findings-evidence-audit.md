@@ -214,7 +214,9 @@ your own review.
 1. Play or scrub to the moment that matters and pause.
 2. Press **Capture this frame**. The picture is kept with its time in the video, and listed under **Captured
    frames** in the panel.
-3. Write a **comment** on the frame in the panel. Type **@** to mention a document.
+3. Press **Reply** under the frame in the panel to write its **comment**. Type **@** to mention a person or a document.
+   Colleagues reply under it, and the thread is resolved, as for a highlight (see
+   [Highlighting and commenting](#highlighting-and-commenting)).
 4. To point at something in the picture, open the frame (click its small picture) and click the spot. A numbered
    note appears there; write what it marks in the panel. **Back to the video** returns to where you paused.
 
@@ -239,8 +241,8 @@ Press **Export** at the top of the review screen to save a PDF of the document w
   on the pages is changed. If the original cannot be edited (it is damaged, or locked against changes), it is left
   out and the export says so.
 - **Then the comments and findings:** the document's details and fingerprint, each highlight in page order with its
-  number, color, the quoted words (or a picture of a highlighted area), the comment, who made it and when, and the
-  findings that quote the document.
+  number, color, the quoted words (or a picture of a highlighted area), the comment, who made it and when, the
+  replies under it and whether it was resolved, and the findings that quote the document.
 
 Other documents export the comments and findings alone. Each export is recorded in the audit log, with whether the
 original was included.
@@ -267,10 +269,20 @@ the number, type a page, and press Enter to jump straight to it.
 
 - **Highlight:** select words on the page and pick one of seven colors: yellow, green, blue, pink, orange, purple
   or teal.
-- **Comment:** type in the box that appears beside the page. It saves when you click away. Type **@** to mention
-  another document; the mention is listed under the comment as a link that opens it.
+- **Comment:** press **Reply** under the highlight; the box opens, and what you write first is the highlight's
+  comment. A highlight you have just made opens its box by itself. Press Enter, or the return-key button inside the box,
+  to save it; Shift+Enter starts a new line, and Esc or **Cancel** (also inside the box) closes it without saving. To
+  change a comment, point at it and press the pencil that appears. Type **@** to mention a person on the project or another document: a person's name is shown
+  in bold, and a document's name is a link that opens it.
 - **Change or remove:** each highlight has color dots and a **Remove highlight** button. Removing a highlight leaves a record
-  in the audit log of what it said.
+  in the audit log of what it said, and removes the replies under it too.
+- **Reply:** once there is a comment, **Reply** adds a reply under it, as in a shared document, written and sent the
+  same way. Each reply shows who wrote it and when. Only the person who wrote a reply can change or delete it, with
+  the pencil and bin that appear beside their name when you point at it. A deleted reply stays in its place as "A reply by … was deleted", and what it said
+  stays in the audit log.
+- **Resolve:** press **Resolve** once the question in a thread is settled. The thread folds into one line, marked with a seal,
+  saying who resolved it and when; press **Show** to read it, and **Reopen** to start it again. Changing a highlight's color or
+  comment does not reopen its thread. Owners and reviewers can reply and resolve; viewers can read the threads.
 - **Quoted in findings:** passages that findings quote are underlined on the page and listed under Findings in the
   side panel,
   with a seal on those a person has confirmed.
@@ -293,7 +305,8 @@ the number, type a page, and press Enter to jump straight to it.
 ![The Highlights tab: highlights grouped by trial transcript, each with its quote, comment, color and page](../screens/highlights.png)
 
 The project's **Highlights** tab lists every highlight in every document, grouped by document: the quoted words
-(or "An area of the page", or "Point 3 on the page"), the comment, the page, who made it and when. Click one to open its document at that
+(or "An area of the page", or "Point 3 on the page"), the comment, the page, who made it and when, how many replies
+it has and whether its thread is resolved. Click one to open its document at that
 page; click a document's name to open it at the start. The color buttons at the top show only the highlights of
 one color.
 

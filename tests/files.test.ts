@@ -1002,6 +1002,82 @@ describe('highlights, comments and frozen copies', () => {
       { findingId: 'fnd_1', title: 'Auto-renewal', status: 'confirmed', page: 1, quote: 'renews automatically' },
     ]);
   });
+  it('keeps a thread of replies under a highlight and a captured frame: each its own, changed only by its writer', async () => {
+    const { api, audit, store, project, original } = await setup();
+    const mark = await api.saveAnnotation(project.id, {
+      evidenceId: original.id,
+      page: 1,
+      quote: 'renews automatically',
+      color: 'yellow',
+      comment: 'Is 90 days the notice we were given?',
+    });
+    const owner = store.db.workspace.currentMemberId;
+    await api.saveMember({ name: 'Rita Reviewer', email: '', role: 'reviewer' });
+    await api.saveMember({ name: 'Vic Viewer', email: '', role: 'viewer' });
+    const rita = store.db.workspace.members.find((m) => m.name === 'Rita Reviewer')!.id;
+    const vic = store.db.workspace.members.find((m) => m.name === 'Vic Viewer')!.id;
+    await api.updateProject(project.id, { memberIds: [owner, rita, vic] });
+    const on = { kind: 'annotation' as const, id: mark.id };
+
+    const first = await api.replyToThread(project.id, on, '  Yes, by the letter of 2 May. ');
+    expect(first).toMatchObject({ body: 'Yes, by the letter of 2 May.', by: owner, target: on });
+    await expect(api.replyToThread(project.id, on, '   ')).rejects.toThrow(/Write a reply/);
+    await api.updateWorkspace({ currentMemberId: rita });
+    const second = await api.replyToThread(project.id, on, 'The letter is dated 4 May.');
+    // Someone else's reply cannot be changed or deleted.
+    await expect(api.editThreadReply(project.id, first.id, 'No.')).rejects.toThrow(/Only the person who wrote/);
+    await expect(api.deleteThreadReply(project.id, first.id)).rejects.toThrow(/Only the person who wrote/);
+    expect(await api.editThreadReply(project.id, second.id, 'The letter is dated 4 May 2023.')).toMatchObject({
+      body: 'The letter is dated 4 May 2023.',
+      editedAt: expect.any(String),
+    });
+    await api.resolveThread(project.id, on, true);
+    // A viewer reads the thread but cannot add to it or settle it.
+    await api.updateWorkspace({ currentMemberId: vic });
+    await expect(api.replyToThread(project.id, on, 'Me too')).rejects.toThrow(/owner or reviewer/);
+    await expect(api.resolveThread(project.id, on, false)).rejects.toThrow(/owner or reviewer/);
+    await api.updateWorkspace({ currentMemberId: owner });
+
+    // Changing the highlight's color leaves its thread resolved.
+    await api.saveAnnotation(project.id, { ...mark, color: 'pink' });
+    let view = await api.viewDocument(project.id, original.id);
+    expect(view.annotations[0]).toMatchObject({ color: 'pink', resolved: { by: rita } });
+    expect(view.replies.map((r) => r.body)).toEqual([
+      'Yes, by the letter of 2 May.',
+      'The letter is dated 4 May 2023.',
+    ]);
+    expect((await api.listHighlights(project.id))[0].replies).toBe(2);
+
+    // A deleted reply keeps its place, empty; what it said stays in the log.
+    await api.deleteThreadReply(project.id, first.id);
+    view = await api.viewDocument(project.id, original.id);
+    expect(view.replies[0]).toMatchObject({ id: first.id, body: '', deletedAt: expect.any(String) });
+    expect((await api.listHighlights(project.id))[0].replies).toBe(1);
+    expect(audit.readAll().find((e) => e.action === 'thread.delete')?.detail).toMatchObject({
+      body: 'Yes, by the letter of 2 May.',
+    });
+    expect(audit.readAll().map((e) => e.action)).toEqual(
+      expect.arrayContaining(['thread.reply', 'thread.edit', 'thread.resolve', 'thread.delete']),
+    );
+
+    // A captured frame has a thread of its own.
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('a still')]).toString('base64');
+    const grab = await api.captureFrame(project.id, { evidenceId: original.id, atSeconds: 12, jpeg });
+    await api.replyToThread(project.id, { kind: 'frame', id: grab.id }, 'Whose handwriting is this?');
+    await api.saveFrameGrab(project.id, { id: grab.id, comment: 'The whiteboard' });
+    expect((await api.viewDocument(project.id, original.id)).replies.map((r) => r.target.kind)).toEqual([
+      'annotation',
+      'annotation',
+      'frame',
+    ]);
+
+    // Removing the highlight or the frame removes its thread.
+    await api.removeAnnotation(project.id, mark.id);
+    await api.removeFrameGrab(project.id, grab.id);
+    expect(store.db.threadReplies).toEqual([]);
+    expect(audit.readAll().find((e) => e.action === 'annotation.remove')?.detail).toMatchObject({ replies: 2 });
+    await expect(api.replyToThread(project.id, on, 'Too late')).rejects.toThrow(/no longer exists/);
+  });
 });
 
 describe('search across a project', () => {
@@ -1204,6 +1280,19 @@ describe('a mention of another document', () => {
     expect(plainMentions(text)).toBe('Compare with Side  letter .pdf and the email.');
     // An address, or brackets that are not a mention, are left as they are.
     expect(splitMentions('mail a@b.org [see](note)')).toEqual([{ text: 'mail a@b.org [see](note)' }]);
+  });
+
+  it('can name a person, and is typed as "@name" and saved with what it names', async () => {
+    const { mentionedMembers, mentionNames, shownMentions, splitMentions, storedMentions } =
+      await import('../src/shared/mentions');
+    const text = 'Ask @[Ann Lee](mem_a1) and @[Ann](mem_b2) about @[x.pdf](ev_c3).';
+    expect(splitMentions(text)[1]).toEqual({ name: 'Ann Lee', memberId: 'mem_a1' });
+    expect(mentionedMembers(text)).toEqual(['mem_a1', 'mem_b2']);
+    const shown = shownMentions(text);
+    expect(shown).toBe('Ask @Ann Lee and @Ann about @x.pdf.');
+    expect(storedMentions(shown, mentionNames(text))).toBe(text);
+    // The longer name is matched first; a name nobody chose stays as typed.
+    expect(storedMentions('@Ann Lee, @Bob', mentionNames(text))).toBe('@[Ann Lee](mem_a1), @Bob');
   });
 });
 

@@ -3741,6 +3741,76 @@ div.mention-list {
 button.mention {
   display: inline;
 }
+/* A person mentioned: their name, marked like a document mention but not a link. */
+.mention.person {
+  font-weight: 600;
+}
+.mention.person::before,
+.mention-person::before {
+  content: '@';
+  opacity: 0.6;
+}
+/* A box that sends what is written is one field: the text, and under it, inside the same border, a quiet
+   Cancel and the return key that sends. The key stays faint until there is something to send. */
+.mention-box.sends {
+  border: 1px solid var(--edge);
+  border-radius: var(--r-md);
+  background: var(--panel);
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+.mention-box.sends:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.mention-box.sends textarea,
+.mention-box.sends textarea:focus {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  resize: none;
+  padding: 8px 10px 2px;
+}
+.mention-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px 4px;
+}
+.mention-foot button {
+  min-height: 26px;
+  border: none;
+  background: none;
+  border-radius: var(--r-sm);
+  color: var(--muted);
+}
+.mention-cancel {
+  padding: 0 8px;
+  font-size: 12px;
+}
+.mention-send {
+  width: 28px;
+  padding: 0;
+}
+.mention-foot button:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.mention-send:not(:disabled) {
+  color: var(--text);
+}
+.mention-send:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.mention-send:not(:disabled) .icon {
+  transition: transform 0.18s var(--ease-out);
+}
+.mention-send:hover:not(:disabled) .icon {
+  transform: translateX(-1.5px);
+}
 button.mention::before {
   content: '@';
   opacity: 0.6;
@@ -3907,6 +3977,109 @@ button.swatch:hover:not(:disabled) {
   .linked.fresh .link-ring {
     animation: none;
   }
+}
+/* The comment on a highlight or frame, then the replies under it, oldest first, below a hairline. */
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.thread-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.thread-item > * {
+  margin: 0;
+}
+/* Resolved: folded to one line under the seal, the same mark a confirmed finding carries. */
+.thread-folded {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.thread-seal {
+  display: inline-flex;
+  color: var(--good);
+}
+.thread-replies {
+  list-style: none;
+  margin: 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.thread-who {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  min-height: 22px;
+}
+.thread-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.thread-tools .grow,
+.thread-folded .grow {
+  flex: 1;
+}
+/* Edit and Delete wait at the end of the line until the pointer or the keyboard reaches the comment. */
+.thread-actions {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 1px;
+  opacity: 0;
+  transition: opacity 0.14s ease-out;
+}
+.thread-opening > .thread-actions {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  background: var(--panel);
+  border-radius: var(--r-sm);
+  box-shadow: -10px 0 8px -2px var(--panel);
+}
+.thread-item:hover > .thread-actions,
+.thread-item:hover .thread-who .thread-actions,
+.thread-item:focus-within .thread-actions {
+  opacity: 1;
+}
+@media (hover: none) {
+  .thread-actions {
+    opacity: 1;
+  }
+}
+button.thread-act {
+  width: 24px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  border-radius: var(--r-sm);
+}
+button.thread-act:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+/* What was just written settles into the thread, as a sent message does in a conversation. */
+.thread-item.fresh {
+  animation: sent-in 0.32s var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .thread-item.fresh {
+    animation: fade-in 0.16s ease-out;
+  }
+}
+.thread textarea {
+  resize: vertical;
+  font-size: 13px;
 }
 .hl-note-tools .grow {
   flex: 1;

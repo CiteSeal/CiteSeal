@@ -45,6 +45,7 @@ const ORDER = [
   // Added later, at the end, so the tools before them stay where a provider remembers them.
   'read_finding',
   'list_highlights',
+  'reply_in_thread',
 ];
 
 /** Everything the assistant can do in one session of one project. The tools themselves are in tools/, by what they are for. */

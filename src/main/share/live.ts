@@ -5,6 +5,9 @@ import type { Store } from '../store';
 import { type SyncClient, SyncHttpError } from '../sync';
 import type { ShareCore } from './core';
 import type { Replica, ReplicaLine } from './replica';
+import { mentionedMembers, plainMentions } from '../../shared/mentions';
+import { clip } from '../../shared/text';
+import { threadTarget } from '../threads';
 
 // What arrives while people are online: live messages on each project's stream, and the server's
 // notices that something changed.
@@ -148,7 +151,11 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
     if (!project) return [];
     const nameOf = (id: string) => db.workspace.members.find((m) => m.id === id)?.name || 'A teammate';
     const items: TeamNews[] = [];
+    const me = db.workspace.currentMemberId;
     for (const line of lines) {
+      // Replies and comments: news only for the person mentioned in them, or whose highlight or frame it is.
+      const said = talkFor(line, me);
+      if (said) items.push({ projectId, title: project.name, body: `${nameOf(line.memberId)} ${said}` });
       const finding = line.attach?.finding;
       // The same rule as applying it: what a viewer's computer publishes does not change what the team sees.
       if (!finding || !['owner', 'reviewer'].includes(roleOf(line.memberId) ?? '')) continue;
@@ -169,7 +176,32 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
       if (did) items.push({ projectId, title: project.name, body: `${did}: ${finding.title}` });
     }
     if (items.length <= NEWS_AT_ONCE) return items;
-    return [{ projectId, title: project.name, body: `${items.length} new findings and decisions from your team.` }];
+    return [
+      { projectId, title: project.name, body: `${items.length} new findings, decisions and replies from your team.` },
+    ];
+  };
+
+  /** Comments already told about, so changing a highlight's color does not tell of its comment again. */
+  const toldOf = new Set<string>();
+  /** What a teammate wrote that this person should hear of, worded after the teammate's name; null for nothing. */
+  const talkFor = (line: ReplicaLine, me: string): string | null => {
+    if (line.memberId === me || !['owner', 'reviewer'].includes(roleOf(line.memberId) ?? '')) return null;
+    const a = line.attach;
+    if (line.entry.action === 'thread.reply' && a?.reply && !a.reply.deletedAt) {
+      const quote = `: ${clip(plainMentions(a.reply.body), 120)}`;
+      if (mentionedMembers(a.reply.body).includes(me)) return `mentioned you in a reply${quote}`;
+      const on = threadTarget(deps.store, a.reply.projectId, a.reply.target);
+      if (on?.item.by === me || on?.item.by === `agent:${me}`)
+        return `replied on your ${on.kind === 'frame' ? 'captured frame' : 'highlight'}${quote}`;
+      return null;
+    }
+    const comment = a?.annotation?.comment ?? (line.entry.action === 'frame.note' ? a?.frameGrab?.comment : undefined);
+    const id = a?.annotation?.id ?? a?.frameGrab?.id;
+    if (comment && id && mentionedMembers(comment).includes(me) && !toldOf.has(`${id}|${comment}`)) {
+      toldOf.add(`${id}|${comment}`);
+      return `mentioned you in a comment: ${clip(plainMentions(comment), 120)}`;
+    }
+    return null;
   };
 
   let hooks: EventHooks | null = null;

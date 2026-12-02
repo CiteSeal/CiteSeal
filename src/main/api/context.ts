@@ -238,6 +238,7 @@ export function createContext(deps: ApiDeps): ApiContext {
     db.fileLinks = mine(db.fileLinks);
     db.annotations = mine(db.annotations);
     db.frameGrabs = mine(db.frameGrabs);
+    db.threadReplies = mine(db.threadReplies);
     db.batchJobs = mine(db.batchJobs);
     db.outbox = mine(db.outbox);
     // Folders on this computer stay where they are; only the app's own copies of uploaded files are deleted.

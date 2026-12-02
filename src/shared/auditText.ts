@@ -241,6 +241,22 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       );
     case 'annotation.remove':
       return `${who} removed a highlight on page ${num(d.page) ?? '?'} of ${doc(d.evidenceId)}: ${d.point ? `point ${num((d.point as { n?: number }).n) ?? ''}`.trim() : d.region ? 'an area of the page' : q(short(str(d.quote) ?? ''))}.`;
+    case 'thread.reply':
+    case 'thread.resolve':
+    case 'thread.reopen': {
+      const secs = num(d.atSeconds);
+      const where =
+        (d.target as D | undefined)?.kind === 'frame'
+          ? `a frame captured at ${secs === undefined ? '?' : `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}`} in ${doc(d.evidenceId, d.name)}`
+          : `a highlight on page ${num(d.page) ?? '?'} of ${doc(d.evidenceId, d.name)}`;
+      if (e.action === 'thread.resolve') return `${who} resolved the thread on ${where}.`;
+      if (e.action === 'thread.reopen') return `${who} reopened the thread on ${where}.`;
+      return `${who} replied on ${where}: ${q(short(str(d.body) ?? ''))}.`;
+    }
+    case 'thread.edit':
+      return `${who} changed a reply from ${q(short(str(d.before) ?? ''))} to ${q(short(str(d.body) ?? ''))}.`;
+    case 'thread.delete':
+      return `${who} deleted a reply that said ${q(short(str(d.body) ?? ''))}.`;
     case 'file.label': {
       const parts = [
         str(d.title) && `title ${q(str(d.title)!)}`,

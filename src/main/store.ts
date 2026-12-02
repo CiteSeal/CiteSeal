@@ -7,6 +7,7 @@ import type {
   BatchJob,
   Chat,
   FrameGrab,
+  ThreadReply,
   ChatMeta,
   Connection,
   EvidenceRecord,
@@ -34,6 +35,7 @@ const ROWS: Partial<Record<keyof Db, string>> = {
   fileLinks: 'id',
   annotations: 'id',
   frameGrabs: 'id',
+  threadReplies: 'id',
   batchJobs: 'id',
   outbox: 'id',
   devices: 'id',
@@ -51,6 +53,8 @@ export interface Db {
   fileLinks: FileLink[];
   annotations: Annotation[];
   frameGrabs: FrameGrab[];
+  /** Replies in the threads under highlights and captured frames. */
+  threadReplies: ThreadReply[];
   /** Transcripts sent as a batch, kept until they are put away. */
   batchJobs: BatchJob[];
   /** Each project's latest cross-check, so it is still there when the app is opened again. */
@@ -112,6 +116,7 @@ function defaults(): Db {
     fileLinks: [],
     annotations: [],
     frameGrabs: [],
+    threadReplies: [],
     batchJobs: [],
     crossChecks: {},
     outbox: [],

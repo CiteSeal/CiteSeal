@@ -3,6 +3,7 @@ import type { AuditLog } from './audit';
 import type { AccessInfo, EvidenceStore } from './evidence';
 import type { Store } from './store';
 import { isMarkdownName, markdownText, quoteAppears } from './extract';
+import { dropThread } from './threads';
 import { newId, now } from './util';
 
 /**
@@ -127,6 +128,8 @@ export async function saveAnnotation(
     by: existing?.by ?? access.actor,
     at: existing?.at ?? now(),
     ...(existing ? { updatedAt: now() } : {}),
+    // Resolving is its own step; changing the color or comment leaves the thread as it was.
+    ...(existing?.resolved ? { resolved: existing.resolved } : {}),
   };
   db.annotations = [...db.annotations.filter((a) => a.id !== annotation.id), annotation];
   if (annotation.point) db.pointsUsed[rec.id] = Math.max(db.pointsUsed[rec.id] ?? 0, annotation.point.n);
@@ -165,6 +168,7 @@ export function removeAnnotation(
   const gone = db.annotations.find((a) => a.id === annotationId && a.projectId === project.id);
   if (!gone) return;
   db.annotations = db.annotations.filter((a) => a.id !== annotationId);
+  const replies = dropThread(deps.store, project.id, { kind: 'annotation', id: annotationId });
   deps.store.save();
   // The words and the comment stay in the log: removing a highlight does not erase that it was made.
   deps.audit.append({
@@ -179,6 +183,7 @@ export function removeAnnotation(
       ...(gone.region ? { region: gone.region } : {}),
       ...(gone.point ? { point: gone.point } : {}),
       comment: gone.comment,
+      ...(replies ? { replies } : {}),
       madeBy: gone.by,
     },
   });

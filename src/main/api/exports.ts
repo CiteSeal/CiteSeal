@@ -2,6 +2,7 @@ import { errorText } from '../../shared/text';
 import fs from 'node:fs';
 import type { Api, PageRegion } from '../../shared/types';
 import { annotationsFor } from '../annotations';
+import { repliesUnder } from '../threads';
 import { fileKey } from '../fileindex';
 import { detectType } from '../forensics/metadata';
 import { docReviewHtml, type DrawnMark, withOriginal } from '../forensics/docReport';
@@ -66,6 +67,11 @@ export function exportMethods(
           record,
           note,
           annotations,
+          replies: repliesUnder(
+            store,
+            projectId,
+            annotations.map((a) => ({ kind: 'annotation' as const, id: a.id })),
+          ),
           findings,
           pictures,
           exportedAt,

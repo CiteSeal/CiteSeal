@@ -38,6 +38,8 @@ import type {
   QueuedMessage,
   Role,
   ScanWord,
+  ThreadReply,
+  ThreadTarget,
   SearchIndexStatus,
   SearchResult,
   SettingsPatch,
@@ -214,6 +216,14 @@ export interface Api {
     },
   ): Promise<Annotation>;
   removeAnnotation(projectId: string, annotationId: string): Promise<void>;
+  /** Reply in the thread under a highlight or a captured frame. Owners and reviewers only. */
+  replyToThread(projectId: string, target: ThreadTarget, body: string): Promise<ThreadReply>;
+  /** Change one's own reply. */
+  editThreadReply(projectId: string, replyId: string, body: string): Promise<ThreadReply>;
+  /** Delete one's own reply. It stays in the thread as deleted, and in the audit log as it was. */
+  deleteThreadReply(projectId: string, replyId: string): Promise<void>;
+  /** Mark a thread resolved, or open it again. */
+  resolveThread(projectId: string, target: ThreadTarget, resolved: boolean): Promise<void>;
   /**
    * Search the project's documents. Cloud folders are searched by their provider, with nothing downloaded;
    * folders on this computer are read once, which records each file as evidence, and searched from kept text.

@@ -275,6 +275,13 @@ const ICONS = {
     </>
   ),
   close: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
+  /** The return key: what sends a reply. */
+  enter: (
+    <>
+      <path d="M19 5.5v5a3.5 3.5 0 01-3.5 3.5H5.5" />
+      <path d="M9 10l-4 4 4 4" />
+    </>
+  ),
   alert: (
     <>
       <path d="M12 4l9 15.5H3z" />

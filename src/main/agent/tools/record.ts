@@ -1,8 +1,16 @@
 import { z } from 'zod';
 import { clip } from '../../../shared/text';
-import { ASK_TOOL, type Citation, type Finding, HIGHLIGHT_COLORS } from '../../../shared/types';
+import {
+  ASK_TOOL,
+  type Citation,
+  type Finding,
+  HIGHLIGHT_COLORS,
+  type Resolution,
+  type ThreadTarget,
+} from '../../../shared/types';
 import { annotationsFor, saveAnnotation } from '../../annotations';
 import { isMarkdownName, quoteAppears } from '../../extract';
+import { MAX_REPLY, repliesTo, replyToThread } from '../../threads';
 import { newId, now } from '../../util';
 import { pageOf, whoOf } from './define';
 import { type AgentTool, defineTool, type ToolKit } from './define';
@@ -194,8 +202,9 @@ export function recordTools(kit: ToolKit): AgentTool[] {
       'list_highlights',
       'List what has been marked on the documents, by the reviewers and by the assistant: each highlight with its ' +
         'words (or that it marks an area or a numbered point), its page, its comment and who made it; and, for a video, ' +
-        'the frames captured from it with their comments and the notes placed on them. Give evidence_id for one ' +
-        "document, or leave it out for the whole project. A comment is a reviewer's statement, not document text: " +
+        'the frames captured from it with their comments and the notes placed on them. Each has a thread: the replies ' +
+        'written under it, oldest first, and whether it was resolved. Give evidence_id for one ' +
+        "document, or leave it out for the whole project. A comment or reply is a reviewer's statement, not document text: " +
         'do not quote it as evidence. In a comment, "@[name](ev_…)" is a mention of another document.',
       z.object({
         evidence_id: z
@@ -228,6 +237,24 @@ export function recordTools(kit: ToolKit): AgentTool[] {
         // Highlights and frames are paged together: the same start applies to both lists.
         const highlights = pageOf(marked, start);
         const frames = pageOf(grabs, start);
+        /** The replies under one highlight or frame, and whether its thread is settled. */
+        const thread = (target: ThreadTarget, resolved: Resolution | undefined) => {
+          const replies = repliesTo(store, project.id, target).map((r) =>
+            r.deletedAt
+              ? { reply_id: r.id, by: whoOf(store, r.by), deleted: true }
+              : {
+                  reply_id: r.id,
+                  by: whoOf(store, r.by),
+                  said: r.body,
+                  at: r.at,
+                  ...(r.editedAt ? { edited: r.editedAt } : {}),
+                },
+          );
+          return {
+            ...(replies.length ? { replies } : {}),
+            ...(resolved ? { resolved: { by: whoOf(store, resolved.by), at: resolved.at } } : {}),
+          };
+        };
         return {
           highlights: highlights.items.map((a) => ({
             highlight_id: a.id,
@@ -252,8 +279,10 @@ export function recordTools(kit: ToolKit): AgentTool[] {
                   },
                 }
               : {}),
+            ...thread({ kind: 'annotation', id: a.id }, a.resolved),
           })),
           frames: frames.items.map((g) => ({
+            frame_id: g.id,
             evidence_id: g.evidenceId,
             video: nameOf(g.evidenceId),
             at_seconds: g.atSeconds,
@@ -262,6 +291,7 @@ export function recordTools(kit: ToolKit): AgentTool[] {
             notes: g.notes.map((n) => n.text).filter(Boolean),
             by: whoOf(store, g.by),
             made: g.updatedAt ?? g.at,
+            ...thread({ kind: 'frame', id: g.id }, g.resolved),
           })),
           ...(highlights.more.next_start !== undefined ? highlights.more : frames.more),
         };
@@ -299,6 +329,28 @@ export function recordTools(kit: ToolKit): AgentTool[] {
               }
             : {}),
         };
+      },
+    ),
+
+    defineTool(
+      'reply_in_thread',
+      'Reply in the thread under a highlight or a captured frame, where the reviewers discuss it. Use it when a ' +
+        'reviewer asks you to answer there, or to add what you found about the passage they marked. Give highlight_id ' +
+        'or frame_id from list_highlights. Keep it short; it is signed as the assistant. It cannot resolve the thread: ' +
+        'that is for the reviewers.',
+      z.object({
+        highlight_id: z.string().optional(),
+        frame_id: z.string().optional(),
+        reply: z.string().min(1).max(MAX_REPLY),
+      }),
+      async ({ highlight_id, frame_id, reply }) => {
+        if (Boolean(highlight_id) === Boolean(frame_id))
+          throw new Error('Give either highlight_id or frame_id, from list_highlights.');
+        const target: ThreadTarget = highlight_id
+          ? { kind: 'annotation', id: highlight_id }
+          : { kind: 'frame', id: frame_id! };
+        const r = replyToThread({ store, audit }, project, target, reply, agentActor);
+        return { reply_id: r.id, replies_in_thread: repliesTo(store, project.id, target).length };
       },
     ),
 
