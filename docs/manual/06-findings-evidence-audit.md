@@ -58,8 +58,10 @@ it. A fact's quotes are checked word for word against the stored page, as a find
 is not on the page is not saved.
 
 The facts sit in one panel, with a heading for each year that stays at the top while you scroll through that year.
-Beside the dates runs a line, unbroken from the first fact to the last: a seal on it marks a confirmed fact and an open
-ring one still proposed, so you can see what is left to check without reading every fact. A fact that quotes several passages shows the first; **Show 2 more passages**
+Beside the dates runs a line, unbroken from the first year to the last fact: a seal on it marks a confirmed fact and an
+open ring one still proposed, so you can see what is left to check without reading every fact. Each year is a station on
+the line, with how many facts it holds and how many are proposed. Once every fact of a year is confirmed, its station
+carries the seal and the heading says so ("7 facts, all confirmed"). A fact that quotes several passages shows the first; **Show 2 more passages**
 (or as many as there are) shows the rest. A line under the filters says how many facts are shown and how many of
 them are proposed.
 

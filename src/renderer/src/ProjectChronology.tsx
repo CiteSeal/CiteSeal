@@ -68,6 +68,9 @@ export function ChronologyTab({
   /** The batch just confirmed with Confirm all, for its Undo. */
   const [batch, setBatch] = useState<string[]>([]);
   const [confirmingAll, setConfirmingAll] = useState(false);
+  /** Years just sealed while the tab is open: the seal comes down on their station. */
+  const [sealingYears, setSealingYears] = useState<string[]>([]);
+  const sealedBefore = useRef<Set<string> | null>(null);
   /** The fact just added or changed: brought into view where it now sits in time, and marked for a moment. */
   const [landed, setLanded] = useState<string | null>(null);
   const [limit, setLimit] = useState(PAGE);
@@ -122,6 +125,37 @@ export function ChronologyTab({
       new Map(filtered ? [] : chronologyGaps(shown.filter((f) => f.status !== 'rejected')).map((g) => [g.afterId, g])),
     [shown, filtered],
   );
+
+  // When the last proposed fact of a year is confirmed, that year is sealed: mark it for the moment the seal comes down.
+  // Years sealed when the tab opens, or when a filter changes what is shown, are simply there.
+  const sealedNow = useMemo(() => {
+    const years = new Map<string, boolean>();
+    for (const f of shown) {
+      const y = f.date.slice(0, 4);
+      years.set(y, (years.get(y) ?? true) && f.status === 'confirmed');
+    }
+    return [...years].filter(([, all]) => all).map(([y]) => y);
+  }, [shown]);
+  const sealedKey = sealedNow.join(',');
+  const viewKey = `${needle}|${person}|${issue}|${status}|${from}|${to}`;
+  const lastView = useRef(viewKey);
+  const loaded = facts !== null;
+  useEffect(() => {
+    // Nothing is compared until the facts have arrived: the years sealed then were sealed before the tab opened.
+    if (!loaded) return;
+    const now = new Set(sealedKey ? sealedKey.split(',') : []);
+    const before = sealedBefore.current;
+    sealedBefore.current = now;
+    if (!before || lastView.current !== viewKey) {
+      lastView.current = viewKey;
+      return;
+    }
+    const fresh = [...now].filter((y) => !before.has(y));
+    if (fresh.length === 0) return;
+    setSealingYears(fresh);
+    const done = setTimeout(() => setSealingYears([]), 1600);
+    return () => clearTimeout(done);
+  }, [sealedKey, viewKey, loaded]);
 
   // A changed filter starts again from the top of the list.
   useEffect(() => setLimit(PAGE), [needle, person, issue, status, from, to]);
@@ -254,10 +288,26 @@ export function ChronologyTab({
   // Of the facts shown, how many still wait for a decision.
   const waiting = shown.filter((f) => f.status === 'proposed').length;
   // Facts in sections by year, each year with how many facts it holds in this view (not only those drawn so far).
-  const perYear = new Map<string, number>();
-  for (const f of shown) perYear.set(f.date.slice(0, 4), (perYear.get(f.date.slice(0, 4)) ?? 0) + 1);
-  // The line of time starts at the first fact and ends at the last, unless more are still to be drawn below.
-  const firstId = shown[0]?.id;
+  // Each year's facts in this view, and how many of them are proposed and confirmed.
+  const perYear = new Map<string, { total: number; proposed: number; confirmed: number }>();
+  for (const f of shown) {
+    const y = perYear.get(f.date.slice(0, 4)) ?? { total: 0, proposed: 0, confirmed: 0 };
+    y.total += 1;
+    if (f.status === 'proposed') y.proposed += 1;
+    if (f.status === 'confirmed') y.confirmed += 1;
+    perYear.set(f.date.slice(0, 4), y);
+  }
+  /** A year whose every fact shown is confirmed: its station on the line carries the seal. */
+  const yearSealed = (year: string) => {
+    const y = perYear.get(year);
+    return Boolean(y && y.total > 0 && y.confirmed === y.total);
+  };
+  const yearSummary = (year: string) => {
+    const y = perYear.get(year) ?? { total: 0, proposed: 0, confirmed: 0 };
+    if (yearSealed(year)) return y.total === 1 ? '1 fact, confirmed' : `${y.total} facts, all confirmed`;
+    return `${count(y.total, 'fact', 'facts')}${y.proposed > 0 ? `, ${y.proposed} proposed` : ''}`;
+  };
+  // The line of time starts at the first year's station and ends at the last fact, unless more are still to be drawn.
   const lastId = hasMore ? undefined : shown.at(-1)?.id;
   const years: { year: string; rows: Fact[] }[] = [];
   for (const f of shown.slice(0, drawn)) {
@@ -389,14 +439,7 @@ export function ChronologyTab({
                 ? `${shown.length} of ${count(facts.length, 'fact', 'facts')}`
                 : count(facts.length - rejected, 'fact', 'facts')
             }${waiting > 0 && status === 'open' ? `, ${waiting} of them proposed` : ''}.`}
-          {filtered && (
-            <>
-              {' '}
-              <button className="link" onClick={clearFilters}>
-                Clear filters
-              </button>
-            </>
-          )}
+
           {batch.length > 0 && (
             <>
               {' '}
@@ -415,6 +458,14 @@ export function ChronologyTab({
               </button>
             </>
           )}
+          {filtered && (
+            <>
+              {' '}
+              <button className="link" onClick={clearFilters}>
+                Clear filters
+              </button>
+            </>
+          )}
         </p>
       )}
       {years.length > 0 && (
@@ -423,14 +474,20 @@ export function ChronologyTab({
         <ol className="chron-list card">
           {years.map(({ year, rows }) => (
             <Fragment key={year}>
-              <li className="chron-row chron-year-row">
+              <li
+                className={`chron-row chron-year-row${yearSealed(year) ? ' is-sealed' : ''}${sealingYears.includes(year) ? ' sealing' : ''}`}
+              >
                 <h2 className="fact-when chron-year-label">{year}</h2>
-                <span className="fact-spine" aria-hidden="true" />
-                <span className="fact-body chron-year-count">{count(perYear.get(year) ?? 0, 'fact', 'facts')}</span>
+                <span className="fact-spine" aria-hidden="true">
+                  {/* The year's station on the line: an open ring, or the seal once every fact of the year is confirmed. */}
+                  <span className="year-station">{yearSealed(year) && <SealCheck size={22} />}</span>
+                </span>
+                <span className="fact-body chron-year-count">{yearSummary(year)}</span>
+                <span className="year-shade" aria-hidden="true" />
               </li>
               {rows.map((f) => {
                 const gap = gaps.get(f.id);
-                const edge = `${f.id === firstId ? ' spine-start' : ''}${f.id === lastId ? ' spine-end' : ''}`;
+                const edge = f.id === lastId ? ' spine-end' : '';
                 return (
                   <Fragment key={f.id}>
                     {editing === f.id ? (

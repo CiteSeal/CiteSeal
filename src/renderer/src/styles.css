@@ -4748,35 +4748,124 @@ button.icon-button {
 .chron-year-row + .chron-row {
   border-top: none;
 }
-/* A year's heading: a row of the panel, kept at the top while its facts scroll under it. The line runs through it. */
+/*
+ * A year's heading: a row of the panel, kept at the top while its facts scroll under it. The line of time runs through
+ * it, and the year is a station on the line: an open ring, or the seal once every fact of the year is confirmed.
+ */
 .chron-year-row {
   content-visibility: visible;
+  container-type: scroll-state;
   position: sticky;
   top: -20px;
   z-index: 2;
-  align-items: baseline;
-  padding-top: 14px;
-  padding-bottom: 10px;
+  align-items: center;
+  padding-top: 16px;
+  padding-bottom: 12px;
   background: var(--panel);
   box-shadow: 0 1px 0 var(--line);
 }
 .chron-year-row .chron-year-label {
   margin: 0;
   font-family: var(--display);
-  font-size: 20px;
+  font-size: 30px;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: lining-nums tabular-nums;
+  transform-origin: left center;
+  transition: scale 0.22s var(--ease-out);
 }
 .chron-year-row .chron-year-count {
   color: var(--muted);
   font-size: 13px;
 }
+.chron-year-row.is-sealed .chron-year-count {
+  color: var(--good);
+}
 .chron-year-row .fact-spine {
   align-self: stretch;
-  margin: -14px 0 -10px;
+  margin: -16px 0 -12px;
 }
 .chron-year-row:first-child .fact-spine::before {
-  display: none;
+  top: 50%;
+}
+.year-station {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: var(--good);
+}
+/* The open ring, drawn inside the station so it can give way to the seal without the station changing size. */
+.year-station::before {
+  content: '';
+  position: absolute;
+  inset: 4.5px;
+  border: 2px solid var(--edge);
+  border-radius: 50%;
+  background: var(--panel);
+}
+.year-station svg {
+  position: relative;
+}
+.chron-year-row.is-sealed .year-station {
+  background: var(--panel);
+}
+.chron-year-row.is-sealed .year-station::before {
+  opacity: 0;
+}
+/* The shadow a heading casts over the facts passing under it, shown only while it is stuck at the top. */
+.year-shade {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 8px 14px -10px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s var(--ease-out);
+}
+@container scroll-state(stuck: top) {
+  .chron-year-label {
+    scale: 0.74;
+  }
+  .year-shade {
+    opacity: 1;
+  }
+}
+/* The last proposed fact of a year confirmed: the seal comes down on the year's station, and the year takes its ink. */
+.chron-year-row.sealing .year-station svg {
+  animation: seal-down 0.6s var(--ease-out) both;
+}
+/* The ring stays until the seal has come down over it, then gives way. */
+.chron-year-row.sealing .year-station::before {
+  animation: ring-out 0.45s var(--ease-out) 0.15s both;
+}
+@keyframes ring-out {
+  from {
+    opacity: 1;
+  }
+}
+.chron-year-row.sealing .chron-year-label,
+.chron-year-row.sealing .chron-year-count {
+  animation: year-sealed 1.4s var(--ease-out) 0.2s both;
+}
+@keyframes year-sealed {
+  from {
+    color: var(--good);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chron-year-row .chron-year-label {
+    transition: none;
+  }
+  .chron-year-row.sealing .year-station svg {
+    animation: fade-in 0.3s ease-out both;
+  }
 }
 .chron-row.editing {
   display: block;
