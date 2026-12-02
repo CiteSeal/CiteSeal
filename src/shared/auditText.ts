@@ -184,6 +184,8 @@ function describeTool(who: string, d: D, doc: (id: unknown, fallback?: unknown) 
     case 'search_conversation': return end(num(i.message) !== undefined ? `read message ${num(i.message)} of the session again, from before it was summarized` : str(i.query) ? `searched the session from before it was summarized for ${q(str(i.query)!)}` : 'listed messages of the session from before it was summarized');
     case 'record_finding': return end(`proposed the finding ${q(str(i.title) ?? 'untitled')}`);
     case 'list_findings': return end('listed the findings');
+    case 'read_finding': return end('read a finding in full');
+    case 'list_highlights': return end(str(i.evidence_id) ? `read the highlights and comments on ${doc(i.evidence_id)}` : 'read the highlights and comments in the project');
     case 'list_evidence': return end('listed the documents opened so far');
     case 'cross_check_files': return end('checked every acquired document against the others');
     case 'inspect_metadata': return end(`inspected the metadata of ${doc(i.evidence_id)}`);

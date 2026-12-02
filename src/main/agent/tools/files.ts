@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { linkFiles, noteFile } from '../../fileindex';
-import { pageOf } from './define';
+import { pageOf, whoOf } from './define';
 import { type AgentTool, defineTool, type ToolKit } from './define';
 
 // Labels and links on files, and the copies and documents the assistant may add. Nothing here changes a file that is already there.
@@ -67,7 +67,7 @@ export function fileTools(kit: ToolKit): AgentTool[] {
 
     defineTool(
       'list_file_labels',
-      'List the labels and links already recorded for this project\'s files: category, tags, authored date, and which files are related to which.',
+      'List the labels and links already recorded for this project\'s files: category, tags, authored date, and which files are related to which, with who recorded each link (a reviewer or the assistant) and the grounds given.',
       z.object({ start: z.number().int().min(0).optional().describe('Where to start in the list, from next_start of an earlier call. Omit for the beginning.') }),
       async ({ start }) => {
         const notes = store.db.fileNotes.filter((n) => n.projectId === project.id);
@@ -81,7 +81,7 @@ export function fileTools(kit: ToolKit): AgentTool[] {
             source_id: n.sourceId, file_id: n.fileRef, path: n.path, category: n.category ?? null, tags: n.tags,
             authored_date: n.authoredAt ?? null, authored_basis: n.authoredBasis ?? null,
           })),
-          links: linked.items.map((l) => ({ from: pathOf.get(l.from), relation: l.relation, to: pathOf.get(l.to), note: l.note ?? null })),
+          links: linked.items.map((l) => ({ from: pathOf.get(l.from), relation: l.relation, to: pathOf.get(l.to), note: l.note ?? null, by: whoOf(store, l.by) })),
           ...(files.more.next_start !== undefined ? files.more : linked.more),
         };
       },

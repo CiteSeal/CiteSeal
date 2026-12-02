@@ -153,7 +153,7 @@ describe('labels, links and uploaded files', () => {
     expect(store.db.fileLinks).toHaveLength(1);
     await expect(run('link_files', { ...link, to: link.from })).rejects.toThrow(/itself/);
     const listed = await run('list_file_labels', {});
-    expect(listed.links).toEqual([{ from: '/Case/notes.md', relation: 'refers to', to: '/Case/contract.txt', note: 'Notes quote clause 4.' }]);
+    expect(listed.links).toEqual([{ from: '/Case/notes.md', relation: 'refers to', to: '/Case/contract.txt', note: 'Notes quote clause 4.', by: 'the AI assistant' }]);
     expect(listed.files.map((f: { path: string }) => f.path).sort()).toEqual(['/Case/contract.txt', '/Case/notes.md']);
   });
 

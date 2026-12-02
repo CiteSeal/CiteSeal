@@ -232,7 +232,13 @@ is greyed out while the assistant is answering. The PDF review report (chapter 6
 | Label files with a category, tags and the date they were written | Labeled files |
 | Record how two files relate | Linked files |
 | Record a finding with quotes | Recorded finding |
+| Read what is already on record, yours as well as its own: findings and notes in full, highlights with their comments, notes on captured frames, and labels and links with who made each | Listed findings, Read a finding, Read highlights and comments, Listed file labels |
 | Save what it wrote (a timeline, a table, a memo) as a new document | Saved a document |
+
+What you write yourself is sent to the session's AI model when the assistant reads it, like the text of a
+document: a note or finding, a comment on a highlight or a captured frame, the grounds for a link, and your name
+beside each. The assistant is told to treat these as what a person said about the documents, not as what the
+documents say, and to check the page before relying on one.
 
 It cannot change, replace, move or delete anything in your storage, reach outside the project's folders, or browse
 the web. The one thing it can add is a new file in the app's own `_CiteSeal` folder: a copy it froze or

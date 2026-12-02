@@ -20,6 +20,8 @@ const ORDER = [
   'list_evidence', 'cross_check_files', 'inspect_metadata', 'compare_documents', 'extract_facts', 'view_image', 'transcribe_document',
   'transcribe_speech', 'video_overview', 'label_files', 'link_files', 'list_file_labels', 'highlight_passage', 'freeze_document',
   'save_document', ASK_TOOL, 'search_project', 'search_conversation',
+  // Added later, at the end, so the tools before them stay where a provider remembers them.
+  'read_finding', 'list_highlights',
 ];
 
 /** Everything the assistant can do in one session of one project. The tools themselves are in tools/, by what they are for. */

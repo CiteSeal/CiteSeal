@@ -90,6 +90,12 @@ export const MAX_RESULT_CHARS = 200_000;
 /** How many records a tool that lists them returns at a time. */
 export const LIST_PAGE = 300;
 
+/** Who made something on record, for the model: a reviewer by name, or the assistant, from a member id or "agent:<member id>". */
+export function whoOf(store: Store, by: string): string {
+  if (by.startsWith('agent:')) return 'the AI assistant';
+  return store.db.workspace.members.find((m) => m.id === by)?.name ?? 'a reviewer';
+}
+
 /** One page of a list, and where the next one starts if there is more. */
 export function pageOf<T>(list: T[], start = 0): { items: T[]; more: { next_start?: number; note?: string } } {
   const items = list.slice(start, start + LIST_PAGE);

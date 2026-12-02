@@ -28,6 +28,8 @@ export const TOOL_LABEL: Record<string, string> = {
   label_files: 'Labeled files',
   link_files: 'Linked files',
   list_file_labels: 'Listed file labels',
+  read_finding: 'Read a finding',
+  list_highlights: 'Read highlights and comments',
 };
 
 /**
@@ -61,6 +63,8 @@ export const TOOL_PLAIN: Record<string, string> = {
   label_files: 'file labels',
   link_files: 'links between files',
   list_file_labels: 'the file labels',
+  read_finding: 'reading a finding',
+  list_highlights: 'the highlights and comments',
 };
 
 const TOOL_NAME = new RegExp(`\`?\\b(${Object.keys(TOOL_PLAIN).join('|')})\\b(\\(\\))?\`?`, 'g');

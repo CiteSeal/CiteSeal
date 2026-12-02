@@ -36,6 +36,8 @@ describe('agent tools', () => {
       'ask_reviewer',
       'search_project',
       'search_conversation',
+      'read_finding',
+      'list_highlights',
     ]);
     for (const t of tools) expect(t.spec.inputSchema.type).toBe('object');
   });
@@ -52,6 +54,54 @@ describe('agent tools', () => {
     const last = JSON.parse(await tool('list_findings').execute({ start: 600 }));
     expect(last.findings.map((f: { title: string }) => f.title)).toEqual(Array.from({ length: 50 }, (_, i) => `Finding ${600 + i}`));
     expect(last.next_start).toBeUndefined();
+  });
+
+  it('reads what the reviewers put on record: their notes and findings in full, their highlights and comments, notes on frames, and who made each link', async () => {
+    const { tool, store, project } = setup();
+    const me = store.db.workspace.currentMemberId;
+    const mine = store.db.workspace.members.find((m) => m.id === me)!.name;
+    const opened = JSON.parse((await tool('open_document').execute({ source_id: project.sources[0].id, file_id: '/Case/contract.txt' })).split('\n')[0]);
+    const cite = { evidenceId: opened.evidence_id, page: 1, quote: 'renews automatically', fileName: 'contract.txt', filePath: '/Case/contract.txt', sha256: opened.sha256, version: 'v1', unit: 'page' as const };
+    store.db.findings.push(
+      { id: 'fnd_a', projectId: project.id, chatId: 'chat_1', title: 'Renewal', summary: 'S'.repeat(400), severity: 'low', citations: [cite], status: 'confirmed', createdAt: '2026-01-02', proposedBy: 'Scripted / test-model', reviewedBy: me, reviewedAt: '2026-01-03' },
+      { id: 'fnd_b', projectId: project.id, chatId: '', title: 'Unsigned', summary: 'No signature block is filled in.', severity: 'info', citations: [], status: 'confirmed', createdAt: '2026-01-04', proposedBy: '', author: me, about: { evidenceId: opened.evidence_id, fileName: 'contract.txt', filePath: '/Case/contract.txt', sha256: opened.sha256 }, reviewedBy: me, reviewedAt: '2026-01-04' },
+      { id: 'fnd_other', projectId: 'proj_other', chatId: '', title: 'Elsewhere', summary: 'x', severity: 'info', citations: [], status: 'proposed', createdAt: '', proposedBy: '', reviewedBy: null, reviewedAt: null },
+    );
+    const listed = JSON.parse(await tool('list_findings').execute({})).findings;
+    expect(listed).toMatchObject([
+      { finding_id: 'fnd_a', kind: 'finding', by: 'the AI assistant (Scripted / test-model)', documents: ['contract.txt'] },
+      { finding_id: 'fnd_b', kind: 'note', by: mine, about_document: 'contract.txt', summary: 'No signature block is filled in.' },
+    ]);
+    expect(listed[0].summary).toHaveLength(301);
+    expect(JSON.parse(await tool('read_finding').execute({ finding_id: 'fnd_a' }))).toMatchObject({
+      summary: 'S'.repeat(400), reviewed_by: mine, quotations: [{ evidence_id: opened.evidence_id, document: 'contract.txt', page: 1, quote: 'renews automatically' }],
+    });
+    expect(JSON.parse(await tool('read_finding').execute({ finding_id: 'fnd_b' }))).toMatchObject({ kind: 'note', by: mine, about_document: { evidence_id: opened.evidence_id }, quotations: [] });
+    await expect(tool('read_finding').execute({ finding_id: 'fnd_other' })).rejects.toThrow(/No finding/);
+
+    // A reviewer's highlight with a comment, an area the assistant marked, one in another project, and a frame with notes.
+    store.db.annotations.push(
+      { id: 'ann_1', projectId: project.id, evidenceId: opened.evidence_id, sha256: opened.sha256, page: 1, quote: 'renews automatically', color: 'yellow', comment: 'Check against @[notes.md](ev_0123456789ab).', by: me, at: '2026-01-05' },
+      { id: 'ann_2', projectId: project.id, evidenceId: opened.evidence_id, sha256: opened.sha256, page: 2, quote: '', region: { x0: 0, y0: 0, x1: 1, y1: 1 }, color: 'pink', comment: '', by: `agent:${me}`, at: '2026-01-06' },
+      { id: 'ann_x', projectId: 'proj_other', evidenceId: 'ev_x', sha256: '', page: 1, quote: 'not ours', color: 'yellow', comment: '', by: me, at: '' },
+    );
+    store.db.frameGrabs.push({ id: 'grab_1', projectId: project.id, evidenceId: 'ev_video', sha256: '', frameEvidenceId: 'ev_frame', atSeconds: 12.5, comment: 'The door is open.', notes: [{ id: 'fn_1', x: 0.5, y: 0.5, text: 'handle' }, { id: 'fn_2', x: 0, y: 0, text: '' }], by: me, at: '2026-01-07' });
+    const all = JSON.parse(await tool('list_highlights').execute({}));
+    expect(all.highlights).toMatchObject([
+      { highlight_id: 'ann_1', document: 'contract.txt', page: 1, quote: 'renews automatically', comment: 'Check against @[notes.md](ev_0123456789ab).', by: mine },
+      { highlight_id: 'ann_2', page: 2, marks: 'an area of the page', by: 'the AI assistant' },
+    ]);
+    expect(all.frames).toMatchObject([{ evidence_id: 'ev_video', at_seconds: 12.5, comment: 'The door is open.', notes: ['handle'], by: mine }]);
+    const one = JSON.parse(await tool('list_highlights').execute({ evidence_id: opened.evidence_id }));
+    expect([one.highlights.map((h: { highlight_id: string }) => h.highlight_id), one.frames]).toEqual([['ann_1', 'ann_2'], []]);
+    await expect(tool('list_highlights').execute({ evidence_id: 'ev_nope' })).rejects.toThrow(/No document/);
+
+    // A link a reviewer made from the review screen is listed with their name; the assistant's own says so.
+    store.db.fileLinks.push(
+      { id: 'lnk_1', projectId: project.id, from: 'a', to: 'b', relation: 'replies to', by: me, at: '' },
+      { id: 'lnk_2', projectId: project.id, from: 'b', to: 'a', relation: 'refers to', by: `agent:${me}`, at: '' },
+    );
+    expect(JSON.parse(await tool('list_file_labels').execute({})).links.map((l: { by: string }) => l.by)).toEqual([mine, 'the AI assistant']);
   });
 
   it('cuts a result that is still too long, and says so', async () => {
