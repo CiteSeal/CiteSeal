@@ -274,6 +274,8 @@ the number, type a page, and press Enter to jump straight to it.
   to save it; Shift+Enter starts a new line, and Esc or **Cancel** (also inside the box) closes it without saving. To
   change a comment, point at it and press the pencil that appears. Type **@** to mention a person on the project or another document: a person's name is shown
   in bold, and a document's name is a link that opens it.
+- **Find its comment:** click a highlight on the page and the panel scrolls to its comment and marks it, showing
+  the panel again if you had put it away.
 - **Change or remove:** each highlight has color dots and a **Remove highlight** button. Removing a highlight leaves a record
   in the audit log of what it said, and removes the replies under it too.
 - **Reply:** once there is a comment, **Reply** adds a reply under it, as in a shared document, written and sent the

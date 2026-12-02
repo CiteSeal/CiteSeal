@@ -714,7 +714,7 @@ export function Note(props: {
     if (props.active && !props.readOnly && a.comment === '') box.current?.focus();
   }, [props.active, props.readOnly, a.comment]);
   return (
-    <div className={`hl-note${props.active ? ' active' : ''}`}>
+    <div className={`hl-note${props.active ? ' active' : ''}`} data-mark={a.id}>
       <button className="hl-note-head" onClick={props.onPick}>
         <span className={`swatch hl-note-dot mark-${a.color}`} aria-hidden="true">
           {a.point?.n}

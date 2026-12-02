@@ -3899,6 +3899,15 @@ button.swatch:hover:not(:disabled) {
 .hl-note.active {
   border-color: var(--accent);
 }
+/* Chosen on the page: the comment it carries is washed in the accent as it comes into view, then settles. */
+.hl-note.arrived {
+  animation: sealed-line 0.9s var(--ease-out) 0.12s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl-note.arrived {
+    animation: none;
+  }
+}
 .hl-note-head {
   display: flex;
   align-items: center;

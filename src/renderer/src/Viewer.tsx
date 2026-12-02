@@ -242,6 +242,24 @@ export function DocumentViewer(props: {
     );
   };
 
+  /**
+   * A mark chosen on the page: its comment is brought into view in the panel (shown again if it was put away)
+   * and washed briefly in the accent, so the eye lands on it.
+   */
+  const pickOnPage = (id: string) => {
+    setActive(id);
+    setPanel(true);
+    requestAnimationFrame(() => {
+      const card = document.querySelector<HTMLElement>(`#review-panel [data-mark="${CSS.escape(id)}"]`);
+      if (!card) return;
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      card.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+      // Started again on every pick, including a second pick of the same mark.
+      card.classList.remove('arrived');
+      void card.offsetWidth;
+      card.classList.add('arrived');
+    });
+  };
   /** The highlight just made, whose comment box opens by itself. */
   const [justMade, setJustMade] = useState<string | null>(null);
   const save = async (input: Parameters<typeof api.saveAnnotation>[1]) => {
@@ -546,7 +564,7 @@ export function DocumentViewer(props: {
                 ratio={ratio}
                 marks={marksByPage.get(i + 1) ?? []}
                 active={active}
-                onPick={setActive}
+                onPick={pickOnPage}
                 onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at })}
                 scanWords={scanWords}
                 drawing={readOnly ? false : drawing}
@@ -567,7 +585,7 @@ export function DocumentViewer(props: {
                 marks={marksByPage.get(i + 1) ?? []}
                 active={active}
                 markdown={/\.(md|markdown)$/i.test(doc.record.name)}
-                onPick={setActive}
+                onPick={pickOnPage}
                 onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at })}
               />
             ))}
@@ -645,7 +663,7 @@ export function DocumentViewer(props: {
                   drawing={readOnly ? false : drawing}
                   picked={pending?.region && pending.page === 1 ? pending.region : undefined}
                   pickedPoint={pending?.point && pending.page === 1 ? pending.point : undefined}
-                  onPick={setActive}
+                  onPick={pickOnPage}
                   onArea={(region, at) => setPending({ page: 1, quote: '', region, ...at })}
                   onPoint={(point, at) => setPending({ page: 1, quote: '', point, ...at })}
                 />
@@ -865,6 +883,7 @@ export function DocumentViewer(props: {
             <button
               key={i}
               className={`hl-note cited${active === `cite-${i}` ? ' active' : ''}`}
+              data-mark={`cite-${i}`}
               onClick={() => {
                 setActive(`cite-${i}`);
                 goTo(c.page);
