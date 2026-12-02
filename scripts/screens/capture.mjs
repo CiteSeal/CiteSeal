@@ -165,10 +165,12 @@ const session = async (title) => {
 
 shot('setup', async () => {
   await w.getByRole('button', { name: 'Home' }).click();
+  await w.getByText('Loading your workspace').waitFor({ state: 'detached', timeout: 60_000 }).catch(() => {});
+  await w.waitForTimeout(800);
 });
 shot('review', async () => {
   await openProject();
-  await session('Timeline of Dated Events');
+  await session('Dated Events Timeline With Page Citations');
   await w.locator('.transcript').evaluate((el) => {
     el.scrollTop = el.scrollHeight;
   });
@@ -179,7 +181,7 @@ shot('review', async () => {
 });
 shot('ask', async () => {
   await openProject();
-  await session('Timeline of Dated Events');
+  await session('Dated Events Timeline With Page Citations');
   await w
     .locator('.ask-card, .questions')
     .first()
@@ -188,7 +190,7 @@ shot('ask', async () => {
 });
 shot('model-menu', async () => {
   await openProject();
-  await session('Timeline of Dated Events');
+  await session('Dated Events Timeline With Page Citations');
   await w.locator('.model-pick').click();
 });
 shot('new-review', async () => {
