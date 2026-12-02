@@ -10,7 +10,9 @@ import type { SpeechOptions, SpeechRecogniser } from '../forensics/speech';
 import type { VideoOpener } from '../forensics/video';
 import { newMediaAddress } from '../mediaAddress';
 import { type RpcMessage, type RpcPeer, rpcPeer } from '../rpc';
-import { FileSecretStore } from '../secrets';
+import { Entry } from '@napi-rs/keyring';
+import { KEYCHAIN_ACCOUNT, KEYCHAIN_SERVICE, type KeyEntry, keychainCipher } from '../keychain';
+import { type Cipher, FileSecretStore } from '../secrets';
 import { Store } from '../store';
 import type { Api } from '../../shared/types';
 import type { EngineCalls, EngineInit, ShellCalls } from './contract';
@@ -20,7 +22,11 @@ import type { EngineCalls, EngineInit, ShellCalls } from './contract';
  * folder, holds decrypted keys, runs the assistant and its tools, and talks to models and cloud storage.
  * `send` and the returned `receive` are the transport to the shell; the engine has no other tie to it.
  */
-export function startEngine(send: (msg: RpcMessage) => void): { receive(msg: unknown): boolean } {
+export function startEngine(
+  send: (msg: RpcMessage) => void,
+  /** Where the key for saved keys is kept. The system keychain; tests give a stand-in. */
+  keyEntry: () => KeyEntry = () => new Entry(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT),
+): { receive(msg: unknown): boolean } {
   let api: Api | undefined;
   let store: Store | undefined;
   let secrets: FileSecretStore | undefined;
@@ -62,10 +68,22 @@ export function startEngine(send: (msg: RpcMessage) => void): { receive(msg: unk
     fs.mkdirSync(dataDir, { recursive: true });
     store = new Store(dataDir);
     const audit = new AuditLog(path.join(dataDir, 'audit.jsonl'));
-    secrets = await FileSecretStore.open(path.join(dataDir, 'secrets.json'), {
+    // The shell's safeStorage: how keys were saved before the engine kept its own, and the fallback where
+    // the system keychain cannot be reached from here.
+    const viaShell: Cipher = {
       encrypt: async (plain) => bytes(await shell.call('encrypt', plain)),
       decrypt: (data) => shell.call('decrypt', data),
-    });
+    };
+    let cipher: Cipher;
+    try {
+      cipher = keychainCipher(keyEntry(), viaShell);
+      // Made or read now, so a keychain that cannot be used falls back here instead of at the first save.
+      await cipher.decrypt(await cipher.encrypt('check'));
+    } catch (err) {
+      console.warn('[engine] system keychain not usable from the engine; keys are encrypted by the app window', err);
+      cipher = viaShell;
+    }
+    secrets = await FileSecretStore.open(path.join(dataDir, 'secrets.json'), cipher);
     const evidence = new EvidenceStore(dataDir, store, audit);
     evidence.ocr = localOcr;
     evidence.ocrEngine = 'tesseract.js 7, English';

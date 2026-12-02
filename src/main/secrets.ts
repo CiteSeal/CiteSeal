@@ -14,7 +14,7 @@ export interface Cipher {
 }
 
 /**
- * Secrets (API keys, OAuth tokens) encrypted at rest with the OS keychain via Electron safeStorage.
+ * Secrets (API keys, OAuth tokens) encrypted at rest with a key from the OS keychain (keychain.ts).
  * Everything is decrypted once by `open`; reads are then answered from memory, and each change is
  * encrypted and written in the background, one after another, in the order it was made.
  */

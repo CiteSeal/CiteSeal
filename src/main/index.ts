@@ -26,6 +26,7 @@ import { type RpcPeer, rpcPeer } from './rpc';
 import { createSpeechRecogniser } from './speech';
 import { printToPdf } from './print';
 import { showSplash, type Splash } from './splash';
+import { createTray } from './tray';
 
 registerFrameScheme();
 
@@ -105,9 +106,57 @@ function createWindow(splash?: Splash): void {
   setTimeout(() => (splash ? splash.finish(reveal) : reveal()), 8000);
 
   load(win);
+  // Closing the window hides it: the app stays in the menu bar or notification area, and the assistant
+  // goes on with any review it is answering. It ends only when quit from there (or Cmd+Q on a Mac).
+  win.on('close', (event) => {
+    if (quitting) return;
+    event.preventDefault();
+    main.hide();
+    // With no window, the app lives in the menu bar only, as other background apps on a Mac do.
+    if (process.platform === 'darwin') app.dock?.hide();
+  });
   win.on('closed', () => {
     win = null;
   });
+}
+
+/** Set once the app is really quitting, so closing the window no longer just hides it. */
+let quitting = false;
+
+/** Brings the main window back, or makes it again. */
+function openMain(): void {
+  if (process.platform === 'darwin') void app.dock?.show();
+  if (!win) return createWindow();
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+/** Reviews the assistant is answering now, by session; kept from the engine's events for the tray. */
+const running = new Set<string>();
+let tray: { refresh(): void } | undefined;
+function track(event: { chatId: string; type: string }): void {
+  const before = running.size;
+  if (event.type === 'started') running.add(event.chatId);
+  else if (event.type === 'done' || event.type === 'error') running.delete(event.chatId);
+  if (running.size !== before) tray?.refresh();
+}
+
+/** Quit, after asking when the assistant is still answering, since quitting stops it. */
+async function quitFromTray(): Promise<void> {
+  if (running.size > 0) {
+    const n = running.size;
+    const { response } = await dialog.showMessageBox({
+      type: 'question',
+      buttons: ['Quit', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+      message: n === 1 ? 'A review is still running.' : `${n} reviews are still running.`,
+      detail: 'Quitting stops the assistant. What it has done so far is kept.',
+    });
+    if (response !== 0) return;
+  }
+  app.quit();
 }
 
 /** Starts the engine and answers what it asks of this process (engine/contract.ts). */
@@ -135,7 +184,10 @@ function startEngineProcess(): RpcPeer<EngineCalls & Record<string, never>> {
       const out = await safeStorage.decryptStringAsync(buf(data));
       return { plain: out.result, stale: out.shouldReEncrypt };
     },
-    emit: (event) => broadcast('agent-event', event),
+    emit: (event) => {
+      track(event);
+      broadcast('agent-event', event);
+    },
     changed: (change) => broadcast('state-changed', change),
     notify: (news) => {
       // Someone looking at the app sees the change itself.
@@ -248,6 +300,14 @@ function startEngineProcess(): RpcPeer<EngineCalls & Record<string, never>> {
   return engine;
 }
 
+// One copy of the app at a time: opening it again while it runs in the menu bar or notification area brings
+// its window back, instead of starting a second engine on the same data. A run with its own data folder
+// (development, tests, screenshots) is left alone.
+if (!process.env.CITESEAL_DATA_DIR && !app.requestSingleInstanceLock()) app.exit(0);
+app.on('second-instance', () => {
+  if (app.isReady()) openMain();
+});
+
 void app.whenReady().then(async () => {
   // No File / Edit / View / Window bar on Windows and Linux: everything is in the app itself. On macOS the menu
   // lives in the system's own bar, and copy, paste and quit go through it, so Electron's default stays.
@@ -319,11 +379,14 @@ void app.whenReady().then(async () => {
   });
 
   createWindow(splash);
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
-  });
+  tray = createTray({ open: openMain, quit: () => void quitFromTray(), running: () => running.size });
+  // The Dock icon, while it shows, opens the window too.
+  app.on('activate', openMain);
 });
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
+app.on('before-quit', () => {
+  quitting = true;
 });
+
+// The app keeps running in the menu bar or notification area with no window open.
+app.on('window-all-closed', () => {});

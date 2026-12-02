@@ -15,7 +15,23 @@ To run the app from its source code instead, see the `README.md` in the reposito
 
 The app stores its data (projects, evidence copies, audit log, locked access keys) in your user profile on this
 computer. It keeps access keys for AI models (API keys) and cloud sign-ins in your computer's own password store
-(Keychain on a Mac, Credential Manager on Windows), and quits with a message if that store is unavailable.
+(Keychain on a Mac, Credential Manager on Windows), and quits with a message if that store is unavailable. What
+is kept there is one entry named **CiteSeal**: the key the app locks your saved access keys with. Deleting it
+makes every saved access key unreadable, and they have to be entered again.
+
+## Closing and quitting
+
+Closing the window does not quit CiteSeal. It goes on running in the menu bar at the top of the screen on a Mac,
+or in the notification area beside the clock on Windows, and the assistant finishes any answer it is writing. On a
+Mac its icon also leaves the Dock until the window is open again.
+
+Click the CiteSeal icon there for its menu:
+
+- **Open CiteSeal** brings the window back. On Windows, clicking the icon does the same. Opening the app again from
+  Applications or the Start menu also brings back the window that is already running.
+- The line below says how many reviews the assistant is answering now.
+- **Quit CiteSeal** quits. If the assistant is still answering, the app asks first: quitting stops it, and what it
+  has done so far is kept. On a Mac, Cmd+Q quits too.
 
 ## The welcome
 
