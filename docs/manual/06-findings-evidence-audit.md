@@ -57,7 +57,13 @@ happened in a sentence or two, the people involved, a few short **issues** it be
 it. A fact's quotes are checked word for word against the stored page, as a finding's are, and a fact whose quote
 is not on the page is not saved.
 
-![The chronology: facts in date order, each with its quote, and a line marking seven months with nothing on record](../screens/chronology.png)
+Each year is one panel, with its year kept at the top while you scroll through it. Down its left side, beside the
+dates, runs a line: a seal on it marks a confirmed fact and an open ring one still proposed, so you can see what is left
+to check without reading every fact. A fact that quotes several passages shows the first; **Show 2 more passages**
+(or as many as there are) shows the rest. A line under the filters says how many facts are shown and how many of
+them are proposed.
+
+![The chronology: facts in date order beside a line of time, a seal on the confirmed ones, and a dashed stretch marking seven months with nothing on record](../screens/chronology.png)
 
 **Building one.** Ask the assistant, for example "Build a chronology of the events in these documents", or press
 **Ask the assistant to build one** on the empty tab. It adds each dated event it finds as a fact, which starts as
@@ -66,8 +72,9 @@ there with the same date and the same quote is refused. When two documents give 
 same event, it adds each as its document gives it and records a finding about the conflict, quoting both.
 
 **Checking it.** Each fact has **Confirm**, **Reject** and **Reopen**, as a finding has, and who decided and when is
-recorded. Click a document's name under a quote to open it at that page. Rejected facts are hidden; tick **Show
-rejected** to see them.
+recorded. Click a document's name under a quote to open it at that page. Rejected facts are hidden. The status menu
+beside the filters shows only the proposed facts (the ones still waiting for a decision), only the confirmed or only
+the rejected ones, or every fact.
 
 **Dates.** A fact's date is as precise as the documents allow: a year (`2019`), a month (`2019-03`) or a day
 (`2019-03-04`), with a time (`2019-03-04 14:30`) when one is written. It is shown in words, such as "March 2019".
@@ -75,17 +82,21 @@ Tick **The documents give this date only roughly** when they say "about" or "ear
 "About March 2019". For something that lasted a while, give **Until** as well. A year comes before the months in
 it, and a month before its days.
 
-**Nothing on record.** Where the chronology has a long stretch with nothing in it, a line between two facts says so,
-for example "Nothing on record between April 2019 and November 18, 2019 (about 7 months)". A stretch counts when it is
+**Nothing on record.** Where the chronology has a long stretch with nothing in it, the line of time turns to dashes
+between the two facts, with how long it lasts beside it ("about 7 months") and a sentence saying so: "Nothing on record
+between April 2019 and November 18, 2019." A stretch counts when it is
 longer than a month and at least three times the usual space between facts in this chronology. It describes the
 chronology, not what happened: nothing may have happened then, or nothing was found or added. The line is not shown
-while a filter is on.
+while a filter or the status menu narrows the list.
 
 **Finding your way.** Type in the filter box to show the facts whose statement, people, issues or quotes contain the
 words, or choose a person or an issue from the menus beside it. Click a person or an issue on a fact to show only the
 facts that name it; click it again to show them all. While a person or an issue is chosen, a line above the facts says
 how many name it and the span of time they run over, for example "Ana Diaz is named in 3 facts, from January 14, 2019
 to November 18, 2019". When nothing matches, **Clear filters** shows every fact again.
+
+A long chronology is drawn as you scroll: the first 150 facts at once, more as you near the end of them. A fact you
+open from search is drawn wherever it is.
 
 ### Adding and changing a fact yourself
 

@@ -42,7 +42,8 @@ export function ChronologyTab({
   const needle = useDeferredValue(words.trim().toLowerCase());
   const [person, setPerson] = useState('');
   const [issue, setIssue] = useState('');
-  const [showRejected, setShowRejected] = useState(false);
+  /** Which decisions to show: open (proposed and confirmed, the default), one status, or all of them. */
+  const [status, setStatus] = useState<'open' | Fact['status'] | 'all'>('open');
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -72,17 +73,17 @@ export function ChronologyTab({
       proposed: facts.filter((f) => f.status === 'proposed').length,
     };
   }, [facts]);
-  const filtered = Boolean(needle || person || issue);
+  const filtered = Boolean(needle || person || issue || status !== 'open');
   const shown = useMemo(
     () =>
       (facts ?? []).filter(
         (f) =>
-          (showRejected || f.status !== 'rejected') &&
+          (status === 'all' || (status === 'open' ? f.status !== 'rejected' : f.status === status)) &&
           (!person || f.people.includes(person)) &&
           (!issue || f.issues.includes(issue)) &&
           (!needle || index!.words.get(f.id)!.includes(needle)),
       ),
-    [facts, index, needle, person, issue, showRejected],
+    [facts, index, needle, person, issue, status],
   );
   // A long stretch with nothing on record is marked only on the whole chronology: with a filter on, it would
   // describe the filter.
@@ -93,7 +94,7 @@ export function ChronologyTab({
   );
 
   // A changed filter starts again from the top of the list.
-  useEffect(() => setLimit(PAGE), [needle, person, issue, showRejected]);
+  useEffect(() => setLimit(PAGE), [needle, person, issue, status]);
   // A fact asked for by a search result, or just added, is drawn however far down it is.
   const focusAt = focus?.factId ? shown.findIndex((f) => f.id === focus.factId) : -1;
   const landedAt = landed ? shown.findIndex((f) => f.id === landed) : -1;
@@ -201,16 +202,27 @@ export function ChronologyTab({
     );
   }
 
-  const setStatus = async (id: string, status: Fact['status']) => {
+  const decide = async (id: string, to: Fact['status']) => {
     try {
-      await api.setFactStatus(id, status);
-      setSealed(status === 'confirmed' ? id : null);
+      await api.setFactStatus(id, to);
+      setSealed(to === 'confirmed' ? id : null);
       reload();
     } catch (err) {
       ctx.notify(errorText(err));
     }
   };
   const { people, issues, rejected, proposed } = index;
+  // Of the facts shown, how many still wait for a decision.
+  const waiting = shown.filter((f) => f.status === 'proposed').length;
+  // Facts in sections by year, each year with how many facts it holds in this view (not only those drawn so far).
+  const perYear = new Map<string, number>();
+  for (const f of shown) perYear.set(f.date.slice(0, 4), (perYear.get(f.date.slice(0, 4)) ?? 0) + 1);
+  const years: { year: string; rows: Fact[] }[] = [];
+  for (const f of shown.slice(0, drawn)) {
+    const year = f.date.slice(0, 4);
+    if (years.at(-1)?.year !== year) years.push({ year, rows: [] });
+    years.at(-1)!.rows.push(f);
+  }
 
   return (
     <div ref={scroller} className="scroll pad-lg stack chronology">
@@ -245,21 +257,23 @@ export function ChronologyTab({
             ))}
           </select>
         )}
-        {rejected > 0 && (
-          <label className="check small">
-            <input type="checkbox" checked={showRejected} onChange={(e) => setShowRejected(e.target.checked)} /> Show
-            rejected ({rejected})
-          </label>
-        )}
+        <select
+          className="fit"
+          aria-label="Status"
+          value={status}
+          onChange={(e) => setStatus(e.target.value as typeof status)}
+        >
+          <option value="open">Proposed and confirmed</option>
+          <option value="proposed">Only proposed ({proposed})</option>
+          <option value="confirmed">Only confirmed</option>
+          <option value="rejected">Only rejected ({rejected})</option>
+          <option value="all">Every fact</option>
+        </select>
         <span className="grow" />
-        <span className="muted small">
-          {filtered || showRejected
-            ? `${shown.length} of ${count(facts.length, 'fact', 'facts')}`
-            : count(facts.length - rejected, 'fact', 'facts')}
-          {proposed > 0 && ` · ${proposed} proposed`}
-        </span>
-        <button onClick={() => setExporting(true)}>Export…</button>
-        {!adding && addButton}
+        <div className="chron-actions">
+          <button onClick={() => setExporting(true)}>Export…</button>
+          {!adding && addButton}
+        </div>
       </div>
       {form}
       {exporting && <ExportChronology ctx={ctx} project={project} onClose={() => setExporting(false)} />}
@@ -272,56 +286,79 @@ export function ChronologyTab({
               setWords('');
               setPerson('');
               setIssue('');
+              setStatus('open');
             }}
           >
             Clear filters
           </button>
         </div>
       )}
-      {span && <p className="chron-span">{span}</p>}
-      {shown.slice(0, drawn).map((f, i) => {
-        const year = f.date.slice(0, 4);
-        const newYear = i === 0 || shown[i - 1].date.slice(0, 4) !== year;
-        const gap = gaps.get(f.id);
-        return (
-          <Fragment key={f.id}>
-            {newYear && <h2 className="chron-year">{year}</h2>}
-            {editing === f.id ? (
-              <EditFact
-                ctx={ctx}
-                fact={f}
-                own={f.author === ctx.state.workspace.currentMemberId}
-                onClose={() => setEditing(null)}
-                onSaved={() => {
-                  setEditing(null);
-                  setLanded(f.id);
-                  reload();
-                }}
-              />
-            ) : (
-              <FactRow
-                f={f}
-                className={`${focus?.factId === f.id ? ' found' : ''}${sealed === f.id ? ' just-sealed' : ''}${arrived.has(f.id) ? ' arrived' : landed === f.id ? ' landed' : ''}`}
-                pressed={sealed === f.id}
-                readOnly={readOnly}
-                name={name}
-                person={person}
-                issue={issue}
-                onPerson={setPerson}
-                onIssue={setIssue}
-                onEdit={() => setEditing(f.id)}
-                onStatus={(status) => void setStatus(f.id, status)}
-                openDocument={openDocument}
-              />
-            )}
-            {gap && (
-              <div className="chron-gap" role="note">
-                Nothing on record between {factDateLabel(gap.from)} and {factDateLabel(gap.to)} ({gapLength(gap.days)}).
-              </div>
-            )}
-          </Fragment>
-        );
-      })}
+      {shown.length > 0 && (
+        // How much is shown, or, filtered to a person or an issue, the span of time their facts run over.
+        <p className="chron-span">
+          {span ??
+            `${
+              filtered
+                ? `${shown.length} of ${count(facts.length, 'fact', 'facts')}`
+                : count(facts.length - rejected, 'fact', 'facts')
+            }${waiting > 0 && status === 'open' ? `, ${waiting} of them proposed` : ''}.`}
+        </p>
+      )}
+      {years.map(({ year, rows }) => (
+        <section key={year} className="chron-section" aria-label={year}>
+          <h2 className="chron-year">
+            {year} <span className="chron-year-count">{count(perYear.get(year) ?? 0, 'fact', 'facts')}</span>
+          </h2>
+          <ol className="chron-list card">
+            {rows.map((f) => {
+              const gap = gaps.get(f.id);
+              return (
+                <Fragment key={f.id}>
+                  {editing === f.id ? (
+                    <li id={`fact-${f.id}`} className="chron-row editing">
+                      <EditFact
+                        ctx={ctx}
+                        fact={f}
+                        own={f.author === ctx.state.workspace.currentMemberId}
+                        onClose={() => setEditing(null)}
+                        onSaved={() => {
+                          setEditing(null);
+                          setLanded(f.id);
+                          reload();
+                        }}
+                      />
+                    </li>
+                  ) : (
+                    <FactRow
+                      f={f}
+                      className={`${focus?.factId === f.id ? ' found' : ''}${sealed === f.id ? ' just-sealed' : ''}${arrived.has(f.id) ? ' arrived' : landed === f.id ? ' landed' : ''}`}
+                      pressed={sealed === f.id}
+                      readOnly={readOnly}
+                      name={name}
+                      person={person}
+                      issue={issue}
+                      onPerson={setPerson}
+                      onIssue={setIssue}
+                      onEdit={() => setEditing(f.id)}
+                      onStatus={(to) => void decide(f.id, to)}
+                      openDocument={openDocument}
+                    />
+                  )}
+                  {gap && (
+                    <li className="chron-row chron-gap">
+                      <span className="fact-when muted small">{gapLength(gap.days)}</span>
+                      <span className="fact-spine" aria-hidden="true" />
+                      <p className="fact-body">
+                        Nothing on record between {factDateLabel(gap.from)} and {factDateLabel(gap.to)}.
+                      </p>
+                    </li>
+                  )}
+                </Fragment>
+              );
+            })}
+          </ol>
+        </section>
+      ))}
       {hasMore && (
         <div ref={more} className="muted small chron-more">
           {count(shown.length - drawn, 'more fact', 'more facts')} below
@@ -331,7 +368,8 @@ export function ChronologyTab({
   );
 }
 
-/** One fact: its date, what happened, who and what it concerns, the passages that show it, and who decided. */
+/** One fact: its date and status on the line of time, what happened, who and what it concerns, the passages that
+ * show it, and who decided. */
 function FactRow({
   f,
   className,
@@ -359,24 +397,35 @@ function FactRow({
   onStatus(status: Fact['status']): void;
   openDocument(evidenceId: string, page?: number): void;
 }) {
+  // The first passage is shown; any more wait behind a button, so a fact quoted five times stays one fact tall.
+  const [allQuotes, setAllQuotes] = useState(false);
+  const quotes = allQuotes ? f.citations : f.citations.slice(0, 1);
+  const hidden = f.citations.length - quotes.length;
+  const decided = f.status !== 'proposed';
   return (
-    <article id={`fact-${f.id}`} className={`card fact is-${f.status}${className}`}>
-      <div className="fact-when">{factWhen(f)}</div>
-      <div className="fact-body stack tight">
-        <div className="row between fact-head">
-          <p className="fact-statement">{f.statement}</p>
-          <div className="row">
-            {f.author && f.citations.length === 0 && (
-              <span className="badge kind-note" title="Written by a person, with no quote from a document behind it.">
-                note
-              </span>
-            )}
-            <span className={`badge status-${f.status}`}>
-              {f.status === 'confirmed' && <SealCheck size={14} pressed={pressed} />}
-              {f.status}
+    <li id={`fact-${f.id}`} className={`chron-row fact is-${f.status}${className}`}>
+      <div className="fact-when">
+        <span className="fact-date">{factWhen(f)}</span>
+        <span className="row tight">
+          <span className={`badge status-${f.status}`}>{f.status}</span>
+          {f.author && f.citations.length === 0 && (
+            <span className="badge kind-note" title="Written by a person, with no quote from a document behind it.">
+              note
             </span>
-          </div>
-        </div>
+          )}
+        </span>
+      </div>
+      <span className="fact-spine" aria-hidden="true">
+        {f.status === 'confirmed' ? (
+          <span className="fact-seal">
+            <SealCheck size={16} pressed={pressed} />
+          </span>
+        ) : (
+          <span className="fact-node" />
+        )}
+      </span>
+      <div className="fact-body">
+        <p className="fact-statement">{f.statement}</p>
         {(f.people.length > 0 || f.issues.length > 0) && (
           <div className="row wrap fact-tags">
             {f.people.map((p) => (
@@ -403,10 +452,15 @@ function FactRow({
             ))}
           </div>
         )}
-        {f.citations.map((c, at) => (
+        {quotes.map((c, at) => (
           <CitationQuote key={at} c={c} openDocument={openDocument} />
         ))}
-        <div className="row between">
+        {f.citations.length > 1 && (
+          <button className="link small fact-more" onClick={() => setAllQuotes(!allQuotes)}>
+            {hidden > 0 ? `Show ${count(hidden, 'more passage', 'more passages')}` : 'Show the first passage only'}
+          </button>
+        )}
+        <div className="fact-foot">
           <span className="muted small">
             {f.author ? `Written by ${name(f.author)}` : `Proposed by ${f.proposedBy}`} · {fmtDate(f.createdAt)}
             {f.reviewedBy && !(f.reviewedBy === f.author && f.status === 'confirmed') && (
@@ -423,12 +477,23 @@ function FactRow({
             )}
           </span>
           {!readOnly && (
-            <div className="row">
-              <button onClick={onEdit}>Edit</button>
-              {f.status !== 'proposed' && <button onClick={() => onStatus('proposed')}>Reopen</button>}
-              {f.status !== 'rejected' && <button onClick={() => onStatus('rejected')}>Reject</button>}
+            // Where a decision is still waiting, Confirm is the one strong mark; a decided fact's buttons stay quiet.
+            <div className="row tight">
+              <button className="small" onClick={onEdit}>
+                Edit
+              </button>
+              {decided && (
+                <button className="small" onClick={() => onStatus('proposed')}>
+                  Reopen
+                </button>
+              )}
+              {f.status !== 'rejected' && (
+                <button className="small" onClick={() => onStatus('rejected')}>
+                  Reject
+                </button>
+              )}
               {f.status !== 'confirmed' && (
-                <button className="primary" onClick={() => onStatus('confirmed')}>
+                <button className={`small${decided ? '' : ' primary'}`} onClick={() => onStatus('confirmed')}>
                   Confirm
                 </button>
               )}
@@ -436,7 +501,7 @@ function FactRow({
           )}
         </div>
       </div>
-    </article>
+    </li>
   );
 }
 
@@ -564,7 +629,7 @@ function EditFact({
     setBusy(false);
   };
   return (
-    <section id={`fact-${fact.id}`} className="card stack fact-form" aria-label="Change this fact">
+    <section className="stack fact-form" aria-label="Change this fact">
       <h2 className="h3">Change this fact</h2>
       <p className="muted small">
         Its quotations stay as they were checked; to quote other words, add a new fact.{' '}

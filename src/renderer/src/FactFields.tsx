@@ -60,6 +60,9 @@ function dateProblems(d: FactDraft): { date?: string; until?: string } {
 export const draftReady = (d: FactDraft) =>
   normalFactDate(d.date) !== null && Object.keys(dateProblems(d)).length === 0 && d.statement.trim() !== '';
 
+/** A hint's example dates never break across lines: their hyphens are the kind a line does not break at. */
+const keepDates = (text: string) => text.replace(/(\d)-(?=\d)/g, '$1\u2011');
+
 /** The date, statement, people and issues of a fact, as fields. */
 export function FactFields({
   draft,
@@ -79,7 +82,9 @@ export function FactFields({
       <div className="fact-dates">
         <Field
           label="When"
-          hint={wrong.date ?? `${FACT_DATE_FORMS}, as precise as the documents are. Add a time as 2019-03-04 14:30.`}
+          hint={keepDates(
+            wrong.date ?? `${FACT_DATE_FORMS}, as precise as the documents are. Add a time as 2019-03-04 14:30.`,
+          )}
         >
           <input
             id={`${idPrefix}-date`}
@@ -91,7 +96,10 @@ export function FactFields({
             autoFocus={autoFocus}
           />
         </Field>
-        <Field label="Until (optional)" hint={wrong.until ?? 'When it ended, for something that lasted a while.'}>
+        <Field
+          label="Until (optional)"
+          hint={keepDates(wrong.until ?? 'When it ended, for something that lasted a while.')}
+        >
           <input
             id={`${idPrefix}-until`}
             className={wrong.until ? 'invalid' : undefined}
