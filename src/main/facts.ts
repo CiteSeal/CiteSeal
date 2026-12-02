@@ -1,4 +1,4 @@
-import { FACT_DATE_HINT, factDateBounds, normalFactDate } from '../shared/chronology';
+import { FACT_DATE_FORMS, factDateBounds, normalFactDate } from '../shared/chronology';
 import { clip } from '../shared/text';
 import type { Fact, FactInput } from '../shared/types';
 
@@ -26,16 +26,20 @@ function names(list: string[] | undefined, what: string): string[] {
   return out;
 }
 
+/** A date that could not be read, and how to write it. */
+const unread = (text: string) =>
+  `"${clip(text, 40)}" is not a date the chronology can read. Write it as ${FACT_DATE_FORMS}, with a time as 2019-03-04 14:30 if the documents give one.`;
+
 /** The fields of a fact as they are kept, or an error saying in plain words what is wrong with them. */
 export function factFields(
   input: Fields,
 ): Pick<Fact, 'date' | 'until' | 'approximate' | 'statement' | 'people' | 'issues'> {
   const date = normalFactDate(input.date ?? '');
-  if (!date) throw new Error(`"${clip(input.date ?? '', 40)}" is not a date the chronology takes. ${FACT_DATE_HINT}`);
+  if (!date) throw new Error(unread(input.date ?? ''));
   let until: string | undefined;
   if (input.until?.trim()) {
     const end = normalFactDate(input.until);
-    if (!end) throw new Error(`"${clip(input.until, 40)}" is not a date the chronology takes. ${FACT_DATE_HINT}`);
+    if (!end) throw new Error(unread(input.until));
     if (factDateBounds(end)[1] < factDateBounds(date)[0]) throw new Error('The end of the period is before its start.');
     if (end !== date) until = end;
   }

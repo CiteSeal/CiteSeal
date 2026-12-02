@@ -940,7 +940,7 @@ export function DocumentViewer(props: {
             <p className="muted small">
               {readOnly || !(doc.kind === 'pdf' || doc.kind === 'text')
                 ? 'No fact in the chronology quotes this document.'
-                : 'Select the words that show something happening and press Add to chronology.'}
+                : 'Select the words that show an event and press Add to chronology.'}
             </p>
           )}
           {doc.facts.map((f, i) => (

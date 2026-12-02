@@ -9,6 +9,9 @@ import type { Fact } from './types';
 export const FACT_DATE_HINT =
   'A year (2019), a month (2019-03) or a day (2019-03-04). Add a time as 2019-03-04 14:30 when the documents give one.';
 
+/** The forms a date is written in, for a field's hint and its correction. */
+export const FACT_DATE_FORMS = '2019, 2019-03 or 2019-03-04';
+
 const MONTHS = [
   'January',
   'February',

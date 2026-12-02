@@ -1,4 +1,4 @@
-import { FACT_DATE_HINT, normalFactDate, splitList } from '../../shared/chronology';
+import { FACT_DATE_FORMS, factDateBounds, normalFactDate, splitList } from '../../shared/chronology';
 import type { Fact, FactInput } from '../../shared/types';
 import { Field } from './ui';
 
@@ -42,9 +42,23 @@ export const draftInput = (d: FactDraft): Omit<FactInput, 'citations'> => ({
   issues: splitList(d.issues),
 });
 
-/** Whether the draft can be saved: a date the chronology takes, and something said about it. */
+/** What is wrong with the two dates as typed, if anything; empty dates are left to the Save button. */
+function dateProblems(d: FactDraft): { date?: string; until?: string } {
+  const date = d.date.trim() ? normalFactDate(d.date) : null;
+  const until = d.until.trim() ? normalFactDate(d.until) : null;
+  const unread = `Write it as ${FACT_DATE_FORMS}.`;
+  return {
+    ...(d.date.trim() && !date ? { date: unread } : {}),
+    ...(d.until.trim() && !until ? { until: unread } : {}),
+    ...(date && until && factDateBounds(until)[1] < factDateBounds(date)[0]
+      ? { until: 'This is before the date above.' }
+      : {}),
+  };
+}
+
+/** Whether the draft can be saved: a date the chronology takes, an end that is not before it, and what happened. */
 export const draftReady = (d: FactDraft) =>
-  normalFactDate(d.date) !== null && (!d.until.trim() || normalFactDate(d.until) !== null) && d.statement.trim() !== '';
+  normalFactDate(d.date) !== null && Object.keys(dateProblems(d)).length === 0 && d.statement.trim() !== '';
 
 /** The date, statement, people and issues of a fact, as fields. */
 export function FactFields({
@@ -59,30 +73,29 @@ export function FactFields({
   autoFocus?: boolean;
 }) {
   const set = (patch: Partial<FactDraft>) => onChange({ ...draft, ...patch });
-  const wrong = (text: string) => text.trim() !== '' && normalFactDate(text) === null;
+  const wrong = dateProblems(draft);
   return (
     <>
       <div className="fact-dates">
         <Field
           label="When"
-          hint={wrong(draft.date) ? `Not a date the chronology takes. ${FACT_DATE_HINT}` : FACT_DATE_HINT}
+          hint={wrong.date ?? `${FACT_DATE_FORMS}, as precise as the documents are. Add a time as 2019-03-04 14:30.`}
         >
           <input
             id={`${idPrefix}-date`}
-            className={wrong(draft.date) ? 'invalid' : undefined}
+            className={wrong.date ? 'invalid' : undefined}
+            aria-invalid={Boolean(wrong.date)}
             placeholder="2019-03-04"
             value={draft.date}
             onChange={(e) => set({ date: e.target.value })}
             autoFocus={autoFocus}
           />
         </Field>
-        <Field
-          label="Until (optional)"
-          hint={wrong(draft.until) ? 'Not a date the chronology takes.' : 'For something that lasted a while.'}
-        >
+        <Field label="Until (optional)" hint={wrong.until ?? 'When it ended, for something that lasted a while.'}>
           <input
             id={`${idPrefix}-until`}
-            className={wrong(draft.until) ? 'invalid' : undefined}
+            className={wrong.until ? 'invalid' : undefined}
+            aria-invalid={Boolean(wrong.until)}
             value={draft.until}
             onChange={(e) => set({ until: e.target.value })}
           />
@@ -97,7 +110,7 @@ export function FactFields({
         />{' '}
         The documents give this date only roughly
       </label>
-      <Field label="What happened">
+      <Field label="What happened" hint="Who did what, in a sentence or two.">
         <textarea
           id={`${idPrefix}-statement`}
           rows={2}
@@ -105,10 +118,10 @@ export function FactFields({
           onChange={(e) => set({ statement: e.target.value })}
         />
       </Field>
-      <Field label="People (optional)" hint="Separate names with commas.">
+      <Field label="People (optional)" hint="As the documents name them, separated with commas.">
         <input id={`${idPrefix}-people`} value={draft.people} onChange={(e) => set({ people: e.target.value })} />
       </Field>
-      <Field label="Issues (optional)" hint="Short labels for what it bears on, separated with commas.">
+      <Field label="Issues (optional)" hint="Short labels for the questions it bears on, separated with commas.">
         <input id={`${idPrefix}-issues`} value={draft.issues} onChange={(e) => set({ issues: e.target.value })} />
       </Field>
     </>

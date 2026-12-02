@@ -226,13 +226,8 @@ export function ChronologyTab({
           />
         </div>
         {people.length > 0 && (
-          <select
-            className="fit"
-            aria-label="Only facts naming this person"
-            value={person}
-            onChange={(e) => setPerson(e.target.value)}
-          >
-            <option value="">Everyone</option>
+          <select className="fit" aria-label="Person" value={person} onChange={(e) => setPerson(e.target.value)}>
+            <option value="">All people</option>
             {people.map((p) => (
               <option key={p} value={p}>
                 {p}
@@ -241,13 +236,8 @@ export function ChronologyTab({
           </select>
         )}
         {issues.length > 0 && (
-          <select
-            className="fit"
-            aria-label="Only facts with this issue"
-            value={issue}
-            onChange={(e) => setIssue(e.target.value)}
-          >
-            <option value="">Every issue</option>
+          <select className="fit" aria-label="Issue" value={issue} onChange={(e) => setIssue(e.target.value)}>
+            <option value="">All issues</option>
             {issues.map((i) => (
               <option key={i} value={i}>
                 {i}
@@ -273,7 +263,21 @@ export function ChronologyTab({
       </div>
       {form}
       {exporting && <ExportChronology ctx={ctx} project={project} onClose={() => setExporting(false)} />}
-      {shown.length === 0 && <p className="muted">No fact matches. Clear the filter to see them all.</p>}
+      {shown.length === 0 && (
+        <div className="row">
+          <span className="muted">No fact matches these filters.</span>
+          <button
+            className="small"
+            onClick={() => {
+              setWords('');
+              setPerson('');
+              setIssue('');
+            }}
+          >
+            Clear filters
+          </button>
+        </div>
+      )}
       {span && <p className="chron-span">{span}</p>}
       {shown.slice(0, drawn).map((f, i) => {
         const year = f.date.slice(0, 4);
@@ -379,7 +383,8 @@ function FactRow({
               <button
                 key={`p-${p}`}
                 className="chip person"
-                title={`Show only facts naming ${p}`}
+                aria-pressed={person === p}
+                title={person === p ? 'Show every fact again' : `Show only the facts naming ${p}`}
                 onClick={() => onPerson(person === p ? '' : p)}
               >
                 <Icon name="user" size={12} /> {p}
@@ -389,7 +394,8 @@ function FactRow({
               <button
                 key={`i-${x}`}
                 className="chip"
-                title={`Show only facts about ${x}`}
+                aria-pressed={issue === x}
+                title={issue === x ? 'Show every fact again' : `Show only the facts about ${x}`}
                 onClick={() => onIssue(issue === x ? '' : x)}
               >
                 {x}
@@ -470,7 +476,7 @@ function FactForm({
   };
   return (
     <section className="card stack fact-form" aria-label="Add a fact to the chronology">
-      <h2 className="h3">A fact for the chronology</h2>
+      <h2 className="h3">Add a fact</h2>
       <p className="muted small">
         Add a quote and the app checks it word for word against the document, as it does for the AI assistant. Without
         one, the fact is marked as having no document behind it. Either way it carries your name.
@@ -526,7 +532,7 @@ function FactForm({
         <div className="row">
           <button onClick={onClose}>Cancel</button>
           <button id="fact-save" className="primary" disabled={busy || !draftReady(draft)} onClick={() => void save()}>
-            Save
+            Add to chronology
           </button>
         </div>
       </div>
@@ -575,7 +581,7 @@ function EditFact({
           disabled={busy || !draftReady(draft)}
           onClick={() => void save()}
         >
-          Save
+          Save changes
         </button>
       </div>
     </section>

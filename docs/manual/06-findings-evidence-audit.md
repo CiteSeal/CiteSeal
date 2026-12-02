@@ -83,7 +83,9 @@ while a filter is on.
 
 **Finding your way.** Type in the filter box to show the facts whose statement, people, issues or quotes contain the
 words, or choose a person or an issue from the menus beside it. Click a person or an issue on a fact to show only the
-facts that name it; click it again to show them all.
+facts that name it; click it again to show them all. While a person or an issue is chosen, a line above the facts says
+how many name it and the span of time they run over, for example "Ana Diaz is named in 3 facts, from January 14, 2019
+to November 18, 2019". When nothing matches, **Clear filters** shows every fact again.
 
 ### Adding and changing a fact yourself
 
@@ -95,7 +97,8 @@ rests on what you know, with no document behind it.
 You can also add a fact while reading a document: select the words that show the event and press **Add to
 chronology**. The form opens in the panel beside the page with those words as its quote.
 
-A fact you write carries your name and starts as confirmed, as your own finding does.
+Press **Add to chronology** to save it. The new fact is brought into view where it falls in time, and marked for a
+moment. A fact you write carries your name and starts as confirmed, as your own finding does.
 
 **Edit** on a fact changes its date, statement, people and issues. Its quotes stay as they were checked; to quote
 other words, add a new fact. A changed fact shows who changed it and when. If it is someone else's, it goes back to

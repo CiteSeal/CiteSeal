@@ -577,7 +577,7 @@ export function FactBox(props: {
           Cancel
         </button>
         <button id="doc-fact-save" type="submit" className="primary" disabled={busy || !draftReady(draft)}>
-          Save
+          Add to chronology
         </button>
       </div>
     </form>
