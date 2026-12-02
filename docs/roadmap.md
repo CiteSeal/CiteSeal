@@ -1,0 +1,220 @@
+# Roadmap
+
+What CiteSeal could add next, from a review of the app against about twenty competing products on 2 December 2026.
+
+This is an internal planning note, not a promise. The website must not claim anything here until it ships and is in
+the manual (see `PRODUCT.md`). Facts about competitors come from vendor pages, release notes and trade press as of
+that date; few were checked independently, and vendors change quickly.
+
+## Where CiteSeal already leads
+
+- **Quotations checked word for word.** A finding or saved document is refused unless every quote is on the cited
+  page. The closest anyone else comes is Relativity aiR for Case Strategy ("if we do not find a match in the document,
+  we're not going to generate a fact") and CoCounsel's verbatim extraction columns. No competitor reviewed documents
+  a word-for-word check of quotations.
+- **Chain of custody.** SHA-256 on acquisition, the provider's own hash checked, re-checks on every read, and a
+  hash-chained audit log. None of the legal AI products reviewed mention hashing at all.
+- **The team chooses where documents go.** Any model endpoint, including local ones; every call marked private or
+  public; providers' policy pages snapshotted into the export. Only Nuix, Intella and Reveal let customers bring
+  their own model.
+- **An end-to-end encrypted team server** the customer can host, with no key that can read projects.
+- **No way to write to the user's files.**
+- **A free desktop app under AGPL**, against enterprise cloud products sold by quote.
+
+## Now
+
+The three that matter most: two build on the quotation check, and the third is what legal and forensic-accounting
+reviewers need before they can start.
+
+### 1. Review table
+
+A grid with documents as rows and questions as columns. Each cell is an answer with a quotation checked like a
+finding's, and a person marks each cell verified. Questions can be tried on a few documents before a full run; new
+documents added to the project fill in without disturbing verified cells. Exports to Excel.
+
+- **Who has it:** Harvey (Review Tables), Legora (Tabular Review), Hebbia (Matrix), CoCounsel (Tabular Analysis, with
+  verbatim columns that open the source at the passage).
+- **Why:** it is now the standard way legal AI is used across many documents. CiteSeal's helpers can already split a
+  large job up, but the result is prose in a session, not a table a person can check cell by cell.
+- **Fits with:** findings (each cell is a small finding), helpers (one per batch of rows), the audit log.
+
+### 2. Fact chronology
+
+Facts as records of their own: a date, the people involved, the issues, a checked citation, and a status of "needs
+review" or "verified", which only a person can set. The app flags facts that contradict each other, date ranges with
+nothing in them, and documents that are referred to but not in the project. Exports to Word and Excel.
+
+- **Who has it:** Relativity aiR for Case Strategy (timeline with issue lanes, Word export with live links), Harvey
+  Facts & Chronologies and Fact Graph, Mary Technology, CaseFleet, Everlaw Storybuilder, Legora (through Wexler).
+- **Why:** a chronology is the first thing most legal and investigative reviews produce. Today the Files tab's
+  Timeline orders documents by their date, and a timeline of events exists only as a Markdown file the assistant
+  saves.
+
+### 3. Email archives and spreadsheets
+
+Read the file types that are acquired but not read today
+([chapter 8](manual/08-limits-and-troubleshooting.md#what-the-app-does-not-do)):
+
+- email containers: PST, MBOX and MSG (MSG is recognized but not read);
+- spreadsheets: XLSX (forensic accountants cannot work without them);
+- older Office formats: .doc, .xls, .ppt;
+- ZIP archives;
+- chat exports (Slack, Teams, WhatsApp).
+
+With email come threading, attachment families (an email and its attachments as one unit) and de-duplication.
+
+- **Who has it:** every eDiscovery platform (Relativity, Everlaw, DISCO, Reveal, Logikcull), Nuix, Intella.
+- **Notes:** each item unpacked from a container needs its own evidence record pointing at the container, the way OCR
+  text points at its original (`derivedFrom`). A quotation from a spreadsheet needs a citation form (sheet and cell
+  range) that the checker can test.
+
+## Next
+
+### Cite-check a draft
+
+The user brings a memo or brief and the app checks every quotation and pin cite in it against the evidence, with the
+same rule as findings. Clearbrief (a Word add-in with a Cite Check Report) and Everlaw for Word do a version of this.
+CiteSeal already has the checker.
+
+### A second check on the claim
+
+The quotation check proves the words are in the document, not that they support the finding. A second model call
+would judge whether the quotation supports the summary and argue the other side, with the result shown as the
+model's proposal, never as a verification. Relativity aiR shows a "Consideration" against each call; Everlaw Deep Dive
+says when the documents do not hold an answer.
+
+### Languages other than English
+
+OCR reads English only and nothing is translated. Relativity, Reveal, Cellebrite and Belkasoft (offline) cover 100 or
+more languages. Translation could be a derived copy, like a transcript: quotable, labeled as a model's translation, and
+pointing back to the original's words.
+
+### First-pass coding with measured accuracy
+
+The assistant tags each document (relevant, an issue, possibly privileged) with a reason and a checked quotation. A
+person reviews a random sample, and the app reports precision, recall and elusion. Relativity aiR for Review, DISCO
+Auto Review and Reveal aji do this; only Relativity reports the figures. This is how "the AI proposes, people decide"
+gets measured.
+
+### People and organizations
+
+Extract the people and organizations in the documents, merge aliases and email addresses into one list of who is who,
+and draw who communicated with whom. Today the graph joins files only. Relativity, Everlaw, Reveal, Harvey, Nuix,
+CaseFleet and i2 all have some form of this.
+
+### Search by meaning
+
+Search today matches words (with phrases and wildcards). Competitors also search by concept and group similar
+documents: Reveal (Brainspace), Everlaw, Nuix, Exterro, Intella, Magnet. An index of embeddings kept on this computer
+would fit the way the search text is kept now.
+
+### Reusable instructions
+
+Saved prompts, project templates and review protocols a team can share. Harvey (workflows and playbooks), Legora
+(template library), Lexis Protégé ("Skills") and Everlaw (Workflows) all have them. CiteSeal has only the per-field
+setting chosen at the start.
+
+### Word and Excel output
+
+The assistant saves only Markdown; findings export only as PDF or JSON; captured video frames are in neither export.
+Add Word for saved documents and reports, Excel or CSV for findings, and frames with their notes in both exports.
+Belkasoft exports to PDF, HTML, Word, Excel, CSV and KML; Relativity exports chronologies to Word.
+
+### Assigning and batching review
+
+Hand batches of documents to reviewers, with a quality-check step before work is accepted. Everlaw Workflows has
+routing, assignment and QC sampling; Harvey assigns rows of a review table to people.
+
+## Later
+
+- **A map** of the GPS positions in photographs. The app already reads them. Cellebrite, Belkasoft, Oxygen, Intella
+  and i2 all show maps.
+- **Speech:** tell speakers apart (Cellebrite has speaker attribution), offer a larger local Whisper model, and
+  transcribe in more languages.
+- **Scope beyond folders:** a date range or a list of custodians the tools enforce and the log records. Cellebrite's
+  "Warrant-Bound Search" limits its AI to a warrant's scope.
+- **Connections:** Google Drive, SharePoint, iManage and NetDocuments; Box, which is hidden today. An MCP server so
+  Claude or Copilot can query a project, with every access audited under the person's name: Everlaw, Mary and
+  MindBridge shipped this in 2026.
+- **Forensic accounting:** take transactions out of bank statements with a link from each one to its source page,
+  and trace the flow of funds. Valid8 and MindBridge do this. Needs spreadsheets first.
+- **CiteSeal Cloud certifications:** buyers will ask for SOC 2 Type II, ISO 27001 and ISO 42001; government buyers
+  for FedRAMP and CJIS.
+
+## To decide
+
+- **eDiscovery production:** redaction, Bates numbering, production sets, load files and privilege logs. Expected by
+  litigation teams, but a large area with established products. Redaction would be a derived copy, since the app
+  never changes the original.
+- **Digital-forensics sources:** phone extractions, disk images and known-hash sets (NSRL, Project VIC). Magnet,
+  Cellebrite, Belkasoft and Exterro own this. Importing their exported reports may be enough.
+
+## Not planned
+
+- **Recognizing faces, and verdicts on whether a picture, video or signature is genuine.** Belkasoft, Oxygen and
+  Exterro recognize faces; Magnet and Cellebrite detect edited or generated media. Both go against the app's rule that
+  the assistant reports what it sees as something to corroborate
+  ([chapter 5](manual/05-file-types.md#pictures)).
+
+## Products reviewed
+
+| Product | Kind | Most relevant here |
+|---|---|---|
+| Relativity (RelativityOne, aiR) | eDiscovery, cloud | AI coding with rationale and citations; precision, recall and elusion; privilege logs; Case Strategy chronologies |
+| Everlaw | eDiscovery, cloud | Deep Dive cited Q&A; Storybuilder; Workflows; MCP connectors; Everlaw for Word |
+| DISCO | eDiscovery, cloud | Auto Review tagging with reasons; Cecilia Q&A, timelines, deposition summaries |
+| Reveal, Logikcull | eDiscovery, cloud and on-premises | aji review; Brainspace concept search; threading, de-duplication, productions |
+| Thomson Reuters CoCounsel | Legal AI, cloud | Tabular Analysis with verbatim columns; Timeline; deposition prep |
+| Harvey | Legal AI, cloud | Vault Review Tables; workflows; Fact Graph |
+| Lexis+ with Protégé | Legal AI, cloud | Vaults; shareable Skills; visual timelines |
+| Hebbia | Document AI, cloud | Matrix grid with cited cells |
+| Legora | Legal AI, cloud | Tabular Review; workflow templates; Wexler fact layer |
+| Mary Technology | Fact management | Facts linked to page or line; human-only "verified"; contradictions and gaps |
+| CaseMap+ AI, CaseFleet | Fact and chronology management | Fact chronologies linked to sources; proposed facts approved by a person |
+| Clearbrief | Word add-in | Cite Check Report on drafts |
+| Magnet (Axiom, Magnet One) | Digital forensics, desktop and cloud | Offline Copilot; media classifiers; video authentication |
+| Cellebrite (Guardian, Pathfinder, Genesis) | Digital forensics, SaaS | Warrant-bound AI search; location maps; translation; speaker attribution |
+| Belkasoft X (BelkaGPT) | Digital forensics, offline desktop | Offline LLM with cited artifacts; offline translation; many export formats |
+| Oxygen Forensic Detective | Digital forensics, desktop | Social graph, maps, image categories |
+| Nuix (Neo, Discover) | Investigations, SaaS and on-premises | AI agent with exportable steps; choice of LLM; entity extraction |
+| Exterro (FTK, ARMOUR) | Digital forensics, desktop and on-premises | Agentic review with approval points; image concept search |
+| Vound Intella | Investigations, desktop and server | Intella Assist on any OpenAI-compatible endpoint, every prompt logged |
+| i2 Analyst's Notebook | Link analysis | Link, network and time analysis |
+| MindBridge | Audit analytics, SaaS | Every ledger transaction scored; Benford analysis; MCP server |
+| Valid8 | Forensic accounting, cloud | Transactions extracted with a link to their source; flow of funds |
+
+### Sources
+
+- Relativity aiR for Review results and validation:
+  https://help.relativity.com/RelativityOne/Content/Relativity/aiR_for_Review/aiR_for_Review_results.htm
+- Relativity aiR for Case Strategy:
+  https://www.lawnext.com/2026/01/relativity-launches-air-for-case-strategy-to-extract-and-organize-key-facts-using-generative-ai.html
+- Everlaw Omni and MCP connectors:
+  https://lawnext.com/2026/10/at-its-annual-summit-everlaw-unveils-omni-its-agentic-ai-suite-but-ceo-says-customers-are-even-more-excited-about-opening-its-platform-to-other-ai-tools.html
+- DISCO Auto Review: https://csdisco.com/offerings/auto-review
+- Reveal AI suite:
+  https://www.revealdata.com/news/reveal-launches-powerful-agentic-ai-suite-automating-ediscovery-from-preservation-to-case-development
+- Logikcull features: https://www.logikcull.com/features
+- CoCounsel Tabular Analysis:
+  https://www.thomsonreuters.com/en-us/posts/innovation/cocounsel-legal-august-2026-releases/
+- Harvey Review Tables: https://www.harvey.ai/platform/review-tables
+- Harvey Fact Graph: https://www.harvey.ai/blog/fact-graph-for-litigation-disputes-internal-investigations
+- Hebbia Matrix: https://hebbia.com/blog/whats-new-april-disclosure-2026
+- Legora Tabular Review: https://legora.com/product/tabular-review
+- Mary Technology: https://www.marytechnology.com/
+- CaseFleet pricing: https://www.casefleet.com/blog/advanced-ai-new-pricing
+- Clearbrief Cite Check Report:
+  https://www.lawnext.com/2025/12/clearbrief-launches-cite-check-report-to-give-law-firm-partners-an-audit-trail-against-ai-hallucinations.html
+- Magnet AI:
+  https://www.magnetforensics.com/news/magnet-forensics-unveils-magnet-ai-advancing-the-next-era-of-digital-investigative-intelligence/
+- Cellebrite Genesis, autumn 2026:
+  https://www.prnewswire.com/il/news-releases/genesis-momentum-powers-cellebrites-autumn-release-more-evidence-deeper-insight-broader-access-for-investigations-302914878.html
+- Belkasoft X and BelkaGPT: https://belkasoft.com/x, https://belkasoft.com/belkagpt
+- Nuix Neo AI agent: https://technode.global/prnasia/nuix-launches-agentic-ai-in-nuix-neo-with-audit-trail-built-in/
+- Exterro ARMOUR on admissibility:
+  https://abovethelaw.com/2026/07/agentic-ai-for-forensics-investigations-is-fast-auditable-and-about-to-bloody-daubert/
+- Intella Assist:
+  https://support.vound-software.com/help/en-us/3-faq/138-understanding-intella-assist-and-llm-integration
+- MindBridge, September 2026:
+  https://www.cpapracticeadvisor.com/2026/09/30/mindbridge-launches-new-ai-capabilities-for-finance-and-audit/190850/
+- Valid8: https://valid8financial.com/use-cases/forensic-investigations
