@@ -8,6 +8,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  powerMonitor,
   Notification,
   safeStorage,
   shell as shell_,
@@ -107,13 +108,16 @@ function createWindow(splash?: Splash): void {
 
   load(win);
   // Closing the window hides it: the app stays in the menu bar or notification area, and the assistant
-  // goes on with any review it is answering. It ends only when quit from there (or Cmd+Q on a Mac).
+  // goes on with any review it is answering. It ends only when quit from there.
   win.on('close', (event) => {
     if (quitting) return;
     event.preventDefault();
-    main.hide();
-    // With no window, the app lives in the menu bar only, as other background apps on a Mac do.
-    if (process.platform === 'darwin') app.dock?.hide();
+    toBackground();
+  });
+  // Windows ends the app itself when the person signs out or the computer shuts down: let it go.
+  win.on('session-end', () => {
+    quitting = true;
+    app.quit();
   });
   win.on('closed', () => {
     win = null;
@@ -122,6 +126,20 @@ function createWindow(splash?: Splash): void {
 
 /** Set once the app is really quitting, so closing the window no longer just hides it. */
 let quitting = false;
+
+/**
+ * What closing the window and quitting the app (the app menu, Cmd+Q) do: the windows go and, on a Mac, the
+ * Dock icon too. The engine keeps running behind the menu bar or notification area icon, so the assistant
+ * finishes what it is answering; "Quit CiteSeal" there ends it.
+ */
+function toBackground(): void {
+  for (const w of BrowserWindow.getAllWindows()) {
+    if (w.isDestroyed()) continue;
+    if (w === win) w.hide();
+    else w.close();
+  }
+  if (process.platform === 'darwin') app.dock?.hide();
+}
 
 /** Brings the main window back, or makes it again. */
 function openMain(): void {
@@ -156,6 +174,7 @@ async function quitFromTray(): Promise<void> {
     });
     if (response !== 0) return;
   }
+  quitting = true;
   app.quit();
 }
 
@@ -382,10 +401,22 @@ void app.whenReady().then(async () => {
   tray = createTray({ open: openMain, quit: () => void quitFromTray(), running: () => running.size });
   // The Dock icon, while it shows, opens the window too.
   app.on('activate', openMain);
+  // Signing out, restarting or shutting down a Mac quits the app for real (Windows: 'session-end' above).
+  powerMonitor.on('shutdown', () => {
+    quitting = true;
+    app.quit();
+  });
 });
 
-app.on('before-quit', () => {
-  quitting = true;
+app.on('before-quit', (event) => {
+  // A run with its own data folder (development, tests, screenshots) quits as asked, so tools that drive the
+  // app can close it.
+  if (quitting || process.env.CITESEAL_DATA_DIR) {
+    quitting = true;
+    return;
+  }
+  event.preventDefault();
+  toBackground();
 });
 
 // The app keeps running in the menu bar or notification area with no window open.

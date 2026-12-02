@@ -21,17 +21,20 @@ makes every saved access key unreadable, and they have to be entered again.
 
 ## Closing and quitting
 
-Closing the window does not quit CiteSeal. It goes on running in the menu bar at the top of the screen on a Mac,
-or in the notification area beside the clock on Windows, and the assistant finishes any answer it is writing. On a
-Mac its icon also leaves the Dock until the window is open again.
+Closing the window, or quitting from the app menu (Cmd+Q on a Mac), closes CiteSeal's windows but keeps it running
+in the background, in the menu bar at the top of the screen on a Mac or in the notification area beside the clock on
+Windows. The assistant finishes any answer it is writing. On a Mac the app's icon also leaves the Dock until a
+window is open again.
 
 Click the CiteSeal icon there for its menu:
 
 - **Open CiteSeal** brings the window back. On Windows, clicking the icon does the same. Opening the app again from
-  Applications or the Start menu also brings back the window that is already running.
+  Applications or the Start menu also brings back the window.
 - The line below says how many reviews the assistant is answering now.
-- **Quit CiteSeal** quits. If the assistant is still answering, the app asks first: quitting stops it, and what it
-  has done so far is kept. On a Mac, Cmd+Q quits too.
+- **Quit CiteSeal** ends the app completely. If the assistant is still answering, the app asks first: quitting
+  stops it, and what it has done so far is kept.
+
+Signing out, restarting or shutting down the computer ends the app as well.
 
 ## The welcome
 
