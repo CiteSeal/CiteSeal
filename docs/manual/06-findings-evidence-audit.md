@@ -301,6 +301,10 @@ same screen. From the transcript's own page, **Open the recording** takes you th
   the middle of a long line goes to the start of that line. A selection can run over several lines, and then
   includes the times at the start of the later ones.
 
+- **Coming back to it.** Elsewhere in the project, a finding, a fact or a highlight that quotes a speech transcript
+  opens the recording at the moment the words were said, with the transcript beside it, when you click its
+  document name. **Open the transcript** above the transcript shows it as a document of its own.
+
 When a recording has more than one speech transcript, the newest is shown; the others open from the Files tab. A
 transcript that is not on this computer is not shown beside the recording. Opening a recording this way is logged
 as opening both the recording and its transcript.
@@ -375,12 +379,14 @@ your own review.
 
 1. Play or scrub to the moment that matters and pause.
 2. Press **Capture this frame**. The picture is kept with its time in the video, and listed under **Captured
-   frames** in the panel.
+   frames** in the panel with its own SHA-256.
 3. Press **Comment** under the frame in the panel to write its **comment**. Type **@** to mention a person or a document.
    Colleagues reply under it, and the thread is resolved, as for a highlight (see
    [Highlighting and commenting](#highlighting-and-commenting)).
 4. To point at something in the picture, open the frame (click its small picture) and click the spot. A numbered
-   note appears there; write what it marks in the panel. **Back to the video** returns to where you paused.
+   note appears there; write what it marks in the panel. Click a note's number on the picture to go to what is
+   written about it; the note you are reading or writing is marked on the picture. **Back to the video** returns
+   to where you paused.
 
 ![A frame captured from a video, with two numbered notes on the picture and a comment in the panel](../screens/video-frames.png)
 

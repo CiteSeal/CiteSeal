@@ -590,8 +590,9 @@ export class EvidenceStore {
   }
 
   /** Where the verified copy of a document is on this computer, for something that reads it a piece at a time. */
-  fileOf(rec: EvidenceRecord): string {
-    this.readVerified(rec);
+  fileOf(rec: EvidenceRecord, verified?: Buffer): string {
+    // Given the bytes readVerified just returned, the copy is not read and hashed a second time for the same use.
+    if (!verified) this.readVerified(rec);
     return this.blobPath(rec.sha256);
   }
 

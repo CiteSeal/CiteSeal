@@ -17,7 +17,7 @@ export function HighlightsTab({
 }: {
   ctx: Ctx;
   project: Project;
-  openDocument(evidenceId: string, page?: number): void;
+  openDocument(evidenceId: string, page?: number, quote?: string): void;
   changed: number;
   goFiles(): void;
 }) {
@@ -91,7 +91,7 @@ export function HighlightsTab({
                   key={h.id}
                   className="highlight-row"
                   title={`Open ${h.fileName} at ${h.unit} ${h.page}`}
-                  onClick={() => openDocument(h.evidenceId, h.page)}
+                  onClick={() => openDocument(h.evidenceId, h.page, h.quote || undefined)}
                 >
                   <span className="highlight-quote">
                     {h.quote ? (

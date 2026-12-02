@@ -17,7 +17,7 @@ import { useFrames } from './useFrames';
 import { usePageTracking } from './usePageTracking';
 import { marksOf } from './viewerMarks';
 import { showSpeechLine, SpeechPane, useSpeechTranscript, useSubtitles } from './ViewerSpeech';
-import { speechMoment } from '../../shared/speechLines';
+import { speechMoment, speechRows as rowsOf } from '../../shared/speechLines';
 import type { Mark } from './ViewerPages';
 import { Thread } from './Thread';
 import type { Ctx } from './App';
@@ -46,6 +46,11 @@ export function DocumentViewer(props: {
   project: Project;
   evidenceId: string;
   page?: number;
+  /**
+   * The words the document is opened for. When they are in a speech transcript, the recording is opened
+   * instead, at the moment they were said, with the transcript beside it.
+   */
+  quote?: string;
   readOnly: boolean;
   onClose(): void;
   onOpen(evidenceId: string, page?: number): void;
@@ -92,6 +97,11 @@ export function DocumentViewer(props: {
   /** The pane the recording's speech transcript scrolls in. */
   const speechPane = useRef<HTMLDivElement>(null);
   const [focusNote, setFocusNote] = useState<string | null>(null);
+  /** The note on a captured frame that has the reader's attention: its pin and its line in the panel are marked together. */
+  const [hotNote, setHotNote] = useState<string | null>(null);
+  /** Counts captures, so the shutter is drawn afresh for each; and the frame just captured, until its card is shown. */
+  const [shutter, setShutter] = useState(0);
+  const [freshGrab, setFreshGrab] = useState<string | null>(null);
   /** The panel beside the page can be put away to give the page the width. Remembered on this computer. */
   const [panel, setPanel] = useState(() => {
     // In a narrow window the details open over the page, so the page is shown first.
@@ -330,8 +340,28 @@ export function DocumentViewer(props: {
     load,
     act: ctx.act,
     notify: ctx.notify,
-    onCaptured: () => setPanel(true),
+    onCaptured: (id) => {
+      setPanel(true);
+      setFreshGrab(id);
+    },
   });
+  // The frame just captured takes its place in the panel: its card is brought into view and washed in the accent.
+  const freshShown = Boolean(freshGrab && doc?.grabs.some((g) => g.id === freshGrab));
+  useEffect(() => {
+    if (!freshGrab || !freshShown) return;
+    pickOnPage(freshGrab);
+    setFreshGrab(null);
+  }, [freshGrab, freshShown]);
+  /** A pin chosen on the picture: what is written at it is shown in the panel, ready to be typed into. */
+  const pickNote = (noteId: string) => {
+    setHotNote(noteId);
+    setPanel(true);
+    requestAnimationFrame(() => {
+      const line = document.querySelector<HTMLElement>(`#review-panel [data-note="${CSS.escape(noteId)}"]`);
+      line?.scrollIntoView({ block: 'nearest' });
+      line?.querySelector('input')?.focus();
+    });
+  };
 
   // A recording's speech transcript is read beside it: its lines follow the player, and words marked or quoted in it carry their time.
   const { speech, rows: speechRows, cues } = useSpeechTranscript(project.id, doc);
@@ -413,6 +443,20 @@ export function DocumentViewer(props: {
     setPending(null);
   };
 
+  // Opened for words quoted from a speech transcript: go to the recording, at the moment they were said.
+  const heard = useMemo(() => {
+    const from = doc?.record.derivedFrom;
+    if (!doc || doc.record.id !== evidenceId || from?.method !== 'speech-transcript') return null;
+    if (!props.quote || !props.page || !doc.sections) return null;
+    const at = speechMoment(rowsOf(doc.sections[props.page - 1] ?? ''), props.quote);
+    return at ? { evidenceId: from.evidenceId, at: at.start } : null;
+  }, [doc, evidenceId, props.quote, props.page]);
+  const openRef = useRef(props.onOpen);
+  openRef.current = props.onOpen;
+  useEffect(() => {
+    if (heard) openRef.current(heard.evidenceId, heard.at);
+  }, [heard]);
+
   // Escape goes back to the project, and focus returns to whatever opened the document.
   const closeRef = useRef(props.onClose);
   closeRef.current = props.onClose;
@@ -436,7 +480,7 @@ export function DocumentViewer(props: {
     };
   }, []);
 
-  if (!doc)
+  if (!doc || heard)
     return (
       <div className="viewer">
         <Loading label="Opening the document…" />
@@ -465,6 +509,8 @@ export function DocumentViewer(props: {
   };
   /** A document whose own words or picture can be highlighted here. A recording is marked through its transcript. */
   const markable = doc.kind !== 'video' && !frame && !(withSpeech && doc.kind === 'other');
+  /** The captured frame open over the player. The player stays until the frame is there to take its place. */
+  const openFrame = openGrab === null ? undefined : doc.grabs.find((g) => g.id === openGrab);
   const copies = fromCopies.filter((a) => !withSpeech || a.evidenceId !== speechId);
 
   return (
@@ -689,56 +735,65 @@ export function DocumentViewer(props: {
             ))}
           {doc.kind === 'video' && (
             <div className="video-stage">
-              {/* Kept in place while a captured frame is open over it, so it is where it was left. */}
-              <video
-                ref={video}
-                src={doc.media}
-                controls
-                preload="metadata"
-                crossOrigin="anonymous"
-                hidden={openGrab !== null}
-                onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)}
-                onSeeked={(e) => setNow(e.currentTarget.currentTime)}
-                onError={() =>
-                  ctx.notify(
-                    'This video cannot be played here. Its format may be one the app cannot decode; it is still fingerprinted and recorded.',
-                  )
-                }
-              />
-              {openGrab !== null &&
-                (() => {
-                  const g = doc.grabs.find((x) => x.id === openGrab);
-                  return (
-                    g && (
-                      <FrameStage
-                        grab={g}
-                        picture={pictures[g.id]}
-                        readOnly={readOnly}
-                        onAdd={(x, y) => {
-                          const id = `fn_${Date.now().toString(36)}`;
-                          setFocusNote(id);
-                          void saveGrab(g.id, { notes: [...g.notes, { id, x, y, text: '' }] });
-                        }}
-                      />
+              <div className="stage-view">
+                {/* Kept in place while a captured frame is open over it, so it is where it was left. */}
+                <video
+                  ref={video}
+                  src={doc.media}
+                  controls
+                  preload="metadata"
+                  crossOrigin="anonymous"
+                  hidden={Boolean(openFrame)}
+                  onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)}
+                  onSeeked={(e) => setNow(e.currentTarget.currentTime)}
+                  onError={() =>
+                    ctx.notify(
+                      'This video cannot be played here. Its format may be one the app cannot decode; it is still fingerprinted and recorded.',
                     )
-                  );
-                })()}
+                  }
+                />
+                {openFrame && (
+                  <FrameStage
+                    grab={openFrame}
+                    picture={pictures[openFrame.id]}
+                    readOnly={readOnly}
+                    hot={hotNote}
+                    fresh={focusNote}
+                    onPick={pickNote}
+                    onAdd={(x, y) => {
+                      const id = `fn_${Date.now().toString(36)}`;
+                      setFocusNote(id);
+                      void saveGrab(openFrame.id, { notes: [...openFrame.notes, { id, x, y, text: '' }] });
+                    }}
+                  />
+                )}
+                {/* The shutter: a brief flash over the picture as the frame is taken. */}
+                {shutter > 0 && <span key={shutter} className="shutter" aria-hidden="true" />}
+              </div>
               <div className="video-bar">
-                {openGrab !== null ? (
+                {openFrame ? (
                   <button onClick={() => setOpenGrab(null)}>Back to the video</button>
                 ) : (
                   !readOnly && (
-                    <button id="capture-frame" className="primary" disabled={!doc.media} onClick={() => void capture()}>
+                    <button
+                      id="capture-frame"
+                      className="primary"
+                      disabled={!doc.media}
+                      onClick={() => {
+                        setShutter((n) => n + 1);
+                        void capture();
+                      }}
+                    >
                       Capture this frame
                     </button>
                   )
                 )}
-                {openGrab === null && canHear && (
+                {!openFrame && canHear && (
                   <button id="transcribe-speech" onClick={() => setHearing(true)}>
                     Transcribe speech…
                   </button>
                 )}
-                {openGrab === null && withSpeech && (
+                {!openFrame && withSpeech && (
                   <button
                     id="subtitles"
                     aria-pressed={subtitles}
@@ -749,7 +804,7 @@ export function DocumentViewer(props: {
                   </button>
                 )}
                 <span className="muted small">
-                  {openGrab !== null
+                  {openFrame
                     ? readOnly
                       ? 'A frame captured from the video.'
                       : 'Click the picture to put a note on that spot.'
@@ -761,7 +816,14 @@ export function DocumentViewer(props: {
           {doc.kind === 'image' && (
             <div className="video-stage">
               {doc.grabs[0] ? (
-                <FrameStage grab={doc.grabs[0]} picture={doc.image} readOnly onAdd={() => {}} />
+                <FrameStage
+                  grab={doc.grabs[0]}
+                  picture={doc.image}
+                  readOnly
+                  hot={hotNote}
+                  onPick={pickNote}
+                  onAdd={() => {}}
+                />
               ) : (
                 <PictureAreas
                   src={doc.image}
@@ -1152,8 +1214,11 @@ export function DocumentViewer(props: {
                   open={openGrab === g.id}
                   readOnly={readOnly || doc.kind !== 'video'}
                   by={name(g.by)}
+                  sha256={g.frameSha256}
                   docs={others}
                   focusNote={focusNote}
+                  hot={hotNote}
+                  onHot={setHotNote}
                   onOpenDoc={props.onOpen}
                   onOpen={() => {
                     video.current?.pause();

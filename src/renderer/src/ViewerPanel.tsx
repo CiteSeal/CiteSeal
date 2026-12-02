@@ -14,7 +14,7 @@ import {
 } from '../../shared/types';
 import { MentionArea, type MentionDoc, Mentions } from './Mention';
 import { clock } from '../../shared/time';
-import { Field, fmtDate, Icon, Loading } from './ui';
+import { Field, fmtDate, Icon, Loading, shortHash } from './ui';
 import { sayDate } from './filesShared';
 import { draftInput, draftReady, EMPTY_DRAFT, type FactDraft, FactFields } from './FactFields';
 
@@ -570,12 +570,21 @@ export function FrameStage({
   grab,
   picture,
   readOnly,
+  hot,
+  fresh,
   onAdd,
+  onPick,
 }: {
   grab: FrameGrab;
   picture?: string;
   readOnly: boolean;
+  /** The note whose field has the reader's attention in the panel: its pin is marked. */
+  hot?: string | null;
+  /** The note just placed: its pin settles onto the spot. */
+  fresh?: string | null;
   onAdd(x: number, y: number): void;
+  /** A pin was chosen: the panel shows what is written at it. */
+  onPick?(noteId: string): void;
 }) {
   if (!picture) return <Loading compact label="Fetching the picture…" />;
   return (
@@ -591,14 +600,16 @@ export function FrameStage({
         }}
       />
       {grab.notes.map((n, i) => (
-        <span
+        <button
           key={n.id}
-          className="frame-pin"
+          className={`frame-pin${hot === n.id ? ' hot' : ''}${fresh === n.id ? ' fresh' : ''}`}
           style={{ left: `${n.x * 100}%`, top: `${n.y * 100}%` }}
           title={n.text || 'A note with nothing written yet'}
+          aria-label={`Note ${i + 1}: ${n.text || 'nothing written yet'}`}
+          onClick={() => onPick?.(n.id)}
         >
           {i + 1}
-        </span>
+        </button>
       ))}
     </div>
   );
@@ -611,8 +622,13 @@ export function GrabCard(props: {
   open: boolean;
   readOnly: boolean;
   by: string;
+  /** The SHA-256 of the picture, which is a document of its own. */
+  sha256?: string;
   docs: MentionDoc[];
   focusNote: string | null;
+  /** The note whose pin was chosen on the picture, or whose field is in use. */
+  hot?: string | null;
+  onHot?(noteId: string | null): void;
   onOpen(): void;
   onSeek(): void;
   onSave(patch: { comment?: string; notes?: FrameNote[] }): void;
@@ -627,7 +643,7 @@ export function GrabCard(props: {
   const setNote = (id: string, text: string) =>
     props.onSave({ notes: g.notes.map((n) => (n.id === id ? { ...n, text } : n)) });
   return (
-    <div className={`hl-note grab${props.open ? ' active' : ''}`}>
+    <div className={`hl-note grab${props.open ? ' active' : ''}`} data-mark={g.id}>
       <div className="grab-head">
         <button
           className="grab-thumb"
@@ -644,6 +660,11 @@ export function GrabCard(props: {
           <span className="muted small">
             By {props.by} · {fmtDate(g.updatedAt ?? g.at)}
           </span>
+          {props.sha256 && (
+            <span className="muted small" title={`The picture's fingerprint: SHA-256 ${props.sha256}`}>
+              SHA-256 <span className="mono">{shortHash(props.sha256)}</span>
+            </span>
+          )}
         </div>
       </div>
       {!props.thread && (
@@ -670,25 +691,39 @@ export function GrabCard(props: {
       )}
       {g.notes.length > 0 && (
         <ol className="grab-notes">
-          {g.notes.map((n) => (
-            <li key={n.id}>
+          {g.notes.map((n, i) => (
+            <li
+              key={n.id}
+              data-note={n.id}
+              className={props.hot === n.id ? 'hot' : undefined}
+              onMouseEnter={() => props.onHot?.(n.id)}
+              onMouseLeave={() => props.onHot?.(null)}
+            >
+              <span className="frame-pin inline" aria-hidden="true">
+                {i + 1}
+              </span>
               {props.readOnly ? (
                 <span>{n.text || <span className="muted">Nothing written</span>}</span>
               ) : (
                 <>
                   <input
                     defaultValue={n.text}
+                    onFocus={() => props.onHot?.(n.id)}
                     autoFocus={props.focusNote === n.id}
                     placeholder="What is at this spot?"
-                    aria-label={`Note ${g.notes.indexOf(n) + 1} on the frame`}
-                    onBlur={(e) => e.target.value.trim() !== n.text && setNote(n.id, e.target.value)}
+                    aria-label={`Note ${i + 1} on the frame`}
+                    onBlur={(e) => {
+                      props.onHot?.(null);
+                      if (e.target.value.trim() !== n.text) setNote(n.id, e.target.value);
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') e.currentTarget.blur();
                     }}
                   />
                   <button
                     className="chip-x"
-                    aria-label={`Remove note ${g.notes.indexOf(n) + 1}`}
+                    aria-label={`Remove note ${i + 1}`}
+                    title={`Remove note ${i + 1}`}
                     onClick={() => props.onSave({ notes: g.notes.filter((x) => x.id !== n.id) })}
                   >
                     <Icon name="close" size={11} />

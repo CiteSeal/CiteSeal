@@ -190,7 +190,7 @@ export function CitationQuote({
   openDocument,
 }: {
   c: Citation;
-  openDocument(evidenceId: string, page?: number): void;
+  openDocument(evidenceId: string, page?: number, quote?: string): void;
 }) {
   return (
     <blockquote className="citation">
@@ -205,7 +205,7 @@ export function CitationQuote({
         <button
           className="doc-link"
           title="Open the document at this passage"
-          onClick={() => openDocument(c.evidenceId, c.page)}
+          onClick={() => openDocument(c.evidenceId, c.page, c.quote)}
         >
           {c.fileName}
         </button>{' '}

@@ -570,8 +570,8 @@ export interface ViewedDocument {
   notice?: string;
   /** The picture, as a data address, when kind is "image". */
   image?: string;
-  /** Frames captured from this video; for a captured frame's own page, the one capture it is. */
-  grabs: FrameGrab[];
+  /** Frames captured from this video; for a captured frame's own page, the one capture it is. Each with its picture's SHA-256. */
+  grabs: (FrameGrab & { frameSha256?: string })[];
   /** The replies under this document's highlights and frames, oldest first. */
   replies: ThreadReply[];
   /** Base64 of the PDF, when kind is "pdf". */

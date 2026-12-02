@@ -68,7 +68,8 @@ export function documentMethods(
       await evidence.ensure(record);
       // Kept while the screen that asked for it opens it (it then says it has it open, see keepOpen).
       evidence.holdBriefly(record);
-      let bytes = evidence.readVerified(record);
+      const stored = evidence.readVerified(record);
+      let bytes = stored;
       let kind: ViewedDocument['kind'] = 'other';
       let type = detectType(bytes);
       // A HEIC photograph is shown through its PNG copy; highlights and comments still go on the original.
@@ -94,7 +95,9 @@ export function documentMethods(
       const key = ((file) => fileKey(file.sourceId, file.fileRef))(fileOfDocument(projectId, record.id));
       const grabs = db.frameGrabs
         .filter((g) => g.projectId === projectId && (g.evidenceId === record.id || g.frameEvidenceId === record.id))
-        .sort((a, b) => a.atSeconds - b.atSeconds);
+        .sort((a, b) => a.atSeconds - b.atSeconds)
+        // The picture is a document of its own; its fingerprint is shown on the frame's card.
+        .map((g) => ({ ...g, frameSha256: db.evidence.find((e) => e.id === g.frameEvidenceId)?.sha256 }));
       const annotations = annotationsFor(store, projectId, record.id);
       const out: ViewedDocument = {
         record,
@@ -104,7 +107,7 @@ export function documentMethods(
         // A sound recording is played the same way, though it has nothing to show.
         ...((kind === 'video' || (kind === 'other' && AUDIO_EXT.has(path.extname(record.name).toLowerCase()))) &&
         deps.media
-          ? { media: deps.media(evidence.fileOf(record), record.name) }
+          ? { media: deps.media(evidence.fileOf(record, stored), record.name) }
           : {}),
         ...(kind === 'image' ? { image: `data:image/${type};base64,${bytes.toString('base64')}` } : {}),
         ...(shownFrom

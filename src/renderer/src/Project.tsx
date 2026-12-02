@@ -66,8 +66,9 @@ export function ProjectView({
   /** The jump still being acted on. Dropped when the person picks a tab themselves, so coming back to a tab does not repeat it. */
   const [pending, setPending] = useState<Jump | null>(jump);
   /** The document open in the viewer, over whichever tab is showing. */
-  const [viewing, setViewing] = useState<{ evidenceId: string; page?: number } | null>(null);
-  const openDocument = (evidenceId: string, page?: number) => setViewing({ evidenceId, page });
+  const [viewing, setViewing] = useState<{ evidenceId: string; page?: number; quote?: string } | null>(null);
+  /** With the quoted words, a passage of a speech transcript opens its recording at the moment they were said. */
+  const openDocument = (evidenceId: string, page?: number, quote?: string) => setViewing({ evidenceId, page, quote });
   /** Counts each time the document screen is closed, so lists of what was marked in it are read again. */
   const [closedViewer, setClosedViewer] = useState(0);
   useEffect(() => setViewing(null), [project.id]);
@@ -96,6 +97,7 @@ export function ProjectView({
           project={project}
           evidenceId={viewing.evidenceId}
           page={viewing.page}
+          quote={viewing.quote}
           readOnly={readOnly}
           onClose={() => {
             setViewing(null);
