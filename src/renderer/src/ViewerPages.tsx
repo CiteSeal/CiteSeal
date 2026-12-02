@@ -43,7 +43,7 @@ function Pin({ mark, active, style }: { mark: Mark; active: boolean; style: Reac
 const squash = (s: string) => s.normalize('NFKC').replace(/\s+/g, '');
 
 /** Where a quote sits in a rendered page's text, as rectangles relative to the page. */
-function locate(layer: HTMLElement, quote: string): DOMRect[] {
+export function locate(layer: HTMLElement, quote: string): DOMRect[] {
   const wanted = squash(quote);
   if (!wanted) return [];
   const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT);

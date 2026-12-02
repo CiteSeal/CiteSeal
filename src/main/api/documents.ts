@@ -119,6 +119,7 @@ export function documentMethods(
           ...grabs.map((g) => ({ kind: 'frame' as const, id: g.id })),
         ]),
         ...(evidence.frozenOf(record) ? { frozenId: evidence.frozenOf(record)!.id } : {}),
+        ...(evidence.speechTranscriptOf(record) ? { speechId: evidence.speechTranscriptOf(record)!.id } : {}),
         annotations,
         citations: db.findings
           .filter((f) => f.projectId === projectId)

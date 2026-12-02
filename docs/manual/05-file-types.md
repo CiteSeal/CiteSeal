@@ -129,6 +129,9 @@ transcript: a text document with one line for each stretch of speech and the tim
 
 - **From the recording:** open the recording or video, or find it on the Files tab, and press **Transcribe speech…**. A sound recording
   also gets a player on its review screen, so you can listen to it.
+  Once a recording has a transcript, its review screen shows the transcript under the player, following along as it
+  plays, and a video shows it as subtitles (see
+  [chapter 6](06-findings-evidence-audit.md#a-recording-with-its-transcript)).
 - **In a session:** ask the assistant, for example "Write out what is said in the interview recording." It asks you
   where to do it (on this computer, or on a model server you have connected) and then does it, downloading the speech
   model first if this computer does not have it yet. It asks once per session and uses your answer for the other
@@ -181,8 +184,9 @@ What to keep in mind:
 - **Speed and size.** On a recent laptop, expect roughly a minute of work for every ten minutes of speech. The
   whole recording is unpacked in memory first, so a recording of several hours may not fit; split it if it fails.
   Press **Stop** to give up part way; nothing is saved.
-- The transcript is saved under the original, named after it and ending `.speech.txt`, and opens when it is done
-  (see [chapter 6](06-findings-evidence-audit.md#speech-transcripts)). The assistant reads the one that exists;
+- The transcript is saved under the original, named after it and ending `.speech.txt`
+  (see [chapter 6](06-findings-evidence-audit.md#speech-transcripts)). Made from the recording's own screen, it
+  appears beside the player when it is done; made from the Files tab, it opens as a document. The assistant reads the one that exists;
   ask it for a new one, or press **Transcribe speech…** again, to make another, for example in a different
   language. Each is kept.
 

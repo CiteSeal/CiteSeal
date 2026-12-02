@@ -283,6 +283,28 @@ it, whatever the **Keep a sealed copy** setting (Settings › Cloud storage) say
 also saved in the app's `_CiteSeal` folder beside it, like the app's other copies, so teammates open the same
 transcript. For a recording in a folder on one computer, a teammate who needs a transcript makes their own.
 
+#### A recording with its transcript
+
+Open a video or sound recording that has a speech transcript and the transcript is shown under the player, on the
+same screen. From the transcript's own page, **Open the recording** takes you there.
+
+- **Following along.** The line being said is marked and kept in view as the recording plays. Click a line to play
+  from it. With the keyboard, Tab to the transcript, move between lines with the up and down arrows, and press Enter.
+- **Subtitles.** A video shows each line over the picture as it is said. **Hide subtitles** under the player turns
+  them off, and the choice is remembered on this computer. Subtitles are the recognizer's hearing, shown at the
+  transcript's times; they are not part of the video and are not in a captured frame.
+- **Highlighting and quoting.** Select words in the transcript and pick a color, **Add a finding** or **Add to
+  chronology**, as on any text document. The highlight, finding or fact is recorded against the transcript and
+  checked against its words. In the panel it is listed with the time the words were said, for example "0:42 in the
+  transcript"; click it to take the recording to that moment and listen.
+- **How exact the time is.** The time is that of the transcript line the quote starts on, to the second. A quote in
+  the middle of a long line goes to the start of that line. A selection can run over several lines, and then
+  includes the times at the start of the later ones.
+
+When a recording has more than one speech transcript, the newest is shown; the others open from the Files tab. A
+transcript that is not on this computer is not shown beside the recording. Opening a recording this way is logged
+as opening both the recording and its transcript.
+
 The audit log records, for each document, which AI models received its content, marked private or public, and
 whether a picture of it was sent (see [chapter 2](02-ai-models.md#keeping-track-of-what-was-sent)). In a shared project it
 covers every member's calls, because the project's log is shared.
@@ -363,6 +385,9 @@ your own review.
 ![A frame captured from a video, with two numbered notes on the picture and a comment in the panel](../screens/video-frames.png)
 
 Click a frame's time to jump the video to that moment.
+
+If the video has a speech transcript, it is shown under the player with subtitles over the picture; see
+[A recording with its transcript](#a-recording-with-its-transcript).
 
 A captured frame is a document of its own: it appears on the Files tab under the video it came from, with its
 own SHA-256 and the moment it was taken, and it is always kept on this computer. Capturing, commenting and removing

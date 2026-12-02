@@ -585,6 +585,8 @@ export interface ViewedDocument {
   unit?: 'page' | 'section' | 'frame';
   /** The frozen copy already made from this document, if there is one. */
   frozenId?: string;
+  /** The newest speech transcript made of this recording or video, if there is one: shown beside the player. */
+  speechId?: string;
   annotations: Annotation[];
   /** Passages findings quote from this document, shown alongside the highlights. */
   citations: { findingId: string; title: string; status: FindingStatus; page: number; quote: string }[];

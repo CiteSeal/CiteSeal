@@ -3548,7 +3548,7 @@ tr.target > td {
   background: rgba(0, 0, 0, 0.72);
   color: #fff;
 }
-.speech-pane {
+.spoken-pane {
   flex: 1 1 0;
   min-height: 150px;
   width: 100%;
@@ -3557,13 +3557,13 @@ tr.target > td {
   flex-direction: column;
   gap: 8px;
 }
-.speech-pane-head {
+.spoken-pane-head {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
 }
-.speech-pane-head h2 {
+.spoken-pane-head h2 {
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -3571,10 +3571,10 @@ tr.target > td {
   font-weight: 600;
   margin: 0 0 2px;
 }
-.speech-pane-head button {
+.spoken-pane-head button {
   flex: none;
 }
-.speech-lines {
+.spoken-lines {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -3587,44 +3587,44 @@ tr.target > td {
     0 8px 24px rgba(0, 0, 0, 0.12);
   padding: 14px 0;
 }
-.speech-section {
+.spoken-section {
   position: relative;
 }
-.speech-body {
+.spoken-body {
   position: relative;
   font-size: 15px;
   line-height: 1.55;
   overflow-wrap: anywhere;
   cursor: text;
 }
-.speech-body ::selection {
+.spoken-body ::selection {
   background: color-mix(in srgb, var(--ink) 25%, transparent);
 }
-.speech-line {
+.spoken-line {
   padding: 1px 22px;
   min-height: 0.6em;
   white-space: pre-wrap;
   color: #5c5952;
   font-size: 13px;
 }
-.speech-line.timed {
+.spoken-line.timed {
   padding: 4px 22px;
   color: inherit;
   font-size: inherit;
   cursor: pointer;
 }
-.speech-line.timed:hover {
+.spoken-line.timed:hover {
   background: color-mix(in srgb, var(--ink) 5%, transparent);
 }
-.speech-line.current {
+.spoken-line.current {
   background: color-mix(in srgb, var(--ink) 10%, transparent);
   box-shadow: inset 3px 0 0 var(--ink);
 }
-.speech-line:focus-visible {
+.spoken-line:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: -2px;
 }
-.speech-stamp {
+.spoken-stamp {
   color: #5c5952;
   font-size: 12px;
   font-variant-numeric: tabular-nums;

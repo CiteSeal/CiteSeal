@@ -16,6 +16,9 @@ import { useViewedDocument } from './useViewedDocument';
 import { useFrames } from './useFrames';
 import { usePageTracking } from './usePageTracking';
 import { marksOf } from './viewerMarks';
+import { showSpeechLine, SpeechPane, useSpeechTranscript, useSubtitles } from './ViewerSpeech';
+import { speechMoment } from '../../shared/speechLines';
+import type { Mark } from './ViewerPages';
 import { Thread } from './Thread';
 import type { Ctx } from './App';
 import { clock } from '../../shared/time';
@@ -65,15 +68,17 @@ export function DocumentViewer(props: {
     point?: { x: number; y: number };
     x: number;
     y: number;
+    /** The words are in the speech transcript shown beside the recording, not in the document itself. */
+    inSpeech?: boolean;
   } | null>(null);
   /** Drawing areas to highlight, for scans and other pages without words to select. */
   const [drawing, setDrawing] = useState<Tool>(false);
   const drawingRef = useRef(drawing);
   drawingRef.current = drawing;
   /** The finding being written: about the selected words, or (no quote) about the document as a whole. */
-  const [writing, setWriting] = useState<{ page?: number; quote?: string } | null>(null);
+  const [writing, setWriting] = useState<{ page?: number; quote?: string; inSpeech?: boolean } | null>(null);
   /** A fact for the chronology being written from the selected words. */
-  const [dating, setDating] = useState<{ page: number; quote: string } | null>(null);
+  const [dating, setDating] = useState<{ page: number; quote: string; inSpeech?: boolean } | null>(null);
   const [editing, setEditing] = useState(false);
   /** Linking this file to another one, and the linked file being fetched to open it. */
   const [linking, setLinking] = useState(false);
@@ -82,7 +87,10 @@ export function DocumentViewer(props: {
   const [freshLink, setFreshLink] = useState<string | null>(null);
   // Video: the player, the captured frame open over it (if any), and the frames' pictures as they are fetched.
   const video = useRef<HTMLVideoElement>(null);
+  const audio = useRef<HTMLAudioElement>(null);
   const [now, setNow] = useState(0);
+  /** The pane the recording's speech transcript scrolls in. */
+  const speechPane = useRef<HTMLDivElement>(null);
   const [focusNote, setFocusNote] = useState<string | null>(null);
   /** The panel beside the page can be put away to give the page the width. Remembered on this computer. */
   const [panel, setPanel] = useState(() => {
@@ -299,13 +307,13 @@ export function DocumentViewer(props: {
   });
   const highlight = async (color: HighlightColor) => {
     if (!pending || !doc) return;
-    const { page, quote, region, point } = pending;
+    const { page, quote, region, point, inSpeech } = pending;
     setPending(null);
     // Its card, with the button to comment on it, is in the panel.
     setPanel(true);
     window.getSelection()?.removeAllRanges();
     await save({
-      evidenceId: doc.record.id,
+      evidenceId: inSpeech && speech ? speech.record.id : doc.record.id,
       page,
       quote,
       ...(region ? { region } : {}),
@@ -325,6 +333,59 @@ export function DocumentViewer(props: {
     onCaptured: () => setPanel(true),
   });
 
+  // A recording's speech transcript is read beside it: its lines follow the player, and words marked or quoted in it carry their time.
+  const { speech, rows: speechRows, cues } = useSpeechTranscript(project.id, doc);
+  const { subtitles, setSubtitles } = useSubtitles(video, cues, doc?.media);
+  const speechId = speech?.record.id;
+  /** Highlights made on the transcript, and what is drawn on it: those and the passages findings quote from it. */
+  const onSpeech = useMemo(
+    () => (doc && speechId ? doc.annotations.filter((a) => a.evidenceId === speechId) : []),
+    [doc, speechId],
+  );
+  const speechMarks = useMemo(() => {
+    const byPage = new Map<number, Mark[]>();
+    const marks: Mark[] = [
+      ...(speech?.citations ?? []).map((c, i) => ({
+        id: `speech-cite-${i}`,
+        page: c.page,
+        quote: c.quote,
+        kind: 'cited' as const,
+      })),
+      ...onSpeech.map((a) => ({ id: a.id, page: a.page, quote: a.quote, kind: a.color })),
+    ];
+    for (const m of marks) byPage.set(m.page, [...(byPage.get(m.page) ?? []), m]);
+    return byPage;
+  }, [speech, onSpeech]);
+  /** When words quoted from the transcript were said, in seconds, if their line has a time. */
+  const saidAt = (page: number, quote: string) => {
+    const section = speechRows?.[page - 1];
+    return section ? speechMoment(section, quote) : null;
+  };
+  /** Take the recording to a moment, leaving the keyboard where it is. */
+  const goToMoment = (seconds: number, play: boolean) => {
+    const el = video.current ?? audio.current;
+    if (!el) return;
+    setOpenGrab(null);
+    el.currentTime = seconds;
+    setNow(seconds);
+    if (play) void el.play().catch(() => {});
+  };
+  /** Words in the transcript chosen from the panel: the recording goes to where they were said and their line comes into view. */
+  const showSaid = (id: string, page: number, quote: string) => {
+    setActive(id);
+    const at = saidAt(page, quote);
+    if (!at) return;
+    goToMoment(at.start, false);
+    showSpeechLine(speechPane.current, page, at.start);
+  };
+  /** A mark chosen in the transcript: its card comes into view and the recording goes to its line. */
+  const pickInSpeech = (id: string) => {
+    pickOnPage(id);
+    const mark = [...speechMarks.values()].flat().find((m) => m.id === id);
+    const at = mark && saidAt(mark.page, mark.quote);
+    if (at) goToMoment(at.start, false);
+  };
+
   /** Open the file at the other end of a link. It is acquired first if nobody has opened it yet. */
   const openLinked = async (f: FileNote, linkId: string) => {
     setOpeningLinked(true);
@@ -339,7 +400,7 @@ export function DocumentViewer(props: {
 
   const startFinding = () => {
     if (!pending) return;
-    setWriting({ page: pending.page, quote: pending.quote });
+    setWriting({ page: pending.page, quote: pending.quote, inSpeech: pending.inSpeech });
     // The form is in the panel, so bring the panel back if it was put away.
     setPanel(true);
     setPending(null);
@@ -347,7 +408,7 @@ export function DocumentViewer(props: {
 
   const startFact = () => {
     if (!pending?.quote) return;
-    setDating({ page: pending.page, quote: pending.quote });
+    setDating({ page: pending.page, quote: pending.quote, inSpeech: pending.inSpeech });
     setPanel(true);
     setPending(null);
   };
@@ -391,6 +452,20 @@ export function DocumentViewer(props: {
   const picture = doc.kind === 'image' && !frame;
   /** What a text document's parts are called: sections, or pages when its text was read page by page. */
   const unit = doc.kind === 'text' ? (doc.unit ?? 'section') : 'page';
+  /** The recording is shown with its speech transcript beside it. */
+  const withSpeech = Boolean(doc.media && speech && speechRows);
+  /** Where a finding or fact being written takes its words from: the transcript beside the recording, or the document. */
+  const quoted = (from: { inSpeech?: boolean }) =>
+    from.inSpeech && speech
+      ? { id: speech.record.id, name: speech.record.name, unit: speech.unit ?? 'section' }
+      : { id: record.id, name: record.name, unit };
+  const said = (page: number, quote: string) => {
+    const at = saidAt(page, quote);
+    return at ? `${clock(at.start)} in the transcript` : 'the transcript';
+  };
+  /** A document whose own words or picture can be highlighted here. A recording is marked through its transcript. */
+  const markable = doc.kind !== 'video' && !frame && !(withSpeech && doc.kind === 'other');
+  const copies = fromCopies.filter((a) => !withSpeech || a.evidenceId !== speechId);
 
   return (
     <div className={`viewer${props.standalone ? ' standalone' : ''}`}>
@@ -436,6 +511,14 @@ export function DocumentViewer(props: {
           </span>
         </div>
         {frozenCopy && <button onClick={() => props.onOpen(record.derivedFrom!.evidenceId)}>Open the original</button>}
+        {record.derivedFrom?.method === 'speech-transcript' && (
+          <button
+            title="Open the recording this was written out from, with this transcript beside it"
+            onClick={() => props.onOpen(record.derivedFrom!.evidenceId)}
+          >
+            Open the recording
+          </button>
+        )}
         {doc.frozenId && <button onClick={() => props.onOpen(doc.frozenId!)}>Open the frozen copy</button>}
         {pdf && pdf.numPages > 1 && (
           <div className="page-nav" role="group" aria-label="Go to page">
@@ -560,7 +643,7 @@ export function DocumentViewer(props: {
       )}
       <div className={`viewer-body${panel ? '' : ' no-panel'}`}>
         <div
-          className="viewer-pages"
+          className={`viewer-pages${withSpeech ? ' with-speech' : ''}`}
           ref={pages}
           onScroll={() => {
             if (pending) setPending(null);
@@ -655,6 +738,16 @@ export function DocumentViewer(props: {
                     Transcribe speech…
                   </button>
                 )}
+                {openGrab === null && withSpeech && (
+                  <button
+                    id="subtitles"
+                    aria-pressed={subtitles}
+                    title="Show the speech transcript's lines over the video as they are said"
+                    onClick={() => setSubtitles(!subtitles)}
+                  >
+                    {subtitles ? 'Hide subtitles' : 'Show subtitles'}
+                  </button>
+                )}
                 <span className="muted small">
                   {openGrab !== null
                     ? readOnly
@@ -695,7 +788,32 @@ export function DocumentViewer(props: {
               )}
             </div>
           )}
-          {doc.kind === 'other' && doc.media && (
+          {doc.kind === 'other' && doc.media && withSpeech && (
+            <div className="video-stage">
+              <audio
+                ref={audio}
+                src={doc.media}
+                controls
+                preload="metadata"
+                onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)}
+                onSeeked={(e) => setNow(e.currentTarget.currentTime)}
+                onError={() =>
+                  ctx.notify(
+                    'This recording cannot be played here. Its format may be one the app cannot decode; it is still fingerprinted and recorded.',
+                  )
+                }
+              />
+              <div className="video-bar">
+                {canHear && (
+                  <button id="transcribe-speech" onClick={() => setHearing(true)}>
+                    Transcribe speech…
+                  </button>
+                )}
+                <span className="muted small">At {clock(now)}.</span>
+              </div>
+            </div>
+          )}
+          {doc.kind === 'other' && doc.media && !withSpeech && (
             <div className="viewer-empty">
               <h2 className="display">Sound recording</h2>
               <audio
@@ -718,6 +836,22 @@ export function DocumentViewer(props: {
                 </button>
               )}
             </div>
+          )}
+          {withSpeech && speech && speechRows && (
+            <SpeechPane
+              pane={speechPane}
+              name={speech.record.name}
+              rows={speechRows}
+              marks={speechMarks}
+              active={active}
+              now={now}
+              readOnly={readOnly}
+              onScroll={() => pending && setPending(null)}
+              onOpen={() => props.onOpen(speech.record.id)}
+              onSeek={(seconds) => goToMoment(seconds, true)}
+              onPick={pickInSpeech}
+              onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at, inSpeech: true })}
+            />
           )}
           {doc.kind === 'other' && !doc.media && (
             <div className="viewer-empty">
@@ -746,9 +880,10 @@ export function DocumentViewer(props: {
               project={project}
               record={record}
               onClose={() => setHearing(false)}
-              onDone={(id) => {
+              onDone={() => {
+                // The new transcript takes its place beside the recording.
                 setHearing(false);
-                props.onOpen(id);
+                void load();
               }}
             />
           )}
@@ -854,8 +989,8 @@ export function DocumentViewer(props: {
           {writing && (
             <FindingBox
               docs={others}
-              about={record.name}
-              unit={unit}
+              about={quoted(writing).name}
+              unit={quoted(writing).unit}
               page={writing.page}
               quote={writing.quote}
               onCancel={() => setWriting(null)}
@@ -864,7 +999,7 @@ export function DocumentViewer(props: {
                   api.addFinding(project.id, {
                     ...f,
                     citations: writing.quote
-                      ? [{ evidenceId: record.id, page: writing.page!, quote: writing.quote }]
+                      ? [{ evidenceId: quoted(writing).id, page: writing.page!, quote: writing.quote }]
                       : [],
                     ...(writing.quote ? {} : { aboutEvidenceId: record.id }),
                   }),
@@ -877,15 +1012,20 @@ export function DocumentViewer(props: {
               }}
             />
           )}
-          {!writing && doc.about.length === 0 && doc.citations.length === 0 && (
-            <p className="muted small">
-              {readOnly
-                ? 'No finding is about this document yet.'
-                : doc.kind === 'pdf' || doc.kind === 'text'
-                  ? 'Select words in the document to write a finding that quotes them, or add one about the document as a whole.'
-                  : 'Add a finding about this file as a whole.'}
-            </p>
-          )}
+          {!writing &&
+            doc.about.length === 0 &&
+            doc.citations.length === 0 &&
+            !(withSpeech && speech?.citations.length) && (
+              <p className="muted small">
+                {readOnly
+                  ? 'No finding is about this document yet.'
+                  : doc.kind === 'pdf' || doc.kind === 'text'
+                    ? 'Select words in the document to write a finding that quotes them, or add one about the document as a whole.'
+                    : withSpeech
+                      ? 'Select words in the transcript to write a finding that quotes them, or add one about this file as a whole.'
+                      : 'Add a finding about this file as a whole.'}
+              </p>
+            )}
           {doc.about.map((f) => (
             <div key={f.findingId} className="hl-note cited">
               <span className="hl-note-where">
@@ -911,19 +1051,34 @@ export function DocumentViewer(props: {
               <span className="muted small">{c.title}</span>
             </button>
           ))}
+          {withSpeech &&
+            speech?.citations.map((c, i) => (
+              <button
+                key={`speech-${i}`}
+                className={`hl-note cited${active === `speech-cite-${i}` ? ' active' : ''}`}
+                data-mark={`speech-cite-${i}`}
+                onClick={() => showSaid(`speech-cite-${i}`, c.page, c.quote)}
+              >
+                <span className="hl-note-where">
+                  {c.status === 'confirmed' && <SealCheck size={13} />} {said(c.page, c.quote)} · {c.status}
+                </span>
+                <span className="hl-note-quote">“{c.quote}”</span>
+                <span className="muted small">{c.title}</span>
+              </button>
+            ))}
 
           <h2>Chronology</h2>
           {dating && (
             <FactBox
               quote={dating.quote}
               page={dating.page}
-              unit={unit}
+              unit={quoted(dating).unit}
               onCancel={() => setDating(null)}
               onSave={async (input) => {
                 try {
                   const saved = await api.addFact(project.id, {
                     ...input,
-                    citations: [{ evidenceId: record.id, page: dating.page, quote: dating.quote }],
+                    citations: [{ evidenceId: quoted(dating).id, page: dating.page, quote: dating.quote }],
                   });
                   setDating(null);
                   window.getSelection()?.removeAllRanges();
@@ -936,11 +1091,13 @@ export function DocumentViewer(props: {
               }}
             />
           )}
-          {!dating && doc.facts.length === 0 && (
+          {!dating && doc.facts.length === 0 && !(withSpeech && speech?.facts.length) && (
             <p className="muted small">
-              {readOnly || !(doc.kind === 'pdf' || doc.kind === 'text')
-                ? 'No fact in the chronology quotes this document.'
-                : 'Select the words that show an event and press Add to chronology.'}
+              {!readOnly && withSpeech
+                ? 'Select the words in the transcript that show an event and press Add to chronology.'
+                : readOnly || !(doc.kind === 'pdf' || doc.kind === 'text')
+                  ? 'No fact in the chronology quotes this document.'
+                  : 'Select the words that show an event and press Add to chronology.'}
             </p>
           )}
           {doc.facts.map((f, i) => (
@@ -960,6 +1117,22 @@ export function DocumentViewer(props: {
               <span className="hl-note-quote">“{f.quote}”</span>
             </button>
           ))}
+          {withSpeech &&
+            speech?.facts.map((f, i) => (
+              <button
+                key={`speech-${f.factId}-${i}`}
+                className={`hl-note cited${active === `speech-fact-${f.factId}` ? ' active' : ''}`}
+                data-mark={`speech-fact-${f.factId}`}
+                onClick={() => showSaid(`speech-fact-${f.factId}`, f.page, f.quote)}
+              >
+                <span className="hl-note-where">
+                  {f.status === 'confirmed' && <SealCheck size={13} />} {factWhen(f)} · {said(f.page, f.quote)} ·{' '}
+                  {f.status}
+                </span>
+                <span>{f.statement}</span>
+                <span className="hl-note-quote">“{f.quote}”</span>
+              </button>
+            ))}
 
           {(doc.kind === 'video' || doc.grabs.length > 0) && (
             <>
@@ -1008,8 +1181,8 @@ export function DocumentViewer(props: {
             </>
           )}
 
-          {doc.kind !== 'video' && !frame && <h2>Highlights and comments</h2>}
-          {doc.kind !== 'video' && !frame && here.length === 0 && fromCopies.length === 0 && (
+          {markable && <h2>Highlights and comments</h2>}
+          {markable && here.length === 0 && copies.length === 0 && (
             <p className="muted small">
               {readOnly
                 ? 'Nothing has been marked on this document.'
@@ -1064,8 +1237,50 @@ export function DocumentViewer(props: {
               }
             />
           ))}
-          {fromCopies.length > 0 && <h2>Marked on a frozen copy of this document</h2>}
-          {fromCopies.map((a) => (
+          {withSpeech && <h2>Highlights on the transcript</h2>}
+          {withSpeech && onSpeech.length === 0 && (
+            <p className="muted small">
+              {readOnly
+                ? 'Nothing has been highlighted in the transcript.'
+                : 'Select words in the transcript to highlight them. The highlight keeps the time they were said.'}
+            </p>
+          )}
+          {withSpeech &&
+            onSpeech.map((a) => (
+              <Note
+                key={a.id}
+                a={a}
+                active={active === a.id}
+                readOnly={readOnly}
+                by={name(a.by)}
+                docs={others}
+                onOpen={props.onOpen}
+                onPick={() => showSaid(a.id, a.page, a.quote)}
+                onSave={(patch) =>
+                  void save({
+                    id: a.id,
+                    evidenceId: a.evidenceId,
+                    page: a.page,
+                    quote: a.quote,
+                    color: a.color,
+                    comment: a.comment,
+                    ...patch,
+                  })
+                }
+                onRemove={async () => {
+                  if (await ctx.act(() => api.removeAnnotation(project.id, a.id))) void load();
+                }}
+                where={said(a.page, a.quote)}
+                thread={threadOf(
+                  { kind: 'annotation', id: a.id },
+                  a.resolved,
+                  `the highlight at ${said(a.page, a.quote)}`,
+                  openingOf(a),
+                )}
+              />
+            ))}
+          {copies.length > 0 && <h2>Marked on a frozen copy of this document</h2>}
+          {copies.map((a) => (
             <Note
               key={a.id}
               a={a}
