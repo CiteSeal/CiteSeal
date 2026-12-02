@@ -202,7 +202,6 @@ export function chatMethods(
             transcribeSpeech: (rec: EvidenceRecord, language: string, on: string) =>
               speech(rec, `agent:${member.id}`, language, controller.signal, {
                 profileId: on === THIS_COMPUTER ? undefined : on,
-                download: true,
               }),
             speechPlaces: () => {
               const s = speechState();

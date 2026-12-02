@@ -1,7 +1,7 @@
 import * as pdfjs from 'pdfjs-dist';
 import { useEffect, useRef, useState } from 'react';
 import { type HighlightColor, type PageRegion, type ScanWord } from '../../shared/types';
-import { SCAN_TEXT_CHARS } from '../../shared/text';
+import { SCAN_TEXT_CHARS, squash } from '../../shared/text';
 import { Markdown, warnFailed } from './ui';
 
 // How a document's pages are drawn on the review screen: PDF pages with their text and marks, plain text, and pictures.
@@ -39,8 +39,6 @@ function Pin({ mark, active, style }: { mark: Mark; active: boolean; style: Reac
     </span>
   );
 }
-
-const squash = (s: string) => s.normalize('NFKC').replace(/\s+/g, '');
 
 /** Where a quote sits in a rendered page's text, as rectangles relative to the page. */
 export function locate(layer: HTMLElement, quote: string): DOMRect[] {

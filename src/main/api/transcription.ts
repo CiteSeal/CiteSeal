@@ -228,8 +228,6 @@ export function transcriptionMethods(
           await speech(record, member.id, language, controller.signal, {
             job: `speech:${evidenceId}`,
             profileId,
-            // The first time, the speech model is downloaded as part of the same job.
-            download: true,
           })
         ).record.id;
       } finally {

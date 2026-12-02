@@ -490,6 +490,9 @@ function describeTool(who: string, d: D, doc: (id: unknown, fallback?: unknown) 
  */
 export type AuditStatus = 'ok' | 'warning' | 'problem';
 
+/** The fingerprint the first entry of a log links to: there is nothing before it. */
+export const AUDIT_GENESIS = '0'.repeat(64);
+
 export const AUDIT_STATUS_LABEL: Record<AuditStatus, string> = {
   ok: 'Completed',
   warning: 'Cut short or retried',

@@ -1,3 +1,5 @@
+import { squash } from './text';
+
 /**
  * Reading a speech transcript back: the times at the start of its lines are what tie its words to
  * moments in the recording. The transcript's text stays as stored; this only finds the lines and their times.
@@ -24,8 +26,6 @@ export interface SpeechCue {
 
 const LINE = /^(\[(\d+(?::\d\d){1,2}) - (\d+(?::\d\d){1,2})\])\s*(.*)$/;
 const seconds = (clock: string) => clock.split(':').reduce((total, part) => total * 60 + Number(part), 0);
-/** The same spacing rule quotes are matched under: none of it counts. */
-const squash = (text: string) => text.normalize('NFKC').replace(/\s+/g, '');
 
 /** The lines of one stored section of a speech transcript, in order. */
 export function speechRows(section: string): SpeechRow[] {
@@ -53,9 +53,9 @@ export function speechCues(sections: SpeechRow[][]): SpeechCue[] {
 }
 
 /** The line being said at a moment: the last one to have started, or -1 before the first. */
-export function cueAt(cues: SpeechCue[], now: number): number {
+export function cueAt(cues: readonly { start?: number }[], now: number): number {
   let at = -1;
-  for (let i = 0; i < cues.length && cues[i].start <= now; i++) at = i;
+  for (let i = 0; i < cues.length && cues[i].start! <= now; i++) at = i;
   return at;
 }
 

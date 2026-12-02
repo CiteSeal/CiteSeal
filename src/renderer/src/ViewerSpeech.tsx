@@ -38,7 +38,7 @@ export function useSpeechTranscript(projectId: string, doc: ViewedDocument | nul
   }, [projectId, id, doc]);
 
   // The same text read again gives the same lines, so the pane and the subtitles are not rebuilt.
-  const text = speech?.sections?.join('\u0000');
+  const text = useMemo(() => speech?.sections?.join('\u0000'), [speech]);
   const rows = useMemo(() => (text === undefined ? null : text.split('\u0000').map(speechRows)), [text]);
   const cues = useMemo(() => (rows ? speechCues(rows) : null), [rows]);
   return { speech, rows, cues };
@@ -147,7 +147,7 @@ export function SpeechPane(
   const second = Math.floor(props.now);
   const current = useMemo(() => {
     const at = cueAt(
-      timed.map((x) => ({ start: x.row.start!, until: 0, text: '' })),
+      timed.map((x) => x.row),
       second,
     );
     return at < 0 ? null : timed[at];

@@ -102,26 +102,21 @@ export function createSpeechJobs({
 
   /**
    * Writes out a recording's speech for a person or for the assistant acting for one: on a model server
-   * when profileId names one, else on this computer. With download, a missing speech model is fetched
-   * first as part of the same job, so it can be followed and stopped too.
+   * when profileId names one, else on this computer. A missing speech model is fetched first as part of
+   * the same job, so it can be followed and stopped too.
    */
   const speech = async (
     rec: EvidenceRecord,
     actor: string,
     language: string,
     signal: AbortSignal,
-    { job, profileId, download = false }: { job?: string; profileId?: string; download?: boolean } = {},
+    { job, profileId }: { job?: string; profileId?: string } = {},
   ) => {
     if (!deps.speech) throw new Error('Speech cannot be written out in this session.');
     if (!SPEECH_LANGUAGES.some((l) => l.code === language))
       throw new Error('That is not a language the speech recognizer is offered in.');
     const server = speechServer(profileId);
     const needsModel = !server && !speechModelPresent(deps.speech.modelDir);
-    if (needsModel && !download) {
-      throw new Error(
-        'The speech model is not on this computer yet. Open a recording and press Transcribe speech… to download it once.',
-      );
-    }
     const state: SpeechJob = {
       id: `speech:${rec.id}`,
       projectId: rec.projectId,
@@ -141,12 +136,16 @@ export function createSpeechJobs({
     if (needsModel) {
       Object.assign(state, { stage: 'download', total: modelBytes(SPEECH_MODEL) });
       publishJob(state);
+      // The download reports every chunk it reads; the job is published at most four times a second, and when it ends.
+      let shownAt = 0;
       try {
         await downloadSpeechModel(deps.speech.modelDir, {
           fetch: deps.speech.fetch ?? ((url, init) => fetch(url, init)),
           signal,
           onProgress: (done, total) => {
             Object.assign(state, { done, total });
+            if (done < total && Date.now() - shownAt < 250) return;
+            shownAt = Date.now();
             publishJob(state);
           },
         });
@@ -249,8 +248,6 @@ export function createSpeechJobs({
     speechServer,
     speechRuns,
     speechJobs,
-    publishJob,
-    failJob,
     loudnessMap,
     recordModelDownload,
     speech,

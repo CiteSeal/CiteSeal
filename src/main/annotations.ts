@@ -5,14 +5,13 @@ import type { Store } from './store';
 import { isMarkdownName, markdownText, quoteAppears } from './extract';
 import { dropThread } from './threads';
 import { newId, now } from './util';
+import { squash } from '../shared/text';
 
 /**
  * Highlights and comments. Each is anchored to a page and the exact words on it, and is refused
  * unless those words are really there, the same rule a finding's citation is held to.
  */
 
-/** Line breaks and spacing differ between renderings of the same page, so they are ignored when matching. */
-const squash = (text: string) => text.normalize('NFKC').replace(/\s+/g, '');
 /**
  * Whether the words are on the page. In a Markdown file they are compared with the words as they read
  * once formatted too, since that is what is shown and selected: no heading hashes, bullets or asterisks.

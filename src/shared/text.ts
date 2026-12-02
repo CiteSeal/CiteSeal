@@ -13,6 +13,9 @@ export const plural = (n: number, one: string, many = `${one}s`): string => `${n
  */
 export const SCAN_TEXT_CHARS = 200;
 
+/** Line breaks and spacing differ between renderings of the same words, so none of it counts when a quote is matched. */
+export const squash = (text: string): string => text.normalize('NFKC').replace(/\s+/g, '');
+
 /** The first 12 characters of a hash, as shown to people. */
 export const shortHash = (hash: string): string => `${hash.slice(0, 12)}…`;
 

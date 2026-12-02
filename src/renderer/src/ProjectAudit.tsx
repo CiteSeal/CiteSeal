@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { type AuditEntry, type AuditVerification, type EvidenceRecord, type Project } from '../../shared/types';
 import {
+  AUDIT_GENESIS,
   AUDIT_STATUS_LABEL,
   type AuditNames,
   type AuditStatus,
@@ -53,11 +54,14 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
   const [person, setPerson] = useState('');
   const [file, setFile] = useState('');
   const [openSeq, setOpenSeq] = useState<number | null>(null);
-  const memberName = (id: string) => ctx.state.workspace.members.find((m) => m.id === id)?.name;
-  const names: AuditNames = {
-    evidence: (id) => docs?.find((r) => r.id === id)?.name,
-    member: memberName,
-  };
+  const members = ctx.state.workspace.members;
+  // Looked up by id, and rebuilt only when the documents or the people change, so the sentences below can be kept.
+  const names = useMemo<AuditNames>(() => {
+    const docName = new Map((docs ?? []).map((r) => [r.id, r.name]));
+    const memberById = new Map(members.map((m) => [m.id, m.name]));
+    return { evidence: (id) => docName.get(id), member: (id) => memberById.get(id) };
+  }, [docs, members]);
+  const memberName = names.member;
   const actorName = (actor: string) => {
     if (actor === 'system') return 'The app';
     const id = actor.replace(/^agent:/, '');
@@ -70,8 +74,14 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
     time: (e) => e.ts,
     actor: (e) => actorName(e.actor),
     action: (e) => e.action,
-    detail: (e) => describeAudit(e, names),
+    detail: (e) => described.get(e.seq) ?? '',
   });
+
+  // Each entry's sentence, written once per load rather than on every render and every comparison of a sort.
+  const described = useMemo(
+    () => new Map((entries ?? []).map((e) => [e.seq, describeAudit(e, names)])),
+    [entries, names],
+  );
 
   // Worked out once per load: each entry's status and files, and the choices for the three menus.
   const index = useMemo(() => {
@@ -306,7 +316,7 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
                       )}
                     </td>
                     <td className="small">
-                      <div className="audit-detail">{describeAudit(e, names)}</div>
+                      <div className="audit-detail">{described.get(e.seq)}</div>
                       {showJson ? (
                         <div className="mono detail audit-json">{JSON.stringify(e.detail)}</div>
                       ) : (
@@ -379,11 +389,7 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
 }
 
 function StatusBadge({ status }: { status: AuditStatus }) {
-  return (
-    <span className={`badge audit-status ${status}`}>
-      {status === 'problem' ? 'failed or refused' : status === 'warning' ? 'cut short or retried' : 'completed'}
-    </span>
-  );
+  return <span className={`badge audit-status ${status}`}>{AUDIT_STATUS_LABEL[status].toLowerCase()}</span>;
 }
 
 /** One recorded value, as the entry holds it: text as text, anything with parts as indented JSON. */
@@ -395,9 +401,6 @@ function RecordedValue({ value }: { value: unknown }) {
     return value.length ? <span className="mono">{value.join(', ')}</span> : <span className="muted">none</span>;
   return <pre className="mono audit-json-block">{JSON.stringify(value, null, 2)}</pre>;
 }
-
-/** The fingerprint the first entry of a log links to: there is nothing before it. */
-const GENESIS = '0'.repeat(64);
 
 /**
  * Everything recorded in one audit entry, with its place in the chain: the entry it links back to and the one
@@ -492,7 +495,7 @@ function AuditEntryDetails(props: {
             <li>
               <span className="audit-chain-role">Links back to</span>
               <span className="audit-chain-what">
-                {e.prevHash === GENESIS ? (
+                {e.prevHash === AUDIT_GENESIS ? (
                   neighbor(undefined, 'Nothing: this is the first entry in the log')
                 ) : before || !props.loadOlder ? (
                   neighbor(

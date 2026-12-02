@@ -129,8 +129,6 @@ export interface SpeechWorkServices {
   speechState: SpeechJobs['speechState'];
   speechRuns: SpeechJobs['speechRuns'];
   speechJobs: SpeechJobs['speechJobs'];
-  publishJob: SpeechJobs['publishJob'];
-  failJob: SpeechJobs['failJob'];
   recordModelDownload: SpeechJobs['recordModelDownload'];
   speech: SpeechJobs['speech'];
 }
@@ -624,7 +622,7 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
     scanLines,
   });
 
-  const { speechState, speechRuns, speechJobs, publishJob, failJob, recordModelDownload, speech } = createSpeechJobs({
+  const { speechState, speechRuns, speechJobs, recordModelDownload, speech } = createSpeechJobs({
     deps,
     store,
     secrets,
@@ -725,7 +723,7 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
     },
     models: { learnVision, learnWindow, publicIpFor, providerModels, modelFor, profileById },
     transcripts: { freeze, scanLines, transcribe, batchFor, pageJobFor, publishBatch, checkBatchJobs },
-    speechWork: { speechState, speechRuns, speechJobs, publishJob, failJob, recordModelDownload, speech },
+    speechWork: { speechState, speechRuns, speechJobs, recordModelDownload, speech },
     // Set by createApi once the methods are put together; nothing calls a method before then.
     api: undefined as unknown as Api,
   };

@@ -2,8 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { AuditEntry, AuditVerification } from '../shared/types';
 import { canonicalJson, now, sha256Hex } from './util';
-
-const GENESIS = '0'.repeat(64);
+import { AUDIT_GENESIS as GENESIS } from '../shared/auditText';
 
 export interface AuditInput {
   actor: string;
