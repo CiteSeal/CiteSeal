@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Resolution, ThreadReply } from '../../shared/types';
 import { MentionArea, type MentionDoc, type MentionPerson, Mentions } from './Mention';
 import { fmtDate, Icon, SealCheck } from './ui';
@@ -8,7 +8,7 @@ const OPENING = 'opening';
 
 /**
  * The comment on a highlight or captured frame and the replies under it. The comment opens the thread: until there
- * is one, Reply writes it. A box to type in appears only once Reply or Edit is pressed. Anyone who can mark the
+ * is one, the button says Comment and writes it. A box to type in appears only once it or Edit is pressed. Anyone who can mark the
  * document can reply and resolve; a reply is changed or deleted only by whoever wrote it. A resolved thread folds
  * away to one line until it is opened again.
  */
@@ -23,8 +23,6 @@ export function Thread(props: {
   me: string;
   /** What the thread is under, for screen readers: "the highlight on page 3". */
   about: string;
-  /** Open the box straight away: the highlight was just made and is waiting for its comment. */
-  startWriting?: boolean;
   name(by: string): string;
   docs: MentionDoc[];
   /** The project's people, to mention with @. */
@@ -36,13 +34,10 @@ export function Thread(props: {
   onResolve(resolved: boolean): Promise<boolean>;
 }) {
   const [draft, setDraft] = useState('');
-  const [writing, setWriting] = useState(Boolean(props.startWriting));
+  const [writing, setWriting] = useState(false);
   const [editing, setEditing] = useState<{ id: string; body: string } | null>(null);
   const [unfolded, setUnfolded] = useState(false);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (props.startWriting) setWriting(true);
-  }, [props.startWriting]);
   /** What was already here when the thread was shown: anything after it settles in as it arrives. */
   const seen = useRef<Set<string> | null>(null);
   seen.current ??= new Set([...props.replies.map((r) => r.id), ...(props.opening.text ? [OPENING] : [])]);
@@ -212,9 +207,10 @@ export function Thread(props: {
       ) : (
         (canStart || (props.canWrite && (comment || live > 0))) && (
           <div className="thread-tools">
+            {/* The first thing written under a highlight is its comment; only after it are there replies. */}
             {canStart && (
               <button className="small" onClick={() => setWriting(true)}>
-                Reply
+                {comment ? 'Reply' : 'Comment'}
               </button>
             )}
             <span className="grow" />

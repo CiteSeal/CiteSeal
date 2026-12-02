@@ -214,7 +214,7 @@ your own review.
 1. Play or scrub to the moment that matters and pause.
 2. Press **Capture this frame**. The picture is kept with its time in the video, and listed under **Captured
    frames** in the panel.
-3. Press **Reply** under the frame in the panel to write its **comment**. Type **@** to mention a person or a document.
+3. Press **Comment** under the frame in the panel to write its **comment**. Type **@** to mention a person or a document.
    Colleagues reply under it, and the thread is resolved, as for a highlight (see
    [Highlighting and commenting](#highlighting-and-commenting)).
 4. To point at something in the picture, open the frame (click its small picture) and click the spot. A numbered
@@ -269,16 +269,16 @@ the number, type a page, and press Enter to jump straight to it.
 
 - **Highlight:** select words on the page and pick one of seven colors: yellow, green, blue, pink, orange, purple
   or teal.
-- **Comment:** press **Reply** under the highlight; the box opens, and what you write first is the highlight's
-  comment. A highlight you have just made opens its box by itself. Press Enter, or the return-key button inside the box,
-  to save it; Shift+Enter starts a new line, and Esc or **Cancel** (also inside the box) closes it without saving. To
+- **Comment:** press **Comment** under the highlight to open the box; what you write is the highlight's comment.
+  Making a highlight does not open the box, so you can mark several passages first. Press Enter, or the return-key button inside the box, to
+  save it; Shift+Enter starts a new line, and Esc or **Cancel** (also inside the box) closes it without saving. To
   change a comment, point at it and press the pencil that appears. Type **@** to mention a person on the project or another document: a person's name is shown
   in bold, and a document's name is a link that opens it.
 - **Find its comment:** click a highlight on the page and the panel scrolls to its comment and marks it, showing
   the panel again if you had put it away.
 - **Change or remove:** each highlight has color dots and a **Remove highlight** button. Removing a highlight leaves a record
   in the audit log of what it said, and removes the replies under it too.
-- **Reply:** once there is a comment, **Reply** adds a reply under it, as in a shared document, written and sent the
+- **Reply:** once there is a comment, the button says **Reply** and adds a reply under it, as in a shared document, written and sent the
   same way. Each reply shows who wrote it and when. Only the person who wrote a reply can change or delete it, with
   the pencil and bin that appear beside their name when you point at it. A deleted reply stays in its place as "A reply by … was deleted", and what it said
   stays in the audit log.

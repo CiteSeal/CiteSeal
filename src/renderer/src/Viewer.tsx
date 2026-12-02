@@ -229,7 +229,6 @@ export function DocumentViewer(props: {
         me={ctx.state.workspace.currentMemberId}
         about={about}
         opening={opening}
-        startWriting={justMade === target.id}
         name={name}
         docs={others}
         people={people}
@@ -260,13 +259,10 @@ export function DocumentViewer(props: {
       card.classList.add('arrived');
     });
   };
-  /** The highlight just made, whose comment box opens by itself. */
-  const [justMade, setJustMade] = useState<string | null>(null);
   const save = async (input: Parameters<typeof api.saveAnnotation>[1]) => {
     try {
       const saved = await api.saveAnnotation(project.id, input);
       setActive(saved.id);
-      if (!input.id) setJustMade(saved.id);
       await load();
       return true;
     } catch (err) {
@@ -278,23 +274,21 @@ export function DocumentViewer(props: {
   const openingOf = (a: Annotation) => ({
     text: a.comment,
     canEdit: !readOnly,
-    onSave: (comment: string) => {
-      setJustMade(null);
-      return save({
+    onSave: (comment: string) =>
+      save({
         id: a.id,
         evidenceId: a.evidenceId,
         page: a.page,
         quote: a.quote,
         color: a.color,
         comment,
-      });
-    },
+      }),
   });
   const highlight = async (color: HighlightColor) => {
     if (!pending || !doc) return;
     const { page, quote, region, point } = pending;
     setPending(null);
-    // The comment box for it is in the panel.
+    // Its card, with the button to comment on it, is in the panel.
     setPanel(true);
     window.getSelection()?.removeAllRanges();
     await save({
