@@ -977,10 +977,11 @@ export interface ChatMeta {
 export interface Chat extends ChatMeta {
   turns: Turn[];
   /**
-   * Computed, for this computer's own sessions: how many tokens of the session the next model call carries, and
-   * the size at which it is summarized for the model.
+   * Computed, for this computer's own sessions: how many tokens of the session the next model call carries, the
+   * size at which it is summarized for the model, and how many tokens the model takes in one request, with where
+   * that figure comes from (ContextSource's, or "unknown" when it is the app's assumption for any model).
    */
-  context?: { used: number; limit: number };
+  context?: { used: number; limit: number; window: number; windowFrom: 'set' | 'listed' | 'assumed' | 'unknown' };
 }
 
 /** Sent as a message, it has the session summarized for the model now instead of when it has grown too long. */

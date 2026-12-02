@@ -80,7 +80,12 @@ export const CONTEXT_WINDOW_MAX = 10_000_000;
 /** Unless a profile sets the share, a session is summarized here at the latest: past it a longer wait on every call buys little. */
 const COMPACT_AT_MOST = 400_000;
 /** The window taken for a model nothing is known about: the 128,000 tokens most models have. */
-const UNKNOWN_WINDOW = 128_000;
+export const UNKNOWN_WINDOW = 128_000;
+/**
+ * A session is summarized sooner at the start of a message than in the middle of an answer: there nothing has
+ * just been read that the model would have to read again, and the whole answer is made with the room this leaves.
+ */
+export const BETWEEN_MESSAGES_SHARE = 0.75;
 
 /**
  * How large a conversation may grow, in tokens, before it is summarized: most of the model's window, but well

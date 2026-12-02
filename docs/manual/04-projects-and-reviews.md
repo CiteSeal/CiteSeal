@@ -229,9 +229,13 @@ the bottom of the session reads **Summarizing the session for the model**, with 
 it and a reminder that nothing is removed from the session.
 
 **How full the session is.** A small ring with a percentage, to the right in the message box, shows how much of the
-session the model is sent, as a share of the size at which it is summarized. It turns amber from 80%, and runs
-back down when the session has been summarized. Click it for the figures in tokens and in words, and for what a
-summary changes. The figure is the provider's own count as of the assistant's last answer, where the provider
+session the model is sent, as a share of the size at which it is summarized. It turns amber from 75%, the point
+past which your next message is summarized before the assistant answers it, and runs back down when the session
+has been summarized. Click it for the figures in tokens. The bar under them runs the length of the model's whole
+context, with a tick where the session is summarized; the fainter stretch past the tick is room the model has that
+the session is summarized before it reaches. Under the bar the app says where the context size comes from (set by
+you, listed by the provider, or assumed), with a link to change it and the summary point in **Settings › AI models**
+([chapter 2](02-ai-models.md#context-size-and-when-a-session-is-summarized)). The figure is the provider's own count as of the assistant's last answer, where the provider
 gives one, with an estimate for what was added since; before the first answer it is all an estimate. It is shown
 for your own sessions, not a teammate's.
 

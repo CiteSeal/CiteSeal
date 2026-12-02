@@ -169,6 +169,29 @@ describe('the message box', () => {
     expect(screen.getByLabelText('Queue message')).toBeTruthy();
   });
 
+  it('shows how full the session is against the whole context, warns when the next message starts with a summary, and says where the size comes from', () => {
+    const openSettings = vi.fn();
+    const onCompact = vi.fn();
+    box({ context: { used: 30_000, limit: 89_600, window: 128_000, windowFrom: 'unknown' }, onCompact, openSettings });
+    fireEvent.click(screen.getByLabelText(/at 33% of the size/));
+    expect(screen.getByRole('dialog', { name: 'Session size' }).textContent).toContain('30k of 90k tokens');
+    expect(screen.getByText(/so 128k is assumed/)).toBeTruthy();
+    // A third of the way there: no warning yet.
+    expect(screen.queryByText(/next message you send starts with a summary/)).toBeNull();
+    fireEvent.click(screen.getByText('Change it in Settings'));
+    expect(openSettings).toHaveBeenCalledWith('AI models');
+    cleanup();
+
+    // Three quarters of the way, the point at which a new message is summarized before it is answered.
+    box({ context: { used: 67_200, limit: 89_600, window: 200_000, windowFrom: 'set' }, onCompact, openSettings });
+    fireEvent.click(screen.getByLabelText(/at 75% of the size/));
+    expect(screen.getByText(/next message you send starts with a summary/)).toBeTruthy();
+    expect(screen.getByText(/200k is the context size set for this model/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Summarize now'));
+    expect(onCompact).toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('lists what is waiting, and offers to send it on only after a stop', () => {
     const onRemove = vi.fn();
     const onResume = vi.fn();

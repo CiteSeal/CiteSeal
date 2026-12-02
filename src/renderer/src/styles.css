@@ -1335,19 +1335,25 @@ tr.bad-row td {
   position: absolute;
   right: -6px;
   bottom: calc(100% + 8px);
-  width: 304px;
+  width: 316px;
   max-width: calc(100vw - 32px);
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-pop);
   z-index: 20;
-  padding: 12px 14px 13px;
+  padding: 14px 16px;
   font-size: 13px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 12px;
   transform-origin: 100% 100%;
+}
+/* The reading: the count, the gauge and its scale, held close together. */
+.context-read {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 .context-pop-head {
   display: flex;
@@ -1355,25 +1361,61 @@ tr.bad-row td {
   align-items: baseline;
   gap: 12px;
 }
-.context-pop-head strong {
+.context-pop-head > span:first-child {
+  font-weight: 600;
+}
+.context-pop-count {
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.context-bar {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--line);
-  overflow: hidden;
-  margin-bottom: 2px;
+.context-pop-count strong {
+  color: var(--text);
 }
-.context-bar span {
-  display: block;
-  height: 100%;
+/*
+ * The model's whole context. Up to the seal the track is the room the session grows into; past it, the room the
+ * model has left that the session is summarized before reaching, drawn fainter.
+ */
+.context-gauge {
+  position: relative;
+  height: 4px;
+  margin: 4px 0;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--line) calc(var(--at) * 100%),
+    color-mix(in srgb, var(--line) 45%, transparent) 0
+  );
+}
+.context-gauge-fill {
+  position: absolute;
+  inset: 0;
   border-radius: 2px;
   background: var(--accent);
   transform-origin: 0 50%;
-  animation: context-fill 0.6s var(--ease-out) both;
+  transform: scaleX(var(--used));
+  transition:
+    transform 0.45s var(--ease-out),
+    background-color 0.2s;
+  animation: context-fill 0.45s var(--ease-out) both;
 }
-.context-bar.near span {
+.context-pop.near .context-gauge-fill {
+  background: var(--warn);
+}
+/* The tick drops in once the fill has swept up to the session's size: where the session will be summarized. */
+.context-gauge-mark {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  left: calc(var(--at) * 100%);
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--text);
+  box-shadow: 0 0 0 2px var(--panel);
+  transform-origin: 50% 50%;
+  animation: context-tick 0.2s var(--ease-out) 0.28s both;
+}
+.context-pop.near .context-gauge-mark {
   background: var(--warn);
 }
 @keyframes context-fill {
@@ -1381,30 +1423,73 @@ tr.bad-row td {
     transform: scaleX(0);
   }
 }
+@keyframes context-tick {
+  from {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+}
+.context-scale {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+/* The key to the tick on the gauge: the same mark, small. */
+.context-scale-at {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.context-scale-at::before {
+  content: '';
+  width: 2px;
+  height: 10px;
+  border-radius: 1px;
+  background: var(--text);
+}
+.context-pop.near .context-scale-at::before {
+  background: var(--warn);
+}
 .context-pop p {
   margin: 0;
   color: var(--muted);
   line-height: 1.45;
 }
-.context-pop p.context-pop-near {
+.context-pop p.context-pop-soon {
   color: var(--warn);
+}
+.context-pop p.context-pop-source {
+  font-size: 12px;
+  margin-top: 2px;
 }
 .context-pop-act {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 12px;
 }
-.context-pop-hint {
-  font-size: 12px;
+.context-pop-act button {
+  flex: none;
+}
+.context-pop-when {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.35;
 }
 @media (prefers-reduced-motion: reduce) {
-  .context-ring-fill {
+  .context-ring-fill,
+  .context-gauge-fill {
     transition: none;
   }
-  .context-bar span {
+  .context-gauge-fill,
+  .context-gauge-mark {
     animation: none;
   }
 }
@@ -7167,6 +7252,7 @@ mark.hl-ink {
   .menu,
   .tag-pop,
   .model-menu,
+  .context-pop,
   .mention-list {
     animation: none;
   }

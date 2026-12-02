@@ -1,5 +1,6 @@
 import { TOOL_PLAIN } from '../../shared/toolLabels';
 import { errorText } from '../../shared/text';
+import { contextSource, UNKNOWN_WINDOW } from '../../shared/context';
 import { type ReviewerProfile, reviewerBrief } from '../../shared/personas';
 import {
   ASK_TOOL,
@@ -268,10 +269,13 @@ export function contextUse(
   profile: ModelProfile,
   learned?: Record<string, number>,
   reviewer?: ReviewerProfile,
-): { used: number; limit: number } {
+): NonNullable<Chat['context']> {
+  const window = contextSource(profile, learned);
   return {
     used: contextSize(systemPrompt(project, reviewer).length + specChars, modelTurns(chat.turns)),
     limit: compactAt(profile, learned),
+    window: window?.tokens ?? UNKNOWN_WINDOW,
+    windowFrom: window?.from ?? 'unknown',
   };
 }
 

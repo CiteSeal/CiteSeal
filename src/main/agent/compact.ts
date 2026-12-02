@@ -17,11 +17,7 @@ import { now } from '../util';
 
 type SummaryTurn = Extract<Turn, { role: 'summary' }>;
 
-/**
- * A session is summarized sooner at the start of a message than in the middle of an answer: there nothing has
- * just been read that the model would have to read again, and the whole answer is made with the room this leaves.
- */
-export const BETWEEN_MESSAGES_SHARE = 0.75;
+export { BETWEEN_MESSAGES_SHARE } from '../../shared/context';
 
 /**
  * How large a conversation may grow, in tokens, before it is summarized (see compactAt in shared/context). A

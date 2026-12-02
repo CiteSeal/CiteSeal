@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ACCESS_LABEL, accessOf, fitThinking, missingKey, thinkingStops } from '../../shared/providers';
 import { seesPictures } from '../../shared/vision';
-import type { ModelProfile, ProviderModels, QueuedMessage, Thinking } from '../../shared/types';
+import type { Chat, ModelProfile, ProviderModels, QueuedMessage, Thinking } from '../../shared/types';
+import { BETWEEN_MESSAGES_SHARE } from '../../shared/context';
 import type { Section } from './Settings';
 import { AccessMark, Icon } from './ui';
 
@@ -214,20 +215,31 @@ function ModelMenu(props: {
 const tokens = (n: number) =>
   n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${Math.round(n / 1_000)}k` : String(n);
 
+/** Where the model's context size comes from, said once, for the line under the gauge. */
+const WINDOW_FROM: Record<NonNullable<Chat['context']>['windowFrom'], (size: string) => string> = {
+  set: (size) => `${size} is the context size set for this model.`,
+  listed: (size) => `${size} is the context size the provider lists for this model.`,
+  assumed: (size) => `${size} is assumed from the model's name.`,
+  unknown: (size) => `Nothing is known about this model's context size, so ${size} is assumed.`,
+};
+
 /**
  * How full the session is for its model: a ring that fills as the session grows toward the size at which it is
- * summarized, and empties when it has been. Click it for the numbers, and to have it summarized now.
+ * summarized, and empties when it has been. Click it for a gauge of the model's whole context, with the point at
+ * which the session is summarized marked on it, where those figures come from, and to have it summarized now.
  */
 function ContextMeter({
   context,
   running,
   nothingNew,
   onCompact,
+  openSettings,
 }: {
-  context: { used: number; limit: number };
+  context: NonNullable<Chat['context']>;
   running: boolean;
   nothingNew?: 'empty' | 'summarized';
   onCompact(): void;
+  openSettings?(at: Section): void;
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -248,15 +260,17 @@ function ContextMeter({
   }, [open]);
   const share = Math.min(1, context.used / context.limit);
   const percent = Math.round(share * 100);
-  const near = share >= 0.8;
+  // Past this the next message is summarized before it is answered: the same point the assistant goes by.
+  const soon = share >= BETWEEN_MESSAGES_SHARE;
   const canCompact = !nothingNew;
+  const window = Math.max(context.window, context.limit);
   const R = 6.5;
   const round = 2 * Math.PI * R;
   const what = `This session is at ${percent}% of the size where it is summarized for the model`;
   return (
     <div className="context-wrap" ref={box}>
       <button
-        className={`context-meter${near ? ' near' : ''}`}
+        className={`context-meter${soon ? ' near' : ''}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={what}
@@ -277,23 +291,55 @@ function ContextMeter({
         <span>{percent}%</span>
       </button>
       {open && (
-        <div className="context-pop" role="dialog" aria-label="Session size">
-          <div className="context-pop-head">
-            <span>Session size</span>
-            <strong>
-              {tokens(context.used)} of {tokens(context.limit)} tokens
-            </strong>
+        <div className={`context-pop${soon ? ' near' : ''}`} role="dialog" aria-labelledby="context-pop-title">
+          <div className="context-read">
+            <div className="context-pop-head">
+              <span id="context-pop-title">Session size</span>
+              <span className="context-pop-count">
+                <strong>{tokens(context.used)}</strong> of {tokens(context.limit)} tokens
+              </span>
+            </div>
+            {/* The track is the model's whole context; the tick marks where the session is summarized. */}
+            <div
+              className="context-gauge"
+              aria-hidden="true"
+              style={
+                {
+                  '--used': Math.min(1, context.used / window),
+                  '--at': context.limit / window,
+                } as React.CSSProperties
+              }
+            >
+              <span className="context-gauge-fill" />
+              <span className="context-gauge-mark" />
+            </div>
+            <div className="context-scale">
+              <span className="context-scale-at">Summarized at {tokens(context.limit)}</span>
+              <span>{tokens(window)} context</span>
+            </div>
+            <p className="context-pop-source">
+              {WINDOW_FROM[context.windowFrom](tokens(window))}{' '}
+              {openSettings && (
+                <button
+                  className="link"
+                  onClick={() => {
+                    setOpen(false);
+                    openSettings('AI models');
+                  }}
+                >
+                  Change it in Settings
+                </button>
+              )}
+            </p>
           </div>
-          <div className={`context-bar${near ? ' near' : ''}`} aria-hidden="true">
-            <span style={{ width: `${Math.max(2, percent)}%` }} />
-          </div>
-          {near && <p className="context-pop-near">Nearly there: the session will be summarized for the model soon.</p>}
+          {soon && canCompact && (
+            <p className="context-pop-soon">The next message you send starts with a summary of the session.</p>
+          )}
           <p>
-            The model is sent the whole session with every message. At {tokens(context.limit)} tokens, about{' '}
-            {tokens(context.limit * 0.75)} words, it is asked to summarize the session, and is sent that summary from
-            then on.
+            Every message sends the model the whole session. At {tokens(context.limit)} tokens, about{' '}
+            {tokens(context.limit * 0.75)} words, it writes a summary and works from that. Nothing is removed from the
+            session, and the model reads a page again before quoting it.
           </p>
-          <p>Nothing is removed from the session. After a summary the model reads a page again before it quotes it.</p>
           <div className="context-pop-act">
             <button
               className="small"
@@ -305,19 +351,17 @@ function ContextMeter({
             >
               {running ? 'Summarize after this answer' : 'Summarize now'}
             </button>
-            <span>
-              {nothingNew === 'summarized'
-                ? 'Already summarized.'
-                : nothingNew === 'empty'
-                  ? 'Nothing to summarize yet.'
-                  : 'Takes a minute or so.'}
-            </span>
+            {nothingNew ? (
+              <span>{nothingNew === 'summarized' ? 'Already summarized.' : 'Nothing to summarize yet.'}</span>
+            ) : (
+              <span className="context-pop-when">
+                <span>Takes a minute or so.</span>
+                <span>
+                  Or send <code>/compact</code>.
+                </span>
+              </span>
+            )}
           </div>
-          {canCompact && (
-            <p className="context-pop-hint">
-              Or send <code>/compact</code> as a message.
-            </p>
-          )}
         </div>
       )}
     </div>
@@ -402,7 +446,7 @@ export function Composer(props: {
   onThinking(level: Thinking): void;
   visionModels?: Record<string, boolean>;
   /** How full the session is for its model, and how to have it summarized now. Absent before a session exists. */
-  context?: { used: number; limit: number };
+  context?: Chat['context'];
   nothingNew?: 'empty' | 'summarized';
   onCompact?(): void;
 }) {
@@ -465,6 +509,7 @@ export function Composer(props: {
               running={props.running}
               nothingNew={props.nothingNew}
               onCompact={props.onCompact}
+              openSettings={props.openSettings}
             />
           )}
           {props.running && (
