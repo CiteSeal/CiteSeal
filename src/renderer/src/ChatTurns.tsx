@@ -140,8 +140,8 @@ export const ToolRow = memo(function ToolRow({
               {result.isError ? 'Error returned to the model' : 'Result returned to the model'}
             </div>
             <pre>
-              {result.content.length > 4000
-                ? `${result.content.slice(0, 4000)}\n… (${result.content.length - 4000} more characters)`
+              {(result.contentChars ?? result.content.length) > 4000
+                ? `${result.content.slice(0, 4000)}\n… (${(result.contentChars ?? result.content.length) - 4000} more characters)`
                 : result.content}
             </pre>
           </>

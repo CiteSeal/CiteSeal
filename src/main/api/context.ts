@@ -44,6 +44,7 @@ import { createProjectWalker } from './projectFiles';
 import { createSyncStatus } from './syncStatus';
 import { createLiveSteps } from './liveSteps';
 import { createLiveText } from './liveText';
+import { eventForScreen } from './screenCopy';
 import { createDerivedCopies } from './derivedCopies';
 import { createBatchJobs } from './batchJobs';
 import { createSpeechJobs } from './speechJobs';
@@ -183,7 +184,7 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
     ...rawDeps,
     emit: (ev) => {
       liveSteps.track(ev);
-      rawDeps.emit(ev);
+      rawDeps.emit(eventForScreen(ev));
     },
   };
   const { store, secrets, audit, evidence } = deps;

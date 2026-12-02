@@ -33,6 +33,38 @@ describe('audit log', () => {
     expect(new AuditLog(file).readAll().map((e) => e.seq)).toEqual([1, 2, 3, 4]);
   });
 
+  it('reads only what was added since it last read, and sees entries another copy of the app wrote', () => {
+    const { file, log } = seeded();
+    expect(log.readAll().map((e) => e.seq)).toEqual([1, 2, 3, 4, 5]);
+    log.append({ actor: 'mem_1', projectId: 'p', action: 'more' });
+    new AuditLog(file).append({ actor: 'mem_2', projectId: 'p', action: 'elsewhere' });
+    expect(
+      log
+        .readAll()
+        .map((e) => e.action)
+        .slice(-2),
+    ).toEqual(['more', 'elsewhere']);
+    // A copy is handed out: changing it changes nothing kept.
+    log.readAll().pop();
+    expect(log.readAll()).toHaveLength(7);
+    // A log replaced by another is read again in full.
+    fs.writeFileSync(file, '');
+    const other = new AuditLog(file);
+    other.append({ actor: 'x', projectId: null, action: 'new log' });
+    expect(log.readAll().map((e) => e.action)).toEqual(['new log']);
+  });
+
+  it('checks the chain against the file as it is now, even after the entries were read', () => {
+    const { file, log } = seeded();
+    expect(log.readAll()).toHaveLength(5);
+    // Changed in place to a line of the same length: what was read before would not show it.
+    const lines = fs.readFileSync(file, 'utf8').trim().split('\n');
+    lines[2] = lines[2].replace('"i":2', '"i":7');
+    fs.writeFileSync(file, `${lines.join('\n')}\n`);
+    expect(log.verify()).toMatchObject({ ok: false, brokenAtSeq: 3 });
+    expect(log.readFresh()[2].detail).toEqual({ i: 7 });
+  });
+
   it('detects an edited entry', () => {
     const { file, log } = seeded();
     const lines = fs.readFileSync(file, 'utf8').trim().split('\n');

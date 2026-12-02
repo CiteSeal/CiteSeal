@@ -26,6 +26,11 @@ export class AuditLog {
   private seq = 0;
   /** The file's size after this process last read or wrote it. A different size means another process wrote to it. */
   private size = 0;
+  /**
+   * The entries read so far and the file size they cover. The log only grows, so a later read parses only what was
+   * added since; a file that shrank or was replaced is read again from the start.
+   */
+  private read: { entries: AuditEntry[]; size: number; head: string } | null = null;
   /** Called after each entry is durably written; used to forward entries to a workspace server. */
   onAppend: ((entry: AuditEntry) => void) | null = null;
 
@@ -91,13 +96,56 @@ export class AuditLog {
     return entry;
   }
 
-  readAll(): AuditEntry[] {
+  /**
+   * Every entry as the file holds it now, read in full. For checking the chain and for anything that leaves this
+   * computer: an entry changed in place since it was first read is seen here, never the copy read earlier.
+   */
+  readFresh(): AuditEntry[] {
     if (!fs.existsSync(this.file)) return [];
     return fs
       .readFileSync(this.file, 'utf8')
       .split('\n')
       .filter((line) => line.trim() !== '')
       .map((line) => JSON.parse(line) as AuditEntry);
+  }
+
+  /**
+   * Every entry, oldest first, for showing and counting: what was read before is kept, and only what was added
+   * since is read. The array is a copy; the entries are shared and must not be changed. Use readFresh to check.
+   */
+  readAll(): AuditEntry[] {
+    if (!fs.existsSync(this.file)) {
+      this.read = null;
+      return [];
+    }
+    const size = fs.statSync(this.file).size;
+    const fd = fs.openSync(this.file, 'r');
+    try {
+      // The first bytes say whether this is still the file that was read: a log replaced by one of the same
+      // length or longer is read again in full.
+      const head = Buffer.alloc(Math.min(size, 256));
+      fs.readSync(fd, head, 0, head.length, 0);
+      const same = this.read && this.read.head === head.toString('latin1') && size >= this.read.size;
+      const from = same ? this.read!.size : 0;
+      const added = Buffer.alloc(size - from);
+      fs.readSync(fd, added, 0, added.length, from);
+      // Only whole lines are taken: a line still being written is read next time.
+      const text = added.toString('utf8');
+      const end = text.lastIndexOf('\n') + 1;
+      const fresh = text
+        .slice(0, end)
+        .split('\n')
+        .filter((line) => line.trim() !== '')
+        .map((line) => JSON.parse(line) as AuditEntry);
+      this.read = {
+        entries: same ? [...this.read!.entries, ...fresh] : fresh,
+        size: from + Buffer.byteLength(text.slice(0, end)),
+        head: head.toString('latin1'),
+      };
+      return [...this.read.entries];
+    } finally {
+      fs.closeSync(fd);
+    }
   }
 
   /** Newest first. */
@@ -117,7 +165,7 @@ export class AuditLog {
   verify(): AuditVerification {
     let entries: AuditEntry[];
     try {
-      entries = this.readAll();
+      entries = this.readFresh();
     } catch {
       return { ok: false, count: 0, reason: 'The log contains a line that is not valid JSON.' };
     }

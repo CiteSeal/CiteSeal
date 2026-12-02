@@ -869,6 +869,8 @@ export interface ToolResult {
    * to the model that delegated it, which sees only content, the helper's report.
    */
   delegated?: DelegatedRun;
+  /** Set only on the copy a window is sent, when content is the start of a longer result: the whole length. */
+  contentChars?: number;
 }
 
 /** The tool the assistant hands a self-contained piece of work to a helper with. */

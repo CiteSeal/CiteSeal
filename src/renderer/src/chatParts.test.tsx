@@ -113,6 +113,23 @@ describe('the conversation', () => {
   });
 });
 
+describe('a step whose result reached the screen in part', () => {
+  it('says how much more there is from the whole length, not from what was sent', async () => {
+    const { ToolRow } = await import('./ChatTurns');
+    const head = JSON.stringify({ name: 'Day-1.pdf', unit: 'page', returned: '1-45', total: 187 });
+    const sent = `${head}\n${'x'.repeat(4000 - head.length - 1)}`;
+    render(
+      <ToolRow
+        call={call('read_pages', {}, 'r1')}
+        result={{ id: 'r1', name: 'read_pages', content: sent, isError: false, contentChars: 90_000 }}
+        running={false}
+      />,
+    );
+    expect(screen.getByText(/… \(86000 more characters\)/)).toBeTruthy();
+    expect(screen.getByText('Day-1.pdf · pages 1-45 of 187')).toBeTruthy();
+  });
+});
+
 describe('the message box', () => {
   const profile = {
     id: 'model_1',

@@ -376,7 +376,8 @@ export function createMove(deps: MoveDeps) {
     deps.forgetFiles(project.id);
 
     // The project's history, in its original order and with its original times.
-    const past = audit.readAll().filter((e: AuditEntry) => e.projectId === projectId);
+    // Read from the file itself, so what goes to the server is what the log holds now.
+    const past = audit.readFresh().filter((e: AuditEntry) => e.projectId === projectId);
     const fromHere = `${sync.deviceId}`;
     for (const e of past) {
       const bare = e.actor.replace(/^agent:/, '');

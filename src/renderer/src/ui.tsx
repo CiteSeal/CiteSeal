@@ -520,8 +520,14 @@ export function avatarTone(id: string | null | undefined): string {
   return `tone-${sum % 6}`;
 }
 
-export const fmtDate = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+/** Made once: building a formatter is most of the cost of formatting a date, and long lists format thousands. */
+const DATE_TIME = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+export const fmtDate = (iso: string | null | undefined) => {
+  if (!iso) return '—';
+  const at = new Date(iso);
+  // As toLocaleString says it; the formatter itself refuses a date that is not one.
+  return Number.isNaN(at.getTime()) ? 'Invalid Date' : DATE_TIME.format(at);
+};
 
 /** "1 file", "3 files": both forms are written out in full so each can be translated. */
 export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -711,8 +717,10 @@ function compareValues(a: SortValue, b: SortValue): number {
   const blankB = b === null || b === undefined || b === '';
   if (blankA || blankB) return blankA === blankB ? 0 : blankA ? 1 : -1;
   if (typeof a === 'number' && typeof b === 'number') return a - b;
-  return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+  return NATURAL.compare(String(a), String(b));
 }
+/** "File 2" before "File 10", whatever the capitals: made once, not for each comparison of a long sort. */
+const NATURAL = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 const MIN_COLUMN = 48;
 

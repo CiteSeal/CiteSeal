@@ -22,6 +22,7 @@ import { SyncHttpError } from '../sync';
 import { accessOf, fitThinking, missingKey } from '../../shared/providers';
 import { THINKING_ORDER } from '../../shared/types';
 import { contextUse, inProcessRunner } from '../agent/loop';
+import { liveStepForScreen, turnsForScreen } from './screenCopy';
 import { localHost } from '../agent/host';
 import { createTools } from '../agent/tools';
 import { createModelProvider, describeModelError, modelKeyName } from '../models';
@@ -604,7 +605,7 @@ export function chatMethods(
         if (!remote()) throw new Error('That session no longer exists.');
         const shared = await share.getChat(chatId);
         projectFor(shared.projectId, false);
-        return shared;
+        return { ...shared, turns: turnsForScreen(shared.turns) };
       }
       const meta = store.chatMeta(chatId);
       if (meta.shared && remote()) {
@@ -617,19 +618,14 @@ export function chatMethods(
             ...(meta.modelId ? { modelId: meta.modelId } : {}),
             shared: true,
           };
-          return { ...whole, ...contextOf(whole) };
+          return { ...whole, turns: turnsForScreen(whole.turns), ...contextOf(whole) };
         } catch (err) {
           if (!(err instanceof SyncOfflineError)) throw err; // offline: this computer's copy, up to its last turn
         }
       }
       const chat = store.loadChat(chatId);
       projectFor(chat.projectId, false);
-      // Provider-native content can be large and is of no use to the renderer.
-      return {
-        ...chat,
-        turns: chat.turns.map((t) => (t.role === 'assistant' ? { ...t, raw: undefined } : t)),
-        ...contextOf(chat),
-      };
+      return { ...chat, turns: turnsForScreen(chat.turns), ...contextOf(chat) };
     },
 
     async sendMessage(chatId, text, opts) {
@@ -663,7 +659,7 @@ export function chatMethods(
     },
 
     async liveStep(chatId) {
-      return ctx.liveSteps.get(chatId);
+      return liveStepForScreen(ctx.liveSteps.get(chatId));
     },
 
     async answerHelper(chatId, questionId, text) {
