@@ -43,6 +43,12 @@
   documents the assistant was asked to save (see [chapter 3](03-cloud-storage.md#what-the-app-adds-to-your-storage)).
   It never replaces, moves or deletes a file. A folder on this computer gets only the documents the assistant was
   asked to save, as new files in its own `_CiteSeal` folder.
+- **Spot contradictions in the chronology by itself.** The app marks only long stretches with nothing on record. When
+  documents disagree about an event, the assistant is told to add each version and record a finding quoting both;
+  read the chronology yourself for the rest.
+- **Read a date written any other way in the chronology.** Dates are typed as `2019`, `2019-03`, `2019-03-04` or
+  `2019-03-04 14:30`, so that 03/04/2019 can never be read as the wrong day. A fact's quotes cannot be changed after
+  it is saved; add a new fact instead.
 - **Other formats for saved documents.** The assistant saves what it wrote as Markdown only, not as Word or PDF.
 - **Captured frames in exports.** Frames captured from a video, with their comments and notes, are in the audit log
   and on the Files tab, but are not yet in the PDF report or the JSON export (a data file that other software can read).

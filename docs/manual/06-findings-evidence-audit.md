@@ -50,6 +50,70 @@ it, and is recorded in the audit log. Anyone who can confirm findings can still 
 the PDF report and the JSON export with the findings, shown as "Written by" you. In a shared project your teammates
 see it like any other finding.
 
+## The chronology
+
+The **Chronology** tab lists what happened and when, earliest first. Each entry is a **fact**: a date, what
+happened in a sentence or two, the people involved, a few short **issues** it bears on, and the passages that show
+it. A fact's quotes are checked word for word against the stored page, as a finding's are, and a fact whose quote
+is not on the page is not saved.
+
+![The chronology: facts in date order, each with its quote, and a line marking seven months with nothing on record](../screens/chronology.png)
+
+**Building one.** Ask the assistant, for example "Build a chronology of the events in these documents", or press
+**Ask the assistant to build one** on the empty tab. It adds each dated event it finds as a fact, which starts as
+**proposed**. It reads the chronology first, so asking again does not add the same event twice: an event already
+there with the same date and the same quote is refused. When two documents give different dates or accounts of the
+same event, it adds each as its document gives it and records a finding about the conflict, quoting both.
+
+**Checking it.** Each fact has **Confirm**, **Reject** and **Reopen**, as a finding has, and who decided and when is
+recorded. Click a document's name under a quote to open it at that page. Rejected facts are hidden; tick **Show
+rejected** to see them.
+
+**Dates.** A fact's date is as precise as the documents allow: a year (`2019`), a month (`2019-03`) or a day
+(`2019-03-04`), with a time (`2019-03-04 14:30`) when one is written. It is shown in words, such as "March 2019".
+Tick **The documents give this date only roughly** when they say "about" or "early March"; the date then reads
+"About March 2019". For something that lasted a while, give **Until** as well. A year comes before the months in
+it, and a month before its days.
+
+**Nothing on record.** Where the chronology has a long stretch with nothing in it, a line between two facts says so,
+for example "Nothing on record between April 2019 and November 18, 2019 (about 7 months)". A stretch counts when it is
+longer than a month and at least three times the usual space between facts in this chronology. It describes the
+chronology, not what happened: nothing may have happened then, or nothing was found or added. The line is not shown
+while a filter is on.
+
+**Finding your way.** Type in the filter box to show the facts whose statement, people, issues or quotes contain the
+words, or choose a person or an issue from the menus beside it. Click a person or an issue on a fact to show only the
+facts that name it; click it again to show them all.
+
+### Adding and changing a fact yourself
+
+Press **Add a fact** and fill in **When**, **What happened**, and, if you wish, **Until**, **People** and
+**Issues** (separate several with commas). **Add a quote** works as it does for a finding: choose the document, give
+the page (or section, or frame) and paste the words exactly. Without a quote the fact is saved and marked **note**: it
+rests on what you know, with no document behind it.
+
+You can also add a fact while reading a document: select the words that show the event and press **Add to
+chronology**. The form opens in the panel beside the page with those words as its quote.
+
+A fact you write carries your name and starts as confirmed, as your own finding does.
+
+**Edit** on a fact changes its date, statement, people and issues. Its quotes stay as they were checked; to quote
+other words, add a new fact. A changed fact shows who changed it and when. If it is someone else's, it goes back to
+proposed, so that someone confirms it as it now reads; one you wrote yourself stays confirmed in your name.
+
+### Exporting the chronology
+
+Press **Export…** on the Chronology tab and choose:
+
+- **PDF**, to read and hand over: each fact in date order with its quotes, their documents and fingerprints, who
+  recorded it and who confirmed it, the lines marking long stretches with nothing on record, and the rejected facts at
+  the end.
+- **CSV, for a spreadsheet**: one fact a row, every status included, to open in Excel or Numbers.
+
+Neither includes the documents. Each export is written to the audit log with the file's fingerprint, shown when the
+file is saved. The project's PDF report and JSON export also include the chronology (see
+[Exporting a review](#exporting-a-review)).
+
 ## Evidence
 
 Every document the assistant opens is recorded as evidence. Opening a document:
@@ -160,8 +224,8 @@ Click a file's name anywhere in a project to open it on the review screen: on th
 and timeline), under a finding's quote, or in a session's steps. Opening it is recorded like
 any other access. A file nobody has opened yet is acquired and fingerprinted first.
 
-The page is on the left. The panel on the right has four parts: the file's details, the files it is linked to,
-findings, and highlights.
+The page is on the left. The panel on the right has five parts: the file's details, the files it is linked to,
+findings, the facts in the chronology that quote this document, and highlights.
 The button at the top right hides the panel to give the page the full width, and shows it again.
 
 ### File details
@@ -203,6 +267,12 @@ of the document it was made from. Nothing is written to either file.
   the document and listed here and on the Findings tab as "About" that file.
 
 Both carry your name and start as confirmed, like any finding you write yourself.
+
+### The chronology beside a document
+
+Under **Chronology** in the panel are the facts that quote this document, each with its date, status and the words it
+quotes; click one to go to its page. To add one, select the words that show the event and press **Add to
+chronology** (see [The chronology](#the-chronology)).
 
 ### Reviewing a video
 
@@ -432,6 +502,8 @@ A report to read and hand over. It contains:
 - **A cover page** with who made it and when, the counts, and whether the audit chain verified.
 - **Findings**, grouped as confirmed, proposed and rejected, each with its quotes, the file, page and fingerprint
   behind each quote, and who decided.
+- **Chronology**: the facts in date order, with their quotes and who decided, the lines marking long stretches with
+  nothing on record, and the rejected facts listed apart.
 - **Documents**: every document acquired, with its fingerprint, version, how often it was opened and which models
   received it.
 - **Models and data handling**: every model this project's log shows a call to. For each: its address, whether it
@@ -455,6 +527,6 @@ terms your own account is under, or that the provider keeps to them.
 
 ### JSON data
 
-A data file (JSON) that other software can read: the project, its findings with who reviewed them, the evidence records with
-fingerprints, this project's audit entries, and the result of verifying the audit chain. It does not include the
-conversations, and making it contacts no one.
+A data file (JSON) that other software can read: the project, its findings and the facts of its chronology with who
+reviewed them, the evidence records with fingerprints, this project's audit entries, and the result of verifying the
+audit chain. It does not include the conversations, and making it contacts no one.

@@ -86,6 +86,23 @@ const finding = shape({
   citations: z.array(shape({ evidenceId: id, page: num, quote: text })).max(1000),
   aboutEvidenceId: opt(id),
 });
+const factFields = {
+  date: opt(id),
+  until: opt(id),
+  approximate: opt(flag),
+  statement: opt(text),
+  people: opt(z.array(id).max(1000)),
+  issues: opt(z.array(id).max(1000)),
+};
+const factInput = shape({
+  ...factFields,
+  date: id,
+  statement: text,
+  people: z.array(id).max(1000),
+  issues: z.array(id).max(1000),
+  citations: z.array(shape({ evidenceId: id, page: num, quote: text })).max(1000),
+});
+const factPatch = shape(factFields);
 const frameCapture = shape({ evidenceId: id, atSeconds: num, jpeg: text });
 const frameGrab = shape({ id, comment: opt(text), notes: opt(z.array(shape({ id, x: num, y: num, text })).max(1000)) });
 const annotation = shape({
@@ -166,6 +183,10 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   crossCheckProgress: [id],
   setFindingStatus: [id, z.enum(['proposed', 'confirmed', 'rejected'])],
   addFinding: [id, finding],
+  listFacts: [id],
+  addFact: [id, factInput],
+  setFactStatus: [id, z.enum(['proposed', 'confirmed', 'rejected'])],
+  editFact: [id, factPatch],
   listEvidence: [id],
   verifyEvidence: [id],
   viewDocument: [id, id],
@@ -211,6 +232,7 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   dismissSpeechJob: [id],
   exportDocumentReview: [id, id, opt(reviewExtras)],
   exportChat: [id],
+  exportChronology: [id, z.enum(['pdf', 'csv'])],
   saveCopyOf: [id, id],
   showSavedFile: [id],
 };

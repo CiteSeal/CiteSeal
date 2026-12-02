@@ -8,6 +8,7 @@ import { detectType } from '../forensics/metadata';
 import { docReviewHtml, type DrawnMark, withOriginal } from '../forensics/docReport';
 import { fetchPage, snapshotPage } from '../policyPages';
 import { chatHtml, modelsUsed, policyUrls, reportHtml, type ReportInput } from '../report';
+import { chronologyCsv, chronologyHtml } from '../chronologyReport';
 import { now, sha256Hex } from '../util';
 import { clientInfo, type ApiContext } from './context';
 
@@ -17,10 +18,16 @@ export function exportMethods(
     team: Pick<ApiContext['team'], 'sync' | 'remote' | 'refreshMirror' | 'projectLog'>;
     storage: Pick<ApiContext['storage'], 'fileOfDocument'>;
     access: Pick<ApiContext['access'], 'projectFor'>;
-  } & { api: Pick<Api, 'listFindings' | 'listChats' | 'getChat' | 'listEvidence' | 'verifyAudit'> },
+  } & { api: Pick<Api, 'listFindings' | 'listFacts' | 'listChats' | 'getChat' | 'listEvidence' | 'verifyAudit'> },
 ): Pick<
   Api,
-  'exportDocumentReview' | 'exportProject' | 'exportChat' | 'saveCopyOf' | 'showSavedFile' | 'showExportedFile'
+  | 'exportDocumentReview'
+  | 'exportProject'
+  | 'exportChat'
+  | 'exportChronology'
+  | 'saveCopyOf'
+  | 'showSavedFile'
+  | 'showExportedFile'
 > {
   const { deps, store, audit, evidence, db, runs, exported } = ctx;
   const { sync, remote, refreshMirror, projectLog } = ctx.team;
@@ -185,13 +192,14 @@ export function exportMethods(
         }
         // Independent reads, so they run together.
         const metas = (await ctx.api.listChats(projectId)).reverse();
-        const [chats, findings, evidence, verification] = await Promise.all([
+        const [chats, findings, facts, evidence, verification] = await Promise.all([
           Promise.all(
             metas.map((meta): Promise<ReportInput['chats'][number]> =>
               ctx.api.getChat(meta.id).catch((err) => ({ ...meta, unavailable: errorText(err) })),
             ),
           ),
           ctx.api.listFindings(projectId),
+          ctx.api.listFacts(projectId),
           ctx.api.listEvidence(projectId),
           ctx.api.verifyAudit(),
         ]);
@@ -204,6 +212,7 @@ export function exportMethods(
           exportedBy: member.name,
           recordSource,
           findings,
+          facts,
           evidence,
           chats,
           audit: projectLog(projectId),
@@ -242,6 +251,10 @@ export function exportMethods(
           ...f,
           reviewedByName: memberName(f.reviewedBy),
         })),
+        facts: (await ctx.api.listFacts(projectId)).map((f) => ({
+          ...f,
+          reviewedByName: memberName(f.reviewedBy),
+        })),
         evidence: await ctx.api.listEvidence(projectId),
         // Whole-chain result; the entries below are this project's subset of that chain.
         auditChainVerification: await ctx.api.verifyAudit(),
@@ -254,7 +267,13 @@ export function exportMethods(
         actor: member.id,
         projectId,
         action: 'project.export',
-        detail: { format: 'json', sha256, findings: bundle.findings.length, evidence: bundle.evidence.length },
+        detail: {
+          format: 'json',
+          sha256,
+          findings: bundle.findings.length,
+          facts: bundle.facts.length,
+          evidence: bundle.evidence.length,
+        },
       });
       exported.add(file);
       return { file, sha256, bytes: Buffer.byteLength(json) };
@@ -293,6 +312,35 @@ export function exportMethods(
           turns: chat.turns.filter((t) => t.role !== 'tool' && t.role !== 'summary').length,
           steps: chat.turns.reduce((n, t) => n + (t.role === 'assistant' ? t.toolCalls.length : 0), 0),
         },
+      });
+      exported.add(file);
+      return { file, sha256, bytes: bytes.length };
+    },
+
+    async exportChronology(projectId, format) {
+      const { project, member } = projectFor(projectId, false);
+      if (format === 'pdf' && !deps.freeze) throw new Error('A PDF cannot be made in this session.');
+      const facts = await ctx.api.listFacts(projectId);
+      const base = `${project.name}-chronology`.replace(/[^\w.-]+/g, '_').slice(0, 100);
+      const file = await deps.chooseSavePath(`${base}.${format}`);
+      if (!file) return null;
+      const exportedAt = now();
+      const bytes =
+        format === 'csv'
+          ? Buffer.from(chronologyCsv(facts, db.workspace.members), 'utf8')
+          : Buffer.from(
+              await deps.freeze!(
+                chronologyHtml({ project, facts, members: db.workspace.members, exportedAt, exportedBy: member.name }),
+                `${project.name} · CiteSeal chronology · exported ${exportedAt}`,
+              ),
+            );
+      fs.writeFileSync(file, bytes);
+      const sha256 = sha256Hex(bytes);
+      audit.append({
+        actor: member.id,
+        projectId,
+        action: 'chronology.export',
+        detail: { format, sha256, bytes: bytes.length, facts: facts.length },
       });
       exported.add(file);
       return { file, sha256, bytes: bytes.length };

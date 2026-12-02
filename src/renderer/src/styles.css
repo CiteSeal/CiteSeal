@@ -906,7 +906,8 @@ h2.display {
 .badge.kind-note {
   color: var(--muted);
 }
-.finding-form .quote-row {
+.finding-form .quote-row,
+.fact-form .quote-row {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: 10px 14px;
@@ -914,11 +915,14 @@ h2.display {
   border-top: 1px solid var(--line);
 }
 .finding-form .quote-row > :nth-child(3),
-.finding-form .quote-row > button {
+.finding-form .quote-row > button,
+.fact-form .quote-row > :nth-child(3),
+.fact-form .quote-row > button {
   grid-column: 1 / -1;
   justify-self: start;
 }
-.finding-form .quote-row > :nth-child(3) {
+.finding-form .quote-row > :nth-child(3),
+.fact-form .quote-row > :nth-child(3) {
   justify-self: stretch;
 }
 .citation {
@@ -4650,9 +4654,125 @@ button.icon-button {
 .palette-foot kbd {
   margin-right: 4px;
 }
-.card.finding.found {
+.card.finding.found,
+.card.fact.found {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* The chronology: each fact's date in a column of its own, so the eye runs down the dates. */
+.chron-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.chron-bar select.fit {
+  flex: none;
+  min-width: 0;
+  align-self: center;
+}
+.chron-bar .grow {
+  flex: 1;
+}
+.chron-bar label.check {
+  align-items: center;
+  white-space: nowrap;
+}
+.chron-bar label.check input {
+  margin-top: 0;
+}
+/* Beside a document the panel is narrow: the two dates go one above the other. */
+.side-form .fact-dates {
+  grid-template-columns: minmax(0, 1fr);
+}
+.chron-year {
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 600;
+  margin: 10px 0 -2px;
+}
+.card.fact {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  gap: 18px;
+}
+.fact-when {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding-top: 2px;
+}
+.fact-head {
+  align-items: flex-start;
+}
+.fact-statement {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.fact-tags button.chip {
+  height: auto;
+  min-height: 0;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.fact-tags button.chip:hover {
+  border-color: var(--edge);
+}
+.fact.is-confirmed {
+  border-color: var(--good-line);
+}
+.fact.is-rejected .fact-statement,
+.fact.is-rejected .fact-when,
+.fact.is-rejected .quote {
+  color: var(--muted);
+}
+.fact.is-rejected .citation {
+  background: var(--code);
+  border-color: var(--line);
+}
+.fact.just-sealed {
+  animation: sealed-wash 1.2s var(--ease-out);
+}
+.fact.arrived {
+  animation: finding-in 0.42s var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fact.just-sealed {
+    animation: none;
+  }
+  .fact.arrived {
+    animation: fade-in 0.2s ease-out;
+  }
+}
+/* A long stretch with nothing on record: marked between the facts, in the column of the text. */
+.chron-gap {
+  margin-left: calc(12rem + 18px + 1px);
+  padding: 2px 12px;
+  border-left: 2px dashed var(--warn-line);
+  color: var(--warn);
+  font-size: 13px;
+  font-style: italic;
+}
+.fact-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+input.invalid {
+  border-color: var(--bad);
+}
+@media (max-width: 760px) {
+  .card.fact {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .chron-gap {
+    margin-left: 0;
+  }
 }
 th .sort-head {
   all: unset;

@@ -13,6 +13,7 @@ import type {
   EvidenceRecord,
   FileLink,
   FileNote,
+  Fact,
   Finding,
   Project,
   Settings,
@@ -29,6 +30,7 @@ const ROWS: Partial<Record<keyof Db, string>> = {
   connections: 'id',
   projects: 'id',
   findings: 'id',
+  facts: 'id',
   evidence: 'id',
   chats: 'id',
   fileNotes: 'key',
@@ -47,6 +49,8 @@ export interface Db {
   connections: Connection[];
   projects: Project[];
   findings: Finding[];
+  /** The dated events of each project's chronology. */
+  facts: Fact[];
   evidence: EvidenceRecord[];
   chats: ChatMeta[];
   fileNotes: FileNote[];
@@ -110,6 +114,7 @@ function defaults(): Db {
     connections: [],
     projects: [],
     findings: [],
+    facts: [],
     evidence: [],
     chats: [],
     fileNotes: [],

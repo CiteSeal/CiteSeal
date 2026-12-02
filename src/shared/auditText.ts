@@ -1,3 +1,4 @@
+import { factWhen } from './chronology';
 import { plural, shortHash } from './text';
 import type { AuditEntry } from './types';
 
@@ -15,6 +16,16 @@ export interface AuditNames {
 }
 
 type D = Record<string, unknown>;
+
+/** A fact's fields as a sentence names them. */
+const FACT_FIELD: Record<string, string> = {
+  date: 'date',
+  until: 'end date',
+  approximate: 'whether the date is approximate',
+  statement: 'statement',
+  people: 'people',
+  issues: 'issues',
+};
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' ? v : undefined);
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
@@ -247,6 +258,24 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       return `${who} checked ${str(d.documents) ?? 'the'} documents against each other and shared the results with the project.`;
     case 'finding.review':
       return `${who} marked a finding as ${str(d.status) ?? 'reviewed'}.`;
+    case 'fact.record': {
+      const cites = list(d.citations).map((c) => `${doc((c as D).evidenceId)} p. ${(c as D).page}`);
+      const date = str(d.date);
+      const when = date
+        ? factWhen({ date, until: str(d.until), approximate: d.approximate === true }).replace(/^About/, 'about')
+        : 'no date';
+      return `${who} added to the chronology, under ${when}: ${q(short(str(d.statement) ?? ''))}${cites.length ? `, citing ${series(cites)}` : ', with no quotation'}.`;
+    }
+    case 'fact.rejected_unverified':
+      return `The app refused the assistant's entry in the chronology ${q(short(str(d.statement) ?? ''))} because its quotes could not be found in the documents.`;
+    case 'fact.review':
+      return `${who} marked a fact in the chronology as ${str(d.status) ?? 'reviewed'}.`;
+    case 'fact.edit': {
+      const fields = Object.keys((d.changed as D | undefined) ?? {}).map((k) => FACT_FIELD[k] ?? k);
+      return `${who} changed a fact in the chronology: its ${series(fields.length ? fields : ['wording'])}${d.status === 'proposed' ? '. It is proposed again, for someone to confirm' : ''}.`;
+    }
+    case 'chronology.export':
+      return `${who} exported the chronology as ${str(d.format) === 'csv' ? 'a CSV file' : 'a PDF'} (SHA-256 ${hash(d.sha256)}).`;
     case 'annotation.save':
       return `${who} ${d.edited ? 'changed' : 'added'} a ${str(d.color) ?? ''} highlight on page ${num(d.page) ?? '?'} of ${doc(d.evidenceId, d.name)}: ${d.point ? `point ${num((d.point as { n?: number }).n) ?? ''}`.trim() : d.region ? 'an area of the page' : q(short(str(d.quote) ?? ''))}${str(d.comment) ? `, with the comment ${q(short(str(d.comment)!))}` : ''}.`.replace(
         'a  highlight',
@@ -308,6 +337,8 @@ const VIA: Record<string, string> = {
   transcribe_document: 'to transcribe it',
   highlight_passage: 'to highlight a passage',
   annotate: 'to highlight it',
+  record_finding: 'to check a quote in a finding',
+  add_to_chronology: 'to check a quote for the chronology',
 };
 
 function describeTool(who: string, d: D, doc: (id: unknown, fallback?: unknown) => string): string {
@@ -344,6 +375,10 @@ function describeTool(who: string, d: D, doc: (id: unknown, fallback?: unknown) 
       return end(`proposed the finding ${q(str(i.title) ?? 'untitled')}`);
     case 'list_findings':
       return end('listed the findings');
+    case 'add_to_chronology':
+      return end(`added ${q(short(str(i.statement) ?? ''))} to the chronology`);
+    case 'list_chronology':
+      return end('read the chronology');
     case 'read_finding':
       return end('read a finding in full');
     case 'list_highlights':

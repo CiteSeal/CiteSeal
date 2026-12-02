@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
-import type { ChatMeta, EvidenceRecord, Finding } from '../../shared/types';
+import { factWhen } from '../../shared/chronology';
+import type { ChatMeta, EvidenceRecord, Fact, Finding } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
 import type { ProjectTab } from './Project';
@@ -17,6 +18,7 @@ export type Destination =
       tab?: ProjectTab;
       chatId?: string;
       findingId?: string;
+      factId?: string;
       evidenceId?: string;
       query?: string;
     };
@@ -27,7 +29,15 @@ export const MOD = IS_MAC ? '⌘' : 'Ctrl+';
 interface Row {
   id: string;
   group:
-    'Go to' | 'Projects' | 'Sessions' | 'Said in sessions' | 'Findings' | 'Documents' | 'People' | 'Inside documents';
+    | 'Go to'
+    | 'Projects'
+    | 'Sessions'
+    | 'Said in sessions'
+    | 'Findings'
+    | 'Chronology'
+    | 'Documents'
+    | 'People'
+    | 'Inside documents';
   icon: IconName;
   title: string;
   /** Shown beside the title, and searched along with it. */
@@ -42,6 +52,7 @@ interface Row {
 interface Loaded {
   chats: ChatMeta[];
   findings: Finding[];
+  facts: Fact[];
   evidence: EvidenceRecord[];
 }
 
@@ -51,6 +62,7 @@ const GROUPS: Row['group'][] = [
   'Sessions',
   'Said in sessions',
   'Findings',
+  'Chronology',
   'Documents',
   'People',
   'Inside documents',
@@ -113,9 +125,9 @@ export function Palette({
           .filter(Boolean)
           .map((id) => load(id).catch(() => [] as T[])),
       ).then((lists) => lists.flat());
-    void Promise.all([each(api.listChats), each(api.listFindings), each(api.listEvidence)]).then(
-      ([chats, findings, evidence]) => {
-        if (live) setLoaded({ chats, findings, evidence });
+    void Promise.all([each(api.listChats), each(api.listFindings), each(api.listFacts), each(api.listEvidence)]).then(
+      ([chats, findings, facts, evidence]) => {
+        if (live) setLoaded({ chats, findings, facts, evidence });
       },
     );
     return () => {
@@ -200,6 +212,18 @@ export function Palette({
         typedOnly: true,
         more: `${f.summary} ${f.severity} ${f.citations.map((c) => c.quote).join(' ')}`,
         to: { kind: 'project', projectId: f.projectId, tab: 'Findings', findingId: f.id },
+      });
+    }
+    for (const f of loaded?.facts ?? []) {
+      out.push({
+        id: `t-${f.id}`,
+        group: 'Chronology',
+        icon: 'timeline',
+        title: f.statement,
+        sub: `${factWhen(f)} · ${f.status} · ${projectName(f.projectId)}`,
+        typedOnly: true,
+        more: `${f.people.join(' ')} ${f.issues.join(' ')} ${f.citations.map((c) => c.quote).join(' ')}`,
+        to: { kind: 'project', projectId: f.projectId, tab: 'Chronology', factId: f.id },
       });
     }
     for (const e of loaded?.evidence ?? []) {
@@ -328,7 +352,7 @@ export function Palette({
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search projects, sessions and what was said in them, findings, documents, people, settings"
+            placeholder="Search projects, sessions and what was said in them, findings, the chronology, documents, people, settings"
             role="combobox"
             aria-expanded="true"
             aria-controls="palette-results"
@@ -373,7 +397,9 @@ export function Palette({
           <span>
             <kbd>↵</kbd> to open
           </span>
-          {query.trim() !== '' && !(loaded && said) && <span>Still reading sessions, findings and documents…</span>}
+          {query.trim() !== '' && !(loaded && said) && (
+            <span>Still reading sessions, findings, the chronology and documents…</span>
+          )}
         </div>
       </div>
     </div>

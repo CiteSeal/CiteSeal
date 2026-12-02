@@ -14,6 +14,50 @@ import { CopyValue, count, errorText, Field, fmtSize, Icon, Modal, SealCheck } f
 
 // A project's own menu: export the review, rename it, delete it.
 
+/** An export just saved: its name and size, and the fingerprint the audit log recorded for it. */
+export function ExportSaved({
+  ctx,
+  title,
+  heading,
+  saved,
+  onClose,
+}: {
+  ctx: Ctx;
+  title: string;
+  heading: string;
+  saved: ExportResult;
+  onClose(): void;
+}) {
+  const name = saved.file.split(/[\\/]/).pop();
+  return (
+    <Modal title={title} onClose={onClose}>
+      <div className="export-sealed" role="status">
+        <SealCheck size={44} pressed />
+        <div>
+          <h3>{heading}</h3>
+          <div className="mono small" title={saved.file}>
+            {name} · {fmtSize(saved.bytes)}
+          </div>
+        </div>
+      </div>
+      <div className="field export-fingerprint">
+        <span className="field-label">Fingerprint (SHA-256)</span>
+        <CopyValue value={saved.sha256} />
+      </div>
+      <p className="muted small">
+        The audit log records this fingerprint. Whoever receives the file can compute it again to show it is the one
+        exported here, unchanged.
+      </p>
+      <div className="row end">
+        <button onClick={() => void ctx.act(() => api.showExportedFile(saved.file))}>Show in folder</button>
+        <button className="primary" autoFocus onClick={onClose}>
+          Done
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 /** Asks which kind of export to make, and says what the report fetches before it does. */
 function ExportReview({ ctx, project, onClose }: { ctx: Ctx; project: Project; onClose(): void }) {
   const [busy, setBusy] = useState<ExportFormat | null>(null);
@@ -30,33 +74,14 @@ function ExportReview({ ctx, project, onClose }: { ctx: Ctx; project: Project; o
     }
   };
   if (saved) {
-    const name = saved.file.split(/[\\/]/).pop();
     return (
-      <Modal title="Export review" onClose={onClose}>
-        <div className="export-sealed" role="status">
-          <SealCheck size={44} pressed />
-          <div>
-            <h3>{saved.format === 'pdf' ? 'Report saved' : 'Data saved'}</h3>
-            <div className="mono small" title={saved.file}>
-              {name} · {fmtSize(saved.bytes)}
-            </div>
-          </div>
-        </div>
-        <div className="field export-fingerprint">
-          <span className="field-label">Fingerprint (SHA-256)</span>
-          <CopyValue value={saved.sha256} />
-        </div>
-        <p className="muted small">
-          The audit log records this fingerprint. Whoever receives the file can compute it again to show it is the one
-          exported here, unchanged.
-        </p>
-        <div className="row end">
-          <button onClick={() => void ctx.act(() => api.showExportedFile(saved.file))}>Show in folder</button>
-          <button className="primary" autoFocus onClick={onClose}>
-            Done
-          </button>
-        </div>
-      </Modal>
+      <ExportSaved
+        ctx={ctx}
+        title="Export review"
+        heading={saved.format === 'pdf' ? 'Report saved' : 'Data saved'}
+        saved={saved}
+        onClose={onClose}
+      />
     );
   }
   return (
@@ -70,14 +95,15 @@ function ExportReview({ ctx, project, onClose }: { ctx: Ctx; project: Project; o
         <button className="choice" disabled={busy !== null} onClick={() => void save('pdf')}>
           <span className="choice-title">{busy === 'pdf' ? 'Preparing the report…' : 'PDF report'}</span>
           <span className="choice-text">
-            To read and hand over: findings, documents and their fingerprints, the models used and their providers' data
-            policies, every session, and the audit trail.
+            To read and hand over: findings, the chronology, documents and their fingerprints, the models used and their
+            providers' data policies, every session, and the audit trail.
           </span>
         </button>
         <button className="choice" disabled={busy !== null} onClick={() => void save('json')}>
           <span className="choice-title">{busy === 'json' ? 'Saving…' : 'JSON data'}</span>
           <span className="choice-text">
-            For other software: findings, evidence records and audit entries as data. Conversations are not included.
+            For other software: findings, the chronology, evidence records and audit entries as data. Conversations are
+            not included.
           </span>
         </button>
       </div>

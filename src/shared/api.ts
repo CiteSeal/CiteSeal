@@ -19,6 +19,9 @@ import type {
   FileIndex,
   FileLink,
   FileNotePatch,
+  Fact,
+  FactInput,
+  FactPatch,
   Finding,
   FindingInput,
   FindingStatus,
@@ -166,6 +169,16 @@ export interface Api {
   crossCheckProgress(projectId: string): Promise<{ done: number; total: number; step: string } | null>;
   setFindingStatus(findingId: string, status: FindingStatus): Promise<void>;
   addFinding(projectId: string, input: FindingInput): Promise<Finding>;
+  /** The project's chronology, earliest first. */
+  listFacts(projectId: string): Promise<Fact[]>;
+  /** A fact a person adds to the chronology. Each quote is checked word for word; it starts confirmed in their name. */
+  addFact(projectId: string, input: FactInput): Promise<Fact>;
+  setFactStatus(factId: string, status: FindingStatus): Promise<void>;
+  /**
+   * Change a fact's date, statement, people or issues; its quotations stay as checked. Anyone else's fact goes
+   * back to proposed; one of your own stays confirmed in your name.
+   */
+  editFact(factId: string, patch: FactPatch): Promise<Fact>;
   listEvidence(projectId: string): Promise<EvidenceRecord[]>;
   verifyEvidence(projectId: string): Promise<{ checked: number; failed: string[]; unreachable: number }>;
   /** Open a document in the viewer. Recorded as an access, like any other reading of it. */
@@ -302,6 +315,8 @@ export interface Api {
    * assistant took with its result. Returns where it went and its SHA-256 (as logged), or null if canceled.
    */
   exportChat(chatId: string): Promise<ExportResult | null>;
+  /** Save the chronology as a PDF to read or a CSV file for a spreadsheet. Null when the person cancels. */
+  exportChronology(projectId: string, format: 'pdf' | 'csv'): Promise<ExportResult | null>;
   /** Saves a copy of a document the app made (checked against its fingerprint) where the person chooses. Returns the path, or null if canceled. */
   saveCopyOf(projectId: string, evidenceId: string): Promise<string | null>;
   /** Shows the file a saved document was written to in a folder on this computer, in the system's file manager. */
@@ -332,6 +347,7 @@ export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
   'listQueued',
   'liveStep',
   'listFindings',
+  'listFacts',
   'listHighlights',
   'lastCrossCheck',
   'crossCheckProgress',

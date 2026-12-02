@@ -4,6 +4,7 @@ import {
   type Annotation,
   type DocumentLink,
   type FileNote,
+  type FactInput,
   type FileNotePatch,
   type Finding,
   type FrameGrab,
@@ -14,6 +15,7 @@ import {
 import { MentionArea, type MentionDoc, Mentions } from './Mention';
 import { clock } from '../../shared/time';
 import { Field, fmtDate, Icon, Loading } from './ui';
+import { draftInput, draftReady, EMPTY_DRAFT, type FactDraft, FactFields } from './FactFields';
 
 // The panel beside the page on the review screen: the file's details, findings, and the frames taken from a video.
 
@@ -531,6 +533,50 @@ export function FindingBox(props: {
           className="primary"
           disabled={busy || !title.trim() || !summary.trim()}
         >
+          Save
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** A fact for the chronology, quoting the words selected in the document. */
+export function FactBox(props: {
+  unit: string;
+  page: number;
+  quote: string;
+  onCancel(): void;
+  onSave(input: Omit<FactInput, 'citations'>): Promise<void>;
+}) {
+  const [draft, setDraft] = useState<FactDraft>(EMPTY_DRAFT);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    await props.onSave(draftInput(draft));
+    setBusy(false);
+  };
+  return (
+    <form
+      className="side-form"
+      aria-label="A fact for the chronology that quotes the selected words"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (draftReady(draft)) void save();
+      }}
+    >
+      <div className="hl-note cited">
+        <span className="hl-note-where">
+          {props.unit} {props.page}
+        </span>
+        <span className="hl-note-quote">“{clip(props.quote, 400)}”</span>
+        <span className="muted small">The app checks these words against the stored {props.unit} when you save.</span>
+      </div>
+      <FactFields draft={draft} onChange={setDraft} idPrefix="doc-fact" autoFocus />
+      <div className="row end">
+        <button type="button" onClick={props.onCancel}>
+          Cancel
+        </button>
+        <button id="doc-fact-save" type="submit" className="primary" disabled={busy || !draftReady(draft)}>
           Save
         </button>
       </div>

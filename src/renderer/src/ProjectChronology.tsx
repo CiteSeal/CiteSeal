@@ -1,0 +1,526 @@
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { chronologyGaps, factDateLabel, factWhen, gapLength } from '../../shared/chronology';
+import type { EvidenceRecord, ExportResult, Fact, Project } from '../../shared/types';
+import { draftInput, draftOf, draftReady, EMPTY_DRAFT, type FactDraft, FactFields } from './FactFields';
+import { api } from './api';
+import type { Ctx } from './App';
+import type { Jump } from './Project';
+import { CitationQuote } from './ProjectFindings';
+import { ExportSaved } from './ProjectMenu';
+import { useLoader } from './useLoader';
+import { count, Empty, errorText, Field, fmtDate, Icon, Loading, Modal, SealCheck } from './ui';
+
+// The Chronology tab: the project's dated events, each with the passages that show it.
+
+export function ChronologyTab({
+  ctx,
+  project,
+  readOnly,
+  openDocument,
+  focus,
+  changed,
+  ask,
+}: {
+  ctx: Ctx;
+  project: Project;
+  readOnly: boolean;
+  openDocument(evidenceId: string, page?: number): void;
+  focus: Jump | null;
+  /** Counts each time the document screen closes: facts may have been added there. */
+  changed: number;
+  ask?: (draft: string) => void;
+}) {
+  const [facts, reload] = useLoader<Fact[]>(project.id, () => api.listFacts(project.id), ctx.notify);
+  useEffect(() => {
+    if (changed > 0) reload();
+  }, [changed, reload]);
+  const [words, setWords] = useState('');
+  const [person, setPerson] = useState('');
+  const [issue, setIssue] = useState('');
+  const [showRejected, setShowRejected] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [sealed, setSealed] = useState<string | null>(null);
+  const shownOnce = facts !== null;
+  useEffect(() => {
+    if (focus?.factId && shownOnce)
+      document.getElementById(`fact-${focus.factId}`)?.scrollIntoView({ block: 'center' });
+  }, [focus, shownOnce]);
+  // Facts already listed when the tab opens are simply there; one added while it is open arrives.
+  const seen = useRef<{ list: Fact[] | null; ids: Set<string> | null; arrived: Set<string> }>({
+    list: null,
+    ids: null,
+    arrived: new Set(),
+  });
+  if (facts && facts !== seen.current.list) {
+    const was = seen.current.ids;
+    seen.current = {
+      list: facts,
+      ids: new Set([...(was ?? []), ...facts.map((f) => f.id)]),
+      arrived: new Set(was ? facts.filter((f) => !was.has(f.id)).map((f) => f.id) : []),
+    };
+  }
+  const arrived = seen.current.arrived;
+  if (!facts) return <Loading label="Loading the chronology…" />;
+
+  const name = (id: string | null | undefined) => ctx.state.workspace.members.find((m) => m.id === id)?.name ?? '—';
+  const addButton = !readOnly && (
+    <button id="fact-add" onClick={() => setAdding(true)}>
+      <Icon name="plus" size={14} /> Add a fact
+    </button>
+  );
+  const form = adding && (
+    <FactForm
+      ctx={ctx}
+      project={project}
+      onClose={() => setAdding(false)}
+      onSaved={() => {
+        setAdding(false);
+        reload();
+      }}
+    />
+  );
+  if (facts.length === 0) {
+    return adding ? (
+      <div className="scroll pad-lg stack">{form}</div>
+    ) : (
+      <Empty
+        icon="timeline"
+        title="No chronology yet"
+        action={
+          <div className="row">
+            {ask && (
+              <button
+                className="primary"
+                onClick={() =>
+                  ask(
+                    'Build a chronology of the events in these documents: add each dated event to the chronology, with the passage that shows it.',
+                  )
+                }
+              >
+                Ask the assistant to build one
+              </button>
+            )}
+            {addButton}
+          </div>
+        }
+      >
+        The chronology lists what happened and when, each event with the passage that shows it. The assistant proposes
+        events for you to confirm; you can add your own, or select words in a document and press Add to chronology.
+      </Empty>
+    );
+  }
+
+  const setStatus = async (id: string, status: Fact['status']) => {
+    try {
+      await api.setFactStatus(id, status);
+      setSealed(status === 'confirmed' ? id : null);
+      reload();
+    } catch (err) {
+      ctx.notify(errorText(err));
+    }
+  };
+
+  const people = [...new Set(facts.flatMap((f) => f.people))].sort((a, b) => a.localeCompare(b));
+  const issues = [...new Set(facts.flatMap((f) => f.issues))].sort((a, b) => a.localeCompare(b));
+  const rejected = facts.filter((f) => f.status === 'rejected').length;
+  const needle = words.trim().toLowerCase();
+  const filtered = Boolean(needle || person || issue);
+  const shown = facts.filter(
+    (f) =>
+      (showRejected || f.status !== 'rejected') &&
+      (!person || f.people.includes(person)) &&
+      (!issue || f.issues.includes(issue)) &&
+      (!needle ||
+        [f.statement, ...f.people, ...f.issues, ...f.citations.map((c) => `${c.quote} ${c.fileName}`)]
+          .join(' ')
+          .toLowerCase()
+          .includes(needle)),
+  );
+  // A long stretch with nothing on record is marked only on the whole chronology: with a filter on, it would
+  // describe the filter.
+  const gaps = filtered
+    ? new Map()
+    : new Map(chronologyGaps(shown.filter((f) => f.status !== 'rejected')).map((g) => [g.afterId, g]));
+  const proposed = facts.filter((f) => f.status === 'proposed').length;
+
+  return (
+    <div className="scroll pad-lg stack chronology">
+      <div className="chron-bar">
+        <div className="filter-search">
+          <Icon name="search" />
+          <input
+            type="search"
+            aria-label="Filter the chronology"
+            placeholder="Filter by words, people or issues"
+            value={words}
+            onChange={(e) => setWords(e.target.value)}
+          />
+        </div>
+        {people.length > 0 && (
+          <select
+            className="fit"
+            aria-label="Only facts naming this person"
+            value={person}
+            onChange={(e) => setPerson(e.target.value)}
+          >
+            <option value="">Everyone</option>
+            {people.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+        )}
+        {issues.length > 0 && (
+          <select
+            className="fit"
+            aria-label="Only facts with this issue"
+            value={issue}
+            onChange={(e) => setIssue(e.target.value)}
+          >
+            <option value="">Every issue</option>
+            {issues.map((i) => (
+              <option key={i} value={i}>
+                {i}
+              </option>
+            ))}
+          </select>
+        )}
+        {rejected > 0 && (
+          <label className="check small">
+            <input type="checkbox" checked={showRejected} onChange={(e) => setShowRejected(e.target.checked)} /> Show
+            rejected ({rejected})
+          </label>
+        )}
+        <span className="grow" />
+        <span className="muted small">
+          {filtered || showRejected
+            ? `${shown.length} of ${count(facts.length, 'fact', 'facts')}`
+            : count(facts.length - rejected, 'fact', 'facts')}
+          {proposed > 0 && ` · ${proposed} proposed`}
+        </span>
+        <button onClick={() => setExporting(true)}>Export…</button>
+        {!adding && addButton}
+      </div>
+      {form}
+      {exporting && <ExportChronology ctx={ctx} project={project} onClose={() => setExporting(false)} />}
+      {shown.length === 0 && <p className="muted">No fact matches. Clear the filter to see them all.</p>}
+      {shown.map((f, i) => {
+        const year = f.date.slice(0, 4);
+        const newYear = i === 0 || shown[i - 1].date.slice(0, 4) !== year;
+        const gap = gaps.get(f.id);
+        return (
+          <Fragment key={f.id}>
+            {newYear && <h2 className="chron-year">{year}</h2>}
+            {editing === f.id ? (
+              <EditFact
+                ctx={ctx}
+                fact={f}
+                own={f.author === ctx.state.workspace.currentMemberId}
+                onClose={() => setEditing(null)}
+                onSaved={() => {
+                  setEditing(null);
+                  reload();
+                }}
+              />
+            ) : (
+              <article
+                id={`fact-${f.id}`}
+                className={`card fact is-${f.status}${focus?.factId === f.id ? ' found' : ''}${sealed === f.id ? ' just-sealed' : ''}${arrived.has(f.id) ? ' arrived' : ''}`}
+              >
+                <div className="fact-when">{factWhen(f)}</div>
+                <div className="fact-body stack tight">
+                  <div className="row between fact-head">
+                    <p className="fact-statement">{f.statement}</p>
+                    <div className="row">
+                      {f.author && f.citations.length === 0 && (
+                        <span
+                          className="badge kind-note"
+                          title="Written by a person, with no quote from a document behind it."
+                        >
+                          note
+                        </span>
+                      )}
+                      <span className={`badge status-${f.status}`}>
+                        {f.status === 'confirmed' && <SealCheck size={14} pressed={sealed === f.id} />}
+                        {f.status}
+                      </span>
+                    </div>
+                  </div>
+                  {(f.people.length > 0 || f.issues.length > 0) && (
+                    <div className="row wrap fact-tags">
+                      {f.people.map((p) => (
+                        <button
+                          key={`p-${p}`}
+                          className="chip person"
+                          title={`Show only facts naming ${p}`}
+                          onClick={() => setPerson(person === p ? '' : p)}
+                        >
+                          <Icon name="user" size={12} /> {p}
+                        </button>
+                      ))}
+                      {f.issues.map((x) => (
+                        <button
+                          key={`i-${x}`}
+                          className="chip"
+                          title={`Show only facts about ${x}`}
+                          onClick={() => setIssue(issue === x ? '' : x)}
+                        >
+                          {x}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {f.citations.map((c, at) => (
+                    <CitationQuote key={at} c={c} openDocument={openDocument} />
+                  ))}
+                  <div className="row between">
+                    <span className="muted small">
+                      {f.author ? `Written by ${name(f.author)}` : `Proposed by ${f.proposedBy}`} ·{' '}
+                      {fmtDate(f.createdAt)}
+                      {f.reviewedBy && !(f.reviewedBy === f.author && f.status === 'confirmed') && (
+                        <>
+                          {' '}
+                          · {f.status} by {name(f.reviewedBy)} {fmtDate(f.reviewedAt)}
+                        </>
+                      )}
+                      {f.edited && (
+                        <>
+                          {' '}
+                          · changed by {name(f.edited.by)} {fmtDate(f.edited.at)}
+                        </>
+                      )}
+                    </span>
+                    {!readOnly && (
+                      <div className="row">
+                        <button onClick={() => setEditing(f.id)}>Edit</button>
+                        {f.status !== 'proposed' && (
+                          <button onClick={() => void setStatus(f.id, 'proposed')}>Reopen</button>
+                        )}
+                        {f.status !== 'rejected' && (
+                          <button onClick={() => void setStatus(f.id, 'rejected')}>Reject</button>
+                        )}
+                        {f.status !== 'confirmed' && (
+                          <button className="primary" onClick={() => void setStatus(f.id, 'confirmed')}>
+                            Confirm
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </article>
+            )}
+            {gap && (
+              <div className="chron-gap" role="note">
+                Nothing on record between {factDateLabel(gap.from)} and {factDateLabel(gap.to)} ({gapLength(gap.days)}).
+              </div>
+            )}
+          </Fragment>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A fact a person adds from the Chronology tab. Quotes are optional; each one given is checked before it is saved. */
+function FactForm({
+  ctx,
+  project,
+  onClose,
+  onSaved,
+}: {
+  ctx: Ctx;
+  project: Project;
+  onClose(): void;
+  onSaved(): void;
+}) {
+  const [evidence] = useLoader<EvidenceRecord[]>(project.id, () => api.listEvidence(project.id), ctx.notify);
+  const [draft, setDraft] = useState<FactDraft>(EMPTY_DRAFT);
+  const [quotes, setQuotes] = useState<{ evidenceId: string; page: string; quote: string }[]>([]);
+  const [busy, setBusy] = useState(false);
+  const docs = evidence ?? [];
+  const change = (i: number, patch: Partial<(typeof quotes)[number]>) =>
+    setQuotes(quotes.map((q, at) => (at === i ? { ...q, ...patch } : q)));
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api.addFact(project.id, {
+        ...draftInput(draft),
+        citations: quotes
+          .filter((q) => q.quote.trim())
+          .map((q) => ({ evidenceId: q.evidenceId, page: Math.max(1, Number(q.page) || 1), quote: q.quote })),
+      });
+      onSaved();
+    } catch (err) {
+      ctx.notify(errorText(err));
+    }
+    setBusy(false);
+  };
+  return (
+    <section className="card stack fact-form" aria-label="Add a fact to the chronology">
+      <h2 className="h3">A fact for the chronology</h2>
+      <p className="muted small">
+        Add a quote and the app checks it word for word against the document, as it does for the AI assistant. Without
+        one, the fact is marked as having no document behind it. Either way it carries your name.
+      </p>
+      <FactFields draft={draft} onChange={setDraft} idPrefix="fact" autoFocus />
+      {quotes.map((q, i) => (
+        <div key={i} className="quote-row">
+          <Field label="Document">
+            <select
+              id={`fact-doc-${i}`}
+              value={q.evidenceId}
+              onChange={(e) => change(i, { evidenceId: e.target.value })}
+            >
+              {docs.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Page, section or frame">
+            <input
+              id={`fact-page-${i}`}
+              type="number"
+              min={1}
+              value={q.page}
+              onChange={(e) => change(i, { page: e.target.value })}
+            />
+          </Field>
+          <Field label="Quote, exactly as written">
+            <textarea
+              id={`fact-quote-${i}`}
+              rows={2}
+              value={q.quote}
+              onChange={(e) => change(i, { quote: e.target.value })}
+            />
+          </Field>
+          <button className="link" onClick={() => setQuotes(quotes.filter((_, at) => at !== i))}>
+            Remove this quote
+          </button>
+        </div>
+      ))}
+      <div className="row between">
+        {docs.length > 0 ? (
+          <button onClick={() => setQuotes([...quotes, { evidenceId: docs[0].id, page: '1', quote: '' }])}>
+            <Icon name="plus" size={14} /> Add a quote
+          </button>
+        ) : (
+          <span className="muted small">
+            No document has been opened in this project yet, so there is nothing to quote from.
+          </span>
+        )}
+        <div className="row">
+          <button onClick={onClose}>Cancel</button>
+          <button id="fact-save" className="primary" disabled={busy || !draftReady(draft)} onClick={() => void save()}>
+            Save
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Changing a fact already recorded: its date, statement, people and issues. Its quotations stay as checked. */
+function EditFact({
+  ctx,
+  fact,
+  own,
+  onClose,
+  onSaved,
+}: {
+  ctx: Ctx;
+  fact: Fact;
+  own: boolean;
+  onClose(): void;
+  onSaved(): void;
+}) {
+  const [draft, setDraft] = useState<FactDraft>(() => draftOf(fact));
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    const input = draftInput(draft);
+    // An end date cleared is sent empty, so the one on record goes.
+    if (await ctx.act(() => api.editFact(fact.id, { ...input, until: input.until ?? '' }))) onSaved();
+    setBusy(false);
+  };
+  return (
+    <section id={`fact-${fact.id}`} className="card stack fact-form" aria-label="Change this fact">
+      <h2 className="h3">Change this fact</h2>
+      <p className="muted small">
+        Its quotations stay as they were checked; to quote other words, add a new fact.{' '}
+        {own
+          ? 'It stays confirmed in your name.'
+          : 'Saving puts it back to proposed, for someone to confirm as it now reads.'}
+      </p>
+      <FactFields draft={draft} onChange={setDraft} idPrefix="fact-edit" autoFocus />
+      <div className="row end">
+        <button onClick={onClose}>Cancel</button>
+        <button
+          id="fact-edit-save"
+          className="primary"
+          disabled={busy || !draftReady(draft)}
+          onClick={() => void save()}
+        >
+          Save
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** Asks which kind of file to save the chronology as. */
+function ExportChronology({ ctx, project, onClose }: { ctx: Ctx; project: Project; onClose(): void }) {
+  const [busy, setBusy] = useState<'pdf' | 'csv' | null>(null);
+  const [saved, setSaved] = useState<(ExportResult & { format: 'pdf' | 'csv' }) | null>(null);
+  const save = async (format: 'pdf' | 'csv') => {
+    setBusy(format);
+    try {
+      const result = await api.exportChronology(project.id, format);
+      if (result) setSaved({ ...result, format });
+    } catch (err) {
+      ctx.notify(errorText(err));
+    } finally {
+      setBusy(null);
+    }
+  };
+  if (saved)
+    return (
+      <ExportSaved
+        ctx={ctx}
+        title="Export the chronology"
+        heading={saved.format === 'pdf' ? 'Chronology saved' : 'Spreadsheet saved'}
+        saved={saved}
+        onClose={onClose}
+      />
+    );
+  return (
+    <Modal
+      title="Export the chronology"
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+    >
+      <div className="choices">
+        <button className="choice" disabled={busy !== null} onClick={() => void save('pdf')}>
+          <span className="choice-title">{busy === 'pdf' ? 'Preparing…' : 'PDF'}</span>
+          <span className="choice-text">
+            To read and hand over: each fact in date order with its quotations, their documents and fingerprints, and
+            who recorded and confirmed it. Rejected facts are listed at the end.
+          </span>
+        </button>
+        <button className="choice" disabled={busy !== null} onClick={() => void save('csv')}>
+          <span className="choice-title">{busy === 'csv' ? 'Saving…' : 'CSV, for a spreadsheet'}</span>
+          <span className="choice-text">One fact a row, with every status, ready to open in Excel or Numbers.</span>
+        </button>
+      </div>
+      <p className="muted small" style={{ marginTop: 12 }}>
+        Neither file includes the documents. Each export is noted in the audit log with its fingerprint.
+      </p>
+    </Modal>
+  );
+}

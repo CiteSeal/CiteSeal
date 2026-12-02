@@ -245,6 +245,7 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
     evidence.forgetProject(id);
     db.chats = mine(db.chats);
     db.findings = mine(db.findings);
+    db.facts = mine(db.facts);
     db.fileNotes = mine(db.fileNotes);
     db.fileLinks = mine(db.fileLinks);
     db.annotations = mine(db.annotations);

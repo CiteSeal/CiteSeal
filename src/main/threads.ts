@@ -178,9 +178,13 @@ export function repliesTo(store: Store, projectId: string, target: ThreadTarget)
 /** Replies under any of these highlights and frames, oldest first. */
 export function repliesUnder(store: Store, projectId: string, targets: ThreadTarget[]): ThreadReply[] {
   const keys = new Set(targets.map((t) => `${t.kind}:${t.id}`));
-  return store.db.threadReplies
-    .filter((r) => r.projectId === projectId && keys.has(`${r.target.kind}:${r.target.id}`))
-    .sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
+  return (
+    store.db.threadReplies
+      .filter((r) => r.projectId === projectId && keys.has(`${r.target.kind}:${r.target.id}`))
+      // Replies written in the same millisecond keep the order they were added in (the sort is stable); their
+      // random ids would put them in any order.
+      .sort((a, b) => a.at.localeCompare(b.at))
+  );
 }
 
 /** When a highlight or frame is removed, its thread goes with it. The removal's log entry counts what went. */

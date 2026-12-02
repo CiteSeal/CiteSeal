@@ -145,6 +145,7 @@ describe('the report page', () => {
     exportedBy: 'Olive Owner',
     recordSource: 'this computer',
     findings: [],
+    facts: [],
     evidence: [],
     chats: [],
     audit: [],

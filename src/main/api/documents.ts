@@ -1,3 +1,4 @@
+import { compareFacts } from '../../shared/chronology';
 import { shortHash } from '../../shared/text';
 import path from 'node:path';
 import type { Api, EvidenceRecord, FrameGrab, ViewedDocument } from '../../shared/types';
@@ -129,6 +130,23 @@ export function documentMethods(
         about: db.findings
           .filter((f) => f.projectId === projectId && f.about?.evidenceId === record.id)
           .map((f) => ({ findingId: f.id, title: f.title, status: f.status })),
+        facts: db.facts
+          .filter((f) => f.projectId === projectId && f.status !== 'rejected')
+          .sort(compareFacts)
+          .flatMap((f) =>
+            f.citations
+              .filter((c) => c.evidenceId === record.id)
+              .map((c) => ({
+                factId: f.id,
+                date: f.date,
+                ...(f.until ? { until: f.until } : {}),
+                ...(f.approximate ? { approximate: true } : {}),
+                statement: f.statement,
+                status: f.status,
+                page: c.page,
+                quote: c.quote,
+              })),
+          ),
         note: db.fileNotes.find((n) => n.projectId === projectId && n.key === key) ?? null,
         fileKey: key,
         links: db.fileLinks

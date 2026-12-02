@@ -9,6 +9,7 @@ import { fmtDate, TabList } from './ui';
 import { AuditTab } from './ProjectAudit';
 import { CrossChecksTab } from './ProjectCrossChecks';
 import { FindingsTab } from './ProjectFindings';
+import { ChronologyTab } from './ProjectChronology';
 import { HighlightsTab } from './ProjectHighlights';
 import { ProjectMenu } from './ProjectMenu';
 import { SourcesTab } from './ProjectSources';
@@ -16,7 +17,17 @@ import { TeamTab } from './ProjectTeam';
 
 // The Evidence tab is set aside for now: its transcribe button is in the document viewer, its batch list on the
 // Files tab, its fingerprint check in the project menu and its sealed-copy setting under Settings › Cloud storage.
-const TABS = ['Sessions', 'Findings', 'Highlights', 'Files', 'Cross-checks', 'Sources', 'Team', 'Audit log'] as const;
+const TABS = [
+  'Sessions',
+  'Findings',
+  'Chronology',
+  'Highlights',
+  'Files',
+  'Cross-checks',
+  'Sources',
+  'Team',
+  'Audit log',
+] as const;
 
 export type Tab = (typeof TABS)[number];
 
@@ -27,6 +38,7 @@ export interface Jump {
   tab?: Tab;
   chatId?: string;
   findingId?: string;
+  factId?: string;
   evidenceId?: string;
   query?: string;
   draft?: string;
@@ -164,6 +176,17 @@ export function ProjectView({
               readOnly={readOnly}
               openDocument={openDocument}
               focus={pending?.findingId ? pending : null}
+            />
+          )}
+          {tab === 'Chronology' && (
+            <ChronologyTab
+              ctx={ctx}
+              project={project}
+              readOnly={readOnly}
+              openDocument={openDocument}
+              focus={pending?.factId ? pending : null}
+              changed={closedViewer}
+              ask={ask}
             />
           )}
           {tab === 'Files' && (

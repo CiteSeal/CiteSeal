@@ -23,7 +23,18 @@ import { SpeechDialog, SPOKEN } from './Speech';
 import { TRANSCRIBABLE, TranscribeDialog } from './Transcribe';
 import { count, errorText, Icon, Loading, SealCheck, shortHash } from './ui';
 import { pdfAsset, type Pdf, type Tool, placesOf, PdfPage, TextSection, PictureAreas } from './ViewerPages';
-import { Details, DetailsForm, FindingBox, FrameStage, GrabCard, LinkCard, LinkForm, Note } from './ViewerPanel';
+import {
+  Details,
+  DetailsForm,
+  FactBox,
+  FindingBox,
+  FrameStage,
+  GrabCard,
+  LinkCard,
+  LinkForm,
+  Note,
+} from './ViewerPanel';
+import { factWhen } from '../../shared/chronology';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -61,6 +72,8 @@ export function DocumentViewer(props: {
   drawingRef.current = drawing;
   /** The finding being written: about the selected words, or (no quote) about the document as a whole. */
   const [writing, setWriting] = useState<{ page?: number; quote?: string } | null>(null);
+  /** A fact for the chronology being written from the selected words. */
+  const [dating, setDating] = useState<{ page: number; quote: string } | null>(null);
   const [editing, setEditing] = useState(false);
   /** Linking this file to another one, and the linked file being fetched to open it. */
   const [linking, setLinking] = useState(false);
@@ -328,6 +341,13 @@ export function DocumentViewer(props: {
     if (!pending) return;
     setWriting({ page: pending.page, quote: pending.quote });
     // The form is in the panel, so bring the panel back if it was put away.
+    setPanel(true);
+    setPending(null);
+  };
+
+  const startFact = () => {
+    if (!pending?.quote) return;
+    setDating({ page: pending.page, quote: pending.quote });
     setPanel(true);
     setPending(null);
   };
@@ -892,6 +912,52 @@ export function DocumentViewer(props: {
             </button>
           ))}
 
+          <h2>Chronology</h2>
+          {dating && (
+            <FactBox
+              quote={dating.quote}
+              page={dating.page}
+              unit={unit}
+              onCancel={() => setDating(null)}
+              onSave={async (input) => {
+                const saved = await ctx.act(() =>
+                  api.addFact(project.id, {
+                    ...input,
+                    citations: [{ evidenceId: record.id, page: dating.page, quote: dating.quote }],
+                  }),
+                );
+                if (saved) {
+                  setDating(null);
+                  window.getSelection()?.removeAllRanges();
+                  void load();
+                }
+              }}
+            />
+          )}
+          {!dating && doc.facts.length === 0 && (
+            <p className="muted small">
+              {readOnly || !(doc.kind === 'pdf' || doc.kind === 'text')
+                ? 'No fact in the chronology quotes this document.'
+                : 'Select the words that show something happening and press Add to chronology.'}
+            </p>
+          )}
+          {doc.facts.map((f, i) => (
+            <button
+              key={`${f.factId}-${i}`}
+              className={`hl-note cited${active === `fact-${i}` ? ' active' : ''}`}
+              onClick={() => {
+                setActive(`fact-${i}`);
+                goTo(f.page);
+              }}
+            >
+              <span className="hl-note-where">
+                {f.status === 'confirmed' && <SealCheck size={13} />} {factWhen(f)} · {unit} {f.page} · {f.status}
+              </span>
+              <span>{f.statement}</span>
+              <span className="hl-note-quote">“{f.quote}”</span>
+            </button>
+          ))}
+
           {(doc.kind === 'video' || doc.grabs.length > 0) && (
             <>
               <h2>Captured frames</h2>
@@ -1030,7 +1096,7 @@ export function DocumentViewer(props: {
           className="select-bar"
           style={{ left: pending.x, top: pending.y }}
           role="toolbar"
-          aria-label="Highlight the selected words, or write a finding that quotes them"
+          aria-label="Highlight the selected words, or write a finding or a fact that quotes them"
         >
           {HIGHLIGHT_COLORS.map((c) => (
             <button
@@ -1050,6 +1116,11 @@ export function DocumentViewer(props: {
               onClick={startFinding}
             >
               Add a finding
+            </button>
+          )}
+          {!pending.region && !pending.point && !readOnly && (
+            <button id="select-fact" className="small" onMouseDown={(e) => e.preventDefault()} onClick={startFact}>
+              Add to chronology
             </button>
           )}
         </div>

@@ -40,6 +40,14 @@ documents added to the project fill in without disturbing verified cells. Export
 
 ### 2. Fact chronology
 
+**Built on December 2, 2026** (manual, [chapter 6](manual/06-findings-evidence-audit.md#the-chronology)): facts with a date as
+precise as the documents give it, people, issues and quotations checked word for word; proposed by the assistant
+(`add_to_chronology`, `list_chronology`) or written by a person, from the Chronology tab or from words selected in a
+document; confirm, reject and edit; marked stretches with nothing on record; shared with the team like findings; PDF
+and CSV export, and a section in the review report. Still open from the plan below: flagging contradictions by
+itself (today the assistant records a finding quoting both sides), documents referred to but not in the project, and
+a Word export (the CSV opens in Excel).
+
 Facts as records of their own: a date, the people involved, the issues, a checked citation, and a status of "needs
 review" or "verified", which only a person can set. The app flags facts that contradict each other, date ranges with
 nothing in them, and documents that are referred to but not in the project. Exports to Word and Excel.

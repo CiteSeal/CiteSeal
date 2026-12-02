@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { type EvidenceRecord, type Finding, type Project } from '../../shared/types';
+import { type Citation, type EvidenceRecord, type Finding, type Project } from '../../shared/types';
 import { clock } from '../../shared/time';
 import { api } from './api';
 import { useLoader } from './useLoader';
@@ -122,47 +122,7 @@ export function FindingsTab({
             </div>
           )}
           {f.citations.map((c, i) => (
-            <blockquote key={i} className="citation">
-              <div className="quote">“{c.quote}”</div>
-              <div className="cite-meta">
-                <span
-                  className="cite-checked"
-                  title="This quote was checked word for word against the stored page when the finding was recorded."
-                >
-                  <SealCheck size={13} />
-                </span>
-                <button
-                  className="doc-link"
-                  title="Open the document at this passage"
-                  onClick={() => openDocument(c.evidenceId, c.page)}
-                >
-                  {c.fileName}
-                </button>{' '}
-                · {c.unit} {c.page}
-                {c.atSeconds !== undefined && <> at {clock(c.atSeconds)}</>} ·{' '}
-                <span className="mono" title={c.sha256}>
-                  SHA-256 {shortHash(c.sha256)}
-                </span>
-                {c.version && (
-                  <>
-                    {' '}
-                    · version <span className="mono">{c.version}</span>
-                  </>
-                )}
-                {c.ocr && (
-                  <>
-                    {' '}
-                    ·{' '}
-                    <span
-                      className="badge status-proposed keep-case"
-                      title="This text was read from a picture by OCR. Check it against the original before relying on it."
-                    >
-                      read by OCR
-                    </span>
-                  </>
-                )}
-              </div>
-            </blockquote>
+            <CitationQuote key={i} c={c} openDocument={openDocument} />
           ))}
           <div className="row between">
             <span className="muted small">
@@ -189,6 +149,59 @@ export function FindingsTab({
         </article>
       ))}
     </div>
+  );
+}
+
+/** A checked quotation: the words, the document and place they are from, its fingerprint and version, and whether OCR read them. */
+export function CitationQuote({
+  c,
+  openDocument,
+}: {
+  c: Citation;
+  openDocument(evidenceId: string, page?: number): void;
+}) {
+  return (
+    <blockquote className="citation">
+      <div className="quote">“{c.quote}”</div>
+      <div className="cite-meta">
+        <span
+          className="cite-checked"
+          title="This quote was checked word for word against the stored page when it was recorded."
+        >
+          <SealCheck size={13} />
+        </span>
+        <button
+          className="doc-link"
+          title="Open the document at this passage"
+          onClick={() => openDocument(c.evidenceId, c.page)}
+        >
+          {c.fileName}
+        </button>{' '}
+        · {c.unit} {c.page}
+        {c.atSeconds !== undefined && <> at {clock(c.atSeconds)}</>} ·{' '}
+        <span className="mono" title={c.sha256}>
+          SHA-256 {shortHash(c.sha256)}
+        </span>
+        {c.version && (
+          <>
+            {' '}
+            · version <span className="mono">{c.version}</span>
+          </>
+        )}
+        {c.ocr && (
+          <>
+            {' '}
+            ·{' '}
+            <span
+              className="badge status-proposed keep-case"
+              title="This text was read from a picture by OCR. Check it against the original before relying on it."
+            >
+              read by OCR
+            </span>
+          </>
+        )}
+      </div>
+    </blockquote>
   );
 }
 

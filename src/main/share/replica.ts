@@ -9,6 +9,7 @@ import type {
   EvidenceRecord,
   FileLink,
   FileNote,
+  Fact,
   Finding,
   FrameGrab,
   Role,
@@ -54,6 +55,7 @@ interface Attachment {
   };
   evidence?: EvidenceRecord;
   finding?: Finding;
+  fact?: Fact;
   fileNote?: FileNote;
   fileLink?: FileLink;
   fileLinkRemoved?: string;
@@ -91,7 +93,13 @@ export function createReplica(deps: {
   // ---------- publishing ----------
 
   const attachmentFor = (entry: AuditEntry): Attachment | undefined => {
-    const d = entry.detail as { evidenceId?: string; findingId?: string; key?: string; linkId?: string };
+    const d = entry.detail as {
+      evidenceId?: string;
+      findingId?: string;
+      factId?: string;
+      key?: string;
+      linkId?: string;
+    };
     const ann = entry.detail as { annotationId?: string };
     if (entry.action === 'annotation.save') {
       const annotation = db.annotations.find((a) => a.id === ann.annotationId);
@@ -147,6 +155,10 @@ export function createReplica(deps: {
     if (entry.action === 'finding.record' || entry.action === 'finding.review') {
       const finding = db.findings.find((f) => f.id === d.findingId);
       return finding ? { finding } : undefined;
+    }
+    if (entry.action === 'fact.record' || entry.action === 'fact.review' || entry.action === 'fact.edit') {
+      const fact = db.facts.find((f) => f.id === d.factId);
+      return fact ? { fact } : undefined;
     }
     return undefined;
   };
@@ -286,7 +298,10 @@ export function createReplica(deps: {
       mayApplyReply(store, projectId, attach.reply, line.memberId)
     ) {
       const reply = attach.reply;
-      db.threadReplies = [...db.threadReplies.filter((r) => r.id !== reply.id), reply];
+      // A changed reply keeps its place, which orders replies written in the same millisecond.
+      db.threadReplies = db.threadReplies.some((r) => r.id === reply.id)
+        ? db.threadReplies.map((r) => (r.id === reply.id ? reply : r))
+        : [...db.threadReplies, reply];
     }
     if (attach.threadState && threadTarget(store, projectId, attach.threadState.target)) {
       setResolution(store, projectId, attach.threadState.target, attach.threadState.resolved);
@@ -312,6 +327,9 @@ export function createReplica(deps: {
     }
     if (attach.finding && attach.finding.projectId === projectId) {
       db.findings = [...db.findings.filter((f) => f.id !== attach.finding!.id), attach.finding];
+    }
+    if (attach.fact && attach.fact.projectId === projectId) {
+      db.facts = [...db.facts.filter((f) => f.id !== attach.fact!.id), attach.fact];
     }
   };
 

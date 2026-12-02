@@ -563,6 +563,12 @@ export interface ViewedDocument {
   citations: { findingId: string; title: string; status: FindingStatus; page: number; quote: string }[];
   /** Findings and notes written about this document as a whole. */
   about: { findingId: string; title: string; status: FindingStatus }[];
+  /** Facts in the chronology that quote this document, earliest first, one entry per passage quoted. */
+  facts: (Pick<Fact, 'date' | 'until' | 'approximate' | 'statement' | 'status'> & {
+    factId: string;
+    page: number;
+    quote: string;
+  })[];
   /** The labels on the file this document came from, if it has any yet. */
   note: FileNote | null;
   /** The key of the file this document came from, as the file list names it. */
@@ -700,6 +706,55 @@ export interface FindingInput {
   /** The document this is about as a whole. */
   aboutEvidenceId?: string;
 }
+
+/**
+ * One dated event in the project's chronology. Its date is as precise as the documents give it: a year
+ * ("2019"), a month ("2019-03"), a day ("2019-03-04"), or a day with a time ("2019-03-04T14:30"). Each
+ * quotation is checked against the document word for word, like a finding's. The assistant's start as
+ * proposed; a person confirms or rejects them.
+ */
+export interface Fact {
+  id: string;
+  projectId: string;
+  /** The session the assistant recorded it in; empty for one a person wrote. */
+  chatId: string;
+  date: string;
+  /** The end of a period, in the same form, for an event that ran over one. */
+  until?: string;
+  /** The documents give the date only roughly ("about", "early March"). */
+  approximate?: boolean;
+  /** What happened, in a sentence or two. */
+  statement: string;
+  /** The people involved, by the names the documents use. */
+  people: string[];
+  /** Short labels for the questions in the case it bears on. */
+  issues: string[];
+  citations: Citation[];
+  status: FindingStatus;
+  createdAt: string;
+  /** Model profile + model that proposed it, or the name of the person who wrote it. */
+  proposedBy: string;
+  /** The member who wrote it, when a person and not the model did. Without citations nothing backs it but their word. */
+  author?: string;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  /** The last time a person changed it after it was recorded. */
+  edited?: { by: string; at: string };
+}
+
+/** A fact a person adds. Each quote is checked against the document like the assistant's. */
+export interface FactInput {
+  date: string;
+  until?: string;
+  approximate?: boolean;
+  statement: string;
+  people: string[];
+  issues: string[];
+  citations: { evidenceId: string; page: number; quote: string }[];
+}
+
+/** What a person may change in a fact already recorded. Its quotations stay as they were checked. */
+export type FactPatch = Partial<Pick<FactInput, 'date' | 'until' | 'approximate' | 'statement' | 'people' | 'issues'>>;
 
 export interface AuditEntry {
   seq: number;

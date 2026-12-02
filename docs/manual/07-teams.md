@@ -5,7 +5,7 @@
 | A person can | Owner | Reviewer | Viewer |
 |---|---|---|---|
 | Read projects they belong to, their findings, evidence and sessions | Yes (on one computer: all projects) | Yes | Yes |
-| Start sessions, send in shared sessions, confirm or reject findings | Yes | Yes | No |
+| Start sessions, send in shared sessions, confirm or reject findings and facts in the chronology | Yes | Yes | No |
 | Reply under highlights and captured frames, and resolve their threads | Yes | Yes | No |
 | Connect their own cloud account, create a project | Yes | Yes | No |
 | Rename a project or change its description | Yes | Yes | No |
@@ -206,7 +206,7 @@ use your operating system's notification settings for CiteSeal.
 | Shared with the project's members, locked | Stays on each computer |
 |---|---|
 | The project's name, description and cloud folders | AI model settings and access keys for models (API keys) |
-| Findings and who reviewed them | Cloud sign-ins |
+| Findings, the chronology, and who reviewed each | Cloud sign-ins |
 | Evidence records (file, version, fingerprint, who acquired it) | The copies of the documents |
 | The project's audit log, including every document access and model call | Your computer's private keys |
 | Sessions, read-only to teammates | |

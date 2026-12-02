@@ -34,6 +34,8 @@ export function toolSummary(call: ToolCall, result?: ToolResult): string {
   const input = (call.input ?? {}) as Record<string, unknown>;
   if (call.name === DELEGATE_TOOL && typeof input.title === 'string') return input.title;
   if (call.name === 'record_finding' && typeof input.title === 'string') return input.title;
+  if (call.name === 'add_to_chronology' && typeof input.statement === 'string')
+    return typeof input.date === 'string' ? `${input.date} · ${input.statement}` : input.statement;
   if (typeof input.query === 'string') return `“${input.query.replace(/^"(.*)"$/s, '$1')}”`;
   const head = parseHead(call, result);
   if (head === null) return '';

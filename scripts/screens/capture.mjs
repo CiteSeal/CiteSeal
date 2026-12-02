@@ -223,6 +223,15 @@ shot('findings', async () => {
   await openProject();
   await tab('Findings');
 });
+shot('chronology', async () => {
+  await openProject();
+  await tab('Chronology');
+  // The picture in the manual shows a chronology; a workspace without one keeps that picture.
+  if ((await w.locator('.fact').count()) === 0) throw new Error('this workspace has no chronology yet');
+  // Down to the first stretch with nothing on record, where there is one, with a fact either side of it.
+  const gap = w.locator('.chron-gap').first();
+  if (await gap.count()) await gap.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+});
 shot('files-list', async () => {
   await openProject();
   await tab('Files');

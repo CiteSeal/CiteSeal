@@ -57,7 +57,8 @@ Pick one of the suggested questions in the middle of the screen or type your own
 
 - "List every document in this project with a one-line description of each."
 - "Find clauses about renewal or termination and record a finding for each, with citations."
-- "Build a timeline of the dated events in these documents, citing the page for each."
+- "Build a chronology of the events in these documents." (Each event goes on the Chronology tab with its quote; see
+  [chapter 6](06-findings-evidence-audit.md#the-chronology).)
 - "Flag anything that is inconsistent between documents: amounts, dates, names or signatures."
 
 A new session is named at once from its first message, and the model you chose is then asked for a better title
@@ -289,7 +290,8 @@ is greyed out while the assistant is answering. The PDF review report (chapter 6
 | Label files (not folders) with a category, tags and the date they were written | Labeled files |
 | Record how two files relate | Linked files |
 | Record a finding with quotes | Recorded finding |
-| Read what is already on record, yours as well as its own: findings and notes in full, highlights with their comments and replies, notes on captured frames, and labels and links with who made each | Listed findings, Read a finding, Read highlights and comments, Listed file labels |
+| Add a dated event to the [chronology](06-findings-evidence-audit.md#the-chronology), with quotes | Added to the chronology |
+| Read what is already on record, yours as well as its own: findings and notes in full, the chronology, highlights with their comments and replies, notes on captured frames, and labels and links with who made each | Listed findings, Read a finding, Read the chronology, Read highlights and comments, Listed file labels |
 | Save what it wrote (a timeline, a table, a memo) as a new document | Saved a document |
 
 What you write yourself is sent to the session's AI model when the assistant reads it, like the text of a
@@ -303,7 +305,8 @@ transcribed, or a document it wrote.
 
 ### Saving what the assistant wrote
 
-A timeline, a table or a memo the assistant puts together otherwise exists only in the session. Ask it to save the
+A table or a memo the assistant puts together otherwise exists only in the session. (A chronology of events is
+kept on the Chronology tab instead, one fact at a time; see [chapter 6](06-findings-evidence-audit.md#the-chronology).) Ask it to save the
 result ("save that timeline") and it saves it as a new **Markdown** (`.md`) file, a plain text format that keeps headings and tables. It is a document of its own,
 not a copy of any one file; the assistant names the documents the content is drawn from, and these are kept with it
 as what it is based on.
@@ -366,6 +369,7 @@ keys and Enter, or click a result, to go to it.
 | Sessions | Title | That session |
 | What was said in sessions | The words of a question or of the assistant's answer; all the words must be in the same message | That session |
 | Findings | Title, summary, severity and the quoted passages | The Findings tab, at that finding |
+| Facts in the chronology | What happened, its people and issues, and the quoted passages | The Chronology tab, at that fact |
 | Documents | Name and path of every document on record as evidence | The document in the viewer |
 | People | Name, email and role | Settings › Team |
 | Settings and actions | Name | That settings page, Home, or a new project |
@@ -457,7 +461,8 @@ with the icon buttons at the top right:
   - The arrangement is remembered on this computer only. It is a way of looking at the files, not part of the
     project, and teammates arrange their own.
 - **Timeline:** documents in the order they were **written**, using the date on or in each document, not when its
-  file was created or copied. Each date says where it came from.
+  file was created or copied. Each date says where it came from. This orders the documents themselves; the events
+  they describe go in the [chronology](06-findings-evidence-audit.md#the-chronology).
 
 ![The graph: an amicus brief linked to the trial transcript it cites and the applicant file attached to it, and two exhibits joined by "replies to", with the grounds for each link below](../screens/graph.png)
 

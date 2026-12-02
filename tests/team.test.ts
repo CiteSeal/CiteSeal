@@ -683,6 +683,51 @@ describe('a team sharing a project through the server', () => {
   }, 60_000);
 });
 
+describe('the chronology in a shared project', () => {
+  it("reaches a teammate with its checked quote, and the teammate's change and the owner's decision come back", async () => {
+    const w = await world();
+    const olive = w.desktop();
+    const rev = w.desktop();
+    await olive.api.syncJoin(w.link(w.ownerToken), '');
+    const project = await olive.api.createProject({ name: 'Acme vendor contracts', description: '' });
+    await olive.api.addSource(project.id, 'conn_box', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
+    await olive.review(project.id, 'Find renewal clauses.');
+    const [contract] = await olive.api.listEvidence(project.id);
+    const fact = await olive.api.addFact(project.id, {
+      date: '2026-01',
+      statement: 'The agreement renews for another year.',
+      people: ['Acme Corp'],
+      issues: ['Renewal'],
+      citations: [{ evidenceId: contract.id, page: 1, quote: QUOTE }],
+    });
+
+    const invite = await olive.api.inviteMember({ name: 'Rev Reviewer', email: '', role: 'reviewer' });
+    await rev.api.syncJoin(invite, '');
+    const state = await olive.api.getState();
+    const oliveId = state.workspace.currentMemberId;
+    const revMember = state.workspace.members.find((m) => m.name === 'Rev Reviewer')!;
+    const revComputer = (await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!;
+    await olive.api.setComputerVerified(revComputer.deviceId, true);
+    await olive.api.updateProject(project.id, { memberIds: [oliveId, revMember.id] });
+    const oliveComputer = (await rev.api.listComputers()).find((c) => !c.thisComputer)!;
+    await rev.api.setComputerVerified(oliveComputer.deviceId, true);
+
+    expect(await rev.api.listFacts(project.id)).toMatchObject([
+      { id: fact.id, status: 'confirmed', author: oliveId, citations: [{ quote: QUOTE, fileName: 'contract.txt' }] },
+    ]);
+    // Rev puts a day on it: it goes back to proposed on both computers, marked as his change.
+    await rev.api.editFact(fact.id, { date: '2026-01-15' });
+    expect(await olive.api.listFacts(project.id)).toMatchObject([
+      { id: fact.id, date: '2026-01-15', status: 'proposed', edited: { by: revMember.id } },
+    ]);
+    await olive.api.setFactStatus(fact.id, 'confirmed');
+    expect((await rev.api.listFacts(project.id))[0]).toMatchObject({ status: 'confirmed', reviewedBy: oliveId });
+    expect((await rev.api.listAudit(project.id, 500)).map((e) => e.action)).toEqual(
+      expect.arrayContaining(['fact.record', 'fact.edit', 'fact.review']),
+    );
+  });
+});
+
 describe('threads under highlights in a shared project', () => {
   it('keeps both replies written at once on two computers, and an edit made before a resolve was seen does not reopen it', async () => {
     const w = await world();

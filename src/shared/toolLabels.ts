@@ -32,6 +32,8 @@ export const TOOL_LABEL: Record<string, string> = {
   read_finding: 'Read a finding',
   list_highlights: 'Read highlights and comments',
   reply_in_thread: 'Replied in a thread',
+  add_to_chronology: 'Added to the chronology',
+  list_chronology: 'Read the chronology',
   delegate_task: 'Delegated a task',
 };
 
@@ -70,6 +72,8 @@ export const TOOL_PLAIN: Record<string, string> = {
   read_finding: 'reading a finding',
   list_highlights: 'the highlights and comments',
   reply_in_thread: 'a reply in a thread',
+  add_to_chronology: 'entries in the chronology',
+  list_chronology: 'the chronology',
   delegate_task: 'a task handed to a helper',
 };
 
