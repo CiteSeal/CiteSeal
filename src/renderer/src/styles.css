@@ -5388,6 +5388,17 @@ button.person-fact:hover:not(:disabled) {
 .unlisted-row select.fit {
   min-width: 0;
 }
+/* A match chosen and not yet made: the row is tinted, and says under the name what the merge will do. */
+.unlisted-row.matching {
+  background: var(--accent-soft);
+}
+.unlisted-merge {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
 @media (max-width: 960px) {
   .person-row {
     grid-template-columns: minmax(0, 1fr);

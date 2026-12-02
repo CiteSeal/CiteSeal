@@ -354,43 +354,112 @@ export function PeopleTab({
           </h2>
           <ol className="chron-list card">
             {unlisted.map((u) => (
-              <li key={nameKey(u.name)} className="unlisted-row">
-                <span className="unlisted-name">{u.name}</span>
-                <button className="link small" onClick={() => goChronology({ person: u.name })}>
-                  {count(u.facts, 'fact', 'facts')}
-                </button>
-                <span className="grow" />
-                {!readOnly && (
-                  <>
-                    {standing.length > 0 && (
-                      <select
-                        className="fit small"
-                        aria-label={`${u.name} is the same as`}
-                        value=""
-                        onChange={(e) => {
-                          const into = standing.find((p) => p.id === e.target.value);
-                          if (into) void merge(into, u.name);
-                        }}
-                      >
-                        <option value="">Same as…</option>
-                        {standing.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                    <button className="small" onClick={() => setAdding({ name: u.name })}>
-                      Add
-                    </button>
-                  </>
-                )}
-              </li>
+              <UnlistedRow
+                key={nameKey(u.name)}
+                name={u.name}
+                facts={u.facts}
+                standing={standing}
+                readOnly={readOnly}
+                onFacts={() => goChronology({ person: u.name })}
+                onAdd={() => setAdding({ name: u.name })}
+                onMerge={(into) => merge(into, u.name)}
+              />
             ))}
           </ol>
         </section>
       )}
     </div>
+  );
+}
+
+/**
+ * A name the chronology uses that no entry has. It is added as a new entry, or matched to someone listed. Choosing
+ * the match only proposes it: the row says what the merge will do, and Merge takes the place of Add until it is
+ * made or canceled, so the two never read as steps of one action.
+ */
+export function UnlistedRow({
+  name,
+  facts,
+  standing,
+  readOnly,
+  onFacts,
+  onAdd,
+  onMerge,
+}: {
+  name: string;
+  facts: number;
+  standing: Person[];
+  readOnly: boolean;
+  onFacts(): void;
+  onAdd(): void;
+  onMerge(into: Person): Promise<void>;
+}) {
+  const [intoId, setIntoId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const into = standing.find((p) => p.id === intoId);
+  const go = async () => {
+    if (!into) return;
+    setBusy(true);
+    try {
+      await onMerge(into);
+    } finally {
+      setBusy(false);
+      setIntoId('');
+    }
+  };
+  return (
+    <li className={`unlisted-row${into ? ' matching' : ''}`}>
+      <span className="unlisted-name">{name}</span>
+      <button className="link small" onClick={onFacts}>
+        {count(facts, 'fact', 'facts')}
+      </button>
+      <span className="grow" />
+      {!readOnly && (
+        <>
+          {standing.length > 0 && (
+            <select
+              className="fit small"
+              aria-label={`${name} is the same as`}
+              value={intoId}
+              disabled={busy}
+              onChange={(e) => setIntoId(e.target.value)}
+            >
+              <option value="">Same as…</option>
+              {standing.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {into ? (
+            <>
+              <button
+                className="small primary"
+                disabled={busy}
+                aria-label={`Merge ${name} into ${into.name}`}
+                onClick={() => void go()}
+              >
+                Merge
+              </button>
+              <button className="small" disabled={busy} onClick={() => setIntoId('')}>
+                Cancel
+              </button>
+            </>
+          ) : (
+            <button className="small" onClick={onAdd}>
+              Add
+            </button>
+          )}
+        </>
+      )}
+      {into && (
+        <p className="unlisted-merge" role="status">
+          “{name}” becomes another name for {into.name}, and its {count(facts, 'fact', 'facts')} join theirs. To take it
+          back, edit that entry and remove the name from its other names.
+        </p>
+      )}
+    </li>
   );
 }
 

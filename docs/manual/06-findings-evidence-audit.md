@@ -165,10 +165,11 @@ chronology could not tell them apart: a name that another entry already has is r
 rejected entry gives its names up.
 
 **Names the chronology uses that are not listed yet** are gathered at the end of the tab, each with how many facts use
-it; the line under the filters links there. For each one, **Add** starts a new entry with that name, or **Same as…**
-makes it another name of someone already listed, so that its facts become theirs; they are marked in that person's list
-for a moment as they arrive. This is how "T. Becker" and
-"Tom Becker" become one person.
+it; the line under the filters links there. For each one, **Add** starts a new entry with that name. Or choose who it
+is under **Same as…**: the row then says what will happen, and **Add** gives way to **Merge** and **Cancel**. Nothing
+changes until you press **Merge**, which makes the name another name of the person you chose, so that its facts become
+theirs; they are marked in that person's list for a moment as they arrive. This is how "T. Becker" and "Tom Becker"
+become one person. To take a merge back, edit that entry and remove the name from its other names.
 
 Each entry's buttons, and who recorded it, are under its name. **Checking and changing an entry** work as for a fact: **Confirm**, **Reject** and **Reopen**, and **Edit** for the
 name, kind, role, other names and note, while the quotes stay as checked. A change to someone else's entry puts it back
