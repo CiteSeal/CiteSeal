@@ -145,6 +145,10 @@ step of the current batch it is on (for example "Step 4 of 6: opening document")
 its answer, or waiting for the model, with the seconds since it last did something. Each step fills in its document
 name as soon as that step finishes, without waiting for the rest of the batch.
 
+You do not have to watch. Closing the window, or quitting from the app menu, leaves CiteSeal running in the menu bar
+or notification area, and the assistant finishes its answer there. The session shows it when you open the window
+again. Only **Quit CiteSeal** from that icon stops it ([chapter 1](01-getting-started.md#closing-and-quitting)).
+
 ### Long sessions
 
 Every call to the model carries the whole session: your messages, its answers and the text of every page it has
@@ -228,11 +232,12 @@ is greyed out while the assistant is answering. The PDF review report (chapter 6
 | Write out a scan or photograph as a transcript that keeps its layout (see [chapter 5](05-file-types.md#formatted-transcripts)) | Made a formatted transcript |
 | Write out what is said in a sound recording or a video, on this computer (see [chapter 5](05-file-types.md#speech-in-recordings-and-video)) | Wrote out the speech |
 | Highlight a passage in a document, with a comment | Highlighted a passage |
+| Reply in the thread under a highlight or a captured frame, when you ask it to or when it found something about the passage (it cannot resolve a thread) | Replied in a thread |
 | Make a frozen copy (a PDF of a text document whose pages, and highlights on them, stay fixed) | Froze a copy |
 | Label files with a category, tags and the date they were written | Labeled files |
 | Record how two files relate | Linked files |
 | Record a finding with quotes | Recorded finding |
-| Read what is already on record, yours as well as its own: findings and notes in full, highlights with their comments, notes on captured frames, and labels and links with who made each | Listed findings, Read a finding, Read highlights and comments, Listed file labels |
+| Read what is already on record, yours as well as its own: findings and notes in full, highlights with their comments and replies, notes on captured frames, and labels and links with who made each | Listed findings, Read a finding, Read highlights and comments, Listed file labels |
 | Save what it wrote (a timeline, a table, a memo) as a new document | Saved a document |
 
 What you write yourself is sent to the session's AI model when the assistant reads it, like the text of a
