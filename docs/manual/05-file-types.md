@@ -42,6 +42,10 @@ characters, most often digits and names, so:
 - the OCR result is saved as a plain-text version of the document, listed under the original on the Files tab
   (see [chapter 6](06-findings-evidence-audit.md#text-versions-of-documents-read-by-ocr)).
 
+On a court transcript page with line numbers down the left margin, each number is kept at the start of the line
+it numbers (` 12  Q. Where were you that night?`), so the assistant can cite page and line. A quote that runs
+across two lines is still found, without the line number between them.
+
 When OCR was unsure of a page, the assistant is told the text is unreliable. That usually means handwriting, a poor
 scan or a picture with little writing in it.
 

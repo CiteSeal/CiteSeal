@@ -1,4 +1,20 @@
 import engData from '@tesseract.js-data/eng';
+import { layoutNumberedLines, type PlacedLine } from './transcript';
+
+type Box = { x0: number; y0: number; x1: number; y1: number };
+type BlockLine = { words: { text: string; bbox: Box }[] };
+
+/** The recognizer's lines, each with its non-empty words and their boxes in pixels. */
+function placedLines(blocks: unknown): PlacedLine[] {
+  const lines = ((blocks ?? []) as { paragraphs: { lines: BlockLine[] }[] }[]).flatMap((b) =>
+    b.paragraphs.flatMap((p) => p.lines),
+  );
+  return lines
+    .map((l) => ({
+      words: l.words.filter((w) => w.text.trim()).map((w) => ({ text: w.text.trim(), ...w.bbox })),
+    }))
+    .filter((l) => l.words.length > 0);
+}
 
 export interface OcrResult {
   text: string;
@@ -20,8 +36,10 @@ export const localOcr: Ocr = (image) => {
       const { createWorker } = await import('tesseract.js');
       return createWorker('eng', 1, { langPath: engData.langPath, gzip: engData.gzip, cacheMethod: 'none' });
     })();
-    const { data } = await (await worker).recognize(image);
-    return { text: data.text.trim(), confidence: Math.round(data.confidence) };
+    const { data } = await (await worker).recognize(image, {}, { text: true, blocks: true });
+    // A transcript page's margin line numbers are put back beside the lines they number.
+    const numbered = layoutNumberedLines(placedLines(data.blocks));
+    return { text: (numbered ?? data.text).trim(), confidence: Math.round(data.confidence) };
   };
   // One recognition at a time: the recognizer is a single worker and pages are large.
   const result = queue.then(run, run);

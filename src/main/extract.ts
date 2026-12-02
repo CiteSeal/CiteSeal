@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { spreadTimes, type VideoOpener, withVideo } from './forensics/video';
+import { withoutLineNumbers } from './forensics/transcript';
 
 export interface ExtractedText {
   /** "page" for paginated formats (PDF); "section" for formats we split ourselves; "frame" for stills sampled from a video. */
@@ -237,5 +238,9 @@ export function markdownText(md: string): string {
 export function quoteAppears(pageText: string, quote: string, markdown = false): boolean {
   const q = normalizeForMatch(quote);
   if (q.length === 0) return false;
-  return normalizeForMatch(pageText).includes(q) || (markdown && normalizeForMatch(markdownText(pageText)).includes(q));
+  if (normalizeForMatch(pageText).includes(q)) return true;
+  if (markdown && normalizeForMatch(markdownText(pageText)).includes(q)) return true;
+  // On a court transcript page, a quote running across lines is found without the line numbers between them.
+  const bare = withoutLineNumbers(pageText);
+  return bare !== null && normalizeForMatch(bare).includes(q);
 }
