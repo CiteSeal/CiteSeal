@@ -42,6 +42,7 @@ export function createChatCopies(deps: { core: ShareCore; store: Store; sync: Sy
           createdAt: chat.createdAt,
           createdBy: chat.createdBy,
           modelLabel: chat.modelLabel ?? '',
+          ...(chat.archived ? { archived: true } : {}),
         };
         // Provider-native content (reasoning blocks) is only meaningful to the endpoint that produced it.
         const turns = chat.turns.map((t) => (t.role === 'assistant' ? { ...t, raw: undefined } : t));
@@ -100,6 +101,7 @@ export function createChatCopies(deps: { core: ShareCore; store: Store; sync: Sy
           title: string;
           createdAt: string;
           modelLabel: string;
+          archived?: boolean;
         };
         // Who started it is what the server authenticated.
         out.push({
@@ -111,6 +113,7 @@ export function createChatCopies(deps: { core: ShareCore; store: Store; sync: Sy
           modelProfileId: '',
           modelLabel: head.modelLabel,
           ...(r.shared ? { shared: true } : {}),
+          ...(head.archived ? { archived: true } : {}),
         });
       } catch (err) {
         console.debug('[share] chat not readable with this project key: left out', err);
@@ -138,6 +141,7 @@ export function createChatCopies(deps: { core: ShareCore; store: Store; sync: Sy
       title: string;
       createdAt: string;
       modelLabel: string;
+      archived?: boolean;
     };
     const body = JSON.parse(decrypt(key, r.body, bodyContext(r.projectId, r.id)).toString('utf8')) as {
       turns: Chat['turns'];
@@ -150,6 +154,7 @@ export function createChatCopies(deps: { core: ShareCore; store: Store; sync: Sy
       createdBy: r.memberId,
       modelProfileId: '',
       modelLabel: head.modelLabel,
+      ...(head.archived ? { archived: true } : {}),
       turns: body.turns,
     };
     if (r.updatedAt) {

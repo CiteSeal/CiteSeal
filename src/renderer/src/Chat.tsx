@@ -104,6 +104,11 @@ export function ReviewTab({
     void api.notifyTyping(project.id, id).catch(warnFailed('notifyTyping'));
   };
   const [draft, setDraft] = useState('');
+  // Archived sessions are left out of the list until asked for; the open one stays listed either way.
+  const [showArchived, setShowArchived] = useState(false);
+  // The new name being typed for the open session, while it is being renamed.
+  const [renaming, setRenaming] = useState<string | null>(null);
+  useEffect(() => setRenaming(null), [chatId]);
   useEffect(() => {
     if (open?.draft) {
       setComposing(true);
@@ -316,7 +321,16 @@ export function ReviewTab({
             <Icon name="plus" size={14} /> New session
           </button>
         )}
-        {chats.map((c) => (
+        {chats.some((c) => c.archived) && (
+          <button
+            className="small archived-toggle"
+            aria-pressed={showArchived}
+            onClick={() => setShowArchived((v) => !v)}
+          >
+            {showArchived ? 'Hide archived' : 'Show archived'} ({chats.filter((c) => c.archived).length})
+          </button>
+        )}
+        {chats.filter((c) => showArchived || !c.archived || (!showStart && c.id === chatId)).map((c) => (
           <button
             key={c.id}
             className={`nav-item${!showStart && c.id === chatId ? ' active' : ''}`}
@@ -329,6 +343,7 @@ export function ReviewTab({
               {running.has(c.id) && c.createdBy !== meId ? '● ' : ''}
               {c.title}
             </span>
+            {c.archived && <span className="nav-sub">Archived</span>}
             <span className="nav-sub nav-sub-line" title={modelName(c)}>
               {ctx.state.sync.signedIn && c.createdBy !== meId ? `${member(c.createdBy)} · ` : ''}
               {modelName(c)}
@@ -395,7 +410,40 @@ export function ReviewTab({
         ) : (
           <>
             <div className="chat-head">
-              <strong>{chat.title}</strong>
+              {renaming !== null ? (
+                <form
+                  className="chat-rename"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void ctx.act(async () => {
+                      await api.renameChat(chat.id, renaming);
+                      setRenaming(null);
+                      await loadChats();
+                      void loadChat(chat.id);
+                    });
+                  }}
+                >
+                  <input
+                    autoFocus
+                    aria-label="Session name"
+                    value={renaming}
+                    maxLength={120}
+                    onChange={(e) => setRenaming(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') setRenaming(null);
+                    }}
+                  />
+                  <button className="small primary" type="submit" disabled={!renaming.trim()}>
+                    Save
+                  </button>
+                  <button className="small" type="button" onClick={() => setRenaming(null)}>
+                    Cancel
+                  </button>
+                </form>
+              ) : (
+                <strong>{chat.title}</strong>
+              )}
+              {chat.archived && <span className="badge keep-case">Archived</span>}
               {/* The model that answers is shown in the message box, so the heading carries only what that does not. */}
               {startedByOther && <span className="muted">{member(chat.createdBy)}</span>}
               {sharedChat && (
@@ -425,6 +473,36 @@ export function ReviewTab({
                 >
                   {sharedChat ? 'Stop sharing' : 'Share with reviewers'}
                 </button>
+              )}
+              {!startedByOther && !readOnly && renaming === null && (
+                <>
+                  <button
+                    className="small"
+                    disabled={isRunning || sharedChat}
+                    title={sharedChat ? 'Stop sharing this session to rename it' : 'Give this session a new name'}
+                    onClick={() => setRenaming(chat.title)}
+                  >
+                    Rename
+                  </button>
+                  <button
+                    className="small"
+                    disabled={isRunning}
+                    title={
+                      chat.archived
+                        ? 'Put this session back in the session list'
+                        : 'Take this session out of the session list. Nothing in it is deleted, and Show archived brings it back.'
+                    }
+                    onClick={() =>
+                      void ctx.act(async () => {
+                        await api.setChatArchived(chat.id, !chat.archived);
+                        await loadChats();
+                        void loadChat(chat.id);
+                      })
+                    }
+                  >
+                    {chat.archived ? 'Unarchive' : 'Archive'}
+                  </button>
+                </>
               )}
               <button
                 className="chat-export small"

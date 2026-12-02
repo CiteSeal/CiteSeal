@@ -138,6 +138,12 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       return `${who} uploaded ${q(str(d.name) ?? 'a file')} (${bytes(num(d.size))}, SHA-256 ${hash(d.sha256)}).`;
     case 'chat.create':
       return `${who} started a session with ${model()}.`;
+    case 'chat.rename':
+      return `${who} renamed the session ${q(str(d.from) ?? '')} to ${q(str(d.to) ?? '')}.`;
+    case 'chat.archive':
+      return `${who} archived the session ${q(str(d.title) ?? '')}.`;
+    case 'chat.unarchive':
+      return `${who} brought back the archived session ${q(str(d.title) ?? '')}.`;
     case 'chat.model':
       return `${who} switched the session to ${model()} at ${where()}.`;
     case 'chat.user_message':

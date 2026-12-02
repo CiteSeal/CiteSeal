@@ -239,6 +239,23 @@ the app decides: one call to the model, nothing removed from the session, the sa
 entry in the audit log saying you asked for it. Sent while the assistant is answering, it waits its turn like any
 message. A session with nothing in it yet cannot be summarized, and the app says so.
 
+### Renaming and archiving a session
+
+The app names a session from your first message. To give it a better name:
+
+1. Open the session and press **Rename** at the top.
+2. Type the new name (up to 120 characters).
+3. Press **Save**, or Enter. Escape or **Cancel** keeps the old name.
+
+To clear a session out of the list without deleting anything, press **Archive** at the top of it. The session is
+hidden from the list, and everything in it stays: its messages, findings, highlights and its place in the audit log
+and the exported review. When a project has archived sessions, a **Show archived** button appears above the list, with
+how many there are. Press it to list them again, marked **Archived**, and press **Unarchive** in one to put it back.
+
+Only the person who started a session can rename or archive it, and neither can be done while the assistant is
+answering. A shared session cannot be renamed until you press **Stop sharing**. On a workspace server, the new name
+and archived state reach your teammates' copies too. Each rename and archive is recorded in the audit log.
+
 ### Exporting a session
 
 Press **Export session** at the top of a session to save it as a PDF to hand over: your messages, the assistant's

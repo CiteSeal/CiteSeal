@@ -6641,3 +6641,19 @@ mark.hl-ink {
     display: none;
   }
 }
+
+/* Session list: the switch that shows archived sessions, and renaming the open one in its heading. */
+.chat-list .archived-toggle {
+  align-self: flex-start;
+  margin: 4px 0;
+}
+.chat-rename {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex: 1 1 320px;
+}
+.chat-rename input {
+  flex: 1;
+  min-width: 0;
+}

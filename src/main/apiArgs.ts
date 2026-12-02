@@ -155,6 +155,8 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   removeQueued: [id, id],
   resumeQueue: [id],
   setChatShared: [id, flag],
+  renameChat: [id, z.string().max(1000)],
+  setChatArchived: [id, flag],
   watchChat: [id, flag],
 
   listFindings: [id],

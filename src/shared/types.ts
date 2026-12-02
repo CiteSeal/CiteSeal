@@ -865,6 +865,8 @@ export interface ChatMeta {
   running?: boolean;
   /** Open to the project's owners and reviewers, who can all send in it, one turn at a time. */
   shared?: boolean;
+  /** Put away by its starter: left out of the session list unless archived sessions are shown. */
+  archived?: boolean;
 }
 
 export interface Chat extends ChatMeta {

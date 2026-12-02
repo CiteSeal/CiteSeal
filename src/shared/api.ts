@@ -144,6 +144,10 @@ export interface Api {
    * folders, encrypted so that only their computers can read them.
    */
   setChatShared(chatId: string, shared: boolean): Promise<void>;
+  /** Give a session a new name. Only its starter can, and not while it is shared or answering. */
+  renameChat(chatId: string, title: string): Promise<void>;
+  /** Put a session away, or bring it back. Only its starter can; nothing in it is deleted. */
+  setChatArchived(chatId: string, archived: boolean): Promise<void>;
   /** The screen shows this shared session (or no longer does): watch its queue, and run what is this computer's to run. */
   watchChat(chatId: string, open: boolean): Promise<void>;
 

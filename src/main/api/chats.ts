@@ -30,6 +30,9 @@ import { SyncOfflineError } from '../sync';
 import { newId, now } from '../util';
 import { clientInfo, tokenKey, type ApiContext } from './context';
 
+/** The longest name a session can be given. */
+const MAX_TITLE = 120;
+
 /** What a shared session's turn runs with, in place of this computer's own copy and settings. */
 interface SharedTurn {
   chat: Chat;
@@ -67,6 +70,8 @@ export function chatMethods(
   | 'resumeQueue'
   | 'notifyTyping'
   | 'setChatShared'
+  | 'renameChat'
+  | 'setChatArchived'
   | 'watchChat'
 > {
   const { deps, store, secrets, audit, evidence, db, runs, emit } = ctx;
@@ -722,6 +727,46 @@ export function chatMethods(
         projectId: project.id,
         action: on ? 'chat.share' : 'chat.unshare',
         detail: { chatId },
+      });
+    },
+
+    async renameChat(chatId, title) {
+      const meta = store.chatMeta(chatId);
+      const { member } = projectFor(meta.projectId, true);
+      if (meta.createdBy !== member.id) throw new Error('Only the person who started this session can rename it.');
+      if (meta.shared) throw new Error('Stop sharing this session before renaming it.');
+      if (runs.has(chatId)) throw new Error('Wait for the current answer to finish before renaming this session.');
+      const name = title.replace(/\s+/g, ' ').trim();
+      if (!name) throw new Error('Give the session a name.');
+      if (name.length > MAX_TITLE) throw new Error(`Keep the name to ${MAX_TITLE} characters or fewer.`);
+      if (name === meta.title) return;
+      const from = meta.title;
+      meta.title = name;
+      store.save();
+      share.queueChat(chatId);
+      audit.append({
+        actor: member.id,
+        projectId: meta.projectId,
+        action: 'chat.rename',
+        detail: { chatId, from, to: name },
+      });
+    },
+
+    async setChatArchived(chatId, archived) {
+      const meta = store.chatMeta(chatId);
+      const { member } = projectFor(meta.projectId, true);
+      if (meta.createdBy !== member.id) throw new Error('Only the person who started this session can archive it.');
+      if (runs.has(chatId)) throw new Error('Wait for the current answer to finish before archiving this session.');
+      if (Boolean(meta.archived) === archived) return;
+      if (archived) meta.archived = true;
+      else delete meta.archived;
+      store.save();
+      share.queueChat(chatId);
+      audit.append({
+        actor: member.id,
+        projectId: meta.projectId,
+        action: archived ? 'chat.archive' : 'chat.unarchive',
+        detail: { chatId, title: meta.title },
       });
     },
 
