@@ -717,8 +717,10 @@ h2.display {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  min-height: 40vh;
-  padding: 12vh 24px 40px;
+  /* The whole of the area it stands in, with the mark in its middle; at least a good part of the window where the
+     area has no height of its own. */
+  min-height: max(40vh, 100%);
+  padding: 24px;
   color: var(--muted);
   opacity: 0;
   animation: loading-in 0.2s ease 0.15s forwards;

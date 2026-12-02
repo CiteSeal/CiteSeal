@@ -87,8 +87,11 @@ export interface SyncConfig {
 
 export interface SyncState {
   signedIn: boolean;
-  /** local = not connected; online = in step with the server; offline = showing the last copy fetched. */
-  status: 'local' | 'online' | 'offline' | 'error';
+  /**
+   * local = not connected; connecting = connected, and the first fetch since the app started has not finished;
+   * online = in step with the server; offline = showing the last copy fetched; error = the server refused.
+   */
+  status: 'local' | 'connecting' | 'online' | 'offline' | 'error';
   message?: string;
   /** Log entries recorded on this computer and not yet accepted by the server. */
   pendingAuditEvents: number;

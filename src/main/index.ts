@@ -86,6 +86,9 @@ const broadcast = (channel: string, ...args: unknown[]) => {
   for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(channel, ...args);
 };
 
+/** The longest the splash waits for the main window's first screen before showing the window as it is. */
+const WINDOW_WAIT_MS = 8000;
+
 function createWindow(splash?: Splash): void {
   win = new BrowserWindow({
     // Shown when it has something to show, so the app never opens onto an empty window.
@@ -111,9 +114,22 @@ function createWindow(splash?: Splash): void {
   const reveal = () => {
     if (!main.isDestroyed() && !main.isVisible()) main.show();
   };
-  main.once('ready-to-show', () => (splash ? splash.finish(reveal) : reveal()));
-  // If the page never reports ready, the window still opens.
-  setTimeout(() => (splash ? splash.finish(reveal) : reveal()), 8000);
+  // The window takes the splash's place once it has been drawn and its first screen has loaded what it shows
+  // (the workspace, and the first fetch from a workspace server), so it never opens onto loading screens.
+  let painted = false;
+  let loaded = false;
+  const open = () => (splash ? splash.finish(reveal) : reveal());
+  const whenBoth = () => painted && loaded && open();
+  main.once('ready-to-show', () => {
+    painted = true;
+    whenBoth();
+  });
+  main.webContents.ipc.on('app:ready', () => {
+    loaded = true;
+    whenBoth();
+  });
+  // A page that never reports still opens, a little later.
+  setTimeout(open, WINDOW_WAIT_MS);
 
   load(win);
   // Closing the window hides it: the app stays in the menu bar or notification area, and the assistant

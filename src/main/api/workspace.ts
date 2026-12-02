@@ -70,7 +70,8 @@ export function workspaceMethods(
           .map((j) => ({ ...j })),
         sync: {
           signedIn: remote(),
-          status: ctx.state.syncStatus,
+          // Until the first fetch has finished, the status still says what it said before any: connecting.
+          status: remote() && ctx.state.syncStatus === 'local' ? 'connecting' : ctx.state.syncStatus,
           message: ctx.state.syncMessage,
           pendingAuditEvents: db.outbox.length,
           notices: remote() && share.noticesConnected(),

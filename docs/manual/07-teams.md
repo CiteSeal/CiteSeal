@@ -34,6 +34,10 @@ Either way the server only passes things along. A shared project's audit log and
 conversations are locked (encrypted) on your computer before they are sent, and only the computers of that project's
 members have the key that unlocks them. Whoever runs the server cannot read them.
 
+While the app is fetching the server's copy, the account menu at the bottom of the sidebar says **Connecting to
+the server…**; it then says **Connected to the server**. A red bar at the top appears only when something is wrong:
+the server cannot be reached, or it refused a request ([chapter 8](08-limits-and-troubleshooting.md)).
+
 ### Creating a workspace on CiteSeal Cloud
 
 1. Open **Settings › Workspace server** and find **Create a workspace on CiteSeal Cloud**.

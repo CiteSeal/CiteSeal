@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppState, Project } from '../../shared/types';
-import type { Ctx } from './App';
+import { App, type Ctx } from './App';
 import { ProjectView } from './Project';
 
 // Whole screens, drawn in a DOM against a stand-in for the main process: every tab of a project
@@ -260,5 +260,54 @@ describe('a project on screen', () => {
       if (shows) await screen.findAllByText(shows);
     }
     expect(complaints).toEqual([]);
+  });
+});
+
+describe('the app as it opens', () => {
+  const opening = (sync: Partial<AppState['sync']>) => {
+    const ready = vi.fn();
+    window.bridge = {
+      invoke: async (method) => ({
+        ok: true,
+        value:
+          method === 'getState'
+            ? {
+                ...state,
+                sync: { ...state.sync, signedIn: true, server: 'https://cloud.example', team: 'Review team', ...sync },
+              }
+            : method in answers
+              ? answers[method]
+              : method === 'listMovableProjects'
+                ? []
+                : null,
+      }),
+      onAgentEvent: () => () => {},
+      onStateChanged: () => () => {},
+      ready,
+    };
+    render(<App />);
+    return ready;
+  };
+
+  it('says nothing about the server while its first answer is on the way, and opens the window once it is in', async () => {
+    const ready = opening({ status: 'connecting' });
+    await screen.findByText('Acme vendor contracts', { selector: '.nav-title' });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(document.querySelector('.sync-banner')).toBeNull();
+    // Home is drawn, but the window waits a moment for the server rather than open onto a connecting one.
+    expect(ready).not.toHaveBeenCalled();
+    cleanup();
+
+    const readyOnline = opening({ status: 'online' });
+    await waitFor(() => expect(readyOnline).toHaveBeenCalledTimes(1));
+    expect(document.querySelector('.sync-banner')).toBeNull();
+  });
+
+  it('says what is wrong when the server cannot be reached or refused', async () => {
+    opening({ status: 'offline' });
+    expect((await screen.findByText(/cannot be reached/)).closest('.sync-banner')).toBeTruthy();
+    cleanup();
+    opening({ status: 'error', message: 'The server no longer accepts this computer: removed' });
+    expect(await screen.findByText(/no longer accepts this computer/)).toBeTruthy();
   });
 });

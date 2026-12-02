@@ -13,6 +13,10 @@ Download the installer for your computer from [citeseal.org/download](https://ci
 
 To run the app from its source code instead, see the `README.md` in the repository.
 
+When it starts, CiteSeal shows its seal and "Opening your workspace" while it reads your projects. The main window
+takes its place once the Home screen is ready. If you work in a team, it also waits for the workspace server's first
+answer, for at most a few seconds; with a slow server the window opens anyway and the server's copy arrives in it.
+
 The app stores its data (projects, evidence copies, audit log, locked access keys) in your user profile on this
 computer. Access keys for AI models (API keys) and cloud sign-ins are saved locked (encrypted). The key that
 unlocks them is kept in your computer's own password store (Keychain on a Mac, Credential Manager on Windows) as

@@ -11,6 +11,8 @@ contextBridge.exposeInMainWorld('bridge', {
       ipcRenderer.removeListener('agent-event', listener);
     };
   },
+  // The first screen has what it shows: the main window may take the splash's place.
+  ready: () => ipcRenderer.send('app:ready'),
   onStateChanged: (handler: (change: unknown) => void) => {
     const listener = (_e: unknown, change: unknown) => handler(change);
     ipcRenderer.on('state-changed', listener);
