@@ -42,6 +42,11 @@ export default tseslint.config(
     },
   },
   {
+    // CommonJS files are loaded with `node -r`, where `require` is the only way in.
+    files: ['**/*.cjs'],
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+  {
     files: ['src/main/**', 'src/preload/**', 'server/**', 'scripts/**', 'tests/**', '*.{js,mjs,ts,mts}'],
     languageOptions: { globals: globals.node },
   },
