@@ -361,6 +361,18 @@ app.on('second-instance', () => {
   if (app.isReady()) openMain();
 });
 
+// Cmd+Shift+Q on a Mac, Ctrl+Shift+Q elsewhere, in any of the app's windows: quit for real, as "Quit CiteSeal"
+// in the menu bar or notification area does, engine and all. Plain Cmd+Q still only sends the app to the
+// background. Read from each window's keys, not the menu: Windows and Linux have no menu bar to hold it.
+app.on('web-contents-created', (_event, contents) => {
+  contents.on('before-input-event', (event, input) => {
+    const mod = process.platform === 'darwin' ? input.meta && !input.control : input.control && !input.meta;
+    if (input.type !== 'keyDown' || !mod || !input.shift || input.alt || input.key.toLowerCase() !== 'q') return;
+    event.preventDefault();
+    if (!input.isAutoRepeat) void quitFromTray();
+  });
+});
+
 void app.whenReady().then(async () => {
   // No File / Edit / View / Window bar on Windows and Linux: everything is in the app itself. On macOS the menu
   // lives in the system's own bar, and copy, paste and quit go through it, so Electron's default stays.

@@ -38,6 +38,9 @@ Click the CiteSeal icon there for its menu:
 - **Quit CiteSeal** ends the app completely. If the assistant is still answering, the app asks first: quitting
   stops it, and what it has done so far is kept.
 
+With a CiteSeal window in front, **Cmd+Shift+Q** on a Mac or **Ctrl+Shift+Q** on Windows does the same as **Quit
+CiteSeal**, including the question when the assistant is still answering.
+
 Signing out, restarting or shutting down the computer ends the app as well.
 
 ## The welcome
