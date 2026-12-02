@@ -4,6 +4,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createTools } from '../src/main/agent/tools';
 import type { SpeechPlaces } from '../src/main/agent/tools/define';
+import { reviewerChoice } from '../src/main/agent/tools/media';
+import type { Store } from '../src/main/store';
 import {
   placeSegments,
   planPieces,
@@ -226,35 +228,91 @@ describe('making a speech transcript', () => {
     ).rejects.toThrow(/Transcribe the original/);
   });
 
-  it('asks where to do it when a model server could, and does it where the reviewer chose', async () => {
-    const groq = { id: 'prof_groq', name: 'Groq', host: 'Groq', model: 'Whisper large v3 turbo' };
-    const { tool, open, calls, on } = setup({ thisComputer: here, servers: [groq] });
+  /** The reviewer's answer on the question card, as the card sends it. */
+  const answer = (store: Store, label: string) => {
+    const chat = store.loadChat('chat_1');
+    chat.turns.push({ role: 'user', text: `Where should the speech be written out?\n→ ${label}`, by: 'mem_1', at: '' });
+    store.saveChat(chat);
+  };
+  const groq = { id: 'prof_groq', name: 'Groq', host: 'Groq', model: 'Whisper large v3 turbo' };
+
+  it('asks where to do it when a model server could, and works only where the reviewer chose', async () => {
+    const { tool, open, calls, on, store } = setup({ thisComputer: here, servers: [groq] });
     const id = await open('/Case/call.m4a');
     const asked = JSON.parse(await tool('transcribe_speech').execute({ evidence_id: id }));
     expect(asked).toMatchObject({ started: false, needs_reviewer_choice: true });
-    expect(asked.where_it_can_be_done.map((c: { on: string }) => c.on)).toEqual(['this_computer', 'prof_groq']);
+    expect(asked.where_it_can_be_done.map((c: { option_label: string }) => c.option_label)).toEqual([
+      'On this computer',
+      'On Groq\'s servers, through "Groq"',
+    ]);
     expect(asked.where_it_can_be_done[1].what).toMatch(/sent to Groq/);
-    expect(calls).toEqual([]);
 
+    // The assistant cannot pick a place the reviewer has not.
+    await expect(tool('transcribe_speech').execute({ evidence_id: id, on: 'prof_groq' })).rejects.toThrow(
+      /has not chosen "On Groq's servers, through "Groq"" in this session\. Nothing was written out/,
+    );
     await expect(tool('transcribe_speech').execute({ evidence_id: id, on: 'prof_other' })).rejects.toThrow(
       /not a place speech can be written out/,
     );
-    const out = JSON.parse(await tool('transcribe_speech').execute({ evidence_id: id, on: 'prof_groq' }));
+    expect(calls).toEqual([]);
+
+    answer(store, 'On Groq\'s servers, through "Groq"');
+    await expect(tool('transcribe_speech').execute({ evidence_id: id, on: 'this_computer' })).rejects.toThrow(
+      /their choice is "On Groq's servers, through "Groq""/,
+    );
+    const out = JSON.parse(await tool('transcribe_speech').execute({ evidence_id: id }));
     expect(out.lines).toBe(1);
     expect(on).toEqual(['prof_groq']);
+
+    // A later answer replaces it.
+    answer(store, 'on this computer');
+    await tool('transcribe_speech').execute({ evidence_id: id, again: true });
+    expect(on).toEqual(['prof_groq', 'this_computer']);
   });
 
   it('asks before fetching the speech model, and fetches it as part of the job once this computer is chosen', async () => {
-    const { tool, open, on } = setup({ thisComputer: { ...here, ready: false }, servers: [] });
+    const { tool, open, on, store } = setup({ thisComputer: { ...here, ready: false }, servers: [] });
     const id = await open('/Case/call.m4a');
     const asked = JSON.parse(await tool('transcribe_speech').execute({ evidence_id: id }));
     expect(asked.needs_reviewer_choice).toBe(true);
     expect(asked.where_it_can_be_done).toEqual([
       expect.objectContaining({ on: 'this_computer', first_downloads: expect.stringMatching(/132 MB, once/) }),
     ]);
-    const out = JSON.parse(await tool('transcribe_speech').execute({ evidence_id: id, on: 'this_computer' }));
+    await expect(tool('transcribe_speech').execute({ evidence_id: id, on: 'this_computer' })).rejects.toThrow(
+      /has not chosen/,
+    );
+    answer(store, 'On this computer');
+    const out = JSON.parse(await tool('transcribe_speech').execute({ evidence_id: id }));
     expect(out).toMatchObject({ speech_model_downloaded: true, lines: 1 });
     expect(on).toEqual(['this_computer']);
+  });
+
+  it('reads a choice only from the reviewer, and not from an answer that names two places', () => {
+    const places = [
+      { on: 'this_computer', option_label: 'On this computer' },
+      { on: 'prof_groq', option_label: 'On Groq\'s servers, through "Groq"' },
+    ];
+    const user = (text: string) => ({ role: 'user' as const, text, by: 'mem_1', at: '' });
+    expect(
+      reviewerChoice([user('Q?\n→ On this computer; On Groq\'s servers, through "Groq"')], places),
+    ).toBeUndefined();
+    expect(
+      reviewerChoice(
+        [
+          {
+            role: 'assistant',
+            text: 'On Groq\'s servers, through "Groq"',
+            toolCalls: [],
+            profileId: 'p',
+            model: 'm',
+            at: '',
+          },
+          user('Go ahead'),
+        ],
+        places,
+      ),
+    ).toBeUndefined();
+    expect(reviewerChoice([user('Other question\n→ Yes\n\nWhere?\n→ On this computer')], places)).toBe('this_computer');
   });
 
   it('tells the assistant a recording has to be written out before it can be read', async () => {

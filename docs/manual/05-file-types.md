@@ -135,7 +135,8 @@ transcript: a text document with one line for each stretch of speech and the tim
 - **In a session:** ask the assistant, for example "Write out what is said in the interview recording." It asks you
   where to do it (on this computer, or on a model server you have connected) and then does it, downloading the speech
   model first if this computer does not have it yet. It asks once per session and uses your answer for the other
-  recordings. If the speech model is already here and no server that can write out speech is connected, it does not
+  recordings, until you choose again. The choice is yours alone: the app reads it from your answer, and refuses to
+  write out speech anywhere you did not pick, even if the assistant asks it to. If the speech model is already here and no server that can write out speech is connected, it does not
   ask.
 
 Choose the **language spoken** before you start. The recognizer writes in that language; it does not translate, and

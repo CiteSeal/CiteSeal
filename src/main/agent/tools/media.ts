@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ImageRef } from '../../../shared/types';
+import type { ImageRef, Turn } from '../../../shared/types';
 import { clock } from '../../../shared/time';
 import { VIDEO_EXT } from '../../extract';
 import { sheetTimes } from '../../forensics/images';
@@ -7,9 +7,31 @@ import { inspectMetadata } from '../../forensics/metadata';
 import { hasSoundtrack, SPEECH_LANGUAGES } from '../../forensics/speech';
 import { type AgentTool, defineTool, THIS_COMPUTER, type ToolKit, WithImages } from './define';
 
+/**
+ * The place the reviewer last chose for writing out speech in this session, read from their own messages: an
+ * answer to a question (the "question\n→ answer" blocks an answer card sends) or a whole message that is exactly
+ * one place's label. An answer naming two places at once is no choice. Only the reviewer's words count, so the
+ * assistant cannot choose for them.
+ */
+export function reviewerChoice(turns: Turn[], places: { on: string; option_label: string }[]): string | undefined {
+  const norm = (t: string) => t.trim().replace(/\s+/g, ' ').toLowerCase();
+  const byLabel = new Map(places.map((p) => [norm(p.option_label), p.on]));
+  let chosen: string | undefined;
+  for (const t of turns) {
+    if (t.role !== 'user') continue;
+    for (const block of t.text.split('\n\n')) {
+      const arrow = block.indexOf('\n→ ');
+      const answers = arrow >= 0 ? block.slice(arrow + 3).split('; ') : [block];
+      const named = new Set(answers.map((a) => byLabel.get(norm(a))).filter((p) => p !== undefined));
+      if (named.size === 1) chosen = [...named][0];
+    }
+  }
+  return chosen;
+}
+
 // Pictures, scans, recordings and videos: looking at them, and having them written out.
 export function mediaTools(kit: ToolKit): AgentTool[] {
-  const { ctx, evidence, open } = kit;
+  const { ctx, evidence, open, store } = kit;
 
   return [
     defineTool(
@@ -108,9 +130,11 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
         'about a minute for every ten minutes of recording. Or a model server the reviewer has connected (Groq, ' +
         'DeepInfra, OpenRouter): a larger model (Whisper large v3 turbo), faster and usually more accurate, but the ' +
         'pieces of the recording that hold sound are sent to that company. Call it without on and, when there is a ' +
-        'choice to make, it answers with the places it can be done instead of starting: ask the reviewer with ' +
-        'ask_reviewer which one, then call again with on. Once the reviewer has chosen, use that place for the ' +
-        'other recordings in this session unless they say otherwise. The transcript is kept as evidence beside the ' +
+        'choice to make and the reviewer has not made it yet, it answers with the places it can be done instead of ' +
+        'starting: ask the reviewer with ask_reviewer, giving each place as an option whose label is its option_label, ' +
+        'word for word. The tool reads their answer from this session and only works where they chose: on is refused ' +
+        'for any other place. Once they have chosen, call it without on and it uses their choice for every recording ' +
+        'in this session until they choose again. The transcript is kept as evidence beside the ' +
         'recording and can be read, searched and cited like any text document; each line starts with its times, as ' +
         '"[0:42 - 0:51]". The recognizer can mishear names and numbers, can write words nobody said over noise, and ' +
         'does not tell speakers apart.',
@@ -126,7 +150,7 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
           .string()
           .optional()
           .describe(
-            `Where to write it out: "${THIS_COMPUTER}", or the id of a model server from the places this tool listed. Only a place the reviewer chose.`,
+            `Where to write it out: "${THIS_COMPUTER}", or the id of a model server from the places this tool listed. Leave it out to use the place the reviewer chose; any other place is refused.`,
           ),
         again: z
           .boolean()
@@ -156,6 +180,7 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
         const choices = [
           {
             on: THIS_COMPUTER,
+            option_label: 'On this computer',
             what: `${local.model}, on the reviewer's computer. No sound leaves it.`,
             ...(local.ready
               ? {}
@@ -165,27 +190,44 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
           },
           ...places.servers.map((s) => ({
             on: s.id,
+            option_label: `On ${s.host}'s servers, through "${s.name}"`,
             what: `${s.model}, on ${s.host}'s servers, through the connection "${s.name}". Faster and usually more accurate; the pieces of the recording that hold sound are sent to ${s.host}.`,
           })),
         ];
-        // Nothing to decide when the only place is this computer and the model is already here.
-        const place = on ?? (local.ready && places.servers.length === 0 ? THIS_COMPUTER : undefined);
-        if (!place) {
-          return {
-            evidence_id: rec.id,
-            name: rec.name,
-            started: false,
-            needs_reviewer_choice: true,
-            where_it_can_be_done: choices,
-            note:
-              'Nothing was written out yet. Ask the reviewer with ask_reviewer where to do it, one option for each place ' +
-              'above, saying what each sends or downloads. Then call again with on set to the place they chose.',
-          };
-        }
-        if (place !== THIS_COMPUTER && !places.servers.some((s) => s.id === place)) {
+        if (on !== undefined && !choices.some((c) => c.on === on)) {
           throw new Error(
-            `"${place}" is not a place speech can be written out. Use one of: ${choices.map((c) => c.on).join(', ')}.`,
+            `"${on}" is not a place speech can be written out. Use one of: ${choices.map((c) => c.on).join(', ')}.`,
           );
+        }
+        let place: string | undefined;
+        if (local.ready && places.servers.length === 0) {
+          // Nothing to decide: the only place is this computer, the model is already here, and nothing is sent or fetched.
+          place = THIS_COMPUTER;
+        } else {
+          const chosen = reviewerChoice(store.loadChat(ctx.chatId).turns, choices);
+          if (on !== undefined && on !== chosen) {
+            const label = choices.find((c) => c.on === on)!.option_label;
+            const last = choices.find((c) => c.on === chosen)?.option_label;
+            throw new Error(
+              `The reviewer has not chosen "${label}" in this session${last ? `: their choice is "${last}". Leave on out to use it, or` : '. Nothing was written out.'} ` +
+                'ask them with ask_reviewer, giving each place as an option labeled with its option_label word for word. ' +
+                `The places: ${choices.map((c) => `"${c.option_label}" (${c.what}${'first_downloads' in c ? ` First downloads: ${c.first_downloads}` : ''})`).join('; ')}.`,
+            );
+          }
+          place = chosen;
+          if (!place) {
+            return {
+              evidence_id: rec.id,
+              name: rec.name,
+              started: false,
+              needs_reviewer_choice: true,
+              where_it_can_be_done: choices,
+              note:
+                'Nothing was written out yet. Ask the reviewer with ask_reviewer where to do it: one question, with one ' +
+                'option for each place above, labeled with its option_label word for word and described by what it ' +
+                'sends or downloads. Their answer is read from this session; then call again, without on.',
+            };
+          }
         }
         const { record, result } = await ctx.transcribeSpeech(rec, language ?? 'en', place);
         return {
