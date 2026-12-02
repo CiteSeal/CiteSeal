@@ -39,6 +39,7 @@ export function PeopleTab({
   const [words, setWords] = useState('');
   const [kind, setKind] = useState<'' | Person['kind']>('');
   const [status, setStatus] = useState<'open' | Person['status'] | 'all'>('open');
+  const [advanced, setAdvanced] = useState(false);
   const [adding, setAdding] = useState<{ name: string } | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [sealed, setSealed] = useState<string | null>(null);
@@ -194,7 +195,14 @@ export function PeopleTab({
   const standing = people.filter((p) => p.status !== 'rejected');
   const rejected = people.length - standing.length;
   const proposed = people.filter((p) => p.status === 'proposed').length;
-  const filtered = Boolean(needle || kind || status !== 'open');
+  /** How many of the panel's filters are on, shown on its button. */
+  const narrowed = [kind, status !== 'open'].filter(Boolean).length;
+  const filtered = Boolean(needle || narrowed);
+  const clearFilters = () => {
+    setWords('');
+    setKind('');
+    setStatus('open');
+  };
   const waiting = shown.filter((p) => p.status === 'proposed').length;
   const groups = (['person', 'organization'] as const)
     .map((k) => ({
@@ -219,58 +227,73 @@ export function PeopleTab({
             onChange={(e) => setWords(e.target.value)}
           />
         </div>
-        <select className="fit" aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
-          <option value="">People and organizations</option>
-          <option value="person">Only people</option>
-          <option value="organization">Only organizations</option>
-        </select>
-        <select
-          className="fit"
-          aria-label="Status"
-          value={status}
-          onChange={(e) => setStatus(e.target.value as typeof status)}
+        <button
+          className={`filter-toggle${advanced ? ' open' : ''}${narrowed ? ' set' : ''}`}
+          aria-expanded={advanced}
+          aria-controls="people-filters"
+          onClick={() => setAdvanced((a) => !a)}
         >
-          <option value="open">Proposed and confirmed</option>
-          <option value="proposed">Only proposed ({proposed})</option>
-          <option value="confirmed">Only confirmed</option>
-          <option value="rejected">Only rejected ({rejected})</option>
-          <option value="all">Everyone</option>
-        </select>
+          <Icon name="sliders" /> Filters{narrowed > 0 && <span className="filter-count">{narrowed}</span>}
+        </button>
         <span className="grow" />
         <div className="chron-actions">{!adding && addButton}</div>
       </div>
+      {advanced && (
+        <div className="filter-panel two" id="people-filters" role="group" aria-label="More filters">
+          <fieldset>
+            <legend>Kind</legend>
+            <select
+              className="fit"
+              aria-label="Kind"
+              value={kind}
+              onChange={(e) => setKind(e.target.value as typeof kind)}
+            >
+              <option value="">People and organizations</option>
+              <option value="person">Only people</option>
+              <option value="organization">Only organizations</option>
+            </select>
+          </fieldset>
+          <fieldset>
+            <legend>Status</legend>
+            <select
+              className="fit"
+              aria-label="Status"
+              value={status}
+              onChange={(e) => setStatus(e.target.value as typeof status)}
+            >
+              <option value="open">Proposed and confirmed</option>
+              <option value="proposed">Only proposed ({proposed})</option>
+              <option value="confirmed">Only confirmed</option>
+              <option value="rejected">Only rejected ({rejected})</option>
+              <option value="all">Everyone</option>
+            </select>
+          </fieldset>
+        </div>
+      )}
       {form}
       <p className="chron-span">
         {shown.length === 0
           ? 'No one matches these filters. '
           : `${filtered ? `${shown.length} of ${people.length}: ` : ''}${count(persons, 'person', 'people')} and ${count(orgs, 'organization', 'organizations')}${waiting > 0 && status === 'open' ? `, ${waiting} of them proposed` : ''}. `}
-        {unlisted.length > 0 && (
-          <button
-            className="link"
-            onClick={() => {
-              setLimit(Infinity);
-              setToUnlisted((n) => n + 1);
-            }}
-          >
-            {count(unlisted.length, 'name', 'names')} in the chronology {unlisted.length === 1 ? 'is' : 'are'} not
-            listed yet
-          </button>
-        )}
-      </p>
-      {shown.length === 0 && filtered && (
-        <div className="row">
-          <button
-            className="small"
-            onClick={() => {
-              setWords('');
-              setKind('');
-              setStatus('open');
-            }}
-          >
+        {filtered ? (
+          <button className="link" onClick={clearFilters}>
             Clear filters
           </button>
-        </div>
-      )}
+        ) : (
+          unlisted.length > 0 && (
+            <button
+              className="link"
+              onClick={() => {
+                setLimit(Infinity);
+                setToUnlisted((n) => n + 1);
+              }}
+            >
+              {count(unlisted.length, 'name', 'names')} in the chronology {unlisted.length === 1 ? 'is' : 'are'} not
+              listed yet
+            </button>
+          )
+        )}
+      </p>
       {groups.map((g) => (
         <section key={g.kind} className="chron-section" aria-label={g.kind === 'person' ? 'People' : 'Organizations'}>
           <h2 className="chron-year">

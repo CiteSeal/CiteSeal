@@ -75,9 +75,9 @@ same event, it adds each as its document gives it and records a finding about th
 recorded. **Confirm all proposed** confirms every proposed fact the list shows at once (with a filter on, it
 says how many, and confirms only those). It asks first: each fact is recorded as confirmed by you, and the audit log
 names each one and notes they were confirmed together, so use it only for facts whose passages you have read. **Undo**,
-on the line under the filters, puts that batch back to proposed straight afterwards. Click a document's name under a quote to open it at that page. Rejected facts are hidden. The status menu
-beside the filters shows only the proposed facts (the ones still waiting for a decision), only the confirmed or only
-the rejected ones, or every fact.
+on the line under the filters, puts that batch back to proposed straight afterwards. Click a document's name under a
+quote to open it at that page. Rejected facts are hidden; the status menu under **Filters** shows only the proposed
+facts (the ones still waiting for a decision), only the confirmed or only the rejected ones, or every fact.
 
 **Dates.** A fact's date is as precise as the documents allow: a year (`2019`), a month (`2019-03`) or a day
 (`2019-03-04`), with a time (`2019-03-04 14:30`) when one is written. It is shown in words, such as "March 2019".
@@ -90,13 +90,15 @@ between the two facts, with how long it lasts beside it ("about 7 months") and a
 between April 2019 and November 18, 2019." A stretch counts when it is
 longer than a month and at least three times the usual space between facts in this chronology. It describes the
 chronology, not what happened: nothing may have happened then, or nothing was found or added. The line is not shown
-while a filter or the status menu narrows the list.
+while a filter narrows the list.
 
-**Finding your way.** Type in the filter box to show the facts whose statement, people, issues or quotes contain the
-words, or choose a person or an issue from the menus beside it. Click a person or an issue on a fact to show only the
+**Finding your way.** Type in the search box to show the facts whose statement, people, issues or quotes contain the
+words. **Filters**, beside it, opens a panel to choose a person, an issue, a range of dates (a fact counts when any
+part of its date falls in it) or a status; the button counts the filters that are on. Click a person or an issue on a
+fact to show only the
 facts that name it; click it again to show them all. While a person or an issue is chosen, a line above the facts says
 how many name it and the span of time they run over, for example "Ana Diaz is named in 3 facts, from January 14, 2019
-to November 18, 2019". When nothing matches, **Clear filters** shows every fact again.
+to November 18, 2019". **Clear filters**, on that line, shows every fact again.
 
 A long chronology is drawn as you scroll: the first 150 facts at once, more as you near the end of them. A fact you
 open from search is drawn wherever it is.
@@ -168,7 +170,8 @@ makes it another name of someone already listed, so that its facts become theirs
 **Checking and changing an entry** work as for a fact: **Confirm**, **Reject** and **Reopen**, and **Edit** for the
 name, kind, role, other names and note, while the quotes stay as checked. A change to someone else's entry puts it back
 to proposed, so that someone confirms it as it now reads, unless only the note changed; one you wrote stays confirmed in
-your name. Filter the list by words, by kind, or by status as on the Chronology tab.
+your name. Type in the search box to find someone by name, role, other names or note, or open **Filters** to show only
+people or only organizations, or entries of one status.
 
 In the chronology, a person in who's who is found by any of their names: choosing **Ana Diaz** in the person menu, or
 clicking a chip that says "Ms. Diaz", shows every fact that names her either way.

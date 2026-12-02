@@ -1,5 +1,5 @@
 import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { chronologyGaps, factDateLabel, factWhen, gapLength } from '../../shared/chronology';
+import { chronologyGaps, factDateBounds, factDateLabel, factWhen, gapLength } from '../../shared/chronology';
 import { nameIndex, nameKey } from '../../shared/people';
 import type { EvidenceRecord, ExportResult, Fact, Person, Project } from '../../shared/types';
 import { draftInput, draftOf, draftReady, EMPTY_DRAFT, type FactDraft, FactFields } from './FactFields';
@@ -56,6 +56,10 @@ export function ChronologyTab({
   const [issue, setIssue] = useState('');
   /** Which decisions to show: open (proposed and confirmed, the default), one status, or all of them. */
   const [status, setStatus] = useState<'open' | Fact['status'] | 'all'>('open');
+  /** The date range the facts must fall in, as typed in the date fields (yyyy-mm-dd), and whether the panel is open. */
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [advanced, setAdvanced] = useState(false);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -95,17 +99,21 @@ export function ChronologyTab({
       proposed: facts.filter((f) => f.status === 'proposed').length,
     };
   }, [facts, canon]);
-  const filtered = Boolean(needle || person || issue || status !== 'open');
+  /** How many of the panel's filters are on, shown on its button. */
+  const narrowed = [person, issue, status !== 'open', from || to].filter(Boolean).length;
+  const filtered = Boolean(needle || narrowed);
   const shown = useMemo(
     () =>
       (facts ?? []).filter(
         (f) =>
           (status === 'all' || (status === 'open' ? f.status !== 'rejected' : f.status === status)) &&
+          (!from || factDateBounds(f.until ?? f.date)[1] >= factDateBounds(from)[0]) &&
+          (!to || factDateBounds(f.date)[0] <= factDateBounds(to)[1]) &&
           (!person || f.people.some((n) => canon(n) === person)) &&
           (!issue || f.issues.includes(issue)) &&
           (!needle || index!.words.get(f.id)!.includes(needle)),
       ),
-    [facts, index, needle, person, issue, status, canon],
+    [facts, index, needle, person, issue, status, from, to, canon],
   );
   // A long stretch with nothing on record is marked only on the whole chronology: with a filter on, it would
   // describe the filter.
@@ -116,7 +124,7 @@ export function ChronologyTab({
   );
 
   // A changed filter starts again from the top of the list.
-  useEffect(() => setLimit(PAGE), [needle, person, issue, status]);
+  useEffect(() => setLimit(PAGE), [needle, person, issue, status, from, to]);
   // A fact asked for by a search result, or just added, is drawn however far down it is.
   const focusAt = focus?.factId ? shown.findIndex((f) => f.id === focus.factId) : -1;
   const landedAt = landed ? shown.findIndex((f) => f.id === landed) : -1;
@@ -235,6 +243,14 @@ export function ChronologyTab({
     }
   };
   const { people, issues, rejected, proposed } = index;
+  const clearFilters = () => {
+    setWords('');
+    setPerson('');
+    setIssue('');
+    setStatus('open');
+    setFrom('');
+    setTo('');
+  };
   // Of the facts shown, how many still wait for a decision.
   const waiting = shown.filter((f) => f.status === 'proposed').length;
   // Facts in sections by year, each year with how many facts it holds in this view (not only those drawn so far).
@@ -263,38 +279,14 @@ export function ChronologyTab({
             onChange={(e) => setWords(e.target.value)}
           />
         </div>
-        {people.length > 0 && (
-          <select className="fit" aria-label="Person" value={person} onChange={(e) => setPerson(e.target.value)}>
-            <option value="">All people</option>
-            {people.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-        )}
-        {issues.length > 0 && (
-          <select className="fit" aria-label="Issue" value={issue} onChange={(e) => setIssue(e.target.value)}>
-            <option value="">All issues</option>
-            {issues.map((i) => (
-              <option key={i} value={i}>
-                {i}
-              </option>
-            ))}
-          </select>
-        )}
-        <select
-          className="fit"
-          aria-label="Status"
-          value={status}
-          onChange={(e) => setStatus(e.target.value as typeof status)}
+        <button
+          className={`filter-toggle${advanced ? ' open' : ''}${narrowed ? ' set' : ''}`}
+          aria-expanded={advanced}
+          aria-controls="chron-filters"
+          onClick={() => setAdvanced((a) => !a)}
         >
-          <option value="open">Proposed and confirmed</option>
-          <option value="proposed">Only proposed ({proposed})</option>
-          <option value="confirmed">Only confirmed</option>
-          <option value="rejected">Only rejected ({rejected})</option>
-          <option value="all">Every fact</option>
-        </select>
+          <Icon name="sliders" /> Filters{narrowed > 0 && <span className="filter-count">{narrowed}</span>}
+        </button>
         <span className="grow" />
         <div className="chron-actions">
           {!readOnly && waiting > 0 && (
@@ -306,6 +298,58 @@ export function ChronologyTab({
           {!adding && addButton}
         </div>
       </div>
+      {advanced && (
+        <div className="filter-panel" id="chron-filters" role="group" aria-label="More filters">
+          <fieldset>
+            <legend>Who and what</legend>
+            <select className="fit" aria-label="Person" value={person} onChange={(e) => setPerson(e.target.value)}>
+              <option value="">All people</option>
+              {people.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+            <select className="fit" aria-label="Issue" value={issue} onChange={(e) => setIssue(e.target.value)}>
+              <option value="">All issues</option>
+              {issues.map((i) => (
+                <option key={i} value={i}>
+                  {i}
+                </option>
+              ))}
+            </select>
+          </fieldset>
+          <fieldset>
+            <legend>When</legend>
+            <div className="row date-range">
+              <label>
+                <span className="muted small">From</span>
+                <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+              </label>
+              <label>
+                <span className="muted small">To</span>
+                <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+              </label>
+            </div>
+            <span className="muted small">A fact counts when any part of its date falls in the range.</span>
+          </fieldset>
+          <fieldset>
+            <legend>Status</legend>
+            <select
+              className="fit"
+              aria-label="Status"
+              value={status}
+              onChange={(e) => setStatus(e.target.value as typeof status)}
+            >
+              <option value="open">Proposed and confirmed</option>
+              <option value="proposed">Only proposed ({proposed})</option>
+              <option value="confirmed">Only confirmed</option>
+              <option value="rejected">Only rejected ({rejected})</option>
+              <option value="all">Every fact</option>
+            </select>
+          </fieldset>
+        </div>
+      )}
       {form}
       {exporting && <ExportChronology ctx={ctx} project={project} onClose={() => setExporting(false)} />}
       {confirmingAll && (
@@ -329,10 +373,7 @@ export function ChronologyTab({
           <button
             className="small"
             onClick={() => {
-              setWords('');
-              setPerson('');
-              setIssue('');
-              setStatus('open');
+              clearFilters();
             }}
           >
             Clear filters
@@ -348,6 +389,14 @@ export function ChronologyTab({
                 ? `${shown.length} of ${count(facts.length, 'fact', 'facts')}`
                 : count(facts.length - rejected, 'fact', 'facts')
             }${waiting > 0 && status === 'open' ? `, ${waiting} of them proposed` : ''}.`}
+          {filtered && (
+            <>
+              {' '}
+              <button className="link" onClick={clearFilters}>
+                Clear filters
+              </button>
+            </>
+          )}
           {batch.length > 0 && (
             <>
               {' '}

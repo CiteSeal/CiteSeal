@@ -4671,8 +4671,12 @@ button.icon-button {
   gap: 8px;
 }
 .chron-bar .filter-search {
-  flex: 1 1 200px;
-  min-width: 160px;
+  flex: 1 1 260px;
+  min-width: 180px;
+  max-width: 440px;
+}
+.filter-panel.two {
+  grid-template-columns: repeat(2, minmax(220px, 1fr));
 }
 .chron-bar select.fit {
   flex: none;
