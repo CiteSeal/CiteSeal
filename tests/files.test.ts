@@ -148,6 +148,24 @@ describe('labels, links and uploaded files', () => {
     return { ...fx, run };
   };
 
+  it('refuses to label or link a folder, which would be listed as a file that cannot be opened', async () => {
+    const { run, drive, store } = setup();
+    drive.put('/Case/Letters/reply.txt', 'Dear Sir');
+    const out = await run('label_files', {
+      files: [{ source_id: 'src_1', file_id: '/Case/Letters', title: 'Letters' }],
+    });
+    expect(out.labeled).toEqual([]);
+    expect(out.not_labeled[0]).toMatch(/is a folder\. Labels and links are for files/);
+    expect(store.db.fileNotes).toEqual([]);
+    await expect(
+      run('link_files', {
+        from: { source_id: 'src_1', file_id: '/Case/Letters' },
+        to: { source_id: 'src_1', file_id: '/Case/contract.txt' },
+        relation: 'contains',
+      }),
+    ).rejects.toThrow(/is a folder/);
+  });
+
   it('lets the reviewer label files with a category, tags and the date they were written', async () => {
     const { run, store, audit } = setup();
     const out = await run('label_files', {
@@ -248,6 +266,9 @@ describe('labels, links and uploaded files', () => {
     await expect(api.removeSource(project.id, source.id)).rejects.toThrow(/stay with the project/);
     expect(audit.readAll().filter((e) => e.action === 'upload.add')).toHaveLength(2);
 
+    // A folder in it, with a file of its own (used below).
+    fs.mkdirSync(path.join(source.localPath!, 'Letters'));
+    fs.writeFileSync(path.join(source.localPath!, 'Letters', 'reply.txt'), 'Dear Sir');
     // Labels made by the reviewer can be corrected by a person.
     const { noteFile } = await import('../src/main/fileindex');
     noteFile(
@@ -262,6 +283,19 @@ describe('labels, links and uploaded files', () => {
     await api.saveFileNote(project.id, key, { tags: ['final'], authoredAt: '2024-03', category: '' });
     expect((await api.listFileIndex(project.id)).files[0]).toMatchObject({ tags: ['final'], authoredAt: '2024-03' });
     expect((await api.listFileIndex(project.id)).files[0].category).toBeUndefined();
+
+    // A label saved on a folder (as the reviewer could once make) is not listed as a file, nor are its links.
+    noteFile(
+      store,
+      audit,
+      'agent:x',
+      store.db.projects[0],
+      { sourceId: source.id, entry: { ref: '/Letters', name: 'Letters', path: '/Letters' } },
+      { title: 'Letters' },
+    );
+    const listed = await api.listFileIndex(project.id);
+    expect(listed.files.map((f) => f.path)).toEqual(['/memo.txt']);
+    expect(listed.others.map((f) => f.path)).toContain('/Letters/reply.txt');
 
     const first = store.db.settings.modelProfiles[0].id;
     const second = await api.saveModelProfile({

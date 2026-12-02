@@ -79,6 +79,11 @@ export function createTools(ctx: ToolContext): AgentTool[] {
       const entry = await connector.stat(fileId);
       if (!connector.within(entry, source.root))
         throw new OutOfScopeError(`"${entry.path}" is outside the folder this source is limited to.`);
+      // Labels and links are for files: a folder labeled would be listed among the files, and could not be opened.
+      if (entry.kind !== 'file')
+        throw new Error(
+          `"${entry.path}" is a folder. Labels and links are for files: list_folder shows the files in it.`,
+        );
       return { sourceId: source.id, entry };
     },
   };

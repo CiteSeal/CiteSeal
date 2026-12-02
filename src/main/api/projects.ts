@@ -373,7 +373,22 @@ export function projectMethods(
       const { project } = projectFor(projectId, false);
       await freshen();
       const walked = await folderContents(project);
-      const files = db.fileNotes.filter((n) => n.projectId === projectId).sort((a, b) => a.path.localeCompare(b.path));
+      // A label saved on a folder (the assistant could once label one) is not a file: a folder is a label whose path
+      // the folder's own files are under. It is left out of the list and of the links, not deleted.
+      const folders = new Set(
+        db.fileNotes
+          .filter(
+            (n) =>
+              n.projectId === projectId &&
+              walked.files.some(
+                (f) => f.sourceId === n.sourceId && f.path.startsWith(`${n.path.replace(/\/+$/, '')}/`),
+              ),
+          )
+          .map((n) => n.key),
+      );
+      const files = db.fileNotes
+        .filter((n) => n.projectId === projectId && !folders.has(n.key))
+        .sort((a, b) => a.path.localeCompare(b.path));
       const labeled = new Set(files.map((f) => f.key));
       // The file each derived document ultimately came from, as the folder lists it.
       const rootOf = (rec: EvidenceRecord): EvidenceRecord => {
@@ -383,7 +398,7 @@ export function projectMethods(
       };
       return {
         files,
-        links: db.fileLinks.filter((l) => l.projectId === projectId),
+        links: db.fileLinks.filter((l) => l.projectId === projectId && !folders.has(l.from) && !folders.has(l.to)),
         others: walked.files.filter((f) => !labeled.has(f.key)),
         derived: db.evidence
           .filter((e) => e.projectId === projectId && e.derivedFrom)
