@@ -20,6 +20,13 @@ the service says it keeps nothing you send it.
 | Chinese model makers | Z.ai, Z.ai Coding Plan, Qwen, Qwen Token Plan, DeepSeek, Moonshot (Kimi) | Check where each processes data. Qwen lets you choose a region; your documents go to that region. The two subscription plans (Z.ai Coding Plan and Qwen Token Plan) are sold for other uses; check their terms allow document review. For sensitive material, prefer the same model on a zero-retention host. |
 | On your own hardware or network | Ollama, LM Studio, Other endpoint | Nothing is sent to a third party. "Other endpoint" is any other model service that accepts requests in OpenAI's chat format, such as a gateway your organization runs or a server using vLLM. |
 
+For **Other endpoint**, the form starts with a **Display name**: what the model is called in the model picker
+and the audit log, such as the name of the service. Left empty, the model id is used. For a named provider the
+name is filled in, and you can change it under **More options**.
+
+When you edit a model that has an API key saved, the key box says "A key is saved". Leave it empty to keep that
+key, or type a new one to replace it. A model with no key saved says "No key saved".
+
 ### Tags and flags
 
 - **ZDR** (green): the provider states it keeps nothing you send and none of the model's replies by default.

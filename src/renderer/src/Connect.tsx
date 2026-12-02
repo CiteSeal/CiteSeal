@@ -291,6 +291,23 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
     setSaving(false);
   };
 
+  /** Your own server, rather than a named provider. */
+  const custom = preset.id === 'custom';
+  const keySaved = Boolean(draft?.id && modelProfiles.find((p) => p.id === draft.id)?.hasKey);
+  const nameField = draft && (
+    <Field
+      label="Display name"
+      hint={custom ? 'Shown in the model picker and the audit log. Leave empty to use the model id.' : undefined}
+    >
+      <input
+        autoFocus={custom}
+        value={draft.name}
+        onChange={(e) => set({ name: e.target.value })}
+        placeholder={custom ? draft.model || 'e.g. Firm server' : 'Shown in the model picker'}
+      />
+    </Field>
+  );
+
   return (
     <div className="stack">
       {modelProfiles.map((p) => {
@@ -405,6 +422,8 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
           </h3>
           {preset.caution && <div className="banner">{preset.caution}</div>}
           <PolicyBox preset={preset} access={accessOf(draft)} region={regionOf(draft)} zdr={zdrOf(draft)} />
+          {/* Your own server has no name of its own, so it is asked for first; a provider's is filled in for you. */}
+          {custom && nameField}
           {draft.kind === 'openai-compatible' && (
             <div className={preset.regions ? 'grid2' : ''}>
               {preset.regions && (
@@ -439,17 +458,20 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
           <Field
             label={preset.keyOptional ? 'API key (if needed)' : 'API key'}
             hint={
-              draft.id
-                ? 'Leave empty to keep the stored key.'
+              keySaved
+                ? 'Leave empty to keep the saved key.'
                 : 'Stored securely on this computer and sent only to this provider.'
             }
           >
             <input
-              autoFocus
+              autoFocus={!custom}
               type="password"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               autoComplete="off"
+              placeholder={
+                keySaved ? 'A key is saved. Type a new one to replace it.' : draft.id ? 'No key saved' : undefined
+              }
             />
           </Field>
           {preset.suggestedModels && (
@@ -547,20 +569,16 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
           <details className="more">
             <summary>More options</summary>
             <div className="stack">
-              <div className="grid2">
-                <Field label="Display name">
-                  <input
-                    value={draft.name}
-                    onChange={(e) => set({ name: e.target.value })}
-                    placeholder="Shown in the model picker"
-                  />
-                </Field>
-                {draft.kind === 'anthropic' && (
-                  <Field label="Model id">
-                    <input value={draft.model} onChange={(e) => set({ model: e.target.value })} />
-                  </Field>
-                )}
-              </div>
+              {(!custom || draft.kind === 'anthropic') && (
+                <div className="grid2">
+                  {!custom && nameField}
+                  {draft.kind === 'anthropic' && (
+                    <Field label="Model id">
+                      <input value={draft.model} onChange={(e) => set({ model: e.target.value })} />
+                    </Field>
+                  )}
+                </div>
+              )}
               {draft.kind === 'anthropic' && (
                 <div className="grid2">
                   <Field label="Gateway URL" hint="Leave empty to call api.anthropic.com directly.">
