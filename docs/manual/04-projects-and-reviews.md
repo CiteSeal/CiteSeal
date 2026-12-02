@@ -166,7 +166,8 @@ models take minutes to answer a single step, so a clock that keeps counting mean
 A task handed over while four helpers are already at work says **queued · starts when a helper is free**, with an
 empty dot, and starts as soon as one finishes. The line under the answer counts them all, for example "4 helpers at
 work · 4 queued · 1 of 9 done". Once a helper is done, its row says how many steps it took and how long, and whether
-it stopped at its step limit or failed. Open the row to see the brief, each step the helper took (with a link to each document it
+it stopped at its step limit or failed. This shows as soon as that helper is done, while the others are still at work,
+and is there when you come back to the session from elsewhere in the app. Open the row to see the brief, each step the helper took (with a link to each document it
 opened), the questions it asked and their answers, and its report.
 
 When the brief leaves something open that changes the work, such as which of two documents is meant, a helper can

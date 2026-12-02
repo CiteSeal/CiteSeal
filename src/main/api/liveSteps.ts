@@ -1,13 +1,16 @@
-import type { AgentEvent, HelperStatus, LiveStep, ToolCall } from '../../shared/types';
+import type { AgentEvent, HelperStatus, LiveStep, ToolCall, ToolResult } from '../../shared/types';
 
 /**
  * What each session's assistant is in the middle of writing, and where each of its helpers has got to, kept here
  * so a screen that was left and opened again mid-answer shows it, not only what comes after. It follows the
  * same events the screen does. The step written so far is forgotten once it is saved; helpers, once they report.
+ * What a step's tools and helpers returned is kept until the answer ends: a batch is saved with the session only
+ * when its last helper reports, and a report that came in while the screen was elsewhere would otherwise not be shown.
  */
 export function createLiveSteps() {
   const steps = new Map<string, { text: string; reasoning: string; call: ToolCall | null }>();
   const helpers = new Map<string, Map<string, HelperStatus>>();
+  const results = new Map<string, Map<string, ToolResult>>();
   const track = (ev: AgentEvent): void => {
     switch (ev.type) {
       case 'text':
@@ -26,6 +29,9 @@ export function createLiveSteps() {
         const step = steps.get(ev.chatId);
         if (step?.call?.id === ev.result.id) step.call = null;
         helpers.get(ev.chatId)?.delete(ev.result.id);
+        let done = results.get(ev.chatId);
+        if (!done) results.set(ev.chatId, (done = new Map()));
+        done.set(ev.result.id, ev.result);
         return;
       }
       case 'helper': {
@@ -48,6 +54,7 @@ export function createLiveSteps() {
       case 'error':
         helpers.delete(ev.chatId);
         steps.delete(ev.chatId);
+        results.delete(ev.chatId);
         return;
       default:
         steps.delete(ev.chatId);
@@ -56,8 +63,9 @@ export function createLiveSteps() {
   const get = (chatId: string): LiveStep | null => {
     const step = steps.get(chatId);
     const working = [...(helpers.get(chatId)?.values() ?? [])];
-    if (!step && working.length === 0) return null;
-    return { text: '', reasoning: '', call: null, ...step, helpers: working };
+    const done = [...(results.get(chatId)?.values() ?? [])];
+    if (!step && working.length === 0 && done.length === 0) return null;
+    return { text: '', reasoning: '', call: null, ...step, helpers: working, results: done };
   };
   return { track, get };
 }

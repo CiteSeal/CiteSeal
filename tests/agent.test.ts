@@ -1232,6 +1232,49 @@ describe('delegated tasks', () => {
     expect(last?.type === 'helper' && last.status.queued).toBeFalsy();
     expect(last).toMatchObject({ status: { startedAt: expect.any(String) } });
   });
+  it("sends each helper's report to the screen as soon as it is written, before the helpers handed work before it", async () => {
+    const f = setup();
+    const provider: ModelProvider = {
+      async run(req) {
+        const base = { text: '', toolCalls: [] as ToolCall[], stop: 'end' as const, servedModel: 'test-model' };
+        if (req.system.includes('working as a helper')) {
+          // The first part takes longest.
+          const part = JSON.stringify(req.turns[0]).match(/part (\d)/)![1];
+          await new Promise((r) => setTimeout(r, part === '1' ? 60 : 5));
+          return { ...base, text: `Report for ${part}` };
+        }
+        if (req.turns.some((t) => t.role === 'tool')) return { ...base, text: 'Both are in.' };
+        return {
+          ...base,
+          stop: 'tool_use',
+          toolCalls: [1, 2].map((i) => ({
+            id: `d${i}`,
+            name: 'delegate_task',
+            input: { title: `Part ${i}`, task: `Report on part ${i}.` },
+          })),
+        };
+      },
+    };
+    const events: AgentEvent[] = [];
+    await runAgentTurn({
+      chat: f.store.loadChat('chat_1'),
+      project: f.project,
+      profile,
+      provider,
+      tools: f.tools,
+      userText: 'Go through both parts.',
+      memberId: 'mem_1',
+      store: f.store,
+      audit: f.audit,
+      signal: new AbortController().signal,
+      emit: (e) => events.push(e),
+    });
+    expect(events.flatMap((e) => (e.type === 'tool_end' ? [e.result.id] : []))).toEqual(['d2', 'd1']);
+    // The session still keeps them in the order they were handed out.
+    const saved = f.store.loadChat('chat_1').turns[2];
+    expect(saved.role === 'tool' && saved.results.map((r) => r.id)).toEqual(['d1', 'd2']);
+  });
+
   it('runs a helper to its report, audits its every step, keeps its history out of the session the model sees, and lets search_conversation find it', async () => {
     const f = setup();
     const isHelper = (req: ModelRequest) => req.system.includes('working as a helper');

@@ -19,7 +19,12 @@ const meta = (id: string, over: Partial<ChatMeta> = {}): ChatMeta => ({
 const saved = (id: string, turns: Chat['turns'] = []): Chat => ({ ...meta(id), turns });
 
 function bridge(start: { chats: ChatMeta[]; saved: Record<string, Chat> }) {
-  const world = { ...start, queued: {} as Record<string, unknown[]>, calls: [] as string[] };
+  const world = {
+    ...start,
+    queued: {} as Record<string, unknown[]>,
+    live: {} as Record<string, unknown>,
+    calls: [] as string[],
+  };
   let onEvent: (ev: AgentEvent) => void = () => {};
   let onChange: (change?: StateChange) => void = () => {};
   window.bridge = {
@@ -31,6 +36,7 @@ function bridge(start: { chats: ChatMeta[]; saved: Record<string, Chat> }) {
           ? { ok: true, value: world.saved[args[0] as string] }
           : { ok: false, error: 'That session is gone.' };
       if (method === 'listQueued') return { ok: true, value: world.queued[args[0] as string] ?? [] };
+      if (method === 'liveStep') return { ok: true, value: world.live[args[0] as string] ?? null };
       return { ok: false, error: `unexpected call ${method}` };
     },
     onAgentEvent: (handler) => {
@@ -192,6 +198,16 @@ describe('an assistant at work in the open session', () => {
     expect([s.now().streamText, s.now().streamReasoning, s.now().isRunning]).toEqual(['', '', true]);
     await s.send({ chatId: 'chat_a', type: 'text', delta: 'The whole answer.' } as AgentEvent);
     await waitFor(() => expect(s.now().streamText).toBe('The whole answer.'));
+  });
+
+  it("shows, when a session is opened again, the helpers' reports that came in while it was elsewhere", async () => {
+    const s = await open();
+    const report = { id: 'd1', name: 'delegate_task', content: 'Day 7: twelve entries added.', isError: false };
+    const working = { callId: 'd2', title: 'Day 8', steps: 3, doing: null };
+    s.world.live.chat_z = { text: '', reasoning: '', call: null, helpers: [working], results: [report] };
+    act(() => s.now().setChatId('chat_z'));
+    await waitFor(() => expect(s.now().results.get('d1')).toEqual(report));
+    expect(s.now().helpers.get('d2')).toEqual(working);
   });
 
   it('reports a failed run and stops showing it as running', async () => {

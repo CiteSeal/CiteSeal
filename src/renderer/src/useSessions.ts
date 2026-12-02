@@ -117,6 +117,8 @@ export function useSessions(project: { id: string }, notify: (message: string) =
           setStreamReasoning(step.reasoning);
           setLiveCall(step.call);
           setHelpers(new Map(step.helpers.map((h) => [h.callId, h])));
+          // Reports that came in while this screen was elsewhere, before their batch is saved with the session.
+          setLiveResults(new Map(step.results.map((r) => [r.id, r])));
         },
         () => {},
       );

@@ -1001,6 +1001,8 @@ export interface LiveStep {
   call: ToolCall | null;
   /** Helpers still at work, by the delegate_task call each is answering. */
   helpers: HelperStatus[];
+  /** What the tools and helpers of the answer under way have returned, including reports not yet saved with the session. */
+  results: ToolResult[];
 }
 
 export type AgentEvent =

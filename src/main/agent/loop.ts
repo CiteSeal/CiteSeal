@@ -704,7 +704,17 @@ async function runTurn(args: LoopArgs): Promise<void> {
               });
               waiting.push(resolve);
             });
-      delegations.set(toolCall.id, turn.then(() => delegate(toolCall)).finally(release));
+      // Its report goes to the screen as soon as it is written, not after the helpers handed work before it.
+      delegations.set(
+        toolCall.id,
+        turn
+          .then(() => delegate(toolCall))
+          .then((result) => {
+            emit({ chatId: chat.id, type: 'tool_end', result });
+            return result;
+          })
+          .finally(release),
+      );
     }
     const results: ToolResult[] = [];
     for (const toolCall of res.toolCalls) {
@@ -726,7 +736,6 @@ async function runTurn(args: LoopArgs): Promise<void> {
         };
       } else if (delegations.has(toolCall.id)) {
         result = await delegations.get(toolCall.id)!;
-        emit({ chatId: chat.id, type: 'tool_end', result });
       } else {
         emit({ chatId: chat.id, type: 'tool_start', call: toolCall });
         result = await runTool(toolCall);
