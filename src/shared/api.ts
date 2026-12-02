@@ -352,6 +352,7 @@ export interface Api {
  * it shows anything. A new method is a change until it is listed here.
  */
 export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
+  'openDataFolder',
   'getState',
   'scanWords',
   'keepOpen',

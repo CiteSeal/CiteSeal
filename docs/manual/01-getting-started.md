@@ -90,11 +90,11 @@ sets their own.
 
 ### Appearance and the data folder
 
-Under **Settings › Your profile › This computer**:
+**Settings › This computer** holds what each person sets for themselves on their own computer:
 
-- **Appearance** shows the app **Light**, **Dark**, or **As the system is set** (the default). It applies at once and
-  is kept on this computer.
-- **Data folder** shows where the app keeps its projects, its copies of documents and the audit log on this computer.
+- **Appearance:** pick **Match the system** (the default), **Light** or **Dark**. Each choice shows a small picture of
+  the app in that look. The chosen one is marked with the seal, and the app changes at once.
+- **Data folder:** where the app keeps its projects, its copies of documents and the audit log on this computer.
   **Open the folder** opens it in Finder, File Explorer or your file manager.
 
 ## The Home screen
@@ -135,7 +135,7 @@ sent to that model.
 
 - **Sidebar:** **Search**, Home, your projects, and your name at the bottom. Press your name for a menu with
   **Settings**, **Search** and, when you are not on a workspace server, the people you can act as.
-- **Settings:** Your profile, AI models, Cloud storage, Workspace server, Team. Open it from the menu under your name, or press
+- **Settings:** Your profile, This computer, AI models, Cloud storage, Workspace server, Team. Open it from the menu under your name, or press
   Cmd+, (Ctrl+, on Windows and Linux).
 - **Search:** press Cmd+K (Ctrl+K on Windows and Linux) anywhere, or **Search** in the sidebar, to find a project,
   session, finding, document on record, person or settings page by name and go straight to it. See

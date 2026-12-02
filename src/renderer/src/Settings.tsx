@@ -6,9 +6,9 @@ import { ReviewerForm } from './Reviewer';
 import type { ReviewerProfile } from '../../shared/personas';
 import type { Ctx } from './App';
 import { CloudSetup, ModelSetup } from './Connect';
-import { ConfirmButton, CopyValue, errorText, Field, fmtDate, Modal, TabList, warnFailed } from './ui';
+import { ConfirmButton, CopyValue, errorText, Field, fmtDate, Modal, SealCheck, TabList, warnFailed } from './ui';
 
-const SECTIONS = ['Your profile', 'AI models', 'Cloud storage', 'Workspace server', 'Team'] as const;
+const SECTIONS = ['Your profile', 'This computer', 'AI models', 'Cloud storage', 'Workspace server', 'Team'] as const;
 export type Section = (typeof SECTIONS)[number];
 
 export function SettingsModal({ ctx, onClose, initial }: { ctx: Ctx; onClose(): void; initial?: Section }) {
@@ -18,10 +18,11 @@ export function SettingsModal({ ctx, onClose, initial }: { ctx: Ctx; onClose(): 
   return (
     <Modal title="Settings" onClose={onClose} wide fixed>
       <TabList label="Settings sections" className="tabs" tabs={SECTIONS} value={section} onChange={setSection} />
-      {section !== 'Your profile' && !isOwner && !ctx.state.sync.signedIn && (
+      {section !== 'Your profile' && section !== 'This computer' && !isOwner && !ctx.state.sync.signedIn && (
         <div className="banner">Only a workspace owner can change these settings.</div>
       )}
       {section === 'Your profile' && <ProfileSection ctx={ctx} />}
+      {section === 'This computer' && <ComputerSection ctx={ctx} />}
       {section === 'AI models' && (
         <>
           <ModelSetup ctx={ctx} />
@@ -101,18 +102,39 @@ function ProfileSection({ ctx }: { ctx: Ctx }) {
         )}
       </div>
       <WorkSection ctx={ctx} />
-      <ComputerSection ctx={ctx} />
     </div>
   );
 }
 
-const THEMES: { id: Theme; label: string }[] = [
-  { id: 'system', label: 'As the system is set' },
-  { id: 'light', label: 'Light' },
-  { id: 'dark', label: 'Dark' },
+const THEMES: { id: Theme; label: string; hint: string }[] = [
+  { id: 'system', label: 'Match the system', hint: 'Light by day, dark by night, as your computer is set' },
+  { id: 'light', label: 'Light', hint: 'Paper and ink' },
+  { id: 'dark', label: 'Dark', hint: 'Easier in a dim room' },
 ];
 
-/** How the app looks on this computer, and where it keeps its data. */
+/** A small CiteSeal window drawn in one theme's own colors: the sidebar, a heading, lines of text and a checked quotation. */
+function ThemeSketch() {
+  return (
+    <span className="sketch" aria-hidden="true">
+      <span className="sketch-side">
+        <i />
+        <i />
+        <i />
+      </span>
+      <span className="sketch-main">
+        <b />
+        <i />
+        <i className="short" />
+        <span className="sketch-quote">
+          <i />
+          <i className="short" />
+        </span>
+      </span>
+    </span>
+  );
+}
+
+/** How the app looks on this computer, and where it keeps its data. Each person sets these for themselves. */
 function ComputerSection({ ctx }: { ctx: Ctx }) {
   const [theme, setTheme] = useState<Theme>(ctx.state.settings.theme ?? 'system');
   const choose = async (next: Theme) => {
@@ -120,23 +142,56 @@ function ComputerSection({ ctx }: { ctx: Ctx }) {
     await ctx.act(() => api.setTheme(next));
   };
   return (
-    <div className="card stack">
-      <h3>This computer</h3>
-      <Field label="Appearance">
-        <select value={theme} onChange={(e) => void choose(e.target.value as Theme)}>
+    <div className="stack">
+      <p className="muted">Kept on this computer only, so each person on a team sets their own.</p>
+      <div className="card stack">
+        <h3 id="appearance-label">Appearance</h3>
+        <div className="theme-choices" role="radiogroup" aria-labelledby="appearance-label">
           {THEMES.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.label}
-            </option>
+            <label key={t.id} className={`theme-choice ${t.id}${theme === t.id ? ' chosen' : ''}`}>
+              <input
+                type="radio"
+                className="sr-only"
+                name="theme"
+                value={t.id}
+                checked={theme === t.id}
+                onChange={() => void choose(t.id)}
+              />
+              <span className="theme-frame">
+                {t.id === 'system' ? (
+                  <>
+                    <span className="sketch-half light">
+                      <ThemeSketch />
+                    </span>
+                    <span className="sketch-half dark">
+                      <ThemeSketch />
+                    </span>
+                  </>
+                ) : (
+                  <span className={`sketch-half whole ${t.id}`}>
+                    <ThemeSketch />
+                  </span>
+                )}
+                {theme === t.id && (
+                  <span className="theme-seal">
+                    <SealCheck size={22} pressed />
+                  </span>
+                )}
+              </span>
+              <span className="theme-name">{t.label}</span>
+              <span className="theme-hint muted small">{t.hint}</span>
+            </label>
           ))}
-        </select>
-      </Field>
-      <Field label="Data folder" hint="Projects, copies of documents and the audit log are kept here.">
+        </div>
+      </div>
+      <div className="card stack">
+        <h3>Data folder</h3>
+        <p className="muted small">Projects, the copies of documents and the audit log are kept here.</p>
         <div className="row">
-          <code className="small">{ctx.state.dataDir}</code>
+          <code className="small data-path">{ctx.state.dataDir}</code>
           <button onClick={() => void ctx.act(() => api.openDataFolder())}>Open the folder</button>
         </div>
-      </Field>
+      </div>
     </div>
   );
 }

@@ -7699,3 +7699,160 @@ details[open] > :not(summary) {
 .modal-body > .tabs {
   margin-bottom: 6px;
 }
+
+/* Settings › This computer: each look is a small window drawn in that theme's own colors, whatever the app shows now. */
+.theme-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 14px;
+}
+.theme-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+}
+.theme-frame {
+  position: relative;
+  display: flex;
+  aspect-ratio: 16 / 10;
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  transition:
+    border-color 0.2s var(--ease-out),
+    box-shadow 0.2s var(--ease-out),
+    transform 0.2s var(--ease-out);
+}
+.theme-choice:hover .theme-frame {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-pop);
+}
+.theme-choice.chosen .theme-frame {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 2px var(--accent),
+    var(--shadow-pop);
+}
+.theme-choice:has(input:focus-visible) .theme-frame {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.theme-name {
+  font-weight: 600;
+}
+.theme-choice.chosen .theme-name {
+  color: var(--accent);
+}
+.sketch-half {
+  --s-bg: #f6f5f2;
+  --s-panel: #ffffff;
+  --s-side: #ecebe6;
+  --s-line: #dcdad3;
+  --s-text: #1d1c1a;
+  --s-ink: #1f3a5f;
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+  background: var(--s-bg);
+}
+.sketch-half.dark {
+  --s-bg: #1b1b1a;
+  --s-panel: #242422;
+  --s-side: #161615;
+  --s-line: #383733;
+  --s-text: #ecebe6;
+  --s-ink: #86aee0;
+}
+/* Match the system: one window, cut on the slant between day and night. */
+.theme-choice.system .theme-frame {
+  display: grid;
+}
+.theme-choice.system .sketch-half {
+  grid-area: 1 / 1;
+}
+.theme-choice.system .sketch-half.dark {
+  clip-path: polygon(62% 0, 100% 0, 100% 100%, 38% 100%);
+}
+.sketch {
+  flex: 1;
+  display: flex;
+}
+.sketch i,
+.sketch b {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--s-text) 22%, transparent);
+}
+.sketch .short {
+  width: 60%;
+}
+.sketch-side {
+  width: 26%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 8px;
+  background: var(--s-side);
+  border-right: 1px solid var(--s-line);
+}
+.sketch-side i:first-child {
+  background: var(--s-ink);
+  opacity: 0.7;
+}
+.sketch-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px;
+  padding: 10px;
+  background: var(--s-panel);
+  border: 1px solid var(--s-line);
+  border-radius: 4px;
+}
+.sketch-main b {
+  width: 55%;
+  height: 6px;
+  margin-bottom: 2px;
+  background: color-mix(in srgb, var(--s-text) 70%, transparent);
+}
+.sketch-quote {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: auto;
+  padding: 7px;
+  border: 1px solid color-mix(in srgb, var(--s-ink) 30%, var(--s-line));
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--s-ink) 8%, var(--s-panel));
+}
+.sketch-quote i {
+  background: color-mix(in srgb, var(--s-ink) 55%, transparent);
+}
+/* The chosen look is sealed, as a confirmed finding is. */
+.theme-seal {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  color: var(--accent);
+  --seal-cut: var(--panel);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25));
+}
+.data-path {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-frame {
+    transition: none;
+  }
+  .theme-choice:hover .theme-frame {
+    transform: none;
+  }
+}
