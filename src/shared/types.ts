@@ -791,7 +791,9 @@ export interface HelperStatus {
   doing: ToolCall | null;
   /** A question it is waiting on an answer to: the assistant's, or, when the assistant cannot answer, the reviewer's. */
   question?: { id: string; text: string; to: 'assistant' | 'reviewer' };
-  /** When it started on its task. A helper not yet started is waiting for one of the others to finish. */
+  /** Handed over but not started: as many helpers as may work at once are at work, and it starts when one finishes. */
+  queued?: boolean;
+  /** When it started on its task. */
   startedAt?: string;
   /** When it began what it is doing now: waiting on the model, or running a tool. */
   stepSince?: string;

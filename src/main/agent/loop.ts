@@ -639,14 +639,39 @@ async function runTurn(args: LoopArgs): Promise<void> {
     // A refusal can cut a tool call off mid-input, so that turn's tools are never run.
     if (res.stop === 'refusal' || res.toolCalls.length === 0) return;
 
-    // Delegated tasks run side by side, started before the other tools of the step so they overlap with them.
+    // Delegated tasks run side by side, started before the other tools of the step so they overlap with them. A few
+    // work at once; the rest wait their turn, each starting as soon as one finishes, and say so on the screen.
     const delegations = new Map<string, Promise<ToolResult>>();
     const runnable = !signal.aborted && res.stop !== 'max_tokens';
+    let free = DELEGATE_MAX_PARALLEL;
+    const waiting: (() => void)[] = [];
+    const release = () => {
+      const next = waiting.shift();
+      if (next) next();
+      else free++;
+    };
     for (const toolCall of res.toolCalls) {
       if (!runnable || toolCall.name !== DELEGATE_TOOL) continue;
-      if (delegations.size >= DELEGATE_MAX_PARALLEL) continue;
       emit({ chatId: chat.id, type: 'tool_start', call: toolCall });
-      delegations.set(toolCall.id, delegate(toolCall));
+      const turn =
+        free > 0
+          ? (free--, Promise.resolve())
+          : new Promise<void>((resolve) => {
+              const title = (toolCall.input as { title?: unknown } | null)?.title;
+              emit({
+                chatId: chat.id,
+                type: 'helper',
+                status: {
+                  callId: toolCall.id,
+                  title: typeof title === 'string' ? title : 'A task',
+                  steps: 0,
+                  doing: null,
+                  queued: true,
+                },
+              });
+              waiting.push(resolve);
+            });
+      delegations.set(toolCall.id, turn.then(() => delegate(toolCall)).finally(release));
     }
     const results: ToolResult[] = [];
     for (const toolCall of res.toolCalls) {
@@ -669,13 +694,6 @@ async function runTurn(args: LoopArgs): Promise<void> {
       } else if (delegations.has(toolCall.id)) {
         result = await delegations.get(toolCall.id)!;
         emit({ chatId: chat.id, type: 'tool_end', result });
-      } else if (toolCall.name === DELEGATE_TOOL) {
-        result = {
-          id: toolCall.id,
-          name: toolCall.name,
-          content: `At most ${DELEGATE_MAX_PARALLEL} tasks can be delegated in one step. Delegate this one again once the others have reported.`,
-          isError: true,
-        };
       } else {
         emit({ chatId: chat.id, type: 'tool_start', call: toolCall });
         result = await runTool(toolCall);

@@ -270,8 +270,22 @@ describe('a task handed to a helper', () => {
     const flag = screen.getByText(/^step 8 · waiting on the model 3:0\d$/);
     expect(flag.getAttribute('title')).toMatch(/^Working on this for 2(4|5):\d\d$/);
     cleanup();
-    render(<HelperRow chatId="chat_1" call={task} queued readOnly={false} />);
+    render(
+      <HelperRow
+        chatId="chat_1"
+        call={task}
+        status={{ callId: 'd1', title: 'Read the exhibits', steps: 0, doing: null, queued: true }}
+        readOnly={false}
+      />,
+    );
     expect(screen.getByText('queued · starts when a helper is free')).toBeTruthy();
+    // Styled as a helper row waiting its turn, not as the message queue.
+    expect(document.querySelector('.tool.helper.awaiting')).toBeTruthy();
+    expect(document.querySelector('.tool.queued')).toBeNull();
+    cleanup();
+    // No status at all is not "queued".
+    render(<HelperRow chatId="chat_1" call={task} readOnly={false} />);
+    expect(screen.queryByText(/queued/)).toBeNull();
     cleanup();
     const run = {
       id: 'dlg1',

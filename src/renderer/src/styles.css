@@ -1637,8 +1637,9 @@ tr.bad-row td {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-/* Handed over, waiting for a helper to be free: an empty ring, not yet a mark. */
-.tool.helper.queued .tool-dot {
+/* Handed over, waiting for a helper to be free: an empty ring, not yet a mark. (Not "queued": that class is the
+   message queue's, with its own border.) */
+.tool.helper.awaiting .tool-dot {
   background: transparent;
   box-shadow: inset 0 0 0 1.5px var(--muted);
 }

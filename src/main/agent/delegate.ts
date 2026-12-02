@@ -22,7 +22,7 @@ import { newId, now } from '../util';
 
 /** A helper's own step limit. It is smaller than a session's: a task that needs more should be split. */
 export const DELEGATE_MAX_CALLS = 40;
-/** How many helpers one step of the assistant may start at once. The rest are refused, with a reason. */
+/** How many helpers work at once. Tasks handed over beyond these wait their turn and start as one finishes. */
 export const DELEGATE_MAX_PARALLEL = 4;
 /** How many questions one helper may ask. Past that it decides for itself. */
 export const HELPER_MAX_QUESTIONS = 3;
@@ -71,7 +71,8 @@ export const DELEGATE_SPEC: ToolSpec = (() => {
       'Use it for work that would fill this session with reading you do not need to keep in front of you: going ' +
       'through many files, a long document section by section, a cross-check of one set of documents. Call it ' +
       'several times in one step to have several helpers work at the same time, on parts that do not depend on each ' +
-      'other. The helper starts from nothing but your brief, so settle scope with the reviewer first; if the brief ' +
+      `other. ${DELEGATE_MAX_PARALLEL} work at once; any more wait their turn and start as one finishes, so hand ` +
+      'over every part in the same step rather than in batches. The helper starts from nothing but your brief, so settle scope with the reviewer first; if the brief ' +
       'leaves something open, the helper may ask, and you will be asked to answer it. You get back only its report: findings it recorded, what it established with ' +
       'document names and pages, ids you will need, and what it could not do. Its every step is in the audit log, ' +
       'and search_conversation finds what it read and said, word for word. Before quoting a page it reported, ' +

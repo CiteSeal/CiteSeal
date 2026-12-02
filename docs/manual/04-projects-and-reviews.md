@@ -154,8 +154,8 @@ again. Only **Quit CiteSeal** from that icon stops it ([chapter 1](01-getting-st
 For a large job, such as going through every contract in a folder, the assistant can hand self-contained parts of
 it to helpers. A helper is a fresh run of the same model with the same tools, started from a brief the assistant
 writes: it reads, searches and records findings and highlights like the assistant does, but it cannot hand work on
-to helpers of its own. The assistant can start up to four helpers in one step,
-and they work at the same time. Each helper has up to 40 steps; one that runs out writes a report of what it got
+to helpers of its own. Four helpers work at the same time; when the assistant hands over more, the rest wait their
+turn and each starts as soon as one finishes. Each helper has up to 40 steps; one that runs out writes a report of what it got
 done and says the task may be incomplete.
 
 In the session this shows as a step named **Delegated a task**, with the task's title. While the helper works, the

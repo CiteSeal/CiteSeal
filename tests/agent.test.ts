@@ -1086,6 +1086,63 @@ describe('agent loop', () => {
 });
 
 describe('delegated tasks', () => {
+  it('queues tasks beyond the four that work at once, starting each as one finishes, and refuses none', async () => {
+    const f = setup();
+    const isHelper = (req: ModelRequest) => req.system.includes('working as a helper');
+    let main = 0;
+    let atOnce = 0;
+    let most = 0;
+    const provider: ModelProvider = {
+      async run(req) {
+        const base = { text: '', toolCalls: [] as ToolCall[], stop: 'end' as const, servedModel: 'test-model' };
+        if (isHelper(req)) {
+          atOnce++;
+          most = Math.max(most, atOnce);
+          await new Promise((r) => setTimeout(r, 15));
+          atOnce--;
+          return { ...base, text: `Report for ${JSON.stringify(req.turns[0]).match(/part (\d)/)?.[1]}` };
+        }
+        main++;
+        if (main === 1)
+          return {
+            ...base,
+            stop: 'tool_use',
+            toolCalls: Array.from({ length: 6 }, (_, i) => ({
+              id: `d${i + 1}`,
+              name: 'delegate_task',
+              input: { title: `Part ${i + 1}`, task: `Report on part ${i + 1}.` },
+            })),
+          };
+        return { ...base, text: 'All six parts are in.' };
+      },
+    };
+    const events: AgentEvent[] = [];
+    await runAgentTurn({
+      chat: f.store.loadChat('chat_1'),
+      project: f.project,
+      profile,
+      provider,
+      tools: f.tools,
+      userText: 'Go through all six parts.',
+      memberId: 'mem_1',
+      store: f.store,
+      audit: f.audit,
+      signal: new AbortController().signal,
+      emit: (e) => events.push(e),
+    });
+    expect(most).toBe(4);
+    const saved = f.store.loadChat('chat_1').turns[2];
+    expect(saved.role === 'tool' && saved.results.map((r) => [r.id, r.isError, r.content])).toEqual(
+      Array.from({ length: 6 }, (_, i) => [`d${i + 1}`, false, `Report for ${i + 1}`]),
+    );
+    // The two that waited said so first, then worked like the others.
+    const queued = events.flatMap((e) => (e.type === 'helper' && e.status.queued ? [e.status.callId] : []));
+    expect(queued).toEqual(['d5', 'd6']);
+    const d5 = events.filter((e) => e.type === 'helper' && e.status.callId === 'd5');
+    const last = d5.at(-1);
+    expect(last?.type === 'helper' && last.status.queued).toBeFalsy();
+    expect(last).toMatchObject({ status: { startedAt: expect.any(String) } });
+  });
   it('runs a helper to its report, audits its every step, keeps its history out of the session the model sees, and lets search_conversation find it', async () => {
     const f = setup();
     const isHelper = (req: ModelRequest) => req.system.includes('working as a helper');

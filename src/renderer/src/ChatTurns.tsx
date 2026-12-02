@@ -236,7 +236,6 @@ export const HelperRow = memo(function HelperRow({
   call,
   result,
   status,
-  queued,
   readOnly,
   onOpen,
 }: {
@@ -244,14 +243,21 @@ export const HelperRow = memo(function HelperRow({
   call: ToolCall;
   result?: ToolResult;
   status?: HelperStatus;
-  /** Handed over but not started: the helpers that may run at once are all at work. */
-  queued?: boolean;
   readOnly: boolean;
   onOpen?(evidenceId: string): void;
 }) {
   const input = (call.input ?? {}) as { title?: string; task?: string };
   const run = result?.delegated;
-  const state = result ? (result.isError ? 'error' : 'ok') : status ? 'running' : queued ? 'queued' : 'pending';
+  // Queued only when the engine says so: a status that has not reached this screen is not a helper waiting its turn.
+  const state = result
+    ? result.isError
+      ? 'error'
+      : 'ok'
+    : status?.queued
+      ? 'awaiting'
+      : status
+        ? 'running'
+        : 'pending';
   const steps = run ? run.turns.filter((t) => t.role === 'assistant').length : (status?.steps ?? 0);
   const now = useNow(state === 'running');
   const since = (iso?: string) => (iso ? span(now - Date.parse(iso)) : '');
@@ -268,12 +274,13 @@ export const HelperRow = memo(function HelperRow({
       .join(' · ');
   } else if (status?.question?.to === 'reviewer') flag = 'waiting for your answer';
   else if (status?.question) flag = 'asking the assistant';
+  else if (status?.queued) flag = 'queued · starts when a helper is free';
   else if (status) {
     // What it is doing, and for how long: a model that takes minutes to answer then reads as slow, not stuck.
     const doing = status.doing ? doingLabel(status.doing) : 'waiting on the model';
     flag = `step ${status.steps + (status.doing ? 0 : 1)} · ${doing}${status.stepSince ? ` ${since(status.stepSince)}` : ''}`;
     if (status.startedAt) title = `Working on this for ${since(status.startedAt)}`;
-  } else if (queued) flag = 'queued · starts when a helper is free';
+  }
   // Each step the helper took, with what it returned, from its history.
   const done = new Map<string, ToolResult>();
   for (const t of run?.turns ?? []) if (t.role === 'tool') for (const r of t.results) done.set(r.id, r);
@@ -369,18 +376,19 @@ export function RunStatus({
   const done = batch.filter((c) => results.has(c.id)).length;
   const secs = Math.max(0, Math.round((now - since) / 1000));
   let text: string;
-  const working = [...(helpers?.values() ?? [])].filter((h) => !results.has(h.callId));
-  if (working.length > 0 && (phase === 'waiting' || liveCall?.name === DELEGATE_TOOL)) {
+  const unfinished = [...(helpers?.values() ?? [])].filter((h) => !results.has(h.callId));
+  const working = unfinished.filter((h) => !h.queued);
+  const queuedCount = unfinished.length - working.length;
+  if (unfinished.length > 0 && (phase === 'waiting' || liveCall?.name === DELEGATE_TOOL)) {
     const asking = working.filter((h) => h.question?.to === 'reviewer').length;
     // The whole hand-over at a glance: how many are working, waiting their turn, and finished.
     const handed = batch.filter((c) => c.name === DELEGATE_TOOL);
     const finished = handed.filter((c) => results.has(c.id)).length;
-    const waiting = handed.length - finished - working.length;
     text = [
       asking
         ? `${asking === 1 ? 'A helper is' : `${asking} helpers are`} waiting for your answer`
         : `${working.length} helper${working.length === 1 ? '' : 's'} at work`,
-      waiting > 0 ? `${waiting} queued` : '',
+      queuedCount > 0 ? `${queuedCount} queued` : '',
       finished > 0 ? `${finished} of ${handed.length} done` : '',
     ]
       .filter(Boolean)
@@ -703,7 +711,6 @@ export const Turns = memo(function Turns({
                     call={c}
                     result={results.get(c.id)}
                     status={isRunning ? helpers?.get(c.id) : undefined}
-                    queued={isRunning && !results.has(c.id) && !helpers?.has(c.id)}
                     readOnly={readOnly || theirs}
                     onOpen={onOpen}
                   />
