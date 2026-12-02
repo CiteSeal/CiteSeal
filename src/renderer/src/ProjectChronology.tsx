@@ -47,6 +47,8 @@ export function ChronologyTab({
   const [editing, setEditing] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [sealed, setSealed] = useState<string | null>(null);
+  /** The fact just added or changed: brought into view where it now sits in time, and marked for a moment. */
+  const [landed, setLanded] = useState<string | null>(null);
   const [limit, setLimit] = useState(PAGE);
   const scroller = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLDivElement>(null);
@@ -92,9 +94,28 @@ export function ChronologyTab({
 
   // A changed filter starts again from the top of the list.
   useEffect(() => setLimit(PAGE), [needle, person, issue, showRejected]);
-  // A fact asked for by a search result is drawn, however far down it is.
+  // A fact asked for by a search result, or just added, is drawn however far down it is.
   const focusAt = focus?.factId ? shown.findIndex((f) => f.id === focus.factId) : -1;
-  const drawn = Math.max(limit, focusAt + 1);
+  const landedAt = landed ? shown.findIndex((f) => f.id === landed) : -1;
+  const drawn = Math.max(limit, focusAt + 1, landedAt + 1);
+  useEffect(() => {
+    if (!landed) return;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById(`fact-${landed}`)?.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+  }, [landed, facts]);
+  // Filtered to a person or an issue: how many facts, and the span of time they run over.
+  const span = useMemo(() => {
+    if (!person && !issue) return null;
+    const kept = shown.filter((f) => f.status !== 'rejected');
+    if (kept.length === 0) return null;
+    const first = kept[0].date;
+    const last = kept.reduce((end, f) => ((f.until ?? f.date) > end ? (f.until ?? f.date) : end), first);
+    const when =
+      first === last ? `dated ${factDateLabel(first)}` : `from ${factDateLabel(first)} to ${factDateLabel(last)}`;
+    const n = count(kept.length, 'fact', 'facts');
+    const about = issue ? ` about ${issue}` : '';
+    return person ? `${person} is named in ${n}${about}, ${when}.` : `${n}${about}, ${when}.`;
+  }, [shown, person, issue]);
   const shownOnce = facts !== null;
   useEffect(() => {
     if (focus?.factId && shownOnce)
@@ -142,8 +163,9 @@ export function ChronologyTab({
       ctx={ctx}
       project={project}
       onClose={() => setAdding(false)}
-      onSaved={() => {
+      onSaved={(fact) => {
         setAdding(false);
+        setLanded(fact.id);
         reload();
       }}
     />
@@ -252,6 +274,7 @@ export function ChronologyTab({
       {form}
       {exporting && <ExportChronology ctx={ctx} project={project} onClose={() => setExporting(false)} />}
       {shown.length === 0 && <p className="muted">No fact matches. Clear the filter to see them all.</p>}
+      {span && <p className="chron-span">{span}</p>}
       {shown.slice(0, drawn).map((f, i) => {
         const year = f.date.slice(0, 4);
         const newYear = i === 0 || shown[i - 1].date.slice(0, 4) !== year;
@@ -267,13 +290,14 @@ export function ChronologyTab({
                 onClose={() => setEditing(null)}
                 onSaved={() => {
                   setEditing(null);
+                  setLanded(f.id);
                   reload();
                 }}
               />
             ) : (
               <FactRow
                 f={f}
-                className={`${focus?.factId === f.id ? ' found' : ''}${sealed === f.id ? ' just-sealed' : ''}${arrived.has(f.id) ? ' arrived' : ''}`}
+                className={`${focus?.factId === f.id ? ' found' : ''}${sealed === f.id ? ' just-sealed' : ''}${arrived.has(f.id) ? ' arrived' : landed === f.id ? ' landed' : ''}`}
                 pressed={sealed === f.id}
                 readOnly={readOnly}
                 name={name}
@@ -420,7 +444,7 @@ function FactForm({
   ctx: Ctx;
   project: Project;
   onClose(): void;
-  onSaved(): void;
+  onSaved(fact: Fact): void;
 }) {
   const [evidence] = useLoader<EvidenceRecord[]>(project.id, () => api.listEvidence(project.id), ctx.notify);
   const [draft, setDraft] = useState<FactDraft>(EMPTY_DRAFT);
@@ -432,13 +456,13 @@ function FactForm({
   const save = async () => {
     setBusy(true);
     try {
-      await api.addFact(project.id, {
+      const fact = await api.addFact(project.id, {
         ...draftInput(draft),
         citations: quotes
           .filter((q) => q.quote.trim())
           .map((q) => ({ evidenceId: q.evidenceId, page: Math.max(1, Number(q.page) || 1), quote: q.quote })),
       });
-      onSaved();
+      onSaved(fact);
     } catch (err) {
       ctx.notify(errorText(err));
     }

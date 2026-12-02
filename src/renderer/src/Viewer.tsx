@@ -920,16 +920,18 @@ export function DocumentViewer(props: {
               unit={unit}
               onCancel={() => setDating(null)}
               onSave={async (input) => {
-                const saved = await ctx.act(() =>
-                  api.addFact(project.id, {
+                try {
+                  const saved = await api.addFact(project.id, {
                     ...input,
                     citations: [{ evidenceId: record.id, page: dating.page, quote: dating.quote }],
-                  }),
-                );
-                if (saved) {
+                  });
                   setDating(null);
                   window.getSelection()?.removeAllRanges();
-                  void load();
+                  // The new fact takes its place in the panel and is washed in the accent as it arrives.
+                  await load();
+                  pickOnPage(`fact-${saved.id}`);
+                } catch (err) {
+                  ctx.notify(errorText(err));
                 }
               }}
             />
@@ -944,9 +946,10 @@ export function DocumentViewer(props: {
           {doc.facts.map((f, i) => (
             <button
               key={`${f.factId}-${i}`}
-              className={`hl-note cited${active === `fact-${i}` ? ' active' : ''}`}
+              className={`hl-note cited${active === `fact-${f.factId}` ? ' active' : ''}`}
+              data-mark={`fact-${f.factId}`}
               onClick={() => {
-                setActive(`fact-${i}`);
+                setActive(`fact-${f.factId}`);
                 goTo(f.page);
               }}
             >

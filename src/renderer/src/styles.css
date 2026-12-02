@@ -4683,7 +4683,12 @@ button.icon-button {
   margin-top: 0;
 }
 /* Beside a document the panel is narrow: the two dates go one above the other. */
-.side-form .chron-more {
+.side-form .chron-span {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.chron-more {
   padding: 8px 0 24px;
   text-align: center;
 }
@@ -4747,8 +4752,19 @@ button.icon-button {
 .fact.arrived {
   animation: finding-in 0.42s var(--ease-out) both;
 }
+/* Just added or changed: the fact is washed in the accent where it now sits in time, then settles. */
+.fact.landed {
+  animation: fact-landed 1.6s var(--ease-out) 0.25s both;
+}
+@keyframes fact-landed {
+  from {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .fact.just-sealed {
+  .fact.just-sealed,
+  .fact.landed {
     animation: none;
   }
   .fact.arrived {
