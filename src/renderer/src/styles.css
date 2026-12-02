@@ -7640,3 +7640,22 @@ details[open] > :not(summary) {
     background-size: 100% 100%;
   }
 }
+
+/* A run of steps reads as one list: consecutive steps share their rules and corners, and what the assistant
+   says after them stands a little apart. */
+.tool + .tool {
+  margin-top: -7px;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.tool:has(+ .tool) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.tool + :not(.tool) {
+  margin-top: 6px;
+}
+/* A settings section starts a clear step below its tabs, not against their rule. */
+.modal-body > .tabs {
+  margin-bottom: 6px;
+}
