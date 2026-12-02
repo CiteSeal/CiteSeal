@@ -112,7 +112,7 @@ sent to that model.
   with Tab and use the arrow keys; double-click the edge, or press Home there, to put every column back.
 - **A project:** tabs for Sessions, Findings, Highlights, Files, Cross-checks, Sources, Team and Audit log, and a **⋯** menu at the top right with **Edit project**, **Export review**, **Check every document against its fingerprint** and, for an owner, **Delete project…**. The same menu opens from **⋮** beside each project in the sidebar.
 - **A file:** click a file's name anywhere to open it on the review screen: the page or the video, its title and
-  labels, the findings about it, and your highlights and comments. See
+  labels, the files it is linked to, the findings about it, and your highlights and comments. See
   [chapter 6](06-findings-evidence-audit.md#the-file-review-screen).
 - **More room:** the button beside the workspace name hides the sidebar; Cmd+\\ (Ctrl+\\) brings it back.
   In a narrow window the sidebar starts hidden and opens over the page, the session list becomes a row of titles

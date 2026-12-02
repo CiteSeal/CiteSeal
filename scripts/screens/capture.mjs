@@ -141,6 +141,7 @@ shot('model-menu', async () => {
 shot('new-review', async () => { await openProject(); await tab('Sessions'); await w.getByRole('button', { name: 'New session' }).click(); });
 shot('findings', async () => { await openProject(); await tab('Findings'); });
 shot('files-list', async () => { await openProject(); await tab('Files'); await w.locator('.files-table').waitFor({ timeout: 30_000 }); });
+shot('linked-files', async () => { await openProject(); await tab('Files'); await w.locator('.files-table').waitFor({ timeout: 30_000 }); await w.locator('.files-table .doc-link', { hasText: 'SFFAappellateAmicusBrief.pdf' }).first().click(); await w.locator('.viewer-side .linked').first().waitFor({ timeout: 30_000 }); await w.waitForTimeout(1500); });
 shot('highlights', async () => { await openProject(); await tab('Highlights'); });
 shot('cross-checks', async () => { await openProject(); await tab('Cross-checks'); await w.waitForTimeout(800); });
 shot('form-cross-check-flags', async () => { await openProject(); await tab('Cross-checks'); await w.waitForTimeout(800); await w.getByRole('button', { name: /Worth a second look/ }).click(); await w.waitForTimeout(900); });

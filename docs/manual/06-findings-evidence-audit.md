@@ -186,11 +186,15 @@ file *relation* the other file":
    file in the project's folders can be chosen, including one nobody has opened or labeled yet.
 3. Under **Grounds (optional)**, say why, if you wish. The grounds are shown with the link.
 
-The link is then listed here on both files, each naming the other; click the other file's name to open it. It is
+The link is then listed here on both files, each naming the other and marked with two joined rings, with who made
+it and when; the assistant's links are listed the same way. Click the other file's name to open it: the link you
+came by is marked for a moment on the file it leads to. It is
 also drawn on the **Graph** view of the Files tab, alongside the links the assistant records (see
 [chapter 4](04-projects-and-reviews.md#organizing-files-labels-links-and-a-timeline)). **Remove link** takes it
 away. Making and removing a link are both written to the audit log with your name. A frozen copy shares the links
 of the document it was made from. Nothing is written to either file.
+
+![The review screen's panel: under Linked files, a brief that refers to a trial transcript, with the grounds for the link](../screens/linked-files.png)
 
 ### Findings from a document
 
