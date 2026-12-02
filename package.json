@@ -69,6 +69,10 @@
     }
   },
   "lint-staged": {
-    "*": "prettier --write --ignore-unknown"
+    "*.{ts,tsx,js,mjs,cjs}": [
+      "eslint --fix --no-warn-ignored",
+      "prettier --write"
+    ],
+    "!(*.{ts,tsx,js,mjs,cjs})": "prettier --write --ignore-unknown"
   }
 }
