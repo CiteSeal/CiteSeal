@@ -165,7 +165,6 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
 
   const lastTurn = chat?.turns[chat.turns.length - 1];
   const waitingOnYou = lastTurn?.role === 'tool' && lastTurn.results.some((r) => r.name === ASK_TOOL && !r.isError);
-  const chatProfile = chat ? profileOf(chat.modelProfileId) : undefined;
   // Opening a review shows the model it is set to answer with.
   const openModel = chat && !composing ? chat.modelProfileId : null;
   const openModelId = chat && !composing ? (chat.modelId ?? profiles.find((p) => p.id === chat.modelProfileId)?.model ?? '') : null;

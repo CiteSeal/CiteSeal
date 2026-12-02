@@ -110,10 +110,17 @@ type StepId = 'model' | 'project' | 'documents' | 'review';
 function Step(props: {
   n: number; icon: IconName; title: string; status: string; done: boolean; open: boolean; onToggle(): void; children: ReactNode;
 }) {
+  // The mark is pressed once, as the step is finished here; a step already done when the screen opens shows it set.
+  const wasDone = useRef(props.done);
+  const [pressed, setPressed] = useState(false);
+  useEffect(() => {
+    if (props.done && !wasDone.current) setPressed(true);
+    wasDone.current = props.done;
+  }, [props.done]);
   return (
     <section className={`step${props.done ? ' done' : ''}${props.open ? ' open' : ''}`}>
       <button className="step-head" aria-expanded={props.open} onClick={props.onToggle}>
-        <span className="step-mark">{props.done ? <Icon name="check" size={15} /> : props.n}</span>
+        <span className={`step-mark${pressed ? ' pressed' : ''}`}>{props.done ? <Icon name="check" size={15} /> : props.n}</span>
         <span className="step-titles">
           <span className="step-title">{props.title}</span>
           <span className="step-status">{props.status}</span>

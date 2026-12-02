@@ -160,7 +160,7 @@ export function createContext(deps: ApiDeps): ApiContext {
   const tokenManagers = new Map<string, TokenManager>();
   const builtInCloud = deps.builtInCloud ?? BUILT_IN_CLOUD;
   const runs = new Map<string, AbortController>();
-  const { derivedPlace, saveDerived, queueDerived, storedName, saveAssistantDocument } =
+  const { derivedPlace, queueDerived, storedName, saveAssistantDocument } =
     createDerivedCopies({ deps, store, evidence, audit, tokensFor: (conn) => tokensFor(conn) });
   /** Remember whether a model reads pictures, so the transcribe screen offers only those that do. */
   const learnVision = (p: { kind: string; baseUrl?: string; model: string }, sees: boolean, save = true) => {
@@ -347,7 +347,7 @@ export function createContext(deps: ApiDeps): ApiContext {
     return rec;
   };
 
-  const { walkedFiles, walkProject, folderContents } = createProjectWalker({ deps, connectorFor: (id) => connectorFor(id) });
+  const { walkedFiles, folderContents } = createProjectWalker({ deps, connectorFor: (id) => connectorFor(id) });
 
   /** A project's audit entries as the team sees them when it is shared, else this computer's own. */
   const projectLog = (projectId: string): AuditEntry[] =>

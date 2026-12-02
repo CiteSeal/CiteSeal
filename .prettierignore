@@ -1,0 +1,12 @@
+node_modules
+dist
+out
+build
+site
+docs
+.demo-video
+.screens
+.impeccable
+.claude
+package-lock.json
+*.md

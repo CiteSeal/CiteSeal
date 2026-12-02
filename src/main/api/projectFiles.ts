@@ -1,8 +1,6 @@
-import path from 'node:path';
 import type { CloudEntry, FileNote, Project } from '../../shared/types';
 import { type Connector } from '../connectors';
 import { fileKey } from '../fileindex';
-import { now } from '../util';
 import type { ApiDeps } from '../api';
 
 /** Every file in a project's folders, walked and kept for a short time (the Files tab). */

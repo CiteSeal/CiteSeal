@@ -9,7 +9,6 @@ import { CloudApiError } from '../connectors/types';
 import type { EvidenceStore } from '../evidence';
 import { TokenManager } from '../oauth';
 import type { Store } from '../store';
-import { now } from '../util';
 import type { ApiDeps } from '../api';
 
 /** A cloud service that refused to take a file (401/403) is remembered so the app stops offering to save there. */

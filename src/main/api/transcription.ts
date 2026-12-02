@@ -1,9 +1,7 @@
-import path from 'node:path';
 import type { Api, EvidenceRecord, SpeechJob, BatchJob } from '../../shared/types';
 import { accessOf, batchOf, missingKey } from '../../shared/providers';
 import { createModelProvider, describeModelError, modelKeyName } from '../models';
-import { transcribeDocument, type TranscribeRun } from '../forensics/transcribe';
-import { transcribeSpeech } from '../forensics/speech';
+import { type TranscribeRun } from '../forensics/transcribe';
 import { downloadSpeechModel, modelBytes, SPEECH_MODEL, speechModelPresent } from '../speechModel';
 import { NO_PICTURES } from '../../shared/vision';
 import { formatFromOcr } from '../forensics/format';
@@ -17,7 +15,6 @@ export function transcriptionMethods(
     & { models: Pick<ApiContext['models'], 'learnVision' | 'publicIpFor' | 'profileById'>; team: Pick<ApiContext['team'], 'share'>; access: Pick<ApiContext['access'], 'me' | 'projectFor'>; transcripts: Pick<ApiContext['transcripts'], 'scanLines' | 'transcribe' | 'batchFor' | 'pageJobFor' | 'publishBatch' | 'checkBatchJobs'>; speechWork: Pick<ApiContext['speechWork'], 'speechState' | 'speechRuns' | 'speechJobs' | 'publishJob' | 'failJob' | 'speech'> },
 ): Pick<Api, 'transcribeDocument' | 'batchTranscribe' | 'checkBatches' | 'cancelBatch' | 'dismissBatchJob' | 'speechModel' | 'downloadSpeechModel' | 'transcribeSpeech' | 'cancelSpeech' | 'dismissSpeechJob'> {
   const { deps, store, secrets, audit, evidence, db, runs } = ctx;
-  const { share } = ctx.team;
   const { me, projectFor } = ctx.access;
   const { learnVision, publicIpFor, profileById } = ctx.models;
   const { scanLines, transcribe, batchFor, pageJobFor, publishBatch, checkBatchJobs } = ctx.transcripts;
@@ -51,7 +48,7 @@ export function transcriptionMethods(
       } catch (err) {
         const text = describeModelError(err);
         if (NO_PICTURES.test(text)) learnVision(profile, false);
-        throw new Error(text);
+        throw new Error(text, { cause: err });
       } finally {
         if (runs.size === 0) evidence.releaseWorkingCopies();
       }

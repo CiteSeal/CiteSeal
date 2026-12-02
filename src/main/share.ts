@@ -194,7 +194,7 @@ export function createShare(deps: ShareDeps) {
         store.save();
         return;
       }
-      throw new Error('A project with this id is already in the team workspace. It may have been moved there from another computer.');
+      throw new Error('A project with this id is already in the team workspace. It may have been moved there from another computer.', { cause: err });
     }
     secrets.set(keyName(id), key.toString('base64'));
     db.keyFrom[id] = sync.deviceId;
@@ -223,7 +223,7 @@ export function createShare(deps: ShareDeps) {
       if (!(err instanceof SyncHttpError) || err.status !== 404) throw err;
       // A 404 with no reason of its own means the server has no such route: it predates deleting projects.
       if (err.bare) {
-        throw new Error('This workspace server cannot delete projects yet. Ask whoever runs it to update it to the latest version, then try again.');
+        throw new Error('This workspace server cannot delete projects yet. Ask whoever runs it to update it to the latest version, then try again.', { cause: err });
       }
       // Otherwise the server no longer has the project (or never had it), so there is nothing left to delete there.
     }

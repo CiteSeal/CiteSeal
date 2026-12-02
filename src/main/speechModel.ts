@@ -93,13 +93,12 @@ export async function downloadSpeechModel(
     try {
       res = await options.fetch(modelFileUrl(model, f.path), { signal: options.signal });
     } catch (err) {
-      if (options.signal?.aborted) throw new Error('The download was cancelled.');
-      throw new Error(`The speech model could not be downloaded (${(err as Error).message}). Check the internet connection and try again.`);
+      if (options.signal?.aborted) throw new Error('The download was cancelled.', { cause: err });
+      throw new Error(`The speech model could not be downloaded (${(err as Error).message}). Check the internet connection and try again.`, { cause: err });
     }
     if (!res.ok || !res.body) throw new Error(`The speech model could not be downloaded: huggingface.co answered ${res.status} for "${f.path}".`);
     const hash = createHash('sha256');
     const out = fs.createWriteStream(part);
-    const before = done;
     try {
       const reader = res.body.getReader();
       for (;;) {
@@ -114,12 +113,11 @@ export async function downloadSpeechModel(
     } catch (err) {
       out.destroy();
       fs.rmSync(part, { force: true });
-      if (options.signal?.aborted) throw new Error('The download was cancelled.');
-      throw new Error(`The download of the speech model stopped part way (${(err as Error).message}). Try again: files already fetched are kept.`);
+      if (options.signal?.aborted) throw new Error('The download was cancelled.', { cause: err });
+      throw new Error(`The download of the speech model stopped part way (${(err as Error).message}). Try again: files already fetched are kept.`, { cause: err });
     }
     if (hash.digest('hex') !== f.sha256) {
       fs.rmSync(part, { force: true });
-      done = before;
       throw new Error(`What was downloaded for "${f.path}" does not match the fingerprint the app expects, so it was thrown away. Nothing was installed from it.`);
     }
     fs.renameSync(part, file);

@@ -12,7 +12,7 @@ import { QUOTE_TAIL, SEAL_PATH } from '../../shared/brand';
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import { createPortal } from 'react-dom';
-import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 const FOCUSABLE = 'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]:not([tabindex="-1"])';
 
@@ -111,8 +111,25 @@ export function TabList<T extends string>(props: { label: string; tabs: readonly
     props.onChange(next);
     (e.currentTarget.querySelector(`[data-tab="${CSS.escape(next)}"]`) as HTMLElement | null)?.focus();
   };
+  // One underline slides to the chosen tab, so the eye follows the move; it is placed before the first paint, without sliding in.
+  const row = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const place = () => {
+      const on = el.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (!on) return;
+      el.style.setProperty('--tab-x', `${on.offsetLeft}px`);
+      el.style.setProperty('--tab-w', `${on.offsetWidth}px`);
+    };
+    place();
+    const ready = requestAnimationFrame(() => el.classList.add('tabs-ready'));
+    const watch = new ResizeObserver(place);
+    watch.observe(el);
+    return () => { cancelAnimationFrame(ready); watch.disconnect(); };
+  }, [props.value, props.tabs]);
   return (
-    <div className={props.className} role="tablist" aria-label={props.label} onKeyDown={keys}>
+    <div ref={row} className={props.className} role="tablist" aria-label={props.label} onKeyDown={keys}>
       {props.tabs.map((t) => (
         <button key={t} role="tab" data-tab={t} aria-selected={t === props.value} tabIndex={t === props.value ? 0 : -1} className={t === props.value ? 'active' : ''} onClick={() => props.onChange(t)} {...(props.icons?.[t] ? { 'aria-label': t, title: t } : {})}>{props.icons?.[t] ? <Icon name={props.icons[t]!} /> : t}</button>
       ))}

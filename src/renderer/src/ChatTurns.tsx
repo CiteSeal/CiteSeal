@@ -9,6 +9,7 @@ import { Icon, Markdown, SealCheck, SealTrace, warnFailed } from './ui';
 // each step it took, and the questions it put to the person.
 
 /** A finished step's parsed JSON head: the first line for paged reads, the whole content otherwise; null if failed or unparsable. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- each tool's result has its own shape, read by the caller
 function parseHead(call: ToolCall, result?: ToolResult): any {
   if (!result || result.isError) return null;
   try {
@@ -129,6 +130,8 @@ export function RunStatus({ turns, results, liveCall, phase, since }: {
 
 /** How long after it was made a summary still counts as just arrived. */
 const FRESH_MS = 15_000;
+/** A message younger than this was just sent from here, and slides into place; a session opened later shows it still. */
+const SENT_MS = 3_000;
 
 /** The person's next message after turn `i`, if they have sent one. */
 const replyAfter = (turns: Chat['turns'], i: number): string | undefined => {
@@ -292,7 +295,7 @@ export const Turns = memo(function Turns({ turns, results, members, readOnly, th
       if (t.role === 'user') {
         if (isAskReply(turns, i)) return null;
         return (
-          <div key={i} className="turn user">
+          <div key={i} className={`turn user${Date.now() - Date.parse(t.at) < SENT_MS ? ' sent' : ''}`}>
             <div className="who">{member(t.by)}</div>
             <div className="bubble">{t.text}</div>
           </div>

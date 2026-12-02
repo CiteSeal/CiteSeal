@@ -4,7 +4,6 @@ import { type ExportFormat, type ExportResult, type Project } from '../../shared
 import { api } from './api';
 import type { Ctx } from './App';
 import { CopyValue, count, errorText, Field, fmtSize, Icon, Modal, SealCheck } from './ui';
-import type { Tab } from './Project';
 
 // A project's own menu: export the review, rename it, delete it.
 

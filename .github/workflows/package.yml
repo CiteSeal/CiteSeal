@@ -9,7 +9,7 @@ on:
         type: string
         default: ''
       package:
-        description: Build the installers named in platforms. Off, only the typecheck and tests run.
+        description: Build the installers named in platforms. Off, only the typecheck, lint and tests run.
         type: boolean
         default: true
       platforms:
@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   check:
-    name: Typecheck and test
+    name: Typecheck, lint and test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -36,6 +36,7 @@ jobs:
       # tests/team.test.ts drives the real server code, so its dependencies are needed too.
       - run: npm ci --prefix server
       - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
 
   package:

@@ -6,7 +6,7 @@ import { type AgentTool, defineTool, type ToolKit } from './define';
 
 // Finding files: the project's folders, what is in them, and search within one source or across the project.
 export function browseTools(kit: ToolKit): AgentTool[] {
-  const { ctx, project, evidence, agentActor, sourceById, open } = kit;
+  const { ctx, project, agentActor, sourceById } = kit;
 
   return [
     defineTool(

@@ -208,7 +208,6 @@ export function PdfPage(props: {
       return { mark, rect: new DOMRect(r.x0 * size.w, r.y0 * size.h, (r.x1 - r.x0) * size.w, (r.y1 - r.y0) * size.h) };
     }) : [];
     setRects([...areas, ...words]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, props.marks, size]);
 
   const { drag, onDown, onMove, onUp, cancel } = useAreaDrag(box, (region, at) => props.onArea(n, region, at));

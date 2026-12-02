@@ -207,7 +207,7 @@ export class EvidenceStore {
     } catch (err) {
       // The provider says this account may not see the file, or that it is not there. Its own wording is of no use to a reader.
       if (err instanceof CloudApiError && [401, 403, 404, 409].includes(err.status)) {
-        throw new Error(`"${rec.name}" cannot be opened: the account connected here cannot reach it where it is stored. It may not have been given access to the project's folder, or the file may have been moved or deleted there. Ask whoever shared the project.`);
+        throw new Error(`"${rec.name}" cannot be opened: the account connected here cannot reach it where it is stored. It may not have been given access to the project's folder, or the file may have been moved or deleted there. Ask whoever shared the project.`, { cause: err });
       }
       throw err;
     }

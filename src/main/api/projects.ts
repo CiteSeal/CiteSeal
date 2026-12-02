@@ -15,7 +15,7 @@ export function projectMethods(
   const { deps, store, secrets, audit, evidence, db, runs } = ctx;
   const { remote, forgetProject, share, freshen } = ctx.team;
   const { requireRole, requireLocalAdmin, canSee, projectFor } = ctx.access;
-  const { tokenManagers, builtInCloud, fileOfDocument, walkedFiles, folderContents, localDrives, connectorFor, move, search, uploadsSource } = ctx.storage;
+  const { tokenManagers, builtInCloud, fileOfDocument, walkedFiles, folderContents, localDrives, connectorFor, search, uploadsSource } = ctx.storage;
   const { batchFor } = ctx.transcripts;
   /**
    * A folder was added: cross-check the project in the background, reading the folders on this computer

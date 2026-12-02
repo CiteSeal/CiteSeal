@@ -148,7 +148,7 @@ export function CrossChecksTab({ ctx, project, openDocument, goSessions }: { ctx
   const shared = allShared ? report.shared : report.shared.slice(0, SHARED_SHOWN);
   const flags = allFlags ? report.flags : report.flags.slice(0, FLAGS_SHOWN);
   return (
-    <div className="scroll pad-lg stack">
+    <div className={`scroll pad-lg stack${justRan ? ' xc-fresh' : ''}`}>
       {head}
       {checking}
       {nothing && <Empty icon="check" title="Nothing stood out">No copies, versions, shared numbers or sums, and nothing unusual about a single file, across {count(report.documents, 'document', 'documents')}.</Empty>}

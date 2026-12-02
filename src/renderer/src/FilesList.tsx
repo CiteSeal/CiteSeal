@@ -106,7 +106,6 @@ export function FileList({ ctx, project, files, readOnly, reload, tallySlot }: {
   const rows = useRef<HTMLTableSectionElement>(null);
   useEffect(() => {
     if (files.target) reveal([...(rows.current?.children ?? [])].find((r) => (r as HTMLElement).dataset.key === files.target));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [files.target]);
   const sort = useSort<FileNote>({ file: (f) => f.title || f.name, category: (f) => f.category, tags: (f) => [...f.tags].sort().join(' '), written: (f) => f.authoredAt });
   const all = useMemo(() => [...index.files, ...index.others], [index]);

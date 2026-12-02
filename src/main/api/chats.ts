@@ -14,7 +14,6 @@ import { contextUse, runAgentTurn } from '../agent/loop';
 import { createTools } from '../agent/tools';
 import { createModelProvider, describeModelError, modelKeyName } from '../models';
 import { evidenceImage } from '../forensics/images';
-import { transcribeSpeech } from '../forensics/speech';
 import { SyncOfflineError } from '../sync';
 import { newId, now } from '../util';
 import { clientInfo, tokenKey, type ApiContext } from './context';

@@ -221,6 +221,7 @@ export function FileGraph({ ctx, project, files: given, readOnly, reload }: { ct
   // clicks as being on the map, not on the file or link, so its own double-click never reaches them.
   const lastPress = useRef<{ on: string; at: number } | null>(null);
   const showLinkRef = useRef<(linkId: string) => void>(() => {});
+  const linkRows = useRef<HTMLTableSectionElement>(null);
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (e.button !== 0) return;
     const target = e.target as Element;
@@ -322,7 +323,6 @@ export function FileGraph({ ctx, project, files: given, readOnly, reload }: { ct
     const pair = [l.from, l.to].sort().join('\n');
     lanes.set(pair, [...(lanes.get(pair) ?? []), l.id]);
   }
-  const linkRows = useRef<HTMLTableSectionElement>(null);
   /** Go to a link's line in the table of grounds below the map. */
   const showLink = (l: FileLink) => {
     // The table lists only the picked file's links; make sure this one is among them.

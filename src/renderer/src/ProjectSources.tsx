@@ -104,6 +104,7 @@ export function SourcesTab({ ctx, project, readOnly, openDocument }: { ctx: Ctx;
 /** What the Evidence screen's empty state suggests asking. */
 const EVIDENCE_PROMPT = 'Open every document in the project folder and tell me in a few lines what each one is.';
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- no screen shows this at present
 function EvidenceTab({ ctx, project, openDocument, ask }: { ctx: Ctx; project: Project; openDocument(evidenceId: string, page?: number): void; ask?(draft: string): void }) {
   const [records, reload] = useLoader<EvidenceRecord[]>(project.id, () => api.listEvidence(project.id), ctx.notify);
   const [check, setCheck] = useState<{ checked: number; failed: string[]; unreachable: number } | null>(null);

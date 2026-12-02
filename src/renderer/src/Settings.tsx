@@ -268,7 +268,7 @@ const ROLE_OPTIONS = (
 
 /** The team on a workspace server: people, their computers, and the invite links that let them in. */
 function SharedTeam({ ctx }: { ctx: Ctx }) {
-  const { workspace, sync } = ctx.state;
+  const { workspace } = ctx.state;
   const isOwner = workspace.members.find((m) => m.id === workspace.currentMemberId)?.role === 'owner';
   const [computers, setComputers] = useState<Computer[]>([]);
   const [draft, setDraft] = useState<{ name: string; email: string; role: Role } | null>(null);

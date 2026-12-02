@@ -1,4 +1,4 @@
-# Every push and pull request is typechecked and tested. A push to main also builds the Linux installer;
+# Every push and pull request is typechecked, linted and tested. A push to main also builds the Linux installer;
 # the macOS and Windows ones are built only by release.yml, or here when the workflow is run by hand,
 # since the macOS runner costs ten times a Linux one.
 name: Build desktop app

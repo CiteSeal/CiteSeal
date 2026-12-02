@@ -215,7 +215,12 @@ h1.display { font-size: 26px; line-height: 1.2; margin: 0; }
 h2.display { font-size: 22px; line-height: 1.25; }
 .tabs { display: flex; gap: 2px; padding: 0 calc(var(--gutter) - 10px); border-bottom: 1px solid var(--line); flex: none; overflow-x: auto; scrollbar-width: none; }
 .tabs button { border: none; background: none; border-radius: 0; padding: 8px 10px; margin-bottom: -1px; color: var(--muted); border-bottom: 2px solid transparent; flex: none; }
-.tabs button.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.tabs button.active { color: var(--text); font-weight: 600; }
+/* One underline, placed by TabList, slides from the tab left to the tab chosen. */
+.tabs[role="tablist"] { position: relative; }
+.tabs[role="tablist"]::after { content: ''; position: absolute; left: 0; bottom: 0; width: var(--tab-w, 0); height: 2px; background: var(--accent); transform: translateX(var(--tab-x, 0)); pointer-events: none; }
+.tabs.tabs-ready::after { transition: transform 0.26s var(--ease-out), width 0.26s var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .tabs.tabs-ready::after { transition: none; } }
 .tabs button:focus-visible { outline: none; background: var(--accent-soft); border-radius: var(--r-sm) var(--r-sm) 0 0; }
 .tab-body { flex: 1; min-height: 0; }
 
@@ -274,6 +279,11 @@ h2.display { font-size: 22px; line-height: 1.25; }
 .finding.is-rejected .citation { background: var(--code); border-color: var(--line); --quote: var(--code); }
 /* Confirming: green ink washes over the finding as the seal comes down, then dries. */
 .finding.just-sealed { animation: sealed-wash 1.2s var(--ease-out); }
+/* Rejecting greys a finding out over a moment, so it is seen to change rather than swapped. */
+.finding, .finding > .row:first-child h2, .finding > p, .finding .quote, .finding .citation { transition: color 0.35s ease-out, background-color 0.35s ease-out, border-color 0.35s ease-out; }
+.finding.arrived { animation: finding-in 0.42s var(--ease-out) both; }
+@keyframes finding-in { from { opacity: 0; transform: translateY(-6px); background: var(--accent-soft); } }
+@media (prefers-reduced-motion: reduce) { .finding.arrived { animation: fade-in 0.2s ease-out; } }
 @keyframes sealed-wash { from { background: var(--good-soft); border-color: var(--good); } }
 @media (prefers-reduced-motion: reduce) { .finding.just-sealed { animation: none; } }
 .cite-meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
@@ -306,6 +316,10 @@ tr.bad-row td { background: color-mix(in srgb, var(--bad) 12%, transparent); }
 .transcript > .turn:not(.live) { content-visibility: auto; contain-intrinsic-size: auto 90px; }
 .turn { max-width: 820px; width: 100%; margin: 0 auto; }
 .turn.user .who { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+.turn.user.sent .bubble { animation: sent-in 0.3s var(--ease-out); transform-origin: 0 100%; }
+.turn.assistant.live { animation: fade-in 0.2s ease-out; }
+@keyframes sent-in { from { opacity: 0; transform: translateY(6px) scale(0.985); } }
+@media (prefers-reduced-motion: reduce) { .turn.user.sent .bubble { animation: fade-in 0.16s ease-out; } }
 .turn.user .bubble { background: var(--accent-soft); border-radius: var(--radius); padding: 10px 14px; white-space: pre-wrap; }
 .turn.assistant { display: flex; flex-direction: column; gap: 6px; }
 /* Prose keeps a readable measure; tables and code in an answer may use the full width. */
@@ -523,7 +537,12 @@ button.browser-row .row .icon { color: var(--accent); }
 .step-title { font-weight: 650; font-size: 15px; }
 .step-status { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .step-icon { color: var(--muted); display: grid; }
-.step-body { padding: 4px 16px 18px 58px; display: flex; flex-direction: column; gap: 12px; }
+.step-body { padding: 4px 16px 18px 58px; display: flex; flex-direction: column; gap: 12px; animation: step-open 0.24s var(--ease-out); }
+@keyframes step-open { from { opacity: 0; transform: translateY(-4px); } }
+/* Finishing a step presses the seal onto its number, as confirming a finding does. */
+.step-mark { transition: background 0.2s, border-color 0.2s, color 0.2s; }
+.step-mark.pressed { animation: seal-press 0.52s var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .step-body { animation: fade-in 0.16s ease-out; } .step-mark.pressed { animation: none; } }
 
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .choices.three { grid-template-columns: repeat(3, 1fr); }
@@ -722,6 +741,7 @@ tr.target > td { background: var(--accent-soft); transition: background .3s ease
 .graph .node.picked circle { r: 11; }
 .graph .node:focus-visible { outline: none; }
 .graph .node:focus-visible circle { stroke: var(--text); stroke-width: 3; }
+.graph .node, .graph .edge { transition: opacity .18s ease-out; }
 .graph .dim { opacity: .22; }
 .graph-tools { position: absolute; top: 10px; right: 10px; display: flex; align-items: center; gap: 8px; }
 .graph-tools .segmented, .graph-tools > button { background: var(--bg); }
@@ -737,7 +757,10 @@ tr.target > td { background: var(--accent-soft); transition: background .3s ease
 .project-under { display: contents; }
 /* Nothing of the project is painted or reachable under an open document. */
 .project-under[inert] { visibility: hidden; }
-.viewer { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; background: var(--bg); }
+.viewer { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; background: var(--bg); animation: viewer-in 0.28s var(--ease-out); }
+/* The document comes up over the list it was opened from, so the list is still felt to be underneath. */
+@keyframes viewer-in { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { .viewer { animation: fade-in 0.16s ease-out; } }
 .viewer-head { display: flex; align-items: center; gap: 12px; padding: 10px var(--gutter); border-bottom: 1px solid var(--line); }
 .viewer-head .back .icon { transform: rotate(180deg); display: block; }
 .viewer-head .flip .icon { transform: scaleX(-1); display: block; }
@@ -898,7 +921,8 @@ button.doc-link:hover { color: var(--accent); }
 kbd { font: 11px/1 ui-sans-serif, system-ui, sans-serif; color: var(--muted); border: 1px solid var(--line); border-radius: var(--r-xs); padding: 2px 5px; background: var(--panel); }
 .user-menu { position: relative; }
 button.icon-button { padding: 0; width: var(--control); height: var(--control); justify-content: center; }
-.menu.floating { position: fixed; left: auto; bottom: auto; min-width: 200px; z-index: 50; }
+.menu.floating { position: fixed; left: auto; bottom: auto; min-width: 200px; z-index: 50; animation-name: drop-in; }
+@keyframes drop-in { from { opacity: 0; transform: translateY(-4px) scale(0.985); } }
 .menu button.danger-text { color: var(--bad); }
 .nav-row { position: relative; }
 .nav-row .nav-item { padding-right: 34px; }
@@ -1277,7 +1301,8 @@ select.fit { width: auto; max-width: 100%; min-width: 160px; align-self: flex-st
 /* Fresh from a check: the piles settle in one after another, as a file sorted into stacks. */
 .xc-piles.fresh .xc-pile { animation: xc-settle 460ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(var(--i) * 70ms); }
 @keyframes xc-settle { from { opacity: 0; transform: translateY(-8px) scale(0.98); } }
-@media (prefers-reduced-motion: reduce) { .xc-piles.fresh .xc-pile { animation: none; } }
+.xc-fresh > section.card { animation: speech-line 0.3s ease-out 0.32s both; }
+@media (prefers-reduced-motion: reduce) { .xc-piles.fresh .xc-pile, .xc-fresh > section.card { animation: none; } }
 @media (max-width: 760px) { .xc-piles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .xc-more { align-self: flex-start; margin-top: 4px; }
 section[id^="xc-"] { scroll-margin-top: 12px; }

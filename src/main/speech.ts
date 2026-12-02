@@ -175,7 +175,7 @@ export function createSpeechRecogniser(modelDir: string): SpeechRecogniser {
         if (options.signal?.aborted) throw cancelled();
         throw new Error(
           `The sound in "${fileName}" could not be read on this computer (${reason(err)}). MP3, WAV, M4A, AAC, OGG, Opus and FLAC recordings ` +
-            'and the soundtracks of MP4, MOV and WebM videos are supported. A video with no soundtrack has nothing to transcribe.',
+            'and the soundtracks of MP4, MOV and WebM videos are supported. A video with no soundtrack has nothing to transcribe.', { cause: err },
         );
       }
       // The page now holds its own copy of the sound.
@@ -211,7 +211,7 @@ export function createSpeechRecogniser(modelDir: string): SpeechRecogniser {
       return { duration: opened.duration, segments, quietSeconds };
     } catch (err) {
       if (options.signal?.aborted) throw cancelled();
-      throw new Error(reason(err));
+      throw new Error(reason(err), { cause: err });
     } finally {
       options.signal?.removeEventListener('abort', onAbort);
       close();

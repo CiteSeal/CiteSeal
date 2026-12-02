@@ -43,7 +43,7 @@ export async function heicToPng(bytes: Buffer): Promise<ConvertedPicture> {
   try {
     images = await decodeAll({ buffer: bytes });
   } catch (err) {
-    throw new Error(`The HEIC picture could not be decoded (${(err as Error).message || 'unknown reason'}).`);
+    throw new Error(`The HEIC picture could not be decoded (${(err as Error).message || 'unknown reason'}).`, { cause: err });
   }
   try {
     if (images.length === 0) throw new Error('The HEIC file holds no picture.');

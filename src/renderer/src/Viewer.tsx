@@ -1,7 +1,7 @@
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type FileNote, type FrameNote, HIGHLIGHT_COLORS, type HighlightColor, type PageRegion, type Project } from '../../shared/types';
+import { type FileNote, HIGHLIGHT_COLORS, type HighlightColor, type PageRegion, type Project } from '../../shared/types';
 import { api } from './api';
 import { useViewedDocument } from './useViewedDocument';
 import { useFrames } from './useFrames';
@@ -11,8 +11,8 @@ import type { Ctx } from './App';
 import { clock } from '../../shared/time';
 import { SpeechDialog, SPOKEN } from './Speech';
 import { TRANSCRIBABLE, TranscribeDialog } from './Transcribe';
-import { count, errorText, Icon, Loading, SealCheck, shortHash, warnFailed } from './ui';
-import { pdfAsset, type Pdf, type Mark, type Tool, placesOf, PdfPage, TextSection, PictureAreas } from './ViewerPages';
+import { count, errorText, Icon, Loading, SealCheck, shortHash } from './ui';
+import { pdfAsset, type Pdf, type Tool, placesOf, PdfPage, TextSection, PictureAreas } from './ViewerPages';
 import { Details, DetailsForm, FindingBox, FrameStage, GrabCard, LinkCard, LinkForm, Note } from './ViewerPanel';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -132,7 +132,7 @@ export function DocumentViewer(props: {
 
   const { current, typed, setTyped, trackPage, jump, goTo } = usePageTracking(pages, pdf?.numPages ?? null, props.page, `${ratio} ${base}`);
 
-  const { here, fromCopies, marks, marksByPage } = useMemo(() => marksOf(doc), [doc]);
+  const { here, fromCopies, marksByPage } = useMemo(() => marksOf(doc), [doc]);
 
   const name = (by: string) => {
     const member = ctx.state.workspace.members.find((m) => m.id === by.replace(/^agent:/, ''))?.name ?? 'someone';

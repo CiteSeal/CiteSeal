@@ -14,6 +14,8 @@ npm run dev        # development, with hot reload
 npm run build && npm start   # production build
 npm test           # unit tests
 npm run typecheck
+npm run lint       # ESLint
+npm run format     # Prettier, over the whole repo; format:check only reports
 ```
 
 ## First-time setup (in the app, under Settings)
@@ -417,7 +419,7 @@ npm run dist       # builds the app, then installers for this platform, into dis
 Windows, AppImage and .deb on Linux. The OCR packages are unpacked from the archive because their worker thread
 loads code and language data from disk.
 
-`.github/workflows/build.yml` runs typecheck and tests on every push to `main` and every pull request. It
+`.github/workflows/build.yml` runs typecheck, lint and tests on every push to `main` and every pull request. It
 packages on all three platforms only when run by hand (Actions > Build desktop app > Run workflow), and then
 uploads the installers as workflow artifacts; releases always package. The jobs live in `package.yml`, which
 both workflows call.

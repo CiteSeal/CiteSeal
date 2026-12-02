@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { type EvidenceRecord, type Finding, type Project } from '../../shared/types';
 import { clock } from '../../shared/time';
 import { api } from './api';
@@ -20,6 +20,14 @@ export function FindingsTab({ ctx, project, readOnly, openDocument, focus }: { c
     if (focus?.findingId && shownOnce) document.getElementById(`finding-${focus.findingId}`)?.scrollIntoView({ block: 'center' });
   }, [focus, shownOnce]);
   const [adding, setAdding] = useState(false);
+  // Findings already listed when the tab opens are simply there; one recorded while it is open arrives.
+  // Worked out once per load, so a later redraw does not cut the arrival short.
+  const seen = useRef<{ list: Finding[] | null; ids: Set<string> | null; arrived: Set<string> }>({ list: null, ids: null, arrived: new Set() });
+  if (findings && findings !== seen.current.list) {
+    const was = seen.current.ids;
+    seen.current = { list: findings, ids: new Set([...(was ?? []), ...findings.map((f) => f.id)]), arrived: new Set(was ? findings.filter((f) => !was.has(f.id)).map((f) => f.id) : []) };
+  }
+  const arrived = seen.current.arrived;
   if (!findings) return <Loading label="Loading findings…" />;
   const addButton = !readOnly && <button onClick={() => setAdding(true)}><Icon name="plus" size={14} /> Add a finding or note</button>;
   if (findings.length === 0 && !adding) {
@@ -45,7 +53,7 @@ export function FindingsTab({ ctx, project, readOnly, openDocument, focus }: { c
         ? <FindingForm ctx={ctx} project={project} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); reload(); }} />
         : addButton && <div className="row end">{addButton}</div>}
       {findings.map((f) => (
-        <article key={f.id} id={`finding-${f.id}`} className={`card finding is-${f.status}${focus?.findingId === f.id ? ' found' : ''}${sealed === f.id ? ' just-sealed' : ''}`}>
+        <article key={f.id} id={`finding-${f.id}`} className={`card finding is-${f.status}${focus?.findingId === f.id ? ' found' : ''}${sealed === f.id ? ' just-sealed' : ''}${arrived.has(f.id) ? ' arrived' : ''}`}>
           <div className="row between">
             <h2 className="h3">{f.title}</h2>
             <div className="row">

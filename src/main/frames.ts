@@ -165,7 +165,7 @@ export function createVideoOpener(): VideoOpener {
       const reason = (err as Error).message.replace(/^Error invoking remote method.*?: /, '').replace(/^Script failed to execute.*?: /, '');
       throw new Error(
         `This video could not be decoded on this computer (${reason}). MP4, MOV and WebM files using H.264, VP8, VP9 or AV1 are supported; ` +
-          'other encodings (for example some HEVC or AVI files) are not. inspect_metadata still works on it.',
+          'other encodings (for example some HEVC or AVI files) are not. inspect_metadata still works on it.', { cause: err },
       );
     }
   };

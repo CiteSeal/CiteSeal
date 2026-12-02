@@ -16,13 +16,12 @@ import { LABEL_PROMPT, type FilesProps } from './filesShared';
  * which files relate to which, and a timeline by the date each document was written.
  */
 
-const VIEWS = ['Search', 'List', 'Graph', 'Timeline'] as const;
 
 const SHOWN = ['List', 'Graph', 'Timeline'] as const;
 
 const VIEW_ICONS = { List: 'list', Graph: 'graph', Timeline: 'timeline' } as const;
 
-type View = (typeof VIEWS)[number];
+type View = 'Search' | 'List' | 'Graph' | 'Timeline';
 
 export function FilesTab({ ctx, project, readOnly, openDocument, search, ask }: {
   ctx: Ctx; project: Project; readOnly: boolean; openDocument(evidenceId: string, page?: number): void;

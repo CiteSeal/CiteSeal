@@ -26,7 +26,7 @@ const me = db0.workspace?.members?.find((m) => m.id === db0.workspace.currentMem
 // and the workspace's own web address, which carries the organization's name.
 const local = db0.localBackup?.workspace;
 const localMe = local?.members?.find((m) => m.id === local.currentMemberId) ?? local?.members?.[0];
-const serverPaths = [...new Set(JSON.stringify(db0).match(/https:\/\/[\w.-]+\/[\w-]+(?=["\/])/g) ?? [])].filter((u) => /citeseal|workspace/.test(u));
+const serverPaths = [...new Set(JSON.stringify(db0).match(/https:\/\/[\w.-]+\/[\w-]+(?=["/])/g) ?? [])].filter((u) => /citeseal|workspace/.test(u));
 const swaps = [[me?.name, 'John Q. Public'], [me?.email, 'john@example.com'], [db0.workspace?.name, 'My workspace'],
   [localMe?.name, 'John Q. Public'], [localMe?.email, 'john@example.com'], [local?.name, 'My workspace'],
   [db0.settings?.reviewer?.company, 'My workspace'],
