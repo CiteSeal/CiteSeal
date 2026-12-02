@@ -312,6 +312,36 @@ describe('the chronology', () => {
     expect((await run('list_chronology', { include_rejected: true })).total).toBe(2);
   });
 
+  it('confirms many facts at once, logging each, and undoes them the same way', async () => {
+    const { api, audit, project, letter, run, sentences } = await setup();
+    const ids: string[] = [];
+    for (const [date, quote] of [
+      ['2019-03-04', 'Ana Diaz signed the master services agreement'],
+      ['2019-04-02', 'was paid on 2 April 2019'],
+    ])
+      ids.push(
+        (
+          await run('add_to_chronology', {
+            date,
+            statement: `Event on ${date}.`,
+            citations: [{ evidence_id: letter.id, page: 1, quote }],
+          })
+        ).fact_id,
+      );
+    expect(await api.setFactsStatus(project.id, [...ids, 'fct_elsewhere'], 'confirmed')).toBe(2);
+    expect((await api.listFacts(project.id)).map((f) => f.status)).toEqual(['confirmed', 'confirmed']);
+    const logged = audit.readAll().filter((e) => e.action === 'fact.review');
+    expect(logged.map((e) => [e.detail.factId, e.detail.together])).toEqual([
+      [ids[0], 2],
+      [ids[1], 2],
+    ]);
+    expect(sentences().at(-1)).toBe('Owner marked a fact in the chronology as confirmed, one of 2 marked together.');
+    // Facts already in that state are left alone.
+    expect(await api.setFactsStatus(project.id, ids, 'confirmed')).toBe(0);
+    expect(await api.setFactsStatus(project.id, ids, 'proposed')).toBe(2);
+    expect((await api.listFacts(project.id)).every((f) => f.status === 'proposed' && f.reviewedBy === null)).toBe(true);
+  });
+
   it('shows on the document the facts that quote it', async () => {
     const { api, project, letter, run } = await setup();
     await run('add_to_chronology', {

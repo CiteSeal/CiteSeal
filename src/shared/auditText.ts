@@ -279,8 +279,10 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     }
     case 'fact.rejected_unverified':
       return `The app refused the assistant's entry in the chronology ${q(short(str(d.statement) ?? ''))} because its quotes could not be found in the documents.`;
-    case 'fact.review':
-      return `${who} marked a fact in the chronology as ${str(d.status) ?? 'reviewed'}.`;
+    case 'fact.review': {
+      const together = num(d.together) ?? 1;
+      return `${who} marked a fact in the chronology as ${str(d.status) ?? 'reviewed'}${together > 1 ? `, one of ${together} marked together` : ''}.`;
+    }
     case 'fact.edit': {
       const fields = Object.keys((d.changed as D | undefined) ?? {}).map((k) => FACT_FIELD[k] ?? k);
       return `${who} changed a fact in the chronology: its ${series(fields.length ? fields : ['wording'])}${d.status === 'proposed' ? '. It is proposed again, for someone to confirm' : ''}.`;

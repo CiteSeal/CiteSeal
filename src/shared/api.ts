@@ -178,6 +178,11 @@ export interface Api {
   addFact(projectId: string, input: FactInput): Promise<Fact>;
   setFactStatus(factId: string, status: FindingStatus): Promise<void>;
   /**
+   * Set several facts of one project to a status at once, such as confirming every proposed fact shown. Each is
+   * logged on its own, noting how many were set together. Returns how many changed.
+   */
+  setFactsStatus(projectId: string, factIds: string[], status: FindingStatus): Promise<number>;
+  /**
    * Change a fact's date, statement, people or issues; its quotations stay as checked. Anyone else's fact goes
    * back to proposed; one of your own stays confirmed in your name.
    */

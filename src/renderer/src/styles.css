@@ -4724,7 +4724,8 @@ button.icon-button {
   list-style: none;
   margin: 0;
   padding: 0;
-  overflow: hidden;
+  /* Clip, not hidden: a hidden overflow would make the list its own scroller, and the year rows could not stick. */
+  overflow: clip;
 }
 .chron-row {
   /* A long chronology: rows out of view are not laid out or painted until they scroll near. */
@@ -4739,8 +4740,39 @@ button.icon-button {
 }
 .chron-row:first-child,
 .chron-gap,
-.chron-gap + .chron-row {
+.chron-gap + .chron-row,
+.chron-year-row + .chron-row {
   border-top: none;
+}
+/* A year's heading: a row of the panel, kept at the top while its facts scroll under it. The line runs through it. */
+.chron-year-row {
+  content-visibility: visible;
+  position: sticky;
+  top: -20px;
+  z-index: 2;
+  align-items: baseline;
+  padding-top: 14px;
+  padding-bottom: 10px;
+  background: var(--panel);
+  box-shadow: 0 1px 0 var(--line);
+}
+.chron-year-row .chron-year-label {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.chron-year-row .chron-year-count {
+  color: var(--muted);
+  font-size: 13px;
+}
+.chron-year-row .fact-spine {
+  align-self: stretch;
+  margin: -14px 0 -10px;
+}
+.chron-year-row:first-child .fact-spine::before {
+  display: none;
 }
 .chron-row.editing {
   display: block;
@@ -4778,11 +4810,14 @@ button.icon-button {
   bottom: 0;
   border-left: 1px solid var(--edge);
 }
-.chron-row:first-child .fact-spine::before {
+.chron-row.spine-start .fact-spine::before {
   top: 21px;
 }
-.chron-row:last-child .fact-spine::before {
+.chron-row.spine-end .fact-spine::before {
   bottom: calc(100% - 21px);
+}
+.chron-row.spine-start.spine-end .fact-spine::before {
+  display: none;
 }
 .fact-node,
 .fact-seal {
@@ -4892,7 +4927,16 @@ button.fact-more {
   background: var(--accent-soft);
 }
 .fact.just-sealed {
-  animation: sealed-wash 1.2s var(--ease-out);
+  animation: sealed-wash 1.2s var(--ease-out) var(--seal-delay, 0ms) both;
+}
+.fact.just-sealed .fact-seal {
+  animation: seal-down 0.5s var(--ease-out) var(--seal-delay, 0ms) both;
+}
+@keyframes seal-down {
+  from {
+    opacity: 0;
+    scale: 1.6;
+  }
 }
 .fact.arrived {
   animation: finding-in 0.42s var(--ease-out) both;
@@ -4908,6 +4952,7 @@ button.fact-more {
 }
 @media (prefers-reduced-motion: reduce) {
   .fact.just-sealed,
+  .fact.just-sealed .fact-seal,
   .fact.landed {
     animation: none;
   }

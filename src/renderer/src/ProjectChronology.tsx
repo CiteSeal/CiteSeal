@@ -59,7 +59,11 @@ export function ChronologyTab({
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
-  const [sealed, setSealed] = useState<string | null>(null);
+  /** Facts just confirmed: the seal comes down on each, in order down the line when several were confirmed at once. */
+  const [sealed, setSealed] = useState<string[]>([]);
+  /** The batch just confirmed with Confirm all, for its Undo. */
+  const [batch, setBatch] = useState<string[]>([]);
+  const [confirmingAll, setConfirmingAll] = useState(false);
   /** The fact just added or changed: brought into view where it now sits in time, and marked for a moment. */
   const [landed, setLanded] = useState<string | null>(null);
   const [limit, setLimit] = useState(PAGE);
@@ -223,7 +227,8 @@ export function ChronologyTab({
   const decide = async (id: string, to: Fact['status']) => {
     try {
       await api.setFactStatus(id, to);
-      setSealed(to === 'confirmed' ? id : null);
+      setSealed(to === 'confirmed' ? [id] : []);
+      setBatch([]);
       reload();
     } catch (err) {
       ctx.notify(errorText(err));
@@ -235,6 +240,9 @@ export function ChronologyTab({
   // Facts in sections by year, each year with how many facts it holds in this view (not only those drawn so far).
   const perYear = new Map<string, number>();
   for (const f of shown) perYear.set(f.date.slice(0, 4), (perYear.get(f.date.slice(0, 4)) ?? 0) + 1);
+  // The line of time starts at the first fact and ends at the last, unless more are still to be drawn below.
+  const firstId = shown[0]?.id;
+  const lastId = hasMore ? undefined : shown.at(-1)?.id;
   const years: { year: string; rows: Fact[] }[] = [];
   for (const f of shown.slice(0, drawn)) {
     const year = f.date.slice(0, 4);
@@ -289,12 +297,32 @@ export function ChronologyTab({
         </select>
         <span className="grow" />
         <div className="chron-actions">
+          {!readOnly && waiting > 0 && (
+            <button onClick={() => setConfirmingAll(true)}>
+              <Icon name="check" size={14} /> {filtered ? `Confirm ${waiting} proposed` : 'Confirm all proposed'}
+            </button>
+          )}
           <button onClick={() => setExporting(true)}>Export…</button>
           {!adding && addButton}
         </div>
       </div>
       {form}
       {exporting && <ExportChronology ctx={ctx} project={project} onClose={() => setExporting(false)} />}
+      {confirmingAll && (
+        <ConfirmAll
+          ctx={ctx}
+          project={project}
+          ids={shown.filter((f) => f.status === 'proposed').map((f) => f.id)}
+          filtered={filtered}
+          onClose={() => setConfirmingAll(false)}
+          onDone={(ids) => {
+            setConfirmingAll(false);
+            setSealed(ids);
+            setBatch(ids);
+            reload();
+          }}
+        />
+      )}
       {shown.length === 0 && (
         <div className="row">
           <span className="muted">No fact matches these filters.</span>
@@ -320,64 +348,91 @@ export function ChronologyTab({
                 ? `${shown.length} of ${count(facts.length, 'fact', 'facts')}`
                 : count(facts.length - rejected, 'fact', 'facts')
             }${waiting > 0 && status === 'open' ? `, ${waiting} of them proposed` : ''}.`}
+          {batch.length > 0 && (
+            <>
+              {' '}
+              {count(batch.length, 'fact', 'facts')} confirmed just now.{' '}
+              <button
+                className="link"
+                onClick={async () => {
+                  if (await ctx.act(() => api.setFactsStatus(project.id, batch, 'proposed'))) {
+                    setBatch([]);
+                    setSealed([]);
+                    reload();
+                  }
+                }}
+              >
+                Undo
+              </button>
+            </>
+          )}
         </p>
       )}
-      {years.map(({ year, rows }) => (
-        <section key={year} className="chron-section" aria-label={year}>
-          <h2 className="chron-year">
-            {year} <span className="chron-year-count">{count(perYear.get(year) ?? 0, 'fact', 'facts')}</span>
-          </h2>
-          <ol className="chron-list card">
-            {rows.map((f) => {
-              const gap = gaps.get(f.id);
-              return (
-                <Fragment key={f.id}>
-                  {editing === f.id ? (
-                    <li id={`fact-${f.id}`} className="chron-row editing">
-                      <EditFact
-                        ctx={ctx}
-                        fact={f}
-                        own={f.author === ctx.state.workspace.currentMemberId}
-                        onClose={() => setEditing(null)}
-                        onSaved={() => {
-                          setEditing(null);
-                          setLanded(f.id);
-                          reload();
-                        }}
+      {years.length > 0 && (
+        // One panel for the whole chronology, so the line of time runs unbroken from the first fact to the last:
+        // each year is a heading row in it, kept at the top while its facts scroll under it.
+        <ol className="chron-list card">
+          {years.map(({ year, rows }) => (
+            <Fragment key={year}>
+              <li className="chron-row chron-year-row">
+                <h2 className="fact-when chron-year-label">{year}</h2>
+                <span className="fact-spine" aria-hidden="true" />
+                <span className="fact-body chron-year-count">{count(perYear.get(year) ?? 0, 'fact', 'facts')}</span>
+              </li>
+              {rows.map((f) => {
+                const gap = gaps.get(f.id);
+                const edge = `${f.id === firstId ? ' spine-start' : ''}${f.id === lastId ? ' spine-end' : ''}`;
+                return (
+                  <Fragment key={f.id}>
+                    {editing === f.id ? (
+                      <li id={`fact-${f.id}`} className={`chron-row editing${edge}`}>
+                        <EditFact
+                          ctx={ctx}
+                          fact={f}
+                          own={f.author === ctx.state.workspace.currentMemberId}
+                          onClose={() => setEditing(null)}
+                          onSaved={() => {
+                            setEditing(null);
+                            setLanded(f.id);
+                            reload();
+                          }}
+                        />
+                      </li>
+                    ) : (
+                      <FactRow
+                        f={f}
+                        className={`${edge}${focus?.factId === f.id ? ' found' : ''}${sealed.includes(f.id) ? ' just-sealed' : ''}${arrived.has(f.id) ? ' arrived' : landed === f.id ? ' landed' : ''}`}
+                        pressed={sealed.includes(f.id)}
+                        // Several confirmed at once: the seals come down one after another, down the line of time.
+                        delay={sealed.length > 1 ? Math.min(sealed.indexOf(f.id), 24) * 45 : 0}
+                        readOnly={readOnly}
+                        name={name}
+                        person={person}
+                        canon={canon}
+                        issue={issue}
+                        onPerson={setPerson}
+                        onIssue={setIssue}
+                        onEdit={() => setEditing(f.id)}
+                        onStatus={(to) => void decide(f.id, to)}
+                        openDocument={openDocument}
                       />
-                    </li>
-                  ) : (
-                    <FactRow
-                      f={f}
-                      className={`${focus?.factId === f.id ? ' found' : ''}${sealed === f.id ? ' just-sealed' : ''}${arrived.has(f.id) ? ' arrived' : landed === f.id ? ' landed' : ''}`}
-                      pressed={sealed === f.id}
-                      readOnly={readOnly}
-                      name={name}
-                      person={person}
-                      canon={canon}
-                      issue={issue}
-                      onPerson={setPerson}
-                      onIssue={setIssue}
-                      onEdit={() => setEditing(f.id)}
-                      onStatus={(to) => void decide(f.id, to)}
-                      openDocument={openDocument}
-                    />
-                  )}
-                  {gap && (
-                    <li className="chron-row chron-gap">
-                      <span className="fact-when muted small">{gapLength(gap.days)}</span>
-                      <span className="fact-spine" aria-hidden="true" />
-                      <p className="fact-body">
-                        Nothing on record between {factDateLabel(gap.from)} and {factDateLabel(gap.to)}.
-                      </p>
-                    </li>
-                  )}
-                </Fragment>
-              );
-            })}
-          </ol>
-        </section>
-      ))}
+                    )}
+                    {gap && (
+                      <li className="chron-row chron-gap">
+                        <span className="fact-when muted small">{gapLength(gap.days)}</span>
+                        <span className="fact-spine" aria-hidden="true" />
+                        <p className="fact-body">
+                          Nothing on record between {factDateLabel(gap.from)} and {factDateLabel(gap.to)}.
+                        </p>
+                      </li>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </Fragment>
+          ))}
+        </ol>
+      )}
       {hasMore && (
         <div ref={more} className="muted small chron-more">
           {count(shown.length - drawn, 'more fact', 'more facts')} below
@@ -393,6 +448,7 @@ function FactRow({
   f,
   className,
   pressed,
+  delay,
   readOnly,
   name,
   person,
@@ -407,6 +463,8 @@ function FactRow({
   f: Fact;
   className: string;
   pressed: boolean;
+  /** How long the seal waits before it comes down, in milliseconds. */
+  delay: number;
   readOnly: boolean;
   name(id: string | null | undefined): string;
   person: string;
@@ -425,7 +483,11 @@ function FactRow({
   const hidden = f.citations.length - quotes.length;
   const decided = f.status !== 'proposed';
   return (
-    <li id={`fact-${f.id}`} className={`chron-row fact is-${f.status}${className}`}>
+    <li
+      id={`fact-${f.id}`}
+      className={`chron-row fact is-${f.status}${className}`}
+      style={delay ? ({ '--seal-delay': `${delay}ms` } as React.CSSProperties) : undefined}
+    >
       <div className="fact-when">
         <span className="fact-date">{factWhen(f)}</span>
         <span className="row tight">
@@ -672,6 +734,64 @@ function EditFact({
         </button>
       </div>
     </section>
+  );
+}
+
+/**
+ * Confirming every proposed fact shown at once. Each is recorded as confirmed by this person, so the question says
+ * so, and asks for it only when the passages have been read.
+ */
+function ConfirmAll({
+  ctx,
+  project,
+  ids,
+  filtered,
+  onClose,
+  onDone,
+}: {
+  ctx: Ctx;
+  project: Project;
+  ids: string[];
+  filtered: boolean;
+  onClose(): void;
+  onDone(ids: string[]): void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try {
+      await api.setFactsStatus(project.id, ids, 'confirmed');
+      onDone(ids);
+    } catch (err) {
+      ctx.notify(errorText(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      title={`Confirm ${count(ids.length, 'proposed fact', 'proposed facts')}?`}
+      onClose={() => !busy && onClose()}
+    >
+      <div className="confirm-text stack tight">
+        <p>
+          {filtered ? `Every proposed fact the filters show (${ids.length})` : `Every proposed fact (${ids.length})`}{' '}
+          will be recorded as confirmed by you, now. The audit log names each one and notes they were confirmed
+          together.
+        </p>
+        <p className="muted">
+          Confirm them only if you have read the passages they quote. You can undo this straight afterwards, or reopen
+          any fact later on its own.
+        </p>
+      </div>
+      <div className="row end">
+        <button autoFocus disabled={busy} onClick={onClose}>
+          Cancel
+        </button>
+        <button id="confirm-all" className="primary" disabled={busy} onClick={() => void go()}>
+          Confirm {count(ids.length, 'fact', 'facts')}
+        </button>
+      </div>
+    </Modal>
   );
 }
 

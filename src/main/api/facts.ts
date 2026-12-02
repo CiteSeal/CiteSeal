@@ -11,7 +11,7 @@ export function factMethods(
     team: Pick<ApiContext['team'], 'freshen'>;
     access: Pick<ApiContext['access'], 'projectFor'>;
   },
-): Pick<Api, 'listFacts' | 'addFact' | 'setFactStatus' | 'editFact'> {
+): Pick<Api, 'listFacts' | 'addFact' | 'setFactStatus' | 'setFactsStatus' | 'editFact'> {
   const { store, audit, evidence, db, runs } = ctx;
   const { freshen } = ctx.team;
   const { projectFor } = ctx.access;
@@ -88,6 +88,29 @@ export function factMethods(
       fact.reviewedAt = status === 'proposed' ? null : now();
       store.save();
       audit.append({ actor: member.id, projectId: fact.projectId, action: 'fact.review', detail: { factId, status } });
+    },
+
+    async setFactsStatus(projectId, factIds, status) {
+      const { member } = projectFor(projectId, true);
+      const wanted = new Set(factIds);
+      const changing = db.facts.filter((f) => f.projectId === projectId && wanted.has(f.id) && f.status !== status);
+      if (changing.length === 0) return 0;
+      const at = now();
+      for (const fact of changing) {
+        fact.status = status;
+        fact.reviewedBy = status === 'proposed' ? null : member.id;
+        fact.reviewedAt = status === 'proposed' ? null : at;
+      }
+      store.save();
+      // One entry each, so the log names every fact decided and each reaches teammates with its new status.
+      for (const fact of changing)
+        audit.append({
+          actor: member.id,
+          projectId,
+          action: 'fact.review',
+          detail: { factId: fact.id, status, together: changing.length },
+        });
+      return changing.length;
     },
 
     async editFact(factId, patch) {

@@ -57,9 +57,9 @@ happened in a sentence or two, the people involved, a few short **issues** it be
 it. A fact's quotes are checked word for word against the stored page, as a finding's are, and a fact whose quote
 is not on the page is not saved.
 
-Each year is one panel, with its year kept at the top while you scroll through it. Down its left side, beside the
-dates, runs a line: a seal on it marks a confirmed fact and an open ring one still proposed, so you can see what is left
-to check without reading every fact. A fact that quotes several passages shows the first; **Show 2 more passages**
+The facts sit in one panel, with a heading for each year that stays at the top while you scroll through that year.
+Beside the dates runs a line, unbroken from the first fact to the last: a seal on it marks a confirmed fact and an open
+ring one still proposed, so you can see what is left to check without reading every fact. A fact that quotes several passages shows the first; **Show 2 more passages**
 (or as many as there are) shows the rest. A line under the filters says how many facts are shown and how many of
 them are proposed.
 
@@ -72,7 +72,10 @@ there with the same date and the same quote is refused. When two documents give 
 same event, it adds each as its document gives it and records a finding about the conflict, quoting both.
 
 **Checking it.** Each fact has **Confirm**, **Reject** and **Reopen**, as a finding has, and who decided and when is
-recorded. Click a document's name under a quote to open it at that page. Rejected facts are hidden. The status menu
+recorded. **Confirm all proposed** confirms every proposed fact the list shows at once (with a filter on, it
+says how many, and confirms only those). It asks first: each fact is recorded as confirmed by you, and the audit log
+names each one and notes they were confirmed together, so use it only for facts whose passages you have read. **Undo**,
+on the line under the filters, puts that batch back to proposed straight afterwards. Click a document's name under a quote to open it at that page. Rejected facts are hidden. The status menu
 beside the filters shows only the proposed facts (the ones still waiting for a decision), only the confirmed or only
 the rejected ones, or every fact.
 

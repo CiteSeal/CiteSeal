@@ -202,6 +202,7 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   listFacts: [id],
   addFact: [id, factInput],
   setFactStatus: [id, z.enum(['proposed', 'confirmed', 'rejected'])],
+  setFactsStatus: [id, z.array(id).max(100_000), z.enum(['proposed', 'confirmed', 'rejected'])],
   editFact: [id, factPatch],
   listPeople: [id],
   addPerson: [id, personInput],
