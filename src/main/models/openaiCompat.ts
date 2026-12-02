@@ -222,6 +222,7 @@ export class OpenAICompatProvider implements ModelProvider {
         reasoning += thought;
         // Encrypted thinking is not passed on: it would show as a block of characters no one can read.
         if (!this.profile.skipReasoning) req.onReasoning?.(thought);
+        else req.onHiddenReasoning?.();
       }
       if (choice.delta?.content) {
         text += choice.delta.content;

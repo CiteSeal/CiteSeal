@@ -36,6 +36,8 @@ export function useSessions(project: { id: string }, notify: (message: string) =
   const [queued, setQueued] = useState<Map<string, QueuedMessage[]>>(new Map());
   const [streamText, setStreamText] = useState('');
   const [streamReasoning, setStreamReasoning] = useState('');
+  /** The model is thinking, but sent its thinking encrypted, so there is nothing to show of it. */
+  const [hiddenThinking, setHiddenThinking] = useState(false);
   const pendingText = useRef('');
   const pendingReasoning = useRef('');
   const frame = useRef<number | null>(null);
@@ -98,6 +100,7 @@ export function useSessions(project: { id: string }, notify: (message: string) =
     setChat(null);
     setStreamText('');
     setStreamReasoning('');
+    setHiddenThinking(false);
     setLiveCall(null);
     setHelpers(new Map());
     setCompacting(false);
@@ -147,6 +150,7 @@ export function useSessions(project: { id: string }, notify: (message: string) =
           if (current) {
             setStreamText('');
             setStreamReasoning('');
+            setHiddenThinking(false);
             setLiveCall(null);
             // A request to summarize the session is not a message in it.
             setChat((c) =>
@@ -170,6 +174,7 @@ export function useSessions(project: { id: string }, notify: (message: string) =
           if (current) {
             setStreamText('');
             setStreamReasoning('');
+            setHiddenThinking(false);
             setChat((c) =>
               c && c.id === ev.chatId && ev.text.trim() !== COMPACT_COMMAND
                 ? {
@@ -209,11 +214,16 @@ export function useSessions(project: { id: string }, notify: (message: string) =
           pendingReasoning.current = '';
           setStreamText('');
           setStreamReasoning('');
+          setHiddenThinking(false);
           setSince(Date.now());
           return;
         }
         // Anything else means the summary is written, or was given up.
         if (ev.type !== 'text' && ev.type !== 'reasoning') setCompacting(false);
+        if (ev.type === 'reasoning' && ev.hidden) {
+          setHiddenThinking(true);
+          return;
+        }
         if (ev.type === 'text' || ev.type === 'reasoning') {
           // Text arrives in many small pieces. Each redraw re-reads the whole answer so far as Markdown,
           // so it is redrawn a few times a second: often enough to read as it comes, and seldom enough
@@ -249,6 +259,7 @@ export function useSessions(project: { id: string }, notify: (message: string) =
           pendingReasoning.current = '';
           setStreamText('');
           setStreamReasoning('');
+          setHiddenThinking(false);
           setLiveCall(null);
           void loadChat(ev.chatId);
         }
@@ -274,6 +285,7 @@ export function useSessions(project: { id: string }, notify: (message: string) =
     queued,
     streamText,
     streamReasoning,
+    hiddenThinking,
     liveCall,
     helpers,
     compacting,

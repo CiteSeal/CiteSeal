@@ -638,6 +638,23 @@ function AskCard({
   );
 }
 
+/**
+ * The model is thinking, but its provider sends the thinking encrypted, so there is nothing to read: three dots
+ * pulse in its place for as long as it thinks.
+ */
+export function HiddenThinking() {
+  return (
+    <div className="reasoning hidden-thinking" role="status" aria-label="Thinking">
+      <span className="reasoning-label">Thinking</span>
+      <span className="thinking-dots" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </span>
+    </div>
+  );
+}
+
 /** What the model wrote while thinking: closed until the reader opens it. While it is still thinking, the last line shows. */
 export function Reasoning({ text, live }: { text: string; live?: boolean }) {
   const last = live ? (text.trim().split('\n').filter(Boolean).pop() ?? '') : '';

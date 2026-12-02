@@ -354,6 +354,9 @@ function modelCalls(args: LoopArgs) {
           onReasoning: (delta) => {
             if (!quiet) emit({ chatId: chat.id, type: 'reasoning', delta });
           },
+          onHiddenReasoning: () => {
+            if (!quiet) emit({ chatId: chat.id, type: 'reasoning', delta: '', hidden: true });
+          },
         });
         break;
       } catch (err) {

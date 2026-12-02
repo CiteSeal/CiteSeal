@@ -1019,7 +1019,12 @@ export interface LiveStep {
 export type AgentEvent =
   | { chatId: string; type: 'text'; delta: string }
   /** What the model writes while thinking, as it writes it. */
-  | { chatId: string; type: 'reasoning'; delta: string }
+  | {
+      chatId: string;
+      type: 'reasoning';
+      delta: string;
+      /** Thinking that arrives encrypted: delta is empty. */ hidden?: true;
+    }
   | { chatId: string; type: 'tool_start'; call: ToolCall }
   | { chatId: string; type: 'tool_end'; result: ToolResult }
   /** A helper moved on: a step taken, a tool started, a question asked or answered. */

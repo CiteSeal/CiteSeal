@@ -13,7 +13,7 @@ import {
 import { plainTools } from '../../shared/toolLabels';
 import { api } from './api';
 import { Composer, QueuedList } from './ChatComposer';
-import { Reasoning, RunStatus, ToolRow, Turns } from './ChatTurns';
+import { HiddenThinking, Reasoning, RunStatus, ToolRow, Turns } from './ChatTurns';
 import { useSessions } from './useSessions';
 import { useTranscriptScroll } from './useTranscriptScroll';
 import type { Ctx } from './App';
@@ -64,6 +64,7 @@ export function ReviewTab({
     queued,
     streamText,
     streamReasoning,
+    hiddenThinking,
     liveCall,
     helpers,
     compacting,
@@ -589,6 +590,7 @@ export function ReviewTab({
                 {isRunning && (
                   <div className="turn assistant live">
                     {streamReasoning && <Reasoning text={streamReasoning} live={!streamText} />}
+                    {hiddenThinking && !streamReasoning && !streamText && <HiddenThinking />}
                     {streamText && <Markdown text={plainTools(streamText)} />}
                     {liveCall &&
                       !results.has(liveCall.id) &&
@@ -615,7 +617,7 @@ export function ReviewTab({
                           ? 'tool'
                           : streamText
                             ? 'writing'
-                            : streamReasoning
+                            : streamReasoning || hiddenThinking
                               ? 'thinking'
                               : 'waiting'
                     }

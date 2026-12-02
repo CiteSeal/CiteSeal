@@ -20,6 +20,8 @@ export interface ModelRequest {
   onText(delta: string): void;
   /** What the model writes while thinking, as it writes it, where the provider streams it. */
   onReasoning?(delta: string): void;
+  /** The model is thinking, but what it writes is not shown (sent encrypted): only that it is thinking. */
+  onHiddenReasoning?(): void;
   /**
    * 'off' asks the model to answer without thinking first, for plain jobs where thinking only adds
    * time, such as formatting text already read. Each provider has its own setting; a provider that

@@ -112,7 +112,8 @@ The model list shows either setting once it is set, for example "32,000-token co
 
 Some services send the model's thinking encrypted. It then shows under **Thinking** in a session as a long run of
 random characters. For a model on such a service, tick **Don't read the model's thinking** under **More options**
-(OpenAI-compatible models only). Its thinking is then not shown, not kept with the session and not shared with your
+(OpenAI-compatible models only). Its thinking is then not shown: while the model thinks, the session shows
+**Thinking** with three pulsing dots instead, until the answer starts. Its thinking is not kept with the session and not shared with your
 team. Each answer's entry in the audit log still says that thinking came back, with its length and its SHA-256
 fingerprint, so the record shows it was received. The model list shows "thinking not read" for that model. Answers
 that came in before you ticked it keep the thinking they had.
