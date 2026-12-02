@@ -13,7 +13,7 @@ services:
     volumes:
       - harness-db:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U harness -d harness"]
+      test: ['CMD-SHELL', 'pg_isready -U harness -d harness']
       interval: 3s
       retries: 20
 
@@ -34,9 +34,9 @@ services:
       OIDC_AUDIENCE: ${OIDC_AUDIENCE:-}
       OIDC_EMAIL_CLAIMS: ${OIDC_EMAIL_CLAIMS:-email,preferred_username}
       # The web server below is the only way in, and it sets this header itself.
-      TRUST_FORWARDED_FOR: "true"
+      TRUST_FORWARDED_FOR: 'true'
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:8787/healthz"]
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:8787/healthz']
       interval: 3s
       retries: 30
 
@@ -47,10 +47,18 @@ services:
       server:
         condition: service_healthy
     # With a domain name as SITE_ADDRESS, Caddy gets a certificate from Let's Encrypt and serves HTTPS.
-    command: ["caddy", "reverse-proxy", "--from", "${SITE_ADDRESS:?run ./install.sh, or set SITE_ADDRESS in .env}", "--to", "server:8787"]
+    command:
+      [
+        'caddy',
+        'reverse-proxy',
+        '--from',
+        '${SITE_ADDRESS:?run ./install.sh, or set SITE_ADDRESS in .env}',
+        '--to',
+        'server:8787',
+      ]
     ports:
-      - "${BIND:-0.0.0.0}:${HTTP_PORT:-80}:80"
-      - "${BIND:-0.0.0.0}:${HTTPS_PORT:-443}:443"
+      - '${BIND:-0.0.0.0}:${HTTP_PORT:-80}:80'
+      - '${BIND:-0.0.0.0}:${HTTPS_PORT:-443}:443'
     volumes:
       - caddy-data:/data
 

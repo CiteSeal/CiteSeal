@@ -11,7 +11,10 @@ import { type Connector, hexDigest, pathWithin } from './types';
 export class FolderDrive implements Connector {
   private readonly root: string;
 
-  constructor(readonly provider: SourceProvider, root: string) {
+  constructor(
+    readonly provider: SourceProvider,
+    root: string,
+  ) {
     this.root = fs.realpathSync(root);
   }
 
@@ -29,7 +32,10 @@ export class FolderDrive implements Connector {
     const base = { ref: clean, name: path.posix.basename(clean), path: clean };
     if (stat.isDirectory()) return { ...base, kind: 'folder' };
     return {
-      ...base, kind: 'file', size: stat.size, modifiedAt: stat.mtime.toISOString(),
+      ...base,
+      kind: 'file',
+      size: stat.size,
+      modifiedAt: stat.mtime.toISOString(),
       version: `${stat.mtimeMs.toFixed(0)}-${stat.size}`,
       providerHash: { algo: 'sha256', value: hexDigest('sha256', fs.readFileSync(this.resolve(clean))) },
     };
@@ -41,7 +47,10 @@ export class FolderDrive implements Connector {
 
   async list(folder: CloudEntry | null): Promise<CloudPage> {
     const dir = folder?.path ?? '/';
-    const names = fs.readdirSync(this.resolve(dir)).filter((n) => !n.startsWith('.')).sort();
+    const names = fs
+      .readdirSync(this.resolve(dir))
+      .filter((n) => !n.startsWith('.'))
+      .sort();
     return { entries: names.map((n) => this.entry(path.posix.join(dir, n))) };
   }
 

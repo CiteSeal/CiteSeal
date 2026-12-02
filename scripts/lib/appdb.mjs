@@ -12,7 +12,8 @@ export function readAppDb(dir) {
   const sql = new DatabaseSync(file, { readOnly: true });
   const db = {};
   for (const r of sql.prepare('SELECT key, json FROM value').all()) db[r.key] = JSON.parse(r.json);
-  for (const r of sql.prepare('SELECT kind, json FROM item ORDER BY kind, pos').all()) (db[r.kind] ??= []).push(JSON.parse(r.json));
+  for (const r of sql.prepare('SELECT kind, json FROM item ORDER BY kind, pos').all())
+    (db[r.kind] ??= []).push(JSON.parse(r.json));
   sql.close();
   return db;
 }
@@ -33,7 +34,9 @@ export function unpackSessions(dir) {
       if (!chats.has(r.chat)) chats.set(r.chat, []);
       chats.get(r.chat).push(JSON.parse(r.json));
     }
-  } catch { /* a database from before sessions were kept in it: the files are already there */ }
+  } catch {
+    /* a database from before sessions were kept in it: the files are already there */
+  }
   sql.close();
   if (chats.size === 0) return;
   fs.mkdirSync(path.join(dir, 'chats'), { recursive: true });

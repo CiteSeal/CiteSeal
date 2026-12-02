@@ -14,20 +14,28 @@ const OPENERS = [
   /^(go ahead and|go and|try to)\s+/i,
 ];
 /** Words a title should not end on when it has been cut short. */
-const DANGLING = /\s+(a|an|the|and|or|of|for|to|in|on|at|by|with|from|that|which|any|each|every|its|their|this|these|is|are)$/i;
+const DANGLING =
+  /\s+(a|an|the|and|or|of|for|to|in|on|at|by|with|from|that|which|any|each|every|its|their|this|these|is|are)$/i;
 const MAX = 48;
 
 export function reviewTitle(firstMessage: string, taken: Iterable<string> = []): string {
   // What the app appends about attached files is not part of the question.
   let text = firstMessage.split('\n\nI have just added ')[0];
   // The first line that says something, without list or quote markers.
-  text = text.split('\n').map((l) => l.replace(/^[\s>*#-]+/, '').trim()).find((l) => /[\p{L}\p{N}]/u.test(l)) ?? '';
+  text =
+    text
+      .split('\n')
+      .map((l) => l.replace(/^[\s>*#-]+/, '').trim())
+      .find((l) => /[\p{L}\p{N}]/u.test(l)) ?? '';
   text = text.replace(/\s+/g, ' ');
   for (let changed = true; changed;) {
     changed = false;
     for (const opener of OPENERS) {
       const next = text.replace(opener, '');
-      if (next !== text && next.length > 0) { text = next; changed = true; }
+      if (next !== text && next.length > 0) {
+        text = next;
+        changed = true;
+      }
     }
   }
   // One sentence is enough, as long as it is not just a greeting-sized fragment.
@@ -69,8 +77,15 @@ export const TITLE_PROMPT =
  * name made from the first message stays.
  */
 export function titleFromModel(reply: string, taken: Iterable<string> = []): string | null {
-  let text = reply.split('\n').map((l) => l.trim()).find((l) => /[\p{L}\p{N}]/u.test(l)) ?? '';
-  text = text.replace(/^(title|review title)\s*[:–—-]\s*/i, '').replace(/^[\s"'“”‘’`*#_]+|[\s"'“”‘’`*_.!:;,]+$/g, '').replace(/\s+/g, ' ');
+  let text =
+    reply
+      .split('\n')
+      .map((l) => l.trim())
+      .find((l) => /[\p{L}\p{N}]/u.test(l)) ?? '';
+  text = text
+    .replace(/^(title|review title)\s*[:–—-]\s*/i, '')
+    .replace(/^[\s"'“”‘’`*#_]+|[\s"'“”‘’`*_.!:;,]+$/g, '')
+    .replace(/\s+/g, ' ');
   if (text.length < 3 || text.length > 70 || text.split(' ').length > 10) return null;
   return unique(text[0].toUpperCase() + text.slice(1), taken);
 }

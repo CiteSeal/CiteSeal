@@ -2,7 +2,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type {
-  TriageReport, Annotation, BatchJob, Chat, FrameGrab, ChatMeta, Connection, EvidenceRecord, FileLink, FileNote, Finding, Project, Settings, Workspace,
+  TriageReport,
+  Annotation,
+  BatchJob,
+  Chat,
+  FrameGrab,
+  ChatMeta,
+  Connection,
+  EvidenceRecord,
+  FileLink,
+  FileNote,
+  Finding,
+  Project,
+  Settings,
+  Workspace,
 } from '../shared/types';
 import { newId, readJson, sha256Hex } from './util';
 
@@ -12,8 +25,18 @@ import { newId, readJson, sha256Hex } from './util';
  * its own, written when it changes.
  */
 const ROWS: Partial<Record<keyof Db, string>> = {
-  connections: 'id', projects: 'id', findings: 'id', evidence: 'id', chats: 'id', fileNotes: 'key', fileLinks: 'id',
-  annotations: 'id', frameGrabs: 'id', batchJobs: 'id', outbox: 'id', devices: 'id',
+  connections: 'id',
+  projects: 'id',
+  findings: 'id',
+  evidence: 'id',
+  chats: 'id',
+  fileNotes: 'key',
+  fileLinks: 'id',
+  annotations: 'id',
+  frameGrabs: 'id',
+  batchJobs: 'id',
+  outbox: 'id',
+  devices: 'id',
 };
 
 export interface Db {
@@ -151,7 +174,8 @@ export class Store {
     this.sql = new DatabaseSync(file);
     // WAL lets a second copy of the app read while this one writes; a busy wait rides out its writes.
     // secure_delete: a deleted session's text is overwritten in the file, not left in pages marked free.
-    this.sql.exec(`PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; PRAGMA secure_delete = ON;
+    this.sql
+      .exec(`PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; PRAGMA secure_delete = ON;
       CREATE TABLE IF NOT EXISTS item (kind TEXT NOT NULL, id TEXT NOT NULL, pos INTEGER NOT NULL, json TEXT NOT NULL, PRIMARY KEY (kind, id));
       CREATE TABLE IF NOT EXISTS value (key TEXT PRIMARY KEY, json TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS turn (chat TEXT NOT NULL, pos INTEGER NOT NULL, hash TEXT NOT NULL, json TEXT NOT NULL, role TEXT, PRIMARY KEY (chat, pos)) WITHOUT ROWID;`);
@@ -177,7 +201,8 @@ export class Store {
     if (fresh) {
       this.flushNow();
       // Kept, not deleted: the earlier version's file stays beside the new one, under a name nothing reads.
-      if (imported) fs.renameSync(legacy, path.join(dataDir, `db.json.imported-${new Date().toISOString().slice(0, 10)}`));
+      if (imported)
+        fs.renameSync(legacy, path.join(dataDir, `db.json.imported-${new Date().toISOString().slice(0, 10)}`));
     }
     this.importChatFiles();
   }
@@ -201,13 +226,19 @@ export class Store {
         console.warn('[store] session file not imported', file, err);
       }
     }
-    try { fs.rmdirSync(this.chatDir); } catch { /* not empty: files this version does not know */ }
+    try {
+      fs.rmdirSync(this.chatDir);
+    } catch {
+      /* not empty: files this version does not know */
+    }
   }
 
   private turnHashes(chatId: string): string[] {
     let hashes = this.turnsWritten.get(chatId);
     if (!hashes) {
-      hashes = (this.sql.prepare('SELECT hash FROM turn WHERE chat = ? ORDER BY pos').all(chatId) as { hash: string }[]).map((r) => r.hash);
+      hashes = (
+        this.sql.prepare('SELECT hash FROM turn WHERE chat = ? ORDER BY pos').all(chatId) as { hash: string }[]
+      ).map((r) => r.hash);
       this.turnsWritten.set(chatId, hashes);
     }
     return hashes;
@@ -232,11 +263,14 @@ export class Store {
       return hash;
     });
     if (changed.length === 0 && before.length === hashes.length) return;
-    const put = this.sql.prepare('INSERT INTO turn (chat, pos, hash, json, role) VALUES (?, ?, ?, ?, ?) ON CONFLICT (chat, pos) DO UPDATE SET hash = excluded.hash, json = excluded.json, role = excluded.role');
+    const put = this.sql.prepare(
+      'INSERT INTO turn (chat, pos, hash, json, role) VALUES (?, ?, ?, ?, ?) ON CONFLICT (chat, pos) DO UPDATE SET hash = excluded.hash, json = excluded.json, role = excluded.role',
+    );
     this.sql.exec('BEGIN IMMEDIATE');
     try {
       for (const r of changed) put.run(chatId, r.pos, r.hash, r.json, r.role);
-      if (before.length > hashes.length) this.sql.prepare('DELETE FROM turn WHERE chat = ? AND pos >= ?').run(chatId, hashes.length);
+      if (before.length > hashes.length)
+        this.sql.prepare('DELETE FROM turn WHERE chat = ? AND pos >= ?').run(chatId, hashes.length);
       this.sql.exec('COMMIT');
     } catch (err) {
       this.sql.exec('ROLLBACK');
@@ -259,8 +293,14 @@ export class Store {
    * the rest. Null when the session has never been summarized.
    */
   turnsBeforeSummary(id: string): Chat['turns'] | null {
-    const cut = (this.sql.prepare("SELECT MAX(pos) AS pos FROM turn WHERE chat = ? AND role = 'summary'").get(id) as { pos: number | null }).pos;
-    return cut === null ? null : this.readTurns('SELECT hash, json FROM turn WHERE chat = ? AND pos < ? ORDER BY pos', id, cut);
+    const cut = (
+      this.sql.prepare("SELECT MAX(pos) AS pos FROM turn WHERE chat = ? AND role = 'summary'").get(id) as {
+        pos: number | null;
+      }
+    ).pos;
+    return cut === null
+      ? null
+      : this.readTurns('SELECT hash, json FROM turn WHERE chat = ? AND pos < ? ORDER BY pos', id, cut);
   }
 
   private read(): Partial<Db> {
@@ -270,7 +310,10 @@ export class Store {
       this.written.set(`\u0000${r.key}`, r.json);
     }
     for (const kind of Object.keys(ROWS)) {
-      const rows = this.sql.prepare('SELECT id, json FROM item WHERE kind = ? ORDER BY pos').all(kind) as { id: string; json: string }[];
+      const rows = this.sql.prepare('SELECT id, json FROM item WHERE kind = ? ORDER BY pos').all(kind) as {
+        id: string;
+        json: string;
+      }[];
       out[kind] = rows.map((r) => {
         this.written.set(`${kind}\u0000${r.id}`, r.json);
         return JSON.parse(r.json);
@@ -298,10 +341,14 @@ export class Store {
 
   /** Write what differs from disk: changed and new rows, removed rows, and a list's new order. */
   private flushNow(): void {
-    const upsertItem = this.sql.prepare('INSERT INTO item (kind, id, pos, json) VALUES (?, ?, ?, ?) ON CONFLICT (kind, id) DO UPDATE SET pos = excluded.pos, json = excluded.json');
+    const upsertItem = this.sql.prepare(
+      'INSERT INTO item (kind, id, pos, json) VALUES (?, ?, ?, ?) ON CONFLICT (kind, id) DO UPDATE SET pos = excluded.pos, json = excluded.json',
+    );
     const movePos = this.sql.prepare('UPDATE item SET pos = ? WHERE kind = ? AND id = ?');
     const dropItem = this.sql.prepare('DELETE FROM item WHERE kind = ? AND id = ?');
-    const upsertValue = this.sql.prepare('INSERT INTO value (key, json) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET json = excluded.json');
+    const upsertValue = this.sql.prepare(
+      'INSERT INTO value (key, json) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET json = excluded.json',
+    );
     const dropValue = this.sql.prepare('DELETE FROM value WHERE key = ?');
     const db = this.db as unknown as Record<string, unknown>;
     const done = new Map<string, string | null>();
@@ -330,17 +377,26 @@ export class Store {
           for (const k of this.written.keys()) {
             if (!k.startsWith(`${key}\u0000`)) continue;
             const id = k.slice(key.length + 1);
-            if (!seen.has(id)) { dropItem.run(key, id); done.set(k, null); }
+            if (!seen.has(id)) {
+              dropItem.run(key, id);
+              done.set(k, null);
+            }
           }
           if (moved) orders.set(key, ordered);
           continue;
         }
         const k = `\u0000${key}`;
         const json = JSON.stringify(value ?? null);
-        if (this.written.get(k) !== json) { upsertValue.run(key, json); done.set(k, json); }
+        if (this.written.get(k) !== json) {
+          upsertValue.run(key, json);
+          done.set(k, json);
+        }
       }
       for (const k of this.written.keys()) {
-        if (k.startsWith('\u0000') && !(k.slice(1) in db)) { dropValue.run(k.slice(1)); done.set(k, null); }
+        if (k.startsWith('\u0000') && !(k.slice(1) in db)) {
+          dropValue.run(k.slice(1));
+          done.set(k, null);
+        }
       }
       this.sql.exec('COMMIT');
     } catch (err) {

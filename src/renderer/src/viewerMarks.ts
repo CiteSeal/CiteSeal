@@ -10,10 +10,19 @@ export function marksOf(doc: ViewedDocument | null) {
   const here = doc ? doc.annotations.filter((a) => a.evidenceId === doc.record.id) : [];
   /** Made on a copy of this document: shown here because a mark on the copy is a mark on this. */
   const fromCopies = doc ? doc.annotations.filter((a) => a.evidenceId !== doc.record.id) : [];
-  const marks: Mark[] = doc ? [
-    ...doc.citations.map((c, i) => ({ id: `cite-${i}`, page: c.page, quote: c.quote, kind: 'cited' as const })),
-    ...here.map((a) => ({ id: a.id, page: a.page, quote: a.quote, region: a.region, point: a.point, kind: a.color })),
-  ] : [];
+  const marks: Mark[] = doc
+    ? [
+        ...doc.citations.map((c, i) => ({ id: `cite-${i}`, page: c.page, quote: c.quote, kind: 'cited' as const })),
+        ...here.map((a) => ({
+          id: a.id,
+          page: a.page,
+          quote: a.quote,
+          region: a.region,
+          point: a.point,
+          kind: a.color,
+        })),
+      ]
+    : [];
   const marksByPage = new Map<number, Mark[]>();
   for (const m of marks) marksByPage.set(m.page, [...(marksByPage.get(m.page) ?? []), m]);
   return { here, fromCopies, marks, marksByPage };

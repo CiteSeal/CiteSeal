@@ -49,4 +49,5 @@ export interface ModelProvider {
 }
 
 /** Stands in for a picture that is no longer sent with the conversation. */
-export const IMAGE_DROPPED = '[A picture was shown here earlier. It is no longer attached; call view_image again to see it.]';
+export const IMAGE_DROPPED =
+  '[A picture was shown here earlier. It is no longer attached; call view_image again to see it.]';

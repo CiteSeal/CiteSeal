@@ -6,9 +6,17 @@ import type { ModelTurn as Turn } from '../src/main/models/types';
 const turns: Turn[] = [
   { role: 'user', text: 'Review it', by: 'm', at: '' },
   {
-    role: 'assistant', text: 'Opening.', toolCalls: [{ id: 'c1', name: 'open_document', input: { source_id: 's', file_id: 'f' } }],
-    profileId: 'p_claude', model: 'claude-opus-5-5', at: '',
-    raw: [{ type: 'thinking', thinking: '', signature: 'sig' }, { type: 'text', text: 'Opening.' }, { type: 'tool_use', id: 'c1', name: 'open_document', input: { source_id: 's', file_id: 'f' } }],
+    role: 'assistant',
+    text: 'Opening.',
+    toolCalls: [{ id: 'c1', name: 'open_document', input: { source_id: 's', file_id: 'f' } }],
+    profileId: 'p_claude',
+    model: 'claude-opus-5-5',
+    at: '',
+    raw: [
+      { type: 'thinking', thinking: '', signature: 'sig' },
+      { type: 'text', text: 'Opening.' },
+      { type: 'tool_use', id: 'c1', name: 'open_document', input: { source_id: 's', file_id: 'f' } },
+    ],
   },
   { role: 'tool', results: [{ id: 'c1', name: 'open_document', content: 'page text', isError: false }] },
 ];
@@ -17,7 +25,10 @@ describe('anthropic message mapping', () => {
   it('replays native content for the same profile', () => {
     const msgs = toAnthropicMessages(turns, 'p_claude');
     expect(msgs[1].content).toBe(turns[1].role === 'assistant' ? turns[1].raw : null);
-    expect(msgs[2]).toEqual({ role: 'user', content: [{ type: 'tool_result', tool_use_id: 'c1', content: 'page text', is_error: false }] });
+    expect(msgs[2]).toEqual({
+      role: 'user',
+      content: [{ type: 'tool_result', tool_use_id: 'c1', content: 'page text', is_error: false }],
+    });
   });
 
   it('rebuilds neutral blocks, without thinking, when the turn came from another profile', () => {
@@ -36,7 +47,17 @@ describe('openai-compatible adapter', () => {
     expect(toWireMessages('SYS', turns)).toEqual([
       { role: 'system', content: 'SYS' },
       { role: 'user', content: 'Review it' },
-      { role: 'assistant', content: 'Opening.', tool_calls: [{ id: 'c1', type: 'function', function: { name: 'open_document', arguments: '{"source_id":"s","file_id":"f"}' } }] },
+      {
+        role: 'assistant',
+        content: 'Opening.',
+        tool_calls: [
+          {
+            id: 'c1',
+            type: 'function',
+            function: { name: 'open_document', arguments: '{"source_id":"s","file_id":"f"}' },
+          },
+        ],
+      },
       { role: 'tool', tool_call_id: 'c1', content: 'page text' },
     ]);
   });
@@ -45,41 +66,99 @@ describe('openai-compatible adapter', () => {
     const chunks = [
       { model: 'private-llm', choices: [{ delta: { content: 'Let me ' } }] },
       { choices: [{ delta: { content: 'look.' } }] },
-      { choices: [{ delta: { tool_calls: [{ index: 0, id: 'a', function: { name: 'list_folder', arguments: '{"source' } }] } }] },
-      { choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: '_id":"s1"}' } }, { index: 1, id: 'b', function: { name: 'open_document', arguments: '{"source_id": "s1", "file' } }] } }] },
+      {
+        choices: [
+          { delta: { tool_calls: [{ index: 0, id: 'a', function: { name: 'list_folder', arguments: '{"source' } }] } },
+        ],
+      },
+      {
+        choices: [
+          {
+            delta: {
+              tool_calls: [
+                { index: 0, function: { arguments: '_id":"s1"}' } },
+                { index: 1, id: 'b', function: { name: 'open_document', arguments: '{"source_id": "s1", "file' } },
+              ],
+            },
+          },
+        ],
+      },
       { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
       { choices: [], usage: { prompt_tokens: 11, completion_tokens: 7 } },
     ];
     // Split mid-line to exercise buffering across network reads.
     const sse = `${chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join('')}data: [DONE]\n\n`;
     const pieces = [sse.slice(0, 37), sse.slice(37, 200), sse.slice(200)];
-    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
-      new Response(new ReadableStream({ start(c) { for (const p of pieces) c.enqueue(new TextEncoder().encode(p)); c.close(); } }), { status: 200 }));
+    const fetchMock = vi.fn(
+      async (_url: string, _init: RequestInit) =>
+        new Response(
+          new ReadableStream({
+            start(c) {
+              for (const p of pieces) c.enqueue(new TextEncoder().encode(p));
+              c.close();
+            },
+          }),
+          { status: 200 },
+        ),
+    );
     vi.stubGlobal('fetch', fetchMock);
 
     const provider = new OpenAICompatProvider(
-      { id: 'p', name: 'Private', kind: 'openai-compatible', model: 'private-llm', baseUrl: 'https://llm.internal.test/v1/', dataPolicy: '' }, 'k',
+      {
+        id: 'p',
+        name: 'Private',
+        kind: 'openai-compatible',
+        model: 'private-llm',
+        baseUrl: 'https://llm.internal.test/v1/',
+        dataPolicy: '',
+      },
+      'k',
     );
     let streamed = '';
     const res = await provider.run({
-      system: 'SYS', turns: [turns[0]], signal: new AbortController().signal, onText: (d) => { streamed += d; },
+      system: 'SYS',
+      turns: [turns[0]],
+      signal: new AbortController().signal,
+      onText: (d) => {
+        streamed += d;
+      },
       tools: [{ name: 'list_folder', description: 'd', inputSchema: { type: 'object' } }],
     });
 
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://llm.internal.test/v1/chat/completions');
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer k');
-    expect(JSON.parse(init.body as string).tools[0]).toEqual({ type: 'function', function: { name: 'list_folder', description: 'd', parameters: { type: 'object' } } });
+    expect(JSON.parse(init.body as string).tools[0]).toEqual({
+      type: 'function',
+      function: { name: 'list_folder', description: 'd', parameters: { type: 'object' } },
+    });
     expect(streamed).toBe('Let me look.');
-    expect(res).toMatchObject({ text: 'Let me look.', stop: 'tool_use', servedModel: 'private-llm', usage: { inputTokens: 11, outputTokens: 7 } });
+    expect(res).toMatchObject({
+      text: 'Let me look.',
+      stop: 'tool_use',
+      servedModel: 'private-llm',
+      usage: { inputTokens: 11, outputTokens: 7 },
+    });
     expect(res.toolCalls[0]).toEqual({ id: 'a', name: 'list_folder', input: { source_id: 's1' } });
-    expect(res.toolCalls[1]).toEqual({ id: 'b', name: 'open_document', input: { INVALID_JSON: '{"source_id": "s1", "file' } });
+    expect(res.toolCalls[1]).toEqual({
+      id: 'b',
+      name: 'open_document',
+      input: { INVALID_JSON: '{"source_id": "s1", "file' },
+    });
   });
 
   it('surfaces HTTP errors with the endpoint name', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('model not loaded', { status: 503 })));
-    const provider = new OpenAICompatProvider({ id: 'p', name: 'Private', kind: 'openai-compatible', model: 'm', baseUrl: 'http://x/v1', dataPolicy: '' }, null);
-    await expect(provider.run({ system: '', turns: [], tools: [], signal: new AbortController().signal, onText: () => {} })).rejects.toThrow(/Private returned 503: model not loaded/);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('model not loaded', { status: 503 })),
+    );
+    const provider = new OpenAICompatProvider(
+      { id: 'p', name: 'Private', kind: 'openai-compatible', model: 'm', baseUrl: 'http://x/v1', dataPolicy: '' },
+      null,
+    );
+    await expect(
+      provider.run({ system: '', turns: [], tools: [], signal: new AbortController().signal, onText: () => {} }),
+    ).rejects.toThrow(/Private returned 503: model not loaded/);
   });
 });
 
@@ -89,7 +168,9 @@ describe('provider presets and model lookup', () => {
     let seen: { url: string; auth?: string } | null = null;
     const fake = (async (url: string, init?: RequestInit) => {
       seen = { url, auth: (init?.headers as Record<string, string>).Authorization };
-      return new Response(JSON.stringify({ data: [{ id: 'models/b-model' }, { id: 'a-model' }, { id: 'a-model' }, { nope: 1 }] }));
+      return new Response(
+        JSON.stringify({ data: [{ id: 'models/b-model' }, { id: 'a-model' }, { id: 'a-model' }, { nope: 1 }] }),
+      );
     }) as unknown as typeof fetch;
     expect(await listModels('https://host.example/v1/', 'k', fake)).toEqual(['a-model', 'b-model']);
     expect(seen).toEqual({ url: 'https://host.example/v1/models', auth: 'Bearer k' });
@@ -103,10 +184,13 @@ describe('provider presets and model lookup', () => {
 
   it('asks OpenRouter for zero-retention hosts only when the profile says so', async () => {
     const body = async (zdrOnly?: boolean, baseUrl = 'https://openrouter.ai/api/v1') => {
-      const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response('data: [DONE]\n\n', { status: 200 }));
+      const fetchMock = vi.fn(
+        async (_url: string, _init: RequestInit) => new Response('data: [DONE]\n\n', { status: 200 }),
+      );
       vi.stubGlobal('fetch', fetchMock);
       const provider = new OpenAICompatProvider(
-        { id: 'p', name: 'OpenRouter', kind: 'openai-compatible', model: 'qwen/x', baseUrl, dataPolicy: '', zdrOnly }, 'k',
+        { id: 'p', name: 'OpenRouter', kind: 'openai-compatible', model: 'qwen/x', baseUrl, dataPolicy: '', zdrOnly },
+        'k',
       );
       await provider.run({ system: '', turns: [], tools: [], signal: new AbortController().signal, onText: () => {} });
       return JSON.parse(fetchMock.mock.calls[0][1].body as string) as { provider?: unknown; store?: unknown };
@@ -126,14 +210,32 @@ describe('provider presets and model lookup', () => {
     const { PROVIDER_PRESETS, TIERS, regionOf, zdrOf } = await import('../src/shared/providers');
     const tierOf = (id: string) => PROVIDER_PRESETS.find((p) => p.id === id)!.tier;
     expect(TIERS.map((t) => t.id)).toEqual(['zdr', 'frontier', 'eu', 'china', 'own']);
-    expect(PROVIDER_PRESETS.filter((p) => p.tier === 'zdr').map((p) => p.id)).toEqual(['fireworks', 'cerebras', 'deepinfra', 'groq', 'together', 'openrouter']);
+    expect(PROVIDER_PRESETS.filter((p) => p.tier === 'zdr').map((p) => p.id)).toEqual([
+      'fireworks',
+      'cerebras',
+      'deepinfra',
+      'groq',
+      'together',
+      'openrouter',
+    ]);
     for (const p of PROVIDER_PRESETS.filter((x) => x.tier === 'zdr')) expect(['default', 'setting']).toContain(p.zdr);
-    expect(['anthropic', 'openai', 'gemini', 'azure-openai'].map(tierOf)).toEqual(['frontier', 'frontier', 'frontier', 'frontier']);
+    expect(['anthropic', 'openai', 'gemini', 'azure-openai'].map(tierOf)).toEqual([
+      'frontier',
+      'frontier',
+      'frontier',
+      'frontier',
+    ]);
     expect(tierOf('mistral')).toBe('eu');
-    expect(['zai', 'zai-coding', 'qwen', 'qwen-token', 'deepseek', 'moonshot'].map(tierOf)).toEqual(Array(6).fill('china'));
+    expect(['zai', 'zai-coding', 'qwen', 'qwen-token', 'deepseek', 'moonshot'].map(tierOf)).toEqual(
+      Array(6).fill('china'),
+    );
     // The flag follows the region the address belongs to, and nothing private gets one.
-    expect(regionOf({ kind: 'openai-compatible', baseUrl: 'https://dashscope-us.aliyuncs.com/compatible-mode/v1' })).toBe('US');
-    expect(regionOf({ kind: 'openai-compatible', baseUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1' })).toBe('SG');
+    expect(
+      regionOf({ kind: 'openai-compatible', baseUrl: 'https://dashscope-us.aliyuncs.com/compatible-mode/v1' }),
+    ).toBe('US');
+    expect(
+      regionOf({ kind: 'openai-compatible', baseUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1' }),
+    ).toBe('SG');
     expect(regionOf({ kind: 'openai-compatible', baseUrl: 'https://api.mistral.ai/v1' })).toBe('EU');
     expect(regionOf({ kind: 'anthropic' })).toBe('US');
     expect(regionOf({ kind: 'openai-compatible', baseUrl: 'http://localhost:11434/v1' })).toBeUndefined();
@@ -159,13 +261,25 @@ describe('provider presets and model lookup', () => {
 
   it('counts what a model call discloses', async () => {
     const { disclosure } = await import('../src/main/agent/loop');
-    const d = disclosure('SYS', [
-      { role: 'user', text: 'hello', memberId: 'm', at: '' },
-      { role: 'tool', results: [
-        { id: 't1', name: 'open_document', content: '{"evidence_id":"ev_0123456789abcdef"}\ntext', isError: false },
-        { id: 't2', name: 'compare_documents', content: '{"a":{"evidence_id":"ev_aaaaaaaaaaaaaaaa"},"b":{"evidence_id":"ev_0123456789abcdef"}}', isError: false },
-      ] },
-    ] as never, new Map([['ev_bbbbbbbbbbbbbbbb#@6', {}]]));
+    const d = disclosure(
+      'SYS',
+      [
+        { role: 'user', text: 'hello', memberId: 'm', at: '' },
+        {
+          role: 'tool',
+          results: [
+            { id: 't1', name: 'open_document', content: '{"evidence_id":"ev_0123456789abcdef"}\ntext', isError: false },
+            {
+              id: 't2',
+              name: 'compare_documents',
+              content: '{"a":{"evidence_id":"ev_aaaaaaaaaaaaaaaa"},"b":{"evidence_id":"ev_0123456789abcdef"}}',
+              isError: false,
+            },
+          ],
+        },
+      ] as never,
+      new Map([['ev_bbbbbbbbbbbbbbbb#@6', {}]]),
+    );
     expect(d.evidenceSent).toEqual(['ev_0123456789abcdef', 'ev_aaaaaaaaaaaaaaaa']);
     expect(d.picturesSent).toEqual(['ev_bbbbbbbbbbbbbbbb']);
     expect(d.charsSent).toBeGreaterThan(100);
@@ -173,7 +287,10 @@ describe('provider presets and model lookup', () => {
 
   it('knows when a hosted model has no key to call with', async () => {
     const { missingKey, usableModel } = await import('../src/shared/providers');
-    const qwen = { kind: 'openai-compatible' as const, baseUrl: 'https://token-plan.maas.qwencloudapi.com/compatible-mode/v1' };
+    const qwen = {
+      kind: 'openai-compatible' as const,
+      baseUrl: 'https://token-plan.maas.qwencloudapi.com/compatible-mode/v1',
+    };
     expect(missingKey(qwen)).toBe(true);
     expect(missingKey({ ...qwen, hasKey: true })).toBe(false);
     expect(usableModel(qwen)).toBe(false);
@@ -200,27 +317,56 @@ describe('provider presets and model lookup', () => {
 describe('reading context windows from model lists', () => {
   it('takes the figure each provider names it by', async () => {
     const { listModels } = await import('../src/main/models/openaiCompat');
-    const fake = (async () => new Response(JSON.stringify({ data: [
-      { id: 'or', context_length: 262144 }, { id: 'groq', context_window: 131072 }, { id: 'mistral', max_context_length: 32768 },
-      { id: 'vllm', max_model_len: 65536 }, { id: 'deepinfra', metadata: { context_length: 163840 } },
-      { id: 'routed', top_provider: { context_length: 200000 } }, { id: 'silent' }, { id: 'odd', context_length: 'big' },
-    ] }))) as unknown as typeof fetch;
+    const fake = (async () =>
+      new Response(
+        JSON.stringify({
+          data: [
+            { id: 'or', context_length: 262144 },
+            { id: 'groq', context_window: 131072 },
+            { id: 'mistral', max_context_length: 32768 },
+            { id: 'vllm', max_model_len: 65536 },
+            { id: 'deepinfra', metadata: { context_length: 163840 } },
+            { id: 'routed', top_provider: { context_length: 200000 } },
+            { id: 'silent' },
+            { id: 'odd', context_length: 'big' },
+          ],
+        }),
+      )) as unknown as typeof fetch;
     const got: Record<string, number> = {};
-    await listModels('https://host/v1', null, fake, { window: (id, n) => { got[id] = n; } });
+    await listModels('https://host/v1', null, fake, {
+      window: (id, n) => {
+        got[id] = n;
+      },
+    });
     expect(got).toEqual({ or: 262144, groq: 131072, mistral: 32768, vllm: 65536, deepinfra: 163840, routed: 200000 });
   });
-  it('reads Anthropic\'s max_input_tokens', async () => {
-    const fetchImpl = (async () => new Response(JSON.stringify({ data: [{ id: 'claude-opus-5-5', max_input_tokens: 1000000 }] }))) as unknown as typeof fetch;
-    expect(await listAnthropicModelInfo(undefined, 'k', fetchImpl)).toEqual([{ id: 'claude-opus-5-5', window: 1000000 }]);
+  it("reads Anthropic's max_input_tokens", async () => {
+    const fetchImpl = (async () =>
+      new Response(
+        JSON.stringify({ data: [{ id: 'claude-opus-5-5', max_input_tokens: 1000000 }] }),
+      )) as unknown as typeof fetch;
+    expect(await listAnthropicModelInfo(undefined, 'k', fetchImpl)).toEqual([
+      { id: 'claude-opus-5-5', window: 1000000 },
+    ]);
   });
 });
 
 describe('listing Claude models', () => {
   it('keeps the names Anthropic gives them, in its order', async () => {
-    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ data: [
-      { id: 'claude-opus-5-5', display_name: 'Claude Opus 5.5' }, { id: 'claude-x' }, { id: '' },
-    ] }))) as unknown as typeof fetch;
-    expect(await listAnthropicModelInfo(undefined, 'k', fetchImpl)).toEqual([{ id: 'claude-opus-5-5', label: 'Claude Opus 5.5' }, { id: 'claude-x' }]);
-    expect((fetchImpl as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls[0][0]).toBe('https://api.anthropic.com/v1/models?limit=100');
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            data: [{ id: 'claude-opus-5-5', display_name: 'Claude Opus 5.5' }, { id: 'claude-x' }, { id: '' }],
+          }),
+        ),
+    ) as unknown as typeof fetch;
+    expect(await listAnthropicModelInfo(undefined, 'k', fetchImpl)).toEqual([
+      { id: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
+      { id: 'claude-x' },
+    ]);
+    expect((fetchImpl as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls[0][0]).toBe(
+      'https://api.anthropic.com/v1/models?limit=100',
+    );
   });
 });

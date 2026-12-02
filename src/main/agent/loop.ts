@@ -1,6 +1,16 @@
 import { TOOL_PLAIN } from '../../shared/toolLabels';
 import { type ReviewerProfile, reviewerBrief } from '../../shared/personas';
-import { ASK_TOOL, COMPACT_COMMAND, type AgentEvent, type Chat, type ImageRef, type ModelProfile, type Project, type Thinking, type ToolResult } from '../../shared/types';
+import {
+  ASK_TOOL,
+  COMPACT_COMMAND,
+  type AgentEvent,
+  type Chat,
+  type ImageRef,
+  type ModelProfile,
+  type Project,
+  type Thinking,
+  type ToolResult,
+} from '../../shared/types';
 import type { AuditLog } from '../audit';
 import { accessOf, privacyParams, regionOf } from '../../shared/providers';
 import { imageKey, type ModelImage } from '../forensics/images';
@@ -55,7 +65,10 @@ export function disclosure(system: string, turns: ModelTurn[], images: Map<strin
 }
 
 /** How each tool is to be named to the reviewer, for the instructions: "label the files" for label_files, and so on. */
-const PLAIN_NAMES = Object.entries(TOOL_PLAIN).filter(([name]) => name !== ASK_TOOL).map(([name, plain]) => `"${plain}" for ${name}`).join(', ');
+const PLAIN_NAMES = Object.entries(TOOL_PLAIN)
+  .filter(([name]) => name !== ASK_TOOL)
+  .map(([name, plain]) => `"${plain}" for ${name}`)
+  .join(', ');
 
 export function systemPrompt(project: Project, reviewer?: ReviewerProfile): string {
   const brief = reviewerBrief(reviewer);
@@ -159,7 +172,11 @@ async function nameReview(args: RunArgs, firstMessage: string): Promise<void> {
   const timer = setTimeout(cancel, TITLE_TIMEOUT_MS);
   try {
     const res = await provider.run({
-      system: TITLE_PROMPT, turns: [{ role: 'user', text, by: args.memberId, at: now() }], tools: [], signal: stop.signal, onText: () => {},
+      system: TITLE_PROMPT,
+      turns: [{ role: 'user', text, by: args.memberId, at: now() }],
+      tools: [],
+      signal: stop.signal,
+      onText: () => {},
     });
     const others = store.db.chats.filter((c) => c.projectId === project.id && c.id !== chat.id).map((c) => c.title);
     const title = res.stop === 'refusal' ? null : titleFromModel(res.text, others);
@@ -193,15 +210,29 @@ export async function runAgentTurn(args: RunArgs): Promise<void> {
 /** The reviewer asked for the session to be summarized for the model now. Nothing is added to it but the summary. */
 async function compactNow(args: RunArgs): Promise<void> {
   if (await modelCalls(args).compact('manual')) return;
-  args.emit({ chatId: args.chat.id, type: 'error', message: 'The session was not summarized: there is nothing in it to summarize yet, or the model did not write a summary.' });
+  args.emit({
+    chatId: args.chat.id,
+    type: 'error',
+    message:
+      'The session was not summarized: there is nothing in it to summarize yet, or the model did not write a summary.',
+  });
 }
 
 /** What the tools add to every model call, in characters, as of the last run. A session's size is shown before any run with this. */
 let specChars = 40_000;
 
 /** How much of a session the next model call carries, against the size at which it is summarized. */
-export function contextUse(chat: Chat, project: Project, profile: ModelProfile, learned?: Record<string, number>, reviewer?: ReviewerProfile): { used: number; limit: number } {
-  return { used: contextSize(systemPrompt(project, reviewer).length + specChars, modelTurns(chat.turns)), limit: compactAt(profile, learned) };
+export function contextUse(
+  chat: Chat,
+  project: Project,
+  profile: ModelProfile,
+  learned?: Record<string, number>,
+  reviewer?: ReviewerProfile,
+): { used: number; limit: number } {
+  return {
+    used: contextSize(systemPrompt(project, reviewer).length + specChars, modelTurns(chat.turns)),
+    limit: compactAt(profile, learned),
+  };
 }
 
 /** The calls one message makes to the model: an ordinary one, and the one that summarizes the session. */
@@ -222,30 +253,73 @@ function modelCalls(args: RunArgs) {
     const images = await recentImages(turns, args.loadImage);
     // Written before the call: the data has left this computer whether or not a reply comes back.
     audit.append({
-      actor, projectId: project.id, action: 'model.request',
+      actor,
+      projectId: project.id,
+      action: 'model.request',
       detail: {
-        chatId: chat.id, ...(purpose ? { purpose } : {}), profile: profile.name, requestedModel: profile.model, endpoint: profile.baseUrl ?? 'api.anthropic.com',
-        access: accessOf(profile), dataPolicy: profile.dataPolicy, ...(profile.zdrOnly ? { zdrOnlyRequested: true } : {}),
+        chatId: chat.id,
+        ...(purpose ? { purpose } : {}),
+        profile: profile.name,
+        requestedModel: profile.model,
+        endpoint: profile.baseUrl ?? 'api.anthropic.com',
+        access: accessOf(profile),
+        dataPolicy: profile.dataPolicy,
+        ...(profile.zdrOnly ? { zdrOnlyRequested: true } : {}),
         ...(args.thinking ? { thinking: args.thinking } : {}),
-        ...(regionOf(profile) ? { region: regionOf(profile) } : {}), ...(Object.keys(privacyParams(profile)).length ? { privacyParams: privacyParams(profile) } : {}),
+        ...(regionOf(profile) ? { region: regionOf(profile) } : {}),
+        ...(Object.keys(privacyParams(profile)).length ? { privacyParams: privacyParams(profile) } : {}),
         ...disclosure(system, turns, images),
-        ...(args.client ? { clientIp: args.client.ip, clientHost: args.client.host, clientPublicIp: args.client.publicIp ?? null, ...(args.client.serverSeenIp ? { serverSeenIp: args.client.serverSeenIp } : {}) } : {}),
+        ...(args.client
+          ? {
+              clientIp: args.client.ip,
+              clientHost: args.client.host,
+              clientPublicIp: args.client.publicIp ?? null,
+              ...(args.client.serverSeenIp ? { serverSeenIp: args.client.serverSeenIp } : {}),
+            }
+          : {}),
       },
     });
     // The summary is not an answer to the reviewer, so it is not shown as one while it is written.
     const res = await provider.run({
-      system, turns, tools: specs, signal, images, thinking: args.thinking,
-      onText: (delta) => { if (!purpose) emit({ chatId: chat.id, type: 'text', delta }); },
-      onReasoning: (delta) => { if (!purpose) emit({ chatId: chat.id, type: 'reasoning', delta }); },
+      system,
+      turns,
+      tools: specs,
+      signal,
+      images,
+      thinking: args.thinking,
+      onText: (delta) => {
+        if (!purpose) emit({ chatId: chat.id, type: 'text', delta });
+      },
+      onReasoning: (delta) => {
+        if (!purpose) emit({ chatId: chat.id, type: 'reasoning', delta });
+      },
     });
     audit.append({
-      actor, projectId: project.id, action: 'model.response',
+      actor,
+      projectId: project.id,
+      action: 'model.response',
       detail: {
-        chatId: chat.id, ...(purpose ? { purpose } : {}), profile: profile.name, kind: profile.kind, requestedModel: profile.model,
-        servedModel: res.servedModel, endpoint: profile.baseUrl ?? 'api.anthropic.com', access: accessOf(profile),
-        dataPolicy: profile.dataPolicy, ...(profile.zdrOnly ? { zdrOnlyRequested: true } : {}), stop: res.stop, textSha256: sha256Hex(res.text),
-        ...(res.reasoning ? { reasoning: res.reasoning, reasoningSha256: sha256Hex(res.reasoning), reasoningChars: res.reasoning.length } : {}),
-        toolCalls: res.toolCalls.map((c) => c.name), usage: res.usage,
+        chatId: chat.id,
+        ...(purpose ? { purpose } : {}),
+        profile: profile.name,
+        kind: profile.kind,
+        requestedModel: profile.model,
+        servedModel: res.servedModel,
+        endpoint: profile.baseUrl ?? 'api.anthropic.com',
+        access: accessOf(profile),
+        dataPolicy: profile.dataPolicy,
+        ...(profile.zdrOnly ? { zdrOnlyRequested: true } : {}),
+        stop: res.stop,
+        textSha256: sha256Hex(res.text),
+        ...(res.reasoning
+          ? {
+              reasoning: res.reasoning,
+              reasoningSha256: sha256Hex(res.reasoning),
+              reasoningChars: res.reasoning.length,
+            }
+          : {}),
+        toolCalls: res.toolCalls.map((c) => c.name),
+        usage: res.usage,
       },
     });
     return res;
@@ -259,17 +333,28 @@ function modelCalls(args: RunArgs) {
     const before = modelTurns(chat.turns);
     emit({ chatId: chat.id, type: 'compacting' });
     const summary = await summarize({
-      turns: chat.turns, profile, overflowed: reason === 'overflow', open: reason !== 'manual', call: (turns) => callModel(turns, 'compact'),
+      turns: chat.turns,
+      profile,
+      overflowed: reason === 'overflow',
+      open: reason !== 'manual',
+      call: (turns) => callModel(turns, 'compact'),
       ledger: sessionLedger(chat.turns, chat.id, store.db),
     });
     if (!summary) return false;
     chat.turns.push(summary);
     save();
     audit.append({
-      actor, projectId: project.id, action: 'chat.compact',
+      actor,
+      projectId: project.id,
+      action: 'chat.compact',
       detail: {
-        chatId: chat.id, reason, turns: before.length, ...disclosure(system, before, new Map()),
-        summarySha256: sha256Hex(summary.text), summaryChars: summary.text.length, model: summary.model,
+        chatId: chat.id,
+        reason,
+        turns: before.length,
+        ...disclosure(system, before, new Map()),
+        summarySha256: sha256Hex(summary.text),
+        summaryChars: summary.text.length,
+        model: summary.model,
         ...(summary.ledger ? { ledgerSha256: sha256Hex(summary.ledger), ledgerChars: summary.ledger.length } : {}),
       },
     });
@@ -283,12 +368,17 @@ async function runTurn(args: RunArgs): Promise<void> {
   const { actor, save, overhead, callModel, compact } = modelCalls(args);
 
   if (chat.turns.length === 0) {
-    chat.title = reviewTitle(args.userText, store.db.chats.filter((c) => c.projectId === project.id && c.id !== chat.id).map((c) => c.title));
+    chat.title = reviewTitle(
+      args.userText,
+      store.db.chats.filter((c) => c.projectId === project.id && c.id !== chat.id).map((c) => c.title),
+    );
   }
   chat.turns.push({ role: 'user', text: args.userText, by: args.memberId, at: now() });
   save();
   audit.append({
-    actor: args.memberId, projectId: project.id, action: 'chat.user_message',
+    actor: args.memberId,
+    projectId: project.id,
+    action: 'chat.user_message',
     detail: { chatId: chat.id, textSha256: sha256Hex(args.userText), chars: args.userText.length },
   });
 
@@ -311,9 +401,16 @@ async function runTurn(args: RunArgs): Promise<void> {
     }
 
     chat.turns.push({
-      role: 'assistant', text: res.text, toolCalls: res.toolCalls, profileId: profile.id,
-      model: res.servedModel, at: now(), note: res.note, raw: res.raw,
-      ...(res.reasoning ? { reasoning: res.reasoning } : {}), ...(args.thinking ? { thinking: args.thinking } : {}),
+      role: 'assistant',
+      text: res.text,
+      toolCalls: res.toolCalls,
+      profileId: profile.id,
+      model: res.servedModel,
+      at: now(),
+      note: res.note,
+      raw: res.raw,
+      ...(res.reasoning ? { reasoning: res.reasoning } : {}),
+      ...(args.thinking ? { thinking: args.thinking } : {}),
       ...(res.usage?.contextTokens ? { contextTokens: res.usage.contextTokens } : {}),
     });
     save();
@@ -325,25 +422,46 @@ async function runTurn(args: RunArgs): Promise<void> {
     for (const toolCall of res.toolCalls) {
       let result: ToolResult;
       if (signal.aborted) {
-        result = { id: toolCall.id, name: toolCall.name, content: 'Canceled by the reviewer before this tool ran.', isError: true };
+        result = {
+          id: toolCall.id,
+          name: toolCall.name,
+          content: 'Canceled by the reviewer before this tool ran.',
+          isError: true,
+        };
       } else if (res.stop === 'max_tokens') {
         // Input truncated at the output limit can still look like valid JSON; do not act on it.
-        result = { id: toolCall.id, name: toolCall.name, content: 'The response hit the output limit before this tool call was complete. Issue it again.', isError: true };
+        result = {
+          id: toolCall.id,
+          name: toolCall.name,
+          content: 'The response hit the output limit before this tool call was complete. Issue it again.',
+          isError: true,
+        };
       } else {
         emit({ chatId: chat.id, type: 'tool_start', call: toolCall });
         const tool = byName.get(toolCall.name);
         try {
           if (!tool) throw new Error(`Unknown tool "${toolCall.name}".`);
           const out = await tool.run(toolCall.input);
-          result = { id: toolCall.id, name: toolCall.name, content: out.content, isError: false, ...(out.images ? { images: out.images } : {}) };
+          result = {
+            id: toolCall.id,
+            name: toolCall.name,
+            content: out.content,
+            isError: false,
+            ...(out.images ? { images: out.images } : {}),
+          };
         } catch (err) {
           result = { id: toolCall.id, name: toolCall.name, content: (err as Error).message, isError: true };
         }
         audit.append({
-          actor, projectId: project.id, action: 'agent.tool_call',
+          actor,
+          projectId: project.id,
+          action: 'agent.tool_call',
           detail: {
-            chatId: chat.id, tool: toolCall.name, input: toolCall.input as Record<string, unknown>,
-            isError: result.isError, resultSha256: sha256Hex(result.content),
+            chatId: chat.id,
+            tool: toolCall.name,
+            input: toolCall.input as Record<string, unknown>,
+            isError: result.isError,
+            resultSha256: sha256Hex(result.content),
             ...(result.isError ? { error: truncate(result.content, 500) } : {}),
           },
         });
@@ -360,8 +478,14 @@ async function runTurn(args: RunArgs): Promise<void> {
   }
 
   chat.turns.push({
-    role: 'assistant', text: '', toolCalls: [], profileId: profile.id, model: profile.model, at: now(),
-    note: `Paused after ${MAX_MODEL_CALLS} steps.`, limitReached: true,
+    role: 'assistant',
+    text: '',
+    toolCalls: [],
+    profileId: profile.id,
+    model: profile.model,
+    at: now(),
+    note: `Paused after ${MAX_MODEL_CALLS} steps.`,
+    limitReached: true,
   });
   save();
 }

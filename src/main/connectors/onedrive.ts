@@ -96,7 +96,9 @@ export class OneDriveConnector implements Connector {
   async search(query: string, root: CloudEntry | null, limit = 25): Promise<CloudEntry[]> {
     const q = encodeURIComponent(query.replace(/'/g, "''"));
     const base = root ? this.itemUrl(root.ref) : `${GRAPH}/me/drive/root`;
-    const r = (await (await this.get(`${base}/search(q='${q}')?${SELECT}&$top=${limit}`)).json()) as { value: DriveItem[] };
+    const r = (await (await this.get(`${base}/search(q='${q}')?${SELECT}&$top=${limit}`)).json()) as {
+      value: DriveItem[];
+    };
     const out: CloudEntry[] = [];
     for (const item of r.value) {
       let entry = toEntry(item);

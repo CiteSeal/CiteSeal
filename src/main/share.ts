@@ -80,7 +80,10 @@ export function createShare(deps: ShareDeps) {
         noSyncAt = server;
       }
     }
-    return { members: await sync.request<RemoteMember[]>('GET', '/members'), remote: await sync.request<RemoteProject[]>('GET', '/projects') };
+    return {
+      members: await sync.request<RemoteMember[]>('GET', '/members'),
+      remote: await sync.request<RemoteProject[]>('GET', '/projects'),
+    };
   };
 
   /** Bring members, computers, projects, keys and logs up to date. Throws when the server cannot be reached. */
@@ -106,9 +109,14 @@ export function createShare(deps: ShareDeps) {
         // The key must come signed by a computer that is in the team, addressed to this computer.
         if (from && verify(from.signPub, wrapSigningInput(r.id, sync.deviceId, r.key.wrapped), r.key.sig)) {
           try {
-            secrets.set(keyName(r.id), unwrapKey(r.key.wrapped, sync.keys(), wrapContext(r.id, sync.deviceId)).toString('base64'));
+            secrets.set(
+              keyName(r.id),
+              unwrapKey(r.key.wrapped, sync.keys(), wrapContext(r.id, sync.deviceId)).toString('base64'),
+            );
             db.keyFrom[r.id] = from.id;
-          } catch (err) { console.debug(`[share] project ${r.id} key not usable here: stays waiting`, err); }
+          } catch (err) {
+            console.debug(`[share] project ${r.id} key not usable here: stays waiting`, err);
+          }
         }
       }
       if (projectKey(r.id)) {
@@ -117,9 +125,14 @@ export function createShare(deps: ShareDeps) {
       }
       const from = db.devices.find((d) => d.id === db.keyFrom[r.id]);
       projects.push({
-        id: r.id, name: existing?.name ?? 'Shared project', description: existing?.description ?? '',
-        createdAt: existing?.createdAt ?? r.createdAt, createdBy: existing?.createdBy ?? r.createdBy, memberIds: r.memberIds,
-        sources: existing?.sources ?? [], keyState,
+        id: r.id,
+        name: existing?.name ?? 'Shared project',
+        description: existing?.description ?? '',
+        createdAt: existing?.createdAt ?? r.createdAt,
+        createdBy: existing?.createdBy ?? r.createdBy,
+        memberIds: r.memberIds,
+        sources: existing?.sources ?? [],
+        keyState,
         ...(from ? { keyFrom: db.workspace.members.find((m) => m.id === from.memberId)?.name ?? from.memberId } : {}),
       });
     }
@@ -146,7 +159,10 @@ export function createShare(deps: ShareDeps) {
       if (r.headSeq > (db.replica[r.id]?.seq ?? 0)) await pull(r.id);
       // Pass the key on to teammates' verified computers that do not have it yet (a new laptop, say).
       const { keys } = keysFor(r.id, key, r.memberIds, new Set(r.devicesWithKey));
-      if (keys.length > 0) await sync.request('POST', `/projects/${r.id}/keys`, { keys } satisfies ProjectKeysBody).catch((err) => console.warn(`[share] passing the key for project ${r.id} on failed`, err));
+      if (keys.length > 0)
+        await sync
+          .request('POST', `/projects/${r.id}/keys`, { keys } satisfies ProjectKeysBody)
+          .catch((err) => console.warn(`[share] passing the key for project ${r.id} on failed`, err));
     }
     step = 'sending sessions';
     await flushChatsOnce();
@@ -188,13 +204,20 @@ export function createShare(deps: ShareDeps) {
       // back the key it left with the server for itself, and carry on.
       const mine = (await sync.request<RemoteProject[]>('GET', '/projects')).find((r) => r.id === id);
       const k = mine?.key;
-      if (k && k.wrappedBy === sync.deviceId && verify(sync.keys().signPublic, wrapSigningInput(id, sync.deviceId, k.wrapped), k.sig)) {
+      if (
+        k &&
+        k.wrappedBy === sync.deviceId &&
+        verify(sync.keys().signPublic, wrapSigningInput(id, sync.deviceId, k.wrapped), k.sig)
+      ) {
         secrets.set(keyName(id), unwrapKey(k.wrapped, sync.keys(), wrapContext(id, sync.deviceId)).toString('base64'));
         db.keyFrom[id] = sync.deviceId;
         store.save();
         return;
       }
-      throw new Error('A project with this id is already in the team workspace. It may have been moved there from another computer.', { cause: err });
+      throw new Error(
+        'A project with this id is already in the team workspace. It may have been moved there from another computer.',
+        { cause: err },
+      );
     }
     secrets.set(keyName(id), key.toString('base64'));
     db.keyFrom[id] = sync.deviceId;
@@ -204,15 +227,22 @@ export function createShare(deps: ShareDeps) {
   /** Set who is in a project, handing its key to the computers of anyone added. */
   const setMembers = async (projectId: string, memberIds: string[]): Promise<void> => {
     const key = projectKey(projectId);
-    if (!key) throw new Error('This computer does not have the project\'s key yet, so it cannot share it.');
+    if (!key) throw new Error("This computer does not have the project's key yet, so it cannot share it.");
     const name = (id: string) => db.workspace.members.find((m) => m.id === id)?.name ?? id;
     const notJoined = memberIds.filter((id) => !db.devices.some((d) => d.memberId === id));
-    if (notJoined.length > 0) throw new Error(`${notJoined.map(name).join(', ')} has not joined from a computer yet, so there is nothing to give the project key to. Add them once they have joined.`);
+    if (notJoined.length > 0)
+      throw new Error(
+        `${notJoined.map(name).join(', ')} has not joined from a computer yet, so there is nothing to give the project key to. Add them once they have joined.`,
+      );
     const { keys, unverified } = keysFor(projectId, key, memberIds);
     if (unverified.length > 0) {
-      throw new Error(`Verify ${unverified.map(name).join(', ')}'s computer first: in Settings › Team, compare the code shown for their computer with the code they see on theirs.`);
+      throw new Error(
+        `Verify ${unverified.map(name).join(', ')}'s computer first: in Settings › Team, compare the code shown for their computer with the code they see on theirs.`,
+      );
     }
-    await serial(() => sync.request('PUT', `/projects/${projectId}/members`, { memberIds, keys } satisfies ProjectMembersBody));
+    await serial(() =>
+      sync.request('PUT', `/projects/${projectId}/members`, { memberIds, keys } satisfies ProjectMembersBody),
+    );
   };
 
   /** Delete a shared project on the server, for every member, and forget its key and log copy here. */
@@ -223,7 +253,10 @@ export function createShare(deps: ShareDeps) {
       if (!(err instanceof SyncHttpError) || err.status !== 404) throw err;
       // A 404 with no reason of its own means the server has no such route: it predates deleting projects.
       if (err.bare) {
-        throw new Error('This workspace server cannot delete projects yet. Ask whoever runs it to update it to the latest version, then try again.', { cause: err });
+        throw new Error(
+          'This workspace server cannot delete projects yet. Ask whoever runs it to update it to the latest version, then try again.',
+          { cause: err },
+        );
       }
       // Otherwise the server no longer has the project (or never had it), so there is nothing left to delete there.
     }
@@ -238,12 +271,32 @@ export function createShare(deps: ShareDeps) {
   };
 
   return {
-    publishLive: live.publishLive, syncListeners, setLiveHandler: live.setLiveHandler, setChatNoticeHandler: live.setChatNoticeHandler, setEventHooks: live.setEventHooks, noticesConnected: live.noticesConnected,
+    publishLive: live.publishLive,
+    syncListeners,
+    setLiveHandler: live.setLiveHandler,
+    setChatNoticeHandler: live.setChatNoticeHandler,
+    setEventHooks: live.setEventHooks,
+    noticesConnected: live.noticesConnected,
     sharedChats: createSharedChats({ sync, store, projectKey, isVerified }),
-    isShared, refresh, computers, createProject, adoptProject, deleteProject, setMembers,
-    enqueue: replica.enqueue, enqueuePast: replica.enqueuePast, flush: replica.flush, setBatchLimit: replica.setBatchLimit, log: replica.log,
-    verifyReplicas: replica.verifyReplicas, seenFrom: replica.seenFrom,
-    queueChat: chats.queueChat, listChats: chats.listChats, getChat: chats.getChat, keptChats: chats.keptChats, chatChanged: chats.chatChanged,
+    isShared,
+    refresh,
+    computers,
+    createProject,
+    adoptProject,
+    deleteProject,
+    setMembers,
+    enqueue: replica.enqueue,
+    enqueuePast: replica.enqueuePast,
+    flush: replica.flush,
+    setBatchLimit: replica.setBatchLimit,
+    log: replica.log,
+    verifyReplicas: replica.verifyReplicas,
+    seenFrom: replica.seenFrom,
+    queueChat: chats.queueChat,
+    listChats: chats.listChats,
+    getChat: chats.getChat,
+    keptChats: chats.keptChats,
+    chatChanged: chats.chatChanged,
     setChatSavedHandler: chats.setSavedHandler,
     /** Where the last refresh stopped, in words; empty when it finished. */
     lastStep: (): string => step,

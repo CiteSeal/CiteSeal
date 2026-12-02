@@ -7,7 +7,8 @@ import { QUOTE_TAIL, SEAL_PATH } from '../shared/brand';
  * the mark is pressed onto the page once, the way a seal is, and then it waits.
  */
 
-const quote = (x: number) => `<g transform="translate(${x} 20.5) scale(1.5)"><circle cx="5" cy="11" r="5"/><path d="${QUOTE_TAIL}"/></g>`;
+const quote = (x: number) =>
+  `<g transform="translate(${x} 20.5) scale(1.5)"><circle cx="5" cy="11" r="5"/><path d="${QUOTE_TAIL}"/></g>`;
 
 export const splashPage = (version: string) => `<!doctype html>
 <html lang="en">
@@ -110,15 +111,28 @@ export interface Splash {
 export function showSplash(): Splash {
   const started = Date.now();
   const splash = new BrowserWindow({
-    width: 440, height: 320, frame: false, resizable: false, movable: true, minimizable: false, maximizable: false,
-    fullscreenable: false, show: false, center: true, skipTaskbar: true, title: 'CiteSeal',
-    backgroundColor: '#1b1b1a', roundedCorners: true,
+    width: 440,
+    height: 320,
+    frame: false,
+    resizable: false,
+    movable: true,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    show: false,
+    center: true,
+    skipTaskbar: true,
+    title: 'CiteSeal',
+    backgroundColor: '#1b1b1a',
+    roundedCorners: true,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false },
   });
   splash.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   splash.webContents.on('will-navigate', (event) => event.preventDefault());
   // Shown only once it has painted, so the first thing seen is the page and not a blank window.
-  splash.once('ready-to-show', () => { if (!splash.isDestroyed()) splash.show(); });
+  splash.once('ready-to-show', () => {
+    if (!splash.isDestroyed()) splash.show();
+  });
   void splash.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(splashPage(app.getVersion()))}`);
   return {
     finish(then) {

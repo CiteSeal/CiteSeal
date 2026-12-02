@@ -6,7 +6,14 @@ import { describeModelError } from '../models';
 import type { BatchClient, BatchItem } from '../models/batch';
 import type { ModelRequest, ModelResponse } from '../models/types';
 import { now, sha256Hex } from '../util';
-import { type RenderPdf, saveTranscript, type TranscribeResult, type TranscribeRun, TRANSCRIBE_PARALLEL, withRetry } from './transcribe';
+import {
+  type RenderPdf,
+  saveTranscript,
+  type TranscribeResult,
+  type TranscribeRun,
+  TRANSCRIBE_PARALLEL,
+  withRetry,
+} from './transcribe';
 
 /** One page of a copy the app has a model make: what is sent for it, and what goes on the page after. */
 export type PagePlan =
@@ -44,38 +51,88 @@ export interface PageJob {
   engine(engine: string): string;
 }
 
-export interface PageJobDeps { evidence: EvidenceStore; audit: AuditLog; render?: RenderPdf }
+export interface PageJobDeps {
+  evidence: EvidenceStore;
+  audit: AuditLog;
+  render?: RenderPdf;
+}
 
 /** Who made the calls, for the audit log: the profile and the computer, and the review they belong to. */
-export interface PageJobRun { profile: ModelProfile; chatId?: string; client?: Record<string, unknown> }
+export interface PageJobRun {
+  profile: ModelProfile;
+  chatId?: string;
+  client?: Record<string, unknown>;
+}
 
-const requestDetail = (job: PageJob, run: PageJobRun, page: number, sent: Record<string, unknown>, batchId?: string) => {
+const requestDetail = (
+  job: PageJob,
+  run: PageJobRun,
+  page: number,
+  sent: Record<string, unknown>,
+  batchId?: string,
+) => {
   const { profile } = run;
   return {
-    ...(run.chatId ? { chatId: run.chatId } : {}), purpose: job.purpose, page, profile: profile.name, requestedModel: profile.model,
-    endpoint: profile.baseUrl ?? 'api.anthropic.com', access: accessOf(profile), dataPolicy: profile.dataPolicy, ...(profile.zdrOnly ? { zdrOnlyRequested: true } : {}),
-    ...(regionOf(profile) ? { region: regionOf(profile) } : {}), ...(Object.keys(privacyParams(profile)).length ? { privacyParams: privacyParams(profile) } : {}),
-    evidenceSent: [job.rec.id], ...sent, ...(batchId !== undefined ? { batch: true } : {}), ...(run.client ?? {}),
+    ...(run.chatId ? { chatId: run.chatId } : {}),
+    purpose: job.purpose,
+    page,
+    profile: profile.name,
+    requestedModel: profile.model,
+    endpoint: profile.baseUrl ?? 'api.anthropic.com',
+    access: accessOf(profile),
+    dataPolicy: profile.dataPolicy,
+    ...(profile.zdrOnly ? { zdrOnlyRequested: true } : {}),
+    ...(regionOf(profile) ? { region: regionOf(profile) } : {}),
+    ...(Object.keys(privacyParams(profile)).length ? { privacyParams: privacyParams(profile) } : {}),
+    evidenceSent: [job.rec.id],
+    ...sent,
+    ...(batchId !== undefined ? { batch: true } : {}),
+    ...(run.client ?? {}),
   };
 };
 
 /** Collects the pages as they come out, then saves the copy. */
 function collector(job: PageJob) {
   const out: string[] = new Array(job.pages);
-  const transcribed: number[] = [], fromFile: number[] = [], failed: number[] = [];
+  const transcribed: number[] = [],
+    fromFile: number[] = [],
+    failed: number[] = [];
   let firstFailure = '';
   return {
-    skip(i: number, entry: string) { fromFile.push(i + 1); out[i] = entry; },
-    settle(deps: PageJobDeps, run: PageJobRun, actor: string, i: number, plan: Extract<PagePlan, { req: unknown }>, res: ModelResponse | Error, batchId?: string) {
+    skip(i: number, entry: string) {
+      fromFile.push(i + 1);
+      out[i] = entry;
+    },
+    settle(
+      deps: PageJobDeps,
+      run: PageJobRun,
+      actor: string,
+      i: number,
+      plan: Extract<PagePlan, { req: unknown }>,
+      res: ModelResponse | Error,
+      batchId?: string,
+    ) {
       const page = i + 1;
       const { profile } = run;
       if (!(res instanceof Error)) {
         deps.audit.append({
-          actor, projectId: job.rec.projectId, action: 'model.response',
+          actor,
+          projectId: job.rec.projectId,
+          action: 'model.response',
           detail: {
-            ...(run.chatId ? { chatId: run.chatId } : {}), purpose: job.purpose, page, profile: profile.name, kind: profile.kind, requestedModel: profile.model,
-            servedModel: res.servedModel, endpoint: profile.baseUrl ?? 'api.anthropic.com', access: accessOf(profile), stop: res.stop,
-            textSha256: sha256Hex(res.text), usage: res.usage, ...(batchId ? { batchId } : {}),
+            ...(run.chatId ? { chatId: run.chatId } : {}),
+            purpose: job.purpose,
+            page,
+            profile: profile.name,
+            kind: profile.kind,
+            requestedModel: profile.model,
+            servedModel: res.servedModel,
+            endpoint: profile.baseUrl ?? 'api.anthropic.com',
+            access: accessOf(profile),
+            stop: res.stop,
+            textSha256: sha256Hex(res.text),
+            usage: res.usage,
+            ...(batchId ? { batchId } : {}),
           },
         });
         try {
@@ -91,25 +148,52 @@ function collector(job: PageJob) {
       firstFailure ||= why.slice(0, 300);
       out[i] = plan.fail(why.slice(0, 200));
     },
-    async save(deps: PageJobDeps, run: PageJobRun, actor: string, batched: boolean, onProgress?: TranscribeRun['onProgress']): Promise<TranscribeResult> {
+    async save(
+      deps: PageJobDeps,
+      run: PageJobRun,
+      actor: string,
+      batched: boolean,
+      onProgress?: TranscribeRun['onProgress'],
+    ): Promise<TranscribeResult> {
       for (const list of [transcribed, fromFile, failed]) list.sort((a, b) => a - b);
       if (transcribed.length === 0) throw new Error(job.none(firstFailure));
       onProgress?.(job.pages, job.pages, deps.render ? 'Making the PDF' : 'Saving');
       const engine = `${run.profile.name} · ${run.profile.model}`;
-      const record = await saveTranscript(deps.evidence, job.rec, actor, job.engine(engine), job.about(engine, batched), out, deps.render);
+      const record = await saveTranscript(
+        deps.evidence,
+        job.rec,
+        actor,
+        job.engine(engine),
+        job.about(engine, batched),
+        out,
+        deps.render,
+      );
       return { record, transcribed, fromFile, failed };
     },
   };
 }
 
 /** Sends the pages now, a few at a time, and saves the copy. */
-export async function runLive(deps: PageJobDeps, job: PageJob, actor: string, run: TranscribeRun): Promise<TranscribeResult> {
+export async function runLive(
+  deps: PageJobDeps,
+  job: PageJob,
+  actor: string,
+  run: TranscribeRun,
+): Promise<TranscribeResult> {
   const pages = collector(job);
   const doPage = async (i: number) => {
     if (run.signal.aborted) throw new Error('Canceled before the transcript was finished.');
     const plan = await job.plan(i, true);
-    if ('skip' in plan) { pages.skip(i, plan.skip); return; }
-    deps.audit.append({ actor, projectId: job.rec.projectId, action: 'model.request', detail: requestDetail(job, run, i + 1, plan.sent) });
+    if ('skip' in plan) {
+      pages.skip(i, plan.skip);
+      return;
+    }
+    deps.audit.append({
+      actor,
+      projectId: job.rec.projectId,
+      action: 'model.request',
+      detail: requestDetail(job, run, i + 1, plan.sent),
+    });
     let res: ModelResponse | Error;
     try {
       res = await withRetry(() => run.provider.run({ ...plan.req, signal: run.signal, onText: () => {} }), run.signal);
@@ -120,15 +204,18 @@ export async function runLive(deps: PageJobDeps, job: PageJob, actor: string, ru
     pages.settle(deps, run, actor, i, plan, res);
   };
   // A few pages at a time: much faster than one by one, and gentle enough that providers rarely throttle it.
-  let next = 0, finished = 0;
+  let next = 0,
+    finished = 0;
   run.onProgress?.(0, job.pages, job.step);
-  await Promise.all(Array.from({ length: Math.min(TRANSCRIBE_PARALLEL, job.pages) }, async () => {
-    while (next < job.pages) {
-      await doPage(next++);
-      finished += 1;
-      run.onProgress?.(finished, job.pages, job.step);
-    }
-  }));
+  await Promise.all(
+    Array.from({ length: Math.min(TRANSCRIBE_PARALLEL, job.pages) }, async () => {
+      while (next < job.pages) {
+        await doPage(next++);
+        finished += 1;
+        run.onProgress?.(finished, job.pages, job.step);
+      }
+    }),
+  );
   return pages.save(deps, run, actor, false, run.onProgress);
 }
 
@@ -139,7 +226,13 @@ const itemId = (page: number) => `page-${page}`;
  * Sends every page that needs the model as one batch, to be answered within 24 hours. Each page is logged as
  * sent now, with the batch's id, since that is when it leaves the computer.
  */
-export async function submitBatch(deps: PageJobDeps, job: PageJob, actor: string, run: PageJobRun, batch: BatchClient): Promise<{ batchId: string; pages: number[] }> {
+export async function submitBatch(
+  deps: PageJobDeps,
+  job: PageJob,
+  actor: string,
+  run: PageJobRun,
+  batch: BatchClient,
+): Promise<{ batchId: string; pages: number[] }> {
   const items: BatchItem[] = [];
   const sent: { page: number; detail: Record<string, unknown> }[] = [];
   for (let i = 0; i < job.pages; i++) {
@@ -151,19 +244,33 @@ export async function submitBatch(deps: PageJobDeps, job: PageJob, actor: string
   if (items.length === 0) throw new Error(job.none(''));
   const batchId = await batch.submit(items);
   for (const s of sent) {
-    deps.audit.append({ actor, projectId: job.rec.projectId, action: 'model.request', detail: { ...requestDetail(job, run, s.page, s.detail, batchId), batchId } });
+    deps.audit.append({
+      actor,
+      projectId: job.rec.projectId,
+      action: 'model.request',
+      detail: { ...requestDetail(job, run, s.page, s.detail, batchId), batchId },
+    });
   }
   return { batchId, pages: sent.map((s) => s.page) };
 }
 
 /** Puts a finished batch's answers on their pages and saves the copy. */
 export async function finishBatch(
-  deps: PageJobDeps, job: PageJob, actor: string, run: PageJobRun, batchId: string, answers: Map<string, ModelResponse | Error>, missing: string,
+  deps: PageJobDeps,
+  job: PageJob,
+  actor: string,
+  run: PageJobRun,
+  batchId: string,
+  answers: Map<string, ModelResponse | Error>,
+  missing: string,
 ): Promise<TranscribeResult> {
   const pages = collector(job);
   for (let i = 0; i < job.pages; i++) {
     const plan = await job.plan(i, false);
-    if ('skip' in plan) { pages.skip(i, plan.skip); continue; }
+    if ('skip' in plan) {
+      pages.skip(i, plan.skip);
+      continue;
+    }
     pages.settle(deps, run, actor, i, plan, answers.get(itemId(i + 1)) ?? new Error(missing), batchId);
   }
   return pages.save(deps, run, actor, true);

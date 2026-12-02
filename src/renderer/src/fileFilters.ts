@@ -15,11 +15,24 @@ export interface Filters {
   labeled: Either;
   tagged: Either;
 }
-export const NO_FILTERS: Filters = { tags: [], everyTag: false, categories: [], from: '', to: '', dated: 'any', labeled: 'any', tagged: 'any' };
+export const NO_FILTERS: Filters = {
+  tags: [],
+  everyTag: false,
+  categories: [],
+  from: '',
+  to: '',
+  dated: 'any',
+  labeled: 'any',
+  tagged: 'any',
+};
 
 /** How many of the panel's filters are set; the tags have their own control. */
 export const activeAdvanced = (m: Filters) =>
-  (m.categories.length > 0 ? 1 : 0) + (m.from || m.to ? 1 : 0) + (m.dated !== 'any' ? 1 : 0) + (m.labeled !== 'any' ? 1 : 0) + (m.tagged !== 'any' ? 1 : 0);
+  (m.categories.length > 0 ? 1 : 0) +
+  (m.from || m.to ? 1 : 0) +
+  (m.dated !== 'any' ? 1 : 0) +
+  (m.labeled !== 'any' ? 1 : 0) +
+  (m.tagged !== 'any' ? 1 : 0);
 
 export const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -44,7 +57,8 @@ export function lastDay(date: string): string {
 }
 
 export function passes(f: FileNote, m: Filters): boolean {
-  if (m.tags.length && !(m.everyTag ? m.tags.every((t) => f.tags.includes(t)) : m.tags.some((t) => f.tags.includes(t)))) return false;
+  if (m.tags.length && !(m.everyTag ? m.tags.every((t) => f.tags.includes(t)) : m.tags.some((t) => f.tags.includes(t))))
+    return false;
   if (m.categories.length && !(f.category && m.categories.includes(f.category))) return false;
   if (m.labeled !== 'any' && (m.labeled === 'yes') !== Boolean(f.updatedAt)) return false;
   if (m.tagged !== 'any' && (m.tagged === 'yes') !== f.tags.length > 0) return false;

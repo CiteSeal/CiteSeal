@@ -2,9 +2,7 @@ import { INVITE_DAYS, type InviteAnswer, inviteRequest, memberPatch } from '../.
 import { newInviteToken } from '../app.ts';
 import { newId } from '../relay.ts';
 import type { App, RouteContext } from './context.ts';
-import {
-  HttpError, type MemberRow, type DeviceRow, one, log,
-} from './context.ts';
+import { HttpError, type MemberRow, type DeviceRow, one, log } from './context.ts';
 
 export function register(app: App, ctx: RouteContext): void {
   const { db, deps, now, iso, changed, requireRole, revokeChatKeys, membersFor } = ctx;
@@ -31,16 +29,30 @@ export function register(app: App, ctx: RouteContext): void {
       } else {
         requireRole(p, 'owner');
         const email = input.email?.toLowerCase() ?? null;
-        if (email && (await sql.query('SELECT 1 FROM members WHERE team_id = $1 AND lower(email) = $2', [p.teamId, email])).rows.length > 0) {
+        if (
+          email &&
+          (await sql.query('SELECT 1 FROM members WHERE team_id = $1 AND lower(email) = $2', [p.teamId, email])).rows
+            .length > 0
+        ) {
           throw new HttpError(409, 'Someone with that email address is already in this workspace.');
         }
         memberId = newId('mem');
-        await sql.query('INSERT INTO members (id, team_id, name, email, role, created_at) VALUES ($1,$2,$3,$4,$5,$6)', [memberId, p.teamId, input.name, email, input.role, iso()]);
+        await sql.query('INSERT INTO members (id, team_id, name, email, role, created_at) VALUES ($1,$2,$3,$4,$5,$6)', [
+          memberId,
+          p.teamId,
+          input.name,
+          email,
+          input.role,
+          iso(),
+        ]);
         await log(sql, p.teamId, p.memberId, 'member.invite', { memberId, role: input.role }, iso());
       }
       const { token, hash } = newInviteToken();
       const expiresAt = new Date(now().getTime() + INVITE_DAYS * 86_400_000).toISOString();
-      await sql.query('INSERT INTO invites (token_sha256, member_id, created_by, created_at, expires_at) VALUES ($1,$2,$3,$4,$5)', [hash, memberId, p.memberId, iso(), expiresAt]);
+      await sql.query(
+        'INSERT INTO invites (token_sha256, member_id, created_by, created_at, expires_at) VALUES ($1,$2,$3,$4,$5)',
+        [hash, memberId, p.memberId, iso(), expiresAt],
+      );
       await log(sql, p.teamId, p.memberId, 'invite.create', { memberId }, iso());
       return { memberId, link: deps.inviteLink(w, token), expiresAt } satisfies InviteAnswer;
     });
@@ -53,14 +65,22 @@ export function register(app: App, ctx: RouteContext): void {
     requireRole(p, 'owner');
     const input = memberPatch.parse(await c.req.json());
     await db.tx(async (sql) => {
-      const m = await one<MemberRow>(sql, 'SELECT * FROM members WHERE id = $1 AND team_id = $2 FOR UPDATE', [c.req.param('id'), p.teamId]);
+      const m = await one<MemberRow>(sql, 'SELECT * FROM members WHERE id = $1 AND team_id = $2 FOR UPDATE', [
+        c.req.param('id'),
+        p.teamId,
+      ]);
       if (!m) throw new HttpError(404, 'Member not found.');
       if (m.role === 'owner' && input.role && input.role !== 'owner') {
-        const owners = (await sql.query("SELECT 1 FROM members WHERE team_id = $1 AND role = 'owner'", [p.teamId])).rows.length;
+        const owners = (await sql.query("SELECT 1 FROM members WHERE team_id = $1 AND role = 'owner'", [p.teamId])).rows
+          .length;
         if (owners === 1) throw new HttpError(409, 'A workspace needs at least one owner.');
       }
       if (input.role === 'viewer' && m.role !== 'viewer') await revokeChatKeys(sql, p.teamId, { memberId: m.id });
-      await sql.query('UPDATE members SET name = $1, role = $2 WHERE id = $3', [input.name ?? m.name, input.role ?? m.role, m.id]);
+      await sql.query('UPDATE members SET name = $1, role = $2 WHERE id = $3', [
+        input.name ?? m.name,
+        input.role ?? m.role,
+        m.id,
+      ]);
       await log(sql, p.teamId, p.memberId, 'member.update', { memberId: m.id, role: input.role ?? m.role }, iso());
     });
     changed(c, p, { type: 'team.changed' });
@@ -76,7 +96,8 @@ export function register(app: App, ctx: RouteContext): void {
     await db.tx(async (sql) => {
       // Marked before the delete, which takes the keys with it but would leave no trace that a new one is needed.
       await revokeChatKeys(sql, p.teamId, { memberId: id });
-      const gone = (await sql.query('DELETE FROM members WHERE id = $1 AND team_id = $2 RETURNING id', [id, p.teamId])).rows;
+      const gone = (await sql.query('DELETE FROM members WHERE id = $1 AND team_id = $2 RETURNING id', [id, p.teamId]))
+        .rows;
       if (gone.length === 0) throw new HttpError(404, 'Member not found.');
       await log(sql, p.teamId, p.memberId, 'member.remove', { memberId: id }, iso());
     });
@@ -89,9 +110,13 @@ export function register(app: App, ctx: RouteContext): void {
     const p = c.get('principal');
     const id = c.req.param('id');
     // So nobody removes the computer they are sitting at and, with it, a workspace's last owner computer.
-    if (id === p.deviceId) throw new HttpError(409, 'A computer cannot remove itself. Do it from another computer, or ask an owner.');
+    if (id === p.deviceId)
+      throw new HttpError(409, 'A computer cannot remove itself. Do it from another computer, or ask an owner.');
     await db.tx(async (sql) => {
-      const device = await one<DeviceRow>(sql, 'SELECT * FROM devices WHERE team_id = $1 AND id = $2 FOR UPDATE', [p.teamId, id]);
+      const device = await one<DeviceRow>(sql, 'SELECT * FROM devices WHERE team_id = $1 AND id = $2 FOR UPDATE', [
+        p.teamId,
+        id,
+      ]);
       if (!device) throw new HttpError(404, 'Computer not found.');
       if (device.member_id !== p.memberId) requireRole(p, 'owner');
       await revokeChatKeys(sql, p.teamId, { deviceId: id });

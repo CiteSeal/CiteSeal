@@ -18,14 +18,25 @@ export const pdfAsset = (folder: string) => new URL(`pdfjs/${folder}/`, document
 export type Pdf = Awaited<ReturnType<typeof pdfjs.getDocument>['promise']>;
 
 /** Something to draw on a page: a highlight, or a passage a finding quotes. */
-export interface Mark { id: string; page: number; quote: string; region?: PageRegion; point?: { x: number; y: number; n: number }; kind: HighlightColor | 'cited' }
+export interface Mark {
+  id: string;
+  page: number;
+  quote: string;
+  region?: PageRegion;
+  point?: { x: number; y: number; n: number };
+  kind: HighlightColor | 'cited';
+}
 
 /** What the pointer does on a page: nothing special, drag out an area, or place a numbered point. */
 export type Tool = false | 'area' | 'point';
 
 /** A numbered point: a pin in its highlight's color, its tip on the place. */
 function Pin({ mark, active, style }: { mark: Mark; active: boolean; style: React.CSSProperties }) {
-  return <span className={`pin mark-${mark.kind}${active ? ' active' : ''}`} style={style}><span>{mark.point!.n}</span></span>;
+  return (
+    <span className={`pin mark-${mark.kind}${active ? ' active' : ''}`} style={style}>
+      <span>{mark.point!.n}</span>
+    </span>
+  );
 }
 
 const squash = (s: string) => s.normalize('NFKC').replace(/\s+/g, '');
@@ -82,7 +93,9 @@ function drawScanWords(layer: HTMLElement, lines: ScanWord[][], w: number, h: nu
   }
   // Measured in one pass after all are placed, so the browser lays out once.
   const natural = spans.map(({ el }) => el.getBoundingClientRect().width);
-  spans.forEach(({ el, width }, i) => { if (natural[i] > 0) el.style.transform = `scaleX(${width / natural[i]})`; });
+  spans.forEach(({ el, width }, i) => {
+    if (natural[i] > 0) el.style.transform = `scaleX(${width / natural[i]})`;
+  });
 }
 
 /**
@@ -90,12 +103,18 @@ function drawScanWords(layer: HTMLElement, lines: ScanWord[][], w: number, h: nu
  * be selected and highlighted. Stops before drawing the OCR words once `canceled()` is true.
  */
 async function layTextLayer(
-  page: Awaited<ReturnType<Pdf['getPage']>>, container: HTMLElement, viewport: ReturnType<Awaited<ReturnType<Pdf['getPage']>>['getViewport']>,
-  scan: () => Promise<ScanWord[][] | null>, canceled: () => boolean = () => false,
+  page: Awaited<ReturnType<Pdf['getPage']>>,
+  container: HTMLElement,
+  viewport: ReturnType<Awaited<ReturnType<Pdf['getPage']>>['getViewport']>,
+  scan: () => Promise<ScanWord[][] | null>,
+  canceled: () => boolean = () => false,
 ): Promise<void> {
   const content = await page.getTextContent();
   await new pdfjs.TextLayer({ textContentSource: content, container, viewport }).render();
-  const own = content.items.map((i) => ('str' in i ? i.str : '')).join('').trim();
+  const own = content.items
+    .map((i) => ('str' in i ? i.str : ''))
+    .join('')
+    .trim();
   if (own.length < SCAN_TEXT_CHARS) {
     const lines = await scan().catch(warnFailed('scanWords', null));
     if (canceled()) return;
@@ -107,14 +126,19 @@ async function layTextLayer(
  * Where each highlighted quote sits on its page, as boxes in fractions of the page, for drawing the
  * highlights onto a copy of the PDF. Each page's text is laid out off screen as the viewer lays it out.
  */
-export async function placesOf(pdf: Pdf, marks: { id: string; page: number; quote: string }[], scanWords: (page: number) => Promise<ScanWord[][] | null>): Promise<Record<string, PageRegion[]>> {
+export async function placesOf(
+  pdf: Pdf,
+  marks: { id: string; page: number; quote: string }[],
+  scanWords: (page: number) => Promise<ScanWord[][] | null>,
+): Promise<Record<string, PageRegion[]>> {
   const out: Record<string, PageRegion[]> = {};
   const byPage = new Map<number, typeof marks>();
   for (const m of marks) byPage.set(m.page, [...(byPage.get(m.page) ?? []), m]);
   for (const [n, list] of byPage) {
     const host = document.createElement('div');
     host.className = 'pdf-page';
-    host.style.cssText = 'position:fixed;left:-100000px;top:0;visibility:hidden;--total-scale-factor:1;--scale-round-x:1px;--scale-round-y:1px';
+    host.style.cssText =
+      'position:fixed;left:-100000px;top:0;visibility:hidden;--total-scale-factor:1;--scale-round-x:1px;--scale-round-y:1px';
     const layer = document.createElement('div');
     layer.className = 'textLayer';
     host.append(layer);
@@ -127,10 +151,15 @@ export async function placesOf(pdf: Pdf, marks: { id: string; page: number; quot
       await layTextLayer(page, layer, viewport, () => scanWords(n));
       for (const m of list) {
         out[m.id] = locate(layer, m.quote).map((r) => ({
-          x0: r.x / viewport.width, y0: r.y / viewport.height, x1: (r.x + r.width) / viewport.width, y1: (r.y + r.height) / viewport.height,
+          x0: r.x / viewport.width,
+          y0: r.y / viewport.height,
+          x1: (r.x + r.width) / viewport.width,
+          y1: (r.y + r.height) / viewport.height,
         }));
       }
-    } catch { /* those highlights are listed at the end without being drawn on the page */ } finally {
+    } catch {
+      /* those highlights are listed at the end without being drawn on the page */
+    } finally {
       host.remove();
     }
   }
@@ -138,7 +167,12 @@ export async function placesOf(pdf: Pdf, marks: { id: string; page: number; quot
 }
 
 export function PdfPage(props: {
-  pdf: Pdf; n: number; scale: number; ratio: number; marks: Mark[]; active: string | null;
+  pdf: Pdf;
+  n: number;
+  scale: number;
+  ratio: number;
+  marks: Mark[];
+  active: string | null;
   /** The OCR words of a scanned page, with their places, when the page has no text of its own. */
   scanWords(page: number): Promise<ScanWord[][] | null>;
   /** While on, dragging on the page draws an area to highlight instead of selecting words. */
@@ -148,7 +182,8 @@ export function PdfPage(props: {
   onArea(page: number, region: PageRegion, at: { x: number; y: number }): void;
   onPoint(page: number, point: { x: number; y: number }, at: { x: number; y: number }): void;
   pickedPoint?: { x: number; y: number };
-  onPick(id: string): void; onSelect(page: number, quote: string, at: { x: number; y: number }): void;
+  onPick(id: string): void;
+  onSelect(page: number, quote: string, at: { x: number; y: number }): void;
 }) {
   const { pdf, n, scale } = props;
   const box = useRef<HTMLDivElement>(null);
@@ -162,7 +197,12 @@ export function PdfPage(props: {
   // Pages are drawn as they come near the window, so a long document opens at once.
   useEffect(() => {
     if (near || !box.current) return;
-    const watch = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) setNear(true); }, { rootMargin: '900px' });
+    const watch = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) setNear(true);
+      },
+      { rootMargin: '900px' },
+    );
     watch.observe(box.current);
     return () => watch.disconnect();
   }, [near]);
@@ -180,7 +220,12 @@ export function PdfPage(props: {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       c.width = Math.floor(viewport.width * dpr);
       c.height = Math.floor(viewport.height * dpr);
-      const render = page.render({ canvas: c, canvasContext: c.getContext('2d')!, viewport, transform: dpr === 1 ? undefined : [dpr, 0, 0, dpr, 0, 0] });
+      const render = page.render({
+        canvas: c,
+        canvasContext: c.getContext('2d')!,
+        viewport,
+        transform: dpr === 1 ? undefined : [dpr, 0, 0, dpr, 0, 0],
+      });
       task = render;
       try {
         await render.promise;
@@ -190,7 +235,13 @@ export function PdfPage(props: {
       if (canceled) return;
       const text = layer.current!;
       text.replaceChildren();
-      await layTextLayer(page, text, viewport, () => props.scanWords(n), () => canceled);
+      await layTextLayer(
+        page,
+        text,
+        viewport,
+        () => props.scanWords(n),
+        () => canceled,
+      );
       if (!canceled) setReady((r) => r + 1);
     })();
     return () => {
@@ -202,11 +253,23 @@ export function PdfPage(props: {
   // Find each marked passage in the text now on the page. Areas need only the page's size, so they are
   // drawn as soon as it is known, without waiting for the text (on a scan, for OCR) to be laid over it.
   useEffect(() => {
-    const words = ready && layer.current ? props.marks.filter((m) => !m.region && m.quote).flatMap((mark) => locate(layer.current!, mark.quote).map((rect) => ({ mark, rect }))) : [];
-    const areas = size ? props.marks.filter((m) => m.region).map((mark) => {
-      const r = mark.region!;
-      return { mark, rect: new DOMRect(r.x0 * size.w, r.y0 * size.h, (r.x1 - r.x0) * size.w, (r.y1 - r.y0) * size.h) };
-    }) : [];
+    const words =
+      ready && layer.current
+        ? props.marks
+            .filter((m) => !m.region && m.quote)
+            .flatMap((mark) => locate(layer.current!, mark.quote).map((rect) => ({ mark, rect })))
+        : [];
+    const areas = size
+      ? props.marks
+          .filter((m) => m.region)
+          .map((mark) => {
+            const r = mark.region!;
+            return {
+              mark,
+              rect: new DOMRect(r.x0 * size.w, r.y0 * size.h, (r.x1 - r.x0) * size.w, (r.y1 - r.y0) * size.h),
+            };
+          })
+      : [];
     setRects([...areas, ...words]);
   }, [ready, props.marks, size]);
 
@@ -226,44 +289,102 @@ export function PdfPage(props: {
     if (!window.getSelection()?.isCollapsed || !box.current) return;
     const o = box.current.getBoundingClientRect();
     const [x, y] = [e.clientX - o.left, e.clientY - o.top];
-    const pin = size && props.marks.find((m) => m.point && Math.hypot(m.point.x * size.w - x, m.point.y * size.h - 11 - y) < 14);
-    if (pin) { props.onPick(pin.id); return; }
+    const pin =
+      size && props.marks.find((m) => m.point && Math.hypot(m.point.x * size.w - x, m.point.y * size.h - 11 - y) < 14);
+    if (pin) {
+      props.onPick(pin.id);
+      return;
+    }
     const hit = rects.find(({ rect }) => x >= rect.x && x <= rect.right && y >= rect.y && y <= rect.bottom);
     if (hit) props.onPick(hit.mark.id);
   };
 
   return (
     <div
-      ref={box} className="pdf-page" data-page={n} onMouseUp={onMouseUp} onClick={onClick}
-      style={{ width: size?.w ?? 820, height: size?.h ?? 820 * props.ratio, ['--total-scale-factor' as string]: scale, ['--scale-round-x' as string]: '1px', ['--scale-round-y' as string]: '1px' }}
+      ref={box}
+      className="pdf-page"
+      data-page={n}
+      onMouseUp={onMouseUp}
+      onClick={onClick}
+      style={{
+        width: size?.w ?? 820,
+        height: size?.h ?? 820 * props.ratio,
+        ['--total-scale-factor' as string]: scale,
+        ['--scale-round-x' as string]: '1px',
+        ['--scale-round-y' as string]: '1px',
+      }}
     >
       <canvas ref={canvas} style={{ width: size?.w, height: size?.h }} />
       <div className="marks" aria-hidden="true">
         {rects.map(({ mark, rect }, i) => (
-          <span key={`${mark.id}-${i}`} className={`mark mark-${mark.kind}${mark.region ? ' mark-area' : ''}${props.active === mark.id ? ' active' : ''}`} style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }} />
+          <span
+            key={`${mark.id}-${i}`}
+            className={`mark mark-${mark.kind}${mark.region ? ' mark-area' : ''}${props.active === mark.id ? ' active' : ''}`}
+            style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
+          />
         ))}
       </div>
       <div ref={layer} className="textLayer" />
       {props.picked && !drag && size && (
-        <span className="area-preview picked" style={{
-          left: props.picked.x0 * size.w, top: props.picked.y0 * size.h,
-          width: (props.picked.x1 - props.picked.x0) * size.w, height: (props.picked.y1 - props.picked.y0) * size.h,
-        }} />
+        <span
+          className="area-preview picked"
+          style={{
+            left: props.picked.x0 * size.w,
+            top: props.picked.y0 * size.h,
+            width: (props.picked.x1 - props.picked.x0) * size.w,
+            height: (props.picked.y1 - props.picked.y0) * size.h,
+          }}
+        />
       )}
-      {size && props.marks.filter((m) => m.point).map((m) => (
-        <Pin key={m.id} mark={m} active={props.active === m.id} style={{ left: m.point!.x * size.w, top: m.point!.y * size.h }} />
-      ))}
-      {props.pickedPoint && size && <span className="pin pending" style={{ left: props.pickedPoint.x * size.w, top: props.pickedPoint.y * size.h }}><span>+</span></span>}
+      {size &&
+        props.marks
+          .filter((m) => m.point)
+          .map((m) => (
+            <Pin
+              key={m.id}
+              mark={m}
+              active={props.active === m.id}
+              style={{ left: m.point!.x * size.w, top: m.point!.y * size.h }}
+            />
+          ))}
+      {props.pickedPoint && size && (
+        <span className="pin pending" style={{ left: props.pickedPoint.x * size.w, top: props.pickedPoint.y * size.h }}>
+          <span>+</span>
+        </span>
+      )}
       {props.drawing === 'area' && (
-        <div className="area-draw" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={cancel}>
-          {drag && <span className="area-preview" style={{ left: Math.min(drag.x0, drag.x1), top: Math.min(drag.y0, drag.y1), width: Math.abs(drag.x1 - drag.x0), height: Math.abs(drag.y1 - drag.y0) }} />}
+        <div
+          className="area-draw"
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          onPointerCancel={cancel}
+        >
+          {drag && (
+            <span
+              className="area-preview"
+              style={{
+                left: Math.min(drag.x0, drag.x1),
+                top: Math.min(drag.y0, drag.y1),
+                width: Math.abs(drag.x1 - drag.x0),
+                height: Math.abs(drag.y1 - drag.y0),
+              }}
+            />
+          )}
         </div>
       )}
       {props.drawing === 'point' && (
-        <div className="area-draw point-draw" onClick={(e) => {
-          const o = e.currentTarget.getBoundingClientRect();
-          props.onPoint(n, { x: (e.clientX - o.left) / o.width, y: (e.clientY - o.top) / o.height }, { x: e.clientX, y: e.clientY - 18 });
-        }} />
+        <div
+          className="area-draw point-draw"
+          onClick={(e) => {
+            const o = e.currentTarget.getBoundingClientRect();
+            props.onPoint(
+              n,
+              { x: (e.clientX - o.left) / o.width, y: (e.clientY - o.top) / o.height },
+              { x: e.clientX, y: e.clientY - 18 },
+            );
+          }}
+        />
       )}
       <div className="page-number">page {n}</div>
     </div>
@@ -275,25 +396,41 @@ export function PdfPage(props: {
  * is, in pixels of the box. Kept in a ref as well, so a quick drag is not lost between redraws. Calls
  * `onArea` with the area as fractions of the box's width and height.
  */
-function useAreaDrag(box: React.RefObject<HTMLElement | null>, onArea: (region: PageRegion, at: { x: number; y: number }) => void) {
+function useAreaDrag(
+  box: React.RefObject<HTMLElement | null>,
+  onArea: (region: PageRegion, at: { x: number; y: number }) => void,
+) {
   const [drag, setDrag] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const dragRef = useRef(drag);
-  const setDragBoth = (d: typeof drag) => { dragRef.current = d; setDrag(d); };
+  const setDragBoth = (d: typeof drag) => {
+    dragRef.current = d;
+    setDrag(d);
+  };
   const at = (e: React.PointerEvent) => {
     const o = box.current!.getBoundingClientRect();
-    return { x: Math.min(o.width, Math.max(0, e.clientX - o.left)), y: Math.min(o.height, Math.max(0, e.clientY - o.top)) };
+    return {
+      x: Math.min(o.width, Math.max(0, e.clientX - o.left)),
+      y: Math.min(o.height, Math.max(0, e.clientY - o.top)),
+    };
   };
   const onDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     e.preventDefault();
     // Keeps the drag going when the pointer leaves the box; not essential, so a refusal is ignored.
-    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* drawing works without it */ }
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* drawing works without it */
+    }
     const p = at(e);
     setDragBoth({ x0: p.x, y0: p.y, x1: p.x, y1: p.y });
   };
   const onMove = (e: React.PointerEvent) => {
     const d = dragRef.current;
-    if (d) { const p = at(e); setDragBoth({ ...d, x1: p.x, y1: p.y }); }
+    if (d) {
+      const p = at(e);
+      setDragBoth({ ...d, x1: p.x, y1: p.y });
+    }
   };
   const onUp = (e: React.PointerEvent) => {
     const d0 = dragRef.current;
@@ -306,7 +443,10 @@ function useAreaDrag(box: React.RefObject<HTMLElement | null>, onArea: (region: 
     const [top, bottom] = [Math.min(d.y0, d.y1), Math.max(d.y0, d.y1)];
     // A click, or a drag too small to see, is not an area.
     if (right - left < 6 || bottom - top < 6) return;
-    onArea({ x0: left / o.width, y0: top / o.height, x1: right / o.width, y1: bottom / o.height }, { x: o.left + (left + right) / 2, y: o.top + top });
+    onArea(
+      { x0: left / o.width, y0: top / o.height, x1: right / o.width, y1: bottom / o.height },
+      { x: o.left + (left + right) / 2, y: o.top + top },
+    );
   };
   return { drag, onDown, onMove, onUp, cancel: () => setDragBoth(null) };
 }
@@ -316,10 +456,15 @@ function useAreaDrag(box: React.RefObject<HTMLElement | null>, onArea: (region: 
  * Selecting words highlights them against this section, as selecting words on a PDF page does.
  */
 export function TextSection(props: {
-  n: number; unit: string; text: string; marks: Mark[]; active: string | null;
+  n: number;
+  unit: string;
+  text: string;
+  marks: Mark[];
+  active: string | null;
   /** A Markdown file, shown formatted. Its words are the same; quotes from it are checked against them. */
   markdown?: boolean;
-  onPick(id: string): void; onSelect(page: number, quote: string, at: { x: number; y: number }): void;
+  onPick(id: string): void;
+  onSelect(page: number, quote: string, at: { x: number; y: number }): void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -328,7 +473,10 @@ export function TextSection(props: {
   useEffect(() => {
     const el = body.current;
     if (!el) return;
-    const place = () => setRects(props.marks.flatMap((mark) => (mark.quote ? locate(el, mark.quote).map((rect) => ({ mark, rect })) : [])));
+    const place = () =>
+      setRects(
+        props.marks.flatMap((mark) => (mark.quote ? locate(el, mark.quote).map((rect) => ({ mark, rect })) : [])),
+      );
     place();
     const watch = new ResizeObserver(place);
     watch.observe(el);
@@ -355,34 +503,64 @@ export function TextSection(props: {
       <div className="text-section-inner">
         <div className="marks" aria-hidden="true">
           {rects.map(({ mark, rect }, i) => (
-            <span key={`${mark.id}-${i}`} className={`mark mark-${mark.kind}${props.active === mark.id ? ' active' : ''}`} style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }} />
+            <span
+              key={`${mark.id}-${i}`}
+              className={`mark mark-${mark.kind}${props.active === mark.id ? ' active' : ''}`}
+              style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
+            />
           ))}
         </div>
-        {props.markdown
-          ? <div ref={body} className="text-section-body formatted"><Markdown text={props.text} /></div>
-          : <div ref={body} className="text-section-body">{props.text}</div>}
+        {props.markdown ? (
+          <div ref={body} className="text-section-body formatted">
+            <Markdown text={props.text} />
+          </div>
+        ) : (
+          <div ref={body} className="text-section-body">
+            {props.text}
+          </div>
+        )}
       </div>
-      <div className="page-number">{props.unit} {props.n}</div>
+      <div className="page-number">
+        {props.unit} {props.n}
+      </div>
     </div>
   );
 }
 
 /** A picture file, with its area highlights drawn over it and, while drawing, a box to drag out a new one. */
 export function PictureAreas(props: {
-  src?: string; alt: string; marks: Mark[]; active: string | null; picked?: PageRegion; pickedPoint?: { x: number; y: number }; drawing: Tool;
-  onPick(id: string): void; onArea(region: PageRegion, at: { x: number; y: number }): void; onPoint(point: { x: number; y: number }, at: { x: number; y: number }): void;
+  src?: string;
+  alt: string;
+  marks: Mark[];
+  active: string | null;
+  picked?: PageRegion;
+  pickedPoint?: { x: number; y: number };
+  drawing: Tool;
+  onPick(id: string): void;
+  onArea(region: PageRegion, at: { x: number; y: number }): void;
+  onPoint(point: { x: number; y: number }, at: { x: number; y: number }): void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const { drag, onDown, onMove, onUp, cancel } = useAreaDrag(box, props.onArea);
   const areas = props.marks.filter((m) => m.region);
-  const pct = (r: PageRegion) => ({ left: `${r.x0 * 100}%`, top: `${r.y0 * 100}%`, width: `${(r.x1 - r.x0) * 100}%`, height: `${(r.y1 - r.y0) * 100}%` });
+  const pct = (r: PageRegion) => ({
+    left: `${r.x0 * 100}%`,
+    top: `${r.y0 * 100}%`,
+    width: `${(r.x1 - r.x0) * 100}%`,
+    height: `${(r.y1 - r.y0) * 100}%`,
+  });
   // A click on a marked area picks its highlight in the panel.
   const onClick = (e: React.MouseEvent) => {
     if (!box.current) return;
     const o = box.current.getBoundingClientRect();
     const [x, y] = [(e.clientX - o.left) / o.width, (e.clientY - o.top) / o.height];
-    const pin = props.marks.find((m) => m.point && Math.hypot((m.point.x - x) * o.width, (m.point.y - y) * o.height - 11) < 14);
-    if (pin) { props.onPick(pin.id); return; }
+    const pin = props.marks.find(
+      (m) => m.point && Math.hypot((m.point.x - x) * o.width, (m.point.y - y) * o.height - 11) < 14,
+    );
+    if (pin) {
+      props.onPick(pin.id);
+      return;
+    }
     const hit = areas.find((m) => x >= m.region!.x0 && x <= m.region!.x1 && y >= m.region!.y0 && y <= m.region!.y1);
     if (hit) props.onPick(hit.id);
   };
@@ -390,20 +568,64 @@ export function PictureAreas(props: {
     <div ref={box} className="frame-wrap picture-areas" onClick={onClick}>
       <img className="frame-picture" src={props.src} alt={props.alt} draggable={false} />
       <div className="marks" aria-hidden="true">
-        {areas.map((m) => <span key={m.id} className={`mark mark-${m.kind} mark-area${props.active === m.id ? ' active' : ''}`} style={pct(m.region!)} />)}
+        {areas.map((m) => (
+          <span
+            key={m.id}
+            className={`mark mark-${m.kind} mark-area${props.active === m.id ? ' active' : ''}`}
+            style={pct(m.region!)}
+          />
+        ))}
       </div>
-      {props.marks.filter((m) => m.point).map((m) => <Pin key={m.id} mark={m} active={props.active === m.id} style={{ left: `${m.point!.x * 100}%`, top: `${m.point!.y * 100}%` }} />)}
-      {props.pickedPoint && <span className="pin pending" style={{ left: `${props.pickedPoint.x * 100}%`, top: `${props.pickedPoint.y * 100}%` }}><span>+</span></span>}
+      {props.marks
+        .filter((m) => m.point)
+        .map((m) => (
+          <Pin
+            key={m.id}
+            mark={m}
+            active={props.active === m.id}
+            style={{ left: `${m.point!.x * 100}%`, top: `${m.point!.y * 100}%` }}
+          />
+        ))}
+      {props.pickedPoint && (
+        <span
+          className="pin pending"
+          style={{ left: `${props.pickedPoint.x * 100}%`, top: `${props.pickedPoint.y * 100}%` }}
+        >
+          <span>+</span>
+        </span>
+      )}
       {props.picked && !drag && <span className="area-preview picked" style={pct(props.picked)} />}
       {props.drawing === 'point' && (
-        <div className="area-draw point-draw" onClick={(e) => {
-          const o = e.currentTarget.getBoundingClientRect();
-          props.onPoint({ x: (e.clientX - o.left) / o.width, y: (e.clientY - o.top) / o.height }, { x: e.clientX, y: e.clientY - 18 });
-        }} />
+        <div
+          className="area-draw point-draw"
+          onClick={(e) => {
+            const o = e.currentTarget.getBoundingClientRect();
+            props.onPoint(
+              { x: (e.clientX - o.left) / o.width, y: (e.clientY - o.top) / o.height },
+              { x: e.clientX, y: e.clientY - 18 },
+            );
+          }}
+        />
       )}
       {props.drawing === 'area' && (
-        <div className="area-draw" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={cancel}>
-          {drag && <span className="area-preview" style={{ left: Math.min(drag.x0, drag.x1), top: Math.min(drag.y0, drag.y1), width: Math.abs(drag.x1 - drag.x0), height: Math.abs(drag.y1 - drag.y0) }} />}
+        <div
+          className="area-draw"
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          onPointerCancel={cancel}
+        >
+          {drag && (
+            <span
+              className="area-preview"
+              style={{
+                left: Math.min(drag.x0, drag.x1),
+                top: Math.min(drag.y0, drag.y1),
+                width: Math.abs(drag.x1 - drag.x0),
+                height: Math.abs(drag.y1 - drag.y0),
+              }}
+            />
+          )}
         </div>
       )}
     </div>

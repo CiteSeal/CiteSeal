@@ -8,7 +8,9 @@ import { api } from './api';
  * player, capturing the picture the player shows right now, and going to a moment.
  */
 export function useFrames(input: {
-  projectId: string; doc: ViewedDocument | null; video: RefObject<HTMLVideoElement | null>;
+  projectId: string;
+  doc: ViewedDocument | null;
+  video: RefObject<HTMLVideoElement | null>;
   /** The moment to open the video at, in seconds. */
   startAt: number | undefined;
   /** Read the document again, after its frames changed. */
@@ -29,18 +31,25 @@ export function useFrames(input: {
     void (async () => {
       for (const g of doc.grabs) {
         if (canceled || pictures[g.id]) continue;
-        const url = await api.frameImage(projectId, g.id).catch((err: unknown) => { console.warn('[frameImage] failed', err); return null; });
+        const url = await api.frameImage(projectId, g.id).catch((err: unknown) => {
+          console.warn('[frameImage] failed', err);
+          return null;
+        });
         if (url && !canceled) setPictures((p) => ({ ...p, [g.id]: url }));
       }
     })();
-    return () => { canceled = true; };
+    return () => {
+      canceled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [grabIds, projectId]);
   // Opened at a moment (from a captured frame's own page): go there once the video can.
   useEffect(() => {
     const v = video.current;
     if (!v || doc?.kind !== 'video' || !startAt) return;
-    const go = () => { v.currentTime = startAt!; };
+    const go = () => {
+      v.currentTime = startAt!;
+    };
     if (v.readyState >= 1) go();
     else v.addEventListener('loadedmetadata', go, { once: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -57,7 +66,11 @@ export function useFrames(input: {
       canvas.height = v.videoHeight;
       canvas.getContext('2d')!.drawImage(v, 0, 0);
       const url = canvas.toDataURL('image/jpeg', 0.92);
-      const grab = await api.captureFrame(projectId, { evidenceId: doc.record.id, atSeconds: v.currentTime, jpeg: url.slice(url.indexOf(',') + 1) });
+      const grab = await api.captureFrame(projectId, {
+        evidenceId: doc.record.id,
+        atSeconds: v.currentTime,
+        jpeg: url.slice(url.indexOf(',') + 1),
+      });
       setPictures((p) => ({ ...p, [grab.id]: url }));
       onCaptured();
       setOpenGrab(grab.id);
@@ -72,7 +85,10 @@ export function useFrames(input: {
   const seek = (seconds: number) => {
     setOpenGrab(null);
     const v = video.current;
-    if (v) { v.currentTime = seconds; v.focus(); }
+    if (v) {
+      v.currentTime = seconds;
+      v.focus();
+    }
   };
 
   return { openGrab, setOpenGrab, pictures, capture, saveGrab, seek };

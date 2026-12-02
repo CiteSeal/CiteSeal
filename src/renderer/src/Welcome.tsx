@@ -36,7 +36,13 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
 
   const saveProfile = async () => {
     setBusy(true);
-    if (await ctx.act(async () => { await api.setProfile({ name, email }); await api.setReviewer(reviewer); })) setStep(1);
+    if (
+      await ctx.act(async () => {
+        await api.setProfile({ name, email });
+        await api.setReviewer(reviewer);
+      })
+    )
+      setStep(1);
     setBusy(false);
   };
   const saveWork = async () => {
@@ -64,47 +70,87 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
       <div className="drag-region" />
       <div className="welcome-card">
         <header className="welcome-head">
-          <span className="welcome-mark"><Logo /></span>
+          <span className="welcome-mark">
+            <Logo />
+          </span>
           <ol className="welcome-steps" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
-            {STEPS.map((s, i) => <li key={s} className={i === step ? 'now' : i < step ? 'done' : ''} aria-current={i === step ? 'step' : undefined}>{s}</li>)}
+            {STEPS.map((s, i) => (
+              <li
+                key={s}
+                className={i === step ? 'now' : i < step ? 'done' : ''}
+                aria-current={i === step ? 'step' : undefined}
+              >
+                {s}
+              </li>
+            ))}
           </ol>
-          <button className="link" onClick={finish}>Skip setup</button>
+          <button className="link" onClick={finish}>
+            Skip setup
+          </button>
         </header>
 
         {step === 0 && (
-          <form className="welcome-body" onSubmit={(e) => { e.preventDefault(); void saveProfile(); }}>
-            <h1 className="display">Welcome to Cite<b>Seal</b></h1>
+          <form
+            className="welcome-body"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void saveProfile();
+            }}
+          >
+            <h1 className="display">
+              Welcome to Cite<b>Seal</b>
+            </h1>
             <p className="lede">
-              An AI assistant reads your documents and puts nothing on record unless it can quote the page, word for word.
-              First, who is doing the reviewing?
+              An AI assistant reads your documents and puts nothing on record unless it can quote the page, word for
+              word. First, who is doing the reviewing?
             </p>
             <Field label="Your name" hint="Written next to everything you do in the audit log.">
               <input value={name} onChange={(e) => setName(e.target.value)} autoFocus autoComplete="name" />
             </Field>
-            <Field label="Email address (optional)" hint="Shown on exports and to teammates. It is not used to sign you up for anything.">
+            <Field
+              label="Email address (optional)"
+              hint="Shown on exports and to teammates. It is not used to sign you up for anything."
+            >
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
             </Field>
             <Field label="Organization (optional)" hint="Kept on this computer.">
-              <input value={reviewer.company ?? ''} onChange={(e) => setReviewer({ ...reviewer, company: e.target.value })} autoComplete="organization" />
+              <input
+                value={reviewer.company ?? ''}
+                onChange={(e) => setReviewer({ ...reviewer, company: e.target.value })}
+                autoComplete="organization"
+              />
             </Field>
             <div className="welcome-foot">
               <span />
-              <button className="primary" disabled={busy || !name.trim()}>Continue <Icon name="arrow" size={14} /></button>
+              <button className="primary" disabled={busy || !name.trim()}>
+                Continue <Icon name="arrow" size={14} />
+              </button>
             </div>
           </form>
         )}
 
         {step === 1 && (
-          <form className="welcome-body" onSubmit={(e) => { e.preventDefault(); void saveWork(); }}>
+          <form
+            className="welcome-body"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void saveWork();
+            }}
+          >
             <h1 className="display">What do you review, {name.trim().split(/\s+/)[0]}?</h1>
             <p className="lede">
-              So the assistant reviews the way your field does: what it looks at first, what it counts as significant, and
-              what it leaves aside. You can change this under Settings › Your profile.
+              So the assistant reviews the way your field does: what it looks at first, what it counts as significant,
+              and what it leaves aside. You can change this under Settings › Your profile.
             </p>
             <ReviewerForm value={reviewer} onChange={setReviewer} />
             <div className="welcome-foot">
-              <button type="button" onClick={() => setStep(0)}>Back</button>
-              <button className="primary" disabled={busy || (reviewer.field === 'other' && !reviewer.fieldOther?.trim())}>
+              <button type="button" onClick={() => setStep(0)}>
+                Back
+              </button>
+              <button
+                className="primary"
+                disabled={busy || (reviewer.field === 'other' && !reviewer.fieldOther?.trim())}
+              >
                 {reviewer.field ? 'Continue' : 'Skip this'} <Icon name="arrow" size={14} />
               </button>
             </div>
@@ -116,32 +162,65 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
             <h1 className="display">Where will you work, {name.trim().split(/\s+/)[0]}?</h1>
             <p className="lede">You can change this at any time. Your documents stay where they are either way.</p>
             <div className="choices">
-              <button className={`choice${mode === 'local' ? ' selected' : ''}`} aria-pressed={mode === 'local'} onClick={() => setMode('local')}>
+              <button
+                className={`choice${mode === 'local' ? ' selected' : ''}`}
+                aria-pressed={mode === 'local'}
+                onClick={() => setMode('local')}
+              >
                 <span className="choice-title">On this computer</span>
-                <span className="choice-text">Your projects, findings and logs are kept here and nowhere else. Nothing to sign in to.</span>
+                <span className="choice-text">
+                  Your projects, findings and logs are kept here and nowhere else. Nothing to sign in to.
+                </span>
               </button>
-              <button className={`choice${mode === 'team' ? ' selected' : ''}`} aria-pressed={mode === 'team'} onClick={() => setMode('team')}>
+              <button
+                className={`choice${mode === 'team' ? ' selected' : ''}`}
+                aria-pressed={mode === 'team'}
+                onClick={() => setMode('team')}
+              >
                 <span className="choice-title">With a team workspace</span>
-                <span className="choice-text">Share projects with colleagues through CiteSeal Cloud or a server your organization runs. What it stores is encrypted and it cannot read it.</span>
+                <span className="choice-text">
+                  Share projects with colleagues through CiteSeal Cloud or a server your organization runs. What it
+                  stores is encrypted and it cannot read it.
+                </span>
               </button>
             </div>
 
             {mode === 'team' && !state.sync.signedIn && (
               <div className="card stack">
-                <Field label="Invite link" hint="Sent to you by whoever runs the workspace, on CiteSeal Cloud or a server of your own. It works once.">
-                  <input value={link} onChange={(e) => setLink(e.target.value)} placeholder={`https://${CLOUD_HOST}/your-team/join#…`} autoFocus />
+                <Field
+                  label="Invite link"
+                  hint="Sent to you by whoever runs the workspace, on CiteSeal Cloud or a server of your own. It works once."
+                >
+                  <input
+                    value={link}
+                    onChange={(e) => setLink(e.target.value)}
+                    placeholder={`https://${CLOUD_HOST}/your-team/join#…`}
+                    autoFocus
+                  />
                 </Field>
                 <div className="row end">
-                  <button className="primary" disabled={busy || !link.trim()} onClick={() => void join('link')}>{busy ? 'Joining…' : 'Join the workspace'}</button>
+                  <button className="primary" disabled={busy || !link.trim()} onClick={() => void join('link')}>
+                    {busy ? 'Joining…' : 'Join the workspace'}
+                  </button>
                 </div>
                 <details className="more">
                   <summary>Sign in with your organization's account instead</summary>
                   <div className="row">
-                    <input value={serverUrl} onChange={(e) => setServerUrl(e.target.value)} placeholder="https://review.example.org" aria-label="Workspace server address" />
-                    <button disabled={busy || !serverUrl.trim()} onClick={() => void join('sso')}>Sign in</button>
+                    <input
+                      value={serverUrl}
+                      onChange={(e) => setServerUrl(e.target.value)}
+                      placeholder="https://review.example.org"
+                      aria-label="Workspace server address"
+                    />
+                    <button disabled={busy || !serverUrl.trim()} onClick={() => void join('sso')}>
+                      Sign in
+                    </button>
                   </div>
                 </details>
-                <span className="hint">No invite yet? Carry on working on this computer. You can join later, or create a workspace on CiteSeal Cloud, under Settings › Workspace server.</span>
+                <span className="hint">
+                  No invite yet? Carry on working on this computer. You can join later, or create a workspace on
+                  CiteSeal Cloud, under Settings › Workspace server.
+                </span>
               </div>
             )}
             {state.sync.signedIn && <div className="banner good">You are connected to {state.sync.team}.</div>}
@@ -151,19 +230,28 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
                 <strong>CiteSeal Cloud is open by invitation.</strong>
                 <p>
                   A team workspace that we run, so nobody on your team has to look after a server. Same encryption: we
-                  could not read your projects either. With an access code you can create one under Settings ›
-                  Workspace server; if you were sent a link, paste it above.
+                  could not read your projects either. With an access code you can create one under Settings › Workspace
+                  server; if you were sent a link, paste it above.
                 </p>
               </div>
-              {asked
-                ? <span className="muted small">The sign-up page is open in your browser.</span>
-                : <a className="button" href={CLOUD_URL} target="_blank" rel="noreferrer" onClick={() => setAsked(true)}>Ask for an access code <Icon name="external" size={13} /></a>}
+              {asked ? (
+                <span className="muted small">The sign-up page is open in your browser.</span>
+              ) : (
+                <a className="button" href={CLOUD_URL} target="_blank" rel="noreferrer" onClick={() => setAsked(true)}>
+                  Ask for an access code <Icon name="external" size={13} />
+                </a>
+              )}
             </aside>
 
             <div className="welcome-foot">
               <button onClick={() => setStep(1)}>Back</button>
-              <button className="primary" disabled={mode === null || (mode === 'team' && !state.sync.signedIn && link.trim() !== '')} onClick={next}>
-                {mode === 'team' && !state.sync.signedIn ? 'Continue without joining' : 'Continue'} <Icon name="arrow" size={14} />
+              <button
+                className="primary"
+                disabled={mode === null || (mode === 'team' && !state.sync.signedIn && link.trim() !== '')}
+                onClick={next}
+              >
+                {mode === 'team' && !state.sync.signedIn ? 'Continue without joining' : 'Continue'}{' '}
+                <Icon name="arrow" size={14} />
               </button>
             </div>
           </div>
@@ -173,14 +261,16 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
           <div className="welcome-body">
             <h1 className="display">Choose the AI that reads your documents</h1>
             <p className="lede">
-              What the assistant reads is sent to the model you pick, with your own key. Each provider is marked private or
-              public; the <em>i</em> shows what it says it does with your data. To keep everything on this computer,
+              What the assistant reads is sent to the model you pick, with your own key. Each provider is marked private
+              or public; the <em>i</em> shows what it says it does with your data. To keep everything on this computer,
               choose Ollama or LM Studio.
             </p>
             <ModelSetup ctx={ctx} />
             <div className="welcome-foot">
               <button onClick={() => setStep(2)}>Back</button>
-              <button className={hasModel ? 'primary' : ''} onClick={next}>{hasModel ? 'Continue' : 'I\'ll do this later'} <Icon name="arrow" size={14} /></button>
+              <button className={hasModel ? 'primary' : ''} onClick={next}>
+                {hasModel ? 'Continue' : "I'll do this later"} <Icon name="arrow" size={14} />
+              </button>
             </div>
           </div>
         )}
@@ -195,7 +285,9 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
             <CloudSetup ctx={ctx} />
             <div className="welcome-foot">
               <button onClick={() => setStep(3)}>Back</button>
-              <button className="primary" onClick={finish}>{hasCloud ? 'Finish' : 'My documents are on this computer'} <Icon name="arrow" size={14} /></button>
+              <button className="primary" onClick={finish}>
+                {hasCloud ? 'Finish' : 'My documents are on this computer'} <Icon name="arrow" size={14} />
+              </button>
             </div>
           </div>
         )}

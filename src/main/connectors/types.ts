@@ -28,16 +28,25 @@ export interface Connector {
 
 export class ReadOnlyViolation extends Error {}
 export class CloudApiError extends Error {
-  constructor(readonly status: number, message: string) {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
     super(message);
   }
 }
 
-interface Rule { method: string; pattern: RegExp }
+interface Rule {
+  method: string;
+  pattern: RegExp;
+}
 
 const ALLOW: Record<CloudProvider, Rule[]> = {
   dropbox: [
-    { method: 'POST', pattern: /^https:\/\/api\.dropboxapi\.com\/2\/files\/(list_folder|list_folder\/continue|get_metadata|search_v2)$/ },
+    {
+      method: 'POST',
+      pattern: /^https:\/\/api\.dropboxapi\.com\/2\/files\/(list_folder|list_folder\/continue|get_metadata|search_v2)$/,
+    },
     { method: 'POST', pattern: /^https:\/\/api\.dropboxapi\.com\/2\/users\/get_current_account$/ },
     { method: 'POST', pattern: /^https:\/\/content\.dropboxapi\.com\/2\/files\/download$/ },
   ],
@@ -64,10 +73,17 @@ export function readOnlyFetch(provider: CloudProvider, base: FetchLike): FetchLi
  * The response if it succeeded; otherwise throws a CloudApiError. `explain` may give a more specific
  * message for a failure it recognizes (from the status and body); otherwise the generic one is used.
  */
-export async function ensureOk(res: Response, what: string, explain?: (status: number, body: string) => string | null): Promise<Response> {
+export async function ensureOk(
+  res: Response,
+  what: string,
+  explain?: (status: number, body: string) => string | null,
+): Promise<Response> {
   if (res.ok) return res;
   const body = await res.text().catch(() => '');
-  throw new CloudApiError(res.status, explain?.(res.status, body) ?? `${what} failed (${res.status}): ${body.slice(0, 300)}`);
+  throw new CloudApiError(
+    res.status,
+    explain?.(res.status, body) ?? `${what} failed (${res.status}): ${body.slice(0, 300)}`,
+  );
 }
 
 export function pathWithin(entryPath: string, rootPath: string): boolean {

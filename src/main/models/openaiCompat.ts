@@ -49,13 +49,17 @@ export function toWireMessages(system: string, turns: ModelTurn[], images?: Mode
         let content = r.isError ? `ERROR: ${r.content}` : r.content;
         for (const ref of r.images ?? []) {
           const img = images?.get(imageKey(ref));
-          if (img) pictures.push({ type: 'image_url', image_url: { url: `data:${img.mediaType};base64,${img.base64}` } });
+          if (img)
+            pictures.push({ type: 'image_url', image_url: { url: `data:${img.mediaType};base64,${img.base64}` } });
           else content += `\n${IMAGE_DROPPED}`;
         }
         out.push({ role: 'tool', tool_call_id: r.id, content });
       }
       if (pictures.length > 0) {
-        out.push({ role: 'user', content: [{ type: 'text', text: 'The picture(s) returned by view_image:' }, ...pictures] });
+        out.push({
+          role: 'user',
+          content: [{ type: 'text', text: 'The picture(s) returned by view_image:' }, ...pictures],
+        });
       }
     }
   }
@@ -78,7 +82,10 @@ interface StreamChunk {
 }
 
 export class OpenAICompatError extends Error {
-  constructor(readonly status: number, message: string) {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
     super(message);
   }
 }
@@ -87,7 +94,10 @@ export class OpenAICompatError extends Error {
 const refusesThinking = new Set<string>();
 
 export class OpenAICompatProvider implements ModelProvider {
-  constructor(private readonly profile: ModelProfile, private readonly apiKey: string | null) {
+  constructor(
+    private readonly profile: ModelProfile,
+    private readonly apiKey: string | null,
+  ) {
     if (!profile.baseUrl) throw new Error(`Model profile "${profile.name}" needs a base URL.`);
   }
 
@@ -99,7 +109,8 @@ export class OpenAICompatProvider implements ModelProvider {
       return await this.send(req, setting);
     } catch (err) {
       // A provider or model that does not know the setting says so with a 400 or 422: ask again without it.
-      if (!(err instanceof OpenAICompatError) || (err.status !== 400 && err.status !== 422) || req.signal.aborted) throw err;
+      if (!(err instanceof OpenAICompatError) || (err.status !== 400 && err.status !== 422) || req.signal.aborted)
+        throw err;
       refusesThinking.add(key);
       return this.send(req, {});
     }
@@ -152,7 +163,8 @@ export class OpenAICompatProvider implements ModelProvider {
       if (chunk.model) servedModel = chunk.model;
       if (chunk.usage) {
         usage = { inputTokens: chunk.usage.prompt_tokens ?? 0, outputTokens: chunk.usage.completion_tokens ?? 0 };
-        if (chunk.usage.prompt_tokens) usage.contextTokens = chunk.usage.prompt_tokens + (chunk.usage.completion_tokens ?? 0);
+        if (chunk.usage.prompt_tokens)
+          usage.contextTokens = chunk.usage.prompt_tokens + (chunk.usage.completion_tokens ?? 0);
       }
       const choice = chunk.choices?.[0];
       if (!choice) return;
@@ -205,7 +217,7 @@ export class OpenAICompatProvider implements ModelProvider {
     if (finish === 'length') stop = 'max_tokens';
     else if (finish === 'content_filter') {
       stop = 'refusal';
-      note = 'The provider\'s content filter stopped this response.';
+      note = "The provider's content filter stopped this response.";
     } else if (toolCalls.length > 0) stop = 'tool_use';
 
     return { text, toolCalls, stop, servedModel, note, usage, ...(reasoning.trim() ? { reasoning } : {}) };
@@ -222,7 +234,12 @@ export function chatBody(profile: ModelProfile, req: Omit<ModelRequest, 'signal'
     messages: toWireMessages(req.system, req.turns, req.images),
     ...privacyParams(profile),
     ...(req.tools.length > 0
-      ? { tools: req.tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } })) }
+      ? {
+          tools: req.tools.map((t) => ({
+            type: 'function',
+            function: { name: t.name, description: t.description, parameters: t.inputSchema },
+          })),
+        }
       : {}),
   };
 }
@@ -230,7 +247,12 @@ export function chatBody(profile: ModelProfile, req: Omit<ModelRequest, 'signal'
 interface Completion {
   model?: string;
   choices?: {
-    message?: { content?: string | null; reasoning_content?: string | null; reasoning?: string | null; tool_calls?: { id?: string; function?: { name?: string; arguments?: string } }[] };
+    message?: {
+      content?: string | null;
+      reasoning_content?: string | null;
+      reasoning?: string | null;
+      tool_calls?: { id?: string; function?: { name?: string; arguments?: string } }[];
+    };
     finish_reason?: string | null;
   }[];
   usage?: { prompt_tokens?: number; completion_tokens?: number } | null;
@@ -242,14 +264,18 @@ export function fromCompletion(body: unknown, requested: string): ModelResponse 
   const choice = c.choices?.[0];
   const msg = choice?.message ?? {};
   const toolCalls: ToolCall[] = (msg.tool_calls ?? []).map((tc, i) => {
-    return { id: tc.id || `call_${i}`, name: tc.function?.name ?? '', input: parseToolArgs(tc.function?.arguments ?? '') };
+    return {
+      id: tc.id || `call_${i}`,
+      name: tc.function?.name ?? '',
+      input: parseToolArgs(tc.function?.arguments ?? ''),
+    };
   });
   let stop: ModelResponse['stop'] = 'end';
   let note: string | undefined;
   if (choice?.finish_reason === 'length') stop = 'max_tokens';
   else if (choice?.finish_reason === 'content_filter') {
     stop = 'refusal';
-    note = 'The provider\'s content filter stopped this response.';
+    note = "The provider's content filter stopped this response.";
   } else if (toolCalls.length > 0) stop = 'tool_use';
   const reasoning = msg.reasoning_content ?? msg.reasoning ?? '';
   return {
@@ -258,7 +284,9 @@ export function fromCompletion(body: unknown, requested: string): ModelResponse 
     stop,
     servedModel: c.model ?? requested,
     note,
-    usage: c.usage ? { inputTokens: c.usage.prompt_tokens ?? 0, outputTokens: c.usage.completion_tokens ?? 0 } : undefined,
+    usage: c.usage
+      ? { inputTokens: c.usage.prompt_tokens ?? 0, outputTokens: c.usage.completion_tokens ?? 0 }
+      : undefined,
     ...(reasoning.trim() ? { reasoning } : {}),
   };
 }
@@ -270,7 +298,10 @@ type ModelRow = {
   capabilities?: { vision?: unknown };
   input_modalities?: unknown;
   modalities?: unknown;
-  context_length?: unknown; context_window?: unknown; max_context_length?: unknown; max_model_len?: unknown;
+  context_length?: unknown;
+  context_window?: unknown;
+  max_context_length?: unknown;
+  max_model_len?: unknown;
   top_provider?: { context_length?: unknown };
   metadata?: { context_length?: unknown };
 };
@@ -286,12 +317,20 @@ function rowSees(r: ModelRow): boolean | undefined {
 
 /** How many tokens a listed model takes, where the provider says. Each names it differently: OpenRouter, Together, Fireworks and Moonshot `context_length`, Groq `context_window`, Mistral `max_context_length`, vLLM `max_model_len`, DeepInfra `metadata.context_length`. */
 function rowWindow(r: ModelRow): number | undefined {
-  const n = r.context_length ?? r.context_window ?? r.max_context_length ?? r.max_model_len ?? r.metadata?.context_length ?? r.top_provider?.context_length;
+  const n =
+    r.context_length ??
+    r.context_window ??
+    r.max_context_length ??
+    r.max_model_len ??
+    r.metadata?.context_length ??
+    r.top_provider?.context_length;
   return typeof n === 'number' && Number.isFinite(n) && n >= 1_000 ? Math.floor(n) : undefined;
 }
 
 export async function listModels(
-  baseUrl: string, apiKey: string | null, fetchImpl: typeof fetch = fetch,
+  baseUrl: string,
+  apiKey: string | null,
+  fetchImpl: typeof fetch = fetch,
   on: { vision?: (id: string, sees: boolean) => void; window?: (id: string, tokens: number) => void } = {},
 ): Promise<string[]> {
   const headers: Record<string, string> = {};
@@ -299,10 +338,16 @@ export async function listModels(
     headers.Authorization = `Bearer ${apiKey}`;
     headers['api-key'] = apiKey;
   }
-  const res = await fetchImpl(`${baseUrl.replace(/\/+$/, '')}/models`, { headers, signal: AbortSignal.timeout(20_000) });
+  const res = await fetchImpl(`${baseUrl.replace(/\/+$/, '')}/models`, {
+    headers,
+    signal: AbortSignal.timeout(20_000),
+  });
   if (!res.ok) {
     const body = await res.text().catch(() => '');
-    throw new OpenAICompatError(res.status, `The endpoint returned ${res.status} when asked for its models: ${body.slice(0, 300)}`);
+    throw new OpenAICompatError(
+      res.status,
+      `The endpoint returned ${res.status} when asked for its models: ${body.slice(0, 300)}`,
+    );
   }
   const json = (await res.json()) as { data?: ModelRow[] } | ModelRow[];
   const rows = Array.isArray(json) ? json : (json.data ?? []);
@@ -323,19 +368,36 @@ export async function listModels(
  * Model ids that are plainly not for conversation: embeddings, speech, pictures, moderation.
  * Providers list everything they host; the picker shows only what could answer a review.
  */
-const NOT_CHAT = /(embed|rerank|whisper|tts|speech|audio|transcri|moderation|dall-?e|image|imagen|veo|sora|video|ocr|guard|bge-|clip)/i;
+const NOT_CHAT =
+  /(embed|rerank|whisper|tts|speech|audio|transcri|moderation|dall-?e|image|imagen|veo|sora|video|ocr|guard|bge-|clip)/i;
 export const chatModels = (ids: string[]): string[] => ids.filter((id) => !NOT_CHAT.test(id));
 
 /** The models an Anthropic key can use, with the names it gives them and how many tokens each takes, newest first, as the API lists them. */
-export async function listAnthropicModelInfo(baseUrl: string | undefined, apiKey: string, fetchImpl: typeof fetch = fetch): Promise<{ id: string; label?: string; window?: number }[]> {
+export async function listAnthropicModelInfo(
+  baseUrl: string | undefined,
+  apiKey: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ id: string; label?: string; window?: number }[]> {
   const res = await fetchImpl(`${(baseUrl ?? 'https://api.anthropic.com').replace(/\/+$/, '')}/v1/models?limit=100`, {
-    headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }, signal: AbortSignal.timeout(20_000),
+    headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+    signal: AbortSignal.timeout(20_000),
   });
-  if (!res.ok) throw new OpenAICompatError(res.status, `The endpoint returned ${res.status} when asked for its models.`);
+  if (!res.ok)
+    throw new OpenAICompatError(res.status, `The endpoint returned ${res.status} when asked for its models.`);
   const json = (await res.json()) as { data?: { id?: unknown; display_name?: unknown; max_input_tokens?: unknown }[] };
-  return (json.data ?? []).flatMap((r) => (typeof r.id === 'string' && r.id !== ''
-    ? [{ id: r.id, ...(typeof r.display_name === 'string' && r.display_name ? { label: r.display_name } : {}), ...(typeof r.max_input_tokens === 'number' && r.max_input_tokens >= 1_000 ? { window: r.max_input_tokens } : {}) }]
-    : []));
+  return (json.data ?? []).flatMap((r) =>
+    typeof r.id === 'string' && r.id !== ''
+      ? [
+          {
+            id: r.id,
+            ...(typeof r.display_name === 'string' && r.display_name ? { label: r.display_name } : {}),
+            ...(typeof r.max_input_tokens === 'number' && r.max_input_tokens >= 1_000
+              ? { window: r.max_input_tokens }
+              : {}),
+          },
+        ]
+      : [],
+  );
 }
 
 /** A tool call's arguments; empty means none. Unparseable JSON is kept on purpose: schema validation rejects it and the model is told to retry. */

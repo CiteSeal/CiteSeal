@@ -29,7 +29,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   };
   const issuer = env.OIDC_ISSUER?.trim().replace(/\/+$/, '') || null;
   const audience = env.OIDC_AUDIENCE?.trim() || null;
-  if (Boolean(issuer) !== Boolean(audience)) throw new Error('Set both OIDC_ISSUER and OIDC_AUDIENCE to turn on single sign-on, or neither.');
+  if (Boolean(issuer) !== Boolean(audience))
+    throw new Error('Set both OIDC_ISSUER and OIDC_AUDIENCE to turn on single sign-on, or neither.');
   if (issuer && /login\.microsoftonline\.com\/(common|organizations|consumers)\//.test(`${issuer}/`)) {
     // A multi-tenant issuer would let accounts from any tenant present an email claim of their choosing.
     throw new Error('OIDC_ISSUER must name one Entra tenant (…/<tenant-id>/v2.0), not common/organizations/consumers.');
@@ -46,7 +47,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     oidcIssuer: issuer,
     oidcAudience: audience,
     oidcJwksUri: env.OIDC_JWKS_URI?.trim() || null,
-    emailClaims: (env.OIDC_EMAIL_CLAIMS ?? 'email,preferred_username').split(',').map((s) => s.trim()).filter(Boolean),
+    emailClaims: (env.OIDC_EMAIL_CLAIMS ?? 'email,preferred_username')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
     trustForwardedFor: /^(1|true|yes)$/i.test(env.TRUST_FORWARDED_FOR?.trim() ?? ''),
   };
 }

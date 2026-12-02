@@ -10,9 +10,20 @@ import { MOD_KEY, type FilesProps, reveal, FileName } from './filesShared';
 // and a file or a link can be dragged to where it reads best. Where things are put is remembered
 // on this computer only; it is a way of looking, not part of the project's record.
 
-interface GNode { key: string; x: number; y: number; vx: number; vy: number; pinned: boolean }
+interface GNode {
+  key: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  pinned: boolean;
+}
 
-interface MapView { k: number; x: number; y: number }
+interface MapView {
+  k: number;
+  x: number;
+  y: number;
+}
 
 const IDEAL = 170;
 
@@ -33,9 +44,11 @@ function tick(nodes: GNode[], pairs: (readonly [number, number])[], alpha: numbe
       const dx = (nodes[i].x - nodes[j].x) * 0.62 || 0.01;
       const dy = nodes[i].y - nodes[j].y || 0.01;
       const d2 = Math.max(dx * dx + dy * dy, 60);
-      const push = (IDEAL * IDEAL) / d2 / Math.sqrt(d2) * 3;
-      fx[i] += dx * push; fy[i] += dy * push;
-      fx[j] -= dx * push; fy[j] -= dy * push;
+      const push = ((IDEAL * IDEAL) / d2 / Math.sqrt(d2)) * 3;
+      fx[i] += dx * push;
+      fy[i] += dy * push;
+      fx[j] -= dx * push;
+      fy[j] -= dy * push;
     }
   }
   for (const [i, j] of pairs) {
@@ -43,13 +56,16 @@ function tick(nodes: GNode[], pairs: (readonly [number, number])[], alpha: numbe
     const dy = nodes[j].y - nodes[i].y;
     const d = Math.hypot(dx, dy) || 1;
     const pull = ((d - IDEAL) / d) * 0.09;
-    fx[i] += dx * pull; fy[i] += dy * pull;
-    fx[j] -= dx * pull; fy[j] -= dy * pull;
+    fx[i] += dx * pull;
+    fy[i] += dy * pull;
+    fx[j] -= dx * pull;
+    fy[j] -= dy * pull;
   }
   let moved = 0;
   nodes.forEach((p, i) => {
     if (p.pinned || held.has(i)) {
-      p.vx = 0; p.vy = 0;
+      p.vx = 0;
+      p.vy = 0;
       return;
     }
     // A gentle pull to the middle keeps unlinked groups from drifting off.
@@ -58,7 +74,8 @@ function tick(nodes: GNode[], pairs: (readonly [number, number])[], alpha: numbe
     p.vy = (p.vy + (fy[i] - p.y * 0.035) * alpha) * 0.72;
     const speed = Math.hypot(p.vx, p.vy);
     const cap = speed > 40 ? 40 / speed : 1;
-    p.x += p.vx * cap; p.y += p.vy * cap;
+    p.x += p.vx * cap;
+    p.y += p.vy * cap;
     moved += speed * cap;
   });
   return moved;
@@ -71,19 +88,41 @@ export function settle(nodes: GNode[], pairs: (readonly [number, number])[], ste
 const graphStore = {
   read(projectId: string): Record<string, [number, number, number]> {
     try {
-      return JSON.parse(localStorage.getItem(`citeseal:graph:${projectId}`) ?? '{}') as Record<string, [number, number, number]>;
+      return JSON.parse(localStorage.getItem(`citeseal:graph:${projectId}`) ?? '{}') as Record<
+        string,
+        [number, number, number]
+      >;
     } catch {
       return {};
     }
   },
   write(projectId: string, nodes: GNode[]): void {
     try {
-      localStorage.setItem(`citeseal:graph:${projectId}`, JSON.stringify(Object.fromEntries(nodes.map((p) => [p.key, [Math.round(p.x), Math.round(p.y), p.pinned ? 1 : 0]]))));
-    } catch { /* no storage: the arrangement lasts until the tab is left */ }
+      localStorage.setItem(
+        `citeseal:graph:${projectId}`,
+        JSON.stringify(
+          Object.fromEntries(nodes.map((p) => [p.key, [Math.round(p.x), Math.round(p.y), p.pinned ? 1 : 0]])),
+        ),
+      );
+    } catch {
+      /* no storage: the arrangement lasts until the tab is left */
+    }
   },
 };
 
-export function FileGraph({ ctx, project, files: given, readOnly, reload }: { ctx: Ctx; project: Project; files: FilesProps; readOnly: boolean; reload(): void }) {
+export function FileGraph({
+  ctx,
+  project,
+  files: given,
+  readOnly,
+  reload,
+}: {
+  ctx: Ctx;
+  project: Project;
+  files: FilesProps;
+  readOnly: boolean;
+  reload(): void;
+}) {
   const { index } = given;
   const [picked, setPicked] = useState<string | null>(null);
   const linked = useMemo(() => new Set(index.links.flatMap((l) => [l.from, l.to])), [index]);
@@ -128,12 +167,18 @@ export function FileGraph({ ctx, project, files: given, readOnly, reload }: { ct
       const moved = tick(nodes.current, pairs.current, alpha.current, held.current);
       alpha.current *= 0.965;
       redraw((v) => v + 1);
-      if (held.current.size > 0 || (alpha.current > 0.03 && moved > 0.05 * nodes.current.length)) frame.current = requestAnimationFrame(step);
+      if (held.current.size > 0 || (alpha.current > 0.03 && moved > 0.05 * nodes.current.length))
+        frame.current = requestAnimationFrame(step);
       else graphStore.write(project.id, nodes.current);
     };
     frame.current = requestAnimationFrame(step);
   }, [project.id]);
-  useEffect(() => () => { if (frame.current !== null) cancelAnimationFrame(frame.current); }, []);
+  useEffect(
+    () => () => {
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+    },
+    [],
+  );
 
   // Files keep their place when the list changes; a new one starts beside a file it is linked to.
   useEffect(() => {
@@ -152,13 +197,18 @@ export function FileGraph({ ctx, project, files: given, readOnly, reload }: { ct
       return node;
     });
     const at = new Map(next.map((p, i) => [p.key, i]));
-    pairs.current = index.links.map((l) => [at.get(l.from), at.get(l.to)] as const).filter((p): p is readonly [number, number] => p[0] !== undefined && p[1] !== undefined);
+    pairs.current = index.links
+      .map((l) => [at.get(l.from), at.get(l.to)] as const)
+      .filter((p): p is readonly [number, number] => p[0] !== undefined && p[1] !== undefined);
     if (fresh.length > 0 && fresh.length < next.length) {
       for (const node of fresh) {
         const i = at.get(node.key)!;
         const pair = pairs.current.find((p) => p[0] === i || p[1] === i);
         const near = pair && next[pair[0] === i ? pair[1] : pair[0]];
-        if (near && !fresh.includes(near)) { node.x = near.x + 60; node.y = near.y + 50; }
+        if (near && !fresh.includes(near)) {
+          node.x = near.x + 60;
+          node.y = near.y + 50;
+        }
       }
     }
     nodes.current = next;
@@ -168,9 +218,15 @@ export function FileGraph({ ctx, project, files: given, readOnly, reload }: { ct
       fitted.current = false;
     } else if (fresh.length > 0) {
       if (calm()) settle(next, pairs.current, 120);
-      else { alpha.current = 0.5; run(); }
+      else {
+        alpha.current = 0.5;
+        run();
+      }
     }
-    if (!fitted.current) { fitted.current = true; fit(); }
+    if (!fitted.current) {
+      fitted.current = true;
+      fit();
+    }
     redraw((v) => v + 1);
   }, [files, index.links, project.id, fit, run]);
 
@@ -182,7 +238,10 @@ export function FileGraph({ ctx, project, files: given, readOnly, reload }: { ct
       sizeRef.current = next;
       setSize(next);
       // Fitted to the room once; after that the view is the person's own and a resized window leaves it alone.
-      if (!measured.current) { measured.current = true; fit(); }
+      if (!measured.current) {
+        measured.current = true;
+        fit();
+      }
     };
     measure();
     const watch = new ResizeObserver(measure);
@@ -215,7 +274,15 @@ export function FileGraph({ ctx, project, files: given, readOnly, reload }: { ct
     return () => el.removeEventListener('wheel', onWheel);
   }, [zoomAt, index.links.length === 0]);
 
-  const drag = useRef<{ kind: 'pan' | 'nodes'; ids: number[]; lastX: number; lastY: number; moved: number; key?: string; edge?: string } | null>(null);
+  const drag = useRef<{
+    kind: 'pan' | 'nodes';
+    ids: number[];
+    lastX: number;
+    lastY: number;
+    moved: number;
+    key?: string;
+    edge?: string;
+  } | null>(null);
   // A double-click is told here, from two presses on the same thing close together. The map holds the
   // pointer while a button is down (so a drag keeps going outside it), and the browser then reports
   // clicks as being on the map, not on the file or link, so its own double-click never reaches them.
@@ -235,15 +302,28 @@ export function FileGraph({ ctx, project, files: given, readOnly, reload }: { ct
       const l = index.links.find((x) => x.id === edgeId);
       ids = l ? [at.get(l.from), at.get(l.to)].filter((i): i is number => i !== undefined) : [];
     }
-    drag.current = { kind: ids.length > 0 ? 'nodes' : 'pan', ids, lastX: e.clientX, lastY: e.clientY, moved: 0, key: nodeKey ?? undefined, edge: nodeKey ? undefined : edgeId ?? undefined };
-    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* a pointer that cannot be captured still drags while it stays over the map */ }
+    drag.current = {
+      kind: ids.length > 0 ? 'nodes' : 'pan',
+      ids,
+      lastX: e.clientX,
+      lastY: e.clientY,
+      moved: 0,
+      key: nodeKey ?? undefined,
+      edge: nodeKey ? undefined : (edgeId ?? undefined),
+    };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* a pointer that cannot be captured still drags while it stays over the map */
+    }
   };
   const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const d = drag.current;
     if (!d) return;
     const dx = e.clientX - d.lastX;
     const dy = e.clientY - d.lastY;
-    d.lastX = e.clientX; d.lastY = e.clientY;
+    d.lastX = e.clientX;
+    d.lastY = e.clientY;
     d.moved += Math.abs(dx) + Math.abs(dy);
     if (d.moved < 4) return;
     if (d.kind === 'pan') {
@@ -253,11 +333,15 @@ export function FileGraph({ ctx, project, files: given, readOnly, reload }: { ct
     const k = viewRef.current.k;
     for (const i of d.ids) {
       const p = nodes.current[i];
-      p.x += dx / k; p.y += dy / k;
+      p.x += dx / k;
+      p.y += dy / k;
       held.current.add(i);
     }
     if (calm()) redraw((v) => v + 1);
-    else { alpha.current = Math.max(alpha.current, 0.35); run(); }
+    else {
+      alpha.current = Math.max(alpha.current, 0.35);
+      run();
+    }
   };
   const onPointerUp = () => {
     const d = drag.current;
@@ -287,8 +371,15 @@ export function FileGraph({ ctx, project, files: given, readOnly, reload }: { ct
 
   const tidy = () => {
     for (const p of nodes.current) p.pinned = false;
-    if (calm()) { settle(nodes.current, pairs.current, 320); graphStore.write(project.id, nodes.current); fit(); }
-    else { alpha.current = 1; run(); setTimeout(fit, 900); }
+    if (calm()) {
+      settle(nodes.current, pairs.current, 320);
+      graphStore.write(project.id, nodes.current);
+      fit();
+    } else {
+      alpha.current = 1;
+      run();
+      setTimeout(fit, 900);
+    }
     redraw((v) => v + 1);
   };
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -305,8 +396,16 @@ export function FileGraph({ ctx, project, files: given, readOnly, reload }: { ct
     e.preventDefault();
   };
 
-  const nameOf = (key: string) => { const f = index.files.find((x) => x.key === key); return f ? f.title || f.name : ''; };
-  const linkSort = useSort<FileLink>({ from: (l) => nameOf(l.from), relation: (l) => l.relation, to: (l) => nameOf(l.to), note: (l) => l.note });
+  const nameOf = (key: string) => {
+    const f = index.files.find((x) => x.key === key);
+    return f ? f.title || f.name : '';
+  };
+  const linkSort = useSort<FileLink>({
+    from: (l) => nameOf(l.from),
+    relation: (l) => l.relation,
+    to: (l) => nameOf(l.to),
+    note: (l) => l.note,
+  });
   if (index.links.length === 0) {
     return (
       <Empty icon="file" title="No links between files yet">
@@ -327,19 +426,46 @@ export function FileGraph({ ctx, project, files: given, readOnly, reload }: { ct
   const showLink = (l: FileLink) => {
     // The table lists only the picked file's links; make sure this one is among them.
     if (!touches(l)) setPicked(null);
-    setTimeout(() => reveal([...(linkRows.current?.children ?? [])].find((r) => (r as HTMLElement).dataset.link === l.id)), 60);
+    setTimeout(
+      () => reveal([...(linkRows.current?.children ?? [])].find((r) => (r as HTMLElement).dataset.link === l.id)),
+      60,
+    );
   };
-  showLinkRef.current = (linkId) => { const l = index.links.find((x) => x.id === linkId); if (l) showLink(l); };
+  showLinkRef.current = (linkId) => {
+    const l = index.links.find((x) => x.id === linkId);
+    if (l) showLink(l);
+  };
   const far = view.k < 0.7;
   const unpinned = nodes.current.every((p) => !p.pinned);
   return (
     <>
-      <div className="graph" ref={box} role="group" tabIndex={0} onKeyDown={onKeyDown}
-        aria-label={`Map of ${files.length} files joined by ${index.links.length} links. Plus and minus zoom, the arrow keys move, zero shows everything.`}>
-        <svg width={size.w} height={size.h} className={drag.current ? 'dragging' : ''}
-          onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
+      <div
+        className="graph"
+        ref={box}
+        role="group"
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+        aria-label={`Map of ${files.length} files joined by ${index.links.length} links. Plus and minus zoom, the arrow keys move, zero shows everything.`}
+      >
+        <svg
+          width={size.w}
+          height={size.h}
+          className={drag.current ? 'dragging' : ''}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+        >
           <defs>
-            <marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <marker
+              id="arrowhead"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
               <path d="M0 0L10 5L0 10z" fill="context-stroke" />
             </marker>
           </defs>
@@ -363,8 +489,14 @@ export function FileGraph({ ctx, project, files: given, readOnly, reload }: { ct
               return (
                 <g key={l.id} data-edge={l.id} className={`edge${touches(l) ? '' : ' dim'}`}>
                   <path className="grab" d={path} />
-                  <path d={path} markerEnd="url(#arrowhead)"><title>{`${name(l.from)} ${l.relation} ${name(l.to)}`}</title></path>
-                  {(!far || lit) && <text x={(a.x + b.x) / 2 + nx * bend} y={(a.y + b.y) / 2 + ny * bend - 5} textAnchor="middle">{l.relation}</text>}
+                  <path d={path} markerEnd="url(#arrowhead)">
+                    <title>{`${name(l.from)} ${l.relation} ${name(l.to)}`}</title>
+                  </path>
+                  {(!far || lit) && (
+                    <text x={(a.x + b.x) / 2 + nx * bend} y={(a.y + b.y) / 2 + ny * bend - 5} textAnchor="middle">
+                      {l.relation}
+                    </text>
+                  )}
                 </g>
               );
             })}
@@ -372,15 +504,36 @@ export function FileGraph({ ctx, project, files: given, readOnly, reload }: { ct
               const note = noteOf.get(p.key);
               if (!note) return null;
               const isPicked = picked === p.key;
-              const dim = picked !== null && !isPicked && !index.links.some((l) => touches(l) && (l.from === p.key || l.to === p.key));
+              const dim =
+                picked !== null &&
+                !isPicked &&
+                !index.links.some((l) => touches(l) && (l.from === p.key || l.to === p.key));
               return (
-                <g key={p.key} data-node={p.key} className={`node${isPicked ? ' picked' : ''}${p.pinned ? ' pinned' : ''}${dim ? ' dim' : ''}`}
-                  transform={`translate(${p.x} ${p.y})`} tabIndex={0} role="button" aria-pressed={isPicked}
+                <g
+                  key={p.key}
+                  data-node={p.key}
+                  className={`node${isPicked ? ' picked' : ''}${p.pinned ? ' pinned' : ''}${dim ? ' dim' : ''}`}
+                  transform={`translate(${p.x} ${p.y})`}
+                  tabIndex={0}
+                  role="button"
+                  aria-pressed={isPicked}
                   aria-label={`${note.name}${note.category ? `, ${note.category}` : ''}`}
-                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPicked(isPicked ? null : p.key); } else if (e.key === 'l') given.showInList(p.key); }}>
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setPicked(isPicked ? null : p.key);
+                    } else if (e.key === 'l') given.showInList(p.key);
+                  }}
+                >
                   <circle r="8" />
-                  <text y="23" textAnchor="middle">{note.name.length > 30 ? `${note.name.slice(0, 28)}…` : note.name}</text>
-                  {note.title && (!far || isPicked) && <text y="37" textAnchor="middle" className="sub">{note.title.length > 36 ? `${note.title.slice(0, 34)}…` : note.title}</text>}
+                  <text y="23" textAnchor="middle">
+                    {note.name.length > 30 ? `${note.name.slice(0, 28)}…` : note.name}
+                  </text>
+                  {note.title && (!far || isPicked) && (
+                    <text y="37" textAnchor="middle" className="sub">
+                      {note.title.length > 36 ? `${note.title.slice(0, 34)}…` : note.title}
+                    </text>
+                  )}
                   <title>{`${note.title ? `${note.title}\n` : ''}${note.path}${note.category ? `\n${note.category}` : ''}${note.tags.length ? `\n${note.tags.join(', ')}` : ''}`}</title>
                 </g>
               );
@@ -389,31 +542,72 @@ export function FileGraph({ ctx, project, files: given, readOnly, reload }: { ct
         </svg>
         <div className="graph-tools">
           <div className="segmented">
-            <button id="graph-zoom-out" aria-label="Zoom out" title="Zoom out" onClick={() => zoomAt(0.8)}>−</button>
-            <button id="graph-zoom-in" aria-label="Zoom in" title="Zoom in" onClick={() => zoomAt(1.25)}>+</button>
-            <button id="graph-fit" title="Show every file" onClick={fit}>Fit</button>
+            <button id="graph-zoom-out" aria-label="Zoom out" title="Zoom out" onClick={() => zoomAt(0.8)}>
+              −
+            </button>
+            <button id="graph-zoom-in" aria-label="Zoom in" title="Zoom in" onClick={() => zoomAt(1.25)}>
+              +
+            </button>
+            <button id="graph-fit" title="Show every file" onClick={fit}>
+              Fit
+            </button>
           </div>
-          <button id="graph-tidy" className="small" disabled={unpinned} title="Let every file go back to where its links pull it" onClick={tidy}>Tidy up</button>
+          <button
+            id="graph-tidy"
+            className="small"
+            disabled={unpinned}
+            title="Let every file go back to where its links pull it"
+            onClick={tidy}
+          >
+            Tidy up
+          </button>
         </div>
       </div>
       <p className="muted small">
-        Pinch, or hold {MOD_KEY} and scroll, to zoom; drag the background to move around. Drag a file or a link to put it where it reads best; it
-        stays there, on this computer. Select a file to see only its links. Double-click a file to go to its line in
-        the list, or a link to go to its line below.
-        {index.files.length - files.length > 0 && ` ${index.files.length - files.length} labeled file${index.files.length - files.length === 1 ? ' has no links and is' : 's have no links and are'} not drawn.`}
+        Pinch, or hold {MOD_KEY} and scroll, to zoom; drag the background to move around. Drag a file or a link to put
+        it where it reads best; it stays there, on this computer. Select a file to see only its links. Double-click a
+        file to go to its line in the list, or a link to go to its line below.
+        {index.files.length - files.length > 0 &&
+          ` ${index.files.length - files.length} labeled file${index.files.length - files.length === 1 ? ' has no links and is' : 's have no links and are'} not drawn.`}
       </p>
       <div className="table-scroll">
-      <table>
-        <thead><tr>{linkSort.th('from', 'File')}{linkSort.th('relation', 'Relation')}{linkSort.th('to', 'File')}{linkSort.th('note', 'Grounds')}{!readOnly && <th />}</tr></thead>
-        <tbody ref={linkRows}>
-          {linkSort.sorted(index.links.filter(touches)).map((l) => (
-            <tr key={l.id} data-link={l.id}>
-              <td><FileName f={index.files.find((f) => f.key === l.from)} files={given} /></td><td className="muted">{l.relation}</td><td><FileName f={index.files.find((f) => f.key === l.to)} files={given} /></td><td className="small">{l.note ?? '—'}</td>
-              {!readOnly && <td><button className="small" onClick={async () => { if (await ctx.act(() => api.removeFileLink(project.id, l.id))) reload(); }}>Remove link</button></td>}
+        <table>
+          <thead>
+            <tr>
+              {linkSort.th('from', 'File')}
+              {linkSort.th('relation', 'Relation')}
+              {linkSort.th('to', 'File')}
+              {linkSort.th('note', 'Grounds')}
+              {!readOnly && <th />}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody ref={linkRows}>
+            {linkSort.sorted(index.links.filter(touches)).map((l) => (
+              <tr key={l.id} data-link={l.id}>
+                <td>
+                  <FileName f={index.files.find((f) => f.key === l.from)} files={given} />
+                </td>
+                <td className="muted">{l.relation}</td>
+                <td>
+                  <FileName f={index.files.find((f) => f.key === l.to)} files={given} />
+                </td>
+                <td className="small">{l.note ?? '—'}</td>
+                {!readOnly && (
+                  <td>
+                    <button
+                      className="small"
+                      onClick={async () => {
+                        if (await ctx.act(() => api.removeFileLink(project.id, l.id))) reload();
+                      }}
+                    >
+                      Remove link
+                    </button>
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </>
   );

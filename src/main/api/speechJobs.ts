@@ -13,16 +13,35 @@ import { now } from '../util';
 import type { ApiDeps } from '../api';
 
 /** Speech transcriptions on this computer or a model server, followed from anywhere in the app. */
-export function createSpeechJobs({ deps, store, secrets, evidence, audit, profileById }: {
-  deps: ApiDeps; store: Store; secrets: SecretStore; evidence: EvidenceStore; audit: AuditLog; profileById(id: string): ModelProfile;
+export function createSpeechJobs({
+  deps,
+  store,
+  secrets,
+  evidence,
+  audit,
+  profileById,
+}: {
+  deps: ApiDeps;
+  store: Store;
+  secrets: SecretStore;
+  evidence: EvidenceStore;
+  audit: AuditLog;
+  profileById(id: string): ModelProfile;
 }) {
   const db = store.db;
   const speechEngine = `${SPEECH_MODEL.label}, on this computer`;
   const speechState = () => ({
-    available: Boolean(deps.speech), ready: Boolean(deps.speech) && speechModelPresent(deps.speech!.modelDir),
-    label: SPEECH_MODEL.label, bytes: modelBytes(SPEECH_MODEL), source: `huggingface.co/${SPEECH_MODEL.repo}`,
-    folder: deps.speech ? path.join(deps.speech.modelDir, SPEECH_MODEL.id) : '', files: SPEECH_MODEL.files.map((f) => f.path),
-    hosts: db.settings.modelProfiles.filter((p) => secrets.has(modelKeyName(p.id))).map(speechHostOf).filter((h) => h !== null)
+    available: Boolean(deps.speech),
+    ready: Boolean(deps.speech) && speechModelPresent(deps.speech!.modelDir),
+    label: SPEECH_MODEL.label,
+    bytes: modelBytes(SPEECH_MODEL),
+    source: `huggingface.co/${SPEECH_MODEL.repo}`,
+    folder: deps.speech ? path.join(deps.speech.modelDir, SPEECH_MODEL.id) : '',
+    files: SPEECH_MODEL.files.map((f) => f.path),
+    hosts: db.settings.modelProfiles
+      .filter((p) => secrets.has(modelKeyName(p.id)))
+      .map(speechHostOf)
+      .filter((h) => h !== null)
       .map(({ profileId, name, host, label }) => ({ profileId, name, host, label })),
   });
   /** The model server a transcription is sent to, with its key, or null for this computer. */
@@ -30,7 +49,8 @@ export function createSpeechJobs({ deps, store, secrets, evidence, audit, profil
     if (!profileId) return null;
     const host = speechHostOf(profileById(profileId));
     const key = secrets.get(modelKeyName(profileId));
-    if (!host || !key) throw new Error('That model connection cannot write out speech, or has no access key on this computer.');
+    if (!host || !key)
+      throw new Error('That model connection cannot write out speech, or has no access key on this computer.');
     return { host, key };
   };
   const speechRuns = new Map<string, AbortController>();
@@ -65,19 +85,43 @@ export function createSpeechJobs({ deps, store, secrets, evidence, audit, profil
   };
 
   /** Writes out a recording's speech for a person or for the assistant acting for one. */
-  const speech = async (rec: EvidenceRecord, actor: string, language: string, signal: AbortSignal, job?: string, profileId?: string) => {
+  const speech = async (
+    rec: EvidenceRecord,
+    actor: string,
+    language: string,
+    signal: AbortSignal,
+    job?: string,
+    profileId?: string,
+  ) => {
     if (!deps.speech) throw new Error('Speech cannot be written out in this session.');
-    if (!SPEECH_LANGUAGES.some((l) => l.code === language)) throw new Error('That is not a language the speech recognizer is offered in.');
+    if (!SPEECH_LANGUAGES.some((l) => l.code === language))
+      throw new Error('That is not a language the speech recognizer is offered in.');
     const server = speechServer(profileId);
     if (!server && !speechModelPresent(deps.speech.modelDir)) {
-      throw new Error('The speech model is not on this computer yet. Open a recording and press Transcribe speech… to download it once.');
+      throw new Error(
+        'The speech model is not on this computer yet. Open a recording and press Transcribe speech… to download it once.',
+      );
     }
     const tracked = speechJobs.get(rec.id);
-    const state: SpeechJob = tracked && tracked.stage === 'download' ? tracked : {
-      id: `speech:${rec.id}`, projectId: rec.projectId, evidenceId: rec.id, name: rec.name, language,
-      by: actor.startsWith('agent:') ? 'assistant' : 'person', stage: 'reading', done: 0, total: 0, heard: 0, toHear: 0,
-      startedAt: now(), lines: [], lineCount: 0,
-    };
+    const state: SpeechJob =
+      tracked && tracked.stage === 'download'
+        ? tracked
+        : {
+            id: `speech:${rec.id}`,
+            projectId: rec.projectId,
+            evidenceId: rec.id,
+            name: rec.name,
+            language,
+            by: actor.startsWith('agent:') ? 'assistant' : 'person',
+            stage: 'reading',
+            done: 0,
+            total: 0,
+            heard: 0,
+            toHear: 0,
+            startedAt: now(),
+            lines: [],
+            lineCount: 0,
+          };
     state.stage = 'reading';
     state.done = 0;
     state.total = 0;
@@ -88,10 +132,20 @@ export function createSpeechJobs({ deps, store, secrets, evidence, audit, profil
     const logSent = (finished: boolean) => {
       if (!server) return;
       audit.append({
-        actor, projectId: rec.projectId, action: 'speech.remote',
+        actor,
+        projectId: rec.projectId,
+        action: 'speech.remote',
         detail: {
-          evidenceId: rec.id, name: rec.name, sha256: rec.sha256, profileId: server.host.profileId, host: server.host.host,
-          endpoint: server.host.url, model: server.host.model, language, finished, pieces: sent,
+          evidenceId: rec.id,
+          name: rec.name,
+          sha256: rec.sha256,
+          profileId: server.host.profileId,
+          host: server.host.host,
+          endpoint: server.host.url,
+          model: server.host.model,
+          language,
+          finished,
+          pieces: sent,
           secondsSent: Number(sent.reduce((n, p) => n + p.end - p.start, 0).toFixed(2)),
         },
       });
@@ -101,10 +155,18 @@ export function createSpeechJobs({ deps, store, secrets, evidence, audit, profil
         engine: server ? `${server.host.label}, on ${server.host.host}` : speechEngine,
         madeOn: server ? `on ${server.host.host}'s servers, from pieces of the recording sent there` : undefined,
         remote: server ? remoteHearing(server.host, server.key, (p) => sent.push(p)) : undefined,
-        language, signal,
+        language,
+        signal,
         onProgress: (done: number, total: number, step: string) => {
           if (job) deps.emit({ chatId: job, type: 'progress', done: Math.round(done), total: Math.round(total), step });
-          const stage: SpeechJob['stage'] = step === 'Starting the recognizer' ? 'starting' : step === 'Saving' ? 'saving' : step === 'Writing out the speech' ? 'writing' : 'reading';
+          const stage: SpeechJob['stage'] =
+            step === 'Starting the recognizer'
+              ? 'starting'
+              : step === 'Saving'
+                ? 'saving'
+                : step === 'Writing out the speech'
+                  ? 'writing'
+                  : 'reading';
           if (stage === 'writing' && !state.writingSince) state.writingSince = now();
           // What has been heard: everything before this point that was not skipped as quiet.
           const skippedBefore = quiet.reduce((n, q) => n + Math.max(0, Math.min(done, q.end) - q.start), 0);
@@ -114,17 +176,31 @@ export function createSpeechJobs({ deps, store, secrets, evidence, audit, profil
         onPlan: ({ duration, loudness, pieces }) => {
           quiet = pieces.filter((p) => p.quiet);
           const skipped = quiet.reduce((n, q) => n + (q.end - q.start), 0);
-          Object.assign(state, { total: duration, toHear: Math.max(0, duration - skipped), map: loudnessMap(loudness), skipped: quiet.map((q) => [q.start, q.end] as [number, number]) });
+          Object.assign(state, {
+            total: duration,
+            toHear: Math.max(0, duration - skipped),
+            map: loudnessMap(loudness),
+            skipped: quiet.map((q) => [q.start, q.end] as [number, number]),
+          });
           publishJob(state);
         },
         onSegments: (segments) => {
           state.lineCount += segments.length;
-          state.lines = [...state.lines, ...segments.filter((s) => s.text.trim()).map((s) => ({ start: s.start, text: s.text.trim() }))].slice(-LINES_KEPT);
+          state.lines = [
+            ...state.lines,
+            ...segments.filter((s) => s.text.trim()).map((s) => ({ start: s.start, text: s.text.trim() })),
+          ].slice(-LINES_KEPT);
           publishJob(state);
         },
       });
       logSent(true);
-      Object.assign(state, { stage: 'done', done: state.total, heard: state.toHear, finishedAt: now(), resultId: out.record.id });
+      Object.assign(state, {
+        stage: 'done',
+        done: state.total,
+        heard: state.toHear,
+        finishedAt: now(),
+        resultId: out.record.id,
+      });
       publishJob(state);
       return out;
     } catch (err) {

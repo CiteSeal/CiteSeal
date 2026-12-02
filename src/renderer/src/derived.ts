@@ -7,7 +7,9 @@ export const hasParent = (r: EvidenceRecord): boolean => Boolean(r.derivedFrom?.
 /** "based on a.pdf, b.pdf" for a document the assistant wrote, from the documents it names. */
 export function basedOnText(r: EvidenceRecord, nameOf: (id: string) => string): string {
   const ids = r.derivedFrom?.basedOn ?? [];
-  return ids.length ? `based on ${ids.slice(0, 5).map(nameOf).join(', ')}${ids.length > 5 ? ` and ${ids.length - 5} more` : ''}` : '';
+  return ids.length
+    ? `based on ${ids.slice(0, 5).map(nameOf).join(', ')}${ids.length > 5 ? ` and ${ids.length - 5} more` : ''}`
+    : '';
 }
 
 /** What a document the app made is, in the words used wherever one is listed. */

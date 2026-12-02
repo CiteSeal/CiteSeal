@@ -6,7 +6,8 @@ import { describeChoice, type FolderChoice, FolderPickerModal } from './Folders'
 import { describeSource } from './Setup';
 import { count, errorText, fmtDate, Icon, Modal } from './ui';
 
-const labelOf = (s: Source) => (s.uploads ? 'Files added to this project' : `${CLOUD_LABEL.local} › ${s.localPath ?? 'folder'}`);
+const labelOf = (s: Source) =>
+  s.uploads ? 'Files added to this project' : `${CLOUD_LABEL.local} › ${s.localPath ?? 'folder'}`;
 
 /**
  * In a team workspace: the projects kept on this computer that can be moved into it.
@@ -24,8 +25,15 @@ export function MoveOffer({ ctx, openProject }: { ctx: Ctx; openProject(id: stri
   useEffect(() => {
     if (!can) return;
     let live = true;
-    void api.listMovableProjects().then((list) => { if (live) setMovable(list.filter((p) => !p.movedTo)); }, () => {});
-    return () => { live = false; };
+    void api.listMovableProjects().then(
+      (list) => {
+        if (live) setMovable(list.filter((p) => !p.movedTo));
+      },
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
   }, [can, projectIds]);
 
   if (!can || movable.length === 0) return null;
@@ -35,28 +43,45 @@ export function MoveOffer({ ctx, openProject }: { ctx: Ctx; openProject(id: stri
         <div>
           <strong>Bring a project from this computer</strong>
           <div className="muted small">
-            {count(movable.length, 'project', 'projects')} on this computer can be moved into {workspace.name}. It then belongs to you there, and you choose who else is on it.
+            {count(movable.length, 'project', 'projects')} on this computer can be moved into {workspace.name}. It then
+            belongs to you there, and you choose who else is on it.
           </div>
         </div>
-        <button onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Hide' : 'Show'}</button>
+        <button onClick={() => setOpen(!open)} aria-expanded={open}>
+          {open ? 'Hide' : 'Show'}
+        </button>
       </div>
-      {open && movable.map((p) => (
-        <div key={p.id} className="item">
-          <div className="item-icon"><Icon name="folder" /></div>
-          <div className="item-main">
-            <div><strong>{p.name}</strong></div>
-            <div className="muted small">
-              {count(p.documents, 'document', 'documents')} · {count(p.findings, 'finding', 'findings')} · {count(p.sessions, 'session', 'sessions')}
-              {p.sources.length > 0 && <> · {p.sources.map((s) => (s.provider === 'local' ? labelOf(s) : describeSource(s))).join(' · ')}</>}
+      {open &&
+        movable.map((p) => (
+          <div key={p.id} className="item">
+            <div className="item-icon">
+              <Icon name="folder" />
             </div>
+            <div className="item-main">
+              <div>
+                <strong>{p.name}</strong>
+              </div>
+              <div className="muted small">
+                {count(p.documents, 'document', 'documents')} · {count(p.findings, 'finding', 'findings')} ·{' '}
+                {count(p.sessions, 'session', 'sessions')}
+                {p.sources.length > 0 && (
+                  <> · {p.sources.map((s) => (s.provider === 'local' ? labelOf(s) : describeSource(s))).join(' · ')}</>
+                )}
+              </div>
+            </div>
+            <button onClick={() => setMoving(p)}>Move to the team…</button>
           </div>
-          <button onClick={() => setMoving(p)}>Move to the team…</button>
-        </div>
-      ))}
+        ))}
       {moving && (
         <MoveModal
-          ctx={ctx} project={moving} onClose={() => setMoving(null)}
-          onMoved={() => { setMovable(movable.filter((x) => x.id !== moving.id)); setMoving(null); openProject(moving.id); }}
+          ctx={ctx}
+          project={moving}
+          onClose={() => setMoving(null)}
+          onMoved={() => {
+            setMovable(movable.filter((x) => x.id !== moving.id));
+            setMoving(null);
+            openProject(moving.id);
+          }}
         />
       )}
     </section>
@@ -64,7 +89,17 @@ export function MoveOffer({ ctx, openProject }: { ctx: Ctx; openProject(id: stri
 }
 
 /** Choose where a project's documents are now, check them by fingerprint, then move the project. */
-function MoveModal({ ctx, project, onClose, onMoved }: { ctx: Ctx; project: MovableProject; onClose(): void; onMoved(): void }) {
+function MoveModal({
+  ctx,
+  project,
+  onClose,
+  onMoved,
+}: {
+  ctx: Ctx;
+  project: MovableProject;
+  onClose(): void;
+  onMoved(): void;
+}) {
   const local = project.sources.filter((s) => s.provider === 'local');
   const kept = project.sources.filter((s) => s.provider !== 'local');
   const [choices, setChoices] = useState<Record<string, FolderChoice>>({});
@@ -76,7 +111,9 @@ function MoveModal({ ctx, project, onClose, onMoved }: { ctx: Ctx; project: Mova
   const noCloud = ctx.state.connections.length === 0;
 
   const targets = (): Record<string, MoveTarget> =>
-    Object.fromEntries(Object.entries(choices).map(([id, c]) => [id, { connectionId: c.connectionId, root: c.folder }]));
+    Object.fromEntries(
+      Object.entries(choices).map(([id, c]) => [id, { connectionId: c.connectionId, root: c.folder }]),
+    );
 
   const check = async () => {
     setBusy('checking');
@@ -110,33 +147,47 @@ function MoveModal({ ctx, project, onClose, onMoved }: { ctx: Ctx; project: Mova
     <Modal title={`Move “${project.name}” to the team`} onClose={() => busy !== 'moving' && onClose()} wide>
       {picking ? (
         <FolderPickerModal
-          ctx={ctx} onClose={() => setPicking(null)}
-          onPick={(c) => { setChoices({ ...choices, [picking.id]: c }); setPlan(null); setPicking(null); }}
+          ctx={ctx}
+          onClose={() => setPicking(null)}
+          onPick={(c) => {
+            setChoices({ ...choices, [picking.id]: c });
+            setPlan(null);
+            setPicking(null);
+          }}
         />
       ) : null}
       <div className="stack">
         <p className="muted">
           The project's findings, highlights, labels, sessions and log are encrypted on this computer and sent to the
-          team's server, as for any shared project. Everything done by profiles on this computer is credited to you there,
-          with the original name kept on each entry. The copy on this computer stays, read-only.
+          team's server, as for any shared project. Everything done by profiles on this computer is credited to you
+          there, with the original name kept on each entry. The copy on this computer stays, read-only.
         </p>
 
         {local.length > 0 && (
           <div className="stack tight">
             <div className="field-label">Choose where these documents are now</div>
             <p className="muted small">
-              A folder on this computer cannot be shared. Copy its documents to Dropbox or OneDrive yourself first,
-              then choose that folder here. The app finds each document by its fingerprint, not its name, and changes nothing.
+              A folder on this computer cannot be shared. Copy its documents to Dropbox or OneDrive yourself first, then
+              choose that folder here. The app finds each document by its fingerprint, not its name, and changes
+              nothing.
             </p>
             {noCloud && <div className="banner">Connect Dropbox or OneDrive under Settings › Cloud storage first.</div>}
             {local.map((s) => (
               <div key={s.id} className="item">
-                <div className="item-icon"><Icon name="folder" /></div>
-                <div className="item-main">
-                  <div><strong>{labelOf(s)}</strong></div>
-                  <div className="muted small">{choices[s.id] ? `Now in ${describeChoice(ctx, choices[s.id])}` : 'No cloud folder chosen yet'}</div>
+                <div className="item-icon">
+                  <Icon name="folder" />
                 </div>
-                <button disabled={noCloud || busy !== null} onClick={() => setPicking(s)}>{choices[s.id] ? 'Change…' : 'Choose folder…'}</button>
+                <div className="item-main">
+                  <div>
+                    <strong>{labelOf(s)}</strong>
+                  </div>
+                  <div className="muted small">
+                    {choices[s.id] ? `Now in ${describeChoice(ctx, choices[s.id])}` : 'No cloud folder chosen yet'}
+                  </div>
+                </div>
+                <button disabled={noCloud || busy !== null} onClick={() => setPicking(s)}>
+                  {choices[s.id] ? 'Change…' : 'Choose folder…'}
+                </button>
               </div>
             ))}
           </div>
@@ -157,7 +208,12 @@ function MoveModal({ ctx, project, onClose, onMoved }: { ctx: Ctx; project: Mova
                   {plan.missing.map((m) => (
                     <li key={m.evidenceId}>
                       {m.name} <span className="muted">({m.from})</span>
-                      {m.changed && <span className="muted"> · a file of that name is at {m.changed}, but its content is different</span>}
+                      {m.changed && (
+                        <span className="muted">
+                          {' '}
+                          · a file of that name is at {m.changed}, but its content is different
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -172,15 +228,25 @@ function MoveModal({ ctx, project, onClose, onMoved }: { ctx: Ctx; project: Mova
         {error && <div className="error">{error}</div>}
 
         <div className="row end">
-          <button onClick={onClose} disabled={busy === 'moving'}>Cancel</button>
+          <button onClick={onClose} disabled={busy === 'moving'}>
+            Cancel
+          </button>
           {local.length > 0 && (
-            <button onClick={() => void check()} disabled={busy !== null}>{busy === 'checking' ? 'Checking fingerprints…' : plan ? 'Check again' : 'Check the documents'}</button>
+            <button onClick={() => void check()} disabled={busy !== null}>
+              {busy === 'checking' ? 'Checking fingerprints…' : plan ? 'Check again' : 'Check the documents'}
+            </button>
           )}
-          <button className="primary" disabled={busy !== null || (local.length > 0 && !ready)} onClick={() => void move()}>
+          <button
+            className="primary"
+            disabled={busy !== null || (local.length > 0 && !ready)}
+            onClick={() => void move()}
+          >
             {busy === 'moving' ? 'Sending the project…' : 'Move to the team'}
           </button>
         </div>
-        <p className="muted small">Created {fmtDate(project.createdAt)}. Moving can be done once; it cannot be undone from here.</p>
+        <p className="muted small">
+          Created {fmtDate(project.createdAt)}. Moving can be done once; it cannot be undone from here.
+        </p>
       </div>
     </Modal>
   );

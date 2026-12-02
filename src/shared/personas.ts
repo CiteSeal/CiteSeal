@@ -3,9 +3,12 @@
 // significant, and what it leaves alone. Kept on each computer, in settings, not in the team's list.
 
 export type FieldId =
-  | 'audit' | 'digital' | 'toxicology' | 'dna' | 'pathology' | 'documents' | 'legal' | 'investigations' | 'other';
+  'audit' | 'digital' | 'toxicology' | 'dna' | 'pathology' | 'documents' | 'legal' | 'investigations' | 'other';
 
-export interface ReviewUse { id: string; label: string }
+export interface ReviewUse {
+  id: string;
+  label: string;
+}
 
 export interface ForensicField {
   id: FieldId;
@@ -32,7 +35,8 @@ export const FIELDS: ForensicField[] = [
     ],
     focus:
       'amounts, dates and counterparties; who approved what and whether they were entitled to; invoices against contracts, orders, deliveries and payments; journal entries and period-end adjustments; related parties and conflicts of interest; duplicates, round sums, gaps in numbering and payments just under approval limits; figures that disagree between documents',
-    setAside: 'personal, technical or operational detail that does not affect money, the accounts, controls or who authorized what',
+    setAside:
+      'personal, technical or operational detail that does not affect money, the accounts, controls or who authorized what',
   },
   {
     id: 'digital',
@@ -46,7 +50,8 @@ export const FIELDS: ForensicField[] = [
     ],
     focus:
       'timestamps and their time zones; who sent what to whom, and on which account or device; file names, paths, versions and hashes; metadata (authors, software, creation and modification times); signs of deletion, wiping, backdating or editing; gaps in logs; where each export or report came from and which tool produced it',
-    setAside: 'the business substance of the material beyond what establishes who did what, when and on which device, unless the reviewer asks for it',
+    setAside:
+      'the business substance of the material beyond what establishes who did what, when and on which device, unless the reviewer asks for it',
   },
   {
     id: 'toxicology',
@@ -60,7 +65,8 @@ export const FIELDS: ForensicField[] = [
     ],
     focus:
       'specimen types, collection times and chain of custody; each analyte and concentration with its units; screening against confirmation methods (immunoassay, GC-MS, LC-MS/MS); cut-offs, limits of detection and quantitation; calibration, controls and reference standards; sample weights, purity and sampling plans; departures from procedures; the limits of interpretation (post-mortem redistribution, tolerance, timing of use)',
-    setAside: 'the narrative of the case where it does not bear on the specimens, the analyses or what the results can and cannot show',
+    setAside:
+      'the narrative of the case where it does not bear on the specimens, the analyses or what the results can and cannot show',
   },
   {
     id: 'dna',
@@ -74,7 +80,8 @@ export const FIELDS: ForensicField[] = [
     ],
     focus:
       'items and samples, how they were collected and who held them; presumptive and confirmatory tests; extraction, quantitation and amplification records and the kits used; positive and negative controls and reagent blanks; analytical and stochastic thresholds; allele calls, mixtures and the number of contributors; probabilistic genotyping settings; likelihood ratios or match statistics and the propositions they compare; contamination checks; departures from procedures',
-    setAside: 'matters of the case that do not bear on the samples, their custody, the laboratory work or its interpretation',
+    setAside:
+      'matters of the case that do not bear on the samples, their custody, the laboratory work or its interpretation',
   },
   {
     id: 'pathology',
@@ -101,7 +108,7 @@ export const FIELDS: ForensicField[] = [
       { id: 'report', label: "Review an examiner's report" },
     ],
     focus:
-      "signatures and handwriting as they appear (describe features; do not conclude authorship); alterations, erasures, overwriting and differences in ink or printing; page order, numbering and substituted pages; dates on the document and whether they fit its letterhead, template, fonts and content; whether a scan is of an original or a copy, and what its metadata says",
+      'signatures and handwriting as they appear (describe features; do not conclude authorship); alterations, erasures, overwriting and differences in ink or printing; page order, numbering and substituted pages; dates on the document and whether they fit its letterhead, template, fonts and content; whether a scan is of an original or a copy, and what its metadata says',
     setAside: 'the substance of what the documents say, beyond what bears on their authenticity, dating or sequence',
   },
   {
@@ -167,14 +174,19 @@ export function reviewerBrief(p: ReviewerProfile | undefined): string {
   if (!p || !field) return '';
   // Only a capitalized word is lowered, so names such as DNA keep their capitals.
   const lower = (t: string) => (/^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
-  const named = field.id === 'other' ? (p.fieldOther?.trim() || 'a field they did not name') : `${lower(field.label)} (${lower(field.who)})`;
+  const named =
+    field.id === 'other'
+      ? p.fieldOther?.trim() || 'a field they did not name'
+      : `${lower(field.label)} (${lower(field.who)})`;
   const uses = field.uses.filter((u) => p.uses?.includes(u.id)).map((u) => lower(u.label));
   const purpose = p.purpose?.trim();
   const lines = [
     `The reviewer works in ${named}.`,
     uses.length > 0 ? `They use this application to: ${uses.join('; ')}.` : '',
     purpose ? `In their own words, how they use it: ${purpose}` : '',
-    field.focus ? `Review the way their field does. Look first at ${field.focus}.` : 'Review the way their field does, as they have described it.',
+    field.focus
+      ? `Review the way their field does. Look first at ${field.focus}.`
+      : 'Review the way their field does, as they have described it.',
     `Keep your effort on what bears on their field, their purpose and the question asked. Do not analyze, summarize, label or record findings about aspects of the material that do not${field.setAside ? `, such as ${field.setAside}` : ''}. If you come across something outside their field that could plainly matter to the case, mention it in one line and leave it to them; follow it up only if they ask.`,
     'You know their field and purpose from this, so do not ask about them in your interview; ask about this project instead.',
   ];

@@ -17,8 +17,18 @@ function noteSaveRefusal(conn: { cannotSave?: string }, err: unknown): void {
 }
 
 /** Copies the app derived, saved beside the originals in the project's cloud folder. */
-export function createDerivedCopies({ deps, store, evidence, audit, tokensFor }: {
-  deps: ApiDeps; store: Store; evidence: EvidenceStore; audit: AuditLog; tokensFor(conn: Connection): TokenManager;
+export function createDerivedCopies({
+  deps,
+  store,
+  evidence,
+  audit,
+  tokensFor,
+}: {
+  deps: ApiDeps;
+  store: Store;
+  evidence: EvidenceStore;
+  audit: AuditLog;
+  tokensFor(conn: Connection): TokenManager;
 }) {
   const db = store.db;
   // ---------- copies the app derived, saved beside the originals ----------
@@ -29,11 +39,17 @@ export function createDerivedCopies({ deps, store, evidence, audit, tokensFor }:
   // does it can create a file and nothing else (connectors/derived.ts).
 
   /** Where a derived document belongs: the app's folder in the cloud folder its original came from. Null for a folder on this computer. */
-  const derivedPlace = (rec: EvidenceRecord): { conn: Connection; store: DerivedStore; root: CloudEntry | null } | null => {
+  const derivedPlace = (
+    rec: EvidenceRecord,
+  ): { conn: Connection; store: DerivedStore; root: CloudEntry | null } | null => {
     const source = db.projects.find((p) => p.id === rec.projectId)?.sources.find((s) => s.id === rec.sourceId);
     const conn = source && db.connections.find((c) => c.id === source.connectionId);
     if (!source || !conn || conn.provider === 'local') return null;
-    const made = deps.derivedStoreFor ? deps.derivedStoreFor(conn) : deps.connectorFor ? null : createDerivedStore(conn.provider, tokensFor(conn).getToken);
+    const made = deps.derivedStoreFor
+      ? deps.derivedStoreFor(conn)
+      : deps.connectorFor
+        ? null
+        : createDerivedStore(conn.provider, tokensFor(conn).getToken);
     return made ? { conn, store: made, root: source.root ?? null } : null;
   };
   let saving: Promise<void> = Promise.resolve();
@@ -47,15 +63,29 @@ export function createDerivedCopies({ deps, store, evidence, audit, tokensFor }:
         store.save();
       };
       // Nowhere to save it (a folder on this computer), or the copy is no longer held here: nothing to do.
-      if (!rec || !place || !evidence.hasCopy(rec)) { settled(); continue; }
+      if (!rec || !place || !evidence.hasCopy(rec)) {
+        settled();
+        continue;
+      }
       const file = storedName(rec);
       try {
         await place.store.save(place.root, file, evidence.readVerified(rec));
         delete place.conn.cannotSave;
         settled();
         audit.append({
-          actor: 'system', projectId: rec.projectId, action: 'evidence.save_derived',
-          detail: { evidenceId: rec.id, name: rec.name, sha256: rec.sha256, size: rec.size, provider: place.conn.provider, folder: DERIVED_FOLDER, file, ...(rec.derivedFrom!.evidenceId ? { parentEvidenceId: rec.derivedFrom!.evidenceId } : {}) },
+          actor: 'system',
+          projectId: rec.projectId,
+          action: 'evidence.save_derived',
+          detail: {
+            evidenceId: rec.id,
+            name: rec.name,
+            sha256: rec.sha256,
+            size: rec.size,
+            provider: place.conn.provider,
+            folder: DERIVED_FOLDER,
+            file,
+            ...(rec.derivedFrom!.evidenceId ? { parentEvidenceId: rec.derivedFrom!.evidenceId } : {}),
+          },
         });
       } catch (err) {
         // Refused for this sign-in, or the provider cannot be reached: it stays on this computer and is tried again later.
@@ -73,7 +103,8 @@ export function createDerivedCopies({ deps, store, evidence, audit, tokensFor }:
     void saveDerived();
   }
   /** The name a copy has in the app's folder: the record's id and name, or for a document the assistant wrote, its own name. */
-  const storedName = (rec: EvidenceRecord) => (rec.derivedFrom?.method === 'assistant-document' ? rec.name : derivedName(rec.id, rec.name));
+  const storedName = (rec: EvidenceRecord) =>
+    rec.derivedFrom?.method === 'assistant-document' ? rec.name : derivedName(rec.id, rec.name);
 
   /**
    * A document the assistant wrote: saved first, as a new file in the `_CiteSeal` folder of the
@@ -82,21 +113,54 @@ export function createDerivedCopies({ deps, store, evidence, audit, tokensFor }:
    * storage by the create-only code in connectors/derived.ts, in a folder on this computer by
    * saveLocalNew. Says where it went, in words for the assistant to repeat, with no internal ids.
    */
-  const saveAssistantDocument = async (basedOn: EvidenceRecord[], title: string, markdown: string, memberId: string, engine: string, chatId: string): Promise<{ record: EvidenceRecord; location: string }> => {
+  const saveAssistantDocument = async (
+    basedOn: EvidenceRecord[],
+    title: string,
+    markdown: string,
+    memberId: string,
+    engine: string,
+    chatId: string,
+  ): Promise<{ record: EvidenceRecord; location: string }> => {
     const first = basedOn[0];
     if (!first) throw new Error('A saved document must name at least one document it is based on.');
     const bytes = Buffer.from(markdown, 'utf8');
-    const wanted = `${title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/\s+/g, ' ').trim().slice(0, 120).replace(/[. ]+$/, '') || 'Document'}.md`;
+    const wanted = `${
+      title
+        .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 120)
+        .replace(/[. ]+$/, '') || 'Document'
+    }.md`;
     const source = db.projects.find((p) => p.id === first.projectId)?.sources.find((s) => s.id === first.sourceId);
     const conn = source && db.connections.find((c) => c.id === source.connectionId);
     const rootPath = (source?.root?.path ?? '').replace(/\/+$/, '');
-    const record = (name: string, extra: { savedTo?: string } = {}) => evidence.addAssistantDocument({
-      basedOn, name, path: `${rootPath}/${DERIVED_FOLDER}/${name}`, bytes, actor: `agent:${memberId}`, engine, chatId, ...extra,
-    });
-    const saved = (rec: EvidenceRecord, provider: string, file: string) => audit.append({
-      actor: 'system', projectId: rec.projectId, action: 'evidence.save_derived',
-      detail: { evidenceId: rec.id, name: rec.name, sha256: rec.sha256, size: rec.size, provider, folder: DERIVED_FOLDER, file },
-    });
+    const record = (name: string, extra: { savedTo?: string } = {}) =>
+      evidence.addAssistantDocument({
+        basedOn,
+        name,
+        path: `${rootPath}/${DERIVED_FOLDER}/${name}`,
+        bytes,
+        actor: `agent:${memberId}`,
+        engine,
+        chatId,
+        ...extra,
+      });
+    const saved = (rec: EvidenceRecord, provider: string, file: string) =>
+      audit.append({
+        actor: 'system',
+        projectId: rec.projectId,
+        action: 'evidence.save_derived',
+        detail: {
+          evidenceId: rec.id,
+          name: rec.name,
+          sha256: rec.sha256,
+          size: rec.size,
+          provider,
+          folder: DERIVED_FOLDER,
+          file,
+        },
+      });
 
     if (conn?.provider === 'local' && conn.localPath) {
       const file = saveLocalNew(path.join(conn.localPath, `.${path.posix.normalize(`/${rootPath}`)}`), wanted, bytes);
@@ -104,10 +168,19 @@ export function createDerivedCopies({ deps, store, evidence, audit, tokensFor }:
       saved(rec, 'local', file);
       return { record: rec, location: `a new file on this computer, ${file}` };
     }
-    const place = conn ? (deps.derivedStoreFor ? deps.derivedStoreFor(conn) : deps.connectorFor ? null : createDerivedStore(conn.provider as CloudProvider, tokensFor(conn).getToken)) : null;
+    const place = conn
+      ? deps.derivedStoreFor
+        ? deps.derivedStoreFor(conn)
+        : deps.connectorFor
+          ? null
+          : createDerivedStore(conn.provider as CloudProvider, tokensFor(conn).getToken)
+      : null;
     if (!conn || !place) {
       const rec = record(wanted);
-      return { record: rec, location: `"${rec.name}", kept in the app on this computer only: there is no folder to save it in` };
+      return {
+        record: rec,
+        location: `"${rec.name}", kept in the app on this computer only: there is no folder to save it in`,
+      };
     }
     const where = `the "${DERIVED_FOLDER}" folder in ${rootPath || 'the top folder'} on ${CLOUD_LABEL[conn.provider as CloudProvider] ?? conn.provider}`;
     try {
@@ -122,7 +195,10 @@ export function createDerivedCopies({ deps, store, evidence, audit, tokensFor }:
       noteSaveRefusal(conn, err);
       const rec = record(wanted);
       queueDerived(rec.id);
-      return { record: rec, location: `"${rec.name}", kept in the app on this computer for now. It could not be saved to ${where} yet (${errorText(err)}); the app will try again` };
+      return {
+        record: rec,
+        location: `"${rec.name}", kept in the app on this computer for now. It could not be saved to ${where} yet (${errorText(err)}); the app will try again`,
+      };
     }
   };
   return { derivedPlace, saveDerived, queueDerived, storedName, saveAssistantDocument };

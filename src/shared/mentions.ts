@@ -8,7 +8,8 @@ const MENTION = /@\[([^\]\n]+)\]\((ev_[A-Za-z0-9_-]+)\)/g;
 
 export type MentionPart = { text: string } | { name: string; evidenceId: string };
 
-export const mentionOf = (doc: { id: string; name: string }) => `@[${doc.name.replace(/[[\]\n]/g, ' ').trim()}](${doc.id})`;
+export const mentionOf = (doc: { id: string; name: string }) =>
+  `@[${doc.name.replace(/[[\]\n]/g, ' ').trim()}](${doc.id})`;
 
 /** The text cut into plain stretches and mentions, in order. */
 export function splitMentions(text: string): MentionPart[] {

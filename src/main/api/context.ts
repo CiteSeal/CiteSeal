@@ -1,7 +1,23 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { AgentEvent, Api, AuditEntry, CloudProvider, Connection, EvidenceRecord, Member, ModelProfile, Project, ProviderModels, Role, ScanWord, Source, SyncState, TriageReport } from '../../shared/types';
+import type {
+  AgentEvent,
+  Api,
+  AuditEntry,
+  CloudProvider,
+  Connection,
+  EvidenceRecord,
+  Member,
+  ModelProfile,
+  Project,
+  ProviderModels,
+  Role,
+  ScanWord,
+  Source,
+  SyncState,
+  TriageReport,
+} from '../../shared/types';
 import { accessOf, usableModel } from '../../shared/providers';
 import type { AuditLog } from '../audit';
 import { type Connector, createConnector } from '../connectors';
@@ -86,7 +102,10 @@ export interface ModelsServices {
   learnVision(p: { kind: string; baseUrl?: string; model: string }, sees: boolean, save?: boolean): void;
   /** Remember how many tokens a model takes, as its provider reports it. */
   learnWindow(p: { kind: string; baseUrl?: string; model: string }, tokens: number): void;
-  publicIpFor(profile: Parameters<typeof accessOf>[0], project: { sources: { provider: string }[] }): Promise<string | null>;
+  publicIpFor(
+    profile: Parameters<typeof accessOf>[0],
+    project: { sources: { provider: string }[] },
+  ): Promise<string | null>;
   providerModels: Map<string, { key: string; at: number; value: ProviderModels }>;
   modelFor(profileId: string, modelId?: string): ModelProfile;
   profileById(id: string): ModelProfile;
@@ -146,7 +165,8 @@ type SpeechJobs = ReturnType<typeof createSpeechJobs>;
 
 /** This computer's name and network addresses, recorded with every document access and model call. */
 export function clientInfo(): { ip: string[]; host: string } {
-  const ip = Object.values(os.networkInterfaces()).flat()
+  const ip = Object.values(os.networkInterfaces())
+    .flat()
     .filter((a): a is os.NetworkInterfaceInfo => Boolean(a) && !a!.internal && !a!.address.startsWith('fe80'))
     .map((a) => a.address);
   return { ip: [...new Set(ip)].sort(), host: os.hostname() };
@@ -160,8 +180,13 @@ export function createContext(deps: ApiDeps): ApiContext {
   const tokenManagers = new Map<string, TokenManager>();
   const builtInCloud = deps.builtInCloud ?? BUILT_IN_CLOUD;
   const runs = new Map<string, AbortController>();
-  const { derivedPlace, queueDerived, storedName, saveAssistantDocument } =
-    createDerivedCopies({ deps, store, evidence, audit, tokensFor: (conn) => tokensFor(conn) });
+  const { derivedPlace, queueDerived, storedName, saveAssistantDocument } = createDerivedCopies({
+    deps,
+    store,
+    evidence,
+    audit,
+    tokensFor: (conn) => tokensFor(conn),
+  });
   /** Remember whether a model reads pictures, so the transcribe screen offers only those that do. */
   const learnVision = (p: { kind: string; baseUrl?: string; model: string }, sees: boolean, save = true) => {
     const key = visionKey(p);
@@ -227,12 +252,20 @@ export function createContext(deps: ApiDeps): ApiContext {
     db.projects = db.projects.filter((p) => p.id !== id);
     store.save();
   };
-  const share = createShare({ store, secrets, audit, sync, resolveConnection, forgetProject: (id) => forgetProject(id) });
+  const share = createShare({
+    store,
+    secrets,
+    audit,
+    sync,
+    resolveConnection,
+    forgetProject: (id) => forgetProject(id),
+  });
   audit.onAppend = (entry) => {
     share.enqueue(entry);
     // A document the app has just derived here is saved beside its original, so teammates can open the same copy.
     // A document the assistant wrote is saved before it is recorded (saveAssistantDocument), so it is not queued here.
-    if (entry.action === 'evidence.derive' && entry.detail.method !== 'assistant-document') queueDerived((entry.detail as { evidenceId?: string }).evidenceId ?? '');
+    if (entry.action === 'evidence.derive' && entry.detail.method !== 'assistant-document')
+      queueDerived((entry.detail as { evidenceId?: string }).evidenceId ?? '');
   };
 
   const { refreshMirror } = createSyncStatus({ store, state, share, remote, resolveConnection });
@@ -249,7 +282,10 @@ export function createContext(deps: ApiDeps): ApiContext {
   });
   /** Bring teammates' changes in before a screen lists them, without making the screen wait where it need not. */
   /** Cross-checks running on this computer, by project, so leaving the tab neither stops nor loses one. */
-  const crossChecks = new Map<string, { promise: Promise<TriageReport>; progress: { done: number; total: number; step: string } }>();
+  const crossChecks = new Map<
+    string,
+    { promise: Promise<TriageReport>; progress: { done: number; total: number; step: string } }
+  >();
 
   const freshen = async (): Promise<void> => {
     if (!remote() || deps.refresh !== 'background') return refreshMirror();
@@ -263,14 +299,20 @@ export function createContext(deps: ApiDeps): ApiContext {
     // Just fetched, or fetching: show what is here.
     if (refreshing || Date.now() - refreshedAt < FRESH_MS) return;
     const before = seen();
-    refreshing = refreshMirror().catch(() => { /* refreshMirror reports its own failures in the sync status */ }).then(() => {
-      refreshedAt = Date.now();
-      refreshing = null;
-      const now = seen();
-      // Only some projects' logs moved: the screens showing those projects read them again, and nothing else does.
-      if (now.team !== before.team) deps.changed?.();
-      else for (const [projectId, seq] of now.logs) if (before.logs.get(projectId) !== seq) deps.changed?.({ scope: 'project', projectId });
-    });
+    refreshing = refreshMirror()
+      .catch(() => {
+        /* refreshMirror reports its own failures in the sync status */
+      })
+      .then(() => {
+        refreshedAt = Date.now();
+        refreshing = null;
+        const now = seen();
+        // Only some projects' logs moved: the screens showing those projects read them again, and nothing else does.
+        if (now.team !== before.team) deps.changed?.();
+        else
+          for (const [projectId, seq] of now.logs)
+            if (before.logs.get(projectId) !== seq) deps.changed?.({ scope: 'project', projectId });
+      });
   };
 
   const { emit, projectOfChat } = createLiveText({ deps, store, share });
@@ -285,9 +327,13 @@ export function createContext(deps: ApiDeps): ApiContext {
     // Anything a teammate's computer says about a conversation means the copy kept here may be behind.
     share.chatChanged(message.kind === 'event' ? message.event.chatId : message.chatId);
     if (message.kind === 'typing') deps.emit({ chatId: message.chatId, type: 'typing', by: from.memberId });
-    else if (message.kind === 'start') deps.emit({ chatId: message.chatId, type: 'remote_start', by: from.memberId, text: message.text });
+    else if (message.kind === 'start')
+      deps.emit({ chatId: message.chatId, type: 'remote_start', by: from.memberId, text: message.text });
     // Only the kinds a teammate's computer is meant to send; nothing here can act on this computer's own reviews.
-    else if (['text', 'reasoning', 'tool_start', 'tool_end', 'turn_saved', 'done'].includes(message.event.type) && !db.chats.some((c) => c.id === message.event.chatId)) {
+    else if (
+      ['text', 'reasoning', 'tool_start', 'tool_end', 'turn_saved', 'done'].includes(message.event.type) &&
+      !db.chats.some((c) => c.id === message.event.chatId)
+    ) {
       deps.emit(message.event);
     }
   });
@@ -303,19 +349,32 @@ export function createContext(deps: ApiDeps): ApiContext {
     }
     reconciling = true;
     try {
-      const before = { projects: new Map(db.projects.map((p) => [p.id, p.name])), devices: new Set(db.devices.map((d) => d.id)) };
+      const before = {
+        projects: new Map(db.projects.map((p) => [p.id, p.name])),
+        devices: new Set(db.devices.map((d) => d.id)),
+      };
       await refreshMirror();
       if (tell && state.syncStatus === 'online') {
         for (const p of db.projects) {
           if (before.projects.has(p.id)) continue;
-          deps.notify?.(p.keyState === 'waiting'
-            ? { title: 'You were added to a project', body: 'It opens once a teammate\'s computer has passed on its key.' }
-            : { title: 'You were added to a project', body: p.name });
+          deps.notify?.(
+            p.keyState === 'waiting'
+              ? {
+                  title: 'You were added to a project',
+                  body: "It opens once a teammate's computer has passed on its key.",
+                }
+              : { title: 'You were added to a project', body: p.name },
+          );
         }
-        for (const [id, name] of before.projects) if (!db.projects.some((p) => p.id === id)) deps.notify?.({ title: 'You were removed from a project', body: name });
+        for (const [id, name] of before.projects)
+          if (!db.projects.some((p) => p.id === id))
+            deps.notify?.({ title: 'You were removed from a project', body: name });
         for (const c of share.computers()) {
           if (before.devices.has(c.deviceId) || c.thisComputer || c.verified) continue;
-          deps.notify?.({ title: 'A new computer joined', body: `Verify ${c.memberName}'s computer in Settings › Team before it can be given a project's key.` });
+          deps.notify?.({
+            title: 'A new computer joined',
+            body: `Verify ${c.memberName}'s computer in Settings › Team before it can be given a project's key.`,
+          });
         }
       }
       deps.changed?.();
@@ -366,7 +425,12 @@ export function createContext(deps: ApiDeps): ApiContext {
     }
     state.syncStatus = 'online';
     state.syncMessage = undefined;
-    audit.append({ actor: me().id, projectId: null, action: 'app.sign_in', detail: { server: sync.session?.serverUrl, computer: sync.deviceId } });
+    audit.append({
+      actor: me().id,
+      projectId: null,
+      action: 'app.sign_in',
+      detail: { server: sync.session?.serverUrl, computer: sync.deviceId },
+    });
   };
   const leaveTeam = (): void => {
     sync.signOut();
@@ -396,7 +460,10 @@ export function createContext(deps: ApiDeps): ApiContext {
   // Someone who already has a project, a usable model or a workspace is past the welcome, whether
   // or not they ever saw it. Decided once at start, so setting things up inside the welcome does not end it early.
   if (db.settings.onboarded === undefined) {
-    const settled = sync.signedIn || db.projects.length > 0 || Boolean(db.localBackup) ||
+    const settled =
+      sync.signedIn ||
+      db.projects.length > 0 ||
+      Boolean(db.localBackup) ||
       db.settings.modelProfiles.some((p) => usableModel({ ...p, hasKey: secrets.has(modelKeyName(p.id)) }));
     if (settled) {
       db.settings.onboarded = true;
@@ -418,7 +485,10 @@ export function createContext(deps: ApiDeps): ApiContext {
     const member = write ? requireRole('owner', 'reviewer') : me();
     const project = store.project(id);
     if (!canSee(project, member)) throw new Error('You are not a member of this project.');
-    if (write && project.movedTo) throw new Error(`This project was moved to ${project.movedTo.team}. The copy on this computer is kept as it was and cannot be changed.`);
+    if (write && project.movedTo)
+      throw new Error(
+        `This project was moved to ${project.movedTo.team}. The copy on this computer is kept as it was and cannot be changed.`,
+      );
     return { project, member };
   };
 
@@ -427,15 +497,20 @@ export function createContext(deps: ApiDeps): ApiContext {
    * The computer's public address, recorded with each model call, unless nothing leaves this
    * computer at all (a private model reading only local files), in which case it is not looked up.
    */
-  const publicIpFor = async (profile: Parameters<typeof accessOf>[0], project: { sources: { provider: string }[] }): Promise<string | null> =>
+  const publicIpFor = async (
+    profile: Parameters<typeof accessOf>[0],
+    project: { sources: { provider: string }[] },
+  ): Promise<string | null> =>
     accessOf(profile) === 'private' && project.sources.every((s) => s.provider === 'local') ? null : lookupPublicIp();
   const localDrives = new Map<string, FolderDrive>();
   const connectorFor = (connectionId: string): Connector => {
     const conn = db.connections.find((c) => c.id === connectionId);
     if (!conn) {
-      throw new Error(connectionId === ''
-        ? 'To open it, connect your own account with this source\'s cloud provider under Settings › Cloud storage.'
-        : 'This cloud connection was removed. Reconnect it in Settings.');
+      throw new Error(
+        connectionId === ''
+          ? "To open it, connect your own account with this source's cloud provider under Settings › Cloud storage."
+          : 'This cloud connection was removed. Reconnect it in Settings.',
+      );
     }
     if (conn.provider === 'local') {
       let drive = localDrives.get(conn.id);
@@ -451,14 +526,20 @@ export function createContext(deps: ApiDeps): ApiContext {
     let tm = tokenManagers.get(conn.id);
     if (!tm) {
       const cloud = conn.provider as CloudProvider;
-      tm = new TokenManager(tokenKey(conn.id), secrets, () => endpointsForConnection({ ...conn, provider: cloud }, db.settings.cloud, secrets, builtInCloud));
+      tm = new TokenManager(tokenKey(conn.id), secrets, () =>
+        endpointsForConnection({ ...conn, provider: cloud }, db.settings.cloud, secrets, builtInCloud),
+      );
       tokenManagers.set(conn.id, tm);
     }
     return tm;
   };
 
   const move = createMove({
-    store, audit, evidence, share, sync,
+    store,
+    audit,
+    evidence,
+    share,
+    sync,
     connectorFor: (id) => connectorFor(id),
     queueDerived: (id) => queueDerived(id),
     forgetFiles: (id) => walkedFiles.delete(id),
@@ -494,7 +575,10 @@ export function createContext(deps: ApiDeps): ApiContext {
     const text = await evidence.text(rec);
     if (text.pages.every((p) => p.trim() === '')) throw new Error(`"${rec.name}" has no text to freeze.`);
     const madeAt = now();
-    const bytes = await deps.freeze(frozenHtml(rec, text, madeAt), `${rec.name} · frozen copy · original SHA-256 ${rec.sha256.slice(0, 16)}…`);
+    const bytes = await deps.freeze(
+      frozenHtml(rec, text, madeAt),
+      `${rec.name} · frozen copy · original SHA-256 ${rec.sha256.slice(0, 16)}…`,
+    );
     return evidence.addFrozen(rec, bytes, actor, 'CiteSeal print to PDF');
   };
 
@@ -514,10 +598,24 @@ export function createContext(deps: ApiDeps): ApiContext {
   const transcribe = (rec: EvidenceRecord, actor: string, run: TranscribeRun) =>
     transcribeDocument({ evidence, audit, prepareImage: deps.prepareImage, render: deps.freeze }, rec, actor, run);
 
-  const { batchFor, pageJobFor, publishBatch, checkBatchJobs } = createBatchJobs({ deps, store, secrets, evidence, audit, runs, scanLines });
+  const { batchFor, pageJobFor, publishBatch, checkBatchJobs } = createBatchJobs({
+    deps,
+    store,
+    secrets,
+    evidence,
+    audit,
+    runs,
+    scanLines,
+  });
 
-  const { speechState, speechRuns, speechJobs, publishJob, failJob, speech } =
-    createSpeechJobs({ deps, store, secrets, evidence, audit, profileById: (id) => profileById(id) });
+  const { speechState, speechRuns, speechJobs, publishJob, failJob, speech } = createSpeechJobs({
+    deps,
+    store,
+    secrets,
+    evidence,
+    audit,
+    profileById: (id) => profileById(id),
+  });
 
   /** The folder that holds a project's uploaded files, as a source the assistant can read. Created on first use. */
   const uploadsSource = (project: Project, actor: Member): Source => {
@@ -526,12 +624,33 @@ export function createContext(deps: ApiDeps): ApiContext {
     const folder = path.join(store.dataDir, 'uploads', project.id);
     fs.mkdirSync(folder, { recursive: true });
     const real = fs.realpathSync(folder);
-    const conn: Connection = { id: newId('conn'), provider: 'local', label: 'Uploaded files', localPath: real, addedBy: actor.id, addedAt: now() };
+    const conn: Connection = {
+      id: newId('conn'),
+      provider: 'local',
+      label: 'Uploaded files',
+      localPath: real,
+      addedBy: actor.id,
+      addedAt: now(),
+    };
     db.connections.push(conn);
-    const source: Source = { id: newId('src'), connectionId: conn.id, provider: 'local', root: null, localPath: real, uploads: true, addedBy: actor.id, addedAt: now() };
+    const source: Source = {
+      id: newId('src'),
+      connectionId: conn.id,
+      provider: 'local',
+      root: null,
+      localPath: real,
+      uploads: true,
+      addedBy: actor.id,
+      addedAt: now(),
+    };
     project.sources.push(source);
     store.save();
-    audit.append({ actor: actor.id, projectId: project.id, action: 'source.add', detail: { sourceId: source.id, provider: 'local', uploads: true } });
+    audit.append({
+      actor: actor.id,
+      projectId: project.id,
+      action: 'source.add',
+      detail: { sourceId: source.id, provider: 'local', uploads: true },
+    });
     return source;
   };
 
@@ -549,10 +668,44 @@ export function createContext(deps: ApiDeps): ApiContext {
     return p;
   };
   return {
-    deps, store, secrets, audit, evidence, db, runs, crossChecks, emit, exported, state,
-    team: { sync, remote, share, refreshMirror, freshen, enterTeam, leaveTeam, forgetProject, FRESH_MS, chatsFetchedAt, projectLog },
+    deps,
+    store,
+    secrets,
+    audit,
+    evidence,
+    db,
+    runs,
+    crossChecks,
+    emit,
+    exported,
+    state,
+    team: {
+      sync,
+      remote,
+      share,
+      refreshMirror,
+      freshen,
+      enterTeam,
+      leaveTeam,
+      forgetProject,
+      FRESH_MS,
+      chatsFetchedAt,
+      projectLog,
+    },
     access: { me, requireRole, requireLocalAdmin, canSee, projectFor },
-    storage: { tokenManagers, builtInCloud, localDrives, connectorFor, fileOfDocument, walkedFiles, folderContents, uploadsSource, saveAssistantDocument, move, search },
+    storage: {
+      tokenManagers,
+      builtInCloud,
+      localDrives,
+      connectorFor,
+      fileOfDocument,
+      walkedFiles,
+      folderContents,
+      uploadsSource,
+      saveAssistantDocument,
+      move,
+      search,
+    },
     models: { learnVision, learnWindow, publicIpFor, providerModels, modelFor, profileById },
     transcripts: { freeze, scanLines, transcribe, batchFor, pageJobFor, publishBatch, checkBatchJobs },
     speechWork: { speechState, speechRuns, speechJobs, publishJob, failJob, speech },

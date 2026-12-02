@@ -24,8 +24,12 @@ export interface NotePatch {
 }
 
 export function noteFile(
-  store: Store, audit: AuditLog, actor: string, project: Project,
-  file: { sourceId: string; entry: Pick<CloudEntry, 'ref' | 'name' | 'path'> }, patch: NotePatch,
+  store: Store,
+  audit: AuditLog,
+  actor: string,
+  project: Project,
+  file: { sourceId: string; entry: Pick<CloudEntry, 'ref' | 'name' | 'path'> },
+  patch: NotePatch,
 ): FileNote {
   if (patch.authoredAt && !DATE.test(patch.authoredAt)) {
     throw new Error(`"${patch.authoredAt}" is not a date this accepts. Use YYYY, YYYY-MM or YYYY-MM-DD.`);
@@ -35,15 +39,25 @@ export function noteFile(
   let note = db.fileNotes.find((n) => n.projectId === project.id && n.key === key);
   if (!note) {
     note = {
-      key, projectId: project.id, sourceId: file.sourceId, fileRef: file.entry.ref, name: file.entry.name, path: file.entry.path,
-      tags: [], updatedBy: actor, updatedAt: now(),
+      key,
+      projectId: project.id,
+      sourceId: file.sourceId,
+      fileRef: file.entry.ref,
+      name: file.entry.name,
+      path: file.entry.path,
+      tags: [],
+      updatedBy: actor,
+      updatedAt: now(),
     };
     db.fileNotes.push(note);
   }
   let tags = patch.tags ? patch.tags.map(clean) : [...note.tags, ...(patch.addTags ?? []).map(clean)];
   const drop = new Set((patch.removeTags ?? []).map(clean));
   tags = [...new Set(tags.filter((t) => t && !drop.has(t)))].sort();
-  const set = <K extends 'title' | 'category' | 'authoredAt' | 'authoredBasis'>(field: K, value: string | undefined) => {
+  const set = <K extends 'title' | 'category' | 'authoredAt' | 'authoredBasis'>(
+    field: K,
+    value: string | undefined,
+  ) => {
     if (value === undefined) return;
     if (value.trim() === '') delete note![field];
     else note![field] = value.trim();
@@ -55,16 +69,32 @@ export function noteFile(
   Object.assign(note, { tags, name: file.entry.name, path: file.entry.path, updatedBy: actor, updatedAt: now() });
   store.save();
   audit.append({
-    actor, projectId: project.id, action: 'file.label',
-    detail: { key, name: note.name, path: note.path, title: note.title ?? null, category: note.category ?? null, tags: note.tags, authoredAt: note.authoredAt ?? null, authoredBasis: note.authoredBasis ?? null },
+    actor,
+    projectId: project.id,
+    action: 'file.label',
+    detail: {
+      key,
+      name: note.name,
+      path: note.path,
+      title: note.title ?? null,
+      category: note.category ?? null,
+      tags: note.tags,
+      authoredAt: note.authoredAt ?? null,
+      authoredBasis: note.authoredBasis ?? null,
+    },
   });
   return note;
 }
 
 export function linkFiles(
-  store: Store, audit: AuditLog, actor: string, project: Project,
-  a: { sourceId: string; entry: Pick<CloudEntry, 'ref' | 'name' | 'path'> }, b: { sourceId: string; entry: Pick<CloudEntry, 'ref' | 'name' | 'path'> },
-  relation: string, note?: string,
+  store: Store,
+  audit: AuditLog,
+  actor: string,
+  project: Project,
+  a: { sourceId: string; entry: Pick<CloudEntry, 'ref' | 'name' | 'path'> },
+  b: { sourceId: string; entry: Pick<CloudEntry, 'ref' | 'name' | 'path'> },
+  relation: string,
+  note?: string,
 ): FileLink {
   const from = fileKey(a.sourceId, a.entry.ref);
   const to = fileKey(b.sourceId, b.entry.ref);
@@ -74,16 +104,47 @@ export function linkFiles(
   for (const f of [a, b]) {
     if (!db.fileNotes.some((n) => n.projectId === project.id && n.key === fileKey(f.sourceId, f.entry.ref))) {
       db.fileNotes.push({
-        key: fileKey(f.sourceId, f.entry.ref), projectId: project.id, sourceId: f.sourceId, fileRef: f.entry.ref, name: f.entry.name, path: f.entry.path,
-        tags: [], updatedBy: actor, updatedAt: now(),
+        key: fileKey(f.sourceId, f.entry.ref),
+        projectId: project.id,
+        sourceId: f.sourceId,
+        fileRef: f.entry.ref,
+        name: f.entry.name,
+        path: f.entry.path,
+        tags: [],
+        updatedBy: actor,
+        updatedAt: now(),
       });
     }
   }
-  const existing = db.fileLinks.find((l) => l.projectId === project.id && l.from === from && l.to === to && l.relation === relation.trim());
+  const existing = db.fileLinks.find(
+    (l) => l.projectId === project.id && l.from === from && l.to === to && l.relation === relation.trim(),
+  );
   if (existing) return existing;
-  const link: FileLink = { id: newId('lnk'), projectId: project.id, from, to, relation: relation.trim().slice(0, 80), ...(note?.trim() ? { note: note.trim() } : {}), by: actor, at: now() };
+  const link: FileLink = {
+    id: newId('lnk'),
+    projectId: project.id,
+    from,
+    to,
+    relation: relation.trim().slice(0, 80),
+    ...(note?.trim() ? { note: note.trim() } : {}),
+    by: actor,
+    at: now(),
+  };
   db.fileLinks.push(link);
   store.save();
-  audit.append({ actor, projectId: project.id, action: 'file.link', detail: { linkId: link.id, from, to, fromName: a.entry.name, toName: b.entry.name, relation: link.relation, note: link.note ?? null } });
+  audit.append({
+    actor,
+    projectId: project.id,
+    action: 'file.link',
+    detail: {
+      linkId: link.id,
+      from,
+      to,
+      fromName: a.entry.name,
+      toName: b.entry.name,
+      relation: link.relation,
+      note: link.note ?? null,
+    },
+  });
   return link;
 }

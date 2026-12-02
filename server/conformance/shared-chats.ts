@@ -14,41 +14,66 @@ export function sharedChatsSuite(host: Host): void {
     const outsider = await h.member('Out', 'reviewer');
     await h.owner.call('POST', '/projects', { id: PROJECT, keys: [h.owner.wrapFor(PROJECT, h.owner.id)] });
     await h.owner.call('PUT', `/projects/${PROJECT}/members`, {
-      memberIds: [h.owner.memberId, rev.memberId, viewer.memberId], keys: [h.owner.wrapFor(PROJECT, rev.id), h.owner.wrapFor(PROJECT, viewer.id)],
+      memberIds: [h.owner.memberId, rev.memberId, viewer.memberId],
+      keys: [h.owner.wrapFor(PROJECT, rev.id), h.owner.wrapFor(PROJECT, viewer.id)],
     });
-    expect((await h.owner.call('PUT', `/chats/${CHAT}`, { projectId: PROJECT, head: 'HEAD', body: 'BODY-0' })).status).toBe(200);
+    expect(
+      (await h.owner.call('PUT', `/chats/${CHAT}`, { projectId: PROJECT, head: 'HEAD', body: 'BODY-0' })).status,
+    ).toBe(200);
     if (opts.share ?? true) expect((await h.owner.call('PATCH', `/chats/${CHAT}`, { shared: true })).status).toBe(200);
     type Pc = typeof rev;
-    const lock = async (who: Pc, waitMs?: number) => who.call('POST', `/chats/${CHAT}/lock`, waitMs === undefined ? {} : { waitMs });
+    const lock = async (who: Pc, waitMs?: number) =>
+      who.call('POST', `/chats/${CHAT}/lock`, waitMs === undefined ? {} : { waitMs });
     const token = async (who: Pc) => {
       const res = await lock(who);
       expect(res.status).toBe(201);
       return res.body.token as string;
     };
-    const send = (who: Pc, body: string, id?: string) => who.call('POST', `/chats/${CHAT}/messages`, { body, ...(id ? { id } : {}) });
+    const send = (who: Pc, body: string, id?: string) =>
+      who.call('POST', `/chats/${CHAT}/messages`, { body, ...(id ? { id } : {}) });
     const take = (who: Pc, t: string) => who.call('POST', `/chats/${CHAT}/queue/take`, { token: t });
-    const queue = async () => (await h.owner.call('GET', `/chats/${CHAT}/queue`)).body as { lock: unknown; items: { id: string; state: string; memberId: string }[] };
-    const save = (who: Pc, body: string, lockToken?: string) => who.call('PUT', `/chats/${CHAT}`, { projectId: PROJECT, head: 'HEAD', body, ...(lockToken ? { lockToken } : {}) });
-    const advance = (ms: number) => { h.clock.now += ms; };
+    const queue = async () =>
+      (await h.owner.call('GET', `/chats/${CHAT}/queue`)).body as {
+        lock: unknown;
+        items: { id: string; state: string; memberId: string }[];
+      };
+    const save = (who: Pc, body: string, lockToken?: string) =>
+      who.call('PUT', `/chats/${CHAT}`, {
+        projectId: PROJECT,
+        head: 'HEAD',
+        body,
+        ...(lockToken ? { lockToken } : {}),
+      });
+    const advance = (ms: number) => {
+      h.clock.now += ms;
+    };
     /** The conversation key, wrapped by `by` for `deviceId`. */
-    const chatKey = (by: Pc, deviceId: string, wrapped = `chat-key-for-${deviceId}`) =>
-      ({ deviceId, wrapped, sig: by.sign(wrapSigningInput(chatKeyScope(CHAT), deviceId, wrapped)) });
+    const chatKey = (by: Pc, deviceId: string, wrapped = `chat-key-for-${deviceId}`) => ({
+      deviceId,
+      wrapped,
+      sig: by.sign(wrapSigningInput(chatKeyScope(CHAT), deviceId, wrapped)),
+    });
     const read = async (who: Pc) => (await who.call('GET', `/chats/${CHAT}`)).body as Record<string, unknown>;
     return { ...h, rev, viewer, outsider, lock, token, send, take, queue, save, advance, chatKey, read };
   }
 
   describe('sharing a conversation', () => {
-    it('lets only its starter share it, and then lets the project\'s writers add to it, never its viewers', async () => {
+    it("lets only its starter share it, and then lets the project's writers add to it, never its viewers", async () => {
       const h = await team({ share: false });
       expect((await h.save(h.rev, 'NOT YET')).status).toBe(403);
       expect((await h.send(h.rev, 'NOT YET')).status).toBe(403);
       expect((await h.rev.call('PATCH', `/chats/${CHAT}`, { shared: true })).status).toBe(403);
       expect((await h.owner.call('PATCH', `/chats/${CHAT}`, { shared: true })).status).toBe(200);
-      expect((await h.owner.call('GET', `/projects/${PROJECT}/chats`)).body[0]).toMatchObject({ id: CHAT, shared: true });
+      expect((await h.owner.call('GET', `/projects/${PROJECT}/chats`)).body[0]).toMatchObject({
+        id: CHAT,
+        shared: true,
+      });
 
       expect((await h.send(h.rev, 'MSG')).status).toBe(201);
       for (const res of [
-        await h.send(h.viewer, 'X'), await h.lock(h.viewer), await h.viewer.call('PUT', `/chats/${CHAT}/config`, { config: 'C', version: 0, epoch: 1 }),
+        await h.send(h.viewer, 'X'),
+        await h.lock(h.viewer),
+        await h.viewer.call('PUT', `/chats/${CHAT}/config`, { config: 'C', version: 0, epoch: 1 }),
         await h.viewer.call('PUT', `/chats/${CHAT}/keys`, { epoch: 1, keys: [h.chatKey(h.viewer, h.viewer.id)] }),
       ]) {
         expect(res.status).toBe(403);
@@ -58,8 +83,15 @@ export function sharedChatsSuite(host: Host): void {
       // A viewer may still read it, as before.
       const asViewer = await h.read(h.viewer);
       expect(asViewer).toMatchObject({ shared: true, body: 'BODY-0', lock: null, canWrite: false });
-      for (const field of ['config', 'configVersion', 'keyEpoch', 'rekeyNeeded', 'key', 'keyHolders']) expect(asViewer).not.toHaveProperty(field);
-      expect(await h.read(h.rev)).toMatchObject({ canWrite: true, config: null, keyEpoch: 0, key: null, keyHolders: [] });
+      for (const field of ['config', 'configVersion', 'keyEpoch', 'rekeyNeeded', 'key', 'keyHolders'])
+        expect(asViewer).not.toHaveProperty(field);
+      expect(await h.read(h.rev)).toMatchObject({
+        canWrite: true,
+        config: null,
+        keyEpoch: 0,
+        key: null,
+        keyHolders: [],
+      });
     });
 
     it('saves a shared conversation only with the current lock token', async () => {
@@ -78,7 +110,8 @@ export function sharedChatsSuite(host: Host): void {
     it('refuses a save made from an older copy, and says which version it saved', async () => {
       const h = await team();
       const t = await h.token(h.rev);
-      const save = (version: number, body: string) => h.rev.call('PUT', `/chats/${CHAT}`, { projectId: PROJECT, head: 'H', body, version, lockToken: t });
+      const save = (version: number, body: string) =>
+        h.rev.call('PUT', `/chats/${CHAT}`, { projectId: PROJECT, head: 'H', body, version, lockToken: t });
       expect((await h.read(h.rev)).version).toBe(1);
       expect((await save(1, 'BODY-2')).body).toEqual({ ok: true, version: 2 });
       expect((await save(1, 'STALE')).status).toBe(409);
@@ -145,7 +178,7 @@ export function sharedChatsSuite(host: Host): void {
   });
 
   describe('the queue', () => {
-    it('runs a member\'s own message at once, and anyone\'s once it has waited 30 seconds', async () => {
+    it("runs a member's own message at once, and anyone's once it has waited 30 seconds", async () => {
       const h = await team();
       const first = await h.send(h.owner, 'FROM-OWNER');
       expect(first.status).toBe(201);
@@ -166,7 +199,9 @@ export function sharedChatsSuite(host: Host): void {
       expect((await h.take(h.rev, t)).body.item).toMatchObject({ body: 'FROM-REV', memberId: h.rev.memberId });
       expect((await h.queue()).items.map((i) => [i.memberId, i.state])).toEqual([[h.rev.memberId, 'taken']]);
       // The finished message's body is not kept.
-      expect((await h.db.query<{ body: string }>('SELECT body FROM chat_queue WHERE id = $1', [first.body.id])).rows[0].body).toBe('');
+      expect(
+        (await h.db.query<{ body: string }>('SELECT body FROM chat_queue WHERE id = $1', [first.body.id])).rows[0].body,
+      ).toBe('');
     });
 
     it('puts a message back when the lock that took it runs out, so the next holder runs it', async () => {
@@ -220,9 +255,10 @@ export function sharedChatsSuite(host: Host): void {
   });
 
   describe('the settings and the conversation key', () => {
-    it('are for writers only: the key is wrapped only for owners\' and reviewers\' computers', async () => {
+    it("are for writers only: the key is wrapped only for owners' and reviewers' computers", async () => {
       const h = await team();
-      const keys = (by: typeof h.rev, ...ids: string[]) => by.call('PUT', `/chats/${CHAT}/keys`, { epoch: 1, keys: ids.map((id) => h.chatKey(by, id)) });
+      const keys = (by: typeof h.rev, ...ids: string[]) =>
+        by.call('PUT', `/chats/${CHAT}/keys`, { epoch: 1, keys: ids.map((id) => h.chatKey(by, id)) });
       expect((await keys(h.owner, h.owner.id, h.viewer.id)).status).toBe(400);
       expect((await keys(h.owner, h.owner.id, h.outsider.id)).status).toBe(400);
       // A wrap has to be signed by the computer sending it.
@@ -233,21 +269,33 @@ export function sharedChatsSuite(host: Host): void {
       expect((await keys(h.owner, h.owner.id)).status).toBe(200);
       // The same epoch adds a wrap: the reviewer's computer gets the key from the owner's.
       expect((await keys(h.owner, h.rev.id)).status).toBe(200);
-      expect(await h.read(h.rev)).toMatchObject({ keyEpoch: 1, key: { wrapped: `chat-key-for-${h.rev.id}`, wrappedBy: h.owner.id } });
+      expect(await h.read(h.rev)).toMatchObject({
+        keyEpoch: 1,
+        key: { wrapped: `chat-key-for-${h.rev.id}`, wrappedBy: h.owner.id },
+      });
       expect((await h.read(h.owner)).keyHolders).toEqual([h.owner.id, h.rev.id].sort());
     });
 
     it('are stored as sent, and a change from an old version or an old key is refused', async () => {
       const h = await team();
-      await h.owner.call('PUT', `/chats/${CHAT}/keys`, { epoch: 1, keys: [h.chatKey(h.owner, h.owner.id), h.chatKey(h.owner, h.rev.id)] });
-      const put = (who: typeof h.rev, config: string, version: number, epoch = 1) => who.call('PUT', `/chats/${CHAT}/config`, { config, version, epoch });
+      await h.owner.call('PUT', `/chats/${CHAT}/keys`, {
+        epoch: 1,
+        keys: [h.chatKey(h.owner, h.owner.id), h.chatKey(h.owner, h.rev.id)],
+      });
+      const put = (who: typeof h.rev, config: string, version: number, epoch = 1) =>
+        who.call('PUT', `/chats/${CHAT}/config`, { config, version, epoch });
       expect((await put(h.rev, 'CONFIG-1', 0)).body).toEqual({ version: 1 });
       const stale = await put(h.owner, 'CONFIG-STALE', 0);
       expect(stale.status).toBe(409);
       expect(stale.body.error).toMatch(/version 1/);
       expect((await put(h.owner, 'CONFIG-OLD-KEY', 1, 2)).status).toBe(409);
       expect((await put(h.owner, 'CONFIG-2', 1)).body).toEqual({ version: 2 });
-      expect(await h.read(h.rev)).toMatchObject({ config: 'CONFIG-2', configVersion: 2, keyEpoch: 1, rekeyNeeded: false });
+      expect(await h.read(h.rev)).toMatchObject({
+        config: 'CONFIG-2',
+        configVersion: 2,
+        keyEpoch: 1,
+        rekeyNeeded: false,
+      });
     });
 
     it('want a new key when a writer loses access, and the new key carries the settings', async () => {
@@ -259,7 +307,10 @@ export function sharedChatsSuite(host: Host): void {
         keys: [h.owner.wrapFor(PROJECT, other.id), h.owner.wrapFor(PROJECT, spare.id)],
       });
       const everyone = [h.owner.id, h.rev.id, other.id, spare.id];
-      await h.owner.call('PUT', `/chats/${CHAT}/keys`, { epoch: 1, keys: everyone.map((id) => h.chatKey(h.owner, id)) });
+      await h.owner.call('PUT', `/chats/${CHAT}/keys`, {
+        epoch: 1,
+        keys: everyone.map((id) => h.chatKey(h.owner, id)),
+      });
       await h.owner.call('PUT', `/chats/${CHAT}/config`, { config: 'CONFIG-1', version: 0, epoch: 1 });
       const holders = async () => (await h.read(h.owner)).keyHolders;
 
@@ -271,27 +322,57 @@ export function sharedChatsSuite(host: Host): void {
 
       // A new key: only epoch + 1, with the settings re-encrypted, and the version they were read at.
       const rekey = (body: Record<string, unknown>) => h.owner.call('PUT', `/chats/${CHAT}/keys`, body);
-      expect((await rekey({ epoch: 3, keys: [h.chatKey(h.owner, h.owner.id, 'K2')], config: 'C2', configVersion: 1 })).status).toBe(409);
+      expect(
+        (await rekey({ epoch: 3, keys: [h.chatKey(h.owner, h.owner.id, 'K2')], config: 'C2', configVersion: 1 }))
+          .status,
+      ).toBe(409);
       expect((await rekey({ epoch: 2, keys: [h.chatKey(h.owner, h.owner.id, 'K2')] })).status).toBe(400);
-      expect((await rekey({ epoch: 2, keys: [h.chatKey(h.owner, h.owner.id, 'K2')], config: 'C2', configVersion: 0 })).status).toBe(409);
-      expect((await rekey({ epoch: 2, keys: [h.chatKey(h.owner, h.owner.id, 'K2'), h.chatKey(h.owner, other.id, 'K2-P')], config: 'C2', configVersion: 1 })).status).toBe(200);
-      expect(await h.read(h.owner)).toMatchObject({ config: 'C2', configVersion: 2, keyEpoch: 2, rekeyNeeded: false, key: { wrapped: 'K2' } });
+      expect(
+        (await rekey({ epoch: 2, keys: [h.chatKey(h.owner, h.owner.id, 'K2')], config: 'C2', configVersion: 0 }))
+          .status,
+      ).toBe(409);
+      expect(
+        (
+          await rekey({
+            epoch: 2,
+            keys: [h.chatKey(h.owner, h.owner.id, 'K2'), h.chatKey(h.owner, other.id, 'K2-P')],
+            config: 'C2',
+            configVersion: 1,
+          })
+        ).status,
+      ).toBe(200);
+      expect(await h.read(h.owner)).toMatchObject({
+        config: 'C2',
+        configVersion: 2,
+        keyEpoch: 2,
+        rekeyNeeded: false,
+        key: { wrapped: 'K2' },
+      });
       // The old key's wraps are gone, including those of writers who kept access: they get the new one from a holder.
       expect(await holders()).toEqual([h.owner.id, other.id].sort());
       expect(await h.read(spare)).toMatchObject({ key: null, keyEpoch: 2 });
-      expect((await h.owner.call('PUT', `/chats/${CHAT}/config`, { config: 'OLD-KEY', version: 2, epoch: 1 })).status).toBe(409);
+      expect(
+        (await h.owner.call('PUT', `/chats/${CHAT}/config`, { config: 'OLD-KEY', version: 2, epoch: 1 })).status,
+      ).toBe(409);
 
       // Each other way of losing access does the same. Make a fresh key before each, so each is seen on its own.
       const fresh = async (...ids: string[]) => {
         const now = await h.read(h.owner);
         const epoch = (now.keyEpoch as number) + 1;
-        const res = await rekey({ epoch, keys: ids.map((id) => h.chatKey(h.owner, id, `K${epoch}`)), config: `C${epoch}`, configVersion: now.configVersion });
+        const res = await rekey({
+          epoch,
+          keys: ids.map((id) => h.chatKey(h.owner, id, `K${epoch}`)),
+          config: `C${epoch}`,
+          configVersion: now.configVersion,
+        });
         expect(res.status).toBe(200);
         expect((await h.read(h.owner)).rekeyNeeded).toBe(false);
       };
       // Taken off the project.
       await fresh(h.owner.id, other.id, spare.id);
-      await h.owner.call('PUT', `/projects/${PROJECT}/members`, { memberIds: [h.owner.memberId, h.rev.memberId, h.viewer.memberId, spare.memberId] });
+      await h.owner.call('PUT', `/projects/${PROJECT}/members`, {
+        memberIds: [h.owner.memberId, h.rev.memberId, h.viewer.memberId, spare.memberId],
+      });
       expect(await h.read(h.owner)).toMatchObject({ rekeyNeeded: true, keyHolders: [h.owner.id, spare.id].sort() });
       // Their computer removed.
       await fresh(h.owner.id, spare.id);
@@ -299,7 +380,10 @@ export function sharedChatsSuite(host: Host): void {
       expect(await h.read(h.owner)).toMatchObject({ rekeyNeeded: true, keyHolders: [h.owner.id] });
       // Removed from the workspace.
       const third = await h.member('Tia', 'reviewer');
-      await h.owner.call('PUT', `/projects/${PROJECT}/members`, { memberIds: [h.owner.memberId, h.rev.memberId, h.viewer.memberId, third.memberId], keys: [h.owner.wrapFor(PROJECT, third.id)] });
+      await h.owner.call('PUT', `/projects/${PROJECT}/members`, {
+        memberIds: [h.owner.memberId, h.rev.memberId, h.viewer.memberId, third.memberId],
+        keys: [h.owner.wrapFor(PROJECT, third.id)],
+      });
       await fresh(h.owner.id, third.id);
       expect((await h.owner.call('DELETE', `/members/${third.memberId}`)).status).toBe(200);
       expect(await h.read(h.owner)).toMatchObject({ rekeyNeeded: true, keyHolders: [h.owner.id] });
@@ -307,10 +391,18 @@ export function sharedChatsSuite(host: Host): void {
 
     it('can be changed only by its starter while the conversation is not shared', async () => {
       const h = await team({ share: false });
-      expect((await h.rev.call('PUT', `/chats/${CHAT}/keys`, { epoch: 1, keys: [h.chatKey(h.rev, h.rev.id)] })).status).toBe(403);
-      expect((await h.owner.call('PUT', `/chats/${CHAT}/keys`, { epoch: 1, keys: [h.chatKey(h.owner, h.owner.id)] })).status).toBe(200);
-      expect((await h.rev.call('PUT', `/chats/${CHAT}/config`, { config: 'C', version: 0, epoch: 1 })).status).toBe(403);
-      expect((await h.owner.call('PUT', `/chats/${CHAT}/config`, { config: 'C', version: 0, epoch: 1 })).status).toBe(200);
+      expect(
+        (await h.rev.call('PUT', `/chats/${CHAT}/keys`, { epoch: 1, keys: [h.chatKey(h.rev, h.rev.id)] })).status,
+      ).toBe(403);
+      expect(
+        (await h.owner.call('PUT', `/chats/${CHAT}/keys`, { epoch: 1, keys: [h.chatKey(h.owner, h.owner.id)] })).status,
+      ).toBe(200);
+      expect((await h.rev.call('PUT', `/chats/${CHAT}/config`, { config: 'C', version: 0, epoch: 1 })).status).toBe(
+        403,
+      );
+      expect((await h.owner.call('PUT', `/chats/${CHAT}/config`, { config: 'C', version: 0, epoch: 1 })).status).toBe(
+        200,
+      );
     });
   });
 
@@ -319,7 +411,11 @@ export function sharedChatsSuite(host: Host): void {
       const h = await team();
       const ts = String(h.clock.now);
       const path = `/projects/${PROJECT}/live`;
-      const res = await h.request(path, { headers: { Authorization: `Device ${h.rev.id}:${ts}:${h.rev.sign(`request\nGET\n${path}\n${ts}\n${sha256Hex('')}`)}` } });
+      const res = await h.request(path, {
+        headers: {
+          Authorization: `Device ${h.rev.id}:${ts}:${h.rev.sign(`request\nGET\n${path}\n${ts}\n${sha256Hex('')}`)}`,
+        },
+      });
       const reader = res.body!.getReader();
       const decoder = new TextDecoder();
       let seen = '';
@@ -339,8 +435,15 @@ export function sharedChatsSuite(host: Host): void {
         const { value } = await reader.read();
         seen += decoder.decode(value);
       }
-      const notices = seen.split('\n').filter((l) => l.startsWith('data: {"kind"')).map((l) => JSON.parse(l.slice(6)) as Record<string, unknown>);
-      expect(notices.map((n) => [n.chatId, n.change])).toEqual([[CHAT, 'queue'], [CHAT, 'lock'], [CHAT, 'lock']]);
+      const notices = seen
+        .split('\n')
+        .filter((l) => l.startsWith('data: {"kind"'))
+        .map((l) => JSON.parse(l.slice(6)) as Record<string, unknown>);
+      expect(notices.map((n) => [n.chatId, n.change])).toEqual([
+        [CHAT, 'queue'],
+        [CHAT, 'lock'],
+        [CHAT, 'lock'],
+      ]);
       expect(Object.keys(notices[0]).sort()).toEqual(['at', 'change', 'chatId', 'kind']);
       expect(seen).not.toContain('SECRET-CIPHERTEXT');
       await reader.cancel();
@@ -348,7 +451,7 @@ export function sharedChatsSuite(host: Host): void {
   });
 
   describe('deleting', () => {
-    it('removes a conversation\'s lock and queue with its project', async () => {
+    it("removes a conversation's lock and queue with its project", async () => {
       const h = await team();
       await h.send(h.owner, 'M');
       await h.token(h.owner);

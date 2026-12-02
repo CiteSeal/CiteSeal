@@ -1,11 +1,29 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import {
-  CLOUD_LABEL, OFFERED_CLOUD_PROVIDERS, type CloudProvider, type Effort, type ModelProfile,
+  CLOUD_LABEL,
+  OFFERED_CLOUD_PROVIDERS,
+  type CloudProvider,
+  type Effort,
+  type ModelProfile,
   type ModelTestResult,
 } from '../../shared/types';
 import {
-  type Access, ACCESS_LABEL, ACCESS_TEXT, accessOf, POLICIES_REVIEWED, presetOf, PROVIDER_PRESETS, type ProviderPreset,
-  type Region, REGION_LABEL, regionOf, TIERS, type Zdr, ZDR_LABEL, ZDR_TEXT, zdrOf,
+  type Access,
+  ACCESS_LABEL,
+  ACCESS_TEXT,
+  accessOf,
+  POLICIES_REVIEWED,
+  presetOf,
+  PROVIDER_PRESETS,
+  type ProviderPreset,
+  type Region,
+  REGION_LABEL,
+  regionOf,
+  TIERS,
+  type Zdr,
+  ZDR_LABEL,
+  ZDR_TEXT,
+  zdrOf,
 } from '../../shared/providers';
 import { api } from './api';
 import type { Ctx } from './App';
@@ -26,11 +44,19 @@ const blankFor = (preset: ProviderPreset): ProfileDraft => ({
 });
 
 function AccessBadge({ access }: { access: Access }) {
-  return <span className={`badge access-${access}`} title={ACCESS_TEXT[access]}>{ACCESS_LABEL[access]}</span>;
+  return (
+    <span className={`badge access-${access}`} title={ACCESS_TEXT[access]}>
+      {ACCESS_LABEL[access]}
+    </span>
+  );
 }
 
 function ZdrBadge({ zdr }: { zdr?: Zdr }) {
-  return zdr ? <span className={`badge keep-case zdr-${zdr}`} title={ZDR_TEXT[zdr]}>{ZDR_LABEL[zdr]}</span> : null;
+  return zdr ? (
+    <span className={`badge keep-case zdr-${zdr}`} title={ZDR_TEXT[zdr]}>
+      {ZDR_LABEL[zdr]}
+    </span>
+  ) : null;
 }
 
 function RegionFlag({ region }: { region?: Region }) {
@@ -38,18 +64,52 @@ function RegionFlag({ region }: { region?: Region }) {
 }
 
 /** What a provider says about the data it receives, with links to read it in full. */
-function PolicyBox({ preset, access, region, zdr }: { preset: ProviderPreset; access: Access; region?: Region; zdr?: Zdr }) {
+function PolicyBox({
+  preset,
+  access,
+  region,
+  zdr,
+}: {
+  preset: ProviderPreset;
+  access: Access;
+  region?: Region;
+  zdr?: Zdr;
+}) {
   return (
     <div className="policy-box stack tight">
-      <div className="row"><AccessBadge access={access} /> <span>{ACCESS_TEXT[access]}</span></div>
-      {zdr && <div className="row"><ZdrBadge zdr={zdr} /> <span>{ZDR_TEXT[zdr]}</span></div>}
-      {region && <div className="row"><RegionFlag region={region} /> <span>The provider says requests are processed in {region === 'CN' || region === 'SG' ? '' : 'the '}{REGION_LABEL[region]}.</span></div>}
+      <div className="row">
+        <AccessBadge access={access} /> <span>{ACCESS_TEXT[access]}</span>
+      </div>
+      {zdr && (
+        <div className="row">
+          <ZdrBadge zdr={zdr} /> <span>{ZDR_TEXT[zdr]}</span>
+        </div>
+      )}
+      {region && (
+        <div className="row">
+          <RegionFlag region={region} />{' '}
+          <span>
+            The provider says requests are processed in {region === 'CN' || region === 'SG' ? '' : 'the '}
+            {REGION_LABEL[region]}.
+          </span>
+        </div>
+      )}
       <div>{preset.policy}</div>
       <div>
-        {preset.termsUrl && <a href={preset.termsUrl} target="_blank" rel="noreferrer">Terms of use <Icon name="external" size={12} /></a>}
-        {preset.policyUrl && <a href={preset.policyUrl} target="_blank" rel="noreferrer">Data handling <Icon name="external" size={12} /></a>}
+        {preset.termsUrl && (
+          <a href={preset.termsUrl} target="_blank" rel="noreferrer">
+            Terms of use <Icon name="external" size={12} />
+          </a>
+        )}
+        {preset.policyUrl && (
+          <a href={preset.policyUrl} target="_blank" rel="noreferrer">
+            Data handling <Icon name="external" size={12} />
+          </a>
+        )}
         {(preset.termsUrl || preset.policyUrl) && (
-          <span className="muted small">Summary last checked {POLICIES_REVIEWED}. The provider's own pages are what count.</span>
+          <span className="muted small">
+            Summary last checked {POLICIES_REVIEWED}. The provider's own pages are what count.
+          </span>
         )}
       </div>
     </div>
@@ -82,7 +142,12 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
     setModels('loading');
     setModelsError(null);
     try {
-      const list = await api.listEndpointModels({ baseUrl: draft.baseUrl ?? '', apiKey: apiKey || undefined, profileId: draft.id, kind: draft.kind === 'anthropic' ? 'anthropic' : undefined });
+      const list = await api.listEndpointModels({
+        baseUrl: draft.baseUrl ?? '',
+        apiKey: apiKey || undefined,
+        profileId: draft.id,
+        kind: draft.kind === 'anthropic' ? 'anthropic' : undefined,
+      });
       setModels(list.map((m) => m.id));
       setModelLabels(Object.fromEntries(list.flatMap((m) => (m.label ? [[m.id, m.label]] : []))));
       if (list.length === 0 && !quiet) setModelsError('The provider listed no models. Type the model id instead.');
@@ -97,10 +162,14 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
    * The built-in suggestions still shown. Once the provider's own list is in, Claude's names come from
    * Anthropic, and OpenAI's suggestions stay on top only where the key can use them.
    */
-  const builtIn = !fetched ? (preset.suggestedModels ?? [])
-    : draft?.kind === 'anthropic' ? [] : (preset.suggestedModels ?? []).filter((m) => fetched.includes(m.id));
+  const builtIn = !fetched
+    ? (preset.suggestedModels ?? [])
+    : draft?.kind === 'anthropic'
+      ? []
+      : (preset.suggestedModels ?? []).filter((m) => fetched.includes(m.id));
   // A provider with a list of its own (Claude, OpenAI) is asked as soon as there is a key: the stored one, or one being typed.
-  const keyReady = Boolean(preset.suggestedModels) && Boolean(draft) && (Boolean(draft!.id) || apiKey.trim().length >= 20);
+  const keyReady =
+    Boolean(preset.suggestedModels) && Boolean(draft) && (Boolean(draft!.id) || apiKey.trim().length >= 20);
   useEffect(() => {
     if (!keyReady) return;
     const t = setTimeout(() => void loadModels(true), apiKey ? 600 : 0);
@@ -139,30 +208,68 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
         const t = tests[p.id];
         return (
           <div key={p.id} className="item stacked">
-            <div className="item-icon"><Icon name="ai" /></div>
+            <div className="item-icon">
+              <Icon name="ai" />
+            </div>
             <div className="item-main">
-              <div><strong>{p.name}</strong> {p.id === defaultModelProfileId && modelProfiles.length > 1 && <span className="badge">default</span>}</div>
-              <div className="mono muted">{p.model} · {p.kind === 'anthropic' ? (p.baseUrl ?? 'api.anthropic.com') : p.baseUrl}</div>
+              <div>
+                <strong>{p.name}</strong>{' '}
+                {p.id === defaultModelProfileId && modelProfiles.length > 1 && <span className="badge">default</span>}
+              </div>
+              <div className="mono muted">
+                {p.model} · {p.kind === 'anthropic' ? (p.baseUrl ?? 'api.anthropic.com') : p.baseUrl}
+              </div>
               <div className="muted small">
-                {p.hasKey ? 'API key stored in the OS keychain' : p.kind === 'anthropic' ? 'No key stored; uses ANTHROPIC_API_KEY from the environment' : 'No API key'}
-                {' · '}<AccessBadge access={accessOf(p)} /> <ZdrBadge zdr={zdrOf(p)} /> <RegionFlag region={regionOf(p)} />
+                {p.hasKey
+                  ? 'API key stored in the OS keychain'
+                  : p.kind === 'anthropic'
+                    ? 'No key stored; uses ANTHROPIC_API_KEY from the environment'
+                    : 'No API key'}
+                {' · '}
+                <AccessBadge access={accessOf(p)} /> <ZdrBadge zdr={zdrOf(p)} /> <RegionFlag region={regionOf(p)} />
                 {p.zdrOnly && ' · zero-retention hosts only'}
                 {p.dataPolicy && ` · ${p.dataPolicy}`}
               </div>
               {t === 'running' && <div className="test-line">Sending a test request…</div>}
               {t && t !== 'running' && (
                 <div className={`test-line ${t.ok ? 'good' : 'bad'}`}>
-                  {t.ok ? <><Icon name="check" size={14} /> Working. {t.message} answered in {(t.ms / 1000).toFixed(1)} s.</> : `Test failed: ${t.message}`}
+                  {t.ok ? (
+                    <>
+                      <Icon name="check" size={14} /> Working. {t.message} answered in {(t.ms / 1000).toFixed(1)} s.
+                    </>
+                  ) : (
+                    `Test failed: ${t.message}`
+                  )}
                 </div>
               )}
             </div>
             <div className="item-actions">
-              <button onClick={() => void test(p.id)} disabled={t === 'running'}>Test connection</button>
-              {p.id !== defaultModelProfileId && <button onClick={() => void ctx.act(() => api.saveSettings({ defaultModelProfileId: p.id }))}>Make default</button>}
-              <button className={!p.hasKey && p.kind === 'anthropic' ? 'primary' : ''} onClick={() => edit({ ...p })}>{!p.hasKey && p.kind === 'anthropic' ? 'Add API key' : 'Edit'}</button>
-              <ConfirmButton label="Remove model" title={`Remove ${p.name}?`} confirm="Remove model" onConfirm={() => ctx.act(() => api.removeModelProfile(p.id))}>
-                <p>{p.hasKey ? 'The profile and its API key are deleted from this computer.' : 'The profile is deleted from this computer.'}</p>
-                <p>Sessions that used it cannot continue; start a new session with another model. The audit log still records which model answered.</p>
+              <button onClick={() => void test(p.id)} disabled={t === 'running'}>
+                Test connection
+              </button>
+              {p.id !== defaultModelProfileId && (
+                <button onClick={() => void ctx.act(() => api.saveSettings({ defaultModelProfileId: p.id }))}>
+                  Make default
+                </button>
+              )}
+              <button className={!p.hasKey && p.kind === 'anthropic' ? 'primary' : ''} onClick={() => edit({ ...p })}>
+                {!p.hasKey && p.kind === 'anthropic' ? 'Add API key' : 'Edit'}
+              </button>
+              <ConfirmButton
+                label="Remove model"
+                title={`Remove ${p.name}?`}
+                confirm="Remove model"
+                onConfirm={() => ctx.act(() => api.removeModelProfile(p.id))}
+              >
+                <p>
+                  {p.hasKey
+                    ? 'The profile and its API key are deleted from this computer.'
+                    : 'The profile is deleted from this computer.'}
+                </p>
+                <p>
+                  Sessions that used it cannot continue; start a new session with another model. The audit log still
+                  records which model answered.
+                </p>
               </ConfirmButton>
             </div>
           </div>
@@ -174,7 +281,9 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
           {modelProfiles.length > 0 && <div className="field-label">Add another</div>}
           {TIERS.map((tier) => (
             <div key={tier.id} className="stack tight">
-              <div className="tier-head"><strong>{tier.label}</strong> <span className="muted">{tier.text}</span></div>
+              <div className="tier-head">
+                <strong>{tier.label}</strong> <span className="muted">{tier.text}</span>
+              </div>
               <div className="choices three">
                 {PROVIDER_PRESETS.filter((p) => p.tier === tier.id && !p.hidden).map((p) => (
                   <button key={p.id} className="choice" onClick={() => edit(blankFor(p), p)}>
@@ -183,7 +292,10 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
                       {p.label}
                       {p.id !== 'custom' && p.access === 'private' && <AccessBadge access={p.access} />}
                       <ZdrBadge zdr={p.zdr} />
-                      <InfoTip inert text={`${p.id === 'custom' ? '' : `${ACCESS_LABEL[p.access]} provider. `}${p.zdr ? `${ZDR_TEXT[p.zdr]} ` : ''}${p.policy}`} />
+                      <InfoTip
+                        inert
+                        text={`${p.id === 'custom' ? '' : `${ACCESS_LABEL[p.access]} provider. `}${p.zdr ? `${ZDR_TEXT[p.zdr]} ` : ''}${p.policy}`}
+                      />
                     </span>
                     <span className="choice-text">{p.text}</span>
                   </button>
@@ -196,55 +308,111 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
 
       {draft && (
         <div className="panel stack">
-          <h3>{draft.id ? `Edit ${draft.name}` : `Connect ${preset.id === 'custom' ? 'your own server' : preset.label}`}</h3>
+          <h3>
+            {draft.id ? `Edit ${draft.name}` : `Connect ${preset.id === 'custom' ? 'your own server' : preset.label}`}
+          </h3>
           {preset.caution && <div className="banner">{preset.caution}</div>}
           <PolicyBox preset={preset} access={accessOf(draft)} region={regionOf(draft)} zdr={zdrOf(draft)} />
           {draft.kind === 'openai-compatible' && (
             <div className={preset.regions ? 'grid2' : ''}>
               {preset.regions && (
                 <Field label="Region">
-                  <select value={draft.baseUrl} onChange={(e) => { set({ baseUrl: e.target.value }); setModels(null); }}>
-                    {preset.regions.map((r) => <option key={r.baseUrl} value={r.baseUrl}>{r.label}</option>)}
+                  <select
+                    value={draft.baseUrl}
+                    onChange={(e) => {
+                      set({ baseUrl: e.target.value });
+                      setModels(null);
+                    }}
+                  >
+                    {preset.regions.map((r) => (
+                      <option key={r.baseUrl} value={r.baseUrl}>
+                        {r.label}
+                      </option>
+                    ))}
                   </select>
                 </Field>
               )}
-              <Field label="Base URL" hint={preset.id === 'custom' ? 'The part before /chat/completions, e.g. https://llm.internal.example/v1' : undefined}>
+              <Field
+                label="Base URL"
+                hint={
+                  preset.id === 'custom'
+                    ? 'The part before /chat/completions, e.g. https://llm.internal.example/v1'
+                    : undefined
+                }
+              >
                 <input value={draft.baseUrl ?? ''} onChange={(e) => set({ baseUrl: e.target.value })} />
               </Field>
             </div>
           )}
           <Field
             label={preset.keyOptional ? 'API key (if needed)' : 'API key'}
-            hint={draft.id ? 'Leave empty to keep the stored key.' : 'Stored securely on this computer and sent only to this provider.'}
+            hint={
+              draft.id
+                ? 'Leave empty to keep the stored key.'
+                : 'Stored securely on this computer and sent only to this provider.'
+            }
           >
-            <input autoFocus type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} autoComplete="off" />
+            <input
+              autoFocus
+              type="password"
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+              autoComplete="off"
+            />
           </Field>
           {preset.suggestedModels && (
-            <Field label="Model" hint={modelsError ?? 'The most capable model reads most carefully; the smaller ones answer faster and cost less.'}>
+            <Field
+              label="Model"
+              hint={
+                modelsError ??
+                'The most capable model reads most carefully; the smaller ones answer faster and cost less.'
+              }
+            >
               <div className="row">
-                <select
-                  value={draft.model}
-                  onChange={(e) => set({ model: e.target.value })}
-                >
+                <select value={draft.model} onChange={(e) => set({ model: e.target.value })}>
                   {/* Claude's own list, once fetched, replaces the built-in one; other providers' lists only add to it. */}
-                  {builtIn.map((m) => <option key={m.id} value={m.id}>{m.label}{m.text ? ` — ${m.text}` : ''}</option>)}
+                  {builtIn.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label}
+                      {m.text ? ` — ${m.text}` : ''}
+                    </option>
+                  ))}
                   {[...(Array.isArray(models) ? models : []), draft.model]
-                    .filter((id, i, all) => id && all.indexOf(id) === i
-                      && !builtIn.some((m) => m.id === id))
-                    .map((id) => <option key={id} value={id}>{modelLabels[id] ?? id}</option>)}
+                    .filter((id, i, all) => id && all.indexOf(id) === i && !builtIn.some((m) => m.id === id))
+                    .map((id) => (
+                      <option key={id} value={id}>
+                        {modelLabels[id] ?? id}
+                      </option>
+                    ))}
                 </select>
-                {models === 'loading'
-                  ? <span className="muted small busy-line"><SealTrace size={14} /> Fetching {preset.label}'s list…</span>
-                  : !fetched && <button onClick={() => void loadModels()}>Show all models</button>}
+                {models === 'loading' ? (
+                  <span className="muted small busy-line">
+                    <SealTrace size={14} /> Fetching {preset.label}'s list…
+                  </span>
+                ) : (
+                  !fetched && <button onClick={() => void loadModels()}>Show all models</button>
+                )}
               </div>
             </Field>
           )}
           {draft.kind === 'openai-compatible' && !preset.suggestedModels && (
-            <Field label="Model" hint={modelsError ?? 'Choose a model that supports tool calling, or the assistant cannot open documents.'}>
+            <Field
+              label="Model"
+              hint={modelsError ?? 'Choose a model that supports tool calling, or the assistant cannot open documents.'}
+            >
               <div className="row">
-                <input list="endpoint-models" value={draft.model} onChange={(e) => set({ model: e.target.value })} placeholder={preset.modelExample} />
+                <input
+                  list="endpoint-models"
+                  value={draft.model}
+                  onChange={(e) => set({ model: e.target.value })}
+                  placeholder={preset.modelExample}
+                />
                 <button onClick={() => void loadModels()} disabled={models === 'loading'}>
-                  {models === 'loading' ? 'Fetching the list…' : Array.isArray(models) ? `${models.length} found` : 'Show available models'}
+                  {models === 'loading'
+                    ? 'Fetching the list…'
+                    : Array.isArray(models)
+                      ? `${models.length} found`
+                      : 'Show available models'}
                 </button>
               </div>
               <datalist id="endpoint-models">
@@ -252,17 +420,29 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
               </datalist>
               {Array.isArray(models) && models.length > 0 && models.length <= 40 && (
                 <div className="chips">
-                  {models.map((m) => <button key={m} className={`small${draft.model === m ? ' on' : ''}`} onClick={() => set({ model: m })}>{m}</button>)}
+                  {models.map((m) => (
+                    <button
+                      key={m}
+                      className={`small${draft.model === m ? ' on' : ''}`}
+                      onClick={() => set({ model: m })}
+                    >
+                      {m}
+                    </button>
+                  ))}
                 </div>
               )}
             </Field>
           )}
           {preset.zdrOption && (
             <label className="check">
-              <input type="checkbox" checked={Boolean(draft.zdrOnly)} onChange={(e) => set({ zdrOnly: e.target.checked })} />
+              <input
+                type="checkbox"
+                checked={Boolean(draft.zdrOnly)}
+                onChange={(e) => set({ zdrOnly: e.target.checked })}
+              />
               <span>
-                <strong>Zero-retention hosts only.</strong> Only use hosts that say they keep nothing you send. Some models
-                won't be available. OpenRouter relies on each host's word and doesn't guarantee it.
+                <strong>Zero-retention hosts only.</strong> Only use hosts that say they keep nothing you send. Some
+                models won't be available. OpenRouter relies on each host's word and doesn't guarantee it.
               </span>
             </label>
           )}
@@ -276,9 +456,17 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
             <summary>More options</summary>
             <div className="stack">
               <div className="grid2">
-                <Field label="Display name"><input value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="Shown in the model picker" /></Field>
+                <Field label="Display name">
+                  <input
+                    value={draft.name}
+                    onChange={(e) => set({ name: e.target.value })}
+                    placeholder="Shown in the model picker"
+                  />
+                </Field>
                 {draft.kind === 'anthropic' && (
-                  <Field label="Model id"><input value={draft.model} onChange={(e) => set({ model: e.target.value })} /></Field>
+                  <Field label="Model id">
+                    <input value={draft.model} onChange={(e) => set({ model: e.target.value })} />
+                  </Field>
                 )}
               </div>
               {draft.kind === 'anthropic' && (
@@ -287,9 +475,16 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
                     <input value={draft.baseUrl ?? ''} onChange={(e) => set({ baseUrl: e.target.value })} />
                   </Field>
                   <Field label="Effort" hint="How thoroughly the model reasons. Higher costs more.">
-                    <select value={draft.effort ?? ''} onChange={(e) => set({ effort: (e.target.value || undefined) as Effort | undefined })}>
+                    <select
+                      value={draft.effort ?? ''}
+                      onChange={(e) => set({ effort: (e.target.value || undefined) as Effort | undefined })}
+                    >
                       <option value="">Model default</option>
-                      {(['low', 'medium', 'high', 'xhigh', 'max'] as Effort[]).map((x) => <option key={x} value={x}>{x}</option>)}
+                      {(['low', 'medium', 'high', 'xhigh', 'max'] as Effort[]).map((x) => (
+                        <option key={x} value={x}>
+                          {x}
+                        </option>
+                      ))}
                     </select>
                   </Field>
                 </div>
@@ -298,7 +493,9 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
           </details>
           <div className="row end">
             <button onClick={() => edit(null)}>Cancel</button>
-            <button className="primary" disabled={saving} onClick={() => void saveAndTest()}>Save and test</button>
+            <button className="primary" disabled={saving} onClick={() => void saveAndTest()}>
+              Save and test
+            </button>
           </div>
         </div>
       )}
@@ -318,28 +515,55 @@ const GUIDE: Record<CloudProvider, Guide> = {
   dropbox: {
     console: { label: 'Open the Dropbox App Console', url: 'https://www.dropbox.com/developers/apps' },
     steps: (uri) => [
-      <>Choose <b>Create app</b>, then <b>Scoped access</b> and <b>Full Dropbox</b>, and give it a name.</>,
-      <>On the <b>Permissions</b> tab tick <span className="mono">files.metadata.read</span> and <span className="mono">files.content.read</span>, then <b>Submit</b>. Leave every write permission unticked.</>,
-      <>On the <b>Settings</b> tab add this redirect URI: {uri}</>,
-      <>Copy the <b>App key</b> from the Settings tab and paste it below.</>,
+      <>
+        Choose <b>Create app</b>, then <b>Scoped access</b> and <b>Full Dropbox</b>, and give it a name.
+      </>,
+      <>
+        On the <b>Permissions</b> tab tick <span className="mono">files.metadata.read</span> and{' '}
+        <span className="mono">files.content.read</span>, then <b>Submit</b>. Leave every write permission unticked.
+      </>,
+      <>
+        On the <b>Settings</b> tab add this redirect URI: {uri}
+      </>,
+      <>
+        Copy the <b>App key</b> from the Settings tab and paste it below.
+      </>,
     ],
   },
   onedrive: {
     console: { label: 'Open Microsoft Entra admin center', url: 'https://entra.microsoft.com' },
     steps: (uri) => [
-      <>Go to <b>App registrations</b> and choose <b>New registration</b>.</>,
-      <>Under <b>Redirect URI</b> pick the platform <b>Public client/native (mobile &amp; desktop)</b> and enter: {uri}</>,
-      <>Under <b>API permissions</b> add the Microsoft Graph <b>delegated</b> permissions <span className="mono">Files.Read.All</span> and <span className="mono">User.Read</span>. Add nothing that can write.</>,
-      <>Copy the <b>Application (client) ID</b> from the Overview page and paste it below.</>,
+      <>
+        Go to <b>App registrations</b> and choose <b>New registration</b>.
+      </>,
+      <>
+        Under <b>Redirect URI</b> pick the platform <b>Public client/native (mobile &amp; desktop)</b> and enter: {uri}
+      </>,
+      <>
+        Under <b>API permissions</b> add the Microsoft Graph <b>delegated</b> permissions{' '}
+        <span className="mono">Files.Read.All</span> and <span className="mono">User.Read</span>. Add nothing that can
+        write.
+      </>,
+      <>
+        Copy the <b>Application (client) ID</b> from the Overview page and paste it below.
+      </>,
     ],
   },
   box: {
     console: { label: 'Open the Box Developer Console', url: 'https://app.box.com/developers/console' },
     steps: (uri) => [
-      <>Choose <b>Create Platform App</b>, then <b>Custom App</b> with <b>User Authentication (OAuth 2.0)</b>.</>,
-      <>On the <b>Configuration</b> tab set the OAuth 2.0 redirect URI to: {uri}</>,
-      <>Under <b>Application Scopes</b> tick only <b>Read all files and folders stored in Box</b>, then save.</>,
-      <>Copy the <b>Client ID</b> and <b>Client Secret</b> and paste them below.</>,
+      <>
+        Choose <b>Create Platform App</b>, then <b>Custom App</b> with <b>User Authentication (OAuth 2.0)</b>.
+      </>,
+      <>
+        On the <b>Configuration</b> tab set the OAuth 2.0 redirect URI to: {uri}
+      </>,
+      <>
+        Under <b>Application Scopes</b> tick only <b>Read all files and folders stored in Box</b>, then save.
+      </>,
+      <>
+        Copy the <b>Client ID</b> and <b>Client Secret</b> and paste them below.
+      </>,
     ],
   },
 };
@@ -369,15 +593,19 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
 
   const connect = async (p: CloudProvider) => {
     setConnecting(true);
-    const saved = demoDrive || await ctx.act(() =>
-      api.saveSettings({
-        cloud:
-          p === 'dropbox' ? { dropbox: { clientId: dropbox } }
-            : p === 'onedrive' ? { onedrive: { clientId: onedrive, tenant } }
-              : { box: { clientId: box, clientSecret: boxSecret || undefined } },
-      }),
-    );
-    if (saved && await ctx.act(() => api.connectCloud(p))) {
+    const saved =
+      demoDrive ||
+      (await ctx.act(() =>
+        api.saveSettings({
+          cloud:
+            p === 'dropbox'
+              ? { dropbox: { clientId: dropbox } }
+              : p === 'onedrive'
+                ? { onedrive: { clientId: onedrive, tenant } }
+                : { box: { clientId: box, clientSecret: boxSecret || undefined } },
+        }),
+      ));
+    if (saved && (await ctx.act(() => api.connectCloud(p)))) {
       ctx.notify(`${CLOUD_LABEL[p]} connected.`, 'info');
       setProvider(null);
     }
@@ -390,19 +618,33 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
     <div className="stack">
       {demoDrive && (
         <div className="banner">
-          Demo mode: “connecting” a provider opens a folder on this computer instead of a real account. No sign-in happens.
+          Demo mode: “connecting” a provider opens a folder on this computer instead of a real account. No sign-in
+          happens.
         </div>
       )}
       {connections.map((c) => (
         <div key={c.id} className="item">
-          <div className="item-icon"><Icon name="cloud" /></div>
+          <div className="item-icon">
+            <Icon name="cloud" />
+          </div>
           <div className="item-main">
-            <div><strong>{CLOUD_LABEL[c.provider]}</strong></div>
+            <div>
+              <strong>{CLOUD_LABEL[c.provider]}</strong>
+            </div>
             <div className="muted">{c.label}</div>
-            <div className="muted small">{c.cannotSave ? 'Reads your files. Connect again to let the app save the copies it makes beside them.' : 'Reads your files; adds only its own copies, in a _CiteSeal folder'}</div>
+            <div className="muted small">
+              {c.cannotSave
+                ? 'Reads your files. Connect again to let the app save the copies it makes beside them.'
+                : 'Reads your files; adds only its own copies, in a _CiteSeal folder'}
+            </div>
           </div>
           <div className="item-actions">
-            <ConfirmButton label="Disconnect account" title={`Disconnect ${CLOUD_LABEL[c.provider]}?`} confirm="Disconnect account" onConfirm={() => ctx.act(() => api.removeConnection(c.id))}>
+            <ConfirmButton
+              label="Disconnect account"
+              title={`Disconnect ${CLOUD_LABEL[c.provider]}?`}
+              confirm="Disconnect account"
+              onConfirm={() => ctx.act(() => api.removeConnection(c.id))}
+            >
               <p>The sign-in for {c.label} is deleted from this computer. Nothing in the account is changed.</p>
               <p>To use it again, connect it again.</p>
             </ConfirmButton>
@@ -413,10 +655,26 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
       {connections.length > 0 && <div className="field-label">Connect another account</div>}
       <div className="choices">
         {OFFERED_CLOUD_PROVIDERS.map((p) => (
-          <button key={p} className={`choice${provider === p ? ' selected' : ''}`} aria-pressed={provider === p} onClick={() => { setProvider(provider === p ? null : p); setOwnApp(false); }}>
+          <button
+            key={p}
+            className={`choice${provider === p ? ' selected' : ''}`}
+            aria-pressed={provider === p}
+            onClick={() => {
+              setProvider(provider === p ? null : p);
+              setOwnApp(false);
+            }}
+          >
             <span className="choice-title">{CLOUD_LABEL[p]}</span>
             <span className="choice-text">
-              {connections.some((c) => c.provider === p) ? 'Connected' : demoDrive ? 'Demo folder on this computer' : oneClick(p) ? 'Ready to connect' : registered[p] ? 'App registered, ready to connect' : 'Needs a one-time app registration'}
+              {connections.some((c) => c.provider === p)
+                ? 'Connected'
+                : demoDrive
+                  ? 'Demo folder on this computer'
+                  : oneClick(p)
+                    ? 'Ready to connect'
+                    : registered[p]
+                      ? 'App registered, ready to connect'
+                      : 'Needs a one-time app registration'}
             </span>
           </button>
         ))}
@@ -430,30 +688,33 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
               {provider === 'box' ? (
                 <>
                   <p className="muted">
-                    Sign in with your Box account and approve the request. The app reads your files and adds only copies it
-                    makes itself, in a folder of its own; it never changes or deletes anything. Box will show the request as coming
-                    from the CiteSeal app.
+                    Sign in with your Box account and approve the request. The app reads your files and adds only copies
+                    it makes itself, in a folder of its own; it never changes or deletes anything. Box will show the
+                    request as coming from the CiteSeal app.
                   </p>
                   <div className="banner">
                     Box only completes a sign-in for an app that holds a secret key, and a key cannot be kept safely
-                    inside an app. So the last step of this sign-in, and each later renewal of it, goes
-                    through <strong>{ctx.state.boxSignInHost}</strong>, which adds the key and passes Box's answer back.
-                    That service states that it does not store or log the sign-in. Your files do not go through it:
-                    they are fetched from Box straight to this computer. To keep the sign-in away from it entirely, use
-                    your organization's own app registration.
+                    inside an app. So the last step of this sign-in, and each later renewal of it, goes through{' '}
+                    <strong>{ctx.state.boxSignInHost}</strong>, which adds the key and passes Box's answer back. That
+                    service states that it does not store or log the sign-in. Your files do not go through it: they are
+                    fetched from Box straight to this computer. To keep the sign-in away from it entirely, use your
+                    organization's own app registration.
                   </div>
                 </>
               ) : (
                 <p className="muted">
-                  Sign in with your {CLOUD_LABEL[provider]} account and approve the request. The app reads your files and adds only
-                  copies it makes itself, in a folder of its own; it never changes or deletes anything. The sign-in is kept on
-                  this computer, and files are fetched from {CLOUD_LABEL[provider]} straight to it; nothing passes through
-                  CiteSeal's servers. {CLOUD_LABEL[provider]} will show the request as coming from the CiteSeal app.
+                  Sign in with your {CLOUD_LABEL[provider]} account and approve the request. The app reads your files
+                  and adds only copies it makes itself, in a folder of its own; it never changes or deletes anything.
+                  The sign-in is kept on this computer, and files are fetched from {CLOUD_LABEL[provider]} straight to
+                  it; nothing passes through CiteSeal's servers. {CLOUD_LABEL[provider]} will show the request as coming
+                  from the CiteSeal app.
                 </p>
               )}
               <p className="muted small">
                 Some organizations only allow apps they have registered themselves.{' '}
-                <button className="link" onClick={() => setOwnApp(true)}>Use your organization's own app registration</button>
+                <button className="link" onClick={() => setOwnApp(true)}>
+                  Use your organization's own app registration
+                </button>
               </p>
             </>
           )}
@@ -468,24 +729,47 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
                 {GUIDE[provider].console.label} <Icon name="external" size={14} />
               </a>
               <ol className="guide">
-                {GUIDE[provider].steps(uri).map((step, i) => <li key={i}>{step}</li>)}
+                {GUIDE[provider].steps(uri).map((step, i) => (
+                  <li key={i}>{step}</li>
+                ))}
               </ol>
               {provider === 'dropbox' && (
-                <Field label="App key"><input value={dropbox} onChange={(e) => setDropbox(e.target.value)} /></Field>
+                <Field label="App key">
+                  <input value={dropbox} onChange={(e) => setDropbox(e.target.value)} />
+                </Field>
               )}
               {provider === 'onedrive' && (
                 <div className="grid2">
-                  <Field label="Application (client) ID"><input value={onedrive} onChange={(e) => setOnedrive(e.target.value)} /></Field>
-                  <Field label="Tenant" hint="“common”, or your tenant ID to allow only accounts from your organization.">
+                  <Field label="Application (client) ID">
+                    <input value={onedrive} onChange={(e) => setOnedrive(e.target.value)} />
+                  </Field>
+                  <Field
+                    label="Tenant"
+                    hint="“common”, or your tenant ID to allow only accounts from your organization."
+                  >
                     <input value={tenant} onChange={(e) => setTenant(e.target.value)} />
                   </Field>
                 </div>
               )}
               {provider === 'box' && (
                 <div className="grid2">
-                  <Field label="Client ID"><input value={box} onChange={(e) => setBox(e.target.value)} /></Field>
-                  <Field label="Client secret" hint={cloud.box.hasSecret ? 'A secret is stored. Enter a new one to replace it.' : 'Encrypted with this computer\'s keychain.'}>
-                    <input type="password" value={boxSecret} onChange={(e) => setBoxSecret(e.target.value)} autoComplete="off" />
+                  <Field label="Client ID">
+                    <input value={box} onChange={(e) => setBox(e.target.value)} />
+                  </Field>
+                  <Field
+                    label="Client secret"
+                    hint={
+                      cloud.box.hasSecret
+                        ? 'A secret is stored. Enter a new one to replace it.'
+                        : "Encrypted with this computer's keychain."
+                    }
+                  >
+                    <input
+                      type="password"
+                      value={boxSecret}
+                      onChange={(e) => setBoxSecret(e.target.value)}
+                      autoComplete="off"
+                    />
                   </Field>
                 </div>
               )}
@@ -498,8 +782,14 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
                 : 'Your browser opens for you to sign in and approve the request.'}
             </span>
             <div className="row">
-              <button onClick={() => setProvider(null)} disabled={connecting}>Cancel</button>
-              <button className="primary" disabled={connecting || (!demoDrive && !registered[provider])} onClick={() => void connect(provider)}>
+              <button onClick={() => setProvider(null)} disabled={connecting}>
+                Cancel
+              </button>
+              <button
+                className="primary"
+                disabled={connecting || (!demoDrive && !registered[provider])}
+                onClick={() => void connect(provider)}
+              >
                 {connecting ? 'Waiting for sign-in…' : `Sign in to ${CLOUD_LABEL[provider]}`}
               </button>
             </div>

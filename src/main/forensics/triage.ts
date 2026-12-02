@@ -29,7 +29,13 @@ export interface DocFeatures {
   observations: string[];
 }
 
-export interface Identifier { kind: IdentifierKind; label?: string; value: string; page: number; context: string }
+export interface Identifier {
+  kind: IdentifierKind;
+  label?: string;
+  value: string;
+  page: number;
+  context: string;
+}
 
 export interface TriageDoc {
   evidenceId: string;
@@ -47,16 +53,21 @@ const PERMS = 64;
 export const VERSION_SIMILARITY = 0.5;
 const MIN_WORDS = 20;
 
-const normalize = (text: string) => text
-  .normalize('NFKC')
-  .replace(/[‘’‚‛]/g, "'")
-  .replace(/[“”„‟]/g, '"')
-  .replace(/[‐-―]/g, '-')
-  .toLowerCase()
-  .replace(/\s+/g, ' ')
-  .trim();
+const normalize = (text: string) =>
+  text
+    .normalize('NFKC')
+    .replace(/[‘’‚‛]/g, "'")
+    .replace(/[“”„‟]/g, '"')
+    .replace(/[‐-―]/g, '-')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
 
-const words = (text: string) => normalize(text).replace(/[^\p{L}\p{N}\s]/gu, ' ').split(' ').filter(Boolean);
+const words = (text: string) =>
+  normalize(text)
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .split(' ')
+    .filter(Boolean);
 
 /** 32-bit FNV-1a. */
 function fnv(s: string): number {
@@ -87,7 +98,8 @@ export function minhash(list: string[]): number[] | undefined {
 export const similarity = (a: number[], b: number[]) => a.filter((v, i) => v === b[i]).length / PERMS;
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-const MONTH = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+const MONTH =
+  '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
 const ISO = /\b((?:19|20)\d\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\b/g;
 const MDY = new RegExp(`\\b${MONTH}\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+((?:19|20)\\d\\d)\\b`, 'gi');
 const DMY = new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH}\\.?,?\\s+((?:19|20)\\d\\d)\\b`, 'gi');
@@ -99,14 +111,28 @@ export function statedDates(text: string): string[] {
   const out: string[] = [];
   const valid = (y: number, m: number, d: number) => m >= 1 && d >= 1 && d <= 31 && y >= 1900 && y <= 2100;
   for (const m of text.matchAll(ISO)) out.push(`${m[1]}-${m[2]}-${m[3]}`);
-  for (const m of text.matchAll(MDY)) { const y = +m[3], mo = monthOf(m[1]), d = +m[2]; if (valid(y, mo, d)) out.push(`${y}-${pad(mo)}-${pad(d)}`); }
-  for (const m of text.matchAll(DMY)) { const y = +m[3], mo = monthOf(m[2]), d = +m[1]; if (valid(y, mo, d)) out.push(`${y}-${pad(mo)}-${pad(d)}`); }
+  for (const m of text.matchAll(MDY)) {
+    const y = +m[3],
+      mo = monthOf(m[1]),
+      d = +m[2];
+    if (valid(y, mo, d)) out.push(`${y}-${pad(mo)}-${pad(d)}`);
+  }
+  for (const m of text.matchAll(DMY)) {
+    const y = +m[3],
+      mo = monthOf(m[2]),
+      d = +m[1];
+    if (valid(y, mo, d)) out.push(`${y}-${pad(mo)}-${pad(d)}`);
+  }
   return out;
 }
 
 // "Invoice No. 4471", "PO #: A-220", "Case No. 2:23-cv-01234", "Account number 0012-3345".
-const REF_LABEL = '(invoice|inv|purchase order|po|order|case|docket|claim|policy|contract|agreement|account|acct|reference|ref|receipt|transaction|txn|loan|file|matter|exhibit|bates|tracking|serial|check|cheque)';
-const REFERENCE = new RegExp(`\\b${REF_LABEL}\\.?\\s*(?:no\\.?|number|num\\.?|#|id)?\\s*[:#]?\\s*([A-Z0-9][A-Z0-9:/._-]{2,30}[A-Z0-9])`, 'gi');
+const REF_LABEL =
+  '(invoice|inv|purchase order|po|order|case|docket|claim|policy|contract|agreement|account|acct|reference|ref|receipt|transaction|txn|loan|file|matter|exhibit|bates|tracking|serial|check|cheque)';
+const REFERENCE = new RegExp(
+  `\\b${REF_LABEL}\\.?\\s*(?:no\\.?|number|num\\.?|#|id)?\\s*[:#]?\\s*([A-Z0-9][A-Z0-9:/._-]{2,30}[A-Z0-9])`,
+  'gi',
+);
 const IBAN = /\b([A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?)\b/g;
 const EMAIL = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 const CURRENCY = '(?:USD|EUR|GBP|CHF|CAD|AUD|US\\$|R\\$|[$€£¥])';
@@ -122,7 +148,11 @@ function cents(raw: string): number | null {
   return value >= 100_000 ? value : null; // 1,000.00 or more
 }
 
-const context = (text: string, start: number, end: number) => text.slice(Math.max(0, start - 60), end + 60).replace(/\s+/g, ' ').trim();
+const context = (text: string, start: number, end: number) =>
+  text
+    .slice(Math.max(0, start - 60), end + 60)
+    .replace(/\s+/g, ' ')
+    .trim();
 
 export function identifiersIn(pages: string[], limit = 400): Identifier[] {
   const found: Identifier[] = [];
@@ -139,16 +169,30 @@ export function identifiersIn(pages: string[], limit = 400): Identifier[] {
       const value = m[2].toUpperCase();
       // A number with no digit is a word that followed the label ("Order of the court").
       if (!/\d/.test(value) || /^(19|20)\d\d$/.test(value)) continue;
-      add({ kind: 'reference', label: m[1].toLowerCase(), value, page, context: context(text, m.index, m.index + m[0].length) });
+      add({
+        kind: 'reference',
+        label: m[1].toLowerCase(),
+        value,
+        page,
+        context: context(text, m.index, m.index + m[0].length),
+      });
     }
     for (const m of text.matchAll(IBAN)) {
       const value = m[1].replace(/ /g, '');
-      if (value.length >= 15 && /\d{6}/.test(value.slice(4).replace(/[A-Z]/g, ''))) add({ kind: 'iban', value, page, context: context(text, m.index, m.index + m[0].length) });
+      if (value.length >= 15 && /\d{6}/.test(value.slice(4).replace(/[A-Z]/g, '')))
+        add({ kind: 'iban', value, page, context: context(text, m.index, m.index + m[0].length) });
     }
-    for (const m of text.matchAll(EMAIL)) add({ kind: 'email', value: m[0].toLowerCase(), page, context: context(text, m.index, m.index + m[0].length) });
+    for (const m of text.matchAll(EMAIL))
+      add({ kind: 'email', value: m[0].toLowerCase(), page, context: context(text, m.index, m.index + m[0].length) });
     for (const m of text.matchAll(AMOUNT)) {
       const c = cents(m[1]);
-      if (c !== null) add({ kind: 'amount', value: (c / 100).toFixed(2), page, context: context(text, m.index, m.index + m[0].length) });
+      if (c !== null)
+        add({
+          kind: 'amount',
+          value: (c / 100).toFixed(2),
+          page,
+          context: context(text, m.index, m.index + m[0].length),
+        });
     }
   });
   return found;
@@ -167,7 +211,8 @@ export function docFeatures(pages: string[] | null, meta: MetadataReport | null)
     }
     f.identifiers = identifiersIn(pages);
     pages.forEach((text, i) => {
-      for (const d of statedDates(text)) if (!f.latestStatedDate || d > f.latestStatedDate.value) f.latestStatedDate = { value: d, page: i + 1 };
+      for (const d of statedDates(text))
+        if (!f.latestStatedDate || d > f.latestStatedDate.value) f.latestStatedDate = { value: d, page: i + 1 };
     });
   }
   const fields = meta?.fields ?? {};
@@ -183,18 +228,26 @@ export function docFeatures(pages: string[] | null, meta: MetadataReport | null)
 export function triage(docs: TriageDoc[], checkedAt = new Date().toISOString()): TriageReport {
   const ref = (d: TriageDoc) => ({ evidenceId: d.evidenceId, name: d.name, path: d.path });
   const report: TriageReport = {
-    checkedAt, documents: docs.length, exactCopies: [], sameText: [], versions: [], shared: [], flags: [],
+    checkedAt,
+    documents: docs.length,
+    exactCopies: [],
+    sameText: [],
+    versions: [],
+    shared: [],
+    flags: [],
     skipped: docs.filter((d) => d.skipped).map((d) => ({ evidenceId: d.evidenceId, name: d.name, reason: d.skipped! })),
   };
 
   // Exact copies: one entry per set of bytes; the rest of the checks look at each set once.
   const bySha = new Map<string, TriageDoc[]>();
   for (const d of docs) bySha.set(d.sha256, [...(bySha.get(d.sha256) ?? []), d]);
-  for (const [sha256, list] of bySha) if (new Set(list.map((d) => d.path)).size > 1) report.exactCopies.push({ sha256, files: list.map(ref) });
+  for (const [sha256, list] of bySha)
+    if (new Set(list.map((d) => d.path)).size > 1) report.exactCopies.push({ sha256, files: list.map(ref) });
   const unique = [...bySha.values()].map((l) => l[0]).filter((d) => d.features);
 
   const byText = new Map<string, TriageDoc[]>();
-  for (const d of unique) if (d.features!.textHash) byText.set(d.features!.textHash, [...(byText.get(d.features!.textHash) ?? []), d]);
+  for (const d of unique)
+    if (d.features!.textHash) byText.set(d.features!.textHash, [...(byText.get(d.features!.textHash) ?? []), d]);
   for (const list of byText.values()) if (list.length > 1) report.sameText.push({ files: list.map(ref) });
 
   // Versions: files that share most runs of words, joined into groups; files already listed as holding the same text are left out.
@@ -214,42 +267,70 @@ export function triage(docs: TriageDoc[], checkedAt = new Date().toISOString()):
     }
   }
   const groups = new Map<number, number[]>();
-  candidates.forEach((_, i) => { if (best.has(i)) groups.set(find(i), [...(groups.get(find(i)) ?? []), i]); });
+  candidates.forEach((_, i) => {
+    if (best.has(i)) groups.set(find(i), [...(groups.get(find(i)) ?? []), i]);
+  });
   const versionFlags = new Map<string, string[]>();
   for (const members of groups.values()) {
-    const files = members.map((i) => {
-      const d = candidates[i];
-      const date = isoDay(d.features!.created) ?? isoDay(d.features!.modified);
-      return { ...ref(d), ...(date ? { date } : {}), similarity: Math.round(best.get(i)! * 100) / 100 };
-    }).sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.name.localeCompare(b.name));
+    const files = members
+      .map((i) => {
+        const d = candidates[i];
+        const date = isoDay(d.features!.created) ?? isoDay(d.features!.modified);
+        return { ...ref(d), ...(date ? { date } : {}), similarity: Math.round(best.get(i)! * 100) / 100 };
+      })
+      .sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.name.localeCompare(b.name));
     report.versions.push({ files });
     const soft = new Set(members.map((i) => candidates[i].features!.software).filter(Boolean));
     if (soft.size > 1) {
       for (const i of members) {
         const d = candidates[i];
-        versionFlags.set(d.evidenceId, [...(versionFlags.get(d.evidenceId) ?? []),
-          `Its versions were made with different software (${[...soft].join('; ')}); this one says "${d.features!.software ?? 'nothing'}".`]);
+        versionFlags.set(d.evidenceId, [
+          ...(versionFlags.get(d.evidenceId) ?? []),
+          `Its versions were made with different software (${[...soft].join('; ')}); this one says "${d.features!.software ?? 'nothing'}".`,
+        ]);
       }
     }
   }
 
   // Values found in more than one file. An address or sum in every file (a letterhead) says little, so those go last.
-  const byValue = new Map<string, { kind: IdentifierKind; label?: string; value: string; files: Map<string, { evidenceId: string; name: string; page: number; context: string }> }>();
+  const byValue = new Map<
+    string,
+    {
+      kind: IdentifierKind;
+      label?: string;
+      value: string;
+      files: Map<string, { evidenceId: string; name: string; page: number; context: string }>;
+    }
+  >();
   for (const d of unique) {
     for (const id of d.features!.identifiers) {
       const key = `${id.kind}:${id.value}`;
       let entry = byValue.get(key);
-      if (!entry) byValue.set(key, entry = { kind: id.kind, ...(id.label ? { label: id.label } : {}), value: id.value, files: new Map() });
-      if (!entry.files.has(d.evidenceId)) entry.files.set(d.evidenceId, { evidenceId: d.evidenceId, name: d.name, page: id.page, context: id.context });
+      if (!entry)
+        byValue.set(
+          key,
+          (entry = { kind: id.kind, ...(id.label ? { label: id.label } : {}), value: id.value, files: new Map() }),
+        );
+      if (!entry.files.has(d.evidenceId))
+        entry.files.set(d.evidenceId, { evidenceId: d.evidenceId, name: d.name, page: id.page, context: id.context });
     }
   }
   const rank: Record<IdentifierKind, number> = { reference: 0, iban: 1, amount: 2, email: 3 };
   report.shared = [...byValue.values()]
     .filter((e) => e.files.size > 1)
-    .map((e) => ({ kind: e.kind, ...(e.label ? { label: e.label } : {}), value: e.value, files: [...e.files.values()] }))
+    .map((e) => ({
+      kind: e.kind,
+      ...(e.label ? { label: e.label } : {}),
+      value: e.value,
+      files: [...e.files.values()],
+    }))
     .sort((a, b) => {
       const everywhere = (n: number) => (unique.length > 3 && n >= unique.length * 0.8 ? 1 : 0);
-      return everywhere(a.files.length) - everywhere(b.files.length) || rank[a.kind] - rank[b.kind] || b.files.length - a.files.length;
+      return (
+        everywhere(a.files.length) - everywhere(b.files.length) ||
+        rank[a.kind] - rank[b.kind] ||
+        b.files.length - a.files.length
+      );
     })
     .slice(0, 200);
 
@@ -258,10 +339,13 @@ export function triage(docs: TriageDoc[], checkedAt = new Date().toISOString()):
     const notes = [...f.observations, ...(versionFlags.get(d.evidenceId) ?? [])];
     const created = isoDay(f.created);
     if (created && f.latestStatedDate && f.latestStatedDate.value > created) {
-      notes.push(`The text states ${f.latestStatedDate.value} (page ${f.latestStatedDate.page}), after the file records being created (${created}). The file was changed after it was made, its date is wrong, or the date in the text is a future one.`);
+      notes.push(
+        `The text states ${f.latestStatedDate.value} (page ${f.latestStatedDate.page}), after the file records being created (${created}). The file was changed after it was made, its date is wrong, or the date in the text is a future one.`,
+      );
     }
     const modified = isoDay(f.modified);
-    if (created && modified && modified < created) notes.push(`The file records being modified (${modified}) before it was created (${created}).`);
+    if (created && modified && modified < created)
+      notes.push(`The file records being modified (${modified}) before it was created (${created}).`);
     if (notes.length) report.flags.push({ evidenceId: d.evidenceId, name: d.name, notes });
   }
   return report;

@@ -28,7 +28,8 @@ export function createShareCore(deps: { store: Store; secrets: SecretStore; sync
     const raw = secrets.get(keyName(projectId));
     return raw ? Buffer.from(raw, 'base64') : null;
   };
-  const isShared = (projectId: string | null): projectId is string => Boolean(projectId) && sync.signedIn && projectKey(projectId!) !== null;
+  const isShared = (projectId: string | null): projectId is string =>
+    Boolean(projectId) && sync.signedIn && projectKey(projectId!) !== null;
 
   // ---------- computers and trust ----------
 
@@ -37,10 +38,16 @@ export function createShareCore(deps: { store: Store; secrets: SecretStore; sync
     // The id is derived from the keys, so a server cannot attach different keys to a known computer.
     deviceIdOf(d.signPub, d.dhPub) === d.id && (d.id === sync.deviceId || db.verified[d.id] === codeOf(d));
 
-  const computers = (): Computer[] => db.devices.map((d) => ({
-    deviceId: d.id, memberId: d.memberId, memberName: db.workspace.members.find((m) => m.id === d.memberId)?.name ?? d.memberId,
-    code: codeOf(d), verified: isVerified(d), thisComputer: d.id === sync.deviceId, addedAt: d.createdAt,
-  }));
+  const computers = (): Computer[] =>
+    db.devices.map((d) => ({
+      deviceId: d.id,
+      memberId: d.memberId,
+      memberName: db.workspace.members.find((m) => m.id === d.memberId)?.name ?? d.memberId,
+      code: codeOf(d),
+      verified: isVerified(d),
+      thisComputer: d.id === sync.deviceId,
+      addedAt: d.createdAt,
+    }));
 
   const wrapFor = (projectId: string, key: Buffer, device: { id: string; dhPub: string }) => {
     const wrapped = wrapKey(key, device.dhPub, wrapContext(projectId, device.id));

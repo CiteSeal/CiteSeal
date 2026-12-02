@@ -24,7 +24,11 @@ describe('embedded metadata', () => {
   it('reads camera, times, editing software and GPS from a photograph', async () => {
     const r = await inspectMetadata(file('photo.jpg'), 'photo.jpg');
     expect(r.detectedType).toBe('jpeg');
-    expect(r.fields).toMatchObject({ 'Camera make': 'Canon', 'Camera model': 'EOS R6', Software: 'Adobe Photoshop 25.0' });
+    expect(r.fields).toMatchObject({
+      'Camera make': 'Canon',
+      'Camera model': 'EOS R6',
+      Software: 'Adobe Photoshop 25.0',
+    });
     expect(r.fields.Latitude).toBeCloseTo(51.507, 2);
     expect(r.fields.Longitude).toBeCloseTo(-0.1275, 2);
     const notes = r.observations.join('\n');
@@ -42,8 +46,13 @@ describe('embedded metadata', () => {
   it('reports authors, tracked changes and comments in a Word file', async () => {
     const r = await inspectMetadata(file('tracked.docx'), 'tracked.docx');
     expect(r.fields).toMatchObject({
-      Author: 'Alice Author', 'Last modified by': 'Bob Editor', Revision: '7', Company: 'Acme Corp',
-      'Tracked insertions': 1, 'Tracked deletions': 1, Comments: 1,
+      Author: 'Alice Author',
+      'Last modified by': 'Bob Editor',
+      Revision: '7',
+      Company: 'Acme Corp',
+      'Tracked insertions': 1,
+      'Tracked deletions': 1,
+      Comments: 1,
     });
     expect(r.observations.join('\n')).toMatch(/2 tracked changes/);
     expect(r.observations.join('\n')).toMatch(/Created by "Alice Author" but last saved by "Bob Editor"/);
@@ -88,13 +97,18 @@ describe('reading text from pictures', () => {
     expect(t.pages[0]).toContain('Northwind Logistics Ltd');
     expect(t.ocr).toHaveProperty('1');
   }, 60_000);
-
 });
 
 describe('comparing and mining text', () => {
   it('finds what changed between two versions and where', () => {
-    const a = ['The fee is 48,500 USD per month.\nEither party may terminate on 90 days notice.', 'Governing law: England.'];
-    const b = ['The fee is 51,200 USD per month.\nEither party may terminate on 90 days notice.', 'Governing law: England.\nThis clause was added later.'];
+    const a = [
+      'The fee is 48,500 USD per month.\nEither party may terminate on 90 days notice.',
+      'Governing law: England.',
+    ];
+    const b = [
+      'The fee is 51,200 USD per month.\nEither party may terminate on 90 days notice.',
+      'Governing law: England.\nThis clause was added later.',
+    ];
     const d = compareTexts(a, b);
     expect(d.onlyInA).toEqual([{ page: 1, text: 'The fee is 48,500 USD per month.' }]);
     expect(d.onlyInB).toEqual([
@@ -111,10 +125,17 @@ describe('comparing and mining text', () => {
       'Invoice dated 2024-03-14 for $51,200.00. Contact billing@northwind.example or +44 20 7946 0958. See https://northwind.example/pay',
     ]);
     const got = facts.map((f) => `${f.kind}:${f.value}@${f.page}`);
-    expect(got).toEqual(expect.arrayContaining([
-      'date:3 March 2022@1', 'amount:USD 48,500@1', 'date:2024-03-14@2', 'amount:$51,200.00@2',
-      'email:billing@northwind.example@2', 'phone:+44 20 7946 0958@2', 'url:https://northwind.example/pay@2',
-    ]));
+    expect(got).toEqual(
+      expect.arrayContaining([
+        'date:3 March 2022@1',
+        'amount:USD 48,500@1',
+        'date:2024-03-14@2',
+        'amount:$51,200.00@2',
+        'email:billing@northwind.example@2',
+        'phone:+44 20 7946 0958@2',
+        'url:https://northwind.example/pay@2',
+      ]),
+    );
     expect(facts.find((f) => f.value === '2024-03-14')?.kind).toBe('date');
   });
 });
@@ -126,11 +147,20 @@ describe('forensic tools in a review', () => {
     fx.drive.put('/Case/scan.png', file('scan.png'));
     fx.drive.put('/Case/photo.jpg', file('photo.jpg'));
     fx.drive.put('/Case/clip.mp4', file('clip.mp4'));
-    fx.drive.put('/Case/contract-v2.txt', 'This Agreement renews automatically for successive two-year terms.\nEither party may terminate on 90 days notice.');
+    fx.drive.put(
+      '/Case/contract-v2.txt',
+      'This Agreement renews automatically for successive two-year terms.\nEither party may terminate on 90 days notice.',
+    );
     fx.drive.put('/Case/copy of contract.txt', fx.drive.files.get('/Case/contract.txt')!.bytes);
     const tools = createTools({
-      project: fx.project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'test / model', store: fx.store,
-      evidence: fx.evidence, audit: fx.audit, connectorFor: () => fx.drive,
+      project: fx.project,
+      chatId: 'chat_1',
+      memberId: 'mem_1',
+      modelLabel: 'test / model',
+      store: fx.store,
+      evidence: fx.evidence,
+      audit: fx.audit,
+      connectorFor: () => fx.drive,
       loadImage: (ref) => evidenceImage(fx.evidence, fx.evidence.get(ref.evidenceId, fx.project.id), ref),
     });
     const tool = (name: string) => tools.find((t) => t.spec.name === name)!;
@@ -147,7 +177,9 @@ describe('forensic tools in a review', () => {
     expect(out).toContain('ocr_note');
     const id = (JSON.parse(out.split('\n')[0]) as { evidence_id: string }).evidence_id;
     await tool('record_finding').execute({
-      title: 'Invoice due date', summary: 'x', severity: 'low',
+      title: 'Invoice due date',
+      summary: 'x',
+      severity: 'low',
       citations: [{ evidence_id: id, page: 1, quote: 'Invoice 1042 is due on 14 March 2024' }],
     });
     expect(store.db.findings[0].citations[0].ocr).toBe(true);
@@ -156,9 +188,14 @@ describe('forensic tools in a review', () => {
 
   it('still acquires a video and reports its metadata', async () => {
     const { tool } = setup();
-    const opened = JSON.parse(await tool('open_document').execute({ source_id: 'src_1', file_id: '/Case/clip.mp4' })) as { evidence_id: string; text_unavailable: string };
+    const opened = JSON.parse(
+      await tool('open_document').execute({ source_id: 'src_1', file_id: '/Case/clip.mp4' }),
+    ) as { evidence_id: string; text_unavailable: string };
     expect(opened.text_unavailable).toMatch(/video/);
-    const meta = JSON.parse(await tool('inspect_metadata').execute({ evidence_id: opened.evidence_id })) as { detected_type: string; embedded: Record<string, unknown> };
+    const meta = JSON.parse(await tool('inspect_metadata').execute({ evidence_id: opened.evidence_id })) as {
+      detected_type: string;
+      embedded: Record<string, unknown>;
+    };
     expect(meta.detected_type).toBe('mp4');
     expect(meta.embedded.Created).toBe('2024-03-14T09:15:00.000Z');
   });
@@ -168,10 +205,15 @@ describe('forensic tools in a review', () => {
     const v1 = await open('/Case/contract.txt');
     const v2 = await open('/Case/contract-v2.txt');
     const copy = await open('/Case/copy of contract.txt');
-    const diff = JSON.parse(await tool('compare_documents').execute({ evidence_id_a: v1, evidence_id_b: v2 })) as { a: { only_here: { text: string }[] }; b: { only_here: { text: string }[] } };
+    const diff = JSON.parse(await tool('compare_documents').execute({ evidence_id_a: v1, evidence_id_b: v2 })) as {
+      a: { only_here: { text: string }[] };
+      b: { only_here: { text: string }[] };
+    };
     expect(diff.a.only_here[0].text).toContain('one-year');
     expect(diff.b.only_here[0].text).toContain('two-year');
-    expect(JSON.parse(await tool('compare_documents').execute({ evidence_id_a: v1, evidence_id_b: copy }))).toMatchObject({ identical_files: true });
+    expect(
+      JSON.parse(await tool('compare_documents').execute({ evidence_id_a: v1, evidence_id_b: copy })),
+    ).toMatchObject({ identical_files: true });
     const listed = JSON.parse(await tool('list_evidence').execute({})) as { identical_content: { paths: string[] }[] };
     expect(listed.identical_content[0].paths.sort()).toEqual(['/Case/contract.txt', '/Case/copy of contract.txt']);
     const facts = JSON.parse(await tool('extract_facts').execute({ evidence_id: v1 })) as { facts: unknown[] };
@@ -182,7 +224,9 @@ describe('forensic tools in a review', () => {
     const { tool, open, evidence, project } = setup();
     const photo = await open('/Case/photo.jpg').catch(async () => {
       // A photo with no text still gets an evidence record; find it from the list.
-      const all = JSON.parse(await tool('list_evidence').execute({})) as { documents: { evidence_id: string; name: string }[] };
+      const all = JSON.parse(await tool('list_evidence').execute({})) as {
+        documents: { evidence_id: string; name: string }[];
+      };
       return all.documents.find((d) => d.name === 'photo.jpg')!.evidence_id;
     });
     const out = await tool('view_image').run({ evidence_id: photo });
@@ -190,8 +234,18 @@ describe('forensic tools in a review', () => {
     const img = await evidenceImage(evidence, evidence.get(photo, project.id), {});
     const images = new Map([[`${photo}#`, img]]);
     const turns: Turn[] = [
-      { role: 'assistant', text: '', toolCalls: [{ id: 't1', name: 'view_image', input: {} }], profileId: 'p', model: 'm', at: '' },
-      { role: 'tool', results: [{ id: 't1', name: 'view_image', content: out.content, isError: false, images: out.images }] },
+      {
+        role: 'assistant',
+        text: '',
+        toolCalls: [{ id: 't1', name: 'view_image', input: {} }],
+        profileId: 'p',
+        model: 'm',
+        at: '',
+      },
+      {
+        role: 'tool',
+        results: [{ id: 't1', name: 'view_image', content: out.content, isError: false, images: out.images }],
+      },
     ];
     const claude = JSON.stringify(toAnthropicMessages(turns, 'p', images));
     expect(claude).toContain('"media_type":"image/jpeg"');
@@ -214,7 +268,9 @@ describe('video', () => {
         info: { duration, width: 640, height: 360 },
         frames: async (times) => times.map((time) => ({ time, jpeg: Buffer.from(`frame@${time}`) })),
         sheet: async (times) => Buffer.from(`sheet@${times.join(',')}`),
-        close: () => { calls.closed += 1; },
+        close: () => {
+          calls.closed += 1;
+        },
       };
     };
     return { open, calls };
@@ -245,8 +301,12 @@ describe('video', () => {
   });
 
   it('says why when a video cannot be decoded', async () => {
-    const open: VideoOpener = async () => { throw new Error('This video could not be decoded on this computer (unsupported format).'); };
-    await expect(extractPages(Buffer.from('x'), 'a.avi', { video: open, ocr: screenOcr })).rejects.toThrow(/could not be decoded/);
+    const open: VideoOpener = async () => {
+      throw new Error('This video could not be decoded on this computer (unsupported format).');
+    };
+    await expect(extractPages(Buffer.from('x'), 'a.avi', { video: open, ocr: screenOcr })).rejects.toThrow(
+      /could not be decoded/,
+    );
     await expect(extractPages(file('clip.mp4'), 'clip.mp4')).rejects.toThrow(/inspect_metadata/);
   });
 
@@ -257,8 +317,14 @@ describe('video', () => {
     fx.evidence.ocr = screenOcr;
     fx.drive.put('/Case/clip.mp4', file('clip.mp4'));
     const tools = createTools({
-      project: fx.project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'test / model', store: fx.store,
-      evidence: fx.evidence, audit: fx.audit, connectorFor: () => fx.drive,
+      project: fx.project,
+      chatId: 'chat_1',
+      memberId: 'mem_1',
+      modelLabel: 'test / model',
+      store: fx.store,
+      evidence: fx.evidence,
+      audit: fx.audit,
+      connectorFor: () => fx.drive,
       loadImage: (ref) => evidenceImage(fx.evidence, fx.evidence.get(ref.evidenceId, fx.project.id), ref),
     });
     const tool = (name: string) => tools.find((t) => t.spec.name === name)!;
@@ -271,7 +337,9 @@ describe('video', () => {
     expect(opened).not.toContain('--- frame 2');
 
     await tool('record_finding').execute({
-      title: 'Payment instruction on screen', summary: 'The recording shows a transfer instruction.', severity: 'medium',
+      title: 'Payment instruction on screen',
+      summary: 'The recording shows a transfer instruction.',
+      severity: 'medium',
       citations: [{ evidence_id: head.evidence_id, page: 1, quote: 'Transfer 4,250 to Maria Keller' }],
     });
     expect(fx.store.db.findings[0].citations[0]).toMatchObject({ unit: 'frame', page: 1, atSeconds: 0.5, ocr: true });
@@ -285,11 +353,15 @@ describe('video', () => {
     expect(Buffer.from(img.base64, 'base64').toString()).toBe('frame@1.25');
     // The frame was kept beside the stored copy, so the second look did not decode the video again.
     expect(calls.opened).toBe(before + 1);
-    await expect(tool('view_image').run({ evidence_id: head.evidence_id, at_seconds: 99 })).rejects.toThrow(/2\.0 seconds long/);
+    await expect(tool('view_image').run({ evidence_id: head.evidence_id, at_seconds: 99 })).rejects.toThrow(
+      /2\.0 seconds long/,
+    );
 
     const sheet = await tool('video_overview').run({ evidence_id: head.evidence_id, frames: 4 });
     expect(sheet.images).toEqual([{ evidenceId: head.evidence_id, sheet: { start: 0, end: 2, count: 4 } }]);
-    expect((JSON.parse(sheet.content) as { frames_shown_at_seconds: number[] }).frames_shown_at_seconds).toEqual([0.25, 0.75, 1.25, 1.75]);
+    expect((JSON.parse(sheet.content) as { frames_shown_at_seconds: number[] }).frames_shown_at_seconds).toEqual([
+      0.25, 0.75, 1.25, 1.75,
+    ]);
     expect(imageKey(sheet.images![0])).not.toBe(imageKey(look.images![0]));
   });
 
@@ -298,14 +370,25 @@ describe('video', () => {
     fx.evidence.video = fakeVideo().open;
     fx.evidence.ocr = async (image) => {
       const t = Number(image.toString().split('@')[1]);
-      return { text: `Chat with D. Okafor\n${t < 4 ? 'Send the 51,200 before Friday.' : 'Delete this thread afterwards.'}\n09:1${Math.floor(t)} AM`, confidence: 95 };
+      return {
+        text: `Chat with D. Okafor\n${t < 4 ? 'Send the 51,200 before Friday.' : 'Delete this thread afterwards.'}\n09:1${Math.floor(t)} AM`,
+        confidence: 95,
+      };
     };
     fx.drive.put('/Case/chat.mp4', Buffer.from('not really a video'));
     const tools = createTools({
-      project: fx.project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'test / model', store: fx.store,
-      evidence: fx.evidence, audit: fx.audit, connectorFor: () => fx.drive,
+      project: fx.project,
+      chatId: 'chat_1',
+      memberId: 'mem_1',
+      modelLabel: 'test / model',
+      store: fx.store,
+      evidence: fx.evidence,
+      audit: fx.audit,
+      connectorFor: () => fx.drive,
     });
-    const out = await tools.find((t) => t.spec.name === 'open_document')!.execute({ source_id: 'src_1', file_id: '/Case/chat.mp4' });
+    const out = await tools
+      .find((t) => t.spec.name === 'open_document')!
+      .execute({ source_id: 'src_1', file_id: '/Case/chat.mp4' });
     expect(out).toContain('--- frame 1 (0:00) ---\nChat with D. Okafor\nSend the 51,200 before Friday.\n09:10 AM');
     expect(out).toContain('--- frame 2 (0:01) ---\n09:11 AM\n');
     expect(out).toContain('--- frame 5 (0:04) ---\nDelete this thread afterwards.\n09:14 AM');
@@ -316,10 +399,18 @@ describe('video', () => {
     fx.evidence.ocr = async () => ({ text: 'l owe Mana Kcller 4,2S0', confidence: 41 });
     fx.drive.put('/Case/note.png', file('scan.png'));
     const tools = createTools({
-      project: fx.project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'test / model', store: fx.store,
-      evidence: fx.evidence, audit: fx.audit, connectorFor: () => fx.drive,
+      project: fx.project,
+      chatId: 'chat_1',
+      memberId: 'mem_1',
+      modelLabel: 'test / model',
+      store: fx.store,
+      evidence: fx.evidence,
+      audit: fx.audit,
+      connectorFor: () => fx.drive,
     });
-    const out = await tools.find((t) => t.spec.name === 'open_document')!.execute({ source_id: 'src_1', file_id: '/Case/note.png' });
+    const out = await tools
+      .find((t) => t.spec.name === 'open_document')!
+      .execute({ source_id: 'src_1', file_id: '/Case/note.png' });
     const head = JSON.parse(out.split('\n')[0]) as { low_confidence: number[]; low_confidence_note: string };
     expect(head.low_confidence).toEqual([1]);
     expect(head.low_confidence_note).toMatch(/handwriting/);
@@ -333,8 +424,14 @@ describe('access records and derived documents', () => {
     fx.evidence.ocrEngine = 'test recognizer';
     fx.drive.put('/Case/notice.png', file('scan.png'));
     const tools = createTools({
-      project: fx.project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'test / model', store: fx.store,
-      evidence: fx.evidence, audit: fx.audit, connectorFor: () => fx.drive,
+      project: fx.project,
+      chatId: 'chat_1',
+      memberId: 'mem_1',
+      modelLabel: 'test / model',
+      store: fx.store,
+      evidence: fx.evidence,
+      audit: fx.audit,
+      connectorFor: () => fx.drive,
       access: {
         user: { id: 'mem_1', name: 'Rhea Reviewer' },
         model: { profile: 'Z.ai', model: 'glm-x', endpoint: 'https://api.z.ai/api/paas/v4', access: 'public' },
@@ -342,7 +439,11 @@ describe('access records and derived documents', () => {
       },
     });
     const tool = (name: string) => tools.find((t) => t.spec.name === name)!;
-    const accesses = () => fx.audit.readAll().filter((e) => e.action === 'evidence.access').map((e) => e.detail as Record<string, unknown>);
+    const accesses = () =>
+      fx.audit
+        .readAll()
+        .filter((e) => e.action === 'evidence.access')
+        .map((e) => e.detail as Record<string, unknown>);
     return { ...fx, tool, accesses };
   };
 
@@ -354,9 +455,18 @@ describe('access records and derived documents', () => {
     await tool('extract_facts').execute({ evidence_id: id });
     expect(accesses().map((a) => a.via)).toEqual(['open_document', 'search_document', 'extract_facts']);
     expect(accesses()[1]).toMatchObject({
-      evidenceId: id, name: 'contract.txt', chatId: 'chat_1', userId: 'mem_1', userName: 'Rhea Reviewer',
-      modelProfile: 'Z.ai', model: 'glm-x', endpoint: 'https://api.z.ai/api/paas/v4', access: 'public',
-      clientIp: ['192.168.1.20'], clientHost: 'laptop-7', clientPublicIp: '203.0.113.7',
+      evidenceId: id,
+      name: 'contract.txt',
+      chatId: 'chat_1',
+      userId: 'mem_1',
+      userName: 'Rhea Reviewer',
+      modelProfile: 'Z.ai',
+      model: 'glm-x',
+      endpoint: 'https://api.z.ai/api/paas/v4',
+      access: 'public',
+      clientIp: ['192.168.1.20'],
+      clientHost: 'laptop-7',
+      clientPublicIp: '203.0.113.7',
     });
   });
 
@@ -386,7 +496,10 @@ describe('access records and derived documents', () => {
     const body = evidence.readVerified(version).toString();
     expect(body).toContain(`SHA-256 ${original.sha256}`);
     expect(body).toContain('--- page 1 (read by OCR, confidence 91%) ---\nAmount payable: USD 51,200.00');
-    expect(audit.readAll().find((e) => e.action === 'evidence.derive')?.detail).toMatchObject({ evidenceId: version.id, parentEvidenceId: original.id });
+    expect(audit.readAll().find((e) => e.action === 'evidence.derive')?.detail).toMatchObject({
+      evidenceId: version.id,
+      parentEvidenceId: original.id,
+    });
     // Made once, however often the original is read.
     await tool('read_pages').execute({ evidence_id: original.id, start_page: 1 });
     expect(store.db.evidence).toHaveLength(2);
@@ -402,7 +515,9 @@ describe('access records and derived documents', () => {
 
     // A finding can cite the text version, and the quote is still flagged as OCR.
     await tool('record_finding').execute({
-      title: 'Amount on notice', summary: 'The notice asks for 51,200.', severity: 'low',
+      title: 'Amount on notice',
+      summary: 'The notice asks for 51,200.',
+      severity: 'low',
       citations: [{ evidence_id: version.id, page: 1, quote: 'Amount payable: USD 51,200.00' }],
     });
     expect(store.db.findings[0].citations[0]).toMatchObject({ evidenceId: version.id, ocr: true });
@@ -412,7 +527,12 @@ describe('access records and derived documents', () => {
 
 describe('formatted transcripts written by a model', () => {
   const profile = {
-    id: 'p1', name: 'Vision', kind: 'openai-compatible' as const, model: 'vision-1', baseUrl: 'https://models.example.test/v1', dataPolicy: '',
+    id: 'p1',
+    name: 'Vision',
+    kind: 'openai-compatible' as const,
+    model: 'vision-1',
+    baseUrl: 'https://models.example.test/v1',
+    dataPolicy: '',
   };
   const setup = (reply: (req: ModelRequest) => string) => {
     const fx = fixture();
@@ -420,14 +540,27 @@ describe('formatted transcripts written by a model', () => {
     fx.drive.put('/Case/invoice.png', file('scan.png'));
     const requests: ModelRequest[] = [];
     const provider: ModelProvider = {
-      async run(req) { requests.push(req); return { text: reply(req), toolCalls: [], stop: 'end', servedModel: 'vision-1' }; },
+      async run(req) {
+        requests.push(req);
+        return { text: reply(req), toolCalls: [], stop: 'end', servedModel: 'vision-1' };
+      },
     };
     const tools = createTools({
-      project: fx.project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'Vision / vision-1', store: fx.store,
-      evidence: fx.evidence, audit: fx.audit, connectorFor: () => fx.drive,
-      transcribe: (rec) => transcribeDocument({ evidence: fx.evidence, audit: fx.audit }, rec, 'agent:mem_1', {
-        profile, provider, chatId: 'chat_1', signal: new AbortController().signal,
-      }),
+      project: fx.project,
+      chatId: 'chat_1',
+      memberId: 'mem_1',
+      modelLabel: 'Vision / vision-1',
+      store: fx.store,
+      evidence: fx.evidence,
+      audit: fx.audit,
+      connectorFor: () => fx.drive,
+      transcribe: (rec) =>
+        transcribeDocument({ evidence: fx.evidence, audit: fx.audit }, rec, 'agent:mem_1', {
+          profile,
+          provider,
+          chatId: 'chat_1',
+          signal: new AbortController().signal,
+        }),
     });
     const tool = (name: string) => tools.find((t) => t.spec.name === name)!;
     return { ...fx, tool, requests };
@@ -440,50 +573,131 @@ describe('formatted transcripts written by a model', () => {
     const rec = store.db.evidence.find((e) => e.id === id)!;
     const sent: BatchItem[] = [];
     const batch: BatchClient = {
-      async submit(items) { sent.push(...items); return 'batch_42'; },
-      async check() { return { status: 'ended', done: 1, total: 1 }; },
-      async results() { return new Map(); },
+      async submit(items) {
+        sent.push(...items);
+        return 'batch_42';
+      },
+      async check() {
+        return { status: 'ended', done: 1, total: 1 };
+      },
+      async results() {
+        return new Map();
+      },
       async cancel() {},
       async remove() {},
     };
     const run = { profile, chatId: undefined };
-    const { batchId, pages } = await submitBatch({ evidence, audit }, await transcribeJob({ evidence }, rec, 'mem_1'), 'mem_1', run, batch);
+    const { batchId, pages } = await submitBatch(
+      { evidence, audit },
+      await transcribeJob({ evidence }, rec, 'mem_1'),
+      'mem_1',
+      run,
+      batch,
+    );
     expect({ batchId, pages }).toEqual({ batchId: 'batch_42', pages: [1] });
     expect(sent).toHaveLength(1);
     expect(sent[0].req.images?.size).toBe(1);
-    expect(audit.readAll().filter((e) => e.action === 'model.request').at(-1)?.detail).toMatchObject({ purpose: 'transcribe', page: 1, batch: true, batchId: 'batch_42', picturesSent: [id] });
+    expect(
+      audit
+        .readAll()
+        .filter((e) => e.action === 'model.request')
+        .at(-1)?.detail,
+    ).toMatchObject({ purpose: 'transcribe', page: 1, batch: true, batchId: 'batch_42', picturesSent: [id] });
 
-    const answers = new Map([['page-1', { text: '# INVOICE 7', toolCalls: [], stop: 'end' as const, servedModel: 'vision-1' }]]);
-    const { record, transcribed, failed } = await finishBatch({ evidence, audit }, await transcribeJob({ evidence }, rec, 'mem_1'), 'mem_1', run, 'batch_42', answers, 'none');
+    const answers = new Map([
+      ['page-1', { text: '# INVOICE 7', toolCalls: [], stop: 'end' as const, servedModel: 'vision-1' }],
+    ]);
+    const { record, transcribed, failed } = await finishBatch(
+      { evidence, audit },
+      await transcribeJob({ evidence }, rec, 'mem_1'),
+      'mem_1',
+      run,
+      'batch_42',
+      answers,
+      'none',
+    );
     expect({ transcribed, failed }).toEqual({ transcribed: [1], failed: [] });
     const body = evidence.readVerified(record).toString();
     expect(body).toContain('sent as a batch');
     expect(body).toContain('--- page 1 (transcribed by vision-1 from the page picture) ---\n\n# INVOICE 7');
-    expect(audit.readAll().filter((e) => e.action === 'model.response').at(-1)?.detail).toMatchObject({ page: 1, batchId: 'batch_42' });
+    expect(
+      audit
+        .readAll()
+        .filter((e) => e.action === 'model.response')
+        .at(-1)?.detail,
+    ).toMatchObject({ page: 1, batchId: 'batch_42' });
 
     // A page with no answer keeps the text read before, and says why.
-    const none = await finishBatch({ evidence, audit }, await transcribeJob({ evidence }, rec, 'mem_1'), 'mem_1', run, 'batch_42', new Map(), 'the batch was not finished within 24 hours').catch((e: Error) => e);
+    const none = await finishBatch(
+      { evidence, audit },
+      await transcribeJob({ evidence }, rec, 'mem_1'),
+      'mem_1',
+      run,
+      'batch_42',
+      new Map(),
+      'the batch was not finished within 24 hours',
+    ).catch((e: Error) => e);
     expect(String(none)).toContain('the batch was not finished within 24 hours');
   });
 
   it('prints the transcript as one PDF named after the original when the app can print', async () => {
-    const { store, evidence, audit, drive, project } = setup(() => '# INVOICE 7\n\n| Item | Amount |\n| --- | --- |\n| Consulting | 51,200 |');
+    const { store, evidence, audit, drive, project } = setup(
+      () => '# INVOICE 7\n\n| Item | Amount |\n| --- | --- |\n| Consulting | 51,200 |',
+    );
     void drive;
     const printed: string[] = [];
     const tools = createTools({
-      project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'Vision / vision-1', store, evidence, audit, connectorFor: () => drive,
-      transcribe: (rec) => transcribeDocument({ evidence, audit, render: async (html) => { printed.push(html); return Buffer.from('%PDF-1.7 stand-in'); } }, rec, 'agent:mem_1', {
-        profile: { id: 'p', name: 'Vision', kind: 'openai-compatible', model: 'vision-1', baseUrl: 'http://localhost:1', dataPolicy: '' },
-        provider: { run: async () => ({ text: '# INVOICE 7\n\n| Item | Amount |\n| --- | --- |\n| Consulting | 51,200 |', toolCalls: [], stop: 'end', servedModel: 'vision-1' }) },
-        chatId: 'chat_1', signal: new AbortController().signal,
-      }),
+      project,
+      chatId: 'chat_1',
+      memberId: 'mem_1',
+      modelLabel: 'Vision / vision-1',
+      store,
+      evidence,
+      audit,
+      connectorFor: () => drive,
+      transcribe: (rec) =>
+        transcribeDocument(
+          {
+            evidence,
+            audit,
+            render: async (html) => {
+              printed.push(html);
+              return Buffer.from('%PDF-1.7 stand-in');
+            },
+          },
+          rec,
+          'agent:mem_1',
+          {
+            profile: {
+              id: 'p',
+              name: 'Vision',
+              kind: 'openai-compatible',
+              model: 'vision-1',
+              baseUrl: 'http://localhost:1',
+              dataPolicy: '',
+            },
+            provider: {
+              run: async () => ({
+                text: '# INVOICE 7\n\n| Item | Amount |\n| --- | --- |\n| Consulting | 51,200 |',
+                toolCalls: [],
+                stop: 'end',
+                servedModel: 'vision-1',
+              }),
+            },
+            chatId: 'chat_1',
+            signal: new AbortController().signal,
+          },
+        ),
     });
     const tool = (name: string) => tools.find((t) => t.spec.name === name)!;
     const opened = await tool('open_document').execute({ source_id: 'src_1', file_id: '/Case/invoice.png' });
     const id = (JSON.parse(opened.split('\n')[0]) as { evidence_id: string }).evidence_id;
     const out = JSON.parse(await tool('transcribe_document').execute({ evidence_id: id })) as { evidence_id: string };
     const made = store.db.evidence.find((e) => e.id === out.evidence_id)!;
-    expect(made).toMatchObject({ name: 'invoice.png.transcribed.pdf', derivedFrom: { evidenceId: id, method: 'model-transcript' } });
+    expect(made).toMatchObject({
+      name: 'invoice.png.transcribed.pdf',
+      derivedFrom: { evidenceId: id, method: 'model-transcript' },
+    });
     expect(store.db.evidence.filter((e) => e.derivedFrom?.method === 'model-transcript')).toHaveLength(1);
     expect(evidence.readVerified(made).toString()).toBe('%PDF-1.7 stand-in');
     // The page is printed with its headings and table, not as Markdown source.
@@ -493,10 +707,15 @@ describe('formatted transcripts written by a model', () => {
   });
 
   it('sends each page picture, keeps the Markdown as evidence beside the original, and logs where it went', async () => {
-    const { tool, requests, store, evidence, audit } = setup(() => '```markdown\n# INVOICE 7\n\n| Item | Amount |\n| --- | --- |\n| Consulting | 51,200 |\n\n[signature]\n```');
+    const { tool, requests, store, evidence, audit } = setup(
+      () => '```markdown\n# INVOICE 7\n\n| Item | Amount |\n| --- | --- |\n| Consulting | 51,200 |\n\n[signature]\n```',
+    );
     const opened = await tool('open_document').execute({ source_id: 'src_1', file_id: '/Case/invoice.png' });
     const id = (JSON.parse(opened.split('\n')[0]) as { evidence_id: string }).evidence_id;
-    const out = JSON.parse(await tool('transcribe_document').execute({ evidence_id: id })) as { evidence_id: string; pages_transcribed: number[] };
+    const out = JSON.parse(await tool('transcribe_document').execute({ evidence_id: id })) as {
+      evidence_id: string;
+      pages_transcribed: number[];
+    };
     expect(out.pages_transcribed).toEqual([1]);
 
     // The picture travels as a tool result, which every provider can carry.
@@ -507,21 +726,43 @@ describe('formatted transcripts written by a model', () => {
     expect(req.system).toMatch(/Markdown/);
 
     const transcript = store.db.evidence.find((e) => e.id === out.evidence_id)!;
-    expect(transcript).toMatchObject({ name: 'invoice.png.transcript.md', derivedFrom: { evidenceId: id, method: 'model-transcript', engine: 'Vision · vision-1' } });
+    expect(transcript).toMatchObject({
+      name: 'invoice.png.transcript.md',
+      derivedFrom: { evidenceId: id, method: 'model-transcript', engine: 'Vision · vision-1' },
+    });
     const body = evidence.readVerified(transcript).toString();
-    expect(body).toContain('--- page 1 (transcribed by vision-1 from the page picture) ---\n\n# INVOICE 7\n\n| Item | Amount |');
+    expect(body).toContain(
+      '--- page 1 (transcribed by vision-1 from the page picture) ---\n\n# INVOICE 7\n\n| Item | Amount |',
+    );
     expect(body).not.toContain('```');
 
     // Read back page for page, so it can be cited like the original.
     const read = await tool('read_pages').execute({ evidence_id: transcript.id, start_page: 1 });
     expect(read).toContain('| Consulting | 51,200 |');
 
-    const sent = audit.readAll().filter((e) => e.action === 'model.request').map((e) => e.detail as Record<string, unknown>);
-    expect(sent).toEqual([expect.objectContaining({ purpose: 'transcribe', page: 1, endpoint: 'https://models.example.test/v1', picturesSent: [id], evidenceSent: [id] })]);
-    expect(audit.readAll().some((e) => e.action === 'evidence.derive' && (e.detail as { method: string }).method === 'model-transcript')).toBe(true);
+    const sent = audit
+      .readAll()
+      .filter((e) => e.action === 'model.request')
+      .map((e) => e.detail as Record<string, unknown>);
+    expect(sent).toEqual([
+      expect.objectContaining({
+        purpose: 'transcribe',
+        page: 1,
+        endpoint: 'https://models.example.test/v1',
+        picturesSent: [id],
+        evidenceSent: [id],
+      }),
+    ]);
+    expect(
+      audit
+        .readAll()
+        .some((e) => e.action === 'evidence.derive' && (e.detail as { method: string }).method === 'model-transcript'),
+    ).toBe(true);
 
     // Asked again, the existing transcript is offered rather than a second model call made.
-    const again = JSON.parse(await tool('transcribe_document').execute({ evidence_id: id })) as { already_existed: boolean };
+    const again = JSON.parse(await tool('transcribe_document').execute({ evidence_id: id })) as {
+      already_existed: boolean;
+    };
     expect(again.already_existed).toBe(true);
     expect(requests).toHaveLength(1);
   });

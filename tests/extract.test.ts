@@ -10,7 +10,9 @@ function tinyPdf(pageTexts: string[]): Buffer {
   objs.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
   pageTexts.forEach((text, i) => {
     const stream = `BT /F1 12 Tf 72 720 Td (${text}) Tj ET`;
-    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`);
+    objs.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`,
+    );
     objs.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
   });
   let out = '%PDF-1.4\n';
@@ -28,7 +30,10 @@ function tinyPdf(pageTexts: string[]): Buffer {
 
 describe('text extraction', () => {
   it('extracts PDF text page by page', async () => {
-    const { unit, pages } = await extractPages(tinyPdf(['First page about indemnity', 'Second page about renewal']), 'Doc.PDF');
+    const { unit, pages } = await extractPages(
+      tinyPdf(['First page about indemnity', 'Second page about renewal']),
+      'Doc.PDF',
+    );
     expect(unit).toBe('page');
     expect(pages).toHaveLength(2);
     expect(pages[0]).toContain('indemnity');
@@ -59,7 +64,8 @@ describe('text extraction', () => {
 });
 
 describe('quotes from a Markdown file', () => {
-  const md = '## 2012\n- 14 Feb 2012: date printed on **P9**, wrong by a year (Day 1, p.91).\n- See [the exhibit](http://x/p9).\n\n| a | b |\n|---|---|\n| one | two |';
+  const md =
+    '## 2012\n- 14 Feb 2012: date printed on **P9**, wrong by a year (Day 1, p.91).\n- See [the exhibit](http://x/p9).\n\n| a | b |\n|---|---|\n| one | two |';
   it('are found in the words as they read once formatted', () => {
     expect(quoteAppears(md, 'date printed on P9, wrong by a year', true)).toBe(true);
     expect(quoteAppears(md, '2012 14 Feb 2012: date', true)).toBe(true);

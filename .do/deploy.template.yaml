@@ -30,7 +30,7 @@ spec:
         # DigitalOcean's load balancer is the only way in, and it sets X-Forwarded-For.
         - key: TRUST_FORWARDED_FOR
           scope: RUN_TIME
-          value: "true"
+          value: 'true'
         - key: TEAM_NAME
           scope: RUN_TIME
           value: Review team

@@ -21,7 +21,11 @@ export function hasSoundtrack(name: string): boolean {
 
 export { languageLabel, SPEECH_LANGUAGES };
 
-export interface SpeechSegment { /** Seconds from the start of the recording. */ start: number; end: number; text: string }
+export interface SpeechSegment {
+  /** Seconds from the start of the recording. */ start: number;
+  end: number;
+  text: string;
+}
 export interface SpeechResult {
   /** Length of the recording in seconds. */
   duration: number;
@@ -61,7 +65,11 @@ export const QUIET_RMS = 0.003;
 const QUIET_GAP = 2;
 const QUIET_PAD = 0.3;
 
-export interface Piece { start: number; end: number; quiet: boolean }
+export interface Piece {
+  start: number;
+  end: number;
+  quiet: boolean;
+}
 
 /**
  * Cuts a recording into pieces the recognizer can take, each under half a minute. A cut is made at
@@ -113,7 +121,10 @@ export function planPieces(loudness: number[], step: number, duration: number): 
  * What the recognizer returned for one piece, placed in the whole recording. A time it left open
  * or put outside the piece is brought back inside it, and empty lines are dropped.
  */
-export function placeSegments(piece: Piece, chunks: { timestamp: [number | null, number | null]; text: string }[]): SpeechSegment[] {
+export function placeSegments(
+  piece: Piece,
+  chunks: { timestamp: [number | null, number | null]; text: string }[],
+): SpeechSegment[] {
   const length = piece.end - piece.start;
   const out: SpeechSegment[] = [];
   for (const c of chunks) {
@@ -136,10 +147,20 @@ export function stamp(seconds: number, long: boolean): string {
  * The transcript as it is stored: a few lines saying what it is and how far to trust it, then one
  * line for each stretch of speech with the time it was said.
  */
-export function speechTranscriptText(rec: EvidenceRecord, engine: string, language: string, result: SpeechResult, madeAt: string, madeOn = 'on this computer'): string {
+export function speechTranscriptText(
+  rec: EvidenceRecord,
+  engine: string,
+  language: string,
+  result: SpeechResult,
+  madeAt: string,
+  madeOn = 'on this computer',
+): string {
   const long = result.duration >= 3600;
   const lines = result.segments.map((s) => `[${stamp(s.start, long)} - ${stamp(s.end, long)}] ${s.text}`);
-  const quiet = result.quietSeconds >= 1 ? ` ${clock(result.quietSeconds)} of it was too quiet to hold speech and was skipped.` : '';
+  const quiet =
+    result.quietSeconds >= 1
+      ? ` ${clock(result.quietSeconds)} of it was too quiet to hold speech and was skipped.`
+      : '';
   return [
     `Speech transcript of "${rec.name}"`,
     `Made from the file with SHA-256 ${rec.sha256}`,
@@ -162,10 +183,15 @@ export interface SpeechRun extends SpeechOptions {
 
 /** Writes out the speech in a recording and keeps it as evidence under the original. */
 export async function transcribeSpeech(
-  deps: { evidence: EvidenceStore; recognise: SpeechRecogniser }, rec: EvidenceRecord, actor: string, run: SpeechRun,
+  deps: { evidence: EvidenceStore; recognise: SpeechRecogniser },
+  rec: EvidenceRecord,
+  actor: string,
+  run: SpeechRun,
 ): Promise<{ record: EvidenceRecord; result: SpeechResult }> {
-  if (rec.derivedFrom) throw new Error(`"${rec.name}" is itself a copy made by the app. Transcribe the original instead.`);
-  if (!hasSoundtrack(rec.name)) throw new Error(`Only sound recordings and videos have speech to write out; "${rec.name}" is neither.`);
+  if (rec.derivedFrom)
+    throw new Error(`"${rec.name}" is itself a copy made by the app. Transcribe the original instead.`);
+  if (!hasSoundtrack(rec.name))
+    throw new Error(`Only sound recordings and videos have speech to write out; "${rec.name}" is neither.`);
   await deps.evidence.ensure(rec);
   const result = await deps.recognise(deps.evidence.readVerified(rec), rec.name, run);
   if (run.signal?.aborted) throw new Error('Cancelled before the transcript was finished.');

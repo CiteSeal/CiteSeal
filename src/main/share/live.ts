@@ -16,7 +16,11 @@ export type LiveMessage =
   | { kind: 'event'; event: AgentEvent };
 
 /** Something a teammate did, worded on this computer after the entry was fetched and decrypted. */
-export interface TeamNews { projectId: string; title: string; body: string }
+export interface TeamNews {
+  projectId: string;
+  title: string;
+  body: string;
+}
 
 /**
  * What the server's change notices lead to. A notice only says that something changed; it never
@@ -42,7 +46,8 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
   // that moment. Nothing here is stored anywhere; what matters is saved through the log and the
   // conversation as before.
 
-  let onLive: ((projectId: string, from: { memberId: string; deviceId: string }, message: LiveMessage) => void) | null = null;
+  let onLive: ((projectId: string, from: { memberId: string; deviceId: string }, message: LiveMessage) => void) | null =
+    null;
   let onChatNotice: ((projectId: string, chatId: string, change: string) => void) | null = null;
   const listening = new Map<string, AbortController>();
   let liveQueue: Promise<unknown> = Promise.resolve();
@@ -53,7 +58,9 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
     if (!key || !sync.signedIn) return;
     const ciphertext = encrypt(key, JSON.stringify({ ...message, sentAt: Date.now() }), `live|${projectId}`);
     // In order, and never in the way of the review itself: a message that cannot be sent is dropped.
-    liveQueue = liveQueue.then(() => sync.request('POST', `/projects/${projectId}/live`, { ciphertext } satisfies LiveBody)).catch((err) => console.warn(`[share] live message for project ${projectId} dropped`, err));
+    liveQueue = liveQueue
+      .then(() => sync.request('POST', `/projects/${projectId}/live`, { ciphertext } satisfies LiveBody))
+      .catch((err) => console.warn(`[share] live message for project ${projectId} dropped`, err));
   };
 
   /** A live message as the server passed it on: decrypted with the project's key, and dropped if it is old or not readable. */
@@ -62,16 +69,25 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
       const envelope = JSON.parse(data) as { deviceId: string; memberId: string; ciphertext: string };
       const key = projectKey(projectId);
       if (!key) return;
-      const message = JSON.parse(decrypt(key, envelope.ciphertext, `live|${projectId}`).toString('utf8')) as LiveMessage & { sentAt: number };
+      const message = JSON.parse(
+        decrypt(key, envelope.ciphertext, `live|${projectId}`).toString('utf8'),
+      ) as LiveMessage & { sentAt: number };
       // An old message played back by the server is ignored.
       if (Math.abs(Date.now() - message.sentAt) > LIVE_MAX_AGE_MS) return;
       // Who sent it is what the server authenticated, not anything the message says.
       onLive?.(projectId, { memberId: envelope.memberId, deviceId: envelope.deviceId }, message);
-    } catch (err) { console.debug('[share] live message ignored (other key or malformed)', err); }
+    } catch (err) {
+      console.debug('[share] live message ignored (other key or malformed)', err);
+    }
   };
   /** The server's own notice that a session's lock, queue or settings changed: a hint to look again. */
   const heardChat = (projectId: string, data: string): void => {
-    try { const n = JSON.parse(data) as { chatId?: string; change?: string }; if (n.chatId) onChatNotice?.(projectId, n.chatId, n.change ?? ''); } catch { /* malformed: ignored */ }
+    try {
+      const n = JSON.parse(data) as { chatId?: string; change?: string };
+      if (n.chatId) onChatNotice?.(projectId, n.chatId, n.change ?? '');
+    } catch {
+      /* malformed: ignored */
+    }
   };
 
   /**
@@ -79,11 +95,19 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
    * a minute, and never the same for two computers, so that a server coming back is not met by
    * every computer at once.
    */
-  const pause = (failures: number, signal: AbortSignal): Promise<void> => new Promise((resolve) => {
-    const ms = Math.min(60_000, 2000 * 2 ** Math.min(failures, 5)) * (0.5 + Math.random());
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
-  });
+  const pause = (failures: number, signal: AbortSignal): Promise<void> =>
+    new Promise((resolve) => {
+      const ms = Math.min(60_000, 2000 * 2 ** Math.min(failures, 5)) * (0.5 + Math.random());
+      const timer = setTimeout(resolve, ms);
+      signal.addEventListener(
+        'abort',
+        () => {
+          clearTimeout(timer);
+          resolve();
+        },
+        { once: true },
+      );
+    });
 
   // One stream per project, for a server whose stream per computer does not carry live messages.
   const listen = (projectId: string): void => {
@@ -94,12 +118,18 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
       let failures = 0;
       while (!control.signal.aborted && sync.signedIn) {
         try {
-          await sync.stream(`/projects/${projectId}/live`, (event, data) => {
-            if (event === 'ready') failures = 0;
-            else if (event === 'chat') heardChat(projectId, data);
-            else if (event === 'live') heardLive(projectId, data);
-          }, control.signal);
-        } catch (err) { console.debug('[share] live connection refused or dropped: retrying', err); }
+          await sync.stream(
+            `/projects/${projectId}/live`,
+            (event, data) => {
+              if (event === 'ready') failures = 0;
+              else if (event === 'chat') heardChat(projectId, data);
+              else if (event === 'live') heardLive(projectId, data);
+            },
+            control.signal,
+          );
+        } catch (err) {
+          console.debug('[share] live connection refused or dropped: retrying', err);
+        }
         if (control.signal.aborted) break;
         await pause(failures++, control.signal);
       }
@@ -125,9 +155,16 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
       const who = nameOf(line.memberId);
       let did: string | null = null;
       if (line.entry.action === 'finding.record') {
-        did = line.entry.actor.startsWith('agent:') ? `${who}'s reviewer proposed a finding` : `${who} added a ${finding.citations.length > 0 ? 'finding' : 'note'}`;
+        did = line.entry.actor.startsWith('agent:')
+          ? `${who}'s reviewer proposed a finding`
+          : `${who} added a ${finding.citations.length > 0 ? 'finding' : 'note'}`;
       } else if (line.entry.action === 'finding.review') {
-        did = finding.status === 'confirmed' ? `${who} confirmed a finding` : finding.status === 'rejected' ? `${who} rejected a finding` : `${who} reopened a finding`;
+        did =
+          finding.status === 'confirmed'
+            ? `${who} confirmed a finding`
+            : finding.status === 'rejected'
+              ? `${who} rejected a finding`
+              : `${who} reopened a finding`;
       }
       if (did) items.push({ projectId, title: project.name, body: `${did}: ${finding.title}` });
     }
@@ -145,7 +182,10 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
   let connected = false;
 
   const onNotice = (event: string, data: string): void => {
-    if (event === 'ready') { connected = true; return hooks?.reconcile(false); }
+    if (event === 'ready') {
+      connected = true;
+      return hooks?.reconcile(false);
+    }
     let d: { projectId?: unknown; headSeq?: unknown; chatId?: unknown };
     try {
       d = JSON.parse(data || '{}') as typeof d;
@@ -155,22 +195,37 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
     const projectId = typeof d.projectId === 'string' ? d.projectId : null;
     switch (event) {
       // Where the stream carries them, a project's live messages and session notices come here too.
-      case 'live': if (projectId) heardLive(projectId, data); return;
-      case 'chat': if (projectId) heardChat(projectId, data); return;
+      case 'live':
+        if (projectId) heardLive(projectId, data);
+        return;
+      case 'chat':
+        if (projectId) heardChat(projectId, data);
+        return;
       case 'project.head': {
         if (!projectId) return;
         // A project this computer cannot read yet: find out why (a key may be waiting for it).
         if (!projectKey(projectId) || !db.projects.some((p) => p.id === projectId)) return hooks?.reconcile(true);
         if (!(Number(d.headSeq) > (db.replica[projectId]?.seq ?? 0))) return;
         const lines: ReplicaLine[] = [];
-        void serial(() => pull(projectId, lines)).then(() => hooks?.pulled(projectId, newsFrom(projectId, lines)), () => { /* offline or a bad log: the next refresh reports it */ });
+        void serial(() => pull(projectId, lines)).then(
+          () => hooks?.pulled(projectId, newsFrom(projectId, lines)),
+          () => {
+            /* offline or a bad log: the next refresh reports it */
+          },
+        );
         return;
       }
       case 'chat.updated':
         if (projectId && typeof d.chatId === 'string' && projectKey(projectId)) hooks?.chat(projectId, d.chatId);
         return;
       // "team.changed" is what servers send; the others are kept for a server that names the change.
-      case 'team.changed': case 'project.added': case 'project.removed': case 'key.needed': case 'key.ready': case 'member.joined': case 'member.removed':
+      case 'team.changed':
+      case 'project.added':
+      case 'project.removed':
+      case 'key.needed':
+      case 'key.ready':
+      case 'member.joined':
+      case 'member.removed':
         return hooks?.reconcile(true);
       default: // "ping", and anything a newer server adds
     }
@@ -194,11 +249,22 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
             noEventsAt = serverUrl;
             break;
           }
-          await sync.stream('/events', (event, data) => { if (event === 'ready') failures = 0; onNotice(event, data); }, control.signal);
+          await sync.stream(
+            '/events',
+            (event, data) => {
+              if (event === 'ready') failures = 0;
+              onNotice(event, data);
+            },
+            control.signal,
+          );
         } catch (err) {
           // 401: this computer was removed. 404: the server does not offer notices after all. Either way, stop.
           if (err instanceof SyncHttpError && (err.status === 401 || err.status === 404)) {
-            if (err.status === 404) { noEventsAt = serverUrl; eventsVersion = 0; syncListeners(); }
+            if (err.status === 404) {
+              noEventsAt = serverUrl;
+              eventsVersion = 0;
+              syncListeners();
+            }
             break;
           }
         } finally {
@@ -231,10 +297,17 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
   };
 
   return {
-    publishLive, syncListeners,
-    setLiveHandler(handler: typeof onLive): void { onLive = handler; },
-    setChatNoticeHandler(handler: typeof onChatNotice): void { onChatNotice = handler; },
-    setEventHooks(h: EventHooks): void { hooks = h; },
+    publishLive,
+    syncListeners,
+    setLiveHandler(handler: typeof onLive): void {
+      onLive = handler;
+    },
+    setChatNoticeHandler(handler: typeof onChatNotice): void {
+      onChatNotice = handler;
+    },
+    setEventHooks(h: EventHooks): void {
+      hooks = h;
+    },
     /** Whether the server's notices are arriving right now. */
     noticesConnected: (): boolean => connected,
   };

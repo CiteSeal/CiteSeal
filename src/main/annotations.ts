@@ -17,7 +17,9 @@ const squash = (text: string) => text.normalize('NFKC').replace(/\s+/g, '');
  * once formatted too, since that is what is shown and selected: no heading hashes, bullets or asterisks.
  */
 const onPage = (pageText: string, quote: string, markdown: boolean) =>
-  squash(pageText).includes(squash(quote)) || quoteAppears(pageText, quote, markdown) || (markdown && squash(markdownText(pageText)).includes(squash(quote)));
+  squash(pageText).includes(squash(quote)) ||
+  quoteAppears(pageText, quote, markdown) ||
+  (markdown && squash(markdownText(pageText)).includes(squash(quote)));
 
 export interface AnnotationInput {
   id?: string;
@@ -34,26 +36,37 @@ export interface AnnotationInput {
 /** An area must be on the page and big enough to see. Kept to four decimals, enough for any page. */
 function checkRegion(r: PageRegion): PageRegion {
   const round = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 10_000) / 10_000;
-  if (![r.x0, r.y0, r.x1, r.y1].every((v) => typeof v === 'number' && Number.isFinite(v))) throw new Error('That area is not on the page.');
-  const out = { x0: round(Math.min(r.x0, r.x1)), y0: round(Math.min(r.y0, r.y1)), x1: round(Math.max(r.x0, r.x1)), y1: round(Math.max(r.y0, r.y1)) };
+  if (![r.x0, r.y0, r.x1, r.y1].every((v) => typeof v === 'number' && Number.isFinite(v)))
+    throw new Error('That area is not on the page.');
+  const out = {
+    x0: round(Math.min(r.x0, r.x1)),
+    y0: round(Math.min(r.y0, r.y1)),
+    x1: round(Math.max(r.x0, r.x1)),
+    y1: round(Math.max(r.y0, r.y1)),
+  };
   if (out.x1 - out.x0 < 0.005 || out.y1 - out.y0 < 0.003) throw new Error('Drag a larger area to highlight it.');
   return out;
 }
 
 /** A point must be on the page. */
 function checkPoint(p: { x: number; y: number }): { x: number; y: number } {
-  if (![p.x, p.y].every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1)) throw new Error('That point is not on the page.');
+  if (![p.x, p.y].every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1))
+    throw new Error('That point is not on the page.');
   const round = (v: number) => Math.round(v * 10_000) / 10_000;
   return { x: round(p.x), y: round(p.y) };
 }
 
 export async function saveAnnotation(
-  deps: { store: Store; audit: AuditLog; evidence: EvidenceStore }, project: Project, input: AnnotationInput,
+  deps: { store: Store; audit: AuditLog; evidence: EvidenceStore },
+  project: Project,
+  input: AnnotationInput,
   access: AccessInfo,
 ): Promise<Annotation> {
   const { store, audit, evidence } = deps;
   // Editing an area highlight's color or comment keeps its area.
-  const before = input.id ? store.db.annotations.find((a) => a.id === input.id && a.projectId === project.id) : undefined;
+  const before = input.id
+    ? store.db.annotations.find((a) => a.id === input.id && a.projectId === project.id)
+    : undefined;
   const region = input.point ? undefined : input.region ? checkRegion(input.region) : before?.region;
   const spot = input.point ? checkPoint(input.point) : before?.point;
   // An area or a point marks a place on the page, not words, so there are no words to check.
@@ -68,7 +81,9 @@ export async function saveAnnotation(
     const pageText = text.pages[input.page - 1];
     if (pageText === undefined) throw new Error(`"${rec.name}" has no ${text.unit} ${input.page}.`);
     if (!onPage(pageText, quote, isMarkdownName(rec.name))) {
-      throw new Error(`Those words do not appear on ${text.unit} ${input.page} of "${rec.name}", so they cannot be highlighted there.`);
+      throw new Error(
+        `Those words do not appear on ${text.unit} ${input.page} of "${rec.name}", so they cannot be highlighted there.`,
+      );
     }
   }
 
@@ -81,39 +96,71 @@ export async function saveAnnotation(
       const parentText = await evidence.text(parent);
       const at = parentText.pages.findIndex((p) => onPage(p, quote, isMarkdownName(parent.name)));
       if (at >= 0) origin = { ...origin, unit: parentText.unit, page: at + 1 };
-    } catch { /* the original cannot be read right now: the link to it stands without a place */ }
+    } catch {
+      /* the original cannot be read right now: the link to it stands without a place */
+    }
   }
 
   const db = store.db;
   // A new point takes the next number on its document, counting every point ever placed there.
-  const nextPoint = () => 1 + Math.max(db.pointsUsed[rec.id] ?? 0, ...db.annotations.filter((a) => a.evidenceId === rec.id && a.point).map((a) => a.point!.n));
+  const nextPoint = () =>
+    1 +
+    Math.max(
+      db.pointsUsed[rec.id] ?? 0,
+      ...db.annotations.filter((a) => a.evidenceId === rec.id && a.point).map((a) => a.point!.n),
+    );
   const existing = input.id ? db.annotations.find((a) => a.id === input.id && a.projectId === project.id) : undefined;
   if (input.id && !existing) throw new Error('That highlight no longer exists.');
   const annotation: Annotation = {
-    id: existing?.id ?? newId('ann'), projectId: project.id, evidenceId: rec.id, sha256: rec.sha256, page: input.page, quote,
+    id: existing?.id ?? newId('ann'),
+    projectId: project.id,
+    evidenceId: rec.id,
+    sha256: rec.sha256,
+    page: input.page,
+    quote,
     ...(region ? { region } : {}),
     // An edited point keeps its number.
     ...(spot ? { point: { x: spot.x, y: spot.y, n: before?.point?.n ?? nextPoint() } } : {}),
-    color: input.color ?? existing?.color ?? 'yellow', comment: (input.comment ?? existing?.comment ?? '').trim(),
+    color: input.color ?? existing?.color ?? 'yellow',
+    comment: (input.comment ?? existing?.comment ?? '').trim(),
     ...(origin ? { origin } : {}),
-    by: existing?.by ?? access.actor, at: existing?.at ?? now(), ...(existing ? { updatedAt: now() } : {}),
+    by: existing?.by ?? access.actor,
+    at: existing?.at ?? now(),
+    ...(existing ? { updatedAt: now() } : {}),
   };
   db.annotations = [...db.annotations.filter((a) => a.id !== annotation.id), annotation];
   if (annotation.point) db.pointsUsed[rec.id] = Math.max(db.pointsUsed[rec.id] ?? 0, annotation.point.n);
   store.save();
   audit.append({
-    actor: access.actor, projectId: project.id, action: 'annotation.save',
+    actor: access.actor,
+    projectId: project.id,
+    action: 'annotation.save',
     detail: {
-      annotationId: annotation.id, evidenceId: rec.id, name: rec.name, sha256: rec.sha256, page: annotation.page, color: annotation.color,
-      quote: annotation.quote, ...(region ? { region } : {}), ...(annotation.point ? { point: annotation.point } : {}), comment: annotation.comment,
-      ...(origin ? { originEvidenceId: origin.evidenceId, originName: origin.name, originPage: origin.page ?? null } : {}),
+      annotationId: annotation.id,
+      evidenceId: rec.id,
+      name: rec.name,
+      sha256: rec.sha256,
+      page: annotation.page,
+      color: annotation.color,
+      quote: annotation.quote,
+      ...(region ? { region } : {}),
+      ...(annotation.point ? { point: annotation.point } : {}),
+      comment: annotation.comment,
+      ...(origin
+        ? { originEvidenceId: origin.evidenceId, originName: origin.name, originPage: origin.page ?? null }
+        : {}),
       edited: Boolean(existing),
     },
   });
   return annotation;
 }
 
-export function removeAnnotation(deps: { store: Store; audit: AuditLog }, project: Project, annotationId: string, actor: string): void {
+export function removeAnnotation(
+  deps: { store: Store; audit: AuditLog },
+  project: Project,
+  annotationId: string,
+  actor: string,
+): void {
   const db = deps.store.db;
   const gone = db.annotations.find((a) => a.id === annotationId && a.projectId === project.id);
   if (!gone) return;
@@ -121,8 +168,19 @@ export function removeAnnotation(deps: { store: Store; audit: AuditLog }, projec
   deps.store.save();
   // The words and the comment stay in the log: removing a highlight does not erase that it was made.
   deps.audit.append({
-    actor, projectId: project.id, action: 'annotation.remove',
-    detail: { annotationId, evidenceId: gone.evidenceId, page: gone.page, quote: gone.quote, ...(gone.region ? { region: gone.region } : {}), ...(gone.point ? { point: gone.point } : {}), comment: gone.comment, madeBy: gone.by },
+    actor,
+    projectId: project.id,
+    action: 'annotation.remove',
+    detail: {
+      annotationId,
+      evidenceId: gone.evidenceId,
+      page: gone.page,
+      quote: gone.quote,
+      ...(gone.region ? { region: gone.region } : {}),
+      ...(gone.point ? { point: gone.point } : {}),
+      comment: gone.comment,
+      madeBy: gone.by,
+    },
   });
 }
 

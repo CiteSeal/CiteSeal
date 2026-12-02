@@ -23,7 +23,11 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
       z.object({
         evidence_id: z.string(),
         page: z.number().int().min(1).optional().describe('For a PDF: which page. Omit for an image file.'),
-        at_seconds: z.number().min(0).optional().describe('For a video: the moment to look at, in seconds from the start.'),
+        at_seconds: z
+          .number()
+          .min(0)
+          .optional()
+          .describe('For a video: the moment to look at, in seconds from the start.'),
       }),
       async ({ evidence_id, page, at_seconds }) => {
         const rec = await open(evidence_id, 'view_image');
@@ -36,7 +40,9 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
         await ctx.loadImage(ref);
         return new WithImages(
           {
-            evidence_id: rec.id, name: rec.name, sha256: rec.sha256,
+            evidence_id: rec.id,
+            name: rec.name,
+            sha256: rec.sha256,
             ...(ref.page ? { page: ref.page } : {}),
             ...(ref.atSeconds !== undefined ? { at: clock(ref.atSeconds), at_seconds: ref.atSeconds } : {}),
             note: 'The picture follows.',
@@ -56,7 +62,10 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
         'Not needed for a PDF that has its own text. Pages with no picture keep the text taken from the file.',
       z.object({
         evidence_id: z.string(),
-        again: z.boolean().optional().describe('Make a new transcript even though one exists. Only when the reviewer asks.'),
+        again: z
+          .boolean()
+          .optional()
+          .describe('Make a new transcript even though one exists. Only when the reviewer asks.'),
       }),
       async ({ evidence_id, again }) => {
         const rec = await open(evidence_id, 'transcribe_document');
@@ -64,17 +73,29 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
         const existing = evidence.transcriptOf(rec);
         if (existing && !again) {
           return {
-            evidence_id: existing.id, name: existing.name, sha256: existing.sha256, made_by: existing.derivedFrom?.engine, already_existed: true,
+            evidence_id: existing.id,
+            name: existing.name,
+            sha256: existing.sha256,
+            made_by: existing.derivedFrom?.engine,
+            already_existed: true,
             note: 'A transcript of this document already exists. Read it with read_pages; pass again: true only if the reviewer wants a new one.',
           };
         }
         const { record, transcribed, fromFile, failed } = await ctx.transcribe(rec);
         return {
-          evidence_id: record.id, name: record.name, sha256: record.sha256, made_by: record.derivedFrom?.engine,
+          evidence_id: record.id,
+          name: record.name,
+          sha256: record.sha256,
+          made_by: record.derivedFrom?.engine,
           pages_transcribed: transcribed,
           ...(fromFile.length ? { pages_with_text_from_the_file: fromFile } : {}),
-          ...(failed.length ? { pages_that_failed: failed, failed_note: 'These pages keep the earlier OCR text, marked in the transcript.' } : {}),
-          note: 'Read it with read_pages. It is a model\'s reading of the pages, not the original: when you quote it, say it is from the transcript, and check names, dates and amounts with view_image.',
+          ...(failed.length
+            ? {
+                pages_that_failed: failed,
+                failed_note: 'These pages keep the earlier OCR text, marked in the transcript.',
+              }
+            : {}),
+          note: "Read it with read_pages. It is a model's reading of the pages, not the original: when you quote it, say it is from the transcript, and check names, dates and amounts with view_image.",
         };
       },
     ),
@@ -82,15 +103,25 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
     defineTool(
       'transcribe_speech',
       'Write out what is said in a sound recording (MP3, WAV, M4A, OGG, FLAC) or in the soundtrack of a video, with the ' +
-        'time each line was spoken. A speech recognizer on the reviewer\'s own computer does it: no sound is sent to any ' +
+        "time each line was spoken. A speech recognizer on the reviewer's own computer does it: no sound is sent to any " +
         'endpoint. The transcript is kept as evidence beside the recording and can be read, searched and cited like any ' +
         'text document; each line starts with its times, as "[0:42 - 0:51]". It takes about a minute for every ten ' +
         'minutes of recording. The recognizer can mishear names and numbers, can write words nobody said over noise, and ' +
         'does not tell speakers apart.',
       z.object({
         evidence_id: z.string(),
-        language: z.string().optional().describe(`The language spoken, as a code: ${SPEECH_LANGUAGES.map((l) => `${l.code} (${l.label})`).join(', ')}. Defaults to en. Ask the reviewer if you cannot tell.`),
-        again: z.boolean().optional().describe('Make a new transcript even though one exists. Only when the reviewer asks, or the first was made in the wrong language.'),
+        language: z
+          .string()
+          .optional()
+          .describe(
+            `The language spoken, as a code: ${SPEECH_LANGUAGES.map((l) => `${l.code} (${l.label})`).join(', ')}. Defaults to en. Ask the reviewer if you cannot tell.`,
+          ),
+        again: z
+          .boolean()
+          .optional()
+          .describe(
+            'Make a new transcript even though one exists. Only when the reviewer asks, or the first was made in the wrong language.',
+          ),
       }),
       async ({ evidence_id, language, again }) => {
         const rec = await open(evidence_id, 'transcribe_speech');
@@ -99,16 +130,24 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
         const existing = evidence.speechTranscriptOf(rec);
         if (existing && !again) {
           return {
-            evidence_id: existing.id, name: existing.name, sha256: existing.sha256, made_by: existing.derivedFrom?.engine, already_existed: true,
+            evidence_id: existing.id,
+            name: existing.name,
+            sha256: existing.sha256,
+            made_by: existing.derivedFrom?.engine,
+            already_existed: true,
             note: 'A speech transcript of this recording already exists. Read it with read_pages; pass again: true only if the reviewer wants a new one.',
           };
         }
         const { record, result } = await ctx.transcribeSpeech(rec, language ?? 'en');
         return {
-          evidence_id: record.id, name: record.name, sha256: record.sha256, made_by: record.derivedFrom?.engine,
-          recording_seconds: Math.round(result.duration), lines: result.segments.length,
+          evidence_id: record.id,
+          name: record.name,
+          sha256: record.sha256,
+          made_by: record.derivedFrom?.engine,
+          recording_seconds: Math.round(result.duration),
+          lines: result.segments.length,
           ...(result.quietSeconds >= 1 ? { seconds_too_quiet_to_hold_speech: Math.round(result.quietSeconds) } : {}),
-          note: 'Read it with read_pages. It is a recognizer\'s hearing of the recording, not the recording: when you quote it, say it is from the speech transcript, give the time, and tell the reviewer to listen to that moment before relying on a name, a number or an exact wording. It does not say who is speaking; do not guess.',
+          note: "Read it with read_pages. It is a recognizer's hearing of the recording, not the recording: when you quote it, say it is from the speech transcript, give the time, and tell the reviewer to listen to that moment before relying on a name, a number or an exact wording. It does not say who is speaking; do not guess.",
         };
       },
     ),
@@ -135,7 +174,9 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
         // The container's own duration when it states one; otherwise the span the text samples covered.
         const duration = known > 0 ? known : text?.times?.length ? text.times[text.times.length - 1] + 1 : 0;
         if (!(duration > 0) && end_seconds === undefined) {
-          throw new Error('The length of this video is not recorded in the file. Pass end_seconds to say how far to look.');
+          throw new Error(
+            'The length of this video is not recorded in the file. Pass end_seconds to say how far to look.',
+          );
         }
         const start = Math.min(start_seconds ?? 0, Math.max(0, duration - 0.1));
         const end = Math.max(start + 0.1, duration > 0 ? Math.min(end_seconds ?? duration, duration) : end_seconds!);
@@ -144,7 +185,9 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
         await ctx.loadImage(ref);
         return new WithImages(
           {
-            evidence_id: rec.id, name: rec.name, sha256: rec.sha256,
+            evidence_id: rec.id,
+            name: rec.name,
+            sha256: rec.sha256,
             ...(duration > 0 ? { duration: clock(duration), duration_seconds: duration } : {}),
             frames_shown_at_seconds: sheetTimes(sheet),
             note: 'The picture follows: frames in reading order, left to right then top to bottom, each labeled with its time.',

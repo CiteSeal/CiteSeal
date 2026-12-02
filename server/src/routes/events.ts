@@ -17,20 +17,37 @@ export function register(app: App, ctx: RouteContext): void {
    */
   app.get('/events', async (c) => {
     const p = c.get('principal');
-    const projectsOf = async () => new Set((await db.query<{ project_id: string }>(
-      'SELECT project_id FROM project_members WHERE team_id = $1 AND member_id = $2', [p.teamId, p.memberId])).rows.map((r) => r.project_id));
+    const projectsOf = async () =>
+      new Set(
+        (
+          await db.query<{ project_id: string }>(
+            'SELECT project_id FROM project_members WHERE team_id = $1 AND member_id = $2',
+            [p.teamId, p.memberId],
+          )
+        ).rows.map((r) => r.project_id),
+      );
     let mine = await projectsOf();
     return streamSSE(c, async (stream) => {
       const waiting: LiveMessage[] = [];
       let wake: (() => void) | null = null;
       // Ends when the computer goes, or when the hub loses this listener: the computer then connects again.
       let open = true;
-      const unsubscribe = await live.subscribe(eventsChannel(p.teamId), (m) => {
-        if (m.deviceId === p.deviceId && !m.notice) return;
-        waiting.push(m);
+      const unsubscribe = await live.subscribe(
+        eventsChannel(p.teamId),
+        (m) => {
+          if (m.deviceId === p.deviceId && !m.notice) return;
+          waiting.push(m);
+          wake?.();
+        },
+        () => {
+          open = false;
+          wake?.();
+        },
+      );
+      stream.onAbort(() => {
+        open = false;
         wake?.();
-      }, () => { open = false; wake?.(); });
-      stream.onAbort(() => { open = false; wake?.(); });
+      });
       await stream.writeSSE({ event: 'ready', data: '{}' });
       try {
         while (open) {
@@ -44,20 +61,38 @@ export function register(app: App, ctx: RouteContext): void {
               const { type, ...data } = change;
               await stream.writeSSE({ event: type, data: JSON.stringify(data) });
             } else if (m.projectId && mine.has(m.projectId)) {
-              await stream.writeSSE(m.notice
-                ? { event: 'chat', data: JSON.stringify({ ...m.notice, projectId: m.projectId }) }
-                : { event: 'live', data: JSON.stringify({ projectId: m.projectId, deviceId: m.deviceId, memberId: m.memberId, ciphertext: m.ciphertext, at: m.at }) });
+              await stream.writeSSE(
+                m.notice
+                  ? { event: 'chat', data: JSON.stringify({ ...m.notice, projectId: m.projectId }) }
+                  : {
+                      event: 'live',
+                      data: JSON.stringify({
+                        projectId: m.projectId,
+                        deviceId: m.deviceId,
+                        memberId: m.memberId,
+                        ciphertext: m.ciphertext,
+                        at: m.at,
+                      }),
+                    },
+              );
             }
           }
           const timedOut = await new Promise<boolean>((resolve) => {
             const timer = setTimeout(() => resolve(true), LIVE_PING_MS);
-            wake = () => { clearTimeout(timer); resolve(false); };
+            wake = () => {
+              clearTimeout(timer);
+              resolve(false);
+            };
           });
           wake = null;
           if (!open) break;
           if (timedOut) {
             // A computer that was removed stops receiving at the next ping at the latest.
-            if ((await db.query('SELECT 1 FROM devices WHERE team_id = $1 AND id = $2', [p.teamId, p.deviceId])).rows.length === 0) break;
+            if (
+              (await db.query('SELECT 1 FROM devices WHERE team_id = $1 AND id = $2', [p.teamId, p.deviceId])).rows
+                .length === 0
+            )
+              break;
             mine = await projectsOf();
             await stream.writeSSE({ event: 'ping', data: '{}' });
           }

@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usableModel } from '../../shared/providers';
-import { ASK_TOOL, COMPACT_COMMAND, type Chat, type ChatMeta, type Project, type ProviderModels, type Thinking, THINKING_ORDER } from '../../shared/types';
+import {
+  ASK_TOOL,
+  COMPACT_COMMAND,
+  type Chat,
+  type ChatMeta,
+  type Project,
+  type ProviderModels,
+  type Thinking,
+  THINKING_ORDER,
+} from '../../shared/types';
 import { plainTools } from '../../shared/toolLabels';
 import { api } from './api';
 import { Composer, QueuedList } from './ChatComposer';
@@ -17,11 +26,27 @@ const STARTERS: { icon: IconName; text: string }[] = [
   { icon: 'list', text: 'List every document in this project with a one-line description of each.' },
   { icon: 'search', text: 'Find clauses about renewal or termination and record a finding for each, with citations.' },
   { icon: 'timeline', text: 'Build a timeline of the dated events in these documents, citing the page for each.' },
-  { icon: 'layers', text: 'Flag anything that is inconsistent between documents: amounts, dates, names or signatures.' },
+  {
+    icon: 'layers',
+    text: 'Flag anything that is inconsistent between documents: amounts, dates, names or signatures.',
+  },
 ];
 
-export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, open, openDocument }: {
-  ctx: Ctx; project: Project; readOnly: boolean; openSettings(at: Section): void; goSources(): void; openDocument(evidenceId: string): void;
+export function ReviewTab({
+  ctx,
+  project,
+  readOnly,
+  openSettings,
+  goSources,
+  open,
+  openDocument,
+}: {
+  ctx: Ctx;
+  project: Project;
+  readOnly: boolean;
+  openSettings(at: Section): void;
+  goSources(): void;
+  openDocument(evidenceId: string): void;
   /** A review to show, from a search result, or a new one with a request already written in. */
   open?: { chatId?: string; draft?: string; n: number } | null;
 }) {
@@ -29,8 +54,25 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   const { notify } = ctx;
   // The sessions themselves, and what the open one's assistant is doing, are kept by useSessions; this screen draws them.
   const {
-    chats, chatId, setChatId, chat, typing, running, setRunning, queued, streamText, streamReasoning, liveCall, compacting, since,
-    composing, setComposing, loadChats, loadChat, results, isRunning,
+    chats,
+    chatId,
+    setChatId,
+    chat,
+    typing,
+    running,
+    setRunning,
+    queued,
+    streamText,
+    streamReasoning,
+    liveCall,
+    compacting,
+    since,
+    composing,
+    setComposing,
+    loadChats,
+    loadChat,
+    results,
+    isRunning,
   } = useSessions(project, notify, open?.chatId ?? null);
   // Start on the default model, unless it is the built-in Claude profile that was never given a key.
   const usable = (id: string | null | undefined) => profiles.find((p) => p.id === id && usableModel(p));
@@ -44,8 +86,15 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   const profileKey = profiles.map((p) => `${p.id}:${p.model}:${p.hasKey}`).join(',');
   useEffect(() => {
     let live = true;
-    void api.listProviderModels().then((list) => { if (live) setOffered(list); }).catch(warnFailed('listProviderModels'));
-    return () => { live = false; };
+    void api
+      .listProviderModels()
+      .then((list) => {
+        if (live) setOffered(list);
+      })
+      .catch(warnFailed('listProviderModels'));
+    return () => {
+      live = false;
+    };
   }, [profileKey]);
   const lastTypingSent = useRef(0);
   const reportTyping = (id: string | null) => {
@@ -55,12 +104,23 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   };
   const [draft, setDraft] = useState('');
   useEffect(() => {
-    if (open?.draft) { setComposing(true); setDraft(open.draft); return; }
+    if (open?.draft) {
+      setComposing(true);
+      setDraft(open.draft);
+      return;
+    }
     if (!open?.chatId) return;
     setChatId(open.chatId);
     setComposing(false);
   }, [open]);
-  const { scroller, atBottom, unseen, toBottom, handlers: transcriptHandlers, follow } = useTranscriptScroll(chatId, [chat, streamText, streamReasoning, liveCall]);
+  const {
+    scroller,
+    atBottom,
+    unseen,
+    toBottom,
+    handlers: transcriptHandlers,
+    follow,
+  } = useTranscriptScroll(chatId, [chat, streamText, streamReasoning, liveCall]);
 
   const member = (id: string) => ctx.state.workspace.members.find((m) => m.id === id)?.name ?? 'Unknown';
   const profileOf = (id: string) => profiles.find((p) => p.id === id);
@@ -78,18 +138,26 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   };
   /** The message as sent: what was typed, plus the names of files just added so the assistant knows to look at them. */
   const withAttached = (text: string) =>
-    attached.length === 0 ? text : `${text}\n\nI have just added ${attached.length === 1 ? 'this file' : 'these files'} to the project's uploaded files: ${attached.join(', ')}`;
+    attached.length === 0
+      ? text
+      : `${text}\n\nI have just added ${attached.length === 1 ? 'this file' : 'these files'} to the project's uploaded files: ${attached.join(', ')}`;
 
   // Remembered on this computer, for every review.
   const [thinking, setThinking] = useState<Thinking>(() => {
     try {
       const saved = localStorage.getItem('citeseal:thinking');
       return THINKING_ORDER.includes(saved as Thinking) ? (saved as Thinking) : 'high';
-    } catch { return 'high'; }
+    } catch {
+      return 'high';
+    }
   });
   const changeThinking = (level: Thinking) => {
     setThinking(level);
-    try { localStorage.setItem('citeseal:thinking', level); } catch { /* not remembered */ }
+    try {
+      localStorage.setItem('citeseal:thinking', level);
+    } catch {
+      /* not remembered */
+    }
   };
 
   const changeModel = async (id: string, model: string) => {
@@ -113,7 +181,11 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
       await api.sendMessage(id, text, { thinking });
       return true;
     } catch (err) {
-      setRunning((s) => { const n = new Set(s); n.delete(id); return n; });
+      setRunning((s) => {
+        const n = new Set(s);
+        n.delete(id);
+        return n;
+      });
       notify(errorText(err));
       return false;
     }
@@ -167,7 +239,8 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   const waitingOnYou = lastTurn?.role === 'tool' && lastTurn.results.some((r) => r.name === ASK_TOOL && !r.isError);
   // Opening a review shows the model it is set to answer with.
   const openModel = chat && !composing ? chat.modelProfileId : null;
-  const openModelId = chat && !composing ? (chat.modelId ?? profiles.find((p) => p.id === chat.modelProfileId)?.model ?? '') : null;
+  const openModelId =
+    chat && !composing ? (chat.modelId ?? profiles.find((p) => p.id === chat.modelProfileId)?.model ?? '') : null;
   useEffect(() => {
     if (!openModel || !profiles.some((p) => p.id === openModel)) return;
     setProfileId(openModel);
@@ -178,26 +251,50 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
   const modelName = (c: ChatMeta) => c.modelLabel || profileOf(c.modelProfileId)?.name || 'removed model';
   const startedByOther = ctx.state.sync.signedIn && chat !== null && chat.createdBy !== meId;
   /** Open to the project's owners and reviewers: any of them can send in it, one turn at a time. */
-  const sharedChat = chat !== null && Boolean(chats.find((c) => c.id === chat.id)?.shared || (chat as Chat & { shared?: boolean }).shared);
+  const sharedChat =
+    chat !== null &&
+    Boolean(chats.find((c) => c.id === chat.id)?.shared || (chat as Chat & { shared?: boolean }).shared);
   const theirs = startedByOther && !sharedChat;
   // While a shared session is on screen, this app watches its queue, and runs a waiting message no one else has.
   const watchId = sharedChat && chat ? chat.id : null;
   useEffect(() => {
     if (!watchId) return;
     void api.watchChat(watchId, true).catch(() => {});
-    return () => { void api.watchChat(watchId, false).catch(() => {}); };
+    return () => {
+      void api.watchChat(watchId, false).catch(() => {});
+    };
   }, [watchId]);
 
   if (profiles.length === 0 && chats.length === 0) {
     return (
-      <Empty icon="ai" title="Connect an AI model first" action={!readOnly && <button className="primary" onClick={() => openSettings('AI models')}>Connect an AI model</button>}>
+      <Empty
+        icon="ai"
+        title="Connect an AI model first"
+        action={
+          !readOnly && (
+            <button className="primary" onClick={() => openSettings('AI models')}>
+              Connect an AI model
+            </button>
+          )
+        }
+      >
         The assistant needs an AI model to read your documents. Connecting one takes about a minute.
       </Empty>
     );
   }
   if (project.sources.length === 0 && chats.length === 0) {
     return (
-      <Empty icon="folder" title="Choose the folder to review" action={!readOnly && <button className="primary" onClick={goSources}>Add a folder</button>}>
+      <Empty
+        icon="folder"
+        title="Choose the folder to review"
+        action={
+          !readOnly && (
+            <button className="primary" onClick={goSources}>
+              Add a folder
+            </button>
+          )
+        }
+      >
         This project has no folder yet, so the assistant has nothing to read.
       </Empty>
     );
@@ -208,15 +305,32 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
     <div className="review">
       <div className="chat-list">
         {!readOnly && (
-          <button className={`new-review${showStart ? ' active' : ''}`} onClick={() => { setComposing(true); setDraft(''); }}>
+          <button
+            className={`new-review${showStart ? ' active' : ''}`}
+            onClick={() => {
+              setComposing(true);
+              setDraft('');
+            }}
+          >
             <Icon name="plus" size={14} /> New session
           </button>
         )}
         {chats.map((c) => (
-          <button key={c.id} className={`nav-item${!showStart && c.id === chatId ? ' active' : ''}`} onClick={() => { setComposing(false); setChatId(c.id); }}>
-            <span className="nav-title">{running.has(c.id) && c.createdBy !== meId ? '● ' : ''}{c.title}</span>
+          <button
+            key={c.id}
+            className={`nav-item${!showStart && c.id === chatId ? ' active' : ''}`}
+            onClick={() => {
+              setComposing(false);
+              setChatId(c.id);
+            }}
+          >
+            <span className="nav-title">
+              {running.has(c.id) && c.createdBy !== meId ? '● ' : ''}
+              {c.title}
+            </span>
             <span className="nav-sub nav-sub-line" title={modelName(c)}>
-              {ctx.state.sync.signedIn && c.createdBy !== meId ? `${member(c.createdBy)} · ` : ''}{modelName(c)}
+              {ctx.state.sync.signedIn && c.createdBy !== meId ? `${member(c.createdBy)} · ` : ''}
+              {modelName(c)}
             </span>
             <span className="nav-sub">{fmtDate(c.createdAt)}</span>
           </button>
@@ -231,25 +345,51 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
               <div className="start">
                 <h2 className="display">What should the assistant look for?</h2>
                 <p className="muted">
-                  It can browse {project.sources.length === 1 ? 'the project folder' : `the ${project.sources.length} project folders`}, open
-                  documents, quote them and label them. It cannot write to, change or delete anything in them.
+                  It can browse{' '}
+                  {project.sources.length === 1
+                    ? 'the project folder'
+                    : `the ${project.sources.length} project folders`}
+                  , open documents, quote them and label them. It cannot write to, change or delete anything in them.
                 </p>
                 <div className="starters">
-                  {STARTERS.map((s) => <button key={s.text} onClick={() => setDraft(s.text)}><span className="starter-icon"><Icon name={s.icon} size={15} /></span><span>{s.text}</span></button>)}
+                  {STARTERS.map((s) => (
+                    <button key={s.text} onClick={() => setDraft(s.text)}>
+                      <span className="starter-icon">
+                        <Icon name={s.icon} size={15} />
+                      </span>
+                      <span>{s.text}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
             </div>
             <Composer
-              autoFocus value={draft} placeholder="Describe what to find, or ask a question about the documents…" running={false}
-              profiles={profiles} profileId={profileId} modelId={modelId} offered={offered} attached={attached}
-              onChange={setDraft} onSend={() => void begin()} onStop={() => {}} onProfile={(id, model) => void changeModel(id, model)}
-              onAttach={() => void attach()} onDetach={(n) => setAttached((a) => a.filter((x) => x !== n))} openSettings={openSettings}
-              thinking={thinking} onThinking={changeThinking} visionModels={ctx.state.settings.visionModels}
+              autoFocus
+              value={draft}
+              placeholder="Describe what to find, or ask a question about the documents…"
+              running={false}
+              profiles={profiles}
+              profileId={profileId}
+              modelId={modelId}
+              offered={offered}
+              attached={attached}
+              onChange={setDraft}
+              onSend={() => void begin()}
+              onStop={() => {}}
+              onProfile={(id, model) => void changeModel(id, model)}
+              onAttach={() => void attach()}
+              onDetach={(n) => setAttached((a) => a.filter((x) => x !== n))}
+              openSettings={openSettings}
+              thinking={thinking}
+              onThinking={changeThinking}
+              visionModels={ctx.state.settings.visionModels}
             />
           </>
         ) : !chat ? (
           <Empty icon="chat" title={chats.length === 0 ? 'No sessions yet' : 'Pick a session'}>
-            {chats.length === 0 ? 'A session is a conversation with the assistant about this project\'s documents.' : 'Choose one on the left to read it, or start a new one.'}
+            {chats.length === 0
+              ? "A session is a conversation with the assistant about this project's documents."
+              : 'Choose one on the left to read it, or start a new one.'}
           </Empty>
         ) : (
           <>
@@ -257,90 +397,172 @@ export function ReviewTab({ ctx, project, readOnly, openSettings, goSources, ope
               <strong>{chat.title}</strong>
               {/* The model that answers is shown in the message box, so the heading carries only what that does not. */}
               {startedByOther && <span className="muted">{member(chat.createdBy)}</span>}
-              {sharedChat && <span className="badge keep-case" title="The project's owners and reviewers can send in this session, one turn at a time">Shared</span>}
+              {sharedChat && (
+                <span
+                  className="badge keep-case"
+                  title="The project's owners and reviewers can send in this session, one turn at a time"
+                >
+                  Shared
+                </span>
+              )}
               {ctx.state.sync.signedIn && !startedByOther && !readOnly && (
                 <button
-                  className="small" disabled={isRunning}
-                  title={sharedChat
-                    ? 'Make this session yours alone again. Everything said in it so far stays.'
-                    : 'Let the project\'s owners and reviewers send in this session. They get its model, API key and cloud sign-ins, encrypted so viewers cannot read them.'}
-                  onClick={() => void ctx.act(async () => {
-                    await api.setChatShared(chat.id, !sharedChat);
-                    await loadChats();
-                    void loadChat(chat.id);
-                  })}
-                >{sharedChat ? 'Stop sharing' : 'Share with reviewers'}</button>
+                  className="small"
+                  disabled={isRunning}
+                  title={
+                    sharedChat
+                      ? 'Make this session yours alone again. Everything said in it so far stays.'
+                      : "Let the project's owners and reviewers send in this session. They get its model, API key and cloud sign-ins, encrypted so viewers cannot read them."
+                  }
+                  onClick={() =>
+                    void ctx.act(async () => {
+                      await api.setChatShared(chat.id, !sharedChat);
+                      await loadChats();
+                      void loadChat(chat.id);
+                    })
+                  }
+                >
+                  {sharedChat ? 'Stop sharing' : 'Share with reviewers'}
+                </button>
               )}
               <button
-                className="chat-export small" disabled={isRunning || chat.turns.length === 0}
+                className="chat-export small"
+                disabled={isRunning || chat.turns.length === 0}
                 title="Save this session as a PDF: your messages, the replies and every step the assistant took"
-                onClick={() => void ctx.act(async () => {
-                  const saved = await api.exportChat(chat.id);
-                  if (saved) ctx.notify(`Session saved as ${saved.file.split(/[\\/]/).pop()}. Its fingerprint (SHA-256 ${saved.sha256}) is in the audit log.`, 'info');
-                })}
+                onClick={() =>
+                  void ctx.act(async () => {
+                    const saved = await api.exportChat(chat.id);
+                    if (saved)
+                      ctx.notify(
+                        `Session saved as ${saved.file.split(/[\\/]/).pop()}. Its fingerprint (SHA-256 ${saved.sha256}) is in the audit log.`,
+                        'info',
+                      );
+                  })
+                }
               >
                 Export session
               </button>
             </div>
             <div className="transcript-wrap">
-            <div className="transcript" ref={scroller} {...transcriptHandlers}>
-              {chat.turns.length === 0 && (
-                <div className="muted pad">
-                  Ask a question about the documents, or describe what to look for. For example: “List the agreements in
-                  this folder and flag any with auto-renewal clauses.”
-                </div>
-              )}
-              <Turns
-                turns={chat.turns} results={results} members={ctx.state.workspace.members} readOnly={readOnly} theirs={theirs}
-                isRunning={isRunning} liveCallId={liveCall?.id ?? null} onAnswer={onAnswer} onOpen={onOpen}
-              />
-              {isRunning && (
-                <div className="turn assistant live">
-                  {streamReasoning && <Reasoning text={streamReasoning} live={!streamText} />}
-                  {streamText && <Markdown text={plainTools(streamText)} />}
-                  {liveCall && !results.has(liveCall.id) && <ToolRow call={liveCall} running />}
-                </div>
-              )}
-              {isRunning && (
-                <RunStatus
-                  turns={chat.turns} results={results} liveCall={liveCall} since={since}
-                  phase={compacting ? 'summarizing' : liveCall ? 'tool' : streamText ? 'writing' : streamReasoning ? 'thinking' : 'waiting'}
+              <div className="transcript" ref={scroller} {...transcriptHandlers}>
+                {chat.turns.length === 0 && (
+                  <div className="muted pad">
+                    Ask a question about the documents, or describe what to look for. For example: “List the agreements
+                    in this folder and flag any with auto-renewal clauses.”
+                  </div>
+                )}
+                <Turns
+                  turns={chat.turns}
+                  results={results}
+                  members={ctx.state.workspace.members}
+                  readOnly={readOnly}
+                  theirs={theirs}
+                  isRunning={isRunning}
+                  liveCallId={liveCall?.id ?? null}
+                  onAnswer={onAnswer}
+                  onOpen={onOpen}
                 />
+                {isRunning && (
+                  <div className="turn assistant live">
+                    {streamReasoning && <Reasoning text={streamReasoning} live={!streamText} />}
+                    {streamText && <Markdown text={plainTools(streamText)} />}
+                    {liveCall && !results.has(liveCall.id) && <ToolRow call={liveCall} running />}
+                  </div>
+                )}
+                {isRunning && (
+                  <RunStatus
+                    turns={chat.turns}
+                    results={results}
+                    liveCall={liveCall}
+                    since={since}
+                    phase={
+                      compacting
+                        ? 'summarizing'
+                        : liveCall
+                          ? 'tool'
+                          : streamText
+                            ? 'writing'
+                            : streamReasoning
+                              ? 'thinking'
+                              : 'waiting'
+                    }
+                  />
+                )}
+              </div>
+              {!atBottom && (
+                <button
+                  className={`to-latest${unseen ? ' unseen' : ''}`}
+                  onClick={() => toBottom(true)}
+                  aria-label={unseen ? 'New messages: jump to the latest' : 'Jump to the latest message'}
+                >
+                  <Icon name="arrow" size={14} />
+                  {unseen && <span>New messages</span>}
+                </button>
               )}
-            </div>
-            {!atBottom && (
-              <button className={`to-latest${unseen ? ' unseen' : ''}`} onClick={() => toBottom(true)} aria-label={unseen ? 'New messages: jump to the latest' : 'Jump to the latest message'}>
-                <Icon name="arrow" size={14} />
-                {unseen && <span>New messages</span>}
-              </button>
-            )}
             </div>
             {/* Said aloud by a screen reader: the answer itself streams in too fast to be read out as it comes. */}
             <div className="sr-only" role="status">
-              {isRunning ? 'The assistant is working.' : waitingOnYou ? 'The assistant has questions for you.' : chat.turns.length > 0 ? 'The assistant has answered.' : ''}
+              {isRunning
+                ? 'The assistant is working.'
+                : waitingOnYou
+                  ? 'The assistant has questions for you.'
+                  : chat.turns.length > 0
+                    ? 'The assistant has answered.'
+                    : ''}
             </div>
             {typing && typing.chatId === chat.id && <div className="typing">{member(typing.by)} is typing…</div>}
             {theirs && (
               <div className="composer-locked muted">
-                {member(chat.createdBy)} started this session, so only they can add to it. Start your own with “New session”.
+                {member(chat.createdBy)} started this session, so only they can add to it. Start your own with “New
+                session”.
                 {isRunning && ' You are watching their assistant answer live.'}
               </div>
             )}
             {!readOnly && !theirs && (queued.get(chat.id)?.length ?? 0) > 0 && (
               <QueuedList
-                queue={queued.get(chat.id)!} running={isRunning} removable={!sharedChat}
+                queue={queued.get(chat.id)!}
+                running={isRunning}
+                removable={!sharedChat}
                 onRemove={(id) => void api.removeQueued(chat.id, id).catch((err) => notify(errorText(err)))}
                 onResume={() => void api.resumeQueue(chat.id).catch((err) => notify(errorText(err)))}
               />
             )}
             {!readOnly && !theirs && (
               <Composer
-                value={draft} placeholder={project.sources.length === 0 ? 'Add a folder under Sources first, or add files with +.' : 'Ask a follow-up…'} running={isRunning}
-                profiles={profiles} profileId={profileId} modelId={modelId} offered={offered} attached={attached}
-                onChange={(text) => { setDraft(text); reportTyping(chatId); }} onSend={() => void send()} onStop={() => chatId && void api.cancelRun(chatId)}
-                onProfile={(id, model) => void changeModel(id, model)} onAttach={() => void attach()} onDetach={(n) => setAttached((a) => a.filter((x) => x !== n))}
-                openSettings={openSettings} thinking={thinking} onThinking={changeThinking} visionModels={ctx.state.settings.visionModels}
-                context={chat.context} nothingNew={chat.turns.at(-1)?.role === 'summary' ? 'summarized' : chat.turns.some((t) => t.role === 'assistant') ? undefined : 'empty'} onCompact={() => chatId && void sendTo(chatId, COMPACT_COMMAND)}
+                value={draft}
+                placeholder={
+                  project.sources.length === 0
+                    ? 'Add a folder under Sources first, or add files with +.'
+                    : 'Ask a follow-up…'
+                }
+                running={isRunning}
+                profiles={profiles}
+                profileId={profileId}
+                modelId={modelId}
+                offered={offered}
+                attached={attached}
+                onChange={(text) => {
+                  setDraft(text);
+                  reportTyping(chatId);
+                }}
+                onSend={() => void send()}
+                onStop={() => chatId && void api.cancelRun(chatId)}
+                onProfile={(id, model) => void changeModel(id, model)}
+                onAttach={() => void attach()}
+                onDetach={(n) => setAttached((a) => a.filter((x) => x !== n))}
+                openSettings={openSettings}
+                thinking={thinking}
+                onThinking={changeThinking}
+                visionModels={ctx.state.settings.visionModels}
+                context={chat.context}
+                nothingNew={
+                  chat.turns.at(-1)?.role === 'summary'
+                    ? 'summarized'
+                    : chat.turns.some((t) => t.role === 'assistant')
+                      ? undefined
+                      : 'empty'
+                }
+                onCompact={() => chatId && void sendTo(chatId, COMPACT_COMMAND)}
               />
             )}
           </>

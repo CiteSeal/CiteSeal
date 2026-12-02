@@ -1,5 +1,12 @@
-export interface VideoInfo { duration: number; width: number; height: number }
-export interface VideoFrame { /** Seconds from the start of the video. */ time: number; jpeg: Buffer }
+export interface VideoInfo {
+  duration: number;
+  width: number;
+  height: number;
+}
+export interface VideoFrame {
+  /** Seconds from the start of the video. */ time: number;
+  jpeg: Buffer;
+}
 
 /** One opened video. Close it when done; it holds the whole file in memory. */
 export interface VideoSession {
@@ -30,7 +37,12 @@ export function spreadTimes(start: number, end: number, max: number, minGap = 0)
   return times;
 }
 
-export async function withVideo<T>(open: VideoOpener, bytes: Buffer, fileName: string, use: (v: VideoSession) => Promise<T>): Promise<T> {
+export async function withVideo<T>(
+  open: VideoOpener,
+  bytes: Buffer,
+  fileName: string,
+  use: (v: VideoSession) => Promise<T>,
+): Promise<T> {
   const session = await open(bytes, fileName);
   try {
     return await use(session);

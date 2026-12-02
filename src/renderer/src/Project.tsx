@@ -23,9 +23,27 @@ export type Tab = (typeof TABS)[number];
 export type ProjectTab = Tab;
 
 /** A place inside a project to go to, from a search result. `n` changes each time, so the same place can be asked for twice. */
-export interface Jump { tab?: Tab; chatId?: string; findingId?: string; evidenceId?: string; query?: string; draft?: string; n: number }
+export interface Jump {
+  tab?: Tab;
+  chatId?: string;
+  findingId?: string;
+  evidenceId?: string;
+  query?: string;
+  draft?: string;
+  n: number;
+}
 
-export function ProjectView({ ctx, project, openSettings, jump }: { ctx: Ctx; project: Project; openSettings(at: Section): void; jump: Jump | null }) {
+export function ProjectView({
+  ctx,
+  project,
+  openSettings,
+  jump,
+}: {
+  ctx: Ctx;
+  project: Project;
+  openSettings(at: Section): void;
+  jump: Jump | null;
+}) {
   const [tab, setTab] = useState<Tab>(jump?.tab ?? (project.sources.length === 0 ? 'Sources' : 'Sessions'));
   /** The jump still being acted on. Dropped when the person picks a tab themselves, so coming back to a tab does not repeat it. */
   const [pending, setPending] = useState<Jump | null>(jump);
@@ -45,55 +63,125 @@ export function ProjectView({ ctx, project, openSettings, jump }: { ctx: Ctx; pr
   // A project moved into a team workspace stays here as it was, for the record.
   const readOnly = me?.role === 'viewer' || Boolean(project.movedTo);
   /** An empty screen's suggestion: a new session with the request written in, for the person to send or change. */
-  const ask = readOnly ? undefined : (draft: string) => { setTab('Sessions'); setPending({ draft, n: Date.now() }); };
+  const ask = readOnly
+    ? undefined
+    : (draft: string) => {
+        setTab('Sessions');
+        setPending({ draft, n: Date.now() });
+      };
 
   return (
     <div className="project">
       {viewing && (
         <DocumentViewer
-          ctx={ctx} project={project} evidenceId={viewing.evidenceId} page={viewing.page} readOnly={readOnly}
-          onClose={() => { setViewing(null); setClosedViewer((n) => n + 1); }} onOpen={openDocument}
+          ctx={ctx}
+          project={project}
+          evidenceId={viewing.evidenceId}
+          page={viewing.page}
+          readOnly={readOnly}
+          onClose={() => {
+            setViewing(null);
+            setClosedViewer((n) => n + 1);
+          }}
+          onOpen={openDocument}
         />
       )}
       {/* While a document is open over the project, the project underneath is out of reach of the keyboard and screen readers. */}
       <div className="project-under" inert={viewing !== null}>
-      {project.movedTo && (
-        <div className="banner">
-          Moved to {project.movedTo.team} on {fmtDate(project.movedTo.at)}. This is the record kept on this computer of
-          the project as it was; it cannot be changed. Work on it continues in the team workspace.
+        {project.movedTo && (
+          <div className="banner">
+            Moved to {project.movedTo.team} on {fmtDate(project.movedTo.at)}. This is the record kept on this computer
+            of the project as it was; it cannot be changed. Work on it continues in the team workspace.
+          </div>
+        )}
+        {project.keyState === 'waiting' && (
+          <div className="banner">
+            This project has been shared with you, but this computer does not have its key yet. It arrives when a
+            teammate who already has the project verifies this computer (they will ask you for the code under Settings ›
+            Workspace server) and next opens the app.
+          </div>
+        )}
+        {project.keyState === 'unverified' && (
+          <div className="banner">
+            This project's key came from {project.keyFrom ?? 'a teammate'}'s computer, which you have not verified.
+            Until you do, you are trusting the server that the computer is really theirs. Compare codes with them under
+            Settings › Team.
+          </div>
+        )}
+        <header className="project-head">
+          <div>
+            <div className="title-row">
+              {ctx.lead}
+              <h1 className="display">{project.name}</h1>
+            </div>
+            {project.description && <p className="muted">{project.description}</p>}
+          </div>
+          <ProjectMenu ctx={ctx} project={project} />
+        </header>
+        <TabList
+          label="Project sections"
+          className="tabs"
+          tabs={TABS}
+          value={tab}
+          onChange={(t) => {
+            setTab(t);
+            setPending(null);
+          }}
+        />
+        <div className="tab-body">
+          {tab === 'Sessions' && (
+            <ReviewTab
+              ctx={ctx}
+              project={project}
+              readOnly={readOnly}
+              openSettings={openSettings}
+              goSources={() => setTab('Sources')}
+              open={pending?.chatId || pending?.draft ? pending : null}
+              openDocument={openDocument}
+            />
+          )}
+          {tab === 'Cross-checks' && (
+            <CrossChecksTab
+              ctx={ctx}
+              project={project}
+              openDocument={openDocument}
+              goSessions={() => setTab('Sessions')}
+            />
+          )}
+          {tab === 'Highlights' && (
+            <HighlightsTab
+              ctx={ctx}
+              project={project}
+              openDocument={openDocument}
+              changed={closedViewer}
+              goFiles={() => setTab('Files')}
+            />
+          )}
+          {tab === 'Findings' && (
+            <FindingsTab
+              ctx={ctx}
+              project={project}
+              readOnly={readOnly}
+              openDocument={openDocument}
+              focus={pending?.findingId ? pending : null}
+            />
+          )}
+          {tab === 'Files' && (
+            <FilesTab
+              ctx={ctx}
+              project={project}
+              readOnly={readOnly}
+              openDocument={openDocument}
+              search={pending?.query ? pending : null}
+              ask={ask}
+            />
+          )}
+          {tab === 'Sources' && (
+            <SourcesTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} />
+          )}
+          {tab === 'Audit log' && <AuditTab ctx={ctx} project={project} />}
+          {tab === 'Team' && <TeamTab ctx={ctx} project={project} openSettings={openSettings} />}
         </div>
-      )}
-      {project.keyState === 'waiting' && (
-        <div className="banner">
-          This project has been shared with you, but this computer does not have its key yet. It arrives when a teammate
-          who already has the project verifies this computer (they will ask you for the code under Settings › Workspace
-          server) and next opens the app.
-        </div>
-      )}
-      {project.keyState === 'unverified' && (
-        <div className="banner">
-          This project's key came from {project.keyFrom ?? 'a teammate'}'s computer, which you have not verified. Until you do,
-          you are trusting the server that the computer is really theirs. Compare codes with them under Settings › Team.
-        </div>
-      )}
-      <header className="project-head">
-        <div>
-          <div className="title-row">{ctx.lead}<h1 className="display">{project.name}</h1></div>
-          {project.description && <p className="muted">{project.description}</p>}
-        </div>
-        <ProjectMenu ctx={ctx} project={project} />
-      </header>
-      <TabList label="Project sections" className="tabs" tabs={TABS} value={tab} onChange={(t) => { setTab(t); setPending(null); }} />
-      <div className="tab-body">
-        {tab === 'Sessions' && <ReviewTab ctx={ctx} project={project} readOnly={readOnly} openSettings={openSettings} goSources={() => setTab('Sources')} open={pending?.chatId || pending?.draft ? pending : null} openDocument={openDocument} />}
-        {tab === 'Cross-checks' && <CrossChecksTab ctx={ctx} project={project} openDocument={openDocument} goSessions={() => setTab('Sessions')} />}
-        {tab === 'Highlights' && <HighlightsTab ctx={ctx} project={project} openDocument={openDocument} changed={closedViewer} goFiles={() => setTab('Files')} />}
-        {tab === 'Findings' && <FindingsTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} focus={pending?.findingId ? pending : null} />}
-        {tab === 'Files' && <FilesTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} search={pending?.query ? pending : null} ask={ask} />}
-        {tab === 'Sources' && <SourcesTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} />}
-        {tab === 'Audit log' && <AuditTab ctx={ctx} project={project} />}
-        {tab === 'Team' && <TeamTab ctx={ctx} project={project} openSettings={openSettings} />}
-      </div>
       </div>
     </div>
   );

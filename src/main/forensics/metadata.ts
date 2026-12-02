@@ -15,7 +15,8 @@ export interface MetadataReport {
   observations: string[];
 }
 
-const EDITORS = /photoshop|lightroom|gimp|affinity|pixelmator|snapseed|picsart|facetune|canva|paint\.net|acrobat|pdfsam|ilovepdf|smallpdf|sejda|foxit|nitro|pdf-?xchange|pdfescape/i;
+const EDITORS =
+  /photoshop|lightroom|gimp|affinity|pixelmator|snapseed|picsart|facetune|canva|paint\.net|acrobat|pdfsam|ilovepdf|smallpdf|sejda|foxit|nitro|pdf-?xchange|pdfescape/i;
 
 export function detectType(bytes: Buffer): string {
   const ascii = (from: number, to: number) => bytes.subarray(from, to).toString('latin1');
@@ -37,9 +38,18 @@ export function detectType(bytes: Buffer): string {
 }
 
 const EXPECTED: Record<string, string[]> = {
-  pdf: ['.pdf'], jpeg: ['.jpg', '.jpeg'], png: ['.png'], gif: ['.gif'], tiff: ['.tif', '.tiff'], webp: ['.webp'], bmp: ['.bmp'],
-  heif: ['.heic', '.heif', '.avif'], mp4: ['.mp4', '.mov', '.m4v', '.m4a', '.3gp'], matroska: ['.mkv', '.webm'],
-  zip: ['.docx', '.xlsx', '.pptx', '.zip', '.odt', '.ods', '.odp', '.epub'], ole: ['.doc', '.xls', '.ppt', '.msg'],
+  pdf: ['.pdf'],
+  jpeg: ['.jpg', '.jpeg'],
+  png: ['.png'],
+  gif: ['.gif'],
+  tiff: ['.tif', '.tiff'],
+  webp: ['.webp'],
+  bmp: ['.bmp'],
+  heif: ['.heic', '.heif', '.avif'],
+  mp4: ['.mp4', '.mov', '.m4v', '.m4a', '.3gp'],
+  matroska: ['.mkv', '.webm'],
+  zip: ['.docx', '.xlsx', '.pptx', '.zip', '.odt', '.ods', '.odp', '.epub'],
+  ole: ['.doc', '.xls', '.ppt', '.msg'],
 };
 
 const tag = (xml: string, name: string): string | undefined => {
@@ -80,13 +90,22 @@ async function pdf(bytes: Buffer, report: MetadataReport): Promise<void> {
   f.Encrypted = /\/Encrypt\b/.test(raw);
   f['Embedded script'] = /\/JavaScript\b|\/JS\b/.test(raw);
 
-  if (created && modified && created !== modified) report.observations.push(`The PDF records a modification (${modified}) after its creation (${created}).`);
-  if (saves > 1) report.observations.push(`The file was saved ${saves} times with incremental updates. Earlier states of the document may still be present inside the file.`);
-  if (f['Digital signature'] && saves > 1) report.observations.push('The file carries a digital signature and has incremental updates. Check whether any update was made after signing.');
+  if (created && modified && created !== modified)
+    report.observations.push(`The PDF records a modification (${modified}) after its creation (${created}).`);
+  if (saves > 1)
+    report.observations.push(
+      `The file was saved ${saves} times with incremental updates. Earlier states of the document may still be present inside the file.`,
+    );
+  if (f['Digital signature'] && saves > 1)
+    report.observations.push(
+      'The file carries a digital signature and has incremental updates. Check whether any update was made after signing.',
+    );
   for (const key of ['Creator', 'Producer']) {
-    if (typeof f[key] === 'string' && EDITORS.test(f[key] as string)) report.observations.push(`${key} is "${f[key]}", a tool that can edit existing PDFs.`);
+    if (typeof f[key] === 'string' && EDITORS.test(f[key] as string))
+      report.observations.push(`${key} is "${f[key]}", a tool that can edit existing PDFs.`);
   }
-  if (!created && !modified && !f.Producer) report.observations.push('The PDF carries no dates and no producer. Metadata may have been removed.');
+  if (!created && !modified && !f.Producer)
+    report.observations.push('The PDF carries no dates and no producer. Metadata may have been removed.');
 }
 
 async function office(bytes: Buffer, report: MetadataReport): Promise<void> {
@@ -96,7 +115,9 @@ async function office(bytes: Buffer, report: MetadataReport): Promise<void> {
   const core = await read('docProps/core.xml');
   const app = await read('docProps/app.xml');
   const f = report.fields;
-  const put = (label: string, value: string | undefined) => { if (value) f[label] = value; };
+  const put = (label: string, value: string | undefined) => {
+    if (value) f[label] = value;
+  };
   if (!core && !app) {
     f.Entries = Object.keys(zip.files).length;
     report.observations.push('This is a ZIP container without Office document properties.');
@@ -122,13 +143,21 @@ async function office(bytes: Buffer, report: MetadataReport): Promise<void> {
     f['Tracked deletions'] = deletions;
     const comments = (await read('word/comments.xml')).match(/<w:comment\b/g)?.length ?? 0;
     f.Comments = comments;
-    if (insertions + deletions > 0) report.observations.push(`The document still contains ${insertions + deletions} tracked changes. Deleted text is stored in the file and is not part of the text the assistant read.`);
-    if (comments > 0) report.observations.push(`The document contains ${comments} comments, which are not part of the extracted text.`);
+    if (insertions + deletions > 0)
+      report.observations.push(
+        `The document still contains ${insertions + deletions} tracked changes. Deleted text is stored in the file and is not part of the text the assistant read.`,
+      );
+    if (comments > 0)
+      report.observations.push(`The document contains ${comments} comments, which are not part of the extracted text.`);
   }
   const author = f.Author;
   const editor = f['Last modified by'];
-  if (author && editor && author !== editor) report.observations.push(`Created by "${author}" but last saved by "${editor}".`);
-  if (f['Total editing minutes'] === '0' || f.Revision === '1') report.observations.push('Revision 1 with no editing time: the content was probably pasted or generated into a new file rather than typed in it.');
+  if (author && editor && author !== editor)
+    report.observations.push(`Created by "${author}" but last saved by "${editor}".`);
+  if (f['Total editing minutes'] === '0' || f.Revision === '1')
+    report.observations.push(
+      'Revision 1 with no editing time: the content was probably pasted or generated into a new file rather than typed in it.',
+    );
 }
 
 async function image(bytes: Buffer, report: MetadataReport): Promise<void> {
@@ -141,14 +170,20 @@ async function image(bytes: Buffer, report: MetadataReport): Promise<void> {
   }
   const f = report.fields;
   if (!data || Object.keys(data).length === 0) {
-    report.observations.push('The image carries no embedded metadata. That is normal for screenshots and for images that passed through messaging apps or social media, which remove it.');
+    report.observations.push(
+      'The image carries no embedded metadata. That is normal for screenshots and for images that passed through messaging apps or social media, which remove it.',
+    );
     return;
   }
-  const str = (v: unknown) => (v instanceof Date ? v.toISOString() : typeof v === 'string' || typeof v === 'number' ? String(v) : undefined);
+  const str = (v: unknown) =>
+    v instanceof Date ? v.toISOString() : typeof v === 'string' || typeof v === 'number' ? String(v) : undefined;
   const put = (label: string, ...keys: string[]) => {
     for (const k of keys) {
       const v = str(data[k]);
-      if (v) { f[label] = v; return; }
+      if (v) {
+        f[label] = v;
+        return;
+      }
     }
   };
   put('Camera make', 'Make');
@@ -168,14 +203,25 @@ async function image(bytes: Buffer, report: MetadataReport): Promise<void> {
     f.Longitude = Number(data.longitude.toFixed(6));
     report.observations.push('The image records the GPS position where it was taken.');
   }
-  if (typeof f.Software === 'string' && EDITORS.test(f.Software)) report.observations.push(`Software is "${f.Software}", an editing tool. The image was saved from an editor at least once.`);
-  if (f.Taken && f.Modified && f.Taken !== f.Modified) report.observations.push(`The image was modified (${f.Modified}) after it was taken (${f.Taken}).`);
-  if (!f['Camera make'] && !f['Camera model'] && !f.Taken) report.observations.push('No camera or capture time is recorded, so the image is probably not an untouched camera original.');
+  if (typeof f.Software === 'string' && EDITORS.test(f.Software))
+    report.observations.push(
+      `Software is "${f.Software}", an editing tool. The image was saved from an editor at least once.`,
+    );
+  if (f.Taken && f.Modified && f.Taken !== f.Modified)
+    report.observations.push(`The image was modified (${f.Modified}) after it was taken (${f.Taken}).`);
+  if (!f['Camera make'] && !f['Camera model'] && !f.Taken)
+    report.observations.push(
+      'No camera or capture time is recorded, so the image is probably not an untouched camera original.',
+    );
 }
 
 // ---------- MP4 / QuickTime ----------
 
-interface Atom { type: string; start: number; end: number }
+interface Atom {
+  type: string;
+  start: number;
+  end: number;
+}
 
 function atoms(bytes: Buffer, from: number, to: number): Atom[] {
   const out: Atom[] = [];
@@ -196,13 +242,18 @@ function atoms(bytes: Buffer, from: number, to: number): Atom[] {
 }
 
 /** Seconds since 1904-01-01, the QuickTime epoch. Zero means "not set". */
-const macDate = (seconds: number) => (seconds === 0 ? undefined : new Date((seconds - 2082844800) * 1000).toISOString());
+const macDate = (seconds: number) =>
+  seconds === 0 ? undefined : new Date((seconds - 2082844800) * 1000).toISOString();
 
 function video(bytes: Buffer, report: MetadataReport): void {
   const f = report.fields;
   const top = atoms(bytes, 0, bytes.length);
   const ftyp = top.find((a) => a.type === 'ftyp');
-  if (ftyp) f.Brand = bytes.subarray(ftyp.start, ftyp.start + 4).toString('latin1').trim();
+  if (ftyp)
+    f.Brand = bytes
+      .subarray(ftyp.start, ftyp.start + 4)
+      .toString('latin1')
+      .trim();
   const moov = top.find((a) => a.type === 'moov');
   if (!moov) {
     report.observations.push('No movie header was found, so the file may be truncated or still being written.');
@@ -222,7 +273,10 @@ function video(bytes: Buffer, report: MetadataReport): void {
     if (c) f.Created = c;
     if (m) f.Modified = m;
     if (timescale > 0) f['Duration (seconds)'] = Number((duration / timescale).toFixed(2));
-    if (!c) report.observations.push('The recording time is not set. Phones and cameras set it; re-encoding and many editing or download tools clear it.');
+    if (!c)
+      report.observations.push(
+        'The recording time is not set. Phones and cameras set it; re-encoding and many editing or download tools clear it.',
+      );
     if (c && m && c !== m) report.observations.push(`The movie header was modified (${m}) after creation (${c}).`);
   }
   const tracks: string[] = [];
@@ -236,7 +290,12 @@ function video(bytes: Buffer, report: MetadataReport): void {
     const minf = inMdia.find((a) => a.type === 'minf');
     const stbl = minf && atoms(bytes, minf.start, minf.end).find((a) => a.type === 'stbl');
     const stsd = stbl && atoms(bytes, stbl.start, stbl.end).find((a) => a.type === 'stsd');
-    const codec = stsd ? bytes.subarray(stsd.start + 12, stsd.start + 16).toString('latin1').trim() : '?';
+    const codec = stsd
+      ? bytes
+          .subarray(stsd.start + 12, stsd.start + 16)
+          .toString('latin1')
+          .trim()
+      : '?';
     let label = `${kind === 'vide' ? 'video' : kind === 'soun' ? 'audio' : kind} (${codec})`;
     const tkhd = inTrak.find((a) => a.type === 'tkhd');
     if (kind === 'vide' && tkhd) {
@@ -249,12 +308,22 @@ function video(bytes: Buffer, report: MetadataReport): void {
   if (tracks.length > 0) f.Tracks = tracks.join(', ');
   // Classic QuickTime user data: "©xyz" atoms holding short strings (make, model, software, location).
   const udta = inMoov.find((a) => a.type === 'udta');
-  const NAMES: Record<string, string> = { '©mak': 'Camera make', '©mod': 'Camera model', '©swr': 'Software', '©xyz': 'Location', '©day': 'Recorded', '©too': 'Encoder' };
+  const NAMES: Record<string, string> = {
+    '©mak': 'Camera make',
+    '©mod': 'Camera model',
+    '©swr': 'Software',
+    '©xyz': 'Location',
+    '©day': 'Recorded',
+    '©too': 'Encoder',
+  };
   for (const a of udta ? atoms(bytes, udta.start, udta.end) : []) {
     const name = NAMES[a.type];
     if (!name || a.end - a.start < 5) continue;
     const len = bytes.readUInt16BE(a.start);
-    const text = bytes.subarray(a.start + 4, Math.min(a.end, a.start + 4 + len)).toString('utf8').trim();
+    const text = bytes
+      .subarray(a.start + 4, Math.min(a.end, a.start + 4 + len))
+      .toString('utf8')
+      .trim();
     if (text) f[name] = text;
   }
   // Newer files keep the same facts as plain strings in a metadata list; pick the common ones out by pattern.
@@ -264,7 +333,10 @@ function video(bytes: Buffer, report: MetadataReport): void {
   const encoder = /Lavf\d+\.\d+\.\d+|HandBrake [\d.]+/.exec(moovText);
   if (encoder && !f.Encoder) f.Encoder = encoder[0];
   if (f.Location) report.observations.push('The video records the GPS position where it was recorded.');
-  if (typeof f.Encoder === 'string') report.observations.push(`Encoder is "${f.Encoder}": the file was produced by conversion software, not written directly by a camera.`);
+  if (typeof f.Encoder === 'string')
+    report.observations.push(
+      `Encoder is "${f.Encoder}": the file was produced by conversion software, not written directly by a camera.`,
+    );
 }
 
 export async function inspectMetadata(bytes: Buffer, fileName: string): Promise<MetadataReport> {
@@ -273,7 +345,9 @@ export async function inspectMetadata(bytes: Buffer, fileName: string): Promise<
   const ext = path.extname(fileName).toLowerCase();
   const expected = EXPECTED[detectedType];
   if (expected && ext && !expected.includes(ext)) {
-    report.observations.push(`The name ends in "${ext}" but the content is ${detectedType.toUpperCase()}. The file was renamed or mislabelled.`);
+    report.observations.push(
+      `The name ends in "${ext}" but the content is ${detectedType.toUpperCase()}. The file was renamed or mislabelled.`,
+    );
   }
   try {
     if (detectedType === 'pdf') await pdf(bytes, report);
@@ -282,7 +356,9 @@ export async function inspectMetadata(bytes: Buffer, fileName: string): Promise<
     else if (detectedType === 'mp4') video(bytes, report);
     else report.observations.push('This file type carries no embedded metadata that this tool reads.');
   } catch (err) {
-    report.observations.push(`The embedded metadata could not be fully read (${(err as Error).message}). A damaged or unusual structure is itself worth noting.`);
+    report.observations.push(
+      `The embedded metadata could not be fully read (${(err as Error).message}). A damaged or unusual structure is itself worth noting.`,
+    );
   }
   return report;
 }

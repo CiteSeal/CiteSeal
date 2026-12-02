@@ -7,7 +7,11 @@ import { type ModelKind, type Thinking, THINKING_ORDER } from './types';
  * for the person choosing, never a guarantee, and dated by POLICIES_REVIEWED. Model ids are looked up from the endpoint rather than listed
  * here, because they change faster than this file would.
  */
-export interface SuggestedModel { id: string; label: string; text?: string }
+export interface SuggestedModel {
+  id: string;
+  label: string;
+  text?: string;
+}
 
 export const CLAUDE_MODELS: SuggestedModel[] = [
   { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', text: 'Most capable' },
@@ -79,193 +83,370 @@ export type Zdr = 'default' | 'setting' | 'agreement';
 export type Region = 'US' | 'EU' | 'SG' | 'CN';
 
 export const TIERS: { id: Tier; label: string; text: string }[] = [
-  { id: 'zdr', label: 'Zero data retention', text: 'Hosts that state they keep no prompts or outputs, or let you switch retention off yourself.' },
-  { id: 'frontier', label: 'Frontier models, US', text: 'Kept for a limited time for abuse monitoring. Zero retention only by agreement with the provider.' },
+  {
+    id: 'zdr',
+    label: 'Zero data retention',
+    text: 'Hosts that state they keep no prompts or outputs, or let you switch retention off yourself.',
+  },
+  {
+    id: 'frontier',
+    label: 'Frontier models, US',
+    text: 'Kept for a limited time for abuse monitoring. Zero retention only by agreement with the provider.',
+  },
   { id: 'eu', label: 'Europe', text: 'Processed in the EU.' },
-  { id: 'china', label: 'Chinese model makers', text: 'Run by companies based in China. Check where each one processes data, and prefer a zero-retention host of the same model for sensitive material.' },
+  {
+    id: 'china',
+    label: 'Chinese model makers',
+    text: 'Run by companies based in China. Check where each one processes data, and prefer a zero-retention host of the same model for sensitive material.',
+  },
   { id: 'own', label: 'On your own hardware or network', text: 'Nothing is sent to a third party.' },
 ];
 
-export const REGION_LABEL: Record<Region, string> = { US: 'United States', EU: 'European Union', SG: 'Singapore', CN: 'China' };
+export const REGION_LABEL: Record<Region, string> = {
+  US: 'United States',
+  EU: 'European Union',
+  SG: 'Singapore',
+  CN: 'China',
+};
 export const ZDR_LABEL: Record<Zdr, string> = { default: 'ZDR', setting: 'ZDR setting', agreement: 'ZDR on request' };
 export const ZDR_TEXT: Record<Zdr, string> = {
   default: 'Zero data retention by default: the provider states it keeps no prompts or outputs.',
   setting: 'Zero data retention is a switch on your own account with the provider. The app cannot turn it on for you.',
-  agreement: 'Zero data retention only for customers the provider approves. Without that, prompts are kept for a limited time.',
+  agreement:
+    'Zero data retention only for customers the provider approves. Without that, prompts are kept for a limited time.',
 };
 
 export const PROVIDER_PRESETS: ProviderPreset[] = [
   {
-    id: 'fireworks', label: 'Fireworks', tier: 'zdr', zdr: 'default', region: 'US', kind: 'openai-compatible',
-    text: 'Open models such as Qwen, GLM, DeepSeek and Kimi, hosted in the US.', baseUrl: 'https://api.fireworks.ai/inference/v1',
+    id: 'fireworks',
+    label: 'Fireworks',
+    tier: 'zdr',
+    zdr: 'default',
+    region: 'US',
+    kind: 'openai-compatible',
+    text: 'Open models such as Qwen, GLM, DeepSeek and Kimi, hosted in the US.',
+    baseUrl: 'https://api.fireworks.ai/inference/v1',
     modelExample: 'Choose from the list',
-    caution: 'Zero retention covers the open models this app calls through chat completions. Confirm it for your account before recording it in the data-handling note.',
+    caution:
+      'Zero retention covers the open models this app calls through chat completions. Confirm it for your account before recording it in the data-handling note.',
     access: 'public',
-    policy: "Fireworks states that it has zero data retention by default: it does not log or store prompts or outputs for open models unless you opt in, and does not train on them.",
+    policy:
+      'Fireworks states that it has zero data retention by default: it does not log or store prompts or outputs for open models unless you opt in, and does not train on them.',
     termsUrl: 'https://fireworks.ai/terms-of-service',
     policyUrl: 'https://docs.fireworks.ai/guides/security_compliance/data_handling',
   },
   {
-    id: 'cerebras', label: 'Cerebras', tier: 'zdr', zdr: 'default', region: 'US', kind: 'openai-compatible',
-    text: 'A small set of open models served very fast.', baseUrl: 'https://api.cerebras.ai/v1', modelExample: 'Choose from the list',
-    caution: "This comes from Cerebras's general privacy policy; there is no setting to check. Confirm its current terms before recording it in the data-handling note.",
+    id: 'cerebras',
+    label: 'Cerebras',
+    tier: 'zdr',
+    zdr: 'default',
+    region: 'US',
+    kind: 'openai-compatible',
+    text: 'A small set of open models served very fast.',
+    baseUrl: 'https://api.cerebras.ai/v1',
+    modelExample: 'Choose from the list',
+    caution:
+      "This comes from Cerebras's general privacy policy; there is no setting to check. Confirm its current terms before recording it in the data-handling note.",
     access: 'public',
-    policy: "Cerebras's privacy policy states that what you send to and receive from its inference service is not retained, and that related logs are deleted once no longer needed.",
+    policy:
+      "Cerebras's privacy policy states that what you send to and receive from its inference service is not retained, and that related logs are deleted once no longer needed.",
     termsUrl: 'https://www.cerebras.ai/terms-of-service',
   },
   {
-    id: 'deepinfra', label: 'DeepInfra', tier: 'zdr', zdr: 'default', region: 'US', kind: 'openai-compatible',
-    text: 'Open models such as Qwen, GLM, DeepSeek, Kimi and Llama, hosted in the US.', baseUrl: 'https://api.deepinfra.com/v1/openai',
+    id: 'deepinfra',
+    label: 'DeepInfra',
+    tier: 'zdr',
+    zdr: 'default',
+    region: 'US',
+    kind: 'openai-compatible',
+    text: 'Open models such as Qwen, GLM, DeepSeek, Kimi and Llama, hosted in the US.',
+    baseUrl: 'https://api.deepinfra.com/v1/openai',
     modelExample: 'Choose from the list',
-    caution: 'Zero retention covers models DeepInfra hosts itself. Google and Anthropic models it resells follow those companies\' own retention and training terms; do not pick them for sensitive material.',
+    caution:
+      "Zero retention covers models DeepInfra hosts itself. Google and Anthropic models it resells follow those companies' own retention and training terms; do not pick them for sensitive material.",
     access: 'public',
-    policy: "DeepInfra's terms commit to zero data retention for the models it hosts: prompts and outputs are held only in memory while the request runs, then deleted, and are not used for training. Request metadata such as counts and timings is kept, and content may be kept to investigate abuse or at your request for support.",
+    policy:
+      "DeepInfra's terms commit to zero data retention for the models it hosts: prompts and outputs are held only in memory while the request runs, then deleted, and are not used for training. Request metadata such as counts and timings is kept, and content may be kept to investigate abuse or at your request for support.",
     termsUrl: 'https://deepinfra.com/terms',
     policyUrl: 'https://docs.deepinfra.com/account/data-privacy',
   },
   {
-    id: 'groq', label: 'Groq', tier: 'zdr', zdr: 'setting', region: 'US', kind: 'openai-compatible',
-    text: 'Open models served fast.', baseUrl: 'https://api.groq.com/openai/v1', modelExample: 'Choose from the list',
-    caution: 'Turn on Zero Data Retention under Data Controls in the Groq console. Without it Groq may keep prompts for up to 30 days to investigate faults and abuse. The app cannot switch it on for you.',
+    id: 'groq',
+    label: 'Groq',
+    tier: 'zdr',
+    zdr: 'setting',
+    region: 'US',
+    kind: 'openai-compatible',
+    text: 'Open models served fast.',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    modelExample: 'Choose from the list',
+    caution:
+      'Turn on Zero Data Retention under Data Controls in the Groq console. Without it Groq may keep prompts for up to 30 days to investigate faults and abuse. The app cannot switch it on for you.',
     access: 'public',
-    policy: "Groq states that it does not train on customer data and does not keep inference data by default, but may log prompts for up to 30 days for reliability and abuse. Any customer can turn on Zero Data Retention in the console's Data Controls.",
+    policy:
+      "Groq states that it does not train on customer data and does not keep inference data by default, but may log prompts for up to 30 days for reliability and abuse. Any customer can turn on Zero Data Retention in the console's Data Controls.",
     termsUrl: 'https://groq.com/terms-of-use',
     policyUrl: 'https://console.groq.com/docs/your-data',
   },
   {
-    id: 'together', label: 'Together AI', tier: 'zdr', zdr: 'setting', region: 'US', kind: 'openai-compatible',
-    text: 'Open models such as Qwen, GLM, DeepSeek and Llama.', baseUrl: 'https://api.together.xyz/v1', modelExample: 'Choose from the list',
-    caution: "Check in your Together account's privacy settings that “Store prompts and model responses” is set to No. New organizations start that way; older ones may not. The app cannot switch it for you.",
+    id: 'together',
+    label: 'Together AI',
+    tier: 'zdr',
+    zdr: 'setting',
+    region: 'US',
+    kind: 'openai-compatible',
+    text: 'Open models such as Qwen, GLM, DeepSeek and Llama.',
+    baseUrl: 'https://api.together.xyz/v1',
+    modelExample: 'Choose from the list',
+    caution:
+      "Check in your Together account's privacy settings that “Store prompts and model responses” is set to No. New organizations start that way; older ones may not. The app cannot switch it for you.",
     access: 'public',
-    policy: "Together states that it does not train on your data unless you opt in. Zero data retention is a setting on your account, on by default for new organizations.",
+    policy:
+      'Together states that it does not train on your data unless you opt in. Zero data retention is a setting on your account, on by default for new organizations.',
     termsUrl: 'https://www.together.ai/terms-of-service',
     policyUrl: 'https://www.together.ai/privacy',
   },
   {
-    id: 'openrouter', label: 'OpenRouter', tier: 'zdr', zdr: 'setting', region: 'US', kind: 'openai-compatible',
-    text: 'One key for many providers.', baseUrl: 'https://openrouter.ai/api/v1', modelExample: 'Choose from the list', zdrOption: true,
-    caution: 'OpenRouter passes requests on to other providers, so document text reaches whichever one serves the model you pick, in whatever country that host runs.',
+    id: 'openrouter',
+    label: 'OpenRouter',
+    tier: 'zdr',
+    zdr: 'setting',
+    region: 'US',
+    kind: 'openai-compatible',
+    text: 'One key for many providers.',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    modelExample: 'Choose from the list',
+    zdrOption: true,
+    caution:
+      'OpenRouter passes requests on to other providers, so document text reaches whichever one serves the model you pick, in whatever country that host runs.',
     access: 'public',
-    policy: "OpenRouter says it does not store prompts unless you turn logging on. It passes each request to another host, and that host's own policy applies. The app always asks OpenRouter to skip hosts that store or train on data, and the zero-retention switch limits routing to hosts that declare they keep nothing.",
+    policy:
+      "OpenRouter says it does not store prompts unless you turn logging on. It passes each request to another host, and that host's own policy applies. The app always asks OpenRouter to skip hosts that store or train on data, and the zero-retention switch limits routing to hosts that declare they keep nothing.",
     termsUrl: 'https://openrouter.ai/terms',
     policyUrl: 'https://openrouter.ai/docs/guides/privacy/zero-data-retention',
   },
   {
-    id: 'anthropic', label: 'Claude', tier: 'frontier', zdr: 'agreement', region: 'US', kind: 'anthropic',
+    id: 'anthropic',
+    label: 'Claude',
+    tier: 'frontier',
+    zdr: 'agreement',
+    region: 'US',
+    kind: 'anthropic',
     batch: { discount: '50%', keeps: 'Anthropic keeps batch requests and results for up to 29 days.' },
-    text: 'Anthropic API, or your gateway to it.', modelExample: 'claude-opus-5-5', model: 'claude-opus-5-5', suggestedModels: CLAUDE_MODELS,
+    text: 'Anthropic API, or your gateway to it.',
+    modelExample: 'claude-opus-5-5',
+    model: 'claude-opus-5-5',
+    suggestedModels: CLAUDE_MODELS,
     access: 'public',
-    policy: "Anthropic states that API inputs and outputs are not used to train its models by default and are deleted within 30 days unless a longer period is needed for safety or legal reasons. Zero data retention is available by agreement.",
+    policy:
+      'Anthropic states that API inputs and outputs are not used to train its models by default and are deleted within 30 days unless a longer period is needed for safety or legal reasons. Zero data retention is available by agreement.',
     termsUrl: 'https://www.anthropic.com/legal/commercial-terms',
     policyUrl: 'https://privacy.anthropic.com',
   },
   {
-    id: 'openai', label: 'OpenAI', tier: 'frontier', zdr: 'agreement', region: 'US', kind: 'openai-compatible',
+    id: 'openai',
+    label: 'OpenAI',
+    tier: 'frontier',
+    zdr: 'agreement',
+    region: 'US',
+    kind: 'openai-compatible',
     batch: { discount: '50%', keeps: 'OpenAI keeps batch files for up to 30 days unless they are deleted.' },
-    text: 'OpenAI API.', baseUrl: 'https://api.openai.com/v1', modelExample: 'Choose from the list', model: 'gpt-5', suggestedModels: OPENAI_MODELS,
+    text: 'OpenAI API.',
+    baseUrl: 'https://api.openai.com/v1',
+    modelExample: 'Choose from the list',
+    model: 'gpt-5',
+    suggestedModels: OPENAI_MODELS,
     access: 'public',
-    policy: "OpenAI states that API data is not used for training unless you opt in, and that it keeps abuse-monitoring logs for up to 30 days. Zero data retention is available to approved customers. The app asks OpenAI not to store each conversation in your dashboard.",
+    policy:
+      'OpenAI states that API data is not used for training unless you opt in, and that it keeps abuse-monitoring logs for up to 30 days. Zero data retention is available to approved customers. The app asks OpenAI not to store each conversation in your dashboard.',
     termsUrl: 'https://openai.com/policies/services-agreement/',
     policyUrl: 'https://platform.openai.com/docs/guides/your-data',
   },
   {
-    id: 'gemini', label: 'Google Gemini', tier: 'frontier', region: 'US', kind: 'openai-compatible',
+    id: 'gemini',
+    label: 'Google Gemini',
+    tier: 'frontier',
+    region: 'US',
+    kind: 'openai-compatible',
     text: 'Gemini API through its OpenAI-compatible address.',
-    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', modelExample: 'Choose from the list',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    modelExample: 'Choose from the list',
     access: 'public',
-    policy: "Google states that paid use is not used to improve its products, while free-tier use may be used for training and may be read by reviewers. Prompts are logged for a limited time for abuse detection.",
+    policy:
+      'Google states that paid use is not used to improve its products, while free-tier use may be used for training and may be read by reviewers. Prompts are logged for a limited time for abuse detection.',
     termsUrl: 'https://ai.google.dev/gemini-api/terms',
   },
   {
-    id: 'azure-openai', label: 'Azure OpenAI', tier: 'frontier', zdr: 'agreement', kind: 'openai-compatible',
+    id: 'azure-openai',
+    label: 'Azure OpenAI',
+    tier: 'frontier',
+    zdr: 'agreement',
+    kind: 'openai-compatible',
     text: 'OpenAI models inside your own Azure subscription.',
-    baseUrl: 'https://YOUR-RESOURCE.openai.azure.com/openai/v1', modelExample: 'Your deployment name',
-    caution: 'Replace YOUR-RESOURCE with the name of your Azure OpenAI resource. The model id is the name you gave the deployment.',
+    baseUrl: 'https://YOUR-RESOURCE.openai.azure.com/openai/v1',
+    modelExample: 'Your deployment name',
+    caution:
+      'Replace YOUR-RESOURCE with the name of your Azure OpenAI resource. The model id is the name you gave the deployment.',
     access: 'public',
-    policy: "Runs in your own Azure subscription. Microsoft states that prompts are not used for training and are not shared with OpenAI. Prompts may be stored for up to 30 days for abuse monitoring unless your organization has an approved exemption.",
+    policy:
+      'Runs in your own Azure subscription. Microsoft states that prompts are not used for training and are not shared with OpenAI. Prompts may be stored for up to 30 days for abuse monitoring unless your organization has an approved exemption.',
     termsUrl: 'https://learn.microsoft.com/en-us/azure/ai-foundry/responsible-ai/openai/data-privacy',
   },
   {
-    id: 'mistral', label: 'Mistral', tier: 'eu', zdr: 'agreement', region: 'EU', kind: 'openai-compatible',
-    text: 'Mistral API, hosted in the EU.', baseUrl: 'https://api.mistral.ai/v1', modelExample: 'Choose from the list',
+    id: 'mistral',
+    label: 'Mistral',
+    tier: 'eu',
+    zdr: 'agreement',
+    region: 'EU',
+    kind: 'openai-compatible',
+    text: 'Mistral API, hosted in the EU.',
+    baseUrl: 'https://api.mistral.ai/v1',
+    modelExample: 'Choose from the list',
     access: 'public',
-    policy: "Hosted in the EU. Mistral states that paid API data is not used for training by default and is kept for 30 days for abuse monitoring. Zero data retention can be requested.",
+    policy:
+      'Hosted in the EU. Mistral states that paid API data is not used for training by default and is kept for 30 days for abuse monitoring. Zero data retention can be requested.',
     termsUrl: 'https://mistral.ai/terms',
     policyUrl: 'https://help.mistral.ai/en/articles/347390',
   },
   {
-    id: 'zai', label: 'Z.ai', tier: 'china', region: 'SG', kind: 'openai-compatible',
-    text: 'GLM models, pay-per-use API key.', baseUrl: 'https://api.z.ai/api/paas/v4', modelExample: 'e.g. glm-5.1',
+    id: 'zai',
+    label: 'Z.ai',
+    tier: 'china',
+    region: 'SG',
+    kind: 'openai-compatible',
+    text: 'GLM models, pay-per-use API key.',
+    baseUrl: 'https://api.z.ai/api/paas/v4',
+    modelExample: 'e.g. glm-5.1',
     access: 'public',
-    policy: "Z.ai's API terms say content is processed in real time and not used for training without your agreement. It has no named zero-retention program yet. Processing is stated as Singapore, with transfers to affiliates permitted.",
+    policy:
+      "Z.ai's API terms say content is processed in real time and not used for training without your agreement. It has no named zero-retention program yet. Processing is stated as Singapore, with transfers to affiliates permitted.",
     termsUrl: 'https://docs.z.ai/legal-agreement/terms-of-use',
     policyUrl: 'https://docs.z.ai/legal-agreement/privacy-policy',
   },
   {
-    id: 'zai-coding', label: 'Z.ai Coding Plan', hidden: true, tier: 'china', region: 'SG', kind: 'openai-compatible',
-    text: 'GLM models on a Coding Plan subscription key.', baseUrl: 'https://api.z.ai/api/coding/paas/v4', modelExample: 'e.g. glm-5.1',
-    caution: 'A Coding Plan key only works on this address, and the plan is sold for use in coding tools. Check that Z.ai\'s terms allow document review before relying on it.',
+    id: 'zai-coding',
+    label: 'Z.ai Coding Plan',
+    hidden: true,
+    tier: 'china',
+    region: 'SG',
+    kind: 'openai-compatible',
+    text: 'GLM models on a Coding Plan subscription key.',
+    baseUrl: 'https://api.z.ai/api/coding/paas/v4',
+    modelExample: 'e.g. glm-5.1',
+    caution:
+      "A Coding Plan key only works on this address, and the plan is sold for use in coding tools. Check that Z.ai's terms allow document review before relying on it.",
     access: 'public',
-    policy: "A subscription plan. Z.ai's API terms say content is not used for training without your agreement, but whether the Coding Plan carries the same terms is not confirmed. Processing is stated as Singapore, with transfers to affiliates permitted.",
+    policy:
+      "A subscription plan. Z.ai's API terms say content is not used for training without your agreement, but whether the Coding Plan carries the same terms is not confirmed. Processing is stated as Singapore, with transfers to affiliates permitted.",
     termsUrl: 'https://docs.z.ai/legal-agreement/terms-of-use',
     policyUrl: 'https://docs.z.ai/legal-agreement/privacy-policy',
   },
   {
-    id: 'qwen', label: 'Qwen', tier: 'china', zdr: 'setting', kind: 'openai-compatible',
+    id: 'qwen',
+    label: 'Qwen',
+    tier: 'china',
+    zdr: 'setting',
+    kind: 'openai-compatible',
     batch: { discount: '50%', keeps: 'Alibaba Cloud keeps batch files until they are deleted.' },
-    text: 'Alibaba Cloud Model Studio.', modelExample: 'e.g. qwen-max',
+    text: 'Alibaba Cloud Model Studio.',
+    modelExample: 'e.g. qwen-max',
     regions: [
-      { label: 'Singapore (international)', baseUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', region: 'SG' },
+      {
+        label: 'Singapore (international)',
+        baseUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
+        region: 'SG',
+      },
       { label: 'US (Virginia)', baseUrl: 'https://dashscope-us.aliyuncs.com/compatible-mode/v1', region: 'US' },
       { label: 'China (Beijing)', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', region: 'CN' },
     ],
     caution: 'An API key works only in the region it was created in.',
     access: 'public',
-    policy: "Alibaba Cloud states that it does not use customer data for training. Standard retention applies unless zero data retention is enabled for the workspace, and not every model supports it. Data is processed in the region you choose.",
+    policy:
+      'Alibaba Cloud states that it does not use customer data for training. Standard retention applies unless zero data retention is enabled for the workspace, and not every model supports it. Data is processed in the region you choose.',
     termsUrl: 'https://www.alibabacloud.com/help/en/model-studio/data-retention-policy',
   },
   {
-    id: 'qwen-token', label: 'Qwen Token Plan', hidden: true, tier: 'china', kind: 'openai-compatible',
-    text: 'Qwen models on a Token Plan subscription key.', baseUrl: 'https://token-plan.maas.qwencloudapi.com/compatible-mode/v1',
+    id: 'qwen-token',
+    label: 'Qwen Token Plan',
+    hidden: true,
+    tier: 'china',
+    kind: 'openai-compatible',
+    text: 'Qwen models on a Token Plan subscription key.',
+    baseUrl: 'https://token-plan.maas.qwencloudapi.com/compatible-mode/v1',
     modelExample: 'Choose from the list',
-    caution: 'A Token Plan key is separate from a Model Studio API key and is used on this address. Check that the plan\'s terms allow document review before relying on it.',
+    caution:
+      "A Token Plan key is separate from a Model Studio API key and is used on this address. Check that the plan's terms allow document review before relying on it.",
     access: 'public',
-    policy: "A subscription plan. Alibaba Cloud states that Model Studio does not use customer data for training, but whether the Token Plan carries the same retention terms, and where it is processed, is not confirmed.",
+    policy:
+      'A subscription plan. Alibaba Cloud states that Model Studio does not use customer data for training, but whether the Token Plan carries the same retention terms, and where it is processed, is not confirmed.',
     termsUrl: 'https://www.alibabacloud.com/help/en/model-studio/data-retention-policy',
   },
   {
-    id: 'deepseek', label: 'DeepSeek', tier: 'china', region: 'CN', kind: 'openai-compatible',
-    text: 'DeepSeek API.', baseUrl: 'https://api.deepseek.com', modelExample: 'e.g. deepseek-chat',
+    id: 'deepseek',
+    label: 'DeepSeek',
+    tier: 'china',
+    region: 'CN',
+    kind: 'openai-compatible',
+    text: 'DeepSeek API.',
+    baseUrl: 'https://api.deepseek.com',
+    modelExample: 'e.g. deepseek-chat',
     access: 'public',
-    policy: "Data is processed and stored in China. DeepSeek's terms allow it to use content to improve its services, and it offers no zero-retention option. Not suited to sensitive material.",
+    policy:
+      "Data is processed and stored in China. DeepSeek's terms allow it to use content to improve its services, and it offers no zero-retention option. Not suited to sensitive material.",
     termsUrl: 'https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html',
   },
   {
-    id: 'moonshot', label: 'Moonshot (Kimi)', tier: 'china', region: 'SG', kind: 'openai-compatible',
+    id: 'moonshot',
+    label: 'Moonshot (Kimi)',
+    tier: 'china',
+    region: 'SG',
+    kind: 'openai-compatible',
     batch: { discount: '40%', keeps: 'Moonshot keeps batch files until they are deleted.' },
-    text: 'Kimi models, international platform.', baseUrl: 'https://api.moonshot.ai/v1', modelExample: 'Choose from the list',
+    text: 'Kimi models, international platform.',
+    baseUrl: 'https://api.moonshot.ai/v1',
+    modelExample: 'Choose from the list',
     access: 'public',
-    policy: "Moonshot is based in China; its international platform is run by a Singapore company and says data is stored in Singapore, with transfers elsewhere permitted. Its pages disagree on whether API content may be used for training, and it offers no zero-retention option. Read the terms before sending anything sensitive.",
+    policy:
+      'Moonshot is based in China; its international platform is run by a Singapore company and says data is stored in Singapore, with transfers elsewhere permitted. Its pages disagree on whether API content may be used for training, and it offers no zero-retention option. Read the terms before sending anything sensitive.',
     termsUrl: 'https://platform.moonshot.ai/docs/agreement/modeluse',
     policyUrl: 'https://platform.kimi.ai/docs/agreement/userprivacy',
   },
   {
-    id: 'ollama', label: 'Ollama', tier: 'own', kind: 'openai-compatible',
-    text: 'Models running on this computer.', baseUrl: 'http://localhost:11434/v1', modelExample: 'Choose from the list', keyOptional: true,
+    id: 'ollama',
+    label: 'Ollama',
+    tier: 'own',
+    kind: 'openai-compatible',
+    text: 'Models running on this computer.',
+    baseUrl: 'http://localhost:11434/v1',
+    modelExample: 'Choose from the list',
+    keyOptional: true,
     access: 'private',
-    policy: "Runs on this computer; nothing is sent to anyone. Exception: Ollama model names ending in \"-cloud\" run on Ollama's servers, not here.",
+    policy:
+      'Runs on this computer; nothing is sent to anyone. Exception: Ollama model names ending in "-cloud" run on Ollama\'s servers, not here.',
   },
   {
-    id: 'lmstudio', label: 'LM Studio', tier: 'own', kind: 'openai-compatible',
-    text: 'Models running on this computer.', baseUrl: 'http://localhost:1234/v1', modelExample: 'Choose from the list', keyOptional: true,
+    id: 'lmstudio',
+    label: 'LM Studio',
+    tier: 'own',
+    kind: 'openai-compatible',
+    text: 'Models running on this computer.',
+    baseUrl: 'http://localhost:1234/v1',
+    modelExample: 'Choose from the list',
+    keyOptional: true,
     access: 'private',
-    policy: "Runs on this computer; nothing is sent to anyone.",
+    policy: 'Runs on this computer; nothing is sent to anyone.',
   },
   {
-    id: 'custom', label: 'Other endpoint', tier: 'own', kind: 'openai-compatible',
-    text: 'vLLM, an internal gateway, or anything that speaks the OpenAI chat format.', modelExample: 'e.g. llama-3.3-70b', keyOptional: true,
+    id: 'custom',
+    label: 'Other endpoint',
+    tier: 'own',
+    kind: 'openai-compatible',
+    text: 'vLLM, an internal gateway, or anything that speaks the OpenAI chat format.',
+    modelExample: 'e.g. llama-3.3-70b',
+    keyOptional: true,
     access: 'private',
-    policy: "Whatever the people who run this endpoint do with the data. Private only if it is on your own hardware or network.",
+    policy:
+      'Whatever the people who run this endpoint do with the data. Private only if it is on your own hardware or network.',
   },
 ];
 
@@ -277,15 +458,20 @@ export const ACCESS_LABEL: Record<Access, string> = { private: 'Private', public
 export const ACCESS_TEXT: Record<Access, string> = {
   private: 'Runs on hardware you control. Document text is not sent to a third party.',
   public: 'A hosted service run by someone else. Document text and pictures the assistant opens are sent to it.',
-  unknown: 'A server the app doesn’t recognize, outside this computer and your network. Treat it as public unless you know who runs it.',
+  unknown:
+    'A server the app doesn’t recognize, outside this computer and your network. Treat it as public unless you know who runs it.',
 };
 
 /** An address on this computer or a private network. */
 export function isPrivateAddress(baseUrl: string | undefined): boolean {
   try {
     const host = new URL(baseUrl ?? '').hostname.replace(/^\[|\]$/g, '');
-    return host === 'localhost' || host === '::1' || /\.(local|internal|lan|home\.arpa)$/.test(host) ||
-      /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host);
+    return (
+      host === 'localhost' ||
+      host === '::1' ||
+      /\.(local|internal|lan|home\.arpa)$/.test(host) ||
+      /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)
+    );
   } catch {
     return false;
   }
@@ -296,7 +482,9 @@ type ProfileLike = { kind: ModelKind; baseUrl?: string; model?: string };
 /** The preset a saved profile most likely came from. */
 export function presetOf(p: ProfileLike): ProviderPreset {
   if (p.kind === 'anthropic') return PROVIDER_PRESETS.find((x) => x.id === 'anthropic')!;
-  const match = PROVIDER_PRESETS.find((x) => x.baseUrl === p.baseUrl || x.regions?.some((r) => r.baseUrl === p.baseUrl));
+  const match = PROVIDER_PRESETS.find(
+    (x) => x.baseUrl === p.baseUrl || x.regions?.some((r) => r.baseUrl === p.baseUrl),
+  );
   return match ?? PROVIDER_PRESETS.find((x) => x.id === 'custom')!;
 }
 
@@ -332,9 +520,20 @@ const NO_THINKING: Record<string, Record<string, unknown>> = {
 };
 
 /** One stop on the thinking slider. */
-export interface ThinkingStop { level: Thinking; label: string }
+export interface ThinkingStop {
+  level: Thinking;
+  label: string;
+}
 
-const LABEL: Record<Thinking, string> = { off: 'Off', minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' };
+const LABEL: Record<Thinking, string> = {
+  off: 'Off',
+  minimal: 'Minimal',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  xhigh: 'Extra high',
+  max: 'Max',
+};
 const stops = (levels: Thinking[], labels: Partial<Record<Thinking, string>> = {}): ThinkingStop[] =>
   levels.map((level) => ({ level, label: labels[level] ?? LABEL[level] }));
 /** A model that thinks or not, with no levels in between: thinking on is its full thinking, so it reads High. */
@@ -403,7 +602,8 @@ const NONE = stops(['off'], { off: 'None' });
  */
 function familyStops(m: string, host: string): ThinkingStop[] | undefined {
   // Thinking-only releases: R1, QwQ, *-thinking and max previews.
-  if (/deepseek-r1|qwq|-thinking|max-preview|qwen3\.8-2\.4t/.test(m)) return /qwen/.test(m) ? stops(['low', 'medium', 'high']) : ALWAYS;
+  if (/deepseek-r1|qwq|-thinking|max-preview|qwen3\.8-2\.4t/.test(m))
+    return /qwen/.test(m) ? stops(['low', 'medium', 'high']) : ALWAYS;
   // DeepSeek V4 and its flash, pro and dated releases: low, high and max, or off.
   if (/deepseek-(v4|flash|pro)/.test(m)) return stops(['off', 'low', 'high', 'max']);
   if (/deepseek-(v3\.[12]|chat)/.test(m)) return ON_OFF;
@@ -451,7 +651,8 @@ export function thinkingParams(p: ProfileLike, wanted: Thinking): Record<string,
     case 'qwen':
     case 'qwen-token':
       // Qwen models take a token budget; other makers' models there take their own named level.
-      if (/qwen/i.test(p.model ?? '')) return { enable_thinking: true, ...(BUDGET[level] ? { thinking_budget: BUDGET[level] } : {}) };
+      if (/qwen/i.test(p.model ?? ''))
+        return { enable_thinking: true, ...(BUDGET[level] ? { thinking_budget: BUDGET[level] } : {}) };
       return { enable_thinking: true, ...(onOff ? {} : { reasoning_effort: level }) };
     default:
       return onOff ? {} : { reasoning_effort: level };
@@ -519,4 +720,3 @@ export function privacyParams(p: ProfileLike & { zdrOnly?: boolean }): Record<st
       return {};
   }
 }
-

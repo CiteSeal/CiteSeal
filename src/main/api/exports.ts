@@ -12,10 +12,15 @@ import { clientInfo, type ApiContext } from './context';
 
 /** Exports and reports, and showing saved files. */
 export function exportMethods(
-  ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs' | 'exported'>
-    & { team: Pick<ApiContext['team'], 'sync' | 'remote' | 'refreshMirror' | 'projectLog'>; storage: Pick<ApiContext['storage'], 'fileOfDocument'>; access: Pick<ApiContext['access'], 'projectFor'> }
-    & { api: Pick<Api, 'listFindings' | 'listChats' | 'getChat' | 'listEvidence' | 'verifyAudit'> },
-): Pick<Api, 'exportDocumentReview' | 'exportProject' | 'exportChat' | 'saveCopyOf' | 'showSavedFile' | 'showExportedFile'> {
+  ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs' | 'exported'> & {
+    team: Pick<ApiContext['team'], 'sync' | 'remote' | 'refreshMirror' | 'projectLog'>;
+    storage: Pick<ApiContext['storage'], 'fileOfDocument'>;
+    access: Pick<ApiContext['access'], 'projectFor'>;
+  } & { api: Pick<Api, 'listFindings' | 'listChats' | 'getChat' | 'listEvidence' | 'verifyAudit'> },
+): Pick<
+  Api,
+  'exportDocumentReview' | 'exportProject' | 'exportChat' | 'saveCopyOf' | 'showSavedFile' | 'showExportedFile'
+> {
   const { deps, store, audit, evidence, db, runs, exported } = ctx;
   const { sync, remote, refreshMirror, projectLog } = ctx.team;
   const { projectFor } = ctx.access;
@@ -25,39 +30,70 @@ export function exportMethods(
       const { member } = projectFor(projectId, false);
       if (!deps.freeze) throw new Error('A PDF cannot be made in this session.');
       const found = evidence.get(evidenceId, projectId);
-      const note = ((file) => db.fileNotes.find((n) => n.projectId === projectId && n.key === fileKey(file.sourceId, file.fileRef)) ?? null)(fileOfDocument(projectId, found.id));
+      const note = ((file) =>
+        db.fileNotes.find((n) => n.projectId === projectId && n.key === fileKey(file.sourceId, file.fileRef)) ?? null)(
+        fileOfDocument(projectId, found.id),
+      );
       const base = (note?.title || found.name).replace(/[^\w.-]+/g, '_').slice(0, 80);
       const file = await deps.chooseSavePath(`${base}-with-comments.pdf`);
       if (!file) return null;
       const annotations = annotationsFor(store, projectId, found.id);
-      const findings = (await ctx.api.listFindings(projectId)).filter((f) => f.about?.evidenceId === found.id || f.citations.some((c) => c.evidenceId === found.id));
+      const findings = (await ctx.api.listFindings(projectId)).filter(
+        (f) => f.about?.evidenceId === found.id || f.citations.some((c) => c.evidenceId === found.id),
+      );
       // Only pictures of this document's own area highlights, and not too large to print.
       const areaIds = new Set(annotations.filter((a) => a.region || a.point).map((a) => a.id));
-      const pictures = Object.fromEntries(Object.entries(extras.pictures ?? {}).filter(([id, url]) => areaIds.has(id) && typeof url === 'string' && url.length < 4_000_000));
+      const pictures = Object.fromEntries(
+        Object.entries(extras.pictures ?? {}).filter(
+          ([id, url]) => areaIds.has(id) && typeof url === 'string' && url.length < 4_000_000,
+        ),
+      );
 
       // The original goes first when it is a PDF. Reading it for the export is an access like any other.
-      const record = evidence.open(found.id, projectId, { actor: member.id, via: 'export', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() });
+      const record = evidence.open(found.id, projectId, {
+        actor: member.id,
+        via: 'export',
+        user: { id: member.id, name: member.name },
+        client: (deps.clientInfo ?? clientInfo)(),
+      });
       await evidence.ensure(record);
       const original = evidence.readVerified(record);
       const isPdf = detectType(original) === 'pdf';
 
       const exportedAt = now();
-      const html = (withPages: boolean) => docReviewHtml({
-        record, note, annotations, findings, pictures, exportedAt, exportedBy: member.name, withPages,
-        memberName: (id) => db.workspace.members.find((m) => m.id === id)?.name ?? 'someone',
-      });
+      const html = (withPages: boolean) =>
+        docReviewHtml({
+          record,
+          note,
+          annotations,
+          findings,
+          pictures,
+          exportedAt,
+          exportedBy: member.name,
+          withPages,
+          memberName: (id) => db.workspace.members.find((m) => m.id === id)?.name ?? 'someone',
+        });
       const footer = `${note?.title || record.name} · comments · exported ${exportedAt}`;
       let bytes: Buffer;
       let included = false;
       if (isPdf) {
         // Numbered in the order the list at the end gives them.
         const ordered = [...annotations].sort((a, b) => a.page - b.page || a.at.localeCompare(b.at));
-        const valid = (r: PageRegion) => [r.x0, r.y0, r.x1, r.y1].every((v) => typeof v === 'number' && Number.isFinite(v) && v >= -0.01 && v <= 1.01);
+        const valid = (r: PageRegion) =>
+          [r.x0, r.y0, r.x1, r.y1].every((v) => typeof v === 'number' && Number.isFinite(v) && v >= -0.01 && v <= 1.01);
         const marks: DrawnMark[] = ordered.map((a, i) => ({
-          n: i + 1, page: a.page, color: a.color, area: Boolean(a.region),
+          n: i + 1,
+          page: a.page,
+          color: a.color,
+          area: Boolean(a.region),
           ...(a.point && a.evidenceId === record.id ? { point: a.point } : {}),
           // Only marks made on this document are drawn: one made on a copy has its places on the copy's pages.
-          boxes: a.evidenceId !== record.id ? [] : a.region ? [a.region] : (extras.places?.[a.id] ?? []).filter(valid).slice(0, 50),
+          boxes:
+            a.evidenceId !== record.id
+              ? []
+              : a.region
+                ? [a.region]
+                : (extras.places?.[a.id] ?? []).filter(valid).slice(0, 50),
         }));
         try {
           bytes = await withOriginal(original, await deps.freeze(html(true), footer), marks);
@@ -72,8 +108,19 @@ export function exportMethods(
       if (runs.size === 0) evidence.releaseWorkingCopies();
       fs.writeFileSync(file, bytes);
       audit.append({
-        actor: member.id, projectId, action: 'document.export',
-        detail: { evidenceId: record.id, name: record.name, originalSha256: record.sha256, originalIncluded: included, sha256: sha256Hex(bytes), bytes: bytes.length, highlights: annotations.length, findings: findings.length },
+        actor: member.id,
+        projectId,
+        action: 'document.export',
+        detail: {
+          evidenceId: record.id,
+          name: record.name,
+          originalSha256: record.sha256,
+          originalIncluded: included,
+          sha256: sha256Hex(bytes),
+          bytes: bytes.length,
+          highlights: annotations.length,
+          findings: findings.length,
+        },
       });
       return file;
     },
@@ -83,11 +130,15 @@ export function exportMethods(
       const print = deps.freeze;
       if (format === 'pdf' && !print) throw new Error('A PDF report cannot be made in this session.');
       const base = project.name.replace(/[^\w.-]+/g, '_');
-      const file = await deps.chooseSavePath(format === 'pdf' ? `${base}-review-report.pdf` : `${base}-review-export.json`);
+      const file = await deps.chooseSavePath(
+        format === 'pdf' ? `${base}-review-report.pdf` : `${base}-review-export.json`,
+      );
       if (!file) return null;
       const memberName = (id: string | null) => db.workspace.members.find((m) => m.id === id)?.name ?? id;
       const shared = remote();
-      const recordSource = shared ? `shared log, decrypted on this computer (relayed by ${sync.session?.serverUrl})` : 'this computer';
+      const recordSource = shared
+        ? `shared log, decrypted on this computer (relayed by ${sync.session?.serverUrl})`
+        : 'this computer';
       await refreshMirror();
 
       if (format === 'pdf' && print) {
@@ -97,29 +148,61 @@ export function exportMethods(
         const pages = await Promise.all(policyUrls(models).map((url) => snapshotPage(url, fetcher, now())));
         for (const page of pages) {
           audit.append({
-            actor: member.id, projectId, action: 'policy.snapshot',
-            detail: { url: page.url, ok: page.ok, ...(page.status ? { status: page.status } : {}), ...(page.sha256 ? { sha256: page.sha256, bytes: page.bytes } : {}), ...(page.error ? { error: page.error } : {}) },
+            actor: member.id,
+            projectId,
+            action: 'policy.snapshot',
+            detail: {
+              url: page.url,
+              ok: page.ok,
+              ...(page.status ? { status: page.status } : {}),
+              ...(page.sha256 ? { sha256: page.sha256, bytes: page.bytes } : {}),
+              ...(page.error ? { error: page.error } : {}),
+            },
           });
         }
         // Independent reads, so they run together.
         const metas = (await ctx.api.listChats(projectId)).reverse();
         const [chats, findings, evidence, verification] = await Promise.all([
-          Promise.all(metas.map((meta): Promise<ReportInput['chats'][number]> =>
-            ctx.api.getChat(meta.id).catch((err) => ({ ...meta, unavailable: errorText(err) })))),
-          ctx.api.listFindings(projectId), ctx.api.listEvidence(projectId), ctx.api.verifyAudit(),
+          Promise.all(
+            metas.map((meta): Promise<ReportInput['chats'][number]> =>
+              ctx.api.getChat(meta.id).catch((err) => ({ ...meta, unavailable: errorText(err) })),
+            ),
+          ),
+          ctx.api.listFindings(projectId),
+          ctx.api.listEvidence(projectId),
+          ctx.api.verifyAudit(),
         ]);
         const exportedAt = now();
         const html = reportHtml({
-          project, workspace: db.workspace.name, members: db.workspace.members, exportedAt, exportedBy: member.name, recordSource,
-          findings, evidence, chats,
-          audit: projectLog(projectId), verification, models, pages,
+          project,
+          workspace: db.workspace.name,
+          members: db.workspace.members,
+          exportedAt,
+          exportedBy: member.name,
+          recordSource,
+          findings,
+          evidence,
+          chats,
+          audit: projectLog(projectId),
+          verification,
+          models,
+          pages,
         });
         const bytes = await print(html, `${project.name} · CiteSeal review report · generated ${exportedAt}`);
         fs.writeFileSync(file, bytes);
         const sha256 = sha256Hex(bytes);
         audit.append({
-          actor: member.id, projectId, action: 'project.export',
-          detail: { format: 'pdf', sha256, bytes: bytes.length, chats: chats.length, policyPages: pages.filter((p) => p.ok).length, policyPagesFailed: pages.filter((p) => !p.ok).length },
+          actor: member.id,
+          projectId,
+          action: 'project.export',
+          detail: {
+            format: 'pdf',
+            sha256,
+            bytes: bytes.length,
+            chats: chats.length,
+            policyPages: pages.filter((p) => p.ok).length,
+            policyPagesFailed: pages.filter((p) => !p.ok).length,
+          },
         });
         exported.add(file);
         return { file, sha256, bytes: bytes.length };
@@ -132,7 +215,10 @@ export function exportMethods(
         workspace: db.workspace.name,
         recordSource,
         project,
-        findings: (await ctx.api.listFindings(projectId)).map((f) => ({ ...f, reviewedByName: memberName(f.reviewedBy) })),
+        findings: (await ctx.api.listFindings(projectId)).map((f) => ({
+          ...f,
+          reviewedByName: memberName(f.reviewedBy),
+        })),
         evidence: await ctx.api.listEvidence(projectId),
         // Whole-chain result; the entries below are this project's subset of that chain.
         auditChainVerification: await ctx.api.verifyAudit(),
@@ -141,7 +227,12 @@ export function exportMethods(
       const json = JSON.stringify(bundle, null, 2);
       fs.writeFileSync(file, json);
       const sha256 = sha256Hex(json);
-      audit.append({ actor: member.id, projectId, action: 'project.export', detail: { format: 'json', sha256, findings: bundle.findings.length, evidence: bundle.evidence.length } });
+      audit.append({
+        actor: member.id,
+        projectId,
+        action: 'project.export',
+        detail: { format: 'json', sha256, findings: bundle.findings.length, evidence: bundle.evidence.length },
+      });
       exported.add(file);
       return { file, sha256, bytes: Buffer.byteLength(json) };
     },
@@ -154,14 +245,27 @@ export function exportMethods(
       const file = await deps.chooseSavePath(`${base}-session.pdf`);
       if (!file) return null;
       const exportedAt = now();
-      const html = chatHtml({ chat, project, members: db.workspace.members, evidence: await ctx.api.listEvidence(project.id), exportedAt, exportedBy: member.name });
+      const html = chatHtml({
+        chat,
+        project,
+        members: db.workspace.members,
+        evidence: await ctx.api.listEvidence(project.id),
+        exportedAt,
+        exportedBy: member.name,
+      });
       const bytes = await deps.freeze(html, `${chat.title} · CiteSeal session · exported ${exportedAt}`);
       fs.writeFileSync(file, bytes);
       const sha256 = sha256Hex(bytes);
       audit.append({
-        actor: member.id, projectId: project.id, action: 'chat.export',
+        actor: member.id,
+        projectId: project.id,
+        action: 'chat.export',
         detail: {
-          chatId, title: chat.title, format: 'pdf', sha256, bytes: bytes.length,
+          chatId,
+          title: chat.title,
+          format: 'pdf',
+          sha256,
+          bytes: bytes.length,
           turns: chat.turns.filter((t) => t.role !== 'tool' && t.role !== 'summary').length,
           steps: chat.turns.reduce((n, t) => n + (t.role === 'assistant' ? t.toolCalls.length : 0), 0),
         },
@@ -173,14 +277,25 @@ export function exportMethods(
     async saveCopyOf(projectId, evidenceId) {
       const { member } = projectFor(projectId, false);
       const found = evidence.get(evidenceId, projectId);
-      if (!found.derivedFrom) throw new Error('Only a copy the app made can be saved from here. Open the original where it is stored.');
+      if (!found.derivedFrom)
+        throw new Error('Only a copy the app made can be saved from here. Open the original where it is stored.');
       const file = await deps.chooseSavePath(found.name);
       if (!file) return null;
-      const record = evidence.open(found.id, projectId, { actor: member.id, via: 'export', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() });
+      const record = evidence.open(found.id, projectId, {
+        actor: member.id,
+        via: 'export',
+        user: { id: member.id, name: member.name },
+        client: (deps.clientInfo ?? clientInfo)(),
+      });
       await evidence.ensure(record);
       const bytes = evidence.readVerified(record);
       fs.writeFileSync(file, bytes);
-      audit.append({ actor: member.id, projectId, action: 'evidence.save_copy', detail: { evidenceId: record.id, name: record.name, sha256: sha256Hex(bytes), bytes: bytes.length } });
+      audit.append({
+        actor: member.id,
+        projectId,
+        action: 'evidence.save_copy',
+        detail: { evidenceId: record.id, name: record.name, sha256: sha256Hex(bytes), bytes: bytes.length },
+      });
       exported.add(file);
       return file;
     },
@@ -190,7 +305,8 @@ export function exportMethods(
       if (!found) throw new Error('That document is not on record.');
       projectFor(found.projectId, false);
       const rec = evidence.get(evidenceId, found.projectId);
-      if (!rec.savedTo || !fs.existsSync(rec.savedTo)) throw new Error('That document is not saved as a file on this computer.');
+      if (!rec.savedTo || !fs.existsSync(rec.savedTo))
+        throw new Error('That document is not saved as a file on this computer.');
       deps.showInFolder?.(rec.savedTo);
     },
 

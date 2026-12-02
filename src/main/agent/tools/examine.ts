@@ -15,7 +15,14 @@ export function examineTools(kit: ToolKit): AgentTool[] {
       'list_evidence',
       'List every document already acquired in this project with its SHA-256, size, provider version and when it was ' +
         'acquired. Files with identical content (the same SHA-256 under different names or paths) are grouped as duplicates.',
-      z.object({ start: z.number().int().min(0).optional().describe('Where to start in the list, from next_start of an earlier call. Omit for the beginning.') }),
+      z.object({
+        start: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe('Where to start in the list, from next_start of an earlier call. Omit for the beginning.'),
+      }),
       async ({ start }) => {
         const records = store.db.evidence.filter((e) => e.projectId === project.id);
         const { items, more } = pageOf(records, start);
@@ -23,12 +30,28 @@ export function examineTools(kit: ToolKit): AgentTool[] {
         for (const r of records) byHash.set(r.sha256, [...new Set([...(byHash.get(r.sha256) ?? []), r.path])]);
         return {
           documents: items.map((r) => ({
-            evidence_id: r.id, name: r.name, path: r.path, sha256: r.sha256, size: r.size, version: r.version,
-            cloud_modified: r.modifiedAt, acquired: r.acquiredAt,
-            ...(r.derivedFrom ? { ...(r.derivedFrom.evidenceId ? { derived_from: r.derivedFrom.evidenceId } : { based_on: r.derivedFrom.basedOn }), made_by: `${r.derivedFrom.method} (${r.derivedFrom.engine})` } : {}),
+            evidence_id: r.id,
+            name: r.name,
+            path: r.path,
+            sha256: r.sha256,
+            size: r.size,
+            version: r.version,
+            cloud_modified: r.modifiedAt,
+            acquired: r.acquiredAt,
+            ...(r.derivedFrom
+              ? {
+                  ...(r.derivedFrom.evidenceId
+                    ? { derived_from: r.derivedFrom.evidenceId }
+                    : { based_on: r.derivedFrom.basedOn }),
+                  made_by: `${r.derivedFrom.method} (${r.derivedFrom.engine})`,
+                }
+              : {}),
           })),
           // Worked out over every document on record, not only the ones listed in this call.
-          identical_content: [...byHash.entries()].filter(([, paths]) => paths.length > 1).map(([sha256, paths]) => ({ sha256, paths })).slice(0, LIST_PAGE),
+          identical_content: [...byHash.entries()]
+            .filter(([, paths]) => paths.length > 1)
+            .map(([sha256, paths]) => ({ sha256, paths }))
+            .slice(0, LIST_PAGE),
           ...more,
         };
       },
@@ -45,7 +68,12 @@ export function examineTools(kit: ToolKit): AgentTool[] {
         'cloud files never opened are not. Each result is a lead to read and confirm, not a finding.',
       z.object({}),
       async () => {
-        const report = await runTriage(store, evidence, project.id, { actor: agentActor, via: 'cross_check_files', chatId: ctx.chatId, ...ctx.access });
+        const report = await runTriage(store, evidence, project.id, {
+          actor: agentActor,
+          via: 'cross_check_files',
+          chatId: ctx.chatId,
+          ...ctx.access,
+        });
         return { ...report, shared: report.shared.slice(0, 80) };
       },
     ),
@@ -62,8 +90,16 @@ export function examineTools(kit: ToolKit): AgentTool[] {
         const rec = await open(evidence_id, 'inspect_metadata');
         const report = await inspectMetadata(evidence.readVerified(rec), rec.name);
         return {
-          evidence_id: rec.id, name: rec.name, sha256: rec.sha256, size: rec.size,
-          cloud_storage: { provider: CLOUD_LABEL[rec.provider], path: rec.path, version: rec.version, modified: rec.modifiedAt },
+          evidence_id: rec.id,
+          name: rec.name,
+          sha256: rec.sha256,
+          size: rec.size,
+          cloud_storage: {
+            provider: CLOUD_LABEL[rec.provider],
+            path: rec.path,
+            version: rec.version,
+            modified: rec.modifiedAt,
+          },
           detected_type: report.detectedType,
           embedded: report.fields,
           observations: report.observations,
@@ -80,11 +116,15 @@ export function examineTools(kit: ToolKit): AgentTool[] {
       async ({ evidence_id_a, evidence_id_b }) => {
         const a = await open(evidence_id_a, 'compare_documents');
         const b = await open(evidence_id_b, 'compare_documents');
-        if (a.sha256 === b.sha256) return { identical_files: true, sha256: a.sha256, note: 'The two files are byte-for-byte identical.' };
+        if (a.sha256 === b.sha256)
+          return { identical_files: true, sha256: a.sha256, note: 'The two files are byte-for-byte identical.' };
         const [ta, tb] = [await evidence.text(a), await evidence.text(b)];
         const diff = compareTexts(ta.pages, tb.pages);
         const side = (rec: typeof a, unit: string, list: typeof diff.onlyInA) => ({
-          evidence_id: rec.id, name: rec.name, sha256: rec.sha256, only_here: list.map((p) => ({ [unit]: p.page, text: p.text })),
+          evidence_id: rec.id,
+          name: rec.name,
+          sha256: rec.sha256,
+          only_here: list.map((p) => ({ [unit]: p.page, text: p.text })),
         });
         return {
           identical_files: false,
@@ -92,8 +132,15 @@ export function examineTools(kit: ToolKit): AgentTool[] {
           similarity_percent: Math.round(diff.similarity * 100),
           a: side(a, ta.unit, diff.onlyInA),
           b: side(b, tb.unit, diff.onlyInB),
-          ...(diff.truncated ? { note: 'More differences exist than are listed. Read the documents for the rest.' } : {}),
-          ...(ta.ocr || tb.ocr ? { ocr_note: 'At least one side was read by OCR, so small differences may be misread characters rather than real changes.' } : {}),
+          ...(diff.truncated
+            ? { note: 'More differences exist than are listed. Read the documents for the rest.' }
+            : {}),
+          ...(ta.ocr || tb.ocr
+            ? {
+                ocr_note:
+                  'At least one side was read by OCR, so small differences may be misread characters rather than real changes.',
+              }
+            : {}),
         };
       },
     ),
@@ -109,10 +156,17 @@ export function examineTools(kit: ToolKit): AgentTool[] {
         const { unit, pages, ocr } = await evidence.text(rec);
         const { facts, truncated } = extractFacts(pages, kinds ?? FACT_KINDS);
         return {
-          evidence_id: rec.id, name: rec.name, unit,
+          evidence_id: rec.id,
+          name: rec.name,
+          unit,
           facts: facts.map((f) => ({ kind: f.kind, value: f.value, [unit]: f.page, context: f.context })),
           ...(truncated ? { note: 'Only the first 200 are listed.' } : {}),
-          ...(ocr ? { ocr_note: 'Some of this text was read by OCR; digits in dates and amounts are the characters most often misread.' } : {}),
+          ...(ocr
+            ? {
+                ocr_note:
+                  'Some of this text was read by OCR; digits in dates and amounts are the characters most often misread.',
+              }
+            : {}),
         };
       },
     ),

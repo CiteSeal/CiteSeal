@@ -11,7 +11,12 @@ export type TokenVerifier = (token: string) => Promise<Identity>;
 
 export class AuthError extends Error {}
 
-export function oidcVerifier(opts: { issuer: string; audience: string; keys: JWTVerifyGetKey; emailClaims: string[] }): TokenVerifier {
+export function oidcVerifier(opts: {
+  issuer: string;
+  audience: string;
+  keys: JWTVerifyGetKey;
+  emailClaims: string[];
+}): TokenVerifier {
   return async (token) => {
     let payload;
     try {
@@ -34,7 +39,8 @@ export function oidcVerifier(opts: { issuer: string; audience: string; keys: JWT
       }
     }
     if (!email) throw new AuthError('The sign-in token carries no email address.');
-    if (payload.email_verified === false) throw new AuthError('The identity provider has not verified this email address.');
+    if (payload.email_verified === false)
+      throw new AuthError('The identity provider has not verified this email address.');
     return {
       subject: `${opts.issuer}|${payload.sub}`,
       email,

@@ -7,9 +7,15 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 
-interface Decoded { width: number; height: number; data: Uint8ClampedArray }
-interface HeifImage { decode(): Promise<Decoded> }
-type DecodeAll = ((opts: { buffer: Buffer }) => Promise<HeifImage[] & { dispose(): void }>);
+interface Decoded {
+  width: number;
+  height: number;
+  data: Uint8ClampedArray;
+}
+interface HeifImage {
+  decode(): Promise<Decoded>;
+}
+type DecodeAll = (opts: { buffer: Buffer }) => Promise<HeifImage[] & { dispose(): void }>;
 
 /** The decoder and its version, named in the copy's record so the conversion can be repeated. */
 export const HEIC_ENGINE = (() => {
@@ -43,7 +49,9 @@ export async function heicToPng(bytes: Buffer): Promise<ConvertedPicture> {
   try {
     images = await decodeAll({ buffer: bytes });
   } catch (err) {
-    throw new Error(`The HEIC picture could not be decoded (${(err as Error).message || 'unknown reason'}).`, { cause: err });
+    throw new Error(`The HEIC picture could not be decoded (${(err as Error).message || 'unknown reason'}).`, {
+      cause: err,
+    });
   }
   try {
     if (images.length === 0) throw new Error('The HEIC file holds no picture.');

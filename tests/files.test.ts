@@ -16,8 +16,19 @@ describe('reading documents without keeping copies', () => {
     const fx = fixture();
     fx.evidence.keepCopies = () => false;
     fx.evidence.resolve = () => ({ connector: fx.drive });
-    const acquire = (p: string) => fx.evidence.acquire({ projectId: fx.project.id, source: fx.source, connector: fx.drive, fileRef: p, actor: 'mem_1' });
-    const onDisk = () => fs.readdirSync(fx.dir, { recursive: true }).map(String).filter((f) => /evidence/.test(f) && !/evidence(-working)?$/.test(f));
+    const acquire = (p: string) =>
+      fx.evidence.acquire({
+        projectId: fx.project.id,
+        source: fx.source,
+        connector: fx.drive,
+        fileRef: p,
+        actor: 'mem_1',
+      });
+    const onDisk = () =>
+      fs
+        .readdirSync(fx.dir, { recursive: true })
+        .map(String)
+        .filter((f) => /evidence/.test(f) && !/evidence(-working)?$/.test(f));
     return { ...fx, acquire, onDisk };
   };
 
@@ -68,10 +79,14 @@ describe('reading documents without keeping copies', () => {
     const rec = await fx.acquire('/Case/contract.txt');
     fx.evidence.releaseWorkingCopies();
     // Same version label, different bytes: the worst case, a silent change.
-    fx.drive.files.get('/Case/contract.txt')!.bytes = Buffer.from('This Agreement renews automatically for successive five-year terms.');
+    fx.drive.files.get('/Case/contract.txt')!.bytes = Buffer.from(
+      'This Agreement renews automatically for successive five-year terms.',
+    );
     await expect(fx.evidence.text(rec)).rejects.toThrow(IntegrityError);
     await expect(fx.evidence.text(rec)).rejects.toThrow(/changed at its source/);
-    expect(fx.audit.readAll().some((e) => e.action === 'evidence.changed_at_source' && e.detail.evidenceId === rec.id)).toBe(true);
+    expect(
+      fx.audit.readAll().some((e) => e.action === 'evidence.changed_at_source' && e.detail.evidenceId === rec.id),
+    ).toBe(true);
     expect(await fx.evidence.verifyAll(fx.project.id)).toMatchObject({ checked: 1, failed: [rec.id] });
     // Opening it again records what is there now as a new record; the old one stands.
     const again = await fx.acquire('/Case/contract.txt');
@@ -119,21 +134,45 @@ describe('labels, links and uploaded files', () => {
   const setup = () => {
     const fx = fixture();
     const tools = createTools({
-      project: fx.project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'test / model', store: fx.store,
-      evidence: fx.evidence, audit: fx.audit, connectorFor: () => fx.drive,
+      project: fx.project,
+      chatId: 'chat_1',
+      memberId: 'mem_1',
+      modelLabel: 'test / model',
+      store: fx.store,
+      evidence: fx.evidence,
+      audit: fx.audit,
+      connectorFor: () => fx.drive,
     });
-    const run = async (name: string, input: unknown) => JSON.parse(await tools.find((t) => t.spec.name === name)!.execute(input)) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const run = async (name: string, input: unknown) =>
+      JSON.parse(await tools.find((t) => t.spec.name === name)!.execute(input)) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
     return { ...fx, run };
   };
 
   it('lets the reviewer label files with a category, tags and the date they were written', async () => {
     const { run, store, audit } = setup();
-    const out = await run('label_files', { files: [
-      { source_id: 'src_1', file_id: '/Case/contract.txt', category: 'Contract', add_tags: ['English', ' renewal '], authored_date: '2024-03-14', authored_basis: 'signing date on the last page' },
-      { source_id: 'src_1', file_id: '/Case/notes.md', category: 'notes', add_tags: ['english'], authored_date: '14 March 2024' },
-      { source_id: 'src_1', file_id: '/Private/secret.txt', category: 'x' },
-    ] });
-    expect(out.labeled).toEqual([{ path: '/Case/contract.txt', category: 'contract', tags: ['english', 'renewal'], authored_date: '2024-03-14' }]);
+    const out = await run('label_files', {
+      files: [
+        {
+          source_id: 'src_1',
+          file_id: '/Case/contract.txt',
+          category: 'Contract',
+          add_tags: ['English', ' renewal '],
+          authored_date: '2024-03-14',
+          authored_basis: 'signing date on the last page',
+        },
+        {
+          source_id: 'src_1',
+          file_id: '/Case/notes.md',
+          category: 'notes',
+          add_tags: ['english'],
+          authored_date: '14 March 2024',
+        },
+        { source_id: 'src_1', file_id: '/Private/secret.txt', category: 'x' },
+      ],
+    });
+    expect(out.labeled).toEqual([
+      { path: '/Case/contract.txt', category: 'contract', tags: ['english', 'renewal'], authored_date: '2024-03-14' },
+    ]);
     // A date it cannot place, and a file outside the project's folder, are refused one by one.
     expect(out.not_labeled).toHaveLength(2);
     expect(out.not_labeled.join(' ')).toMatch(/not a date/);
@@ -141,19 +180,39 @@ describe('labels, links and uploaded files', () => {
     expect(store.db.fileNotes).toHaveLength(1);
     expect(audit.readAll().filter((e) => e.action === 'file.label')).toHaveLength(1);
 
-    await run('label_files', { files: [{ source_id: 'src_1', file_id: '/Case/contract.txt', remove_tags: ['renewal'], add_tags: ['signed'] }] });
-    expect(store.db.fileNotes[0]).toMatchObject({ category: 'contract', tags: ['english', 'signed'], authoredAt: '2024-03-14', authoredBasis: 'signing date on the last page' });
+    await run('label_files', {
+      files: [{ source_id: 'src_1', file_id: '/Case/contract.txt', remove_tags: ['renewal'], add_tags: ['signed'] }],
+    });
+    expect(store.db.fileNotes[0]).toMatchObject({
+      category: 'contract',
+      tags: ['english', 'signed'],
+      authoredAt: '2024-03-14',
+      authoredBasis: 'signing date on the last page',
+    });
   });
 
   it('records how two files relate, once, and lists it back', async () => {
     const { run, store } = setup();
-    const link = { from: { source_id: 'src_1', file_id: '/Case/notes.md' }, to: { source_id: 'src_1', file_id: '/Case/contract.txt' }, relation: 'refers to', note: 'Notes quote clause 4.' };
+    const link = {
+      from: { source_id: 'src_1', file_id: '/Case/notes.md' },
+      to: { source_id: 'src_1', file_id: '/Case/contract.txt' },
+      relation: 'refers to',
+      note: 'Notes quote clause 4.',
+    };
     const first = await run('link_files', link);
     expect((await run('link_files', link)).link_id).toBe(first.link_id);
     expect(store.db.fileLinks).toHaveLength(1);
     await expect(run('link_files', { ...link, to: link.from })).rejects.toThrow(/itself/);
     const listed = await run('list_file_labels', {});
-    expect(listed.links).toEqual([{ from: '/Case/notes.md', relation: 'refers to', to: '/Case/contract.txt', note: 'Notes quote clause 4.', by: 'the AI assistant' }]);
+    expect(listed.links).toEqual([
+      {
+        from: '/Case/notes.md',
+        relation: 'refers to',
+        to: '/Case/contract.txt',
+        note: 'Notes quote clause 4.',
+        by: 'the AI assistant',
+      },
+    ]);
     expect(listed.files.map((f: { path: string }) => f.path).sort()).toEqual(['/Case/contract.txt', '/Case/notes.md']);
   });
 
@@ -165,8 +224,14 @@ describe('labels, links and uploaded files', () => {
     fs.writeFileSync(path.join(outside, 'memo.txt'), 'Meeting moved to 14 March.');
     const picked: { files: string[] } = { files: [] };
     const api = createApi({
-      store, audit, secrets: new MemorySecretStore(), evidence: new EvidenceStore(dir, store, audit),
-      openUrl: async () => {}, emit: () => {}, chooseSavePath: async () => null, chooseFiles: async () => picked.files,
+      store,
+      audit,
+      secrets: new MemorySecretStore(),
+      evidence: new EvidenceStore(dir, store, audit),
+      openUrl: async () => {},
+      emit: () => {},
+      chooseSavePath: async () => null,
+      chooseFiles: async () => picked.files,
     });
     const project = await api.createProject({ name: 'Uploads', description: '' });
     expect(await api.uploadFiles(project.id)).toEqual([]);
@@ -176,48 +241,99 @@ describe('labels, links and uploaded files', () => {
     const [source] = (await api.getState()).projects[0].sources;
     expect(source).toMatchObject({ provider: 'local', uploads: true });
     expect(source.localPath!.startsWith(fs.realpathSync(dir))).toBe(true);
-    expect((await api.listCloudFolder(source.connectionId, null)).entries.map((e) => e.name)).toEqual(['memo (2).txt', 'memo.txt']);
+    expect((await api.listCloudFolder(source.connectionId, null)).entries.map((e) => e.name)).toEqual([
+      'memo (2).txt',
+      'memo.txt',
+    ]);
     await expect(api.removeSource(project.id, source.id)).rejects.toThrow(/stay with the project/);
     expect(audit.readAll().filter((e) => e.action === 'upload.add')).toHaveLength(2);
 
     // Labels made by the reviewer can be corrected by a person.
     const { noteFile } = await import('../src/main/fileindex');
-    noteFile(store, audit, 'agent:x', store.db.projects[0], { sourceId: source.id, entry: { ref: '/memo.txt', name: 'memo.txt', path: '/memo.txt' } }, { category: 'memo', addTags: ['draft'] });
+    noteFile(
+      store,
+      audit,
+      'agent:x',
+      store.db.projects[0],
+      { sourceId: source.id, entry: { ref: '/memo.txt', name: 'memo.txt', path: '/memo.txt' } },
+      { category: 'memo', addTags: ['draft'] },
+    );
     const key = (await api.listFileIndex(project.id)).files[0].key;
     await api.saveFileNote(project.id, key, { tags: ['final'], authoredAt: '2024-03', category: '' });
     expect((await api.listFileIndex(project.id)).files[0]).toMatchObject({ tags: ['final'], authoredAt: '2024-03' });
     expect((await api.listFileIndex(project.id)).files[0].category).toBeUndefined();
 
     const first = store.db.settings.modelProfiles[0].id;
-    const second = await api.saveModelProfile({ name: 'Local', kind: 'openai-compatible', model: 'llama', baseUrl: 'http://localhost:11434/v1', dataPolicy: '' });
+    const second = await api.saveModelProfile({
+      name: 'Local',
+      kind: 'openai-compatible',
+      model: 'llama',
+      baseUrl: 'http://localhost:11434/v1',
+      dataPolicy: '',
+    });
     const chat = await api.createChat(project.id, first);
     await api.setChatModel(chat.id, second);
     expect(await api.getChat(chat.id)).toMatchObject({ modelProfileId: second, modelLabel: 'Local · llama' });
-    expect(audit.readAll().find((e) => e.action === 'chat.model')?.detail).toMatchObject({ profile: 'Local', access: 'private' });
+    expect(audit.readAll().find((e) => e.action === 'chat.model')?.detail).toMatchObject({
+      profile: 'Local',
+      access: 'private',
+    });
   });
 });
 
-describe('choosing among a provider\'s models', () => {
+describe("choosing among a provider's models", () => {
   it('lists what each provider offers, leaves out models that cannot hold a conversation, and runs a review on the one picked', async () => {
     const { vi } = await import('vitest');
     const dir = tempDir();
     const store = new Store(dir);
     const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
     const asked: string[] = [];
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      asked.push(url);
-      if (url.startsWith('http://localhost:11434')) return new Response(JSON.stringify({ data: [{ id: 'llama-big' }, { id: 'nomic-embed-text' }, { id: 'llama-small' }, { id: 'whisper-large' }] }));
-      return new Response('nope', { status: 500 });
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        asked.push(url);
+        if (url.startsWith('http://localhost:11434'))
+          return new Response(
+            JSON.stringify({
+              data: [{ id: 'llama-big' }, { id: 'nomic-embed-text' }, { id: 'llama-small' }, { id: 'whisper-large' }],
+            }),
+          );
+        return new Response('nope', { status: 500 });
+      }),
+    );
     const used: string[] = [];
     const fx = fixture();
     const api = createApi({
-      store, audit, secrets: new MemorySecretStore(), evidence: new EvidenceStore(dir, store, audit),
-      openUrl: async () => {}, emit: () => {}, chooseSavePath: async () => null, connectorFor: () => fx.drive, publicIp: async () => null,
-      modelProviderFor: (profile) => ({ async run() { used.push(profile.model); return { text: 'ok', toolCalls: [], stop: 'end', servedModel: profile.model }; } }),
+      store,
+      audit,
+      secrets: new MemorySecretStore(),
+      evidence: new EvidenceStore(dir, store, audit),
+      openUrl: async () => {},
+      emit: () => {},
+      chooseSavePath: async () => null,
+      connectorFor: () => fx.drive,
+      publicIp: async () => null,
+      modelProviderFor: (profile) => ({
+        async run() {
+          used.push(profile.model);
+          return { text: 'ok', toolCalls: [], stop: 'end', servedModel: profile.model };
+        },
+      }),
     });
-    const local = await api.saveModelProfile({ name: 'Ollama', kind: 'openai-compatible', model: 'llama-small', baseUrl: 'http://localhost:11434/v1', dataPolicy: '' });
-    const broken = await api.saveModelProfile({ name: 'Gateway', kind: 'openai-compatible', model: 'house-model', baseUrl: 'http://10.0.0.5:9/v1', dataPolicy: '' });
+    const local = await api.saveModelProfile({
+      name: 'Ollama',
+      kind: 'openai-compatible',
+      model: 'llama-small',
+      baseUrl: 'http://localhost:11434/v1',
+      dataPolicy: '',
+    });
+    const broken = await api.saveModelProfile({
+      name: 'Gateway',
+      kind: 'openai-compatible',
+      model: 'house-model',
+      baseUrl: 'http://10.0.0.5:9/v1',
+      dataPolicy: '',
+    });
     const claude = store.db.settings.modelProfiles[0].id;
 
     const offered = Object.fromEntries((await api.listProviderModels()).map((o) => [o.profileId, o]));
@@ -239,12 +355,18 @@ describe('choosing among a provider\'s models', () => {
     await api.addSource(project.id, 'conn_1', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
     const chat = await api.createChat(project.id, local, 'llama-big');
     expect(chat).toMatchObject({ modelId: 'llama-big', modelLabel: 'Ollama · llama-big' });
-    const done = async () => { for (let i = 0; i < 200 && used.length === 0; i++) await new Promise((r) => setTimeout(r, 5)); await new Promise((r) => setTimeout(r, 30)); };
+    const done = async () => {
+      for (let i = 0; i < 200 && used.length === 0; i++) await new Promise((r) => setTimeout(r, 5));
+      await new Promise((r) => setTimeout(r, 30));
+    };
     await api.sendMessage(chat.id, 'hello');
     await done();
     // Two calls: one naming the new review, one answering. Both go to the model that was picked.
     expect(used).toEqual(['llama-big', 'llama-big']);
-    expect(audit.readAll().find((e) => e.action === 'model.request')?.detail).toMatchObject({ requestedModel: 'llama-big', profile: 'Ollama' });
+    expect(audit.readAll().find((e) => e.action === 'model.request')?.detail).toMatchObject({
+      requestedModel: 'llama-big',
+      profile: 'Ollama',
+    });
     // Back to the profile's own model: no override is kept.
     await api.setChatModel(chat.id, local, 'llama-small');
     expect((await api.getChat(chat.id)).modelId).toBeUndefined();
@@ -253,7 +375,8 @@ describe('choosing among a provider\'s models', () => {
 });
 
 describe('highlights, comments and frozen copies', () => {
-  const AGREEMENT = 'MASTER SERVICES AGREEMENT between Acme Corp and Northwind Logistics Ltd, dated 3 March 2022.\n\n' +
+  const AGREEMENT =
+    'MASTER SERVICES AGREEMENT between Acme Corp and Northwind Logistics Ltd, dated 3 March 2022.\n\n' +
     '4. Term. This Agreement renews automatically for successive one-year terms unless either party gives written notice at least 90 days before the end of the then-current term.\n\n' +
     '7. Fees. Acme shall pay Northwind a monthly fee of 48,500 USD.\n';
   // A real frozen copy of that text, made once by the app's own print engine.
@@ -268,26 +391,67 @@ describe('highlights, comments and frozen copies', () => {
     fx.drive.put('/Case/Master services agreement.txt', AGREEMENT);
     let printed = 0;
     const api = createApi({
-      store, audit, secrets: new MemorySecretStore(), evidence, openUrl: async () => {}, emit: () => {}, chooseSavePath: async () => null,
-      connectorFor: () => fx.drive, publicIp: async () => null, clientInfo: () => ({ ip: ['10.0.0.9'], host: 'laptop' }),
-      freeze: async (html) => { printed += 1; expect(html).toContain('renews automatically'); return frozenPdf; },
+      store,
+      audit,
+      secrets: new MemorySecretStore(),
+      evidence,
+      openUrl: async () => {},
+      emit: () => {},
+      chooseSavePath: async () => null,
+      connectorFor: () => fx.drive,
+      publicIp: async () => null,
+      clientInfo: () => ({ ip: ['10.0.0.9'], host: 'laptop' }),
+      freeze: async (html) => {
+        printed += 1;
+        expect(html).toContain('renews automatically');
+        return frozenPdf;
+      },
     });
     store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
     const project = await api.createProject({ name: 'P', description: '' });
     await api.addSource(project.id, 'conn_1', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
     const source = store.db.projects[0].sources[0];
-    const original = await evidence.acquire({ projectId: project.id, source, connector: fx.drive, fileRef: '/Case/Master services agreement.txt', actor: store.db.workspace.currentMemberId });
+    const original = await evidence.acquire({
+      projectId: project.id,
+      source,
+      connector: fx.drive,
+      fileRef: '/Case/Master services agreement.txt',
+      actor: store.db.workspace.currentMemberId,
+    });
     return { api, store, audit, evidence, project, original, printed: () => printed, drive: fx.drive };
   };
 
   it('highlights words selected in a Markdown file as it reads formatted, without its marks', async () => {
     const { api, store, evidence, project, drive } = await setup();
-    drive.put('/Case/timeline.md', '# Timeline\n\n- **22 Apr 2013**: OIR results on [P21](https://example.test/p21).\n- 1 May 2013: *draft* circulated.\n');
-    const md = await evidence.acquire({ projectId: project.id, source: store.db.projects[0].sources[0], connector: drive, fileRef: '/Case/timeline.md', actor: store.db.workspace.currentMemberId });
+    drive.put(
+      '/Case/timeline.md',
+      '# Timeline\n\n- **22 Apr 2013**: OIR results on [P21](https://example.test/p21).\n- 1 May 2013: *draft* circulated.\n',
+    );
+    const md = await evidence.acquire({
+      projectId: project.id,
+      source: store.db.projects[0].sources[0],
+      connector: drive,
+      fileRef: '/Case/timeline.md',
+      actor: store.db.workspace.currentMemberId,
+    });
     // What the screen shows, and so what a person selects: no asterisks, bullets or link target.
-    const mark = await api.saveAnnotation(project.id, { evidenceId: md.id, page: 1, quote: '22 Apr 2013: OIR results on P21.\n1 May 2013: draft circulated.', color: 'yellow', comment: '' });
+    const mark = await api.saveAnnotation(project.id, {
+      evidenceId: md.id,
+      page: 1,
+      quote: '22 Apr 2013: OIR results on P21.\n1 May 2013: draft circulated.',
+      color: 'yellow',
+      comment: '',
+    });
     expect(mark.quote).toContain('OIR results on P21');
-    await expect(api.saveAnnotation(project.id, { evidenceId: md.id, page: 1, quote: 'results on P99', color: 'yellow', comment: '' })).rejects.toThrow(/do not appear/);
+    await expect(
+      api.saveAnnotation(project.id, {
+        evidenceId: md.id,
+        page: 1,
+        quote: 'results on P99',
+        color: 'yellow',
+        comment: '',
+      }),
+    ).rejects.toThrow(/do not appear/);
   });
 
   it('freezes a text document into a PDF that is kept, linked to the original, and made only once', async () => {
@@ -300,11 +464,19 @@ describe('highlights, comments and frozen copies', () => {
 
     // Highlighted in place, by section, with no frozen copy.
     const words = before.sections![0].match(/renews automatically/)![0];
-    const mark = await api.saveAnnotation(project.id, { evidenceId: original.id, page: 1, quote: words, color: 'yellow', comment: '' });
+    const mark = await api.saveAnnotation(project.id, {
+      evidenceId: original.id,
+      page: 1,
+      quote: words,
+      color: 'yellow',
+      comment: '',
+    });
     expect(mark).toMatchObject({ evidenceId: original.id, page: 1, quote: words });
     expect(printed()).toBe(0);
     // Listed across the project with its document's name and the unit it is in.
-    expect(await api.listHighlights(project.id)).toMatchObject([{ id: mark.id, evidenceId: original.id, fileName: original.name, unit: 'section', page: 1 }]);
+    expect(await api.listHighlights(project.id)).toMatchObject([
+      { id: mark.id, evidenceId: original.id, fileName: original.name, unit: 'section', page: 1 },
+    ]);
     await api.removeAnnotation(project.id, mark.id);
     expect(await api.listHighlights(project.id)).toEqual([]);
 
@@ -312,7 +484,10 @@ describe('highlights, comments and frozen copies', () => {
     expect(await api.freezeDocument(project.id, original.id)).toBe(frozenId);
     expect(printed()).toBe(1);
     const frozen = store.db.evidence.find((e) => e.id === frozenId)!;
-    expect(frozen).toMatchObject({ name: 'Master services agreement.txt.frozen.pdf', derivedFrom: { evidenceId: original.id, sha256: original.sha256, method: 'frozen-pdf' } });
+    expect(frozen).toMatchObject({
+      name: 'Master services agreement.txt.frozen.pdf',
+      derivedFrom: { evidenceId: original.id, sha256: original.sha256, method: 'frozen-pdf' },
+    });
     // Unlike a working copy, the frozen PDF stays: it is what gets marked up.
     evidence.releaseWorkingCopies();
     expect(evidence.isKept(frozen)).toBe(true);
@@ -325,45 +500,118 @@ describe('highlights, comments and frozen copies', () => {
   it('labels a document from its review screen, a frozen copy counting as the file it was made from, and takes a finding about the whole document', async () => {
     const { api, audit, project, original } = await setup();
     expect((await api.viewDocument(project.id, original.id)).note).toBeNull();
-    await api.saveDocumentNote(project.id, original.id, { title: '  Master services agreement,   Acme and Northwind ', category: 'Contract', tags: ['Renewal', 'acme'], authoredAt: '2021-03-04', authoredBasis: 'date on the first page' });
+    await api.saveDocumentNote(project.id, original.id, {
+      title: '  Master services agreement,   Acme and Northwind ',
+      category: 'Contract',
+      tags: ['Renewal', 'acme'],
+      authoredAt: '2021-03-04',
+      authoredBasis: 'date on the first page',
+    });
     const frozenId = await api.freezeDocument(project.id, original.id);
     // The labels are the file's: the copy made from it shows the same ones, and editing there edits them.
     await api.saveDocumentNote(project.id, frozenId, { category: '' });
     const view = await api.viewDocument(project.id, frozenId);
-    expect(view.note).toMatchObject({ title: 'Master services agreement, Acme and Northwind', tags: ['acme', 'renewal'], authoredAt: '2021-03-04', authoredBasis: 'date on the first page', fileRef: original.fileRef });
+    expect(view.note).toMatchObject({
+      title: 'Master services agreement, Acme and Northwind',
+      tags: ['acme', 'renewal'],
+      authoredAt: '2021-03-04',
+      authoredBasis: 'date on the first page',
+      fileRef: original.fileRef,
+    });
     expect(view.note!.category).toBeUndefined();
     expect((await api.listFileIndex(project.id)).files).toHaveLength(1);
-    expect(audit.readAll().filter((e) => e.action === 'file.label').at(-1)!.detail).toMatchObject({ title: 'Master services agreement, Acme and Northwind', category: null });
-    await expect(api.saveDocumentNote(project.id, original.id, { authoredAt: 'last spring' })).rejects.toThrow(/not a date/);
+    expect(
+      audit
+        .readAll()
+        .filter((e) => e.action === 'file.label')
+        .at(-1)!.detail,
+    ).toMatchObject({ title: 'Master services agreement, Acme and Northwind', category: null });
+    await expect(api.saveDocumentNote(project.id, original.id, { authoredAt: 'last spring' })).rejects.toThrow(
+      /not a date/,
+    );
 
-    const about = await api.addFinding(project.id, { title: 'Unsigned', summary: 'No signature block is filled in.', severity: 'low', citations: [], aboutEvidenceId: original.id });
-    expect(about).toMatchObject({ citations: [], about: { evidenceId: original.id, fileName: original.name, sha256: original.sha256 } });
-    expect((await api.viewDocument(project.id, original.id)).about).toEqual([{ findingId: about.id, title: 'Unsigned', status: 'confirmed' }]);
-    await expect(api.addFinding(project.id, { title: 'x', summary: 'y', severity: 'info', citations: [], aboutEvidenceId: 'ev_nope' })).rejects.toThrow(/not in this project/);
+    const about = await api.addFinding(project.id, {
+      title: 'Unsigned',
+      summary: 'No signature block is filled in.',
+      severity: 'low',
+      citations: [],
+      aboutEvidenceId: original.id,
+    });
+    expect(about).toMatchObject({
+      citations: [],
+      about: { evidenceId: original.id, fileName: original.name, sha256: original.sha256 },
+    });
+    expect((await api.viewDocument(project.id, original.id)).about).toEqual([
+      { findingId: about.id, title: 'Unsigned', status: 'confirmed' },
+    ]);
+    await expect(
+      api.addFinding(project.id, {
+        title: 'x',
+        summary: 'y',
+        severity: 'info',
+        citations: [],
+        aboutEvidenceId: 'ev_nope',
+      }),
+    ).rejects.toThrow(/not in this project/);
   });
 
-  it('links a document\'s file to another from its review screen, shows the link on both files, and removes it', async () => {
+  it("links a document's file to another from its review screen, shows the link on both files, and removes it", async () => {
     const { api, audit, project, original, drive } = await setup();
     drive.put('/Case/Renewal notice.txt', 'Notice of non-renewal under clause 4 of the Master Services Agreement.');
-    expect(await api.viewDocument(project.id, original.id)).toMatchObject({ links: [], fileKey: `${original.sourceId}:${original.fileRef}` });
+    expect(await api.viewDocument(project.id, original.id)).toMatchObject({
+      links: [],
+      fileKey: `${original.sourceId}:${original.fileRef}`,
+    });
     // The other file is one nobody has opened or labeled: it is named by its key in the file list.
     const notice = (await api.listFileIndex(project.id)).others.find((f) => f.name === 'Renewal notice.txt')!;
     // A frozen copy counts as the file it was made from, so the link is the original's.
     const frozenId = await api.freezeDocument(project.id, original.id);
-    const link = await api.addFileLink(project.id, frozenId, notice.key, ' is the agreement ended by ', ' The notice cites clause 4. ');
-    expect(link).toMatchObject({ from: `${original.sourceId}:${original.fileRef}`, to: notice.key, relation: 'is the agreement ended by', note: 'The notice cites clause 4.' });
+    const link = await api.addFileLink(
+      project.id,
+      frozenId,
+      notice.key,
+      ' is the agreement ended by ',
+      ' The notice cites clause 4. ',
+    );
+    expect(link).toMatchObject({
+      from: `${original.sourceId}:${original.fileRef}`,
+      to: notice.key,
+      relation: 'is the agreement ended by',
+      note: 'The notice cites clause 4.',
+    });
     expect((await api.addFileLink(project.id, original.id, notice.key, 'is the agreement ended by')).id).toBe(link.id);
-    expect((await api.viewDocument(project.id, original.id)).links).toMatchObject([{ link: { id: link.id }, outgoing: true, other: { key: notice.key, name: 'Renewal notice.txt' } }]);
+    expect((await api.viewDocument(project.id, original.id)).links).toMatchObject([
+      { link: { id: link.id }, outgoing: true, other: { key: notice.key, name: 'Renewal notice.txt' } },
+    ]);
     // Both ends are now in the labeled files, and the other end shows the same link the other way round.
     const index = await api.listFileIndex(project.id);
-    expect([index.files.map((f) => f.name).sort(), index.links.map((l) => l.id)]).toEqual([['Master services agreement.txt', 'Renewal notice.txt'], [link.id]]);
+    expect([index.files.map((f) => f.name).sort(), index.links.map((l) => l.id)]).toEqual([
+      ['Master services agreement.txt', 'Renewal notice.txt'],
+      [link.id],
+    ]);
     const noticeId = await api.openSourceFile(project.id, notice.sourceId, notice.fileRef);
-    expect((await api.viewDocument(project.id, noticeId)).links).toMatchObject([{ link: { id: link.id }, outgoing: false, other: { name: 'Master services agreement.txt' } }]);
-    expect(audit.readAll().filter((e) => e.action === 'file.link')).toMatchObject([{ detail: { fromName: 'Master services agreement.txt', toName: 'Renewal notice.txt', relation: 'is the agreement ended by' } }]);
+    expect((await api.viewDocument(project.id, noticeId)).links).toMatchObject([
+      { link: { id: link.id }, outgoing: false, other: { name: 'Master services agreement.txt' } },
+    ]);
+    expect(audit.readAll().filter((e) => e.action === 'file.link')).toMatchObject([
+      {
+        detail: {
+          fromName: 'Master services agreement.txt',
+          toName: 'Renewal notice.txt',
+          relation: 'is the agreement ended by',
+        },
+      },
+    ]);
 
-    await expect(api.addFileLink(project.id, original.id, `${original.sourceId}:${original.fileRef}`, 'refers to')).rejects.toThrow(/itself/);
-    await expect(api.addFileLink(project.id, original.id, notice.key, ' a ')).rejects.toThrow(/how the two files relate/);
-    await expect(api.addFileLink(project.id, original.id, `${original.sourceId}:/Case/nothing.txt`, 'refers to')).rejects.toThrow(/not in the project's file list/);
+    await expect(
+      api.addFileLink(project.id, original.id, `${original.sourceId}:${original.fileRef}`, 'refers to'),
+    ).rejects.toThrow(/itself/);
+    await expect(api.addFileLink(project.id, original.id, notice.key, ' a ')).rejects.toThrow(
+      /how the two files relate/,
+    );
+    await expect(
+      api.addFileLink(project.id, original.id, `${original.sourceId}:/Case/nothing.txt`, 'refers to'),
+    ).rejects.toThrow(/not in the project's file list/);
 
     await api.removeFileLink(project.id, link.id);
     expect((await api.viewDocument(project.id, original.id)).links).toEqual([]);
@@ -383,12 +631,16 @@ describe('highlights, comments and frozen copies', () => {
     // A copy the app makes is listed under the file it came from.
     const frozenId = await api.freezeDocument(project.id, original.id);
     index = await api.listFileIndex(project.id);
-    expect(index.derived).toMatchObject([{ record: { id: frozenId }, parentKey: agreement().key, parentName: original.name }]);
+    expect(index.derived).toMatchObject([
+      { record: { id: frozenId }, parentKey: agreement().key, parentName: original.name },
+    ]);
 
     // Labeling a file from the list moves it to the labeled ones.
     await api.saveFileNote(project.id, agreement().key, { category: 'Contract' });
     index = await api.listFileIndex(project.id);
-    expect(index.files).toMatchObject([{ path: '/Case/Master services agreement.txt', category: 'contract', sourceId: fx.id }]);
+    expect(index.files).toMatchObject([
+      { path: '/Case/Master services agreement.txt', category: 'contract', sourceId: fx.id },
+    ]);
     expect(index.others).toHaveLength(count - 1);
   });
 
@@ -411,19 +663,43 @@ describe('highlights, comments and frozen copies', () => {
 
   it('keeps frames captured from a video as pictures of their own with the moment, and carry a comment and notes placed on the picture', async () => {
     const { api, audit, store, project, original } = await setup();
-    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('a still picture')]).toString('base64');
-    await expect(api.captureFrame(project.id, { evidenceId: original.id, atSeconds: 5, jpeg: Buffer.from('not a picture').toString('base64') })).rejects.toThrow(/not a picture the app can keep/);
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('a still picture')]).toString(
+      'base64',
+    );
+    await expect(
+      api.captureFrame(project.id, {
+        evidenceId: original.id,
+        atSeconds: 5,
+        jpeg: Buffer.from('not a picture').toString('base64'),
+      }),
+    ).rejects.toThrow(/not a picture the app can keep/);
 
     const grab = await api.captureFrame(project.id, { evidenceId: original.id, atSeconds: 83.4, jpeg });
     const frame = store.db.evidence.find((e) => e.id === grab.frameEvidenceId)!;
-    expect(grab).toMatchObject({ evidenceId: original.id, sha256: original.sha256, atSeconds: 83.4, comment: '', notes: [] });
-    expect(frame).toMatchObject({ name: `${original.name}.frame-1-23.jpg`, derivedFrom: { evidenceId: original.id, sha256: original.sha256, method: 'video-frame', atSeconds: 83.4 } });
+    expect(grab).toMatchObject({
+      evidenceId: original.id,
+      sha256: original.sha256,
+      atSeconds: 83.4,
+      comment: '',
+      notes: [],
+    });
+    expect(frame).toMatchObject({
+      name: `${original.name}.frame-1-23.jpg`,
+      derivedFrom: { evidenceId: original.id, sha256: original.sha256, method: 'video-frame', atSeconds: 83.4 },
+    });
     // The same moment again is the same frame, not a second one.
     expect((await api.captureFrame(project.id, { evidenceId: original.id, atSeconds: 83.4, jpeg })).id).toBe(grab.id);
     expect(await api.frameImage(project.id, grab.id)).toBe(`data:image/jpeg;base64,${jpeg}`);
 
-    const noted = await api.saveFrameGrab(project.id, { id: grab.id, comment: '  The whiteboard behind the speaker. ', notes: [{ id: '', x: 0.25, y: 1.7, text: ' Date written top left ' }] });
-    expect(noted).toMatchObject({ comment: 'The whiteboard behind the speaker.', notes: [{ x: 0.25, y: 1, text: 'Date written top left' }] });
+    const noted = await api.saveFrameGrab(project.id, {
+      id: grab.id,
+      comment: '  The whiteboard behind the speaker. ',
+      notes: [{ id: '', x: 0.25, y: 1.7, text: ' Date written top left ' }],
+    });
+    expect(noted).toMatchObject({
+      comment: 'The whiteboard behind the speaker.',
+      notes: [{ x: 0.25, y: 1, text: 'Date written top left' }],
+    });
     expect(noted.notes[0].id).toMatch(/^fn_/);
     // The video's screen lists it; the frame's own page shows the one capture it is.
     expect((await api.viewDocument(project.id, original.id)).grabs.map((g) => g.id)).toEqual([grab.id]);
@@ -434,26 +710,55 @@ describe('highlights, comments and frozen copies', () => {
     await api.removeFrameGrab(project.id, grab.id);
     expect((await api.viewDocument(project.id, original.id)).grabs).toEqual([]);
     // Removing it does not erase that it was captured or what was written; the picture stays on record.
-    expect(audit.readAll().filter((e) => e.action.startsWith('frame.')).map((e) => e.action)).toEqual(['frame.capture', 'frame.note', 'frame.remove']);
-    expect(audit.readAll().find((e) => e.action === 'frame.remove')!.detail).toMatchObject({ comment: 'The whiteboard behind the speaker.', atSeconds: 83.4 });
+    expect(
+      audit
+        .readAll()
+        .filter((e) => e.action.startsWith('frame.'))
+        .map((e) => e.action),
+    ).toEqual(['frame.capture', 'frame.note', 'frame.remove']);
+    expect(audit.readAll().find((e) => e.action === 'frame.remove')!.detail).toMatchObject({
+      comment: 'The whiteboard behind the speaker.',
+      atSeconds: 83.4,
+    });
     expect(store.db.evidence.some((e) => e.id === frame.id)).toBe(true);
   });
 
-  it('saves a person\'s own finding only when its quote is on the page, and a note without one', async () => {
+  it("saves a person's own finding only when its quote is on the page, and a note without one", async () => {
     const { api, audit, project, original } = await setup();
-    const wrong = { title: 'Renewal', summary: 'Renews by itself.', severity: 'medium' as const, citations: [{ evidenceId: original.id, page: 1, quote: 'renews automatically for successive five-year terms' }] };
+    const wrong = {
+      title: 'Renewal',
+      summary: 'Renews by itself.',
+      severity: 'medium' as const,
+      citations: [{ evidenceId: original.id, page: 1, quote: 'renews automatically for successive five-year terms' }],
+    };
     await expect(api.addFinding(project.id, wrong)).rejects.toThrow(/does not appear word for word on section 1/);
     await expect(api.addFinding(project.id, { ...wrong, title: ' ' })).rejects.toThrow(/title/);
     expect(await api.listFindings(project.id)).toEqual([]);
 
-    const found = await api.addFinding(project.id, { ...wrong, citations: [{ evidenceId: original.id, page: 1, quote: 'renews automatically for successive one-year terms' }] });
-    expect(found).toMatchObject({ status: 'confirmed', author: found.reviewedBy, chatId: '', citations: [{ evidenceId: original.id, page: 1, sha256: original.sha256, unit: 'section' }] });
-    const note = await api.addFinding(project.id, { title: 'Call with counsel', summary: 'Counsel says the 2022 amendment was never signed.', severity: 'info', citations: [] });
+    const found = await api.addFinding(project.id, {
+      ...wrong,
+      citations: [{ evidenceId: original.id, page: 1, quote: 'renews automatically for successive one-year terms' }],
+    });
+    expect(found).toMatchObject({
+      status: 'confirmed',
+      author: found.reviewedBy,
+      chatId: '',
+      citations: [{ evidenceId: original.id, page: 1, sha256: original.sha256, unit: 'section' }],
+    });
+    const note = await api.addFinding(project.id, {
+      title: 'Call with counsel',
+      summary: 'Counsel says the 2022 amendment was never signed.',
+      severity: 'info',
+      citations: [],
+    });
     expect(note).toMatchObject({ status: 'confirmed', citations: [] });
     expect(note.author).toBeTruthy();
 
     const logged = audit.readAll().filter((e) => e.action === 'finding.record');
-    expect(logged.map((e) => [e.actor, e.detail.by, (e.detail.citations as unknown[]).length])).toEqual([[found.author, 'person', 1], [note.author, 'person', 0]]);
+    expect(logged.map((e) => [e.actor, e.detail.by, (e.detail.citations as unknown[]).length])).toEqual([
+      [found.author, 'person', 1],
+      [note.author, 'person', 0],
+    ]);
     // Someone can still reject what a person wrote.
     await api.setFindingStatus(note.id, 'rejected');
     expect((await api.listFindings(project.id)).find((f) => f.id === note.id)?.status).toBe('rejected');
@@ -462,13 +767,40 @@ describe('highlights, comments and frozen copies', () => {
   it('accepts a highlight only on words that are really on the page, and records it against the original as well', async () => {
     const { api, audit, project, original } = await setup();
     const frozenId = await api.freezeDocument(project.id, original.id);
-    await expect(api.saveAnnotation(project.id, { evidenceId: frozenId, page: 1, quote: 'renews automatically for successive five-year terms', color: 'yellow', comment: '' }))
-      .rejects.toThrow(/do not appear on page 1/);
-    await expect(api.saveAnnotation(project.id, { evidenceId: frozenId, page: 9, quote: 'renews automatically', color: 'yellow', comment: '' })).rejects.toThrow(/no page 9/);
+    await expect(
+      api.saveAnnotation(project.id, {
+        evidenceId: frozenId,
+        page: 1,
+        quote: 'renews automatically for successive five-year terms',
+        color: 'yellow',
+        comment: '',
+      }),
+    ).rejects.toThrow(/do not appear on page 1/);
+    await expect(
+      api.saveAnnotation(project.id, {
+        evidenceId: frozenId,
+        page: 9,
+        quote: 'renews automatically',
+        color: 'yellow',
+        comment: '',
+      }),
+    ).rejects.toThrow(/no page 9/);
 
     // Selected across a line break in the viewer: spacing differs, the words do not.
-    const saved = await api.saveAnnotation(project.id, { evidenceId: frozenId, page: 1, quote: 'renews automatically for  successive\none-year terms', color: 'green', comment: 'The renewal term.' });
-    expect(saved).toMatchObject({ evidenceId: frozenId, page: 1, color: 'green', comment: 'The renewal term.', origin: { evidenceId: original.id, name: 'Master services agreement.txt', unit: 'section', page: 1 } });
+    const saved = await api.saveAnnotation(project.id, {
+      evidenceId: frozenId,
+      page: 1,
+      quote: 'renews automatically for  successive\none-year terms',
+      color: 'green',
+      comment: 'The renewal term.',
+    });
+    expect(saved).toMatchObject({
+      evidenceId: frozenId,
+      page: 1,
+      color: 'green',
+      comment: 'The renewal term.',
+      origin: { evidenceId: original.id, name: 'Master services agreement.txt', unit: 'section', page: 1 },
+    });
 
     // Opening the original shows the comment made on its copy, and the Evidence list counts it on both.
     const onOriginal = await api.viewDocument(project.id, original.id);
@@ -476,48 +808,147 @@ describe('highlights, comments and frozen copies', () => {
     const listed = Object.fromEntries((await api.listEvidence(project.id)).map((r) => [r.id, r.annotations]));
     expect([listed[original.id], listed[frozenId]]).toEqual([1, 1]);
     // Marking the copy was logged as touching the original.
-    const touches = audit.readAll().filter((e) => e.action === 'evidence.access' && e.detail.via === 'annotate').map((e) => [e.detail.evidenceId, e.detail.throughDerivative ?? null]);
-    expect(touches).toEqual(expect.arrayContaining([[frozenId, null], [original.id, frozenId]]));
+    const touches = audit
+      .readAll()
+      .filter((e) => e.action === 'evidence.access' && e.detail.via === 'annotate')
+      .map((e) => [e.detail.evidenceId, e.detail.throughDerivative ?? null]);
+    expect(touches).toEqual(
+      expect.arrayContaining([
+        [frozenId, null],
+        [original.id, frozenId],
+      ]),
+    );
 
-    const edited = await api.saveAnnotation(project.id, { id: saved.id, evidenceId: frozenId, page: 1, quote: saved.quote, color: 'pink', comment: 'Checked with counsel.' });
+    const edited = await api.saveAnnotation(project.id, {
+      id: saved.id,
+      evidenceId: frozenId,
+      page: 1,
+      quote: saved.quote,
+      color: 'pink',
+      comment: 'Checked with counsel.',
+    });
     expect(edited).toMatchObject({ id: saved.id, color: 'pink', comment: 'Checked with counsel.', at: saved.at });
     expect(edited.updatedAt).toBeDefined();
     await api.removeAnnotation(project.id, saved.id);
     expect((await api.viewDocument(project.id, frozenId)).annotations).toEqual([]);
     // What was said stays in the log after the highlight is removed.
-    expect(audit.readAll().find((e) => e.action === 'annotation.remove')?.detail).toMatchObject({ comment: 'Checked with counsel.', quote: saved.quote });
+    expect(audit.readAll().find((e) => e.action === 'annotation.remove')?.detail).toMatchObject({
+      comment: 'Checked with counsel.',
+      quote: saved.quote,
+    });
   });
 
   it('highlights an area of a page without needing words there, and keeps the area when it is edited', async () => {
     const { api, audit, project, original } = await setup();
-    await expect(api.saveAnnotation(project.id, { evidenceId: original.id, page: 1, quote: '', region: { x0: 0.2, y0: 0.2, x1: 0.201, y1: 0.3 }, color: 'yellow', comment: '' }))
-      .rejects.toThrow(/larger area/);
+    await expect(
+      api.saveAnnotation(project.id, {
+        evidenceId: original.id,
+        page: 1,
+        quote: '',
+        region: { x0: 0.2, y0: 0.2, x1: 0.201, y1: 0.3 },
+        color: 'yellow',
+        comment: '',
+      }),
+    ).rejects.toThrow(/larger area/);
     // Drawn from the bottom right to the top left, and partly off the page: stored as a box on the page.
-    const saved = await api.saveAnnotation(project.id, { evidenceId: original.id, page: 1, quote: 'ignored', region: { x0: 0.6, y0: 0.5, x1: 0.1, y1: -0.2 }, color: 'blue', comment: 'Signature block.' });
-    expect(saved).toMatchObject({ page: 1, quote: '', region: { x0: 0.1, y0: 0, x1: 0.6, y1: 0.5 }, color: 'blue', comment: 'Signature block.' });
-    const edited = await api.saveAnnotation(project.id, { id: saved.id, evidenceId: original.id, page: 1, quote: '', color: 'pink', comment: 'Not signed.' });
+    const saved = await api.saveAnnotation(project.id, {
+      evidenceId: original.id,
+      page: 1,
+      quote: 'ignored',
+      region: { x0: 0.6, y0: 0.5, x1: 0.1, y1: -0.2 },
+      color: 'blue',
+      comment: 'Signature block.',
+    });
+    expect(saved).toMatchObject({
+      page: 1,
+      quote: '',
+      region: { x0: 0.1, y0: 0, x1: 0.6, y1: 0.5 },
+      color: 'blue',
+      comment: 'Signature block.',
+    });
+    const edited = await api.saveAnnotation(project.id, {
+      id: saved.id,
+      evidenceId: original.id,
+      page: 1,
+      quote: '',
+      color: 'pink',
+      comment: 'Not signed.',
+    });
     expect(edited).toMatchObject({ id: saved.id, region: saved.region, color: 'pink', comment: 'Not signed.' });
-    expect(audit.readAll().filter((e) => e.action === 'annotation.save').map((e) => e.detail.region)).toEqual([saved.region, saved.region]);
+    expect(
+      audit
+        .readAll()
+        .filter((e) => e.action === 'annotation.save')
+        .map((e) => e.detail.region),
+    ).toEqual([saved.region, saved.region]);
   });
 
   it('places numbered points that keep their numbers when one is removed or edited', async () => {
     const { api, audit, project, original } = await setup();
-    await expect(api.saveAnnotation(project.id, { evidenceId: original.id, page: 1, quote: '', point: { x: 1.2, y: 0.5 }, color: 'teal', comment: '' }))
-      .rejects.toThrow(/not on the page/);
-    const one = await api.saveAnnotation(project.id, { evidenceId: original.id, page: 1, quote: 'ignored', point: { x: 0.25, y: 0.5 }, color: 'teal', comment: 'Initials.' });
-    const two = await api.saveAnnotation(project.id, { evidenceId: original.id, page: 1, quote: '', point: { x: 0.5, y: 0.5 }, color: 'orange', comment: '' });
+    await expect(
+      api.saveAnnotation(project.id, {
+        evidenceId: original.id,
+        page: 1,
+        quote: '',
+        point: { x: 1.2, y: 0.5 },
+        color: 'teal',
+        comment: '',
+      }),
+    ).rejects.toThrow(/not on the page/);
+    const one = await api.saveAnnotation(project.id, {
+      evidenceId: original.id,
+      page: 1,
+      quote: 'ignored',
+      point: { x: 0.25, y: 0.5 },
+      color: 'teal',
+      comment: 'Initials.',
+    });
+    const two = await api.saveAnnotation(project.id, {
+      evidenceId: original.id,
+      page: 1,
+      quote: '',
+      point: { x: 0.5, y: 0.5 },
+      color: 'orange',
+      comment: '',
+    });
     expect(one).toMatchObject({ quote: '', point: { x: 0.25, y: 0.5, n: 1 }, color: 'teal' });
     expect(two.point?.n).toBe(2);
     expect(two.region).toBeUndefined();
     await api.removeAnnotation(project.id, one.id);
-    const three = await api.saveAnnotation(project.id, { evidenceId: original.id, page: 1, quote: '', point: { x: 0.7, y: 0.2 }, color: 'purple', comment: '' });
+    const three = await api.saveAnnotation(project.id, {
+      evidenceId: original.id,
+      page: 1,
+      quote: '',
+      point: { x: 0.7, y: 0.2 },
+      color: 'purple',
+      comment: '',
+    });
     expect(three.point?.n).toBe(3);
-    const edited = await api.saveAnnotation(project.id, { id: two.id, evidenceId: original.id, page: 1, quote: '', color: 'yellow', comment: 'Stamp.' });
+    const edited = await api.saveAnnotation(project.id, {
+      id: two.id,
+      evidenceId: original.id,
+      page: 1,
+      quote: '',
+      color: 'yellow',
+      comment: 'Stamp.',
+    });
     expect(edited).toMatchObject({ point: two.point, color: 'yellow', comment: 'Stamp.' });
-    expect(audit.readAll().filter((e) => e.action === 'annotation.save').at(-1)?.detail).toMatchObject({ point: two.point });
+    expect(
+      audit
+        .readAll()
+        .filter((e) => e.action === 'annotation.save')
+        .at(-1)?.detail,
+    ).toMatchObject({ point: two.point });
     // Removing the highest-numbered point does not free its number either.
     await api.removeAnnotation(project.id, three.id);
-    const four = await api.saveAnnotation(project.id, { evidenceId: original.id, page: 1, quote: '', point: { x: 0.1, y: 0.1 }, color: 'teal', comment: '' });
+    const four = await api.saveAnnotation(project.id, {
+      evidenceId: original.id,
+      page: 1,
+      quote: '',
+      point: { x: 0.1, y: 0.1 },
+      color: 'teal',
+      comment: '',
+    });
     expect(four.point?.n).toBe(4);
   });
 
@@ -526,7 +957,14 @@ describe('highlights, comments and frozen copies', () => {
     drive.put('/Case/photo.jpg', fs.readFileSync(path.join(__dirname, 'fixtures', 'photo.jpg')));
     const source = (await api.getState()).projects[0].sources[0];
     const id = await api.openSourceFile(project.id, source.id, '/Case/photo.jpg');
-    const area = await api.saveAnnotation(project.id, { evidenceId: id, page: 1, quote: '', region: { x0: 0.25, y0: 0.1, x1: 0.5, y1: 0.4 }, color: 'green', comment: 'The date on the stamp.' });
+    const area = await api.saveAnnotation(project.id, {
+      evidenceId: id,
+      page: 1,
+      quote: '',
+      region: { x0: 0.25, y0: 0.1, x1: 0.5, y1: 0.4 },
+      color: 'green',
+      comment: 'The date on the stamp.',
+    });
     expect(area).toMatchObject({ evidenceId: id, page: 1, region: { x0: 0.25, y0: 0.1, x1: 0.5, y1: 0.4 } });
     const view = await api.viewDocument(project.id, id);
     expect(view.kind).toBe('image');
@@ -536,11 +974,33 @@ describe('highlights, comments and frozen copies', () => {
   it('shows the passages findings quote alongside the highlights', async () => {
     const { api, store, project, original } = await setup();
     store.db.findings.push({
-      id: 'fnd_1', projectId: project.id, chatId: 'c', title: 'Auto-renewal', summary: 's', severity: 'medium', status: 'confirmed', createdAt: '', proposedBy: 'm',
-      reviewedBy: null, reviewedAt: null,
-      citations: [{ evidenceId: original.id, page: 1, quote: 'renews automatically', fileName: original.name, filePath: original.path, sha256: original.sha256, version: null, unit: 'section' }],
+      id: 'fnd_1',
+      projectId: project.id,
+      chatId: 'c',
+      title: 'Auto-renewal',
+      summary: 's',
+      severity: 'medium',
+      status: 'confirmed',
+      createdAt: '',
+      proposedBy: 'm',
+      reviewedBy: null,
+      reviewedAt: null,
+      citations: [
+        {
+          evidenceId: original.id,
+          page: 1,
+          quote: 'renews automatically',
+          fileName: original.name,
+          filePath: original.path,
+          sha256: original.sha256,
+          version: null,
+          unit: 'section',
+        },
+      ],
     });
-    expect((await api.viewDocument(project.id, original.id)).citations).toEqual([{ findingId: 'fnd_1', title: 'Auto-renewal', status: 'confirmed', page: 1, quote: 'renews automatically' }]);
+    expect((await api.viewDocument(project.id, original.id)).citations).toEqual([
+      { findingId: 'fnd_1', title: 'Auto-renewal', status: 'confirmed', page: 1, quote: 'renews automatically' },
+    ]);
   });
 });
 
@@ -551,10 +1011,21 @@ describe('search across a project', () => {
     if (!cloud) fx.source.provider = 'local';
     fx.evidence.keepCopies = () => false;
     fx.evidence.resolve = () => ({ connector: fx.drive });
-    fx.drive.put('/Case/Transcripts/day-1.txt', 'THE COURT: Good morning.\nMR. LEE: The personal rating is assigned by the admissions officer.');
-    fx.drive.put('/Case/Transcripts/day-2.txt', 'Q. Did the reader guidelines mention the personal rating?\nA. They mention the overall rating and the Personal\nRating both.');
+    fx.drive.put(
+      '/Case/Transcripts/day-1.txt',
+      'THE COURT: Good morning.\nMR. LEE: The personal rating is assigned by the admissions officer.',
+    );
+    fx.drive.put(
+      '/Case/Transcripts/day-2.txt',
+      'Q. Did the reader guidelines mention the personal rating?\nA. They mention the overall rating and the Personal\nRating both.',
+    );
     fx.drive.put('/Case/Exhibits/P001.bin', Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0, 0, 1, 2, 3, 0xff]));
-    const search = createSearch({ dataDir: fx.dir, evidence: fx.evidence, audit: fx.audit, connectorFor: () => fx.drive });
+    const search = createSearch({
+      dataDir: fx.dir,
+      evidence: fx.evidence,
+      audit: fx.audit,
+      connectorFor: () => fx.drive,
+    });
     const access = { actor: 'mem_1', via: 'search' };
     return { ...fx, search, access };
   };
@@ -563,14 +1034,27 @@ describe('search across a project', () => {
     const { search, project, store, audit, drive, access } = setup();
     const r = await search.search(project, 'personal rating', access);
     expect(r.terms).toEqual(['personal', 'rating']);
-    expect(r.documents.map((d) => [d.name, d.pages]).sort()).toEqual([['day-1.txt', 1], ['day-2.txt', 1]]);
+    expect(r.documents.map((d) => [d.name, d.pages]).sort()).toEqual([
+      ['day-1.txt', 1],
+      ['day-2.txt', 1],
+    ]);
     expect(r.hits[0]).toMatchObject({ name: 'day-2.txt', unit: 'section', page: 1 }); // more mentions ranks first
     expect(r.hits[0].snippet).toContain('reader guidelines');
     // Everything under the project folder, in every subfolder, and nothing outside it.
     expect(r.searched).toEqual({ documents: 4, pages: 4, notSearchable: 1 });
-    expect(store.db.evidence.map((e) => e.path).sort()).toEqual(['/Case/Exhibits/P001.bin', '/Case/Transcripts/day-1.txt', '/Case/Transcripts/day-2.txt', '/Case/contract.txt', '/Case/notes.md']);
+    expect(store.db.evidence.map((e) => e.path).sort()).toEqual([
+      '/Case/Exhibits/P001.bin',
+      '/Case/Transcripts/day-1.txt',
+      '/Case/Transcripts/day-2.txt',
+      '/Case/contract.txt',
+      '/Case/notes.md',
+    ]);
     expect(audit.readAll().filter((e) => e.action === 'evidence.access' && e.detail.via === 'search')).toHaveLength(5);
-    expect(audit.readAll().find((e) => e.action === 'project.search')?.detail).toMatchObject({ query: 'personal rating', documentsMatching: 2, newlyRead: 4 });
+    expect(audit.readAll().find((e) => e.action === 'project.search')?.detail).toMatchObject({
+      query: 'personal rating',
+      documentsMatching: 2,
+      newlyRead: 4,
+    });
 
     // A second search reads nothing again.
     const downloads = drive.downloads;
@@ -606,7 +1090,10 @@ describe('search across a project', () => {
     const { search, project, store, audit, drive, access, dir } = setup(true);
     const asked: unknown[][] = [];
     const native = drive.search.bind(drive);
-    drive.search = async (...args: Parameters<typeof native>) => { asked.push(args); return native(...args); };
+    drive.search = async (...args: Parameters<typeof native>) => {
+      asked.push(args);
+      return native(...args);
+    };
     const r = await search.search(project, 'day', access);
     // The provider was asked, inside the project's folder, and its answer is a list of files.
     expect(asked).toEqual([['day', project.sources[0].root, 50]]);
@@ -621,14 +1108,18 @@ describe('search across a project', () => {
     expect(search.status(project)).toMatchObject({ files: 0, builtAt: null });
     // The audit log says where the words went.
     expect(audit.readAll().find((e) => e.action === 'project.search')?.detail).toMatchObject({
-      query: 'day', newlyRead: 0, sentTo: [{ sourceId: 'src_1', provider: 'box', folder: '/Case', filesMatching: 2 }],
+      query: 'day',
+      newlyRead: 0,
+      sentTo: [{ sourceId: 'src_1', provider: 'box', folder: '/Case', filesMatching: 2 }],
     });
   });
 
   it('leaves out what the provider returns from outside the folder, and reports a provider that fails', async () => {
     const { search, project, drive, access } = setup(true);
     expect((await search.search(project, 'secret', access)).files).toEqual([]);
-    drive.search = async () => { throw new Error('Box request failed (503)'); };
+    drive.search = async () => {
+      throw new Error('Box request failed (503)');
+    };
     const r = await search.search(project, 'day', access);
     expect(r.providers[0]).toMatchObject({ matches: 0, error: 'Box request failed (503)' });
   });
@@ -644,36 +1135,72 @@ describe('search across a project', () => {
 
   it('gives the reviewer cloud files to open, marked as not yet read', async () => {
     const { search, project, store, evidence, audit, drive } = setup(true);
-    const tools = createTools({ project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'm', store, evidence, audit, connectorFor: () => drive, search });
-    const out = JSON.parse(await tools.find((t) => t.spec.name === 'search_project')!.execute({ query: 'day-2' })) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const tools = createTools({
+      project,
+      chatId: 'chat_1',
+      memberId: 'mem_1',
+      modelLabel: 'm',
+      store,
+      evidence,
+      audit,
+      connectorFor: () => drive,
+      search,
+    });
+    const out = JSON.parse(
+      await tools.find((t) => t.spec.name === 'search_project')!.execute({ query: 'day-2' }),
+    ) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
     expect(out.cloud_sources).toEqual([{ source_id: 'src_1', provider: 'box', folder: '/Case', files_matching: 1 }]);
     expect(out.cloud_files_matching).toMatchObject([{ source_id: 'src_1', path: '/Case/Transcripts/day-2.txt' }]);
     expect(out.cloud_note).toMatch(/have not been downloaded or read/);
     expect(out.best_matches).toBeUndefined();
     expect(drive.downloads).toBe(0);
-    const opened = await tools.find((t) => t.spec.name === 'open_document')!.execute({ source_id: 'src_1', file_id: out.cloud_files_matching[0].file_id });
+    const opened = await tools
+      .find((t) => t.spec.name === 'open_document')!
+      .execute({ source_id: 'src_1', file_id: out.cloud_files_matching[0].file_id });
     expect(opened).toContain('reader guidelines');
     expect(drive.downloads).toBe(1);
   });
 
   it('gives the reviewer matches it can go and read', async () => {
     const { search, project, store, evidence, audit, drive } = setup();
-    const tools = createTools({ project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'm', store, evidence, audit, connectorFor: () => drive, search });
-    const out = JSON.parse(await tools.find((t) => t.spec.name === 'search_project')!.execute({ query: 'personal rating', max_results: 1 })) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-    expect(out).toMatchObject({ looked_for: ['personal', 'rating'], pages_matching: 2, searched: '4 documents, 4 pages; 1 files have no readable text' });
+    const tools = createTools({
+      project,
+      chatId: 'chat_1',
+      memberId: 'mem_1',
+      modelLabel: 'm',
+      store,
+      evidence,
+      audit,
+      connectorFor: () => drive,
+      search,
+    });
+    const out = JSON.parse(
+      await tools.find((t) => t.spec.name === 'search_project')!.execute({ query: 'personal rating', max_results: 1 }),
+    ) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(out).toMatchObject({
+      looked_for: ['personal', 'rating'],
+      pages_matching: 2,
+      searched: '4 documents, 4 pages; 1 files have no readable text',
+    });
     expect(out.best_matches).toHaveLength(1);
     expect(out.note).toMatch(/1 best of 2/);
-    const read = await tools.find((t) => t.spec.name === 'read_pages')!.execute({ evidence_id: out.best_matches[0].evidence_id, start_page: out.best_matches[0].section });
+    const read = await tools
+      .find((t) => t.spec.name === 'read_pages')!
+      .execute({ evidence_id: out.best_matches[0].evidence_id, start_page: out.best_matches[0].section });
     expect(read).toContain('reader guidelines');
   });
 });
 
 describe('a mention of another document', () => {
-  it('is kept in the text with the file\'s name and id, and reads as the name where it cannot link', async () => {
+  it("is kept in the text with the file's name and id, and reads as the name where it cannot link", async () => {
     const { mentionOf, plainMentions, splitMentions } = await import('../src/shared/mentions');
     const text = `Compare with ${mentionOf({ id: 'ev_0a1b2c', name: 'Side [letter].pdf' })} and the email.`;
     expect(text).toBe('Compare with @[Side  letter .pdf](ev_0a1b2c) and the email.');
-    expect(splitMentions(text)).toEqual([{ text: 'Compare with ' }, { name: 'Side  letter .pdf', evidenceId: 'ev_0a1b2c' }, { text: ' and the email.' }]);
+    expect(splitMentions(text)).toEqual([
+      { text: 'Compare with ' },
+      { name: 'Side  letter .pdf', evidenceId: 'ev_0a1b2c' },
+      { text: ' and the email.' },
+    ]);
     expect(plainMentions(text)).toBe('Compare with Side  letter .pdf and the email.');
     // An address, or brackets that are not a mention, are left as they are.
     expect(splitMentions('mail a@b.org [see](note)')).toEqual([{ text: 'mail a@b.org [see](note)' }]);
@@ -691,24 +1218,59 @@ describe('transcribing a document from the Evidence tab', () => {
     fx.drive.put('/Case/invoice.png', fs.readFileSync(path.join(__dirname, 'fixtures', 'scan.png')));
     const used: string[] = [];
     const api = createApi({
-      store, audit, secrets: new MemorySecretStore(), evidence, openUrl: async () => {}, emit: () => {}, chooseSavePath: async () => null,
-      connectorFor: () => fx.drive, publicIp: async () => null, clientInfo: () => ({ ip: ['10.0.0.9'], host: 'laptop' }),
-      modelProviderFor: (profile) => ({ async run() { used.push(profile.model); return { text: '# INVOICE 7', toolCalls: [], stop: 'end', servedModel: profile.model }; } }),
+      store,
+      audit,
+      secrets: new MemorySecretStore(),
+      evidence,
+      openUrl: async () => {},
+      emit: () => {},
+      chooseSavePath: async () => null,
+      connectorFor: () => fx.drive,
+      publicIp: async () => null,
+      clientInfo: () => ({ ip: ['10.0.0.9'], host: 'laptop' }),
+      modelProviderFor: (profile) => ({
+        async run() {
+          used.push(profile.model);
+          return { text: '# INVOICE 7', toolCalls: [], stop: 'end', servedModel: profile.model };
+        },
+      }),
     });
     store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
     const project = await api.createProject({ name: 'P', description: '' });
     await api.addSource(project.id, 'conn_1', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
-    const local = await api.saveModelProfile({ name: 'Ollama', kind: 'openai-compatible', model: 'llava', baseUrl: 'http://localhost:11434/v1', dataPolicy: '' });
-    const original = await evidence.acquire({ projectId: project.id, source: store.db.projects[0].sources[0], connector: fx.drive, fileRef: '/Case/invoice.png', actor: store.db.workspace.currentMemberId });
+    const local = await api.saveModelProfile({
+      name: 'Ollama',
+      kind: 'openai-compatible',
+      model: 'llava',
+      baseUrl: 'http://localhost:11434/v1',
+      dataPolicy: '',
+    });
+    const original = await evidence.acquire({
+      projectId: project.id,
+      source: store.db.projects[0].sources[0],
+      connector: fx.drive,
+      fileRef: '/Case/invoice.png',
+      actor: store.db.workspace.currentMemberId,
+    });
 
     const id = await api.transcribeDocument(project.id, original.id, local);
     expect(used).toEqual(['llava']);
     const made = store.db.evidence.find((e) => e.id === id)!;
-    expect(made).toMatchObject({ name: 'invoice.png.transcript.md', derivedFrom: { evidenceId: original.id, method: 'model-transcript', engine: 'Ollama · llava' } });
+    expect(made).toMatchObject({
+      name: 'invoice.png.transcript.md',
+      derivedFrom: { evidenceId: original.id, method: 'model-transcript', engine: 'Ollama · llava' },
+    });
     expect(evidence.readVerified(made).toString()).toContain('# INVOICE 7');
     const entries = audit.readAll();
-    expect(entries.find((e) => e.action === 'evidence.access' && (e.detail as { via: string }).via === 'transcribe')?.detail).toMatchObject({ model: 'llava', clientHost: 'laptop' });
-    expect(entries.find((e) => e.action === 'model.request')?.detail).toMatchObject({ purpose: 'transcribe', endpoint: 'http://localhost:11434/v1', access: 'private', picturesSent: [original.id] });
+    expect(
+      entries.find((e) => e.action === 'evidence.access' && (e.detail as { via: string }).via === 'transcribe')?.detail,
+    ).toMatchObject({ model: 'llava', clientHost: 'laptop' });
+    expect(entries.find((e) => e.action === 'model.request')?.detail).toMatchObject({
+      purpose: 'transcribe',
+      endpoint: 'http://localhost:11434/v1',
+      access: 'private',
+      picturesSent: [original.id],
+    });
     // Shown on the Evidence tab as sent to that model, with a picture.
     const listed = (await api.listEvidence(project.id)).find((e) => e.id === original.id)!;
     expect(listed.sentTo).toEqual([expect.objectContaining({ profile: 'Ollama', picture: true })]);

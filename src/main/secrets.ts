@@ -88,8 +88,16 @@ export class FileSecretStore implements SecretStore {
 
 export class MemorySecretStore implements SecretStore {
   private data = new Map<string, string>();
-  get(key: string) { return this.data.get(key) ?? null; }
-  set(key: string, value: string) { this.data.set(key, value); }
-  delete(key: string) { this.data.delete(key); }
-  has(key: string) { return this.data.has(key); }
+  get(key: string) {
+    return this.data.get(key) ?? null;
+  }
+  set(key: string, value: string) {
+    this.data.set(key, value);
+  }
+  delete(key: string) {
+    this.data.delete(key);
+  }
+  has(key: string) {
+    return this.data.has(key);
+  }
 }

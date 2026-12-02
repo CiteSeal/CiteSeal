@@ -17,7 +17,8 @@ import { sha256Hex } from '../src/main/util';
 import type { AgentEvent, ToolCall } from '../src/shared/types';
 import { fixture, tempDir } from './helpers';
 
-const TIMELINE = '# Timeline\n\n| Date | Event |\n|---|---|\n| 3 March 2022 | Agreement signed ("renews automatically", contract.txt p. 1) |\n';
+const TIMELINE =
+  '# Timeline\n\n| Date | Event |\n|---|---|\n| 3 March 2022 | Agreement signed ("renews automatically", contract.txt p. 1) |\n';
 
 async function setup(opts: { store?: (saved: Map<string, Buffer>) => DerivedStore } = {}) {
   const dir = tempDir();
@@ -33,20 +34,36 @@ async function setup(opts: { store?: (saved: Map<string, Buffer>) => DerivedStor
   let script: ((n: number, ids: string[]) => Partial<ModelResponse>)[] = [];
   let calls = 0;
   const api = createApi({
-    store, audit, secrets: new MemorySecretStore(), evidence, openUrl: async () => {}, emit: (e) => events.push(e), chooseSavePath: async () => out,
-    connectorFor: () => fx.drive, publicIp: async () => null,
-    derivedStoreFor: () => opts.store?.(saved) ?? ({
-      // Behaves as the providers are told to: add, never replace.
-      save: async (_root, name, bytes) => { if (!saved.has(name)) saved.set(name, bytes); },
-      saveNew: async (_root, name, bytes) => {
-        for (let n = 1; ; n++) {
-          const tried = numberedName(name, n);
-          if (!saved.has(tried)) { saved.set(tried, bytes); return tried; }
-        }
+    store,
+    audit,
+    secrets: new MemorySecretStore(),
+    evidence,
+    openUrl: async () => {},
+    emit: (e) => events.push(e),
+    chooseSavePath: async () => out,
+    connectorFor: () => fx.drive,
+    publicIp: async () => null,
+    derivedStoreFor: () =>
+      opts.store?.(saved) ?? {
+        // Behaves as the providers are told to: add, never replace.
+        save: async (_root, name, bytes) => {
+          if (!saved.has(name)) saved.set(name, bytes);
+        },
+        saveNew: async (_root, name, bytes) => {
+          for (let n = 1; ; n++) {
+            const tried = numberedName(name, n);
+            if (!saved.has(tried)) {
+              saved.set(tried, bytes);
+              return tried;
+            }
+          }
+        },
+        fetch: async (_root, name) => saved.get(name) ?? null,
       },
-      fetch: async (_root, name) => saved.get(name) ?? null,
-    }),
-    freeze: async (html) => { printed.push(html); return Buffer.from(`%PDF ${html.length}`); },
+    freeze: async (html) => {
+      printed.push(html);
+      return Buffer.from(`%PDF ${html.length}`);
+    },
     modelProviderFor: () => ({
       async run(req) {
         // The first call names the session; the rest follow the script.
@@ -62,11 +79,17 @@ async function setup(opts: { store?: (saved: Map<string, Buffer>) => DerivedStor
   const project = await api.createProject({ name: 'Vendor review', description: '' });
   await api.addSource(project.id, 'conn_1', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
   const run = async (steps: typeof script, prompt = 'Make me a timeline and save it.') => {
-    script = steps; calls = 0;
+    script = steps;
+    calls = 0;
     const chat = await api.createChat(project.id, store.db.settings.modelProfiles[0].id);
     const from = events.length;
     await api.sendMessage(chat.id, prompt);
-    for (let i = 0; i < 400 && !events.slice(from).some((e) => e.chatId === chat.id && (e.type === 'done' || e.type === 'error')); i++) await new Promise((r) => setTimeout(r, 5));
+    for (
+      let i = 0;
+      i < 400 && !events.slice(from).some((e) => e.chatId === chat.id && (e.type === 'done' || e.type === 'error'));
+      i++
+    )
+      await new Promise((r) => setTimeout(r, 5));
     await new Promise((r) => setTimeout(r, 20));
     return chat.id;
   };
@@ -80,17 +103,21 @@ const openThenSave = (title = 'Timeline of events'): ((n: number, ids: string[])
 ];
 
 describe('the assistant saving a document it wrote', () => {
-  it('adds a new Markdown file to the app\'s folder, with its own fingerprint, an audit entry, the session, and a place under Files', async () => {
+  it("adds a new Markdown file to the app's folder, with its own fingerprint, an audit entry, the session, and a place under Files", async () => {
     const f = await setup();
     const source = f.store.db.projects[0].sources[0];
     const steps = openThenSave();
-    steps[0] = () => ({ toolCalls: [call('t1', 'open_document', { source_id: source.id, file_id: '/Case/contract.txt' })] });
+    steps[0] = () => ({
+      toolCalls: [call('t1', 'open_document', { source_id: source.id, file_id: '/Case/contract.txt' })],
+    });
     const chatId = await f.run(steps);
 
     const original = f.store.db.evidence.find((e) => !e.derivedFrom)!;
     const doc = f.store.db.evidence.find((e) => e.derivedFrom?.method === 'assistant-document')!;
     expect(doc).toMatchObject({
-      name: 'Timeline of events.md', sha256: sha256Hex(TIMELINE), size: Buffer.byteLength(TIMELINE),
+      name: 'Timeline of events.md',
+      sha256: sha256Hex(TIMELINE),
+      size: Buffer.byteLength(TIMELINE),
       // A document of its own: no original it was made from, only the ones it is based on.
       derivedFrom: { evidenceId: '', method: 'assistant-document', chatId, basedOn: [original.id] },
       path: `/Case/${DERIVED_FOLDER}/Timeline of events.md`,
@@ -105,16 +132,25 @@ describe('the assistant saving a document it wrote', () => {
 
     const log = f.audit.readAll();
     expect(log.find((e) => e.action === 'evidence.derive')).toMatchObject({
-      actor: expect.stringMatching(/^agent:/), detail: { evidenceId: doc.id, sha256: doc.sha256, method: 'assistant-document', chatId, basedOn: [original.id] },
+      actor: expect.stringMatching(/^agent:/),
+      detail: { evidenceId: doc.id, sha256: doc.sha256, method: 'assistant-document', chatId, basedOn: [original.id] },
     });
-    expect(log.find((e) => e.action === 'evidence.save_derived')).toMatchObject({ detail: { evidenceId: doc.id, folder: DERIVED_FOLDER, sha256: doc.sha256 } });
+    expect(log.find((e) => e.action === 'evidence.save_derived')).toMatchObject({
+      detail: { evidenceId: doc.id, folder: DERIVED_FOLDER, sha256: doc.sha256 },
+    });
     expect(log.find((e) => e.action === 'agent.tool_call' && e.detail.tool === 'save_document')).toBeTruthy();
 
     const files = await f.api.listFileIndex(f.project.id);
     // Listed on its own, not under contract.txt, with what it is based on.
-    expect(files.derived.find((d) => d.record.id === doc.id)).toMatchObject({ parentKey: null, basedOn: ['contract.txt'] });
+    expect(files.derived.find((d) => d.record.id === doc.id)).toMatchObject({
+      parentKey: null,
+      basedOn: ['contract.txt'],
+    });
     // The assistant is told where it went in words, with no internal id.
-    const result = f.store.loadChat(chatId).turns.flatMap((t) => (t.role === 'tool' ? t.results : [])).find((r) => r.content.includes('saved_in'))!;
+    const result = f.store
+      .loadChat(chatId)
+      .turns.flatMap((t) => (t.role === 'tool' ? t.results : []))
+      .find((r) => r.content.includes('saved_in'))!;
     const where = (JSON.parse(result.content) as { saved_in: string }).saved_in;
     expect(where).toContain('"Timeline of events.md"');
     expect(where).toContain(DERIVED_FOLDER);
@@ -128,36 +164,53 @@ describe('the assistant saving a document it wrote', () => {
     const f = await setup();
     const source = f.store.db.projects[0].sources[0];
     const steps = openThenSave('Notes');
-    steps[0] = () => ({ toolCalls: [call('t1', 'open_document', { source_id: source.id, file_id: '/Case/contract.txt' })] });
+    steps[0] = () => ({
+      toolCalls: [call('t1', 'open_document', { source_id: source.id, file_id: '/Case/contract.txt' })],
+    });
     await f.run(steps);
     const first = [...f.saved.entries()];
-    await f.run([(_n, ids) => ({ toolCalls: [call('t3', 'save_document', { title: 'Notes', markdown: 'second version', based_on: ids })] })]);
+    await f.run([
+      (_n, ids) => ({
+        toolCalls: [call('t3', 'save_document', { title: 'Notes', markdown: 'second version', based_on: ids })],
+      }),
+    ]);
     const docs = f.store.db.evidence.filter((e) => e.derivedFrom?.method === 'assistant-document');
     expect(docs.map((d) => d.name)).toEqual(['Notes.md', 'Notes (2).md']);
     expect([...f.saved.keys()]).toEqual(['Notes.md', 'Notes (2).md']);
     for (const [name, bytes] of first) expect(f.saved.get(name)).toEqual(bytes);
   });
 
-  it('on Box, sends nothing but a new file into the app\'s folder', async () => {
+  it("on Box, sends nothing but a new file into the app's folder", async () => {
     const sent: { method: string; url: string; body: unknown }[] = [];
     const f = await setup({
-      store: () => createDerivedStore('box', async () => 't', async (url, init) => {
-        sent.push({ method: (init?.method ?? 'GET').toUpperCase(), url, body: init?.body });
-        if (url.includes('/folders/') && url.includes('/items')) return Response.json({ entries: [{ type: 'folder', id: '77', name: DERIVED_FOLDER }], total_count: 1 });
-        return Response.json({});
-      }),
+      store: () =>
+        createDerivedStore(
+          'box',
+          async () => 't',
+          async (url, init) => {
+            sent.push({ method: (init?.method ?? 'GET').toUpperCase(), url, body: init?.body });
+            if (url.includes('/folders/') && url.includes('/items'))
+              return Response.json({ entries: [{ type: 'folder', id: '77', name: DERIVED_FOLDER }], total_count: 1 });
+            return Response.json({});
+          },
+        ),
     });
     const source = f.store.db.projects[0].sources[0];
     // A Box folder id, as Box gives them; the fake drive finds files by path.
     source.root = { ...source.root!, ref: 'd_12' };
     const steps = openThenSave('../../Case/contract.txt');
-    steps[0] = () => ({ toolCalls: [call('t1', 'open_document', { source_id: source.id, file_id: '/Case/contract.txt' })] });
+    steps[0] = () => ({
+      toolCalls: [call('t1', 'open_document', { source_id: source.id, file_id: '/Case/contract.txt' })],
+    });
     await f.run(steps);
     for (let i = 0; i < 100 && !sent.some((s) => s.method === 'POST'); i++) await new Promise((r) => setTimeout(r, 5));
     const writes = sent.filter((s) => s.method !== 'GET');
     expect(writes).toHaveLength(1);
     expect(writes[0].url).toBe('https://upload.box.com/api/2.0/files/content');
-    const attributes = JSON.parse(String((writes[0].body as FormData).get('attributes'))) as { name: string; parent: { id: string } };
+    const attributes = JSON.parse(String((writes[0].body as FormData).get('attributes'))) as {
+      name: string;
+      parent: { id: string };
+    };
     // Into the app's folder, under a name of its own that cannot climb out of it or match the original.
     expect(attributes.parent.id).toBe('77');
     expect(attributes.name).not.toMatch(/[\\/]/);
@@ -167,17 +220,42 @@ describe('the assistant saving a document it wrote', () => {
 
   it('refuses a document not on record in this project, and cannot save where saving is not set up', async () => {
     const fx = fixture();
-    const base = { project: fx.project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'm', store: fx.store, evidence: fx.evidence, audit: fx.audit, connectorFor: () => fx.drive };
+    const base = {
+      project: fx.project,
+      chatId: 'chat_1',
+      memberId: 'mem_1',
+      modelLabel: 'm',
+      store: fx.store,
+      evidence: fx.evidence,
+      audit: fx.audit,
+      connectorFor: () => fx.drive,
+    };
     const without = createTools(base).find((t) => t.spec.name === 'save_document')!;
     await expect(without.execute({ title: 'x', markdown: 'y', based_on: ['ev_1'] })).rejects.toThrow(/cannot be saved/);
 
     const savedFor: string[][] = [];
-    const tools = createTools({ ...base, saveDocument: async ({ basedOn }) => { savedFor.push(basedOn.map((b) => b.id)); return { record: basedOn[0], location: 'x' }; } });
+    const tools = createTools({
+      ...base,
+      saveDocument: async ({ basedOn }) => {
+        savedFor.push(basedOn.map((b) => b.id));
+        return { record: basedOn[0], location: 'x' };
+      },
+    });
     const save = tools.find((t) => t.spec.name === 'save_document')!;
-    await expect(save.execute({ title: 'x', markdown: 'y', based_on: ['ev_nope'] })).rejects.toThrow(/No evidence record/);
+    await expect(save.execute({ title: 'x', markdown: 'y', based_on: ['ev_nope'] })).rejects.toThrow(
+      /No evidence record/,
+    );
     await expect(save.execute({ title: 'x', markdown: 'y', based_on: [] })).rejects.toThrow(/Invalid input/);
-    const other = await fx.evidence.acquire({ projectId: 'proj_other', source: fx.source, connector: fx.drive, fileRef: '/Case/contract.txt', actor: 'mem_1' });
-    await expect(save.execute({ title: 'x', markdown: 'y', based_on: [other.id] })).rejects.toThrow(/No evidence record/);
+    const other = await fx.evidence.acquire({
+      projectId: 'proj_other',
+      source: fx.source,
+      connector: fx.drive,
+      fileRef: '/Case/contract.txt',
+      actor: 'mem_1',
+    });
+    await expect(save.execute({ title: 'x', markdown: 'y', based_on: [other.id] })).rejects.toThrow(
+      /No evidence record/,
+    );
     expect(savedFor).toEqual([]);
   });
 });
@@ -187,7 +265,9 @@ describe('exporting a session', () => {
     const f = await setup();
     const source = f.store.db.projects[0].sources[0];
     const steps = openThenSave();
-    steps[0] = () => ({ toolCalls: [call('t1', 'open_document', { source_id: source.id, file_id: '/Case/contract.txt' })] });
+    steps[0] = () => ({
+      toolCalls: [call('t1', 'open_document', { source_id: source.id, file_id: '/Case/contract.txt' })],
+    });
     steps.push(() => ({ text: 'Saved the timeline as "Timeline of events.md".' }));
     const chatId = await f.run(steps, 'Make me a timeline of the renewal.');
 
@@ -206,9 +286,14 @@ describe('exporting a session', () => {
     expect(main).not.toContain('source_id');
     expect(main).not.toContain('|---|');
     expect(appendix).toContain('source_id');
-    expect(appendix).toContain(sha256Hex(f.store.loadChat(chatId).turns.flatMap((t) => (t.role === 'tool' ? t.results : []))[0].content));
+    expect(appendix).toContain(
+      sha256Hex(f.store.loadChat(chatId).turns.flatMap((t) => (t.role === 'tool' ? t.results : []))[0].content),
+    );
     expect(html).toContain("default-src 'none'");
-    expect(f.audit.readAll().at(-1)).toMatchObject({ action: 'chat.export', detail: { chatId, format: 'pdf', sha256: sha256Hex(bytes), steps: 2 } });
+    expect(f.audit.readAll().at(-1)).toMatchObject({
+      action: 'chat.export',
+      detail: { chatId, format: 'pdf', sha256: sha256Hex(bytes), steps: 2 },
+    });
     await expect(f.api.showExportedFile(f.out)).resolves.toBeUndefined();
   });
 });
@@ -229,8 +314,16 @@ describe('saving a document from a folder on this computer', () => {
     const out = path.join(dir, 'copy.md');
     let step = 0;
     const api = createApi({
-      store, audit, secrets: new MemorySecretStore(), evidence, openUrl: async () => {}, emit: (e) => events.push(e),
-      chooseSavePath: async () => out, chooseFolder: async () => docs, showInFolder: (file) => shown.push(file), publicIp: async () => null,
+      store,
+      audit,
+      secrets: new MemorySecretStore(),
+      evidence,
+      openUrl: async () => {},
+      emit: (e) => events.push(e),
+      chooseSavePath: async () => out,
+      chooseFolder: async () => docs,
+      showInFolder: (file) => shown.push(file),
+      publicIp: async () => null,
       modelProviderFor: () => ({
         async run(req) {
           if (req.tools.length === 0) return { text: 'Timeline', toolCalls: [], stop: 'end', servedModel: 'm' };
@@ -250,7 +343,8 @@ describe('saving a document from a folder on this computer', () => {
     await api.addLocalFolder(project.id);
     const chat = await api.createChat(project.id, store.db.settings.modelProfiles[0].id);
     await api.sendMessage(chat.id, 'Save a timeline.');
-    for (let i = 0; i < 400 && !events.some((e) => e.type === 'done' || e.type === 'error'); i++) await new Promise((r) => setTimeout(r, 5));
+    for (let i = 0; i < 400 && !events.some((e) => e.type === 'done' || e.type === 'error'); i++)
+      await new Promise((r) => setTimeout(r, 5));
     return { api, store, audit, docs, project, chatId: chat.id, shown, out };
   };
 
@@ -262,16 +356,24 @@ describe('saving a document from a folder on this computer', () => {
     expect(fs.readFileSync(file, 'utf8')).toBe(TIMELINE);
     expect(fs.readFileSync(path.join(f.docs, DERIVED_FOLDER, 'Timeline.md'), 'utf8')).toBe('mine');
     expect(fs.readFileSync(path.join(f.docs, 'contract.txt'), 'utf8')).toBe('This Agreement renews automatically.');
-    expect(f.audit.readAll().find((e) => e.action === 'evidence.save_derived')).toMatchObject({ detail: { evidenceId: doc.id, provider: 'local', file, sha256: doc.sha256 } });
+    expect(f.audit.readAll().find((e) => e.action === 'evidence.save_derived')).toMatchObject({
+      detail: { evidenceId: doc.id, provider: 'local', file, sha256: doc.sha256 },
+    });
     // The assistant is told the true place, to repeat to the person.
-    const result = f.store.loadChat(f.chatId).turns.flatMap((t) => (t.role === 'tool' ? t.results : [])).find((r) => r.content.includes('saved_in'))!;
+    const result = f.store
+      .loadChat(f.chatId)
+      .turns.flatMap((t) => (t.role === 'tool' ? t.results : []))
+      .find((r) => r.content.includes('saved_in'))!;
     expect(result.content).toContain(file.replace(/\\/g, '\\\\'));
     // From the Files tab: shown in its folder, or a copy saved where the person chooses.
     await f.api.showSavedFile(doc.id);
     expect(f.shown).toEqual([file]);
     expect(await f.api.saveCopyOf(f.project.id, doc.id)).toBe(f.out);
     expect(fs.readFileSync(f.out, 'utf8')).toBe(TIMELINE);
-    expect(f.audit.readAll().at(-1)).toMatchObject({ action: 'evidence.save_copy', detail: { evidenceId: doc.id, sha256: doc.sha256 } });
+    expect(f.audit.readAll().at(-1)).toMatchObject({
+      action: 'evidence.save_copy',
+      detail: { evidenceId: doc.id, sha256: doc.sha256 },
+    });
     // The folder is passed over when the project's files are listed: what is in it is not an original.
     const index = await f.api.listFileIndex(f.project.id);
     expect([...index.files, ...index.others].some((x) => x.path.includes(DERIVED_FOLDER))).toBe(false);
@@ -286,7 +388,8 @@ describe('the code that adds a file to a folder on this computer', () => {
     expect(path.dirname(a)).toBe(path.join(fs.realpathSync(dir), DERIVED_FOLDER));
     expect([path.basename(a), path.basename(b)]).toEqual(['Notes.md', 'Notes (2).md']);
     expect(fs.readFileSync(a, 'utf8')).toBe('one');
-    for (const bad of ['../escape.md', 'a/b.md', '..', '']) expect(() => saveLocalNew(dir, bad, Buffer.from('x'))).toThrow(/not a file name/);
+    for (const bad of ['../escape.md', 'a/b.md', '..', ''])
+      expect(() => saveLocalNew(dir, bad, Buffer.from('x'))).toThrow(/not a file name/);
     expect(fs.existsSync(path.join(dir, 'escape.md'))).toBe(false);
 
     const other = tempDir();
@@ -300,20 +403,46 @@ describe('the code that adds a file to a folder on this computer', () => {
 describe('a new file under its own name in cloud storage', () => {
   it('takes the next free name when one is taken, and never asks to replace', async () => {
     const sent: { mode: unknown; path: unknown }[] = [];
-    const store = createDerivedStore('dropbox', async () => 't', async (_url, init) => {
-      const arg = JSON.parse((init?.headers as Record<string, string>)['Dropbox-API-Arg']) as { mode: unknown; path: unknown };
-      sent.push(arg);
-      return sent.length < 3 ? new Response('{"error_summary":"path/conflict/file/."}', { status: 409 }) : Response.json({});
-    });
-    expect(await store.saveNew({ ref: 'id:1', kind: 'folder', name: 'D', path: '/Docs' }, 'Case Timeline.md', Buffer.from('x'))).toBe('Case Timeline (3).md');
-    expect(sent.map((s) => s.path)).toEqual([`/Docs/${DERIVED_FOLDER}/Case Timeline.md`, `/Docs/${DERIVED_FOLDER}/Case Timeline (2).md`, `/Docs/${DERIVED_FOLDER}/Case Timeline (3).md`]);
+    const store = createDerivedStore(
+      'dropbox',
+      async () => 't',
+      async (_url, init) => {
+        const arg = JSON.parse((init?.headers as Record<string, string>)['Dropbox-API-Arg']) as {
+          mode: unknown;
+          path: unknown;
+        };
+        sent.push(arg);
+        return sent.length < 3
+          ? new Response('{"error_summary":"path/conflict/file/."}', { status: 409 })
+          : Response.json({});
+      },
+    );
+    expect(
+      await store.saveNew(
+        { ref: 'id:1', kind: 'folder', name: 'D', path: '/Docs' },
+        'Case Timeline.md',
+        Buffer.from('x'),
+      ),
+    ).toBe('Case Timeline (3).md');
+    expect(sent.map((s) => s.path)).toEqual([
+      `/Docs/${DERIVED_FOLDER}/Case Timeline.md`,
+      `/Docs/${DERIVED_FOLDER}/Case Timeline (2).md`,
+      `/Docs/${DERIVED_FOLDER}/Case Timeline (3).md`,
+    ]);
     expect(sent.every((s) => s.mode === 'add')).toBe(true);
   });
 });
 
 describe('freezing a Markdown file', () => {
-  const rec = (name: string) => ({ id: 'ev_1', name, sha256: 'a'.repeat(64), version: null } as unknown as import('../src/shared/types').EvidenceRecord);
-  const md = '# SFFA v. Harvard\n\n| Date | Event |\n|---|---|\n| 2014 | **Filed** |\n\n<script>alert(1)</script>\n\n![chart](https://example.test/x.png)\n';
+  const rec = (name: string) =>
+    ({
+      id: 'ev_1',
+      name,
+      sha256: 'a'.repeat(64),
+      version: null,
+    }) as unknown as import('../src/shared/types').EvidenceRecord;
+  const md =
+    '# SFFA v. Harvard\n\n| Date | Event |\n|---|---|\n| 2014 | **Filed** |\n\n<script>alert(1)</script>\n\n![chart](https://example.test/x.png)\n';
 
   it('prints it rendered, says so, and loads or runs nothing', () => {
     const html = frozenHtml(rec('Timeline.md'), { unit: 'page', pages: [md] }, '2026-11-30');

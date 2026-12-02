@@ -20,9 +20,18 @@ describe('the list of calls the screens can make', () => {
     expect(apiArgsProblem('createProject', [['name']])).toMatch(/argument 1/);
     // Inside an object: a field of the wrong type, at any depth.
     expect(apiArgsProblem('createProject', [{ name: 'A', description: 7 }])).toMatch(/argument 1 \(description\)/);
-    expect(apiArgsProblem('saveSettings', [{ cloud: { box: { clientId: ['x'] } } }])).toMatch(/argument 1 \(cloud\.box\.clientId\)/);
-    expect(apiArgsProblem('addSource', ['proj_1', 'conn_1', { ref: 'r', kind: 'symlink', name: 'n', path: 'p' }])).toMatch(/argument 3 \(kind\)/);
-    expect(apiArgsProblem('saveAnnotation', ['proj_1', { evidenceId: 'ev_1', page: 2, quote: 'q', color: 'yellow', comment: '' }])).toBeNull();
+    expect(apiArgsProblem('saveSettings', [{ cloud: { box: { clientId: ['x'] } } }])).toMatch(
+      /argument 1 \(cloud\.box\.clientId\)/,
+    );
+    expect(
+      apiArgsProblem('addSource', ['proj_1', 'conn_1', { ref: 'r', kind: 'symlink', name: 'n', path: 'p' }]),
+    ).toMatch(/argument 3 \(kind\)/);
+    expect(
+      apiArgsProblem('saveAnnotation', [
+        'proj_1',
+        { evidenceId: 'ev_1', page: 2, quote: 'q', color: 'yellow', comment: '' },
+      ]),
+    ).toBeNull();
     expect(apiArgsProblem('setFindingStatus', ['f_1', 'approved'])).toMatch(/argument 2/);
     expect(apiArgsProblem('listAudit', [null, Number.NaN])).toMatch(/argument 2/);
   });

@@ -2,10 +2,32 @@ import { escapeHtml } from './util';
 import { clip, plural } from '../shared/text';
 import { type AuditNames, describeAudit } from '../shared/auditText';
 import { plainMentions } from '../shared/mentions';
-import { ACCESS_LABEL, ACCESS_TEXT, POLICIES_REVIEWED, presetOf, REGION_LABEL, ZDR_TEXT, type Access, type ProviderPreset, type Region } from '../shared/providers';
+import {
+  ACCESS_LABEL,
+  ACCESS_TEXT,
+  POLICIES_REVIEWED,
+  presetOf,
+  REGION_LABEL,
+  ZDR_TEXT,
+  type Access,
+  type ProviderPreset,
+  type Region,
+} from '../shared/providers';
 import { plainTools, TOOL_LABEL } from '../shared/toolLabels';
 import { Marked } from 'marked';
-import type { AuditEntry, AuditVerification, Chat, ChatMeta, EvidenceRecord, Finding, Member, ModelKind, Project, ToolCall, ToolResult } from '../shared/types';
+import type {
+  AuditEntry,
+  AuditVerification,
+  Chat,
+  ChatMeta,
+  EvidenceRecord,
+  Finding,
+  Member,
+  ModelKind,
+  Project,
+  ToolCall,
+  ToolResult,
+} from '../shared/types';
 import type { PageSnapshot } from './policyPages';
 import { sha256Hex } from './util';
 
@@ -37,7 +59,8 @@ export interface ModelUse {
 export function modelsUsed(entries: AuditEntry[]): ModelUse[] {
   const kinds = new Map<string, ModelKind>();
   for (const e of entries) {
-    if (e.action === 'model.response' && typeof e.detail.kind === 'string') kinds.set(`${String(e.detail.profile)}|${String(e.detail.endpoint)}`, e.detail.kind as ModelKind);
+    if (e.action === 'model.response' && typeof e.detail.kind === 'string')
+      kinds.set(`${String(e.detail.profile)}|${String(e.detail.endpoint)}`, e.detail.kind as ModelKind);
   }
   const uses = new Map<string, ModelUse>();
   for (const e of entries) {
@@ -50,12 +73,22 @@ export function modelsUsed(entries: AuditEntry[]): ModelUse[] {
       const kind = kinds.get(key) ?? (endpoint === 'api.anthropic.com' ? 'anthropic' : 'openai-compatible');
       const preset = presetOf({ kind, baseUrl: endpoint === 'api.anthropic.com' ? undefined : endpoint });
       use = {
-        profile: String(d.profile ?? ''), endpoint, access: (d.access as Access) ?? 'unknown', preset,
-        region: (d.region as Region | undefined) ?? undefined, models: [], calls: 0, firstAt: e.ts, lastAt: e.ts, notes: [], zdrOnlyRequested: false,
+        profile: String(d.profile ?? ''),
+        endpoint,
+        access: (d.access as Access) ?? 'unknown',
+        preset,
+        region: (d.region as Region | undefined) ?? undefined,
+        models: [],
+        calls: 0,
+        firstAt: e.ts,
+        lastAt: e.ts,
+        notes: [],
+        zdrOnlyRequested: false,
       };
       uses.set(key, use);
     }
-    for (const m of [d.requestedModel, d.servedModel]) if (typeof m === 'string' && m && !use.models.includes(m)) use.models.push(m);
+    for (const m of [d.requestedModel, d.servedModel])
+      if (typeof m === 'string' && m && !use.models.includes(m)) use.models.push(m);
     if (e.action !== 'model.request') continue;
     use.calls += 1;
     use.lastAt = e.ts;
@@ -97,7 +130,8 @@ const esc = escapeHtml;
 const when = (iso: string | null | undefined) => (iso ? `${iso.slice(0, 10)} ${iso.slice(11, 19)} UTC` : '');
 
 function place(c: Finding['citations'][number]): string {
-  if (c.unit === 'frame') return `frame ${c.page}${c.atSeconds !== undefined ? ` at ${Math.floor(c.atSeconds / 60)}:${String(Math.floor(c.atSeconds % 60)).padStart(2, '0')}` : ''}`;
+  if (c.unit === 'frame')
+    return `frame ${c.page}${c.atSeconds !== undefined ? ` at ${Math.floor(c.atSeconds / 60)}:${String(Math.floor(c.atSeconds % 60)).padStart(2, '0')}` : ''}`;
   return `${c.unit} ${c.page}`;
 }
 
@@ -107,30 +141,45 @@ function summaryBlock(t: { text: string; model: string; at: string; ledger?: str
 }
 
 /** One conversation: each message, each reply, and each step the assistant took with what came back. */
-function chatArticle(c: ReportInput['chats'][number], name: (id: string | null | undefined) => string, shown = { input: INPUT_SHOWN, result: RESULT_SHOWN }): string {
+function chatArticle(
+  c: ReportInput['chats'][number],
+  name: (id: string | null | undefined) => string,
+  shown = { input: INPUT_SHOWN, result: RESULT_SHOWN },
+): string {
   const head = `<h3>${esc(c.title)}</h3><div class="meta">Started ${when(c.createdAt)} by ${esc(name(c.createdBy))}${c.modelLabel ? ` · ${esc(c.modelLabel)}` : ''} · id <span class="mono">${esc(c.id)}</span></div>`;
-  if ('unavailable' in c) return `<article class="chat">${head}<p><i>This conversation could not be read for the report: ${esc(c.unavailable)}</i></p></article>`;
+  if ('unavailable' in c)
+    return `<article class="chat">${head}<p><i>This conversation could not be read for the report: ${esc(c.unavailable)}</i></p></article>`;
   const out: string[] = [];
   c.turns.forEach((t, i) => {
     if (t.role === 'summary') out.push(summaryBlock(t));
-    if (t.role === 'user') out.push(`<div class="turn user"><div class="who">${esc(name(t.by))} · ${when(t.at)}</div><div class="said">${esc(t.text)}</div></div>`);
+    if (t.role === 'user')
+      out.push(
+        `<div class="turn user"><div class="who">${esc(name(t.by))} · ${when(t.at)}</div><div class="said">${esc(t.text)}</div></div>`,
+      );
     if (t.role !== 'assistant') return;
     const next = c.turns[i + 1];
     const results = new Map<string, ToolResult>((next?.role === 'tool' ? next.results : []).map((x) => [x.id, x]));
-    const steps = t.toolCalls.map((call) => {
-      const res = results.get(call.id);
-      const input = JSON.stringify(call.input ?? {});
-      return `<div class="step"><b>${esc(TOOL_LABEL[call.name] ?? call.name)}</b> <span class="mono">${esc(clip(input, shown.input))}</span>
+    const steps = t.toolCalls
+      .map((call) => {
+        const res = results.get(call.id);
+        const input = JSON.stringify(call.input ?? {});
+        return `<div class="step"><b>${esc(TOOL_LABEL[call.name] ?? call.name)}</b> <span class="mono">${esc(clip(input, shown.input))}</span>
         ${res ? `<div class="result${res.isError ? ' failed' : ''}">${res.isError ? '<b>Failed.</b> ' : ''}${esc(clip(res.content, shown.result).trim())}<div class="meta">${res.content.length > shown.result ? `First ${shown.result} of ${res.content.length.toLocaleString('en-US')} characters returned to the model. ` : ''}SHA-256 of the full result <span class="mono">${sha256Hex(res.content)}</span>${res.images?.length ? ` · ${plural(res.images.length, 'picture')} shown to the model` : ''}</div></div>` : '<div class="meta">No result was recorded for this step.</div>'}</div>`;
-    }).join('');
-    out.push(`<div class="turn"><div class="who">AI assistant · ${esc(t.model)} · ${when(t.at)}</div>${t.text ? `<div class="said">${esc(t.text)}</div>` : ''}${t.note ? `<div class="meta">${esc(t.note)}</div>` : ''}${steps}</div>`);
+      })
+      .join('');
+    out.push(
+      `<div class="turn"><div class="who">AI assistant · ${esc(t.model)} · ${when(t.at)}</div>${t.text ? `<div class="said">${esc(t.text)}</div>` : ''}${t.note ? `<div class="meta">${esc(t.note)}</div>` : ''}${steps}</div>`,
+    );
   });
   return `<article class="chat">${head}${out.join('') || '<p><i>No messages.</i></p>'}</article>`;
 }
 
 export function reportHtml(r: ReportInput): string {
   const name = (id: string | null | undefined) => r.members.find((m) => m.id === id)?.name ?? id ?? 'unknown';
-  const actor = (a: string) => (a.startsWith('agent') ? `AI assistant${a.includes(':') ? ` (for ${name(a.replace(/^agent:/, ''))})` : ''}` : name(a));
+  const actor = (a: string) =>
+    a.startsWith('agent')
+      ? `AI assistant${a.includes(':') ? ` (for ${name(a.replace(/^agent:/, ''))})` : ''}`
+      : name(a);
   const counts = (s: Finding['status']) => r.findings.filter((f) => f.status === s).length;
 
   const finding = (f: Finding) => `
@@ -138,23 +187,35 @@ export function reportHtml(r: ReportInput): string {
   <h3>${esc(f.title)} <span class="tag ${f.status}">${f.status}</span> <span class="tag">${esc(f.severity)}</span></h3>
   <p>${esc(plainMentions(f.summary))}</p>
   ${f.about ? `<div class="meta">About ${esc(f.about.fileName)} as a whole · SHA-256 <span class="mono">${esc(f.about.sha256)}</span></div>` : ''}
-  ${f.citations.map((c) => `<blockquote><div class="quote">“${esc(c.quote)}”</div>
-    <div class="meta">${esc(c.fileName)} · ${esc(place(c))}${c.ocr ? ' · <b>read by OCR</b>' : ''}${c.version ? ` · version ${esc(c.version)}` : ''}<br>SHA-256 <span class="mono">${esc(c.sha256)}</span></div></blockquote>`).join('')}
+  ${f.citations
+    .map(
+      (c) => `<blockquote><div class="quote">“${esc(c.quote)}”</div>
+    <div class="meta">${esc(c.fileName)} · ${esc(place(c))}${c.ocr ? ' · <b>read by OCR</b>' : ''}${c.version ? ` · version ${esc(c.version)}` : ''}<br>SHA-256 <span class="mono">${esc(c.sha256)}</span></div></blockquote>`,
+    )
+    .join('')}
   <div class="meta">${f.author ? `Written by ${esc(name(f.author))}` : `Proposed by ${esc(f.proposedBy)}`} on ${when(f.createdAt)}.${f.author && f.citations.length === 0 ? ' A note: no quote from a document backs it.' : ''}
   ${f.status === 'proposed' ? 'Not yet reviewed by a person.' : `${f.status === 'confirmed' ? 'Confirmed' : 'Rejected'} by ${esc(name(f.reviewedBy))} on ${when(f.reviewedAt)}.`}</div>
 </article>`;
 
-  const findings = (['confirmed', 'proposed', 'rejected'] as const).map((status) => {
-    const list = r.findings.filter((f) => f.status === status);
-    return list.length ? `<h2 class="sub">${status[0].toUpperCase()}${status.slice(1)} (${list.length})</h2>${list.map(finding).join('')}` : '';
-  }).join('');
+  const findings = (['confirmed', 'proposed', 'rejected'] as const)
+    .map((status) => {
+      const list = r.findings.filter((f) => f.status === status);
+      return list.length
+        ? `<h2 class="sub">${status[0].toUpperCase()}${status.slice(1)} (${list.length})</h2>${list.map(finding).join('')}`
+        : '';
+    })
+    .join('');
 
-  const evidence = r.evidence.map((e) => `<tr>
+  const evidence = r.evidence
+    .map(
+      (e) => `<tr>
     <td>${e.derivedFrom ? '↳ ' : ''}${esc(e.name)}<div class="meta">${esc(e.path)} · ${e.size.toLocaleString('en-US')} bytes${e.derivedFrom ? ` · made by the app (${esc(e.derivedFrom.method)})` : ''}</div></td>
-    <td class="mono">${esc(e.sha256)}<div class="meta">${e.providerHashVerified === true ? 'matches the source\'s own fingerprint' : e.providerHash ? `source reports ${esc(e.providerHash.algo)}, not recomputed` : 'source gives no fingerprint'}${e.hashConflict ? ' · <b>conflicting fingerprints recorded</b>' : ''}</div></td>
+    <td class="mono">${esc(e.sha256)}<div class="meta">${e.providerHashVerified === true ? "matches the source's own fingerprint" : e.providerHash ? `source reports ${esc(e.providerHash.algo)}, not recomputed` : 'source gives no fingerprint'}${e.hashConflict ? ' · <b>conflicting fingerprints recorded</b>' : ''}</div></td>
     <td>${esc(e.version ?? '')}<div class="meta">acquired ${when(e.acquiredAt)} by ${esc(actor(e.acquiredBy))}</div></td>
     <td>${e.opened ? `${e.opened.count}×` : '0'}${(e.sentTo ?? []).map((s) => `<div class="meta">${esc(s.profile)} (${esc(s.access)})${s.picture ? ' + picture' : ''}</div>`).join('')}</td>
-  </tr>`).join('');
+  </tr>`,
+    )
+    .join('');
 
   const model = (m: ModelUse) => {
     const known = m.preset.id !== 'custom';
@@ -170,20 +231,43 @@ export function reportHtml(r: ReportInput): string {
     ${m.region ? `<tr><th>Processed in</th><td>${esc(REGION_LABEL[m.region])}, as the provider states</td></tr>` : ''}
     <tr><th>Data-handling note</th><td>${m.notes.map((n) => `${n.text ? `“${esc(n.text)}”` : '<i>none recorded</i>'} <span class="meta">in force for calls from ${when(n.firstAt)} to ${when(n.lastAt)}</span>`).join('<br>')}
       <div class="meta">Typed by the workspace owner and written to the log with every call. The app records it; it cannot check that it is true.</div></td></tr>
-    ${m.access === 'private' ? '' : known ? `
+    ${
+      m.access === 'private'
+        ? ''
+        : known
+          ? `
     <tr><th>Provider</th><td>${esc(m.preset.label)}</td></tr>
     <tr><th>The app's summary</th><td>${esc(m.preset.policy)}${m.preset.zdr ? `<br>${esc(ZDR_TEXT[m.preset.zdr])}` : ''}${m.preset.caution ? `<br><b>Caution:</b> ${esc(m.preset.caution)}` : ''}
       <div class="meta">A summary written for the app and last read against the provider's pages in ${esc(POLICIES_REVIEWED)}. It is a starting point, not the provider's own words.</div></td></tr>
-    <tr><th>Provider's pages</th><td>${links.length ? links.map((u) => { const p = r.pages.find((x) => x.url === u); return `<span class="mono">${esc(u)}</span><div class="meta">${p ? (p.ok ? `copied ${when(p.fetchedAt)} · ${p.bytes?.toLocaleString('en-US')} bytes · SHA-256 <span class="mono">${esc(p.sha256)}</span> · text in the appendix` : `could not be copied on ${when(p.fetchedAt)}: ${esc(p.error)}`) : 'not copied'}</div>`; }).join('') : 'The app has no link to a published policy for this provider.'}</td></tr>` : `
-    <tr><th>Provider</th><td>Not one the app recognizes, so it has no summary or policy page for it. Whoever runs this endpoint decides what happens to the data.</td></tr>`}
+    <tr><th>Provider's pages</th><td>${
+      links.length
+        ? links
+            .map((u) => {
+              const p = r.pages.find((x) => x.url === u);
+              return `<span class="mono">${esc(u)}</span><div class="meta">${p ? (p.ok ? `copied ${when(p.fetchedAt)} · ${p.bytes?.toLocaleString('en-US')} bytes · SHA-256 <span class="mono">${esc(p.sha256)}</span> · text in the appendix` : `could not be copied on ${when(p.fetchedAt)}: ${esc(p.error)}`) : 'not copied'}</div>`;
+            })
+            .join('')
+        : 'The app has no link to a published policy for this provider.'
+    }</td></tr>`
+          : `
+    <tr><th>Provider</th><td>Not one the app recognizes, so it has no summary or policy page for it. Whoever runs this endpoint decides what happens to the data.</td></tr>`
+    }
   </table>
 </article>`;
   };
 
   const chat = (c: ReportInput['chats'][number]) => chatArticle(c, name);
 
-  const names: AuditNames = { evidence: (id) => r.evidence.find((x) => x.id === id)?.name, member: (id) => r.members.find((m) => m.id === id)?.name };
-  const audit = r.audit.map((e) => `<tr><td>${e.seq}</td><td>${when(e.ts)}</td><td>${esc(actor(e.actor))}</td><td class="mono">${esc(e.action)}</td><td><div class="what">${esc(describeAudit(e, names))}</div><div class="mono detail">${esc(JSON.stringify(e.detail))}</div></td><td class="mono">${esc(e.hash.slice(0, 12))}</td></tr>`).join('');
+  const names: AuditNames = {
+    evidence: (id) => r.evidence.find((x) => x.id === id)?.name,
+    member: (id) => r.members.find((m) => m.id === id)?.name,
+  };
+  const audit = r.audit
+    .map(
+      (e) =>
+        `<tr><td>${e.seq}</td><td>${when(e.ts)}</td><td>${esc(actor(e.actor))}</td><td class="mono">${esc(e.action)}</td><td><div class="what">${esc(describeAudit(e, names))}</div><div class="mono detail">${esc(JSON.stringify(e.detail))}</div></td><td class="mono">${esc(e.hash.slice(0, 12))}</td></tr>`,
+    )
+    .join('');
 
   const copied = r.pages.filter((p) => p.ok);
 
@@ -293,13 +377,21 @@ export function reportHtml(r: ReportInput): string {
   <table class="audit"><thead><tr><th style="width:5%">#</th><th style="width:13%">Time</th><th style="width:12%">Actor</th><th style="width:13%">Action</th><th>What happened, and the recorded detail</th><th style="width:11%">Hash</th></tr></thead><tbody>${audit}</tbody></table>
 </section>
 
-${copied.length ? `<section>
+${
+  copied.length
+    ? `<section>
   <h2>Appendix: providers' pages as copied</h2>
   <p>The main text of each page as the provider's server returned it when this report was made, without menus, page headers and footers. Pages that build themselves with scripts may show little. The fingerprint covers the full response, whether or not all of its text is shown.</p>
-  ${copied.map((p) => `<article><h3 class="mono">${esc(p.url)}</h3>
+  ${copied
+    .map(
+      (p) => `<article><h3 class="mono">${esc(p.url)}</h3>
     <div class="meta">Copied ${when(p.fetchedAt)}${p.finalUrl && p.finalUrl !== p.url ? ` · redirected to ${esc(p.finalUrl)}` : ''} · ${p.bytes?.toLocaleString('en-US')} bytes · SHA-256 <span class="mono">${esc(p.sha256)}</span>${p.truncated ? ' · the text below is the first part only' : ''}</div>
-    <div class="page-copy">${esc(p.text)}</div></article>`).join('<hr>')}
-</section>` : ''}
+    <div class="page-copy">${esc(p.text)}</div></article>`,
+    )
+    .join('<hr>')}
+</section>`
+    : ''
+}
 </html>`;
 }
 
@@ -319,7 +411,8 @@ safeMarkdown.use({ renderer: { html: ({ text }: { text: string }) => esc(text) }
 const md = (text: string) => safeMarkdown.parse(text) as string;
 
 const plural2 = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
-const pick = (text: string, key: string): string | undefined => new RegExp(`"${key}"\\s*:\\s*"([^"]{0,300})"`).exec(text)?.[1];
+const pick = (text: string, key: string): string | undefined =>
+  new RegExp(`"${key}"\\s*:\\s*"([^"]{0,300})"`).exec(text)?.[1];
 const pickNum = (text: string, key: string): number | undefined => {
   const m = new RegExp(`"${key}"\\s*:\\s*(\\d+)`).exec(text);
   return m ? Number(m[1]) : undefined;
@@ -359,20 +452,29 @@ export function chatHtml(r: ChatExportInput): string {
   const body: string[] = [];
   r.chat.turns.forEach((t, n) => {
     if (t.role === 'summary') body.push(summaryBlock(t));
-    if (t.role === 'user') body.push(`<div class="turn user"><div class="who">${esc(name(t.by))} · ${when(t.at)}</div><div class="said">${esc(t.text)}</div></div>`);
+    if (t.role === 'user')
+      body.push(
+        `<div class="turn user"><div class="who">${esc(name(t.by))} · ${when(t.at)}</div><div class="said">${esc(t.text)}</div></div>`,
+      );
     if (t.role !== 'assistant') return;
     const next = r.chat.turns[n + 1];
     const results = new Map<string, ToolResult>((next?.role === 'tool' ? next.results : []).map((x) => [x.id, x]));
-    const steps = t.toolCalls.map((call) => {
-      const res = results.get(call.id);
-      appendix.push(`<tr><td>${appendix.length + 1}</td><td>${esc(TOOL_LABEL[call.name] ?? call.name)}</td><td class="mono">${esc(clip(JSON.stringify(call.input ?? {}), 300))}</td><td class="mono">${res ? esc(sha256Hex(res.content)) : '—'}</td></tr>`);
-      const line = `<li>${esc(stepWords(call, res, nameOf))} <span class="ref">[${appendix.length}]</span></li>`;
-      if (call.name !== 'save_document' || !res || res.isError) return line;
-      const i = (call.input ?? {}) as { title?: string; markdown?: string };
-      const where = pick(res.content, 'saved_in');
-      return `${line}<li class="saved"><div class="saved-head">Saved document: ${esc(pick(res.content, 'name') ?? i.title ?? '')}${where ? `<div class="meta">Saved as ${esc(where)}</div>` : ''}</div><div class="doc">${md(i.markdown ?? '')}</div></li>`;
-    }).join('');
-    body.push(`<div class="turn"><div class="who">AI assistant · ${esc(t.model)} · ${when(t.at)}</div>${t.text ? `<div class="reply">${md(plainTools(t.text))}</div>` : ''}${t.note ? `<div class="meta">${esc(t.note)}</div>` : ''}${steps ? `<ol class="steps">${steps}</ol>` : ''}</div>`);
+    const steps = t.toolCalls
+      .map((call) => {
+        const res = results.get(call.id);
+        appendix.push(
+          `<tr><td>${appendix.length + 1}</td><td>${esc(TOOL_LABEL[call.name] ?? call.name)}</td><td class="mono">${esc(clip(JSON.stringify(call.input ?? {}), 300))}</td><td class="mono">${res ? esc(sha256Hex(res.content)) : '—'}</td></tr>`,
+        );
+        const line = `<li>${esc(stepWords(call, res, nameOf))} <span class="ref">[${appendix.length}]</span></li>`;
+        if (call.name !== 'save_document' || !res || res.isError) return line;
+        const i = (call.input ?? {}) as { title?: string; markdown?: string };
+        const where = pick(res.content, 'saved_in');
+        return `${line}<li class="saved"><div class="saved-head">Saved document: ${esc(pick(res.content, 'name') ?? i.title ?? '')}${where ? `<div class="meta">Saved as ${esc(where)}</div>` : ''}</div><div class="doc">${md(i.markdown ?? '')}</div></li>`;
+      })
+      .join('');
+    body.push(
+      `<div class="turn"><div class="who">AI assistant · ${esc(t.model)} · ${when(t.at)}</div>${t.text ? `<div class="reply">${md(plainTools(t.text))}</div>` : ''}${t.note ? `<div class="meta">${esc(t.note)}</div>` : ''}${steps ? `<ol class="steps">${steps}</ol>` : ''}</div>`,
+    );
   });
   const messages = r.chat.turns.filter((t) => t.role !== 'tool' && t.role !== 'summary').length;
   return `<!doctype html><html lang="en"><meta charset="utf-8">
@@ -412,8 +514,12 @@ export function chatHtml(r: ChatExportInput): string {
 </table>
 <p class="meta">What the assistant writes is its own reading of the documents. Findings recorded in the project, with quotes checked word for word, are the record.</p>
 ${body.join('') || '<p><i>No messages.</i></p>'}
-${appendix.length ? `<h2>Appendix: the steps as recorded</h2>
+${
+  appendix.length
+    ? `<h2>Appendix: the steps as recorded</h2>
 <p class="meta">Each step's number matches the one in brackets above. The request is what the assistant sent, shortened; the fingerprint (SHA-256) is of the whole result it received, and can be checked against the project's audit log.</p>
-<table class="appendix"><thead><tr><th style="width:5%">#</th><th style="width:18%">Step</th><th>Request</th><th style="width:30%">Result fingerprint</th></tr></thead><tbody>${appendix.join('')}</tbody></table>` : ''}
+<table class="appendix"><thead><tr><th style="width:5%">#</th><th style="width:18%">Step</th><th>Request</th><th style="width:30%">Result fingerprint</th></tr></thead><tbody>${appendix.join('')}</tbody></table>`
+    : ''
+}
 </html>`;
 }

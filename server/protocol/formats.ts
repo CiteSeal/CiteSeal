@@ -27,7 +27,8 @@ export function isKeyOfType(der: string, type: 'ed25519' | 'x25519'): boolean {
 }
 
 /** Derived from the public keys, so a server cannot hand out an id that belongs to different keys. */
-export const deviceIdOf = (signPublic: string, dhPublic: string) => `dev_${sha256Hex(`${signPublic}\n${dhPublic}`).slice(0, 24)}`;
+export const deviceIdOf = (signPublic: string, dhPublic: string) =>
+  `dev_${sha256Hex(`${signPublic}\n${dhPublic}`).slice(0, 24)}`;
 
 /** What a computer signs to prove a request is its own. */
 export const requestSigningInput = (method: string, pathAndQuery: string, timestamp: string, body: string) =>
@@ -51,11 +52,21 @@ export const chatKeyScope = (chatId: string) => `chat:${chatId}`;
  * A computer that kept only the ciphertext's SHA-256 passes that as `cipherSha` instead.
  */
 export function chainHash(
-  prevHash: string, e: { projectId: string; seq: number; id: string; deviceId: string; ciphertext?: string; cipherSha?: string; sig: string },
+  prevHash: string,
+  e: {
+    projectId: string;
+    seq: number;
+    id: string;
+    deviceId: string;
+    ciphertext?: string;
+    cipherSha?: string;
+    sig: string;
+  },
 ): string {
   const cipherSha = e.cipherSha ?? sha256Hex(e.ciphertext ?? '');
   return sha256Hex(`${prevHash}\n${e.projectId}\n${e.seq}\n${e.id}\n${e.deviceId}\n${cipherSha}\n${e.sig}`);
 }
 
 /** The Authorization header of a signed request. */
-export const deviceAuthorization = (deviceId: string, timestamp: string, signature: string) => `Device ${deviceId}:${timestamp}:${signature}`;
+export const deviceAuthorization = (deviceId: string, timestamp: string, signature: string) =>
+  `Device ${deviceId}:${timestamp}:${signature}`;

@@ -4,11 +4,14 @@ import { createConnector } from '../src/main/connectors';
 import { dropboxContentHash } from '../src/main/connectors/dropbox';
 import { type FetchLike, readOnlyFetch, ReadOnlyViolation } from '../src/main/connectors/types';
 
-const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+const ok = (body: unknown) =>
+  new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 const token = async () => 'test-token';
 
 describe('read-only guard', () => {
-  const never: FetchLike = async () => { throw new Error('request should not have been sent'); };
+  const never: FetchLike = async () => {
+    throw new Error('request should not have been sent');
+  };
   it.each([
     ['dropbox', 'POST', 'https://api.dropboxapi.com/2/files/delete_v2'],
     ['dropbox', 'POST', 'https://content.dropboxapi.com/2/files/upload'],
@@ -25,7 +28,10 @@ describe('read-only guard', () => {
 
   it('allows read endpoints through', async () => {
     const seen: string[] = [];
-    const base: FetchLike = async (url) => { seen.push(url); return ok({}); };
+    const base: FetchLike = async (url) => {
+      seen.push(url);
+      return ok({});
+    };
     await readOnlyFetch('dropbox', base)('https://api.dropboxapi.com/2/files/list_folder', { method: 'POST' });
     await readOnlyFetch('onedrive', base)('https://graph.microsoft.com/v1.0/me/drive/root/children?$top=5');
     await readOnlyFetch('box', base)('https://api.box.com/2.0/folders/0/items');
@@ -41,21 +47,38 @@ describe('dropbox', () => {
     expect(dropboxContentHash(bytes)).toBe(createHash('sha256').update(inner).digest('hex'));
     // Across a block boundary the per-block digests are concatenated.
     const big = Buffer.alloc(4 * 1024 * 1024 + 10, 7);
-    const a = createHash('sha256').update(big.subarray(0, 4 * 1024 * 1024)).digest();
-    const b = createHash('sha256').update(big.subarray(4 * 1024 * 1024)).digest();
-    expect(dropboxContentHash(big)).toBe(createHash('sha256').update(Buffer.concat([a, b])).digest('hex'));
+    const a = createHash('sha256')
+      .update(big.subarray(0, 4 * 1024 * 1024))
+      .digest();
+    const b = createHash('sha256')
+      .update(big.subarray(4 * 1024 * 1024))
+      .digest();
+    expect(dropboxContentHash(big)).toBe(
+      createHash('sha256')
+        .update(Buffer.concat([a, b]))
+        .digest('hex'),
+    );
   });
 
-  it('maps listings and pins downloads to the stat\'ed revision', async () => {
+  it("maps listings and pins downloads to the stat'ed revision", async () => {
     const calls: { url: string; init?: RequestInit }[] = [];
     const base: FetchLike = async (url, init) => {
       calls.push({ url, init });
       if (url.endsWith('/files/list_folder')) {
         return ok({
-          has_more: false, cursor: 'c',
+          has_more: false,
+          cursor: 'c',
           entries: [
             { '.tag': 'folder', id: 'id:f1', name: 'Sub', path_display: '/Case/Sub' },
-            { '.tag': 'file', id: 'id:a1', name: 'a.pdf', path_display: '/Case/a.pdf', rev: 'r9', size: 3, content_hash: 'abc' },
+            {
+              '.tag': 'file',
+              id: 'id:a1',
+              name: 'a.pdf',
+              path_display: '/Case/a.pdf',
+              rev: 'r9',
+              size: 3,
+              content_hash: 'abc',
+            },
           ],
         });
       }
@@ -63,7 +86,10 @@ describe('dropbox', () => {
     };
     const dbx = createConnector('dropbox', token, base);
     const page = await dbx.list(null);
-    expect(page.entries.map((e) => [e.kind, e.path, e.version])).toEqual([['folder', '/Case/Sub', undefined], ['file', '/Case/a.pdf', 'r9']]);
+    expect(page.entries.map((e) => [e.kind, e.path, e.version])).toEqual([
+      ['folder', '/Case/Sub', undefined],
+      ['file', '/Case/a.pdf', 'r9'],
+    ]);
     await dbx.download(page.entries[1]);
     const dl = calls[calls.length - 1];
     expect((dl.init!.headers as Record<string, string>)['Dropbox-API-Arg']).toBe('{"path":"rev:r9"}');
@@ -78,7 +104,14 @@ describe('onedrive', () => {
     const base: FetchLike = async () =>
       ok({
         value: [
-          { id: 'I1', name: 'b.docx', size: 9, cTag: 'c1', file: { hashes: { quickXorHash: 'q==' } }, parentReference: { driveId: 'D1', path: '/drives/D1/root:/Case/Sub%20Folder' } },
+          {
+            id: 'I1',
+            name: 'b.docx',
+            size: 9,
+            cTag: 'c1',
+            file: { hashes: { quickXorHash: 'q==' } },
+            parentReference: { driveId: 'D1', path: '/drives/D1/root:/Case/Sub%20Folder' },
+          },
           { id: 'I2', name: 'orphan.txt', file: {}, parentReference: {} },
         ],
       });
@@ -98,30 +131,58 @@ describe('box', () => {
     const base: FetchLike = async () =>
       ok({
         total_count: 1,
-        entries: [{
-          type: 'file', id: '55', name: 'c.pdf', size: 4, sha1: 'ABCDEF', file_version: { id: '900' },
-          path_collection: { entries: [{ id: '0', name: 'All Files' }, { id: '7', name: 'Case' }] },
-        }],
+        entries: [
+          {
+            type: 'file',
+            id: '55',
+            name: 'c.pdf',
+            size: 4,
+            sha1: 'ABCDEF',
+            file_version: { id: '900' },
+            path_collection: {
+              entries: [
+                { id: '0', name: 'All Files' },
+                { id: '7', name: 'Case' },
+              ],
+            },
+          },
+        ],
       });
     const box = createConnector('box', token, base);
     const { entries } = await box.list(null);
-    expect(entries[0]).toMatchObject({ ref: 'f_55', path: '/Case/c.pdf', version: '900', providerHash: { algo: 'sha1', value: 'abcdef' } });
+    expect(entries[0]).toMatchObject({
+      ref: 'f_55',
+      path: '/Case/c.pdf',
+      version: '900',
+      providerHash: { algo: 'sha1', value: 'abcdef' },
+    });
     expect(box.within(entries[0], { ref: 'd_7', kind: 'folder', name: 'Case', path: '/Case' })).toBe(true);
     expect(box.within(entries[0], { ref: 'd_8', kind: 'folder', name: 'Other', path: '/Other' })).toBe(false);
   });
 });
 
-describe('opening a source folder on the provider\'s website', () => {
+describe("opening a source folder on the provider's website", () => {
   const token = async () => 'tok';
   const folder = (ref: string, path: string) => ({ ref, kind: 'folder' as const, name: path.split('/').pop()!, path });
   it('builds Dropbox and Box addresses, and asks OneDrive for its own', async () => {
-    const none: FetchLike = async () => { throw new Error('no request expected'); };
-    expect(await createConnector('dropbox', token, none).webUrl!(folder('id:1', '/Apps/Case Files'))).toBe('https://www.dropbox.com/home/Apps/Case%20Files');
+    const none: FetchLike = async () => {
+      throw new Error('no request expected');
+    };
+    expect(await createConnector('dropbox', token, none).webUrl!(folder('id:1', '/Apps/Case Files'))).toBe(
+      'https://www.dropbox.com/home/Apps/Case%20Files',
+    );
     expect(await createConnector('dropbox', token, none).webUrl!(null)).toBe('https://www.dropbox.com/home');
-    expect(await createConnector('box', token, none).webUrl!(folder('d_123', '/Case'))).toBe('https://app.box.com/folder/123');
+    expect(await createConnector('box', token, none).webUrl!(folder('d_123', '/Case'))).toBe(
+      'https://app.box.com/folder/123',
+    );
     const asked: string[] = [];
-    const graph: FetchLike = async (url) => { asked.push(String(url)); return new Response(JSON.stringify({ webUrl: 'https://contoso-my.sharepoint.com/personal/x/Documents/Case' })); };
-    expect(await createConnector('onedrive', token, graph).webUrl!(folder('drive1|item9', '/Case'))).toBe('https://contoso-my.sharepoint.com/personal/x/Documents/Case');
+    const graph: FetchLike = async (url) => {
+      asked.push(String(url));
+      return new Response(JSON.stringify({ webUrl: 'https://contoso-my.sharepoint.com/personal/x/Documents/Case' }));
+    };
+    expect(await createConnector('onedrive', token, graph).webUrl!(folder('drive1|item9', '/Case'))).toBe(
+      'https://contoso-my.sharepoint.com/personal/x/Documents/Case',
+    );
     expect(asked[0]).toContain('/drives/drive1/items/item9?$select=webUrl');
   });
 });

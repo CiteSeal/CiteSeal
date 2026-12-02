@@ -30,7 +30,12 @@ export interface DerivedStore {
 
 /** A file name every provider accepts, from one the app made up. */
 export const derivedName = (evidenceId: string, name: string): string =>
-  `${evidenceId} ${name}`.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/\s+/g, ' ').trim().slice(0, 180).replace(/[. ]+$/, '');
+  `${evidenceId} ${name}`
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 180)
+    .replace(/[. ]+$/, '');
 
 /** True for a path the app's own folder is on, so listings and searches can leave it out. */
 export const inDerivedFolder = (path: string): boolean => path.split('/').includes(DERIVED_FOLDER);
@@ -39,18 +44,25 @@ const SAFE_NAME = /^[^\\/:*?"<>|\u0000-\u001f]{1,200}$/;
 const ok = (name: string) => SAFE_NAME.test(name) && name !== '.' && name !== '..';
 
 /** HTTP header values must be ASCII; Dropbox takes the rest as \uXXXX. */
-const headerJson = (value: unknown) => JSON.stringify(value).replace(/[\u007f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+const headerJson = (value: unknown) =>
+  JSON.stringify(value).replace(/[\u007f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
 const refuse = (method: string, url: string, why: string, cause?: unknown): never => {
-  throw new ReadOnlyViolation(`Blocked ${method} ${url.split('?')[0]}: ${why}. The app may only add new files to its own "${DERIVED_FOLDER}" folder.`, cause === undefined ? undefined : { cause });
+  throw new ReadOnlyViolation(
+    `Blocked ${method} ${url.split('?')[0]}: ${why}. The app may only add new files to its own "${DERIVED_FOLDER}" folder.`,
+    cause === undefined ? undefined : { cause },
+  );
 };
 
 /** A failed response as an error, telling a refused permission apart so the user knows to reconnect. */
 async function fail(res: Response, what: string): Promise<never> {
   await ensureOk(res, what, (status, body) =>
-    status === 401 || status === 403 || /insufficient_scope|missing_scope|accessDenied|access_denied_insufficient_permissions/i.test(body)
+    status === 401 ||
+    status === 403 ||
+    /insufficient_scope|missing_scope|accessDenied|access_denied_insufficient_permissions/i.test(body)
       ? `${what} was refused: this account has not allowed the app to add files. Disconnect and connect the account again under Settings > Cloud storage.`
-      : null);
+      : null,
+  );
   throw new CloudApiError(res.status, `${what} failed (${res.status})`); // only reached for a successful response, which callers never pass
 }
 
@@ -73,17 +85,23 @@ const DBX_CONTENT = 'https://content.dropboxapi.com/2/files';
 
 /** Dropbox: refuses everything but an upload that can only add, and a download, both inside the folder. */
 function dropboxGuard(base: FetchLike): FetchLike {
-  const inFolder = (path: unknown) => typeof path === 'string' && new RegExp(`/${DERIVED_FOLDER}/[^/]+$`).test(path) && ok(path.slice(path.lastIndexOf('/') + 1));
+  const inFolder = (path: unknown) =>
+    typeof path === 'string' &&
+    new RegExp(`/${DERIVED_FOLDER}/[^/]+$`).test(path) &&
+    ok(path.slice(path.lastIndexOf('/') + 1));
   return (url, init) => {
     const method = (init?.method ?? 'GET').toUpperCase();
     let arg: { path?: unknown; mode?: unknown; autorename?: unknown } = {};
     let parseError: unknown;
     try {
-      arg = JSON.parse((init?.headers as Record<string, string> | undefined)?.['Dropbox-API-Arg'] ?? '{}') as typeof arg;
+      arg = JSON.parse(
+        (init?.headers as Record<string, string> | undefined)?.['Dropbox-API-Arg'] ?? '{}',
+      ) as typeof arg;
     } catch (e) {
       parseError = e; // refused below, with this as the cause
     }
-    if (method !== 'POST' || !inFolder(arg.path)) return refuse(method, url, 'not a file in the app\'s folder', parseError);
+    if (method !== 'POST' || !inFolder(arg.path))
+      return refuse(method, url, "not a file in the app's folder", parseError);
     if (url === `${DBX_CONTENT}/download`) return base(url, init);
     if (url === `${DBX_CONTENT}/upload` && arg.mode === 'add' && arg.autorename === false) return base(url, init);
     return refuse(method, url, 'not an upload that only adds');
@@ -92,25 +110,46 @@ function dropboxGuard(base: FetchLike): FetchLike {
 
 function dropbox(base: FetchLike, getToken: () => Promise<string>): Putter {
   const guarded = dropboxGuard(base);
-  const pathOf = (root: CloudEntry | null, name: string) => `${(root?.path ?? '').replace(/\/+$/, '')}/${DERIVED_FOLDER}/${name}`;
+  const pathOf = (root: CloudEntry | null, name: string) =>
+    `${(root?.path ?? '').replace(/\/+$/, '')}/${DERIVED_FOLDER}/${name}`;
   return {
     async put(root, name, bytes) {
       const res = await guarded(`${DBX_CONTENT}/upload`, {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${await getToken()}`, 'Content-Type': 'application/octet-stream',
+          Authorization: `Bearer ${await getToken()}`,
+          'Content-Type': 'application/octet-stream',
           // "add" with no renaming: a name already taken is a conflict, never an overwrite or a second copy.
-          'Dropbox-API-Arg': headerJson({ path: pathOf(root, name), mode: 'add', autorename: false, mute: true, strict_conflict: true }),
+          'Dropbox-API-Arg': headerJson({
+            path: pathOf(root, name),
+            mode: 'add',
+            autorename: false,
+            mute: true,
+            strict_conflict: true,
+          }),
         },
         body: new Uint8Array(bytes),
       });
       if (res.ok) return true;
-      if (res.status === 409 && /conflict/.test(await res.clone().text().catch(() => ''))) return false;
+      if (
+        res.status === 409 &&
+        /conflict/.test(
+          await res
+            .clone()
+            .text()
+            .catch(() => ''),
+        )
+      )
+        return false;
       return fail(res, 'Saving the derived copy to Dropbox');
     },
     async fetch(root, name) {
       const res = await guarded(`${DBX_CONTENT}/download`, {
-        method: 'POST', headers: { Authorization: `Bearer ${await getToken()}`, 'Dropbox-API-Arg': headerJson({ path: pathOf(root, name) }) },
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${await getToken()}`,
+          'Dropbox-API-Arg': headerJson({ path: pathOf(root, name) }),
+        },
       });
       if (res.status === 409) return null;
       if (!res.ok) await fail(res, 'Reading the derived copy from Dropbox');
@@ -125,12 +164,14 @@ const GRAPH = 'https://graph.microsoft.com/v1.0';
 
 /** OneDrive: refuses everything but a create-only upload to, and a read from, a file directly inside the folder. */
 function onedriveGuard(base: FetchLike): FetchLike {
-  const TARGET = new RegExp(`^${GRAPH.replace(/\./g, '\\.')}/(me/drive/root|drives/[^/:?]+/items/[^/:?]+):/${DERIVED_FOLDER}/([^/:?]+):/content$`);
+  const TARGET = new RegExp(
+    `^${GRAPH.replace(/\./g, '\\.')}/(me/drive/root|drives/[^/:?]+/items/[^/:?]+):/${DERIVED_FOLDER}/([^/:?]+):/content$`,
+  );
   return (url, init) => {
     const method = (init?.method ?? 'GET').toUpperCase();
     const [bare, query = ''] = url.split('?');
     const m = TARGET.exec(bare);
-    if (!m || !ok(decodeURIComponent(m[2]))) return refuse(method, url, 'not a file in the app\'s folder');
+    if (!m || !ok(decodeURIComponent(m[2]))) return refuse(method, url, "not a file in the app's folder");
     if (method === 'GET' && query === '') return base(url, init);
     // "fail" on a name already taken: never an overwrite.
     if (method === 'PUT' && query === '@microsoft.graph.conflictBehavior=fail') return base(url, init);
@@ -148,7 +189,9 @@ function onedrive(base: FetchLike, getToken: () => Promise<string>): Putter {
   return {
     async put(root, name, bytes) {
       const res = await guarded(`${target(root, name)}?@microsoft.graph.conflictBehavior=fail`, {
-        method: 'PUT', headers: { Authorization: `Bearer ${await getToken()}`, 'Content-Type': 'application/octet-stream' }, body: new Uint8Array(bytes),
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${await getToken()}`, 'Content-Type': 'application/octet-stream' },
+        body: new Uint8Array(bytes),
       });
       if (res.ok) return true;
       if (res.status === 409) return false;
@@ -173,16 +216,30 @@ function boxGuard(base: FetchLike, ours: Set<string>): FetchLike {
   return (url, init) => {
     const method = (init?.method ?? 'GET').toUpperCase();
     const bare = url.split('?')[0];
-    if (method === 'GET' && (/^https:\/\/api\.box\.com\/2\.0\/folders\/\d+\/items$/.test(bare) || /^https:\/\/api\.box\.com\/2\.0\/files\/\d+\/content$/.test(bare))) return base(url, init);
+    if (
+      method === 'GET' &&
+      (/^https:\/\/api\.box\.com\/2\.0\/folders\/\d+\/items$/.test(bare) ||
+        /^https:\/\/api\.box\.com\/2\.0\/files\/\d+\/content$/.test(bare))
+    )
+      return base(url, init);
     if (method === 'POST' && bare === `${BOX}/folders`) {
       const body = JSON.parse(String(init?.body ?? '{}')) as { name?: unknown };
-      return body.name === DERIVED_FOLDER ? base(url, init) : refuse(method, url, 'not the app\'s folder');
+      return body.name === DERIVED_FOLDER ? base(url, init) : refuse(method, url, "not the app's folder");
     }
     // This address only ever creates a new file; a new version of an existing one has a different address, which is not allowed here.
     if (method === 'POST' && bare === BOX_UPLOAD && init?.body instanceof FormData) {
-      const attributes = JSON.parse(String(init.body.get('attributes') ?? '{}')) as { name?: unknown; parent?: { id?: unknown } };
-      if (typeof attributes.name === 'string' && ok(attributes.name) && typeof attributes.parent?.id === 'string' && ours.has(attributes.parent.id)) return base(url, init);
-      return refuse(method, url, 'not a file in the app\'s folder');
+      const attributes = JSON.parse(String(init.body.get('attributes') ?? '{}')) as {
+        name?: unknown;
+        parent?: { id?: unknown };
+      };
+      if (
+        typeof attributes.name === 'string' &&
+        ok(attributes.name) &&
+        typeof attributes.parent?.id === 'string' &&
+        ours.has(attributes.parent.id)
+      )
+        return base(url, init);
+      return refuse(method, url, "not a file in the app's folder");
     }
     return refuse(method, url, 'not permitted');
   };
@@ -197,7 +254,9 @@ function box(base: FetchLike, getToken: () => Promise<string>): Putter {
   const children = async (folderId: string): Promise<{ type: string; id: string; name: string }[]> => {
     const out: { type: string; id: string; name: string }[] = [];
     for (let offset = 0; ; offset += 1000) {
-      const res = await guarded(`${BOX}/folders/${folderId}/items?fields=id,type,name&limit=1000&offset=${offset}`, { headers: await auth() });
+      const res = await guarded(`${BOX}/folders/${folderId}/items?fields=id,type,name&limit=1000&offset=${offset}`, {
+        headers: await auth(),
+      });
       if (!res.ok) await fail(res, 'Looking in the Box folder');
       const page = (await res.json()) as { entries: { type: string; id: string; name: string }[]; total_count: number };
       out.push(...page.entries);
@@ -206,12 +265,17 @@ function box(base: FetchLike, getToken: () => Promise<string>): Putter {
   };
   const folder = async (root: CloudEntry | null, make: boolean): Promise<string | null> => {
     const found = (await children(rootId(root))).find((e) => e.type === 'folder' && e.name === DERIVED_FOLDER);
-    if (found) { ours.add(found.id); return found.id; }
+    if (found) {
+      ours.add(found.id);
+      return found.id;
+    }
     if (!make) return null;
     const res = await guarded(`${BOX}/folders`, {
-      method: 'POST', headers: { ...(await auth()), 'Content-Type': 'application/json' }, body: JSON.stringify({ name: DERIVED_FOLDER, parent: { id: rootId(root) } }),
+      method: 'POST',
+      headers: { ...(await auth()), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: DERIVED_FOLDER, parent: { id: rootId(root) } }),
     });
-    if (!res.ok) await fail(res, 'Making the app\'s folder in Box');
+    if (!res.ok) await fail(res, "Making the app's folder in Box");
     const made = (await res.json()) as { id: string };
     ours.add(made.id);
     return made.id;
@@ -244,14 +308,30 @@ function box(base: FetchLike, getToken: () => Promise<string>): Putter {
  * the code above would never make. `boxFolders` are the Box folder ids known to be the app's folder.
  */
 export function derivedFetch(provider: CloudProvider, base: FetchLike, boxFolders: Set<string> = new Set()): FetchLike {
-  return provider === 'dropbox' ? dropboxGuard(base) : provider === 'onedrive' ? onedriveGuard(base) : boxGuard(base, boxFolders);
+  return provider === 'dropbox'
+    ? dropboxGuard(base)
+    : provider === 'onedrive'
+      ? onedriveGuard(base)
+      : boxGuard(base, boxFolders);
 }
 
-export function createDerivedStore(provider: CloudProvider, getToken: () => Promise<string>, baseFetch: FetchLike = (url, init) => fetch(url, init)): DerivedStore {
-  const store = provider === 'dropbox' ? dropbox(baseFetch, getToken) : provider === 'onedrive' ? onedrive(baseFetch, getToken) : box(baseFetch, getToken);
+export function createDerivedStore(
+  provider: CloudProvider,
+  getToken: () => Promise<string>,
+  baseFetch: FetchLike = (url, init) => fetch(url, init),
+): DerivedStore {
+  const store =
+    provider === 'dropbox'
+      ? dropbox(baseFetch, getToken)
+      : provider === 'onedrive'
+        ? onedrive(baseFetch, getToken)
+        : box(baseFetch, getToken);
   const bad = (name: string) => Promise.reject(new Error(`"${name}" is not a file name the app can save under.`));
   return {
-    save: async (root, name, bytes) => { if (!ok(name)) return bad(name); await store.put(root, name, bytes); },
+    save: async (root, name, bytes) => {
+      if (!ok(name)) return bad(name);
+      await store.put(root, name, bytes);
+    },
     async saveNew(root, name, bytes) {
       if (!ok(name)) return bad(name);
       for (let n = 1; n < 100; n++) {
@@ -271,7 +351,10 @@ export function createDerivedStore(provider: CloudProvider, getToken: () => Prom
  */
 export function aroundDerived(c: Connector): Connector {
   const ours = (e: CloudEntry) => inDerivedFolder(e.path);
-  const no = () => new Error(`That is in "${DERIVED_FOLDER}", the folder where the app keeps copies it made. Open the original document instead.`);
+  const no = () =>
+    new Error(
+      `That is in "${DERIVED_FOLDER}", the folder where the app keeps copies it made. Open the original document instead.`,
+    );
   return {
     provider: c.provider,
     account: () => c.account(),
@@ -291,4 +374,3 @@ export function aroundDerived(c: Connector): Connector {
     recomputeHash: (algo, bytes) => c.recomputeHash(algo, bytes),
   };
 }
-

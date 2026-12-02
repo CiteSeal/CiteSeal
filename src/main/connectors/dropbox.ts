@@ -34,7 +34,11 @@ function toEntry(m: DbxMeta): CloudEntry {
 export function dropboxContentHash(bytes: Buffer): string {
   const outer = createHash('sha256');
   for (let off = 0; off < bytes.length; off += BLOCK) {
-    outer.update(createHash('sha256').update(bytes.subarray(off, off + BLOCK)).digest());
+    outer.update(
+      createHash('sha256')
+        .update(bytes.subarray(off, off + BLOCK))
+        .digest(),
+    );
   }
   return outer.digest('hex');
 }
@@ -66,7 +70,9 @@ export class DropboxConnector implements Connector {
 
   async list(folder: CloudEntry | null, cursor?: string): Promise<CloudPage> {
     const r = cursor
-      ? await this.rpc<{ entries: DbxMeta[]; cursor: string; has_more: boolean }>('/files/list_folder/continue', { cursor })
+      ? await this.rpc<{ entries: DbxMeta[]; cursor: string; has_more: boolean }>('/files/list_folder/continue', {
+          cursor,
+        })
       : await this.rpc<{ entries: DbxMeta[]; cursor: string; has_more: boolean }>('/files/list_folder', {
           path: folder?.ref ?? '',
           limit: 200,

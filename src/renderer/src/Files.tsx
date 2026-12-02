@@ -16,22 +16,41 @@ import { LABEL_PROMPT, type FilesProps } from './filesShared';
  * which files relate to which, and a timeline by the date each document was written.
  */
 
-
 const SHOWN = ['List', 'Graph', 'Timeline'] as const;
 
 const VIEW_ICONS = { List: 'list', Graph: 'graph', Timeline: 'timeline' } as const;
 
 type View = 'Search' | 'List' | 'Graph' | 'Timeline';
 
-export function FilesTab({ ctx, project, readOnly, openDocument, search, ask }: {
-  ctx: Ctx; project: Project; readOnly: boolean; openDocument(evidenceId: string, page?: number): void;
+export function FilesTab({
+  ctx,
+  project,
+  readOnly,
+  openDocument,
+  search,
+  ask,
+}: {
+  ctx: Ctx;
+  project: Project;
+  readOnly: boolean;
+  openDocument(evidenceId: string, page?: number): void;
   /** Words to search the documents for, from the app-wide search. */
-  search?: { query?: string; n: number } | null; ask?(draft: string): void;
+  search?: { query?: string; n: number } | null;
+  ask?(draft: string): void;
 }) {
   const [index, setIndex] = useState<FileIndex | null>(null);
   const [view, setView] = useState<View | null>(search?.query ? 'Search' : null);
-  useEffect(() => { if (search?.query) setView('Search'); }, [search]);
-  const load = useCallback(() => void api.listFileIndex(project.id).then(setIndex).catch((err) => ctx.notify(errorText(err))), [project.id, ctx]);
+  useEffect(() => {
+    if (search?.query) setView('Search');
+  }, [search]);
+  const load = useCallback(
+    () =>
+      void api
+        .listFileIndex(project.id)
+        .then(setIndex)
+        .catch((err) => ctx.notify(errorText(err))),
+    [project.id, ctx],
+  );
   useEffect(load, [load]);
   // A teammate's or the assistant's new labels show without leaving the tab.
   useEffect(() => onProjectChanged(project.id, ['project', 'files'], load), [project.id, load]);
@@ -39,51 +58,113 @@ export function FilesTab({ ctx, project, readOnly, openDocument, search, ask }: 
   const [opening, setOpening] = useState<string | null>(null);
   const [target, setTarget] = useState<string | null>(null);
   const [tallySlot, setTallySlot] = useState<HTMLElement | null>(null);
-  const openFile = useCallback(async (f: FileNote, newWindow?: boolean) => {
-    setOpening(f.key);
-    try {
-      const id = await api.openSourceFile(project.id, f.sourceId, f.fileRef);
-      if (newWindow) await api.openDocumentWindow(project.id, id);
-      else openDocument(id);
-    } catch (err) {
-      ctx.notify(errorText(err));
-    }
-    setOpening(null);
+  const openFile = useCallback(
+    async (f: FileNote, newWindow?: boolean) => {
+      setOpening(f.key);
+      try {
+        const id = await api.openSourceFile(project.id, f.sourceId, f.fileRef);
+        if (newWindow) await api.openDocumentWindow(project.id, id);
+        else openDocument(id);
+      } catch (err) {
+        ctx.notify(errorText(err));
+      }
+      setOpening(null);
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [project.id]);
+    [project.id],
+  );
   if (!index) return <Loading label="Loading files…" />;
-  const files: FilesProps = { index, openFile, openRecord: openDocument, opening, target, showInList: (key) => { setTarget(key); setView('List'); } };
+  const files: FilesProps = {
+    index,
+    openFile,
+    openRecord: openDocument,
+    opening,
+    target,
+    showInList: (key) => {
+      setTarget(key);
+      setView('List');
+    },
+  };
   const listed = index.files.length + index.others.length + index.derived.length;
   // With no files found at all, searching is the useful place to start.
   const shown = view ?? (listed === 0 ? 'Search' : 'List');
   return (
     <div className="scroll pad-lg stack">
       <div className="row files-bar">
-        {listed === 0
-          ? <p className="muted">Search every document in the project, or ask the assistant to label and link the files.</p>
-          : <div ref={setTallySlot} className="files-bar-slot">{shown !== 'List' && shown !== 'Search' && <span className="filter-tally muted small">{count(listed, 'file', 'files')}</span>}</div>}
-        <button className={`icon-btn${shown === 'Search' ? ' active' : ''}`} aria-pressed={shown === 'Search'} aria-label="Search" title="Search every document" onClick={() => setView('Search')}><Icon name="search" /></button>
-        <TabList label="View" className="segmented icons" tabs={SHOWN} value={shown === 'Search' ? 'List' : shown} icons={VIEW_ICONS} onChange={setView} />
+        {listed === 0 ? (
+          <p className="muted">
+            Search every document in the project, or ask the assistant to label and link the files.
+          </p>
+        ) : (
+          <div ref={setTallySlot} className="files-bar-slot">
+            {shown !== 'List' && shown !== 'Search' && (
+              <span className="filter-tally muted small">{count(listed, 'file', 'files')}</span>
+            )}
+          </div>
+        )}
+        <button
+          className={`icon-btn${shown === 'Search' ? ' active' : ''}`}
+          aria-pressed={shown === 'Search'}
+          aria-label="Search"
+          title="Search every document"
+          onClick={() => setView('Search')}
+        >
+          <Icon name="search" />
+        </button>
+        <TabList
+          label="View"
+          className="segmented icons"
+          tabs={SHOWN}
+          value={shown === 'Search' ? 'List' : shown}
+          icons={VIEW_ICONS}
+          onChange={setView}
+        />
       </div>
       {/* Transcripts sent as a batch: shown only while one is waiting or has ended without being put away. */}
       <BatchList ctx={ctx} project={project} onSaved={load} openDocument={openDocument} />
-      {shown === 'Search' && <FileSearch ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} initial={search} slot={tallySlot} files={files} suggestions={tally(index.files.flatMap((f) => f.tags)).slice(0, 6).map(([t]) => t)} />}
+      {shown === 'Search' && (
+        <FileSearch
+          ctx={ctx}
+          project={project}
+          readOnly={readOnly}
+          openDocument={openDocument}
+          initial={search}
+          slot={tallySlot}
+          files={files}
+          suggestions={tally(index.files.flatMap((f) => f.tags))
+            .slice(0, 6)
+            .map(([t]) => t)}
+        />
+      )}
       {shown === 'List' && listed === 0 && (
         <Empty icon="folder" title="No files found">
-          {project.sources.length === 0 ? 'Add a folder under Sources first.' : 'The project\'s folders are empty, or could not be read from this computer.'}
+          {project.sources.length === 0
+            ? 'Add a folder under Sources first.'
+            : "The project's folders are empty, or could not be read from this computer."}
         </Empty>
       )}
       {(shown === 'Graph' || shown === 'Timeline') && index.files.length === 0 && (
         <Empty
-          icon="area" title="No files labeled yet"
-          action={ask && <button className="primary" onClick={() => ask(LABEL_PROMPT)}>Ask the assistant to label them</button>}
+          icon="area"
+          title="No files labeled yet"
+          action={
+            ask && (
+              <button className="primary" onClick={() => ask(LABEL_PROMPT)}>
+                Ask the assistant to label them
+              </button>
+            )
+          }
         >
-          Once the assistant has labeled the files with a category, a language and the date each was written, they appear
-          here as a graph and a timeline.
+          Once the assistant has labeled the files with a category, a language and the date each was written, they
+          appear here as a graph and a timeline.
         </Empty>
       )}
-      {shown === 'List' && listed > 0 && <FileList ctx={ctx} project={project} files={files} readOnly={readOnly} reload={load} tallySlot={tallySlot} />}
-      {shown === 'Graph' && index.files.length > 0 && <FileGraph ctx={ctx} project={project} files={files} readOnly={readOnly} reload={load} />}
+      {shown === 'List' && listed > 0 && (
+        <FileList ctx={ctx} project={project} files={files} readOnly={readOnly} reload={load} tallySlot={tallySlot} />
+      )}
+      {shown === 'Graph' && index.files.length > 0 && (
+        <FileGraph ctx={ctx} project={project} files={files} readOnly={readOnly} reload={load} />
+      )}
       {shown === 'Timeline' && index.files.length > 0 && <FileTimeline files={files} />}
     </div>
   );

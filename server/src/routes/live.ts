@@ -14,7 +14,13 @@ export function register(app: App, ctx: RouteContext): void {
     const input = liveRequest.parse(await c.req.json());
     await requireProject(db, p, projectId);
     // How many streams in the workspace it was handed to; each passes it on only to a computer of the project.
-    const delivered = await live.publish(eventsChannel(p.teamId), { deviceId: p.deviceId, memberId: p.memberId, ciphertext: input.ciphertext, at: iso(), projectId });
+    const delivered = await live.publish(eventsChannel(p.teamId), {
+      deviceId: p.deviceId,
+      memberId: p.memberId,
+      ciphertext: input.ciphertext,
+      at: iso(),
+      projectId,
+    });
     return c.json({ delivered });
   });
 
@@ -31,28 +37,60 @@ export function register(app: App, ctx: RouteContext): void {
       let wake: (() => void) | null = null;
       // Ends when the computer goes, or when the hub loses this listener: the computer then connects again.
       let open = true;
-      const unsubscribe = await live.subscribe(eventsChannel(p.teamId), (m) => {
-        if (m.projectId !== projectId || m.change) return;
-        // A computer does not need its own messages back. Notices about sessions go to everyone, the cause included.
-        if (m.deviceId === p.deviceId && !m.notice) return;
-        waiting.push(m);
+      const unsubscribe = await live.subscribe(
+        eventsChannel(p.teamId),
+        (m) => {
+          if (m.projectId !== projectId || m.change) return;
+          // A computer does not need its own messages back. Notices about sessions go to everyone, the cause included.
+          if (m.deviceId === p.deviceId && !m.notice) return;
+          waiting.push(m);
+          wake?.();
+        },
+        () => {
+          open = false;
+          wake?.();
+        },
+      );
+      stream.onAbort(() => {
+        open = false;
         wake?.();
-      }, () => { open = false; wake?.(); });
-      stream.onAbort(() => { open = false; wake?.(); });
+      });
       await stream.writeSSE({ event: 'ready', data: '{}' });
       try {
         while (open) {
-          while (waiting.length > 0) { const m = waiting.shift()!; await stream.writeSSE(m.notice ? { event: 'chat', data: JSON.stringify(m.notice) } : { event: 'live', data: JSON.stringify({ deviceId: m.deviceId, memberId: m.memberId, ciphertext: m.ciphertext, at: m.at }) }); }
+          while (waiting.length > 0) {
+            const m = waiting.shift()!;
+            await stream.writeSSE(
+              m.notice
+                ? { event: 'chat', data: JSON.stringify(m.notice) }
+                : {
+                    event: 'live',
+                    data: JSON.stringify({
+                      deviceId: m.deviceId,
+                      memberId: m.memberId,
+                      ciphertext: m.ciphertext,
+                      at: m.at,
+                    }),
+                  },
+            );
+          }
           const timedOut = await new Promise<boolean>((resolve) => {
             const timer = setTimeout(() => resolve(true), LIVE_PING_MS);
-            wake = () => { clearTimeout(timer); resolve(false); };
+            wake = () => {
+              clearTimeout(timer);
+              resolve(false);
+            };
           });
           wake = null;
           if (!open) break;
           if (timedOut) {
             // Someone removed from the project, or a computer that was removed, stops receiving at the next ping at the latest.
             await requireProject(db, p, projectId);
-            if ((await db.query('SELECT 1 FROM devices WHERE team_id = $1 AND id = $2', [p.teamId, p.deviceId])).rows.length === 0) break;
+            if (
+              (await db.query('SELECT 1 FROM devices WHERE team_id = $1 AND id = $2', [p.teamId, p.deviceId])).rows
+                .length === 0
+            )
+              break;
             await stream.writeSSE({ event: 'ping', data: '{}' });
           }
         }

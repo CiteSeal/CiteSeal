@@ -10,10 +10,25 @@ import { clientInfo, type ApiContext } from './context';
 
 /** Opening documents in the viewer: scanned words, video frames, frozen copies and annotations. */
 export function documentMethods(
-  ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs'>
-    & { storage: Pick<ApiContext['storage'], 'fileOfDocument'>; access: Pick<ApiContext['access'], 'projectFor'>; transcripts: Pick<ApiContext['transcripts'], 'freeze' | 'scanLines'> }
-    & { api: Pick<Api, 'viewDocument'> },
-): Pick<Api, 'scanWords' | 'viewDocument' | 'captureFrame' | 'saveFrameGrab' | 'removeFrameGrab' | 'frameImage' | 'freezeDocument' | 'saveAnnotation' | 'removeAnnotation' | 'keepOpen' | 'openDocumentWindow'> {
+  ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs'> & {
+    storage: Pick<ApiContext['storage'], 'fileOfDocument'>;
+    access: Pick<ApiContext['access'], 'projectFor'>;
+    transcripts: Pick<ApiContext['transcripts'], 'freeze' | 'scanLines'>;
+  } & { api: Pick<Api, 'viewDocument'> },
+): Pick<
+  Api,
+  | 'scanWords'
+  | 'viewDocument'
+  | 'captureFrame'
+  | 'saveFrameGrab'
+  | 'removeFrameGrab'
+  | 'frameImage'
+  | 'freezeDocument'
+  | 'saveAnnotation'
+  | 'removeAnnotation'
+  | 'keepOpen'
+  | 'openDocumentWindow'
+> {
   const { deps, store, audit, evidence, db, runs } = ctx;
   const { projectFor } = ctx.access;
   const { fileOfDocument } = ctx.storage;
@@ -38,7 +53,12 @@ export function documentMethods(
         };
       }
       // Looking at a document is an access like any other, by a person this time.
-      const record = evidence.open(evidenceId, projectId, { actor: member.id, via: 'viewer', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() });
+      const record = evidence.open(evidenceId, projectId, {
+        actor: member.id,
+        via: 'viewer',
+        user: { id: member.id, name: member.name },
+        client: (deps.clientInfo ?? clientInfo)(),
+      });
       await evidence.ensure(record);
       // Kept while the screen that asked for it opens it (it then says it has it open, see keepOpen).
       evidence.holdBriefly(record);
@@ -59,30 +79,59 @@ export function documentMethods(
       let unit: ViewedDocument['unit'];
       if (kind === 'other') {
         const text = await evidence.text(record).catch(() => null);
-        if (text && text.pages.some((p) => p.trim() !== '')) { kind = 'text'; sections = text.pages; unit = text.unit; }
+        if (text && text.pages.some((p) => p.trim() !== '')) {
+          kind = 'text';
+          sections = text.pages;
+          unit = text.unit;
+        }
       }
       const key = ((file) => fileKey(file.sourceId, file.fileRef))(fileOfDocument(projectId, record.id));
       const out: ViewedDocument = {
-        record, kind,
+        record,
+        kind,
         ...(kind === 'pdf' ? { pdf: bytes.toString('base64') } : {}),
         ...(sections ? { sections, unit } : {}),
         // A sound recording is played the same way, though it has nothing to show.
-        ...((kind === 'video' || (kind === 'other' && AUDIO_EXT.has(path.extname(record.name).toLowerCase()))) && deps.media ? { media: deps.media(evidence.fileOf(record), record.name) } : {}),
+        ...((kind === 'video' || (kind === 'other' && AUDIO_EXT.has(path.extname(record.name).toLowerCase()))) &&
+        deps.media
+          ? { media: deps.media(evidence.fileOf(record), record.name) }
+          : {}),
         ...(kind === 'image' ? { image: `data:image/${type};base64,${bytes.toString('base64')}` } : {}),
-        ...(shownFrom ? { notice: `Shown from "${shownFrom.name}", a PNG copy of this HEIC photograph made by the app (SHA-256 ${shortHash(shownFrom.sha256)}). "${record.name}" remains the original.` } : {}),
+        ...(shownFrom
+          ? {
+              notice: `Shown from "${shownFrom.name}", a PNG copy of this HEIC photograph made by the app (SHA-256 ${shortHash(shownFrom.sha256)}). "${record.name}" remains the original.`,
+            }
+          : {}),
         // A video shows the frames captured from it; a captured frame's own page shows what was written on it.
-        grabs: db.frameGrabs.filter((g) => g.projectId === projectId && (g.evidenceId === record.id || g.frameEvidenceId === record.id)).sort((a, b) => a.atSeconds - b.atSeconds),
+        grabs: db.frameGrabs
+          .filter((g) => g.projectId === projectId && (g.evidenceId === record.id || g.frameEvidenceId === record.id))
+          .sort((a, b) => a.atSeconds - b.atSeconds),
         ...(evidence.frozenOf(record) ? { frozenId: evidence.frozenOf(record)!.id } : {}),
         annotations: annotationsFor(store, projectId, record.id),
-        citations: db.findings.filter((f) => f.projectId === projectId).flatMap((f) =>
-          f.citations.filter((c) => c.evidenceId === record.id).map((c) => ({ findingId: f.id, title: f.title, status: f.status, page: c.page, quote: c.quote }))),
-        about: db.findings.filter((f) => f.projectId === projectId && f.about?.evidenceId === record.id).map((f) => ({ findingId: f.id, title: f.title, status: f.status })),
+        citations: db.findings
+          .filter((f) => f.projectId === projectId)
+          .flatMap((f) =>
+            f.citations
+              .filter((c) => c.evidenceId === record.id)
+              .map((c) => ({ findingId: f.id, title: f.title, status: f.status, page: c.page, quote: c.quote })),
+          ),
+        about: db.findings
+          .filter((f) => f.projectId === projectId && f.about?.evidenceId === record.id)
+          .map((f) => ({ findingId: f.id, title: f.title, status: f.status })),
         note: db.fileNotes.find((n) => n.projectId === projectId && n.key === key) ?? null,
         fileKey: key,
-        links: db.fileLinks.filter((l) => l.projectId === projectId && (l.from === key || l.to === key)).map((link) => {
-          const outgoing = link.from === key;
-          return { link, outgoing, other: db.fileNotes.find((n) => n.projectId === projectId && n.key === (outgoing ? link.to : link.from)) ?? null };
-        }),
+        links: db.fileLinks
+          .filter((l) => l.projectId === projectId && (l.from === key || l.to === key))
+          .map((link) => {
+            const outgoing = link.from === key;
+            return {
+              link,
+              outgoing,
+              other:
+                db.fileNotes.find((n) => n.projectId === projectId && n.key === (outgoing ? link.to : link.from)) ??
+                null,
+            };
+          }),
       };
       // A video is read by the player as it plays, so its copy is not released here; it goes with the next one.
       if (runs.size === 0 && !out.media) evidence.releaseWorkingCopies();
@@ -91,8 +140,13 @@ export function documentMethods(
 
     async captureFrame(projectId, input) {
       const { member } = projectFor(projectId, true);
-      const video = evidence.open(input.evidenceId, projectId, { actor: member.id, via: 'viewer', user: { id: member.id, name: member.name } });
-      if (!(input.atSeconds >= 0) || !Number.isFinite(input.atSeconds)) throw new Error('That is not a moment in the video.');
+      const video = evidence.open(input.evidenceId, projectId, {
+        actor: member.id,
+        via: 'viewer',
+        user: { id: member.id, name: member.name },
+      });
+      if (!(input.atSeconds >= 0) || !Number.isFinite(input.atSeconds))
+        throw new Error('That is not a moment in the video.');
       const bytes = Buffer.from(input.jpeg, 'base64');
       if (detectType(bytes) !== 'jpeg') throw new Error('The captured frame is not a picture the app can keep.');
       if (bytes.length > 12 * 1024 * 1024) throw new Error('The captured frame is too large to keep.');
@@ -100,14 +154,32 @@ export function documentMethods(
       const existing = db.frameGrabs.find((g) => g.projectId === projectId && g.frameEvidenceId === frame.id);
       if (existing) return existing;
       const grab: FrameGrab = {
-        id: newId('grab'), projectId, evidenceId: video.id, sha256: video.sha256, frameEvidenceId: frame.id,
-        atSeconds: frame.derivedFrom!.atSeconds!, comment: '', notes: [], by: member.id, at: now(),
+        id: newId('grab'),
+        projectId,
+        evidenceId: video.id,
+        sha256: video.sha256,
+        frameEvidenceId: frame.id,
+        atSeconds: frame.derivedFrom!.atSeconds!,
+        comment: '',
+        notes: [],
+        by: member.id,
+        at: now(),
       };
       db.frameGrabs.push(grab);
       store.save();
       audit.append({
-        actor: member.id, projectId, action: 'frame.capture',
-        detail: { grabId: grab.id, evidenceId: video.id, name: video.name, sha256: video.sha256, atSeconds: grab.atSeconds, frameEvidenceId: frame.id, frameSha256: frame.sha256 },
+        actor: member.id,
+        projectId,
+        action: 'frame.capture',
+        detail: {
+          grabId: grab.id,
+          evidenceId: video.id,
+          name: video.name,
+          sha256: video.sha256,
+          atSeconds: grab.atSeconds,
+          frameEvidenceId: frame.id,
+          frameSha256: frame.sha256,
+        },
       });
       return grab;
     },
@@ -119,15 +191,27 @@ export function documentMethods(
       if (input.comment !== undefined) grab.comment = input.comment.trim().slice(0, 8000);
       if (input.notes !== undefined) {
         grab.notes = input.notes.slice(0, 60).map((n) => ({
-          id: n.id || newId('fn'), text: String(n.text ?? '').trim().slice(0, 2000),
-          x: Math.min(1, Math.max(0, Number(n.x) || 0)), y: Math.min(1, Math.max(0, Number(n.y) || 0)),
+          id: n.id || newId('fn'),
+          text: String(n.text ?? '')
+            .trim()
+            .slice(0, 2000),
+          x: Math.min(1, Math.max(0, Number(n.x) || 0)),
+          y: Math.min(1, Math.max(0, Number(n.y) || 0)),
         }));
       }
       grab.updatedAt = now();
       store.save();
       audit.append({
-        actor: member.id, projectId, action: 'frame.note',
-        detail: { grabId: grab.id, evidenceId: grab.evidenceId, atSeconds: grab.atSeconds, comment: grab.comment, notes: grab.notes },
+        actor: member.id,
+        projectId,
+        action: 'frame.note',
+        detail: {
+          grabId: grab.id,
+          evidenceId: grab.evidenceId,
+          atSeconds: grab.atSeconds,
+          comment: grab.comment,
+          notes: grab.notes,
+        },
       });
       return grab;
     },
@@ -140,8 +224,18 @@ export function documentMethods(
       store.save();
       // What was written stays in the log, and the picture stays on record as a document.
       audit.append({
-        actor: member.id, projectId, action: 'frame.remove',
-        detail: { grabId, evidenceId: gone.evidenceId, atSeconds: gone.atSeconds, frameEvidenceId: gone.frameEvidenceId, comment: gone.comment, notes: gone.notes, madeBy: gone.by },
+        actor: member.id,
+        projectId,
+        action: 'frame.remove',
+        detail: {
+          grabId,
+          evidenceId: gone.evidenceId,
+          atSeconds: gone.atSeconds,
+          frameEvidenceId: gone.frameEvidenceId,
+          comment: gone.comment,
+          notes: gone.notes,
+          madeBy: gone.by,
+        },
       });
     },
 
@@ -156,7 +250,11 @@ export function documentMethods(
 
     async freezeDocument(projectId, evidenceId) {
       const { member } = projectFor(projectId, true);
-      const record = evidence.open(evidenceId, projectId, { actor: member.id, via: 'freeze', user: { id: member.id, name: member.name } });
+      const record = evidence.open(evidenceId, projectId, {
+        actor: member.id,
+        via: 'freeze',
+        user: { id: member.id, name: member.name },
+      });
       const frozen = await freeze(record, member.id);
       if (runs.size === 0) evidence.releaseWorkingCopies();
       return frozen.id;
@@ -164,7 +262,11 @@ export function documentMethods(
 
     async saveAnnotation(projectId, input) {
       const { project, member } = projectFor(projectId, true);
-      const saved = await saveAnnotation({ store, audit, evidence }, project, input, { actor: member.id, via: 'annotate', user: { id: member.id, name: member.name } });
+      const saved = await saveAnnotation({ store, audit, evidence }, project, input, {
+        actor: member.id,
+        via: 'annotate',
+        user: { id: member.id, name: member.name },
+      });
       if (runs.size === 0) evidence.releaseWorkingCopies();
       return saved;
     },

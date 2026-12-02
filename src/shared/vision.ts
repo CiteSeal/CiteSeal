@@ -14,15 +14,46 @@ export const visionKey = (p: VisionProfile): string => `${p.kind}|${(p.baseUrl ?
 
 /** Families known to read pictures. */
 const SEES = [
-  /claude-(3|opus|sonnet|haiku|fable)/i, /gpt-4o/i, /gpt-4\.1/i, /gpt-4-turbo/i, /gpt-5/i, /\bo[34](-|$)/i,
-  /gemini/i, /gemma-?3/i, /pixtral/i, /mistral-(medium|small)-(2505|2506|3)/i, /llava/i, /bakllava/i, /minicpm-v/i,
-  /qwen[\d.]*-?vl/i, /qvq/i, /qwen3[.-]?5/i, /internvl/i, /glm-[\d.]+v/i, /glm-4v/i, /-vl\b/i, /vision/i, /llama-?4/i,
-  /llama-?3\.2-(11|90)b/i, /grok-(2-vision|4)/i, /kimi-(vl|k2\.5)/i, /moondream/i, /phi-?(3\.5|4)-?(vision|multimodal)/i,
+  /claude-(3|opus|sonnet|haiku|fable)/i,
+  /gpt-4o/i,
+  /gpt-4\.1/i,
+  /gpt-4-turbo/i,
+  /gpt-5/i,
+  /\bo[34](-|$)/i,
+  /gemini/i,
+  /gemma-?3/i,
+  /pixtral/i,
+  /mistral-(medium|small)-(2505|2506|3)/i,
+  /llava/i,
+  /bakllava/i,
+  /minicpm-v/i,
+  /qwen[\d.]*-?vl/i,
+  /qvq/i,
+  /qwen3[.-]?5/i,
+  /internvl/i,
+  /glm-[\d.]+v/i,
+  /glm-4v/i,
+  /-vl\b/i,
+  /vision/i,
+  /llama-?4/i,
+  /llama-?3\.2-(11|90)b/i,
+  /grok-(2-vision|4)/i,
+  /kimi-(vl|k2\.5)/i,
+  /moondream/i,
+  /phi-?(3\.5|4)-?(vision|multimodal)/i,
 ];
 /** Families known not to: text-only models a provider may still list beside the others. */
 const BLIND = [
-  /deepseek-(chat|reasoner|r1|v3)/i, /gpt-3\.5/i, /\bo1-mini/i, /\bo3-mini/i, /codestral/i, /mistral-large/i,
-  /llama-?3(\.1|\.3)?-/i, /qwen[\d.]*-?(coder|max|plus|turbo)?$/i, /glm-[\d.]+(-flash|-air)?$/i, /minimax-m/i,
+  /deepseek-(chat|reasoner|r1|v3)/i,
+  /gpt-3\.5/i,
+  /\bo1-mini/i,
+  /\bo3-mini/i,
+  /codestral/i,
+  /mistral-large/i,
+  /llama-?3(\.1|\.3)?-/i,
+  /qwen[\d.]*-?(coder|max|plus|turbo)?$/i,
+  /glm-[\d.]+(-flash|-air)?$/i,
+  /minimax-m/i,
 ];
 
 export function guessVision(model: string): boolean | undefined {
@@ -37,4 +68,5 @@ export function seesPictures(p: VisionProfile, learned: Record<string, boolean> 
 }
 
 /** An error that says the model was sent a picture it cannot take. */
-export const NO_PICTURES = /(image|vision|picture|multimodal|multi-modal|image_url).{0,60}(not supported|unsupported|not support|cannot|can't|does not|doesn't|invalid|not allowed)|(not supported|unsupported|does not support|doesn't support).{0,60}(image|vision|picture|image_url)/i;
+export const NO_PICTURES =
+  /(image|vision|picture|multimodal|multi-modal|image_url).{0,60}(not supported|unsupported|not support|cannot|can't|does not|doesn't|invalid|not allowed)|(not supported|unsupported|does not support|doesn't support).{0,60}(image|vision|picture|image_url)/i;

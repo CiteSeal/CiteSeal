@@ -15,7 +15,16 @@ import { tempDir } from './helpers';
 const heard: SpeechRecogniser = async (_bytes, _name, o) => {
   o.onProgress?.(0, 0, 'Reading the sound');
   const loudness = Array.from({ length: 600 }, (_, i) => (i >= 200 && i < 400 ? 0.0005 : 0.05));
-  o.onPlan?.({ duration: 60, loudness, step: 0.1, pieces: [{ start: 0, end: 20, quiet: false }, { start: 20, end: 40, quiet: true }, { start: 40, end: 60, quiet: false }] });
+  o.onPlan?.({
+    duration: 60,
+    loudness,
+    step: 0.1,
+    pieces: [
+      { start: 0, end: 20, quiet: false },
+      { start: 20, end: 40, quiet: true },
+      { start: 40, end: 60, quiet: false },
+    ],
+  });
   o.onProgress?.(0, 60, 'Starting the recognizer');
   o.onProgress?.(0, 60, 'Writing out the speech');
   const first = [{ start: 1, end: 4, text: ' The meeting starts now.' }];
@@ -29,10 +38,11 @@ const heard: SpeechRecogniser = async (_bytes, _name, o) => {
 };
 
 /** One that keeps going until it is stopped. */
-const endless: SpeechRecogniser = (_bytes, _name, o) => new Promise((_resolve, reject) => {
-  o.onProgress?.(0, 0, 'Reading the sound');
-  o.signal?.addEventListener('abort', () => reject(new Error('Cancelled before the transcript was finished.')));
-});
+const endless: SpeechRecogniser = (_bytes, _name, o) =>
+  new Promise((_resolve, reject) => {
+    o.onProgress?.(0, 0, 'Reading the sound');
+    o.signal?.addEventListener('abort', () => reject(new Error('Cancelled before the transcript was finished.')));
+  });
 
 function desktop(recognise: SpeechRecogniser) {
   const dir = tempDir();
@@ -50,11 +60,18 @@ function desktop(recognise: SpeechRecogniser) {
   const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
   const events: AgentEvent[] = [];
   const api = createApi({
-    store, audit, secrets: new MemorySecretStore(), evidence: new EvidenceStore(dir, store, audit),
-    openUrl: async () => {}, emit: (e) => events.push(e), chooseSavePath: async () => null, chooseFolder: async () => docs,
+    store,
+    audit,
+    secrets: new MemorySecretStore(),
+    evidence: new EvidenceStore(dir, store, audit),
+    openUrl: async () => {},
+    emit: (e) => events.push(e),
+    chooseSavePath: async () => null,
+    chooseFolder: async () => docs,
     speech: { recognise, modelDir },
   });
-  const jobs = () => events.filter((e): e is Extract<AgentEvent, { type: 'speech_job' }> => e.type === 'speech_job').map((e) => e.job);
+  const jobs = () =>
+    events.filter((e): e is Extract<AgentEvent, { type: 'speech_job' }> => e.type === 'speech_job').map((e) => e.job);
   return { api, jobs };
 }
 

@@ -57,9 +57,13 @@ export class AuditLog {
         const start = Math.max(0, size - chunk);
         const buf = Buffer.alloc(size - start);
         fs.readSync(fd, buf, 0, buf.length, start);
-        const lines = buf.toString('utf8').split('\n').filter((l) => l.trim() !== '');
+        const lines = buf
+          .toString('utf8')
+          .split('\n')
+          .filter((l) => l.trim() !== '');
         // The first line of a chunk may be cut; the last one is whole unless it is the only one and the chunk is not the file.
-        if (lines.length > 1 || start === 0) return lines.length ? (JSON.parse(lines[lines.length - 1]) as AuditEntry) : null;
+        if (lines.length > 1 || start === 0)
+          return lines.length ? (JSON.parse(lines[lines.length - 1]) as AuditEntry) : null;
       }
     } finally {
       fs.closeSync(fd);
@@ -119,8 +123,13 @@ export class AuditLog {
     }
     const seen = new Map<string, AuditEntry>([[GENESIS, { seq: 0 } as AuditEntry]]);
     const children = new Map<string, AuditEntry[]>();
-    const broken = (entry: AuditEntry, reason: string): AuditVerification =>
-      ({ ok: false, count: entries.length, brokenAtSeq: entry.seq, brokenAt: entry.ts, reason });
+    const broken = (entry: AuditEntry, reason: string): AuditVerification => ({
+      ok: false,
+      count: entries.length,
+      brokenAtSeq: entry.seq,
+      brokenAt: entry.ts,
+      reason,
+    });
     for (const entry of entries) {
       const { hash, ...body } = entry;
       if (entryHash(body) !== hash) return broken(entry, 'Entry content does not match its hash.');
@@ -132,19 +141,20 @@ export class AuditLog {
     }
     // The main chain runs back from the last entry written; anything not on it is a side branch.
     const main = new Set<string>();
-    for (let e: AuditEntry | undefined = entries.at(-1); e && e.prevHash !== undefined; e = seen.get(e.prevHash)) main.add(e.hash);
+    for (let e: AuditEntry | undefined = entries.at(-1); e && e.prevHash !== undefined; e = seen.get(e.prevHash))
+      main.add(e.hash);
     const forks: NonNullable<AuditVerification['forks']> = [];
     for (const kids of children.values()) {
       if (kids.length < 2) continue;
       for (const kid of kids.filter((k) => !main.has(k.hash))) {
         // Follow the side branch to its end.
         const branch: AuditEntry[] = [];
-        for (let e: AuditEntry | undefined = kid; e; e = (children.get(e.hash) ?? []).find((c) => !main.has(c.hash))) branch.push(e);
+        for (let e: AuditEntry | undefined = kid; e; e = (children.get(e.hash) ?? []).find((c) => !main.has(c.hash)))
+          branch.push(e);
         forks.push({ from: branch[0].ts, to: branch.at(-1)!.ts, entries: branch.length });
       }
     }
     forks.sort((a, b) => a.from.localeCompare(b.from));
     return { ok: true, count: entries.length, ...(forks.length ? { forks } : {}) };
   }
-
 }

@@ -11,8 +11,10 @@ export const modelKeyName = (profileId: string) => `model:${profileId}:apiKey`;
 export function createModelProvider(profile: ModelProfile, secrets: SecretStore): ModelProvider {
   const apiKey = secrets.get(modelKeyName(profile.id));
   switch (profile.kind) {
-    case 'anthropic': return new AnthropicProvider(profile, apiKey);
-    case 'openai-compatible': return new OpenAICompatProvider(profile, apiKey);
+    case 'anthropic':
+      return new AnthropicProvider(profile, apiKey);
+    case 'openai-compatible':
+      return new OpenAICompatProvider(profile, apiKey);
   }
 }
 
@@ -23,7 +25,9 @@ export function createModelProvider(profile: ModelProfile, secrets: SecretStore)
 export function isContextOverflow(err: unknown): boolean {
   if (!(err instanceof Anthropic.APIError) && !(err instanceof OpenAICompatError)) return false;
   if (err.status === 413) return true;
-  return /prompt is too long|input is too long|context[ _-]?(length|window|size)|maximum context|too many (input |prompt )?tokens|exceeds? [^.]{0,60}(tokens?|context)|reduce the length/i.test(err.message);
+  return /prompt is too long|input is too long|context[ _-]?(length|window|size)|maximum context|too many (input |prompt )?tokens|exceeds? [^.]{0,60}(tokens?|context)|reduce the length/i.test(
+    err.message,
+  );
 }
 
 export function describeModelError(err: unknown): string {

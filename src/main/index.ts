@@ -1,7 +1,18 @@
 import { errorText } from '../shared/text';
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, Notification, safeStorage, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  nativeImage,
+  net,
+  Notification,
+  safeStorage,
+  shell,
+} from 'electron';
 import type { AgentEvent } from '../shared/types';
 import { API_METHODS, apiArgsProblem } from './apiArgs';
 // The same picture the installers use, so the window, taskbar and dock match them.
@@ -35,15 +46,28 @@ function guard(w: BrowserWindow): void {
 
 function load(w: BrowserWindow, query?: Record<string, string>): void {
   const search = query ? new URLSearchParams(query).toString() : '';
-  if (process.env.ELECTRON_RENDERER_URL) void w.loadURL(`${process.env.ELECTRON_RENDERER_URL}${search ? `?${search}` : ''}`);
+  if (process.env.ELECTRON_RENDERER_URL)
+    void w.loadURL(`${process.env.ELECTRON_RENDERER_URL}${search ? `?${search}` : ''}`);
   else void w.loadFile(path.join(__dirname, '../renderer/index.html'), search ? { search } : undefined);
 }
 
 /** A document on its own, so it can sit beside the project or on another screen. */
 function createDocumentWindow(query: Record<string, string>): void {
   const doc = new BrowserWindow({
-    show: false, width: 980, height: 900, minWidth: 640, minHeight: 480, title: 'CiteSeal', icon: appIcon, titleBarStyle: 'hiddenInset',
-    webPreferences: { preload: path.join(__dirname, '../preload/index.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    show: false,
+    width: 980,
+    height: 900,
+    minWidth: 640,
+    minHeight: 480,
+    title: 'CiteSeal',
+    icon: appIcon,
+    titleBarStyle: 'hiddenInset',
+    webPreferences: {
+      preload: path.join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
   });
   guard(doc);
   doc.once('ready-to-show', () => doc.show());
@@ -77,13 +101,17 @@ function createWindow(splash?: Splash): void {
   // The renderer only ever shows the app itself; anything else opens in the system browser.
   guard(win);
   const main = win;
-  const reveal = () => { if (!main.isDestroyed() && !main.isVisible()) main.show(); };
+  const reveal = () => {
+    if (!main.isDestroyed() && !main.isVisible()) main.show();
+  };
   main.once('ready-to-show', () => (splash ? splash.finish(reveal) : reveal()));
   // If the page never reports ready, the window still opens.
   setTimeout(() => (splash ? splash.finish(reveal) : reveal()), 8000);
 
   load(win);
-  win.on('closed', () => { win = null; });
+  win.on('closed', () => {
+    win = null;
+  });
 }
 
 void app.whenReady().then(async () => {
@@ -133,7 +161,10 @@ void app.whenReady().then(async () => {
   app.on('will-quit', (event) => {
     if (secretsSaved) return;
     event.preventDefault();
-    void secrets.settled().then(() => { secretsSaved = true; app.quit(); });
+    void secrets.settled().then(() => {
+      secretsSaved = true;
+      app.quit();
+    });
   });
 
   // Development only: `CITESEAL_DEMO_DRIVE=<folder> npm run dev` serves that folder in place of
@@ -142,14 +173,20 @@ void app.whenReady().then(async () => {
   const demoDrives = new Map<string, FolderDrive>();
 
   const api = createApi({
-    store, secrets, audit, evidence,
+    store,
+    secrets,
+    audit,
+    evidence,
     // Models accept pictures up to a limited size; 1568 px on the long side keeps text legible.
     prepareImage: (bytes) => {
       const image = nativeImage.createFromBuffer(bytes);
       if (image.isEmpty()) return null;
       const { width, height } = image.getSize();
       const scale = Math.min(1, 1568 / Math.max(width, height));
-      const sized = scale < 1 ? image.resize({ width: Math.round(width * scale), height: Math.round(height * scale), quality: 'best' }) : image;
+      const sized =
+        scale < 1
+          ? image.resize({ width: Math.round(width * scale), height: Math.round(height * scale), quality: 'best' })
+          : image;
       return { mediaType: 'image/jpeg', bytes: sized.toJPEG(88) };
     },
     ...(demoFolder
@@ -171,7 +208,11 @@ void app.whenReady().then(async () => {
     openWindow: createDocumentWindow,
     ocrWords: localOcrWords,
     // The speech model is kept beside the data, not in it: it is the same for every workspace on this computer.
-    speech: ((modelDir) => ({ modelDir, recognise: createSpeechRecogniser(modelDir), fetch: (url: string, init?: { signal?: AbortSignal }) => net.fetch(url, init) }))(path.join(app.getPath('userData'), 'speech-models')),
+    speech: ((modelDir) => ({
+      modelDir,
+      recognise: createSpeechRecogniser(modelDir),
+      fetch: (url: string, init?: { signal?: AbortSignal }) => net.fetch(url, init),
+    }))(path.join(app.getPath('userData'), 'speech-models')),
     emit: (event: AgentEvent) => broadcast('agent-event', event),
     changed: (change) => broadcast('state-changed', change ?? { scope: 'team' }),
     media: createMediaServer(),
@@ -196,15 +237,23 @@ void app.whenReady().then(async () => {
     freeze: printToPdf,
     chooseFiles: async () => {
       // Development only: lets an automated run add files without the system dialog.
-      if (!app.isPackaged && process.env.CITESEAL_PICK_FILES) return process.env.CITESEAL_PICK_FILES.split(path.delimiter);
-      const r = await dialog.showOpenDialog({ title: 'Add files to this project', properties: ['openFile', 'multiSelections'] });
+      if (!app.isPackaged && process.env.CITESEAL_PICK_FILES)
+        return process.env.CITESEAL_PICK_FILES.split(path.delimiter);
+      const r = await dialog.showOpenDialog({
+        title: 'Add files to this project',
+        properties: ['openFile', 'multiSelections'],
+      });
       return r.canceled ? [] : r.filePaths;
     },
     chooseSavePath: async (defaultName) => {
       // Development only: lets an automated run save without the system dialog, into this folder.
-      if (!app.isPackaged && process.env.CITESEAL_SAVE_DIR) return path.join(process.env.CITESEAL_SAVE_DIR, defaultName);
+      if (!app.isPackaged && process.env.CITESEAL_SAVE_DIR)
+        return path.join(process.env.CITESEAL_SAVE_DIR, defaultName);
       const ext = path.extname(defaultName).slice(1) || 'json';
-      const r = await dialog.showSaveDialog({ defaultPath: defaultName, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
+      const r = await dialog.showSaveDialog({
+        defaultPath: defaultName,
+        filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
+      });
       return r.canceled ? null : (r.filePath ?? null);
     },
   });

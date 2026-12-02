@@ -12,9 +12,20 @@ import { protocol } from 'electron';
 export const MEDIA_SCHEME = 'evidence-media';
 
 const MIME: Record<string, string> = {
-  '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/mp4', '.webm': 'video/webm', '.mkv': 'video/x-matroska',
-  '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.oga': 'audio/ogg',
-  '.opus': 'audio/ogg', '.flac': 'audio/flac', '.weba': 'audio/webm',
+  '.mp4': 'video/mp4',
+  '.m4v': 'video/mp4',
+  '.mov': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mkv': 'video/x-matroska',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.m4a': 'audio/mp4',
+  '.aac': 'audio/aac',
+  '.ogg': 'audio/ogg',
+  '.oga': 'audio/ogg',
+  '.opus': 'audio/ogg',
+  '.flac': 'audio/flac',
+  '.weba': 'audio/webm',
 };
 
 export function createMediaServer(): (file: string, name: string) => string {
@@ -23,19 +34,36 @@ export function createMediaServer(): (file: string, name: string) => string {
   protocol.handle(MEDIA_SCHEME, async (request) => {
     const item = offered.get(new URL(request.url).pathname.slice(1));
     // One non-blocking stat per request: a video being played asks for many ranges.
-    const size = item ? await fs.promises.stat(item.file).then((st) => st.size, () => null) : null;
+    const size = item
+      ? await fs.promises.stat(item.file).then(
+          (st) => st.size,
+          () => null,
+        )
+      : null;
     if (!item || size === null) return new Response('not found', { status: 404 });
     // The page may read the picture of a frame back out of the player, which is how a frame is captured.
-    const headers: Record<string, string> = { 'content-type': item.type, 'accept-ranges': 'bytes', 'access-control-allow-origin': '*' };
+    const headers: Record<string, string> = {
+      'content-type': item.type,
+      'accept-ranges': 'bytes',
+      'access-control-allow-origin': '*',
+    };
     const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') ?? '');
     if (!range) {
-      return new Response(Readable.toWeb(fs.createReadStream(item.file)) as ReadableStream, { headers: { ...headers, 'content-length': String(size) } });
+      return new Response(Readable.toWeb(fs.createReadStream(item.file)) as ReadableStream, {
+        headers: { ...headers, 'content-length': String(size) },
+      });
     }
     const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
     const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
-    if (start >= size || start > end) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } });
+    if (start >= size || start > end)
+      return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } });
     return new Response(Readable.toWeb(fs.createReadStream(item.file, { start, end })) as ReadableStream, {
-      status: 206, headers: { ...headers, 'content-length': String(end - start + 1), 'content-range': `bytes ${start}-${end}/${size}` },
+      status: 206,
+      headers: {
+        ...headers,
+        'content-length': String(end - start + 1),
+        'content-range': `bytes ${start}-${end}/${size}`,
+      },
     });
   });
   return (file, name) => {

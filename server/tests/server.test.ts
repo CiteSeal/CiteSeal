@@ -26,10 +26,18 @@ describe('setup', () => {
 
   it('makes single sign-on optional and refuses half a configuration', () => {
     const base = { DATABASE_URL: 'postgres://x' };
-    expect(loadConfig(base)).toMatchObject({ oidcIssuer: null, publicUrl: 'http://localhost:8787', trustForwardedFor: false });
+    expect(loadConfig(base)).toMatchObject({
+      oidcIssuer: null,
+      publicUrl: 'http://localhost:8787',
+      trustForwardedFor: false,
+    });
     expect(() => loadConfig({ ...base, OIDC_ISSUER: 'https://idp.example/x' })).toThrow(/both/);
-    expect(() => loadConfig({ ...base, OIDC_ISSUER: 'https://login.microsoftonline.com/common/v2.0', OIDC_AUDIENCE: 'a' })).toThrow(/one Entra tenant/);
-    expect(loadConfig({ ...base, PUBLIC_URL: 'https://review.example.com/', TRUST_FORWARDED_FOR: 'true' })).toMatchObject({ publicUrl: 'https://review.example.com', trustForwardedFor: true });
+    expect(() =>
+      loadConfig({ ...base, OIDC_ISSUER: 'https://login.microsoftonline.com/common/v2.0', OIDC_AUDIENCE: 'a' }),
+    ).toThrow(/one Entra tenant/);
+    expect(
+      loadConfig({ ...base, PUBLIC_URL: 'https://review.example.com/', TRUST_FORWARDED_FOR: 'true' }),
+    ).toMatchObject({ publicUrl: 'https://review.example.com', trustForwardedFor: true });
   });
 
   it('checks a managed database against the certificate authority it is given', () => {
@@ -51,7 +59,7 @@ describe('setup', () => {
 });
 
 describe('a hub that loses a listener', () => {
-  it('ends that computer\'s stream, so that it connects again', async () => {
+  it("ends that computer's stream, so that it connects again", async () => {
     const h = await harness();
     // A hub shared between copies of a server reaches its listeners over a connection that can drop.
     let drop: (() => void) | undefined;
@@ -61,7 +69,14 @@ describe('a hub that loses a listener', () => {
         return super.subscribe(channel, listener);
       }
     }
-    const app = createApp({ db: h.db, verifyToken: null, sso: null, publicUrl: 'https://review.example.test', now: () => new Date(h.clock.now), live: new Dropping() });
+    const app = createApp({
+      db: h.db,
+      verifyToken: null,
+      sso: null,
+      publicUrl: 'https://review.example.test',
+      now: () => new Date(h.clock.now),
+      live: new Dropping(),
+    });
     const pc = computer((path, init) => app.request(path, init), h.clock, h.owner.identity);
     const res = await app.request('/events', { headers: { Authorization: pc.authorization('GET', '/events') } });
     const reader = res.body!.getReader();

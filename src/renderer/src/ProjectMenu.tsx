@@ -1,4 +1,11 @@
-import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, useEffect, useRef, useState, useLayoutEffect } from 'react';
+import {
+  type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  useEffect,
+  useRef,
+  useState,
+  useLayoutEffect,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { type ExportFormat, type ExportResult, type Project } from '../../shared/types';
 import { api } from './api';
@@ -30,7 +37,9 @@ function ExportReview({ ctx, project, onClose }: { ctx: Ctx; project: Project; o
           <SealCheck size={44} pressed />
           <div>
             <h3>{saved.format === 'pdf' ? 'Report saved' : 'Data saved'}</h3>
-            <div className="mono small" title={saved.file}>{name} · {fmtSize(saved.bytes)}</div>
+            <div className="mono small" title={saved.file}>
+              {name} · {fmtSize(saved.bytes)}
+            </div>
           </div>
         </div>
         <div className="field export-fingerprint">
@@ -43,13 +52,20 @@ function ExportReview({ ctx, project, onClose }: { ctx: Ctx; project: Project; o
         </p>
         <div className="row end">
           <button onClick={() => void ctx.act(() => api.showExportedFile(saved.file))}>Show in folder</button>
-          <button className="primary" autoFocus onClick={onClose}>Done</button>
+          <button className="primary" autoFocus onClick={onClose}>
+            Done
+          </button>
         </div>
       </Modal>
     );
   }
   return (
-    <Modal title="Export review" onClose={() => { if (!busy) onClose(); }}>
+    <Modal
+      title="Export review"
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+    >
       <div className="choices">
         <button className="choice" disabled={busy !== null} onClick={() => void save('pdf')}>
           <span className="choice-title">{busy === 'pdf' ? 'Preparing the report…' : 'PDF report'}</span>
@@ -89,12 +105,19 @@ function EditProject({ ctx, project, onClose }: { ctx: Ctx; project: Project; on
         <Field label="Project name">
           <input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label="What is this review about? (optional)" hint="Given to the AI assistant as background for every session in the project.">
+        <Field
+          label="What is this review about? (optional)"
+          hint="Given to the AI assistant as background for every session in the project."
+        >
           <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>
         <div className="row end">
-          <button disabled={busy} onClick={onClose}>Cancel</button>
-          <button className="primary" disabled={busy || !name.trim()} onClick={() => void save()}>Save</button>
+          <button disabled={busy} onClick={onClose}>
+            Cancel
+          </button>
+          <button className="primary" disabled={busy || !name.trim()} onClick={() => void save()}>
+            Save
+          </button>
         </div>
       </div>
     </Modal>
@@ -116,13 +139,21 @@ function DeleteProject({ ctx, project, onClose }: { ctx: Ctx; project: Project; 
       <div className="confirm-text">
         <p>
           Its sessions, findings, notes, evidence copies and uploaded files are deleted from this computer
-          {shared ? ', and the project is deleted from the team workspace for every member' : ''}. This cannot be undone.
+          {shared ? ', and the project is deleted from the team workspace for every member' : ''}. This cannot be
+          undone.
         </p>
-        <p>Folders you added from this computer or from cloud storage are not touched. The audit log keeps its entries about the project, and records the deletion.</p>
+        <p>
+          Folders you added from this computer or from cloud storage are not touched. The audit log keeps its entries
+          about the project, and records the deletion.
+        </p>
       </div>
       <div className="row end">
-        <button autoFocus disabled={busy} onClick={onClose}>Cancel</button>
-        <button className="danger" disabled={busy} onClick={() => void go()}>Delete project</button>
+        <button autoFocus disabled={busy} onClick={onClose}>
+          Cancel
+        </button>
+        <button className="danger" disabled={busy} onClick={() => void go()}>
+          Delete project
+        </button>
       </div>
     </Modal>
   );
@@ -132,7 +163,17 @@ function DeleteProject({ ctx, project, onClose }: { ctx: Ctx; project: Project; 
  * A project's actions: edit, export, delete. Shown as "⋯" at the top of the project and as "⋮" beside
  * it in the sidebar. The menu is drawn over everything, so a scrolling list does not cut it off.
  */
-export function ProjectMenu({ ctx, project, vertical, className }: { ctx: Ctx; project: Project; vertical?: boolean; className?: string }) {
+export function ProjectMenu({
+  ctx,
+  project,
+  vertical,
+  className,
+}: {
+  ctx: Ctx;
+  project: Project;
+  vertical?: boolean;
+  className?: string;
+}) {
   const [open, setOpen] = useState<{ top: number; right: number } | null>(null);
   const [dialog, setDialog] = useState<'edit' | 'export' | 'delete' | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -174,18 +215,39 @@ export function ProjectMenu({ ctx, project, vertical, className }: { ctx: Ctx; p
     const el = menu.current;
     if (!open || !el) return;
     const EDGE = 8;
-    if (el.offsetLeft < EDGE) { el.style.right = 'auto'; el.style.left = `${EDGE}px`; }
-    if (el.offsetTop + el.offsetHeight > window.innerHeight - EDGE) el.style.top = `${Math.max(EDGE, window.innerHeight - EDGE - el.offsetHeight)}px`;
+    if (el.offsetLeft < EDGE) {
+      el.style.right = 'auto';
+      el.style.left = `${EDGE}px`;
+    }
+    if (el.offsetTop + el.offsetHeight > window.innerHeight - EDGE)
+      el.style.top = `${Math.max(EDGE, window.innerHeight - EDGE - el.offsetHeight)}px`;
   }, [open]);
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
     const items = [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
     const i = items.indexOf(document.activeElement as HTMLElement);
-    const to = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : null;
-    if (e.key === 'Escape') { e.stopPropagation(); close(); }
-    else if (e.key === 'Tab') close(false);
-    else if (to !== null) { e.preventDefault(); items[(to + items.length) % items.length]?.focus(); }
+    const to =
+      e.key === 'ArrowDown'
+        ? i + 1
+        : e.key === 'ArrowUp'
+          ? i - 1
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? items.length - 1
+              : null;
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      close();
+    } else if (e.key === 'Tab') close(false);
+    else if (to !== null) {
+      e.preventDefault();
+      items[(to + items.length) % items.length]?.focus();
+    }
   };
-  const pick = (d: 'edit' | 'export' | 'delete') => () => { close(false); setDialog(d); };
+  const pick = (d: 'edit' | 'export' | 'delete') => () => {
+    close(false);
+    setDialog(d);
+  };
   /** Read every document on record again and compare it with its fingerprint. */
   const checkAll = () => {
     close(false);
@@ -193,9 +255,11 @@ export function ProjectMenu({ ctx, project, vertical, className }: { ctx: Ctx; p
       const r = await api.verifyEvidence(project.id);
       const changed = r.failed.length;
       ctx.notify(
-        `${count(r.checked, 'document', 'documents')} checked against ${r.checked === 1 ? 'its fingerprint' : 'their fingerprints'}: `
-        + (changed ? `${changed} ${changed === 1 ? 'has changed since it was' : 'have changed since they were'} recorded.` : 'none has changed.')
-        + (r.unreachable ? ` ${r.unreachable} could not be read right now.` : ''),
+        `${count(r.checked, 'document', 'documents')} checked against ${r.checked === 1 ? 'its fingerprint' : 'their fingerprints'}: ` +
+          (changed
+            ? `${changed} ${changed === 1 ? 'has changed since it was' : 'have changed since they were'} recorded.`
+            : 'none has changed.') +
+          (r.unreachable ? ` ${r.unreachable} could not be read right now.` : ''),
         changed ? undefined : 'info',
       );
     });
@@ -204,25 +268,47 @@ export function ProjectMenu({ ctx, project, vertical, className }: { ctx: Ctx; p
   return (
     <>
       <button
-        ref={trigger} className={`ghost icon-button ${className ?? ''}`} aria-label={`Actions for ${project.name}`}
-        aria-haspopup="menu" aria-expanded={open !== null} onClick={toggle}
+        ref={trigger}
+        className={`ghost icon-button ${className ?? ''}`}
+        aria-label={`Actions for ${project.name}`}
+        aria-haspopup="menu"
+        aria-expanded={open !== null}
+        onClick={toggle}
       >
         <Icon name={vertical ? 'kebab' : 'more'} />
       </button>
-      {open && createPortal(
-        <div className="menu floating" role="menu" aria-label={`Actions for ${project.name}`} ref={menu} onKeyDown={keys} style={{ top: open.top, right: open.right }}>
-          {canEdit && <button role="menuitem" onClick={pick('edit')}><Icon name="pencil" /> <span>Edit project</span></button>}
-          <button role="menuitem" onClick={pick('export')}><Icon name="external" /> <span>Export review</span></button>
-          <button role="menuitem" onClick={checkAll}><Icon name="shield" /> <span>Check every document against its fingerprint</span></button>
-          {canDelete && (
-            <>
-              <div className="menu-sep" />
-              <button role="menuitem" className="danger-text" onClick={pick('delete')}><Icon name="trash" /> <span>Delete project…</span></button>
-            </>
-          )}
-        </div>,
-        document.body,
-      )}
+      {open &&
+        createPortal(
+          <div
+            className="menu floating"
+            role="menu"
+            aria-label={`Actions for ${project.name}`}
+            ref={menu}
+            onKeyDown={keys}
+            style={{ top: open.top, right: open.right }}
+          >
+            {canEdit && (
+              <button role="menuitem" onClick={pick('edit')}>
+                <Icon name="pencil" /> <span>Edit project</span>
+              </button>
+            )}
+            <button role="menuitem" onClick={pick('export')}>
+              <Icon name="external" /> <span>Export review</span>
+            </button>
+            <button role="menuitem" onClick={checkAll}>
+              <Icon name="shield" /> <span>Check every document against its fingerprint</span>
+            </button>
+            {canDelete && (
+              <>
+                <div className="menu-sep" />
+                <button role="menuitem" className="danger-text" onClick={pick('delete')}>
+                  <Icon name="trash" /> <span>Delete project…</span>
+                </button>
+              </>
+            )}
+          </div>,
+          document.body,
+        )}
       {dialog === 'edit' && <EditProject ctx={ctx} project={project} onClose={() => setDialog(null)} />}
       {dialog === 'export' && <ExportReview ctx={ctx} project={project} onClose={() => setDialog(null)} />}
       {dialog === 'delete' && <DeleteProject ctx={ctx} project={project} onClose={() => setDialog(null)} />}

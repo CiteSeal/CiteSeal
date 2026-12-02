@@ -16,12 +16,35 @@ export type { AgentTool, ToolContext, ToolOutput } from './tools/define';
  * of a request it has seen before, and a tool that moved would make every request look new.
  */
 const ORDER = [
-  'list_sources', 'list_folder', 'search_files', 'open_document', 'read_pages', 'search_document', 'record_finding', 'list_findings',
-  'list_evidence', 'cross_check_files', 'inspect_metadata', 'compare_documents', 'extract_facts', 'view_image', 'transcribe_document',
-  'transcribe_speech', 'video_overview', 'label_files', 'link_files', 'list_file_labels', 'highlight_passage', 'freeze_document',
-  'save_document', ASK_TOOL, 'search_project', 'search_conversation',
+  'list_sources',
+  'list_folder',
+  'search_files',
+  'open_document',
+  'read_pages',
+  'search_document',
+  'record_finding',
+  'list_findings',
+  'list_evidence',
+  'cross_check_files',
+  'inspect_metadata',
+  'compare_documents',
+  'extract_facts',
+  'view_image',
+  'transcribe_document',
+  'transcribe_speech',
+  'video_overview',
+  'label_files',
+  'link_files',
+  'list_file_labels',
+  'highlight_passage',
+  'freeze_document',
+  'save_document',
+  ASK_TOOL,
+  'search_project',
+  'search_conversation',
   // Added later, at the end, so the tools before them stay where a provider remembers them.
-  'read_finding', 'list_highlights',
+  'read_finding',
+  'list_highlights',
 ];
 
 /** Everything the assistant can do in one session of one project. The tools themselves are in tools/, by what they are for. */
@@ -36,7 +59,13 @@ export function createTools(ctx: ToolContext): AgentTool[] {
   };
 
   const kit: ToolKit = {
-    ctx, project, store, evidence, audit, agentActor, sourceById,
+    ctx,
+    project,
+    store,
+    evidence,
+    audit,
+    agentActor,
+    sourceById,
     async open(evidenceId, via) {
       const rec = evidence.open(evidenceId, project.id, { actor: agentActor, via, chatId: ctx.chatId, ...ctx.access });
       // No copy may be held any more: read it from its source again, checked against its fingerprint.
@@ -47,13 +76,19 @@ export function createTools(ctx: ToolContext): AgentTool[] {
       const source = sourceById(sourceId);
       const connector = ctx.connectorFor(source.connectionId);
       const entry = await connector.stat(fileId);
-      if (!connector.within(entry, source.root)) throw new OutOfScopeError(`"${entry.path}" is outside the folder this source is limited to.`);
+      if (!connector.within(entry, source.root))
+        throw new OutOfScopeError(`"${entry.path}" is outside the folder this source is limited to.`);
       return { sourceId: source.id, entry };
     },
   };
 
-  const byName = new Map([browseTools, readTools, recordTools, examineTools, mediaTools, fileTools, sessionTools].flatMap((group) => group(kit)).map((t) => [t.spec.name, t]));
+  const byName = new Map(
+    [browseTools, readTools, recordTools, examineTools, mediaTools, fileTools, sessionTools]
+      .flatMap((group) => group(kit))
+      .map((t) => [t.spec.name, t]),
+  );
   const missing = ORDER.filter((name) => !byName.has(name));
-  if (missing.length > 0 || byName.size !== ORDER.length) throw new Error(`The tool list and its order disagree (${missing.join(', ') || 'a tool is not in the order'}).`);
+  if (missing.length > 0 || byName.size !== ORDER.length)
+    throw new Error(`The tool list and its order disagree (${missing.join(', ') || 'a tool is not in the order'}).`);
   return ORDER.map((name) => byName.get(name)!);
 }

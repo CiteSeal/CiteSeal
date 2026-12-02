@@ -8,7 +8,9 @@ function Transcript({ session, content, height }: { session: string; content: nu
   const { scroller, atBottom, handlers } = useTranscriptScroll(session, [content]);
   return (
     <div
-      data-testid="t" data-bottom={String(atBottom)} {...handlers}
+      data-testid="t"
+      data-bottom={String(atBottom)}
+      {...handlers}
       ref={(el) => {
         (scroller as { current: HTMLDivElement | null }).current = el;
         if (el && !Object.getOwnPropertyDescriptor(el, 'scrollHeight')) {
@@ -21,9 +23,17 @@ function Transcript({ session, content, height }: { session: string; content: nu
 }
 
 describe('a session opens at its latest message', () => {
-  beforeEach(() => { vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'Date'] }); });
-  afterEach(() => { cleanup(); vi.useRealTimers(); });
-  const frames = (n: number) => act(() => { vi.advanceTimersByTime(n * 16); });
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'Date'] });
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+  const frames = (n: number) =>
+    act(() => {
+      vi.advanceTimersByTime(n * 16);
+    });
 
   it('stays at the bottom while late layout makes the transcript longer, and when its turns arrive after it is opened', () => {
     const height = { value: 600 };

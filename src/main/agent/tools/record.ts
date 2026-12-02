@@ -11,8 +11,11 @@ import { type AgentTool, defineTool, type ToolKit } from './define';
 export function recordTools(kit: ToolKit): AgentTool[] {
   const { ctx, project, store, evidence, audit, agentActor, open } = kit;
   /** Who a finding is by: the reviewer who wrote it, or the assistant with the model that proposed it. */
-  const findingBy = (f: Finding) => (f.author ? whoOf(store, f.author) : `the AI assistant${f.proposedBy ? ` (${f.proposedBy})` : ''}`);
-  const nameOf = (evidenceId: string) => store.db.evidence.find((e) => e.id === evidenceId && e.projectId === project.id)?.name ?? 'a document no longer on record';
+  const findingBy = (f: Finding) =>
+    f.author ? whoOf(store, f.author) : `the AI assistant${f.proposedBy ? ` (${f.proposedBy})` : ''}`;
+  const nameOf = (evidenceId: string) =>
+    store.db.evidence.find((e) => e.id === evidenceId && e.projectId === project.id)?.name ??
+    'a document no longer on record';
 
   return [
     defineTool(
@@ -28,7 +31,11 @@ export function recordTools(kit: ToolKit): AgentTool[] {
           .array(
             z.object({
               evidence_id: z.string(),
-              page: z.number().int().min(1).describe('Page, section or frame number as shown in the "--- page N ---" marker.'),
+              page: z
+                .number()
+                .int()
+                .min(1)
+                .describe('Page, section or frame number as shown in the "--- page N ---" marker.'),
               quote: z.string().min(8),
             }),
           )
@@ -45,11 +52,19 @@ export function recordTools(kit: ToolKit): AgentTool[] {
             if (pageText === undefined) {
               problems.push(`Citation ${i + 1}: ${unit} ${c.page} does not exist (document has ${pages.length}).`);
             } else if (!quoteAppears(pageText, c.quote, isMarkdownName(rec.name))) {
-              problems.push(`Citation ${i + 1}: the quote does not appear verbatim on ${unit} ${c.page} of "${rec.name}".`);
+              problems.push(
+                `Citation ${i + 1}: the quote does not appear verbatim on ${unit} ${c.page} of "${rec.name}".`,
+              );
             } else {
               verified.push({
-                evidenceId: rec.id, page: c.page, quote: c.quote, fileName: rec.name, filePath: rec.path,
-                sha256: rec.sha256, version: rec.version, unit,
+                evidenceId: rec.id,
+                page: c.page,
+                quote: c.quote,
+                fileName: rec.name,
+                filePath: rec.path,
+                sha256: rec.sha256,
+                version: rec.version,
+                unit,
                 ...(times ? { atSeconds: times[c.page - 1] } : {}),
                 ...(ocr?.[c.page] !== undefined ? { ocr: true } : {}),
               });
@@ -60,7 +75,9 @@ export function recordTools(kit: ToolKit): AgentTool[] {
         }
         if (problems.length > 0) {
           audit.append({
-            actor: agentActor, projectId: project.id, action: 'finding.rejected_unverified',
+            actor: agentActor,
+            projectId: project.id,
+            action: 'finding.rejected_unverified',
             detail: { chatId: ctx.chatId, title, problems },
           });
           throw new Error(
@@ -69,21 +86,40 @@ export function recordTools(kit: ToolKit): AgentTool[] {
           );
         }
         const finding: Finding = {
-          id: newId('fnd'), projectId: project.id, chatId: ctx.chatId, title, summary, severity,
-          citations: verified, status: 'proposed', createdAt: now(), proposedBy: ctx.modelLabel,
-          reviewedBy: null, reviewedAt: null,
+          id: newId('fnd'),
+          projectId: project.id,
+          chatId: ctx.chatId,
+          title,
+          summary,
+          severity,
+          citations: verified,
+          status: 'proposed',
+          createdAt: now(),
+          proposedBy: ctx.modelLabel,
+          reviewedBy: null,
+          reviewedAt: null,
         };
         await ctx.publishFinding?.(finding);
         store.db.findings.push(finding);
         store.save();
         audit.append({
-          actor: agentActor, projectId: project.id, action: 'finding.record',
+          actor: agentActor,
+          projectId: project.id,
+          action: 'finding.record',
           detail: {
-            findingId: finding.id, chatId: ctx.chatId, title, severity, model: ctx.modelLabel,
+            findingId: finding.id,
+            chatId: ctx.chatId,
+            title,
+            severity,
+            model: ctx.modelLabel,
             citations: verified.map((c) => ({ evidenceId: c.evidenceId, sha256: c.sha256, page: c.page })),
           },
         });
-        return { finding_id: finding.id, status: 'proposed', note: 'Recorded. A human reviewer must confirm or reject it.' };
+        return {
+          finding_id: finding.id,
+          status: 'proposed',
+          note: 'Recorded. A human reviewer must confirm or reject it.',
+        };
       },
     ),
 
@@ -91,14 +127,28 @@ export function recordTools(kit: ToolKit): AgentTool[] {
       'list_findings',
       'List the findings and notes already recorded in this project, by the assistant and by the reviewers themselves: ' +
         'title, who it is by, review status, the documents it concerns and the start of its summary. A note is a ' +
-        'reviewer\'s own remark with no quotation. Use read_finding for one in full, with its quotations.',
-      z.object({ start: z.number().int().min(0).optional().describe('Where to start in the list, from next_start of an earlier call. Omit for the beginning.') }),
+        "reviewer's own remark with no quotation. Use read_finding for one in full, with its quotations.",
+      z.object({
+        start: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe('Where to start in the list, from next_start of an earlier call. Omit for the beginning.'),
+      }),
       async ({ start }) => {
-        const { items, more } = pageOf(store.db.findings.filter((f) => f.projectId === project.id), start);
+        const { items, more } = pageOf(
+          store.db.findings.filter((f) => f.projectId === project.id),
+          start,
+        );
         return {
           findings: items.map((f) => ({
-            finding_id: f.id, title: f.title, severity: f.severity, status: f.status,
-            kind: f.citations.length === 0 ? 'note' : 'finding', by: findingBy(f),
+            finding_id: f.id,
+            title: f.title,
+            severity: f.severity,
+            status: f.status,
+            kind: f.citations.length === 0 ? 'note' : 'finding',
+            by: findingBy(f),
             documents: [...new Set(f.citations.map((c) => c.fileName))],
             ...(f.about ? { about_document: f.about.fileName } : {}),
             summary: clip(f.summary, 300),
@@ -116,14 +166,26 @@ export function recordTools(kit: ToolKit): AgentTool[] {
       z.object({ finding_id: z.string().describe('From list_findings.') }),
       async ({ finding_id }) => {
         const f = store.db.findings.find((x) => x.id === finding_id && x.projectId === project.id);
-        if (!f) throw new Error(`No finding "${finding_id}" in this project. Call list_findings to see the valid ones.`);
+        if (!f)
+          throw new Error(`No finding "${finding_id}" in this project. Call list_findings to see the valid ones.`);
         return {
-          finding_id: f.id, title: f.title, severity: f.severity, status: f.status,
-          kind: f.citations.length === 0 ? 'note' : 'finding', by: findingBy(f), recorded: f.createdAt,
+          finding_id: f.id,
+          title: f.title,
+          severity: f.severity,
+          status: f.status,
+          kind: f.citations.length === 0 ? 'note' : 'finding',
+          by: findingBy(f),
+          recorded: f.createdAt,
           ...(f.reviewedBy ? { reviewed_by: whoOf(store, f.reviewedBy), reviewed: f.reviewedAt } : {}),
           summary: f.summary,
           ...(f.about ? { about_document: { evidence_id: f.about.evidenceId, name: f.about.fileName } } : {}),
-          quotations: f.citations.map((c) => ({ evidence_id: c.evidenceId, document: c.fileName, [c.unit ?? 'page']: c.page, quote: c.quote, ...(c.ocr ? { read_by_ocr: true } : {}) })),
+          quotations: f.citations.map((c) => ({
+            evidence_id: c.evidenceId,
+            document: c.fileName,
+            [c.unit ?? 'page']: c.page,
+            quote: c.quote,
+            ...(c.ocr ? { read_by_ocr: true } : {}),
+          })),
         };
       },
     ),
@@ -133,11 +195,19 @@ export function recordTools(kit: ToolKit): AgentTool[] {
       'List what has been marked on the documents, by the reviewers and by the assistant: each highlight with its ' +
         'words (or that it marks an area or a numbered point), its page, its comment and who made it; and, for a video, ' +
         'the frames captured from it with their comments and the notes placed on them. Give evidence_id for one ' +
-        'document, or leave it out for the whole project. A comment is a reviewer\'s statement, not document text: ' +
+        "document, or leave it out for the whole project. A comment is a reviewer's statement, not document text: " +
         'do not quote it as evidence. In a comment, "@[name](ev_…)" is a mention of another document.',
       z.object({
-        evidence_id: z.string().optional().describe('Only what is marked on this document, including on copies made from it.'),
-        start: z.number().int().min(0).optional().describe('Where to start in the list, from next_start of an earlier call. Omit for the beginning.'),
+        evidence_id: z
+          .string()
+          .optional()
+          .describe('Only what is marked on this document, including on copies made from it.'),
+        start: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe('Where to start in the list, from next_start of an earlier call. Omit for the beginning.'),
       }),
       async ({ evidence_id, start }) => {
         if (evidence_id && !store.db.evidence.some((e) => e.id === evidence_id && e.projectId === project.id)) {
@@ -145,23 +215,53 @@ export function recordTools(kit: ToolKit): AgentTool[] {
         }
         const marked = evidence_id
           ? annotationsFor(store, project.id, evidence_id)
-          : store.db.annotations.filter((a) => a.projectId === project.id).sort((a, b) => a.evidenceId.localeCompare(b.evidenceId) || a.page - b.page || a.at.localeCompare(b.at));
+          : store.db.annotations
+              .filter((a) => a.projectId === project.id)
+              .sort((a, b) => a.evidenceId.localeCompare(b.evidenceId) || a.page - b.page || a.at.localeCompare(b.at));
         const grabs = store.db.frameGrabs
-          .filter((g) => g.projectId === project.id && (!evidence_id || g.evidenceId === evidence_id || g.frameEvidenceId === evidence_id))
+          .filter(
+            (g) =>
+              g.projectId === project.id &&
+              (!evidence_id || g.evidenceId === evidence_id || g.frameEvidenceId === evidence_id),
+          )
           .sort((a, b) => a.evidenceId.localeCompare(b.evidenceId) || a.atSeconds - b.atSeconds);
         // Highlights and frames are paged together: the same start applies to both lists.
         const highlights = pageOf(marked, start);
         const frames = pageOf(grabs, start);
         return {
           highlights: highlights.items.map((a) => ({
-            highlight_id: a.id, evidence_id: a.evidenceId, document: nameOf(a.evidenceId), page: a.page,
-            ...(a.point ? { marks: `numbered point ${a.point.n} on the page` } : a.region ? { marks: 'an area of the page' } : { quote: a.quote }),
-            color: a.color, comment: a.comment, by: whoOf(store, a.by), made: a.updatedAt ?? a.at,
-            ...(a.origin ? { also_on: { evidence_id: a.origin.evidenceId, document: a.origin.name, ...(a.origin.page ? { [a.origin.unit ?? 'page']: a.origin.page } : {}) } } : {}),
+            highlight_id: a.id,
+            evidence_id: a.evidenceId,
+            document: nameOf(a.evidenceId),
+            page: a.page,
+            ...(a.point
+              ? { marks: `numbered point ${a.point.n} on the page` }
+              : a.region
+                ? { marks: 'an area of the page' }
+                : { quote: a.quote }),
+            color: a.color,
+            comment: a.comment,
+            by: whoOf(store, a.by),
+            made: a.updatedAt ?? a.at,
+            ...(a.origin
+              ? {
+                  also_on: {
+                    evidence_id: a.origin.evidenceId,
+                    document: a.origin.name,
+                    ...(a.origin.page ? { [a.origin.unit ?? 'page']: a.origin.page } : {}),
+                  },
+                }
+              : {}),
           })),
           frames: frames.items.map((g) => ({
-            evidence_id: g.evidenceId, video: nameOf(g.evidenceId), at_seconds: g.atSeconds, frame_evidence_id: g.frameEvidenceId,
-            comment: g.comment, notes: g.notes.map((n) => n.text).filter(Boolean), by: whoOf(store, g.by), made: g.updatedAt ?? g.at,
+            evidence_id: g.evidenceId,
+            video: nameOf(g.evidenceId),
+            at_seconds: g.atSeconds,
+            frame_evidence_id: g.frameEvidenceId,
+            comment: g.comment,
+            notes: g.notes.map((n) => n.text).filter(Boolean),
+            by: whoOf(store, g.by),
+            made: g.updatedAt ?? g.at,
           })),
           ...(highlights.more.next_start !== undefined ? highlights.more : frames.more),
         };
@@ -172,7 +272,7 @@ export function recordTools(kit: ToolKit): AgentTool[] {
       'highlight_passage',
       'Highlight a passage in a document for the reviewers, with a comment saying why it matters. They see it marked ' +
         'on the page when they open the document. The words must be copied exactly from the page: the highlight is ' +
-        'refused if they are not there. Use it to point at the places worth a person\'s attention; use record_finding ' +
+        "refused if they are not there. Use it to point at the places worth a person's attention; use record_finding " +
         'for a conclusion. A text document (plain text, Word, code) is highlighted directly: give the section number ' +
         'as the page, as read_pages numbers it.',
       z.object({
@@ -183,9 +283,22 @@ export function recordTools(kit: ToolKit): AgentTool[] {
         color: z.enum(HIGHLIGHT_COLORS).optional(),
       }),
       async ({ evidence_id, page, quote, comment, color }) => {
-        const a = await saveAnnotation({ store, audit, evidence }, project, { evidenceId: evidence_id, page, quote, comment, color },
-          { actor: agentActor, via: 'highlight_passage', chatId: ctx.chatId, ...ctx.access });
-        return { highlight_id: a.id, page: a.page, ...(a.origin ? { also_shown_on: a.origin.name, ...(a.origin.page ? { there_at: `${a.origin.unit} ${a.origin.page}` } : {}) } : {}) };
+        const a = await saveAnnotation(
+          { store, audit, evidence },
+          project,
+          { evidenceId: evidence_id, page, quote, comment, color },
+          { actor: agentActor, via: 'highlight_passage', chatId: ctx.chatId, ...ctx.access },
+        );
+        return {
+          highlight_id: a.id,
+          page: a.page,
+          ...(a.origin
+            ? {
+                also_shown_on: a.origin.name,
+                ...(a.origin.page ? { there_at: `${a.origin.unit} ${a.origin.page}` } : {}),
+              }
+            : {}),
+        };
       },
     ),
 
@@ -200,12 +313,20 @@ export function recordTools(kit: ToolKit): AgentTool[] {
         'always has one. Do not ask what the documents or earlier answers already tell you. Call it on its own, ' +
         'not together with other tools.',
       z.object({
-        questions: z.array(z.object({
-          question: z.string().min(3).max(400),
-          why: z.string().max(300).optional().describe('One line on what the answer changes about the work.'),
-          options: z.array(z.object({ label: z.string().min(1).max(80), description: z.string().max(240).optional() })).min(2).max(6),
-          allow_several: z.boolean().optional().describe('True when more than one choice can apply.'),
-        })).min(1).max(6),
+        questions: z
+          .array(
+            z.object({
+              question: z.string().min(3).max(400),
+              why: z.string().max(300).optional().describe('One line on what the answer changes about the work.'),
+              options: z
+                .array(z.object({ label: z.string().min(1).max(80), description: z.string().max(240).optional() }))
+                .min(2)
+                .max(6),
+              allow_several: z.boolean().optional().describe('True when more than one choice can apply.'),
+            }),
+          )
+          .min(1)
+          .max(6),
       }),
       async ({ questions }) =>
         `${questions.length === 1 ? 'The question is' : `${questions.length} questions are`} on the reviewer's screen. Your turn ends here. ` +

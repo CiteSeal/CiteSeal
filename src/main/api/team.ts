@@ -5,9 +5,25 @@ import { type ApiContext } from './context';
 
 /** The workspace server: joining and leaving a team, moving projects to one, invitations and computers. */
 export function teamMethods(
-  ctx: Pick<ApiContext, 'deps' | 'audit'>
-    & { team: Pick<ApiContext['team'], 'sync' | 'remote' | 'share' | 'refreshMirror' | 'enterTeam' | 'leaveTeam'>; access: Pick<ApiContext['access'], 'me' | 'requireRole'>; storage: Pick<ApiContext['storage'], 'move'> },
-): Pick<Api, 'syncJoin' | 'syncJoinSso' | 'syncCreateCloud' | 'listMovableProjects' | 'planMove' | 'moveProject' | 'syncSignOut' | 'inviteMember' | 'inviteComputer' | 'listComputers' | 'setComputerVerified'> {
+  ctx: Pick<ApiContext, 'deps' | 'audit'> & {
+    team: Pick<ApiContext['team'], 'sync' | 'remote' | 'share' | 'refreshMirror' | 'enterTeam' | 'leaveTeam'>;
+    access: Pick<ApiContext['access'], 'me' | 'requireRole'>;
+    storage: Pick<ApiContext['storage'], 'move'>;
+  },
+): Pick<
+  Api,
+  | 'syncJoin'
+  | 'syncJoinSso'
+  | 'syncCreateCloud'
+  | 'listMovableProjects'
+  | 'planMove'
+  | 'moveProject'
+  | 'syncSignOut'
+  | 'inviteMember'
+  | 'inviteComputer'
+  | 'listComputers'
+  | 'setComputerVerified'
+> {
   const { deps, audit } = ctx;
   const { sync, remote, share, refreshMirror, enterTeam, leaveTeam } = ctx.team;
   const { me, requireRole } = ctx.access;
@@ -50,22 +66,36 @@ export function teamMethods(
 
     async syncSignOut() {
       if (!remote()) return;
-      audit.append({ actor: me().id, projectId: null, action: 'app.sign_out', detail: { server: sync.session?.serverUrl } });
+      audit.append({
+        actor: me().id,
+        projectId: null,
+        action: 'app.sign_out',
+        detail: { server: sync.session?.serverUrl },
+      });
       await share.flush().catch(() => {});
       leaveTeam();
     },
 
     async inviteMember(input) {
       requireRole('owner');
-      if (!remote()) throw new Error('Connect to a workspace server to invite people. On this computer alone, add a profile instead.');
+      if (!remote())
+        throw new Error(
+          'Connect to a workspace server to invite people. On this computer alone, add a profile instead.',
+        );
       const email = input.email.trim();
-      const { link } = await sync.request<InviteAnswer>('POST', '/invites', { name: input.name.trim(), role: input.role, ...(email ? { email } : {}) } satisfies InviteBody);
+      const { link } = await sync.request<InviteAnswer>('POST', '/invites', {
+        name: input.name.trim(),
+        role: input.role,
+        ...(email ? { email } : {}),
+      } satisfies InviteBody);
       return link;
     },
 
     async inviteComputer(memberId) {
       if (!remote()) throw new Error('Connect to a workspace server first.');
-      const { link } = await sync.request<InviteAnswer>('POST', '/invites', { memberId: memberId ?? me().id } satisfies InviteBody);
+      const { link } = await sync.request<InviteAnswer>('POST', '/invites', {
+        memberId: memberId ?? me().id,
+      } satisfies InviteBody);
       return link;
     },
 
@@ -77,7 +107,12 @@ export function teamMethods(
     async setComputerVerified(deviceId, verified) {
       const actor = me();
       share.setVerified(deviceId, verified);
-      audit.append({ actor: actor.id, projectId: null, action: verified ? 'computer.verify' : 'computer.unverify', detail: { deviceId } });
+      audit.append({
+        actor: actor.id,
+        projectId: null,
+        action: verified ? 'computer.verify' : 'computer.unverify',
+        detail: { deviceId },
+      });
       // Projects waiting on this computer's verification can now be shared with it.
       await refreshMirror();
     },

@@ -17,7 +17,9 @@ export const printToPdf: Freezer = async (html, footer) => {
   const ses = session.fromPartition('freeze');
   ses.webRequest.onBeforeRequest((details, done) => done({ cancel: !/^(file|data|devtools):/.test(details.url) }));
   const win = new BrowserWindow({
-    show: false, width: 900, height: 1200,
+    show: false,
+    width: 900,
+    height: 1200,
     webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false },
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -25,7 +27,10 @@ export const printToPdf: Freezer = async (html, footer) => {
     await win.loadFile(file);
     const safe = footer.replace(/&/g, '&amp;').replace(/</g, '&lt;');
     return await win.webContents.printToPDF({
-      pageSize: 'A4', printBackground: true, displayHeaderFooter: true, preferCSSPageSize: true,
+      pageSize: 'A4',
+      printBackground: true,
+      displayHeaderFooter: true,
+      preferCSSPageSize: true,
       headerTemplate: '<span></span>',
       footerTemplate: `<div style="width:100%;padding:0 18mm;font:7pt Helvetica,Arial,sans-serif;color:#666;display:flex;justify-content:space-between"><span>${safe}</span><span>page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
     });

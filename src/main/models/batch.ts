@@ -7,7 +7,10 @@ import { chatBody, fromCompletion, OpenAICompatError } from './openaiCompat';
 import type { ModelRequest, ModelResponse } from './types';
 
 /** One request in a batch, named so its answer can be matched to it. */
-export interface BatchItem { id: string; req: Omit<ModelRequest, 'signal' | 'onText'> }
+export interface BatchItem {
+  id: string;
+  req: Omit<ModelRequest, 'signal' | 'onText'>;
+}
 
 /** How far a batch has got at the provider. */
 export interface BatchState {
@@ -43,7 +46,9 @@ function anthropicBatches(profile: ModelProfile, apiKey: string | null): BatchCl
   const api = provider.batches;
   return {
     async submit(items) {
-      const batch = await api.create({ requests: items.map((it) => ({ custom_id: it.id, params: provider.batchParams(it.req) })) });
+      const batch = await api.create({
+        requests: items.map((it) => ({ custom_id: it.id, params: provider.batchParams(it.req) })),
+      });
       return batch.id;
     },
     async check(id) {
@@ -87,7 +92,10 @@ function openAiBatches(profile: ModelProfile, apiKey: string | null): BatchClien
   const base = profile.baseUrl!.replace(/\/+$/, '');
   const auth: Record<string, string> = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
   const call = async (path: string, init: RequestInit = {}): Promise<Response> => {
-    const res = await fetch(`${base}${path}`, { ...init, headers: { ...auth, ...(init.headers as Record<string, string> | undefined) } });
+    const res = await fetch(`${base}${path}`, {
+      ...init,
+      headers: { ...auth, ...(init.headers as Record<string, string> | undefined) },
+    });
     if (!res.ok) {
       const body = await res.text().catch(() => '');
       throw new OpenAICompatError(res.status, `${profile.name} returned ${res.status}: ${body.slice(0, 400)}`);
@@ -95,10 +103,20 @@ function openAiBatches(profile: ModelProfile, apiKey: string | null): BatchClien
     return res;
   };
   const json = async <T>(path: string, init?: RequestInit) => (await call(path, init)).json() as Promise<T>;
-  const lines = async (fileId: string) => (await (await call(`/files/${fileId}/content`)).text()).split('\n').filter((l) => l.trim());
+  const lines = async (fileId: string) =>
+    (await (await call(`/files/${fileId}/content`)).text()).split('\n').filter((l) => l.trim());
   return {
     async submit(items) {
-      const jsonl = items.map((it) => JSON.stringify({ custom_id: it.id, method: 'POST', url: '/v1/chat/completions', body: chatBody(profile, it.req) })).join('\n');
+      const jsonl = items
+        .map((it) =>
+          JSON.stringify({
+            custom_id: it.id,
+            method: 'POST',
+            url: '/v1/chat/completions',
+            body: chatBody(profile, it.req),
+          }),
+        )
+        .join('\n');
       const form = new FormData();
       form.append('purpose', 'batch');
       form.append('file', new Blob([jsonl], { type: 'application/jsonl' }), 'batch.jsonl');
@@ -115,7 +133,17 @@ function openAiBatches(profile: ModelProfile, apiKey: string | null): BatchClien
       const c = b.request_counts ?? {};
       const total = c.total ?? 0;
       const done = (c.completed ?? 0) + (c.failed ?? 0);
-      if (b.status === 'failed') return { status: 'failed', done, total, error: b.errors?.data?.map((e) => e.message).filter(Boolean).join('; ') || 'the service refused the batch' };
+      if (b.status === 'failed')
+        return {
+          status: 'failed',
+          done,
+          total,
+          error:
+            b.errors?.data
+              ?.map((e) => e.message)
+              .filter(Boolean)
+              .join('; ') || 'the service refused the batch',
+        };
       const ended = b.status === 'completed' || b.status === 'expired' || b.status === 'cancelled';
       return { status: ended ? 'ended' : 'running', done, total };
     },
@@ -125,14 +153,28 @@ function openAiBatches(profile: ModelProfile, apiKey: string | null): BatchClien
       for (const fileId of [b.output_file_id, b.error_file_id]) {
         if (!fileId) continue;
         for (const line of await lines(fileId)) {
-          let row: { custom_id?: string; response?: { status_code?: number; body?: unknown } | null; error?: { message?: string } | null };
-          try { row = JSON.parse(line); } catch { continue; }
+          let row: {
+            custom_id?: string;
+            response?: { status_code?: number; body?: unknown } | null;
+            error?: { message?: string } | null;
+          };
+          try {
+            row = JSON.parse(line);
+          } catch {
+            continue;
+          }
           if (!row.custom_id) continue;
           const status = row.response?.status_code ?? 0;
-          if (row.response && status >= 200 && status < 300) out.set(row.custom_id, fromCompletion(row.response.body, profile.model));
+          if (row.response && status >= 200 && status < 300)
+            out.set(row.custom_id, fromCompletion(row.response.body, profile.model));
           else {
             const body = row.response?.body as { error?: { message?: string } } | undefined;
-            out.set(row.custom_id, new Error(row.error?.message ?? body?.error?.message ?? `the service answered ${status || 'with an error'}`));
+            out.set(
+              row.custom_id,
+              new Error(
+                row.error?.message ?? body?.error?.message ?? `the service answered ${status || 'with an error'}`,
+              ),
+            );
           }
         }
       }

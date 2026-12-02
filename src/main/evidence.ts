@@ -40,11 +40,16 @@ type Derivation = NonNullable<EvidenceRecord['derivedFrom']>;
  * again byte for byte: what each is called, and what to do on another computer to get one.
  */
 const KEPT_WHERE_MADE: Partial<Record<Derivation['method'], (name: string, parent?: string) => string>> = {
-  'frozen-pdf': (name, parent) => `The frozen copy "${name}" is kept on the computer that made it and is not on this one. Freeze "${parent}" here to make your own.`,
-  'video-frame': (name) => `The captured frame "${name}" is kept on the computer that captured it and is not on this one.`,
-  'assistant-document': (name) => `The document "${name}" the assistant saved is kept on the computer where it was written and is not on this one.`,
-  'model-transcript': (name, parent) => `The transcript "${name}" is kept on the computer that made it and is not on this one. Transcribe "${parent}" here to make your own.`,
-  'speech-transcript': (name, parent) => `The speech transcript "${name}" is kept on the computer that made it and is not on this one. Transcribe "${parent}" here to make your own.`,
+  'frozen-pdf': (name, parent) =>
+    `The frozen copy "${name}" is kept on the computer that made it and is not on this one. Freeze "${parent}" here to make your own.`,
+  'video-frame': (name) =>
+    `The captured frame "${name}" is kept on the computer that captured it and is not on this one.`,
+  'assistant-document': (name) =>
+    `The document "${name}" the assistant saved is kept on the computer where it was written and is not on this one.`,
+  'model-transcript': (name, parent) =>
+    `The transcript "${name}" is kept on the computer that made it and is not on this one. Transcribe "${parent}" here to make your own.`,
+  'speech-transcript': (name, parent) =>
+    `The speech transcript "${name}" is kept on the computer that made it and is not on this one. Transcribe "${parent}" here to make your own.`,
 };
 
 /** The text read from a document, as it is kept beside the document's copy. */
@@ -79,7 +84,11 @@ export class EvidenceStore {
   /** Decodes videos into still pictures. Set by the app; absent in most tests. */
   video: VideoOpener | undefined;
 
-  constructor(dataDir: string, private readonly store: Store, private readonly audit: AuditLog) {
+  constructor(
+    dataDir: string,
+    private readonly store: Store,
+    private readonly audit: AuditLog,
+  ) {
     this.dir = path.join(dataDir, 'evidence');
     this.tmp = path.join(dataDir, 'evidence-working');
     fs.mkdirSync(this.dir, { recursive: true });
@@ -152,7 +161,8 @@ export class EvidenceStore {
     }
     for (const name of fs.readdirSync(this.tmp)) {
       // A working copy, or something derived from it, whose document is still open is left alone.
-      if (![...this.held.keys()].some((sha) => name.startsWith(sha))) fs.rmSync(path.join(this.tmp, name), { recursive: true, force: true });
+      if (![...this.held.keys()].some((sha) => name.startsWith(sha)))
+        fs.rmSync(path.join(this.tmp, name), { recursive: true, force: true });
     }
   }
 
@@ -172,16 +182,23 @@ export class EvidenceStore {
     if (rec.derivedFrom && this.fetchShared) {
       // Made on a teammate's computer (or lost from this one): take the saved copy, but only if it is exactly what the record says it is.
       const shared = await this.adoptShared(rec);
-      if (shared === 'mismatch') throw new IntegrityError(`The copy of "${rec.name}" saved beside the originals does not match its recorded SHA-256 ${rec.sha256}. It may have been changed there.`);
+      if (shared === 'mismatch')
+        throw new IntegrityError(
+          `The copy of "${rec.name}" saved beside the originals does not match its recorded SHA-256 ${rec.sha256}. It may have been changed there.`,
+        );
       if (shared === 'adopted') return;
     }
     const keptWhereMade = rec.derivedFrom && KEPT_WHERE_MADE[rec.derivedFrom.method];
-    if (keptWhereMade && (parent || rec.derivedFrom!.method === 'assistant-document')) throw new Error(keptWhereMade(rec.name, parent?.name));
+    if (keptWhereMade && (parent || rec.derivedFrom!.method === 'assistant-document'))
+      throw new Error(keptWhereMade(rec.name, parent?.name));
     if (parent && rec.derivedFrom?.method === 'picture-copy') {
       // Decoding is exact, so the copy is made again from the original and must come out byte for byte the same.
       await this.ensure(parent);
       const again = (await heicToPng(this.readVerified(parent))).png;
-      if (sha256Hex(again) !== rec.sha256) throw new IntegrityError(`The PNG copy of "${parent.name}" could not be made again exactly. A different decoder may have been used.`);
+      if (sha256Hex(again) !== rec.sha256)
+        throw new IntegrityError(
+          `The PNG copy of "${parent.name}" could not be made again exactly. A different decoder may have been used.`,
+        );
       this.putBytes(rec.sha256, again, true);
       return;
     }
@@ -189,14 +206,17 @@ export class EvidenceStore {
       // A text version was made here from the original, so it is made again the same way.
       const text = await this.text(parent);
       const bytes = this.textVersionBytes(parent, text);
-      if (sha256Hex(bytes) !== rec.sha256) throw new IntegrityError(`The text version of "${parent.name}" could not be reproduced exactly.`);
+      if (sha256Hex(bytes) !== rec.sha256)
+        throw new IntegrityError(`The text version of "${parent.name}" could not be reproduced exactly.`);
       this.putBytes(rec.sha256, bytes, false);
       return;
     }
     const found = this.resolve?.(rec);
     if (!found) {
       // No account of this person's is connected for where the file is kept (a teammate's shared folder, usually).
-      throw new Error(`"${rec.name}" cannot be opened on this computer: no account that can reach its folder is connected here. Ask whoever shared the project for access to the folder, then connect that account under Settings › Cloud storage.`);
+      throw new Error(
+        `"${rec.name}" cannot be opened on this computer: no account that can reach its folder is connected here. Ask whoever shared the project for access to the folder, then connect that account under Settings › Cloud storage.`,
+      );
     }
     let entry;
     let bytes;
@@ -207,15 +227,28 @@ export class EvidenceStore {
     } catch (err) {
       // The provider says this account may not see the file, or that it is not there. Its own wording is of no use to a reader.
       if (err instanceof CloudApiError && [401, 403, 404, 409].includes(err.status)) {
-        throw new Error(`"${rec.name}" cannot be opened: the account connected here cannot reach it where it is stored. It may not have been given access to the project's folder, or the file may have been moved or deleted there. Ask whoever shared the project.`, { cause: err });
+        throw new Error(
+          `"${rec.name}" cannot be opened: the account connected here cannot reach it where it is stored. It may not have been given access to the project's folder, or the file may have been moved or deleted there. Ask whoever shared the project.`,
+          { cause: err },
+        );
       }
       throw err;
     }
     const nowSha256 = bytes ? sha256Hex(bytes) : null;
     if (!bytes || nowSha256 !== rec.sha256) {
       this.audit.append({
-        actor: 'system', projectId: rec.projectId, action: 'evidence.changed_at_source',
-        detail: { evidenceId: rec.id, path: rec.path, recordedSha256: rec.sha256, nowSha256, ...(bytes ? {} : { nowSize: entry.size }), recordedVersion: rec.version, nowVersion: entry.version ?? null },
+        actor: 'system',
+        projectId: rec.projectId,
+        action: 'evidence.changed_at_source',
+        detail: {
+          evidenceId: rec.id,
+          path: rec.path,
+          recordedSha256: rec.sha256,
+          nowSha256,
+          ...(bytes ? {} : { nowSize: entry.size }),
+          recordedVersion: rec.version,
+          nowVersion: entry.version ?? null,
+        },
       });
       throw new IntegrityError(
         `"${rec.name}" has changed at its source since it was acquired: what is there now does not match the recorded SHA-256 ${rec.sha256}. ` +
@@ -241,13 +274,28 @@ export class EvidenceStore {
     const { actor, via, chatId, user, model, client } = info;
     const log = (r: EvidenceRecord, through?: EvidenceRecord) =>
       this.audit.append({
-        actor, projectId, action: 'evidence.access',
+        actor,
+        projectId,
+        action: 'evidence.access',
         detail: {
-          evidenceId: r.id, name: r.name, sha256: r.sha256, via, ...(chatId ? { chatId } : {}),
+          evidenceId: r.id,
+          name: r.name,
+          sha256: r.sha256,
+          via,
+          ...(chatId ? { chatId } : {}),
           ...(through ? { throughDerivative: through.id, derivativeName: through.name } : {}),
           ...(user ? { userId: user.id, userName: user.name } : {}),
-          ...(model ? { modelProfile: model.profile, model: model.model, endpoint: model.endpoint, access: model.access } : {}),
-          ...(client ? { clientIp: client.ip, clientHost: client.host, clientPublicIp: client.publicIp ?? null, ...(client.serverSeenIp ? { serverSeenIp: client.serverSeenIp } : {}) } : {}),
+          ...(model
+            ? { modelProfile: model.profile, model: model.model, endpoint: model.endpoint, access: model.access }
+            : {}),
+          ...(client
+            ? {
+                clientIp: client.ip,
+                clientHost: client.host,
+                clientPublicIp: client.publicIp ?? null,
+                ...(client.serverSeenIp ? { serverSeenIp: client.serverSeenIp } : {}),
+              }
+            : {}),
         },
       });
     log(rec);
@@ -266,31 +314,57 @@ export class EvidenceStore {
    * keep its bytes. `ending` is added to the original's name and path; `from` is what else the record
    * says about how it was made, and `logged` what else the audit log does.
    */
-  private derive(parent: EvidenceRecord, bytes: Buffer, d: {
-    method: Derivation['method']; engine: string; fileRef: string; ending: string;
-    /** Who the audit log says did it. */
-    actor: string;
-    /** Who the record says acquired it, when that is not the same. */
-    acquiredBy?: string;
-    from?: Partial<Derivation>;
-    logged?: Record<string, unknown>;
-  }): EvidenceRecord {
+  private derive(
+    parent: EvidenceRecord,
+    bytes: Buffer,
+    d: {
+      method: Derivation['method'];
+      engine: string;
+      fileRef: string;
+      ending: string;
+      /** Who the audit log says did it. */
+      actor: string;
+      /** Who the record says acquired it, when that is not the same. */
+      acquiredBy?: string;
+      from?: Partial<Derivation>;
+      logged?: Record<string, unknown>;
+    },
+  ): EvidenceRecord {
     const sha256 = sha256Hex(bytes);
     this.putBytes(sha256, bytes, true);
     const rec: EvidenceRecord = {
-      id: newId('ev'), projectId: parent.projectId, sourceId: parent.sourceId, provider: parent.provider,
-      fileRef: d.fileRef, name: `${parent.name}.${d.ending}`, path: `${parent.path}.${d.ending}`,
-      version: parent.version, size: bytes.length, sha256, providerHash: null, providerHashVerified: null, modifiedAt: null,
-      acquiredAt: now(), acquiredBy: d.acquiredBy ?? d.actor,
+      id: newId('ev'),
+      projectId: parent.projectId,
+      sourceId: parent.sourceId,
+      provider: parent.provider,
+      fileRef: d.fileRef,
+      name: `${parent.name}.${d.ending}`,
+      path: `${parent.path}.${d.ending}`,
+      version: parent.version,
+      size: bytes.length,
+      sha256,
+      providerHash: null,
+      providerHashVerified: null,
+      modifiedAt: null,
+      acquiredAt: now(),
+      acquiredBy: d.acquiredBy ?? d.actor,
       derivedFrom: { evidenceId: parent.id, sha256: parent.sha256, method: d.method, engine: d.engine, ...d.from },
     };
     this.store.db.evidence.push(rec);
     this.store.save();
     this.audit.append({
-      actor: d.actor, projectId: parent.projectId, action: 'evidence.derive',
+      actor: d.actor,
+      projectId: parent.projectId,
+      action: 'evidence.derive',
       detail: {
-        evidenceId: rec.id, name: rec.name, sha256, size: rec.size, method: d.method, ...(d.logged ?? { engine: d.engine }),
-        parentEvidenceId: parent.id, parentSha256: parent.sha256,
+        evidenceId: rec.id,
+        name: rec.name,
+        sha256,
+        size: rec.size,
+        method: d.method,
+        ...(d.logged ?? { engine: d.engine }),
+        parentEvidenceId: parent.id,
+        parentSha256: parent.sha256,
       },
     });
     this.onAcquire?.(rec);
@@ -299,23 +373,36 @@ export class EvidenceStore {
 
   /** The formatted transcript a model wrote of a document, when there is one. */
   transcriptOf(rec: EvidenceRecord): EvidenceRecord | undefined {
-    return this.store.db.evidence.find((e) => e.derivedFrom?.evidenceId === rec.id && e.derivedFrom.method === 'model-transcript');
+    return this.store.db.evidence.find(
+      (e) => e.derivedFrom?.evidenceId === rec.id && e.derivedFrom.method === 'model-transcript',
+    );
   }
 
   /**
    * Record a model's formatted transcript of a document as evidence of its own, linked to the
    * original. Always kept: a model does not write the same words twice, so it cannot be remade.
    */
-  addTranscript(parent: EvidenceRecord, bytes: Buffer, actor: string, engine: string, as: 'md' | 'pdf' = 'md'): EvidenceRecord {
+  addTranscript(
+    parent: EvidenceRecord,
+    bytes: Buffer,
+    actor: string,
+    engine: string,
+    as: 'md' | 'pdf' = 'md',
+  ): EvidenceRecord {
     return this.derive(parent, bytes, {
-      method: 'model-transcript', engine, actor, ending: as === 'pdf' ? 'transcribed.pdf' : 'transcript.md',
+      method: 'model-transcript',
+      engine,
+      actor,
+      ending: as === 'pdf' ? 'transcribed.pdf' : 'transcript.md',
       fileRef: `derived:${parent.id}:model-transcript:${sha256Hex(bytes).slice(0, 12)}`,
     });
   }
 
   /** The speech transcripts made of a recording, newest last. */
   speechTranscriptOf(rec: EvidenceRecord): EvidenceRecord | undefined {
-    return this.store.db.evidence.filter((e) => e.derivedFrom?.evidenceId === rec.id && e.derivedFrom.method === 'speech-transcript').at(-1);
+    return this.store.db.evidence
+      .filter((e) => e.derivedFrom?.evidenceId === rec.id && e.derivedFrom.method === 'speech-transcript')
+      .at(-1);
   }
 
   /**
@@ -324,7 +411,10 @@ export class EvidenceStore {
    */
   addSpeechTranscript(parent: EvidenceRecord, bytes: Buffer, actor: string, engine: string): EvidenceRecord {
     return this.derive(parent, bytes, {
-      method: 'speech-transcript', engine, actor, ending: 'speech.txt',
+      method: 'speech-transcript',
+      engine,
+      actor,
+      ending: 'speech.txt',
       fileRef: `derived:${parent.id}:speech-transcript:${sha256Hex(bytes).slice(0, 12)}`,
     });
   }
@@ -337,29 +427,67 @@ export class EvidenceStore {
    * `savedTo` is the file on this computer, for a folder there.
    */
   addAssistantDocument(args: {
-    basedOn: EvidenceRecord[]; name: string; path: string; savedTo?: string; bytes: Buffer; actor: string; engine: string; chatId: string;
+    basedOn: EvidenceRecord[];
+    name: string;
+    path: string;
+    savedTo?: string;
+    bytes: Buffer;
+    actor: string;
+    engine: string;
+    chatId: string;
   }): EvidenceRecord {
     const { basedOn, bytes, actor, engine, chatId } = args;
     const first = basedOn[0];
     if (!first) throw new Error('A saved document must name at least one document it is based on.');
-    if (basedOn.some((b) => b.projectId !== first.projectId)) throw new OutOfScopeError('Every document it is based on must be in the same project.');
+    if (basedOn.some((b) => b.projectId !== first.projectId))
+      throw new OutOfScopeError('Every document it is based on must be in the same project.');
     const sha256 = sha256Hex(bytes);
     this.putBytes(sha256, bytes, true);
     const id = newId('ev');
     const rec: EvidenceRecord = {
       // Filed in the source of the first document it is based on: that is the folder it is saved in.
-      id, projectId: first.projectId, sourceId: first.sourceId, provider: first.provider,
-      fileRef: `derived:assistant-document:${id}`, name: args.name, path: args.path,
-      version: null, size: bytes.length, sha256, providerHash: null, providerHashVerified: null, modifiedAt: null,
-      acquiredAt: now(), acquiredBy: actor,
+      id,
+      projectId: first.projectId,
+      sourceId: first.sourceId,
+      provider: first.provider,
+      fileRef: `derived:assistant-document:${id}`,
+      name: args.name,
+      path: args.path,
+      version: null,
+      size: bytes.length,
+      sha256,
+      providerHash: null,
+      providerHashVerified: null,
+      modifiedAt: null,
+      acquiredAt: now(),
+      acquiredBy: actor,
       ...(args.savedTo ? { savedTo: args.savedTo } : {}),
-      derivedFrom: { evidenceId: NO_PARENT, sha256: '', method: 'assistant-document', engine, chatId, basedOn: basedOn.map((b) => b.id) },
+      derivedFrom: {
+        evidenceId: NO_PARENT,
+        sha256: '',
+        method: 'assistant-document',
+        engine,
+        chatId,
+        basedOn: basedOn.map((b) => b.id),
+      },
     };
     this.store.db.evidence.push(rec);
     this.store.save();
     this.audit.append({
-      actor, projectId: first.projectId, action: 'evidence.derive',
-      detail: { evidenceId: rec.id, name: rec.name, path: rec.path, sha256, size: rec.size, method: 'assistant-document', engine, chatId, basedOn: basedOn.map((b) => b.id) },
+      actor,
+      projectId: first.projectId,
+      action: 'evidence.derive',
+      detail: {
+        evidenceId: rec.id,
+        name: rec.name,
+        path: rec.path,
+        sha256,
+        size: rec.size,
+        method: 'assistant-document',
+        engine,
+        chatId,
+        basedOn: basedOn.map((b) => b.id),
+      },
     });
     this.onAcquire?.(rec);
     return rec;
@@ -367,7 +495,9 @@ export class EvidenceStore {
 
   /** The frozen PDF made from a document, when there is one. */
   frozenOf(rec: EvidenceRecord): EvidenceRecord | undefined {
-    return this.store.db.evidence.find((e) => e.derivedFrom?.evidenceId === rec.id && e.derivedFrom.method === 'frozen-pdf');
+    return this.store.db.evidence.find(
+      (e) => e.derivedFrom?.evidenceId === rec.id && e.derivedFrom.method === 'frozen-pdf',
+    );
   }
 
   /**
@@ -376,7 +506,16 @@ export class EvidenceStore {
    * byte for byte.
    */
   addFrozen(parent: EvidenceRecord, bytes: Buffer, actor: string, engine: string): EvidenceRecord {
-    return this.frozenOf(parent) ?? this.derive(parent, bytes, { method: 'frozen-pdf', engine, actor, ending: 'frozen.pdf', fileRef: `derived:${parent.id}:frozen-pdf` });
+    return (
+      this.frozenOf(parent) ??
+      this.derive(parent, bytes, {
+        method: 'frozen-pdf',
+        engine,
+        actor,
+        ending: 'frozen.pdf',
+        fileRef: `derived:${parent.id}:frozen-pdf`,
+      })
+    );
   }
 
   /**
@@ -387,10 +526,18 @@ export class EvidenceStore {
     const ms = Math.round(atSeconds * 1000);
     const fileRef = `derived:${parent.id}:frame:${ms}`;
     const existing = this.store.db.evidence.find((e) => e.projectId === parent.projectId && e.fileRef === fileRef);
-    return existing ?? this.derive(parent, bytes, {
-      method: 'video-frame', engine: 'captured in the review screen', actor, fileRef, ending: `frame-${clock(atSeconds).replace(/:/g, '-')}.jpg`,
-      from: { atSeconds: ms / 1000 }, logged: { atSeconds: ms / 1000 },
-    });
+    return (
+      existing ??
+      this.derive(parent, bytes, {
+        method: 'video-frame',
+        engine: 'captured in the review screen',
+        actor,
+        fileRef,
+        ending: `frame-${clock(atSeconds).replace(/:/g, '-')}.jpg`,
+        from: { atSeconds: ms / 1000 },
+        logged: { atSeconds: ms / 1000 },
+      })
+    );
   }
 
   /** Whether a document is a HEIC or HEIF photograph, by its name or, failing that, its content. */
@@ -401,7 +548,9 @@ export class EvidenceStore {
   }
 
   pictureCopyOf(rec: EvidenceRecord): EvidenceRecord | undefined {
-    return this.store.db.evidence.find((e) => e.derivedFrom?.evidenceId === rec.id && e.derivedFrom.method === 'picture-copy');
+    return this.store.db.evidence.find(
+      (e) => e.derivedFrom?.evidenceId === rec.id && e.derivedFrom.method === 'picture-copy',
+    );
   }
 
   /**
@@ -418,7 +567,11 @@ export class EvidenceStore {
     await this.ensure(parent);
     const made = await heicToPng(this.readVerified(parent));
     return this.derive(parent, made.png, {
-      method: 'picture-copy', engine: HEIC_ENGINE, actor, ending: 'png', fileRef: `derived:${parent.id}:picture-copy`,
+      method: 'picture-copy',
+      engine: HEIC_ENGINE,
+      actor,
+      ending: 'png',
+      fileRef: `derived:${parent.id}:picture-copy`,
       logged: { engine: HEIC_ENGINE, width: made.width, height: made.height, picturesInFile: made.pictures },
     });
   }
@@ -430,12 +583,16 @@ export class EvidenceStore {
   }
 
   parentOf(rec: EvidenceRecord): EvidenceRecord | undefined {
-    return rec.derivedFrom && rec.derivedFrom.evidenceId !== NO_PARENT ? this.store.db.evidence.find((e) => e.id === rec.derivedFrom!.evidenceId) : undefined;
+    return rec.derivedFrom && rec.derivedFrom.evidenceId !== NO_PARENT
+      ? this.store.db.evidence.find((e) => e.id === rec.derivedFrom!.evidenceId)
+      : undefined;
   }
 
   /** The plain-text version made from a document that was read by OCR, when there is one. */
   textVersionOf(rec: EvidenceRecord): EvidenceRecord | undefined {
-    return this.store.db.evidence.find((e) => e.derivedFrom?.evidenceId === rec.id && e.derivedFrom.method === 'ocr-text');
+    return this.store.db.evidence.find(
+      (e) => e.derivedFrom?.evidenceId === rec.id && e.derivedFrom.method === 'ocr-text',
+    );
   }
 
   /**
@@ -456,7 +613,12 @@ export class EvidenceStore {
     // Always kept, like the app's other copies: OCR does not always read a page the same way twice
     // (a newer recognizer, a different machine), so it cannot be relied on to make this exact text again.
     this.derive(rec, bytes, {
-      method: 'ocr-text', engine: this.ocrEngine, actor: 'system', acquiredBy: rec.acquiredBy, ending: 'ocr.txt', fileRef: `derived:${rec.id}:ocr-text`,
+      method: 'ocr-text',
+      engine: this.ocrEngine,
+      actor: 'system',
+      acquiredBy: rec.acquiredBy,
+      ending: 'ocr.txt',
+      fileRef: `derived:${rec.id}:ocr-text`,
       logged: { engine: this.ocrEngine, causedBy: rec.acquiredBy },
     });
   }
@@ -466,11 +628,16 @@ export class EvidenceStore {
    * the one on record, so not a character of what is written here may change, its spelling included.
    */
   private textVersionBytes(rec: EvidenceRecord, text: ExtractedText): Buffer {
-    const body = text.pages.map((page, i) => {
-      const where = text.times ? `${text.unit} ${i + 1} at ${text.times[i].toFixed(1)} seconds` : `${text.unit} ${i + 1}`;
-      const how = text.ocr![i + 1] !== undefined ? `read by OCR, confidence ${text.ocr![i + 1]}%` : 'text taken from the file';
-      return `--- ${where} (${how}) ---\n${page}`;
-    }).join('\n\n');
+    const body = text.pages
+      .map((page, i) => {
+        const where = text.times
+          ? `${text.unit} ${i + 1} at ${text.times[i].toFixed(1)} seconds`
+          : `${text.unit} ${i + 1}`;
+        const how =
+          text.ocr![i + 1] !== undefined ? `read by OCR, confidence ${text.ocr![i + 1]}%` : 'text taken from the file';
+        return `--- ${where} (${how}) ---\n${page}`;
+      })
+      .join('\n\n');
     return Buffer.from(
       `Plain-text version of "${rec.name}"\nMade from the file with SHA-256 ${rec.sha256}\nRecogniser: ${this.ocrEngine}\n` +
         `OCR can misread characters. Check anything that matters against the original.\n\n${body}\n`,
@@ -480,7 +647,9 @@ export class EvidenceStore {
   /** Read the stored bytes, re-hashing them so silent corruption or tampering is caught on every use. */
   readVerified(rec: EvidenceRecord): Buffer {
     if (!this.hasCopy(rec)) {
-      throw new Error(`"${rec.name}" is not held on this computer at the moment. Open it with open_document to read it again from its source.`);
+      throw new Error(
+        `"${rec.name}" is not held on this computer at the moment. Open it with open_document to read it again from its source.`,
+      );
     }
     const bytes = fs.readFileSync(this.blobPath(rec.sha256));
     if (sha256Hex(bytes) !== rec.sha256) {
@@ -508,8 +677,12 @@ export class EvidenceStore {
 
     // Same file at the same provider version: reuse the stored copy after re-verifying it.
     const existing = this.store.db.evidence.find(
-      (e) => e.projectId === projectId && e.sourceId === source.id && e.fileRef === fileRef &&
-        e.version !== null && e.version === (entry.version ?? null),
+      (e) =>
+        e.projectId === projectId &&
+        e.sourceId === source.id &&
+        e.fileRef === fileRef &&
+        e.version !== null &&
+        e.version === (entry.version ?? null),
     );
     // Someone else's record of the same version is not reused: an independent acquisition that
     // hashes differently is exactly what the hash-conflict check is there to catch.
@@ -533,10 +706,14 @@ export class EvidenceStore {
       verified = this.checkProviderHash(connector, entry.providerHash, bytes);
       if (verified === false) {
         this.audit.append({
-          actor, projectId, action: 'evidence.integrity_failure',
+          actor,
+          projectId,
+          action: 'evidence.integrity_failure',
           detail: { provider: source.provider, path: entry.path, providerHash: entry.providerHash },
         });
-        throw new IntegrityError(`Downloaded bytes for "${entry.name}" do not match the hash ${source.provider} reports.`);
+        throw new IntegrityError(
+          `Downloaded bytes for "${entry.name}" do not match the hash ${source.provider} reports.`,
+        );
       }
     }
 
@@ -563,10 +740,18 @@ export class EvidenceStore {
     this.store.db.evidence.push(rec);
     this.store.save();
     this.audit.append({
-      actor, projectId, action: 'evidence.acquire',
+      actor,
+      projectId,
+      action: 'evidence.acquire',
       detail: {
-        evidenceId: rec.id, provider: rec.provider, path: rec.path, version: rec.version, size: rec.size,
-        sha256, providerHash: rec.providerHash, providerHashVerified: verified,
+        evidenceId: rec.id,
+        provider: rec.provider,
+        path: rec.path,
+        version: rec.version,
+        size: rec.size,
+        sha256,
+        providerHash: rec.providerHash,
+        providerHashVerified: verified,
       },
     });
     this.onAcquire?.(rec);
@@ -599,7 +784,8 @@ export class EvidenceStore {
     const out: { rec: EvidenceRecord; text: ExtractedText }[] = [];
     for (const rec of latest.values()) {
       const cached = this.cachedText(rec, true);
-      if (cached?.pages?.length) out.push({ rec, text: { unit: cached.unit, pages: cached.pages, ...(cached.ocr ? { ocr: cached.ocr } : {}) } });
+      if (cached?.pages?.length)
+        out.push({ rec, text: { unit: cached.unit, pages: cached.pages, ...(cached.ocr ? { ocr: cached.ocr } : {}) } });
     }
     return out;
   }
@@ -618,9 +804,15 @@ export class EvidenceStore {
     const cached = readJson<CachedText | null>(this.textCacheFile(rec), null);
     if (!cached) return null;
     const ext = path.extname(rec.name).toLowerCase();
-    const current = (cached.v === 3 || (cached.v === 2 && ext !== '.pdf')) && path.extname(cached.name ?? '').toLowerCase() === ext;
+    const current =
+      (cached.v === 3 || (cached.v === 2 && ext !== '.pdf')) && path.extname(cached.name ?? '').toLowerCase() === ext;
     if (!current && !anyVersion) return null;
-    return { unit: cached.unit, pages: cached.pages, ...(cached.ocr ? { ocr: cached.ocr } : {}), ...(cached.times ? { times: cached.times } : {}) };
+    return {
+      unit: cached.unit,
+      pages: cached.pages,
+      ...(cached.ocr ? { ocr: cached.ocr } : {}),
+      ...(cached.times ? { times: cached.times } : {}),
+    };
   }
 
   /** Extracted text is derived from the verified bytes and cached beside them. */
@@ -668,7 +860,10 @@ export class EvidenceStore {
   /** Takes the copy saved beside the originals (made on a teammate's computer), if there is one and it matches its record. */
   private async adoptShared(rec: EvidenceRecord): Promise<'adopted' | 'missing' | 'mismatch'> {
     if (!this.fetchShared) return 'missing';
-    const bytes = await this.fetchShared(rec).catch((err) => { console.warn(`[evidence] shared copy of ${rec.id} not fetched`, err); return null; });
+    const bytes = await this.fetchShared(rec).catch((err) => {
+      console.warn(`[evidence] shared copy of ${rec.id} not fetched`, err);
+      return null;
+    });
     if (!bytes) return 'missing';
     if (sha256Hex(bytes) !== rec.sha256) return 'mismatch';
     this.putBytes(rec.sha256, bytes, true);

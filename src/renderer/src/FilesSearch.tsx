@@ -10,16 +10,33 @@ import { type FilesProps, FileName, Marked } from './filesShared';
 
 // The Files tab's search: words looked for in the documents' text, with each place they were found.
 
-export function FileSearch({ ctx, project, readOnly, openDocument, initial, slot, files, suggestions }: {
-  ctx: Ctx; project: Project; readOnly: boolean; openDocument(evidenceId: string, page?: number): void; initial?: { query?: string; n: number } | null;
-  /** Where on the toolbar line the search box goes. */ slot: HTMLElement | null; suggestions: string[];
+export function FileSearch({
+  ctx,
+  project,
+  readOnly,
+  openDocument,
+  initial,
+  slot,
+  files,
+  suggestions,
+}: {
+  ctx: Ctx;
+  project: Project;
+  readOnly: boolean;
+  openDocument(evidenceId: string, page?: number): void;
+  initial?: { query?: string; n: number } | null;
+  /** Where on the toolbar line the search box goes. */ slot: HTMLElement | null;
+  suggestions: string[];
   /** The labeled files, so a search also finds the files whose tags match. */ files: FilesProps;
 }) {
   const [query, setQuery] = useState(initial?.query ?? '');
   const [result, setResult] = useState<SearchResult | null>(null);
   const [status, setStatus] = useState<SearchIndexStatus | null>(null);
   const [busy, setBusy] = useState(false);
-  const refreshStatus = useCallback(() => void api.searchIndexStatus(project.id).then(setStatus).catch(warnFailed('searchIndexStatus')), [project.id]);
+  const refreshStatus = useCallback(
+    () => void api.searchIndexStatus(project.id).then(setStatus).catch(warnFailed('searchIndexStatus')),
+    [project.id],
+  );
   useEffect(refreshStatus, [refreshStatus]);
   const hasLocal = project.sources.some((s) => s.provider === 'local');
   const first = hasLocal && status !== null && status.builtAt === null;
@@ -38,35 +55,68 @@ export function FileSearch({ ctx, project, readOnly, openDocument, initial, slot
   // Files whose tags carry every word searched for, found in the labels already kept with the project.
   const tagged = useMemo(() => {
     if (!result) return [];
-    const patterns = result.terms.map((t) => new RegExp(`(?:^|[^\\p{L}\\p{N}])${termPattern(t)}(?:$|[^\\p{L}\\p{N}])`, 'iu'));
-    return files.index.files.filter((f) => f.tags.length > 0 && patterns.every((re) => f.tags.some((tag) => re.test(tag))));
+    const patterns = result.terms.map(
+      (t) => new RegExp(`(?:^|[^\\p{L}\\p{N}])${termPattern(t)}(?:$|[^\\p{L}\\p{N}])`, 'iu'),
+    );
+    return files.index.files.filter(
+      (f) => f.tags.length > 0 && patterns.every((re) => f.tags.some((tag) => re.test(tag))),
+    );
   }, [result, files.index]);
 
   // Findings and highlights whose words match: what the team has already read and marked.
-  const [marked, setMarked] = useState<{ findings: Finding[]; highlights: HighlightEntry[] }>({ findings: [], highlights: [] });
+  const [marked, setMarked] = useState<{ findings: Finding[]; highlights: HighlightEntry[] }>({
+    findings: [],
+    highlights: [],
+  });
   useEffect(() => {
     if (!result) return;
     const patterns = result.terms.map((t) => new RegExp(termPattern(t), 'iu'));
-    const matches = (...texts: string[]) => { const all = texts.join(' \n '); return patterns.every((re) => re.test(all)); };
-    void Promise.all([api.listFindings(project.id).catch(() => []), api.listHighlights(project.id).catch(() => [])]).then(([fs, hs]) => setMarked({
-      findings: fs.filter((f) => f.status !== 'rejected' && matches(f.title, f.summary, ...f.citations.map((c) => c.quote))),
-      highlights: hs.filter((h) => matches(h.quote, h.comment, h.fileName)),
-    }));
+    const matches = (...texts: string[]) => {
+      const all = texts.join(' \n ');
+      return patterns.every((re) => re.test(all));
+    };
+    void Promise.all([
+      api.listFindings(project.id).catch(() => []),
+      api.listHighlights(project.id).catch(() => []),
+    ]).then(([fs, hs]) =>
+      setMarked({
+        findings: fs.filter(
+          (f) => f.status !== 'rejected' && matches(f.title, f.summary, ...f.citations.map((c) => c.quote)),
+        ),
+        highlights: hs.filter((h) => matches(h.quote, h.comment, h.fileName)),
+      }),
+    );
   }, [result, project.id]);
 
   // When nothing matches, other searches worth trying, built from the words and the project's own tags.
-  const nothing = result !== null && tagged.length === 0 && marked.findings.length === 0 && marked.highlights.length === 0 && result.totalPages === 0 && result.files.length === 0 && result.providers.every((p) => !p.error);
+  const nothing =
+    result !== null &&
+    tagged.length === 0 &&
+    marked.findings.length === 0 &&
+    marked.highlights.length === 0 &&
+    result.totalPages === 0 &&
+    result.files.length === 0 &&
+    result.providers.every((p) => !p.error);
   const alternatives = useMemo(() => {
     if (!result || !nothing) return [];
     const out: string[] = [];
     const plain = result.terms.filter((t) => !t.includes(' '));
     if (result.terms.length > 1) out.push(...result.terms.map((t) => (t.includes(' ') ? `"${t}"` : t)));
-    if (hasLocal) for (const t of plain) if (!t.includes('*') && t.length >= 5) out.push(`${t.slice(0, Math.max(4, t.length - 3))}*`);
+    if (hasLocal)
+      for (const t of plain)
+        if (!t.includes('*') && t.length >= 5) out.push(`${t.slice(0, Math.max(4, t.length - 3))}*`);
     const stems = result.terms.map((t) => t.replace(/\*/g, '').slice(0, 3)).filter((t) => t.length === 3);
-    out.push(...suggestions.concat(files.index.files.flatMap((f) => f.tags)).filter((tag) => stems.some((st) => tag.toLowerCase().includes(st))));
+    out.push(
+      ...suggestions
+        .concat(files.index.files.flatMap((f) => f.tags))
+        .filter((tag) => stems.some((st) => tag.toLowerCase().includes(st))),
+    );
     return [...new Set(out)].filter((q) => q.toLowerCase() !== result.query.trim().toLowerCase()).slice(0, 6);
   }, [result, nothing, hasLocal, suggestions, files.index]);
-  const retry = (q: string) => { setQuery(q); void run(q); };
+  const retry = (q: string) => {
+    setQuery(q);
+    void run(q);
+  };
 
   const run = async (words = query) => {
     if (!words.trim() || busy) return;
@@ -95,12 +145,34 @@ export function FileSearch({ ctx, project, readOnly, openDocument, initial, slot
 
   return (
     <>
-      {slot && createPortal(
-        <form className="search-box" onSubmit={(e) => { e.preventDefault(); void run(); }}>
-          <Icon name="search" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={hasLocal ? 'Words on the same page, an "exact phrase", or admi* for any ending' : 'Words in file names and contents'} aria-label="Search all documents" autoFocus />
-          <button className="primary" aria-busy={busy} disabled={busy || !query.trim()}>{busy && <SealTrace size={13} />}{busy ? (first ? 'Reading every document…' : 'Searching…') : 'Search'}</button>
-        </form>, slot)}
+      {slot &&
+        createPortal(
+          <form
+            className="search-box"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void run();
+            }}
+          >
+            <Icon name="search" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={
+                hasLocal
+                  ? 'Words on the same page, an "exact phrase", or admi* for any ending'
+                  : 'Words in file names and contents'
+              }
+              aria-label="Search all documents"
+              autoFocus
+            />
+            <button className="primary" aria-busy={busy} disabled={busy || !query.trim()}>
+              {busy && <SealTrace size={13} />}
+              {busy ? (first ? 'Reading every document…' : 'Searching…') : 'Search'}
+            </button>
+          </form>,
+          slot,
+        )}
       {!result && (
         <div className="search-empty" aria-busy={busy}>
           <svg className="search-mark" viewBox="0 0 120 96" aria-hidden="true">
@@ -108,21 +180,52 @@ export function FileSearch({ ctx, project, readOnly, openDocument, initial, slot
             <rect className="sheet" x="32" y="8" width="50" height="64" rx="4" />
             <path className="lines" d="M41 22h32M41 30h32M41 38h22M41 46h28M41 54h18" />
             <path className="hit-line" d="M41 38h22" />
-            <g className="lens"><circle cx="78" cy="54" r="15" /><path d="M89 65l12 12" /></g>
+            <g className="lens">
+              <circle cx="78" cy="54" r="15" />
+              <path d="M89 65l12 12" />
+            </g>
           </svg>
-          <h2>{busy ? (first ? 'Reading every document…' : 'Searching…') : `Search every document in ${project.name}`}</h2>
+          <h2>
+            {busy ? (first ? 'Reading every document…' : 'Searching…') : `Search every document in ${project.name}`}
+          </h2>
           <p>
-            {first
-              ? 'The first search reads each file in the project once, so it can take a few minutes. After that, results are immediate.'
-              : hasLocal
-                ? <>Every page is searched. Put words in quotes for an exact phrase, or end a word with <kbd>*</kbd> for any ending: <button className="link" onClick={() => { setQuery('admi*'); void run('admi*'); }}>admi*</button> finds admission, admitted and admit.</>
-                : 'File names and contents are searched.'}
+            {first ? (
+              'The first search reads each file in the project once, so it can take a few minutes. After that, results are immediate.'
+            ) : hasLocal ? (
+              <>
+                Every page is searched. Put words in quotes for an exact phrase, or end a word with <kbd>*</kbd> for any
+                ending:{' '}
+                <button
+                  className="link"
+                  onClick={() => {
+                    setQuery('admi*');
+                    void run('admi*');
+                  }}
+                >
+                  admi*
+                </button>{' '}
+                finds admission, admitted and admit.
+              </>
+            ) : (
+              'File names and contents are searched.'
+            )}
           </p>
           {suggestions.length > 0 && !busy && (
             <div className="search-try">
               <span className="muted small">Start from a tag</span>
               <div className="row wrap">
-                {suggestions.map((t) => <button key={t} className="chip" onClick={() => { setQuery(t); void run(t); }}>{t}</button>)}
+                {suggestions.map((t) => (
+                  <button
+                    key={t}
+                    className="chip"
+                    onClick={() => {
+                      setQuery(t);
+                      void run(t);
+                    }}
+                  >
+                    {t}
+                  </button>
+                ))}
               </div>
             </div>
           )}
@@ -134,22 +237,35 @@ export function FileSearch({ ctx, project, readOnly, openDocument, initial, slot
             <rect className="sheet back" x="22" y="14" width="50" height="64" rx="4" />
             <rect className="sheet" x="32" y="8" width="50" height="64" rx="4" />
             <path className="lines" d="M41 22h32M41 30h32M41 38h22M41 46h28M41 54h18" />
-            <g className="lens"><circle cx="78" cy="54" r="15" /><path d="M89 65l12 12" /><path className="none" d="M72 54h12" /></g>
+            <g className="lens">
+              <circle cx="78" cy="54" r="15" />
+              <path d="M89 65l12 12" />
+              <path className="none" d="M72 54h12" />
+            </g>
           </svg>
           <h2>Nothing matches {result.terms.map((t) => `“${t}”`).join(' and ')}</h2>
           <p>
             {[
-              hasLocal && `Every page of ${count(result.searched.documents, 'document', 'documents')} on this computer was read`,
+              hasLocal &&
+                `Every page of ${count(result.searched.documents, 'document', 'documents')} on this computer was read`,
               ...result.providers.map((p) => `${CLOUD_LABEL[p.provider]} searched ${p.folder}`),
               tagged.length === 0 && 'no tag matches',
-            ].filter(Boolean).join('; ')}.
-            {result.searched.notSearchable > 0 && ` ${count(result.searched.notSearchable, 'file has', 'files have')} no readable text and could not be searched.`}
+            ]
+              .filter(Boolean)
+              .join('; ')}
+            .
+            {result.searched.notSearchable > 0 &&
+              ` ${count(result.searched.notSearchable, 'file has', 'files have')} no readable text and could not be searched.`}
           </p>
           {alternatives.length > 0 && (
             <div className="search-try">
               <span className="muted small">Try instead</span>
               <div className="row wrap">
-                {alternatives.map((q) => <button key={q} className="chip" onClick={() => retry(q)}>{q}</button>)}
+                {alternatives.map((q) => (
+                  <button key={q} className="chip" onClick={() => retry(q)}>
+                    {q}
+                  </button>
+                ))}
               </div>
             </div>
           )}
@@ -159,16 +275,32 @@ export function FileSearch({ ctx, project, readOnly, openDocument, initial, slot
         <>
           {marked.findings.length > 0 && (
             <section className="tag-hits">
-              <p className="muted">{count(marked.findings.length, 'finding mentions', 'findings mention')} {result.terms.map((t) => `“${t}”`).join(' and ')}.</p>
+              <p className="muted">
+                {count(marked.findings.length, 'finding mentions', 'findings mention')}{' '}
+                {result.terms.map((t) => `“${t}”`).join(' and ')}.
+              </p>
               <ol className="hits">
                 {marked.findings.slice(0, 12).map((f) => {
-                  const c = f.citations.find((x) => result.terms.every((t) => new RegExp(termPattern(t), 'iu').test(x.quote))) ?? f.citations[0];
+                  const c =
+                    f.citations.find((x) =>
+                      result.terms.every((t) => new RegExp(termPattern(t), 'iu').test(x.quote)),
+                    ) ?? f.citations[0];
                   const to = c?.evidenceId ?? f.about?.evidenceId;
                   return (
                     <li key={f.id}>
                       <button className="hit" disabled={!to} onClick={() => to && openDocument(to, c?.page)}>
-                        <span className="hit-where"><strong>{f.title}</strong> · <span className={`badge status-${f.status}`}>{f.status}</span>{c && <> · {c.fileName}, {c.unit} {c.page}</>}</span>
-                        <span className="hit-text"><Marked text={c ? `“${c.quote}”` : f.summary} terms={result.terms} /></span>
+                        <span className="hit-where">
+                          <strong>{f.title}</strong> · <span className={`badge status-${f.status}`}>{f.status}</span>
+                          {c && (
+                            <>
+                              {' '}
+                              · {c.fileName}, {c.unit} {c.page}
+                            </>
+                          )}
+                        </span>
+                        <span className="hit-text">
+                          <Marked text={c ? `“${c.quote}”` : f.summary} terms={result.terms} />
+                        </span>
                       </button>
                     </li>
                   );
@@ -183,8 +315,27 @@ export function FileSearch({ ctx, project, readOnly, openDocument, initial, slot
                 {marked.highlights.slice(0, 12).map((h) => (
                   <li key={h.id}>
                     <button className="hit" onClick={() => openDocument(h.evidenceId, h.page)}>
-                      <span className="hit-where"><span className={`swatch small-swatch mark-${h.color}`} aria-hidden="true" /><strong>{h.fileName}</strong> · {h.unit} {h.page}</span>
-                      <span className="hit-text"><Marked text={h.quote ? `“${h.quote}”` : h.point ? `Point ${h.point.n} on the page` : 'An area of the page'} terms={result.terms} />{h.comment && <span className="hit-note"><Marked text={h.comment} terms={result.terms} /></span>}</span>
+                      <span className="hit-where">
+                        <span className={`swatch small-swatch mark-${h.color}`} aria-hidden="true" />
+                        <strong>{h.fileName}</strong> · {h.unit} {h.page}
+                      </span>
+                      <span className="hit-text">
+                        <Marked
+                          text={
+                            h.quote
+                              ? `“${h.quote}”`
+                              : h.point
+                                ? `Point ${h.point.n} on the page`
+                                : 'An area of the page'
+                          }
+                          terms={result.terms}
+                        />
+                        {h.comment && (
+                          <span className="hit-note">
+                            <Marked text={h.comment} terms={result.terms} />
+                          </span>
+                        )}
+                      </span>
                     </button>
                   </li>
                 ))}
@@ -193,87 +344,152 @@ export function FileSearch({ ctx, project, readOnly, openDocument, initial, slot
           )}
           {tagged.length > 0 && (
             <section className="tag-hits">
-              <p className="muted">{count(tagged.length, 'file is', 'files are')} tagged {result.terms.map((t) => `“${t}”`).join(' and ')}.</p>
+              <p className="muted">
+                {count(tagged.length, 'file is', 'files are')} tagged {result.terms.map((t) => `“${t}”`).join(' and ')}.
+              </p>
               <ul>
                 {tagged.slice(0, 24).map((f) => (
                   <li key={f.key}>
                     <FileName f={f} files={files} plain />
-                    <span className="row wrap">{f.tags.map((t) => <span key={t} className="chip">{t}</span>)}</span>
+                    <span className="row wrap">
+                      {f.tags.map((t) => (
+                        <span key={t} className="chip">
+                          {t}
+                        </span>
+                      ))}
+                    </span>
                   </li>
                 ))}
               </ul>
-              {tagged.length > 24 && <p className="tag-more muted small">And {tagged.length - 24} more. Filter the list by this tag to see them all.</p>}
+              {tagged.length > 24 && (
+                <p className="tag-more muted small">
+                  And {tagged.length - 24} more. Filter the list by this tag to see them all.
+                </p>
+              )}
             </section>
           )}
-          {hasLocal && <p className="muted">
-            {result.totalPages === 0
-              ? `Nothing in ${result.searched.documents} documents (${result.searched.pages} pages) has ${result.terms.map((t) => `“${t}”`).join(' and ')} on one page.`
-              : `${count(result.totalPages, 'page', 'pages')} in ${count(result.documents.length, 'document', 'documents')} ${result.totalPages === 1 ? 'matches' : 'match'}${result.totalPages > result.hits.length ? `; the ${result.hits.length} strongest are below` : ''}.`}
-            {result.searched.notSearchable > 0 && (result.searched.notSearchable === 1 ? ' 1 file has no readable text and was not searched.' : ` ${result.searched.notSearchable} files have no readable text and were not searched.`)}
-          </p>}
+          {hasLocal && (
+            <p className="muted">
+              {result.totalPages === 0
+                ? `Nothing in ${result.searched.documents} documents (${result.searched.pages} pages) has ${result.terms.map((t) => `“${t}”`).join(' and ')} on one page.`
+                : `${count(result.totalPages, 'page', 'pages')} in ${count(result.documents.length, 'document', 'documents')} ${result.totalPages === 1 ? 'matches' : 'match'}${result.totalPages > result.hits.length ? `; the ${result.hits.length} strongest are below` : ''}.`}
+              {result.searched.notSearchable > 0 &&
+                (result.searched.notSearchable === 1
+                  ? ' 1 file has no readable text and was not searched.'
+                  : ` ${result.searched.notSearchable} files have no readable text and were not searched.`)}
+            </p>
+          )}
           {result.documents.length > 1 && (
             <div className="row wrap">
               {result.documents.slice(0, 12).map((d) => (
-                <button key={d.evidenceId} className="small" title={d.path} onClick={() => openDocument(d.evidenceId)}>{d.name} · {d.pages}</button>
+                <button key={d.evidenceId} className="small" title={d.path} onClick={() => openDocument(d.evidenceId)}>
+                  {d.name} · {d.pages}
+                </button>
               ))}
             </div>
           )}
-          {result.hits.length > 0 && <ol className="hits">
-            {result.hits.map((h) => (
-              <li key={`${h.evidenceId}-${h.page}`}>
-                <button className="hit" onClick={() => openDocument(h.evidenceId, h.page)}>
-                  <span className="hit-where"><strong>{h.name}</strong> · {h.unit} {h.page}{h.ocr && <span className="badge status-proposed keep-case">read by OCR</span>}</span>
-                  <span className="hit-text"><Marked text={h.snippet} terms={result.terms} /></span>
-                </button>
-              </li>
-            ))}
-          </ol>}
-          {result.providers.filter((p) => p.error || p.matches > 0).map((p) => {
-            const files = result.files.filter((f) => f.sourceId === p.sourceId);
-            const name = CLOUD_LABEL[p.provider];
-            return (
-              <section key={p.sourceId} className="provider-hits">
-                <p className="muted">
-                  {p.error
-                    ? `${name} could not be searched: ${p.error}`
-                    : p.matches === 0
-                      ? `${name} found no file in ${p.folder} for these words.`
-                      : `${name} found ${p.capped ? `at least ${p.matches}` : p.matches} ${p.matches === 1 ? 'file' : 'files'} in ${p.folder}${p.capped ? '; narrow the words to see the rest' : ''}. Nothing has been downloaded: open a file to read it.`}
-                </p>
-                {files.length > 0 && <ol className="hits">
-                  {files.map((f) => (
-                    <li key={f.fileRef}>
-                      <button className="hit" disabled={opening !== null} onClick={() => void openFile(f.sourceId, f.fileRef)}>
-                        <span className="hit-where"><strong>{f.name}</strong>{f.size !== undefined && <> · {fmtSize(f.size)}</>}{f.modifiedAt && <> · changed {fmtDate(f.modifiedAt)}</>}</span>
-                        <span className="hit-path">{opening === `${f.sourceId}:${f.fileRef}` ? 'Fetching and fingerprinting…' : f.path}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ol>}
-              </section>
-            );
-          })}
-          {result.providers.some((p) => !p.error && p.matches === 0) && (
-            <ul className="source-receipts" aria-label="Also searched">
-              {result.providers.filter((p) => !p.error && p.matches === 0).map((p) => (
-                <li key={p.sourceId}>
-                  <Icon name="cloud" size={14} />
-                  <span>{CLOUD_LABEL[p.provider]}</span>
-                  <span className="receipt-folder" title={p.folder}>{p.folder}</span>
-                  <span className="receipt-result"><Icon name="check" size={12} /> searched, no file matched</span>
+          {result.hits.length > 0 && (
+            <ol className="hits">
+              {result.hits.map((h) => (
+                <li key={`${h.evidenceId}-${h.page}`}>
+                  <button className="hit" onClick={() => openDocument(h.evidenceId, h.page)}>
+                    <span className="hit-where">
+                      <strong>{h.name}</strong> · {h.unit} {h.page}
+                      {h.ocr && <span className="badge status-proposed keep-case">read by OCR</span>}
+                    </span>
+                    <span className="hit-text">
+                      <Marked text={h.snippet} terms={result.terms} />
+                    </span>
+                  </button>
                 </li>
               ))}
+            </ol>
+          )}
+          {result.providers
+            .filter((p) => p.error || p.matches > 0)
+            .map((p) => {
+              const files = result.files.filter((f) => f.sourceId === p.sourceId);
+              const name = CLOUD_LABEL[p.provider];
+              return (
+                <section key={p.sourceId} className="provider-hits">
+                  <p className="muted">
+                    {p.error
+                      ? `${name} could not be searched: ${p.error}`
+                      : p.matches === 0
+                        ? `${name} found no file in ${p.folder} for these words.`
+                        : `${name} found ${p.capped ? `at least ${p.matches}` : p.matches} ${p.matches === 1 ? 'file' : 'files'} in ${p.folder}${p.capped ? '; narrow the words to see the rest' : ''}. Nothing has been downloaded: open a file to read it.`}
+                  </p>
+                  {files.length > 0 && (
+                    <ol className="hits">
+                      {files.map((f) => (
+                        <li key={f.fileRef}>
+                          <button
+                            className="hit"
+                            disabled={opening !== null}
+                            onClick={() => void openFile(f.sourceId, f.fileRef)}
+                          >
+                            <span className="hit-where">
+                              <strong>{f.name}</strong>
+                              {f.size !== undefined && <> · {fmtSize(f.size)}</>}
+                              {f.modifiedAt && <> · changed {fmtDate(f.modifiedAt)}</>}
+                            </span>
+                            <span className="hit-path">
+                              {opening === `${f.sourceId}:${f.fileRef}` ? 'Fetching and fingerprinting…' : f.path}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </section>
+              );
+            })}
+          {result.providers.some((p) => !p.error && p.matches === 0) && (
+            <ul className="source-receipts" aria-label="Also searched">
+              {result.providers
+                .filter((p) => !p.error && p.matches === 0)
+                .map((p) => (
+                  <li key={p.sourceId}>
+                    <Icon name="cloud" size={14} />
+                    <span>{CLOUD_LABEL[p.provider]}</span>
+                    <span className="receipt-folder" title={p.folder}>
+                      {p.folder}
+                    </span>
+                    <span className="receipt-result">
+                      <Icon name="check" size={12} /> searched, no file matched
+                    </span>
+                  </li>
+                ))}
             </ul>
           )}
         </>
       )}
       {status?.builtAt && (
         <p className="muted small index-note">
-          Search keeps the text of {count(status.searchable, 'document', 'documents')} from folders on this computer ({count(status.pages, 'page', 'pages')}, {fmtSize(status.bytes)}), last brought up to date {fmtDate(status.builtAt)}.
-          {status.skipped > 0 && (status.skipped === 1 ? ' 1 file has no readable text.' : ` ${status.skipped} files have no readable text.`)}{' '}
+          Search keeps the text of {count(status.searchable, 'document', 'documents')} from folders on this computer (
+          {count(status.pages, 'page', 'pages')}, {fmtSize(status.bytes)}), last brought up to date{' '}
+          {fmtDate(status.builtAt)}.
+          {status.skipped > 0 &&
+            (status.skipped === 1
+              ? ' 1 file has no readable text.'
+              : ` ${status.skipped} files have no readable text.`)}{' '}
           {!readOnly && (
-            <ConfirmButton className="link" label="Delete the search text" title="Delete the search text?" confirm="Delete the search text" onConfirm={async () => { if (await ctx.act(() => api.deleteSearchIndex(project.id))) { setResult(null); refreshStatus(); } }}>
-              <p>The text kept from {count(status.searchable, 'document', 'documents')} on this computer is deleted. The documents themselves are not touched.</p>
+            <ConfirmButton
+              className="link"
+              label="Delete the search text"
+              title="Delete the search text?"
+              confirm="Delete the search text"
+              onConfirm={async () => {
+                if (await ctx.act(() => api.deleteSearchIndex(project.id))) {
+                  setResult(null);
+                  refreshStatus();
+                }
+              }}
+            >
+              <p>
+                The text kept from {count(status.searchable, 'document', 'documents')} on this computer is deleted. The
+                documents themselves are not touched.
+              </p>
               <p>The next search reads every file again, which can take a few minutes.</p>
             </ConfirmButton>
           )}

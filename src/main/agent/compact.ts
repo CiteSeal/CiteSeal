@@ -58,9 +58,13 @@ function turnChars(t: ModelTurn): number {
  */
 export function contextSize(overheadChars: number, turns: ModelTurn[]): number {
   const known = turns.findLastIndex((t) => t.role === 'assistant' && t.contextTokens !== undefined);
-  const counted = known >= 0 ? (turns[known] as { contextTokens: number }).contextTokens : overheadChars / CHARS_PER_TOKEN;
+  const counted =
+    known >= 0 ? (turns[known] as { contextTokens: number }).contextTokens : overheadChars / CHARS_PER_TOKEN;
   const since = turns.slice(known + 1);
-  const pictures = Math.min(MAX_IMAGES_COUNTED, since.reduce((n, t) => n + (t.role === 'tool' ? t.results.reduce((m, r) => m + (r.images?.length ?? 0), 0) : 0), 0));
+  const pictures = Math.min(
+    MAX_IMAGES_COUNTED,
+    since.reduce((n, t) => n + (t.role === 'tool' ? t.results.reduce((m, r) => m + (r.images?.length ?? 0), 0) : 0), 0),
+  );
   return Math.round(counted + (since.reduce((n, t) => n + turnChars(t), 0) + pictures * IMAGE_CHARS) / CHARS_PER_TOKEN);
 }
 
@@ -80,14 +84,22 @@ function reviewerSaid(before: Turn[], pending: string | undefined): string {
   let from = said.length;
   while (from > 0 && chars + said[from - 1].length <= SAID_CHARS) chars += said[--from].length;
   if (said.length === 0) return '';
-  const left = from > 0 ? `[${from} earlier ${from === 1 ? 'message is' : 'messages are'} not shown here for length; search_conversation finds them.]\n\n` : '';
-  return `\n\nWhat the reviewer wrote before this point, word for word, oldest first:\n\n<reviewer_messages>\n${left}${said.slice(from).map((text, i) => `[${from + i + 1}] ${text}`).join('\n\n')}\n</reviewer_messages>`;
+  const left =
+    from > 0
+      ? `[${from} earlier ${from === 1 ? 'message is' : 'messages are'} not shown here for length; search_conversation finds them.]\n\n`
+      : '';
+  return `\n\nWhat the reviewer wrote before this point, word for word, oldest first:\n\n<reviewer_messages>\n${left}${said
+    .slice(from)
+    .map((text, i) => `[${from + i + 1}] ${text}`)
+    .join('\n\n')}\n</reviewer_messages>`;
 }
 
 /** What the model reads in place of the conversation a summary stands for. */
 function summaryMessage(s: SummaryTurn, before: Turn[]): string {
   const head = `[From the application, not the reviewer.] The earlier part of this session grew too long to keep sending, so it has been replaced by the summary below, which you wrote. The reviewer still sees the whole conversation. The text of the documents you read before this point is no longer in front of you: read a page again before you quote it, record a finding from it or rely on its exact wording. What was said and returned before this point can still be looked up word for word with search_conversation.\n\n<summary>\n${s.text}\n</summary>`;
-  const records = s.ledger ? `\n\nFrom the application's own records, not from your summary. Where the two differ, the records are right:\n\n<records>\n${s.ledger}\n</records>` : '';
+  const records = s.ledger
+    ? `\n\nFrom the application's own records, not from your summary. Where the two differ, the records are right:\n\n<records>\n${s.ledger}\n</records>`
+    : '';
   const said = reviewerSaid(before, s.pending);
   if (s.pending === undefined) return head + records + said;
   return `${head}${records}${said}\n\nThe reviewer's latest message, which you had not finished answering:\n\n<message>\n${s.pending}\n</message>\n\nCarry on with it from where the summary leaves off. Do not ask the reviewer to repeat anything.`;
@@ -102,7 +114,8 @@ export function modelTurns(turns: Turn[]): ModelTurn[] {
   const rest = turns.slice(at + 1) as ModelTurn[];
   const next = rest[0];
   // Two messages in a row from the same side are refused by some models, so the reviewer's next message joins the summary's.
-  if (next?.role === 'user') return [{ ...next, text: `${opening}\n\nThe reviewer's next message:\n\n${next.text}` }, ...rest.slice(1)];
+  if (next?.role === 'user')
+    return [{ ...next, text: `${opening}\n\nThe reviewer's next message:\n\n${next.text}` }, ...rest.slice(1)];
   return [{ role: 'user', text: opening, by: '', at: s.at }, ...rest];
 }
 
@@ -127,20 +140,31 @@ const LEDGER_DOCUMENTS = 200;
  * account of them: the documents its steps opened or named, the pages returned to it, and the findings it recorded
  * with what has become of each. Empty when it has done none of these.
  */
-export function sessionLedger(turns: Turn[], chatId: string, records: { evidence: EvidenceRecord[]; findings: Finding[] }): string {
+export function sessionLedger(
+  turns: Turn[],
+  chatId: string,
+  records: { evidence: EvidenceRecord[]; findings: Finding[] },
+): string {
   const EVIDENCE_ID = /\bev_[0-9a-f]{8,}\b/g;
   const pages = new Map<string, number[]>();
-  const note = (id: string) => { if (!pages.has(id)) pages.set(id, []); return pages.get(id)!; };
+  const note = (id: string) => {
+    if (!pages.has(id)) pages.set(id, []);
+    return pages.get(id)!;
+  };
   const calls = new Map<string, { name: string; ids: string[] }>();
   for (const t of turns) {
     if (t.role === 'assistant') {
-      for (const c of t.toolCalls) calls.set(c.id, { name: c.name, ids: JSON.stringify(c.input ?? {}).match(EVIDENCE_ID) ?? [] });
+      for (const c of t.toolCalls)
+        calls.set(c.id, { name: c.name, ids: JSON.stringify(c.input ?? {}).match(EVIDENCE_ID) ?? [] });
     } else if (t.role === 'tool') {
       for (const r of t.results) {
         const call = calls.get(r.id);
         if (!call || r.isError) continue;
         // A document just opened is named in what came back, not in what was asked for.
-        const ids = call.name === 'open_document' ? [r.content.match(EVIDENCE_ID)?.[0]].filter((id): id is string => Boolean(id)) : call.ids;
+        const ids =
+          call.name === 'open_document'
+            ? [r.content.match(EVIDENCE_ID)?.[0]].filter((id): id is string => Boolean(id))
+            : call.ids;
         for (const id of ids) note(id);
         if ((call.name === 'open_document' || call.name === 'read_pages') && ids.length === 1) {
           for (const m of r.content.matchAll(/^--- (?:page|section|frame) (\d+)/gm)) note(ids[0]).push(Number(m[1]));
@@ -155,14 +179,20 @@ export function sessionLedger(turns: Turn[], chatId: string, records: { evidence
       const rec = byId.get(id);
       return `- ${rec ? `${rec.name} (${id})` : id}: ${read.length ? `pages returned to you: ${ranges(read)}` : 'used by a step, no pages returned'}`;
     });
-    out.push(`Documents this session opened or worked on (${pages.size}):\n${lines.join('\n')}${pages.size > LEDGER_DOCUMENTS ? `\n- and ${pages.size - LEDGER_DOCUMENTS} more, not listed` : ''}`);
+    out.push(
+      `Documents this session opened or worked on (${pages.size}):\n${lines.join('\n')}${pages.size > LEDGER_DOCUMENTS ? `\n- and ${pages.size - LEDGER_DOCUMENTS} more, not listed` : ''}`,
+    );
   }
   const findings = records.findings.filter((f) => f.chatId === chatId);
   if (findings.length > 0) {
-    out.push(`Findings this session recorded (${findings.length}), with their status now:\n${findings.map((f) => {
-      const cited = [...new Set(f.citations.map((c) => `${c.fileName} ${c.unit} ${c.page}`))].join('; ');
-      return `- ${f.id} [${f.severity}, ${f.status}] ${f.title}${cited ? ` (cites ${cited})` : ''}`;
-    }).join('\n')}`);
+    out.push(
+      `Findings this session recorded (${findings.length}), with their status now:\n${findings
+        .map((f) => {
+          const cited = [...new Set(f.citations.map((c) => `${c.fileName} ${c.unit} ${c.page}`))].join('; ');
+          return `- ${f.id} [${f.severity}, ${f.status}] ${f.title}${cited ? ` (cites ${cited})` : ''}`;
+        })
+        .join('\n')}`,
+    );
   }
   return out.join('\n\n');
 }
@@ -196,9 +226,14 @@ function clipped(turns: ModelTurn[], max: number): ModelTurn[] {
     if (t.role !== 'tool') return t;
     return {
       ...t,
-      results: t.results.map((r) => (r.content.length > max
-        ? { ...r, content: `${r.content.slice(0, max)}\n[Cut here to make room: ${r.content.length - max} more characters were returned.]` }
-        : r)),
+      results: t.results.map((r) =>
+        r.content.length > max
+          ? {
+              ...r,
+              content: `${r.content.slice(0, max)}\n[Cut here to make room: ${r.content.length - max} more characters were returned.]`,
+            }
+          : r,
+      ),
     };
   });
 }
@@ -223,7 +258,14 @@ export interface CompactArgs {
  * Asks the model for a summary of the conversation so far and returns it as a turn to append, or null when there
  * is nothing to summarize or the model gave nothing usable. Errors other than "too long" are the caller's.
  */
-export async function summarize({ turns, profile, overflowed, open, ledger, call }: CompactArgs): Promise<SummaryTurn | null> {
+export async function summarize({
+  turns,
+  profile,
+  overflowed,
+  open,
+  ledger,
+  call,
+}: CompactArgs): Promise<SummaryTurn | null> {
   const view = modelTurns(turns);
   // Only a summary and the reviewer's message since: there is nothing more to take out.
   if (!view.some((t) => t.role !== 'user')) return null;
@@ -243,7 +285,11 @@ export async function summarize({ turns, profile, overflowed, open, ledger, call
 
   const pending = open ? turns.findLast((t) => t.role === 'user') : undefined;
   return {
-    role: 'summary', text, at: now(), profileId: profile.id, model: res.servedModel,
+    role: 'summary',
+    text,
+    at: now(),
+    profileId: profile.id,
+    model: res.servedModel,
     ...(pending?.role === 'user' ? { pending: pending.text } : {}),
     ...(ledger ? { ledger } : {}),
   };

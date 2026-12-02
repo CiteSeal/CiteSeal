@@ -7,9 +7,25 @@ import { clientInfo, type ApiContext } from './context';
 
 /** Findings, cross-checks, highlights, the evidence list and the audit log. */
 export function findingMethods(
-  ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs' | 'crossChecks'>
-    & { team: Pick<ApiContext['team'], 'remote' | 'share' | 'freshen' | 'projectLog'>; access: Pick<ApiContext['access'], 'me' | 'requireRole' | 'projectFor'>; storage: Pick<ApiContext['storage'], 'search'> },
-): Pick<Api, 'listHighlights' | 'crossCheckFiles' | 'crossCheckProgress' | 'lastCrossCheck' | 'listFindings' | 'setFindingStatus' | 'addFinding' | 'listEvidence' | 'verifyEvidence' | 'listAudit' | 'verifyAudit'> {
+  ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs' | 'crossChecks'> & {
+    team: Pick<ApiContext['team'], 'remote' | 'share' | 'freshen' | 'projectLog'>;
+    access: Pick<ApiContext['access'], 'me' | 'requireRole' | 'projectFor'>;
+    storage: Pick<ApiContext['storage'], 'search'>;
+  },
+): Pick<
+  Api,
+  | 'listHighlights'
+  | 'crossCheckFiles'
+  | 'crossCheckProgress'
+  | 'lastCrossCheck'
+  | 'listFindings'
+  | 'setFindingStatus'
+  | 'addFinding'
+  | 'listEvidence'
+  | 'verifyEvidence'
+  | 'listAudit'
+  | 'verifyAudit'
+> {
   const { deps, store, audit, evidence, db, runs, crossChecks } = ctx;
   const { remote, share, freshen, projectLog } = ctx.team;
   const { me, requireRole, projectFor } = ctx.access;
@@ -32,10 +48,18 @@ export function findingMethods(
       // A check keeps running when its tab is left; asking again joins the one under way.
       const running = crossChecks.get(projectId);
       if (running) return running.promise;
-      const entry: { promise: Promise<TriageReport>; progress: { done: number; total: number; step: string } } = { promise: null!, progress: { done: 0, total: 0, step: '' } };
+      const entry: { promise: Promise<TriageReport>; progress: { done: number; total: number; step: string } } = {
+        promise: null!,
+        progress: { done: 0, total: 0, step: '' },
+      };
       const job = `crosscheck:${projectId}`;
       entry.promise = (async () => {
-        const access = { actor: member.id, via: 'cross_check', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() };
+        const access = {
+          actor: member.id,
+          via: 'cross_check',
+          user: { id: member.id, name: member.name },
+          client: (deps.clientInfo ?? clientInfo)(),
+        };
         if (opts?.readFolders) {
           // Files never opened are read here first, so a new folder is compared in full. Shown as "Reading …".
           await ctx.storage.search.readLocalFolders(projectFor(projectId, false).project, access, (done, name) => {
@@ -43,17 +67,25 @@ export function findingMethods(
             deps.emit({ chatId: job, type: 'progress', done, total: 0, step: name });
           });
         }
-        const report = await runTriage(
-          store, evidence, projectId, access,
-          (done, total, step) => { entry.progress = { done, total, step }; deps.emit({ chatId: job, type: 'progress', done, total, step }); },
-        );
+        const report = await runTriage(store, evidence, projectId, access, (done, total, step) => {
+          entry.progress = { done, total, step };
+          deps.emit({ chatId: job, type: 'progress', done, total, step });
+        });
         const saved = { ...report, checkedBy: member.id };
         db.crossChecks[projectId] = saved;
         store.save();
         // In a shared project the entry carries the results, so teammates' computers show the same check.
         audit.append({
-          actor: member.id, projectId, action: 'crosscheck.run',
-          detail: { documents: report.documents, skipped: report.skipped.length, flags: report.flags.length, versions: report.versions.length, shared: report.shared.length },
+          actor: member.id,
+          projectId,
+          action: 'crosscheck.run',
+          detail: {
+            documents: report.documents,
+            skipped: report.skipped.length,
+            flags: report.flags.length,
+            versions: report.versions.length,
+            shared: report.shared.length,
+          },
         });
         return saved;
       })().finally(() => crossChecks.delete(projectId));
@@ -77,7 +109,9 @@ export function findingMethods(
       projectFor(projectId, false);
       // Teammates' findings arrive through the shared log; fetch what is new before listing.
       await freshen();
-      return db.findings.filter((f) => f.projectId === projectId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return db.findings
+        .filter((f) => f.projectId === projectId)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     },
 
     async setFindingStatus(findingId, status) {
@@ -88,7 +122,12 @@ export function findingMethods(
       finding.reviewedBy = status === 'proposed' ? null : member.id;
       finding.reviewedAt = status === 'proposed' ? null : now();
       store.save();
-      audit.append({ actor: member.id, projectId: finding.projectId, action: 'finding.review', detail: { findingId, status } });
+      audit.append({
+        actor: member.id,
+        projectId: finding.projectId,
+        action: 'finding.review',
+        detail: { findingId, status },
+      });
     },
 
     async addFinding(projectId, input) {
@@ -104,14 +143,26 @@ export function findingMethods(
         const quote = c.quote.trim();
         try {
           if (quote.length < 8) throw new Error('A quote needs at least 8 characters.');
-          const rec = evidence.open(c.evidenceId, project.id, { actor: member.id, via: 'record_finding', user: { id: member.id, name: member.name } });
+          const rec = evidence.open(c.evidenceId, project.id, {
+            actor: member.id,
+            via: 'record_finding',
+            user: { id: member.id, name: member.name },
+          });
           const { unit, pages, ocr, times } = await evidence.text(rec);
           const pageText = pages[c.page - 1];
           if (pageText === undefined) problems.push(`"${rec.name}" has no ${unit} ${c.page}; it has ${pages.length}.`);
-          else if (!quoteAppears(pageText, quote, isMarkdownName(rec.name))) problems.push(`The quote does not appear word for word on ${unit} ${c.page} of "${rec.name}".`);
+          else if (!quoteAppears(pageText, quote, isMarkdownName(rec.name)))
+            problems.push(`The quote does not appear word for word on ${unit} ${c.page} of "${rec.name}".`);
           else {
             citations.push({
-              evidenceId: rec.id, page: c.page, quote, fileName: rec.name, filePath: rec.path, sha256: rec.sha256, version: rec.version, unit,
+              evidenceId: rec.id,
+              page: c.page,
+              quote,
+              fileName: rec.name,
+              filePath: rec.path,
+              sha256: rec.sha256,
+              version: rec.version,
+              unit,
               ...(times ? { atSeconds: times[c.page - 1] } : {}),
               ...(ocr?.[c.page] !== undefined ? { ocr: true } : {}),
             });
@@ -131,16 +182,32 @@ export function findingMethods(
       // Writing it is putting your name to it, so it starts confirmed by its author. Anyone on the project can still reject it.
       const at = now();
       const finding: Finding = {
-        id: newId('fnd'), projectId, chatId: '', title, summary, severity: input.severity, citations, status: 'confirmed',
-        createdAt: at, proposedBy: member.name, author: member.id, reviewedBy: member.id, reviewedAt: at,
+        id: newId('fnd'),
+        projectId,
+        chatId: '',
+        title,
+        summary,
+        severity: input.severity,
+        citations,
+        status: 'confirmed',
+        createdAt: at,
+        proposedBy: member.name,
+        author: member.id,
+        reviewedBy: member.id,
+        reviewedAt: at,
         ...(about ? { about } : {}),
       };
       db.findings.push(finding);
       store.save();
       audit.append({
-        actor: member.id, projectId, action: 'finding.record',
+        actor: member.id,
+        projectId,
+        action: 'finding.record',
         detail: {
-          findingId: finding.id, title, severity: finding.severity, by: 'person',
+          findingId: finding.id,
+          title,
+          severity: finding.severity,
+          by: 'person',
           citations: citations.map((c) => ({ evidenceId: c.evidenceId, sha256: c.sha256, page: c.page })),
         },
       });
@@ -155,12 +222,25 @@ export function findingMethods(
       const entries = projectLog(projectId);
       for (const e of entries) {
         if (e.action !== 'model.request') continue;
-        const d = e.detail as { profile: string; endpoint: string; access: Disclosure['access']; evidenceSent?: string[]; picturesSent?: string[] };
+        const d = e.detail as {
+          profile: string;
+          endpoint: string;
+          access: Disclosure['access'];
+          evidenceSent?: string[];
+          picturesSent?: string[];
+        };
         for (const id of new Set([...(d.evidenceSent ?? []), ...(d.picturesSent ?? [])])) {
           const byEndpoint = sent.get(id) ?? new Map<string, Disclosure>();
           sent.set(id, byEndpoint);
           const key = `${d.profile}\n${d.endpoint}`;
-          const row = byEndpoint.get(key) ?? { profile: d.profile, endpoint: d.endpoint, access: d.access, calls: 0, picture: false, lastAt: e.ts };
+          const row = byEndpoint.get(key) ?? {
+            profile: d.profile,
+            endpoint: d.endpoint,
+            access: d.access,
+            calls: 0,
+            picture: false,
+            lastAt: e.ts,
+          };
           row.calls += 1;
           row.picture ||= Boolean(d.picturesSent?.includes(id));
           row.lastAt = e.ts;
@@ -190,12 +270,18 @@ export function findingMethods(
         if (r.version === null || r.derivedFrom) continue;
         hashes.set(versionKey(r), (hashes.get(versionKey(r)) ?? new Set()).add(r.sha256));
       }
-      return records.sort((a, b) => b.acquiredAt.localeCompare(a.acquiredAt)).map((r) => ({
-        ...r, sentTo: [...(sent.get(r.id)?.values() ?? [])], ...(opened.has(r.id) ? { opened: opened.get(r.id) } : {}),
-        kept: evidence.isKept(r),
-        annotations: annotationsFor(store, projectId, r.id).length,
-        ...(r.version !== null && !r.derivedFrom && (hashes.get(versionKey(r))?.size ?? 0) > 1 ? { hashConflict: true } : {}),
-      }));
+      return records
+        .sort((a, b) => b.acquiredAt.localeCompare(a.acquiredAt))
+        .map((r) => ({
+          ...r,
+          sentTo: [...(sent.get(r.id)?.values() ?? [])],
+          ...(opened.has(r.id) ? { opened: opened.get(r.id) } : {}),
+          kept: evidence.isKept(r),
+          annotations: annotationsFor(store, projectId, r.id).length,
+          ...(r.version !== null && !r.derivedFrom && (hashes.get(versionKey(r))?.size ?? 0) > 1
+            ? { hashConflict: true }
+            : {}),
+        }));
     },
 
     async verifyEvidence(projectId) {
@@ -222,7 +308,9 @@ export function findingMethods(
       if (!local.ok || !remote()) return local;
       // Shared projects: recheck the copy of each project's log held here against the server's chain.
       const shared = share.verifyReplicas();
-      return shared.ok ? { ok: true, count: local.count + shared.count } : { ok: false, count: local.count + shared.count, reason: shared.reason };
+      return shared.ok
+        ? { ok: true, count: local.count + shared.count }
+        : { ok: false, count: local.count + shared.count, reason: shared.reason };
     },
   };
 }

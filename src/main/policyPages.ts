@@ -24,7 +24,12 @@ export interface PageSnapshot {
   truncated?: boolean;
 }
 
-export interface FetchedPage { status: number; finalUrl: string; contentType: string; body: Buffer }
+export interface FetchedPage {
+  status: number;
+  finalUrl: string;
+  contentType: string;
+  body: Buffer;
+}
 export type PageFetcher = (url: string) => Promise<FetchedPage>;
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -33,15 +38,34 @@ export const MAX_TEXT = 40_000;
 /** Asks for a page the way a browser would, sending nothing that identifies the person or the project. */
 export const fetchPage: PageFetcher = async (url) => {
   const res = await fetch(url, {
-    redirect: 'follow', signal: AbortSignal.timeout(15_000),
-    headers: { 'user-agent': 'Mozilla/5.0 (compatible; CiteSeal policy snapshot)', accept: 'text/html,text/plain;q=0.9,*/*;q=0.5' },
+    redirect: 'follow',
+    signal: AbortSignal.timeout(15_000),
+    headers: {
+      'user-agent': 'Mozilla/5.0 (compatible; CiteSeal policy snapshot)',
+      accept: 'text/html,text/plain;q=0.9,*/*;q=0.5',
+    },
   });
   const body = Buffer.from(await res.arrayBuffer());
   if (body.length > MAX_BYTES) throw new Error(`the page is larger than ${MAX_BYTES / 1024 / 1024} MB`);
   return { status: res.status, finalUrl: res.url || url, contentType: res.headers.get('content-type') ?? '', body };
 };
 
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '—', ndash: '–', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', hellip: '…', copy: '©' };
+const ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  mdash: '—',
+  ndash: '–',
+  rsquo: '’',
+  lsquo: '‘',
+  rdquo: '”',
+  ldquo: '“',
+  hellip: '…',
+  copy: '©',
+};
 
 /** The largest block a page marks as its main content, if it marks one. */
 function mainPart(html: string): string {
@@ -58,7 +82,10 @@ function mainPart(html: string): string {
 export function pageText(html: string): string {
   const bare = html
     .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<(script|style|noscript|svg|head|template|iframe|nav|aside|footer|form|button|select)\b[\s\S]*?<\/\1\s*>/gi, ' ');
+    .replace(
+      /<(script|style|noscript|svg|head|template|iframe|nav|aside|footer|form|button|select)\b[\s\S]*?<\/\1\s*>/gi,
+      ' ',
+    );
   return mainPart(bare)
     .replace(/<header\b[\s\S]*?<\/header\s*>/gi, (block) => (/<h1\b/i.test(block) ? block : ' '))
     .replace(/<\/(p|div|li|h[1-6]|tr|section|article|header|footer|ul|ol|table|blockquote|pre)\s*>|<br\s*\/?>/gi, '\n')
@@ -76,13 +103,23 @@ export async function snapshotPage(url: string, fetcher: PageFetcher, at: string
   if (!/^https:\/\//.test(url)) return { url, fetchedAt: at, ok: false, error: 'not an https address' };
   try {
     const page = await fetcher(url);
-    const base = { url, fetchedAt: at, status: page.status, finalUrl: page.finalUrl, contentType: page.contentType, bytes: page.body.length, sha256: sha256Hex(page.body) };
-    if (page.status < 200 || page.status >= 300) return { ...base, ok: false, error: `the server answered ${page.status}` };
+    const base = {
+      url,
+      fetchedAt: at,
+      status: page.status,
+      finalUrl: page.finalUrl,
+      contentType: page.contentType,
+      bytes: page.body.length,
+      sha256: sha256Hex(page.body),
+    };
+    if (page.status < 200 || page.status >= 300)
+      return { ...base, ok: false, error: `the server answered ${page.status}` };
     const raw = page.body.toString('utf8');
     const text = /html/i.test(page.contentType) || /^\s*</.test(raw) ? pageText(raw) : raw.trim();
     return { ...base, ok: true, text: text.slice(0, MAX_TEXT), truncated: text.length > MAX_TEXT };
   } catch (err) {
-    const reason = err instanceof Error ? (err.name === 'TimeoutError' ? 'no answer within 15 seconds' : err.message) : String(err);
+    const reason =
+      err instanceof Error ? (err.name === 'TimeoutError' ? 'no answer within 15 seconds' : err.message) : String(err);
     return { url, fetchedAt: at, ok: false, error: reason };
   }
 }

@@ -1,9 +1,50 @@
 import type { ReviewerProfile } from './personas';
 import type {
-  Annotation, AppState, AuditEntry, AuditVerification, BatchJob, Chat, ChatMeta, CloudEntry, CloudPage, CloudProvider, CloudWorkspaceInput, Computer,
-  Connection, EvidenceRecord, ExportFormat, ExportResult, FileIndex, FileLink, FileNotePatch, Finding, FindingInput, FindingStatus, FrameGrab, FrameNote,
-  HighlightColor, HighlightEntry, Member, ModelProfile, ModelTestResult, MovableProject, MovePlan, MoveTarget, PageRegion, Project, ProviderModels,
-  QueuedMessage, Role, ScanWord, SearchIndexStatus, SearchResult, SettingsPatch, SpeechModelState, Thinking, TriageReport, ViewedDocument,
+  Annotation,
+  AppState,
+  AuditEntry,
+  AuditVerification,
+  BatchJob,
+  Chat,
+  ChatMeta,
+  CloudEntry,
+  CloudPage,
+  CloudProvider,
+  CloudWorkspaceInput,
+  Computer,
+  Connection,
+  EvidenceRecord,
+  ExportFormat,
+  ExportResult,
+  FileIndex,
+  FileLink,
+  FileNotePatch,
+  Finding,
+  FindingInput,
+  FindingStatus,
+  FrameGrab,
+  FrameNote,
+  HighlightColor,
+  HighlightEntry,
+  Member,
+  ModelProfile,
+  ModelTestResult,
+  MovableProject,
+  MovePlan,
+  MoveTarget,
+  PageRegion,
+  Project,
+  ProviderModels,
+  QueuedMessage,
+  Role,
+  ScanWord,
+  SearchIndexStatus,
+  SearchResult,
+  SettingsPatch,
+  SpeechModelState,
+  Thinking,
+  TriageReport,
+  ViewedDocument,
 } from './types';
 
 // The contract between the screens and the main process: every call a screen can make. The main
@@ -27,7 +68,12 @@ export interface Api {
    * profileId is used. Not every endpoint supports this; it throws when one does not.
    */
   /** For Claude (`kind: 'anthropic'`) the base URL may be empty: the Anthropic API is asked. */
-  listEndpointModels(input: { baseUrl: string; apiKey?: string; profileId?: string; kind?: 'anthropic' }): Promise<{ id: string; label?: string }[]>;
+  listEndpointModels(input: {
+    baseUrl: string;
+    apiKey?: string;
+    profileId?: string;
+    kind?: 'anthropic';
+  }): Promise<{ id: string; label?: string }[]>;
   removeModelProfile(id: string): Promise<void>;
 
   /** Join a workspace server with a one-time invite link. */
@@ -130,9 +176,19 @@ export interface Api {
    * Makes a Markdown transcript of a scan, from pictures of its pages or from its OCR text. From OCR
    * text, a formatted PDF of the transcript is made too and its id returned; otherwise the transcript's.
    */
-  transcribeDocument(projectId: string, evidenceId: string, profileId: string, from?: 'pictures' | 'ocr'): Promise<string>;
+  transcribeDocument(
+    projectId: string,
+    evidenceId: string,
+    profileId: string,
+    from?: 'pictures' | 'ocr',
+  ): Promise<string>;
   /** Sends the pages as one batch, answered within 24 hours for less. The copy is saved when the answers come back. */
-  batchTranscribe(projectId: string, evidenceId: string, profileId: string, from: 'pictures' | 'ocr'): Promise<BatchJob>;
+  batchTranscribe(
+    projectId: string,
+    evidenceId: string,
+    profileId: string,
+    from: 'pictures' | 'ocr',
+  ): Promise<BatchJob>;
   /** Asks the services for news of every waiting batch now, instead of at the next regular check. */
   checkBatches(): Promise<void>;
   cancelBatch(jobId: string): Promise<void>;
@@ -144,7 +200,19 @@ export interface Api {
   removeFrameGrab(projectId: string, grabId: string): Promise<void>;
   /** A captured frame's picture, as a data address. */
   frameImage(projectId: string, grabId: string): Promise<string>;
-  saveAnnotation(projectId: string, input: { id?: string; evidenceId: string; page: number; quote: string; region?: PageRegion; point?: { x: number; y: number }; color: HighlightColor; comment: string }): Promise<Annotation>;
+  saveAnnotation(
+    projectId: string,
+    input: {
+      id?: string;
+      evidenceId: string;
+      page: number;
+      quote: string;
+      region?: PageRegion;
+      point?: { x: number; y: number };
+      color: HighlightColor;
+      comment: string;
+    },
+  ): Promise<Annotation>;
   removeAnnotation(projectId: string, annotationId: string): Promise<void>;
   /**
    * Search the project's documents. Cloud folders are searched by their provider, with nothing downloaded;
@@ -205,7 +273,11 @@ export interface Api {
   cancelSpeech(evidenceId: string): Promise<void>;
   /** Put away a finished, stopped or failed transcription, so it no longer shows. */
   dismissSpeechJob(evidenceId: string): Promise<void>;
-  exportDocumentReview(projectId: string, evidenceId: string, extras?: { pictures?: Record<string, string>; places?: Record<string, PageRegion[]> }): Promise<string | null>;
+  exportDocumentReview(
+    projectId: string,
+    evidenceId: string,
+    extras?: { pictures?: Record<string, string>; places?: Record<string, PageRegion[]> },
+  ): Promise<string | null>;
   /**
    * Saves one session as a PDF where the person chooses: every message, every reply and every step the
    * assistant took with its result. Returns where it went and its SHA-256 (as logged), or null if canceled.
@@ -223,12 +295,39 @@ export interface Api {
  * it shows anything. A new method is a change until it is listed here.
  */
 export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
-  'getState', 'scanWords', 'keepOpen', 'openDocumentWindow', 'testModelProfile', 'listEndpointModels', 'listProviderModels',
-  'listMovableProjects', 'planMove', 'listComputers', 'notifyTyping', 'listCloudFolder',
-  'listChats', 'getChat', 'cancelRun', 'listQueued',
-  'listFindings', 'listHighlights', 'lastCrossCheck', 'crossCheckProgress', 'listEvidence', 'verifyEvidence', 'viewDocument', 'frameImage',
-  'speechModel', 'searchProject', 'openSourceFolder', 'searchIndexStatus', 'listFileIndex',
-  'listAudit', 'verifyAudit', 'showExportedFile', 'showSavedFile',
+  'getState',
+  'scanWords',
+  'keepOpen',
+  'openDocumentWindow',
+  'testModelProfile',
+  'listEndpointModels',
+  'listProviderModels',
+  'listMovableProjects',
+  'planMove',
+  'listComputers',
+  'notifyTyping',
+  'listCloudFolder',
+  'listChats',
+  'getChat',
+  'cancelRun',
+  'listQueued',
+  'listFindings',
+  'listHighlights',
+  'lastCrossCheck',
+  'crossCheckProgress',
+  'listEvidence',
+  'verifyEvidence',
+  'viewDocument',
+  'frameImage',
+  'speechModel',
+  'searchProject',
+  'openSourceFolder',
+  'searchIndexStatus',
+  'listFileIndex',
+  'listAudit',
+  'verifyAudit',
+  'showExportedFile',
+  'showSavedFile',
 ]);
 
 /**
@@ -237,11 +336,13 @@ export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
  * part of it that moved: its log (findings, evidence records, labels, cross-checks), its list of
  * sessions, or the files found in its folders.
  */
-export type StateChange =
-  | { scope: 'team' }
-  | { scope: 'project' | 'chats' | 'files'; projectId: string };
+export type StateChange = { scope: 'team' } | { scope: 'project' | 'chats' | 'files'; projectId: string };
 
 /** Whether a change is one a screen showing these parts of this project should fetch again for. */
-export function changeTouches(change: StateChange, projectId: string, parts: ('project' | 'chats' | 'files')[]): boolean {
+export function changeTouches(
+  change: StateChange,
+  projectId: string,
+  parts: ('project' | 'chats' | 'files')[],
+): boolean {
   return change.scope === 'team' || (change.projectId === projectId && parts.includes(change.scope));
 }

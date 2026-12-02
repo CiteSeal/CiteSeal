@@ -5,13 +5,26 @@ import type { ModelProvider, ModelRequest, ModelResponse } from '../src/main/mod
 import type { AgentEvent, ModelProfile, ToolCall } from '../src/shared/types';
 import { fixture } from './helpers';
 
-const profile: ModelProfile = { id: 'model_1', name: 'Scripted', kind: 'openai-compatible', model: 'test-model', baseUrl: 'http://localhost:1/v1', dataPolicy: 'self-hosted' };
+const profile: ModelProfile = {
+  id: 'model_1',
+  name: 'Scripted',
+  kind: 'openai-compatible',
+  model: 'test-model',
+  baseUrl: 'http://localhost:1/v1',
+  dataPolicy: 'self-hosted',
+};
 
 function setup() {
   const f = fixture();
   const tools = createTools({
-    project: f.project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'Scripted / test-model',
-    store: f.store, evidence: f.evidence, audit: f.audit, connectorFor: () => f.drive,
+    project: f.project,
+    chatId: 'chat_1',
+    memberId: 'mem_1',
+    modelLabel: 'Scripted / test-model',
+    store: f.store,
+    evidence: f.evidence,
+    audit: f.audit,
+    connectorFor: () => f.drive,
   });
   const tool = (name: string) => tools.find((t) => t.spec.name === name)!;
   return { ...f, tools, tool };
@@ -21,8 +34,19 @@ describe('agent tools', () => {
   it('exposes JSON-schema tool specs', () => {
     const { tools } = setup();
     expect(tools.map((t) => t.spec.name)).toEqual([
-      'list_sources', 'list_folder', 'search_files', 'open_document', 'read_pages', 'search_document',
-      'record_finding', 'list_findings', 'list_evidence', 'cross_check_files', 'inspect_metadata', 'compare_documents', 'extract_facts',
+      'list_sources',
+      'list_folder',
+      'search_files',
+      'open_document',
+      'read_pages',
+      'search_document',
+      'record_finding',
+      'list_findings',
+      'list_evidence',
+      'cross_check_files',
+      'inspect_metadata',
+      'compare_documents',
+      'extract_facts',
       'view_image',
       'transcribe_document',
       'transcribe_speech',
@@ -45,14 +69,29 @@ describe('agent tools', () => {
   it('lists what is on record a page at a time, so one answer is never more than a model can take in', async () => {
     const { tool, store, project } = setup();
     for (let i = 0; i < 650; i++) {
-      store.db.findings.push({ id: `fnd_${i}`, projectId: project.id, chatId: 'chat_1', title: `Finding ${i}`, summary: '', severity: 'info', citations: [], status: 'proposed', createdAt: '', proposedBy: '', reviewedBy: null, reviewedAt: null });
+      store.db.findings.push({
+        id: `fnd_${i}`,
+        projectId: project.id,
+        chatId: 'chat_1',
+        title: `Finding ${i}`,
+        summary: '',
+        severity: 'info',
+        citations: [],
+        status: 'proposed',
+        createdAt: '',
+        proposedBy: '',
+        reviewedBy: null,
+        reviewedAt: null,
+      });
     }
     const first = JSON.parse(await tool('list_findings').execute({}));
     expect(first.findings).toHaveLength(300);
     expect(first.next_start).toBe(300);
     expect(first.note).toMatch(/1 to 300 of 650/);
     const last = JSON.parse(await tool('list_findings').execute({ start: 600 }));
-    expect(last.findings.map((f: { title: string }) => f.title)).toEqual(Array.from({ length: 50 }, (_, i) => `Finding ${600 + i}`));
+    expect(last.findings.map((f: { title: string }) => f.title)).toEqual(
+      Array.from({ length: 50 }, (_, i) => `Finding ${600 + i}`),
+    );
     expect(last.next_start).toBeUndefined();
   });
 
@@ -60,40 +99,179 @@ describe('agent tools', () => {
     const { tool, store, project } = setup();
     const me = store.db.workspace.currentMemberId;
     const mine = store.db.workspace.members.find((m) => m.id === me)!.name;
-    const opened = JSON.parse((await tool('open_document').execute({ source_id: project.sources[0].id, file_id: '/Case/contract.txt' })).split('\n')[0]);
-    const cite = { evidenceId: opened.evidence_id, page: 1, quote: 'renews automatically', fileName: 'contract.txt', filePath: '/Case/contract.txt', sha256: opened.sha256, version: 'v1', unit: 'page' as const };
+    const opened = JSON.parse(
+      (await tool('open_document').execute({ source_id: project.sources[0].id, file_id: '/Case/contract.txt' })).split(
+        '\n',
+      )[0],
+    );
+    const cite = {
+      evidenceId: opened.evidence_id,
+      page: 1,
+      quote: 'renews automatically',
+      fileName: 'contract.txt',
+      filePath: '/Case/contract.txt',
+      sha256: opened.sha256,
+      version: 'v1',
+      unit: 'page' as const,
+    };
     store.db.findings.push(
-      { id: 'fnd_a', projectId: project.id, chatId: 'chat_1', title: 'Renewal', summary: 'S'.repeat(400), severity: 'low', citations: [cite], status: 'confirmed', createdAt: '2026-01-02', proposedBy: 'Scripted / test-model', reviewedBy: me, reviewedAt: '2026-01-03' },
-      { id: 'fnd_b', projectId: project.id, chatId: '', title: 'Unsigned', summary: 'No signature block is filled in.', severity: 'info', citations: [], status: 'confirmed', createdAt: '2026-01-04', proposedBy: '', author: me, about: { evidenceId: opened.evidence_id, fileName: 'contract.txt', filePath: '/Case/contract.txt', sha256: opened.sha256 }, reviewedBy: me, reviewedAt: '2026-01-04' },
-      { id: 'fnd_other', projectId: 'proj_other', chatId: '', title: 'Elsewhere', summary: 'x', severity: 'info', citations: [], status: 'proposed', createdAt: '', proposedBy: '', reviewedBy: null, reviewedAt: null },
+      {
+        id: 'fnd_a',
+        projectId: project.id,
+        chatId: 'chat_1',
+        title: 'Renewal',
+        summary: 'S'.repeat(400),
+        severity: 'low',
+        citations: [cite],
+        status: 'confirmed',
+        createdAt: '2026-01-02',
+        proposedBy: 'Scripted / test-model',
+        reviewedBy: me,
+        reviewedAt: '2026-01-03',
+      },
+      {
+        id: 'fnd_b',
+        projectId: project.id,
+        chatId: '',
+        title: 'Unsigned',
+        summary: 'No signature block is filled in.',
+        severity: 'info',
+        citations: [],
+        status: 'confirmed',
+        createdAt: '2026-01-04',
+        proposedBy: '',
+        author: me,
+        about: {
+          evidenceId: opened.evidence_id,
+          fileName: 'contract.txt',
+          filePath: '/Case/contract.txt',
+          sha256: opened.sha256,
+        },
+        reviewedBy: me,
+        reviewedAt: '2026-01-04',
+      },
+      {
+        id: 'fnd_other',
+        projectId: 'proj_other',
+        chatId: '',
+        title: 'Elsewhere',
+        summary: 'x',
+        severity: 'info',
+        citations: [],
+        status: 'proposed',
+        createdAt: '',
+        proposedBy: '',
+        reviewedBy: null,
+        reviewedAt: null,
+      },
     );
     const listed = JSON.parse(await tool('list_findings').execute({})).findings;
     expect(listed).toMatchObject([
-      { finding_id: 'fnd_a', kind: 'finding', by: 'the AI assistant (Scripted / test-model)', documents: ['contract.txt'] },
-      { finding_id: 'fnd_b', kind: 'note', by: mine, about_document: 'contract.txt', summary: 'No signature block is filled in.' },
+      {
+        finding_id: 'fnd_a',
+        kind: 'finding',
+        by: 'the AI assistant (Scripted / test-model)',
+        documents: ['contract.txt'],
+      },
+      {
+        finding_id: 'fnd_b',
+        kind: 'note',
+        by: mine,
+        about_document: 'contract.txt',
+        summary: 'No signature block is filled in.',
+      },
     ]);
     expect(listed[0].summary).toHaveLength(301);
     expect(JSON.parse(await tool('read_finding').execute({ finding_id: 'fnd_a' }))).toMatchObject({
-      summary: 'S'.repeat(400), reviewed_by: mine, quotations: [{ evidence_id: opened.evidence_id, document: 'contract.txt', page: 1, quote: 'renews automatically' }],
+      summary: 'S'.repeat(400),
+      reviewed_by: mine,
+      quotations: [
+        { evidence_id: opened.evidence_id, document: 'contract.txt', page: 1, quote: 'renews automatically' },
+      ],
     });
-    expect(JSON.parse(await tool('read_finding').execute({ finding_id: 'fnd_b' }))).toMatchObject({ kind: 'note', by: mine, about_document: { evidence_id: opened.evidence_id }, quotations: [] });
+    expect(JSON.parse(await tool('read_finding').execute({ finding_id: 'fnd_b' }))).toMatchObject({
+      kind: 'note',
+      by: mine,
+      about_document: { evidence_id: opened.evidence_id },
+      quotations: [],
+    });
     await expect(tool('read_finding').execute({ finding_id: 'fnd_other' })).rejects.toThrow(/No finding/);
 
     // A reviewer's highlight with a comment, an area the assistant marked, one in another project, and a frame with notes.
     store.db.annotations.push(
-      { id: 'ann_1', projectId: project.id, evidenceId: opened.evidence_id, sha256: opened.sha256, page: 1, quote: 'renews automatically', color: 'yellow', comment: 'Check against @[notes.md](ev_0123456789ab).', by: me, at: '2026-01-05' },
-      { id: 'ann_2', projectId: project.id, evidenceId: opened.evidence_id, sha256: opened.sha256, page: 2, quote: '', region: { x0: 0, y0: 0, x1: 1, y1: 1 }, color: 'pink', comment: '', by: `agent:${me}`, at: '2026-01-06' },
-      { id: 'ann_x', projectId: 'proj_other', evidenceId: 'ev_x', sha256: '', page: 1, quote: 'not ours', color: 'yellow', comment: '', by: me, at: '' },
+      {
+        id: 'ann_1',
+        projectId: project.id,
+        evidenceId: opened.evidence_id,
+        sha256: opened.sha256,
+        page: 1,
+        quote: 'renews automatically',
+        color: 'yellow',
+        comment: 'Check against @[notes.md](ev_0123456789ab).',
+        by: me,
+        at: '2026-01-05',
+      },
+      {
+        id: 'ann_2',
+        projectId: project.id,
+        evidenceId: opened.evidence_id,
+        sha256: opened.sha256,
+        page: 2,
+        quote: '',
+        region: { x0: 0, y0: 0, x1: 1, y1: 1 },
+        color: 'pink',
+        comment: '',
+        by: `agent:${me}`,
+        at: '2026-01-06',
+      },
+      {
+        id: 'ann_x',
+        projectId: 'proj_other',
+        evidenceId: 'ev_x',
+        sha256: '',
+        page: 1,
+        quote: 'not ours',
+        color: 'yellow',
+        comment: '',
+        by: me,
+        at: '',
+      },
     );
-    store.db.frameGrabs.push({ id: 'grab_1', projectId: project.id, evidenceId: 'ev_video', sha256: '', frameEvidenceId: 'ev_frame', atSeconds: 12.5, comment: 'The door is open.', notes: [{ id: 'fn_1', x: 0.5, y: 0.5, text: 'handle' }, { id: 'fn_2', x: 0, y: 0, text: '' }], by: me, at: '2026-01-07' });
+    store.db.frameGrabs.push({
+      id: 'grab_1',
+      projectId: project.id,
+      evidenceId: 'ev_video',
+      sha256: '',
+      frameEvidenceId: 'ev_frame',
+      atSeconds: 12.5,
+      comment: 'The door is open.',
+      notes: [
+        { id: 'fn_1', x: 0.5, y: 0.5, text: 'handle' },
+        { id: 'fn_2', x: 0, y: 0, text: '' },
+      ],
+      by: me,
+      at: '2026-01-07',
+    });
     const all = JSON.parse(await tool('list_highlights').execute({}));
     expect(all.highlights).toMatchObject([
-      { highlight_id: 'ann_1', document: 'contract.txt', page: 1, quote: 'renews automatically', comment: 'Check against @[notes.md](ev_0123456789ab).', by: mine },
+      {
+        highlight_id: 'ann_1',
+        document: 'contract.txt',
+        page: 1,
+        quote: 'renews automatically',
+        comment: 'Check against @[notes.md](ev_0123456789ab).',
+        by: mine,
+      },
       { highlight_id: 'ann_2', page: 2, marks: 'an area of the page', by: 'the AI assistant' },
     ]);
-    expect(all.frames).toMatchObject([{ evidence_id: 'ev_video', at_seconds: 12.5, comment: 'The door is open.', notes: ['handle'], by: mine }]);
+    expect(all.frames).toMatchObject([
+      { evidence_id: 'ev_video', at_seconds: 12.5, comment: 'The door is open.', notes: ['handle'], by: mine },
+    ]);
     const one = JSON.parse(await tool('list_highlights').execute({ evidence_id: opened.evidence_id }));
-    expect([one.highlights.map((h: { highlight_id: string }) => h.highlight_id), one.frames]).toEqual([['ann_1', 'ann_2'], []]);
+    expect([one.highlights.map((h: { highlight_id: string }) => h.highlight_id), one.frames]).toEqual([
+      ['ann_1', 'ann_2'],
+      [],
+    ]);
     await expect(tool('list_highlights').execute({ evidence_id: 'ev_nope' })).rejects.toThrow(/No document/);
 
     // A link a reviewer made from the review screen is listed with their name; the assistant's own says so.
@@ -101,13 +279,29 @@ describe('agent tools', () => {
       { id: 'lnk_1', projectId: project.id, from: 'a', to: 'b', relation: 'replies to', by: me, at: '' },
       { id: 'lnk_2', projectId: project.id, from: 'b', to: 'a', relation: 'refers to', by: `agent:${me}`, at: '' },
     );
-    expect(JSON.parse(await tool('list_file_labels').execute({})).links.map((l: { by: string }) => l.by)).toEqual([mine, 'the AI assistant']);
+    expect(JSON.parse(await tool('list_file_labels').execute({})).links.map((l: { by: string }) => l.by)).toEqual([
+      mine,
+      'the AI assistant',
+    ]);
   });
 
   it('cuts a result that is still too long, and says so', async () => {
     const { tool, store, project } = setup();
     for (let i = 0; i < 300; i++) {
-      store.db.findings.push({ id: `fnd_${i}`, projectId: project.id, chatId: 'chat_1', title: 'x'.repeat(1000), summary: '', severity: 'info', citations: [], status: 'proposed', createdAt: '', proposedBy: '', reviewedBy: null, reviewedAt: null });
+      store.db.findings.push({
+        id: `fnd_${i}`,
+        projectId: project.id,
+        chatId: 'chat_1',
+        title: 'x'.repeat(1000),
+        summary: '',
+        severity: 'info',
+        citations: [],
+        status: 'proposed',
+        createdAt: '',
+        proposedBy: '',
+        reviewedBy: null,
+        reviewedAt: null,
+      });
     }
     const out = await tool('list_findings').execute({});
     expect(out.length).toBeLessThan(200_200);
@@ -120,14 +314,20 @@ describe('agent tools', () => {
     expect(listing.entries.map((e: { name: string }) => e.name).sort()).toEqual(['contract.txt', 'notes.md']);
     const hits = JSON.parse(await tool('search_files').execute({ source_id: 'src_1', query: 'secret' }));
     expect(hits.matches).toEqual([]);
-    await expect(tool('list_folder').execute({ source_id: 'src_1', folder_id: '/Private' })).rejects.toThrow(/outside the folder/);
-    await expect(tool('open_document').execute({ source_id: 'src_1', file_id: '/Private/secret.txt' })).rejects.toThrow(/outside the folder/);
+    await expect(tool('list_folder').execute({ source_id: 'src_1', folder_id: '/Private' })).rejects.toThrow(
+      /outside the folder/,
+    );
+    await expect(tool('open_document').execute({ source_id: 'src_1', file_id: '/Private/secret.txt' })).rejects.toThrow(
+      /outside the folder/,
+    );
   });
 
   it('rejects malformed input before running', async () => {
     const { tool, drive } = setup();
     await expect(tool('open_document').execute({ source_id: 'src_1' })).rejects.toThrow(/Invalid input/);
-    await expect(tool('open_document').execute({ INVALID_JSON: '{"source_id": "src' })).rejects.toThrow(/Invalid input/);
+    await expect(tool('open_document').execute({ INVALID_JSON: '{"source_id": "src' })).rejects.toThrow(
+      /Invalid input/,
+    );
     expect(drive.downloads).toBe(0);
   });
 
@@ -139,25 +339,45 @@ describe('agent tools', () => {
 
     const base = { title: 'Auto-renewal', summary: 'Renews yearly.', severity: 'medium' };
     await expect(
-      tool('record_finding').execute({ ...base, citations: [{ evidence_id: head.evidence_id, page: 1, quote: 'renews automatically for successive two-year terms' }] }),
+      tool('record_finding').execute({
+        ...base,
+        citations: [
+          { evidence_id: head.evidence_id, page: 1, quote: 'renews automatically for successive two-year terms' },
+        ],
+      }),
     ).rejects.toThrow(/does not appear verbatim/);
     await expect(
-      tool('record_finding').execute({ ...base, citations: [{ evidence_id: head.evidence_id, page: 4, quote: 'renews automatically' }] }),
+      tool('record_finding').execute({
+        ...base,
+        citations: [{ evidence_id: head.evidence_id, page: 4, quote: 'renews automatically' }],
+      }),
     ).rejects.toThrow(/does not exist/);
     expect(store.db.findings).toHaveLength(0);
     expect(audit.readAll().filter((e) => e.action === 'finding.rejected_unverified')).toHaveLength(2);
 
     // Whitespace differences (line wraps) are tolerated; wording is not.
-    const out = JSON.parse(await tool('record_finding').execute({
-      ...base, citations: [{ evidence_id: head.evidence_id, page: 1, quote: 'renews automatically for   successive\none-year terms' }],
-    }));
+    const out = JSON.parse(
+      await tool('record_finding').execute({
+        ...base,
+        citations: [
+          { evidence_id: head.evidence_id, page: 1, quote: 'renews automatically for   successive\none-year terms' },
+        ],
+      }),
+    );
     expect(out.status).toBe('proposed');
-    expect(store.db.findings[0].citations[0]).toMatchObject({ sha256: head.sha256, page: 1, fileName: 'contract.txt', version: 'v1' });
+    expect(store.db.findings[0].citations[0]).toMatchObject({
+      sha256: head.sha256,
+      page: 1,
+      fileName: 'contract.txt',
+      version: 'v1',
+    });
   });
 });
 
 /** A provider that replays a fixed script, so the loop can be tested without a model. */
-function scripted(steps: ((req: ModelRequest) => Partial<ModelResponse>)[]): ModelProvider & { requests: ModelRequest[] } {
+function scripted(
+  steps: ((req: ModelRequest) => Partial<ModelResponse>)[],
+): ModelProvider & { requests: ModelRequest[] } {
   const requests: ModelRequest[] = [];
   return {
     requests,
@@ -177,24 +397,46 @@ describe('agent loop', () => {
     let evidenceId = '';
     const call = (id: string, name: string, input: unknown): ToolCall => ({ id, name, input });
     const provider = scripted([
-      () => ({ text: 'Looking.', toolCalls: [call('t1', 'list_folder', { source_id: 'src_1' }), call('t2', 'open_document', { source_id: 'src_1', file_id: '/Case/contract.txt' })] }),
+      () => ({
+        text: 'Looking.',
+        toolCalls: [
+          call('t1', 'list_folder', { source_id: 'src_1' }),
+          call('t2', 'open_document', { source_id: 'src_1', file_id: '/Case/contract.txt' }),
+        ],
+      }),
       (req) => {
         const last = req.turns[req.turns.length - 1];
         if (last.role !== 'tool') throw new Error('expected tool results');
         expect(last.results.map((r) => r.id)).toEqual(['t1', 't2']); // both results in one turn
         evidenceId = JSON.parse(last.results[1].content.split('\n')[0]).evidence_id;
-        return { toolCalls: [
-          call('t3', 'record_finding', { title: 'Termination', summary: '90 days.', severity: 'low', citations: [{ evidence_id: evidenceId, page: 1, quote: 'Either party may terminate on 90 days notice.' }] }),
-          call('t4', 'no_such_tool', {}),
-        ] };
+        return {
+          toolCalls: [
+            call('t3', 'record_finding', {
+              title: 'Termination',
+              summary: '90 days.',
+              severity: 'low',
+              citations: [{ evidence_id: evidenceId, page: 1, quote: 'Either party may terminate on 90 days notice.' }],
+            }),
+            call('t4', 'no_such_tool', {}),
+          ],
+        };
       },
       () => ({ text: 'One finding recorded.' }),
     ]);
     const events: AgentEvent[] = [];
     const chat = f.store.loadChat('chat_1');
     await runAgentTurn({
-      chat, project: f.project, profile, provider, tools: f.tools, userText: 'Check termination terms', memberId: 'mem_1',
-      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: (e) => events.push(e),
+      chat,
+      project: f.project,
+      profile,
+      provider,
+      tools: f.tools,
+      userText: 'Check termination terms',
+      memberId: 'mem_1',
+      store: f.store,
+      audit: f.audit,
+      signal: new AbortController().signal,
+      emit: (e) => events.push(e),
     });
 
     expect(provider.requests).toHaveLength(3);
@@ -209,15 +451,36 @@ describe('agent loop', () => {
 
     const actions = f.audit.readAll().map((e) => e.action);
     expect(actions).toEqual([
-      'chat.user_message', 'model.request', 'model.response', 'agent.tool_call', 'evidence.acquire', 'evidence.access', 'agent.tool_call',
-      'model.request', 'model.response', 'evidence.access', 'finding.record', 'agent.tool_call', 'agent.tool_call', 'model.request', 'model.response',
+      'chat.user_message',
+      'model.request',
+      'model.response',
+      'agent.tool_call',
+      'evidence.acquire',
+      'evidence.access',
+      'agent.tool_call',
+      'model.request',
+      'model.response',
+      'evidence.access',
+      'finding.record',
+      'agent.tool_call',
+      'agent.tool_call',
+      'model.request',
+      'model.response',
     ]);
     // Each call is logged before it is made, with the documents whose content it carries.
-    const requests = f.audit.readAll().filter((e) => e.action === 'model.request').map((e) => e.detail as { access: string; evidenceSent: string[] });
+    const requests = f.audit
+      .readAll()
+      .filter((e) => e.action === 'model.request')
+      .map((e) => e.detail as { access: string; evidenceSent: string[] });
     expect(requests[0]).toMatchObject({ access: 'private', evidenceSent: [] });
     expect(requests[2].evidenceSent).toEqual([f.store.db.evidence[0].id]);
     const modelEntry = f.audit.readAll().find((e) => e.action === 'model.response')!;
-    expect(modelEntry.detail).toMatchObject({ profile: 'Scripted', servedModel: 'test-model', endpoint: 'http://localhost:1/v1', dataPolicy: 'self-hosted' });
+    expect(modelEntry.detail).toMatchObject({
+      profile: 'Scripted',
+      servedModel: 'test-model',
+      endpoint: 'http://localhost:1/v1',
+      dataPolicy: 'self-hosted',
+    });
     expect(f.audit.verify().ok).toBe(true);
   });
 
@@ -226,7 +489,11 @@ describe('agent loop', () => {
     const call = (id: string, name: string, input: unknown): ToolCall => ({ id, name, input });
     const provider = scripted([
       // The provider counts the conversation as larger than this model is trusted with.
-      () => ({ text: 'Looking.', toolCalls: [call('t1', 'list_folder', { source_id: 'src_1' })], usage: { inputTokens: 95_000, outputTokens: 10, contextTokens: 95_010 } }),
+      () => ({
+        text: 'Looking.',
+        toolCalls: [call('t1', 'list_folder', { source_id: 'src_1' })],
+        usage: { inputTokens: 95_000, outputTokens: 10, contextTokens: 95_010 },
+      }),
       (req) => {
         const last = req.turns[req.turns.length - 1];
         expect(last.role === 'user' && last.text).toMatch(/do not use any tools[\s\S]*<summary>/);
@@ -244,31 +511,65 @@ describe('agent loop', () => {
     const events: AgentEvent[] = [];
     const chat = f.store.loadChat('chat_1');
     await runAgentTurn({
-      chat, project: f.project, profile, provider, tools: f.tools, userText: 'What is in the folder?', memberId: 'mem_1',
-      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: (e) => events.push(e),
+      chat,
+      project: f.project,
+      profile,
+      provider,
+      tools: f.tools,
+      userText: 'What is in the folder?',
+      memberId: 'mem_1',
+      store: f.store,
+      audit: f.audit,
+      signal: new AbortController().signal,
+      emit: (e) => events.push(e),
     });
 
     const saved = f.store.loadChat('chat_1');
     expect(saved.turns.map((t) => t.role)).toEqual(['user', 'assistant', 'tool', 'summary', 'assistant']);
-    expect(saved.turns[3]).toMatchObject({ text: 'The folder holds contract.txt and notes.md.', pending: 'What is in the folder?', model: 'test-model' });
+    expect(saved.turns[3]).toMatchObject({
+      text: 'The folder holds contract.txt and notes.md.',
+      pending: 'What is in the folder?',
+      model: 'test-model',
+    });
     // The summary is not shown as an answer while it is written.
-    expect(events.filter((e) => e.type === 'text').map((e) => e.type === 'text' && e.delta)).toEqual(['Looking.', 'Two files.']);
+    expect(events.filter((e) => e.type === 'text').map((e) => e.type === 'text' && e.delta)).toEqual([
+      'Looking.',
+      'Two files.',
+    ]);
     const log = f.audit.readAll();
     expect(log.map((e) => e.action)).toEqual([
-      'chat.user_message', 'model.request', 'model.response', 'agent.tool_call',
-      'model.request', 'model.response', 'chat.compact', 'model.request', 'model.response',
+      'chat.user_message',
+      'model.request',
+      'model.response',
+      'agent.tool_call',
+      'model.request',
+      'model.response',
+      'chat.compact',
+      'model.request',
+      'model.response',
     ]);
     expect(log[4].detail).toMatchObject({ purpose: 'compact' });
     expect(log[6].detail).toMatchObject({ reason: 'size', turns: 3 });
 
     // The next message goes out after the summary, with nothing from before it.
-    const next = scripted([(req) => {
-      expect(req.turns.map((t) => t.role)).toEqual(['user', 'assistant', 'user']);
-      return { text: 'Yes.' };
-    }]);
+    const next = scripted([
+      (req) => {
+        expect(req.turns.map((t) => t.role)).toEqual(['user', 'assistant', 'user']);
+        return { text: 'Yes.' };
+      },
+    ]);
     await runAgentTurn({
-      chat: f.store.loadChat('chat_1'), project: f.project, profile, provider: next, tools: f.tools, userText: 'Only two?', memberId: 'mem_1',
-      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: () => {},
+      chat: f.store.loadChat('chat_1'),
+      project: f.project,
+      profile,
+      provider: next,
+      tools: f.tools,
+      userText: 'Only two?',
+      memberId: 'mem_1',
+      store: f.store,
+      audit: f.audit,
+      signal: new AbortController().signal,
+      emit: () => {},
     });
     expect(next.requests).toHaveLength(1);
   });
@@ -276,9 +577,13 @@ describe('agent loop', () => {
   it('summarizes when the model refuses the conversation as too long, cutting tool results until the request fits', async () => {
     const f = setup();
     const { OpenAICompatError } = await import('../src/main/models/openaiCompat');
-    const tooLong = () => { throw new OpenAICompatError(400, "Scripted returned 400: This model's maximum context length is 8192 tokens."); };
+    const tooLong = () => {
+      throw new OpenAICompatError(400, "Scripted returned 400: This model's maximum context length is 8192 tokens.");
+    };
     const provider = scripted([
-      () => ({ toolCalls: [{ id: 't1', name: 'open_document', input: { source_id: 'src_1', file_id: '/Case/contract.txt' } }] }),
+      () => ({
+        toolCalls: [{ id: 't1', name: 'open_document', input: { source_id: 'src_1', file_id: '/Case/contract.txt' } }],
+      }),
       tooLong,
       (req) => {
         // Asked again with the tool results cut, since whole they were just refused.
@@ -292,29 +597,65 @@ describe('agent loop', () => {
     ]);
     const chat = f.store.loadChat('chat_1');
     await runAgentTurn({
-      chat, project: f.project, profile, provider, tools: f.tools, userText: 'Open the contract', memberId: 'mem_1',
-      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: () => {},
+      chat,
+      project: f.project,
+      profile,
+      provider,
+      tools: f.tools,
+      userText: 'Open the contract',
+      memberId: 'mem_1',
+      store: f.store,
+      audit: f.audit,
+      signal: new AbortController().signal,
+      emit: () => {},
     });
-    expect(f.store.loadChat('chat_1').turns.map((t) => t.role)).toEqual(['user', 'assistant', 'tool', 'summary', 'assistant']);
+    expect(f.store.loadChat('chat_1').turns.map((t) => t.role)).toEqual([
+      'user',
+      'assistant',
+      'tool',
+      'summary',
+      'assistant',
+    ]);
     expect(f.audit.readAll().find((e) => e.action === 'chat.compact')!.detail).toMatchObject({ reason: 'overflow' });
 
     // Any other failure, or a conversation with nothing left to summarize, is passed on as it is.
     const g = setup();
     const stuck = scripted([tooLong]);
-    await expect(runAgentTurn({
-      chat: g.store.loadChat('chat_1'), project: g.project, profile, provider: stuck, tools: g.tools, userText: 'Hello', memberId: 'mem_1',
-      store: g.store, audit: g.audit, signal: new AbortController().signal, emit: () => {},
-    })).rejects.toThrow(/maximum context length/);
+    await expect(
+      runAgentTurn({
+        chat: g.store.loadChat('chat_1'),
+        project: g.project,
+        profile,
+        provider: stuck,
+        tools: g.tools,
+        userText: 'Hello',
+        memberId: 'mem_1',
+        store: g.store,
+        audit: g.audit,
+        signal: new AbortController().signal,
+        emit: () => {},
+      }),
+    ).rejects.toThrow(/maximum context length/);
     expect(stuck.requests).toHaveLength(1);
   });
 
   it('summarizes a session when the reviewer asks for it, and shows how full the session is', async () => {
     const f = setup();
     const { contextUse } = await import('../src/main/agent/loop');
-    const run = (provider: ModelProvider, userText: string, events: AgentEvent[] = []) => runAgentTurn({
-      chat: f.store.loadChat('chat_1'), project: f.project, profile, provider, tools: f.tools, userText, memberId: 'mem_1',
-      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: (e) => events.push(e),
-    }).then(() => events);
+    const run = (provider: ModelProvider, userText: string, events: AgentEvent[] = []) =>
+      runAgentTurn({
+        chat: f.store.loadChat('chat_1'),
+        project: f.project,
+        profile,
+        provider,
+        tools: f.tools,
+        userText,
+        memberId: 'mem_1',
+        store: f.store,
+        audit: f.audit,
+        signal: new AbortController().signal,
+        emit: (e) => events.push(e),
+      }).then(() => events);
 
     // Nothing to summarize yet: said to the reviewer, with no call to the model and nothing added to the session.
     const idle = scripted([]);
@@ -322,14 +663,21 @@ describe('agent loop', () => {
     expect(idle.requests).toHaveLength(0);
     expect(f.store.loadChat('chat_1').turns).toEqual([]);
 
-    await run(scripted([() => ({ text: 'Two files.', usage: { inputTokens: 20_000, outputTokens: 5, contextTokens: 20_005 } })]), 'What is in the folder?');
+    await run(
+      scripted([
+        () => ({ text: 'Two files.', usage: { inputTokens: 20_000, outputTokens: 5, contextTokens: 20_005 } }),
+      ]),
+      'What is in the folder?',
+    );
     const before = contextUse(f.store.loadChat('chat_1'), f.project, profile);
     expect(before).toEqual({ used: 20_005, limit: 90_000 });
 
-    const summarizer = scripted([(req) => {
-      expect(req.turns.map((t) => t.role)).toEqual(['user', 'assistant', 'user']);
-      return { text: '<summary>The folder holds two files.</summary>' };
-    }]);
+    const summarizer = scripted([
+      (req) => {
+        expect(req.turns.map((t) => t.role)).toEqual(['user', 'assistant', 'user']);
+        return { text: '<summary>The folder holds two files.</summary>' };
+      },
+    ]);
     const events = await run(summarizer, ' /compact ');
     expect(events.map((e) => e.type)).toEqual(['compacting', 'turn_saved']);
     const saved = f.store.loadChat('chat_1');
@@ -341,16 +689,20 @@ describe('agent loop', () => {
     expect(contextUse(saved, f.project, profile).used).toBeLessThan(before.used);
 
     // The next message reaches the model in one message with the summary, since nothing was open when it was made.
-    const next = scripted([(req) => {
-      expect(req.turns).toHaveLength(1);
-      const only = req.turns[0];
-      expect(only.role === 'user' && only.text).toMatch(/The folder holds two files\.[\s\S]*The reviewer's next message:\n\nOnly two\?$/);
-      return { text: 'Yes.' };
-    }]);
+    const next = scripted([
+      (req) => {
+        expect(req.turns).toHaveLength(1);
+        const only = req.turns[0];
+        expect(only.role === 'user' && only.text).toMatch(
+          /The folder holds two files\.[\s\S]*The reviewer's next message:\n\nOnly two\?$/,
+        );
+        return { text: 'Yes.' };
+      },
+    ]);
     await run(next, 'Only two?');
   });
 
-  it('sends the reviewer\'s own words and the app\'s record of the work on with a summary, and summarizes sooner between messages', async () => {
+  it("sends the reviewer's own words and the app's record of the work on with a summary, and summarizes sooner between messages", async () => {
     const f = setup();
     const { modelTurns, sessionLedger } = await import('../src/main/agent/compact');
     const call = (id: string, name: string, input: unknown): ToolCall => ({ id, name, input });
@@ -358,14 +710,33 @@ describe('agent loop', () => {
     // One answer that opens a document and records a finding, ending at 78% of what this model is trusted with:
     // too little to summarize in the middle of an answer, enough to do it before the next one starts.
     await runAgentTurn({
-      chat: f.store.loadChat('chat_1'), project: f.project, profile, tools: f.tools, userText: 'Only the contract. Never the notes.', memberId: 'mem_1',
-      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: () => {},
+      chat: f.store.loadChat('chat_1'),
+      project: f.project,
+      profile,
+      tools: f.tools,
+      userText: 'Only the contract. Never the notes.',
+      memberId: 'mem_1',
+      store: f.store,
+      audit: f.audit,
+      signal: new AbortController().signal,
+      emit: () => {},
       provider: scripted([
         () => ({ toolCalls: [call('t1', 'open_document', { source_id: 'src_1', file_id: '/Case/contract.txt' })] }),
         (req) => {
           const last = req.turns.at(-1)!;
           evidenceId = last.role === 'tool' ? JSON.parse(last.results[0].content.split('\n')[0]).evidence_id : '';
-          return { toolCalls: [call('t2', 'record_finding', { title: 'Termination', summary: '90 days.', severity: 'low', citations: [{ evidence_id: evidenceId, page: 1, quote: 'Either party may terminate on 90 days notice.' }] })] };
+          return {
+            toolCalls: [
+              call('t2', 'record_finding', {
+                title: 'Termination',
+                summary: '90 days.',
+                severity: 'low',
+                citations: [
+                  { evidence_id: evidenceId, page: 1, quote: 'Either party may terminate on 90 days notice.' },
+                ],
+              }),
+            ],
+          };
         },
         () => ({ text: 'Recorded.', usage: { inputTokens: 70_000, outputTokens: 10, contextTokens: 70_010 } }),
       ]),
@@ -374,7 +745,9 @@ describe('agent loop', () => {
 
     const ledger = sessionLedger(f.store.loadChat('chat_1').turns, 'chat_1', f.store.db);
     expect(ledger).toContain(`- contract.txt (${evidenceId}): pages returned to you: 1`);
-    expect(ledger).toMatch(/Findings this session recorded \(1\), with their status now:\n- fnd_\w+ \[low, proposed\] Termination \(cites contract\.txt \w+ 1\)/);
+    expect(ledger).toMatch(
+      /Findings this session recorded \(1\), with their status now:\n- fnd_\w+ \[low, proposed\] Termination \(cites contract\.txt \w+ 1\)/,
+    );
 
     const provider = scripted([
       () => ({ text: '<summary>Opened the contract and recorded one finding.</summary>' }),
@@ -389,40 +762,97 @@ describe('agent loop', () => {
       },
     ]);
     await runAgentTurn({
-      chat: f.store.loadChat('chat_1'), project: f.project, profile, provider, tools: f.tools, userText: 'Anything else?', memberId: 'mem_1',
-      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: () => {},
+      chat: f.store.loadChat('chat_1'),
+      project: f.project,
+      profile,
+      provider,
+      tools: f.tools,
+      userText: 'Anything else?',
+      memberId: 'mem_1',
+      store: f.store,
+      audit: f.audit,
+      signal: new AbortController().signal,
+      emit: () => {},
     });
     const saved = f.store.loadChat('chat_1');
     expect(saved.turns.map((t) => t.role).slice(-3)).toEqual(['user', 'summary', 'assistant']);
     expect(saved.turns.at(-2)).toMatchObject({ ledger, pending: 'Anything else?' });
-    expect(f.audit.readAll().find((e) => e.action === 'chat.compact')!.detail).toMatchObject({ reason: 'size', ledgerChars: ledger.length });
+    expect(f.audit.readAll().find((e) => e.action === 'chat.compact')!.detail).toMatchObject({
+      reason: 'size',
+      ledgerChars: ledger.length,
+    });
 
     // A long history of messages is cut from its oldest end, and says so.
-    const many = [...Array.from({ length: 40 }, (_, i) => ({ role: 'user' as const, text: `${i + 1}: ${'x'.repeat(1000)}`, by: 'mem_1', at: '' })), saved.turns.at(-2)!];
+    const many = [
+      ...Array.from({ length: 40 }, (_, i) => ({
+        role: 'user' as const,
+        text: `${i + 1}: ${'x'.repeat(1000)}`,
+        by: 'mem_1',
+        at: '',
+      })),
+      saved.turns.at(-2)!,
+    ];
     const first = modelTurns(many)[0];
-    expect(first.role === 'user' && first.text).toMatch(/\[11 earlier messages are not shown here for length; search_conversation finds them\.\]\n\n\[12\] 12: x/);
+    expect(first.role === 'user' && first.text).toMatch(
+      /\[11 earlier messages are not shown here for length; search_conversation finds them\.\]\n\n\[12\] 12: x/,
+    );
   });
 
   it('lets the model look up what was said before a summary, word for word', async () => {
     const f = setup();
-    const search = (input: unknown) => f.tool('search_conversation').execute(input).then((out) => JSON.parse(out));
+    const search = (input: unknown) =>
+      f
+        .tool('search_conversation')
+        .execute(input)
+        .then((out) => JSON.parse(out));
     const chat = f.store.loadChat('chat_1');
     chat.turns = [
-      { role: 'user', text: 'Only look at invoices from Acme Ltd, never the Baker file.', by: 'mem_1', at: '2026-12-01T10:00:00Z' },
-      { role: 'assistant', text: 'Reading.', toolCalls: [{ id: 't1', name: 'read_pages', input: { evidence_id: 'ev_12345678' } }], profileId: 'model_1', model: 'test-model', at: '2026-12-01T10:00:05Z' },
-      { role: 'tool', results: [{ id: 't1', name: 'read_pages', content: `--- page 1 ---\n${'x'.repeat(1000)} Invoice 4471 for 9,300 EUR, due 3 March. ${'y'.repeat(1000)}`, isError: false }] },
+      {
+        role: 'user',
+        text: 'Only look at invoices from Acme Ltd, never the Baker file.',
+        by: 'mem_1',
+        at: '2026-12-01T10:00:00Z',
+      },
+      {
+        role: 'assistant',
+        text: 'Reading.',
+        toolCalls: [{ id: 't1', name: 'read_pages', input: { evidence_id: 'ev_12345678' } }],
+        profileId: 'model_1',
+        model: 'test-model',
+        at: '2026-12-01T10:00:05Z',
+      },
+      {
+        role: 'tool',
+        results: [
+          {
+            id: 't1',
+            name: 'read_pages',
+            content: `--- page 1 ---\n${'x'.repeat(1000)} Invoice 4471 for 9,300 EUR, due 3 March. ${'y'.repeat(1000)}`,
+            isError: false,
+          },
+        ],
+      },
     ];
     f.store.saveChat(chat);
     expect((await search({ query: 'invoice' })).note).toMatch(/whole conversation is in front of you/);
 
-    chat.turns.push({ role: 'summary', text: 'Read one invoice.', at: '2026-12-01T10:01:00Z', profileId: 'model_1', model: 'test-model' });
+    chat.turns.push({
+      role: 'summary',
+      text: 'Read one invoice.',
+      at: '2026-12-01T10:01:00Z',
+      profileId: 'model_1',
+      model: 'test-model',
+    });
     chat.turns.push({ role: 'user', text: 'What was the invoice number?', by: 'mem_1', at: '2026-12-01T10:02:00Z' });
     f.store.saveChat(chat);
 
     const hits = await search({ query: 'invoice 44*' });
     expect(hits.searched).toBe('3 messages from before the summary');
     expect(hits.matches).toHaveLength(1);
-    expect(hits.matches[0]).toMatchObject({ message: 3, from: 'result of read_pages with {"evidence_id":"ev_12345678"}' });
+    expect(hits.matches[0]).toMatchObject({
+      message: 3,
+      from: 'result of read_pages with {"evidence_id":"ev_12345678"}',
+    });
     expect(hits.matches[0].excerpts[0]).toMatch(/^…x+ Invoice 4471 for 9,300 EUR, due 3 March\. y+…$/);
     expect(hits.matches[0].excerpts[0].length).toBeLessThan(900);
     // Every word must be there; a phrase in quotes must be there as written; what came after the summary is not searched.
@@ -433,14 +863,24 @@ describe('agent loop', () => {
     expect((await search({ query: 'ev_12345678' })).matches.map((m: { message: number }) => m.message)).toEqual([2]);
 
     // Narrowed to whose it is or which tool it came from; with nothing to look for, each such message is listed.
-    expect((await search({ query: 'invoice', from: 'reviewer' })).matches.map((m: { message: number }) => m.message)).toEqual([1]);
-    expect((await search({ query: 'invoice', from: 'results' })).searched).toBe('1 of 3 messages from before the summary');
+    expect(
+      (await search({ query: 'invoice', from: 'reviewer' })).matches.map((m: { message: number }) => m.message),
+    ).toEqual([1]);
+    expect((await search({ query: 'invoice', from: 'results' })).searched).toBe(
+      '1 of 3 messages from before the summary',
+    );
     expect((await search({ tool: 'read_pages' })).matches.map((m: { message: number }) => m.message)).toEqual([2, 3]);
-    expect((await search({ from: 'reviewer' })).matches[0].excerpts).toEqual(['Only look at invoices from Acme Ltd, never the Baker file.']);
+    expect((await search({ from: 'reviewer' })).matches[0].excerpts).toEqual([
+      'Only look at invoices from Acme Ltd, never the Baker file.',
+    ]);
     expect((await search({ tool: 'view_image' })).note).toMatch(/No message of that kind/);
 
     const whole = await search({ message: 1 });
-    expect(whole).toMatchObject({ message: 1, from: 'reviewer', text: 'Only look at invoices from Acme Ltd, never the Baker file.' });
+    expect(whole).toMatchObject({
+      message: 1,
+      from: 'reviewer',
+      text: 'Only look at invoices from Acme Ltd, never the Baker file.',
+    });
     await expect(search({ message: 9 })).rejects.toThrow(/no message 9/);
     await expect(search({})).rejects.toThrow(/Give query/);
   });
@@ -448,18 +888,31 @@ describe('agent loop', () => {
   it('names a review from the first message, briefly and uniquely', async () => {
     const { reviewTitle } = await import('../src/shared/title');
     expect(reviewTitle('Check the payment notice.')).toBe('Check the payment notice');
-    expect(reviewTitle('Hi, can you please review the Acme vendor documents?')).toBe('Review the Acme vendor documents');
-    expect(reviewTitle("I'd like you to find clauses about renewal or termination and record a finding for each, with citations."))
-      .toBe('Find clauses about renewal or termination…');
-    expect(reviewTitle('Flag anything that is inconsistent between documents: amounts, dates, names or signatures.'))
-      .toBe('Flag anything that is inconsistent between…');
-    expect(reviewTitle('Build a timeline.\n\nI have just added this file to the project\'s uploaded files: a.pdf')).toBe('Build a timeline');
+    expect(reviewTitle('Hi, can you please review the Acme vendor documents?')).toBe(
+      'Review the Acme vendor documents',
+    );
+    expect(
+      reviewTitle(
+        "I'd like you to find clauses about renewal or termination and record a finding for each, with citations.",
+      ),
+    ).toBe('Find clauses about renewal or termination…');
+    expect(
+      reviewTitle('Flag anything that is inconsistent between documents: amounts, dates, names or signatures.'),
+    ).toBe('Flag anything that is inconsistent between…');
+    expect(reviewTitle("Build a timeline.\n\nI have just added this file to the project's uploaded files: a.pdf")).toBe(
+      'Build a timeline',
+    );
     expect(reviewTitle('\n- lease terms\n- deposits')).toBe('Lease terms');
     expect(reviewTitle('   ')).toBe('Session');
     // A second review that starts the same way is told apart.
     expect(reviewTitle('Check the payment notice.', ['Check the payment notice'])).toBe('Check the payment notice (2)');
-    expect(reviewTitle('check the payment notice', ['Check the payment notice', 'Check the payment notice (2)'])).toBe('Check the payment notice (3)');
-    for (const long of ['Summarize ' + 'supercalifragilistic'.repeat(6), 'List every document in this project with a one-line description of each.']) {
+    expect(reviewTitle('check the payment notice', ['Check the payment notice', 'Check the payment notice (2)'])).toBe(
+      'Check the payment notice (3)',
+    );
+    for (const long of [
+      'Summarize ' + 'supercalifragilistic'.repeat(6),
+      'List every document in this project with a one-line description of each.',
+    ]) {
       expect(reviewTitle(long).length).toBeLessThanOrEqual(49);
     }
   });
@@ -467,10 +920,14 @@ describe('agent loop', () => {
   it('asks the model to name a new review, and keeps the provisional name if that fails', async () => {
     const { titleFromModel } = await import('../src/shared/title');
     expect(titleFromModel('"Acme payment dispute: fees and dates."')).toBe('Acme payment dispute: fees and dates');
-    expect(titleFromModel('Title: **renewal clauses in supplier contracts**\nHere is why…')).toBe('Renewal clauses in supplier contracts');
+    expect(titleFromModel('Title: **renewal clauses in supplier contracts**\nHere is why…')).toBe(
+      'Renewal clauses in supplier contracts',
+    );
     expect(titleFromModel('Acme payment dispute', ['acme payment dispute'])).toBe('Acme payment dispute (2)');
     expect(titleFromModel('')).toBeNull();
-    expect(titleFromModel('I cannot name this review because the message does not say enough about what it is for.')).toBeNull();
+    expect(
+      titleFromModel('I cannot name this review because the message does not say enough about what it is for.'),
+    ).toBeNull();
 
     const f = setup();
     const systems: string[] = [];
@@ -486,10 +943,21 @@ describe('agent loop', () => {
         return { text: 'Done.', toolCalls: [], stop: 'end', servedModel: 'test-model' };
       },
     };
-    const run = (p: typeof provider, userText: string) => runAgentTurn({
-      chat: f.store.loadChat('chat_1'), project: f.project, profile, provider: p, tools: f.tools, userText, memberId: 'mem_1',
-      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: () => {}, nameWithModel: true,
-    });
+    const run = (p: typeof provider, userText: string) =>
+      runAgentTurn({
+        chat: f.store.loadChat('chat_1'),
+        project: f.project,
+        profile,
+        provider: p,
+        tools: f.tools,
+        userText,
+        memberId: 'mem_1',
+        store: f.store,
+        audit: f.audit,
+        signal: new AbortController().signal,
+        emit: () => {},
+        nameWithModel: true,
+      });
     await run(provider, 'Can you check the termination terms?');
     expect(f.store.loadChat('chat_1').title).toBe('Termination terms in the contract');
     expect(systems).toHaveLength(2);
@@ -503,15 +971,27 @@ describe('agent loop', () => {
 
   it('stops and waits once it has put questions to the reviewer', async () => {
     const f = setup();
-    const questions = [{ question: 'Which years matter?', options: [{ label: '2019 to 2021' }, { label: 'Everything' }] }];
+    const questions = [
+      { question: 'Which years matter?', options: [{ label: '2019 to 2021' }, { label: 'Everything' }] },
+    ];
     const provider = scripted([
       () => ({ text: 'Before I start:', toolCalls: [{ id: 't1', name: 'ask_reviewer', input: { questions } }] }),
       () => ({ text: 'Understood: 2019 to 2021.' }),
     ]);
-    const run = (userText: string) => runAgentTurn({
-      chat: f.store.loadChat('chat_1'), project: f.project, profile, provider, tools: f.tools, userText, memberId: 'mem_1',
-      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: () => {},
-    });
+    const run = (userText: string) =>
+      runAgentTurn({
+        chat: f.store.loadChat('chat_1'),
+        project: f.project,
+        profile,
+        provider,
+        tools: f.tools,
+        userText,
+        memberId: 'mem_1',
+        store: f.store,
+        audit: f.audit,
+        signal: new AbortController().signal,
+        emit: () => {},
+      });
     await run('Review the contracts');
     // One model call: the answer has to come from the person, not from another call.
     expect(provider.requests).toHaveLength(1);
@@ -519,22 +999,57 @@ describe('agent loop', () => {
     const waiting = f.store.loadChat('chat_1').turns;
     expect(waiting.map((t) => t.role)).toEqual(['user', 'assistant', 'tool']);
     await run('Which years matter?\n→ 2019 to 2021');
-    expect(f.store.loadChat('chat_1').turns.map((t) => t.role)).toEqual(['user', 'assistant', 'tool', 'user', 'assistant']);
+    expect(f.store.loadChat('chat_1').turns.map((t) => t.role)).toEqual([
+      'user',
+      'assistant',
+      'tool',
+      'user',
+      'assistant',
+    ]);
     // A question without real choices is refused, and the model carries on in the same turn.
-    const bad = scripted([() => ({ toolCalls: [{ id: 't9', name: 'ask_reviewer', input: { questions: [{ question: 'Ok?', options: [] }] } }] }), () => ({ text: 'x' })]);
+    const bad = scripted([
+      () => ({
+        toolCalls: [{ id: 't9', name: 'ask_reviewer', input: { questions: [{ question: 'Ok?', options: [] }] } }],
+      }),
+      () => ({ text: 'x' }),
+    ]);
     await runAgentTurn({
-      chat: f.store.loadChat('chat_1'), project: f.project, profile, provider: bad, tools: f.tools, userText: 'go', memberId: 'mem_1',
-      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: () => {},
+      chat: f.store.loadChat('chat_1'),
+      project: f.project,
+      profile,
+      provider: bad,
+      tools: f.tools,
+      userText: 'go',
+      memberId: 'mem_1',
+      store: f.store,
+      audit: f.audit,
+      signal: new AbortController().signal,
+      emit: () => {},
     });
     expect(bad.requests).toHaveLength(2);
   });
 
   it('never runs the tools of a refused turn', async () => {
     const f = setup();
-    const provider = scripted([() => ({ stop: 'refusal', note: 'declined', toolCalls: [{ id: 't1', name: 'open_document', input: { source_id: 'src_1', file_id: '/Case/contract.txt' } }] })]);
+    const provider = scripted([
+      () => ({
+        stop: 'refusal',
+        note: 'declined',
+        toolCalls: [{ id: 't1', name: 'open_document', input: { source_id: 'src_1', file_id: '/Case/contract.txt' } }],
+      }),
+    ]);
     await runAgentTurn({
-      chat: f.store.loadChat('chat_1'), project: f.project, profile, provider, tools: f.tools, userText: 'x', memberId: 'mem_1',
-      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: () => {},
+      chat: f.store.loadChat('chat_1'),
+      project: f.project,
+      profile,
+      provider,
+      tools: f.tools,
+      userText: 'x',
+      memberId: 'mem_1',
+      store: f.store,
+      audit: f.audit,
+      signal: new AbortController().signal,
+      emit: () => {},
     });
     expect(f.drive.downloads).toBe(0);
     expect(provider.requests).toHaveLength(1);
@@ -543,12 +1058,24 @@ describe('agent loop', () => {
   it('answers truncated tool calls with errors instead of executing them', async () => {
     const f = setup();
     const provider = scripted([
-      () => ({ stop: 'max_tokens', toolCalls: [{ id: 't1', name: 'open_document', input: { source_id: 'src_1', file_id: '/Case/contract.txt' } }] }),
+      () => ({
+        stop: 'max_tokens',
+        toolCalls: [{ id: 't1', name: 'open_document', input: { source_id: 'src_1', file_id: '/Case/contract.txt' } }],
+      }),
       () => ({ text: 'done' }),
     ]);
     await runAgentTurn({
-      chat: f.store.loadChat('chat_1'), project: f.project, profile, provider, tools: f.tools, userText: 'x', memberId: 'mem_1',
-      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: () => {},
+      chat: f.store.loadChat('chat_1'),
+      project: f.project,
+      profile,
+      provider,
+      tools: f.tools,
+      userText: 'x',
+      memberId: 'mem_1',
+      store: f.store,
+      audit: f.audit,
+      signal: new AbortController().signal,
+      emit: () => {},
     });
     expect(f.drive.downloads).toBe(0);
     const t = f.store.loadChat('chat_1').turns[2];

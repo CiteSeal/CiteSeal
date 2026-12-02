@@ -11,9 +11,32 @@ import { clientInfo, type ApiContext } from './context';
 
 /** Transcripts: by a model page by page, as a batch, and of speech in recordings. */
 export function transcriptionMethods(
-  ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'evidence' | 'db' | 'runs' | 'state'>
-    & { models: Pick<ApiContext['models'], 'learnVision' | 'publicIpFor' | 'profileById'>; team: Pick<ApiContext['team'], 'share'>; access: Pick<ApiContext['access'], 'me' | 'projectFor'>; transcripts: Pick<ApiContext['transcripts'], 'scanLines' | 'transcribe' | 'batchFor' | 'pageJobFor' | 'publishBatch' | 'checkBatchJobs'>; speechWork: Pick<ApiContext['speechWork'], 'speechState' | 'speechRuns' | 'speechJobs' | 'publishJob' | 'failJob' | 'speech'> },
-): Pick<Api, 'transcribeDocument' | 'batchTranscribe' | 'checkBatches' | 'cancelBatch' | 'dismissBatchJob' | 'speechModel' | 'downloadSpeechModel' | 'transcribeSpeech' | 'cancelSpeech' | 'dismissSpeechJob'> {
+  ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'evidence' | 'db' | 'runs' | 'state'> & {
+    models: Pick<ApiContext['models'], 'learnVision' | 'publicIpFor' | 'profileById'>;
+    team: Pick<ApiContext['team'], 'share'>;
+    access: Pick<ApiContext['access'], 'me' | 'projectFor'>;
+    transcripts: Pick<
+      ApiContext['transcripts'],
+      'scanLines' | 'transcribe' | 'batchFor' | 'pageJobFor' | 'publishBatch' | 'checkBatchJobs'
+    >;
+    speechWork: Pick<
+      ApiContext['speechWork'],
+      'speechState' | 'speechRuns' | 'speechJobs' | 'publishJob' | 'failJob' | 'speech'
+    >;
+  },
+): Pick<
+  Api,
+  | 'transcribeDocument'
+  | 'batchTranscribe'
+  | 'checkBatches'
+  | 'cancelBatch'
+  | 'dismissBatchJob'
+  | 'speechModel'
+  | 'downloadSpeechModel'
+  | 'transcribeSpeech'
+  | 'cancelSpeech'
+  | 'dismissSpeechJob'
+> {
   const { deps, store, secrets, audit, evidence, db, runs } = ctx;
   const { me, projectFor } = ctx.access;
   const { learnVision, publicIpFor, profileById } = ctx.models;
@@ -24,23 +47,38 @@ export function transcriptionMethods(
       const { project, member } = projectFor(projectId, true);
       const profile = profileById(profileId);
       if (!deps.modelProviderFor && missingKey({ ...profile, hasKey: secrets.has(modelKeyName(profile.id)) })) {
-        throw new Error(`${profile.name} has no API key saved on this computer. Add it under Settings › AI models, then try again.`);
+        throw new Error(
+          `${profile.name} has no API key saved on this computer. Add it under Settings › AI models, then try again.`,
+        );
       }
       const provider = deps.modelProviderFor?.(profile) ?? createModelProvider(profile, secrets);
       const client = (deps.clientInfo ?? clientInfo)();
       const record = evidence.open(evidenceId, projectId, {
-        actor: member.id, via: 'transcribe', user: { id: member.id, name: member.name }, client,
-        model: { profile: profile.name, model: profile.model, endpoint: profile.baseUrl ?? 'api.anthropic.com', access: accessOf(profile) },
+        actor: member.id,
+        via: 'transcribe',
+        user: { id: member.id, name: member.name },
+        client,
+        model: {
+          profile: profile.name,
+          model: profile.model,
+          endpoint: profile.baseUrl ?? 'api.anthropic.com',
+          access: accessOf(profile),
+        },
       });
       try {
-        const runWith = from === 'ocr'
-          ? (rec: EvidenceRecord, actor: string, run: TranscribeRun) => formatFromOcr({ evidence, audit, scanLines, render: deps.freeze }, rec, actor, run)
-          : transcribe;
+        const runWith =
+          from === 'ocr'
+            ? (rec: EvidenceRecord, actor: string, run: TranscribeRun) =>
+                formatFromOcr({ evidence, audit, scanLines, render: deps.freeze }, rec, actor, run)
+            : transcribe;
         const job = `transcribe:${evidenceId}`;
-        const onProgress = (done: number, total: number, step: string) => deps.emit({ chatId: job, type: 'progress', done, total, step });
+        const onProgress = (done: number, total: number, step: string) =>
+          deps.emit({ chatId: job, type: 'progress', done, total, step });
         const { record: made } = await runWith(record, member.id, {
           onProgress,
-          profile, provider, signal: new AbortController().signal,
+          profile,
+          provider,
+          signal: new AbortController().signal,
           client: { clientIp: client.ip, clientHost: client.host, clientPublicIp: await publicIpFor(profile, project) },
         });
         if (from === 'pictures') learnVision(profile, true);
@@ -59,7 +97,9 @@ export function transcriptionMethods(
       const profile = profileById(profileId);
       if (!batchOf(profile)) throw new Error(`${profile.name} does not take batches. Transcribe it now instead.`);
       if (!deps.batchClientFor && missingKey({ ...profile, hasKey: secrets.has(modelKeyName(profile.id)) })) {
-        throw new Error(`${profile.name} has no API key saved on this computer. Add it under Settings › AI models, then try again.`);
+        throw new Error(
+          `${profile.name} has no API key saved on this computer. Add it under Settings › AI models, then try again.`,
+        );
       }
       const batch = batchFor(profile);
       if (!batch) throw new Error(`${profile.name} does not take batches. Transcribe it now instead.`);
@@ -68,8 +108,16 @@ export function transcriptionMethods(
       }
       const client = (deps.clientInfo ?? clientInfo)();
       const record = evidence.open(evidenceId, projectId, {
-        actor: member.id, via: 'transcribe', user: { id: member.id, name: member.name }, client,
-        model: { profile: profile.name, model: profile.model, endpoint: profile.baseUrl ?? 'api.anthropic.com', access: accessOf(profile) },
+        actor: member.id,
+        via: 'transcribe',
+        user: { id: member.id, name: member.name },
+        client,
+        model: {
+          profile: profile.name,
+          model: profile.model,
+          endpoint: profile.baseUrl ?? 'api.anthropic.com',
+          access: accessOf(profile),
+        },
       });
       const runInfo = {
         profile,
@@ -79,8 +127,21 @@ export function transcriptionMethods(
         const plan = await pageJobFor(from, record, member.id);
         const { batchId, pages } = await submitBatch({ evidence, audit }, plan, member.id, runInfo, batch);
         const job: BatchJob = {
-          id: `batch:${evidenceId}:${Date.now()}`, projectId, evidenceId, name: record.name, from, profileId, profileName: profile.name, model: profile.model,
-          batchId, by: member.id, stage: 'waiting', done: 0, total: pages.length, sentAt: now(), client: runInfo.client,
+          id: `batch:${evidenceId}:${Date.now()}`,
+          projectId,
+          evidenceId,
+          name: record.name,
+          from,
+          profileId,
+          profileName: profile.name,
+          model: profile.model,
+          batchId,
+          by: member.id,
+          stage: 'waiting',
+          done: 0,
+          total: pages.length,
+          sentAt: now(),
+          client: runInfo.client,
         };
         db.batchJobs.push(job);
         publishBatch(job);
@@ -109,7 +170,12 @@ export function transcriptionMethods(
       }
       job.stage = 'canceled';
       job.finishedAt = now();
-      audit.append({ actor: me().id, projectId: job.projectId, action: 'model.batch_cancel', detail: { batchId: job.batchId, evidenceId: job.evidenceId, profile: job.profileName } });
+      audit.append({
+        actor: me().id,
+        projectId: job.projectId,
+        action: 'model.batch_cancel',
+        detail: { batchId: job.batchId, evidenceId: job.evidenceId, profile: job.profileName },
+      });
       publishBatch(job);
     },
 
@@ -134,13 +200,26 @@ export function transcriptionMethods(
       // Two screens asking at once share the one download.
       ctx.state.speechDownload ??= downloadSpeechModel(modelDir, {
         fetch: get ?? ((url, init) => fetch(url, init)),
-        onProgress: (done, total) => deps.emit({ chatId: 'speech-model', type: 'progress', done, total, step: 'Downloading the speech model' }),
-      }).then(() => {
-        audit.append({
-          actor: member.id, projectId: null, action: 'speech.model_download',
-          detail: { model: SPEECH_MODEL.label, source: `huggingface.co/${SPEECH_MODEL.repo}`, revision: SPEECH_MODEL.revision, bytes: modelBytes(SPEECH_MODEL), files: SPEECH_MODEL.files.map((f) => ({ path: f.path, sha256: f.sha256 })) },
+        onProgress: (done, total) =>
+          deps.emit({ chatId: 'speech-model', type: 'progress', done, total, step: 'Downloading the speech model' }),
+      })
+        .then(() => {
+          audit.append({
+            actor: member.id,
+            projectId: null,
+            action: 'speech.model_download',
+            detail: {
+              model: SPEECH_MODEL.label,
+              source: `huggingface.co/${SPEECH_MODEL.repo}`,
+              revision: SPEECH_MODEL.revision,
+              bytes: modelBytes(SPEECH_MODEL),
+              files: SPEECH_MODEL.files.map((f) => ({ path: f.path, sha256: f.sha256 })),
+            },
+          });
+        })
+        .finally(() => {
+          ctx.state.speechDownload = null;
         });
-      }).finally(() => { ctx.state.speechDownload = null; });
       await ctx.state.speechDownload;
       return speechState();
     },
@@ -156,26 +235,56 @@ export function transcriptionMethods(
         if (!profileId && !speechModelPresent(deps.speech.modelDir)) {
           const name = evidence.get(evidenceId, projectId).name;
           const job: SpeechJob = {
-            id: `speech:${evidenceId}`, projectId, evidenceId, name, language, by: 'person', stage: 'download',
-            done: 0, total: modelBytes(SPEECH_MODEL), heard: 0, toHear: 0, startedAt: now(), lines: [], lineCount: 0,
+            id: `speech:${evidenceId}`,
+            projectId,
+            evidenceId,
+            name,
+            language,
+            by: 'person',
+            stage: 'download',
+            done: 0,
+            total: modelBytes(SPEECH_MODEL),
+            heard: 0,
+            toHear: 0,
+            startedAt: now(),
+            lines: [],
+            lineCount: 0,
           };
           publishJob(job);
           try {
             await downloadSpeechModel(deps.speech.modelDir, {
-              fetch: deps.speech.fetch ?? ((url, init) => fetch(url, init)), signal: controller.signal,
-              onProgress: (done, total) => { Object.assign(job, { done, total }); publishJob(job); },
+              fetch: deps.speech.fetch ?? ((url, init) => fetch(url, init)),
+              signal: controller.signal,
+              onProgress: (done, total) => {
+                Object.assign(job, { done, total });
+                publishJob(job);
+              },
             });
           } catch (err) {
             failJob(job, controller.signal, err);
             throw err;
           }
           audit.append({
-            actor: member.id, projectId: null, action: 'speech.model_download',
-            detail: { model: SPEECH_MODEL.label, source: `huggingface.co/${SPEECH_MODEL.repo}`, revision: SPEECH_MODEL.revision, bytes: modelBytes(SPEECH_MODEL), files: SPEECH_MODEL.files.map((f) => ({ path: f.path, sha256: f.sha256 })) },
+            actor: member.id,
+            projectId: null,
+            action: 'speech.model_download',
+            detail: {
+              model: SPEECH_MODEL.label,
+              source: `huggingface.co/${SPEECH_MODEL.repo}`,
+              revision: SPEECH_MODEL.revision,
+              bytes: modelBytes(SPEECH_MODEL),
+              files: SPEECH_MODEL.files.map((f) => ({ path: f.path, sha256: f.sha256 })),
+            },
           });
         }
-        const record = evidence.open(evidenceId, projectId, { actor: member.id, via: 'speech', user: { id: member.id, name: member.name }, client: (deps.clientInfo ?? clientInfo)() });
-        return (await speech(record, member.id, language, controller.signal, `speech:${evidenceId}`, profileId)).record.id;
+        const record = evidence.open(evidenceId, projectId, {
+          actor: member.id,
+          via: 'speech',
+          user: { id: member.id, name: member.name },
+          client: (deps.clientInfo ?? clientInfo)(),
+        });
+        return (await speech(record, member.id, language, controller.signal, `speech:${evidenceId}`, profileId)).record
+          .id;
       } finally {
         speechRuns.delete(evidenceId);
         if (runs.size === 0 && speechRuns.size === 0) evidence.releaseWorkingCopies();

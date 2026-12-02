@@ -220,7 +220,10 @@ export interface MovableProject {
 }
 
 /** Where the documents of one of a project's folders on this computer are now. */
-export interface MoveTarget { connectionId: string; root: CloudEntry | null }
+export interface MoveTarget {
+  connectionId: string;
+  root: CloudEntry | null;
+}
 
 /** How the documents on record were found in the cloud folders chosen. */
 export interface MovePlan {
@@ -273,7 +276,13 @@ export interface CloudWorkspaceInput {
 }
 
 /** What a person may change about a file's labels. An empty string clears a field. */
-export interface FileNotePatch { title?: string; category?: string; tags?: string[]; authoredAt?: string; authoredBasis?: string }
+export interface FileNotePatch {
+  title?: string;
+  category?: string;
+  tags?: string[];
+  authoredAt?: string;
+  authoredBasis?: string;
+}
 
 /** A stated relationship between two files. */
 export interface FileLink {
@@ -366,7 +375,14 @@ export interface SearchResult {
   providers: ProviderSearch[];
 }
 
-export interface SearchIndexStatus { files: number; searchable: number; pages: number; skipped: number; builtAt: string | null; bytes: number }
+export interface SearchIndexStatus {
+  files: number;
+  searchable: number;
+  pages: number;
+  skipped: number;
+  builtAt: string | null;
+  bytes: number;
+}
 
 // ---------- Highlights and comments ----------
 
@@ -378,7 +394,12 @@ export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
  * not by coordinates, so it holds for any rendering of the same document.
  */
 /** A box on a page, as fractions of its width and height from the top left. */
-export interface PageRegion { x0: number; y0: number; x1: number; y1: number }
+export interface PageRegion {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
 
 /** The kinds of value the cross-file checks look for in more than one file. */
 export type IdentifierKind = 'reference' | 'iban' | 'amount' | 'email';
@@ -397,7 +418,12 @@ export interface TriageReport {
   /** Files that share most of their wording: drafts, versions, redlines. Oldest first where dates are known. */
   versions: { files: { evidenceId: string; name: string; path: string; date?: string; similarity: number }[] }[];
   /** A value that appears in more than one file. */
-  shared: { kind: IdentifierKind; label?: string; value: string; files: { evidenceId: string; name: string; page: number; context: string }[] }[];
+  shared: {
+    kind: IdentifierKind;
+    label?: string;
+    value: string;
+    files: { evidenceId: string; name: string; page: number; context: string }[];
+  }[];
   /** Points about single files, and about versions that disagree with one another. */
   flags: { evidenceId: string; name: string; notes: string[] }[];
 }
@@ -440,7 +466,12 @@ export interface Annotation {
 // ---------- Frames captured from a video ----------
 
 /** A note placed on a captured frame. `x` and `y` say where, as fractions of the picture's width and height. */
-export interface FrameNote { id: string; x: number; y: number; text: string }
+export interface FrameNote {
+  id: string;
+  x: number;
+  y: number;
+  text: string;
+}
 
 /**
  * A still picture a person captured from a video while reviewing it, with what they wrote about it.
@@ -542,7 +573,8 @@ export interface EvidenceRecord {
    * by OCR. Opening a derived document also counts as opening the one it came from.
    */
   derivedFrom?: {
-    evidenceId: string; sha256: string;
+    evidenceId: string;
+    sha256: string;
     /**
      * "ocr-text": the text OCR read from it. "frozen-pdf": a PDF made from its text, fixed so it can be marked up.
      * "model-transcript": Markdown a model wrote from its page pictures, keeping the layout; `engine` names the model.
@@ -554,7 +586,14 @@ export interface EvidenceRecord {
      * "picture-copy": a PNG of the main picture of a HEIC photograph, which the screen and the models cannot read;
      * `engine` names the decoder. The HEIC is the original; its text is read from this copy.
      */
-    method: 'ocr-text' | 'frozen-pdf' | 'model-transcript' | 'speech-transcript' | 'video-frame' | 'assistant-document' | 'picture-copy';
+    method:
+      | 'ocr-text'
+      | 'frozen-pdf'
+      | 'model-transcript'
+      | 'speech-transcript'
+      | 'video-frame'
+      | 'assistant-document'
+      | 'picture-copy';
     engine: string;
     atSeconds?: number;
     chatId?: string;
@@ -758,7 +797,12 @@ export interface Chat extends ChatMeta {
 export const COMPACT_COMMAND = '/compact';
 
 /** A message sent while the assistant was answering: it goes out when the answer is finished. */
-export interface QueuedMessage { id: string; text: string; at: string; thinking?: Thinking }
+export interface QueuedMessage {
+  id: string;
+  text: string;
+  at: string;
+  thinking?: Thinking;
+}
 
 export type AgentEvent =
   | { chatId: string; type: 'text'; delta: string }
@@ -924,10 +968,20 @@ export interface SpeechModelState {
 export type ExportFormat = 'pdf' | 'json';
 
 /** A saved export: where it went, and the fingerprint the audit log recorded for it. */
-export interface ExportResult { file: string; sha256: string; bytes: number }
+export interface ExportResult {
+  file: string;
+  sha256: string;
+  bytes: number;
+}
 
 /** A word on a scanned page and where it sits, as fractions of the page's width and height. */
-export interface ScanWord { text: string; x0: number; y0: number; x1: number; y1: number }
+export interface ScanWord {
+  text: string;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
 
 // The calls the screens can make are in ./api; they are re-exported here so one import serves both.
 export * from './api';

@@ -16,7 +16,11 @@ const ORIGIN = `${SCHEME}://frames`;
 const TIMEOUT_MS = 120_000;
 
 const MIME: Record<string, string> = {
-  '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/mp4', '.webm': 'video/webm', '.mkv': 'video/x-matroska',
+  '.mp4': 'video/mp4',
+  '.m4v': 'video/mp4',
+  '.mov': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mkv': 'video/x-matroska',
 };
 
 /** Must run before the app is ready. */
@@ -26,7 +30,10 @@ export function registerFrameScheme(): void {
     // The review screen's player (see media.ts). Schemes can only be declared once, so it is declared here too.
     // The hidden page that writes out speech (see speech.ts).
     { scheme: SPEECH_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
-    { scheme: MEDIA_SCHEME, privileges: { standard: true, secure: true, stream: true, corsEnabled: true, supportFetchAPI: true } },
+    {
+      scheme: MEDIA_SCHEME,
+      privileges: { standard: true, secure: true, stream: true, corsEnabled: true, supportFetchAPI: true },
+    },
   ]);
 }
 
@@ -129,7 +136,13 @@ export function createVideoOpener(): VideoOpener {
       show: false,
       width: 640,
       height: 480,
-      webPreferences: { session: prepare(), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
+      webPreferences: {
+        session: prepare(),
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        backgroundThrottling: false,
+      },
     });
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     let closed = false;
@@ -144,7 +157,9 @@ export function createVideoOpener(): VideoOpener {
       const timeout = new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error('Decoding the video took too long.')), TIMEOUT_MS);
       });
-      return Promise.race([win.webContents.executeJavaScript(code, true) as Promise<T>, timeout]).finally(() => clearTimeout(timer));
+      return Promise.race([win.webContents.executeJavaScript(code, true) as Promise<T>, timeout]).finally(() =>
+        clearTimeout(timer),
+      );
     };
     try {
       await win.loadURL(`${ORIGIN}/`);
@@ -157,15 +172,19 @@ export function createVideoOpener(): VideoOpener {
           const urls = await run<string[]>(`grabFrames(${JSON.stringify(times)}, ${Number(maxSide)})`);
           return urls.map((url, i) => ({ time: times[i], jpeg: fromDataUrl(url) }));
         },
-        sheet: async (times) => fromDataUrl(await run<string>(`grabSheet(${JSON.stringify(times)}, ${JSON.stringify(times.map(clock))})`)),
+        sheet: async (times) =>
+          fromDataUrl(await run<string>(`grabSheet(${JSON.stringify(times)}, ${JSON.stringify(times.map(clock))})`)),
         close,
       };
     } catch (err) {
       close();
-      const reason = (err as Error).message.replace(/^Error invoking remote method.*?: /, '').replace(/^Script failed to execute.*?: /, '');
+      const reason = (err as Error).message
+        .replace(/^Error invoking remote method.*?: /, '')
+        .replace(/^Script failed to execute.*?: /, '');
       throw new Error(
         `This video could not be decoded on this computer (${reason}). MP4, MOV and WebM files using H.264, VP8, VP9 or AV1 are supported; ` +
-          'other encodings (for example some HEVC or AVI files) are not. inspect_metadata still works on it.', { cause: err },
+          'other encodings (for example some HEVC or AVI files) are not. inspect_metadata still works on it.',
+        { cause: err },
       );
     }
   };

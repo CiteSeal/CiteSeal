@@ -4,7 +4,10 @@
  * "admitted", and "*ology" finds "sociology".
  */
 export function termPattern(term: string): string {
-  return term.split('*').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\p{L}\\p{N}]*');
+  return term
+    .split('*')
+    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('[\\p{L}\\p{N}]*');
 }
 
 /** The words of a search, without the wildcards a cloud provider would read literally. */

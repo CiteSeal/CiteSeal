@@ -1,13 +1,36 @@
 import { clip } from '../../shared/text';
 import { useEffect, useRef, useState } from 'react';
-import { type Annotation, type DocumentLink, type FileNote, type FileNotePatch, type Finding, type FrameGrab, type FrameNote, HIGHLIGHT_COLORS, type HighlightColor } from '../../shared/types';
+import {
+  type Annotation,
+  type DocumentLink,
+  type FileNote,
+  type FileNotePatch,
+  type Finding,
+  type FrameGrab,
+  type FrameNote,
+  HIGHLIGHT_COLORS,
+  type HighlightColor,
+} from '../../shared/types';
 import { MentionArea, type MentionDoc, Mentions } from './Mention';
 import { clock } from '../../shared/time';
 import { Field, fmtDate, Icon, Loading } from './ui';
 
 // The panel beside the page on the review screen: the file's details, findings, and the frames taken from a video.
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 const sayDate = (d: string) => {
   const [y, m, day] = d.split('-');
@@ -17,19 +40,62 @@ const sayDate = (d: string) => {
 /** The file's labels, as they stand. */
 export function Details({ note, readOnly }: { note: FileNote | null; readOnly: boolean }) {
   if (!note || !(note.title || note.category || note.tags.length > 0 || note.authoredAt)) {
-    return <p className="muted small">{readOnly ? 'This file has no labels yet.' : 'No title, category, tags or date yet. Add them here, or ask the assistant to label the files.'}</p>;
+    return (
+      <p className="muted small">
+        {readOnly
+          ? 'This file has no labels yet.'
+          : 'No title, category, tags or date yet. Add them here, or ask the assistant to label the files.'}
+      </p>
+    );
   }
   return (
     <dl className="doc-details">
-      {note.title && <><dt>Title</dt><dd>{note.title}</dd></>}
-      {note.category && <><dt>Category</dt><dd>{note.category}</dd></>}
-      {note.tags.length > 0 && <><dt>Tags</dt><dd className="row wrap">{note.tags.map((t) => <span key={t} className="chip">{t}</span>)}</dd></>}
-      {note.authoredAt && <><dt>Written</dt><dd>{sayDate(note.authoredAt)}{note.authoredBasis && <div className="muted small">{note.authoredBasis}</div>}</dd></>}
+      {note.title && (
+        <>
+          <dt>Title</dt>
+          <dd>{note.title}</dd>
+        </>
+      )}
+      {note.category && (
+        <>
+          <dt>Category</dt>
+          <dd>{note.category}</dd>
+        </>
+      )}
+      {note.tags.length > 0 && (
+        <>
+          <dt>Tags</dt>
+          <dd className="row wrap">
+            {note.tags.map((t) => (
+              <span key={t} className="chip">
+                {t}
+              </span>
+            ))}
+          </dd>
+        </>
+      )}
+      {note.authoredAt && (
+        <>
+          <dt>Written</dt>
+          <dd>
+            {sayDate(note.authoredAt)}
+            {note.authoredBasis && <div className="muted small">{note.authoredBasis}</div>}
+          </dd>
+        </>
+      )}
     </dl>
   );
 }
 
-export function DetailsForm({ note, onSave, onCancel }: { note: FileNote | null; onSave(patch: FileNotePatch): Promise<void>; onCancel(): void }) {
+export function DetailsForm({
+  note,
+  onSave,
+  onCancel,
+}: {
+  note: FileNote | null;
+  onSave(patch: FileNotePatch): Promise<void>;
+  onCancel(): void;
+}) {
   const [title, setTitle] = useState(note?.title ?? '');
   const [category, setCategory] = useState(note?.category ?? '');
   const [tags, setTags] = useState((note?.tags ?? []).join(', '));
@@ -40,49 +106,126 @@ export function DetailsForm({ note, onSave, onCancel }: { note: FileNote | null;
     setBusy(true);
     const date = authoredAt.trim();
     await onSave({
-      title, category, tags: tags.split(',').map((t) => t.trim()).filter(Boolean), authoredAt: date,
+      title,
+      category,
+      tags: tags
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean),
+      authoredAt: date,
       // A date somebody typed says so, unless they said where it comes from.
-      authoredBasis: date ? (basis.trim() || 'entered by a reviewer') : '',
+      authoredBasis: date ? basis.trim() || 'entered by a reviewer' : '',
     });
     setBusy(false);
   };
   return (
-    <form className="side-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <Field label="Title" hint="What the document is, in the words of its own heading."><input id="details-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} autoFocus /></Field>
-      <Field label="Category" hint="One broad kind: contract, email, transcript."><input id="details-category" value={category} maxLength={60} onChange={(e) => setCategory(e.target.value)} /></Field>
-      <Field label="Tags" hint="Separated by commas."><input id="details-tags" value={tags} onChange={(e) => setTags(e.target.value)} /></Field>
-      <Field label="Date written" hint="YYYY, YYYY-MM or YYYY-MM-DD: the date on the document, not the file's."><input id="details-date" value={authoredAt} placeholder="YYYY-MM-DD" onChange={(e) => setAuthoredAt(e.target.value)} /></Field>
-      <Field label="Where that date comes from"><input id="details-basis" value={basis} maxLength={200} placeholder="date at the top of the letter" onChange={(e) => setBasis(e.target.value)} /></Field>
+    <form
+      className="side-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <Field label="Title" hint="What the document is, in the words of its own heading.">
+        <input id="details-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} autoFocus />
+      </Field>
+      <Field label="Category" hint="One broad kind: contract, email, transcript.">
+        <input id="details-category" value={category} maxLength={60} onChange={(e) => setCategory(e.target.value)} />
+      </Field>
+      <Field label="Tags" hint="Separated by commas.">
+        <input id="details-tags" value={tags} onChange={(e) => setTags(e.target.value)} />
+      </Field>
+      <Field label="Date written" hint="YYYY, YYYY-MM or YYYY-MM-DD: the date on the document, not the file's.">
+        <input
+          id="details-date"
+          value={authoredAt}
+          placeholder="YYYY-MM-DD"
+          onChange={(e) => setAuthoredAt(e.target.value)}
+        />
+      </Field>
+      <Field label="Where that date comes from">
+        <input
+          id="details-basis"
+          value={basis}
+          maxLength={200}
+          placeholder="date at the top of the letter"
+          onChange={(e) => setBasis(e.target.value)}
+        />
+      </Field>
       <div className="row end">
-        <button type="button" onClick={onCancel}>Cancel</button>
-        <button id="details-save" type="submit" className="primary" disabled={busy}>Save</button>
+        <button type="button" onClick={onCancel}>
+          Cancel
+        </button>
+        <button id="details-save" type="submit" className="primary" disabled={busy}>
+          Save
+        </button>
       </div>
     </form>
   );
 }
 
 /** One link between this file and another, read as a sentence, with its grounds. */
-export function LinkCard(props: { l: DocumentLink; readOnly: boolean; /** Just made, or just followed here from the other file: its two rings close as it is set down. */ fresh?: boolean; by: string; opening: boolean; onOpen(f: FileNote): void; onRemove(): void }) {
+export function LinkCard(props: {
+  l: DocumentLink;
+  readOnly: boolean;
+  /** Just made, or just followed here from the other file: its two rings close as it is set down. */ fresh?: boolean;
+  by: string;
+  opening: boolean;
+  onOpen(f: FileNote): void;
+  onRemove(): void;
+}) {
   const { link, outgoing, other } = props.l;
-  const file = other
-    ? <button className="doc-link" disabled={props.opening} title={`Open ${other.path}`} onClick={() => props.onOpen(other)}>{other.title || other.name}</button>
-    : <span className="muted">a file no longer listed</span>;
+  const file = other ? (
+    <button
+      className="doc-link"
+      disabled={props.opening}
+      title={`Open ${other.path}`}
+      onClick={() => props.onOpen(other)}
+    >
+      {other.title || other.name}
+    </button>
+  ) : (
+    <span className="muted">a file no longer listed</span>
+  );
   return (
     <div className={`hl-note linked${props.fresh ? ' fresh' : ''}`} data-link={link.id}>
       <span className="linked-line">
-        <svg className="link-mark" width="20" height="12" viewBox="0 0 20 12" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+        <svg
+          className="link-mark"
+          width="20"
+          height="12"
+          viewBox="0 0 20 12"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          aria-hidden="true"
+        >
           <rect className="link-ring from" x="1" y="2.25" width="10.5" height="7.5" rx="3.75" />
           <rect className="link-ring to" x="8.5" y="2.25" width="10.5" height="7.5" rx="3.75" />
         </svg>
-        <span>{outgoing ? <>This file <strong>{link.relation}</strong> {file}</> : <>{file} <strong>{link.relation}</strong> this file</>}</span>
+        <span>
+          {outgoing ? (
+            <>
+              This file <strong>{link.relation}</strong> {file}
+            </>
+          ) : (
+            <>
+              {file} <strong>{link.relation}</strong> this file
+            </>
+          )}
+        </span>
       </span>
       {other?.title && <span className="muted small">{other.name}</span>}
       {link.note && <p className="hl-note-comment">{link.note}</p>}
-      <span className="muted small">By {props.by} · {fmtDate(link.at)}</span>
+      <span className="muted small">
+        By {props.by} · {fmtDate(link.at)}
+      </span>
       {!props.readOnly && (
         <div className="hl-note-tools">
           <span className="grow" />
-          <button className="small" onClick={props.onRemove}>Remove link</button>
+          <button className="small" onClick={props.onRemove}>
+            Remove link
+          </button>
         </div>
       )}
     </div>
@@ -90,14 +233,26 @@ export function LinkCard(props: { l: DocumentLink; readOnly: boolean; /** Just m
 }
 
 /** Ways two files commonly relate, offered as the relation is typed. Any other wording is taken as well. */
-const RELATIONS = ['is attached to', 'replies to', 'refers to', 'is a later version of', 'is a copy of', 'is the signed copy of', 'is a translation of'];
+const RELATIONS = [
+  'is attached to',
+  'replies to',
+  'refers to',
+  'is a later version of',
+  'is a copy of',
+  'is the signed copy of',
+  'is a translation of',
+];
 
 /**
  * Linking this file to another of the project's files: how it relates, which file, and the grounds.
  * The other file is found by typing part of its name, title or folder; arrow keys move through the
  * list, Enter chooses.
  */
-export function LinkForm(props: { files(): Promise<FileNote[]>; onCancel(): void; onSave(toKey: string, relation: string, note: string): Promise<void> }) {
+export function LinkForm(props: {
+  files(): Promise<FileNote[]>;
+  onCancel(): void;
+  onSave(toKey: string, relation: string, note: string): Promise<void>;
+}) {
   const [files, setFiles] = useState<FileNote[] | null>(null);
   const [relation, setRelation] = useState('');
   const [query, setQuery] = useState('');
@@ -109,19 +264,33 @@ export function LinkForm(props: { files(): Promise<FileNote[]>; onCancel(): void
   const load = useRef(props.files);
   useEffect(() => {
     let gone = false;
-    void load.current().then((list) => { if (!gone) setFiles(list); });
-    return () => { gone = true; };
+    void load.current().then((list) => {
+      if (!gone) setFiles(list);
+    });
+    return () => {
+      gone = true;
+    };
   }, []);
   const q = query.trim().toLowerCase();
-  const matching = open && !picked && files ? files.filter((f) => `${f.name} ${f.title ?? ''} ${f.path}`.toLowerCase().includes(q)) : [];
+  const matching =
+    open && !picked && files
+      ? files.filter((f) => `${f.name} ${f.title ?? ''} ${f.path}`.toLowerCase().includes(q))
+      : [];
   const offered = matching.slice(0, 8);
-  const choose = (f: FileNote) => { setPicked(f); setOpen(false); };
+  const choose = (f: FileNote) => {
+    setPicked(f);
+    setOpen(false);
+  };
   /** The common wordings that hold what is typed so far, offered while the relation box has the keyboard. */
   const [wording, setWording] = useState(false);
   const [wordAt, setWordAt] = useState(-1);
   const typed = relation.trim().toLowerCase();
   const worded = wording ? RELATIONS.filter((r) => r.includes(typed) && r !== typed) : [];
-  const word = (r: string) => { setRelation(r); setWording(false); setWordAt(-1); };
+  const word = (r: string) => {
+    setRelation(r);
+    setWording(false);
+    setWordAt(-1);
+  };
   const save = async () => {
     if (!picked) return;
     setBusy(true);
@@ -129,14 +298,35 @@ export function LinkForm(props: { files(): Promise<FileNote[]>; onCancel(): void
     setBusy(false);
   };
   return (
-    <form className="side-form" aria-label="Link this file to another" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+    <form
+      className="side-form"
+      aria-label="Link this file to another"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
       <Field label="This file…">
         <div className="mention-box">
           <input
-            id="link-relation" value={relation} maxLength={80} placeholder="replies to" autoComplete="off" autoFocus
-            role="combobox" aria-autocomplete="list" aria-expanded={worded.length > 0} aria-controls="link-relation-list" aria-activedescendant={wordAt >= 0 && worded[wordAt] ? `link-relation-list-${wordAt}` : undefined}
-            onChange={(e) => { setRelation(e.target.value); setWording(true); setWordAt(-1); }}
-            onFocus={() => setWording(true)} onBlur={() => setWording(false)}
+            id="link-relation"
+            value={relation}
+            maxLength={80}
+            placeholder="replies to"
+            autoComplete="off"
+            autoFocus
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={worded.length > 0}
+            aria-controls="link-relation-list"
+            aria-activedescendant={wordAt >= 0 && worded[wordAt] ? `link-relation-list-${wordAt}` : undefined}
+            onChange={(e) => {
+              setRelation(e.target.value);
+              setWording(true);
+              setWordAt(-1);
+            }}
+            onFocus={() => setWording(true)}
+            onBlur={() => setWording(false)}
             onKeyDown={(e) => {
               if (worded.length === 0) return;
               if (e.key === 'ArrowDown') setWordAt((i) => (i + 1) % worded.length);
@@ -150,10 +340,27 @@ export function LinkForm(props: { files(): Promise<FileNote[]>; onCancel(): void
             }}
           />
           {worded.length > 0 && (
-            <ul className="mention-list" id="link-relation-list" role="listbox" aria-label="Common ways two files relate">
+            <ul
+              className="mention-list"
+              id="link-relation-list"
+              role="listbox"
+              aria-label="Common ways two files relate"
+            >
               {worded.map((r, i) => (
-                <li key={r} id={`link-relation-list-${i}`} role="option" aria-selected={i === wordAt} className={i === wordAt ? 'on' : ''}
-                  onMouseDown={(e) => { e.preventDefault(); word(r); }} onMouseEnter={() => setWordAt(i)}>{r}</li>
+                <li
+                  key={r}
+                  id={`link-relation-list-${i}`}
+                  role="option"
+                  aria-selected={i === wordAt}
+                  className={i === wordAt ? 'on' : ''}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    word(r);
+                  }}
+                  onMouseEnter={() => setWordAt(i)}
+                >
+                  {r}
+                </li>
               ))}
             </ul>
           )}
@@ -162,10 +369,23 @@ export function LinkForm(props: { files(): Promise<FileNote[]>; onCancel(): void
       <Field label="The other file">
         <div className="mention-box">
           <input
-            id="link-file" value={picked ? picked.name : query} placeholder={files === null ? 'Listing the project\'s files…' : 'Name, title or folder'} autoComplete="off"
-            role="combobox" aria-autocomplete="list" aria-expanded={offered.length > 0} aria-controls="link-file-list" aria-activedescendant={offered[at] ? `link-file-list-${at}` : undefined}
-            onChange={(e) => { setPicked(null); setQuery(e.target.value); setOpen(true); setAt(0); }}
-            onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
+            id="link-file"
+            value={picked ? picked.name : query}
+            placeholder={files === null ? "Listing the project's files…" : 'Name, title or folder'}
+            autoComplete="off"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={offered.length > 0}
+            aria-controls="link-file-list"
+            aria-activedescendant={offered[at] ? `link-file-list-${at}` : undefined}
+            onChange={(e) => {
+              setPicked(null);
+              setQuery(e.target.value);
+              setOpen(true);
+              setAt(0);
+            }}
+            onFocus={() => setOpen(true)}
+            onBlur={() => setOpen(false)}
             onKeyDown={(e) => {
               if (offered.length === 0) return;
               if (e.key === 'ArrowDown') setAt((i) => (i + 1) % offered.length);
@@ -181,25 +401,60 @@ export function LinkForm(props: { files(): Promise<FileNote[]>; onCancel(): void
             <ul className="mention-list" id="link-file-list" role="listbox" aria-label="Files to link to">
               {offered.map((f, i) => (
                 // Chosen on mouse-down so the box keeps the keyboard and is not treated as left.
-                <li key={f.key} id={`link-file-list-${i}`} role="option" aria-selected={i === at} className={i === at ? 'on' : ''}
-                  onMouseDown={(e) => { e.preventDefault(); choose(f); }} onMouseEnter={() => setAt(i)}>
-                  <span>{f.name}</span><span className="muted small">{f.title ? `${f.title} · ${f.path}` : f.path}</span>
+                <li
+                  key={f.key}
+                  id={`link-file-list-${i}`}
+                  role="option"
+                  aria-selected={i === at}
+                  className={i === at ? 'on' : ''}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    choose(f);
+                  }}
+                  onMouseEnter={() => setAt(i)}
+                >
+                  <span>{f.name}</span>
+                  <span className="muted small">{f.title ? `${f.title} · ${f.path}` : f.path}</span>
                 </li>
               ))}
-              {matching.length > offered.length && <li className="muted small" role="presentation" style={{ cursor: 'default' }}>{matching.length - offered.length} more. Type more of the name to narrow them.</li>}
+              {matching.length > offered.length && (
+                <li className="muted small" role="presentation" style={{ cursor: 'default' }}>
+                  {matching.length - offered.length} more. Type more of the name to narrow them.
+                </li>
+              )}
             </ul>
           )}
           {open && !picked && files !== null && matching.length === 0 && (
-            <div className="mention-list muted small" role="status">{files.length === 0 ? 'The project has no other file to link to.' : 'No file in this project has that in its name, title or folder.'}</div>
+            <div className="mention-list muted small" role="status">
+              {files.length === 0
+                ? 'The project has no other file to link to.'
+                : 'No file in this project has that in its name, title or folder.'}
+            </div>
           )}
         </div>
       </Field>
       <Field label="Grounds (optional)">
-        <textarea id="link-note" rows={2} value={note} placeholder="Why you say so" maxLength={2000} onChange={(e) => setNote(e.target.value)} />
+        <textarea
+          id="link-note"
+          rows={2}
+          value={note}
+          placeholder="Why you say so"
+          maxLength={2000}
+          onChange={(e) => setNote(e.target.value)}
+        />
       </Field>
       <div className="row end">
-        <button type="button" onClick={props.onCancel}>Cancel</button>
-        <button id="link-save" type="submit" className="primary" disabled={busy || !picked || relation.trim().length < 3}>Link</button>
+        <button type="button" onClick={props.onCancel}>
+          Cancel
+        </button>
+        <button
+          id="link-save"
+          type="submit"
+          className="primary"
+          disabled={busy || !picked || relation.trim().length < 3}
+        >
+          Link
+        </button>
       </div>
     </form>
   );
@@ -207,7 +462,12 @@ export function LinkForm(props: { files(): Promise<FileNote[]>; onCancel(): void
 
 /** Writing a finding from the document: one that quotes the selected words, or one about the document as a whole. */
 export function FindingBox(props: {
-  about: string; unit: string; page?: number; quote?: string; docs: MentionDoc[]; onCancel(): void;
+  about: string;
+  unit: string;
+  page?: number;
+  quote?: string;
+  docs: MentionDoc[];
+  onCancel(): void;
   onSave(f: { title: string; summary: string; severity: Finding['severity'] }): Promise<void>;
 }) {
   const [title, setTitle] = useState('');
@@ -220,38 +480,83 @@ export function FindingBox(props: {
     setBusy(false);
   };
   return (
-    <form className="side-form" aria-label={props.quote ? 'A finding that quotes the selected words' : 'A finding about this document'} onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      {props.quote
-        ? (
-          <div className="hl-note cited">
-            <span className="hl-note-where">{props.unit} {props.page}</span>
-            <span className="hl-note-quote">“{clip(props.quote, 400)}”</span>
-            <span className="muted small">The app checks these words against the stored {props.unit} when you save.</span>
-          </div>
-        )
-        : <p className="muted small">About {props.about} as a whole. It quotes nothing, so it is saved as a note with your name; select words in the document first to quote them.</p>}
-      <Field label="Title"><input id="doc-finding-title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus /></Field>
-      <Field label="What you found" hint="Type @ to mention another document."><MentionArea id="doc-finding-summary" rows={3} value={summary} docs={props.docs} onChange={setSummary} /></Field>
+    <form
+      className="side-form"
+      aria-label={props.quote ? 'A finding that quotes the selected words' : 'A finding about this document'}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      {props.quote ? (
+        <div className="hl-note cited">
+          <span className="hl-note-where">
+            {props.unit} {props.page}
+          </span>
+          <span className="hl-note-quote">“{clip(props.quote, 400)}”</span>
+          <span className="muted small">The app checks these words against the stored {props.unit} when you save.</span>
+        </div>
+      ) : (
+        <p className="muted small">
+          About {props.about} as a whole. It quotes nothing, so it is saved as a note with your name; select words in
+          the document first to quote them.
+        </p>
+      )}
+      <Field label="Title">
+        <input id="doc-finding-title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
+      </Field>
+      <Field label="What you found" hint="Type @ to mention another document.">
+        <MentionArea id="doc-finding-summary" rows={3} value={summary} docs={props.docs} onChange={setSummary} />
+      </Field>
       <Field label="Severity">
-        <select className="fit" id="doc-finding-severity" value={severity} onChange={(e) => setSeverity(e.target.value as Finding['severity'])}>
-          <option value="info">Info</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
+        <select
+          className="fit"
+          id="doc-finding-severity"
+          value={severity}
+          onChange={(e) => setSeverity(e.target.value as Finding['severity'])}
+        >
+          <option value="info">Info</option>
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
         </select>
       </Field>
       <div className="row end">
-        <button type="button" onClick={props.onCancel}>Cancel</button>
-        <button id="doc-finding-save" type="submit" className="primary" disabled={busy || !title.trim() || !summary.trim()}>Save</button>
+        <button type="button" onClick={props.onCancel}>
+          Cancel
+        </button>
+        <button
+          id="doc-finding-save"
+          type="submit"
+          className="primary"
+          disabled={busy || !title.trim() || !summary.trim()}
+        >
+          Save
+        </button>
       </div>
     </form>
   );
 }
 
 /** A captured frame, large, with the notes placed on it. Clicking the picture places a new one. */
-export function FrameStage({ grab, picture, readOnly, onAdd }: { grab: FrameGrab; picture?: string; readOnly: boolean; onAdd(x: number, y: number): void }) {
+export function FrameStage({
+  grab,
+  picture,
+  readOnly,
+  onAdd,
+}: {
+  grab: FrameGrab;
+  picture?: string;
+  readOnly: boolean;
+  onAdd(x: number, y: number): void;
+}) {
   if (!picture) return <Loading compact label="Fetching the picture…" />;
   return (
     <div className="frame-wrap">
       <img
-        className={`frame-picture${readOnly ? '' : ' can-note'}`} src={picture} alt={`Frame at ${clock(grab.atSeconds)}`}
+        className={`frame-picture${readOnly ? '' : ' can-note'}`}
+        src={picture}
+        alt={`Frame at ${clock(grab.atSeconds)}`}
         onClick={(e) => {
           if (readOnly) return;
           const r = e.currentTarget.getBoundingClientRect();
@@ -259,7 +564,14 @@ export function FrameStage({ grab, picture, readOnly, onAdd }: { grab: FrameGrab
         }}
       />
       {grab.notes.map((n, i) => (
-        <span key={n.id} className="frame-pin" style={{ left: `${n.x * 100}%`, top: `${n.y * 100}%` }} title={n.text || 'A note with nothing written yet'}>{i + 1}</span>
+        <span
+          key={n.id}
+          className="frame-pin"
+          style={{ left: `${n.x * 100}%`, top: `${n.y * 100}%` }}
+          title={n.text || 'A note with nothing written yet'}
+        >
+          {i + 1}
+        </span>
       ))}
     </div>
   );
@@ -267,55 +579,102 @@ export function FrameStage({ grab, picture, readOnly, onAdd }: { grab: FrameGrab
 
 /** One captured frame in the panel: its picture and moment, a comment, and the notes placed on the picture. */
 export function GrabCard(props: {
-  grab: FrameGrab; picture?: string; open: boolean; readOnly: boolean; by: string; docs: MentionDoc[]; focusNote: string | null;
-  onOpen(): void; onSeek(): void; onSave(patch: { comment?: string; notes?: FrameNote[] }): void; onRemove(): void; onOpenDoc(evidenceId: string): void;
+  grab: FrameGrab;
+  picture?: string;
+  open: boolean;
+  readOnly: boolean;
+  by: string;
+  docs: MentionDoc[];
+  focusNote: string | null;
+  onOpen(): void;
+  onSeek(): void;
+  onSave(patch: { comment?: string; notes?: FrameNote[] }): void;
+  onRemove(): void;
+  onOpenDoc(evidenceId: string): void;
 }) {
   const g = props.grab;
   const [comment, setComment] = useState(g.comment);
   useEffect(() => setComment(g.comment), [g.comment]);
-  const setNote = (id: string, text: string) => props.onSave({ notes: g.notes.map((n) => (n.id === id ? { ...n, text } : n)) });
+  const setNote = (id: string, text: string) =>
+    props.onSave({ notes: g.notes.map((n) => (n.id === id ? { ...n, text } : n)) });
   return (
     <div className={`hl-note grab${props.open ? ' active' : ''}`}>
       <div className="grab-head">
-        <button className="grab-thumb" onClick={props.onOpen} aria-pressed={props.open} aria-label={`${props.open ? 'Close' : 'Open'} the frame at ${clock(g.atSeconds)}`}>
+        <button
+          className="grab-thumb"
+          onClick={props.onOpen}
+          aria-pressed={props.open}
+          aria-label={`${props.open ? 'Close' : 'Open'} the frame at ${clock(g.atSeconds)}`}
+        >
           {props.picture ? <img src={props.picture} alt="" /> : <span className="muted small">…</span>}
         </button>
         <div className="grab-meta">
-          <button className="doc-link" title="Go to this moment in the video" onClick={props.onSeek}>{clock(g.atSeconds)}</button>
-          <span className="muted small">By {props.by} · {fmtDate(g.updatedAt ?? g.at)}</span>
+          <button className="doc-link" title="Go to this moment in the video" onClick={props.onSeek}>
+            {clock(g.atSeconds)}
+          </button>
+          <span className="muted small">
+            By {props.by} · {fmtDate(g.updatedAt ?? g.at)}
+          </span>
         </div>
       </div>
-      {props.readOnly
-        ? g.comment && <p className="hl-note-comment"><Mentions text={g.comment} onOpen={props.onOpenDoc} /></p>
-        : (
-          <MentionArea
-            id={`grab-comment-${g.id}`} rows={2} value={comment} docs={props.docs} placeholder="What does this frame show? Type @ to mention a document."
-            ariaLabel={`Comment on the frame at ${clock(g.atSeconds)}`} onChange={setComment} onBlur={() => comment.trim() !== g.comment && props.onSave({ comment })}
-          />
-        )}
+      {props.readOnly ? (
+        g.comment && (
+          <p className="hl-note-comment">
+            <Mentions text={g.comment} onOpen={props.onOpenDoc} />
+          </p>
+        )
+      ) : (
+        <MentionArea
+          id={`grab-comment-${g.id}`}
+          rows={2}
+          value={comment}
+          docs={props.docs}
+          placeholder="What does this frame show? Type @ to mention a document."
+          ariaLabel={`Comment on the frame at ${clock(g.atSeconds)}`}
+          onChange={setComment}
+          onBlur={() => comment.trim() !== g.comment && props.onSave({ comment })}
+        />
+      )}
       {g.notes.length > 0 && (
         <ol className="grab-notes">
           {g.notes.map((n) => (
             <li key={n.id}>
-              {props.readOnly
-                ? <span>{n.text || <span className="muted">Nothing written</span>}</span>
-                : (
-                  <>
-                    <input defaultValue={n.text} autoFocus={props.focusNote === n.id} placeholder="What is at this spot?" aria-label={`Note ${g.notes.indexOf(n) + 1} on the frame`}
-                      onBlur={(e) => e.target.value.trim() !== n.text && setNote(n.id, e.target.value)}
-                      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-                    <button className="chip-x" aria-label={`Remove note ${g.notes.indexOf(n) + 1}`} onClick={() => props.onSave({ notes: g.notes.filter((x) => x.id !== n.id) })}><Icon name="close" size={11} /></button>
-                  </>
-                )}
+              {props.readOnly ? (
+                <span>{n.text || <span className="muted">Nothing written</span>}</span>
+              ) : (
+                <>
+                  <input
+                    defaultValue={n.text}
+                    autoFocus={props.focusNote === n.id}
+                    placeholder="What is at this spot?"
+                    aria-label={`Note ${g.notes.indexOf(n) + 1} on the frame`}
+                    onBlur={(e) => e.target.value.trim() !== n.text && setNote(n.id, e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.currentTarget.blur();
+                    }}
+                  />
+                  <button
+                    className="chip-x"
+                    aria-label={`Remove note ${g.notes.indexOf(n) + 1}`}
+                    onClick={() => props.onSave({ notes: g.notes.filter((x) => x.id !== n.id) })}
+                  >
+                    <Icon name="close" size={11} />
+                  </button>
+                </>
+              )}
             </li>
           ))}
         </ol>
       )}
       {!props.readOnly && (
         <div className="hl-note-tools">
-          <span className="muted small">{props.open ? 'Click the picture to add a note.' : 'Open it to put notes on the picture.'}</span>
+          <span className="muted small">
+            {props.open ? 'Click the picture to add a note.' : 'Open it to put notes on the picture.'}
+          </span>
           <span className="grow" />
-          <button className="small" onClick={props.onRemove}>Remove frame</button>
+          <button className="small" onClick={props.onRemove}>
+            Remove frame
+          </button>
         </div>
       )}
     </div>
@@ -323,50 +682,91 @@ export function GrabCard(props: {
 }
 
 export function Note(props: {
-  a: Annotation; active: boolean; readOnly: boolean; by: string; where: string; also?: string; docs: MentionDoc[]; onOpen(evidenceId: string): void;
+  a: Annotation;
+  active: boolean;
+  readOnly: boolean;
+  by: string;
+  where: string;
+  also?: string;
+  docs: MentionDoc[];
+  onOpen(evidenceId: string): void;
   /** What an area highlight is an area of: "page", or "picture" on a picture file. */
   areaOf?: string;
-  onPick(): void; onSave(patch: { comment?: string; color?: HighlightColor }): void; onRemove(): void;
+  onPick(): void;
+  onSave(patch: { comment?: string; color?: HighlightColor }): void;
+  onRemove(): void;
 }) {
   const { a } = props;
   const [comment, setComment] = useState(a.comment);
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => setComment(a.comment), [a.comment]);
   // A highlight just made is waiting for its comment.
-  useEffect(() => { if (props.active && !props.readOnly && a.comment === '') box.current?.focus(); }, [props.active, props.readOnly, a.comment]);
+  useEffect(() => {
+    if (props.active && !props.readOnly && a.comment === '') box.current?.focus();
+  }, [props.active, props.readOnly, a.comment]);
   return (
     <div className={`hl-note${props.active ? ' active' : ''}`}>
       <button className="hl-note-head" onClick={props.onPick}>
-        <span className={`swatch hl-note-dot mark-${a.color}`} aria-hidden="true">{a.point?.n}</span>
+        <span className={`swatch hl-note-dot mark-${a.color}`} aria-hidden="true">
+          {a.point?.n}
+        </span>
         <span className="hl-note-where">{props.where}</span>
       </button>
-      {a.point
-        ? <span className="hl-note-quote muted">Point {a.point.n} on the {props.areaOf ?? 'page'}</span>
-        : a.region
-        ? <span className="hl-note-quote muted">An area of the {props.areaOf ?? 'page'}</span>
-        : <span className="hl-note-quote">“{clip(a.quote, 220)}”</span>}
-      {props.readOnly
-        ? a.comment && <p className="hl-note-comment"><Mentions text={a.comment} onOpen={props.onOpen} /></p>
-        : (
-          <>
-            <MentionArea
-              boxRef={box} id={`comment-${a.id}`} rows={Math.min(6, Math.max(2, comment.split('\n').length))} value={comment} docs={props.docs}
-              placeholder="Add a comment. Type @ to mention another document." ariaLabel={`Comment on the highlight on ${props.where}`}
-              onChange={setComment} onBlur={() => comment.trim() !== a.comment && props.onSave({ comment })}
-            />
-            {/* While it can be edited the comment shows as typed; what it mentions is offered as links beneath. */}
-            {/@\[/.test(a.comment) && <div className="hl-note-mentions"><Mentions text={a.comment} onOpen={props.onOpen} /></div>}
-          </>
-        )}
-      <span className="muted small">By {props.by} · {fmtDate(a.updatedAt ?? a.at)}</span>
+      {a.point ? (
+        <span className="hl-note-quote muted">
+          Point {a.point.n} on the {props.areaOf ?? 'page'}
+        </span>
+      ) : a.region ? (
+        <span className="hl-note-quote muted">An area of the {props.areaOf ?? 'page'}</span>
+      ) : (
+        <span className="hl-note-quote">“{clip(a.quote, 220)}”</span>
+      )}
+      {props.readOnly ? (
+        a.comment && (
+          <p className="hl-note-comment">
+            <Mentions text={a.comment} onOpen={props.onOpen} />
+          </p>
+        )
+      ) : (
+        <>
+          <MentionArea
+            boxRef={box}
+            id={`comment-${a.id}`}
+            rows={Math.min(6, Math.max(2, comment.split('\n').length))}
+            value={comment}
+            docs={props.docs}
+            placeholder="Add a comment. Type @ to mention another document."
+            ariaLabel={`Comment on the highlight on ${props.where}`}
+            onChange={setComment}
+            onBlur={() => comment.trim() !== a.comment && props.onSave({ comment })}
+          />
+          {/* While it can be edited the comment shows as typed; what it mentions is offered as links beneath. */}
+          {/@\[/.test(a.comment) && (
+            <div className="hl-note-mentions">
+              <Mentions text={a.comment} onOpen={props.onOpen} />
+            </div>
+          )}
+        </>
+      )}
+      <span className="muted small">
+        By {props.by} · {fmtDate(a.updatedAt ?? a.at)}
+      </span>
       {props.also && <span className="muted small">{props.also}</span>}
       {!props.readOnly && (
         <div className="hl-note-tools">
           {HIGHLIGHT_COLORS.map((c) => (
-            <button key={c} className={`swatch mark-${c}${c === a.color ? ' on' : ''}`} aria-label={`Change the highlight to ${c}`} aria-pressed={c === a.color} onClick={() => c !== a.color && props.onSave({ color: c })} />
+            <button
+              key={c}
+              className={`swatch mark-${c}${c === a.color ? ' on' : ''}`}
+              aria-label={`Change the highlight to ${c}`}
+              aria-pressed={c === a.color}
+              onClick={() => c !== a.color && props.onSave({ color: c })}
+            />
           ))}
           <span className="grow" />
-          <button className="small" onClick={props.onRemove}>Remove highlight</button>
+          <button className="small" onClick={props.onRemove}>
+            Remove highlight
+          </button>
         </div>
       )}
     </div>

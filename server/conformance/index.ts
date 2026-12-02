@@ -3,7 +3,16 @@ import { relaySuite } from './relay.ts';
 import { sharedChatsSuite } from './shared-chats.ts';
 import { sharedSessionsSuite } from './shared-sessions.ts';
 
-export { computer, type Computer, type Harness, type Host, type Identity, type Member, newIdentity, type Send } from './host.ts';
+export {
+  computer,
+  type Computer,
+  type Harness,
+  type Host,
+  type Identity,
+  type Member,
+  newIdentity,
+  type Send,
+} from './host.ts';
 
 /**
  * The definition of protocol 1, as tests. Every server that desktops talk to runs this against

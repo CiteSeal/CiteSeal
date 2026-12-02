@@ -7,7 +7,15 @@ describe('addresses handed to the system to open', () => {
     expect(mayOpenExternally('http://localhost:8080/authorize')).toBe(true);
   });
   it('refuses files, shares, other programs and plain http elsewhere', () => {
-    for (const address of ['file:///etc/passwd', 'smb://server/share', 'ms-msdt:/id', 'javascript:alert(1)', 'http://example.com/', 'not an address', '']) {
+    for (const address of [
+      'file:///etc/passwd',
+      'smb://server/share',
+      'ms-msdt:/id',
+      'javascript:alert(1)',
+      'http://example.com/',
+      'not an address',
+      '',
+    ]) {
       expect(mayOpenExternally(address), address).toBe(false);
     }
   });

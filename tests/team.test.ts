@@ -31,19 +31,33 @@ function scriptedReviewer(): ModelProvider {
     async run(req): Promise<ModelResponse> {
       const last = req.turns[req.turns.length - 1] as Turn;
       const call = (name: string, input: unknown): ToolCall => ({ id: `call_${req.turns.length}`, name, input });
-      const reply = (toolCalls: ToolCall[], text = ''): ModelResponse => ({ text, toolCalls, stop: toolCalls.length ? 'tool_use' : 'end', servedModel: 'scripted-model' });
+      const reply = (toolCalls: ToolCall[], text = ''): ModelResponse => ({
+        text,
+        toolCalls,
+        stop: toolCalls.length ? 'tool_use' : 'end',
+        servedModel: 'scripted-model',
+      });
       if (last.role === 'user') return reply([call('list_sources', {})]);
       if (last.role !== 'tool') throw new Error('unexpected turn');
       const result = last.results[0];
       if (result.name === 'list_sources') {
-        return reply([call('open_document', { source_id: (JSON.parse(result.content) as { source_id: string }[])[0].source_id, file_id: '/Case/contract.txt' })]);
+        return reply([
+          call('open_document', {
+            source_id: (JSON.parse(result.content) as { source_id: string }[])[0].source_id,
+            file_id: '/Case/contract.txt',
+          }),
+        ]);
       }
       if (result.name === 'open_document' && !result.isError) {
         const head = JSON.parse(result.content.split('\n')[0]) as { evidence_id: string };
-        return reply([call('record_finding', {
-          title: 'Auto-renewal clause', summary: 'The agreement renews yearly unless terminated.', severity: 'medium',
-          citations: [{ evidence_id: head.evidence_id, page: 1, quote: QUOTE }],
-        })]);
+        return reply([
+          call('record_finding', {
+            title: 'Auto-renewal clause',
+            summary: 'The agreement renews yearly unless terminated.',
+            severity: 'medium',
+            citations: [{ evidence_id: head.evidence_id, page: 1, quote: QUOTE }],
+          }),
+        ]);
       }
       const answer = result.isError ? `Stopped: ${result.content}` : 'Recorded one finding.';
       // Written out in pieces, as a real model would.
@@ -56,12 +70,20 @@ function scriptedReviewer(): ModelProvider {
 async function world() {
   const db = await memoryDb();
   await migrate(db);
-  const ownerToken = (await ensureBootstrap(db, { teamName: 'Review team', ownerName: 'Olive Owner', ownerEmail: null }))!;
+  const ownerToken = (await ensureBootstrap(db, {
+    teamName: 'Review team',
+    ownerName: 'Olive Owner',
+    ownerEmail: null,
+  }))!;
   const server = createApp({ db, verifyToken: null, sso: null, publicUrl: SERVER });
   /** The app's own folder in the cloud folder every desktop here reads: copies it derived, by file name. */
   const derivedFolder = new Map<string, Buffer>();
   /** What the server is allowed to do to replies on their way back. Used to play a dishonest server. */
-  const wire: { tamper: ((path: string, body: string) => string) | null; refuse: ((path: string, method: string) => boolean) | null; lose: ((path: string, method: string) => boolean) | null } = { tamper: null, refuse: null, lose: null };
+  const wire: {
+    tamper: ((path: string, body: string) => string) | null;
+    refuse: ((path: string, method: string) => boolean) | null;
+    lose: ((path: string, method: string) => boolean) | null;
+  } = { tamper: null, refuse: null, lose: null };
 
   /**
    * `notices`: this desktop's server also offers the stream of change notices, fed by the test.
@@ -69,10 +91,13 @@ async function world() {
    */
   /** `at`: this desktop reaches the server as a hosted workspace kept at that path, such as "/acme". */
   /** `background`: lists show what the computer has and fetch behind, as the real app does. `slow`: each request to the server takes this long. */
-  const desktop = (opts: { notices?: boolean; real?: boolean; at?: string; background?: boolean; slow?: number } = {}) => {
+  const desktop = (
+    opts: { notices?: boolean; real?: boolean; at?: string; background?: boolean; slow?: number } = {},
+  ) => {
     const feed = { opened: 0, controller: null as ReadableStreamDefaultController<Uint8Array> | null };
     /** Send one notice down the open stream, as the hosted server would. */
-    const notice = (event: string, data: unknown) => feed.controller!.enqueue(new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+    const notice = (event: string, data: unknown) =>
+      feed.controller!.enqueue(new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
     const paths: string[] = [];
     /** What was sent to the service to create a workspace. */
     const created: Record<string, unknown>[] = [];
@@ -95,24 +120,44 @@ async function world() {
       // A hosted service keeps each workspace at a path and takes that path off before anything else.
       // Creating a workspace: the service makes it and registers the calling computer as its first owner.
       if (u.pathname === '/workspaces' && init?.method === 'POST') {
-        const body = JSON.parse(String(init.body)) as { slug: string; accessCode?: string; signPub: string; dhPub: string; ownerName: string };
+        const body = JSON.parse(String(init.body)) as {
+          slug: string;
+          accessCode?: string;
+          signPub: string;
+          dhPub: string;
+          ownerName: string;
+        };
         created.push(body);
-        if (body.accessCode !== 'LETMEIN') return Response.json({ error: 'That access code is not one we gave out.' }, { status: 403 });
-        const joined = await (await server.request('/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ invite: ownerToken, name: body.ownerName, signPub: body.signPub, dhPub: body.dhPub }) })).json() as object;
+        if (body.accessCode !== 'LETMEIN')
+          return Response.json({ error: 'That access code is not one we gave out.' }, { status: 403 });
+        const joined = (await (
+          await server.request('/join', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              invite: ownerToken,
+              name: body.ownerName,
+              signPub: body.signPub,
+              dhPub: body.dhPub,
+            }),
+          })
+        ).json()) as object;
         opts.at = `/${body.slug}`;
         return Response.json({ ...joined, serverUrl: `${SERVER}/${body.slug}` }, { status: 201 });
       }
-      if (opts.at && !u.pathname.startsWith(`${opts.at}/`)) return Response.json({ error: 'There is no workspace at this address.' }, { status: 404 });
+      if (opts.at && !u.pathname.startsWith(`${opts.at}/`))
+        return Response.json({ error: 'There is no workspace at this address.' }, { status: 404 });
       const route = u.pathname.slice(opts.at?.length ?? 0);
       paths.push(route);
       // Unless a test asks for change notices, the server is one that does not offer them, and the app looks by itself.
       if (!opts.notices && !opts.real && route === '/info') {
-        const { events: _none, ...info } = await (await server.request('/info')).json() as { events?: number };
+        const { events: _none, ...info } = (await (await server.request('/info')).json()) as { events?: number };
         return Response.json(info);
       }
-      if (!opts.notices && !opts.real && route === '/events') return Response.json({ error: 'Not found.' }, { status: 404 });
+      if (!opts.notices && !opts.real && route === '/events')
+        return Response.json({ error: 'Not found.' }, { status: 404 });
       if (opts.notices && route === '/info') {
-        return Response.json({ ...(await (await server.request('/info')).json() as object), events: 1 });
+        return Response.json({ ...((await (await server.request('/info')).json()) as object), events: 1 });
       }
       if (opts.notices && route === '/events') {
         feed.opened += 1;
@@ -122,7 +167,13 @@ async function world() {
             c.enqueue(new TextEncoder().encode('event: ready\ndata: {}\n\n'));
           },
         });
-        init?.signal?.addEventListener('abort', () => { try { feed.controller?.close(); } catch { /* already closed */ } });
+        init?.signal?.addEventListener('abort', () => {
+          try {
+            feed.controller?.close();
+          } catch {
+            /* already closed */
+          }
+        });
         return new Response(body, { headers: { 'Content-Type': 'text/event-stream' } });
       }
       // The server cannot be reached for this request.
@@ -134,23 +185,53 @@ async function world() {
       return new Response(wire.tamper(route, await res.text()), { status: res.status, headers: res.headers });
     }) as unknown as typeof fetch;
     const api = createApi({
-      store, audit, secrets, evidence, sync: new SyncClient(store, secrets, fetchFn, SERVER),
-      openUrl: async () => {}, emit: (e) => events.push(e), chooseSavePath: async () => null, notify: (n) => notes.push(n),
+      store,
+      audit,
+      secrets,
+      evidence,
+      sync: new SyncClient(store, secrets, fetchFn, SERVER),
+      openUrl: async () => {},
+      emit: (e) => events.push(e),
+      chooseSavePath: async () => null,
+      notify: (n) => notes.push(n),
       derivedStoreFor: () => ({
-        save: async (_root, name, bytes) => { if (!derivedFolder.has(name)) derivedFolder.set(name, bytes); },
-        saveNew: async (_root, name, bytes) => { if (derivedFolder.has(name)) throw new Error('taken'); derivedFolder.set(name, bytes); return name; },
+        save: async (_root, name, bytes) => {
+          if (!derivedFolder.has(name)) derivedFolder.set(name, bytes);
+        },
+        saveNew: async (_root, name, bytes) => {
+          if (derivedFolder.has(name)) throw new Error('taken');
+          derivedFolder.set(name, bytes);
+          return name;
+        },
         fetch: async (_root, name) => derivedFolder.get(name) ?? null,
-      }), changed: () => { changes.n += 1; }, ...(opts.background ? { refresh: 'background' as const } : {}),
-      connectorFor: () => drive, modelProviderFor: () => scriptedReviewer(), publicIp: async () => null,
+      }),
+      changed: () => {
+        changes.n += 1;
+      },
+      ...(opts.background ? { refresh: 'background' as const } : {}),
+      connectorFor: () => drive,
+      modelProviderFor: () => scriptedReviewer(),
+      publicIp: async () => null,
       chooseFolder: async () => picked.folder,
     });
     store.db.connections.push({ id: 'conn_box', provider: 'box', label: 'me@example.test', addedBy: 'x', addedAt: '' });
-    store.db.settings.modelProfiles[0] = { ...store.db.settings.modelProfiles[0], kind: 'openai-compatible', baseUrl: 'http://localhost:1/v1', name: 'Scripted', model: 'scripted-model' };
+    store.db.settings.modelProfiles[0] = {
+      ...store.db.settings.modelProfiles[0],
+      kind: 'openai-compatible',
+      baseUrl: 'http://localhost:1/v1',
+      name: 'Scripted',
+      model: 'scripted-model',
+    };
     const review = async (projectId: string, prompt: string) => {
       const chat = await api.createChat(projectId, store.db.settings.modelProfiles[0].id);
       const from = events.length;
       await api.sendMessage(chat.id, prompt);
-      for (let i = 0; i < 400 && !events.slice(from).some((e) => e.chatId === chat.id && (e.type === 'done' || e.type === 'error')); i++) await new Promise((r) => setTimeout(r, 10));
+      for (
+        let i = 0;
+        i < 400 && !events.slice(from).some((e) => e.chatId === chat.id && (e.type === 'done' || e.type === 'error'));
+        i++
+      )
+        await new Promise((r) => setTimeout(r, 10));
       const failure = events.slice(from).find((e) => e.type === 'error');
       if (failure && failure.type === 'error') throw new Error(failure.message);
       return chat.id;
@@ -158,7 +239,14 @@ async function world() {
     open.push(api);
     return { api, store, audit, evidence, review, events, notice, feed, paths, notes, created, changes, drive, picked };
   };
-  return { db, desktop, link: (token: string, at = '') => `${SERVER}${at}/join#${token}`, ownerToken, wire, derivedFolder };
+  return {
+    db,
+    desktop,
+    link: (token: string, at = '') => `${SERVER}${at}/join#${token}`,
+    ownerToken,
+    wire,
+    derivedFolder,
+  };
 }
 
 describe('a team sharing a project through the server', () => {
@@ -187,7 +275,9 @@ describe('a team sharing a project through the server', () => {
 
     // Rev's computer cannot be given the project key until Olive has confirmed its code.
     const revMember = (await olive.api.getState()).workspace.members.find((m) => m.name === 'Rev Reviewer')!;
-    await expect(olive.api.updateProject(project.id, { memberIds: [state.workspace.currentMemberId, revMember.id] })).rejects.toThrow(/Verify Rev Reviewer's computer/);
+    await expect(
+      olive.api.updateProject(project.id, { memberIds: [state.workspace.currentMemberId, revMember.id] }),
+    ).rejects.toThrow(/Verify Rev Reviewer's computer/);
     const revComputer = (await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!;
     expect(revComputer).toMatchObject({ verified: false, thisComputer: false });
     expect(revComputer.code).toBe((await rev.api.getState()).sync.deviceCode);
@@ -197,25 +287,48 @@ describe('a team sharing a project through the server', () => {
 
     // Rev now has the project: its name and folder, the finding, the evidence record, the log, the conversation.
     const revState = await rev.api.getState();
-    expect(revState.projects).toMatchObject([{
-      id: project.id, name: 'Acme vendor contracts', description: 'Renewal terms', keyState: 'unverified', keyFrom: 'Olive Owner',
-      sources: [{ provider: 'box', root: { path: '/Case' }, connectionId: 'conn_box' }],
-    }]);
+    expect(revState.projects).toMatchObject([
+      {
+        id: project.id,
+        name: 'Acme vendor contracts',
+        description: 'Renewal terms',
+        keyState: 'unverified',
+        keyFrom: 'Olive Owner',
+        sources: [{ provider: 'box', root: { path: '/Case' }, connectionId: 'conn_box' }],
+      },
+    ]);
     const oliveComputer = (await rev.api.listComputers()).find((c) => !c.thisComputer)!;
     await rev.api.setComputerVerified(oliveComputer.deviceId, true);
     expect((await rev.api.getState()).projects[0].keyState).toBe('ok');
 
     const findings = await rev.api.listFindings(project.id);
-    expect(findings).toMatchObject([{ title: 'Auto-renewal clause', status: 'proposed', citations: [{ quote: QUOTE, fileName: 'contract.txt' }] }]);
+    expect(findings).toMatchObject([
+      { title: 'Auto-renewal clause', status: 'proposed', citations: [{ quote: QUOTE, fileName: 'contract.txt' }] },
+    ]);
     const records = await rev.api.listEvidence(project.id);
     expect(records).toMatchObject([{ name: 'contract.txt', kept: false, opened: { lastBy: 'Olive Owner' } }]);
     expect(records[0].sentTo).toMatchObject([{ profile: 'Scripted', access: 'private' }]);
     const log = await rev.api.listAudit(project.id, 500);
-    expect(log.map((e) => e.action)).toEqual(expect.arrayContaining(['project.create', 'source.add', 'evidence.acquire', 'evidence.access', 'model.request', 'finding.record']));
+    expect(log.map((e) => e.action)).toEqual(
+      expect.arrayContaining([
+        'project.create',
+        'source.add',
+        'evidence.acquire',
+        'evidence.access',
+        'model.request',
+        'finding.record',
+      ]),
+    );
     const oliveId = state.workspace.currentMemberId;
     expect(new Set(log.map((e) => e.actor.replace(/^agent:/, '')))).toEqual(new Set([oliveId]));
-    expect((await rev.api.listChats(project.id)).map((c) => [c.id, c.title, c.createdBy])).toEqual([[chatId, 'Find renewal clauses', oliveId]]);
-    expect((await rev.api.getChat(chatId)).turns.some((t) => t.role === 'tool' && t.results.some((r) => r.content.includes(QUOTE)))).toBe(true);
+    expect((await rev.api.listChats(project.id)).map((c) => [c.id, c.title, c.createdBy])).toEqual([
+      [chatId, 'Find renewal clauses', oliveId],
+    ]);
+    expect(
+      (await rev.api.getChat(chatId)).turns.some(
+        (t) => t.role === 'tool' && t.results.some((r) => r.content.includes(QUOTE)),
+      ),
+    ).toBe(true);
     await expect(rev.api.sendMessage(chatId, 'and?')).rejects.toThrow(/Only the person who started/);
 
     // Rev confirms the finding; Olive sees who did and when.
@@ -226,7 +339,11 @@ describe('a team sharing a project through the server', () => {
     await rev.review(project.id, 'Check it again.');
     const both = await olive.api.listEvidence(project.id);
     expect(both.map((r) => [r.name, r.acquiredBy.replace(/^agent:/, ''), Boolean(r.hashConflict)]).sort()).toEqual(
-      [['contract.txt', oliveId, false], ['contract.txt', revMember.id, false]].sort());
+      [
+        ['contract.txt', oliveId, false],
+        ['contract.txt', revMember.id, false],
+      ].sort(),
+    );
     expect(new Set(both.map((r) => r.sha256)).size).toBe(1);
     // Olive cross-checks the files (one already ran when she added the folder); Rev's computer shows the same results, marked as hers.
     const checked = await olive.api.crossCheckFiles(project.id);
@@ -238,11 +355,25 @@ describe('a team sharing a project through the server', () => {
 
     // The server holds only ciphertext: nothing it stores contains a word of the project.
     const stored = JSON.stringify([
-      (await w.db.query('SELECT * FROM entries', [])).rows, (await w.db.query('SELECT * FROM chats', [])).rows,
-      (await w.db.query('SELECT * FROM projects', [])).rows, (await w.db.query('SELECT * FROM project_keys', [])).rows,
+      (await w.db.query('SELECT * FROM entries', [])).rows,
+      (await w.db.query('SELECT * FROM chats', [])).rows,
+      (await w.db.query('SELECT * FROM projects', [])).rows,
+      (await w.db.query('SELECT * FROM project_keys', [])).rows,
     ]);
-    expect((await w.db.query<{ n: number }>('SELECT count(*)::int AS n FROM entries', [])).rows[0].n).toBeGreaterThan(15);
-    for (const secret of ['Acme', 'contract.txt', 'renews', 'Auto-renewal', 'Renewal terms', '/Case', 'Find renewal', 'scripted-model', 'evidence.access']) {
+    expect((await w.db.query<{ n: number }>('SELECT count(*)::int AS n FROM entries', [])).rows[0].n).toBeGreaterThan(
+      15,
+    );
+    for (const secret of [
+      'Acme',
+      'contract.txt',
+      'renews',
+      'Auto-renewal',
+      'Renewal terms',
+      '/Case',
+      'Find renewal',
+      'scripted-model',
+      'evidence.access',
+    ]) {
       expect(stored).not.toContain(secret);
     }
 
@@ -256,14 +387,31 @@ describe('a team sharing a project through the server', () => {
     // its log kept here, and what it then publishes does not disturb anyone else's view.
     await olive.api.syncJoin(w.link((await newOwnerInvite(w.db))!), '');
     state = await olive.api.getState();
-    expect(state.projects).toMatchObject([{ name: 'Acme vendor contracts', description: 'Renewal terms', keyState: 'ok', sources: [{ root: { path: '/Case' } }] }]);
+    expect(state.projects).toMatchObject([
+      {
+        name: 'Acme vendor contracts',
+        description: 'Renewal terms',
+        keyState: 'ok',
+        sources: [{ root: { path: '/Case' } }],
+      },
+    ]);
     await olive.api.updateProject(project.id, { description: 'Renewal and termination terms' });
-    expect((await rev.api.getState()).projects).toMatchObject([{ name: 'Acme vendor contracts', description: 'Renewal and termination terms', sources: [{ root: { path: '/Case' } }] }]);
+    expect((await rev.api.getState()).projects).toMatchObject([
+      {
+        name: 'Acme vendor contracts',
+        description: 'Renewal and termination terms',
+        sources: [{ root: { path: '/Case' } }],
+      },
+    ]);
 
     // Olive deletes it for everyone. Rev's computer drops it, and everything it kept for it, at its next look.
     await olive.api.deleteProject(project.id);
     expect((await rev.api.getState()).projects).toEqual([]);
-    expect([rev.store.db.findings, rev.store.db.chats, rev.store.db.evidence, rev.store.db.outbox].map((rows) => rows.filter((r) => r.projectId === project.id).length)).toEqual([0, 0, 0, 0]);
+    expect(
+      [rev.store.db.findings, rev.store.db.chats, rev.store.db.evidence, rev.store.db.outbox].map(
+        (rows) => rows.filter((r) => r.projectId === project.id).length,
+      ),
+    ).toEqual([0, 0, 0, 0]);
     expect(rev.store.db.replica[project.id]).toBeUndefined();
     expect((await olive.api.getState()).projects).toEqual([]);
   }, 60_000);
@@ -277,7 +425,10 @@ describe('a team sharing a project through the server', () => {
     await rev.api.syncJoin(await olive.api.inviteMember({ name: 'Rev', email: '', role: 'reviewer' }), '');
     const me = (await olive.api.getState()).workspace;
     const revMember = me.members.find((m) => m.name === 'Rev')!;
-    await olive.api.setComputerVerified((await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId, true);
+    await olive.api.setComputerVerified(
+      (await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId,
+      true,
+    );
     await olive.api.updateProject(project.id, { memberIds: [me.currentMemberId, revMember.id] });
     await olive.api.updateProject(project.id, { description: 'second entry' });
 
@@ -301,7 +452,10 @@ describe('a team sharing a project through the server', () => {
 
     // The server alters one entry's ciphertext and recomputes nothing: decryption and the chain both fail.
     await olive.api.updateProject(project.id, { description: 'third entry' });
-    w.wire.tamper = (p, body) => (p.endsWith('/entries') ? body.replace(/"ciphertext":"(.)/, (_m, c: string) => `"ciphertext":"${c === 'A' ? 'B' : 'A'}`) : body);
+    w.wire.tamper = (p, body) =>
+      p.endsWith('/entries')
+        ? body.replace(/"ciphertext":"(.)/, (_m, c: string) => `"ciphertext":"${c === 'A' ? 'B' : 'A'}`)
+        : body;
     expect((await rev.api.getState()).sync.status).toBe('error');
     w.wire.tamper = null;
 
@@ -321,7 +475,10 @@ describe('a team sharing a project through the server', () => {
     await rev.api.syncJoin(await olive.api.inviteMember({ name: 'Rev', email: '', role: 'reviewer' }), '');
     const team = (await olive.api.getState()).workspace;
     const revMember = team.members.find((m) => m.name === 'Rev')!;
-    await olive.api.setComputerVerified((await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId, true);
+    await olive.api.setComputerVerified(
+      (await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId,
+      true,
+    );
     await olive.api.updateProject(project.id, { memberIds: [team.currentMemberId, revMember.id] });
     // Opening the app (fetching state) is what puts Rev online for the project.
     await rev.api.getState();
@@ -329,20 +486,39 @@ describe('a team sharing a project through the server', () => {
 
     // What the server passes along, captured as it goes by.
     const relayed: string[] = [];
-    w.wire.tamper = (p, body) => { if (p.endsWith('/live')) relayed.push(body); return body; };
+    w.wire.tamper = (p, body) => {
+      if (p.endsWith('/live')) relayed.push(body);
+      return body;
+    };
 
     const chat = await olive.api.createChat(project.id, olive.store.db.settings.modelProfiles[0].id);
     await olive.api.notifyTyping(project.id, chat.id);
-    const until = async (done: () => boolean) => { for (let i = 0; i < 300 && !done(); i++) await new Promise((r) => setTimeout(r, 10)); };
+    const until = async (done: () => boolean) => {
+      for (let i = 0; i < 300 && !done(); i++) await new Promise((r) => setTimeout(r, 10));
+    };
     await until(() => rev.events.some((e) => e.type === 'typing'));
-    expect(rev.events.filter((e) => e.type === 'typing')).toEqual([{ chatId: chat.id, type: 'typing', by: team.currentMemberId }]);
+    expect(rev.events.filter((e) => e.type === 'typing')).toEqual([
+      { chatId: chat.id, type: 'typing', by: team.currentMemberId },
+    ]);
 
     await olive.api.sendMessage(chat.id, 'Find renewal clauses.');
     await until(() => rev.events.some((e) => e.type === 'done'));
     const seen = rev.events.slice(rev.events.findIndex((e) => e.type === 'remote_start'));
-    expect(seen[0]).toEqual({ chatId: chat.id, type: 'remote_start', by: team.currentMemberId, text: 'Find renewal clauses.' });
-    expect(seen.filter((e) => e.type === 'tool_start').map((e) => (e.type === 'tool_start' ? e.call.name : ''))).toEqual(['list_sources', 'open_document', 'record_finding']);
-    expect(seen.filter((e) => e.type === 'text').map((e) => (e.type === 'text' ? e.delta : '')).join('')).toBe('Recorded one finding.');
+    expect(seen[0]).toEqual({
+      chatId: chat.id,
+      type: 'remote_start',
+      by: team.currentMemberId,
+      text: 'Find renewal clauses.',
+    });
+    expect(
+      seen.filter((e) => e.type === 'tool_start').map((e) => (e.type === 'tool_start' ? e.call.name : '')),
+    ).toEqual(['list_sources', 'open_document', 'record_finding']);
+    expect(
+      seen
+        .filter((e) => e.type === 'text')
+        .map((e) => (e.type === 'text' ? e.delta : ''))
+        .join(''),
+    ).toBe('Recorded one finding.');
     expect(seen.some((e) => e.type === 'turn_saved')).toBe(true);
     expect(seen[seen.length - 1]).toEqual({ chatId: chat.id, type: 'done' });
     // By the time Rev is told the review is done, the saved conversation is there to fetch.
@@ -354,7 +530,8 @@ describe('a team sharing a project through the server', () => {
     // The server relayed it all without being able to read a word.
     const wire = relayed.join('\n');
     expect(relayed.length).toBeGreaterThan(5);
-    for (const secret of ['Find renewal', 'Recorded', 'open_document', 'contract.txt', 'typing']) expect(wire).not.toContain(secret);
+    for (const secret of ['Find renewal', 'Recorded', 'open_document', 'contract.txt', 'typing'])
+      expect(wire).not.toContain(secret);
 
     // A message from someone outside the project never arrives, and a viewer of nothing hears nothing.
     const vera = w.desktop();
@@ -365,11 +542,13 @@ describe('a team sharing a project through the server', () => {
     expect(vera.events).toEqual([]);
   }, 60_000);
 
-  it('fetches and words a teammate\'s change as soon as the server sends a notice, and takes nothing from the notice itself', async () => {
+  it("fetches and words a teammate's change as soon as the server sends a notice, and takes nothing from the notice itself", async () => {
     const w = await world();
     const olive = w.desktop();
     const rev = w.desktop({ notices: true });
-    const until = async (ok: () => boolean) => { for (let i = 0; i < 300 && !ok(); i++) await new Promise((r) => setTimeout(r, 10)); };
+    const until = async (ok: () => boolean) => {
+      for (let i = 0; i < 300 && !ok(); i++) await new Promise((r) => setTimeout(r, 10));
+    };
 
     await olive.api.syncJoin(w.link(w.ownerToken), '');
     const me = (await olive.api.getState()).workspace.currentMemberId;
@@ -384,24 +563,32 @@ describe('a team sharing a project through the server', () => {
     expect(olive.paths).not.toContain('/events');
 
     const revMember = (await olive.api.getState()).workspace.members.find((m) => m.name === 'Rev Reviewer')!;
-    await olive.api.setComputerVerified((await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId, true);
+    await olive.api.setComputerVerified(
+      (await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId,
+      true,
+    );
     await olive.api.updateProject(project.id, { memberIds: [me, revMember.id] });
 
     // "You were added": the notice names only an id; the project's name comes from its decrypted log.
     rev.notice('project.added', { projectId: project.id });
     await until(() => rev.notes.length === 1);
     expect(rev.notes).toEqual([{ title: 'You were added to a project', body: 'Acme vendor contracts' }]);
-    expect(await rev.api.listFindings(project.id)).toMatchObject([{ title: 'Auto-renewal clause', status: 'proposed' }]);
+    expect(await rev.api.listFindings(project.id)).toMatchObject([
+      { title: 'Auto-renewal clause', status: 'proposed' },
+    ]);
 
     // Olive confirms the finding. Rev's computer is told the log moved, fetches it and words the news itself.
     await olive.api.setFindingStatus(finding.id, 'confirmed');
     await olive.api.getState();
     const before = rev.paths.length;
-    rev.notice('project.head', { projectId: project.id, headSeq: 1 });   // behind what this computer has: nothing to fetch
-    rev.notice('something.new', { projectId: project.id });              // a later server's event: ignored
+    rev.notice('project.head', { projectId: project.id, headSeq: 1 }); // behind what this computer has: nothing to fetch
+    rev.notice('something.new', { projectId: project.id }); // a later server's event: ignored
     rev.notice('project.head', { projectId: project.id, headSeq: 9999, name: 'never trusted' });
     await until(() => rev.notes.length === 2);
-    expect(rev.notes[1]).toEqual({ title: 'Acme vendor contracts', body: 'Olive Owner confirmed a finding: Auto-renewal clause' });
+    expect(rev.notes[1]).toEqual({
+      title: 'Acme vendor contracts',
+      body: 'Olive Owner confirmed a finding: Auto-renewal clause',
+    });
     expect(rev.paths.slice(before)).toEqual([`/projects/${project.id}/entries`]);
     expect(await rev.api.listFindings(project.id)).toMatchObject([{ status: 'confirmed' }]);
 
@@ -413,7 +600,9 @@ describe('a team sharing a project through the server', () => {
     const w = await world();
     const olive = w.desktop({ real: true });
     const rev = w.desktop({ real: true });
-    const until = async (ok: () => boolean) => { for (let i = 0; i < 500 && !ok(); i++) await new Promise((r) => setTimeout(r, 10)); };
+    const until = async (ok: () => boolean) => {
+      for (let i = 0; i < 500 && !ok(); i++) await new Promise((r) => setTimeout(r, 10));
+    };
 
     await olive.api.syncJoin(w.link(w.ownerToken), '');
     const me = (await olive.api.getState()).workspace.currentMemberId;
@@ -430,7 +619,10 @@ describe('a team sharing a project through the server', () => {
 
     // Olive verifies Rev's computer and adds Rev to the project. Nobody tells Rev's computer but the server.
     const revMember = (await olive.api.getState()).workspace.members.find((m) => m.name === 'Rev Reviewer')!;
-    await olive.api.setComputerVerified((await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId, true);
+    await olive.api.setComputerVerified(
+      (await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId,
+      true,
+    );
     await olive.api.updateProject(project.id, { memberIds: [me, revMember.id] });
     await until(() => rev.notes.length === 1);
     expect(rev.notes).toEqual([{ title: 'You were added to a project', body: 'Acme vendor contracts' }]);
@@ -439,7 +631,10 @@ describe('a team sharing a project through the server', () => {
     // Olive confirms the finding: Rev's computer hears the log moved, fetches it and words the news.
     await olive.api.setFindingStatus(finding.id, 'confirmed');
     await until(() => rev.notes.length === 2);
-    expect(rev.notes[1]).toEqual({ title: 'Acme vendor contracts', body: 'Olive Owner confirmed a finding: Auto-renewal clause' });
+    expect(rev.notes[1]).toEqual({
+      title: 'Acme vendor contracts',
+      body: 'Olive Owner confirmed a finding: Auto-renewal clause',
+    });
     expect(rev.store.db.findings).toMatchObject([{ status: 'confirmed' }]);
 
     // Typing comes down the same stream: no stream of the project's own was ever opened.
@@ -453,14 +648,19 @@ describe('a team sharing a project through the server', () => {
 });
 
 describe('a workspace on a hosted service, kept at a path', () => {
-  it('is joined with its invite link and used exactly like a server of one\'s own', async () => {
+  it("is joined with its invite link and used exactly like a server of one's own", async () => {
     const w = await world();
     const olive = w.desktop({ at: '/acme' });
     const rev = w.desktop({ at: '/acme' });
     await olive.api.syncJoin(w.link(w.ownerToken, '/acme'), '');
     const state = await olive.api.getState();
     // The whole address is the server; every request is signed over the route after it, which is what the server checks.
-    expect(state.sync).toMatchObject({ signedIn: true, status: 'online', team: 'Review team', server: `${SERVER}/acme` });
+    expect(state.sync).toMatchObject({
+      signedIn: true,
+      status: 'online',
+      team: 'Review team',
+      server: `${SERVER}/acme`,
+    });
     expect(olive.paths).toEqual(expect.arrayContaining(['/info', '/join', '/sync']));
 
     const project = await olive.api.createProject({ name: 'Acme vendor contracts', description: '' });
@@ -469,7 +669,10 @@ describe('a workspace on a hosted service, kept at a path', () => {
     const invite = await olive.api.inviteMember({ name: 'Rev Reviewer', email: '', role: 'reviewer' });
     await rev.api.syncJoin(invite.replace(`${SERVER}/join`, `${SERVER}/acme/join`), '');
     const revMember = (await olive.api.getState()).workspace.members.find((m) => m.name === 'Rev Reviewer')!;
-    await olive.api.setComputerVerified((await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId, true);
+    await olive.api.setComputerVerified(
+      (await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId,
+      true,
+    );
     await olive.api.updateProject(project.id, { memberIds: [state.workspace.currentMemberId, revMember.id] });
     expect((await rev.api.getState()).projects).toMatchObject([{ id: project.id, name: 'Acme vendor contracts' }]);
     expect(await rev.api.listFindings(project.id)).toMatchObject([{ title: 'Auto-renewal clause' }]);
@@ -483,21 +686,38 @@ describe('a workspace on a hosted service, kept at a path', () => {
 });
 
 describe('creating a workspace on the hosted service from the app', () => {
-  it('sends only what was typed and this computer\'s public keys, and leaves it joined as the owner', async () => {
+  it("sends only what was typed and this computer's public keys, and leaves it joined as the owner", async () => {
     const w = await world();
     const olive = w.desktop();
     await olive.api.updateWorkspace({ name: 'My own workspace' });
-    const input = { slug: 'acme-review', teamName: 'Acme review', ownerName: 'Olive Owner', ownerEmail: '', accessCode: 'LETMEIN' };
+    const input = {
+      slug: 'acme-review',
+      teamName: 'Acme review',
+      ownerName: 'Olive Owner',
+      ownerEmail: '',
+      accessCode: 'LETMEIN',
+    };
     // Nothing goes out for an address the service would refuse anyway, or without a name.
-    await expect(olive.api.syncCreateCloud({ ...input, slug: 'A b' })).rejects.toThrow(/lowercase letters, digits and single hyphens/);
+    await expect(olive.api.syncCreateCloud({ ...input, slug: 'A b' })).rejects.toThrow(
+      /lowercase letters, digits and single hyphens/,
+    );
     await expect(olive.api.syncCreateCloud({ ...input, teamName: ' ' })).rejects.toThrow(/Give the workspace a name/);
     expect(olive.paths).toEqual([]);
     // The service's refusal is shown as it wrote it, and nothing here changes.
-    await expect(olive.api.syncCreateCloud({ ...input, accessCode: 'nope' })).rejects.toThrow('That access code is not one we gave out.');
+    await expect(olive.api.syncCreateCloud({ ...input, accessCode: 'nope' })).rejects.toThrow(
+      'That access code is not one we gave out.',
+    );
     expect((await olive.api.getState()).sync.signedIn).toBe(false);
 
     await olive.api.syncCreateCloud(input);
-    expect(Object.keys(olive.created.at(-1)!).sort()).toEqual(['accessCode', 'dhPub', 'ownerName', 'signPub', 'slug', 'teamName']);
+    expect(Object.keys(olive.created.at(-1)!).sort()).toEqual([
+      'accessCode',
+      'dhPub',
+      'ownerName',
+      'signPub',
+      'slug',
+      'teamName',
+    ]);
     const state = await olive.api.getState();
     expect(state.sync).toMatchObject({ signedIn: true, status: 'online', server: `${SERVER}/acme-review` });
     expect(state.workspace.members.map((m) => [m.name, m.role])).toEqual([['Olive Owner', 'owner']]);
@@ -519,11 +739,16 @@ describe('a server that is slow to answer', () => {
     await olive.api.addSource(project.id, 'conn_box', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
     await rev.api.syncJoin(await olive.api.inviteMember({ name: 'Rev Reviewer', email: '', role: 'reviewer' }), '');
     const revMember = (await olive.api.getState()).workspace.members.find((m) => m.name === 'Rev Reviewer')!;
-    await olive.api.setComputerVerified((await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId, true);
+    await olive.api.setComputerVerified(
+      (await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId,
+      true,
+    );
     await olive.api.updateProject(project.id, { memberIds: [me, revMember.id] });
     // Joining is something Rev did, so the first screen after it waits for the server once.
     await rev.api.getState();
-    const until = async (ok: () => boolean) => { for (let i = 0; i < 400 && !ok(); i++) await new Promise((r) => setTimeout(r, 10)); };
+    const until = async (ok: () => boolean) => {
+      for (let i = 0; i < 400 && !ok(); i++) await new Promise((r) => setTimeout(r, 10));
+    };
     await until(() => rev.store.db.projects.length === 1);
     await new Promise((r) => setTimeout(r, 300));
 
@@ -553,7 +778,7 @@ describe('a server that is slow to answer', () => {
 });
 
 describe('what is already on this computer', () => {
-  it('is not fetched again: a log that has not moved is not asked for, and a teammate\'s session is fetched only when it has changed', async () => {
+  it("is not fetched again: a log that has not moved is not asked for, and a teammate's session is fetched only when it has changed", async () => {
     const w = await world();
     const olive = w.desktop();
     const rev = w.desktop();
@@ -564,7 +789,10 @@ describe('what is already on this computer', () => {
     const chatId = await olive.review(project.id, 'Find renewal clauses.');
     await rev.api.syncJoin(await olive.api.inviteMember({ name: 'Rev Reviewer', email: '', role: 'reviewer' }), '');
     const revMember = (await olive.api.getState()).workspace.members.find((m) => m.name === 'Rev Reviewer')!;
-    await olive.api.setComputerVerified((await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId, true);
+    await olive.api.setComputerVerified(
+      (await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId,
+      true,
+    );
     await olive.api.updateProject(project.id, { memberIds: [me, revMember.id] });
     await olive.api.getState();
     const asked = (d: typeof rev, route: string) => d.paths.filter((x) => x === route).length;
@@ -593,7 +821,8 @@ describe('what is already on this computer', () => {
     // She adds to it, and to the log: both are fetched again, and only then.
     const from = olive.events.length;
     await olive.api.sendMessage(chatId, 'Anything else?');
-    for (let i = 0; i < 400 && !olive.events.slice(from).some((e) => e.type === 'done' || e.type === 'error'); i++) await new Promise((r) => setTimeout(r, 10));
+    for (let i = 0; i < 400 && !olive.events.slice(from).some((e) => e.type === 'done' || e.type === 'error'); i++)
+      await new Promise((r) => setTimeout(r, 10));
     await olive.api.getState();
     await new Promise((r) => setTimeout(r, 300));
     await rev.api.getState();
@@ -606,7 +835,7 @@ describe('what is already on this computer', () => {
 });
 
 describe('a document the app derived on one computer', () => {
-  it('is saved beside the originals, where a teammate\'s computer finds it and checks it; the server is given none of it', async () => {
+  it("is saved beside the originals, where a teammate's computer finds it and checks it; the server is given none of it", async () => {
     const w = await world();
     const olive = w.desktop();
     const rev = w.desktop();
@@ -618,44 +847,79 @@ describe('a document the app derived on one computer', () => {
     const [original] = await olive.api.listEvidence(project.id);
     await rev.api.syncJoin(await olive.api.inviteMember({ name: 'Rev Reviewer', email: '', role: 'reviewer' }), '');
     const revMember = (await olive.api.getState()).workspace.members.find((m) => m.name === 'Rev Reviewer')!;
-    await olive.api.setComputerVerified((await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId, true);
+    await olive.api.setComputerVerified(
+      (await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId,
+      true,
+    );
     await olive.api.updateProject(project.id, { memberIds: [me, revMember.id] });
 
     // Olive captures a frame and writes on it. (A frozen PDF and a transcript are saved the same way.)
-    const picture = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('A STILL PICTURE NOBODY ELSE CAN MAKE AGAIN')]);
-    const grab = await olive.api.captureFrame(project.id, { evidenceId: original.id, atSeconds: 12.5, jpeg: picture.toString('base64') });
-    await olive.api.saveFrameGrab(project.id, { id: grab.id, comment: 'The signature page, held up to the camera.', notes: [{ id: '', x: 0.5, y: 0.5, text: 'Signature' }] });
+    const picture = Buffer.concat([
+      Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+      Buffer.from('A STILL PICTURE NOBODY ELSE CAN MAKE AGAIN'),
+    ]);
+    const grab = await olive.api.captureFrame(project.id, {
+      evidenceId: original.id,
+      atSeconds: 12.5,
+      jpeg: picture.toString('base64'),
+    });
+    await olive.api.saveFrameGrab(project.id, {
+      id: grab.id,
+      comment: 'The signature page, held up to the camera.',
+      notes: [{ id: '', x: 0.5, y: 0.5, text: 'Signature' }],
+    });
     await olive.api.getState();
-    const until = async (ok: () => boolean) => { for (let i = 0; i < 300 && !ok(); i++) await new Promise((r) => setTimeout(r, 10)); };
+    const until = async (ok: () => boolean) => {
+      for (let i = 0; i < 300 && !ok(); i++) await new Promise((r) => setTimeout(r, 10));
+    };
     await until(() => w.derivedFolder.size === 1);
 
     // It is in the app's folder beside the originals, named after its record, and the log says it was put there.
     const frame = olive.store.db.evidence.find((e) => e.id === grab.frameEvidenceId)!;
     expect([...w.derivedFolder.keys()]).toEqual([`${frame.id} ${frame.name}`]);
     expect(w.derivedFolder.get(`${frame.id} ${frame.name}`)).toEqual(picture);
-    expect(olive.audit.readAll().filter((e) => e.action === 'evidence.save_derived').map((e) => e.detail)).toMatchObject([{ evidenceId: frame.id, folder: '_CiteSeal', sha256: frame.sha256 }]);
+    expect(
+      olive.audit
+        .readAll()
+        .filter((e) => e.action === 'evidence.save_derived')
+        .map((e) => e.detail),
+    ).toMatchObject([{ evidenceId: frame.id, folder: '_CiteSeal', sha256: frame.sha256 }]);
     // The server was sent nothing but the encrypted log and conversations, as always.
     expect([...olive.paths, ...rev.paths].some((route) => /blob|file|document/i.test(route))).toBe(false);
 
     // Rev sees the capture with what was written, and opens the very same picture.
     await rev.api.getState();
     const seen = (await rev.api.viewDocument(project.id, original.id)).grabs;
-    expect(seen).toMatchObject([{ id: grab.id, atSeconds: 12.5, comment: 'The signature page, held up to the camera.', notes: [{ text: 'Signature' }] }]);
+    expect(seen).toMatchObject([
+      {
+        id: grab.id,
+        atSeconds: 12.5,
+        comment: 'The signature page, held up to the camera.',
+        notes: [{ text: 'Signature' }],
+      },
+    ]);
     expect(await rev.api.frameImage(project.id, grab.id)).toBe(`data:image/jpeg;base64,${picture.toString('base64')}`);
 
     // A copy in the folder that is not what its record says (someone edited it there) is refused, not shown.
-    const other = await olive.api.captureFrame(project.id, { evidenceId: original.id, atSeconds: 40, jpeg: Buffer.concat([picture, Buffer.from(' AT ANOTHER MOMENT')]).toString('base64') });
+    const other = await olive.api.captureFrame(project.id, {
+      evidenceId: original.id,
+      atSeconds: 40,
+      jpeg: Buffer.concat([picture, Buffer.from(' AT ANOTHER MOMENT')]).toString('base64'),
+    });
     await olive.api.getState();
     await until(() => w.derivedFolder.size === 2);
     const second = olive.store.db.evidence.find((e) => e.id === other.frameEvidenceId)!;
-    w.derivedFolder.set(`${second.id} ${second.name}`, Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.from('something else')]));
+    w.derivedFolder.set(
+      `${second.id} ${second.name}`,
+      Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.from('something else')]),
+    );
     await rev.api.getState();
     await expect(rev.api.frameImage(project.id, other.id)).rejects.toThrow(/does not match its recorded SHA-256/);
   }, 60_000);
 });
 
 describe('the list of sessions', () => {
-  it('says which of this computer\'s sessions the assistant is working in, so a reopened screen can show it', async () => {
+  it("says which of this computer's sessions the assistant is working in, so a reopened screen can show it", async () => {
     const w = await world();
     const d = w.desktop();
     const project = await d.api.createProject({ name: 'Local case', description: '' });
@@ -664,7 +928,8 @@ describe('the list of sessions', () => {
     expect(await d.api.listChats(project.id)).toMatchObject([{ id: chat.id, running: false }]);
     await d.api.sendMessage(chat.id, 'Find renewal clauses.');
     expect(await d.api.listChats(project.id)).toMatchObject([{ id: chat.id, running: true }]);
-    for (let i = 0; i < 400 && !d.events.some((e) => e.type === 'done' || e.type === 'error'); i++) await new Promise((r) => setTimeout(r, 10));
+    for (let i = 0; i < 400 && !d.events.some((e) => e.type === 'done' || e.type === 'error'); i++)
+      await new Promise((r) => setTimeout(r, 10));
     await new Promise((r) => setTimeout(r, 20));
     expect(await d.api.listChats(project.id)).toMatchObject([{ id: chat.id, running: false }]);
   }, 30_000);
@@ -673,9 +938,17 @@ describe('the list of sessions', () => {
 describe('an invite link', () => {
   const token = 'a'.repeat(43);
   it('gives the server address, keeping the path of a server that holds each workspace at one', () => {
-    expect(parseInviteLink(`https://review.example.com/join#${token}`)).toEqual({ serverUrl: 'https://review.example.com', token });
-    expect(parseInviteLink(` https://cloud.example.com/acme/join#${token} `)).toEqual({ serverUrl: 'https://cloud.example.com/acme', token });
-    expect(parseInviteLink(`https://cloud.example.com/acme/join/#${token}`).serverUrl).toBe('https://cloud.example.com/acme');
+    expect(parseInviteLink(`https://review.example.com/join#${token}`)).toEqual({
+      serverUrl: 'https://review.example.com',
+      token,
+    });
+    expect(parseInviteLink(` https://cloud.example.com/acme/join#${token} `)).toEqual({
+      serverUrl: 'https://cloud.example.com/acme',
+      token,
+    });
+    expect(parseInviteLink(`https://cloud.example.com/acme/join/#${token}`).serverUrl).toBe(
+      'https://cloud.example.com/acme',
+    );
     expect(parseInviteLink(`http://localhost:8787/join#${token}`).serverUrl).toBe('http://localhost:8787');
   });
   it('is refused without its token, or over plain http to another computer', () => {
@@ -694,13 +967,22 @@ describe('moving a project from this computer into the team', () => {
     await olive.api.setProfile({ name: 'Olive at home', email: '' });
     const docs = fs.realpathSync(tempDir());
     fs.mkdirSync(path.join(docs, 'Case'));
-    fs.writeFileSync(path.join(docs, 'Case', 'contract.txt'), `This Agreement ${QUOTE}.\nEither party may terminate on 90 days notice.`);
+    fs.writeFileSync(
+      path.join(docs, 'Case', 'contract.txt'),
+      `This Agreement ${QUOTE}.\nEither party may terminate on 90 days notice.`,
+    );
     const project = await olive.api.createProject({ name: 'Local case', description: 'Kept here so far' });
     olive.picked.folder = docs;
     await olive.api.addLocalFolder(project.id);
     const chatId = await olive.review(project.id, 'Find renewal clauses.');
     const [doc] = await olive.api.listEvidence(project.id);
-    await olive.api.saveAnnotation(project.id, { evidenceId: doc.id, page: 1, quote: QUOTE, color: 'yellow', comment: 'Check the notice period' });
+    await olive.api.saveAnnotation(project.id, {
+      evidenceId: doc.id,
+      page: 1,
+      quote: QUOTE,
+      color: 'yellow',
+      comment: 'Check the notice period',
+    });
     await olive.api.saveDocumentNote(project.id, doc.id, { title: 'Master agreement', tags: ['contract'] });
     const localId = (await olive.api.getState()).workspace.currentMemberId;
     const localEntries = olive.audit.readAll().filter((e) => e.projectId === project.id).length;
@@ -708,9 +990,16 @@ describe('moving a project from this computer into the team', () => {
     // She joins the team; the local project is set aside and offered for moving.
     await olive.api.syncJoin(w.link(w.ownerToken), '');
     const oliveId = (await olive.api.getState()).workspace.currentMemberId;
-    expect((await olive.api.listMovableProjects()).map((p) => [p.name, p.documents, p.findings, p.sessions])).toEqual([['Local case', 1, 1, 1]]);
+    expect((await olive.api.listMovableProjects()).map((p) => [p.name, p.documents, p.findings, p.sessions])).toEqual([
+      ['Local case', 1, 1, 1],
+    ]);
     const source = (await olive.api.listMovableProjects())[0].sources[0];
-    const targets = { [source.id]: { connectionId: 'conn_box', root: { ref: '/Case', kind: 'folder' as const, name: 'Case', path: '/Case' } } };
+    const targets = {
+      [source.id]: {
+        connectionId: 'conn_box',
+        root: { ref: '/Case', kind: 'folder' as const, name: 'Case', path: '/Case' },
+      },
+    };
 
     // Nothing chosen yet; then the copy in the cloud differs from what was fingerprinted.
     expect((await olive.api.planMove(project.id, {})).unchosen).toEqual([docs]);
@@ -721,9 +1010,14 @@ describe('moving a project from this computer into the team', () => {
 
     // The same document in the cloud folder is found by its fingerprint, under another name.
     olive.drive.files.delete('/Case/contract.txt');
-    olive.drive.put('/Case/Signed/contract (final).txt', `This Agreement ${QUOTE}.\nEither party may terminate on 90 days notice.`);
+    olive.drive.put(
+      '/Case/Signed/contract (final).txt',
+      `This Agreement ${QUOTE}.\nEither party may terminate on 90 days notice.`,
+    );
     expect(await olive.api.planMove(project.id, targets)).toMatchObject({
-      matched: [{ name: 'contract.txt', from: '/Case/contract.txt', to: '/Case/Signed/contract (final).txt' }], missing: [], unchosen: [],
+      matched: [{ name: 'contract.txt', from: '/Case/contract.txt', to: '/Case/Signed/contract (final).txt' }],
+      missing: [],
+      unchosen: [],
     });
 
     // The move is cut off: the server cannot take the history. It resumes, and nothing is sent twice.
@@ -736,36 +1030,58 @@ describe('moving a project from this computer into the team', () => {
     const sent = (await w.db.query<{ n: number }>('SELECT count(*)::int AS n FROM entries', [])).rows[0].n;
     // Every local entry, one relocation and the move itself.
     expect(sent).toBeGreaterThanOrEqual(localEntries + 2);
-    expect(new Set((await w.db.query<{ id: string }>('SELECT id FROM entries', [])).rows.map((r) => r.id)).size).toBe(sent);
+    expect(new Set((await w.db.query<{ id: string }>('SELECT id FROM entries', [])).rows.map((r) => r.id)).size).toBe(
+      sent,
+    );
 
     // In the team it is an ordinary shared project of Olive's, on the cloud folder.
     const moved = (await olive.api.getState()).projects.find((p) => p.id === project.id)!;
-    expect(moved).toMatchObject({ name: 'Local case', memberIds: [oliveId], sources: [{ id: source.id, provider: 'box', root: { path: '/Case' } }] });
+    expect(moved).toMatchObject({
+      name: 'Local case',
+      memberIds: [oliveId],
+      sources: [{ id: source.id, provider: 'box', root: { path: '/Case' } }],
+    });
 
     // Rev joins and is added. He sees all of it, credited to Olive, with the original name and times kept.
     await rev.api.syncJoin(await olive.api.inviteMember({ name: 'Rev', email: '', role: 'reviewer' }), '');
     const revMember = (await olive.api.getState()).workspace.members.find((m) => m.name === 'Rev')!;
-    await olive.api.setComputerVerified((await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId, true);
+    await olive.api.setComputerVerified(
+      (await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!.deviceId,
+      true,
+    );
     await olive.api.updateProject(project.id, { memberIds: [oliveId, revMember.id] });
     expect((await rev.api.getState()).projects.map((p) => p.name)).toEqual(['Local case']);
 
     const records = await rev.api.listEvidence(project.id);
     expect(records.find((r) => r.id === doc.id)).toMatchObject({
-      provider: 'box', path: '/Case/Signed/contract (final).txt', sha256: doc.sha256, acquiredBy: `agent:${oliveId}`,
+      provider: 'box',
+      path: '/Case/Signed/contract (final).txt',
+      sha256: doc.sha256,
+      acquiredBy: `agent:${oliveId}`,
       relocatedFrom: { provider: 'local', path: '/Case/contract.txt' },
     });
     expect((await rev.api.listFindings(project.id)).map((f) => f.title)).toEqual(['Auto-renewal clause']);
     expect((await rev.api.listChats(project.id)).map((c) => [c.id, c.createdBy])).toEqual([[chatId, oliveId]]);
     const index = await rev.api.listFileIndex(project.id);
-    expect(index.files.map((f) => [f.title, f.path, f.updatedBy])).toEqual([['Master agreement', '/Case/Signed/contract (final).txt', oliveId]]);
+    expect(index.files.map((f) => [f.title, f.path, f.updatedBy])).toEqual([
+      ['Master agreement', '/Case/Signed/contract (final).txt', oliveId],
+    ]);
 
     const log = await rev.api.listAudit(project.id, 1000);
     const created = log.find((e) => e.action === 'project.create')!;
     expect(created.actor).toBe(oliveId);
     expect(created.detail.moved).toMatchObject({ by: 'Olive at home' });
     expect(log.filter((e) => e.action === 'project.create')).toHaveLength(1);
-    expect(log.find((e) => e.action === 'evidence.relocate')?.detail).toMatchObject({ evidenceId: doc.id, matchedBy: 'provider-hash', to: { provider: 'box' } });
-    expect(log.find((e) => e.action === 'project.moved')?.detail).toMatchObject({ entries: localEntries, documents: 1, sessions: 1 });
+    expect(log.find((e) => e.action === 'evidence.relocate')?.detail).toMatchObject({
+      evidenceId: doc.id,
+      matchedBy: 'provider-hash',
+      to: { provider: 'box' },
+    });
+    expect(log.find((e) => e.action === 'project.moved')?.detail).toMatchObject({
+      entries: localEntries,
+      documents: 1,
+      sessions: 1,
+    });
     expect(JSON.stringify(log)).not.toContain(localId);
     expect((await rev.api.verifyAudit()).ok).toBe(true);
 
@@ -773,7 +1089,9 @@ describe('moving a project from this computer into the team', () => {
     await olive.api.syncSignOut();
     const local = (await olive.api.getState()).projects.find((p) => p.id === project.id)!;
     expect(local.movedTo).toMatchObject({ team: 'Review team' });
-    await expect(olive.api.updateProject(project.id, { description: 'changed' })).rejects.toThrow(/was moved to Review team/);
+    await expect(olive.api.updateProject(project.id, { description: 'changed' })).rejects.toThrow(
+      /was moved to Review team/,
+    );
   }, 60_000);
 
   it('finishes a move whose registration reached the server but whose answer was lost', async () => {
@@ -781,14 +1099,22 @@ describe('moving a project from this computer into the team', () => {
     const olive = w.desktop();
     const docs = fs.realpathSync(tempDir());
     fs.mkdirSync(path.join(docs, 'Case'));
-    fs.writeFileSync(path.join(docs, 'Case', 'contract.txt'), `This Agreement ${QUOTE}.\nEither party may terminate on 90 days notice.`);
+    fs.writeFileSync(
+      path.join(docs, 'Case', 'contract.txt'),
+      `This Agreement ${QUOTE}.\nEither party may terminate on 90 days notice.`,
+    );
     const project = await olive.api.createProject({ name: 'Local case', description: '' });
     olive.picked.folder = docs;
     await olive.api.addLocalFolder(project.id);
     await olive.review(project.id, 'Find renewal clauses.');
     await olive.api.syncJoin(w.link(w.ownerToken), '');
     const source = (await olive.api.listMovableProjects())[0].sources[0];
-    const targets = { [source.id]: { connectionId: 'conn_box', root: { ref: '/Case', kind: 'folder' as const, name: 'Case', path: '/Case' } } };
+    const targets = {
+      [source.id]: {
+        connectionId: 'conn_box',
+        root: { ref: '/Case', kind: 'folder' as const, name: 'Case', path: '/Case' },
+      },
+    };
 
     w.wire.lose = (route, method) => method === 'POST' && route === '/projects';
     await expect(olive.api.moveProject(project.id, targets, false)).rejects.toThrow();
@@ -798,7 +1124,7 @@ describe('moving a project from this computer into the team', () => {
     expect((await olive.api.listFindings(project.id)).map((f) => f.title)).toEqual(['Auto-renewal clause']);
   }, 60_000);
 
-  it('lets owners and reviewers take turns in a shared session, running it with its starter\'s settings, and keeps viewers out', async () => {
+  it("lets owners and reviewers take turns in a shared session, running it with its starter's settings, and keeps viewers out", async () => {
     const w = await world();
     const olive = w.desktop();
     const rev = w.desktop();
@@ -810,11 +1136,13 @@ describe('moving a project from this computer into the team', () => {
     await rev.api.syncJoin(await olive.api.inviteMember({ name: 'Rev Reviewer', email: '', role: 'reviewer' }), '');
     await vic.api.syncJoin(await olive.api.inviteMember({ name: 'Vic Viewer', email: '', role: 'viewer' }), '');
     const members = (await olive.api.getState()).workspace.members;
-    for (const c of (await olive.api.listComputers()).filter((x) => !x.thisComputer)) await olive.api.setComputerVerified(c.deviceId, true);
+    for (const c of (await olive.api.listComputers()).filter((x) => !x.thisComputer))
+      await olive.api.setComputerVerified(c.deviceId, true);
     await olive.api.updateProject(project.id, { memberIds: members.map((m) => m.id) });
     for (const d of [rev, vic]) {
       await d.api.getState();
-      for (const c of (await d.api.listComputers()).filter((x) => !x.thisComputer)) await d.api.setComputerVerified(c.deviceId, true);
+      for (const c of (await d.api.listComputers()).filter((x) => !x.thisComputer))
+        await d.api.setComputerVerified(c.deviceId, true);
     }
     // Olive's model needs a key; it goes to the reviewers with the session, encrypted for their computers only.
     await olive.api.setChatShared(chatId, true);
@@ -825,26 +1153,42 @@ describe('moving a project from this computer into the team', () => {
     // Rev sends: it goes into the session's queue, Rev's app takes the lock and runs it with the shared settings.
     const from = rev.events.length;
     expect(await rev.api.sendMessage(chatId, 'Anything about termination?')).toEqual({ queued: true });
-    for (let i = 0; i < 600 && !rev.events.slice(from).some((e) => e.chatId === chatId && (e.type === 'done' || e.type === 'error')); i++) await new Promise((r) => setTimeout(r, 10));
+    for (
+      let i = 0;
+      i < 600 && !rev.events.slice(from).some((e) => e.chatId === chatId && (e.type === 'done' || e.type === 'error'));
+      i++
+    )
+      await new Promise((r) => setTimeout(r, 10));
     const failed = rev.events.slice(from).find((e) => e.type === 'error');
     expect(failed && failed.type === 'error' ? failed.message : null).toBeNull();
     await new Promise((r) => setTimeout(r, 200));
 
     // Everyone reads the same conversation: Olive's turn, then Rev's, each answered.
-    const users = (c: { turns: { role: string; text?: string; by?: string }[] }) => c.turns.filter((t) => t.role === 'user').map((t) => [t.text, t.by]);
+    const users = (c: { turns: { role: string; text?: string; by?: string }[] }) =>
+      c.turns.filter((t) => t.role === 'user').map((t) => [t.text, t.by]);
     const revMember = members.find((m) => m.name === 'Rev Reviewer')!;
-    const expected = [['Find renewal clauses.', members[0].id], ['Anything about termination?', revMember.id]];
+    const expected = [
+      ['Find renewal clauses.', members[0].id],
+      ['Anything about termination?', revMember.id],
+    ];
     expect(users(await olive.api.getChat(chatId))).toEqual(expected);
     expect(users(await vic.api.getChat(chatId))).toEqual(expected);
-    expect((await olive.api.getChat(chatId)).turns.at(-1)).toMatchObject({ role: 'assistant', text: 'Recorded one finding.' });
+    expect((await olive.api.getChat(chatId)).turns.at(-1)).toMatchObject({
+      role: 'assistant',
+      text: 'Recorded one finding.',
+    });
     // The lock was given up, and nothing is left waiting.
     expect(await rev.api.listQueued(chatId)).toEqual([]);
 
     // The settings, with the API key and sign-ins, are on the server only as ciphertext, and viewers are not given their key.
     const row = (await w.db.query<{ config: string }>('SELECT config FROM chats WHERE id = $1', [chatId])).rows[0];
     expect(row.config).not.toContain('scripted-model');
-    const holders = (await w.db.query<{ name: string }>(
-      'SELECT m.name FROM chat_keys k JOIN devices d ON d.id = k.device_id JOIN members m ON m.id = d.member_id WHERE k.chat_id = $1 ORDER BY m.name', [chatId])).rows.map((r) => r.name);
+    const holders = (
+      await w.db.query<{ name: string }>(
+        'SELECT m.name FROM chat_keys k JOIN devices d ON d.id = k.device_id JOIN members m ON m.id = d.member_id WHERE k.chat_id = $1 ORDER BY m.name',
+        [chatId],
+      )
+    ).rows.map((r) => r.name);
     expect(holders).toEqual(['Olive Owner', 'Rev Reviewer']);
 
     // Unshared, it is Olive's alone again, and keeps Rev's turn.

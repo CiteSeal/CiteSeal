@@ -2,7 +2,15 @@ import crypto from 'node:crypto';
 
 // What computers sign and what the server chains is defined once, in the protocol the server also imports.
 export {
-  chainHash, chatKeyScope, deviceIdOf, entrySigningInput, GENESIS_HASH, requestSigningInput, sha256Hex, verify, wrapSigningInput,
+  chainHash,
+  chatKeyScope,
+  deviceIdOf,
+  entrySigningInput,
+  GENESIS_HASH,
+  requestSigningInput,
+  sha256Hex,
+  verify,
+  wrapSigningInput,
 } from '../../server/protocol/formats.ts';
 
 /**
@@ -28,16 +36,20 @@ export interface DeviceKeys {
 const b64 = (b: Buffer) => b.toString('base64');
 const sha256 = (data: Buffer | string) => crypto.createHash('sha256').update(data).digest();
 
-const privateKey = (der: string) => crypto.createPrivateKey({ key: Buffer.from(der, 'base64'), format: 'der', type: 'pkcs8' });
-const publicKey = (der: string) => crypto.createPublicKey({ key: Buffer.from(der, 'base64'), format: 'der', type: 'spki' });
+const privateKey = (der: string) =>
+  crypto.createPrivateKey({ key: Buffer.from(der, 'base64'), format: 'der', type: 'pkcs8' });
+const publicKey = (der: string) =>
+  crypto.createPublicKey({ key: Buffer.from(der, 'base64'), format: 'der', type: 'spki' });
 
 export function generateDeviceKeys(): DeviceKeys {
   const sign = crypto.generateKeyPairSync('ed25519');
   const dh = crypto.generateKeyPairSync('x25519');
   const der = (k: crypto.KeyObject, type: 'pkcs8' | 'spki') => b64(k.export({ format: 'der', type }) as Buffer);
   return {
-    signPrivate: der(sign.privateKey, 'pkcs8'), signPublic: der(sign.publicKey, 'spki'),
-    dhPrivate: der(dh.privateKey, 'pkcs8'), dhPublic: der(dh.publicKey, 'spki'),
+    signPrivate: der(sign.privateKey, 'pkcs8'),
+    signPublic: der(sign.publicKey, 'spki'),
+    dhPrivate: der(dh.privateKey, 'pkcs8'),
+    dhPublic: der(dh.publicKey, 'spki'),
   };
 }
 
@@ -80,7 +92,15 @@ export function decrypt(key: Buffer, ciphertext: string, context: string): Buffe
 }
 
 const wrapKeyFor = (shared: Buffer, ephemeralPublic: Buffer, recipientPublic: string, context: string) =>
-  Buffer.from(crypto.hkdfSync('sha256', shared, Buffer.concat([ephemeralPublic, Buffer.from(recipientPublic, 'base64')]), `citeseal key wrap\n${context}`, 32));
+  Buffer.from(
+    crypto.hkdfSync(
+      'sha256',
+      shared,
+      Buffer.concat([ephemeralPublic, Buffer.from(recipientPublic, 'base64')]),
+      `citeseal key wrap\n${context}`,
+      32,
+    ),
+  );
 
 /** Encrypt a project key so that only the computer holding the matching private key can recover it. */
 export function wrapKey(projectKey: Buffer, recipientDhPublic: string, context: string): string {
@@ -94,8 +114,15 @@ export function wrapKey(projectKey: Buffer, recipientDhPublic: string, context: 
 export function unwrapKey(wrapped: string, keys: Pick<DeviceKeys, 'dhPrivate' | 'dhPublic'>, context: string): Buffer {
   const [ephemeralPublic, sealed] = wrapped.split('.');
   if (!ephemeralPublic || !sealed) throw new Error('The wrapped key is malformed.');
-  const shared = crypto.diffieHellman({ privateKey: privateKey(keys.dhPrivate), publicKey: publicKey(ephemeralPublic) });
-  const key = decrypt(wrapKeyFor(shared, Buffer.from(ephemeralPublic, 'base64'), keys.dhPublic, context), sealed, context);
+  const shared = crypto.diffieHellman({
+    privateKey: privateKey(keys.dhPrivate),
+    publicKey: publicKey(ephemeralPublic),
+  });
+  const key = decrypt(
+    wrapKeyFor(shared, Buffer.from(ephemeralPublic, 'base64'), keys.dhPublic, context),
+    sealed,
+    context,
+  );
   if (key.length !== 32) throw new Error('The wrapped key has the wrong length.');
   return key;
 }

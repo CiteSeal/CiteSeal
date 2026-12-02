@@ -28,7 +28,9 @@ export function useTranscriptScroll(session: unknown, content: DependencyList) {
   const settle = useRef(0);
   const pin = () => {
     cancelAnimationFrame(settle.current);
-    let last = -1, still = 0, frames = 0;
+    let last = -1,
+      still = 0,
+      frames = 0;
     const step = () => {
       const el = scroller.current;
       if (!el || !following.current) return;
@@ -70,14 +72,18 @@ export function useTranscriptScroll(session: unknown, content: DependencyList) {
       pin();
     }
   };
-  const touch = () => { touched.current = Date.now(); };
+  const touch = () => {
+    touched.current = Date.now();
+  };
   const handlers = {
     onScroll,
     onWheel: touch,
     onTouchMove: touch,
     onKeyDown: touch,
     // A hold on the scrollbar scrolls for as long as it lasts, with no other sign of the reader.
-    onPointerDown: () => { held.current = true; },
+    onPointerDown: () => {
+      held.current = true;
+    },
   };
   useEffect(() => {
     const release = () => {
@@ -86,20 +92,30 @@ export function useTranscriptScroll(session: unknown, content: DependencyList) {
     };
     window.addEventListener('pointerup', release);
     window.addEventListener('pointercancel', release);
-    return () => { window.removeEventListener('pointerup', release); window.removeEventListener('pointercancel', release); };
+    return () => {
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
+    };
   }, []);
   // A session opens at its latest message, and comes back to it whenever the window regains focus.
-  useEffect(() => { toBottom(); }, [session]);
+  useEffect(() => {
+    toBottom();
+  }, [session]);
   useEffect(() => {
     const onFocus = () => toBottom();
     window.addEventListener('focus', onFocus);
-    return () => { window.removeEventListener('focus', onFocus); cancelAnimationFrame(settle.current); };
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      cancelAnimationFrame(settle.current);
+    };
   }, []);
   useEffect(() => {
     if (following.current) pin();
     else setUnseen(true);
   }, content);
   /** The reader's own message brings them back to the bottom to watch the answer. */
-  const follow = () => { following.current = true; };
+  const follow = () => {
+    following.current = true;
+  };
   return { scroller, atBottom, unseen, toBottom, handlers, follow };
 }

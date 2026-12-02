@@ -6,12 +6,22 @@ import { Store } from '../src/main/store';
 import type { ChatMeta, Turn } from '../src/shared/types';
 import { tempDir } from './helpers';
 
-const meta = (id: string): ChatMeta => ({ id, projectId: 'prj_1', title: 'A session', createdAt: '2026-12-01T10:00:00Z', createdBy: 'mem_1', modelProfileId: 'model_1' });
+const meta = (id: string): ChatMeta => ({
+  id,
+  projectId: 'prj_1',
+  title: 'A session',
+  createdAt: '2026-12-01T10:00:00Z',
+  createdBy: 'mem_1',
+  modelProfileId: 'model_1',
+});
 const said = (text: string): Turn => ({ role: 'user', text, by: 'mem_1', at: '2026-12-01T10:00:00Z' });
 /** What is on disk for a session, read apart from the store. */
 const rows = (dir: string, chat: string) => {
   const sql = new DatabaseSync(path.join(dir, 'citeseal.db'), { readOnly: true });
-  const out = sql.prepare('SELECT pos, json FROM turn WHERE chat = ? ORDER BY pos').all(chat) as { pos: number; json: string }[];
+  const out = sql.prepare('SELECT pos, json FROM turn WHERE chat = ? ORDER BY pos').all(chat) as {
+    pos: number;
+    json: string;
+  }[];
   sql.close();
   return out;
 };
@@ -60,17 +70,28 @@ describe('session turns in the database', () => {
     let written = 0;
     const counted = (text: string): Turn => {
       const turn = said(text);
-      return Object.defineProperty(turn, 'toJSON', { enumerable: false, value: () => { written++; return { ...turn }; } });
+      return Object.defineProperty(turn, 'toJSON', {
+        enumerable: false,
+        value: () => {
+          written++;
+          return { ...turn };
+        },
+      });
     };
     chat.turns.push(counted('one'), counted('two'));
     store.saveChat(chat);
     expect(store.turnsBeforeSummary('chat_a')).toBeNull();
-    chat.turns.push({ role: 'summary', text: 'So far.', at: '2026-12-01T10:01:00Z', profileId: 'model_1', model: 'test-model' }, counted('three'));
+    chat.turns.push(
+      { role: 'summary', text: 'So far.', at: '2026-12-01T10:01:00Z', profileId: 'model_1', model: 'test-model' },
+      counted('three'),
+    );
     store.saveChat(chat);
     store.saveChat(chat);
     expect(written).toBe(3);
     // A turn cannot be changed in place, which would go unsaved: it is replaced.
-    expect(() => { (chat.turns[0] as { text: string }).text = 'changed'; }).toThrow(TypeError);
+    expect(() => {
+      (chat.turns[0] as { text: string }).text = 'changed';
+    }).toThrow(TypeError);
 
     expect(store.turnsBeforeSummary('chat_a')!.map((t) => t.role === 'user' && t.text)).toEqual(['one', 'two']);
     // A session read back and added to writes only what is new.
@@ -90,15 +111,23 @@ describe('session turns in the database', () => {
 
     const chats = path.join(dir, 'chats');
     fs.mkdirSync(chats);
-    fs.writeFileSync(path.join(chats, 'chat_old.json'), JSON.stringify({ turns: [said('from the file'), said('and more')] }));
+    fs.writeFileSync(
+      path.join(chats, 'chat_old.json'),
+      JSON.stringify({ turns: [said('from the file'), said('and more')] }),
+    );
     // Left behind by a copy of the app that stopped before removing it: the database has the later word.
     fs.writeFileSync(path.join(chats, 'chat_kept.json'), JSON.stringify({ turns: [said('stale')] }));
     // Belongs to no session this workspace lists: not this version's to remove.
     fs.writeFileSync(path.join(chats, 'chat_unknown.json'), JSON.stringify({ turns: [said('orphan')] }));
 
     const store = new Store(dir);
-    expect(store.loadChat('chat_old').turns.map((t) => t.role === 'user' && t.text)).toEqual(['from the file', 'and more']);
-    expect(store.loadChat('chat_kept').turns.map((t) => t.role === 'user' && t.text)).toEqual(['already in the database']);
+    expect(store.loadChat('chat_old').turns.map((t) => t.role === 'user' && t.text)).toEqual([
+      'from the file',
+      'and more',
+    ]);
+    expect(store.loadChat('chat_kept').turns.map((t) => t.role === 'user' && t.text)).toEqual([
+      'already in the database',
+    ]);
     expect(fs.readdirSync(chats)).toEqual(['chat_unknown.json']);
   });
 });

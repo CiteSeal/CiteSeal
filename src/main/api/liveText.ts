@@ -17,8 +17,10 @@ export function createLiveText({ deps, store, share }: { deps: ApiDeps; store: S
     if (!pending) return;
     clearTimeout(pending.timer);
     liveText.delete(chatId);
-    if (projectId && pending.reasoning) share.publishLive(projectId, { kind: 'event', event: { chatId, type: 'reasoning', delta: pending.reasoning } });
-    if (projectId && pending.text) share.publishLive(projectId, { kind: 'event', event: { chatId, type: 'text', delta: pending.text } });
+    if (projectId && pending.reasoning)
+      share.publishLive(projectId, { kind: 'event', event: { chatId, type: 'reasoning', delta: pending.reasoning } });
+    if (projectId && pending.text)
+      share.publishLive(projectId, { kind: 'event', event: { chatId, type: 'text', delta: pending.text } });
   };
   /** Everything the review tells this computer's screen also goes, encrypted, to teammates watching it. */
   const emit = (ev: AgentEvent): void => {
@@ -27,11 +29,18 @@ export function createLiveText({ deps, store, share }: { deps: ApiDeps; store: S
     if (!share.isShared(projectId)) return;
     if (ev.type === 'text' || ev.type === 'reasoning') {
       let pending = liveText.get(ev.chatId);
-      if (!pending) liveText.set(ev.chatId, pending = { text: '', reasoning: '', timer: setTimeout(() => flushLiveText(ev.chatId), 200) });
+      if (!pending)
+        liveText.set(
+          ev.chatId,
+          (pending = { text: '', reasoning: '', timer: setTimeout(() => flushLiveText(ev.chatId), 200) }),
+        );
       // Thinking that arrives after answer text has been gathered belongs to a later step: send what came before it first.
       if (ev.type === 'reasoning' && pending.text) {
         flushLiveText(ev.chatId);
-        liveText.set(ev.chatId, pending = { text: '', reasoning: '', timer: setTimeout(() => flushLiveText(ev.chatId), 200) });
+        liveText.set(
+          ev.chatId,
+          (pending = { text: '', reasoning: '', timer: setTimeout(() => flushLiveText(ev.chatId), 200) }),
+        );
       }
       pending[ev.type === 'text' ? 'text' : 'reasoning'] += ev.delta;
       return;
@@ -39,7 +48,11 @@ export function createLiveText({ deps, store, share }: { deps: ApiDeps; store: S
     flushLiveText(ev.chatId);
     if (ev.type === 'tool_start') share.publishLive(projectId, { kind: 'event', event: ev });
     // The full result reaches teammates with the saved conversation; live, a short excerpt is enough.
-    else if (ev.type === 'tool_end') share.publishLive(projectId, { kind: 'event', event: { ...ev, result: { ...ev.result, content: ev.result.content.slice(0, 2000), images: undefined } } });
+    else if (ev.type === 'tool_end')
+      share.publishLive(projectId, {
+        kind: 'event',
+        event: { ...ev, result: { ...ev.result, content: ev.result.content.slice(0, 2000), images: undefined } },
+      });
     // Teammates are told to fetch a step once it has actually been saved to the server (see below).
     else if (ev.type === 'turn_saved') share.queueChat(ev.chatId);
     // "Done" is passed on once the finished conversation has been saved to the server (below), so

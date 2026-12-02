@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { errorText } from '../../shared/text';
-import { type Chat, type ChatMeta, COMPACT_COMMAND, type QueuedMessage, type ToolCall, type ToolResult } from '../../shared/types';
+import {
+  type Chat,
+  type ChatMeta,
+  COMPACT_COMMAND,
+  type QueuedMessage,
+  type ToolCall,
+  type ToolResult,
+} from '../../shared/types';
 import { api, onAgentEvent, onProjectChanged } from './api';
 
 /** How often an answer being written is redrawn. */
@@ -67,16 +74,21 @@ export function useSessions(project: { id: string }, notify: (message: string) =
     }
   }, [project.id, notify]);
 
-  const loadChat = useCallback(async (id: string) => {
-    try {
-      const c = await api.getChat(id);
-      if (chatIdRef.current === id) setChat(c);
-    } catch (err) {
-      notify(errorText(err));
-    }
-  }, [notify]);
+  const loadChat = useCallback(
+    async (id: string) => {
+      try {
+        const c = await api.getChat(id);
+        if (chatIdRef.current === id) setChat(c);
+      } catch (err) {
+        notify(errorText(err));
+      }
+    },
+    [notify],
+  );
 
-  useEffect(() => { void loadChats(); }, [loadChats]);
+  useEffect(() => {
+    void loadChats();
+  }, [loadChats]);
   // The list is shown from what this computer has; when a newer one has been fetched, show that.
   useEffect(() => onProjectChanged(project.id, ['chats'], () => void loadChats()), [project.id, loadChats]);
   useEffect(() => {
@@ -88,90 +100,118 @@ export function useSessions(project: { id: string }, notify: (message: string) =
     setLiveResults(new Map());
     if (chatId) {
       void loadChat(chatId);
-      void api.listQueued(chatId).then((q) => setQueued((m) => new Map(m).set(chatId, q)), () => {});
+      void api.listQueued(chatId).then(
+        (q) => setQueued((m) => new Map(m).set(chatId, q)),
+        () => {},
+      );
     }
   }, [chatId, loadChat]);
 
-  useEffect(() => onAgentEvent((ev) => {
-    const current = ev.chatId === chatIdRef.current;
-    if (ev.type === 'typing') {
-      setTyping({ chatId: ev.chatId, by: ev.by, at: Date.now() });
-      return;
-    }
-    if (ev.type === 'queue') {
-      setQueued((m) => new Map(m).set(ev.chatId, ev.queue));
-      return;
-    }
-    if (ev.type === 'started') {
-      // A queued message went out: it joins the conversation, and its answer streams in below it.
-      setRunning((s) => new Set(s).add(ev.chatId));
-      if (current) {
-        setStreamText('');
-        setStreamReasoning('');
-        setLiveCall(null);
-        // A request to summarize the session is not a message in it.
-        setChat((c) => (c && c.id === ev.chatId && ev.text.trim() !== COMPACT_COMMAND && !(c.turns.at(-1)?.role === 'user' && (c.turns.at(-1) as { text?: string }).text === ev.text)
-          ? { ...c, turns: [...c.turns, { role: 'user', text: ev.text, by: ev.by, at: new Date().toISOString() }] } : c));
-      }
-      return;
-    }
-    if (ev.type === 'remote_start') {
-      // A teammate asked something in their review: show the question now and their assistant's answer as it comes.
-      setTyping(null);
-      setRunning((s) => new Set(s).add(ev.chatId));
-      if (current) {
-        setStreamText('');
-        setStreamReasoning('');
-        setChat((c) => (c && c.id === ev.chatId && ev.text.trim() !== COMPACT_COMMAND ? { ...c, turns: [...c.turns, { role: 'user', text: ev.text, by: ev.by, at: new Date().toISOString() }] } : c));
-      }
-      void loadChats();
-      return;
-    }
-    if (ev.type === 'done' || ev.type === 'error') {
-      setRunning((s) => { const n = new Set(s); n.delete(ev.chatId); return n; });
-      if (ev.type === 'error') notify(ev.message);
-      void loadChats();
-    }
-    if (!current) return;
-    if (ev.type === 'compacting') {
-      setCompacting(true);
-      setSince(Date.now());
-      return;
-    }
-    // Anything else means the summary is written, or was given up.
-    if (ev.type !== 'text' && ev.type !== 'reasoning') setCompacting(false);
-    if (ev.type === 'text' || ev.type === 'reasoning') {
-      // Text arrives in many small pieces. Each redraw re-reads the whole answer so far as Markdown,
-      // so it is redrawn a few times a second: often enough to read as it comes, and seldom enough
-      // that a long answer does not make the message box slow to type in. Thinking comes the same way.
-      if (ev.type === 'text') pendingText.current += ev.delta;
-      else pendingReasoning.current += ev.delta;
-      frame.current ??= window.setTimeout(() => {
-        frame.current = null;
-        const more = pendingText.current, thought = pendingReasoning.current;
-        pendingText.current = '';
-        pendingReasoning.current = '';
-        if (more) setStreamText((t) => t + more);
-        if (thought) setStreamReasoning((t) => t + thought);
-      }, STREAM_REDRAW_MS);
-    }
-    else if (ev.type === 'tool_start') { setLiveCall(ev.call); setSince(Date.now()); }
-    else if (ev.type === 'tool_end') {
-      setLiveCall(null);
-      setSince(Date.now());
-      setLiveResults((m) => new Map(m).set(ev.result.id, ev.result));
-    }
-    else {
-      setSince(Date.now());
-      setLiveResults(new Map());
-      pendingText.current = '';
-      pendingReasoning.current = '';
-      setStreamText('');
-      setStreamReasoning('');
-      setLiveCall(null);
-      void loadChat(ev.chatId);
-    }
-  }), [notify, loadChat, loadChats]);
+  useEffect(
+    () =>
+      onAgentEvent((ev) => {
+        const current = ev.chatId === chatIdRef.current;
+        if (ev.type === 'typing') {
+          setTyping({ chatId: ev.chatId, by: ev.by, at: Date.now() });
+          return;
+        }
+        if (ev.type === 'queue') {
+          setQueued((m) => new Map(m).set(ev.chatId, ev.queue));
+          return;
+        }
+        if (ev.type === 'started') {
+          // A queued message went out: it joins the conversation, and its answer streams in below it.
+          setRunning((s) => new Set(s).add(ev.chatId));
+          if (current) {
+            setStreamText('');
+            setStreamReasoning('');
+            setLiveCall(null);
+            // A request to summarize the session is not a message in it.
+            setChat((c) =>
+              c &&
+              c.id === ev.chatId &&
+              ev.text.trim() !== COMPACT_COMMAND &&
+              !(c.turns.at(-1)?.role === 'user' && (c.turns.at(-1) as { text?: string }).text === ev.text)
+                ? {
+                    ...c,
+                    turns: [...c.turns, { role: 'user', text: ev.text, by: ev.by, at: new Date().toISOString() }],
+                  }
+                : c,
+            );
+          }
+          return;
+        }
+        if (ev.type === 'remote_start') {
+          // A teammate asked something in their review: show the question now and their assistant's answer as it comes.
+          setTyping(null);
+          setRunning((s) => new Set(s).add(ev.chatId));
+          if (current) {
+            setStreamText('');
+            setStreamReasoning('');
+            setChat((c) =>
+              c && c.id === ev.chatId && ev.text.trim() !== COMPACT_COMMAND
+                ? {
+                    ...c,
+                    turns: [...c.turns, { role: 'user', text: ev.text, by: ev.by, at: new Date().toISOString() }],
+                  }
+                : c,
+            );
+          }
+          void loadChats();
+          return;
+        }
+        if (ev.type === 'done' || ev.type === 'error') {
+          setRunning((s) => {
+            const n = new Set(s);
+            n.delete(ev.chatId);
+            return n;
+          });
+          if (ev.type === 'error') notify(ev.message);
+          void loadChats();
+        }
+        if (!current) return;
+        if (ev.type === 'compacting') {
+          setCompacting(true);
+          setSince(Date.now());
+          return;
+        }
+        // Anything else means the summary is written, or was given up.
+        if (ev.type !== 'text' && ev.type !== 'reasoning') setCompacting(false);
+        if (ev.type === 'text' || ev.type === 'reasoning') {
+          // Text arrives in many small pieces. Each redraw re-reads the whole answer so far as Markdown,
+          // so it is redrawn a few times a second: often enough to read as it comes, and seldom enough
+          // that a long answer does not make the message box slow to type in. Thinking comes the same way.
+          if (ev.type === 'text') pendingText.current += ev.delta;
+          else pendingReasoning.current += ev.delta;
+          frame.current ??= window.setTimeout(() => {
+            frame.current = null;
+            const more = pendingText.current,
+              thought = pendingReasoning.current;
+            pendingText.current = '';
+            pendingReasoning.current = '';
+            if (more) setStreamText((t) => t + more);
+            if (thought) setStreamReasoning((t) => t + thought);
+          }, STREAM_REDRAW_MS);
+        } else if (ev.type === 'tool_start') {
+          setLiveCall(ev.call);
+          setSince(Date.now());
+        } else if (ev.type === 'tool_end') {
+          setLiveCall(null);
+          setSince(Date.now());
+          setLiveResults((m) => new Map(m).set(ev.result.id, ev.result));
+        } else {
+          setSince(Date.now());
+          setLiveResults(new Map());
+          pendingText.current = '';
+          pendingReasoning.current = '';
+          setStreamText('');
+          setStreamReasoning('');
+          setLiveCall(null);
+          void loadChat(ev.chatId);
+        }
+      }),
+    [notify, loadChat, loadChats],
+  );
 
   const results = useMemo(() => {
     const map = new Map<string, ToolResult>();
@@ -181,7 +221,24 @@ export function useSessions(project: { id: string }, notify: (message: string) =
   }, [chat, liveResults]);
 
   return {
-    chats, chatId, setChatId, chat, typing, running, setRunning, queued, streamText, streamReasoning, liveCall, compacting, since,
-    composing, setComposing, loadChats, loadChat, results, isRunning: chatId !== null && running.has(chatId),
+    chats,
+    chatId,
+    setChatId,
+    chat,
+    typing,
+    running,
+    setRunning,
+    queued,
+    streamText,
+    streamReasoning,
+    liveCall,
+    compacting,
+    since,
+    composing,
+    setComposing,
+    loadChats,
+    loadChat,
+    results,
+    isRunning: chatId !== null && running.has(chatId),
   };
 }

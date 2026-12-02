@@ -13,17 +13,33 @@ import { now } from '../util';
 import type { ApiDeps } from '../api';
 
 /** Transcripts sent as a batch: submitted elsewhere, polled here, and finished when the batch ends. */
-export function createBatchJobs({ deps, store, secrets, evidence, audit, runs, scanLines }: {
-  deps: ApiDeps; store: Store; secrets: SecretStore; evidence: EvidenceStore; audit: AuditLog;
-  runs: Map<string, AbortController>; scanLines(record: EvidenceRecord, page: number): Promise<ScanWord[][] | null>;
+export function createBatchJobs({
+  deps,
+  store,
+  secrets,
+  evidence,
+  audit,
+  runs,
+  scanLines,
+}: {
+  deps: ApiDeps;
+  store: Store;
+  secrets: SecretStore;
+  evidence: EvidenceStore;
+  audit: AuditLog;
+  runs: Map<string, AbortController>;
+  scanLines(record: EvidenceRecord, page: number): Promise<ScanWord[][] | null>;
 }) {
   const db = store.db;
   // ---------- transcripts sent as a batch ----------
   // The batch's id is kept on disk; every few minutes the services are asked how far each has got, and when
   // one has ended its answers are put on their pages and the copy is saved, as a live transcript would be.
-  const batchFor = (profile: ModelProfile): BatchClient | null => (deps.batchClientFor ? deps.batchClientFor(profile) : batchClientFor(profile, secrets));
+  const batchFor = (profile: ModelProfile): BatchClient | null =>
+    deps.batchClientFor ? deps.batchClientFor(profile) : batchClientFor(profile, secrets);
   const pageJobFor = (from: 'pictures' | 'ocr', rec: EvidenceRecord, actor: string): Promise<PageJob> =>
-    from === 'ocr' ? formatJob({ evidence, scanLines }, rec, actor) : transcribeJob({ evidence, prepareImage: deps.prepareImage }, rec, actor);
+    from === 'ocr'
+      ? formatJob({ evidence, scanLines }, rec, actor)
+      : transcribeJob({ evidence, prepareImage: deps.prepareImage }, rec, actor);
   const publishBatch = (job: BatchJob): void => {
     store.save();
     deps.emit({ chatId: job.id, type: 'batch_job', job: { ...job } });
@@ -34,16 +50,35 @@ export function createBatchJobs({ deps, store, secrets, evidence, audit, runs, s
     job.stage = 'saving';
     publishBatch(job);
     try {
-      if (!profile) throw new Error(`The AI model "${job.profileName}" was removed, so its answers cannot be collected.`);
+      if (!profile)
+        throw new Error(`The AI model "${job.profileName}" was removed, so its answers cannot be collected.`);
       const member = db.workspace.members.find((m) => m.id === job.by);
       const rec = evidence.open(job.evidenceId, job.projectId, {
-        actor: job.by, via: 'transcribe', ...(member ? { user: { id: member.id, name: member.name } } : {}),
-        model: { profile: profile.name, model: profile.model, endpoint: profile.baseUrl ?? 'api.anthropic.com', access: accessOf(profile) },
+        actor: job.by,
+        via: 'transcribe',
+        ...(member ? { user: { id: member.id, name: member.name } } : {}),
+        model: {
+          profile: profile.name,
+          model: profile.model,
+          endpoint: profile.baseUrl ?? 'api.anthropic.com',
+          access: accessOf(profile),
+        },
       });
       const answers = await batch.results(job.batchId);
       const plan = await pageJobFor(job.from, rec, job.by);
-      const missing = answers.size === 0 ? 'the batch ended with no answers' : 'no answer came back for this page before the batch ended';
-      const { record } = await finishBatch({ evidence, audit, render: deps.freeze }, plan, job.by, { profile, client: job.client }, job.batchId, answers, missing);
+      const missing =
+        answers.size === 0
+          ? 'the batch ended with no answers'
+          : 'no answer came back for this page before the batch ended';
+      const { record } = await finishBatch(
+        { evidence, audit, render: deps.freeze },
+        plan,
+        job.by,
+        { profile, client: job.client },
+        job.batchId,
+        answers,
+        missing,
+      );
       job.resultId = record.id;
       job.stage = 'done';
       // The pages and answers are no longer needed at the service.
@@ -86,13 +121,17 @@ export function createBatchJobs({ deps, store, secrets, evidence, audit, runs, s
           // Offline or the service is busy: the next check tries again.
         }
       }
-    })().finally(() => { checkingBatches = null; });
+    })().finally(() => {
+      checkingBatches = null;
+    });
     return checkingBatches;
   };
   const batchPollMs = deps.batchPollMs ?? 120_000;
   if (batchPollMs > 0) {
     setTimeout(() => void checkBatchJobs(), 5_000).unref?.();
-    setInterval(() => { if (db.batchJobs.some((j) => j.stage === 'waiting')) void checkBatchJobs(); }, batchPollMs).unref?.();
+    setInterval(() => {
+      if (db.batchJobs.some((j) => j.stage === 'waiting')) void checkBatchJobs();
+    }, batchPollMs).unref?.();
   }
   return { batchFor, pageJobFor, publishBatch, finishBatchJob, checkBatchJobs };
 }

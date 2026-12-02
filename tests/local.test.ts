@@ -14,8 +14,14 @@ function desktop() {
   const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
   const picked: { folder: string | null } = { folder: null };
   const api = createApi({
-    store, audit, secrets: new MemorySecretStore(), evidence: new EvidenceStore(dir, store, audit),
-    openUrl: async () => {}, emit: () => {}, chooseSavePath: async () => null, chooseFolder: async () => picked.folder,
+    store,
+    audit,
+    secrets: new MemorySecretStore(),
+    evidence: new EvidenceStore(dir, store, audit),
+    openUrl: async () => {},
+    emit: () => {},
+    chooseSavePath: async () => null,
+    chooseFolder: async () => picked.folder,
   });
   return { api, store, audit, picked };
 }
@@ -41,7 +47,10 @@ describe('a project that reviews a folder on this computer', () => {
     expect(source).toMatchObject({ provider: 'local', root: null, localPath: docs });
     // A local folder is not a cloud account, so it does not appear among the connections.
     expect(state.connections).toEqual([]);
-    expect(audit.readAll().find((e) => e.action === 'source.add')?.detail).toMatchObject({ provider: 'local', folder: docs });
+    expect(audit.readAll().find((e) => e.action === 'source.add')?.detail).toMatchObject({
+      provider: 'local',
+      folder: docs,
+    });
 
     const top = await api.listCloudFolder(source.connectionId, null);
     expect(top.entries.map((e) => e.path)).toEqual(['/Contracts']);
@@ -67,7 +76,10 @@ describe('adding a folder', () => {
     picked.folder = docs;
     await api.addLocalFolder(project.id);
     let report = null;
-    for (let i = 0; i < 400 && !report; i++) { await new Promise((r) => setTimeout(r, 10)); report = await api.lastCrossCheck(project.id); }
+    for (let i = 0; i < 400 && !report; i++) {
+      await new Promise((r) => setTimeout(r, 10));
+      report = await api.lastCrossCheck(project.id);
+    }
     expect(report).toMatchObject({ documents: 2 });
     // Both files were read and recorded as evidence, though nobody opened them.
     expect((await api.listEvidence(project.id)).map((r) => r.name).sort()).toEqual(['a.txt', 'b.txt']);
@@ -93,7 +105,11 @@ describe('editing and deleting a project', () => {
     expect(state.projects.map((p) => p.id)).toEqual([other.id]);
     expect(store.db.connections).toEqual([]);
     expect(fs.readFileSync(path.join(docs, 'a.txt'), 'utf8')).toBe('kept');
-    expect(audit.readAll().at(-1)).toMatchObject({ action: 'project.delete', projectId: null, detail: { projectId: project.id, name: 'New name' } });
+    expect(audit.readAll().at(-1)).toMatchObject({
+      action: 'project.delete',
+      projectId: null,
+      detail: { projectId: project.id, name: 'New name' },
+    });
     expect((await api.verifyAudit()).ok).toBe(true);
   });
 
@@ -114,7 +130,10 @@ describe('public address lookup', () => {
     const off = publicIpUrl({ CITESEAL_PUBLIC_IP_URL: 'off' });
     expect(off).toBeNull();
     let calls = 0;
-    const lookup = createPublicIpLookup(off, (async () => { calls += 1; return new Response('1.2.3.4'); }) as unknown as typeof fetch);
+    const lookup = createPublicIpLookup(off, (async () => {
+      calls += 1;
+      return new Response('1.2.3.4');
+    }) as unknown as typeof fetch);
     expect(await lookup()).toBeNull();
     expect(calls).toBe(0);
   });
@@ -125,7 +144,11 @@ describe('public address lookup', () => {
     expect(url).toBe('https://ip.corp.net/v1/ip');
     let calls = 0;
     let clock = 0;
-    const answering = (body: string, status = 200) => (async () => { calls += 1; return new Response(body, { status }); }) as unknown as typeof fetch;
+    const answering = (body: string, status = 200) =>
+      (async () => {
+        calls += 1;
+        return new Response(body, { status });
+      }) as unknown as typeof fetch;
     const json = createPublicIpLookup(url, answering('{"ip":"203.0.113.7"}'), () => clock);
     expect(await json()).toBe('203.0.113.7');
     expect(await json()).toBe('203.0.113.7');
@@ -135,7 +158,11 @@ describe('public address lookup', () => {
     expect(calls).toBe(2);
     expect(await createPublicIpLookup(url, answering('198.51.100.4\n'))()).toBe('198.51.100.4');
     expect(await createPublicIpLookup(url, answering('<html>blocked</html>'))()).toBeNull();
-    expect(await createPublicIpLookup(url, (async () => { throw new Error('offline'); }) as unknown as typeof fetch)()).toBeNull();
+    expect(
+      await createPublicIpLookup(url, (async () => {
+        throw new Error('offline');
+      }) as unknown as typeof fetch)(),
+    ).toBeNull();
   });
 });
 
@@ -161,9 +188,19 @@ describe('first run', () => {
     await expect(api.setProfile({ name: 'Rhea Reviewer', email: 'not-an-email' })).rejects.toThrow(/email/);
     await api.setProfile({ name: ' Rhea Reviewer ', email: 'rhea@example.test' });
     const state = await api.getState();
-    expect(state.workspace.members[0]).toMatchObject({ name: 'Rhea Reviewer', email: 'rhea@example.test', role: 'owner' });
+    expect(state.workspace.members[0]).toMatchObject({
+      name: 'Rhea Reviewer',
+      email: 'rhea@example.test',
+      role: 'owner',
+    });
     // Connecting a model or creating a project part-way through does not close the welcome.
-    await api.saveModelProfile({ name: 'Local', kind: 'openai-compatible', model: 'llama', baseUrl: 'http://localhost:11434/v1', dataPolicy: '' });
+    await api.saveModelProfile({
+      name: 'Local',
+      kind: 'openai-compatible',
+      model: 'llama',
+      baseUrl: 'http://localhost:11434/v1',
+      dataPolicy: '',
+    });
     await api.createProject({ name: 'P', description: '' });
     expect((await api.getState()).firstRun).toBe(true);
     await api.finishWelcome();
@@ -172,8 +209,13 @@ describe('first run', () => {
     // The same data opened again: still done. And a store from before the welcome existed, with a project in it, never sees it.
     delete store.db.settings.onboarded;
     const again = createApi({
-      store, audit: new AuditLog(path.join(store.dataDir, 'audit.jsonl')), secrets: new MemorySecretStore(),
-      evidence: new EvidenceStore(store.dataDir, store, new AuditLog(path.join(store.dataDir, 'audit.jsonl'))), openUrl: async () => {}, emit: () => {}, chooseSavePath: async () => null,
+      store,
+      audit: new AuditLog(path.join(store.dataDir, 'audit.jsonl')),
+      secrets: new MemorySecretStore(),
+      evidence: new EvidenceStore(store.dataDir, store, new AuditLog(path.join(store.dataDir, 'audit.jsonl'))),
+      openUrl: async () => {},
+      emit: () => {},
+      chooseSavePath: async () => null,
     });
     expect((await again.getState()).firstRun).toBe(false);
   });

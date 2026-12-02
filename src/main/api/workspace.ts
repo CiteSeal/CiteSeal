@@ -11,9 +11,29 @@ import { type ApiContext } from './context';
 
 /** The workspace, its members and profiles, settings, and AI model connections. */
 export function workspaceMethods(
-  ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'db' | 'state'>
-    & { storage: Pick<ApiContext['storage'], 'builtInCloud'>; models: Pick<ApiContext['models'], 'learnVision' | 'learnWindow' | 'providerModels' | 'profileById'>; team: Pick<ApiContext['team'], 'sync' | 'remote' | 'share' | 'freshen'>; access: Pick<ApiContext['access'], 'me' | 'requireRole' | 'requireLocalAdmin' | 'canSee'>; speechWork: Pick<ApiContext['speechWork'], 'speechJobs'> },
-): Pick<Api, 'getState' | 'updateWorkspace' | 'saveMember' | 'removeMember' | 'saveSettings' | 'saveModelProfile' | 'testModelProfile' | 'listEndpointModels' | 'removeModelProfile' | 'setProfile' | 'setReviewer' | 'finishWelcome' | 'listProviderModels'> {
+  ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'db' | 'state'> & {
+    storage: Pick<ApiContext['storage'], 'builtInCloud'>;
+    models: Pick<ApiContext['models'], 'learnVision' | 'learnWindow' | 'providerModels' | 'profileById'>;
+    team: Pick<ApiContext['team'], 'sync' | 'remote' | 'share' | 'freshen'>;
+    access: Pick<ApiContext['access'], 'me' | 'requireRole' | 'requireLocalAdmin' | 'canSee'>;
+    speechWork: Pick<ApiContext['speechWork'], 'speechJobs'>;
+  },
+): Pick<
+  Api,
+  | 'getState'
+  | 'updateWorkspace'
+  | 'saveMember'
+  | 'removeMember'
+  | 'saveSettings'
+  | 'saveModelProfile'
+  | 'testModelProfile'
+  | 'listEndpointModels'
+  | 'removeModelProfile'
+  | 'setProfile'
+  | 'setReviewer'
+  | 'finishWelcome'
+  | 'listProviderModels'
+> {
   const { deps, store, secrets, audit, db } = ctx;
   const { sync, remote, share, freshen } = ctx.team;
   const { me, requireRole, requireLocalAdmin, canSee } = ctx.access;
@@ -29,19 +49,31 @@ export function workspaceMethods(
         settings: {
           ...db.settings,
           modelProfiles: db.settings.modelProfiles.map((p) => ({ ...p, hasKey: secrets.has(modelKeyName(p.id)) })),
-          cloud: { ...db.settings.cloud, box: { ...db.settings.cloud.box, hasSecret: secrets.has('cloud:box:clientSecret') } },
+          cloud: {
+            ...db.settings.cloud,
+            box: { ...db.settings.cloud.box, hasSecret: secrets.has('cloud:box:clientSecret') },
+          },
         },
         // Local folders belong to one project source each; the list of accounts shows cloud sign-ins only.
         connections: db.connections.filter((c) => c.provider !== 'local'),
         projects: db.projects.filter((p) => canSee(p, m)),
         oauthRedirectUri: OAUTH_REDIRECT_URI,
-        builtInCloud: [...(['dropbox', 'onedrive'] as const).filter((p) => Boolean(builtInCloud[p])), ...(builtInCloud.boxSignIn ? ['box' as const] : [])],
+        builtInCloud: [
+          ...(['dropbox', 'onedrive'] as const).filter((p) => Boolean(builtInCloud[p])),
+          ...(builtInCloud.boxSignIn ? ['box' as const] : []),
+        ],
         boxSignInHost: builtInCloud.boxSignIn ? new URL(builtInCloud.boxSignIn).host : null,
         dataDir: store.dataDir,
         speechJobs: [...speechJobs.values()].map((j) => ({ ...j, lines: [...j.lines] })),
-        batchJobs: db.batchJobs.filter((j) => db.projects.some((p) => p.id === j.projectId && canSee(p, m))).map((j) => ({ ...j })),
+        batchJobs: db.batchJobs
+          .filter((j) => db.projects.some((p) => p.id === j.projectId && canSee(p, m)))
+          .map((j) => ({ ...j })),
         sync: {
-          signedIn: remote(), status: ctx.state.syncStatus, message: ctx.state.syncMessage, pendingAuditEvents: db.outbox.length, notices: remote() && share.noticesConnected(),
+          signedIn: remote(),
+          status: ctx.state.syncStatus,
+          message: ctx.state.syncMessage,
+          pendingAuditEvents: db.outbox.length,
+          notices: remote() && share.noticesConnected(),
           ...(remote() ? { server: sync.session!.serverUrl, team: sync.session!.team } : {}),
           deviceCode: share.code(),
         },
@@ -57,10 +89,16 @@ export function workspaceMethods(
       }
       if (patch.currentMemberId !== undefined) {
         if (remote()) throw new Error('You are connected to a workspace server; disconnect to use local profiles.');
-        if (!db.workspace.members.some((x) => x.id === patch.currentMemberId)) throw new Error('That person is no longer in this workspace.');
+        if (!db.workspace.members.some((x) => x.id === patch.currentMemberId))
+          throw new Error('That person is no longer in this workspace.');
         const from = db.workspace.currentMemberId;
         db.workspace.currentMemberId = patch.currentMemberId;
-        audit.append({ actor: from, projectId: null, action: 'workspace.switch_profile', detail: { to: patch.currentMemberId } });
+        audit.append({
+          actor: from,
+          projectId: null,
+          action: 'workspace.switch_profile',
+          detail: { to: patch.currentMemberId },
+        });
       }
       store.save();
     },
@@ -69,7 +107,10 @@ export function workspaceMethods(
       const actor = requireRole('owner');
       if (remote()) {
         if (!input.id) throw new Error('Invite people with an invite link.');
-        await sync.request('PATCH', `/members/${input.id}`, { name: input.name, role: input.role } satisfies MemberPatchBody);
+        await sync.request('PATCH', `/members/${input.id}`, {
+          name: input.name,
+          role: input.role,
+        } satisfies MemberPatchBody);
         return;
       }
       if (input.id) {
@@ -80,11 +121,21 @@ export function workspaceMethods(
           throw new Error('A workspace needs at least one owner.');
         }
         Object.assign(m, { name: input.name, email: input.email, role: input.role });
-        audit.append({ actor: actor.id, projectId: null, action: 'member.update', detail: { memberId: m.id, role: m.role } });
+        audit.append({
+          actor: actor.id,
+          projectId: null,
+          action: 'member.update',
+          detail: { memberId: m.id, role: m.role },
+        });
       } else {
         const m: Member = { id: newId('mem'), name: input.name, email: input.email, role: input.role };
         db.workspace.members.push(m);
-        audit.append({ actor: actor.id, projectId: null, action: 'member.add', detail: { memberId: m.id, name: m.name, role: m.role } });
+        audit.append({
+          actor: actor.id,
+          projectId: null,
+          action: 'member.add',
+          detail: { memberId: m.id, name: m.name, role: m.role },
+        });
       }
       store.save();
     },
@@ -118,7 +169,12 @@ export function workspaceMethods(
       if (patch.defaultModelProfileId !== undefined) db.settings.defaultModelProfileId = patch.defaultModelProfileId;
       if (patch.keepCopies !== undefined) db.settings.keepCopies = patch.keepCopies;
       store.save();
-      audit.append({ actor: actor.id, projectId: null, action: 'settings.update', detail: { sections: Object.keys(patch) } });
+      audit.append({
+        actor: actor.id,
+        projectId: null,
+        action: 'settings.update',
+        detail: { sections: Object.keys(patch) },
+      });
     },
 
     async saveModelProfile(input, apiKey) {
@@ -147,7 +203,9 @@ export function workspaceMethods(
       if (apiKey) secrets.set(modelKeyName(id), apiKey.trim());
       store.save();
       audit.append({
-        actor: actor.id, projectId: null, action: 'model_profile.save',
+        actor: actor.id,
+        projectId: null,
+        action: 'model_profile.save',
         detail: { profileId: id, ...clean, endpoint: clean.baseUrl ?? 'default', keyChanged: Boolean(apiKey) },
       });
       return id;
@@ -173,7 +231,9 @@ export function workspaceMethods(
       }
       const ms = Date.now() - started;
       audit.append({
-        actor: actor.id, projectId: null, action: 'model_profile.test',
+        actor: actor.id,
+        projectId: null,
+        action: 'model_profile.test',
         detail: { profileId: id, model: profile.model, endpoint: profile.baseUrl ?? 'default', ok: result.ok, ms },
       });
       return { ...result, ms };
@@ -183,13 +243,17 @@ export function workspaceMethods(
       requireLocalAdmin();
       const baseUrl = input.baseUrl.trim();
       if (input.kind === 'anthropic') {
-        const key = input.apiKey?.trim() || (input.profileId ? secrets.get(modelKeyName(input.profileId)) : null) || process.env.ANTHROPIC_API_KEY;
+        const key =
+          input.apiKey?.trim() ||
+          (input.profileId ? secrets.get(modelKeyName(input.profileId)) : null) ||
+          process.env.ANTHROPIC_API_KEY;
         if (!key) throw new Error('Enter the API key first.');
         const info = await listAnthropicModelInfo(baseUrl || undefined, key);
         const chat = new Set(chatModels(info.map((m) => m.id)));
         return info.filter((m) => chat.has(m.id));
       }
-      if (!/^https?:\/\//.test(baseUrl)) throw new Error('Enter the base URL first, starting with https:// or http://.');
+      if (!/^https?:\/\//.test(baseUrl))
+        throw new Error('Enter the base URL first, starting with https:// or http://.');
       const key = input.apiKey?.trim() || (input.profileId ? secrets.get(modelKeyName(input.profileId)) : null);
       return chatModels(await listModels(baseUrl, key)).map((id) => ({ id }));
     },
@@ -210,7 +274,8 @@ export function workspaceMethods(
       const name = profile.name.trim();
       const email = profile.email.trim();
       if (!name) throw new Error('Enter your name.');
-      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('That does not look like an email address.');
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+        throw new Error('That does not look like an email address.');
       // On a team server the name belongs to the server's list; this computer's own profile is what changes here.
       if (remote()) return;
       Object.assign(m, { name, email });
@@ -232,7 +297,16 @@ export function workspaceMethods(
       db.settings.reviewer = reviewer;
       store.save();
       // What the assistant is told about the reviewer changes how it reviews, so the change is on record.
-      audit.append({ actor: me().id, projectId: null, action: 'settings.reviewer', detail: { field: reviewer.field ?? null, uses: reviewer.uses ?? [], purposeSha256: reviewer.purpose ? sha256Hex(reviewer.purpose) : null } });
+      audit.append({
+        actor: me().id,
+        projectId: null,
+        action: 'settings.reviewer',
+        detail: {
+          field: reviewer.field ?? null,
+          uses: reviewer.uses ?? [],
+          purposeSha256: reviewer.purpose ? sha256Hex(reviewer.purpose) : null,
+        },
+      });
     },
 
     async finishWelcome() {
@@ -242,37 +316,49 @@ export function workspaceMethods(
 
     async listProviderModels() {
       me();
-      return Promise.all(db.settings.modelProfiles.map(async (p) => {
-        const cached = providerModels.get(p.id);
-        if (cached && cached.key === `${p.baseUrl}|${p.model}` && Date.now() - cached.at < 10 * 60_000) return cached.value;
-        let value: ProviderModels;
-        try {
-          const key = secrets.get(modelKeyName(p.id)) ?? (p.kind === 'anthropic' ? process.env.ANTHROPIC_API_KEY ?? null : null);
-          let ids: string[] = [];
-          // A provider that does not answer must not keep the model menu waiting: it then offers the profile's own model.
-          const soon = <T>(work: Promise<T>): Promise<T> => Promise.race([work, new Promise<T>((_r, reject) => setTimeout(() => reject(new Error('The provider did not answer in time.')), 15_000))]);
-          if (p.kind === 'anthropic') {
-            const info = key ? await soon(listAnthropicModelInfo(p.baseUrl, key)) : [];
-            for (const m of info) if (m.window) learnWindow({ ...p, model: m.id }, m.window);
-            ids = info.map((m) => m.id);
-            store.save();
+      return Promise.all(
+        db.settings.modelProfiles.map(async (p) => {
+          const cached = providerModels.get(p.id);
+          if (cached && cached.key === `${p.baseUrl}|${p.model}` && Date.now() - cached.at < 10 * 60_000)
+            return cached.value;
+          let value: ProviderModels;
+          try {
+            const key =
+              secrets.get(modelKeyName(p.id)) ??
+              (p.kind === 'anthropic' ? (process.env.ANTHROPIC_API_KEY ?? null) : null);
+            let ids: string[] = [];
+            // A provider that does not answer must not keep the model menu waiting: it then offers the profile's own model.
+            const soon = <T>(work: Promise<T>): Promise<T> =>
+              Promise.race([
+                work,
+                new Promise<T>((_r, reject) =>
+                  setTimeout(() => reject(new Error('The provider did not answer in time.')), 15_000),
+                ),
+              ]);
+            if (p.kind === 'anthropic') {
+              const info = key ? await soon(listAnthropicModelInfo(p.baseUrl, key)) : [];
+              for (const m of info) if (m.window) learnWindow({ ...p, model: m.id }, m.window);
+              ids = info.map((m) => m.id);
+              store.save();
+            } else if (p.baseUrl && !missingKey({ ...p, hasKey: Boolean(key) })) {
+              ids = await soon(
+                listModels(p.baseUrl, key, fetch, {
+                  vision: (model, sees) => learnVision({ ...p, model }, sees, false),
+                  window: (model, tokens) => learnWindow({ ...p, model }, tokens),
+                }),
+              );
+              store.save();
+            }
+            // The model the profile was set up with is always offered, and first, even if the provider's list leaves it out.
+            value = { profileId: p.id, models: [p.model, ...chatModels(ids).filter((id) => id !== p.model)] };
+          } catch (err) {
+            value = { profileId: p.id, models: [p.model], error: describeModelError(err) };
           }
-          else if (p.baseUrl && !missingKey({ ...p, hasKey: Boolean(key) })) {
-            ids = await soon(listModels(p.baseUrl, key, fetch, {
-              vision: (model, sees) => learnVision({ ...p, model }, sees, false),
-              window: (model, tokens) => learnWindow({ ...p, model }, tokens),
-            }));
-            store.save();
-          }
-          // The model the profile was set up with is always offered, and first, even if the provider's list leaves it out.
-          value = { profileId: p.id, models: [p.model, ...chatModels(ids).filter((id) => id !== p.model)] };
-        } catch (err) {
-          value = { profileId: p.id, models: [p.model], error: describeModelError(err) };
-        }
-        // A failure is tried again on the next look; a good list is kept for a while.
-        if (!value.error) providerModels.set(p.id, { key: `${p.baseUrl}|${p.model}`, at: Date.now(), value });
-        return value;
-      }));
+          // A failure is tried again on the next look; a good list is kept for a while.
+          if (!value.error) providerModels.set(p.id, { key: `${p.baseUrl}|${p.model}`, at: Date.now(), value });
+          return value;
+        }),
+      );
     },
   };
 }

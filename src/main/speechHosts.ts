@@ -31,7 +31,10 @@ export function speechHostOf(profile: ModelProfile): SpeechHost | null {
   const host = SPEECH_HOSTS[preset.id];
   if (!host) return null;
   return {
-    profileId: profile.id, name: profile.name, host: preset.label, ...host,
+    profileId: profile.id,
+    name: profile.name,
+    host: preset.label,
+    ...host,
     url: `${profile.baseUrl.replace(/\/+$/, '')}/audio/transcriptions`,
   };
 }
@@ -40,7 +43,12 @@ export function speechHostOf(profile: ModelProfile): SpeechHost | null {
 export type SentPiece = { start: number; end: number; bytes: number; sha256: string; ms: number };
 
 /** Sends each piece to the server and reads back what it heard, with its times inside the piece. */
-export function remoteHearing(host: SpeechHost, apiKey: string, onSent: (p: SentPiece) => void, fetchImpl: typeof fetch = fetch): RemoteHearing {
+export function remoteHearing(
+  host: SpeechHost,
+  apiKey: string,
+  onSent: (p: SentPiece) => void,
+  fetchImpl: typeof fetch = fetch,
+): RemoteHearing {
   return {
     async hear(sound: Buffer, piece: Piece, language: string, signal?: AbortSignal): Promise<HeardChunk[]> {
       const form = new FormData();
@@ -54,7 +62,9 @@ export function remoteHearing(host: SpeechHost, apiKey: string, onSent: (p: Sent
       let res: Response | undefined;
       for (let attempt = 0; attempt < 4; attempt++) {
         res = await fetchImpl(host.url, {
-          method: 'POST', body: form, headers: { authorization: `Bearer ${apiKey}` },
+          method: 'POST',
+          body: form,
+          headers: { authorization: `Bearer ${apiKey}` },
           signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120_000)]) : AbortSignal.timeout(120_000),
         });
         // Busy: wait as long as the server asks, or a little longer each time.
@@ -66,7 +76,13 @@ export function remoteHearing(host: SpeechHost, apiKey: string, onSent: (p: Sent
         const body = (await res!.text().catch(() => '')).slice(0, 300);
         throw new Error(`${host.host} did not write out the speech (${res!.status}${body ? `: ${body}` : ''}).`);
       }
-      onSent({ start: piece.start, end: piece.end, bytes: sound.length, sha256: sha256Hex(sound), ms: Date.now() - started });
+      onSent({
+        start: piece.start,
+        end: piece.end,
+        bytes: sound.length,
+        sha256: sha256Hex(sound),
+        ms: Date.now() - started,
+      });
       return heardChunks(await res!.json());
     },
   };
@@ -78,7 +94,10 @@ export function heardChunks(body: unknown): HeardChunk[] {
   if (Array.isArray(b.segments) && b.segments.length) {
     return b.segments
       .map((s: { start?: unknown; end?: unknown; text?: unknown }) => ({
-        timestamp: [typeof s.start === 'number' ? s.start : null, typeof s.end === 'number' ? s.end : null] as [number | null, number | null],
+        timestamp: [typeof s.start === 'number' ? s.start : null, typeof s.end === 'number' ? s.end : null] as [
+          number | null,
+          number | null,
+        ],
         text: typeof s.text === 'string' ? s.text : '',
       }))
       .filter((c) => c.text.trim());

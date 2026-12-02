@@ -9,7 +9,10 @@ const devCsp: Plugin = {
   name: 'dev-csp',
   apply: 'serve',
   transformIndexHtml: (html) =>
-    html.replace("script-src 'self' 'wasm-unsafe-eval'", "script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline'; connect-src 'self' ws:"),
+    html.replace(
+      "script-src 'self' 'wasm-unsafe-eval'",
+      "script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline'; connect-src 'self' ws:",
+    ),
 };
 
 // The PDF viewer fetches these at run time, by name, from a folder: the decoders for scanned pages
@@ -23,15 +26,32 @@ const pdfAssets: Plugin = {
     server.middlewares.use('/pdfjs', (req, res, next) => {
       const rel = decodeURIComponent((req.url ?? '').split('?')[0]).replace(/^\/+/, '');
       const file = path.join(pdfRoot, rel);
-      if (!PDF_FOLDERS.includes(rel.split('/')[0]) || !file.startsWith(pdfRoot + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return next();
-      res.setHeader('Content-Type', file.endsWith('.wasm') ? 'application/wasm' : file.endsWith('.js') ? 'text/javascript' : 'application/octet-stream');
+      if (
+        !PDF_FOLDERS.includes(rel.split('/')[0]) ||
+        !file.startsWith(pdfRoot + path.sep) ||
+        !fs.existsSync(file) ||
+        !fs.statSync(file).isFile()
+      )
+        return next();
+      res.setHeader(
+        'Content-Type',
+        file.endsWith('.wasm')
+          ? 'application/wasm'
+          : file.endsWith('.js')
+            ? 'text/javascript'
+            : 'application/octet-stream',
+      );
       fs.createReadStream(file).pipe(res);
     });
   },
   generateBundle() {
     for (const folder of PDF_FOLDERS) {
       for (const name of fs.readdirSync(path.join(pdfRoot, folder))) {
-        this.emitFile({ type: 'asset', fileName: `pdfjs/${folder}/${name}`, source: fs.readFileSync(path.join(pdfRoot, folder, name)) });
+        this.emitFile({
+          type: 'asset',
+          fileName: `pdfjs/${folder}/${name}`,
+          source: fs.readFileSync(path.join(pdfRoot, folder, name)),
+        });
       }
     }
   },

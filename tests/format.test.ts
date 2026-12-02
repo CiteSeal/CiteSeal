@@ -38,7 +38,8 @@ describe('layoutText', () => {
 
 describe('word check', () => {
   it('ignores Markdown, tables, stamps and checkboxes', () => {
-    const md = '# Memorandum\n\n| Name | Amount |\n| --- | --- |\n| Smith | $1,200 |\n\n- [x] **Approved**\n\n[stamp: "DX 2"]';
+    const md =
+      '# Memorandum\n\n| Name | Amount |\n| --- | --- |\n| Smith | $1,200 |\n\n- [x] **Approved**\n\n[stamp: "DX 2"]';
     expect(wordsOf(md, true)).toEqual(['Memorandum', 'Name', 'Amount', 'Smith', '1', '200', 'Approved', 'DX', '2']);
   });
 
@@ -47,7 +48,9 @@ describe('word check', () => {
     const made = wordsOf('The Committee met on March 3, 2012 to discuss the rating', true);
     const diff = compareWords(source, made);
     expect(diff).toEqual({ added: ['Committee', '2012'], missing: ['commitee'] });
-    expect(differenceNote(diff)).toBe('[Check: the model\'s version of this page differs from the OCR text. It added "Committee", "2012" and left out "commitee".]');
+    expect(differenceNote(diff)).toBe(
+      '[Check: the model\'s version of this page differs from the OCR text. It added "Committee", "2012" and left out "commitee".]',
+    );
   });
 
   it('finds nothing when only the formatting changed', () => {
@@ -58,21 +61,42 @@ describe('word check', () => {
 });
 
 describe('formatting without thinking', () => {
-  const sse = (text: string) => new Response(
-    `data: ${JSON.stringify({ model: 'm', choices: [{ index: 0, delta: { content: text } }] })}\n\ndata: ${JSON.stringify({ model: 'm', choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`,
-    { status: 200, headers: { 'content-type': 'text/event-stream' } },
-  );
-  const profile = (id: string, baseUrl: string) => ({ id, name: id, kind: 'openai-compatible' as const, model: 'm', baseUrl, dataPolicy: '' });
-  const req = (thinking?: 'off' | 'low' | 'medium' | 'high') => ({ system: 's', turns: [], tools: [], signal: new AbortController().signal, onText: () => {}, ...(thinking ? { thinking } : {}) });
+  const sse = (text: string) =>
+    new Response(
+      `data: ${JSON.stringify({ model: 'm', choices: [{ index: 0, delta: { content: text } }] })}\n\ndata: ${JSON.stringify({ model: 'm', choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`,
+      { status: 200, headers: { 'content-type': 'text/event-stream' } },
+    );
+  const profile = (id: string, baseUrl: string) => ({
+    id,
+    name: id,
+    kind: 'openai-compatible' as const,
+    model: 'm',
+    baseUrl,
+    dataPolicy: '',
+  });
+  const req = (thinking?: 'off' | 'low' | 'medium' | 'high') => ({
+    system: 's',
+    turns: [],
+    tools: [],
+    signal: new AbortController().signal,
+    onText: () => {},
+    ...(thinking ? { thinking } : {}),
+  });
 
   it('sends each provider its own setting, only when asked', async () => {
     const { OpenAICompatProvider } = await import('../src/main/models/openaiCompat');
     const { PROVIDER_PRESETS } = await import('../src/shared/providers');
-    const url = (id: string) => PROVIDER_PRESETS.find((p) => p.id === id)!.baseUrl ?? PROVIDER_PRESETS.find((p) => p.id === id)!.regions![0].baseUrl;
+    const url = (id: string) =>
+      PROVIDER_PRESETS.find((p) => p.id === id)!.baseUrl ??
+      PROVIDER_PRESETS.find((p) => p.id === id)!.regions![0].baseUrl;
     const bodies: Record<string, unknown>[] = [];
-    vi.stubGlobal('fetch', async (_u: string, init: { body: string }) => { bodies.push(JSON.parse(init.body)); return sse('ok'); });
+    vi.stubGlobal('fetch', async (_u: string, init: { body: string }) => {
+      bodies.push(JSON.parse(init.body));
+      return sse('ok');
+    });
     try {
-      for (const id of ['deepseek', 'qwen', 'openrouter']) await new OpenAICompatProvider(profile(`p-${id}`, url(id)), 'k').run(req('off'));
+      for (const id of ['deepseek', 'qwen', 'openrouter'])
+        await new OpenAICompatProvider(profile(`p-${id}`, url(id)), 'k').run(req('off'));
       await new OpenAICompatProvider(profile('p-plain', url('deepseek')), 'k').run(req());
     } finally {
       vi.unstubAllGlobals();
@@ -89,7 +113,9 @@ describe('formatting without thinking', () => {
     vi.stubGlobal('fetch', async (_u: string, init: { body: string }) => {
       const body = JSON.parse(init.body);
       bodies.push(body);
-      return 'reasoning_effort' in body ? new Response('{"error":"Unrecognized request argument: reasoning_effort"}', { status: 400 }) : sse('formatted');
+      return 'reasoning_effort' in body
+        ? new Response('{"error":"Unrecognized request argument: reasoning_effort"}', { status: 400 })
+        : sse('formatted');
     });
     try {
       const p = new OpenAICompatProvider(profile('p-openai', 'https://api.openai.com/v1'), 'k');
@@ -104,9 +130,14 @@ describe('formatting without thinking', () => {
   it('sends an effort level where the provider takes one, and nothing where it only has on and off', async () => {
     const { OpenAICompatProvider } = await import('../src/main/models/openaiCompat');
     const bodies: Record<string, unknown>[] = [];
-    vi.stubGlobal('fetch', async (_u: string, init: { body: string }) => { bodies.push(JSON.parse(init.body)); return sse('ok'); });
+    vi.stubGlobal('fetch', async (_u: string, init: { body: string }) => {
+      bodies.push(JSON.parse(init.body));
+      return sse('ok');
+    });
     try {
-      await new OpenAICompatProvider(profile('lv-deepinfra', 'https://api.deepinfra.com/v1/openai'), 'k').run(req('medium'));
+      await new OpenAICompatProvider(profile('lv-deepinfra', 'https://api.deepinfra.com/v1/openai'), 'k').run(
+        req('medium'),
+      );
       await new OpenAICompatProvider(profile('lv-openrouter', 'https://openrouter.ai/api/v1'), 'k').run(req('high'));
       await new OpenAICompatProvider(profile('lv-deepseek', 'https://api.deepseek.com'), 'k').run(req('high'));
     } finally {
@@ -130,7 +161,9 @@ describe('formatting without thinking', () => {
     expect(fitThinking(at(groq, 'openai/gpt-oss-120b'), 'max')).toBe('high');
     expect(levels(at('https://api.deepseek.com', 'deepseek-v4-pro'))).toEqual(['off', 'low', 'high', 'max']);
     expect(fitThinking(at('https://api.deepseek.com', 'deepseek-v4-pro'), 'medium')).toBe('low');
-    expect(thinkingStops(at('https://api.z.ai/api/paas/v4', 'glm-5.3'))).toEqual([{ level: 'high', label: 'Always on' }]);
+    expect(thinkingStops(at('https://api.z.ai/api/paas/v4', 'glm-5.3'))).toEqual([
+      { level: 'high', label: 'Always on' },
+    ]);
     expect(thinkingParams(at('https://api.z.ai/api/paas/v4', 'glm-5.3'), 'off')).toEqual({});
     const qwen = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1';
     expect(levels(at(qwen, 'qwen3.8-flash'))).toEqual(['off', 'low', 'medium', 'high']);
@@ -139,23 +172,42 @@ describe('formatting without thinking', () => {
     // A model takes its maker's levels on any host.
     const token = 'https://token-plan.maas.qwencloudapi.com/compatible-mode/v1';
     expect(levels(at(token, 'deepseek-v4.1-flash-1017'))).toEqual(['off', 'low', 'high', 'max']);
-    expect(thinkingParams(at(token, 'deepseek-v4.1-flash-1017'), 'max')).toEqual({ enable_thinking: true, reasoning_effort: 'max' });
+    expect(thinkingParams(at(token, 'deepseek-v4.1-flash-1017'), 'max')).toEqual({
+      enable_thinking: true,
+      reasoning_effort: 'max',
+    });
     expect(thinkingParams(at(token, 'deepseek-v4.1-flash-1017'), 'off')).toEqual({ enable_thinking: false });
-    expect(levels(at('https://api.deepinfra.com/v1/openai', 'deepseek-ai/DeepSeek-V4-Pro'))).toEqual(['off', 'low', 'high', 'max']);
+    expect(levels(at('https://api.deepinfra.com/v1/openai', 'deepseek-ai/DeepSeek-V4-Pro'))).toEqual([
+      'off',
+      'low',
+      'high',
+      'max',
+    ]);
     expect(levels(at(token, 'kimi-k2-thinking'))).toEqual(['high']);
     expect(levels(at(groq, 'moonshotai/kimi-k2-instruct'))).toEqual(['off']);
     expect(thinkingStops(at('https://api.z.ai/api/paas/v4', 'glm-4.6')).map((s) => s.label)).toEqual(['Off', 'High']);
-    expect(thinkingStops(at('https://api.moonshot.ai/v1', 'kimi-k3')).map((s) => s.level)).toEqual(['low', 'high', 'max']);
+    expect(thinkingStops(at('https://api.moonshot.ai/v1', 'kimi-k3')).map((s) => s.level)).toEqual([
+      'low',
+      'high',
+      'max',
+    ]);
     expect(thinkingParams(at('https://api.moonshot.ai/v1', 'kimi-k3'), 'max')).toEqual({ reasoning_effort: 'max' });
   });
 
   it('keeps the thinking text the provider streams', async () => {
     const { OpenAICompatProvider } = await import('../src/main/models/openaiCompat');
     const chunk = (delta: object) => `data: ${JSON.stringify({ model: 'm', choices: [{ index: 0, delta }] })}\n\n`;
-    vi.stubGlobal('fetch', async () => new Response(
-      chunk({ reasoning_content: 'First, ' }) + chunk({ reasoning: 'then.' }) + chunk({ content: 'Answer' }) + 'data: [DONE]\n\n',
-      { status: 200, headers: { 'content-type': 'text/event-stream' } },
-    ));
+    vi.stubGlobal(
+      'fetch',
+      async () =>
+        new Response(
+          chunk({ reasoning_content: 'First, ' }) +
+            chunk({ reasoning: 'then.' }) +
+            chunk({ content: 'Answer' }) +
+            'data: [DONE]\n\n',
+          { status: 200, headers: { 'content-type': 'text/event-stream' } },
+        ),
+    );
     try {
       const res = await new OpenAICompatProvider(profile('rs', 'https://api.deepseek.com'), 'k').run(req());
       expect(res.text).toBe('Answer');

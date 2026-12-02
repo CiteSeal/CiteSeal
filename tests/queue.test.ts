@@ -27,7 +27,11 @@ function heldModel() {
   };
 }
 
-const until = async (check: () => boolean, what = "") => { if (process.env.QDEBUG) console.log("until", what); for (let i = 0; i < 400 && !check(); i++) await new Promise((r) => setTimeout(r, 5)); expect(check()).toBe(true); };
+const until = async (check: () => boolean, what = '') => {
+  if (process.env.QDEBUG) console.log('until', what);
+  for (let i = 0; i < 400 && !check(); i++) await new Promise((r) => setTimeout(r, 5));
+  expect(check()).toBe(true);
+};
 
 describe('messages sent while the assistant answers', () => {
   async function setup() {
@@ -38,11 +42,24 @@ describe('messages sent while the assistant answers', () => {
     const model = heldModel();
     const events: AgentEvent[] = [];
     const api = createApi({
-      store, audit, secrets: new MemorySecretStore(), evidence: new EvidenceStore(dir, store, audit),
-      openUrl: async () => {}, emit: (e) => events.push(e), chooseSavePath: async () => null, connectorFor: () => fx.drive, publicIp: async () => null,
+      store,
+      audit,
+      secrets: new MemorySecretStore(),
+      evidence: new EvidenceStore(dir, store, audit),
+      openUrl: async () => {},
+      emit: (e) => events.push(e),
+      chooseSavePath: async () => null,
+      connectorFor: () => fx.drive,
+      publicIp: async () => null,
       modelProviderFor: () => model.provider as never,
     });
-    const profile = await api.saveModelProfile({ name: 'Local', kind: 'openai-compatible', model: 'm', baseUrl: 'http://localhost:11434/v1', dataPolicy: '' });
+    const profile = await api.saveModelProfile({
+      name: 'Local',
+      kind: 'openai-compatible',
+      model: 'm',
+      baseUrl: 'http://localhost:11434/v1',
+      dataPolicy: '',
+    });
     store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
     const project = await api.createProject({ name: 'P', description: '' });
     await api.addSource(project.id, 'conn_1', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });

@@ -1,4 +1,15 @@
-import type { Api, Chat, ChatMeta, Connection, EvidenceRecord, ImageRef, ModelProfile, Project, QueuedMessage, Thinking } from '../../shared/types';
+import type {
+  Api,
+  Chat,
+  ChatMeta,
+  Connection,
+  EvidenceRecord,
+  ImageRef,
+  ModelProfile,
+  Project,
+  QueuedMessage,
+  Thinking,
+} from '../../shared/types';
 import { LOCK_RENEW_MS, QUEUE_FALLBACK_MS } from '../../../server/protocol/limits.ts';
 import { aroundDerived } from '../connectors/derived';
 import { type Connector, createConnector } from '../connectors';
@@ -20,7 +31,10 @@ import { clientInfo, tokenKey, type ApiContext } from './context';
 
 /** What a shared session's turn runs with, in place of this computer's own copy and settings. */
 interface SharedTurn {
-  chat: Chat; profile: ModelProfile; provider: ModelProvider; project: Project;
+  chat: Chat;
+  profile: ModelProfile;
+  provider: ModelProvider;
+  project: Project;
   connectorFor(connectionId: string): Connector;
   store: Store;
   /** Called once the turn has ended, finished or stopped. */
@@ -29,9 +43,29 @@ interface SharedTurn {
 
 /** Review conversations with the assistant, and its runs. */
 export function chatMethods(
-  ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'evidence' | 'db' | 'runs' | 'emit'>
-    & { team: Pick<ApiContext['team'], 'remote' | 'share' | 'FRESH_MS' | 'chatsFetchedAt'>; access: Pick<ApiContext['access'], 'me' | 'projectFor'>; models: Pick<ApiContext['models'], 'publicIpFor' | 'modelFor' | 'profileById'>; storage: Pick<ApiContext['storage'], 'connectorFor' | 'saveAssistantDocument' | 'search'>; transcripts: Pick<ApiContext['transcripts'], 'freeze' | 'transcribe'>; speechWork: Pick<ApiContext['speechWork'], 'speech'> },
-): Pick<Api, 'setChatModel' | 'listChats' | 'createChat' | 'getChat' | 'sendMessage' | 'cancelRun' | 'listQueued' | 'removeQueued' | 'resumeQueue' | 'notifyTyping' | 'setChatShared' | 'watchChat'> {
+  ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'evidence' | 'db' | 'runs' | 'emit'> & {
+    team: Pick<ApiContext['team'], 'remote' | 'share' | 'FRESH_MS' | 'chatsFetchedAt'>;
+    access: Pick<ApiContext['access'], 'me' | 'projectFor'>;
+    models: Pick<ApiContext['models'], 'publicIpFor' | 'modelFor' | 'profileById'>;
+    storage: Pick<ApiContext['storage'], 'connectorFor' | 'saveAssistantDocument' | 'search'>;
+    transcripts: Pick<ApiContext['transcripts'], 'freeze' | 'transcribe'>;
+    speechWork: Pick<ApiContext['speechWork'], 'speech'>;
+  },
+): Pick<
+  Api,
+  | 'setChatModel'
+  | 'listChats'
+  | 'createChat'
+  | 'getChat'
+  | 'sendMessage'
+  | 'cancelRun'
+  | 'listQueued'
+  | 'removeQueued'
+  | 'resumeQueue'
+  | 'notifyTyping'
+  | 'setChatShared'
+  | 'watchChat'
+> {
   const { deps, store, secrets, audit, evidence, db, runs, emit } = ctx;
   const { remote, share, FRESH_MS, chatsFetchedAt } = ctx.team;
   const { me, projectFor } = ctx.access;
@@ -46,7 +80,15 @@ export function chatMethods(
   /** How full a session is for its model, for the screen. Left out when its model is no longer set up here. */
   const contextOf = (chat: Chat): { context?: Chat['context'] } => {
     try {
-      return { context: contextUse(chat, store.project(chat.projectId), modelFor(chat.modelProfileId, chat.modelId), db.settings.contextModels, db.settings.reviewer) };
+      return {
+        context: contextUse(
+          chat,
+          store.project(chat.projectId),
+          modelFor(chat.modelProfileId, chat.modelId),
+          db.settings.contextModels,
+          db.settings.reviewer,
+        ),
+      };
     } catch {
       return {};
     }
@@ -80,20 +122,32 @@ export function chatMethods(
     const own = projectFor(chat.projectId, true);
     const member = own.member;
     const project = shared?.project ?? own.project;
-    if (!shared && remote() && chat.createdBy !== member.id) throw new Error('Only the person who started this session can add to it.');
+    if (!shared && remote() && chat.createdBy !== member.id)
+      throw new Error('Only the person who started this session can add to it.');
     if (project.sources.length === 0) throw new Error('Add a folder under Sources before starting a session.');
     const opts = { thinking };
     const profile = shared?.profile ?? modelFor(chat.modelProfileId, chat.modelId);
-    if (!shared && !deps.modelProviderFor && missingKey({ ...profile, hasKey: secrets.has(modelKeyName(profile.id)) })) {
+    if (
+      !shared &&
+      !deps.modelProviderFor &&
+      missingKey({ ...profile, hasKey: secrets.has(modelKeyName(profile.id)) })
+    ) {
       // Said before anything is sent, instead of leaving the endpoint to refuse the request.
-      throw new Error(`${profile.name} has no API key saved on this computer. Add it under Settings › AI models, then send again.`);
+      throw new Error(
+        `${profile.name} has no API key saved on this computer. Add it under Settings › AI models, then send again.`,
+      );
     }
     const provider = shared?.provider ?? deps.modelProviderFor?.(profile) ?? createModelProvider(profile, secrets);
     const controller = new AbortController();
     runs.set(chatId, controller);
     const access = {
       user: { id: member.id, name: member.name },
-      model: { profile: profile.name, model: profile.model, endpoint: profile.baseUrl ?? 'api.anthropic.com', access: accessOf(profile) },
+      model: {
+        profile: profile.name,
+        model: profile.model,
+        endpoint: profile.baseUrl ?? 'api.anthropic.com',
+        access: accessOf(profile),
+      },
       // Looked up at most every ten minutes (see publicIp.ts). A review that is entirely on this
       // computer, local model and local folders, makes no outside request, so it is skipped there.
       client: {
@@ -103,28 +157,66 @@ export function chatMethods(
         ...(remote() && share.seenFrom() ? { serverSeenIp: share.seenFrom()! } : {}),
       },
     };
-    const loadImage = (ref: ImageRef) => evidenceImage(evidence, evidence.get(ref.evidenceId, project.id), ref, deps.prepareImage);
+    const loadImage = (ref: ImageRef) =>
+      evidenceImage(evidence, evidence.get(ref.evidenceId, project.id), ref, deps.prepareImage);
     const tools = createTools({
-      project, chatId, memberId: member.id, modelLabel: `${profile.name} / ${profile.model}`,
-      store: shared?.store ?? store, evidence, audit, connectorFor: shared?.connectorFor ?? connectorFor, loadImage, access, search,
+      project,
+      chatId,
+      memberId: member.id,
+      modelLabel: `${profile.name} / ${profile.model}`,
+      store: shared?.store ?? store,
+      evidence,
+      audit,
+      connectorFor: shared?.connectorFor ?? connectorFor,
+      loadImage,
+      access,
+      search,
       ...(deps.freeze ? { freeze: (rec: EvidenceRecord) => freeze(rec, `agent:${member.id}`) } : {}),
       // The assistant's one write: a new Markdown file, recorded here and then added to the app's own
       // folder by the same create-only code that saves every other copy (connectors/derived.ts).
-      saveDocument: async ({ title, markdown, basedOn }) => saveAssistantDocument(basedOn, title, markdown, member.id, `${profile.name} / ${profile.model}`, chatId),
-      ...(deps.speech ? { transcribeSpeech: (rec: EvidenceRecord, language: string) => speech(rec, `agent:${member.id}`, language, controller.signal) } : {}),
-      transcribe: (rec: EvidenceRecord) => transcribe(rec, `agent:${member.id}`, {
-        profile, provider, chatId, signal: controller.signal,
-        client: { clientIp: access.client.ip, clientHost: access.client.host, clientPublicIp: access.client.publicIp ?? null },
-      }),
+      saveDocument: async ({ title, markdown, basedOn }) =>
+        saveAssistantDocument(basedOn, title, markdown, member.id, `${profile.name} / ${profile.model}`, chatId),
+      ...(deps.speech
+        ? {
+            transcribeSpeech: (rec: EvidenceRecord, language: string) =>
+              speech(rec, `agent:${member.id}`, language, controller.signal),
+          }
+        : {}),
+      transcribe: (rec: EvidenceRecord) =>
+        transcribe(rec, `agent:${member.id}`, {
+          profile,
+          provider,
+          chatId,
+          signal: controller.signal,
+          client: {
+            clientIp: access.client.ip,
+            clientHost: access.client.host,
+            clientPublicIp: access.client.publicIp ?? null,
+          },
+        }),
     });
     if (share.isShared(project.id)) share.publishLive(project.id, { kind: 'start', chatId, text });
     // Runs in the background; progress reaches the renderer as events.
     emit({ chatId, type: 'started', text, by: member.id });
     void runAgentTurn({
-      chat, project, profile, provider, tools, userText: text, memberId: member.id,
-      store: shared?.store ?? store, audit, signal: controller.signal, emit, loadImage, client: access.client, nameWithModel: true, reviewer: db.settings.reviewer,
+      chat,
+      project,
+      profile,
+      provider,
+      tools,
+      userText: text,
+      memberId: member.id,
+      store: shared?.store ?? store,
+      audit,
+      signal: controller.signal,
+      emit,
+      loadImage,
+      client: access.client,
+      nameWithModel: true,
+      reviewer: db.settings.reviewer,
       // The level is fitted to what this model takes, so the request and the audit log say what was actually asked.
-      thinking: opts?.thinking && THINKING_ORDER.includes(opts.thinking) ? fitThinking(profile, opts.thinking) : undefined,
+      thinking:
+        opts?.thinking && THINKING_ORDER.includes(opts.thinking) ? fitThinking(profile, opts.thinking) : undefined,
     })
       .then(() => emit({ chatId, type: 'done' }))
       .catch((err: unknown) => {
@@ -133,14 +225,22 @@ export function chatMethods(
           return;
         }
         const message = describeModelError(err);
-        audit.append({ actor: `agent:${member.id}`, projectId: project.id, action: 'model.error', detail: { chatId, message } });
+        audit.append({
+          actor: `agent:${member.id}`,
+          projectId: project.id,
+          action: 'model.error',
+          detail: { chatId, message },
+        });
         emit({ chatId, type: 'error', message });
       })
       .finally(() => {
         runs.delete(chatId);
         // Nothing read for this step stays on disk once no review is running.
         if (runs.size === 0) evidence.releaseWorkingCopies();
-        if (shared) { void shared.onEnd(controller.signal.aborted); return; }
+        if (shared) {
+          void shared.onEnd(controller.signal.aborted);
+          return;
+        }
         share.queueChat(chatId, true);
         // A stopped answer pauses the queue; a finished or failed one lets the next message go.
         if (!controller.signal.aborted) setTimeout(() => sendNext(chatId), 0);
@@ -169,7 +269,12 @@ export function chatMethods(
       const conn = db.connections.find((c) => c.id === source.connectionId);
       const tokens = conn && conn.provider !== 'local' ? secrets.get(tokenKey(conn.id)) : null;
       if (!conn || !tokens) continue;
-      const endpoints = endpointsForConnection({ ...conn, provider: conn.provider as never }, db.settings.cloud, secrets, deps.builtInCloud ?? BUILT_IN_CLOUD);
+      const endpoints = endpointsForConnection(
+        { ...conn, provider: conn.provider as never },
+        db.settings.cloud,
+        secrets,
+        deps.builtInCloud ?? BUILT_IN_CLOUD,
+      );
       storage[source.id] = { provider: conn.provider, tokens, endpoints };
     }
     const { id: _id, hasKey: _hasKey, ...rest } = profile;
@@ -196,9 +301,13 @@ export function chatMethods(
       return aroundDerived(createConnector(s.provider as never, tm.getToken));
     };
     // Each cloud folder is read with the session's own sign-in; folders on someone's computer, as before.
-    const sources = project.sources.map((src) => (settings.storage[src.id] ? { ...src, connectionId: `shared:${src.id}` } : src));
+    const sources = project.sources.map((src) =>
+      settings.storage[src.id] ? { ...src, connectionId: `shared:${src.id}` } : src,
+    );
     const connectorFor = (connectionId: string): Connector =>
-      connectionId.startsWith('shared:') ? viaShared(connectionId.slice('shared:'.length)) : ctx.storage.connectorFor(connectionId);
+      connectionId.startsWith('shared:')
+        ? viaShared(connectionId.slice('shared:'.length))
+        : ctx.storage.connectorFor(connectionId);
     return { profile, provider, connectorFor, project: { ...project, sources } };
   };
 
@@ -223,14 +332,25 @@ export function chatMethods(
       if (!item) return;
       let info = await sc.read(chatId);
       // Keep the key with the people who should have it: a new writer gets it, a lost one is shut out.
-      await sc.shareKeyWithNewWriters(info).catch((err: unknown) => console.warn('[shared chat] key not passed on', err));
+      await sc
+        .shareKeyWithNewWriters(info)
+        .catch((err: unknown) => console.warn('[shared chat] key not passed on', err));
       if (info.rekeyNeeded) {
         const current = sc.settingsOf(info);
-        if (current) { await sc.rekey(info, current); info = await sc.read(chatId); }
+        if (current) {
+          await sc.rekey(info, current);
+          info = await sc.read(chatId);
+        }
       }
       const settings = sc.settingsOf(info);
-      if (!settings) throw new Error('This shared session has no model settings yet. Its starter sets them by sharing it.');
-      const { profile, provider, connectorFor: readWith, project } = runWith(chatId, projectFor(projectId, true).project, settings);
+      if (!settings)
+        throw new Error('This shared session has no model settings yet. Its starter sets them by sharing it.');
+      const {
+        profile,
+        provider,
+        connectorFor: readWith,
+        project,
+      } = runWith(chatId, projectFor(projectId, true).project, settings);
       const chat: Chat = { ...info.chat, modelProfileId: profile.id, modelLabel: `${profile.name} · ${profile.model}` };
       const lockToken = token;
       let version = info.version;
@@ -246,7 +366,9 @@ export function chatMethods(
             const copy = JSON.parse(JSON.stringify(c)) as Chat;
             saving = saving.then(async () => {
               if (lost) return;
-              try { version = await sc.save(copy, version, lockToken); } catch (err) {
+              try {
+                version = await sc.save(copy, version, lockToken);
+              } catch (err) {
                 lost = true;
                 runs.get(chatId)?.abort();
                 emit({ chatId, type: 'error', message: `This turn stopped: ${(err as Error).message}` });
@@ -257,14 +379,29 @@ export function chatMethods(
       }) as Store;
       const renew = setInterval(() => {
         sc.renew(chatId, lockToken).catch((err: unknown) => {
-          if (err instanceof SyncHttpError && err.status === 409) { lost = true; runs.get(chatId)?.abort(); }
+          if (err instanceof SyncHttpError && err.status === 409) {
+            lost = true;
+            runs.get(chatId)?.abort();
+          }
         });
       }, LOCK_RENEW_MS);
       const ended = await new Promise<boolean>((resolve, reject) => {
         startRun(chatId, item!.text, item!.thinking, {
-          chat, profile, provider, project, connectorFor: readWith, store: sharedStore,
-          onEnd: async (stopped) => { clearInterval(renew); await saving; resolve(stopped); },
-        }).catch((err: unknown) => { clearInterval(renew); reject(err); });
+          chat,
+          profile,
+          provider,
+          project,
+          connectorFor: readWith,
+          store: sharedStore,
+          onEnd: async (stopped) => {
+            clearInterval(renew);
+            await saving;
+            resolve(stopped);
+          },
+        }).catch((err: unknown) => {
+          clearInterval(renew);
+          reject(err);
+        });
       });
       // Finished, or stopped by the person who sent it: either way this message has had its turn.
       if (!lost) await sc.done(chatId, item.id, lockToken);
@@ -273,7 +410,10 @@ export function chatMethods(
     } catch (err) {
       emit({ chatId, type: 'error', message: (err as Error).message });
     } finally {
-      if (token) await sc.release(chatId, token).catch(() => { /* runs out on its own within a minute */ });
+      if (token)
+        await sc.release(chatId, token).catch(() => {
+          /* runs out on its own within a minute */
+        });
       holding.delete(chatId);
     }
     if (item) void checkShared(chatId, projectId);
@@ -283,11 +423,18 @@ export function chatMethods(
   const checkShared = async (chatId: string, projectId: string): Promise<void> => {
     if (holding.has(chatId) || runs.has(chatId)) return;
     let state: Awaited<ReturnType<ReturnType<typeof sharedChats>['queue']>>;
-    try { state = await sharedChats().queue(projectId, chatId); } catch { return; }
+    try {
+      state = await sharedChats().queue(projectId, chatId);
+    } catch {
+      return;
+    }
     emit({ chatId, type: 'queue', queue: queuedView(state.items) });
     const head = state.items.find((i) => i.state === 'queued');
     const watching = watched.get(chatId);
-    if (!head) { if (watching && !watching.open) watched.delete(chatId); return; }
+    if (!head) {
+      if (watching && !watching.open) watched.delete(chatId);
+      return;
+    }
     if (state.lock) return;
     const waited = Date.now() - Date.parse(head.queuedAt);
     if (head.memberId === me().id || (watching && waited >= FALLBACK_MS)) await runShared(chatId, projectId, 0);
@@ -307,7 +454,9 @@ export function chatMethods(
       poll.unref?.();
     }
   };
-  share.setChatNoticeHandler?.((projectId, chatId) => { if (watched.has(chatId)) void checkShared(chatId, projectId); });
+  share.setChatNoticeHandler?.((projectId, chatId) => {
+    if (watched.has(chatId)) void checkShared(chatId, projectId);
+  });
 
   /** A teammate's or one's own session, read from the server, when it is shared. */
   const sharedInfo = async (chatId: string) => {
@@ -322,7 +471,8 @@ export function chatMethods(
     async setChatModel(chatId, modelProfileId, modelId) {
       const meta = store.chatMeta(chatId);
       const { member } = projectFor(meta.projectId, true);
-      if (remote() && meta.createdBy !== member.id) throw new Error('Only the person who started this session can change its model.');
+      if (remote() && meta.createdBy !== member.id)
+        throw new Error('Only the person who started this session can change its model.');
       if (runs.has(chatId)) throw new Error('Wait for the current answer to finish before changing the model.');
       const profile = modelFor(modelProfileId, modelId);
       const override = profile.model !== profileById(modelProfileId).model ? profile.model : undefined;
@@ -339,8 +489,16 @@ export function chatMethods(
         await sharedChats().saveSettings(info, settingsFrom(meta, projectFor(meta.projectId, true).project));
       }
       audit.append({
-        actor: member.id, projectId: meta.projectId, action: 'chat.model',
-        detail: { chatId, profile: profile.name, model: profile.model, endpoint: profile.baseUrl ?? 'default', access: accessOf(profile) },
+        actor: member.id,
+        projectId: meta.projectId,
+        action: 'chat.model',
+        detail: {
+          chatId,
+          profile: profile.name,
+          model: profile.model,
+          endpoint: profile.baseUrl ?? 'default',
+          access: accessOf(profile),
+        },
       });
     },
 
@@ -357,7 +515,12 @@ export function chatMethods(
             // Shown from what was fetched last; the list is fetched again behind it, and the screen told if it differs.
             if (Date.now() - (chatsFetchedAt.get(projectId) ?? 0) > FRESH_MS) {
               chatsFetchedAt.set(projectId, Date.now());
-              void share.listChats(projectId).then((now) => { if (JSON.stringify(now) !== JSON.stringify(kept)) deps.changed?.({ scope: 'chats', projectId }); }, () => {});
+              void share.listChats(projectId).then(
+                (now) => {
+                  if (JSON.stringify(now) !== JSON.stringify(kept)) deps.changed?.({ scope: 'chats', projectId });
+                },
+                () => {},
+              );
             }
             theirs = kept.filter((c) => !local.has(c.id));
           } else {
@@ -375,7 +538,12 @@ export function chatMethods(
       const { member } = projectFor(projectId, true);
       const profile = modelFor(modelProfileId, modelId);
       const chat: ChatMeta = {
-        id: newId('chat'), projectId, title: 'New session', createdAt: now(), createdBy: member.id, modelProfileId,
+        id: newId('chat'),
+        projectId,
+        title: 'New session',
+        createdAt: now(),
+        createdBy: member.id,
+        modelProfileId,
         modelLabel: `${profile.name} · ${profile.model}`,
         ...(profile.model !== profileById(modelProfileId).model ? { modelId: profile.model } : {}),
       };
@@ -383,8 +551,15 @@ export function chatMethods(
       store.save();
       share.queueChat(chat.id);
       audit.append({
-        actor: member.id, projectId, action: 'chat.create',
-        detail: { chatId: chat.id, profile: profile.name, model: profile.model, endpoint: profile.baseUrl ?? 'default' },
+        actor: member.id,
+        projectId,
+        action: 'chat.create',
+        detail: {
+          chatId: chat.id,
+          profile: profile.name,
+          model: profile.model,
+          endpoint: profile.baseUrl ?? 'default',
+        },
       });
       return chat;
     },
@@ -402,7 +577,12 @@ export function chatMethods(
         // Teammates add to it too: the server's copy is the whole conversation.
         projectFor(meta.projectId, false);
         try {
-          const whole = { ...(await share.getChat(chatId)), modelProfileId: meta.modelProfileId, ...(meta.modelId ? { modelId: meta.modelId } : {}), shared: true };
+          const whole = {
+            ...(await share.getChat(chatId)),
+            modelProfileId: meta.modelProfileId,
+            ...(meta.modelId ? { modelId: meta.modelId } : {}),
+            shared: true,
+          };
           return { ...whole, ...contextOf(whole) };
         } catch (err) {
           if (!(err instanceof SyncOfflineError)) throw err; // offline: this computer's copy, up to its last turn
@@ -411,7 +591,11 @@ export function chatMethods(
       const chat = store.loadChat(chatId);
       projectFor(chat.projectId, false);
       // Provider-native content can be large and is of no use to the renderer.
-      return { ...chat, turns: chat.turns.map((t) => (t.role === 'assistant' ? { ...t, raw: undefined } : t)), ...contextOf(chat) };
+      return {
+        ...chat,
+        turns: chat.turns.map((t) => (t.role === 'assistant' ? { ...t, raw: undefined } : t)),
+        ...contextOf(chat),
+      };
     },
 
     async sendMessage(chatId, text, opts) {
@@ -426,13 +610,18 @@ export function chatMethods(
         void checkShared(chatId, projectId).then(() => runShared(chatId, projectId, LOCK_BUDGET_MS));
         return { queued: true };
       }
-      if (!db.chats.some((c) => c.id === chatId)) throw new Error('Only the person who started this session can add to it.');
+      if (!db.chats.some((c) => c.id === chatId))
+        throw new Error('Only the person who started this session can add to it.');
       const meta = store.chatMeta(chatId);
       const { member } = projectFor(meta.projectId, true);
-      if (remote() && meta.createdBy !== member.id) throw new Error('Only the person who started this session can add to it.');
+      if (remote() && meta.createdBy !== member.id)
+        throw new Error('Only the person who started this session can add to it.');
       // While the assistant answers, the message waits its turn, and so does any sent after a stop.
       if (runs.has(chatId) || queueOf(chatId).length > 0) {
-        setQueue(chatId, [...queueOf(chatId), { id: newId('msg'), text, at: now(), ...(opts?.thinking ? { thinking: opts.thinking } : {}) }]);
+        setQueue(chatId, [
+          ...queueOf(chatId),
+          { id: newId('msg'), text, at: now(), ...(opts?.thinking ? { thinking: opts.thinking } : {}) },
+        ]);
         return { queued: true };
       }
       await startRun(chatId, text, opts?.thinking);
@@ -450,7 +639,10 @@ export function chatMethods(
     async removeQueued(chatId, id) {
       if (await sharedInfo(chatId)) throw new Error('A message queued in a shared session stays in its queue.');
       projectFor(store.chatMeta(chatId).projectId, true);
-      setQueue(chatId, queueOf(chatId).filter((m) => m.id !== id));
+      setQueue(
+        chatId,
+        queueOf(chatId).filter((m) => m.id !== id),
+      );
     },
 
     async resumeQueue(chatId) {
@@ -463,7 +655,8 @@ export function chatMethods(
     async setChatShared(chatId, on) {
       const meta = store.chatMeta(chatId);
       const { project, member } = projectFor(meta.projectId, true);
-      if (!remote() || !share.isShared(project.id)) throw new Error('Only a session in a project shared through a workspace server can be shared.');
+      if (!remote() || !share.isShared(project.id))
+        throw new Error('Only a session in a project shared through a workspace server can be shared.');
       if (meta.createdBy !== member.id) throw new Error('Only the person who started this session can share it.');
       if (runs.has(chatId)) throw new Error('Wait for the current answer to finish before sharing this session.');
       // Its latest copy goes up first, so the first teammate to run it starts from everything said so far.
@@ -480,11 +673,20 @@ export function chatMethods(
       }
       meta.shared = on;
       store.save();
-      audit.append({ actor: member.id, projectId: project.id, action: on ? 'chat.share' : 'chat.unshare', detail: { chatId } });
+      audit.append({
+        actor: member.id,
+        projectId: project.id,
+        action: on ? 'chat.share' : 'chat.unshare',
+        detail: { chatId },
+      });
     },
 
     async watchChat(chatId, open) {
-      if (!open) { const w = watched.get(chatId); if (w) w.open = false; return; }
+      if (!open) {
+        const w = watched.get(chatId);
+        if (w) w.open = false;
+        return;
+      }
       const shared = await sharedInfo(chatId).catch(() => null);
       if (!shared) return;
       watch(chatId, shared.chat.projectId, true);
@@ -495,7 +697,12 @@ export function chatMethods(
       const run = runs.get(chatId);
       if (!run) return;
       run.abort();
-      audit.append({ actor: me().id, projectId: store.chatMeta(chatId).projectId, action: 'chat.cancel', detail: { chatId } });
+      audit.append({
+        actor: me().id,
+        projectId: store.chatMeta(chatId).projectId,
+        action: 'chat.cancel',
+        detail: { chatId },
+      });
     },
 
     async notifyTyping(projectId, chatId) {

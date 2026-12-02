@@ -5,10 +5,18 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
  * pages carry their number as data-page. `layout` changes when the pages change size, so that a
  * document opened at a page lands on it once the sizes are known.
  */
-export function usePageTracking(pages: RefObject<HTMLElement | null>, numPages: number | null, startPage: number | undefined, layout: string) {
-  const goTo = useCallback((page: number) => {
-    pages.current?.querySelector(`[data-page="${page}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  }, [pages]);
+export function usePageTracking(
+  pages: RefObject<HTMLElement | null>,
+  numPages: number | null,
+  startPage: number | undefined,
+  layout: string,
+) {
+  const goTo = useCallback(
+    (page: number) => {
+      pages.current?.querySelector(`[data-page="${page}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    },
+    [pages],
+  );
 
   /** The page in view: the last one whose top has passed a third of the way down the pane. */
   const [current, setCurrent] = useState(1);
@@ -20,7 +28,9 @@ export function usePageTracking(pages: RefObject<HTMLElement | null>, numPages: 
     if (!box) return;
     if (jumping.current !== null) {
       window.clearTimeout(jumping.current);
-      jumping.current = window.setTimeout(() => { jumping.current = null; }, 150);
+      jumping.current = window.setTimeout(() => {
+        jumping.current = null;
+      }, 150);
       return;
     }
     const line = box.getBoundingClientRect().top + box.clientHeight / 3;
@@ -47,7 +57,9 @@ export function usePageTracking(pages: RefObject<HTMLElement | null>, numPages: 
     const to = Math.min(numPages, Math.max(1, Math.round(n)));
     setCurrent(to);
     if (jumping.current !== null) window.clearTimeout(jumping.current);
-    jumping.current = window.setTimeout(() => { jumping.current = null; }, 150);
+    jumping.current = window.setTimeout(() => {
+      jumping.current = null;
+    }, 150);
     goTo(to);
   };
 

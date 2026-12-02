@@ -31,7 +31,17 @@ db.settings.defaultModelProfileId = db.settings.modelProfiles[0].id;
 db.settings.sync = {};
 // A workspace of one, on this computer only: never the team or the server this computer is signed in to.
 const me = db.workspace?.members?.find((m) => m.id === db.workspace.currentMemberId);
-db.workspace = { name: 'My workspace', members: [{ ...(me ?? { id: 'mem_demo', role: 'owner', status: 'active' }), name: 'John Q. Public', email: 'john@example.com' }], currentMemberId: me?.id ?? 'mem_demo' };
+db.workspace = {
+  name: 'My workspace',
+  members: [
+    {
+      ...(me ?? { id: 'mem_demo', role: 'owner', status: 'active' }),
+      name: 'John Q. Public',
+      email: 'john@example.com',
+    },
+  ],
+  currentMemberId: me?.id ?? 'mem_demo',
+};
 for (const k of ['deviceId', 'keyFrom']) delete db[k];
 // No team workspace set aside to come back to: the app would "restore" it at start.
 db.localBackup = null;
@@ -44,21 +54,41 @@ if (!secrets[keyName]) throw new Error(`No stored key for the ${MODEL} profile o
 fs.writeFileSync(path.join(DATA, 'secrets.json'), JSON.stringify({ [keyName]: secrets[keyName] }));
 
 const app = await _electron.launch({
-  executablePath: R + '/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron', args: ['.'], cwd: R,
+  executablePath: R + '/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron',
+  args: ['.'],
+  cwd: R,
   env: { ...process.env, CITESEAL_DATA_DIR: DATA, CITESEAL_PUBLIC_IP_URL: 'off', CITESEAL_NO_SPLASH: '1' },
 });
 const w = await app.firstWindow();
-await app.evaluate(({ dialog }, { docs, out }) => {
-  const os = process.getBuiltinModule('os');
-  os.hostname = () => 'demo-laptop';
-  os.networkInterfaces = () => ({ en0: [{ address: '192.168.1.20', family: 'IPv4', internal: false, netmask: '255.255.255.0', mac: '00:00:00:00:00:00', cidr: '192.168.1.20/24' }] });
-  dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [docs] });
-  dialog.showSaveDialog = async (o) => ({ canceled: false, filePath: out + '/' + (o.defaultPath || 'export.pdf') });
-}, { docs: DOCS, out: EXPORT });
+await app.evaluate(
+  ({ dialog }, { docs, out }) => {
+    const os = process.getBuiltinModule('os');
+    os.hostname = () => 'demo-laptop';
+    os.networkInterfaces = () => ({
+      en0: [
+        {
+          address: '192.168.1.20',
+          family: 'IPv4',
+          internal: false,
+          netmask: '255.255.255.0',
+          mac: '00:00:00:00:00:00',
+          cidr: '192.168.1.20/24',
+        },
+      ],
+    });
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [docs] });
+    dialog.showSaveDialog = async (o) => ({ canceled: false, filePath: out + '/' + (o.defaultPath || 'export.pdf') });
+  },
+  { docs: DOCS, out: EXPORT },
+);
 // The page is laid out at exactly the size that is recorded. Setting only the viewport leaves the real window
 // smaller than the layout, and the screencast then cuts off the right edge and the bottom.
-const W = 1440, H = 900;
-await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setContentSize(size.W, size.H), { W, H });
+const W = 1440,
+  H = 900;
+await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setContentSize(size.W, size.H), {
+  W,
+  H,
+});
 await w.setViewportSize({ width: W, height: H });
 const state = await w.evaluate(() => window.bridge.invoke('getState'));
 if (!state.ok) throw new Error(`The app did not start cleanly: ${state.error}`);
@@ -75,8 +105,13 @@ cdp.on('Page.screencastFrame', async (f) => {
 await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 88, maxWidth: W, maxHeight: H });
 await w.waitForTimeout(800);
 // Every frame must be the whole page. A narrower one means the window is cutting it off.
-const size = await w.evaluate(() => [document.documentElement.clientWidth, document.documentElement.clientHeight, document.documentElement.scrollWidth]);
-if (size[0] !== W || size[1] !== H || size[2] > W) throw new Error(`The page is ${size.join('x')}, not ${W}x${H}: the recording would cut part of it off.`);
+const size = await w.evaluate(() => [
+  document.documentElement.clientWidth,
+  document.documentElement.clientHeight,
+  document.documentElement.scrollWidth,
+]);
+if (size[0] !== W || size[1] !== H || size[2] > W)
+  throw new Error(`The page is ${size.join('x')}, not ${W}x${H}: the recording would cut part of it off.`);
 // DEMO_CHECK=1 stops here, after a second of frames, to check the picture without making any model call.
 if (process.env.DEMO_CHECK) {
   await w.waitForTimeout(1500);
@@ -88,14 +123,23 @@ if (process.env.DEMO_CHECK) {
 const t0 = Date.now();
 
 const marks = [];
-const mark = (kind, text) => { marks.push({ t: (Date.now() - t0) / 1000, kind, text }); console.log(marks.at(-1)); };
+const mark = (kind, text) => {
+  marks.push({ t: (Date.now() - t0) / 1000, kind, text });
+  console.log(marks.at(-1));
+};
 const pause = (ms) => w.waitForTimeout(ms);
 // Show where the "click" lands, since the recording has no cursor.
 async function tap(loc, hold = 700) {
   await loc.scrollIntoViewIfNeeded();
-  await loc.evaluate((el) => { el.dataset.prevOutline = el.style.outline; el.style.outline = '3px solid #e8590c'; el.style.outlineOffset = '2px'; });
+  await loc.evaluate((el) => {
+    el.dataset.prevOutline = el.style.outline;
+    el.style.outline = '3px solid #e8590c';
+    el.style.outlineOffset = '2px';
+  });
   await pause(hold);
-  await loc.evaluate((el) => { el.style.outline = el.dataset.prevOutline || ''; });
+  await loc.evaluate((el) => {
+    el.style.outline = el.dataset.prevOutline || '';
+  });
   await loc.click();
 }
 const main = w.locator('main');
@@ -110,9 +154,12 @@ mark('cap', 'Step 2 · Create a project for the matter');
 await tap(w.getByRole('button', { name: 'New project' }));
 const d = w.getByRole('dialog');
 await d.getByLabel('Project name').pressSequentially('SFFA v. Harvard', { delay: 40 });
-await d.getByLabel('What is this review about?').pressSequentially(
-  "Students for Fair Admissions v. Harvard. Compare the competing statistical analyses of Harvard's admissions (Arcidiacono for SFFA, Card for Harvard) with the court's 2019 findings: where the experts disagree, and which side the court credited and why.",
-  { delay: 6 });
+await d
+  .getByLabel('What is this review about?')
+  .pressSequentially(
+    "Students for Fair Admissions v. Harvard. Compare the competing statistical analyses of Harvard's admissions (Arcidiacono for SFFA, Card for Harvard) with the court's 2019 findings: where the experts disagree, and which side the court credited and why.",
+    { delay: 6 },
+  );
 mark('cap', 'The description is given to the assistant as background for every session');
 await pause(2500);
 await tap(d.getByRole('button', { name: 'Create project' }));
@@ -131,9 +178,12 @@ await pause(800);
 const nb = w.getByRole('button', { name: /New session/ });
 if (await nb.count()) await tap(nb.first());
 await pause(800);
-await w.getByLabel('Message to the assistant').pressSequentially(
-  'Where do the two experts disagree about whether Harvard penalizes Asian-American applicants, and which side did the court credit? Record a finding for each point of disagreement, quoting the experts and the court.',
-  { delay: 12 });
+await w
+  .getByLabel('Message to the assistant')
+  .pressSequentially(
+    'Where do the two experts disagree about whether Harvard penalizes Asian-American applicants, and which side did the court credit? Record a finding for each point of disagreement, quoting the experts and the court.',
+    { delay: 12 },
+  );
 await pause(1200);
 await w.keyboard.press('Enter');
 mark('fast', 'The assistant opens the documents and plans its questions');
@@ -145,7 +195,12 @@ async function waitIdle(maxMs) {
     const busy = await w.getByRole('button', { name: 'Stop' }).count();
     if (!busy) return true;
     // keep the newest step in view
-    await main.evaluate((m) => { const s = m.querySelector('.transcript') || m; s.scrollTop = s.scrollHeight; }).catch(() => {});
+    await main
+      .evaluate((m) => {
+        const s = m.querySelector('.transcript') || m;
+        s.scrollTop = s.scrollHeight;
+      })
+      .catch(() => {});
   }
   return false;
 }
@@ -154,7 +209,12 @@ await waitIdle(10 * 60e3);
 for (let round = 0; round < 3; round++) {
   const send = w.getByRole('button', { name: 'Send answers' });
   if (!(await send.count())) break;
-  mark('cap', round === 0 ? 'Before reading, it asks what you want: scope, depth, what counts as a finding' : 'More questions: answer each, or leave it to the assistant');
+  mark(
+    'cap',
+    round === 0
+      ? 'Before reading, it asks what you want: scope, depth, what counts as a finding'
+      : 'More questions: answer each, or leave it to the assistant',
+  );
   const qs = w.locator('.ask-q:not([disabled])');
   const n = await qs.count();
   for (let i = 0; i < n; i++) await tap(qs.nth(i).locator('.ask-option').first(), 350);
@@ -164,7 +224,12 @@ for (let round = 0; round < 3; round++) {
   await waitIdle(25 * 60e3);
 }
 mark('cap', 'Each step it took is listed; then its answer, with what it did not read');
-await main.evaluate((m) => { const s = m.querySelector('.transcript') || m; s.scrollTop = s.scrollHeight; }).catch(() => {});
+await main
+  .evaluate((m) => {
+    const s = m.querySelector('.transcript') || m;
+    s.scrollTop = s.scrollHeight;
+  })
+  .catch(() => {});
 await pause(5000);
 
 mark('cap', 'Step 5 · Findings are "proposed" until a person confirms or rejects them');
@@ -206,7 +271,14 @@ await pause(5000);
 mark('end', '');
 
 await cdp.send('Page.stopScreencast').catch(() => {});
-fs.writeFileSync(path.join(WORK, 'marks.json'), JSON.stringify(marks.map((m) => ({ ...m, t: m.t + t0 / 1000 })), null, 1));
+fs.writeFileSync(
+  path.join(WORK, 'marks.json'),
+  JSON.stringify(
+    marks.map((m) => ({ ...m, t: m.t + t0 / 1000 })),
+    null,
+    1,
+  ),
+);
 fs.writeFileSync(path.join(WORK, 'frames.json'), JSON.stringify(frames));
 await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
 console.log('FRAMES', frames.length);

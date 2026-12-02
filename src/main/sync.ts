@@ -16,7 +16,8 @@ const SCOPE = 'openid profile email';
 /** The server answered, and said no. */
 export class SyncHttpError extends Error {
   constructor(
-    readonly status: number, message: string,
+    readonly status: number,
+    message: string,
     /** What the server said the refusal is, where the app has to act on it. */
     readonly code?: ErrorCode,
     /** True when the server gave no reason of its own: the answer of a server that has no such route. */
@@ -51,7 +52,8 @@ export function parseInviteLink(link: string): { serverUrl: string; token: strin
     throw new Error('That is not an invite link. Paste the whole link you were sent, starting with https://');
   }
   const token = url.hash.replace(/^#/, '');
-  if (!/^[\w-]{20,}$/.test(token)) throw new Error('The invite link is missing its last part (after the #). Copy the whole link again.');
+  if (!/^[\w-]{20,}$/.test(token))
+    throw new Error('The invite link is missing its last part (after the #). Copy the whole link again.');
   if (url.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(url.hostname)) {
     throw new Error('The server must use https:// (http:// is accepted only for a server on this computer).');
   }
@@ -102,11 +104,14 @@ export class SyncClient {
    */
   private async net(url: string, init?: RequestInit, timeoutMs: number | null = REQUEST_TIMEOUT_MS): Promise<Response> {
     const limit = timeoutMs === null ? null : AbortSignal.timeout(timeoutMs);
-    const signal = limit && init?.signal ? AbortSignal.any([limit, init.signal]) : limit ?? init?.signal ?? undefined;
+    const signal = limit && init?.signal ? AbortSignal.any([limit, init.signal]) : (limit ?? init?.signal ?? undefined);
     try {
       return await this.fetchFn(url, { ...init, signal });
     } catch (err) {
-      if (limit?.aborted) throw new SyncOfflineError(`${new URL(url).host} did not answer within ${Math.round(timeoutMs! / 1000)} seconds.`);
+      if (limit?.aborted)
+        throw new SyncOfflineError(
+          `${new URL(url).host} did not answer within ${Math.round(timeoutMs! / 1000)} seconds.`,
+        );
       throw new SyncOfflineError(`Could not reach ${new URL(url).host}: ${(err as Error).message}`);
     }
   }
@@ -116,24 +121,38 @@ export class SyncClient {
     let json: unknown = null;
     try {
       json = text ? JSON.parse(text) : null;
-    } catch { /* non-JSON error body */ }
+    } catch {
+      /* non-JSON error body */
+    }
     if (!res.ok) {
       const said = json as Partial<ErrorBody> | null;
-      throw new SyncHttpError(res.status, said?.error ?? `The workspace server returned ${res.status}.`, said?.code, !said?.error);
+      throw new SyncHttpError(
+        res.status,
+        said?.error ?? `The workspace server returned ${res.status}.`,
+        said?.code,
+        !said?.error,
+      );
     }
     return json as T;
   }
 
   private async open<T>(serverUrl: string, method: string, path: string, body?: unknown): Promise<T> {
-    return this.read<T>(await this.net(`${serverUrl}${path}`, {
-      method, headers: body !== undefined ? { 'Content-Type': 'application/json' } : {}, body: body !== undefined ? JSON.stringify(body) : undefined,
-    }));
+    return this.read<T>(
+      await this.net(`${serverUrl}${path}`, {
+        method,
+        headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      }),
+    );
   }
 
   async info(serverUrl: string): Promise<ServerInfo> {
     const info = await this.open<ServerInfo>(serverUrl, 'GET', '/info');
     if (info?.service !== 'citeseal') throw new Error('That address is not a CiteSeal server.');
-    if (!speaksWith(info)) throw new Error('That server and this app are different versions and cannot work together. Update whichever is older.');
+    if (!speaksWith(info))
+      throw new Error(
+        'That server and this app are different versions and cannot work together. Update whichever is older.',
+      );
     return info;
   }
 
@@ -150,7 +169,12 @@ export class SyncClient {
     const { serverUrl, token } = parseInviteLink(link);
     await this.info(serverUrl);
     const k = this.keys();
-    const joined = await this.open<Joined>(serverUrl, 'POST', '/join', { invite: token, name: name.trim() || undefined, signPub: k.signPublic, dhPub: k.dhPublic } satisfies JoinBody);
+    const joined = await this.open<Joined>(serverUrl, 'POST', '/join', {
+      invite: token,
+      name: name.trim() || undefined,
+      signPub: k.signPublic,
+      dhPub: k.dhPublic,
+    } satisfies JoinBody);
     return this.start(serverUrl, joined);
   }
 
@@ -161,15 +185,29 @@ export class SyncClient {
     if (!info.sso) throw new Error('This server does not offer single sign-on. Ask an owner for an invite link.');
     const issuer = info.sso.issuer.replace(/\/+$/, '');
     const res = await this.net(`${issuer}/.well-known/openid-configuration`);
-    if (!res.ok) throw new Error(`The identity provider at ${issuer} did not return its sign-in configuration (${res.status}).`);
+    if (!res.ok)
+      throw new Error(`The identity provider at ${issuer} did not return its sign-in configuration (${res.status}).`);
     const doc = (await res.json()) as { authorization_endpoint?: string; token_endpoint?: string };
-    if (!doc.authorization_endpoint || !doc.token_endpoint) throw new Error('The identity provider\'s configuration is incomplete.');
-    const endpoints: OAuthEndpoints = { authorize: doc.authorization_endpoint, token: doc.token_endpoint, scope: SCOPE, clientId: info.sso.clientId };
+    if (!doc.authorization_endpoint || !doc.token_endpoint)
+      throw new Error("The identity provider's configuration is incomplete.");
+    const endpoints: OAuthEndpoints = {
+      authorize: doc.authorization_endpoint,
+      token: doc.token_endpoint,
+      scope: SCOPE,
+      clientId: info.sso.clientId,
+    };
     const tokens = await authorize(endpoints, openUrl);
-    if (!tokens.idToken) throw new Error('The identity provider did not return an ID token. Check that the app registration allows the openid scope.');
+    if (!tokens.idToken)
+      throw new Error(
+        'The identity provider did not return an ID token. Check that the app registration allows the openid scope.',
+      );
     const k = this.keys();
     // The sign-in token is used once, to register this computer's key. It is not kept.
-    const joined = await this.open<Joined>(base, 'POST', '/join/sso', { idToken: tokens.idToken, signPub: k.signPublic, dhPub: k.dhPublic } satisfies JoinSsoBody);
+    const joined = await this.open<Joined>(base, 'POST', '/join/sso', {
+      idToken: tokens.idToken,
+      signPub: k.signPublic,
+      dhPub: k.dhPublic,
+    } satisfies JoinSsoBody);
     return this.start(base, joined);
   }
 
@@ -185,18 +223,28 @@ export class SyncClient {
     if (!input.ownerName.trim()) throw new Error('Enter your name.');
     const k = this.keys();
     const made = await this.open<Joined & { serverUrl: string }>(this.cloudUrl, 'POST', '/workspaces', {
-      slug, teamName: input.teamName.trim(), ownerName: input.ownerName.trim(),
+      slug,
+      teamName: input.teamName.trim(),
+      ownerName: input.ownerName.trim(),
       ...(input.ownerEmail?.trim() ? { ownerEmail: input.ownerEmail.trim() } : {}),
       ...(input.accessCode?.trim() ? { accessCode: input.accessCode.trim() } : {}),
-      signPub: k.signPublic, dhPub: k.dhPublic,
+      signPub: k.signPublic,
+      dhPub: k.dhPublic,
     }).catch((err: unknown) => {
       // A service that has no such page yet answers "Not found", which would tell the person nothing.
-      if (err instanceof SyncHttpError && err.status === 404) throw new SyncHttpError(404, 'CiteSeal Cloud does not take new workspaces from the app yet. Try again later, or ask for an invite link.');
+      if (err instanceof SyncHttpError && err.status === 404)
+        throw new SyncHttpError(
+          404,
+          'CiteSeal Cloud does not take new workspaces from the app yet. Try again later, or ask for an invite link.',
+        );
       throw err;
     });
     // The service says where the workspace is; it must be on the service, and must be this computer that was registered.
     const serverUrl = String(made?.serverUrl ?? '').replace(/\/+$/, '');
-    if (!serverUrl.startsWith(`${this.cloudUrl}/`) || made.deviceId !== this.deviceId) throw new Error('CiteSeal Cloud gave an answer the app does not understand. Nothing was changed on this computer.');
+    if (!serverUrl.startsWith(`${this.cloudUrl}/`) || made.deviceId !== this.deviceId)
+      throw new Error(
+        'CiteSeal Cloud gave an answer the app does not understand. Nothing was changed on this computer.',
+      );
     return this.start(serverUrl, made);
   }
 
@@ -209,7 +257,12 @@ export class SyncClient {
    * Hold a server-sent event stream open and hand each event to `onEvent`. Resolves when the server
    * closes it or `signal` aborts; throws if it could not be opened.
    */
-  async stream(path: string, onEvent: (event: string, data: string) => void, signal: AbortSignal, idleMs = LIVE_IDLE_MS): Promise<void> {
+  async stream(
+    path: string,
+    onEvent: (event: string, data: string) => void,
+    signal: AbortSignal,
+    idleMs = LIVE_IDLE_MS,
+  ): Promise<void> {
     const session = this.session;
     if (!session) throw new SyncHttpError(401, 'Not connected to a workspace server.');
     const timestamp = String(Date.now());
@@ -222,9 +275,17 @@ export class SyncClient {
       clearTimeout(idle);
       idle = setTimeout(() => silent.abort(new SyncOfflineError('The live connection went quiet.')), idleMs);
     };
-    const res = await this.net(`${session.serverUrl}${path}`, {
-      headers: { Authorization: deviceAuthorization(session.deviceId, timestamp, signature), Accept: 'text/event-stream' }, signal: AbortSignal.any([signal, silent.signal]),
-    }, null);
+    const res = await this.net(
+      `${session.serverUrl}${path}`,
+      {
+        headers: {
+          Authorization: deviceAuthorization(session.deviceId, timestamp, signature),
+          Accept: 'text/event-stream',
+        },
+        signal: AbortSignal.any([signal, silent.signal]),
+      },
+      null,
+    );
     if (!res.ok || !res.body) throw new SyncHttpError(res.status, `The live connection was refused (${res.status}).`);
     const decoder = new TextDecoder();
     let buffer = '';
@@ -237,7 +298,11 @@ export class SyncClient {
           const block = buffer.slice(0, end);
           buffer = buffer.slice(end + 2);
           const event = /^event: (.*)$/m.exec(block)?.[1] ?? 'message';
-          const data = block.split('\n').filter((l) => l.startsWith('data: ')).map((l) => l.slice(6)).join('\n');
+          const data = block
+            .split('\n')
+            .filter((l) => l.startsWith('data: '))
+            .map((l) => l.slice(6))
+            .join('\n');
           onEvent(event, data);
         }
       }
@@ -252,13 +317,19 @@ export class SyncClient {
    * A signed GET that says which answer this computer already has (its ETag). The server answers
    * "not modified" with nothing in it when that is still the answer, so nothing is sent twice.
    */
-  async requestIfChanged<T>(path: string, etag: string | null): Promise<{ changed: false } | { changed: true; value: T; etag: string | null }> {
+  async requestIfChanged<T>(
+    path: string,
+    etag: string | null,
+  ): Promise<{ changed: false } | { changed: true; value: T; etag: string | null }> {
     const session = this.session;
     if (!session) throw new SyncHttpError(401, 'Not connected to a workspace server.');
     const timestamp = String(Date.now());
     const signature = sign(this.keys(), requestSigningInput('GET', path, timestamp, ''));
     const res = await this.net(`${session.serverUrl}${path}`, {
-      headers: { Authorization: deviceAuthorization(session.deviceId, timestamp, signature), ...(etag ? { 'If-None-Match': etag } : {}) },
+      headers: {
+        Authorization: deviceAuthorization(session.deviceId, timestamp, signature),
+        ...(etag ? { 'If-None-Match': etag } : {}),
+      },
     });
     if (res.status === 304 && etag) return { changed: false };
     return { changed: true, value: await this.read<T>(res), etag: res.headers.get('ETag') };
@@ -270,11 +341,20 @@ export class SyncClient {
     const text = body !== undefined ? JSON.stringify(body) : '';
     const timestamp = String(Date.now());
     const signature = sign(this.keys(), requestSigningInput(method, path, timestamp, method === 'GET' ? '' : text));
-    return this.read<T>(await this.net(`${session.serverUrl}${path}`, {
-      method,
-      headers: { Authorization: deviceAuthorization(session.deviceId, timestamp, signature), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
-      body: body !== undefined ? text : undefined,
-      // A whole conversation, or a batch of log entries, going up or coming down gets longer than a question and its answer.
-    }, /^\/chats\/[^/]+$|\/entries(\?|$)/.test(path) ? TRANSFER_TIMEOUT_MS : REQUEST_TIMEOUT_MS));
+    return this.read<T>(
+      await this.net(
+        `${session.serverUrl}${path}`,
+        {
+          method,
+          headers: {
+            Authorization: deviceAuthorization(session.deviceId, timestamp, signature),
+            ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          },
+          body: body !== undefined ? text : undefined,
+          // A whole conversation, or a batch of log entries, going up or coming down gets longer than a question and its answer.
+        },
+        /^\/chats\/[^/]+$|\/entries(\?|$)/.test(path) ? TRANSFER_TIMEOUT_MS : REQUEST_TIMEOUT_MS,
+      ),
+    );
   }
 }

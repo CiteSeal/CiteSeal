@@ -37,7 +37,9 @@ export function readTools(kit: ToolKit): AgentTool[] {
     }
     const last = page - 1;
     const empty = pages.every((p) => p.trim() === '');
-    const shaky = Object.entries(ocr ?? {}).filter(([, c]) => c < LOW_OCR_CONFIDENCE).map(([p]) => Number(p));
+    const shaky = Object.entries(ocr ?? {})
+      .filter(([, c]) => c < LOW_OCR_CONFIDENCE)
+      .map(([p]) => Number(p));
     const header = {
       evidence_id: rec.id,
       name: rec.name,
@@ -47,12 +49,19 @@ export function readTools(kit: ToolKit): AgentTool[] {
       unit,
       total: pages.length,
       returned: `${startPage}-${last}`,
-      ...(rec.derivedFrom?.evidenceId ? { derived_from: rec.derivedFrom.evidenceId, derived_note: 'This is the plain-text version of another document, made by OCR. Opening it is recorded against the original as well.' } : {}),
+      ...(rec.derivedFrom?.evidenceId
+        ? {
+            derived_from: rec.derivedFrom.evidenceId,
+            derived_note:
+              'This is the plain-text version of another document, made by OCR. Opening it is recorded against the original as well.',
+          }
+        : {}),
       ...(evidence.textVersionOf(rec) ? { text_version: evidence.textVersionOf(rec)!.id } : {}),
       ...(last < pages.length ? { next_start_page: last + 1 } : {}),
       ...(times
         ? {
-            video_note: `Frames were sampled from this video about every ${times.length > 1 ? (times[1] - times[0]).toFixed(1) : '1'} seconds ` +
+            video_note:
+              `Frames were sampled from this video about every ${times.length > 1 ? (times[1] - times[0]).toFixed(1) : '1'} seconds ` +
               'and the writing visible in each was read by OCR. After the first frame, each frame lists only the lines that were not on ' +
               'screen in the frame before, and frames with nothing new are left out; a line stays citable on every frame it is visible in. ' +
               'Speech and sound are not examined. Use video_overview to see what the video shows and view_image with at_seconds to look at one moment.',
@@ -61,19 +70,23 @@ export function readTools(kit: ToolKit): AgentTool[] {
       ...(ocr && Object.keys(ocr).length > 0
         ? {
             ocr_pages: Object.fromEntries(Object.entries(ocr).map(([p, c]) => [p, `confidence ${c}%`])),
-            ocr_note: 'These pages are pictures of text, read by OCR. Characters can be misread, especially digits and names. ' +
+            ocr_note:
+              'These pages are pictures of text, read by OCR. Characters can be misread, especially digits and names. ' +
               'Quote the text exactly as it appears here, say that it was read by OCR, and use view_image to check anything that matters.',
           }
         : {}),
       ...(shaky.length > 0
         ? {
             low_confidence: shaky,
-            low_confidence_note: `OCR was unsure on ${unit} ${shaky.join(', ')}. That usually means handwriting, a poor scan or a picture with little writing. ` +
+            low_confidence_note:
+              `OCR was unsure on ${unit} ${shaky.join(', ')}. That usually means handwriting, a poor scan or a picture with little writing. ` +
               'The text below for those is unreliable: look with view_image and read it yourself before saying what it says.',
           }
         : {}),
       ...(empty
-        ? { warning: `No readable text was found, even with OCR. Do not cite it; use ${times ? 'video_overview, ' : ''}view_image or inspect_metadata.` }
+        ? {
+            warning: `No readable text was found, even with OCR. Do not cite it; use ${times ? 'video_overview, ' : ''}view_image or inspect_metadata.`,
+          }
         : {}),
     };
     return `${JSON.stringify(header)}\n${parts.join('\n')}`;
@@ -83,7 +96,7 @@ export function readTools(kit: ToolKit): AgentTool[] {
     defineTool(
       'open_document',
       'Acquire a file as evidence and start reading it. The file is downloaded read-only, hashed (SHA-256), checked against ' +
-        'the provider\'s hash and recorded in the chain-of-custody log. Returns an evidence_id plus the text of the first ' +
+        "the provider's hash and recorded in the chain-of-custody log. Returns an evidence_id plus the text of the first " +
         'pages. Use read_pages with next_start_page to continue. Text is read from PDF, DOCX and plain-text files; ' +
         'photographs and scans of documents are read by OCR on this computer, and so is the writing visible in a video ' +
         '(a screen recording, a filmed document), sampled frame by frame. What is said in a sound recording or a video is ' +
@@ -103,7 +116,11 @@ export function readTools(kit: ToolKit): AgentTool[] {
           return await renderPages(rec.id, 1, 'open_document');
         } catch (err) {
           return {
-            evidence_id: rec.id, name: rec.name, path: rec.path, sha256: rec.sha256, size: rec.size,
+            evidence_id: rec.id,
+            name: rec.name,
+            path: rec.path,
+            sha256: rec.sha256,
+            size: rec.size,
             text_unavailable: (err as Error).message,
           };
         }

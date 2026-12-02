@@ -27,7 +27,10 @@ export function triageRecords(store: Store, projectId: string): EvidenceRecord[]
  * reads documents added since.
  */
 export async function runTriage(
-  store: Store, evidence: EvidenceStore, projectId: string, access: AccessInfo,
+  store: Store,
+  evidence: EvidenceStore,
+  projectId: string,
+  access: AccessInfo,
   onProgress?: (done: number, total: number, name: string) => void,
 ): Promise<TriageReport> {
   const records = triageRecords(store, projectId);
@@ -38,7 +41,10 @@ export async function runTriage(
     try {
       evidence.open(rec.id, projectId, access);
       const raw = await evidence.derived(rec, FEATURES_KEY, async (bytes) => {
-        const pages = await evidence.text(rec).then((t) => t.pages).catch(() => null);
+        const pages = await evidence
+          .text(rec)
+          .then((t) => t.pages)
+          .catch(() => null);
         const meta = await inspectMetadata(bytes, rec.name).catch(() => null);
         return Buffer.from(JSON.stringify(docFeatures(pages, meta)));
       });

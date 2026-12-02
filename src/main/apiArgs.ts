@@ -20,47 +20,88 @@ const opt = <T extends z.ZodType>(t: T) => t.optional();
 const shape = <T extends z.ZodRawShape>(fields: T) => z.looseObject(fields);
 const role = z.enum(['owner', 'reviewer', 'viewer']);
 const cloudEntry = shape({
-  ref: id, kind: z.enum(['file', 'folder']), name: id, path: id, size: opt(num), modifiedAt: opt(id), version: opt(id),
-  providerHash: opt(shape({ algo: id, value: id })), ancestorRefs: opt(z.array(id).max(200)),
+  ref: id,
+  kind: z.enum(['file', 'folder']),
+  name: id,
+  path: id,
+  size: opt(num),
+  modifiedAt: opt(id),
+  version: opt(id),
+  providerHash: opt(shape({ algo: id, value: id })),
+  ancestorRefs: opt(z.array(id).max(200)),
 });
 const moveTargets = z.record(id, shape({ connectionId: id, root: cloudEntry.nullable() }));
 const region = shape({ x0: num, y0: num, x1: num, y1: num });
-const fileNotePatch = shape({ title: opt(id), category: opt(id), tags: opt(z.array(id).max(200)), authoredAt: opt(id), authoredBasis: opt(id) });
+const fileNotePatch = shape({
+  title: opt(id),
+  category: opt(id),
+  tags: opt(z.array(id).max(200)),
+  authoredAt: opt(id),
+  authoredBasis: opt(id),
+});
 
 const workspacePatch = shape({ name: opt(id), currentMemberId: opt(id) });
 const member = shape({ id: opt(id), name: id, email: id, role, status: opt(z.enum(['active', 'invited'])) });
 const settingsPatch = shape({
   keepCopies: opt(flag),
-  cloud: opt(shape({
-    dropbox: opt(shape({ clientId: id })), onedrive: opt(shape({ clientId: id, tenant: id })), box: opt(shape({ clientId: id, clientSecret: opt(id) })),
-  })),
+  cloud: opt(
+    shape({
+      dropbox: opt(shape({ clientId: id })),
+      onedrive: opt(shape({ clientId: id, tenant: id })),
+      box: opt(shape({ clientId: id, clientSecret: opt(id) })),
+    }),
+  ),
   defaultModelProfileId: opt(id.nullable()),
 });
 const modelProfile = shape({
-  id: opt(id), name: id, kind: z.enum(['anthropic', 'openai-compatible']), model: id, baseUrl: opt(id),
-  effort: opt(z.enum(['low', 'medium', 'high', 'xhigh', 'max'])), dataPolicy: text, zdrOnly: opt(flag),
+  id: opt(id),
+  name: id,
+  kind: z.enum(['anthropic', 'openai-compatible']),
+  model: id,
+  baseUrl: opt(id),
+  effort: opt(z.enum(['low', 'medium', 'high', 'xhigh', 'max'])),
+  dataPolicy: text,
+  zdrOnly: opt(flag),
   // Shown by the screens and sent back with the rest; the main process works it out itself and ignores it.
   hasKey: opt(flag),
 });
 const endpointModels = shape({ baseUrl: id, apiKey: opt(id), profileId: opt(id), kind: opt(z.literal('anthropic')) });
 const cloudWorkspace = shape({ slug: id, teamName: id, ownerName: id, ownerEmail: opt(id), accessCode: opt(id) });
-const reviewer = shape({ company: opt(id), field: opt(id), fieldOther: opt(id), uses: opt(z.array(id).max(100)), purpose: opt(text) });
+const reviewer = shape({
+  company: opt(id),
+  field: opt(id),
+  fieldOther: opt(id),
+  uses: opt(z.array(id).max(100)),
+  purpose: opt(text),
+});
 const profile = shape({ name: id, email: id });
 const invite = shape({ name: id, email: id, role });
 const newProject = shape({ name: id, description: text });
 const projectPatch = shape({ name: opt(id), description: opt(text), memberIds: opt(z.array(id).max(5000)) });
 const sendOptions = shape({ thinking: opt(z.enum(THINKING_ORDER)) });
 const finding = shape({
-  title: text, summary: text, severity: id,
-  citations: z.array(shape({ evidenceId: id, page: num, quote: text })).max(1000), aboutEvidenceId: opt(id),
+  title: text,
+  summary: text,
+  severity: id,
+  citations: z.array(shape({ evidenceId: id, page: num, quote: text })).max(1000),
+  aboutEvidenceId: opt(id),
 });
 const frameCapture = shape({ evidenceId: id, atSeconds: num, jpeg: text });
 const frameGrab = shape({ id, comment: opt(text), notes: opt(z.array(shape({ id, x: num, y: num, text })).max(1000)) });
 const annotation = shape({
-  id: opt(id), evidenceId: id, page: num, quote: text, region: opt(region), point: opt(shape({ x: num, y: num })),
-  color: z.enum(HIGHLIGHT_COLORS), comment: text,
+  id: opt(id),
+  evidenceId: id,
+  page: num,
+  quote: text,
+  region: opt(region),
+  point: opt(shape({ x: num, y: num })),
+  color: z.enum(HIGHLIGHT_COLORS),
+  comment: text,
 });
-const reviewExtras = shape({ pictures: opt(z.record(id, text)), places: opt(z.record(id, z.array(region).max(10_000))) });
+const reviewExtras = shape({
+  pictures: opt(z.record(id, text)),
+  places: opt(z.record(id, z.array(region).max(10_000))),
+});
 
 const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   getState: [],
@@ -175,7 +216,8 @@ export function apiArgsProblem(method: keyof Api, args: unknown[]): string | nul
   if (args.length > want.length) return `${args.length} arguments, at most ${want.length} expected`;
   for (let i = 0; i < want.length; i += 1) {
     const r = want[i].safeParse(args[i]);
-    if (!r.success) return `argument ${i + 1}${r.error.issues[0]?.path.length ? ` (${r.error.issues[0].path.join('.')})` : ''}: ${r.error.issues[0]?.message ?? 'not accepted'}`;
+    if (!r.success)
+      return `argument ${i + 1}${r.error.issues[0]?.path.length ? ` (${r.error.issues[0].path.join('.')})` : ''}: ${r.error.issues[0]?.message ?? 'not accepted'}`;
   }
   return null;
 }

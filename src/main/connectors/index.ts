@@ -11,9 +11,12 @@ export function createConnector(
 ): Connector {
   const deps = { fetch: readOnlyFetch(provider, baseFetch), getToken };
   switch (provider) {
-    case 'dropbox': return new DropboxConnector(deps);
-    case 'onedrive': return new OneDriveConnector(deps);
-    case 'box': return new BoxConnector(deps);
+    case 'dropbox':
+      return new DropboxConnector(deps);
+    case 'onedrive':
+      return new OneDriveConnector(deps);
+    case 'box':
+      return new BoxConnector(deps);
   }
 }
 

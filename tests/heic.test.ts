@@ -42,8 +42,14 @@ describe('a HEIC photograph in a review', () => {
     fx.evidence.ocr = localOcr;
     fx.drive.put('/Case/notice.heic', file('scan.heic'));
     const tools = createTools({
-      project: fx.project, chatId: 'chat_1', memberId: 'mem_1', modelLabel: 'test / model', store: fx.store,
-      evidence: fx.evidence, audit: fx.audit, connectorFor: () => fx.drive,
+      project: fx.project,
+      chatId: 'chat_1',
+      memberId: 'mem_1',
+      modelLabel: 'test / model',
+      store: fx.store,
+      evidence: fx.evidence,
+      audit: fx.audit,
+      connectorFor: () => fx.drive,
       loadImage: (ref) => evidenceImage(fx.evidence, fx.evidence.get(ref.evidenceId, fx.project.id), ref),
     });
     const tool = (name: string) => tools.find((t) => t.spec.name === name)!;
@@ -60,13 +66,24 @@ describe('a HEIC photograph in a review', () => {
     // The original stays the evidence; the copy is a document of its own, linked to it and fingerprinted.
     const original = evidence.get(id, store.db.projects[0].id);
     const copy = evidence.pictureCopyOf(original)!;
-    expect(copy).toMatchObject({ name: 'notice.heic.png', derivedFrom: { evidenceId: id, sha256: original.sha256, method: 'picture-copy' } });
+    expect(copy).toMatchObject({
+      name: 'notice.heic.png',
+      derivedFrom: { evidenceId: id, sha256: original.sha256, method: 'picture-copy' },
+    });
     expect(copy.derivedFrom!.engine).toMatch(/^libheif-js \d/);
-    expect(audit.readAll().find((e) => e.action === 'evidence.derive')?.detail).toMatchObject({ method: 'picture-copy', parentEvidenceId: id, width: 1100, height: 520, picturesInFile: 1 });
+    expect(audit.readAll().find((e) => e.action === 'evidence.derive')?.detail).toMatchObject({
+      method: 'picture-copy',
+      parentEvidenceId: id,
+      width: 1100,
+      height: 520,
+      picturesInFile: 1,
+    });
 
     // A finding quotes the HEIC itself, flagged as read by OCR.
     await tool('record_finding').execute({
-      title: 'Invoice due date', summary: 'x', severity: 'low',
+      title: 'Invoice due date',
+      summary: 'x',
+      severity: 'low',
       citations: [{ evidence_id: id, page: 1, quote: 'Invoice 1042 is due on 14 March 2024' }],
     });
     expect(store.db.findings[0].citations[0]).toMatchObject({ evidenceId: id, ocr: true });

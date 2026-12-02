@@ -5,7 +5,12 @@ import { createSharedChats, type SessionSettings } from '../src/main/sharedChats
 import type { Store } from '../src/main/store';
 import { SyncHttpError, type SyncClient } from '../src/main/sync';
 
-const settings: SessionSettings = { v: 1, profile: { name: 'Claude', provider: 'anthropic', model: 'm' } as unknown as SessionSettings['profile'], apiKey: null, storage: {} };
+const settings: SessionSettings = {
+  v: 1,
+  profile: { name: 'Claude', provider: 'anthropic', model: 'm' } as unknown as SessionSettings['profile'],
+  apiKey: null,
+  storage: {},
+};
 const STALE = 'Settings come with a new key only; use PUT /chats/:id/config to change them.';
 
 /** A server with one shared chat at epoch `start`, where another computer may already have moved the key on. */
@@ -27,10 +32,24 @@ function setup(opts: { start: number; serverEpoch: number; rekeyNeeded: boolean;
       if (method === 'GET') {
         const wrapped = wrapKey(serverKey, keys.dhPublic, `wrap|chat:${chatId}|${deviceId}`);
         return {
-          id: chatId, projectId, memberId: 'mem_1', shared: true, version: 1, canWrite: true, lock: null,
-          head: encrypt(pk, JSON.stringify({ title: 't', createdAt: 'now', modelLabel: 'm' }), `chat-head|${projectId}|${chatId}`),
+          id: chatId,
+          projectId,
+          memberId: 'mem_1',
+          shared: true,
+          version: 1,
+          canWrite: true,
+          lock: null,
+          head: encrypt(
+            pk,
+            JSON.stringify({ title: 't', createdAt: 'now', modelLabel: 'm' }),
+            `chat-head|${projectId}|${chatId}`,
+          ),
           body: encrypt(pk, JSON.stringify({ turns: [] }), `chat-body|${projectId}|${chatId}`),
-          keyEpoch: server.epoch, rekeyNeeded: server.rekeyNeeded, keyHolders: [deviceId], config: null, configVersion: server.configVersion,
+          keyEpoch: server.epoch,
+          rekeyNeeded: server.rekeyNeeded,
+          keyHolders: [deviceId],
+          config: null,
+          configVersion: server.configVersion,
           key: { wrapped, wrappedBy: deviceId, sig: sign(keys, wrapSigningInput(`chat:${chatId}`, deviceId, wrapped)) },
         };
       }
@@ -52,7 +71,16 @@ function setup(opts: { start: number; serverEpoch: number; rekeyNeeded: boolean;
   } as unknown as Store;
 
   const sc = createSharedChats({ sync, store, projectKey: () => pk, isVerified: () => true });
-  const info = { chat: { id: chatId, projectId } as never, shared: true, version: 1, canWrite: true, lock: null, keyEpoch: opts.start, rekeyNeeded: true, configVersion: 3 };
+  const info = {
+    chat: { id: chatId, projectId } as never,
+    shared: true,
+    version: 1,
+    canWrite: true,
+    lock: null,
+    keyEpoch: opts.start,
+    rekeyNeeded: true,
+    configVersion: 3,
+  };
   return { sc, info, calls, server };
 }
 
@@ -60,7 +88,11 @@ describe('shared session rekey', () => {
   it('keeps a key another computer already replaced, and saves the settings with it', async () => {
     const { sc, info, calls, server } = setup({ start: 1, serverEpoch: 2, rekeyNeeded: false });
     await sc.rekey(info, settings);
-    expect(calls.map((c) => `${c.method} ${c.path.split('/').pop()}`)).toEqual(['PUT keys', 'GET chat_1', 'PUT config']);
+    expect(calls.map((c) => `${c.method} ${c.path.split('/').pop()}`)).toEqual([
+      'PUT keys',
+      'GET chat_1',
+      'PUT config',
+    ]);
     expect(calls[2].body).toMatchObject({ epoch: 2, version: 3 });
     expect(server.epoch).toBe(2);
   });

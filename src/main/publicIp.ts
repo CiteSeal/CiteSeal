@@ -26,7 +26,11 @@ export function publicIpUrl(env: NodeJS.ProcessEnv = process.env): string | null
   }
 }
 
-export function createPublicIpLookup(url: string | null, fetchImpl: typeof fetch = fetch, now: () => number = Date.now) {
+export function createPublicIpLookup(
+  url: string | null,
+  fetchImpl: typeof fetch = fetch,
+  now: () => number = Date.now,
+) {
   let cached: { at: number; ip: string | null } | null = null;
   /** The public address, or null when no service is configured or it could not be reached. Never throws. */
   return async (): Promise<string | null> => {
@@ -34,15 +38,22 @@ export function createPublicIpLookup(url: string | null, fetchImpl: typeof fetch
     if (cached && now() - cached.at < CACHE_MS) return cached.ip;
     let ip: string | null = null;
     try {
-      const res = await fetchImpl(url, { headers: { accept: 'application/json, text/plain' }, signal: AbortSignal.timeout(4000) });
+      const res = await fetchImpl(url, {
+        headers: { accept: 'application/json, text/plain' },
+        signal: AbortSignal.timeout(4000),
+      });
       const body = (await res.text()).trim();
       let value = body;
       try {
         const parsed = JSON.parse(body) as { ip?: unknown };
         if (typeof parsed?.ip === 'string') value = parsed.ip.trim();
-      } catch { /* plain text */ }
+      } catch {
+        /* plain text */
+      }
       if (res.ok && IP.test(value)) ip = value;
-    } catch (err) { console.warn('[publicIp] lookup failed: recorded as unknown', err); }
+    } catch (err) {
+      console.warn('[publicIp] lookup failed: recorded as unknown', err);
+    }
     cached = { at: now(), ip };
     return ip;
   };

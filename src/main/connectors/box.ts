@@ -57,7 +57,10 @@ export class BoxConnector implements Connector {
   }
 
   async account(): Promise<string> {
-    const me = (await (await this.get(`${API}/users/me?fields=login,name`)).json()) as { login?: string; name?: string };
+    const me = (await (await this.get(`${API}/users/me?fields=login,name`)).json()) as {
+      login?: string;
+      name?: string;
+    };
     return me.login ?? me.name ?? 'Box account';
   }
 

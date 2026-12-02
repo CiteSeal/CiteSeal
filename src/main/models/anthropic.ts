@@ -11,7 +11,11 @@ const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 /** Models whose safety classifiers can decline a request and that accept server-side fallbacks. */
 const SUPPORTS_FALLBACK = /^claude-(fable-5|mythos-5|opus-5|sonnet-5-5)/;
 
-export function toAnthropicMessages(turns: ModelTurn[], profileId: string, images?: ModelRequest['images']): MessageParam[] {
+export function toAnthropicMessages(
+  turns: ModelTurn[],
+  profileId: string,
+  images?: ModelRequest['images'],
+): MessageParam[] {
   const out: MessageParam[] = [];
   for (const turn of turns) {
     if (turn.role === 'user') {
@@ -41,7 +45,14 @@ export function toAnthropicMessages(turns: ModelTurn[], profileId: string, image
                 ...r.images.map((ref) => {
                   const img = images?.get(imageKey(ref));
                   return img
-                    ? { type: 'image' as const, source: { type: 'base64' as const, media_type: img.mediaType as 'image/jpeg', data: img.base64 } }
+                    ? {
+                        type: 'image' as const,
+                        source: {
+                          type: 'base64' as const,
+                          media_type: img.mediaType as 'image/jpeg',
+                          data: img.base64,
+                        },
+                      }
                     : { type: 'text' as const, text: IMAGE_DROPPED };
                 }),
               ]
@@ -57,7 +68,10 @@ export function toAnthropicMessages(turns: ModelTurn[], profileId: string, image
 export class AnthropicProvider implements ModelProvider {
   private readonly client: Anthropic;
 
-  constructor(private readonly profile: ModelProfile, apiKey: string | null) {
+  constructor(
+    private readonly profile: ModelProfile,
+    apiKey: string | null,
+  ) {
     // With no stored key the SDK resolves credentials from the environment or an `ant auth login` profile.
     this.client = new Anthropic({
       ...(apiKey ? { apiKey } : {}),
@@ -74,10 +88,13 @@ export class AnthropicProvider implements ModelProvider {
     // Thinking off: no thinking block, and no effort setting, which only steers thinking and length. Sonnet 5.5
     // turns it off with between_tools; a model that still refuses is asked again at low effort.
     let noThinking = level === 'off';
-    const offSetting = /sonnet-5-5/.test(profile.model) ? { type: 'between_tools' as const } : { type: 'disabled' as const };
+    const offSetting = /sonnet-5-5/.test(profile.model)
+      ? { type: 'between_tools' as const }
+      : { type: 'disabled' as const };
     // Older models and some gateways do not know adaptive thinking; they are asked again without it.
     let adaptive = true;
-    let effort: Effort | undefined = level && level !== 'off' && level !== 'minimal' ? level : level === 'minimal' ? 'low' : profile.effort;
+    let effort: Effort | undefined =
+      level && level !== 'off' && level !== 'minimal' ? level : level === 'minimal' ? 'low' : profile.effort;
     // Earlier answers go back as Claude wrote them, thinking included, unless Claude refuses that thinking.
     let native = true;
 
@@ -98,7 +115,10 @@ export class AnthropicProvider implements ModelProvider {
           // Thinking on: ask for a readable summary of it, so it can be kept with the answer and in the audit log.
           ...(noThinking
             ? { thinking: offSetting }
-            : { ...(adaptive ? { thinking: { type: 'adaptive' as const, display: 'summarized' as const } } : {}), ...(effort ? { output_config: { effort } } : {}) }),
+            : {
+                ...(adaptive ? { thinking: { type: 'adaptive' as const, display: 'summarized' as const } } : {}),
+                ...(effort ? { output_config: { effort } } : {}),
+              }),
           ...(useFallback ? { betas: [FALLBACK_BETA], fallbacks: 'default' as const } : {}),
         },
         { signal: req.signal },
@@ -114,17 +134,36 @@ export class AnthropicProvider implements ModelProvider {
         // API errors (auth, rate limit, bad request, user abort) are not.
         // Thinking is only valid after the exact instructions, tools and messages it was written under. A session begun
         // before any of those changed (an update that adds a tool, say) is asked again with its text and steps alone.
-        if (native && err instanceof Anthropic.APIError && err.status === 400 && /signature|different conversation/i.test(err.message) && !req.signal.aborted) {
+        if (
+          native &&
+          err instanceof Anthropic.APIError &&
+          err.status === 400 &&
+          /signature|different conversation/i.test(err.message) &&
+          !req.signal.aborted
+        ) {
           native = false;
           continue;
         }
         // A model or gateway that refuses to have thinking turned off is asked again with its usual settings.
-        if (noThinking && err instanceof Anthropic.APIError && err.status === 400 && /thinking/i.test(err.message) && !req.signal.aborted) {
+        if (
+          noThinking &&
+          err instanceof Anthropic.APIError &&
+          err.status === 400 &&
+          /thinking/i.test(err.message) &&
+          !req.signal.aborted
+        ) {
           noThinking = false;
           effort = 'low';
           continue;
         }
-        if (!noThinking && adaptive && err instanceof Anthropic.APIError && err.status === 400 && /thinking|adaptive|display/i.test(err.message) && !req.signal.aborted) {
+        if (
+          !noThinking &&
+          adaptive &&
+          err instanceof Anthropic.APIError &&
+          err.status === 400 &&
+          /thinking|adaptive|display/i.test(err.message) &&
+          !req.signal.aborted
+        ) {
           adaptive = false;
           continue;
         }
@@ -144,13 +183,18 @@ export class AnthropicProvider implements ModelProvider {
   batchParams(req: Omit<ModelRequest, 'signal' | 'onText'>): Anthropic.Beta.Messages.MessageCreateParamsNonStreaming {
     const { profile } = this;
     const level = req.thinking ? fitThinking(profile, req.thinking) : undefined;
-    const effort: Effort | undefined = level && level !== 'off' && level !== 'minimal' ? level : level === 'minimal' ? 'low' : profile.effort;
+    const effort: Effort | undefined =
+      level && level !== 'off' && level !== 'minimal' ? level : level === 'minimal' ? 'low' : profile.effort;
     return {
       model: profile.model,
       max_tokens: 64000,
       system: req.system,
       messages: toAnthropicMessages(req.turns, profile.id, req.images),
-      tools: req.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema as Anthropic.Beta.BetaTool['input_schema'] })),
+      tools: req.tools.map((t) => ({
+        name: t.name,
+        description: t.description,
+        input_schema: t.inputSchema as Anthropic.Beta.BetaTool['input_schema'],
+      })),
       ...(level === 'off' ? {} : effort ? { output_config: { effort } } : {}),
     };
   }
@@ -197,9 +241,14 @@ export function fromAnthropicMessage(message: Anthropic.Beta.BetaMessage, reques
     servedModel: message.model,
     note,
     usage: {
-      inputTokens: message.usage.input_tokens, outputTokens: message.usage.output_tokens,
+      inputTokens: message.usage.input_tokens,
+      outputTokens: message.usage.output_tokens,
       // input_tokens leaves out what was read from or written to the cache.
-      contextTokens: message.usage.input_tokens + (message.usage.cache_read_input_tokens ?? 0) + (message.usage.cache_creation_input_tokens ?? 0) + message.usage.output_tokens,
+      contextTokens:
+        message.usage.input_tokens +
+        (message.usage.cache_read_input_tokens ?? 0) +
+        (message.usage.cache_creation_input_tokens ?? 0) +
+        message.usage.output_tokens,
     },
     raw: message.content,
     ...(reasoning ? { reasoning } : {}),
@@ -211,7 +260,8 @@ export function describeAnthropicError(err: unknown): string | null {
   if (err instanceof Anthropic.PermissionDeniedError) return `Anthropic denied access to this model: ${err.message}`;
   if (err instanceof Anthropic.NotFoundError) return `Anthropic does not recognize this model id: ${err.message}`;
   if (err instanceof Anthropic.RateLimitError) return 'Anthropic rate limit reached. Wait a moment and try again.';
-  if (err instanceof Anthropic.APIConnectionError) return 'Could not reach the Anthropic API. Check the network connection.';
+  if (err instanceof Anthropic.APIConnectionError)
+    return 'Could not reach the Anthropic API. Check the network connection.';
   if (err instanceof Anthropic.APIError) return `Anthropic API error ${err.status ?? ''}: ${err.message}`;
   return null;
 }

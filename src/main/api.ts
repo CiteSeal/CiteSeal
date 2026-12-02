@@ -1,4 +1,11 @@
-import { type AgentEvent, type Api, API_READS, type Connection, type ModelProfile, type StateChange } from '../shared/types';
+import {
+  type AgentEvent,
+  type Api,
+  API_READS,
+  type Connection,
+  type ModelProfile,
+  type StateChange,
+} from '../shared/types';
 import type { AuditLog } from './audit';
 import type { Connector } from './connectors';
 import type { DerivedStore } from './connectors/derived';

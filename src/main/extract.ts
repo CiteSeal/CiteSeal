@@ -47,17 +47,35 @@ export async function pdfPageImage(bytes: Buffer, page: number): Promise<Buffer 
 }
 
 /** The picture a scanned page is made of, with its size in pixels. The same picture OCR reads. */
-export async function pdfPageScan(bytes: Buffer, page: number): Promise<{ image: Buffer; width: number; height: number } | null> {
+export async function pdfPageScan(
+  bytes: Buffer,
+  page: number,
+): Promise<{ image: Buffer; width: number; height: number } | null> {
   const { extractImages } = await import('unpdf');
   const images = await extractImages(new Uint8Array(bytes), page, { format: 'png' } as never);
   const best = images.sort((a, b) => b.width * b.height - a.width * a.height)[0];
-  return best && best.width * best.height >= 200 * 200 ? { image: Buffer.from(best.data), width: best.width, height: best.height } : null;
+  return best && best.width * best.height >= 200 * 200
+    ? { image: Buffer.from(best.data), width: best.width, height: best.height }
+    : null;
 }
 
 export class UnsupportedDocument extends Error {}
 
 const TEXT_EXT = new Set([
-  '.txt', '.md', '.csv', '.tsv', '.json', '.xml', '.html', '.htm', '.eml', '.log', '.yaml', '.yml', '.ini', '.sql',
+  '.txt',
+  '.md',
+  '.csv',
+  '.tsv',
+  '.json',
+  '.xml',
+  '.html',
+  '.htm',
+  '.eml',
+  '.log',
+  '.yaml',
+  '.yml',
+  '.ini',
+  '.sql',
 ]);
 const MAX_SNIFFED_TEXT_BYTES = 5 * 1024 * 1024;
 
@@ -71,7 +89,9 @@ export function looksLikeText(bytes: Buffer): boolean {
   if (sample.includes(0)) return false;
   let text: string;
   try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes.length > sample.length ? sample.subarray(0, sample.length - 4) : sample);
+    text = new TextDecoder('utf-8', { fatal: true }).decode(
+      bytes.length > sample.length ? sample.subarray(0, sample.length - 4) : sample,
+    );
   } catch {
     return false;
   }
@@ -99,7 +119,11 @@ export function splitSections(text: string): string[] {
   return sections;
 }
 
-export async function extractPages(bytes: Buffer, fileName: string, options: ExtractOptions = {}): Promise<ExtractedText> {
+export async function extractPages(
+  bytes: Buffer,
+  fileName: string,
+  options: ExtractOptions = {},
+): Promise<ExtractedText> {
   const ext = path.extname(fileName).toLowerCase();
 
   if (ext === '.pdf') {
@@ -131,7 +155,9 @@ export async function extractPages(bytes: Buffer, fileName: string, options: Ext
     try {
       read = await options.ocr(bytes);
     } catch (err) {
-      throw new UnsupportedDocument(`The image could not be read for text (${(err as Error).message}). Use inspect_metadata or view_image instead.`);
+      throw new UnsupportedDocument(
+        `The image could not be read for text (${(err as Error).message}). Use inspect_metadata or view_image instead.`,
+      );
     }
     return { unit: 'page', pages: [read.text], ocr: { 1: read.confidence } };
   }
@@ -139,12 +165,15 @@ export async function extractPages(bytes: Buffer, fileName: string, options: Ext
   if (VIDEO_EXT.has(ext)) {
     const { video, ocr } = options;
     if (!video || !ocr) {
-      throw new UnsupportedDocument('This is a video. It was acquired and hashed, and inspect_metadata reports its recording details, but its pictures cannot be examined here.');
+      throw new UnsupportedDocument(
+        'This is a video. It was acquired and hashed, and inspect_metadata reports its recording details, but its pictures cannot be examined here.',
+      );
     }
     let sampled;
     try {
       sampled = await withVideo(video, bytes, fileName, async (v) =>
-        v.frames(spreadTimes(0, v.info.duration, VIDEO_TEXT_FRAMES, VIDEO_TEXT_GAP_SECONDS), 1280));
+        v.frames(spreadTimes(0, v.info.duration, VIDEO_TEXT_FRAMES, VIDEO_TEXT_GAP_SECONDS), 1280),
+      );
     } catch (err) {
       throw new UnsupportedDocument((err as Error).message);
     }
@@ -152,7 +181,8 @@ export async function extractPages(bytes: Buffer, fileName: string, options: Ext
     const confidence: Record<number, number> = {};
     for (const [i, frame] of sampled.entries()) {
       const read = await ocr(frame.jpeg).catch(() => ({ text: '', confidence: 0 }));
-      const text = read.confidence >= VIDEO_TEXT_MIN_CONFIDENCE && read.text.replace(/\s/g, '').length >= 4 ? read.text : '';
+      const text =
+        read.confidence >= VIDEO_TEXT_MIN_CONFIDENCE && read.text.replace(/\s/g, '').length >= 4 ? read.text : '';
       pages.push(text);
       if (text) confidence[i + 1] = read.confidence;
     }
@@ -171,7 +201,9 @@ export async function extractPages(bytes: Buffer, fileName: string, options: Ext
   }
 
   if (AUDIO_EXT.has(ext)) {
-    throw new UnsupportedDocument('This is a sound recording. It was acquired and hashed. Its speech is not text until it is written out: use transcribe_speech, then read the transcript it makes.');
+    throw new UnsupportedDocument(
+      'This is a sound recording. It was acquired and hashed. Its speech is not text until it is written out: use transcribe_speech, then read the transcript it makes.',
+    );
   }
 
   throw new UnsupportedDocument(

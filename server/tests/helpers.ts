@@ -13,8 +13,15 @@ export async function memoryDb(): Promise<Db & { raw: PGlite }> {
   const raw = new PGlite();
   return {
     raw,
-    query: (text, params) => (params ? raw.query(text, params) : raw.exec(text).then((r) => r[r.length - 1] ?? { rows: [] })) as never,
-    tx: (fn) => raw.transaction((t) => fn({ query: (text, params) => (params ? t.query(text, params) : t.exec(text).then((r) => r[r.length - 1] ?? { rows: [] })) as never })) as never,
+    query: (text, params) =>
+      (params ? raw.query(text, params) : raw.exec(text).then((r) => r[r.length - 1] ?? { rows: [] })) as never,
+    tx: (fn) =>
+      raw.transaction((t) =>
+        fn({
+          query: (text, params) =>
+            (params ? t.query(text, params) : t.exec(text).then((r) => r[r.length - 1] ?? { rows: [] })) as never,
+        }),
+      ) as never,
     close: () => raw.close(),
   };
 }
@@ -22,7 +29,11 @@ export async function memoryDb(): Promise<Db & { raw: PGlite }> {
 export async function harness(opts: { sso?: boolean; trustForwardedFor?: boolean } = {}) {
   const db = await memoryDb();
   await migrate(db);
-  const ownerToken = (await ensureBootstrap(db, { teamName: 'Test team', ownerName: 'Olive Owner', ownerEmail: 'owner@example.test' }))!;
+  const ownerToken = (await ensureBootstrap(db, {
+    teamName: 'Test team',
+    ownerName: 'Olive Owner',
+    ownerEmail: 'owner@example.test',
+  }))!;
   const { publicKey, privateKey } = await generateKeyPair('RS256');
   const jwk: JWK = { ...(await exportJWK(publicKey)), kid: 'k1', alg: 'RS256' };
   const clock = { now: Date.parse('2026-11-28T12:00:00.000Z') };
@@ -31,27 +42,50 @@ export async function harness(opts: { sso?: boolean; trustForwardedFor?: boolean
   const holdNextWait = () => {
     let entered!: () => void;
     let release!: () => void;
-    const reached = new Promise<void>((r) => { entered = r; });
-    held = { entered, until: new Promise<void>((r) => { release = r; }) };
+    const reached = new Promise<void>((r) => {
+      entered = r;
+    });
+    held = {
+      entered,
+      until: new Promise<void>((r) => {
+        release = r;
+      }),
+    };
     return { reached, release };
   };
   const app = createApp({
     db,
-    verifyToken: opts.sso ? oidcVerifier({ issuer: ISSUER, audience: AUDIENCE, keys: createLocalJWKSet({ keys: [jwk] }), emailClaims: ['email', 'preferred_username'] }) : null,
+    verifyToken: opts.sso
+      ? oidcVerifier({
+          issuer: ISSUER,
+          audience: AUDIENCE,
+          keys: createLocalJWKSet({ keys: [jwk] }),
+          emailClaims: ['email', 'preferred_username'],
+        })
+      : null,
     sso: opts.sso ? { issuer: ISSUER, clientId: AUDIENCE } : null,
-    publicUrl: 'https://review.example.test', trustForwardedFor: opts.trustForwardedFor, now: () => new Date(clock.now),
+    publicUrl: 'https://review.example.test',
+    trustForwardedFor: opts.trustForwardedFor,
+    now: () => new Date(clock.now),
     // Waiting for a lock moves the test clock instead of taking real time.
     sleep: async (ms: number) => {
       const hold = held;
       held = null;
-      if (hold) { hold.entered(); await hold.until; }
+      if (hold) {
+        hold.entered();
+        await hold.until;
+      }
       clock.now += ms;
     },
   });
   const idToken = (email: string, o: { audience?: string } = {}) =>
     new SignJWT({ sub: `sub-${email}`, email, name: email.split('@')[0] })
-      .setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setIssuer(ISSUER).setAudience(o.audience ?? AUDIENCE)
-      .setIssuedAt().setExpirationTime('5m').sign(privateKey);
+      .setProtectedHeader({ alg: 'RS256', kid: 'k1' })
+      .setIssuer(ISSUER)
+      .setAudience(o.audience ?? AUDIENCE)
+      .setIssuedAt()
+      .setExpirationTime('5m')
+      .sign(privateKey);
   const tokenOf = (link: string) => link.split('#')[1];
   const request: Harness['request'] = (path, init) => app.request(path, init);
   /** A new computer that has joined with an invite link. */
@@ -66,7 +100,18 @@ export async function harness(opts: { sso?: boolean; trustForwardedFor?: boolean
     const invite = await owner.call('POST', '/invites', { name, role, ...(email ? { email } : {}) });
     return join(invite.body.link as string);
   };
-  return { db, request, clock, holdNextWait, owner, ownerToken, join, member, idToken, newComputer: () => computer(request, clock) } satisfies Harness;
+  return {
+    db,
+    request,
+    clock,
+    holdNextWait,
+    owner,
+    ownerToken,
+    join,
+    member,
+    idToken,
+    newComputer: () => computer(request, clock),
+  } satisfies Harness;
 }
 
 /** This server, as the conformance suite sees it. */

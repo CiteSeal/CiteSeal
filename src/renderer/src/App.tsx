@@ -26,7 +26,8 @@ export interface Ctx {
 /** Set when this window was opened to show one document on its own. */
 const SOLO = (() => {
   const q = new URLSearchParams(window.location.search);
-  const project = q.get('project'), evidence = q.get('evidence');
+  const project = q.get('project'),
+    evidence = q.get('evidence');
   return project && evidence ? { project, evidence, page: Number(q.get('page')) || undefined } : null;
 })();
 if (/mac/i.test(navigator.platform)) document.body.classList.add('mac');
@@ -46,7 +47,11 @@ export function App() {
 
   // The same message again is counted on the notice already showing, not drawn over it.
   const notify = useCallback((message: string, kind: 'error' | 'info' = 'error') => {
-    setToast((t) => (t && t.message === message && t.kind === kind ? { ...t, times: t.times + 1 } : { id: Date.now(), message, kind, times: 1 }));
+    setToast((t) =>
+      t && t.message === message && t.kind === kind
+        ? { ...t, times: t.times + 1 }
+        : { id: Date.now(), message, kind, times: 1 },
+    );
   }, []);
   const dismiss = useCallback(() => setToast(null), []);
 
@@ -58,18 +63,23 @@ export function App() {
     }
   }, [notify]);
 
-  const act = useCallback(async (fn: () => Promise<unknown>) => {
-    try {
-      await fn();
-      await refresh();
-      return true;
-    } catch (err) {
-      notify(errorText(err));
-      return false;
-    }
-  }, [refresh, notify]);
+  const act = useCallback(
+    async (fn: () => Promise<unknown>) => {
+      try {
+        await fn();
+        await refresh();
+        return true;
+      } catch (err) {
+        notify(errorText(err));
+        return false;
+      }
+    },
+    [refresh, notify],
+  );
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
   // On a team server, pick up what teammates did (new projects, findings, people) without waiting for a click.
   const connected = state?.sync.signedIn ?? false;
   const noticed = state?.sync.notices ?? false;
@@ -80,27 +90,43 @@ export function App() {
     const timer = setInterval(fetchState, noticed ? 120_000 : 20_000);
     // Where the server sends change notices, the same fetch happens as soon as one arrives.
     // A project's name and folders travel in its log; its sessions and the files in its folders are not part of this state.
-    const stop = onStateChanged((change) => { if (change.scope === 'team' || change.scope === 'project') fetchState(); });
-    return () => { clearInterval(timer); stop(); };
+    const stop = onStateChanged((change) => {
+      if (change.scope === 'team' || change.scope === 'project') fetchState();
+    });
+    return () => {
+      clearInterval(timer);
+      stop();
+    };
   }, [connected, noticed]);
 
   // The sidebar can be put away to give a document or the graph the whole window. Remembered on this computer.
   const [sidebar, setSidebar] = useState(() => {
-    try { return localStorage.getItem('citeseal:sidebar') !== 'hidden'; } catch { return true; }
+    try {
+      return localStorage.getItem('citeseal:sidebar') !== 'hidden';
+    } catch {
+      return true;
+    }
   });
   // In a narrow window the sidebar would leave no room for the page: it starts put away, and opens over the page.
   const [narrow, setNarrow] = useState(() => matchMedia(NARROW).matches);
   const [narrowOpen, setNarrowOpen] = useState(false);
   useEffect(() => {
     const media = matchMedia(NARROW);
-    const changed = () => { setNarrow(media.matches); setNarrowOpen(false); };
+    const changed = () => {
+      setNarrow(media.matches);
+      setNarrowOpen(false);
+    };
     media.addEventListener('change', changed);
     return () => media.removeEventListener('change', changed);
   }, []);
   const toggleSidebar = useCallback(() => {
     if (matchMedia(NARROW).matches) return setNarrowOpen((open) => !open);
     setSidebar((shown) => {
-      try { localStorage.setItem('citeseal:sidebar', shown ? 'hidden' : 'shown'); } catch { /* not remembered */ }
+      try {
+        localStorage.setItem('citeseal:sidebar', shown ? 'hidden' : 'shown');
+      } catch {
+        /* not remembered */
+      }
       return !shown;
     });
   }, []);
@@ -111,19 +137,44 @@ export function App() {
     if (!ready) return;
     const keys = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
-      if (e.key.toLowerCase() === 'k') { e.preventDefault(); setSearching((s) => !s); }
-      else if (e.key === ',') { e.preventDefault(); setSearching(false); setSettingsAt((s) => s ?? 'AI models'); }
-      else if (e.key === '\\') { e.preventDefault(); toggleSidebar(); }
+      if (e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearching((s) => !s);
+      } else if (e.key === ',') {
+        e.preventDefault();
+        setSearching(false);
+        setSettingsAt((s) => s ?? 'AI models');
+      } else if (e.key === '\\') {
+        e.preventDefault();
+        toggleSidebar();
+      }
     };
     window.addEventListener('keydown', keys);
     return () => window.removeEventListener('keydown', keys);
   }, [ready, toggleSidebar]);
 
-  if (!state) return <div className="boot"><Loading label="Opening CiteSeal…" /></div>;
+  if (!state)
+    return (
+      <div className="boot">
+        <Loading label="Opening CiteSeal…" />
+      </div>
+    );
   const lead = sidebarShown ? undefined : (
     <span className="lead">
-      <span className="lead-logo" aria-hidden="true"><Logo /></span>
-      <button id="sidebar-show" className="icon-btn ghost" aria-label="Show the sidebar" title={`Show the sidebar (${MOD}\\)`} aria-expanded="false" aria-controls="sidebar" onClick={toggleSidebar}><Icon name="panel" /></button>
+      <span className="lead-logo" aria-hidden="true">
+        <Logo />
+      </span>
+      <button
+        id="sidebar-show"
+        className="icon-btn ghost"
+        aria-label="Show the sidebar"
+        title={`Show the sidebar (${MOD}\\)`}
+        aria-expanded="false"
+        aria-controls="sidebar"
+        onClick={toggleSidebar}
+      >
+        <Icon name="panel" />
+      </button>
     </span>
   );
   const ctx: Ctx = { state, refresh, act, notify, lead };
@@ -131,7 +182,9 @@ export function App() {
   const me = state.workspace.members.find((m) => m.id === state.workspace.currentMemberId);
   const canCreate = me?.role !== 'viewer';
   const setupDone = [
-    state.settings.modelProfiles.some(usableModel), state.projects.length > 0, state.projects.some((p) => p.sources.length > 0),
+    state.settings.modelProfiles.some(usableModel),
+    state.projects.length > 0,
+    state.projects.some((p) => p.sources.length > 0),
   ].filter(Boolean).length;
 
   const go = (to: Destination) => {
@@ -160,31 +213,57 @@ export function App() {
     <div className={`app${sidebarShown ? '' : ' sidebar-hidden'}`}>
       {narrow && narrowOpen && <div className="sidebar-scrim" onClick={() => setNarrowOpen(false)} />}
       <aside
-        className="sidebar" id="sidebar" inert={!sidebarShown}
-        onClick={(e) => { if (narrow && (e.target as HTMLElement).closest('.nav-item, .search-button')) setNarrowOpen(false); }}
-        onKeyDown={(e) => { if (narrow && e.key === 'Escape') setNarrowOpen(false); }}
+        className="sidebar"
+        id="sidebar"
+        inert={!sidebarShown}
+        onClick={(e) => {
+          if (narrow && (e.target as HTMLElement).closest('.nav-item, .search-button')) setNarrowOpen(false);
+        }}
+        onKeyDown={(e) => {
+          if (narrow && e.key === 'Escape') setNarrowOpen(false);
+        }}
       >
         <div className="drag-region" />
         <div className="brand">
-          <span className="brand-mark"><Logo /></span>
+          <span className="brand-mark">
+            <Logo />
+          </span>
           <span className="brand-titles">
-            <span className="brand-product">Cite<b>Seal</b></span>
+            <span className="brand-product">
+              Cite<b>Seal</b>
+            </span>
             <span className="brand-name">{state.workspace.name}</span>
           </span>
-          <button id="sidebar-hide" className="icon-btn ghost" aria-label="Hide the sidebar" title={`Hide the sidebar (${MOD}\\)`} aria-expanded="true" aria-controls="sidebar" onClick={toggleSidebar}><Icon name="panel" /></button>
+          <button
+            id="sidebar-hide"
+            className="icon-btn ghost"
+            aria-label="Hide the sidebar"
+            title={`Hide the sidebar (${MOD}\\)`}
+            aria-expanded="true"
+            aria-controls="sidebar"
+            onClick={toggleSidebar}
+          >
+            <Icon name="panel" />
+          </button>
         </div>
         <button className="search-button" onClick={() => setSearching(true)}>
           <Icon name="search" /> <span>Search</span> <kbd>{MOD}K</kbd>
         </button>
         <nav className="project-list top">
           <button className={`nav-item one-line${project ? '' : ' active'}`} onClick={() => setProjectId(null)}>
-            <span className="nav-title"><Icon name="home" /> {setupDone < 3 ? 'Get started' : 'Home'}</span>
+            <span className="nav-title">
+              <Icon name="home" /> {setupDone < 3 ? 'Get started' : 'Home'}
+            </span>
             {setupDone < 3 && <span className="nav-count">{setupDone}/3</span>}
           </button>
         </nav>
         <div className="sidebar-heading">
           <span>Projects</span>
-          {canCreate && <button className="ghost small" onClick={() => setShowNew(true)} aria-label="New project"><Icon name="plus" size={14} /> New</button>}
+          {canCreate && (
+            <button className="ghost small" onClick={() => setShowNew(true)} aria-label="New project">
+              <Icon name="plus" size={14} /> New
+            </button>
+          )}
         </div>
         <nav className="project-list">
           {state.projects.length === 0 && <div className="muted pad">No projects yet.</div>}
@@ -199,7 +278,10 @@ export function App() {
           ))}
         </nav>
         <div className="sidebar-foot">
-          <SpeechTray ctx={ctx} openDocument={(projectId, evidenceId) => go({ kind: 'project', projectId, evidenceId })} />
+          <SpeechTray
+            ctx={ctx}
+            openDocument={(projectId, evidenceId) => go({ kind: 'project', projectId, evidenceId })}
+          />
           <UserMenu ctx={ctx} openSettings={() => setSettingsAt('AI models')} openSearch={() => setSearching(true)} />
         </div>
       </aside>
@@ -211,11 +293,19 @@ export function App() {
             {state.sync.status === 'offline'
               ? 'The workspace server cannot be reached. You are seeing the last copy fetched; changes to projects and members will fail until it is back.'
               : state.sync.message || 'The workspace server refused the request and gave no reason.'}
-            <button className="small" onClick={() => void refresh()}>Retry</button>
+            <button className="small" onClick={() => void refresh()}>
+              Retry
+            </button>
           </div>
         )}
         {project ? (
-          <ProjectView key={project.id} ctx={ctx} project={project} openSettings={setSettingsAt} jump={jump?.projectId === project.id ? jump : null} />
+          <ProjectView
+            key={project.id}
+            ctx={ctx}
+            project={project}
+            openSettings={setSettingsAt}
+            jump={jump?.projectId === project.id ? jump : null}
+          />
         ) : (
           <Home ctx={ctx} openProject={setProjectId} />
         )}
@@ -227,11 +317,22 @@ export function App() {
           <ProjectCreator
             ctx={ctx}
             onCancel={() => setShowNew(false)}
-            onCreated={(id) => { setProjectId(id); setShowNew(false); }}
+            onCreated={(id) => {
+              setProjectId(id);
+              setShowNew(false);
+            }}
           />
         </Modal>
       )}
-      {searching && <Palette ctx={ctx} currentProjectId={project?.id ?? null} canCreate={canCreate} onClose={() => setSearching(false)} go={go} />}
+      {searching && (
+        <Palette
+          ctx={ctx}
+          currentProjectId={project?.id ?? null}
+          canCreate={canCreate}
+          onClose={() => setSearching(false)}
+          go={go}
+        />
+      )}
       {toast && <Toast notice={toast} onDismiss={dismiss} />}
     </div>
   );
@@ -244,12 +345,21 @@ function SoloDocument({ ctx, toast, onDismiss }: { ctx: Ctx; toast: Notice | nul
   const me = ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId);
   return (
     <div className="app solo">
-      {project
-        ? <DocumentViewer
-            key={at.evidenceId} ctx={ctx} project={project} evidenceId={at.evidenceId} page={at.page} readOnly={me?.role === 'viewer'} standalone
-            onClose={() => window.close()} onOpen={(evidenceId, page) => setAt({ evidenceId, page })}
-          />
-        : <div className="viewer-empty muted">This project is no longer available.</div>}
+      {project ? (
+        <DocumentViewer
+          key={at.evidenceId}
+          ctx={ctx}
+          project={project}
+          evidenceId={at.evidenceId}
+          page={at.page}
+          readOnly={me?.role === 'viewer'}
+          standalone
+          onClose={() => window.close()}
+          onOpen={(evidenceId, page) => setAt({ evidenceId, page })}
+        />
+      ) : (
+        <div className="viewer-empty muted">This project is no longer available.</div>
+      )}
       {toast && <Toast notice={toast} onDismiss={onDismiss} />}
     </div>
   );

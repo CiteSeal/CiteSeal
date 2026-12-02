@@ -10,3 +10,4 @@ docs
 .claude
 package-lock.json
 *.md
+scripts/screens/.film-tmp.mjs

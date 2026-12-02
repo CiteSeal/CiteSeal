@@ -10,17 +10,36 @@ import { FIELDS, reviewerBrief } from '../src/shared/personas';
 import type { Project } from '../src/shared/types';
 import { tempDir } from './helpers';
 
-const project: Project = { id: 'proj_1', name: 'Lab file 22-0413', description: 'Defense review', createdAt: '', createdBy: 'm', memberIds: [], sources: [] };
+const project: Project = {
+  id: 'proj_1',
+  name: 'Lab file 22-0413',
+  description: 'Defense review',
+  createdAt: '',
+  createdBy: 'm',
+  memberIds: [],
+  sources: [],
+};
 
 describe("the reviewer's field", () => {
   it('tells the assistant how that field reviews and what to leave aside, without their name or organization', () => {
-    const prompt = systemPrompt(project, { company: 'Northwind Forensics', field: 'dna', uses: ['interpretation', 'peer'], purpose: 'Defense reviews of state lab files' });
+    const prompt = systemPrompt(project, {
+      company: 'Northwind Forensics',
+      field: 'dna',
+      uses: ['interpretation', 'peer'],
+      purpose: 'Defense reviews of state lab files',
+    });
     expect(prompt).toContain('About the reviewer:');
-    expect(prompt).toContain('The reviewer works in DNA and forensic biology (DNA analysts, forensic biologists, technical and defense reviewers).');
-    expect(prompt).toContain('check interpretation and statistics; technical, peer or defense review of another analysis');
+    expect(prompt).toContain(
+      'The reviewer works in DNA and forensic biology (DNA analysts, forensic biologists, technical and defense reviewers).',
+    );
+    expect(prompt).toContain(
+      'check interpretation and statistics; technical, peer or defense review of another analysis',
+    );
     expect(prompt).toContain('Defense reviews of state lab files');
     expect(prompt).toMatch(/Look first at items and samples.*likelihood ratios/);
-    expect(prompt).toMatch(/Do not analyze, summarize, label or record findings about aspects of the material that do not, such as matters of the case/);
+    expect(prompt).toMatch(
+      /Do not analyze, summarize, label or record findings about aspects of the material that do not, such as matters of the case/,
+    );
     expect(prompt).toContain('mention it in one line');
     expect(prompt).not.toContain('Northwind');
     // It comes before the project, after the general standards.
@@ -50,11 +69,27 @@ describe("the reviewer's field", () => {
     const store = new Store(dir);
     const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
     const api = createApi({
-      store, audit, secrets: new MemorySecretStore(), evidence: new EvidenceStore(dir, store, audit),
-      openUrl: async () => {}, emit: () => {}, chooseSavePath: async () => null,
+      store,
+      audit,
+      secrets: new MemorySecretStore(),
+      evidence: new EvidenceStore(dir, store, audit),
+      openUrl: async () => {},
+      emit: () => {},
+      chooseSavePath: async () => null,
     });
-    await api.setReviewer({ company: '  Northwind  ', field: 'audit', fieldOther: 'ignored', uses: ['fraud', 'autopsy'], purpose: 'Vendor fraud' });
-    expect((await api.getState()).settings.reviewer).toEqual({ company: 'Northwind', field: 'audit', uses: ['fraud'], purpose: 'Vendor fraud' });
+    await api.setReviewer({
+      company: '  Northwind  ',
+      field: 'audit',
+      fieldOther: 'ignored',
+      uses: ['fraud', 'autopsy'],
+      purpose: 'Vendor fraud',
+    });
+    expect((await api.getState()).settings.reviewer).toEqual({
+      company: 'Northwind',
+      field: 'audit',
+      uses: ['fraud'],
+      purpose: 'Vendor fraud',
+    });
     const entry = audit.readAll().find((e) => e.action === 'settings.reviewer')!;
     expect(entry.detail).toMatchObject({ field: 'audit', uses: ['fraud'] });
     expect(JSON.stringify(entry)).not.toContain('Vendor fraud');

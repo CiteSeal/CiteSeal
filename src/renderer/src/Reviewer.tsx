@@ -12,11 +12,16 @@ export function ReviewerForm({ value, onChange }: { value: ReviewerProfile; onCh
   return (
     <div className="stack">
       <div className="stack tight">
-        <span className="field-label" id="field-label">What kind of forensic work do you do?</span>
+        <span className="field-label" id="field-label">
+          What kind of forensic work do you do?
+        </span>
         <div className="choices three" role="group" aria-labelledby="field-label">
           {FIELDS.map((f) => (
             <button
-              key={f.id} type="button" className={`choice${value.field === f.id ? ' selected' : ''}`} aria-pressed={value.field === f.id}
+              key={f.id}
+              type="button"
+              className={`choice${value.field === f.id ? ' selected' : ''}`}
+              aria-pressed={value.field === f.id}
               // A different field has different uses: the ones ticked for the last one no longer apply.
               onClick={() => set({ field: f.id, uses: value.field === f.id ? value.uses : [] })}
             >
@@ -28,12 +33,19 @@ export function ReviewerForm({ value, onChange }: { value: ReviewerProfile; onCh
       </div>
       {field?.id === 'other' && (
         <Field label="Your field">
-          <input value={value.fieldOther ?? ''} onChange={(e) => set({ fieldOther: e.target.value })} placeholder="For example: fire investigation, forensic engineering" autoFocus />
+          <input
+            value={value.fieldOther ?? ''}
+            onChange={(e) => set({ fieldOther: e.target.value })}
+            placeholder="For example: fire investigation, forensic engineering"
+            autoFocus
+          />
         </Field>
       )}
       {field && (
         <div className="stack tight">
-          <span className="field-label" id="uses-label">What will you use CiteSeal for?</span>
+          <span className="field-label" id="uses-label">
+            What will you use CiteSeal for?
+          </span>
           <div className="stack tight" role="group" aria-labelledby="uses-label">
             {field.uses.map((u) => (
               <label key={u.id} className="row check">
@@ -43,7 +55,12 @@ export function ReviewerForm({ value, onChange }: { value: ReviewerProfile; onCh
             ))}
           </div>
           <Field label="Anything else about how you will use it (optional)">
-            <textarea rows={2} value={value.purpose ?? ''} onChange={(e) => set({ purpose: e.target.value })} placeholder="For example: defense reviews of prosecution laboratory files" />
+            <textarea
+              rows={2}
+              value={value.purpose ?? ''}
+              onChange={(e) => set({ purpose: e.target.value })}
+              placeholder="For example: defense reviews of prosecution laboratory files"
+            />
           </Field>
         </div>
       )}

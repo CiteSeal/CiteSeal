@@ -16,7 +16,8 @@ const SAFE_NAME = /^[^\\/:*?"<>|\u0000-\u001f]{1,200}$/;
 
 /** Saves `bytes` as a new file and returns where it went. `folder` is the project's folder on this computer. */
 export function saveLocalNew(folder: string, name: string, bytes: Buffer): string {
-  if (!SAFE_NAME.test(name) || name === '.' || name === '..') throw new ReadOnlyViolation(`"${name}" is not a file name the app can save under.`);
+  if (!SAFE_NAME.test(name) || name === '.' || name === '..')
+    throw new ReadOnlyViolation(`"${name}" is not a file name the app can save under.`);
   const root = fs.realpathSync(folder);
   const dir = path.join(root, DERIVED_FOLDER);
   try {
@@ -25,7 +26,8 @@ export function saveLocalNew(folder: string, name: string, bytes: Buffer): strin
     if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
   }
   const st = fs.lstatSync(dir);
-  if (!st.isDirectory() || st.isSymbolicLink()) throw new ReadOnlyViolation(`"${dir}" is not a plain folder, so nothing was saved in it.`);
+  if (!st.isDirectory() || st.isSymbolicLink())
+    throw new ReadOnlyViolation(`"${dir}" is not a plain folder, so nothing was saved in it.`);
   const ext = path.extname(name);
   const stem = name.slice(0, name.length - ext.length);
   for (let n = 1; n < 1000; n++) {

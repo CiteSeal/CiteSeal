@@ -20,8 +20,12 @@ function fakeCipher(opts: { staleKeys?: string[] } = {}): Cipher {
 
 const tmpFile = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'secrets-')), 'secrets.json');
 const onDisk = (file: string) =>
-  Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, string>)
-    .map(([k, v]) => [k, Buffer.from(v, 'base64').toString()]));
+  Object.fromEntries(
+    Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, string>).map(([k, v]) => [
+      k,
+      Buffer.from(v, 'base64').toString(),
+    ]),
+  );
 
 describe('FileSecretStore', () => {
   it('reads a value at once and writes it encrypted', async () => {

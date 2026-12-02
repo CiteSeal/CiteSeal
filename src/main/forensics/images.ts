@@ -5,7 +5,10 @@ import { IMAGE_EXT, pdfPageImage, VIDEO_EXT } from '../extract';
 import { detectType } from './metadata';
 import { spreadTimes, withVideo } from './video';
 
-export interface ModelImage { mediaType: string; base64: string }
+export interface ModelImage {
+  mediaType: string;
+  base64: string;
+}
 /** Shrinks and re-encodes a picture for a model. Returns null when the bytes are not a picture it can decode. */
 export type PrepareImage = (bytes: Buffer) => { mediaType: string; bytes: Buffer } | null;
 
@@ -19,7 +22,10 @@ const MAX_RAW_BYTES = 4 * 1024 * 1024;
 
 /** The picture a reference points at, ready to show to a model. Throws when there is none. */
 export async function evidenceImage(
-  evidence: EvidenceStore, rec: EvidenceRecord, ref: Omit<ImageRef, 'evidenceId'>, prepare?: PrepareImage,
+  evidence: EvidenceStore,
+  rec: EvidenceRecord,
+  ref: Omit<ImageRef, 'evidenceId'>,
+  prepare?: PrepareImage,
 ): Promise<ModelImage> {
   const ext = path.extname(rec.name).toLowerCase();
   const { page } = ref;
@@ -35,17 +41,22 @@ export async function evidenceImage(
     const jpeg = await evidence.derived(
       rec,
       sheet ? `sheet-${sheet.start}-${sheet.end}-${sheet.count}.jpg` : `frame-${Math.round(at * 1000)}.jpg`,
-      (video) => withVideo(open, video, rec.name, async (v) => {
-        if (sheet) return v.sheet(sheetTimes(sheet));
-        if (at > v.info.duration) throw new Error(`"${rec.name}" is ${v.info.duration.toFixed(1)} seconds long; there is no frame at ${at} seconds.`);
-        return (await v.frames([at], 1568))[0].jpeg;
-      }),
+      (video) =>
+        withVideo(open, video, rec.name, async (v) => {
+          if (sheet) return v.sheet(sheetTimes(sheet));
+          if (at > v.info.duration)
+            throw new Error(
+              `"${rec.name}" is ${v.info.duration.toFixed(1)} seconds long; there is no frame at ${at} seconds.`,
+            );
+          return (await v.frames([at], 1568))[0].jpeg;
+        }),
     );
     return { mediaType: 'image/jpeg', base64: jpeg.toString('base64') };
   }
   if (ext === '.pdf') {
     const image = await pdfPageImage(evidence.readVerified(rec), page ?? 1);
-    if (!image) throw new Error(`Page ${page ?? 1} of "${rec.name}" has no picture on it. Use read_pages for its text.`);
+    if (!image)
+      throw new Error(`Page ${page ?? 1} of "${rec.name}" has no picture on it. Use read_pages for its text.`);
     bytes = image;
   } else if (evidence.isHeicPhoto(rec)) {
     // Models do not take HEIC: they are shown the PNG copy of the main picture.

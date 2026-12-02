@@ -37,7 +37,12 @@ export function createChatCopies(deps: { core: ShareCore; store: Store; sync: Sy
       // A shared session is saved by whoever holds its lock, as it runs (sharedChats.save), not copied from here.
       if (meta && key && sync.signedIn && !meta.shared) {
         const chat = store.loadChat(id);
-        const head = { title: chat.title, createdAt: chat.createdAt, createdBy: chat.createdBy, modelLabel: chat.modelLabel ?? '' };
+        const head = {
+          title: chat.title,
+          createdAt: chat.createdAt,
+          createdBy: chat.createdBy,
+          modelLabel: chat.modelLabel ?? '',
+        };
         // Provider-native content (reasoning blocks) is only meaningful to the endpoint that produced it.
         const turns = chat.turns.map((t) => (t.role === 'assistant' ? { ...t, raw: undefined } : t));
         try {
@@ -68,7 +73,9 @@ export function createChatCopies(deps: { core: ShareCore; store: Store; sync: Sy
     if (final) finished.add(chatId);
     if (!db.dirtyChats.includes(chatId)) db.dirtyChats.push(chatId);
     store.save();
-    void serial(flushChatsOnce).catch(() => { /* offline: sent on the next refresh */ });
+    void serial(flushChatsOnce).catch(() => {
+      /* offline: sent on the next refresh */
+    });
   };
 
   // Teammates' conversations are kept here once fetched. The list says when each was last saved, so
@@ -89,10 +96,25 @@ export function createChatCopies(deps: { core: ShareCore; store: Store; sync: Sy
     for (const r of rows) {
       if (r.updatedAt) chatStamps.set(r.id, r.updatedAt);
       try {
-        const head = JSON.parse(decrypt(key, r.head, headContext(projectId, r.id)).toString('utf8')) as { title: string; createdAt: string; modelLabel: string };
+        const head = JSON.parse(decrypt(key, r.head, headContext(projectId, r.id)).toString('utf8')) as {
+          title: string;
+          createdAt: string;
+          modelLabel: string;
+        };
         // Who started it is what the server authenticated.
-        out.push({ id: r.id, projectId, title: head.title, createdAt: head.createdAt, createdBy: r.memberId, modelProfileId: '', modelLabel: head.modelLabel, ...(r.shared ? { shared: true } : {}) });
-      } catch (err) { console.debug('[share] chat not readable with this project key: left out', err); }
+        out.push({
+          id: r.id,
+          projectId,
+          title: head.title,
+          createdAt: head.createdAt,
+          createdBy: r.memberId,
+          modelProfileId: '',
+          modelLabel: head.modelLabel,
+          ...(r.shared ? { shared: true } : {}),
+        });
+      } catch (err) {
+        console.debug('[share] chat not readable with this project key: left out', err);
+      }
     }
     chatLists.set(projectId, out);
     return out;
@@ -105,29 +127,55 @@ export function createChatCopies(deps: { core: ShareCore; store: Store; sync: Sy
         const kept = JSON.parse(fs.readFileSync(chatFile(chatId), 'utf8')) as { updatedAt: string; chat: Chat };
         // Only for a project this computer can still read.
         if (kept.updatedAt === stamp && projectKey(kept.chat.projectId)) return kept.chat;
-      } catch { /* not kept yet, or unreadable: fetch it */ }
+      } catch {
+        /* not kept yet, or unreadable: fetch it */
+      }
     }
     const r = await serial(() => sync.request<RemoteChat>('GET', `/chats/${chatId}`));
     const key = projectKey(r.projectId);
-    if (!key) throw new Error('This computer does not have the key for that session\'s project.');
-    const head = JSON.parse(decrypt(key, r.head, headContext(r.projectId, r.id)).toString('utf8')) as { title: string; createdAt: string; modelLabel: string };
-    const body = JSON.parse(decrypt(key, r.body, bodyContext(r.projectId, r.id)).toString('utf8')) as { turns: Chat['turns'] };
-    const chat: Chat = { id: r.id, projectId: r.projectId, title: head.title, createdAt: head.createdAt, createdBy: r.memberId, modelProfileId: '', modelLabel: head.modelLabel, turns: body.turns };
+    if (!key) throw new Error("This computer does not have the key for that session's project.");
+    const head = JSON.parse(decrypt(key, r.head, headContext(r.projectId, r.id)).toString('utf8')) as {
+      title: string;
+      createdAt: string;
+      modelLabel: string;
+    };
+    const body = JSON.parse(decrypt(key, r.body, bodyContext(r.projectId, r.id)).toString('utf8')) as {
+      turns: Chat['turns'];
+    };
+    const chat: Chat = {
+      id: r.id,
+      projectId: r.projectId,
+      title: head.title,
+      createdAt: head.createdAt,
+      createdBy: r.memberId,
+      modelProfileId: '',
+      modelLabel: head.modelLabel,
+      turns: body.turns,
+    };
     if (r.updatedAt) {
       chatStamps.set(chatId, r.updatedAt);
       try {
         fs.writeFileSync(chatFile(chatId), JSON.stringify({ updatedAt: r.updatedAt, chat }));
-      } catch { /* not kept: it is fetched again next time */ }
+      } catch {
+        /* not kept: it is fetched again next time */
+      }
     }
     return chat;
   };
 
   return {
-    flushChatsOnce, queueChat, listChats, getChat,
-    setSavedHandler(handler: (chatId: string, final: boolean) => void): void { onChatSaved = handler; },
+    flushChatsOnce,
+    queueChat,
+    listChats,
+    getChat,
+    setSavedHandler(handler: (chatId: string, final: boolean) => void): void {
+      onChatSaved = handler;
+    },
     /** The list of teammates' conversations as last fetched, if it has been. */
     keptChats: (projectId: string): ChatMeta[] | null => chatLists.get(projectId) ?? null,
     /** A teammate's computer has just saved more of this conversation: what is kept here is out of date. */
-    chatChanged(chatId: string): void { chatStamps.delete(chatId); },
+    chatChanged(chatId: string): void {
+      chatStamps.delete(chatId);
+    },
   };
 }

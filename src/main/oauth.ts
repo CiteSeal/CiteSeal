@@ -44,7 +44,11 @@ export interface OAuthEndpoints {
  * token step, and only that, goes through it. It is contacted when a person presses to connect Box
  * this way and when such a sign-in is renewed, never otherwise.
  */
-export interface BuiltInCloud { dropbox?: string; onedrive?: string; boxSignIn?: string }
+export interface BuiltInCloud {
+  dropbox?: string;
+  onedrive?: string;
+  boxSignIn?: string;
+}
 export const BUILT_IN_CLOUD: BuiltInCloud = {
   dropbox: import.meta.env?.MAIN_VITE_DROPBOX_CLIENT_ID?.trim() || undefined,
   onedrive: import.meta.env?.MAIN_VITE_ONEDRIVE_CLIENT_ID?.trim() || undefined,
@@ -53,11 +57,20 @@ export const BUILT_IN_CLOUD: BuiltInCloud = {
 
 const BOX_AUTHORIZE = 'https://account.box.com/api/oauth2/authorize';
 const boxVia = (via: string, clientId: string): OAuthEndpoints => ({
-  authorize: BOX_AUTHORIZE, token: `${via}/oauth/box/token`, scope: 'root_readwrite', clientId, via,
+  authorize: BOX_AUTHORIZE,
+  token: `${via}/oauth/box/token`,
+  scope: 'root_readwrite',
+  clientId,
+  via,
 });
 
 /** An organization's own registration, when one has been entered, always wins over the built-in one. */
-export function endpointsFor(provider: CloudProvider, cfg: CloudAppConfig, secrets: SecretStore, builtIn: BuiltInCloud = BUILT_IN_CLOUD): OAuthEndpoints {
+export function endpointsFor(
+  provider: CloudProvider,
+  cfg: CloudAppConfig,
+  secrets: SecretStore,
+  builtIn: BuiltInCloud = BUILT_IN_CLOUD,
+): OAuthEndpoints {
   switch (provider) {
     case 'dropbox':
       return {
@@ -97,7 +110,9 @@ export function endpointsFor(provider: CloudProvider, cfg: CloudAppConfig, secre
  */
 export function endpointsForConnection(
   conn: { provider: CloudProvider; clientId?: string; signInVia?: string },
-  cfg: CloudAppConfig, secrets: SecretStore, builtIn: BuiltInCloud = BUILT_IN_CLOUD,
+  cfg: CloudAppConfig,
+  secrets: SecretStore,
+  builtIn: BuiltInCloud = BUILT_IN_CLOUD,
 ): OAuthEndpoints {
   if (conn.signInVia) return boxVia(conn.signInVia, conn.clientId ?? '');
   const ep = endpointsFor(conn.provider, cfg, secrets, { ...builtIn, boxSignIn: undefined });
@@ -113,9 +128,14 @@ export async function resolveVia(ep: OAuthEndpoints): Promise<OAuthEndpoints> {
     const res = await fetch(`${ep.via}/oauth/config`, { signal: AbortSignal.timeout(15_000) });
     clientId = ((await res.json()) as { box?: { clientId?: string } | null }).box?.clientId;
   } catch {
-    throw new Error(`Could not reach ${host} to start the Box sign-in. Check your internet connection and try again, or use your organization's own Box app.`);
+    throw new Error(
+      `Could not reach ${host} to start the Box sign-in. Check your internet connection and try again, or use your organization's own Box app.`,
+    );
   }
-  if (!clientId) throw new Error(`Box sign-in through ${host} is not available at the moment. Use your organization's own Box app registration instead.`);
+  if (!clientId)
+    throw new Error(
+      `Box sign-in through ${host} is not available at the moment. Use your organization's own Box app registration instead.`,
+    );
   return { ...ep, clientId };
 }
 
@@ -188,9 +208,12 @@ function waitForCallback(state: string, signal: AbortSignal): Promise<string> {
     for (const host of ['127.0.0.1', '::1']) {
       const server = http.createServer(handler);
       server.on('error', () => {
-        if (host === '127.0.0.1') finish(new Error(`Port ${OAUTH_PORT} is in use; close whatever is using it and retry.`));
+        if (host === '127.0.0.1')
+          finish(new Error(`Port ${OAUTH_PORT} is in use; close whatever is using it and retry.`));
       });
-      server.listen(OAUTH_PORT, host, () => { listening += 1; });
+      server.listen(OAUTH_PORT, host, () => {
+        listening += 1;
+      });
       servers.push(server);
     }
     void listening;
@@ -203,7 +226,7 @@ export async function authorize(
   openUrl: (url: string) => Promise<void> | void,
   signal: AbortSignal = new AbortController().signal,
 ): Promise<TokenSet> {
-  if (!ep.clientId) throw new Error('Add this provider\'s app client ID in Settings before connecting.');
+  if (!ep.clientId) throw new Error("Add this provider's app client ID in Settings before connecting.");
   const verifier = b64url(randomBytes(48));
   const challenge = b64url(createHash('sha256').update(verifier).digest());
   const state = b64url(randomBytes(16));
@@ -256,10 +279,15 @@ export class TokenManager {
       refresh_token: tokens.refreshToken,
     })
       .then((fresh) => {
-        TokenManager.save(this.secrets, this.secretKey, { ...fresh, refreshToken: fresh.refreshToken ?? tokens.refreshToken });
+        TokenManager.save(this.secrets, this.secretKey, {
+          ...fresh,
+          refreshToken: fresh.refreshToken ?? tokens.refreshToken,
+        });
         return fresh.accessToken;
       })
-      .finally(() => { this.refreshing = null; });
+      .finally(() => {
+        this.refreshing = null;
+      });
     return this.refreshing;
   };
 }

@@ -11,7 +11,31 @@ import type { ExtractedText } from '../extract';
  */
 
 const esc = escapeHtml;
-const CODE = new Set(['.py', '.sh', '.js', '.ts', '.java', '.c', '.cpp', '.h', '.go', '.rs', '.rb', '.php', '.json', '.xml', '.yaml', '.yml', '.sql', '.log', '.csv', '.tsv', '.ini', '.html', '.htm']);
+const CODE = new Set([
+  '.py',
+  '.sh',
+  '.js',
+  '.ts',
+  '.java',
+  '.c',
+  '.cpp',
+  '.h',
+  '.go',
+  '.rs',
+  '.rb',
+  '.php',
+  '.json',
+  '.xml',
+  '.yaml',
+  '.yml',
+  '.sql',
+  '.log',
+  '.csv',
+  '.tsv',
+  '.ini',
+  '.html',
+  '.htm',
+]);
 
 /**
  * Markdown as the transcript wrote it, with any HTML in it shown as text, apart from underlining.
@@ -20,9 +44,13 @@ const CODE = new Set(['.py', '.sh', '.js', '.ts', '.java', '.c', '.cpp', '.h', '
 const markdown = new Marked({ gfm: true, breaks: false, async: false });
 markdown.use({
   renderer: {
-    html({ text }) { return /^<\/?u>$/i.test(text.trim()) ? text : esc(text); },
+    html({ text }) {
+      return /^<\/?u>$/i.test(text.trim()) ? text : esc(text);
+    },
     // Nothing is fetched: a picture is shown as its description.
-    image({ text }) { return esc(text ? `[picture: ${text}]` : '[picture]'); },
+    image({ text }) {
+      return esc(text ? `[picture: ${text}]` : '[picture]');
+    },
   },
 });
 const renderMarkdown = (md: string) => markdown.parse(md) as string;
@@ -34,8 +62,12 @@ export function frozenHtml(rec: EvidenceRecord, text: ExtractedText, madeAt: str
   const transcript = rec.derivedFrom?.method === 'model-transcript';
   const markdownFile = !transcript && /\.(md|markdown)$/i.test(rec.name);
   const formatted = transcript || markdownFile;
-  const parts = text.pages.map((page, i) =>
-    `<section${markdownFile ? ' class="flow"' : ''}><div class="where">${text.unit} ${i + 1}${text.ocr?.[i + 1] !== undefined ? ' · read by OCR' : ''}</div>${formatted ? `<div class="md">${renderMarkdown(page)}</div>` : `<div class="text">${esc(page)}</div>`}</section>`).join('\n');
+  const parts = text.pages
+    .map(
+      (page, i) =>
+        `<section${markdownFile ? ' class="flow"' : ''}><div class="where">${text.unit} ${i + 1}${text.ocr?.[i + 1] !== undefined ? ' · read by OCR' : ''}</div>${formatted ? `<div class="md">${renderMarkdown(page)}</div>` : `<div class="text">${esc(page)}</div>`}</section>`,
+    )
+    .join('\n');
   return `<!doctype html><html lang="en"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>${esc(rec.name)} (frozen copy)</title>
@@ -59,7 +91,7 @@ export function frozenHtml(rec: EvidenceRecord, text: ExtractedText, madeAt: str
 <header>
   <h1>${esc(rec.name)}</h1>
   <div class="made">Frozen copy made by CiteSeal on ${esc(madeAt)} from the text of the file with SHA-256 ${rec.sha256}${rec.version ? `, version ${esc(rec.version)}` : ''}.
-  ${markdownFile ? 'The file is Markdown, rendered here for reading: its headings, lists, tables and emphasis are laid out, and the marks that make them (#, |, *) are not shown. Pictures are shown by their description only.' : transcript ? 'It prints a transcript a model wrote of the original, with its headings, lists and tables; each page of the original starts a new page here. The words are the transcript\'s, not the original\'s pictures.' : 'It shows the document\'s text only; the original\'s layout, pictures and formatting are not reproduced.'} The original is the evidence.</div>
+  ${markdownFile ? 'The file is Markdown, rendered here for reading: its headings, lists, tables and emphasis are laid out, and the marks that make them (#, |, *) are not shown. Pictures are shown by their description only.' : transcript ? "It prints a transcript a model wrote of the original, with its headings, lists and tables; each page of the original starts a new page here. The words are the transcript's, not the original's pictures." : "It shows the document's text only; the original's layout, pictures and formatting are not reproduced."} The original is the evidence.</div>
 </header>
 ${parts}
 </html>`;
@@ -70,7 +102,12 @@ ${parts}
  * Markdown, starting a page of its own. `about` says how it was made, under the title.
  */
 export function transcriptHtml(parent: EvidenceRecord, pages: string[], about: string[]): string {
-  const parts = pages.map((page, i) => `<section><div class="where">page ${i + 1} of the original</div><div class="md">${renderMarkdown(page)}</div></section>`).join('\n');
+  const parts = pages
+    .map(
+      (page, i) =>
+        `<section><div class="where">page ${i + 1} of the original</div><div class="md">${renderMarkdown(page)}</div></section>`,
+    )
+    .join('\n');
   return `<!doctype html><html lang="en"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>Transcript of ${esc(parent.name)}</title>

@@ -1,9 +1,12 @@
 import engData from '@tesseract.js-data/eng';
 
-export interface OcrResult { text: string; /** 0 to 100, as reported by the recognizer. */ confidence: number }
+export interface OcrResult {
+  text: string;
+  /** 0 to 100, as reported by the recognizer. */ confidence: number;
+}
 export type Ocr = (image: Buffer) => Promise<OcrResult>;
 
-type Worker = Awaited<ReturnType<typeof import('tesseract.js')['createWorker']>>;
+type Worker = Awaited<ReturnType<(typeof import('tesseract.js'))['createWorker']>>;
 let worker: Promise<Worker> | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -27,7 +30,13 @@ export const localOcr: Ocr = (image) => {
 };
 
 /** A word read from a scan, with its box as fractions of the picture's width and height. */
-export interface OcrWord { text: string; x0: number; y0: number; x1: number; y1: number }
+export interface OcrWord {
+  text: string;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
 export type OcrWords = (image: Buffer, size: { width: number; height: number }) => Promise<OcrWord[][]>;
 
 /**
@@ -43,11 +52,21 @@ export const localOcrWords: OcrWords = (image, size) => {
     const { data } = await (await worker).recognize(image, {}, { blocks: true });
     type Box = { x0: number; y0: number; x1: number; y1: number };
     type Line = { words: { text: string; bbox: Box }[] };
-    const lines = ((data.blocks ?? []) as { paragraphs: { lines: Line[] }[] }[]).flatMap((b) => b.paragraphs.flatMap((p) => p.lines));
+    const lines = ((data.blocks ?? []) as { paragraphs: { lines: Line[] }[] }[]).flatMap((b) =>
+      b.paragraphs.flatMap((p) => p.lines),
+    );
     return lines
-      .map((l) => l.words.filter((w) => w.text.trim()).map((w) => ({
-        text: w.text.trim(), x0: w.bbox.x0 / size.width, y0: w.bbox.y0 / size.height, x1: w.bbox.x1 / size.width, y1: w.bbox.y1 / size.height,
-      })))
+      .map((l) =>
+        l.words
+          .filter((w) => w.text.trim())
+          .map((w) => ({
+            text: w.text.trim(),
+            x0: w.bbox.x0 / size.width,
+            y0: w.bbox.y0 / size.height,
+            x1: w.bbox.x1 / size.width,
+            y1: w.bbox.y1 / size.height,
+          })),
+      )
       .filter((l) => l.length > 0);
   };
   const result = queue.then(run, run);
@@ -61,7 +80,9 @@ export function warmOcr(): void {
     const { createWorker } = await import('tesseract.js');
     return createWorker('eng', 1, { langPath: engData.langPath, gzip: engData.gzip, cacheMethod: 'none' });
   })();
-  worker.catch(() => { worker = null; });
+  worker.catch(() => {
+    worker = null;
+  });
 }
 
 export async function stopOcr(): Promise<void> {

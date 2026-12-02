@@ -8,7 +8,8 @@
 type ContextProfile = { kind: string; baseUrl?: string; model: string };
 
 /** The key a model's window is remembered under: the same name at two providers can differ. */
-export const contextKey = (p: ContextProfile): string => `${p.kind}|${(p.baseUrl ?? '').replace(/\/+$/, '')}|${p.model}`;
+export const contextKey = (p: ContextProfile): string =>
+  `${p.kind}|${(p.baseUrl ?? '').replace(/\/+$/, '')}|${p.model}`;
 
 /**
  * Windows assumed from a model's name, first match wins. Open models are run with the window their makers
@@ -21,17 +22,22 @@ const ASSUMED: [RegExp, number][] = [
   [/claude-(opus|sonnet)-(4-([6-9])|[5-9])/i, 1_000_000],
   [/claude-haiku-[5-9]/i, 1_000_000],
   [/claude/i, 200_000],
-  [/gpt-5/i, 400_000], [/gpt-4\.1/i, 1_000_000], [/gpt-oss/i, 128_000], [/gpt-4/i, 128_000],
+  [/gpt-5/i, 400_000],
+  [/gpt-4\.1/i, 1_000_000],
+  [/gpt-oss/i, 128_000],
+  [/gpt-4/i, 128_000],
   [/gemini/i, 1_000_000],
   [/deepseek/i, 128_000],
   [/qwen[\d.]*-?(plus|turbo|flash|long)/i, 1_000_000],
   [/qwen[\d.]*-?coder/i, 256_000],
   [/qwen-?3/i, 256_000],
   [/qwen/i, 128_000],
-  [/glm-(4\.[6-9]|[5-9])/i, 200_000], [/glm/i, 128_000],
+  [/glm-(4\.[6-9]|[5-9])/i, 200_000],
+  [/glm/i, 128_000],
   [/kimi|moonshot/i, 256_000],
   [/minimax/i, 200_000],
-  [/llama-?4/i, 1_000_000], [/llama/i, 128_000],
+  [/llama-?4/i, 1_000_000],
+  [/llama/i, 128_000],
   [/mistral|mixtral|codestral|devstral/i, 128_000],
 ];
 

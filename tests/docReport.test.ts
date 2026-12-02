@@ -3,20 +3,46 @@ import { PDFDocument } from 'pdf-lib';
 import { docReviewHtml, withOriginal } from '../src/main/forensics/docReport';
 import type { Annotation, EvidenceRecord } from '../src/shared/types';
 
-const record = { id: 'ev_1', name: 'Memo.pdf', path: '/Memo.pdf', sha256: 'ab'.repeat(32), projectId: 'p' } as unknown as EvidenceRecord;
+const record = {
+  id: 'ev_1',
+  name: 'Memo.pdf',
+  path: '/Memo.pdf',
+  sha256: 'ab'.repeat(32),
+  projectId: 'p',
+} as unknown as EvidenceRecord;
 const mark = (over: Partial<Annotation>): Annotation => ({
-  id: 'ann_1', projectId: 'p', evidenceId: 'ev_1', sha256: record.sha256, page: 2, quote: 'the personal rating', color: 'yellow',
-  comment: '', by: 'mem_1', at: '2026-11-29T23:00:00.000Z', ...over,
+  id: 'ann_1',
+  projectId: 'p',
+  evidenceId: 'ev_1',
+  sha256: record.sha256,
+  page: 2,
+  quote: 'the personal rating',
+  color: 'yellow',
+  comment: '',
+  by: 'mem_1',
+  at: '2026-11-29T23:00:00.000Z',
+  ...over,
 });
 
 describe('docReviewHtml', () => {
   it('lists highlights in page order with their comments, and areas with their pictures', () => {
     const png = 'data:image/png;base64,iVBORw0KGgo=';
     const html = docReviewHtml({
-      record, note: null, findings: [], exportedAt: '2026-11-30T00:00:00.000Z', exportedBy: 'Rey',
+      record,
+      note: null,
+      findings: [],
+      exportedAt: '2026-11-30T00:00:00.000Z',
+      exportedBy: 'Rey',
       annotations: [
         mark({ id: 'a2', page: 3, comment: 'Check <this>' }),
-        mark({ id: 'a1', page: 1, quote: '', region: { x0: 0.1, y0: 0.1, x1: 0.5, y1: 0.3 }, comment: 'Signature block', color: 'pink' }),
+        mark({
+          id: 'a1',
+          page: 1,
+          quote: '',
+          region: { x0: 0.1, y0: 0.1, x1: 0.5, y1: 0.3 },
+          comment: 'Signature block',
+          color: 'pink',
+        }),
         mark({ id: 'a3', page: 4, quote: '', region: { x0: 0.1, y0: 0.1, x1: 0.5, y1: 0.3 } }),
       ],
       pictures: { a1: png, a3: 'data:text/html,<script>' },

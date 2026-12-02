@@ -3,10 +3,16 @@ import { errorText } from '../../shared/text';
 import { onProjectChanged } from './api';
 
 /** Something read from one project's log, read again when that log has moved. */
-export function useLoader<T>(projectId: string, load: () => Promise<T>, notify: (message: string) => void): [T | null, () => void] {
+export function useLoader<T>(
+  projectId: string,
+  load: () => Promise<T>,
+  notify: (message: string) => void,
+): [T | null, () => void] {
   const [value, setValue] = useState<T | null>(null);
   const reload = useCallback(() => {
-    load().then(setValue).catch((err: unknown) => notify(errorText(err)));
+    load()
+      .then(setValue)
+      .catch((err: unknown) => notify(errorText(err)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notify]);
   useEffect(reload, [reload]);

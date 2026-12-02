@@ -61,7 +61,11 @@ describe('audit log', () => {
 
   it('reports a log that two copies of the app split before 2026-12-01 as forked, with nothing missing', () => {
     const { file } = seeded();
-    const lines = fs.readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    const lines = fs
+      .readFileSync(file, 'utf8')
+      .trim()
+      .split('\n')
+      .map((l) => JSON.parse(l));
     // As an older version wrote it: a second copy started from entry 3 and wrote two of its own, numbered on.
     const write = (prev: { seq: number; hash: string }, action: string, ts: string) => {
       const body = { seq: prev.seq + 1, ts, actor: 'b', projectId: null, action, detail: {}, prevHash: prev.hash };
@@ -72,7 +76,9 @@ describe('audit log', () => {
     const all = [...lines.slice(0, 3), side1, lines[3], side2, lines[4]];
     fs.writeFileSync(file, `${all.map((e) => JSON.stringify(e)).join('\n')}\n`);
     expect(new AuditLog(file).verify()).toEqual({
-      ok: true, count: 7, forks: [{ from: '2026-11-29T22:43:46.000Z', to: '2026-11-29T22:44:00.000Z', entries: 2 }],
+      ok: true,
+      count: 7,
+      forks: [{ from: '2026-11-29T22:43:46.000Z', to: '2026-11-29T22:44:00.000Z', entries: 2 }],
     });
   });
 

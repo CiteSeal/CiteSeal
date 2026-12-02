@@ -43,10 +43,17 @@ export interface ToolContext {
    * Saves a document the assistant wrote as a new file in the app's own folder and records it. The
    * only write the assistant has: it can add a new file there and nothing else. Absent in most tests.
    */
-  saveDocument?(args: { title: string; markdown: string; basedOn: EvidenceRecord[] }): Promise<{ record: EvidenceRecord; location: string }>;
+  saveDocument?(args: {
+    title: string;
+    markdown: string;
+    basedOn: EvidenceRecord[];
+  }): Promise<{ record: EvidenceRecord; location: string }>;
 }
 
-export interface ToolOutput { content: string; images?: ImageRef[] }
+export interface ToolOutput {
+  content: string;
+  images?: ImageRef[];
+}
 
 export interface AgentTool {
   spec: ToolSpec;
@@ -58,7 +65,10 @@ export interface AgentTool {
 
 /** Returned by a tool that also wants pictures shown to the model. */
 export class WithImages {
-  constructor(readonly content: unknown, readonly images: ImageRef[]) {}
+  constructor(
+    readonly content: unknown,
+    readonly images: ImageRef[],
+  ) {}
 }
 
 /**
@@ -100,7 +110,16 @@ export function whoOf(store: Store, by: string): string {
 export function pageOf<T>(list: T[], start = 0): { items: T[]; more: { next_start?: number; note?: string } } {
   const items = list.slice(start, start + LIST_PAGE);
   const next = start + items.length;
-  return { items, more: next < list.length ? { next_start: next, note: `Showing ${start + 1} to ${next} of ${list.length}. Call again with start set to next_start for the rest.` } : {} };
+  return {
+    items,
+    more:
+      next < list.length
+        ? {
+            next_start: next,
+            note: `Showing ${start + 1} to ${next} of ${list.length}. Call again with start set to next_start for the rest.`,
+          }
+        : {},
+  };
 }
 
 export function defineTool<S extends z.ZodType>(
@@ -111,16 +130,19 @@ export function defineTool<S extends z.ZodType>(
 ): AgentTool {
   const { $schema: _drop, ...inputSchema } = z.toJSONSchema(schema) as Record<string, unknown>;
   const text = (result: unknown) => (typeof result === 'string' ? result : JSON.stringify(result, null, 1));
-  const capped = (content: string) => (content.length > MAX_RESULT_CHARS
-    ? `${content.slice(0, MAX_RESULT_CHARS)}\n… [cut here: ${content.length - MAX_RESULT_CHARS} more characters are not shown. Ask for less at a time.]`
-    : content);
+  const capped = (content: string) =>
+    content.length > MAX_RESULT_CHARS
+      ? `${content.slice(0, MAX_RESULT_CHARS)}\n… [cut here: ${content.length - MAX_RESULT_CHARS} more characters are not shown. Ask for less at a time.]`
+      : content;
   const runTool = async (raw: unknown): Promise<ToolOutput> => {
     const parsed = schema.safeParse(raw);
     if (!parsed.success) {
       throw new Error(`Invalid input for ${name}: ${z.prettifyError(parsed.error)}`);
     }
     const result = await run(parsed.data);
-    return result instanceof WithImages ? { content: capped(text(result.content)), images: result.images } : { content: capped(text(result)) };
+    return result instanceof WithImages
+      ? { content: capped(text(result.content)), images: result.images }
+      : { content: capped(text(result)) };
   };
   return {
     spec: { name, description, inputSchema },

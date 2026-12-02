@@ -1,7 +1,15 @@
 import { z } from 'zod';
 import {
-  MAX_CHAT_CHARS, MAX_CHAT_HEAD_CHARS, MAX_CONFIG_CHARS, MAX_ENTRIES_PER_FETCH, MAX_ENTRIES_PER_REQUEST, MAX_ENTRY_CHARS, MAX_LIVE_CHARS,
-  MAX_NAME_CHARS, MAX_QUEUED_CHARS, MAX_TOKEN_CHARS,
+  MAX_CHAT_CHARS,
+  MAX_CHAT_HEAD_CHARS,
+  MAX_CONFIG_CHARS,
+  MAX_ENTRIES_PER_FETCH,
+  MAX_ENTRIES_PER_REQUEST,
+  MAX_ENTRY_CHARS,
+  MAX_LIVE_CHARS,
+  MAX_NAME_CHARS,
+  MAX_QUEUED_CHARS,
+  MAX_TOKEN_CHARS,
 } from './limits.ts';
 
 /**
@@ -20,7 +28,11 @@ export const blob = (max: number) => z.string().min(1).max(max);
 export const wrappedKey = z.object({ deviceId: z.string(), wrapped: blob(2000), sig: blob(200) });
 export type WrappedKey = z.infer<typeof wrappedKey>;
 /** A wrapped key as the server hands it back. */
-export interface HeldKey { wrapped: string; wrappedBy: string; sig: string }
+export interface HeldKey {
+  wrapped: string;
+  wrappedBy: string;
+  sig: string;
+}
 
 /**
  * What a refusal carries besides its words, for a desktop that has to act on it. The words are for
@@ -29,7 +41,10 @@ export interface HeldKey { wrapped: string; wrappedBy: string; sig: string }
  */
 export type ErrorCode = 'stale_key';
 /** The body of every refusal. */
-export interface ErrorBody { error: string; code?: ErrorCode }
+export interface ErrorBody {
+  error: string;
+  code?: ErrorCode;
+}
 
 // ---------- GET /info, POST /join, POST /join/sso ----------
 
@@ -46,51 +61,99 @@ export interface ServerInfo {
 
 export const joinKeys = z.object({ signPub: publicKey, dhPub: publicKey });
 export type JoinKeys = z.infer<typeof joinKeys>;
-export const joinRequest = joinKeys.extend({ invite: z.string().min(20).max(200), name: z.string().trim().max(MAX_NAME_CHARS).optional() });
+export const joinRequest = joinKeys.extend({
+  invite: z.string().min(20).max(200),
+  name: z.string().trim().max(MAX_NAME_CHARS).optional(),
+});
 export const joinSsoRequest = joinKeys.extend({ idToken: z.string().min(20) });
-export interface Joined { memberId: string; deviceId: string; name: string; role: Role; team: string }
+export interface Joined {
+  memberId: string;
+  deviceId: string;
+  name: string;
+  role: Role;
+  team: string;
+}
 
 // ---------- members, computers and invites ----------
 
 /** GET /me */
-export interface Principal { memberId: string; deviceId: string; teamId: string; role: Role; name: string }
+export interface Principal {
+  memberId: string;
+  deviceId: string;
+  teamId: string;
+  role: Role;
+  name: string;
+}
 
-export interface RemoteDevice { id: string; signPub: string; dhPub: string; createdAt: string }
+export interface RemoteDevice {
+  id: string;
+  signPub: string;
+  dhPub: string;
+  createdAt: string;
+}
 /** One row of GET /members. */
-export interface RemoteMember { id: string; name: string; email: string; role: Role; status: 'active' | 'invited'; devices: RemoteDevice[] }
+export interface RemoteMember {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  status: 'active' | 'invited';
+  devices: RemoteDevice[];
+}
 
 /** POST /invites: a new member, or (memberId) another computer for an existing one. */
 export const inviteRequest = z.union([
   z.object({ memberId: z.string() }),
   z.object({ name: z.string().trim().min(1).max(MAX_NAME_CHARS), email: z.email().optional(), role }),
 ]);
-export interface InviteAnswer { memberId: string; link: string; expiresAt: string }
+export interface InviteAnswer {
+  memberId: string;
+  link: string;
+  expiresAt: string;
+}
 
 /** PATCH /members/:id */
-export const memberPatch = z.object({ name: z.string().trim().min(1).max(MAX_NAME_CHARS).optional(), role: role.optional() });
+export const memberPatch = z.object({
+  name: z.string().trim().min(1).max(MAX_NAME_CHARS).optional(),
+  role: role.optional(),
+});
 
 // ---------- projects and their keys ----------
 
 /** One row of GET /projects. */
 export interface RemoteProject {
-  id: string; createdBy: string; createdAt: string; memberIds: string[];
+  id: string;
+  createdBy: string;
+  createdAt: string;
+  memberIds: string[];
   /** The project key wrapped for the calling computer, if it has been given one. */
   key: HeldKey | null;
   devicesWithKey: string[];
   headSeq: number;
 }
 /** GET /sync */
-export interface SyncAnswer { members: RemoteMember[]; projects: RemoteProject[] }
+export interface SyncAnswer {
+  members: RemoteMember[];
+  projects: RemoteProject[];
+}
 /** GET /usage. A limit of null is no limit. */
 export interface Usage {
-  entries: number; chatBytes?: number; maxEntriesPerRequest?: number;
+  entries: number;
+  chatBytes?: number;
+  maxEntriesPerRequest?: number;
   limits: { entries: number | null; chatBytes?: number | null; projects: number | null };
 }
 
 /** POST /projects */
-export const createProjectRequest = z.object({ id: z.string().regex(/^proj_[0-9a-f]{8,40}$/), keys: z.array(wrappedKey).min(1).max(50) });
+export const createProjectRequest = z.object({
+  id: z.string().regex(/^proj_[0-9a-f]{8,40}$/),
+  keys: z.array(wrappedKey).min(1).max(50),
+});
 /** PUT /projects/:id/members */
-export const projectMembersRequest = z.object({ memberIds: z.array(z.string()).min(1).max(500), keys: z.array(wrappedKey).max(500).default([]) });
+export const projectMembersRequest = z.object({
+  memberIds: z.array(z.string()).min(1).max(500),
+  keys: z.array(wrappedKey).max(500).default([]),
+});
 /** POST /projects/:id/keys */
 export const projectKeysRequest = z.object({ keys: z.array(wrappedKey).min(1).max(500) });
 
@@ -98,8 +161,11 @@ export const projectKeysRequest = z.object({ keys: z.array(wrappedKey).min(1).ma
 
 export const entryIn = z.object({ id: z.string().min(8).max(120), ciphertext: blob(MAX_ENTRY_CHARS), sig: blob(200) });
 /** POST /projects/:id/entries. `max` is the server's own limit when it allows more than the protocol's default. */
-export const postEntriesRequest = (max = MAX_ENTRIES_PER_REQUEST) => z.object({ entries: z.array(entryIn).min(1).max(max) });
-export interface PostEntriesAnswer { results: { id: string; seq: number; hash: string; duplicate: boolean }[] }
+export const postEntriesRequest = (max = MAX_ENTRIES_PER_REQUEST) =>
+  z.object({ entries: z.array(entryIn).min(1).max(max) });
+export interface PostEntriesAnswer {
+  results: { id: string; seq: number; hash: string; duplicate: boolean }[];
+}
 
 /** GET /projects/:id/entries */
 export const entriesQuery = z.object({
@@ -107,17 +173,33 @@ export const entriesQuery = z.object({
   limit: z.coerce.number().int().min(1).max(MAX_ENTRIES_PER_FETCH).default(MAX_ENTRIES_PER_REQUEST),
 });
 export interface RemoteEntry {
-  seq: number; id: string; deviceId: string; memberId: string; ciphertext: string; sig: string; receivedAt: string; prevHash: string; hash: string;
+  seq: number;
+  id: string;
+  deviceId: string;
+  memberId: string;
+  ciphertext: string;
+  sig: string;
+  receivedAt: string;
+  prevHash: string;
+  hash: string;
 }
 /** `seenFrom` is the address the server sees the caller at. */
-export interface EntriesAnswer { seenFrom: string | null; entries: RemoteEntry[] }
+export interface EntriesAnswer {
+  seenFrom: string | null;
+  entries: RemoteEntry[];
+}
 
 // ---------- live messages (server-sent events at GET /projects/:id/live) ----------
 
 /** POST /projects/:id/live */
 export const liveRequest = z.object({ ciphertext: blob(MAX_LIVE_CHARS) });
 /** The data of a "live" event. */
-export interface LiveMessage { deviceId: string; memberId: string; ciphertext: string; at: string }
+export interface LiveMessage {
+  deviceId: string;
+  memberId: string;
+  ciphertext: string;
+  at: string;
+}
 /**
  * What GET /events sends a computer, as server-sent events named by `type`: hints that something
  * changed, with ids only. A notice may be missed or repeated, so nothing is taken from it; the
@@ -136,29 +218,61 @@ export type EventNotice =
   | { type: 'team.changed' };
 
 /** The data of a "chat" event: which session changed, and in what. Never content. */
-export interface ChatNotice { kind: 'chat'; chatId: string; change: 'lock' | 'queue' | 'settings'; at: string }
+export interface ChatNotice {
+  kind: 'chat';
+  chatId: string;
+  change: 'lock' | 'queue' | 'settings';
+  at: string;
+}
 
 // ---------- conversations and shared sessions ----------
 
 /** PUT /chats/:id */
 export const saveChatRequest = z.object({
-  projectId: z.string(), head: blob(MAX_CHAT_HEAD_CHARS), body: blob(MAX_CHAT_CHARS),
+  projectId: z.string(),
+  head: blob(MAX_CHAT_HEAD_CHARS),
+  body: blob(MAX_CHAT_CHARS),
   /** The version this save was made from. Refused when someone has saved since. */
   version: z.number().int().min(0).optional(),
   lockToken: z.string().max(MAX_TOKEN_CHARS).optional(),
 });
-export interface SaveChatAnswer { ok: true; version: number }
+export interface SaveChatAnswer {
+  ok: true;
+  version: number;
+}
 /** PATCH /chats/:id */
 export const shareChatRequest = z.object({ shared: z.boolean() });
 
 /** One row of GET /projects/:id/chats. */
-export interface RemoteChatHead { id: string; memberId: string; head: string; updatedAt?: string; shared?: boolean }
-export interface LockView { memberId: string; deviceId: string; acquiredAt: string; expiresAt: string }
+export interface RemoteChatHead {
+  id: string;
+  memberId: string;
+  head: string;
+  updatedAt?: string;
+  shared?: boolean;
+}
+export interface LockView {
+  memberId: string;
+  deviceId: string;
+  acquiredAt: string;
+  expiresAt: string;
+}
 /** GET /chats/:id. The fields after `lock` are given to owners and reviewers only. */
 export interface RemoteChat {
-  id: string; projectId: string; memberId: string; head: string; body: string; updatedAt?: string;
-  shared: boolean; version: number; canWrite: boolean; lock: LockView | null;
-  config?: string | null; configVersion?: number; keyEpoch?: number; rekeyNeeded?: boolean;
+  id: string;
+  projectId: string;
+  memberId: string;
+  head: string;
+  body: string;
+  updatedAt?: string;
+  shared: boolean;
+  version: number;
+  canWrite: boolean;
+  lock: LockView | null;
+  config?: string | null;
+  configVersion?: number;
+  keyEpoch?: number;
+  rekeyNeeded?: boolean;
   key?: HeldKey | null;
   /** Computers that already hold this epoch's key. */
   keyHolders?: string[];
@@ -166,28 +280,57 @@ export interface RemoteChat {
 
 /** PUT /chats/:id/keys. A higher epoch is a new key, and the settings encrypted with it come in the same request. */
 export const chatKeysRequest = z.object({
-  epoch: z.number().int().min(1), keys: z.array(wrappedKey).min(1).max(500),
-  config: blob(MAX_CONFIG_CHARS).optional(), configVersion: z.number().int().min(0).optional(),
+  epoch: z.number().int().min(1),
+  keys: z.array(wrappedKey).min(1).max(500),
+  config: blob(MAX_CONFIG_CHARS).optional(),
+  configVersion: z.number().int().min(0).optional(),
 });
 /** PUT /chats/:id/config. `version` is the configVersion last read; `epoch` the session key the settings are encrypted with. */
-export const chatConfigRequest = z.object({ config: blob(MAX_CONFIG_CHARS), version: z.number().int().min(0), epoch: z.number().int().min(1) });
+export const chatConfigRequest = z.object({
+  config: blob(MAX_CONFIG_CHARS),
+  version: z.number().int().min(0),
+  epoch: z.number().int().min(1),
+});
 
 /** POST /chats/:id/lock */
 export const lockRequest = z.object({ waitMs: z.number().int().min(0).optional() });
-export interface LockGranted { token: string; acquiredAt: string; expiresAt: string; leaseMs: number }
+export interface LockGranted {
+  token: string;
+  acquiredAt: string;
+  expiresAt: string;
+  leaseMs: number;
+}
 /** The body of everything done under a lock: renew, release, take, done. */
 export const lockTokenRequest = z.object({ token: z.string().max(MAX_TOKEN_CHARS) });
 
 /** POST /chats/:id/messages. The app may name the message, so one sent again after a dropped connection is kept once. */
-export const queueMessageRequest = z.object({ id: z.string().regex(/^msg_[A-Za-z0-9_-]{8,64}$/).optional(), body: blob(MAX_QUEUED_CHARS) });
+export const queueMessageRequest = z.object({
+  id: z
+    .string()
+    .regex(/^msg_[A-Za-z0-9_-]{8,64}$/)
+    .optional(),
+  body: blob(MAX_QUEUED_CHARS),
+});
 export interface RemoteQueueItem {
-  id: string; seq: number; memberId: string; deviceId: string; body: string; state: 'queued' | 'taken';
-  createdAt?: string; queuedAt: string; takenAt?: string | null;
+  id: string;
+  seq: number;
+  memberId: string;
+  deviceId: string;
+  body: string;
+  state: 'queued' | 'taken';
+  createdAt?: string;
+  queuedAt: string;
+  takenAt?: string | null;
 }
 /** GET /chats/:id/queue */
-export interface QueueAnswer { lock: LockView | null; items: RemoteQueueItem[] }
+export interface QueueAnswer {
+  lock: LockView | null;
+  items: RemoteQueueItem[];
+}
 /** POST /chats/:id/queue/take */
-export interface TakeAnswer { item: RemoteQueueItem | null }
+export interface TakeAnswer {
+  item: RemoteQueueItem | null;
+}
 
 // ---------- request bodies, as a desktop writes them ----------
 // `satisfies` one of these where a request is made, and a body the server would refuse does not compile.

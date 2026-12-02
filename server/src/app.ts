@@ -2,13 +2,29 @@ import { randomBytes } from 'node:crypto';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
-import { CLOCK_SKEW_MS, type ChatNotice, type ErrorBody, type EventNotice, type LiveMessage as WireLiveMessage, MAX_REQUEST_BYTES, MAX_UNSIGNED_REQUEST_BYTES } from '../protocol/index.ts';
+import {
+  CLOCK_SKEW_MS,
+  type ChatNotice,
+  type ErrorBody,
+  type EventNotice,
+  type LiveMessage as WireLiveMessage,
+  MAX_REQUEST_BYTES,
+  MAX_UNSIGNED_REQUEST_BYTES,
+} from '../protocol/index.ts';
 import { AuthError, type TokenVerifier } from './auth.ts';
 import type { Db } from './db.ts';
 import { newId, requestSigningInput, sha256Hex, verify } from './relay.ts';
 import { register as registerChats } from './routes/chats.ts';
 import {
-  type App, createRouteContext, type DeviceRow, HttpError, log, type MemberRow, one, type Role, type Workspace,
+  type App,
+  createRouteContext,
+  type DeviceRow,
+  HttpError,
+  log,
+  type MemberRow,
+  one,
+  type Role,
+  type Workspace,
 } from './routes/context.ts';
 import { register as registerEntries } from './routes/entries.ts';
 import { register as registerEvents } from './routes/events.ts';
@@ -28,7 +44,6 @@ import { register as registerServerLog } from './routes/server-log.ts';
  * computer can add to a project, and that the log it serves is in arrival
  * order with nothing changed or dropped (a hash chain the desktops recheck).
  */
-
 
 /** What the relay needs from whoever hosts it: this server for one workspace, the hosted service for many. */
 export interface RelayDeps {
@@ -74,7 +89,8 @@ export interface LiveMessage extends WireLiveMessage {
    * Set for a notice from the server itself, sent as an SSE event of that name with no ciphertext:
    * "chat" says a session's lock or queue changed. Older apps listen only for "live" and skip it.
    */
-  event?: 'chat'; notice?: ChatNotice;
+  event?: 'chat';
+  notice?: ChatNotice;
   /** The project a live message or a session notice belongs to. Everything in a workspace goes through one channel, and each listener is sent its own projects' only. */
   projectId?: string;
   /** Set for a notice on a workspace's own channel, for GET /events. Each listener is sent only what its member may know. */
@@ -112,7 +128,6 @@ export class LiveHub implements Live {
   }
 }
 
-
 export function newInviteToken(): { token: string; hash: string } {
   const token = randomBytes(32).toString('base64url');
   return { token, hash: sha256Hex(token) };
@@ -122,18 +137,29 @@ export function newInviteToken(): { token: string; hash: string } {
  * On an empty server: create the team and its first owner, and return a one-time link for the
  * owner's computer. Returns null when the server already has a team.
  */
-export async function ensureBootstrap(db: Db, opts: { teamName: string; ownerName: string; ownerEmail: string | null }): Promise<string | null> {
+export async function ensureBootstrap(
+  db: Db,
+  opts: { teamName: string; ownerName: string; ownerEmail: string | null },
+): Promise<string | null> {
   return db.tx(async (sql) => {
     if ((await sql.query('SELECT 1 FROM teams LIMIT 1')).rows.length > 0) return null;
     const at = new Date().toISOString();
     const teamId = newId('team');
     const ownerId = newId('mem');
     await sql.query('INSERT INTO teams (id, name, created_at) VALUES ($1,$2,$3)', [teamId, opts.teamName, at]);
-    await sql.query('INSERT INTO members (id, team_id, name, email, role, created_at) VALUES ($1,$2,$3,$4,$5,$6)',
-      [ownerId, teamId, opts.ownerName, opts.ownerEmail, 'owner', at]);
+    await sql.query('INSERT INTO members (id, team_id, name, email, role, created_at) VALUES ($1,$2,$3,$4,$5,$6)', [
+      ownerId,
+      teamId,
+      opts.ownerName,
+      opts.ownerEmail,
+      'owner',
+      at,
+    ]);
     const { token, hash } = newInviteToken();
-    await sql.query('INSERT INTO invites (token_sha256, member_id, created_by, created_at, expires_at) VALUES ($1,$2,$3,$4,$5)',
-      [hash, ownerId, 'system', at, new Date(Date.now() + 30 * 86_400_000).toISOString()]);
+    await sql.query(
+      'INSERT INTO invites (token_sha256, member_id, created_by, created_at, expires_at) VALUES ($1,$2,$3,$4,$5)',
+      [hash, ownerId, 'system', at, new Date(Date.now() + 30 * 86_400_000).toISOString()],
+    );
     await log(sql, teamId, 'system', 'team.create', { ownerId }, at);
     return token;
   });
@@ -146,16 +172,25 @@ export async function newOwnerInvite(db: Db): Promise<string | null> {
     if (!owner) return null;
     const at = new Date().toISOString();
     const { token, hash } = newInviteToken();
-    await sql.query('INSERT INTO invites (token_sha256, member_id, created_by, created_at, expires_at) VALUES ($1,$2,$3,$4,$5)',
-      [hash, owner.id, 'server-shell', at, new Date(Date.now() + 86_400_000).toISOString()]);
+    await sql.query(
+      'INSERT INTO invites (token_sha256, member_id, created_by, created_at, expires_at) VALUES ($1,$2,$3,$4,$5)',
+      [hash, owner.id, 'server-shell', at, new Date(Date.now() + 86_400_000).toISOString()],
+    );
     await log(sql, owner.team_id, 'server-shell', 'invite.owner_recovery', { memberId: owner.id }, at);
     return token;
   });
 }
 
 /** How the relay answers when something is refused or goes wrong. A host uses the same for its own routes. */
-export function onRelayError(err: Error, c: { req: { method: string; path: string }; json: (body: ErrorBody, status: 400 | 401 | 403 | 404 | 409 | 413 | 429 | 500) => Response }): Response {
-  if (err instanceof HttpError) return c.json({ error: err.message, ...(err.code ? { code: err.code } : {}) }, err.status);
+export function onRelayError(
+  err: Error,
+  c: {
+    req: { method: string; path: string };
+    json: (body: ErrorBody, status: 400 | 401 | 403 | 404 | 409 | 413 | 429 | 500) => Response;
+  },
+): Response {
+  if (err instanceof HttpError)
+    return c.json({ error: err.message, ...(err.code ? { code: err.code } : {}) }, err.status);
   if (err instanceof AuthError) return c.json({ error: err.message }, 401);
   if (err instanceof z.ZodError) return c.json({ error: z.prettifyError(err) }, 400);
   console.error(`[server] ${c.req.method} ${c.req.path} failed`, err);
@@ -168,7 +203,7 @@ export function onRelayError(err: Error, c: { req: { method: string; path: strin
  */
 export function createRelay(deps: RelayDeps): App {
   const { db } = deps;
-  const now = () => (deps.now?.() ?? new Date());
+  const now = () => deps.now?.() ?? new Date();
   const iso = () => now().toISOString();
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const app: App = new Hono();
@@ -178,7 +213,9 @@ export function createRelay(deps: RelayDeps): App {
   const ctx = createRouteContext(deps, { now, iso, sleep, live });
 
   // Counted as the request is read, so a request that does not say how long it is is held to the same limit.
-  const tooLarge = () => { throw new HttpError(413, 'Request too large.'); };
+  const tooLarge = () => {
+    throw new HttpError(413, 'Request too large.');
+  };
   // Joining is open to computers that are not registered yet, and what they send is small.
   app.use('/join/*', bodyLimit({ maxSize: MAX_UNSIGNED_REQUEST_BYTES, onError: tooLarge }));
   app.use('/join', bodyLimit({ maxSize: MAX_UNSIGNED_REQUEST_BYTES, onError: tooLarge }));
@@ -192,15 +229,26 @@ export function createRelay(deps: RelayDeps): App {
     const w = c.env.workspace;
     const [scheme, credential] = (c.req.header('Authorization') ?? '').split(' ');
     const [deviceId, timestamp, signature] = (credential ?? '').split(':');
-    if (scheme !== 'Device' || !deviceId || !timestamp || !signature) throw new HttpError(401, 'This request is not signed by a registered computer.');
-    const row = await one<DeviceRow & { role: Role; name: string }>(db,
-      'SELECT d.*, m.role, m.name FROM devices d JOIN members m ON m.team_id = d.team_id AND m.id = d.member_id WHERE d.team_id = $1 AND d.id = $2', [w.id, deviceId]);
+    if (scheme !== 'Device' || !deviceId || !timestamp || !signature)
+      throw new HttpError(401, 'This request is not signed by a registered computer.');
+    const row = await one<DeviceRow & { role: Role; name: string }>(
+      db,
+      'SELECT d.*, m.role, m.name FROM devices d JOIN members m ON m.team_id = d.team_id AND m.id = d.member_id WHERE d.team_id = $1 AND d.id = $2',
+      [w.id, deviceId],
+    );
     if (!row) throw new HttpError(401, 'This computer is not registered with the server, or was removed.');
-    if (Math.abs(now().getTime() - Number(timestamp)) > CLOCK_SKEW_MS) throw new HttpError(401, 'The request is too old or this computer\'s clock is wrong.');
+    if (Math.abs(now().getTime() - Number(timestamp)) > CLOCK_SKEW_MS)
+      throw new HttpError(401, "The request is too old or this computer's clock is wrong.");
     const url = new URL(c.req.url);
     const body = c.req.method === 'GET' ? '' : await c.req.text();
-    if (!verify(row.sign_pub, requestSigningInput(c.req.method, `${url.pathname}${url.search}`, timestamp, body), signature)) {
-      throw new HttpError(401, 'The request signature does not match this computer\'s key.');
+    if (
+      !verify(
+        row.sign_pub,
+        requestSigningInput(c.req.method, `${url.pathname}${url.search}`, timestamp, body),
+        signature,
+      )
+    ) {
+      throw new HttpError(401, "The request signature does not match this computer's key.");
     }
     c.set('principal', { memberId: row.member_id, deviceId, teamId: w.id, role: row.role, name: row.name });
     return next();
@@ -223,8 +271,13 @@ export function createApp(deps: AppDeps) {
   const publicUrl = deps.publicUrl.replace(/\/+$/, '');
   const sso = deps.verifyToken && deps.sso ? { info: deps.sso, verify: deps.verifyToken } : null;
   const relay = createRelay({
-    db, inviteLink: (_w, token) => `${publicUrl}/join#${token}`, sso: () => sso,
-    trustForwardedFor: deps.trustForwardedFor, now: deps.now, sleep: deps.sleep, live: deps.live,
+    db,
+    inviteLink: (_w, token) => `${publicUrl}/join#${token}`,
+    sso: () => sso,
+    trustForwardedFor: deps.trustForwardedFor,
+    now: deps.now,
+    sleep: deps.sleep,
+    live: deps.live,
   });
   const app = new Hono();
   app.onError(onRelayError);

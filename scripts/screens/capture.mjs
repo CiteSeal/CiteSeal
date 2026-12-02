@@ -26,14 +26,28 @@ const me = db0.workspace?.members?.find((m) => m.id === db0.workspace.currentMem
 // and the workspace's own web address, which carries the organization's name.
 const local = db0.localBackup?.workspace;
 const localMe = local?.members?.find((m) => m.id === local.currentMemberId) ?? local?.members?.[0];
-const serverPaths = [...new Set(JSON.stringify(db0).match(/https:\/\/[\w.-]+\/[\w-]+(?=["/])/g) ?? [])].filter((u) => /citeseal|workspace/.test(u));
-const swaps = [[me?.name, 'John Q. Public'], [me?.email, 'john@example.com'], [db0.workspace?.name, 'My workspace'],
-  [localMe?.name, 'John Q. Public'], [localMe?.email, 'john@example.com'], [local?.name, 'My workspace'],
+const serverPaths = [...new Set(JSON.stringify(db0).match(/https:\/\/[\w.-]+\/[\w-]+(?=["/])/g) ?? [])].filter((u) =>
+  /citeseal|workspace/.test(u),
+);
+const swaps = [
+  [me?.name, 'John Q. Public'],
+  [me?.email, 'john@example.com'],
+  [db0.workspace?.name, 'My workspace'],
+  [localMe?.name, 'John Q. Public'],
+  [localMe?.email, 'john@example.com'],
+  [local?.name, 'My workspace'],
   [db0.settings?.reviewer?.company, 'My workspace'],
-  ...(db0.connections ?? []).map((c) => [c.label, c.label?.includes('@') ? 'john@example.com' : '/Users/demo/Documents']),
+  ...(db0.connections ?? []).map((c) => [
+    c.label,
+    c.label?.includes('@') ? 'john@example.com' : '/Users/demo/Documents',
+  ]),
   ...serverPaths.map((u) => [u, u.replace(/\/[\w-]+$/, '/my-workspace')]),
-  [os.userInfo().username, 'demo']].filter(([from]) => from && from.length > 2);
-const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]);
+  [os.userInfo().username, 'demo'],
+].filter(([from]) => from && from.length > 2);
+const walk = (dir) =>
+  fs
+    .readdirSync(dir, { withFileTypes: true })
+    .flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 for (const file of walk(DATA).filter((f) => /\.(json|jsonl)$/.test(f))) {
   let text = fs.readFileSync(file, 'utf8');
   for (const [from, to] of swaps) text = text.split(from).join(to);
@@ -49,8 +63,16 @@ if (db.settings.reviewer) db.settings.reviewer.company = '';
 writeAppDbForImport(DATA, db);
 
 const app = await _electron.launch({
-  executablePath: R + '/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron', args: ['.'], cwd: R,
-  env: { ...process.env, NODE_OPTIONS: `--require ${path.join(import.meta.dirname, 'offline.cjs')}`, CITESEAL_DATA_DIR: DATA, CITESEAL_PUBLIC_IP_URL: 'off', CITESEAL_NO_SPLASH: '1' },
+  executablePath: R + '/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron',
+  args: ['.'],
+  cwd: R,
+  env: {
+    ...process.env,
+    NODE_OPTIONS: `--require ${path.join(import.meta.dirname, 'offline.cjs')}`,
+    CITESEAL_DATA_DIR: DATA,
+    CITESEAL_PUBLIC_IP_URL: 'off',
+    CITESEAL_NO_SPLASH: '1',
+  },
 });
 const w = await app.firstWindow();
 await app.evaluate(() => {
@@ -76,17 +98,19 @@ await w.evaluate((pairs) => {
       for (const [from, to] of pairs) v = v.split(from).join(to);
       if (v !== t.nodeValue) t.nodeValue = v;
     }
-    for (const el of (node.querySelectorAll ? node.querySelectorAll('input, textarea') : [])) {
+    for (const el of node.querySelectorAll ? node.querySelectorAll('input, textarea') : []) {
       let v = el.value;
       for (const [from, to] of pairs) v = v.split(from).join(to);
       if (v !== el.value) el.value = v;
     }
     // Avatars show the first letter of the name.
-    for (const a of document.querySelectorAll('.avatar')) if (a.firstChild?.nodeType === 3 && a.firstChild.nodeValue !== 'J') a.firstChild.nodeValue = 'J';
+    for (const a of document.querySelectorAll('.avatar'))
+      if (a.firstChild?.nodeType === 3 && a.firstChild.nodeValue !== 'J') a.firstChild.nodeValue = 'J';
   };
   fix(document.body);
-  new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => fix(n.nodeType === 3 ? n.parentNode : n))))
-    .observe(document.body, { childList: true, subtree: true, characterData: true });
+  new MutationObserver((ms) =>
+    ms.forEach((m) => m.addedNodes.forEach((n) => fix(n.nodeType === 3 ? n.parentNode : n))),
+  ).observe(document.body, { childList: true, subtree: true, characterData: true });
   setInterval(() => fix(document.body), 200);
 }, swaps);
 
@@ -102,15 +126,34 @@ const snap = async (name) => {
 // With SCREENS_MEASURE=file.json: the size, corner and type of every button and field on each screen, for checking
 // that controls of one kind are drawn one way.
 const measures = {};
-const measureControls = () => [...document.querySelectorAll('button, a.button, input, select, textarea')]
-  .filter((el) => el.offsetParent !== null)
-  .map((el) => {
-    const cs = getComputedStyle(el);
-    const r = el.getBoundingClientRect();
-    return { el: el.tagName.toLowerCase() + (el.type && el.tagName === 'INPUT' ? `[${el.type}]` : ''), cls: el.className, text: (el.innerText || el.getAttribute('aria-label') || el.placeholder || '').slice(0, 30), h: Math.round(r.height * 10) / 10, w: Math.round(r.width), radius: cs.borderRadius, font: cs.fontSize, border: cs.borderTopWidth };
-  });
-const openProject = async () => { await w.locator('.sidebar button.nav-item', { hasText: /SFFA v/ }).first().click(); await w.waitForTimeout(600); };
-const tab = async (name) => { await w.getByRole('tab', { name }).click(); await w.waitForTimeout(800); };
+const measureControls = () =>
+  [...document.querySelectorAll('button, a.button, input, select, textarea')]
+    .filter((el) => el.offsetParent !== null)
+    .map((el) => {
+      const cs = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      return {
+        el: el.tagName.toLowerCase() + (el.type && el.tagName === 'INPUT' ? `[${el.type}]` : ''),
+        cls: el.className,
+        text: (el.innerText || el.getAttribute('aria-label') || el.placeholder || '').slice(0, 30),
+        h: Math.round(r.height * 10) / 10,
+        w: Math.round(r.width),
+        radius: cs.borderRadius,
+        font: cs.fontSize,
+        border: cs.borderTopWidth,
+      };
+    });
+const openProject = async () => {
+  await w
+    .locator('.sidebar button.nav-item', { hasText: /SFFA v/ })
+    .first()
+    .click();
+  await w.waitForTimeout(600);
+};
+const tab = async (name) => {
+  await w.getByRole('tab', { name }).click();
+  await w.waitForTimeout(800);
+};
 // The named session if this workspace has it, else the most recent one, so a different copy of the data still works.
 const session = async (title) => {
   await tab('Sessions');
@@ -120,61 +163,197 @@ const session = async (title) => {
   await w.waitForTimeout(1200);
 };
 
-shot('setup', async () => { await w.getByRole('button', { name: 'Home' }).click(); });
+shot('setup', async () => {
+  await w.getByRole('button', { name: 'Home' }).click();
+});
 shot('review', async () => {
   await openProject();
   await session('Timeline of Dated Events');
-  await w.locator('.transcript').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  await w.locator('.transcript').evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
   await w.waitForTimeout(600);
-  await w.locator('.transcript').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  await w.locator('.transcript').evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
 });
 shot('ask', async () => {
   await openProject();
   await session('Timeline of Dated Events');
-  await w.locator('.ask-card, .questions').first().scrollIntoViewIfNeeded().catch(() => {});
+  await w
+    .locator('.ask-card, .questions')
+    .first()
+    .scrollIntoViewIfNeeded()
+    .catch(() => {});
 });
 shot('model-menu', async () => {
   await openProject();
   await session('Timeline of Dated Events');
   await w.locator('.model-pick').click();
 });
-shot('new-review', async () => { await openProject(); await tab('Sessions'); await w.getByRole('button', { name: 'New session' }).click(); });
-shot('findings', async () => { await openProject(); await tab('Findings'); });
-shot('files-list', async () => { await openProject(); await tab('Files'); await w.locator('.files-table').waitFor({ timeout: 30_000 }); });
-shot('linked-files', async () => { await openProject(); await tab('Files'); await w.locator('.files-table').waitFor({ timeout: 30_000 }); await w.locator('.files-table .doc-link', { hasText: 'SFFAappellateAmicusBrief.pdf' }).first().click(); await w.locator('.viewer-side .linked').first().waitFor({ timeout: 30_000 }); await w.waitForTimeout(1500); });
-shot('highlights', async () => { await openProject(); await tab('Highlights'); });
-shot('cross-checks', async () => { await openProject(); await tab('Cross-checks'); await w.waitForTimeout(800); });
-shot('form-cross-check-flags', async () => { await openProject(); await tab('Cross-checks'); await w.waitForTimeout(800); await w.getByRole('button', { name: /Worth a second look/ }).click(); await w.waitForTimeout(900); });
+shot('new-review', async () => {
+  await openProject();
+  await tab('Sessions');
+  await w.getByRole('button', { name: 'New session' }).click();
+});
+shot('findings', async () => {
+  await openProject();
+  await tab('Findings');
+});
+shot('files-list', async () => {
+  await openProject();
+  await tab('Files');
+  await w.locator('.files-table').waitFor({ timeout: 30_000 });
+});
+shot('linked-files', async () => {
+  await openProject();
+  await tab('Files');
+  await w.locator('.files-table').waitFor({ timeout: 30_000 });
+  await w.locator('.files-table .doc-link', { hasText: 'SFFAappellateAmicusBrief.pdf' }).first().click();
+  await w.locator('.viewer-side .linked').first().waitFor({ timeout: 30_000 });
+  await w.waitForTimeout(1500);
+});
+shot('highlights', async () => {
+  await openProject();
+  await tab('Highlights');
+});
+shot('cross-checks', async () => {
+  await openProject();
+  await tab('Cross-checks');
+  await w.waitForTimeout(800);
+});
+shot('form-cross-check-flags', async () => {
+  await openProject();
+  await tab('Cross-checks');
+  await w.waitForTimeout(800);
+  await w.getByRole('button', { name: /Worth a second look/ }).click();
+  await w.waitForTimeout(900);
+});
 shot('providers', async () => {
   await w.keyboard.press('Meta+,');
   await w.waitForTimeout(800);
-  await w.getByRole('button', { name: /Add|Connect/ }).first().click().catch(() => {});
+  await w
+    .getByRole('button', { name: /Add|Connect/ })
+    .first()
+    .click()
+    .catch(() => {});
 });
 
 // Forms, for checking the app's design; not pictures for the manual. Taken only when asked for by name,
 // or with SCREENS_FORMS=1.
-const settings = async (name) => { await w.keyboard.press('Meta+,'); await w.waitForTimeout(800); if (name) { await w.getByRole('dialog').getByRole('tab', { name }).click(); await w.waitForTimeout(600); } };
-const scrollDialog = async (text) => { await w.getByText(text).first().scrollIntoViewIfNeeded(); await w.waitForTimeout(300); };
-shot('form-new-project', async () => { await w.getByRole('button', { name: 'New project' }).first().click(); await w.waitForTimeout(600); });
-shot('form-profile', async () => { await settings('Your profile'); });
-shot('form-model-edit', async () => { await settings('AI models'); await w.getByRole('button', { name: 'Edit' }).first().click(); await w.waitForTimeout(500); });
-shot('form-model-add', async () => { await settings('AI models'); await scrollDialog('Add another'); });
-shot('form-cloud', async () => { await settings('Cloud storage'); });
-shot('form-server', async () => { await settings('Workspace server'); });
-shot('form-team', async () => { await settings('Team'); });
-shot('form-add-finding', async () => { await openProject(); await tab('Findings'); await w.getByRole('button', { name: /Add a finding/ }).click(); await w.waitForTimeout(500); });
-shot('form-sources', async () => { await openProject(); await tab('Sources'); });
-shot('form-project-team', async () => { await openProject(); await tab('Team'); });
-shot('form-transcribe', async () => { await openProject(); await tab('Files'); await w.locator('.files-table .doc-link').first().click(); await w.waitForTimeout(1500); await w.getByRole('button', { name: 'Transcribe…' }).first().click(); await w.waitForTimeout(600); });
-shot('form-home', async () => { await w.getByRole('button', { name: 'Home' }).click(); await w.locator('.home').waitFor({ timeout: 30_000 }); });
-shot('form-audit', async () => { await openProject(); await tab('Audit log'); await w.locator('.audit-table').waitFor({ timeout: 30_000 }); await w.getByRole('button', { name: 'Verify the audit log' }).click(); await w.waitForTimeout(1500); });
-shot('form-files-graph', async () => { await openProject(); await tab('Files'); await w.locator('.files-table').waitFor({ timeout: 30_000 }); await w.getByRole('tab', { name: 'Graph' }).click(); await w.waitForTimeout(1500); });
-shot('form-files-timeline', async () => { await openProject(); await tab('Files'); await w.getByRole('tab', { name: 'Timeline' }).click(); await w.waitForTimeout(1000); });
-shot('form-viewer', async () => { await openProject(); await tab('Files'); await w.getByRole('tab', { name: 'List' }).click(); await w.locator('.files-table .doc-link').first().click(); await w.waitForTimeout(2500); });
-shot('form-palette', async () => { await w.keyboard.press('Meta+k'); await w.waitForTimeout(500); await w.keyboard.type('day'); await w.waitForTimeout(900); });
-shot('form-user-menu', async () => { await w.locator('.user-button').click(); await w.waitForTimeout(400); });
-shot('form-sidebar-menu', async () => { await w.locator('.nav-row').first().hover(); await w.locator('.nav-kebab').first().click(); await w.waitForTimeout(500); });
-shot('form-project-menu', async () => { await openProject(); await w.getByRole('button', { name: /^Actions for/ }).last().click(); await w.waitForTimeout(400); });
+const settings = async (name) => {
+  await w.keyboard.press('Meta+,');
+  await w.waitForTimeout(800);
+  if (name) {
+    await w.getByRole('dialog').getByRole('tab', { name }).click();
+    await w.waitForTimeout(600);
+  }
+};
+const scrollDialog = async (text) => {
+  await w.getByText(text).first().scrollIntoViewIfNeeded();
+  await w.waitForTimeout(300);
+};
+shot('form-new-project', async () => {
+  await w.getByRole('button', { name: 'New project' }).first().click();
+  await w.waitForTimeout(600);
+});
+shot('form-profile', async () => {
+  await settings('Your profile');
+});
+shot('form-model-edit', async () => {
+  await settings('AI models');
+  await w.getByRole('button', { name: 'Edit' }).first().click();
+  await w.waitForTimeout(500);
+});
+shot('form-model-add', async () => {
+  await settings('AI models');
+  await scrollDialog('Add another');
+});
+shot('form-cloud', async () => {
+  await settings('Cloud storage');
+});
+shot('form-server', async () => {
+  await settings('Workspace server');
+});
+shot('form-team', async () => {
+  await settings('Team');
+});
+shot('form-add-finding', async () => {
+  await openProject();
+  await tab('Findings');
+  await w.getByRole('button', { name: /Add a finding/ }).click();
+  await w.waitForTimeout(500);
+});
+shot('form-sources', async () => {
+  await openProject();
+  await tab('Sources');
+});
+shot('form-project-team', async () => {
+  await openProject();
+  await tab('Team');
+});
+shot('form-transcribe', async () => {
+  await openProject();
+  await tab('Files');
+  await w.locator('.files-table .doc-link').first().click();
+  await w.waitForTimeout(1500);
+  await w.getByRole('button', { name: 'Transcribe…' }).first().click();
+  await w.waitForTimeout(600);
+});
+shot('form-home', async () => {
+  await w.getByRole('button', { name: 'Home' }).click();
+  await w.locator('.home').waitFor({ timeout: 30_000 });
+});
+shot('form-audit', async () => {
+  await openProject();
+  await tab('Audit log');
+  await w.locator('.audit-table').waitFor({ timeout: 30_000 });
+  await w.getByRole('button', { name: 'Verify the audit log' }).click();
+  await w.waitForTimeout(1500);
+});
+shot('form-files-graph', async () => {
+  await openProject();
+  await tab('Files');
+  await w.locator('.files-table').waitFor({ timeout: 30_000 });
+  await w.getByRole('tab', { name: 'Graph' }).click();
+  await w.waitForTimeout(1500);
+});
+shot('form-files-timeline', async () => {
+  await openProject();
+  await tab('Files');
+  await w.getByRole('tab', { name: 'Timeline' }).click();
+  await w.waitForTimeout(1000);
+});
+shot('form-viewer', async () => {
+  await openProject();
+  await tab('Files');
+  await w.getByRole('tab', { name: 'List' }).click();
+  await w.locator('.files-table .doc-link').first().click();
+  await w.waitForTimeout(2500);
+});
+shot('form-palette', async () => {
+  await w.keyboard.press('Meta+k');
+  await w.waitForTimeout(500);
+  await w.keyboard.type('day');
+  await w.waitForTimeout(900);
+});
+shot('form-user-menu', async () => {
+  await w.locator('.user-button').click();
+  await w.waitForTimeout(400);
+});
+shot('form-sidebar-menu', async () => {
+  await w.locator('.nav-row').first().hover();
+  await w.locator('.nav-kebab').first().click();
+  await w.waitForTimeout(500);
+});
+shot('form-project-menu', async () => {
+  await openProject();
+  await w
+    .getByRole('button', { name: /^Actions for/ })
+    .last()
+    .click();
+  await w.waitForTimeout(400);
+});
 
 for (const s of shots) {
   if (ONLY ? !ONLY.includes(s.name) : s.name.startsWith('form-') && !process.env.SCREENS_FORMS) continue;
