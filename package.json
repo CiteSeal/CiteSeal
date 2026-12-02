@@ -1,6 +1,6 @@
 {
   "name": "citeseal",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Desktop AI harness for evidence-grade review of documents held in Dropbox, OneDrive and Box",
   "private": true,
   "license": "AGPL-3.0-only",
