@@ -877,6 +877,9 @@ export interface ToolResult {
   delegated?: DelegatedRun;
   /** Set only on the copy a window is sent, when content is the start of a longer result: the whole length. */
   contentChars?: number;
+  /** When the tool started, and how many milliseconds it took. Absent on results saved before these were kept. */
+  startedAt?: string;
+  ms?: number;
 }
 
 /** The tool the assistant hands a self-contained piece of work to a helper with. */
@@ -946,6 +949,10 @@ export type Turn =
       thinking?: Thinking;
       /** How many tokens the conversation came to with this answer, where the provider says. */
       contextTokens?: number;
+      /** How many milliseconds the model took over this step, from sending to the last word. */
+      ms?: number;
+      /** How long it thought first, encrypted thinking included: from sending until the last of its thinking arrived. */
+      thinkingMs?: number;
     }
   | { role: 'tool'; results: ToolResult[] }
   /**

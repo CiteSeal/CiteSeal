@@ -45,6 +45,9 @@ export interface ModelResponse {
   reasoningSkipped?: { chars: number; sha256: string };
   /** Provider-native assistant content, kept so the same provider can replay it verbatim. */
   raw?: unknown;
+  /** Set by the agent loop, not the provider: how long the call took, and how long of it the model was thinking. */
+  ms?: number;
+  thinkingMs?: number;
 }
 
 /** One model call. The harness owns the loop, the tools and the transcript; a provider only translates. */

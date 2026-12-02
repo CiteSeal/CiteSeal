@@ -59,6 +59,13 @@ function documentOf(call: ToolCall, result?: ToolResult): { evidenceId: string; 
   return typeof evidenceId === 'string' && typeof head.name === 'string' ? { evidenceId, name: head.name } : null;
 }
 
+/** A length of time as a reader takes it in: tenths under ten seconds, whole seconds under a minute, then minutes. */
+export function duration(ms: number): string {
+  if (ms < 10_000) return `${(Math.max(ms, 100) / 1000).toFixed(1)}s`;
+  const s = Math.round(ms / 1000);
+  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
+}
+
 export const ToolRow = memo(function ToolRow({
   call,
   result,
@@ -130,6 +137,14 @@ export const ToolRow = memo(function ToolRow({
         )}
         {status === 'error' && <span className="tool-flag">failed</span>}
         {status === 'running' && <span className="tool-flag">running…</span>}
+        {result?.ms !== undefined && (
+          <span
+            className="tool-flag tool-time"
+            title={result.startedAt ? `Started ${new Date(result.startedAt).toLocaleTimeString()}` : undefined}
+          >
+            {duration(result.ms)}
+          </span>
+        )}
       </summary>
       <div className="tool-detail">
         <div className="label">Input</div>
@@ -656,12 +671,14 @@ export function HiddenThinking() {
 }
 
 /** What the model wrote while thinking: closed until the reader opens it. While it is still thinking, the last line shows. */
-export function Reasoning({ text, live }: { text: string; live?: boolean }) {
+export function Reasoning({ text, live, ms }: { text: string; live?: boolean; ms?: number }) {
   const last = live ? (text.trim().split('\n').filter(Boolean).pop() ?? '') : '';
   return (
     <details className={`reasoning${live ? ' live' : ''}`}>
       <summary>
-        <span className="reasoning-label">{live ? 'Thinking…' : 'Thinking'}</span>
+        <span className="reasoning-label">
+          {live ? 'Thinking…' : ms !== undefined ? `Thought for ${duration(ms)}` : 'Thinking'}
+        </span>
         {last && <span className="reasoning-peek">{last}</span>}
       </summary>
       <div className="reasoning-body">{text.trim()}</div>
@@ -714,7 +731,14 @@ export const Turns = memo(function Turns({
         if (t.role === 'assistant') {
           return (
             <div key={i} className="turn assistant">
-              {t.reasoning && <Reasoning text={t.reasoning} />}
+              {t.reasoning ? (
+                <Reasoning text={t.reasoning} ms={t.thinkingMs} />
+              ) : (
+                // Thinking that came encrypted: nothing to open, only how long it took.
+                t.thinkingMs !== undefined && (
+                  <div className="reasoning thought-time">Thought for {duration(t.thinkingMs)}</div>
+                )
+              )}
               {t.text && <Markdown text={plainTools(t.text)} />}
               {t.toolCalls.map((c) =>
                 c.name === ASK_TOOL && results.get(c.id) && !results.get(c.id)!.isError ? (

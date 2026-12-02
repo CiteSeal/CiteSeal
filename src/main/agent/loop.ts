@@ -339,6 +339,8 @@ function modelCalls(args: LoopArgs) {
             : {}),
         },
       });
+      const started = Date.now();
+      let thoughtAt = 0;
       try {
         // The summary is not an answer to the reviewer, so it is not shown as one while it is written.
         res = await provider.run({
@@ -352,12 +354,15 @@ function modelCalls(args: LoopArgs) {
             if (!quiet) emit({ chatId: chat.id, type: 'text', delta });
           },
           onReasoning: (delta) => {
+            thoughtAt = Date.now();
             if (!quiet) emit({ chatId: chat.id, type: 'reasoning', delta });
           },
           onHiddenReasoning: () => {
+            thoughtAt = Date.now();
             if (!quiet) emit({ chatId: chat.id, type: 'reasoning', delta: '', hidden: true });
           },
         });
+        res = { ...res, ms: Date.now() - started, ...(thoughtAt ? { thinkingMs: thoughtAt - started } : {}) };
         break;
       } catch (err) {
         // The connection dropped, as when the computer changes network: wait a moment and send the call again.
@@ -462,6 +467,7 @@ function modelCalls(args: LoopArgs) {
   /** Runs one tool the model called and writes it to the audit log. Never throws: a failure is the result. */
   const runTool = async (toolCall: ToolCall, delegatedRun?: string): Promise<ToolResult> => {
     let result: ToolResult;
+    const started = Date.now();
     try {
       const out = await host.runTool(toolCall);
       result = {
@@ -474,6 +480,7 @@ function modelCalls(args: LoopArgs) {
     } catch (err) {
       result = { id: toolCall.id, name: toolCall.name, content: (err as Error).message, isError: true };
     }
+    result = { ...result, startedAt: new Date(started).toISOString(), ms: Date.now() - started };
     await host.audit({
       actor,
       projectId: project.id,
@@ -680,6 +687,8 @@ async function runTurn(args: LoopArgs): Promise<void> {
       ...(res.reasoning ? { reasoning: res.reasoning } : {}),
       ...(args.thinking ? { thinking: args.thinking } : {}),
       ...(res.usage?.contextTokens ? { contextTokens: res.usage.contextTokens } : {}),
+      ...(res.ms !== undefined ? { ms: res.ms } : {}),
+      ...(res.thinkingMs !== undefined ? { thinkingMs: res.thinkingMs } : {}),
     });
     await save();
 

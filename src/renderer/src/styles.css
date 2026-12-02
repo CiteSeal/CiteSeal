@@ -7856,3 +7856,13 @@ details[open] > :not(summary) {
     transform: none;
   }
 }
+
+/* How long a step took: quiet, at the end of its line, in even digits so a column of them lines up. */
+.tool-time {
+  margin-left: auto;
+  padding-left: 8px;
+}
+.thought-time {
+  padding: 2px 0 2px 12px;
+  font-variant-numeric: tabular-nums;
+}

@@ -97,6 +97,11 @@ In the review, that thinking appears above the answer under **Thinking**, closed
 thinking the line reads **Thinking…** with its latest line beside it; click it to open the whole of it, as it is
 written and afterwards. Teammates watching the review live see it too.
 
+Once a step is done, the line says how long the model thought, for example **Thought for 14s**. Where its thinking
+came encrypted there is nothing to open, and the line only gives the time. Each step the assistant took (each opened
+document, each search) shows on the right of its row how long it took; hold the pointer over it to see when it
+started. Sessions from before this was recorded show no times.
+
 ## Questions from the assistant
 
 Before it starts reading, and whenever a decision is yours to make, the assistant asks you questions: what the
