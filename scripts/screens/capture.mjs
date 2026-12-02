@@ -315,6 +315,27 @@ shot('audit-entry', async () => {
   await ((await opened.count()) ? opened : w.locator('.audit-row').first()).locator('.audit-open button').click();
   await w.getByRole('dialog').waitFor({ timeout: 10_000 });
 });
+// The file filter, typed into, with the documents it offers; then one chosen, with an entry open after Verify.
+shot('audit-file', async () => {
+  await openProject();
+  await tab('Audit log');
+  await w.locator('.audit-table').waitFor({ timeout: 30_000 });
+  await w.getByRole('combobox', { name: 'File' }).click();
+  await w.keyboard.type('SFFA');
+  await w.getByRole('listbox').waitFor({ timeout: 10_000 });
+});
+shot('audit-entry-verified', async () => {
+  await openProject();
+  await tab('Audit log');
+  await w.locator('.audit-table').waitFor({ timeout: 30_000 });
+  await w.getByRole('button', { name: 'Verify the audit log' }).click();
+  await w.waitForTimeout(1500);
+  await w.getByRole('combobox', { name: 'File' }).click();
+  await w.keyboard.press('Enter');
+  await w.locator('.audit-row').first().locator('.audit-open button').click();
+  await w.getByRole('dialog').waitFor({ timeout: 10_000 });
+  await w.locator('.audit-chain').scrollIntoViewIfNeeded();
+});
 shot('providers', async () => {
   await w.keyboard.press('Meta+,');
   await w.waitForTimeout(800);

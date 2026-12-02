@@ -92,6 +92,11 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
   const files = [...index.fileCount.keys()].sort((a, b) => byName(fileLabel(a), fileLabel(b)));
 
   const narrowed = [status, person, file].filter(Boolean).length;
+  const clear = () => {
+    setStatus('');
+    setPerson('');
+    setFile('');
+  };
   const matchesPerson = (actor: string) => {
     if (!person) return true;
     if (person === 'system') return actor === 'system';
@@ -123,7 +128,7 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
     <div className="scroll pad-lg stack">
       <div className="audit-bar">
         <select
-          className="fit"
+          className={`fit${status ? ' set' : ''}`}
           aria-label="Status"
           value={status}
           onChange={(e) => setStatus(e.target.value as AuditStatus | '')}
@@ -135,7 +140,12 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
             </option>
           ))}
         </select>
-        <select className="fit" aria-label="Person" value={person} onChange={(e) => setPerson(e.target.value)}>
+        <select
+          className={`fit${person ? ' set' : ''}`}
+          aria-label="Person"
+          value={person}
+          onChange={(e) => setPerson(e.target.value)}
+        >
           <option value="">Everyone</option>
           {people.length > 0 && (
             <optgroup label="People, with the assistant's steps for them">
@@ -157,23 +167,13 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
           )}
           {index.system && <option value="system">The app</option>}
         </select>
-        <select className="fit audit-file" aria-label="File" value={file} onChange={(e) => setFile(e.target.value)}>
-          <option value="">Every file</option>
-          {files.map((id) => (
-            <option key={id} value={id}>
-              {fileLabel(id)} ({index.fileCount.get(id)?.n ?? 0})
-            </option>
-          ))}
-        </select>
+        <FileFilter
+          files={files.map((id) => ({ id, name: fileLabel(id), n: index.fileCount.get(id)?.n ?? 0 }))}
+          value={file}
+          onChange={setFile}
+        />
         {narrowed > 0 && (
-          <button
-            className="link"
-            onClick={() => {
-              setStatus('');
-              setPerson('');
-              setFile('');
-            }}
-          >
+          <button className="link" onClick={clear}>
             Clear filters
           </button>
         )}
@@ -237,7 +237,22 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
         </label>
       </div>
       {shown.length === 0 ? (
-        <div className="filter-none">No entry matches these filters.</div>
+        <div className="filter-none stack">
+          <span>No entry {more ? 'among those loaded ' : ''}matches these filters.</span>
+          <span className="row audit-none-actions">
+            <button onClick={clear}>Clear filters</button>
+            {more && (
+              <button
+                onClick={() => {
+                  limit.current += MORE;
+                  reload();
+                }}
+              >
+                Look in older entries
+              </button>
+            )}
+          </span>
+        </div>
       ) : (
         <div className="table-scroll">
           <table className="audit-table">
@@ -304,6 +319,17 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
           names={names}
           actorName={actorName}
           status={index.status.get(open.seq) ?? auditStatus(open)}
+          entries={entries}
+          verified={result?.ok === true}
+          onJump={setOpenSeq}
+          onOnlyFile={(id) => {
+            setFile(id);
+            setOpenSeq(null);
+          }}
+          onOnlyPerson={(actor) => {
+            setPerson(actor);
+            setOpenSeq(null);
+          }}
           files={index.files.get(open.seq) ?? auditFiles(open)}
           newer={at > 0 ? () => setOpenSeq(shown[at - 1].seq) : undefined}
           older={at >= 0 && at < shown.length - 1 ? () => setOpenSeq(shown[at + 1].seq) : undefined}
@@ -333,27 +359,49 @@ function RecordedValue({ value }: { value: unknown }) {
   return <pre className="mono audit-json-block">{JSON.stringify(value, null, 2)}</pre>;
 }
 
-/** Everything recorded in one audit entry, with its place in the chain. */
+/** The fingerprint the first entry of a log links to: there is nothing before it. */
+const GENESIS = '0'.repeat(64);
+
+/**
+ * Everything recorded in one audit entry, with its place in the chain: the entry it links back to and the one
+ * that links to it, each a click away, so the chain can be walked by hand the way Verify walks it.
+ */
 function AuditEntryDetails(props: {
   entry: AuditEntry;
+  entries: AuditEntry[];
   project: Project;
   names: AuditNames;
   actorName(actor: string): string;
   status: AuditStatus;
   files: { id: string; name?: string }[];
+  /** Verify ran in this visit and found the whole chain intact. */
+  verified: boolean;
   newer?: () => void;
   older?: () => void;
   position?: { at: number; of: number };
+  onJump(seq: number): void;
+  onOnlyFile(id: string): void;
+  onOnlyPerson(actor: string): void;
   onClose(): void;
 }) {
   const { entry: e, names, status, files } = props;
   const detail = Object.entries(e.detail);
   const json = JSON.stringify(e, null, 2);
+  const before = props.entries.find((x) => x.hash === e.prevHash);
+  const after = props.entries.find((x) => x.prevHash === e.hash);
   const keys = (ev: KeyboardEvent) => {
     if ((ev.target as HTMLElement).closest('input, select, textarea')) return;
     if (ev.key === 'ArrowLeft' && props.newer) props.newer();
     else if (ev.key === 'ArrowRight' && props.older) props.older();
   };
+  const neighbor = (x: AuditEntry | undefined, missing: string) =>
+    x ? (
+      <button className="link" onClick={() => props.onJump(x.seq)}>
+        Entry {x.seq}, {x.action}
+      </button>
+    ) : (
+      <span className="muted">{missing}</span>
+    );
   return (
     <Modal title={`Audit entry ${e.seq}`} onClose={props.onClose} wide>
       <div className="stack audit-entry" onKeyDown={keys}>
@@ -368,7 +416,10 @@ function AuditEntryDetails(props: {
           </dd>
           <dt>Who</dt>
           <dd>
-            {props.actorName(e.actor)} <span className="muted mono small">{e.actor}</span>
+            {props.actorName(e.actor)} <span className="muted mono small">{e.actor}</span>{' '}
+            <button className="link small" onClick={() => props.onOnlyPerson(e.actor)}>
+              Only theirs
+            </button>
           </dd>
           <dt>Action</dt>
           <dd className="mono">{e.action}</dd>
@@ -384,22 +435,46 @@ function AuditEntryDetails(props: {
                   {files.map((f) => (
                     <li key={f.id}>
                       {names.evidence(f.id) ?? f.name ?? 'Unknown document'}{' '}
-                      <span className="muted mono small">{f.id}</span>
+                      <span className="muted mono small">{f.id}</span>{' '}
+                      <button className="link small" onClick={() => props.onOnlyFile(f.id)}>
+                        Only this file
+                      </button>
                     </li>
                   ))}
                 </ul>
               </dd>
             </>
           )}
-          <dt>Fingerprint</dt>
-          <dd>
-            <CopyValue value={e.hash} />
-          </dd>
-          <dt>Previous entry</dt>
-          <dd>
-            <span className="mono small">{e.prevHash}</span>
-          </dd>
         </dl>
+        <section className="audit-chain" aria-label="Place in the chain">
+          <h3>Place in the chain</h3>
+          <ol>
+            <li>
+              <span className="audit-chain-role">Links back to</span>
+              <span className="audit-chain-what">
+                {e.prevHash === GENESIS
+                  ? neighbor(undefined, 'Nothing: this is the first entry in the log')
+                  : neighbor(before, 'An entry not shown here, from another project or not yet loaded')}
+                <span className="mono small audit-hash">{e.prevHash}</span>
+              </span>
+            </li>
+            <li className="this">
+              <span className="audit-chain-role">This entry</span>
+              <span className="audit-chain-what">
+                <CopyValue value={e.hash} />
+                {props.verified && (
+                  <span className="audit-chain-verified small">
+                    <SealCheck size={14} pressed /> Recomputed by Verify in this visit, and it matches
+                  </span>
+                )}
+              </span>
+            </li>
+            <li>
+              <span className="audit-chain-role">Linked from</span>
+              <span className="audit-chain-what">{neighbor(after, 'No later entry shown here links to it yet')}</span>
+            </li>
+          </ol>
+        </section>
         <section className="stack">
           <h3>What was recorded</h3>
           {detail.length === 0 ? (
@@ -427,18 +502,158 @@ function AuditEntryDetails(props: {
         {props.position && (
           <div className="row audit-entry-nav">
             <button onClick={props.newer} disabled={!props.newer}>
+              <span className="flip">
+                <Icon name="chevron" size={14} />
+              </span>{' '}
               Previous
             </button>
             <span className="muted small">
               {props.position.at} of {props.position.of}
             </span>
             <button onClick={props.older} disabled={!props.older}>
-              Next
+              Next <Icon name="chevron" size={14} />
             </button>
           </div>
         )}
       </div>
     </Modal>
+  );
+}
+
+/** A name with the letters typed into the filter marked where they occur. */
+function Marked({ text, query }: { text: string; query: string }) {
+  const at = query ? text.toLowerCase().indexOf(query.toLowerCase()) : -1;
+  if (at < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <mark>{text.slice(at, at + query.length)}</mark>
+      {text.slice(at + query.length)}
+    </>
+  );
+}
+
+/** How many suggestions the file filter lists before asking for more letters. */
+const OFFERED = 8;
+
+/**
+ * The file filter: type part of a name and choose from the documents this log names, each with how many entries
+ * name it. Arrow keys move, Enter chooses, Escape closes the list or, with it closed, clears the filter.
+ */
+function FileFilter(props: {
+  files: { id: string; name: string; n: number }[];
+  value: string;
+  onChange(id: string): void;
+}) {
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState(0);
+  const box = useRef<HTMLInputElement>(null);
+  const chosen = props.files.find((f) => f.id === props.value);
+  const q = query.trim().toLowerCase();
+  const matching = q ? props.files.filter((f) => f.name.toLowerCase().includes(q)) : props.files;
+  // The busiest files first while nothing is typed; once typed, names that start with it lead.
+  const ranked = q
+    ? [...matching].sort(
+        (a, b) => Number(!a.name.toLowerCase().startsWith(q)) - Number(!b.name.toLowerCase().startsWith(q)),
+      )
+    : [...matching].sort((a, b) => b.n - a.n);
+  const offered = open && !chosen ? ranked.slice(0, OFFERED) : [];
+  const choose = (id: string) => {
+    props.onChange(id);
+    setQuery('');
+    setOpen(false);
+  };
+  const clear = () => {
+    props.onChange('');
+    setQuery('');
+    setAt(0);
+    box.current?.focus();
+  };
+  return (
+    <div className={`mention-box audit-file${chosen ? ' set' : ''}`}>
+      <Icon name="file" size={14} />
+      <input
+        ref={box}
+        type="text"
+        value={chosen ? chosen.name : query}
+        placeholder={props.files.length ? 'Every file' : 'No file named yet'}
+        disabled={props.files.length === 0 && !chosen}
+        autoComplete="off"
+        spellCheck={false}
+        aria-label="File"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={offered.length > 0}
+        aria-controls="audit-file-list"
+        aria-activedescendant={offered[at] ? `audit-file-list-${at}` : undefined}
+        onChange={(ev) => {
+          if (chosen) props.onChange('');
+          setQuery(ev.target.value);
+          setOpen(true);
+          setAt(0);
+        }}
+        onFocus={(ev) => {
+          setOpen(true);
+          if (chosen) ev.target.select();
+        }}
+        onClick={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onKeyDown={(ev) => {
+          if (ev.key === 'Escape') {
+            if (offered.length) setOpen(false);
+            else if (chosen || query) clear();
+            else return;
+          } else if (ev.key === 'ArrowDown' && !offered.length) setOpen(true);
+          else if (!offered.length) return;
+          else if (ev.key === 'ArrowDown') setAt((i) => (i + 1) % offered.length);
+          else if (ev.key === 'ArrowUp') setAt((i) => (i - 1 + offered.length) % offered.length);
+          else if (ev.key === 'Enter') choose(offered[at].id);
+          else return;
+          ev.preventDefault();
+          ev.stopPropagation();
+        }}
+      />
+      {(chosen || query) && (
+        <button className="ghost icon-btn audit-file-clear" aria-label="Clear the file filter" onClick={clear}>
+          <Icon name="close" size={12} />
+        </button>
+      )}
+      {offered.length > 0 && (
+        <ul className="mention-list" id="audit-file-list" role="listbox" aria-label="Files named in this log">
+          {offered.map((f, i) => (
+            // Chosen on mouse-down so the box keeps the keyboard and is not treated as left.
+            <li
+              key={f.id}
+              id={`audit-file-list-${i}`}
+              role="option"
+              aria-selected={i === at}
+              className={i === at ? 'on' : ''}
+              onMouseDown={(ev) => {
+                ev.preventDefault();
+                choose(f.id);
+              }}
+              onMouseEnter={() => setAt(i)}
+            >
+              <span>
+                <Marked text={f.name} query={query.trim()} />
+              </span>
+              <span className="muted small">{count(f.n, 'entry', 'entries')}</span>
+            </li>
+          ))}
+          {matching.length > offered.length && (
+            <li className="muted small audit-file-more" role="presentation">
+              {matching.length - offered.length} more. Type more of the name to narrow them.
+            </li>
+          )}
+        </ul>
+      )}
+      {open && !chosen && q !== '' && matching.length === 0 && (
+        <div className="mention-list muted small" role="status">
+          No file named in the loaded entries has that in its name.
+        </div>
+      )}
+    </div>
   );
 }
 

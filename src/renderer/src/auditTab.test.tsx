@@ -35,6 +35,7 @@ const log = [
 ];
 const answers: Record<string, unknown> = {
   listAudit: log,
+  verifyAudit: { ok: true, count: 4 },
   listEvidence: [
     { id: 'ev_1', name: 'contract.pdf' },
     { id: 'ev_2', name: 'letter.txt' },
@@ -74,12 +75,18 @@ describe('the audit log tab', () => {
     expect(seqs()).toEqual(['2']);
 
     pick('Person', '');
-    pick('File', 'ev_1');
+    const file = screen.getByRole('combobox', { name: 'File' });
+    fireEvent.focus(file);
+    fireEvent.change(file, { target: { value: 'contr' } });
+    const offered = within(screen.getByRole('listbox', { name: 'Files named in this log' })).getAllByRole('option');
+    expect(offered.map((o) => o.textContent)).toEqual(['contract.pdf1 entry']);
+    fireEvent.keyDown(file, { key: 'Enter' });
     expect(seqs()).toEqual(['3']);
+    expect((file as HTMLInputElement).value).toBe('contract.pdf');
 
     pick('Status', 'problem');
     expect(screen.getByText('No entry matches these filters.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Clear filters' })[0]);
     expect(seqs()).toEqual(['4', '3', '2', '1']);
   });
 
@@ -98,5 +105,24 @@ describe('the audit log tab', () => {
     const newer = screen.getByRole('dialog', { name: 'Audit entry 4' });
     expect(within(newer).getByText('Failed or refused', { selector: '.banner' })).toBeTruthy();
     expect(within(newer).getByRole('button', { name: 'Previous' })).toHaveProperty('disabled', true);
+
+    // The chain: entry 4 links back to entry 3, which is a click away.
+    fireEvent.click(within(newer).getByRole('button', { name: 'Entry 3, evidence.access' }));
+    const back = screen.getByRole('dialog', { name: 'Audit entry 3' });
+    fireEvent.click(within(back).getByRole('button', { name: 'Only this file' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(seqs()).toEqual(['3']);
+  });
+
+  it('marks the chain as recomputed only after Verify has passed', async () => {
+    render(<AuditTab ctx={ctx} project={project} />);
+    await screen.findByText(/Olive Owner created the project/);
+    fireEvent.click(screen.getByRole('button', { name: 'Details of entry 2' }));
+    expect(screen.queryByText(/Recomputed by Verify/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Verify the audit log' }));
+    await screen.findByText(/Chain intact/);
+    fireEvent.click(screen.getByRole('button', { name: 'Details of entry 2' }));
+    expect(screen.getByText(/Recomputed by Verify in this visit/)).toBeTruthy();
   });
 });

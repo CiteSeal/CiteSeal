@@ -559,7 +559,7 @@ aid. The PDF export prints both.
 
 ### Filtering the log and opening an entry
 
-Above the log, three menus narrow it:
+Above the log, three filters narrow it:
 
 - **Status**: **Failed or refused** (a model call that failed, a step of the assistant that failed, a quote the app
   refused, a file that did not match its fingerprint or its provider's hash), **Cut short or retried** (a call sent
@@ -568,15 +568,25 @@ Above the log, three menus narrow it:
   the sentence. Entries that are not completed are marked in the **Action** column.
 - **Person**: a person, with everything the assistant did for them; the assistant alone, for one person; or **The
   app**, for what it did by itself.
-- **File**: every entry that names a document, whether it was opened, sent to a model, cited, compared or checked.
+- **File**: type part of a document's name and choose it from the list, which shows how many entries name each
+  one; with nothing typed it lists the documents named most often. It keeps every entry that names that document,
+  whether it was opened, sent to a model, cited, compared or checked. Escape, or the cross in the box, clears it.
 
-**Clear filters** shows the whole log again. The tab reads the latest 500 entries at first, and the filters apply to
-those; **Load older entries** reads 2,000 more each time it is pressed.
+The tab reads the latest 500 entries at first, and the filters apply to those; **Load older entries** reads 2,000
+more each time it is pressed.
+
+A filter that is on is drawn in the accent color, and **Clear filters** shows the whole log again.
 
 Click a row, or the arrow at its end, to see everything recorded in that entry: the sentence, the exact time, who
-acted and their identifier, the action, its status, the project, the documents it names, the entry's fingerprint and
-the fingerprint of the entry before it, each recorded field, and the whole entry as JSON with a button to copy it.
-**Previous** and **Next**, or the left and right arrow keys, move through the entries the filters show.
+acted and their identifier, the action, its status, the project, the documents it names, each recorded field, and
+the whole entry as JSON with a button to copy it. **Only theirs** and **Only this file** close it and filter the log
+to that person or document. **Previous** and **Next**, or the left and right arrow keys, move through the entries the
+filters show.
+
+**Place in the chain** shows the entry's fingerprint between the entry it links back to and the entry that links to
+it; click either to open it, and so walk the chain by hand the way **Verify the audit log** walks it. When Verify has
+passed since you opened the tab, the entry's fingerprint carries the seal, saying it was recomputed and matched. The
+seal is never shown on Verify's word from an earlier visit.
 
 ## Exporting a review
 
