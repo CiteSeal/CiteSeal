@@ -7578,3 +7578,65 @@ details.muted > summary::before {
 details.muted[open] > summary::before {
   transform: rotate(45deg);
 }
+
+/* A different tab settles into place instead of appearing at once; the underline above already slides to it. */
+.tab-body > * {
+  animation: tab-settle 0.2s var(--ease-out);
+}
+@keyframes tab-settle {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+/* A dialog rises out of the dimmed window it belongs to. */
+.modal {
+  animation: modal-rise 0.26s var(--ease-out);
+}
+@keyframes modal-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+/* What a fold holds unfolds from under its line. */
+details[open] > :not(summary) {
+  animation: fold-open 0.2s var(--ease-out);
+}
+@keyframes fold-open {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+/* Choosing a highlight color draws the marks again, left to right, the way a highlighter goes across a line. */
+.hl-list.refiltered mark.hl-ink {
+  background-image: linear-gradient(var(--hl-fill, var(--hl)), var(--hl-fill, var(--hl)));
+  background-color: transparent;
+  background-repeat: no-repeat;
+  animation: hl-stroke 0.5s var(--ease-out) both;
+}
+@media (prefers-color-scheme: dark) {
+  .hl-list.refiltered mark.hl-ink {
+    --hl-fill: color-mix(in srgb, var(--hl) 24%, transparent);
+  }
+}
+@keyframes hl-stroke {
+  from {
+    background-size: 0% 100%;
+  }
+  to {
+    background-size: 100% 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-body > *,
+  .modal,
+  details[open] > :not(summary) {
+    animation: fade-in 0.16s ease-out;
+  }
+  .hl-list.refiltered mark.hl-ink {
+    animation: none;
+    background-size: 100% 100%;
+  }
+}
