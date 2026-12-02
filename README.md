@@ -16,7 +16,7 @@ npm test           # unit tests
 npm run typecheck
 npm run lint       # ESLint
 npm run format     # Prettier, over the whole repo; format:check only reports
-# a pre-commit hook (husky + lint-staged) runs ESLint --fix and Prettier on staged files and stops the commit on an ESLint error it cannot fix; npm install sets it up
+# a pre-commit hook (husky + lint-staged) runs ESLint --fix and Prettier on staged files and stops the commit on an ESLint error it cannot fix, then type-checks the project (about 7 seconds) and stops the commit if that fails; npm install sets it up
 ```
 
 ## First-time setup (in the app, under Settings)
