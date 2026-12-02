@@ -10,7 +10,7 @@ import { reviewTitle, TITLE_PROMPT, titleFromModel } from '../../shared/title';
 import type { Store } from '../store';
 import { now, sha256Hex, truncate } from '../util';
 import type { AgentTool } from './tools';
-import { compactAt, contextSize, modelTurns, summarize } from './compact';
+import { BETWEEN_MESSAGES_SHARE, compactAt, contextSize, modelTurns, sessionLedger, summarize } from './compact';
 
 export const MAX_MODEL_CALLS = 60;
 
@@ -259,6 +259,7 @@ function modelCalls(args: RunArgs) {
     emit({ chatId: chat.id, type: 'compacting' });
     const summary = await summarize({
       turns: chat.turns, profile, overflowed: reason === 'overflow', open: reason !== 'manual', call: (turns) => callModel(turns, 'compact'),
+      ledger: sessionLedger(chat.turns, chat.id, store.db),
     });
     if (!summary) return false;
     chat.turns.push(summary);
@@ -268,6 +269,7 @@ function modelCalls(args: RunArgs) {
       detail: {
         chatId: chat.id, reason, turns: before.length, ...disclosure(system, before, new Map()),
         summarySha256: sha256Hex(summary.text), summaryChars: summary.text.length, model: summary.model,
+        ...(summary.ledger ? { ledgerSha256: sha256Hex(summary.ledger), ledgerChars: summary.ledger.length } : {}),
       },
     });
     return true;
@@ -295,7 +297,9 @@ async function runTurn(args: RunArgs): Promise<void> {
   let mayCompact = true;
 
   for (let call = 0; call < MAX_MODEL_CALLS; call++) {
-    if (mayCompact && contextSize(overhead, modelTurns(chat.turns)) > compactAt(profile, store.db.settings.contextModels)) mayCompact = await compact('size');
+    // Before the first step of an answer the session is summarized sooner than in the middle of one.
+    const limit = compactAt(profile, store.db.settings.contextModels) * (call === 0 ? BETWEEN_MESSAGES_SHARE : 1);
+    if (mayCompact && contextSize(overhead, modelTurns(chat.turns)) > limit) mayCompact = await compact('size');
     let res: ModelResponse;
     try {
       res = await callModel(modelTurns(chat.turns));

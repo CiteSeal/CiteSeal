@@ -102,8 +102,8 @@ function place(c: Finding['citations'][number]): string {
 }
 
 /** Where a long conversation was summarized for the model: said plainly, with the summary it was sent from then on. */
-function summaryBlock(t: { text: string; model: string; at: string }): string {
-  return `<div class="turn"><div class="who">Summary for the model · ${esc(t.model)} · ${when(t.at)}</div><div class="meta">This session had grown too long to send to the model in full. The model wrote this summary of everything above, and from here it was sent the summary in place of the earlier conversation.</div><div class="said">${esc(t.text)}</div></div>`;
+function summaryBlock(t: { text: string; model: string; at: string; ledger?: string }): string {
+  return `<div class="turn"><div class="who">Summary for the model · ${esc(t.model)} · ${when(t.at)}</div><div class="meta">This session had grown too long to send to the model in full. The model wrote this summary of everything above, and from here it was sent the summary in place of the earlier conversation.</div><div class="said">${esc(t.text)}</div>${t.ledger ? `<div class="meta">Sent with it, from the app's own records, along with every message the reviewer had written, word for word:</div><div class="said">${esc(t.ledger)}</div>` : ''}</div>`;
 }
 
 /** One conversation: each message, each reply, and each step the assistant took with what came back. */

@@ -720,6 +720,11 @@ export type Turn =
       model: string;
       /** The reviewer's message that was still being answered when the summary was made, sent on with it word for word. */
       pending?: string;
+      /**
+       * What the app's own records said the session had done by then (documents opened, pages read, findings
+       * recorded), sent on with the summary so that these do not rest on the model's account of them.
+       */
+      ledger?: string;
     };
 
 export interface ChatMeta {

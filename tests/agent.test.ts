@@ -300,6 +300,59 @@ describe('agent loop', () => {
     await run(next, 'Only two?');
   });
 
+  it('sends the reviewer\'s own words and the app\'s record of the work on with a summary, and summarizes sooner between messages', async () => {
+    const f = setup();
+    const { modelTurns, sessionLedger } = await import('../src/main/agent/compact');
+    const call = (id: string, name: string, input: unknown): ToolCall => ({ id, name, input });
+    let evidenceId = '';
+    // One answer that opens a document and records a finding, ending at 78% of what this model is trusted with:
+    // too little to summarize in the middle of an answer, enough to do it before the next one starts.
+    await runAgentTurn({
+      chat: f.store.loadChat('chat_1'), project: f.project, profile, tools: f.tools, userText: 'Only the contract. Never the notes.', memberId: 'mem_1',
+      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: () => {},
+      provider: scripted([
+        () => ({ toolCalls: [call('t1', 'open_document', { source_id: 'src_1', file_id: '/Case/contract.txt' })] }),
+        (req) => {
+          const last = req.turns.at(-1)!;
+          evidenceId = last.role === 'tool' ? JSON.parse(last.results[0].content.split('\n')[0]).evidence_id : '';
+          return { toolCalls: [call('t2', 'record_finding', { title: 'Termination', summary: '90 days.', severity: 'low', citations: [{ evidence_id: evidenceId, page: 1, quote: 'Either party may terminate on 90 days notice.' }] })] };
+        },
+        () => ({ text: 'Recorded.', usage: { inputTokens: 70_000, outputTokens: 10, contextTokens: 70_010 } }),
+      ]),
+    });
+    expect(f.store.loadChat('chat_1').turns.some((t) => t.role === 'summary')).toBe(false);
+
+    const ledger = sessionLedger(f.store.loadChat('chat_1').turns, 'chat_1', f.store.db);
+    expect(ledger).toContain(`- contract.txt (${evidenceId}): pages returned to you: 1`);
+    expect(ledger).toMatch(/Findings this session recorded \(1\), with their status now:\n- fnd_\w+ \[low, proposed\] Termination \(cites contract\.txt \w+ 1\)/);
+
+    const provider = scripted([
+      () => ({ text: '<summary>Opened the contract and recorded one finding.</summary>' }),
+      (req) => {
+        expect(req.turns).toHaveLength(1);
+        const sent = req.turns[0].role === 'user' ? req.turns[0].text : '';
+        // Nothing here rests on the summary: the records and the reviewer's words are the app's.
+        expect(sent).toContain(`<records>\n${ledger}\n</records>`);
+        expect(sent).toContain('<reviewer_messages>\n[1] Only the contract. Never the notes.\n</reviewer_messages>');
+        expect(sent).toContain('<message>\nAnything else?\n</message>');
+        return { text: 'No.' };
+      },
+    ]);
+    await runAgentTurn({
+      chat: f.store.loadChat('chat_1'), project: f.project, profile, provider, tools: f.tools, userText: 'Anything else?', memberId: 'mem_1',
+      store: f.store, audit: f.audit, signal: new AbortController().signal, emit: () => {},
+    });
+    const saved = f.store.loadChat('chat_1');
+    expect(saved.turns.map((t) => t.role).slice(-3)).toEqual(['user', 'summary', 'assistant']);
+    expect(saved.turns.at(-2)).toMatchObject({ ledger, pending: 'Anything else?' });
+    expect(f.audit.readAll().find((e) => e.action === 'chat.compact')!.detail).toMatchObject({ reason: 'size', ledgerChars: ledger.length });
+
+    // A long history of messages is cut from its oldest end, and says so.
+    const many = [...Array.from({ length: 40 }, (_, i) => ({ role: 'user' as const, text: `${i + 1}: ${'x'.repeat(1000)}`, by: 'mem_1', at: '' })), saved.turns.at(-2)!];
+    const first = modelTurns(many)[0];
+    expect(first.role === 'user' && first.text).toMatch(/\[11 earlier messages are not shown here for length; search_conversation finds them\.\]\n\n\[12\] 12: x/);
+  });
+
   it('lets the model look up what was said before a summary, word for word', async () => {
     const f = setup();
     const search = (input: unknown) => f.tool('search_conversation').execute(input).then((out) => JSON.parse(out));
@@ -328,6 +381,13 @@ describe('agent loop', () => {
     expect((await search({ query: 'number' })).matches).toEqual([]);
     // A step is found by what it was called with.
     expect((await search({ query: 'ev_12345678' })).matches.map((m: { message: number }) => m.message)).toEqual([2]);
+
+    // Narrowed to whose it is or which tool it came from; with nothing to look for, each such message is listed.
+    expect((await search({ query: 'invoice', from: 'reviewer' })).matches.map((m: { message: number }) => m.message)).toEqual([1]);
+    expect((await search({ query: 'invoice', from: 'results' })).searched).toBe('1 of 3 messages from before the summary');
+    expect((await search({ tool: 'read_pages' })).matches.map((m: { message: number }) => m.message)).toEqual([2, 3]);
+    expect((await search({ from: 'reviewer' })).matches[0].excerpts).toEqual(['Only look at invoices from Acme Ltd, never the Baker file.']);
+    expect((await search({ tool: 'view_image' })).note).toMatch(/No message of that kind/);
 
     const whole = await search({ message: 1 });
     expect(whole).toMatchObject({ message: 1, from: 'reviewer', text: 'Only look at invoices from Acme Ltd, never the Baker file.' });

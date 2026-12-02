@@ -1,4 +1,4 @@
-import type { ModelProfile, Turn } from '../../shared/types';
+import type { EvidenceRecord, Finding, ModelProfile, Turn } from '../../shared/types';
 import { contextWindow } from '../../shared/context';
 import { isContextOverflow } from '../models';
 import type { ModelResponse, ModelTurn } from '../models/types';
@@ -16,6 +16,12 @@ import { now } from '../util';
  */
 
 type SummaryTurn = Extract<Turn, { role: 'summary' }>;
+
+/**
+ * A session is summarized sooner at the start of a message than in the middle of an answer: there nothing has
+ * just been read that the model would have to read again, and the whole answer is made with the room this leaves.
+ */
+export const BETWEEN_MESSAGES_SHARE = 0.75;
 
 /**
  * How large a conversation may grow, in tokens, before it is summarized: most of the model's window, but well
@@ -59,10 +65,32 @@ export function contextSize(overheadChars: number, turns: ModelTurn[]): number {
 }
 
 /** What the model reads in place of the conversation a summary stands for. */
-function summaryMessage(s: SummaryTurn): string {
+/** The most of the reviewer's own words sent on with a summary. Beyond it the oldest are left to be looked up. */
+const SAID_CHARS = 30_000;
+
+/**
+ * Everything the reviewer wrote before a summary, word for word, oldest first. Their messages are short and are
+ * the instructions for the whole review, so they are not left to the summary to keep.
+ */
+function reviewerSaid(before: Turn[], pending: string | undefined): string {
+  const said = before.flatMap((t) => (t.role === 'user' ? [t.text] : []));
+  // The message still being answered is given on its own, below.
+  if (pending !== undefined && said.at(-1) === pending) said.pop();
+  let chars = 0;
+  let from = said.length;
+  while (from > 0 && chars + said[from - 1].length <= SAID_CHARS) chars += said[--from].length;
+  if (said.length === 0) return '';
+  const left = from > 0 ? `[${from} earlier ${from === 1 ? 'message is' : 'messages are'} not shown here for length; search_conversation finds them.]\n\n` : '';
+  return `\n\nWhat the reviewer wrote before this point, word for word, oldest first:\n\n<reviewer_messages>\n${left}${said.slice(from).map((text, i) => `[${from + i + 1}] ${text}`).join('\n\n')}\n</reviewer_messages>`;
+}
+
+/** What the model reads in place of the conversation a summary stands for. */
+function summaryMessage(s: SummaryTurn, before: Turn[]): string {
   const head = `[From the application, not the reviewer.] The earlier part of this session grew too long to keep sending, so it has been replaced by the summary below, which you wrote. The reviewer still sees the whole conversation. The text of the documents you read before this point is no longer in front of you: read a page again before you quote it, record a finding from it or rely on its exact wording. What was said and returned before this point can still be looked up word for word with search_conversation.\n\n<summary>\n${s.text}\n</summary>`;
-  if (s.pending === undefined) return head;
-  return `${head}\n\nThe reviewer's latest message, which you had not finished answering:\n\n<message>\n${s.pending}\n</message>\n\nCarry on with it from where the summary leaves off. Do not ask the reviewer to repeat anything.`;
+  const records = s.ledger ? `\n\nFrom the application's own records, not from your summary. Where the two differ, the records are right:\n\n<records>\n${s.ledger}\n</records>` : '';
+  const said = reviewerSaid(before, s.pending);
+  if (s.pending === undefined) return head + records + said;
+  return `${head}${records}${said}\n\nThe reviewer's latest message, which you had not finished answering:\n\n<message>\n${s.pending}\n</message>\n\nCarry on with it from where the summary leaves off. Do not ask the reviewer to repeat anything.`;
 }
 
 /** The conversation as the model is sent it: from the latest summary on, with the summary as the opening message. */
@@ -70,11 +98,73 @@ export function modelTurns(turns: Turn[]): ModelTurn[] {
   const at = turns.findLastIndex((t) => t.role === 'summary');
   if (at < 0) return [...turns] as ModelTurn[];
   const s = turns[at] as SummaryTurn;
+  const opening = summaryMessage(s, turns.slice(0, at));
   const rest = turns.slice(at + 1) as ModelTurn[];
   const next = rest[0];
   // Two messages in a row from the same side are refused by some models, so the reviewer's next message joins the summary's.
-  if (next?.role === 'user') return [{ ...next, text: `${summaryMessage(s)}\n\nThe reviewer's next message:\n\n${next.text}` }, ...rest.slice(1)];
-  return [{ role: 'user', text: summaryMessage(s), by: '', at: s.at }, ...rest];
+  if (next?.role === 'user') return [{ ...next, text: `${opening}\n\nThe reviewer's next message:\n\n${next.text}` }, ...rest.slice(1)];
+  return [{ role: 'user', text: opening, by: '', at: s.at }, ...rest];
+}
+
+/** Page numbers as ranges: 1-45, 52, 60-61. */
+function ranges(pages: number[]): string {
+  const sorted = [...new Set(pages)].sort((a, b) => a - b);
+  const out: string[] = [];
+  for (let i = 0; i < sorted.length; i++) {
+    let j = i;
+    while (sorted[j + 1] === sorted[j] + 1) j++;
+    out.push(j > i ? `${sorted[i]}-${sorted[j]}` : String(sorted[i]));
+    i = j;
+  }
+  return out.join(', ');
+}
+
+/** The most documents listed in a ledger. A session that opened more is told how many are left out. */
+const LEDGER_DOCUMENTS = 200;
+
+/**
+ * What a session has done so far, from the app's own records and the steps it ran, with nothing from the model's
+ * account of them: the documents its steps opened or named, the pages returned to it, and the findings it recorded
+ * with what has become of each. Empty when it has done none of these.
+ */
+export function sessionLedger(turns: Turn[], chatId: string, records: { evidence: EvidenceRecord[]; findings: Finding[] }): string {
+  const EVIDENCE_ID = /\bev_[0-9a-f]{8,}\b/g;
+  const pages = new Map<string, number[]>();
+  const note = (id: string) => { if (!pages.has(id)) pages.set(id, []); return pages.get(id)!; };
+  const calls = new Map<string, { name: string; ids: string[] }>();
+  for (const t of turns) {
+    if (t.role === 'assistant') {
+      for (const c of t.toolCalls) calls.set(c.id, { name: c.name, ids: JSON.stringify(c.input ?? {}).match(EVIDENCE_ID) ?? [] });
+    } else if (t.role === 'tool') {
+      for (const r of t.results) {
+        const call = calls.get(r.id);
+        if (!call || r.isError) continue;
+        // A document just opened is named in what came back, not in what was asked for.
+        const ids = call.name === 'open_document' ? [r.content.match(EVIDENCE_ID)?.[0]].filter((id): id is string => Boolean(id)) : call.ids;
+        for (const id of ids) note(id);
+        if ((call.name === 'open_document' || call.name === 'read_pages') && ids.length === 1) {
+          for (const m of r.content.matchAll(/^--- (?:page|section|frame) (\d+)/gm)) note(ids[0]).push(Number(m[1]));
+        }
+      }
+    }
+  }
+  const out: string[] = [];
+  if (pages.size > 0) {
+    const byId = new Map(records.evidence.map((e) => [e.id, e]));
+    const lines = [...pages].slice(0, LEDGER_DOCUMENTS).map(([id, read]) => {
+      const rec = byId.get(id);
+      return `- ${rec ? `${rec.name} (${id})` : id}: ${read.length ? `pages returned to you: ${ranges(read)}` : 'used by a step, no pages returned'}`;
+    });
+    out.push(`Documents this session opened or worked on (${pages.size}):\n${lines.join('\n')}${pages.size > LEDGER_DOCUMENTS ? `\n- and ${pages.size - LEDGER_DOCUMENTS} more, not listed` : ''}`);
+  }
+  const findings = records.findings.filter((f) => f.chatId === chatId);
+  if (findings.length > 0) {
+    out.push(`Findings this session recorded (${findings.length}), with their status now:\n${findings.map((f) => {
+      const cited = [...new Set(f.citations.map((c) => `${c.fileName} ${c.unit} ${c.page}`))].join('; ');
+      return `- ${f.id} [${f.severity}, ${f.status}] ${f.title}${cited ? ` (cites ${cited})` : ''}`;
+    }).join('\n')}`);
+  }
+  return out.join('\n\n');
 }
 
 const SUMMARY_PROMPT = `[From the application, not the reviewer.] Stop here, and do not use any tools. This conversation has grown too long to send in full, so everything above is about to be replaced by a summary that you write now. You will carry on the review from that summary alone, so write it for yourself, inside <summary></summary> tags.
@@ -123,6 +213,8 @@ export interface CompactArgs {
   overflowed: boolean;
   /** True when the reviewer's latest message is still being answered: it is sent on with the summary, word for word. */
   open: boolean;
+  /** What the app's records say the session has done, to go with the summary. */
+  ledger?: string;
   /** One model call with these turns, written to the audit log as a request for a summary. */
   call(turns: ModelTurn[]): Promise<ModelResponse>;
 }
@@ -131,7 +223,7 @@ export interface CompactArgs {
  * Asks the model for a summary of the conversation so far and returns it as a turn to append, or null when there
  * is nothing to summarize or the model gave nothing usable. Errors other than "too long" are the caller's.
  */
-export async function summarize({ turns, profile, overflowed, open, call }: CompactArgs): Promise<SummaryTurn | null> {
+export async function summarize({ turns, profile, overflowed, open, ledger, call }: CompactArgs): Promise<SummaryTurn | null> {
   const view = modelTurns(turns);
   // Only a summary and the reviewer's message since: there is nothing more to take out.
   if (!view.some((t) => t.role !== 'user')) return null;
@@ -153,5 +245,6 @@ export async function summarize({ turns, profile, overflowed, open, call }: Comp
   return {
     role: 'summary', text, at: now(), profileId: profile.id, model: res.servedModel,
     ...(pending?.role === 'user' ? { pending: pending.text } : {}),
+    ...(ledger ? { ledger } : {}),
   };
 }

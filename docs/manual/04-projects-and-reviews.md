@@ -153,6 +153,12 @@ write a summary of the session so far: what you asked for, which documents and p
 established, what is on record and what is still open. From then on the model is sent that summary and whatever
 follows it, in place of the earlier conversation.
 
+The summary does not travel alone. With it the app sends two things the model did not write: every message you
+wrote earlier in the session, word for word, and a list from the app's own records of the documents the session
+opened, the pages returned from each, and the findings it recorded with their status now. Your instructions and
+that list therefore do not depend on what the model's summary kept. Both are shown under the summary when you open
+the line that marks it, and both are in the exported report.
+
 Nothing is removed from the session. Every message, step and answer above stays on screen, in the exports and in
 the audit log. A line reading **Earlier conversation summarized for the model** marks the place; click it to read
 the summary the model works from.
@@ -163,7 +169,7 @@ findings are still checked against the stored page text.
 
 The assistant can also look back. When the summary leaves out something it needs, such as your exact instruction or
 a passage it read, it searches the earlier part of the session for the words and reads that message again, word
-for word. This shows in the session as a step named **Looked back in this session** and is written to the audit
+for word. It can narrow the search to your messages, its own, or what one of its tools returned. This shows in the session as a step named **Looked back in this session** and is written to the audit
 log like any other step. It only does so when it notices something is missing, so if a detail from early in a long
 session matters, say it again or point the assistant at the document.
 
@@ -173,6 +179,9 @@ gives in its list of models, when it gives one. When it does not, the app assume
 family: for example 128,000 for DeepSeek, 200,000 for current GLM, 256,000 for Kimi and 1,000,000 for current
 Claude models. A model it knows nothing about is summarized at 90,000 tokens. A service that takes less than
 that refuses the session as too long when it gets there; the app then has it summarized and asks again.
+When you send a message, the session is summarized first if it has already reached three quarters of that size.
+A summary made then, before the assistant has started on your message, costs it nothing it has just read; one made
+in the middle of an answer means reading again.
 Writing the summary is one more call to the same model and can take a minute or more, during which the line at
 the bottom of the session reads **Summarizing the session for the model**, with the app's seal being drawn beside
 it and a reminder that nothing is removed from the session.

@@ -322,6 +322,12 @@ export const Turns = memo(function Turns({ turns, results, members, readOnly, th
             </summary>
             <p className="compacted-why">This session grew too long to send to the model in full. From here the model works from this summary of everything above, which it wrote, and no longer has the text of the documents it read before. Everything above stays on record.</p>
             <Markdown text={t.text} />
+            {t.ledger && (
+              <>
+                <p className="compacted-why">Sent with it, from the app's own records and not written by the model, along with every message you wrote above, word for word:</p>
+                <pre className="compacted-ledger">{t.ledger}</pre>
+              </>
+            )}
           </details>
         );
       }
