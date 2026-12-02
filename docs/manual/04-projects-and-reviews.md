@@ -143,7 +143,7 @@ Each session is listed on the left with its model and start time. Sessions are k
 
 While the assistant works, a line with a turning seal at the bottom of the session says what it is doing: which
 step of the current batch it is on (for example "Step 4 of 6: opening document"), or that it is thinking, writing
-its answer, or waiting for the model, with the seconds since it last did something. If the model's service says it is busy or has had too many requests, the app waits (as long as the service asks, up to two minutes, or a little longer each time) and asks again, up to five times, before the step fails. Each step fills in its document
+its answer, or waiting for the model, with the seconds since it last did something. If the model's service says it is busy or has had too many requests, the app waits (as long as the service asks, up to two minutes, or a little longer each time) and asks again, up to five times, before the step fails. If the connection to the model drops partway through a step, as when your computer moves to another Wi-Fi network or a VPN reconnects, the app takes away what it had shown of that step's answer, waits a few seconds and sends the step again, up to twice; each try is in the audit log. Each step fills in its document
 name as soon as that step finishes, without waiting for the rest of the batch.
 
 You do not have to watch. Closing the window, or quitting from the app menu, leaves CiteSeal running in the menu bar

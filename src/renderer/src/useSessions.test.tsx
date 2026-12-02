@@ -182,6 +182,18 @@ describe('an assistant at work in the open session', () => {
     expect(s.now().isRunning).toBe(true);
   });
 
+  it('takes back the cut-off answer when the connection dropped and the step is sent again, and keeps running', async () => {
+    const s = await open();
+    await s.send({ chatId: 'chat_a', type: 'started', text: 'Go', by: 'mem_1' } as AgentEvent);
+    await s.send({ chatId: 'chat_a', type: 'reasoning', delta: 'Half a thought' } as AgentEvent);
+    await s.send({ chatId: 'chat_a', type: 'text', delta: 'Half an ans' } as AgentEvent);
+    await waitFor(() => expect(s.now().streamText).toBe('Half an ans'));
+    await s.send({ chatId: 'chat_a', type: 'retrying' } as AgentEvent);
+    expect([s.now().streamText, s.now().streamReasoning, s.now().isRunning]).toEqual(['', '', true]);
+    await s.send({ chatId: 'chat_a', type: 'text', delta: 'The whole answer.' } as AgentEvent);
+    await waitFor(() => expect(s.now().streamText).toBe('The whole answer.'));
+  });
+
   it('reports a failed run and stops showing it as running', async () => {
     const s = await open();
     await s.send({ chatId: 'chat_a', type: 'started', text: 'Go', by: 'mem_1' } as AgentEvent);

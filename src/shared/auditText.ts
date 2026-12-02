@@ -207,6 +207,8 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
             : 'it had grown too long to keep sending';
       return `The conversation so far (${plural(num(d.charsSent) ?? 0, 'character')}${docs ? `, with text from ${plural(docs, 'document')}` : ''}) was replaced, for the model only, by a summary of ${plural(num(d.summaryChars) ?? 0, 'character')} (SHA-256 ${hash(d.summarySha256)}), because ${why}. The session itself keeps every message.`;
     }
+    case 'model.retry':
+      return `The connection to ${model()} dropped (${short(str(d.message) ?? 'unknown error', 80)}${str(d.cause) ? `: ${short(str(d.cause)!, 80)}` : ''}); the call is sent again after ${plural(Math.round((num(d.waitMs) ?? 0) / 1000), 'second')}${helper()}.`;
     case 'model.error':
       return `The model call failed: ${short(str(d.message) ?? 'unknown error', 160)}`;
     case 'agent.tool_call':

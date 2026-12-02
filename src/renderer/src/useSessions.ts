@@ -201,6 +201,15 @@ export function useSessions(project: { id: string }, notify: (message: string) =
           setSince(Date.now());
           return;
         }
+        if (ev.type === 'retrying') {
+          // The step is written again from the start, so what was shown of the cut-off one goes.
+          pendingText.current = '';
+          pendingReasoning.current = '';
+          setStreamText('');
+          setStreamReasoning('');
+          setSince(Date.now());
+          return;
+        }
         // Anything else means the summary is written, or was given up.
         if (ev.type !== 'text' && ev.type !== 'reasoning') setCompacting(false);
         if (ev.type === 'text' || ev.type === 'reasoning') {

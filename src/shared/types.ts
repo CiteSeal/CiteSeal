@@ -1007,6 +1007,8 @@ export type AgentEvent =
   | { chatId: string; type: 'turn_saved' }
   /** The session is being summarized for the model; the next saved turn is the summary. */
   | { chatId: string; type: 'compacting' }
+  /** The connection dropped partway through a step: what was shown of it is taken away, and the step is sent again. */
+  | { chatId: string; type: 'retrying' }
   | { chatId: string; type: 'done' }
   /** A queued message has gone out: the assistant is answering it now. */
   | { chatId: string; type: 'started'; text: string; by: string }

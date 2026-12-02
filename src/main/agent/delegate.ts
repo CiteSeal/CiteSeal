@@ -9,6 +9,7 @@ import {
   type ToolResult,
   type Turn,
 } from '../../shared/types';
+import { describeModelError } from '../models';
 import type { ModelResponse, ModelTurn, ToolSpec } from '../models/types';
 import { newId, now } from '../util';
 
@@ -206,6 +207,6 @@ export async function runDelegated(
       `${res.text.trim() || 'The helper wrote no report.'}\n\n[The helper reached its step limit; the task may be incomplete.]`,
     );
   } catch (err) {
-    return finish('failed', `The helper failed: ${(err as Error).message}`, true);
+    return finish('failed', `The helper failed: ${describeModelError(err)}`, true);
   }
 }

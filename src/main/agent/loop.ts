@@ -1,4 +1,5 @@
 import { TOOL_PLAIN } from '../../shared/toolLabels';
+import { errorText } from '../../shared/text';
 import { type ReviewerProfile, reviewerBrief } from '../../shared/personas';
 import {
   ASK_TOOL,
@@ -18,7 +19,7 @@ import {
 import type { AuditLog } from '../audit';
 import { accessOf, privacyParams, regionOf } from '../../shared/providers';
 import { imageKey, type ModelImage } from '../forensics/images';
-import { isContextOverflow } from '../models';
+import { DROP_RETRY, isContextOverflow, isDroppedConnection } from '../models';
 import type { ModelProvider, ModelResponse, ModelTurn, ToolSpec } from '../models/types';
 import { reviewTitle, TITLE_PROMPT, titleFromModel } from '../../shared/title';
 import type { Store } from '../store';
@@ -303,50 +304,80 @@ function modelCalls(args: LoopArgs) {
     const images = await recentImages(turns, host.loadImage?.bind(host));
     const sys = delegated ? system + DELEGATE_INSTRUCTIONS : system;
     const quiet = purpose || delegated;
-    // Written before the call: the data has left this computer whether or not a reply comes back.
-    await host.audit({
-      actor,
-      projectId: project.id,
-      action: 'model.request',
-      detail: {
-        chatId: chat.id,
-        ...(purpose ? { purpose } : {}),
-        ...(delegated ? { delegatedRun: delegated.runId } : {}),
-        profile: profile.name,
-        requestedModel: profile.model,
-        endpoint: profile.baseUrl ?? 'api.anthropic.com',
-        access: accessOf(profile),
-        dataPolicy: profile.dataPolicy,
-        ...(profile.zdrOnly ? { zdrOnlyRequested: true } : {}),
-        ...(args.thinking ? { thinking: args.thinking } : {}),
-        ...(regionOf(profile) ? { region: regionOf(profile) } : {}),
-        ...(Object.keys(privacyParams(profile)).length ? { privacyParams: privacyParams(profile) } : {}),
-        ...disclosure(sys, turns, images),
-        ...(args.client
-          ? {
-              clientIp: args.client.ip,
-              clientHost: args.client.host,
-              clientPublicIp: args.client.publicIp ?? null,
-              ...(args.client.serverSeenIp ? { serverSeenIp: args.client.serverSeenIp } : {}),
-            }
-          : {}),
-      },
-    });
-    // The summary is not an answer to the reviewer, so it is not shown as one while it is written.
-    const res = await provider.run({
-      system: sys,
-      turns,
-      tools: delegated ? delegated.tools : specs,
-      signal,
-      images,
-      thinking: args.thinking,
-      onText: (delta) => {
-        if (!quiet) emit({ chatId: chat.id, type: 'text', delta });
-      },
-      onReasoning: (delta) => {
-        if (!quiet) emit({ chatId: chat.id, type: 'reasoning', delta });
-      },
-    });
+    let res: ModelResponse;
+    for (let attempt = 0; ; attempt++) {
+      // Written before the call: the data has left this computer whether or not a reply comes back.
+      await host.audit({
+        actor,
+        projectId: project.id,
+        action: 'model.request',
+        detail: {
+          chatId: chat.id,
+          ...(purpose ? { purpose } : {}),
+          ...(delegated ? { delegatedRun: delegated.runId } : {}),
+          profile: profile.name,
+          requestedModel: profile.model,
+          endpoint: profile.baseUrl ?? 'api.anthropic.com',
+          access: accessOf(profile),
+          dataPolicy: profile.dataPolicy,
+          ...(profile.zdrOnly ? { zdrOnlyRequested: true } : {}),
+          ...(args.thinking ? { thinking: args.thinking } : {}),
+          ...(regionOf(profile) ? { region: regionOf(profile) } : {}),
+          ...(Object.keys(privacyParams(profile)).length ? { privacyParams: privacyParams(profile) } : {}),
+          ...disclosure(sys, turns, images),
+          ...(args.client
+            ? {
+                clientIp: args.client.ip,
+                clientHost: args.client.host,
+                clientPublicIp: args.client.publicIp ?? null,
+                ...(args.client.serverSeenIp ? { serverSeenIp: args.client.serverSeenIp } : {}),
+              }
+            : {}),
+        },
+      });
+      try {
+        // The summary is not an answer to the reviewer, so it is not shown as one while it is written.
+        res = await provider.run({
+          system: sys,
+          turns,
+          tools: delegated ? delegated.tools : specs,
+          signal,
+          images,
+          thinking: args.thinking,
+          onText: (delta) => {
+            if (!quiet) emit({ chatId: chat.id, type: 'text', delta });
+          },
+          onReasoning: (delta) => {
+            if (!quiet) emit({ chatId: chat.id, type: 'reasoning', delta });
+          },
+        });
+        break;
+      } catch (err) {
+        // The connection dropped, as when the computer changes network: wait a moment and send the call again.
+        // The audit log records each try, as each sends the conversation again.
+        const wait = DROP_RETRY.waits[attempt];
+        if (signal.aborted || wait === undefined || !isDroppedConnection(err)) throw err;
+        await host.audit({
+          actor,
+          projectId: project.id,
+          action: 'model.retry',
+          detail: {
+            chatId: chat.id,
+            ...(purpose ? { purpose } : {}),
+            ...(delegated ? { delegatedRun: delegated.runId } : {}),
+            profile: profile.name,
+            attempt: attempt + 1,
+            waitMs: wait,
+            message: errorText(err),
+            ...(err instanceof Error && err.cause ? { cause: errorText(err.cause) } : {}),
+          },
+        });
+        // What was shown of the cut-off answer is taken away; the answer is written again from the start.
+        if (!quiet) emit({ chatId: chat.id, type: 'retrying' });
+        await DROP_RETRY.sleep(wait, signal);
+        if (signal.aborted) throw err;
+      }
+    }
     await host.audit({
       actor,
       projectId: project.id,

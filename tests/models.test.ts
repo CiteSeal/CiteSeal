@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import Anthropic from '@anthropic-ai/sdk';
+import { describeModelError, DROPPED_CONNECTION_MESSAGE, isDroppedConnection } from '../src/main/models';
 import { toAnthropicMessages } from '../src/main/models/anthropic';
 import {
   BUSY_RETRY,
@@ -421,5 +423,49 @@ describe('listing Claude models', () => {
     expect((fetchImpl as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls[0][0]).toBe(
       'https://api.anthropic.com/v1/models?limit=100',
     );
+  });
+});
+
+describe('a dropped connection', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is told apart from a refusal by the service, through the cause Node gives', async () => {
+    const socket = Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' });
+    expect(isDroppedConnection(new TypeError('terminated', { cause: socket }))).toBe(true);
+    expect(isDroppedConnection(new TypeError('terminated'))).toBe(true);
+    const reset = Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+    expect(isDroppedConnection(new TypeError('fetch failed', { cause: reset }))).toBe(true);
+    expect(isDroppedConnection(new Anthropic.APIConnectionError({ message: 'Connection error.' }))).toBe(true);
+    expect(isDroppedConnection(new Anthropic.APIUserAbortError())).toBe(false);
+    expect(isDroppedConnection(new DOMException('This operation was aborted', 'AbortError'))).toBe(false);
+    expect(isDroppedConnection(new Error('Private returned 503: model not loaded'))).toBe(false);
+    expect(isDroppedConnection('terminated')).toBe(false);
+  });
+
+  it('is described in plain words, not as "terminated"', async () => {
+    expect(describeModelError(new TypeError('terminated'))).toBe(DROPPED_CONNECTION_MESSAGE);
+    expect(DROPPED_CONNECTION_MESSAGE).toMatch(/connection .* dropped/);
+  });
+
+  it('cuts off a streamed answer with the error Node gives, so the loop can send it again', async () => {
+    const enc = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(enc.encode('data: {"choices":[{"delta":{"content":"Half"}}]}\n\n'));
+        c.error(new TypeError('terminated', { cause: Object.assign(new Error('closed'), { code: 'UND_ERR_SOCKET' }) }));
+      },
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(body, { status: 200 })),
+    );
+    const provider = new OpenAICompatProvider(
+      { id: 'p', name: 'Private', kind: 'openai-compatible', model: 'm', baseUrl: 'http://x/v1', dataPolicy: '' },
+      null,
+    );
+    const err = await provider
+      .run({ system: '', turns: [], tools: [], signal: new AbortController().signal, onText: () => {} })
+      .catch((e: unknown) => e);
+    expect(isDroppedConnection(err)).toBe(true);
   });
 });

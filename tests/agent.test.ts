@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { inProcessRunner, runAgentTurn } from '../src/main/agent/loop';
 import { type AgentHost, localHost } from '../src/main/agent/host';
 import { createTools } from '../src/main/agent/tools';
+import { DROP_RETRY } from '../src/main/models';
 import type { ModelProvider, ModelRequest, ModelResponse } from '../src/main/models/types';
 import type { AgentEvent, ModelProfile, ToolCall } from '../src/shared/types';
 import { fixture } from './helpers';
@@ -1087,6 +1088,89 @@ describe('agent loop', () => {
     expect(f.drive.downloads).toBe(0);
     const t = f.store.loadChat('chat_1').turns[2];
     expect(t.role === 'tool' && t.results[0].isError).toBe(true);
+  });
+});
+
+describe('a dropped connection', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const run = (f: ReturnType<typeof setup>, provider: ModelProvider, events: AgentEvent[]) =>
+    runAgentTurn({
+      chat: f.store.loadChat('chat_1'),
+      project: f.project,
+      profile,
+      provider,
+      tools: f.tools,
+      userText: 'x',
+      memberId: 'mem_1',
+      store: f.store,
+      audit: f.audit,
+      signal: new AbortController().signal,
+      emit: (e) => events.push(e),
+    });
+
+  it('sends the step again after a pause, takes back what was shown of the cut-off answer, and logs each try', async () => {
+    const f = setup();
+    const waited: number[] = [];
+    vi.spyOn(DROP_RETRY, 'sleep').mockImplementation(async (ms) => {
+      waited.push(ms);
+    });
+    let calls = 0;
+    const provider: ModelProvider = {
+      async run(req) {
+        calls++;
+        if (calls === 1) {
+          req.onText('Half an ans');
+          throw new TypeError('terminated', {
+            cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }),
+          });
+        }
+        req.onText('The whole answer.');
+        return { text: 'The whole answer.', toolCalls: [], stop: 'end', servedModel: 'test-model' };
+      },
+    };
+    const events: AgentEvent[] = [];
+    await run(f, provider, events);
+
+    expect(calls).toBe(2);
+    expect(waited).toEqual([DROP_RETRY.waits[0]]);
+    const types = events.map((e) => e.type);
+    expect(types.indexOf('retrying')).toBeGreaterThan(types.indexOf('text'));
+    const last = f.store.loadChat('chat_1').turns.at(-1)!;
+    expect(last.role === 'assistant' && last.text).toBe('The whole answer.');
+    const actions = f.audit.readAll().map((e) => e.action);
+    expect(actions.filter((a) => a === 'model.request')).toHaveLength(2);
+    const retry = f.audit.readAll().find((e) => e.action === 'model.retry')!;
+    expect(retry.detail).toMatchObject({ attempt: 1, message: 'terminated', cause: 'other side closed' });
+  });
+
+  it('gives up after the last wait, with the error for the screen to describe', async () => {
+    const f = setup();
+    vi.spyOn(DROP_RETRY, 'sleep').mockImplementation(async () => {});
+    let calls = 0;
+    const provider: ModelProvider = {
+      async run() {
+        calls++;
+        throw new TypeError('terminated');
+      },
+    };
+    await expect(run(f, provider, [])).rejects.toThrow('terminated');
+    expect(calls).toBe(DROP_RETRY.waits.length + 1);
+  });
+
+  it('does not send again a call the service itself refused', async () => {
+    const f = setup();
+    const sleep = vi.spyOn(DROP_RETRY, 'sleep').mockImplementation(async () => {});
+    let calls = 0;
+    const provider: ModelProvider = {
+      async run() {
+        calls++;
+        throw new Error('Scripted returned 400: bad request');
+      },
+    };
+    await expect(run(f, provider, [])).rejects.toThrow('400');
+    expect(calls).toBe(1);
+    expect(sleep).not.toHaveBeenCalled();
   });
 });
 
