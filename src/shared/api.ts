@@ -38,6 +38,7 @@ import type {
   ModelTestResult,
   MovableProject,
   MovePlan,
+  RelocatePlan,
   MoveTarget,
   PageRegion,
   Project,
@@ -130,6 +131,17 @@ export interface Api {
   /** Asks the person to choose a folder on this computer and adds it to the project. False when they cancel. */
   addLocalFolder(projectId: string): Promise<boolean>;
   removeSource(projectId: string, sourceId: string): Promise<void>;
+  /**
+   * For a cloud folder whose documents are now somewhere else (moved within the account, or the account no
+   * longer connected here): find each document on record in `target` by its fingerprint. Changes nothing.
+   */
+  planRelocateSource(projectId: string, sourceId: string, target: MoveTarget): Promise<RelocatePlan>;
+  /** Point the folder and the documents found at `target`, and record it in the log. Fingerprints are kept. */
+  relocateSource(
+    projectId: string,
+    sourceId: string,
+    target: MoveTarget,
+  ): Promise<{ relocated: number; notFound: number }>;
 
   listChats(projectId: string): Promise<ChatMeta[]>;
   /** `modelId` picks one of the provider's models other than the one the profile was set up with. */
@@ -362,6 +374,7 @@ export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
   'listProviderModels',
   'listMovableProjects',
   'planMove',
+  'planRelocateSource',
   'listComputers',
   'notifyTyping',
   'listCloudFolder',

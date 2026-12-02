@@ -151,7 +151,11 @@ export function createReplica(deps: {
         },
       };
     }
-    if (entry.action === 'evidence.acquire' || entry.action === 'evidence.derive') {
+    if (
+      entry.action === 'evidence.acquire' ||
+      entry.action === 'evidence.derive' ||
+      entry.action === 'evidence.relocate'
+    ) {
       const evidence = db.evidence.find((e) => e.id === d.evidenceId);
       return evidence ? { evidence } : undefined;
     }
@@ -271,6 +275,28 @@ export function createReplica(deps: {
       !db.evidence.some((e) => e.id === attach.evidence!.id)
     ) {
       db.evidence.push(attach.evidence);
+    } else if (attach.evidence && attach.evidence.projectId === projectId) {
+      // A document found somewhere else by its fingerprint: only where it is changes, never what it is.
+      const rec = db.evidence.find((e) => e.id === attach.evidence!.id);
+      const got = attach.evidence;
+      if (
+        rec &&
+        rec.sha256 === got.sha256 &&
+        rec.size === got.size &&
+        got.relocatedFrom &&
+        rec.fileRef !== got.fileRef
+      ) {
+        Object.assign(rec, {
+          provider: got.provider,
+          fileRef: got.fileRef,
+          path: got.path,
+          version: got.version,
+          providerHash: got.providerHash,
+          providerHashVerified: got.providerHashVerified,
+          modifiedAt: got.modifiedAt,
+          relocatedFrom: got.relocatedFrom,
+        });
+      }
     }
     // Whether a thread is resolved is changed only by resolving or reopening it (threadState below), so an edit
     // to a highlight made before its sender saw it resolved does not reopen it.

@@ -38,6 +38,8 @@ export function projectMethods(
   | 'addSource'
   | 'addLocalFolder'
   | 'removeSource'
+  | 'planRelocateSource'
+  | 'relocateSource'
   | 'uploadFiles'
   | 'searchProject'
   | 'openSourceFile'
@@ -291,6 +293,19 @@ export function projectMethods(
       project.sources = project.sources.filter((s) => s.id !== sourceId);
       store.save();
       audit.append({ actor: member.id, projectId, action: 'source.remove', detail: { sourceId } });
+    },
+
+    async planRelocateSource(projectId, sourceId, target) {
+      projectFor(projectId, true);
+      return ctx.storage.move.planRelocate(projectId, sourceId, target);
+    },
+
+    async relocateSource(projectId, sourceId, target) {
+      const { member } = projectFor(projectId, true);
+      const done = await ctx.storage.move.relocateSource(projectId, sourceId, target, member.id);
+      deps.changed?.({ scope: 'project', projectId });
+      deps.changed?.({ scope: 'files', projectId });
+      return done;
     },
 
     async uploadFiles(projectId) {

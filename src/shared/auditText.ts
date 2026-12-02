@@ -154,6 +154,12 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       return `${who} added ${d.uploads ? 'the uploaded-files folder' : str(d.folder) ? `the folder ${str(d.folder)}` : `a ${str(d.provider) ?? ''} folder${str(d.root) ? ` (${str(d.root)})` : ''}`} as a source.`;
     case 'source.remove':
       return `${who} removed a source.`;
+    case 'source.relocate': {
+      const from = (d.from ?? {}) as D;
+      const to = (d.to ?? {}) as D;
+      const acct = (x: D) => (str(x.account) ? ` (${str(x.account)})` : '');
+      return `${who} pointed a ${str(d.provider) ?? 'cloud'} folder at its new place: from ${str(from.folder) ?? '/'}${acct(from)} to ${str(to.folder) ?? '/'}${acct(to)}. ${plural(num(d.relocated) ?? 0, 'document')} found there by fingerprint ${num(d.relocated) === 1 ? 'was' : 'were'} re-pointed${num(d.notFound) ? `; ${plural(num(d.notFound)!, 'document')} ${num(d.notFound) === 1 ? 'was' : 'were'} not found` : ''}.`;
+    }
     case 'upload.add':
       return `${who} uploaded ${q(str(d.name) ?? 'a file')} (${bytes(num(d.size))}, SHA-256 ${hash(d.sha256)}).`;
     case 'chat.create':
@@ -225,6 +231,13 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
         : `The helper on ${q(str(d.title) ?? 'untitled')} ${d.outcome === 'done' ? 'finished' : d.outcome === 'limit' ? 'reached its step limit' : d.outcome === 'stopped' ? 'was stopped' : 'failed'} after ${plural(num(d.steps) ?? 0, 'step')} and reported back ${plural(num(d.reportChars) ?? 0, 'character')} (SHA-256 ${hash(d.reportSha256)}); its full history is kept with the session (SHA-256 ${hash(d.historySha256)}).`;
     case 'evidence.acquire':
       return `${who} acquired ${q(str(d.path) ?? 'a file')} from ${str(d.provider) ?? 'a source'} (${bytes(num(d.size))}, SHA-256 ${hash(d.sha256)})${d.providerHashVerified === true ? "; it matched the provider's own hash" : d.providerHashVerified === false ? "; it did NOT match the provider's own hash" : ''}.`;
+    case 'evidence.relocate': {
+      const from = (d.from ?? {}) as D;
+      const to = (d.to ?? {}) as D;
+      return `${who} found ${doc(d.evidenceId, d.name)} at ${q(str(to.path) ?? '')}, by ${d.matchedBy === 'provider-hash' ? "the provider's own hash" : 'its SHA-256'} (${hash(d.sha256)}); it was on record at ${q(str(from.path) ?? '')}.`;
+    }
+    case 'evidence.not_found':
+      return `${who} did not find ${doc(d.evidenceId, d.name)} (SHA-256 ${hash(d.sha256)}) in the folder chosen for it${str(d.changedFile) ? `; a file of the same name, ${q(str(d.changedFile)!)}, has different content` : ''}. Its record still names ${q(str(d.path) ?? '')}.`;
     case 'evidence.access': {
       const how = str(d.via) ? ` (${VIA[str(d.via)!] ?? str(d.via)})` : '';
       const through = str(d.derivativeName) ? ` through its copy ${q(str(d.derivativeName)!)}` : '';

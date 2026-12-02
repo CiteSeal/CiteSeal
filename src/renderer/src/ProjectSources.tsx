@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CLOUD_LABEL, type EvidenceRecord, type Project } from '../../shared/types';
+import { CLOUD_LABEL, type EvidenceRecord, type Project, type Source } from '../../shared/types';
 import { api } from './api';
 import { useLoader } from './useLoader';
 import { basedOnText, derivedKind, hasParent } from './derived';
@@ -7,6 +7,7 @@ import type { Ctx } from './App';
 import { SpeechDialog, SPOKEN } from './Speech';
 import { BatchList, TRANSCRIBABLE, TranscribeDialog } from './Transcribe';
 import { AddDocuments } from './Setup';
+import { RelocateDialog, sourceConnected } from './Relocate';
 import {
   AccessMark,
   ConfirmButton,
@@ -37,6 +38,7 @@ export function SourcesTab({
   openDocument(evidenceId: string): void;
 }) {
   const [adding, setAdding] = useState(false);
+  const [relocating, setRelocating] = useState<Source | null>(null);
   // The files the app made from what is in each folder, listed under it as the Evidence tab lists them under their originals.
   const [records] = useLoader<EvidenceRecord[]>(project.id, () => api.listEvidence(project.id), ctx.notify);
   const nameOf = (evidenceId: string) =>
@@ -59,6 +61,9 @@ export function SourcesTab({
         </Empty>
       )}
       {project.sources.length === 0 && !readOnly && <AddDocuments ctx={ctx} project={project} />}
+      {relocating && (
+        <RelocateDialog ctx={ctx} project={project} source={relocating} onClose={() => setRelocating(null)} />
+      )}
       {project.sources.map((s) => (
         <div key={s.id} className="item">
           <div className="item-icon">
@@ -89,8 +94,24 @@ export function SourcesTab({
               )}
             </div>
             <div className="muted small">Never changed · added {fmtDate(s.addedAt)}</div>
+            {!sourceConnected(ctx, s) && (
+              <div className="banner small">
+                The {CLOUD_LABEL[s.provider]} account this folder is opened with is not connected on this computer, so
+                its documents cannot be opened.{' '}
+                {!readOnly && (
+                  <button className="link" onClick={() => setRelocating(s)}>
+                    Reconnect {CLOUD_LABEL[s.provider]} and find the folder…
+                  </button>
+                )}
+              </div>
+            )}
           </div>
           <div className="item-actions">
+            {!readOnly && s.provider !== 'local' && !s.uploads && (
+              <button onClick={() => setRelocating(s)} title="The folder was moved, or is now in another account">
+                Folder moved…
+              </button>
+            )}
             {!readOnly && !s.uploads && (
               <ConfirmButton
                 label="Remove folder"

@@ -11,8 +11,10 @@ import type {
   MovePlan,
   MoveTarget,
   Project,
+  RelocatePlan,
   Source,
 } from '../shared/types';
+import { CLOUD_LABEL } from '../shared/types';
 import type { Usage } from '../../server/protocol/wire.ts';
 import type { AuditLog } from './audit';
 import type { Connector } from './connectors';
@@ -179,6 +181,34 @@ export function createMove(deps: MoveDeps) {
     return { matched, missing };
   };
 
+  /**
+   * Point a document on record at the file it was found to be, keeping its fingerprint. Its labels and links,
+   * which are keyed by where the file is, follow it. Returns the old and new keys.
+   */
+  const repoint = (m: Match, provider: Source['provider']): [string, string] => {
+    const rec = m.rec;
+    const oldKey = fileKey(rec.sourceId, rec.fileRef);
+    const newKey = fileKey(rec.sourceId, m.entry.ref);
+    rec.relocatedFrom = { provider: rec.provider, fileRef: rec.fileRef, path: rec.path, version: rec.version };
+    Object.assign(rec, {
+      provider,
+      fileRef: m.entry.ref,
+      path: m.entry.path,
+      version: m.entry.version ?? null,
+      providerHash: m.entry.providerHash ?? null,
+      providerHashVerified: m.providerHashVerified,
+      modifiedAt: m.entry.modifiedAt ?? rec.modifiedAt,
+    });
+    const mine = (x: { projectId: string }) => x.projectId === rec.projectId;
+    for (const n of db.fileNotes.filter((x) => mine(x) && x.key === oldKey))
+      Object.assign(n, { key: newKey, fileRef: m.entry.ref, path: m.entry.path });
+    for (const l of db.fileLinks.filter(mine)) {
+      if (l.from === oldKey) l.from = newKey;
+      if (l.to === oldKey) l.to = newKey;
+    }
+    return [oldKey, newKey];
+  };
+
   /** The folders of a project that need a cloud folder, and those that were given one. */
   const check = (project: Project, targets: Record<string, MoveTarget>) => {
     const needed = project.sources
@@ -340,26 +370,9 @@ export function createMove(deps: MoveDeps) {
     for (const m of p.matched) {
       const rec = m.rec;
       const source = sources.find((s) => s.id === rec.sourceId)!;
-      const oldKey = fileKey(rec.sourceId, rec.fileRef);
-      const newKey = fileKey(rec.sourceId, m.entry.ref);
-      rekeyed.set(oldKey, newKey);
       relocated.push({ rec, from: { provider: rec.provider, path: rec.path }, by: m.by });
-      rec.relocatedFrom = { provider: rec.provider, fileRef: rec.fileRef, path: rec.path, version: rec.version };
-      Object.assign(rec, {
-        provider: source.provider,
-        fileRef: m.entry.ref,
-        path: m.entry.path,
-        version: m.entry.version ?? null,
-        providerHash: m.entry.providerHash ?? null,
-        providerHashVerified: m.providerHashVerified,
-        modifiedAt: m.entry.modifiedAt ?? rec.modifiedAt,
-      });
-      for (const n of db.fileNotes.filter((x) => mine(x) && x.key === oldKey))
-        Object.assign(n, { key: newKey, fileRef: m.entry.ref, path: m.entry.path });
-      for (const l of db.fileLinks.filter(mine)) {
-        if (l.from === oldKey) l.from = newKey;
-        if (l.to === oldKey) l.to = newKey;
-      }
+      const [oldKey, newKey] = repoint(m, source.provider);
+      rekeyed.set(oldKey, newKey);
     }
     for (const m of p.missing) m.rec.leftBehind = true;
 
@@ -447,5 +460,129 @@ export function createMove(deps: MoveDeps) {
     await finish(project);
   };
 
-  return { listMovable, planMove, moveProject };
+  // ---------- A cloud folder whose documents are now somewhere else ----------
+  // The folder was moved within the same account, or the account is no longer connected on this computer
+  // (signed out, or a new computer). The reviewer chooses where the folder is now, possibly through a new
+  // connection; each document on record is found there by its fingerprint and re-pointed. Recorded
+  // fingerprints never change.
+
+  const relocation = (projectId: string, sourceId: string, target: MoveTarget) => {
+    const project = db.projects.find((p) => p.id === projectId);
+    if (!project) throw new Error('That project is no longer on this computer.');
+    const source = project.sources.find((s) => s.id === sourceId);
+    if (!source) throw new Error('That folder is no longer part of this project.');
+    if (source.provider === 'local')
+      throw new Error('Only a folder in cloud storage can be pointed at a new place. Add the new folder instead.');
+    const conn = db.connections.find((c) => c.id === target.connectionId);
+    if (!conn)
+      throw new Error('That cloud account is no longer connected. Connect it again under Settings › Cloud storage.');
+    if (conn.provider !== source.provider)
+      throw new Error(`Choose a folder in ${CLOUD_LABEL[source.provider]}, where these documents came from.`);
+    return { project, source, conn };
+  };
+
+  /** Where each document of a cloud folder is in the folder chosen for it now. Changes nothing. */
+  const planRelocate = async (projectId: string, sourceId: string, target: MoveTarget): Promise<RelocatePlan> => {
+    const { source } = relocation(projectId, sourceId, target);
+    const { matched, missing } = await matchSource(projectId, source, target);
+    return {
+      matched: matched.map((m) => ({
+        evidenceId: m.rec.id,
+        name: m.rec.name,
+        from: m.rec.path,
+        to: m.entry.path,
+        same: m.entry.ref === m.rec.fileRef && source.connectionId === target.connectionId,
+      })),
+      missing: missing.map((m) => ({
+        evidenceId: m.rec.id,
+        name: m.rec.name,
+        from: m.rec.path,
+        ...(m.changed ? { changed: m.changed } : {}),
+      })),
+    };
+  };
+
+  /** Point a cloud folder, and every document on record found in it, at the place chosen. */
+  const relocateSource = async (
+    projectId: string,
+    sourceId: string,
+    target: MoveTarget,
+    actor: string,
+  ): Promise<{ relocated: number; notFound: number }> => {
+    const { source, conn } = relocation(projectId, sourceId, target);
+    // The folder as the provider reports it, not as the screen sent it.
+    const root = target.root ? await deps.connectorFor(conn.id).stat(target.root.ref) : null;
+    if (root && root.kind !== 'folder') throw new Error('Choose a folder, not a file.');
+    const { matched, missing } = await matchSource(projectId, source, { connectionId: conn.id, root });
+    if (matched.length === 0 && missing.length > 0)
+      throw new Error('None of the documents on record were found in that folder. Nothing was changed.');
+
+    const formerConn = db.connections.find((c) => c.id === source.connectionId);
+    const from = {
+      connectionId: source.connectionId || null,
+      account: formerConn?.label ?? null,
+      folder: source.root?.path ?? '/',
+      folderRef: source.root?.ref ?? null,
+    };
+    source.connectionId = conn.id;
+    source.root = root;
+    // In a shared project which account opens the folder is this person's own; record it as theirs.
+    db.sourceConnections[source.id] = conn.id;
+    const moved: { m: Match; from: { fileRef: string; path: string; version: string | null } }[] = [];
+    for (const m of matched) {
+      if (m.entry.ref === m.rec.fileRef && m.entry.path === m.rec.path) continue;
+      const before = { fileRef: m.rec.fileRef, path: m.rec.path, version: m.rec.version };
+      repoint(m, source.provider);
+      moved.push({ m, from: before });
+    }
+    store.save();
+    deps.forgetFiles(projectId);
+
+    for (const { m, from: was } of moved) {
+      audit.append({
+        actor,
+        projectId,
+        action: 'evidence.relocate',
+        detail: {
+          evidenceId: m.rec.id,
+          name: m.rec.name,
+          sha256: m.rec.sha256,
+          matchedBy: m.by,
+          from: { provider: source.provider, ...was },
+          to: { provider: source.provider, fileRef: m.rec.fileRef, path: m.rec.path, version: m.rec.version },
+        },
+      });
+    }
+    for (const m of missing) {
+      audit.append({
+        actor,
+        projectId,
+        action: 'evidence.not_found',
+        detail: {
+          evidenceId: m.rec.id,
+          name: m.rec.name,
+          sha256: m.rec.sha256,
+          path: m.rec.path,
+          ...(m.changed ? { changedFile: m.changed } : {}),
+        },
+      });
+    }
+    audit.append({
+      actor,
+      projectId,
+      action: 'source.relocate',
+      detail: {
+        sourceId: source.id,
+        provider: source.provider,
+        from,
+        to: { connectionId: conn.id, account: conn.label, folder: root?.path ?? '/', folderRef: root?.ref ?? null },
+        documents: matched.length,
+        relocated: moved.length,
+        notFound: missing.length,
+      },
+    });
+    return { relocated: moved.length, notFound: missing.length };
+  };
+
+  return { listMovable, planMove, moveProject, planRelocate, relocateSource };
 }

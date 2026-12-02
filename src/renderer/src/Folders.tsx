@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CLOUD_LABEL, type CloudEntry } from '../../shared/types';
+import { CLOUD_LABEL, type CloudEntry, type SourceProvider } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
 import { errorText, fmtSize, Icon, Loading, Modal } from './ui';
@@ -11,8 +11,17 @@ export interface FolderChoice {
 }
 
 /** Browse a connected account. The folder currently open is the choice. */
-export function FolderBrowser({ ctx, onChange }: { ctx: Ctx; onChange(choice: FolderChoice): void }) {
-  const { connections } = ctx.state;
+export function FolderBrowser({
+  ctx,
+  onChange,
+  only,
+}: {
+  ctx: Ctx;
+  onChange(choice: FolderChoice): void;
+  /** Offer only the accounts of this provider. */
+  only?: SourceProvider;
+}) {
+  const connections = only ? ctx.state.connections.filter((c) => c.provider === only) : ctx.state.connections;
   const [connectionId, setConnectionId] = useState(connections[0]?.id ?? '');
   const [trail, setTrail] = useState<CloudEntry[]>([]);
   const [entries, setEntries] = useState<CloudEntry[] | null>(null);

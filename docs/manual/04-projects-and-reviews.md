@@ -34,6 +34,38 @@ For a folder in Dropbox, OneDrive or Box, **Open in Dropbox** (or OneDrive, or B
 that service's website in your browser.
 Removing a source stops the assistant reaching that folder; documents already acquired keep their evidence records and fingerprints. The app asks you to confirm first.
 
+### When a cloud folder has moved
+
+If a project's documents are no longer where the app last found them, point the folder at its new place
+instead of adding it again. This covers two cases:
+
+- **The folder was moved within the same account.** Click **Folder moved…** beside it and open the folder where
+  the documents are now.
+- **The account is not connected on this computer.** You signed out, or you are on a new computer. The folder
+  shows a notice that its Dropbox (or OneDrive, or Box) account is not connected. Click **Reconnect Dropbox and
+  find the folder…**, click **Connect Dropbox**, sign in (a new sign-in is fine), then open the folder where the
+  documents are now.
+
+Click **Check the documents**. The app reads every file in the folder you chose and finds each document on
+record by its fingerprint, not its name, so a renamed file is still found. Before anything changes, it shows you:
+
+- the documents found with the same fingerprint, and where each one is now;
+- the documents with a file of the same name whose content is different. These are not taken for the document on
+  record;
+- the documents not found at all.
+
+Click **Point the folder here** to apply it. The folder and every document found are pointed at their new place.
+Their fingerprints are never changed, and each document is checked against its fingerprint again whenever it is
+read. A document that was not found keeps its evidence record and its findings; its record still names where it
+was. If none of the documents on record are in the folder you chose, nothing is changed.
+
+The project's log records the change: the folder's old and new account and location, each document re-pointed
+with where it was and where it is now, and each document not found. In a shared project your teammates see the
+new location; each of them still opens the folder with their own account.
+
+You choose a folder with the same service the documents came from. To use documents copied to another service,
+add that folder as a new source.
+
 ## Starting a session
 
 Open the **Sessions** tab and press **New session**.

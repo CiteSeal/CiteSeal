@@ -252,6 +252,15 @@ export interface MovePlan {
   unchosen: string[];
 }
 
+/**
+ * Where the documents of a cloud folder were found in the folder chosen for it now. `same` marks a document
+ * already where its record says. `changed` names a file of the same name whose content differs.
+ */
+export interface RelocatePlan {
+  matched: { evidenceId: string; name: string; from: string; to: string; same: boolean }[];
+  missing: { evidenceId: string; name: string; from: string; changed?: string }[];
+}
+
 // ---------- Labels people and the assistant put on files ----------
 
 /** One file's labels. Keyed by where the file is, so a file can be labeled without being opened. */
@@ -663,7 +672,7 @@ export interface EvidenceRecord {
     chatId?: string;
     basedOn?: string[];
   };
-  /** Set when the project was moved into a team workspace and this document found in cloud storage: where it was on record before. */
+  /** Set when the document was found somewhere else by its fingerprint (a project moved to a team, or a folder pointed at its new place): where it was on record before. */
   relocatedFrom?: { provider: SourceProvider; fileRef: string; path: string; version: string | null };
   /** A document the assistant saved from a folder on this computer: the new file it was written to there. */
   savedTo?: string;

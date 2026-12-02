@@ -31,7 +31,8 @@ const cloudEntry = shape({
   providerHash: opt(shape({ algo: id, value: id })),
   ancestorRefs: opt(z.array(id).max(200)),
 });
-const moveTargets = z.record(id, shape({ connectionId: id, root: cloudEntry.nullable() }));
+const moveTarget = shape({ connectionId: id, root: cloudEntry.nullable() });
+const moveTargets = z.record(id, moveTarget);
 const region = shape({ x0: num, y0: num, x1: num, y1: num });
 const fileNotePatch = shape({
   title: opt(id),
@@ -182,6 +183,8 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   addSource: [id, id, cloudEntry.nullable()],
   addLocalFolder: [id],
   removeSource: [id, id],
+  planRelocateSource: [id, id, moveTarget],
+  relocateSource: [id, id, moveTarget],
 
   listChats: [id],
   createChat: [id, id, opt(id)],
