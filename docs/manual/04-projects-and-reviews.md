@@ -459,7 +459,7 @@ with the icon buttons at the top right:
 - **Timeline:** documents in the order they were **written**, using the date on or in each document, not when its
   file was created or copied. Each date says where it came from.
 
-![The graph: three exhibits, each with its title, joined by "is a copy of" and "is a later version of", with the grounds for each link below](../screens/graph.png)
+![The graph: an amicus brief linked to the trial transcript it cites and the applicant file attached to it, and two exhibits joined by "replies to", with the grounds for each link below](../screens/graph.png)
 
 A **title** says what a document is when its file name does not: "Reading Procedures, Class of 2018" for
 `P001.pdf`. The assistant is told to take it from the document's own heading, after opening the file. The file name
