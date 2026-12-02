@@ -35,6 +35,7 @@ import type {
   PageRegion,
   Project,
   ProviderModels,
+  LiveStep,
   QueuedMessage,
   Role,
   ScanWord,
@@ -129,6 +130,8 @@ export interface Api {
   cancelRun(chatId: string): Promise<void>;
   /** The messages waiting in this session. */
   listQueued(chatId: string): Promise<QueuedMessage[]>;
+  /** What the assistant has written so far in the step it is taking now, or null when nothing is being written. */
+  liveStep(chatId: string): Promise<LiveStep | null>;
   /** Take a waiting message out of the queue before it is sent. */
   removeQueued(chatId: string, id: string): Promise<void>;
   /** After a stop: send the queue's first message now, and the rest after it. */
@@ -321,6 +324,7 @@ export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
   'getChat',
   'cancelRun',
   'listQueued',
+  'liveStep',
   'listFindings',
   'listHighlights',
   'lastCrossCheck',

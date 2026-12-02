@@ -98,8 +98,23 @@ export function useSessions(project: { id: string }, notify: (message: string) =
     setLiveCall(null);
     setCompacting(false);
     setLiveResults(new Map());
+    pendingText.current = '';
+    pendingReasoning.current = '';
     if (chatId) {
       void loadChat(chatId);
+      // Opened again mid-answer: show the thinking and answer written while this screen was elsewhere. What was
+      // heard before this reply is in it, and what comes after it arrives after it, so it replaces what is shown.
+      void api.liveStep(chatId).then(
+        (step) => {
+          if (!step || chatIdRef.current !== chatId) return;
+          pendingText.current = '';
+          pendingReasoning.current = '';
+          setStreamText(step.text);
+          setStreamReasoning(step.reasoning);
+          setLiveCall(step.call);
+        },
+        () => {},
+      );
       void api.listQueued(chatId).then(
         (q) => setQueued((m) => new Map(m).set(chatId, q)),
         () => {},

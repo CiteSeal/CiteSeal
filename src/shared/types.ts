@@ -865,6 +865,13 @@ export interface QueuedMessage {
   thinking?: Thinking;
 }
 
+/** What the assistant has written so far in the step under way, and the step it is taking, if any. */
+export interface LiveStep {
+  text: string;
+  reasoning: string;
+  call: ToolCall | null;
+}
+
 export type AgentEvent =
   | { chatId: string; type: 'text'; delta: string }
   /** What the model writes while thinking, as it writes it. */

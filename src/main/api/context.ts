@@ -42,6 +42,7 @@ import { newId, now } from '../util';
 import type { ApiDeps } from '../api';
 import { createProjectWalker } from './projectFiles';
 import { createSyncStatus } from './syncStatus';
+import { createLiveSteps } from './liveSteps';
 import { createLiveText } from './liveText';
 import { createDerivedCopies } from './derivedCopies';
 import { createBatchJobs } from './batchJobs';
@@ -138,6 +139,7 @@ export interface SpeechWorkServices {
  */
 export interface ApiContext {
   deps: ApiDeps;
+  liveSteps: ReturnType<typeof createLiveSteps>;
   store: Store;
   secrets: SecretStore;
   audit: AuditLog;
@@ -174,7 +176,16 @@ export function clientInfo(): { ip: string[]; host: string } {
 
 export const tokenKey = (connectionId: string) => `cloud:${connectionId}:tokens`;
 
-export function createContext(deps: ApiDeps): ApiContext {
+export function createContext(rawDeps: ApiDeps): ApiContext {
+  // Every event the screen hears is also followed here, so a screen opened mid-answer can catch up.
+  const liveSteps = createLiveSteps();
+  const deps: ApiDeps = {
+    ...rawDeps,
+    emit: (ev) => {
+      liveSteps.track(ev);
+      rawDeps.emit(ev);
+    },
+  };
   const { store, secrets, audit, evidence } = deps;
   const db = store.db;
   const tokenManagers = new Map<string, TokenManager>();
@@ -670,6 +681,7 @@ export function createContext(deps: ApiDeps): ApiContext {
   };
   return {
     deps,
+    liveSteps,
     store,
     secrets,
     audit,

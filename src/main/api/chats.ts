@@ -44,7 +44,7 @@ interface SharedTurn {
 
 /** Review conversations with the assistant, and its runs. */
 export function chatMethods(
-  ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'evidence' | 'db' | 'runs' | 'emit'> & {
+  ctx: Pick<ApiContext, 'deps' | 'liveSteps' | 'store' | 'secrets' | 'audit' | 'evidence' | 'db' | 'runs' | 'emit'> & {
     team: Pick<ApiContext['team'], 'remote' | 'share' | 'FRESH_MS' | 'chatsFetchedAt'>;
     access: Pick<ApiContext['access'], 'me' | 'projectFor'>;
     models: Pick<ApiContext['models'], 'publicIpFor' | 'modelFor' | 'profileById'>;
@@ -61,6 +61,7 @@ export function chatMethods(
   | 'sendMessage'
   | 'cancelRun'
   | 'listQueued'
+  | 'liveStep'
   | 'removeQueued'
   | 'resumeQueue'
   | 'notifyTyping'
@@ -634,6 +635,10 @@ export function chatMethods(
       }
       await startRun(chatId, text, opts?.thinking);
       return { queued: false };
+    },
+
+    async liveStep(chatId) {
+      return ctx.liveSteps.get(chatId);
     },
 
     async listQueued(chatId) {
