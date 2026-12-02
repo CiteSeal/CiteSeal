@@ -108,6 +108,12 @@ export function ReviewTab({
   const [showArchived, setShowArchived] = useState(false);
   // The new name being typed for the open session, while it is being renamed.
   const [renaming, setRenaming] = useState<string | null>(null);
+  // Where focus goes back to when renaming ends, so the keyboard is not dropped at the top of the page.
+  const renameButton = useRef<HTMLButtonElement>(null);
+  const endRename = () => {
+    setRenaming(null);
+    requestAnimationFrame(() => renameButton.current?.focus());
+  };
   useEffect(() => setRenaming(null), [chatId]);
   // A session being filed away folds out of the list; one just renamed or brought back takes a wash of ink.
   const [filing, setFiling] = useState<string | null>(null);
@@ -355,31 +361,36 @@ export function ReviewTab({
             {showArchived ? 'Hide archived' : 'Show archived'} ({chats.filter((c) => c.archived).length})
           </button>
         )}
-        {chats.filter((c) => showArchived || !c.archived || (!showStart && c.id === chatId)).map((c) => (
-          <button
-            key={c.id}
-            className={`nav-item${!showStart && c.id === chatId ? ' active' : ''}${c.id === filing ? ' filing' : ''}${c.id === inked ? ' inked' : ''}`}
-            onAnimationEnd={(e) => {
-              if (e.animationName === 'session-inked') setInked(null);
-            }}
-            onClick={() => {
-              setComposing(false);
-              setChatId(c.id);
-            }}
-          >
-            <span className="nav-title">
-              {running.has(c.id) && c.createdBy !== meId ? '● ' : ''}
-              {c.title}
-            </span>
-            {c.archived && <span className="nav-sub">Archived</span>}
-            <span className="nav-sub nav-sub-line" title={modelName(c)}>
-              {ctx.state.sync.signedIn && c.createdBy !== meId ? `${member(c.createdBy)} · ` : ''}
-              {modelName(c)}
-            </span>
-            <span className="nav-sub">{fmtDate(c.createdAt)}</span>
-          </button>
-        ))}
+        {chats
+          .filter((c) => showArchived || !c.archived || (!showStart && c.id === chatId))
+          .map((c) => (
+            <button
+              key={c.id}
+              className={`nav-item${!showStart && c.id === chatId ? ' active' : ''}${c.id === filing ? ' filing' : ''}${c.id === inked ? ' inked' : ''}`}
+              onAnimationEnd={(e) => {
+                if (e.animationName === 'session-inked') setInked(null);
+              }}
+              onClick={() => {
+                setComposing(false);
+                setChatId(c.id);
+              }}
+            >
+              <span className="nav-title">
+                {running.has(c.id) && c.createdBy !== meId ? '● ' : ''}
+                {c.title}
+              </span>
+              {c.archived && <span className="nav-sub">Archived</span>}
+              <span className="nav-sub nav-sub-line" title={modelName(c)}>
+                {ctx.state.sync.signedIn && c.createdBy !== meId ? `${member(c.createdBy)} · ` : ''}
+                {modelName(c)}
+              </span>
+              <span className="nav-sub">{fmtDate(c.createdAt)}</span>
+            </button>
+          ))}
         {chats.length === 0 && <div className="muted pad small">Sessions you start appear here.</div>}
+        {chats.length > 0 && !showArchived && chats.every((c) => c.archived) && (showStart || !chat?.archived) && (
+          <div className="muted pad small">Every session here is archived. Show archived lists them.</div>
+        )}
       </div>
 
       <div className="chat">
@@ -445,7 +456,7 @@ export function ReviewTab({
                     e.preventDefault();
                     void ctx.act(async () => {
                       await api.renameChat(chat.id, renaming);
-                      setRenaming(null);
+                      endRename();
                       setInked(chat.id);
                       await loadChats();
                       void loadChat(chat.id);
@@ -459,18 +470,22 @@ export function ReviewTab({
                     maxLength={120}
                     onChange={(e) => setRenaming(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Escape') setRenaming(null);
+                      if (e.key === 'Escape') endRename();
                     }}
                   />
                   <button className="small primary" type="submit" disabled={!renaming.trim()}>
                     Save
                   </button>
-                  <button className="small" type="button" onClick={() => setRenaming(null)}>
+                  <button className="small" type="button" onClick={endRename}>
                     Cancel
                   </button>
                 </form>
               ) : (
-                <strong key={chat.title} className={inked === chat.id ? 'inked' : undefined}>
+                <strong
+                  key={chat.title}
+                  className={`chat-title${inked === chat.id ? ' inked' : ''}`}
+                  title={chat.title}
+                >
                   {chat.title}
                 </strong>
               )}
@@ -485,69 +500,70 @@ export function ReviewTab({
                   Shared
                 </span>
               )}
-              {ctx.state.sync.signedIn && !startedByOther && !readOnly && (
-                <button
-                  className="small"
-                  disabled={isRunning}
-                  title={
-                    sharedChat
-                      ? 'Make this session yours alone again. Everything said in it so far stays.'
-                      : "Let the project's owners and reviewers send in this session. They get its model, API key and cloud sign-ins, encrypted so viewers cannot read them."
-                  }
-                  onClick={() =>
-                    void ctx.act(async () => {
-                      await api.setChatShared(chat.id, !sharedChat);
-                      await loadChats();
-                      void loadChat(chat.id);
-                    })
-                  }
-                >
-                  {sharedChat ? 'Stop sharing' : 'Share with reviewers'}
-                </button>
-              )}
-              {!startedByOther && !readOnly && renaming === null && (
-                <>
-                  <button
-                    className="small"
-                    disabled={isRunning || sharedChat}
-                    title={sharedChat ? 'Stop sharing this session to rename it' : 'Give this session a new name'}
-                    onClick={() => setRenaming(chat.title)}
-                  >
-                    Rename
-                  </button>
+              <div className="chat-actions">
+                {ctx.state.sync.signedIn && !startedByOther && !readOnly && (
                   <button
                     className="small"
                     disabled={isRunning}
                     title={
-                      chat.archived
-                        ? 'Put this session back in the session list'
-                        : 'Take this session out of the session list. Nothing in it is deleted, and Show archived brings it back.'
+                      sharedChat
+                        ? 'Make this session yours alone again. Everything said in it so far stays.'
+                        : "Let the project's owners and reviewers send in this session. They get its model, API key and cloud sign-ins, encrypted so viewers cannot read them."
                     }
                     onClick={() =>
-                      void ctx.act(() => archive(chat.id, !chat.archived))
+                      void ctx.act(async () => {
+                        await api.setChatShared(chat.id, !sharedChat);
+                        await loadChats();
+                        void loadChat(chat.id);
+                      })
                     }
                   >
-                    {chat.archived ? 'Unarchive' : 'Archive'}
+                    {sharedChat ? 'Stop sharing' : 'Share with reviewers'}
                   </button>
-                </>
-              )}
-              <button
-                className="chat-export small"
-                disabled={isRunning || chat.turns.length === 0}
-                title="Save this session as a PDF: your messages, the replies and every step the assistant took"
-                onClick={() =>
-                  void ctx.act(async () => {
-                    const saved = await api.exportChat(chat.id);
-                    if (saved)
-                      ctx.notify(
-                        `Session saved as ${saved.file.split(/[\\/]/).pop()}. Its fingerprint (SHA-256 ${saved.sha256}) is in the audit log.`,
-                        'info',
-                      );
-                  })
-                }
-              >
-                Export session
-              </button>
+                )}
+                {!startedByOther && !readOnly && renaming === null && (
+                  <>
+                    <button
+                      ref={renameButton}
+                      className="small"
+                      disabled={isRunning || sharedChat}
+                      title={sharedChat ? 'Stop sharing this session to rename it' : 'Give this session a new name'}
+                      onClick={() => setRenaming(chat.title)}
+                    >
+                      Rename
+                    </button>
+                    <button
+                      className="small"
+                      disabled={isRunning}
+                      title={
+                        chat.archived
+                          ? 'Put this session back in the session list'
+                          : 'Take this session out of the session list. Nothing in it is deleted, and Show archived brings it back.'
+                      }
+                      onClick={() => void ctx.act(() => archive(chat.id, !chat.archived))}
+                    >
+                      {chat.archived ? 'Unarchive' : 'Archive'}
+                    </button>
+                  </>
+                )}
+                <button
+                  className="chat-export small"
+                  disabled={isRunning || chat.turns.length === 0}
+                  title="Save this session as a PDF: your messages, the replies and every step the assistant took"
+                  onClick={() =>
+                    void ctx.act(async () => {
+                      const saved = await api.exportChat(chat.id);
+                      if (saved)
+                        ctx.notify(
+                          `Session saved as ${saved.file.split(/[\\/]/).pop()}. Its fingerprint (SHA-256 ${saved.sha256}) is in the audit log.`,
+                          'info',
+                        );
+                    })
+                  }
+                >
+                  Export session
+                </button>
+              </div>
             </div>
             <div className="transcript-wrap">
               <div className="transcript" ref={scroller} {...transcriptHandlers}>

@@ -165,7 +165,10 @@ const session = async (title) => {
 
 shot('setup', async () => {
   await w.getByRole('button', { name: 'Home' }).click();
-  await w.getByText('Loading your workspace').waitFor({ state: 'detached', timeout: 60_000 }).catch(() => {});
+  await w
+    .getByText('Loading your workspace')
+    .waitFor({ state: 'detached', timeout: 60_000 })
+    .catch(() => {});
   await w.waitForTimeout(800);
 });
 shot('review', async () => {

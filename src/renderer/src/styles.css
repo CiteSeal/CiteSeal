@@ -1113,9 +1113,6 @@ tr.bad-row td {
   align-items: baseline;
   flex-wrap: wrap;
 }
-.chat-head .chat-export {
-  margin-left: auto;
-}
 .tool-actions {
   display: inline-flex;
   gap: 6px;
@@ -6647,15 +6644,47 @@ mark.hl-ink {
   align-self: flex-start;
   margin: 4px 0;
 }
+/* The heading keeps the name on the left and its buttons together on the right; a long name is cut short, not the row broken. */
+.chat-head {
+  align-items: center;
+  flex-wrap: nowrap;
+}
+.chat-head .chat-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-head > .badge,
+.chat-head > .muted {
+  flex-shrink: 0;
+}
+.chat-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.chat-actions .chat-export {
+  margin-left: 6px;
+}
 .chat-rename {
   display: flex;
   gap: 6px;
   align-items: center;
-  flex: 1 1 320px;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .chat-rename input {
   flex: 1;
   min-width: 0;
+  min-height: var(--control-sm);
+  height: var(--control-sm);
+  padding: 2px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: var(--r-sm);
 }
 
 /* Archiving files a session away: its row folds shut and drifts toward Show archived, whose count ticks over.
