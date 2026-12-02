@@ -122,3 +122,26 @@ describe('frames captured from a video', () => {
     expect([h.result.current.openGrab, video.current.currentTime]).toEqual([null, 42]);
   });
 });
+
+describe('a document the assistant saved, shown formatted', () => {
+  it('opens the document a citation points to, at its page, and marks a checked quotation as checked', async () => {
+    const { render, fireEvent } = await import('@testing-library/react');
+    const { Markdown } = await import('./ui');
+    const onCite = vi.fn();
+    const { container } = render(
+      <Markdown
+        text={
+          '“renews” ([contract.txt, p. 6](citeseal:ev_ab/6 "Quotation checked word for word")) and [notes.txt, section 2](citeseal:ev_cd/2)'
+        }
+        onCite={onCite}
+      />,
+    );
+    const links = [...container.querySelectorAll('a')];
+    expect(links.map((a) => [a.textContent, a.getAttribute('href'), a.hasAttribute('title')])).toEqual([
+      ['contract.txt, p. 6', '#cite:ev_ab:6', true],
+      ['notes.txt, section 2', '#cite:ev_cd:2', false],
+    ]);
+    fireEvent.click(links[1]);
+    expect(onCite).toHaveBeenCalledWith('ev_cd', 2);
+  });
+});

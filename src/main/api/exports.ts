@@ -1,6 +1,6 @@
 import { errorText } from '../../shared/text';
 import fs from 'node:fs';
-import type { Api, PageRegion } from '../../shared/types';
+import type { Api, Chat, PageRegion } from '../../shared/types';
 import { annotationsFor } from '../annotations';
 import { repliesUnder } from '../threads';
 import { fileKey } from '../fileindex';
@@ -26,6 +26,23 @@ export function exportMethods(
   const { sync, remote, refreshMirror, projectLog } = ctx.team;
   const { projectFor } = ctx.access;
   const { fileOfDocument } = ctx.storage;
+  /**
+   * The documents the assistant saved in a session, as they were saved, so the export prints the file
+   * with its checked quotations marked. One whose copy cannot be read now is printed from the session.
+   */
+  const savedTexts = async (chat: Chat): Promise<Record<string, string>> => {
+    const out: Record<string, string> = {};
+    for (const rec of db.evidence) {
+      if (rec.derivedFrom?.method !== 'assistant-document' || rec.derivedFrom.chatId !== chat.id) continue;
+      try {
+        await evidence.ensure(rec);
+        out[rec.id] = evidence.readVerified(rec).toString('utf8');
+      } catch {
+        // Not held here and not reachable: the session's own copy of what was written is printed instead.
+      }
+    }
+    return out;
+  };
   return {
     async exportDocumentReview(projectId, evidenceId, extras = {}) {
       const { member } = projectFor(projectId, false);
@@ -256,6 +273,7 @@ export function exportMethods(
         project,
         members: db.workspace.members,
         evidence: await ctx.api.listEvidence(project.id),
+        saved: await savedTexts(chat),
         exportedAt,
         exportedBy: member.name,
       });

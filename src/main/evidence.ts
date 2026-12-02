@@ -435,8 +435,10 @@ export class EvidenceStore {
     actor: string;
     engine: string;
     chatId: string;
+    /** What was checked in it when it was saved: quotations found word for word, and links to a page with no quotation. */
+    checked?: { quotations: number; pageLinks: number };
   }): EvidenceRecord {
-    const { basedOn, bytes, actor, engine, chatId } = args;
+    const { basedOn, bytes, actor, engine, chatId, checked } = args;
     const first = basedOn[0];
     if (!first) throw new Error('A saved document must name at least one document it is based on.');
     if (basedOn.some((b) => b.projectId !== first.projectId))
@@ -487,6 +489,7 @@ export class EvidenceStore {
         engine,
         chatId,
         basedOn: basedOn.map((b) => b.id),
+        ...(checked ? { quotationsChecked: checked.quotations, pageLinks: checked.pageLinks } : {}),
       },
     });
     this.onAcquire?.(rec);

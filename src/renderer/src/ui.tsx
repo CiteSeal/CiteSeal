@@ -12,6 +12,7 @@ export function warnFailed<T = undefined>(what: string, fallback?: T): (err: unk
 }
 import { type Access, ACCESS_TEXT } from '../../shared/providers';
 import { QUOTE_TAIL, SEAL_PATH } from '../../shared/brand';
+import { APP_CITE, appCitations } from '../../shared/citations';
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import { createPortal } from 'react-dom';
@@ -444,9 +445,23 @@ export function Field(props: { label: string; hint?: string; children: ReactNode
   );
 }
 
-export function Markdown({ text }: { text: string }) {
-  const html = useMemo(() => DOMPurify.sanitize(marked.parse(text, { async: false })), [text]);
-  return <div className="md" dangerouslySetInnerHTML={{ __html: html }} />;
+/**
+ * Markdown, formatted. Given `onCite`, the citations in a document the assistant saved are links that
+ * open the document cited at its page; a checked quotation's link is marked as checked.
+ */
+export function Markdown({ text, onCite }: { text: string; onCite?(evidenceId: string, page: number): void }) {
+  const html = useMemo(
+    () => DOMPurify.sanitize(marked.parse(onCite ? appCitations(text) : text, { async: false })),
+    [text, onCite],
+  );
+  const follow = (e: React.MouseEvent) => {
+    const link = (e.target as HTMLElement).closest('a');
+    const cite = link && APP_CITE.exec(link.getAttribute('href') ?? '');
+    if (!cite || !onCite) return;
+    e.preventDefault();
+    onCite(cite[1], Number(cite[2]));
+  };
+  return <div className="md" onClick={onCite ? follow : undefined} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 export function Empty(props: { title: string; icon?: IconName; children?: ReactNode; action?: ReactNode }) {

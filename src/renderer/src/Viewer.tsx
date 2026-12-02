@@ -579,6 +579,7 @@ export function DocumentViewer(props: {
                 marks={marksByPage.get(i + 1) ?? []}
                 active={active}
                 markdown={/\.(md|markdown)$/i.test(doc.record.name)}
+                onCite={props.onOpen}
                 onPick={pickOnPage}
                 onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at })}
               />

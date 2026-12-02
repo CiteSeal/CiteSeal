@@ -243,7 +243,8 @@ message. A session with nothing in it yet cannot be summarized, and the app says
 
 Press **Export session** at the top of a session to save it as a PDF to hand over: your messages, the assistant's
 replies, and each step it took, in plain words (for example "Opened document 01-email.txt, 1 page"). A document the
-assistant saved is printed in full, with its tables laid out. An appendix at the end lists each step as recorded,
+assistant saved is printed in full as it was saved, with its tables laid out, each checked quotation's document and
+page marked ✓, and a line saying how many quotations were checked. An appendix at the end lists each step as recorded,
 with the fingerprint of the result the model received. The export is recorded in the audit log
 with the file's fingerprint, and the app shows that fingerprint when the file is saved. The button
 is greyed out while the assistant is answering. The PDF review report (chapter 6) also contains every session.
@@ -308,8 +309,28 @@ the words as they read on screen.
   this computer, **Show in folder** to see the file itself. Every copy the app made has **Save a copy…**, and each
   one saved is logged with its fingerprint.
 
-What the assistant wrote is its own summary, not evidence of what the documents say. Quotes in it are not checked
-the way quotes in a finding are; record a finding for anything that has to be proved.
+#### Quotations in a saved document are checked
+
+A quotation in a saved document is held to the same rule as one in a finding. The assistant cites each one with the
+document and page it is from, and when it saves, the app checks every quotation word for word against the stored
+text of that page (differences in spacing are ignored). If any quotation is not found, or a page does not exist,
+nothing is saved: the assistant is told which citations failed, fixes or drops them, and saves again. Each refusal
+is logged (`document.rejected_unverified`), and the `evidence.derive` entry for the saved document says how many
+quotations were checked.
+
+In the saved file, a checked quotation reads as the words, then the document and page in brackets:
+“renews automatically” (contract.pdf, p. 6). On the document screen, the document and page is a link that opens
+that page, with a ✓ after it for a checked quotation. The assistant can also link to a page without quoting it, for
+example "see contract.pdf, p. 9"; that link has no ✓, because nothing about it was checked. Anywhere else, such as
+your cloud storage's preview or a text editor, the file still reads as the words, document and page.
+
+Every saved document ends with a note saying what was checked: how many quotations were found word for word, how
+many links point to a page with no quotation, and that everything else is the assistant's own writing. A document
+with no checked quotation says so.
+
+What the check does not tell you is the same as for a finding: the quoted words are in the document, but the
+assistant's dates, summaries and conclusions around them are its own reading. Record a finding for anything that has
+to be proved. Documents saved before December 2026 have no checked quotations and no closing note.
 
 ## Making room
 

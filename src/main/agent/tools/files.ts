@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import { findCitations, savedMarkdown } from '../../../shared/citations';
+import { clip } from '../../../shared/text';
+import type { EvidenceRecord } from '../../../shared/types';
+import { type ExtractedText, isMarkdownName, normalizeForMatch, quoteAppears } from '../../extract';
 import { linkFiles, noteFile } from '../../fileindex';
 import { pageOf, whoOf } from './define';
 import { type AgentTool, defineTool, type ToolKit } from './define';
@@ -168,8 +172,15 @@ export function fileTools(kit: ToolKit): AgentTool[] {
         "inside the project's folder, with its own fingerprint, and listed under Files; the result says exactly where. It can only add a new " +
         'file: it cannot change, replace, move or delete any file, and saving again makes another new file. Use it when ' +
         'the reviewer asks for a result to be saved or written up, not for every answer. Write the whole document in ' +
-        'markdown, with quotes copied exactly and each one followed by the document and page it is from. based_on lists ' +
-        'the evidence_id of every document the content is drawn from (at least one); each must already be on record.',
+        'markdown. Cite the documents in it like this, and only like this: [[ev_… p.6 "exact words"]] puts a quotation ' +
+        'from page 6 of that document (section or frame number for a text document or a video, as read_pages numbers ' +
+        'it); [[ev_… p.6]] links to a page without quoting it. Every quotation is checked word for word against the ' +
+        "stored text of that page, as a finding's are, and nothing is saved if any is not found there: you get the list " +
+        'to fix or drop. Do not also put quotation marks or the document and page around a citation: the saved file ' +
+        'writes each one out as "exact words" (name, p. 6) with a link that opens the page, and ends with a note ' +
+        'saying what was checked. Quote short exact passages, one page each. Do not quote in plain text: anything ' +
+        'not in a citation is not checked. based_on lists the evidence_id of every document the content is drawn from ' +
+        '(at least one); each must already be on record. The documents cited are added to it.',
       z.object({
         title: z.string().min(1).max(120).describe('Short title; also the file name.'),
         markdown: z.string().min(1).max(200_000),
@@ -177,8 +188,70 @@ export function fileTools(kit: ToolKit): AgentTool[] {
       }),
       async ({ title, markdown, based_on }) => {
         if (!ctx.saveDocument) throw new Error('Documents cannot be saved in this session.');
-        const basedOn = [...new Set(based_on)].map((id) => evidence.get(id, project.id));
-        const { record: rec, location } = await ctx.saveDocument({ title, markdown, basedOn });
+        const { citations, malformed } = findCitations(markdown);
+        const problems = malformed.map(
+          (m) =>
+            `Line ${m.line}: "${clip(m.raw, 60)}" is not a citation the app can read. Write [[ev_… p.6 "exact words"]] or [[ev_… p.6]].`,
+        );
+        // Each document cited is opened once, as any document read in a session is, and its text read once.
+        const read = new Map<string, Promise<{ rec: EvidenceRecord; text: ExtractedText }>>();
+        const readDoc = (id: string) => {
+          let r = read.get(id);
+          if (!r) {
+            r = open(id, 'save_document').then(async (rec) => ({ rec, text: await evidence.text(rec) }));
+            r.catch(() => {});
+            read.set(id, r);
+          }
+          return r;
+        };
+        for (const [i, c] of citations.entries()) {
+          const which = `Citation ${i + 1} (line ${c.line}${c.quote ? `, "${clip(c.quote.replace(/\s+/g, ' '), 50)}"` : ''})`;
+          try {
+            const { rec, text } = await readDoc(c.evidenceId);
+            const pageText = text.pages[c.page - 1];
+            if (pageText === undefined)
+              problems.push(
+                `${which}: ${text.unit} ${c.page} does not exist ("${rec.name}" has ${text.pages.length}).`,
+              );
+            else if (c.quote !== null && normalizeForMatch(c.quote).length < 8)
+              problems.push(`${which}: the quotation is too short to check; quote at least a few words.`);
+            else if (c.quote !== null && !quoteAppears(pageText, c.quote, isMarkdownName(rec.name)))
+              problems.push(
+                `${which}: the quotation does not appear verbatim on ${text.unit} ${c.page} of "${rec.name}".`,
+              );
+          } catch (err) {
+            problems.push(`${which}: ${(err as Error).message}`);
+          }
+        }
+        if (problems.length > 0) {
+          audit.append({
+            actor: agentActor,
+            projectId: project.id,
+            action: 'document.rejected_unverified',
+            detail: { chatId: ctx.chatId, title, citations: citations.length, problems },
+          });
+          const shown = problems.slice(0, 40);
+          throw new Error(
+            `Nothing was saved: ${problems.length === 1 ? 'one citation' : `${problems.length} citations`} could not be checked.\n` +
+              `${shown.join('\n')}${problems.length > shown.length ? `\n…and ${problems.length - shown.length} more.` : ''}\n` +
+              'Re-read each page and quote it exactly, or drop the quotation, then save the whole document again.',
+          );
+        }
+        const cited = new Map<string, { rec: EvidenceRecord; text: ExtractedText }>();
+        for (const id of read.keys()) cited.set(id, await read.get(id)!);
+        const saved = savedMarkdown(markdown, (id) => ({
+          name: cited.get(id)!.rec.name,
+          unit: cited.get(id)!.text.unit,
+        }));
+        const basedOn = [...new Set([...based_on, ...cited.keys()])].map(
+          (id) => cited.get(id)?.rec ?? evidence.get(id, project.id),
+        );
+        const { record: rec, location } = await ctx.saveDocument({
+          title,
+          markdown: saved.markdown,
+          basedOn,
+          checked: { quotations: saved.quotations, pageLinks: saved.pageLinks },
+        });
         return {
           evidence_id: rec.id,
           name: rec.name,
@@ -186,9 +259,14 @@ export function fileTools(kit: ToolKit): AgentTool[] {
           size: rec.size,
           saved_in: location,
           based_on: basedOn.map((b) => b.name),
+          quotations_checked: saved.quotations,
+          page_links: saved.pageLinks,
           ...(rec.savedTo ? { on_this_computer: true } : {}),
           note:
             'Saved as a new file. Tell the reviewer its name and where it was saved, in the words of saved_in, and that it is on the Files tab. ' +
+            (saved.quotations > 0
+              ? `Its ${saved.quotations === 1 ? 'quotation was' : `${saved.quotations} quotations were`} found word for word on the pages cited. `
+              : 'It has no checked quotation: if it quotes the documents, say that those quotes were not checked. ') +
             'Do not mention the evidence_id or the fingerprint to them; the session shows a button to open the document.',
         };
       },

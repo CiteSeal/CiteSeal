@@ -120,6 +120,7 @@ export function createDerivedCopies({
     memberId: string,
     engine: string,
     chatId: string,
+    checked?: { quotations: number; pageLinks: number },
   ): Promise<{ record: EvidenceRecord; location: string }> => {
     const first = basedOn[0];
     if (!first) throw new Error('A saved document must name at least one document it is based on.');
@@ -144,6 +145,7 @@ export function createDerivedCopies({
         actor: `agent:${memberId}`,
         engine,
         chatId,
+        ...(checked ? { checked } : {}),
         ...extra,
       });
     const saved = (rec: EvidenceRecord, provider: string, file: string) =>

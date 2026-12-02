@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createTools } from '../src/main/agent/tools';
+import { checkedNote } from '../src/shared/citations';
 import { createApi } from '../src/main/api';
 import { AuditLog } from '../src/main/audit';
 import { createDerivedStore, DERIVED_FOLDER, numberedName, type DerivedStore } from '../src/main/connectors/derived';
@@ -19,6 +20,8 @@ import { fixture, tempDir } from './helpers';
 
 const TIMELINE =
   '# Timeline\n\n| Date | Event |\n|---|---|\n| 3 March 2022 | Agreement signed ("renews automatically", contract.txt p. 1) |\n';
+/** The timeline as saved: it quotes nothing in a citation, so the note at its end says nothing was checked. */
+const SAVED = `${TIMELINE}\n---\n\n${checkedNote(0, 0)}\n`;
 
 async function setup(opts: { store?: (saved: Map<string, Buffer>) => DerivedStore } = {}) {
   const dir = tempDir();
@@ -116,18 +119,18 @@ describe('the assistant saving a document it wrote', () => {
     const doc = f.store.db.evidence.find((e) => e.derivedFrom?.method === 'assistant-document')!;
     expect(doc).toMatchObject({
       name: 'Timeline of events.md',
-      sha256: sha256Hex(TIMELINE),
-      size: Buffer.byteLength(TIMELINE),
+      sha256: sha256Hex(SAVED),
+      size: Buffer.byteLength(SAVED),
       // A document of its own: no original it was made from, only the ones it is based on.
       derivedFrom: { evidenceId: '', method: 'assistant-document', chatId, basedOn: [original.id] },
       path: `/Case/${DERIVED_FOLDER}/Timeline of events.md`,
     });
     expect(f.evidence.parentOf(doc)).toBeUndefined();
-    expect(f.evidence.readVerified(doc).toString('utf8')).toBe(TIMELINE);
+    expect(f.evidence.readVerified(doc).toString('utf8')).toBe(SAVED);
 
     // Saved once, under its own title with no id in front, in the app's folder; nothing else was written.
     expect([...f.saved.keys()]).toEqual(['Timeline of events.md']);
-    expect(f.saved.get('Timeline of events.md')!.toString('utf8')).toBe(TIMELINE);
+    expect(f.saved.get('Timeline of events.md')!.toString('utf8')).toBe(SAVED);
     expect(new Map([...f.drive.files].map(([k, v]) => [k, v.bytes]))).toEqual(f.originals);
 
     const log = f.audit.readAll();
@@ -261,6 +264,40 @@ describe('the assistant saving a document it wrote', () => {
 });
 
 describe('exporting a session', () => {
+  it('prints a saved document as it was saved, with its checked quotations marked, and logs how many were checked', async () => {
+    const f = await setup();
+    const source = f.store.db.projects[0].sources[0];
+    const chatId = await f.run([
+      () => ({ toolCalls: [call('t1', 'open_document', { source_id: source.id, file_id: '/Case/contract.txt' })] }),
+      (_n, ids) => ({
+        toolCalls: [
+          call('t2', 'save_document', {
+            title: 'Renewal',
+            markdown: `| Date | Event |\n|---|---|\n| 2022 | Term [[${ids[0]} p.1 "renews automatically"]] |\n`,
+            based_on: ids,
+          }),
+        ],
+      }),
+    ]);
+    const doc = f.store.db.evidence.find((e) => e.derivedFrom?.method === 'assistant-document')!;
+    const text = f.evidence.readVerified(doc).toString('utf8');
+    expect(text).toContain(
+      `“renews automatically” ([contract.txt, section 1](citeseal:${doc.derivedFrom!.basedOn![0]}/1 "Quotation checked word for word"))`,
+    );
+    expect(f.audit.readAll().find((e) => e.action === 'evidence.derive')!.detail).toMatchObject({
+      quotationsChecked: 1,
+      pageLinks: 0,
+    });
+    await f.api.exportChat(chatId);
+    const html = f.printed.at(-1)!;
+    expect(html).toContain('<td>Term “renews automatically” (contract.txt, section 1 ✓)</td>');
+    expect(html).toContain('Quotations marked ✓ (1) were found word for word on the page cited when it was saved.');
+    // What the assistant sent is only in the appendix.
+    const main = html.split('Appendix: the steps as recorded')[0];
+    expect(main).not.toContain('citeseal:');
+    expect(main).not.toContain('[[');
+  });
+
   it('prints every message, reply and step to a PDF where the person chooses, and logs its fingerprint', async () => {
     const f = await setup();
     const source = f.store.db.projects[0].sources[0];
@@ -353,7 +390,7 @@ describe('saving a document from a folder on this computer', () => {
     const doc = f.store.db.evidence.find((e) => e.derivedFrom?.method === 'assistant-document')!;
     const file = path.join(fs.realpathSync(f.docs), DERIVED_FOLDER, 'Timeline (2).md');
     expect(doc).toMatchObject({ name: 'Timeline (2).md', path: `/${DERIVED_FOLDER}/Timeline (2).md`, savedTo: file });
-    expect(fs.readFileSync(file, 'utf8')).toBe(TIMELINE);
+    expect(fs.readFileSync(file, 'utf8')).toBe(SAVED);
     expect(fs.readFileSync(path.join(f.docs, DERIVED_FOLDER, 'Timeline.md'), 'utf8')).toBe('mine');
     expect(fs.readFileSync(path.join(f.docs, 'contract.txt'), 'utf8')).toBe('This Agreement renews automatically.');
     expect(f.audit.readAll().find((e) => e.action === 'evidence.save_derived')).toMatchObject({
@@ -369,7 +406,7 @@ describe('saving a document from a folder on this computer', () => {
     await f.api.showSavedFile(doc.id);
     expect(f.shown).toEqual([file]);
     expect(await f.api.saveCopyOf(f.project.id, doc.id)).toBe(f.out);
-    expect(fs.readFileSync(f.out, 'utf8')).toBe(TIMELINE);
+    expect(fs.readFileSync(f.out, 'utf8')).toBe(SAVED);
     expect(f.audit.readAll().at(-1)).toMatchObject({
       action: 'evidence.save_copy',
       detail: { evidenceId: doc.id, sha256: doc.sha256 },

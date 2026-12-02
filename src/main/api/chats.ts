@@ -179,8 +179,16 @@ export function chatMethods(
       ...(deps.freeze ? { freeze: (rec: EvidenceRecord) => freeze(rec, `agent:${member.id}`) } : {}),
       // The assistant's one write: a new Markdown file, recorded here and then added to the app's own
       // folder by the same create-only code that saves every other copy (connectors/derived.ts).
-      saveDocument: async ({ title, markdown, basedOn }) =>
-        saveAssistantDocument(basedOn, title, markdown, member.id, `${profile.name} / ${profile.model}`, chatId),
+      saveDocument: async ({ title, markdown, basedOn, checked }) =>
+        saveAssistantDocument(
+          basedOn,
+          title,
+          markdown,
+          member.id,
+          `${profile.name} / ${profile.model}`,
+          chatId,
+          checked,
+        ),
       ...(deps.speech
         ? {
             transcribeSpeech: (rec: EvidenceRecord, language: string) =>

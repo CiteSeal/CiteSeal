@@ -463,6 +463,8 @@ export function TextSection(props: {
   active: string | null;
   /** A Markdown file, shown formatted. Its words are the same; quotes from it are checked against them. */
   markdown?: boolean;
+  /** Opens the document a citation in a saved document points to, at its page. */
+  onCite?(evidenceId: string, page: number): void;
   onPick(id: string): void;
   onSelect(page: number, quote: string, at: { x: number; y: number }): void;
 }) {
@@ -512,7 +514,7 @@ export function TextSection(props: {
         </div>
         {props.markdown ? (
           <div ref={body} className="text-section-body formatted">
-            <Markdown text={props.text} />
+            <Markdown text={props.text} onCite={props.onCite} />
           </div>
         ) : (
           <div ref={body} className="text-section-body">

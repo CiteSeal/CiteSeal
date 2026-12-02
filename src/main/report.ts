@@ -1,4 +1,5 @@
 import { escapeHtml } from './util';
+import { rewriteCitations, savedCitations } from '../shared/citations';
 import { clip, plural } from '../shared/text';
 import { type AuditNames, describeAudit } from '../shared/auditText';
 import { plainMentions } from '../shared/mentions';
@@ -401,8 +402,26 @@ export interface ChatExportInput {
   members: Member[];
   /** The project's evidence records, to name the documents a step refers to. */
   evidence: EvidenceRecord[];
+  /** The text of each document the assistant saved, as it was saved, by evidence id, where its copy can be read. */
+  saved?: Record<string, string>;
   exportedAt: string;
   exportedBy: string;
+}
+
+/**
+ * A document the assistant saved, for print: its citations as the document and page, a checked
+ * quotation's marked ✓, and a line saying what was checked when it was saved.
+ */
+function savedDoc(markdown: string): { html: string; checked: string } {
+  const cites = savedCitations(markdown);
+  const quotations = cites.filter((c) => c.checked).length;
+  const links = cites.length - quotations;
+  const html = md(rewriteCitations(markdown, (c) => `${c.label}${c.checked ? ' ✓' : ''}`));
+  const checked =
+    quotations > 0
+      ? `Quotations marked ✓ (${quotations}) were found word for word on the page cited when it was saved${links ? `; ${plural2(links, 'link')} to a page with no quotation ${links === 1 ? 'was' : 'were'} not checked` : ''}. Nothing else in it was checked.`
+      : 'No quotation in it was checked against the documents.';
+  return { html, checked };
 }
 
 /** Markdown the assistant wrote, as HTML. Any HTML in it is shown as text, never used. */
@@ -480,7 +499,9 @@ export function chatHtml(r: ChatExportInput): string {
         if (call.name !== 'save_document' || !res || res.isError) return line;
         const i = (call.input ?? {}) as { title?: string; markdown?: string };
         const where = pick(res.content, 'saved_in');
-        return `${line}<li class="saved"><div class="saved-head">Saved document: ${esc(pick(res.content, 'name') ?? i.title ?? '')}${where ? `<div class="meta">Saved as ${esc(where)}</div>` : ''}</div><div class="doc">${md(i.markdown ?? '')}</div></li>`;
+        const id = pick(res.content, 'evidence_id');
+        const doc = savedDoc((id && r.saved?.[id]) ?? i.markdown ?? '');
+        return `${line}<li class="saved"><div class="saved-head">Saved document: ${esc(pick(res.content, 'name') ?? i.title ?? '')}${where ? `<div class="meta">Saved as ${esc(where)}</div>` : ''}<div class="meta">${esc(doc.checked)}</div></div><div class="doc">${doc.html}</div></li>`;
       })
       .join('');
     body.push(

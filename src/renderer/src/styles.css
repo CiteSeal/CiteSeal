@@ -3602,6 +3602,17 @@ tr.target > td {
 .text-section-body.formatted a {
   color: var(--ink);
 }
+/* A citation in a document the assistant saved: it opens the page cited. A checked quotation's link says so. */
+.text-section-body.formatted a[href^='#cite:'] {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.text-section-body.formatted a[href^='#cite:'][title]::after {
+  content: ' \2713';
+  font-size: 0.85em;
+  color: var(--good);
+}
 .text-section-body::selection {
   background: color-mix(in srgb, var(--ink) 25%, transparent);
 }

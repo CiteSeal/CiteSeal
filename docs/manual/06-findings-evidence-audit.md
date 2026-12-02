@@ -4,7 +4,9 @@
 
 A finding is a statement by the assistant backed by one or more quotes. The app stores a finding only if every quote
 appears word for word on the cited page of the stored document (differences in spacing are ignored). If a quote
-does not match, the finding is refused and the refusal is logged.
+does not match, the finding is refused and the refusal is logged. Quotations in a document the assistant saves are
+checked the same way, and the document is not saved until all of them are found (see
+[Saving what the assistant wrote](04-projects-and-reviews.md#saving-what-the-assistant-wrote) in chapter 4).
 
 ![Findings: a person's note, a person's finding with a quote, and one from the AI assistant](../screens/findings.png)
 

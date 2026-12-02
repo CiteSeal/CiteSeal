@@ -204,7 +204,7 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     }
     case 'evidence.derive': {
       if (d.method === 'assistant-document')
-        return `${who} saved a document it wrote, ${q(str(d.name) ?? 'a new file')}, based on ${series(list(d.basedOn).map((id) => doc(id)))} (SHA-256 ${hash(d.sha256)}).`;
+        return `${who} saved a document it wrote, ${q(str(d.name) ?? 'a new file')}, based on ${series(list(d.basedOn).map((id) => doc(id)))}${num(d.quotationsChecked) !== undefined ? `, with ${plural(num(d.quotationsChecked)!, 'quotation')} checked word for word` : ''} (SHA-256 ${hash(d.sha256)}).`;
       const kind =
         d.method === 'frozen-pdf'
           ? 'a frozen PDF copy'
@@ -235,6 +235,8 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     }
     case 'finding.rejected_unverified':
       return `The app refused the assistant's finding ${q(str(d.title) ?? 'untitled')} because its quotes could not be found in the documents.`;
+    case 'document.rejected_unverified':
+      return `The app refused to save the assistant's document ${q(str(d.title) ?? 'untitled')} because ${plural(list(d.problems).length, 'citation')} in it could not be found in the documents.`;
     case 'crosscheck.run':
       return `${who} checked ${str(d.documents) ?? 'the'} documents against each other and shared the results with the project.`;
     case 'finding.review':

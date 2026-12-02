@@ -47,6 +47,8 @@ export interface ToolContext {
     title: string;
     markdown: string;
     basedOn: EvidenceRecord[];
+    /** How many quotations in it were checked word for word, and how many links to a page it has with no quotation. */
+    checked?: { quotations: number; pageLinks: number };
   }): Promise<{ record: EvidenceRecord; location: string }>;
 }
 
