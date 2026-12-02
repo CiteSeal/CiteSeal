@@ -34,6 +34,9 @@ export const TOOL_LABEL: Record<string, string> = {
   reply_in_thread: 'Replied in a thread',
   add_to_chronology: 'Added to the chronology',
   list_chronology: 'Read the chronology',
+  add_person: "Added to who's who",
+  add_person_names: 'Added other names',
+  list_people: "Read who's who",
   delegate_task: 'Delegated a task',
 };
 
@@ -74,6 +77,9 @@ export const TOOL_PLAIN: Record<string, string> = {
   reply_in_thread: 'a reply in a thread',
   add_to_chronology: 'entries in the chronology',
   list_chronology: 'the chronology',
+  add_person: "entries in who's who",
+  add_person_names: "other names in who's who",
+  list_people: "who's who",
   delegate_task: 'a task handed to a helper',
 };
 

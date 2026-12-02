@@ -756,6 +756,49 @@ export interface FactInput {
 /** What a person may change in a fact already recorded. Its quotations stay as they were checked. */
 export type FactPatch = Partial<Pick<FactInput, 'date' | 'until' | 'approximate' | 'statement' | 'people' | 'issues'>>;
 
+/**
+ * Someone in the documents: a person or an organization, with the name the documents use, the other names that
+ * refer to them, and what the documents say they are. Each quotation is checked word for word like a finding's. The
+ * chronology's facts name people by any of these names, so the names of one entry are kept apart from every other's.
+ */
+export interface Person {
+  id: string;
+  projectId: string;
+  /** The session the assistant recorded it in; empty for one a person wrote. */
+  chatId: string;
+  /** The name the documents use most: "Ana Diaz", "Northwind Logistics Ltd". */
+  name: string;
+  kind: 'person' | 'organization';
+  /** What the documents say they are: "Chief Executive, Acme Corp". */
+  role?: string;
+  /** Other names the documents use for them: "Ms. Diaz", "A. Diaz", an email address. */
+  aliases: string[];
+  /** A reviewer's own note about them. */
+  note?: string;
+  citations: Citation[];
+  status: FindingStatus;
+  createdAt: string;
+  /** Model profile + model that proposed it, or the name of the person who wrote it. */
+  proposedBy: string;
+  author?: string;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  edited?: { by: string; at: string };
+}
+
+/** Someone a reviewer adds. Quotations are optional; each one given is checked against the document. */
+export interface PersonInput {
+  name: string;
+  kind: Person['kind'];
+  role?: string;
+  aliases: string[];
+  note?: string;
+  citations: { evidenceId: string; page: number; quote: string }[];
+}
+
+/** What a reviewer may change in someone already listed. The quotations stay as they were checked. */
+export type PersonPatch = Partial<Pick<PersonInput, 'name' | 'kind' | 'role' | 'aliases' | 'note'>>;
+
 export interface AuditEntry {
   seq: number;
   ts: string;

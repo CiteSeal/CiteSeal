@@ -146,6 +146,7 @@ describe('the report page', () => {
     recordSource: 'this computer',
     findings: [],
     facts: [],
+    people: [],
     evidence: [],
     chats: [],
     audit: [],

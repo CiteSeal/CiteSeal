@@ -106,6 +106,11 @@ gets measured.
 
 ### People and organizations
 
+**Built on December 2, 2026** (manual, [chapter 6](manual/06-findings-evidence-audit.md#whos-who)): a who's who per
+project, with roles, other names that merge spellings, checked quotes and review status; each entry lists the facts of
+the chronology that name it, and the chronology follows the merged names. Still open: who communicated with whom
+(needs email ingestion) and pulling people out of documents without the assistant.
+
 Extract the people and organizations in the documents, merge aliases and email addresses into one list of who is who,
 and draw who communicated with whom. Today the graph joins files only. Relativity, Everlaw, Reveal, Harvey, Nuix,
 CaseFleet and i2 all have some form of this.

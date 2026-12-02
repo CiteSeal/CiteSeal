@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { factWhen } from '../../shared/chronology';
-import type { ChatMeta, EvidenceRecord, Fact, Finding } from '../../shared/types';
+import type { ChatMeta, EvidenceRecord, Fact, Finding, Person } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
 import type { ProjectTab } from './Project';
@@ -19,6 +19,7 @@ export type Destination =
       chatId?: string;
       findingId?: string;
       factId?: string;
+      personId?: string;
       evidenceId?: string;
       query?: string;
     };
@@ -35,6 +36,7 @@ interface Row {
     | 'Said in sessions'
     | 'Findings'
     | 'Chronology'
+    | "Who's who"
     | 'Documents'
     | 'People'
     | 'Inside documents';
@@ -53,6 +55,7 @@ interface Loaded {
   chats: ChatMeta[];
   findings: Finding[];
   facts: Fact[];
+  people: Person[];
   evidence: EvidenceRecord[];
 }
 
@@ -63,6 +66,7 @@ const GROUPS: Row['group'][] = [
   'Said in sessions',
   'Findings',
   'Chronology',
+  "Who's who",
   'Documents',
   'People',
   'Inside documents',
@@ -125,11 +129,15 @@ export function Palette({
           .filter(Boolean)
           .map((id) => load(id).catch(() => [] as T[])),
       ).then((lists) => lists.flat());
-    void Promise.all([each(api.listChats), each(api.listFindings), each(api.listFacts), each(api.listEvidence)]).then(
-      ([chats, findings, facts, evidence]) => {
-        if (live) setLoaded({ chats, findings, facts, evidence });
-      },
-    );
+    void Promise.all([
+      each(api.listChats),
+      each(api.listFindings),
+      each(api.listFacts),
+      each(api.listPeople),
+      each(api.listEvidence),
+    ]).then(([chats, findings, facts, people, evidence]) => {
+      if (live) setLoaded({ chats, findings, facts, people, evidence });
+    });
     return () => {
       live = false;
     };
@@ -224,6 +232,18 @@ export function Palette({
         typedOnly: true,
         more: `${f.people.join(' ')} ${f.issues.join(' ')} ${f.citations.map((c) => c.quote).join(' ')}`,
         to: { kind: 'project', projectId: f.projectId, tab: 'Chronology', factId: f.id },
+      });
+    }
+    for (const p of loaded?.people ?? []) {
+      out.push({
+        id: `w-${p.id}`,
+        group: "Who's who",
+        icon: p.kind === 'organization' ? 'building' : 'user',
+        title: p.name,
+        sub: `${p.role ?? (p.kind === 'organization' ? 'organization' : 'person')} · ${p.status} · ${projectName(p.projectId)}`,
+        typedOnly: true,
+        more: `${p.aliases.join(' ')} ${p.note ?? ''}`,
+        to: { kind: 'project', projectId: p.projectId, tab: 'People', personId: p.id },
       });
     }
     for (const e of loaded?.evidence ?? []) {
@@ -352,7 +372,7 @@ export function Palette({
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search projects, sessions and what was said in them, findings, the chronology, documents, people, settings"
+            placeholder="Search projects, sessions and what was said in them, findings, the chronology, who's who, documents, people, settings"
             role="combobox"
             aria-expanded="true"
             aria-controls="palette-results"
@@ -398,7 +418,7 @@ export function Palette({
             <kbd>↵</kbd> to open
           </span>
           {query.trim() !== '' && !(loaded && said) && (
-            <span>Still reading sessions, findings, the chronology and documents…</span>
+            <span>Still reading sessions, findings, the chronology, who's who and documents…</span>
           )}
         </div>
       </div>

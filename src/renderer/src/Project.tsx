@@ -10,6 +10,7 @@ import { AuditTab } from './ProjectAudit';
 import { CrossChecksTab } from './ProjectCrossChecks';
 import { FindingsTab } from './ProjectFindings';
 import { ChronologyTab } from './ProjectChronology';
+import { PeopleTab } from './ProjectPeople';
 import { HighlightsTab } from './ProjectHighlights';
 import { ProjectMenu } from './ProjectMenu';
 import { SourcesTab } from './ProjectSources';
@@ -21,6 +22,7 @@ const TABS = [
   'Sessions',
   'Findings',
   'Chronology',
+  'People',
   'Highlights',
   'Files',
   'Cross-checks',
@@ -39,6 +41,9 @@ export interface Jump {
   chatId?: string;
   findingId?: string;
   factId?: string;
+  /** The Chronology tab filtered to someone, by any of their names. */
+  person?: string;
+  personId?: string;
   evidenceId?: string;
   query?: string;
   draft?: string;
@@ -184,8 +189,22 @@ export function ProjectView({
               project={project}
               readOnly={readOnly}
               openDocument={openDocument}
-              focus={pending?.factId ? pending : null}
+              focus={pending?.factId || pending?.person ? pending : null}
               changed={closedViewer}
+              ask={ask}
+            />
+          )}
+          {tab === 'People' && (
+            <PeopleTab
+              ctx={ctx}
+              project={project}
+              readOnly={readOnly}
+              openDocument={openDocument}
+              focus={pending?.personId ? pending : null}
+              goChronology={(where) => {
+                setTab('Chronology');
+                setPending({ ...where, n: Date.now() });
+              }}
               ask={ask}
             />
           )}

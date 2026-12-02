@@ -22,6 +22,9 @@ import type {
   Fact,
   FactInput,
   FactPatch,
+  Person,
+  PersonInput,
+  PersonPatch,
   Finding,
   FindingInput,
   FindingStatus,
@@ -179,6 +182,16 @@ export interface Api {
    * back to proposed; one of your own stays confirmed in your name.
    */
   editFact(factId: string, patch: FactPatch): Promise<Fact>;
+  /** Who's who: the project's people and organizations, by name. */
+  listPeople(projectId: string): Promise<Person[]>;
+  /** Someone a reviewer adds to who's who. Each quote is checked word for word; it starts confirmed in their name. */
+  addPerson(projectId: string, input: PersonInput): Promise<Person>;
+  setPersonStatus(personId: string, status: FindingStatus): Promise<void>;
+  /**
+   * Change an entry's name, kind, role, other names or note; its quotations stay as checked. Anyone else's entry goes
+   * back to proposed unless only the note changed; one of your own stays confirmed in your name.
+   */
+  editPerson(personId: string, patch: PersonPatch): Promise<Person>;
   listEvidence(projectId: string): Promise<EvidenceRecord[]>;
   verifyEvidence(projectId: string): Promise<{ checked: number; failed: string[]; unreachable: number }>;
   /** Open a document in the viewer. Recorded as an access, like any other reading of it. */
@@ -348,6 +361,7 @@ export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
   'liveStep',
   'listFindings',
   'listFacts',
+  'listPeople',
   'listHighlights',
   'lastCrossCheck',
   'crossCheckProgress',

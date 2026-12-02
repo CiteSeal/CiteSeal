@@ -1,5 +1,6 @@
 import { chronologyGaps, factWhen, gapLength, factDateLabel } from '../shared/chronology';
-import type { Citation, Fact, Member, Project } from '../shared/types';
+import { appearances } from '../shared/people';
+import type { Citation, Fact, Member, Person, Project } from '../shared/types';
 import { escapeHtml as esc } from './util';
 
 /** The chronology as it is printed (in the review report and on its own) and as a CSV file for a spreadsheet. */
@@ -14,7 +15,7 @@ const place = (c: Citation) =>
 type NameOf = (id: string | null | undefined) => string;
 
 /** Who recorded a fact and who decided on it, in one line. */
-function provenance(f: Fact, name: NameOf): string {
+function provenance(f: Fact | Person, name: NameOf): string {
   const by = f.author ? `Written by ${name(f.author)}` : `Proposed by ${f.proposedBy}`;
   const decided =
     f.status === 'proposed'
@@ -163,4 +164,29 @@ export function chronologyCsv(facts: Fact[], members: Member[]): string {
     f.id,
   ]);
   return `\uFEFF${[head, ...rows].map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
+}
+
+/** Who's who in the review report: each entry with its other names, role, the passages behind it and the facts naming it. */
+export function peopleTable(people: Person[], facts: Fact[], name: NameOf): string {
+  const standing = people.filter((p) => p.status !== 'rejected');
+  if (standing.length === 0) return '<p>No one is listed in who’s who.</p>';
+  const seen = appearances(people, facts);
+  const rows = standing.map((p) => {
+    const a = seen.get(p.id);
+    const sources = p.citations.length
+      ? p.citations
+          .map(
+            (c) =>
+              `<div class="src">“${esc(c.quote)}”<div class="meta">${esc(c.fileName)} · ${esc(place(c))}${c.ocr ? ' · <b>read by OCR</b>' : ''} · SHA-256 <span class="mono">${esc(c.sha256)}</span></div></div>`,
+          )
+          .join('')
+      : '<div class="meta"><i>No quotation: written from what a person knows.</i></div>';
+    return `<tr>
+    <td><b>${esc(p.name)}</b> <span class="tag ${p.status}">${p.status}</span><div class="meta">${p.kind === 'organization' ? 'Organization' : 'Person'}${p.aliases.length ? ` · also named ${esc(p.aliases.join(', '))}` : ''}</div></td>
+    <td>${p.role ? esc(p.role) : '<span class="meta">No role recorded.</span>'}${sources}
+      ${p.note ? `<div class="meta">Reviewer’s note: ${esc(p.note)}</div>` : ''}
+      <div class="meta">${a ? `Named in ${a.facts.length === 1 ? '1 fact' : `${a.facts.length} facts`} of the chronology, ${a.first === a.last ? `dated ${esc(factDateLabel(a.first!))}` : `from ${esc(factDateLabel(a.first!))} to ${esc(factDateLabel(a.last!))}`}.` : 'Named in no fact of the chronology.'} ${esc(provenance(p, name))}</div></td>
+  </tr>`;
+  });
+  return `<table class="chron"><thead><tr><th style="width:26%">Who</th><th>What the documents say, and the passages that show it</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
 }

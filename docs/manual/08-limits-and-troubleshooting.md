@@ -49,6 +49,9 @@
 - **Read a date written any other way in the chronology.** Dates are typed as `2019`, `2019-03`, `2019-03-04` or
   `2019-03-04 14:30`, so that 03/04/2019 can never be read as the wrong day. A fact's quotes cannot be changed after
   it is saved; add a new fact instead.
+- **Tell people apart by anything but their names.** Who's who joins the chronology's facts to an entry by name alone.
+  Two different people with the same name need different written names (add a middle initial or the role), and a
+  name added to the wrong entry moves its facts there until it is removed.
 - **Other formats for saved documents.** The assistant saves what it wrote as Markdown only, not as Word or PDF.
 - **Captured frames in exports.** Frames captured from a video, with their comments and notes, are in the audit log
   and on the Files tab, but are not yet in the PDF report or the JSON export (a data file that other software can read).

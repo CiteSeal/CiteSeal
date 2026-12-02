@@ -141,6 +141,7 @@ confirmed findings, their quotes and pages, which documents were read, and the p
 | **Session** | One conversation with the assistant inside a project. |
 | **Finding** | Something the assistant (or you) recorded, with its quote and page. It waits for a person to confirm or reject it. |
 | **Chronology** | The project's list of what happened and when. Each entry, a **fact**, has a date and the quote that shows it, and waits for a person to confirm or reject it like a finding. |
+| **Who's who** | The project's list of the people and organizations in the documents, on the People tab: what the documents say each one is, the other names they go by, and the facts that name them. |
 | **Evidence** | The record of every file the assistant opened, with a fingerprint that proves the file hasn't changed since. Check it from the project's ⋯ menu. |
 | **Audit log** | The project's diary: every file opened, every question sent to the AI, every decision made, and by whom. It can't be quietly edited. |
 | **Model** | The AI service doing the reading, such as DeepSeek or Claude. |

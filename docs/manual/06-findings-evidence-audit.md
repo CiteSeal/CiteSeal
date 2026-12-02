@@ -128,6 +128,48 @@ Neither includes the documents. Each export is written to the audit log with the
 file is saved. The project's PDF report and JSON export also include the chronology (see
 [Exporting a review](#exporting-a-review)).
 
+## Who's who
+
+The **People** tab lists the people and organizations in the documents. Each entry has the name the documents use
+most, what the documents say they are (their **role**, such as "Chief Executive, Acme Corp"), the **other names** the
+documents use for them ("Ms. Diaz", "A. Diaz", an email address), and the passages that show it, checked word for word
+like a finding's quotes. People and organizations are listed apart, by name.
+
+![Who's who: each person with their role, other names and quote, and beside them the facts of the chronology that name them](../screens/people.png)
+
+Beside each entry are the facts in the [chronology](#the-chronology) that name them, by any of their names, in date
+order: how many, the span of time they run over, the first few (**Show all** lists the rest), the documents those facts
+quote and the issues they bear on. Click a fact to open it in the chronology, or **Open in the chronology** to see the
+chronology filtered to that person.
+
+**Building it.** Ask the assistant, for example "Build a who's who of these documents", or press **Ask the assistant
+to build one** on the empty tab. Its entries start as **proposed**. Every name it gives, the entry's own and each other
+name, must appear in one of the passages it quotes, and the app checks that as well as the quotes themselves. It adds
+another name to someone only when the documents make clear it is the same person; when that is only likely, it is told
+to ask you.
+
+**Adding someone yourself.** Press **Add someone**, give the name and say whether it is a person or an organization.
+The role, other names, a note and quotes are optional. A note is your own remark, shown as **Reviewer's note**, not as
+what the documents say. Press **Add to who's who** to save. An entry you write carries your name and starts as
+confirmed.
+
+**One name, one entry.** Two entries in a project never share a name, whatever the capitals or spacing, because the
+chronology could not tell them apart: a name that another entry already has is refused, with the name of that entry. A
+rejected entry gives its names up.
+
+**Names the chronology uses that are not listed yet** are gathered at the end of the tab, each with how many facts use
+it; the line under the filters links there. For each one, **Add** starts a new entry with that name, or **Same as…**
+makes it another name of someone already listed, so that its facts become theirs. This is how "T. Becker" and
+"Tom Becker" become one person.
+
+**Checking and changing an entry** work as for a fact: **Confirm**, **Reject** and **Reopen**, and **Edit** for the
+name, kind, role, other names and note, while the quotes stay as checked. A change to someone else's entry puts it back
+to proposed, so that someone confirms it as it now reads, unless only the note changed; one you wrote stays confirmed in
+your name. Filter the list by words, by kind, or by status as on the Chronology tab.
+
+In the chronology, a person in who's who is found by any of their names: choosing **Ana Diaz** in the person menu, or
+clicking a chip that says "Ms. Diaz", shows every fact that names her either way.
+
 ## Evidence
 
 Every document the assistant opens is recorded as evidence. Opening a document:
@@ -518,6 +560,8 @@ A report to read and hand over. It contains:
   behind each quote, and who decided.
 - **Chronology**: the facts in date order, with their quotes and who decided, the lines marking long stretches with
   nothing on record, and the rejected facts listed apart.
+- **Who's who**: each person and organization with their role, other names, quotes, and how many facts of the
+  chronology name them. Rejected entries are left out.
 - **Documents**: every document acquired, with its fingerprint, version, how often it was opened and which models
   received it.
 - **Models and data handling**: every model this project's log shows a call to. For each: its address, whether it
@@ -541,6 +585,6 @@ terms your own account is under, or that the provider keeps to them.
 
 ### JSON data
 
-A data file (JSON) that other software can read: the project, its findings and the facts of its chronology with who
-reviewed them, the evidence records with fingerprints, this project's audit entries, and the result of verifying the
+A data file (JSON) that other software can read: the project, its findings, the facts of its chronology and the entries
+of its who's who with who reviewed them, the evidence records with fingerprints, this project's audit entries, and the result of verifying the
 audit chain. It does not include the conversations, and making it contacts no one.

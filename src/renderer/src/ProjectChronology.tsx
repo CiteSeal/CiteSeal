@@ -1,6 +1,7 @@
 import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { chronologyGaps, factDateLabel, factWhen, gapLength } from '../../shared/chronology';
-import type { EvidenceRecord, ExportResult, Fact, Project } from '../../shared/types';
+import { nameIndex, nameKey } from '../../shared/people';
+import type { EvidenceRecord, ExportResult, Fact, Person, Project } from '../../shared/types';
 import { draftInput, draftOf, draftReady, EMPTY_DRAFT, type FactDraft, FactFields } from './FactFields';
 import { api } from './api';
 import type { Ctx } from './App';
@@ -34,6 +35,12 @@ export function ChronologyTab({
   ask?: (draft: string) => void;
 }) {
   const [facts, reload] = useLoader<Fact[]>(project.id, () => api.listFacts(project.id), ctx.notify);
+  // Who's who: a fact naming someone by any of their names is theirs, so filtering by a person finds them all.
+  const [listed] = useLoader<Person[]>(project.id, () => api.listPeople(project.id), ctx.notify);
+  const canon = useMemo(() => {
+    const index = nameIndex(listed ?? []);
+    return (name: string) => index.get(nameKey(name))?.name ?? name.replace(/\s+/g, ' ').trim();
+  }, [listed]);
   useEffect(() => {
     if (changed > 0) reload();
   }, [changed, reload]);
@@ -41,6 +48,11 @@ export function ChronologyTab({
   // Typing stays quick in a long chronology: the list catches up with the filter a moment later.
   const needle = useDeferredValue(words.trim().toLowerCase());
   const [person, setPerson] = useState('');
+  // Arriving from the People tab: the chronology filtered to that person.
+  useEffect(() => {
+    if (focus?.person) setPerson(canon(focus.person));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus]);
   const [issue, setIssue] = useState('');
   /** Which decisions to show: open (proposed and confirmed, the default), one status, or all of them. */
   const [status, setStatus] = useState<'open' | Fact['status'] | 'all'>('open');
@@ -59,12 +71,18 @@ export function ChronologyTab({
     if (!facts) return null;
     const sorted = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
     return {
-      people: sorted(facts.flatMap((f) => f.people)),
+      people: sorted(facts.flatMap((f) => f.people.map(canon))),
       issues: sorted(facts.flatMap((f) => f.issues)),
       words: new Map(
         facts.map((f) => [
           f.id,
-          [f.statement, ...f.people, ...f.issues, ...f.citations.map((c) => `${c.quote} ${c.fileName}`)]
+          [
+            f.statement,
+            ...f.people,
+            ...f.people.map(canon),
+            ...f.issues,
+            ...f.citations.map((c) => `${c.quote} ${c.fileName}`),
+          ]
             .join(' ')
             .toLowerCase(),
         ]),
@@ -72,18 +90,18 @@ export function ChronologyTab({
       rejected: facts.filter((f) => f.status === 'rejected').length,
       proposed: facts.filter((f) => f.status === 'proposed').length,
     };
-  }, [facts]);
+  }, [facts, canon]);
   const filtered = Boolean(needle || person || issue || status !== 'open');
   const shown = useMemo(
     () =>
       (facts ?? []).filter(
         (f) =>
           (status === 'all' || (status === 'open' ? f.status !== 'rejected' : f.status === status)) &&
-          (!person || f.people.includes(person)) &&
+          (!person || f.people.some((n) => canon(n) === person)) &&
           (!issue || f.issues.includes(issue)) &&
           (!needle || index!.words.get(f.id)!.includes(needle)),
       ),
-    [facts, index, needle, person, issue, status],
+    [facts, index, needle, person, issue, status, canon],
   );
   // A long stretch with nothing on record is marked only on the whole chronology: with a filter on, it would
   // describe the filter.
@@ -336,6 +354,7 @@ export function ChronologyTab({
                       readOnly={readOnly}
                       name={name}
                       person={person}
+                      canon={canon}
                       issue={issue}
                       onPerson={setPerson}
                       onIssue={setIssue}
@@ -377,6 +396,7 @@ function FactRow({
   readOnly,
   name,
   person,
+  canon,
   issue,
   onPerson,
   onIssue,
@@ -390,6 +410,8 @@ function FactRow({
   readOnly: boolean;
   name(id: string | null | undefined): string;
   person: string;
+  /** The name someone is listed under in who's who, from any of their names. */
+  canon(name: string): string;
   issue: string;
   onPerson(p: string): void;
   onIssue(i: string): void;
@@ -432,9 +454,9 @@ function FactRow({
               <button
                 key={`p-${p}`}
                 className="chip person"
-                aria-pressed={person === p}
-                title={person === p ? 'Show every fact again' : `Show only the facts naming ${p}`}
-                onClick={() => onPerson(person === p ? '' : p)}
+                aria-pressed={person === canon(p)}
+                title={person === canon(p) ? 'Show every fact again' : `Show only the facts naming ${canon(p)}`}
+                onClick={() => onPerson(person === canon(p) ? '' : canon(p))}
               >
                 <Icon name="user" size={12} /> {p}
               </button>

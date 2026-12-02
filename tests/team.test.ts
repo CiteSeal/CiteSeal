@@ -725,6 +725,19 @@ describe('the chronology in a shared project', () => {
     expect((await rev.api.listAudit(project.id, 500)).map((e) => e.action)).toEqual(
       expect.arrayContaining(['fact.record', 'fact.edit', 'fact.review']),
     );
+
+    // Who's who travels the same way, and a name Rev merges in is on Olive's computer too.
+    const acme = await olive.api.addPerson(project.id, {
+      name: 'Acme Corp',
+      kind: 'organization',
+      aliases: [],
+      citations: [],
+    });
+    expect((await rev.api.listPeople(project.id)).map((p) => p.name)).toEqual(['Acme Corp']);
+    await rev.api.editPerson(acme.id, { aliases: ['Acme'] });
+    expect(await olive.api.listPeople(project.id)).toMatchObject([
+      { id: acme.id, aliases: ['Acme'], status: 'proposed', edited: { by: revMember.id } },
+    ]);
   });
 });
 

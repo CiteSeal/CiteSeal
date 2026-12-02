@@ -11,6 +11,7 @@ import type {
   FileNote,
   Fact,
   Finding,
+  Person,
   FrameGrab,
   Role,
   Source,
@@ -56,6 +57,7 @@ interface Attachment {
   evidence?: EvidenceRecord;
   finding?: Finding;
   fact?: Fact;
+  person?: Person;
   fileNote?: FileNote;
   fileLink?: FileLink;
   fileLinkRemoved?: string;
@@ -97,6 +99,7 @@ export function createReplica(deps: {
       evidenceId?: string;
       findingId?: string;
       factId?: string;
+      personId?: string;
       key?: string;
       linkId?: string;
     };
@@ -159,6 +162,10 @@ export function createReplica(deps: {
     if (entry.action === 'fact.record' || entry.action === 'fact.review' || entry.action === 'fact.edit') {
       const fact = db.facts.find((f) => f.id === d.factId);
       return fact ? { fact } : undefined;
+    }
+    if (['person.record', 'person.review', 'person.edit', 'person.names'].includes(entry.action)) {
+      const person = db.people.find((p) => p.id === d.personId);
+      return person ? { person } : undefined;
     }
     return undefined;
   };
@@ -330,6 +337,9 @@ export function createReplica(deps: {
     }
     if (attach.fact && attach.fact.projectId === projectId) {
       db.facts = [...db.facts.filter((f) => f.id !== attach.fact!.id), attach.fact];
+    }
+    if (attach.person && attach.person.projectId === projectId) {
+      db.people = [...db.people.filter((p) => p.id !== attach.person!.id), attach.person];
     }
   };
 

@@ -1,4 +1,4 @@
-import type { EvidenceRecord, Fact, Finding, ModelProfile, Turn } from '../../shared/types';
+import type { EvidenceRecord, Fact, Finding, ModelProfile, Person, Turn } from '../../shared/types';
 import { clip } from '../../shared/text';
 import { contextWindow } from '../../shared/context';
 import { isContextOverflow } from '../models';
@@ -150,7 +150,7 @@ const LEDGER_DOCUMENTS = 200;
 export function sessionLedger(
   turns: Turn[],
   chatId: string,
-  records: { evidence: EvidenceRecord[]; findings: Finding[]; facts?: Fact[] },
+  records: { evidence: EvidenceRecord[]; findings: Finding[]; facts?: Fact[]; people?: Person[] },
 ): string {
   const EVIDENCE_ID = /\bev_[0-9a-f]{8,}\b/g;
   const pages = new Map<string, number[]>();
@@ -201,6 +201,17 @@ export function sessionLedger(
         .join('\n')}`,
     );
   }
+  const people = (records.people ?? []).filter((p) => p.chatId === chatId);
+  if (people.length > 0) {
+    out.push(
+      `People and organizations this session added to who's who (${people.length}), with their status now:\n${people
+        .map(
+          (p) =>
+            `- ${p.id} [${p.kind}, ${p.status}] ${p.name}${p.aliases.length ? ` (also ${p.aliases.join(', ')})` : ''}`,
+        )
+        .join('\n')}`,
+    );
+  }
   const facts = (records.facts ?? []).filter((f) => f.chatId === chatId);
   if (facts.length > 0) {
     out.push(
@@ -218,7 +229,7 @@ Keep these, exactly:
 1. What the reviewer asked for and told you: the purpose, the scope, the people and terms, their preferences and decisions, and anything they ruled out, close to their own words. If their latest message is not yet answered, say what it asks and how far you have got with it.
 2. Which sources, folders and documents you have listed, searched, opened and read: each by name, with its source id, file id and evidence id (ev_…) and the pages read, and what you have not got to.
 3. What the documents established: the facts, names, dates, amounts and reference numbers that matter, each with the document and page it comes from. Give a quotation only where you can copy it from the text above, and copy it exactly.
-4. What is on record: findings recorded, events added to the chronology, labels, links, highlights and documents saved, and the questions you put to the reviewer with their answers.
+4. What is on record: findings recorded, events added to the chronology, people added to who's who, labels, links, highlights and documents saved, and the questions you put to the reviewer with their answers.
 5. Problems met (files that could not be read, doubtful OCR, steps that failed) and how each was handled.
 6. Where the work stands: what you were doing at this moment, what is still open, and what comes next.
 

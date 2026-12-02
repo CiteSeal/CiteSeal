@@ -17,6 +17,15 @@ export interface AuditNames {
 
 type D = Record<string, unknown>;
 
+/** A who's who entry's fields as a sentence names them. */
+const PERSON_FIELD: Record<string, string> = {
+  name: 'name',
+  kind: 'kind',
+  role: 'role',
+  aliases: 'other names',
+  note: 'note',
+};
+
 /** A fact's fields as a sentence names them. */
 const FACT_FIELD: Record<string, string> = {
   date: 'date',
@@ -274,6 +283,23 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       const fields = Object.keys((d.changed as D | undefined) ?? {}).map((k) => FACT_FIELD[k] ?? k);
       return `${who} changed a fact in the chronology: its ${series(fields.length ? fields : ['wording'])}${d.status === 'proposed' ? '. It is proposed again, for someone to confirm' : ''}.`;
     }
+    case 'person.record': {
+      const cites = list(d.citations).map((c) => `${doc((c as D).evidenceId)} p. ${(c as D).page}`);
+      const also = list(d.aliases).length ? `, also named ${series(list(d.aliases).map((a) => q(String(a))))}` : '';
+      return `${who} added ${q(str(d.name) ?? 'someone')} to who's who${str(d.role) ? ` as ${q(short(str(d.role)!))}` : ''}${also}${cites.length ? `, citing ${series(cites)}` : ''}.`;
+    }
+    case 'person.names': {
+      const cites = list(d.citations).map((c) => `${doc((c as D).evidenceId)} p. ${(c as D).page}`);
+      return `${who} added ${series(list(d.added).map((a) => q(String(a))))} as other names of ${q(str(d.name) ?? 'someone')} in who's who${cites.length ? `, citing ${series(cites)}` : ''}.`;
+    }
+    case 'person.rejected_unverified':
+      return `The app refused the assistant's entry in who's who for ${q(str(d.name) ?? 'someone')} because its quotes could not be found in the documents, or did not contain the names given.`;
+    case 'person.review':
+      return `${who} marked an entry in who's who as ${str(d.status) ?? 'reviewed'}.`;
+    case 'person.edit': {
+      const fields = Object.keys((d.changed as D | undefined) ?? {}).map((k) => PERSON_FIELD[k] ?? k);
+      return `${who} changed an entry in who's who: its ${series(fields.length ? fields : ['details'])}${d.status === 'proposed' ? '. It is proposed again, for someone to confirm' : ''}.`;
+    }
     case 'chronology.export':
       return `${who} exported the chronology as ${str(d.format) === 'csv' ? 'a CSV file' : 'a PDF'} (SHA-256 ${hash(d.sha256)}).`;
     case 'annotation.save':
@@ -339,6 +365,8 @@ const VIA: Record<string, string> = {
   annotate: 'to highlight it',
   record_finding: 'to check a quote in a finding',
   add_to_chronology: 'to check a quote for the chronology',
+  add_person: "to check a quote for who's who",
+  add_person_names: "to check a quote for who's who",
 };
 
 function describeTool(who: string, d: D, doc: (id: unknown, fallback?: unknown) => string): string {
@@ -379,6 +407,12 @@ function describeTool(who: string, d: D, doc: (id: unknown, fallback?: unknown) 
       return end(`added ${q(short(str(i.statement) ?? ''))} to the chronology`);
     case 'list_chronology':
       return end('read the chronology');
+    case 'add_person':
+      return end(`added ${q(str(i.name) ?? 'someone')} to who's who`);
+    case 'add_person_names':
+      return end(`added other names to an entry in who's who`);
+    case 'list_people':
+      return end("read who's who");
     case 'read_finding':
       return end('read a finding in full');
     case 'list_highlights':

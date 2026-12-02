@@ -232,6 +232,12 @@ shot('chronology', async () => {
   const gap = w.locator('.chron-gap').first();
   if (await gap.count()) await gap.evaluate((el) => el.scrollIntoView({ block: 'center' }));
 });
+shot('people', async () => {
+  await openProject();
+  await tab('People');
+  // The picture in the manual shows people; a workspace without any keeps that picture.
+  if ((await w.locator('.person-row').count()) === 0) throw new Error("this workspace has no one in who's who yet");
+});
 shot('files-list', async () => {
   await openProject();
   await tab('Files');

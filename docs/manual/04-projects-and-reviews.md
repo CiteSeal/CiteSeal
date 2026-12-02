@@ -291,7 +291,9 @@ is greyed out while the assistant is answering. The PDF review report (chapter 6
 | Record how two files relate | Linked files |
 | Record a finding with quotes | Recorded finding |
 | Add a dated event to the [chronology](06-findings-evidence-audit.md#the-chronology), with quotes | Added to the chronology |
-| Read what is already on record, yours as well as its own: findings and notes in full, the chronology, highlights with their comments and replies, notes on captured frames, and labels and links with who made each | Listed findings, Read a finding, Read the chronology, Read highlights and comments, Listed file labels |
+| Add a person or an organization to [who's who](06-findings-evidence-audit.md#whos-who), with quotes that name them | Added to who's who |
+| Add another name the documents use for someone in who's who | Added other names |
+| Read what is already on record, yours as well as its own: findings and notes in full, the chronology, who's who, highlights with their comments and replies, notes on captured frames, and labels and links with who made each | Listed findings, Read a finding, Read the chronology, Read who's who, Read highlights and comments, Listed file labels |
 | Save what it wrote (a timeline, a table, a memo) as a new document | Saved a document |
 
 What you write yourself is sent to the session's AI model when the assistant reads it, like the text of a
@@ -370,6 +372,7 @@ keys and Enter, or click a result, to go to it.
 | What was said in sessions | The words of a question or of the assistant's answer; all the words must be in the same message | That session |
 | Findings | Title, summary, severity and the quoted passages | The Findings tab, at that finding |
 | Facts in the chronology | What happened, its people and issues, and the quoted passages | The Chronology tab, at that fact |
+| Who's who | Name, other names, role and note | The People tab, at that entry |
 | Documents | Name and path of every document on record as evidence | The document in the viewer |
 | People | Name, email and role | Settings › Team |
 | Settings and actions | Name | That settings page, Home, or a new project |

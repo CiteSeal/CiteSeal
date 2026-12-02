@@ -294,11 +294,12 @@ export function createMove(deps: MoveDeps) {
       return id.startsWith('agent:') ? `agent:${mover}` : mover;
     };
     const mine = (x: { projectId: string }) => x.projectId === projectId;
-    for (const f of [...db.findings.filter(mine), ...db.facts.filter(mine)]) {
+    for (const f of [...db.findings.filter(mine), ...db.facts.filter(mine), ...db.people.filter(mine)]) {
       if (f.author) f.author = as(f.author);
       if (f.reviewedBy) f.reviewedBy = as(f.reviewedBy);
     }
-    for (const f of db.facts.filter(mine)) if (f.edited) f.edited = { ...f.edited, by: as(f.edited.by) };
+    for (const f of [...db.facts.filter(mine), ...db.people.filter(mine)])
+      if (f.edited) f.edited = { ...f.edited, by: as(f.edited.by) };
     for (const a of db.annotations.filter(mine)) a.by = as(a.by);
     for (const n of db.fileNotes.filter(mine)) if (n.updatedBy) n.updatedBy = as(n.updatedBy);
     for (const l of db.fileLinks.filter(mine)) l.by = as(l.by);

@@ -66,6 +66,9 @@ describe('agent tools', () => {
       'reply_in_thread',
       'add_to_chronology',
       'list_chronology',
+      'add_person',
+      'add_person_names',
+      'list_people',
     ]);
     for (const t of tools) expect(t.spec.inputSchema.type).toBe('object');
   });

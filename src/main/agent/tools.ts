@@ -2,6 +2,7 @@ import { ASK_TOOL, type Source } from '../../shared/types';
 import { OutOfScopeError } from '../evidence';
 import { browseTools } from './tools/browse';
 import { chronologyTools } from './tools/chronology';
+import { peopleTools } from './tools/people';
 import type { AgentTool, ToolContext, ToolKit } from './tools/define';
 import { examineTools } from './tools/examine';
 import { fileTools } from './tools/files';
@@ -49,6 +50,9 @@ const ORDER = [
   'reply_in_thread',
   'add_to_chronology',
   'list_chronology',
+  'add_person',
+  'add_person_names',
+  'list_people',
 ];
 
 /** Everything the assistant can do in one session of one project. The tools themselves are in tools/, by what they are for. */
@@ -92,7 +96,17 @@ export function createTools(ctx: ToolContext): AgentTool[] {
   };
 
   const byName = new Map(
-    [browseTools, readTools, recordTools, examineTools, mediaTools, fileTools, sessionTools, chronologyTools]
+    [
+      browseTools,
+      readTools,
+      recordTools,
+      examineTools,
+      mediaTools,
+      fileTools,
+      sessionTools,
+      chronologyTools,
+      peopleTools,
+    ]
       .flatMap((group) => group(kit))
       .map((t) => [t.spec.name, t]),
   );

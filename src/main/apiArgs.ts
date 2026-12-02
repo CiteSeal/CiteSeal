@@ -103,6 +103,22 @@ const factInput = shape({
   citations: z.array(shape({ evidenceId: id, page: num, quote: text })).max(1000),
 });
 const factPatch = shape(factFields);
+const personKind = z.enum(['person', 'organization']);
+const personInput = shape({
+  name: id,
+  kind: personKind,
+  role: opt(text),
+  aliases: z.array(id).max(1000),
+  note: opt(text),
+  citations: z.array(shape({ evidenceId: id, page: num, quote: text })).max(1000),
+});
+const personPatch = shape({
+  name: opt(id),
+  kind: opt(personKind),
+  role: opt(text),
+  aliases: opt(z.array(id).max(1000)),
+  note: opt(text),
+});
 const frameCapture = shape({ evidenceId: id, atSeconds: num, jpeg: text });
 const frameGrab = shape({ id, comment: opt(text), notes: opt(z.array(shape({ id, x: num, y: num, text })).max(1000)) });
 const annotation = shape({
@@ -187,6 +203,10 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   addFact: [id, factInput],
   setFactStatus: [id, z.enum(['proposed', 'confirmed', 'rejected'])],
   editFact: [id, factPatch],
+  listPeople: [id],
+  addPerson: [id, personInput],
+  setPersonStatus: [id, z.enum(['proposed', 'confirmed', 'rejected'])],
+  editPerson: [id, personPatch],
   listEvidence: [id],
   verifyEvidence: [id],
   viewDocument: [id, id],

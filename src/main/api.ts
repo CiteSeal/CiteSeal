@@ -31,6 +31,7 @@ import { transcriptionMethods } from './api/transcription';
 import { chatMethods } from './api/chats';
 import { findingMethods } from './api/findings';
 import { factMethods } from './api/facts';
+import { peopleMethods } from './api/people';
 import { exportMethods } from './api/exports';
 
 // The composition root of the API the app's screens call. The helpers and state the methods share are
@@ -114,6 +115,7 @@ export function createApi(deps: ApiDeps): Api {
     ...chatMethods(ctx),
     ...findingMethods(ctx),
     ...factMethods(ctx),
+    ...peopleMethods(ctx),
     ...exportMethods(ctx),
   };
   ctx.api = api;

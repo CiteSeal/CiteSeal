@@ -4945,6 +4945,212 @@ input.invalid {
     flex-wrap: wrap;
   }
 }
+/*
+ * Who's who. Each entry is a row of its section's panel: who they are by the documents on the left, and on the right
+ * the facts that name them, on a small line of time like the chronology's.
+ */
+.person-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 220px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: 'who facts' 'foot foot';
+  gap: 12px 32px;
+  padding: 16px 18px 12px;
+  border-top: 1px solid var(--line);
+}
+.person-row:first-child {
+  border-top: none;
+}
+.person-row.editing {
+  display: block;
+  padding: 18px;
+}
+.person-who,
+.person-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.person-who {
+  grid-area: who;
+}
+.person-facts {
+  grid-area: facts;
+}
+.person-foot {
+  grid-area: foot;
+}
+.person-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+}
+.person-mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--code);
+  color: var(--muted);
+}
+.person-title h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.person-role {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.person-aliases {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.person-aliases span {
+  color: var(--text);
+}
+.person-note {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  background: var(--code);
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.person-note-label {
+  margin-right: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.person-row .citation {
+  border: none;
+  padding: 6px 12px;
+  border-radius: var(--r-sm);
+}
+.person-row .citation .quote {
+  font-size: 14px;
+}
+.person-facts-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.person-fact-list {
+  position: relative;
+  margin: 0;
+  padding: 0 0 0 16px;
+  list-style: none;
+}
+.person-fact-list::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 12px;
+  bottom: 12px;
+  border-left: 1px solid var(--edge);
+}
+.person-fact-list li {
+  position: relative;
+}
+.person-fact-list li::before {
+  content: '';
+  position: absolute;
+  left: -15px;
+  top: 11px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--edge);
+}
+button.person-fact {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr) auto;
+  align-items: start;
+  justify-content: stretch;
+  gap: 10px;
+  width: 100%;
+  padding: 4px 8px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: none;
+  text-align: left;
+  white-space: normal;
+}
+button.person-fact:hover:not(:disabled) {
+  background: var(--hover);
+}
+.person-fact-date {
+  padding-top: 1px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.person-fact-text {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.person-docs {
+  margin: 0;
+  color: var(--muted);
+}
+.person-row.is-rejected h3,
+.person-row.is-rejected .person-role {
+  color: var(--muted);
+}
+.person-row.found {
+  background: var(--accent-soft);
+}
+.person-row.just-sealed {
+  animation: sealed-wash 1.2s var(--ease-out);
+}
+.person-row.landed {
+  animation: fact-landed 1.6s var(--ease-out) 0.25s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .person-row.just-sealed,
+  .person-row.landed {
+    animation: none;
+  }
+}
+.unlisted-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--line);
+}
+.unlisted-row:first-child {
+  border-top: none;
+}
+.unlisted-name {
+  font-weight: 600;
+}
+.unlisted-row .grow {
+  flex: 1;
+}
+.unlisted-row select.fit {
+  min-width: 0;
+}
+@media (max-width: 960px) {
+  .person-row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'who' 'facts' 'foot';
+  }
+}
 th .sort-head {
   all: unset;
   cursor: pointer;

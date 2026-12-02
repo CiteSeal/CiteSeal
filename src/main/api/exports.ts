@@ -18,7 +18,12 @@ export function exportMethods(
     team: Pick<ApiContext['team'], 'sync' | 'remote' | 'refreshMirror' | 'projectLog'>;
     storage: Pick<ApiContext['storage'], 'fileOfDocument'>;
     access: Pick<ApiContext['access'], 'projectFor'>;
-  } & { api: Pick<Api, 'listFindings' | 'listFacts' | 'listChats' | 'getChat' | 'listEvidence' | 'verifyAudit'> },
+  } & {
+    api: Pick<
+      Api,
+      'listFindings' | 'listFacts' | 'listPeople' | 'listChats' | 'getChat' | 'listEvidence' | 'verifyAudit'
+    >;
+  },
 ): Pick<
   Api,
   | 'exportDocumentReview'
@@ -192,7 +197,7 @@ export function exportMethods(
         }
         // Independent reads, so they run together.
         const metas = (await ctx.api.listChats(projectId)).reverse();
-        const [chats, findings, facts, evidence, verification] = await Promise.all([
+        const [chats, findings, facts, people, evidence, verification] = await Promise.all([
           Promise.all(
             metas.map((meta): Promise<ReportInput['chats'][number]> =>
               ctx.api.getChat(meta.id).catch((err) => ({ ...meta, unavailable: errorText(err) })),
@@ -200,6 +205,7 @@ export function exportMethods(
           ),
           ctx.api.listFindings(projectId),
           ctx.api.listFacts(projectId),
+          ctx.api.listPeople(projectId),
           ctx.api.listEvidence(projectId),
           ctx.api.verifyAudit(),
         ]);
@@ -213,6 +219,7 @@ export function exportMethods(
           recordSource,
           findings,
           facts,
+          people,
           evidence,
           chats,
           audit: projectLog(projectId),
@@ -255,6 +262,10 @@ export function exportMethods(
           ...f,
           reviewedByName: memberName(f.reviewedBy),
         })),
+        people: (await ctx.api.listPeople(projectId)).map((p) => ({
+          ...p,
+          reviewedByName: memberName(p.reviewedBy),
+        })),
         evidence: await ctx.api.listEvidence(projectId),
         // Whole-chain result; the entries below are this project's subset of that chain.
         auditChainVerification: await ctx.api.verifyAudit(),
@@ -272,6 +283,7 @@ export function exportMethods(
           sha256,
           findings: bundle.findings.length,
           facts: bundle.facts.length,
+          people: bundle.people.length,
           evidence: bundle.evidence.length,
         },
       });

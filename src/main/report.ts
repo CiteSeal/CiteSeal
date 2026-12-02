@@ -25,6 +25,7 @@ import type {
   Fact,
   Finding,
   Member,
+  Person,
   ModelKind,
   Project,
   ToolCall,
@@ -32,7 +33,7 @@ import type {
 } from '../shared/types';
 import type { PageSnapshot } from './policyPages';
 import { sha256Hex } from './util';
-import { CHRONOLOGY_STYLE, chronologyTable, rejectedFacts } from './chronologyReport';
+import { CHRONOLOGY_STYLE, chronologyTable, peopleTable, rejectedFacts } from './chronologyReport';
 
 /**
  * The page the PDF report of a review is printed from: findings, the documents behind them, the
@@ -120,6 +121,8 @@ export interface ReportInput {
   findings: Finding[];
   /** The chronology, in date order. */
   facts: Fact[];
+  /** Who's who. */
+  people: Person[];
   evidence: EvidenceRecord[];
   chats: (Chat | (ChatMeta & { unavailable: string }))[];
   audit: AuditEntry[];
@@ -339,6 +342,7 @@ export function reportHtml(r: ReportInput): string {
     <tr><td>Record taken from</td><td>${esc(r.recordSource)}</td></tr>
     <tr><td>Findings</td><td>${counts('confirmed')} confirmed, ${counts('proposed')} proposed, ${counts('rejected')} rejected</td></tr>
     <tr><td>Chronology</td><td>${facts.filter((f) => f.status === 'confirmed').length} confirmed, ${facts.filter((f) => f.status === 'proposed').length} proposed, ${facts.filter((f) => f.status === 'rejected').length} rejected</td></tr>
+    <tr><td>Who's who</td><td>${r.people.filter((p) => p.status !== 'rejected' && p.kind === 'person').length} people and ${r.people.filter((p) => p.status !== 'rejected' && p.kind === 'organization').length} organizations, ${r.people.filter((p) => p.status === 'proposed').length} of them proposed</td></tr>
     <tr><td>Documents acquired</td><td>${r.evidence.length}</td></tr>
     <tr><td>Sessions (conversations)</td><td>${r.chats.length}</td></tr>
     <tr><td>Models used</td><td>${r.models.length ? r.models.map((m) => `${esc(m.profile)} (${esc(ACCESS_LABEL[m.access]).toLowerCase()})`).join(', ') : 'none'}</td></tr>
@@ -348,8 +352,8 @@ export function reportHtml(r: ReportInput): string {
   <div class="box">
     <b>How to read this report</b>
     <ol>
-      <li>The assistant is an AI model. It proposes findings and facts for the chronology; a person confirms or rejects each one. The status of every finding and fact is shown beside it.</li>
-      <li>The app checked each quotation word for word against the stored text of the cited page before the finding or fact was recorded. It did not check that a summary is a fair reading of the quotation, that text read by OCR matches the picture, or that any document is genuine.</li>
+      <li>The assistant is an AI model. It proposes findings, facts for the chronology and entries in who's who; a person confirms or rejects each one. The status of each is shown beside it.</li>
+      <li>The app checked each quotation word for word against the stored text of the cited page before the finding, fact or entry was recorded. It did not check that a summary is a fair reading of the quotation, that text read by OCR matches the picture, or that any document is genuine.</li>
       <li>What a provider does with data is the provider's to answer for. This report records the app's dated summary, the owner's own note, and a copy of each provider's published pages taken when the report was made. The app cannot verify a provider's promises.</li>
       <li>Conversations show each step the assistant took and the start of what each step returned, with a SHA-256 of the full result. Documents are not reproduced here.</li>
     </ol>
@@ -367,6 +371,12 @@ export function reportHtml(r: ReportInput): string {
   <p>Dated events, earliest first. A line in italics marks a long stretch with nothing on record: it describes this chronology, not what happened.</p>
   ${chronologyTable(facts, name)}
   ${rejectedFacts(facts, name)}
+</section>
+
+<section>
+  <h2>Who's who</h2>
+  <p>The people and organizations in the documents, by name, with what the documents say they are. Rejected entries are left out.</p>
+  ${peopleTable(r.people, facts, name)}
 </section>
 
 <section>
