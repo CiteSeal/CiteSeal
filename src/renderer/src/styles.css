@@ -843,6 +843,16 @@ button.swatch:hover:not(:disabled) { transform: scale(1.12); background: var(--h
 .hl-note-comment { margin: 0; white-space: pre-wrap; }
 .hl-note textarea { resize: vertical; font-size: 13px; }
 .hl-note-tools { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+/* A link between two files carries two rings. On the link just made, or just followed here, they start apart and close as the card is set down. */
+.linked-line { display: flex; align-items: flex-start; gap: 8px; }
+.link-mark { flex: none; margin-top: 5px; color: var(--muted); overflow: visible; }
+.hl-note.linked.fresh { animation: sealed-line 0.9s var(--ease-out) both; }
+.linked.fresh .link-mark { animation: link-ink 1.4s var(--ease-out) both; }
+.linked.fresh .link-ring { animation: link-clasp 0.55s var(--ease-out) 0.1s both; }
+.linked.fresh .link-ring.to { --apart: 5px; }
+@keyframes link-clasp { from { transform: translateX(var(--apart, -5px)); opacity: 0.35; } }
+@keyframes link-ink { from, 55% { color: var(--accent); } }
+@media (prefers-reduced-motion: reduce) { .hl-note.linked.fresh, .linked.fresh .link-mark, .linked.fresh .link-ring { animation: none; } }
 .hl-note-tools .grow { flex: 1; }
 .hl-note-tools .swatch { width: 16px; height: 16px; }
 button.doc-link { display: inline-block; min-height: 24px; border: none; background: none; padding: 0; text-align: left; font: inherit; color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; white-space: normal; }

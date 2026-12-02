@@ -62,14 +62,20 @@ export function DetailsForm({ note, onSave, onCancel }: { note: FileNote | null;
 }
 
 /** One link between this file and another, read as a sentence, with its grounds. */
-export function LinkCard(props: { l: DocumentLink; readOnly: boolean; by: string; opening: boolean; onOpen(f: FileNote): void; onRemove(): void }) {
+export function LinkCard(props: { l: DocumentLink; readOnly: boolean; /** Just made, or just followed here from the other file: its two rings close as it is set down. */ fresh?: boolean; by: string; opening: boolean; onOpen(f: FileNote): void; onRemove(): void }) {
   const { link, outgoing, other } = props.l;
   const file = other
     ? <button className="doc-link" disabled={props.opening} title={`Open ${other.path}`} onClick={() => props.onOpen(other)}>{other.title || other.name}</button>
     : <span className="muted">a file no longer listed</span>;
   return (
-    <div className="hl-note" data-link={link.id}>
-      <span>{outgoing ? <>This file <strong>{link.relation}</strong> {file}</> : <>{file} <strong>{link.relation}</strong> this file</>}</span>
+    <div className={`hl-note linked${props.fresh ? ' fresh' : ''}`} data-link={link.id}>
+      <span className="linked-line">
+        <svg className="link-mark" width="20" height="12" viewBox="0 0 20 12" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+          <rect className="link-ring from" x="1" y="2.25" width="10.5" height="7.5" rx="3.75" />
+          <rect className="link-ring to" x="8.5" y="2.25" width="10.5" height="7.5" rx="3.75" />
+        </svg>
+        <span>{outgoing ? <>This file <strong>{link.relation}</strong> {file}</> : <>{file} <strong>{link.relation}</strong> this file</>}</span>
+      </span>
       {other?.title && <span className="muted small">{other.name}</span>}
       {link.note && <p className="hl-note-comment">{link.note}</p>}
       <span className="muted small">By {props.by} · {fmtDate(link.at)}</span>

@@ -42,6 +42,8 @@ export function DocumentViewer(props: {
   /** Linking this file to another one, and the linked file being fetched to open it. */
   const [linking, setLinking] = useState(false);
   const [openingLinked, setOpeningLinked] = useState(false);
+  /** The link just made, or the one just followed to this file: its card is marked as it appears. */
+  const [freshLink, setFreshLink] = useState<string | null>(null);
   // Video: the player, the captured frame open over it (if any), and the frames' pictures as they are fetched.
   const video = useRef<HTMLVideoElement>(null);
   const [now, setNow] = useState(0);
@@ -160,9 +162,10 @@ export function DocumentViewer(props: {
   });
 
   /** Open the file at the other end of a link. It is acquired first if nobody has opened it yet. */
-  const openLinked = async (f: FileNote) => {
+  const openLinked = async (f: FileNote, linkId: string) => {
     setOpeningLinked(true);
     try {
+      setFreshLink(linkId);
       props.onOpen(await api.openSourceFile(project.id, f.sourceId, f.fileRef));
     } catch (err) {
       ctx.notify(errorText(err));
@@ -394,14 +397,15 @@ export function DocumentViewer(props: {
             <LinkForm onCancel={() => setLinking(false)}
               files={() => api.listFileIndex(project.id).then((index) => [...index.files, ...index.others].filter((f) => f.key !== doc.fileKey), (err) => { ctx.notify(errorText(err)); return []; })}
               onSave={async (toKey, relation, note) => {
-                if (await ctx.act(() => api.addFileLink(project.id, record.id, toKey, relation, note))) { setLinking(false); void load(); }
+                let made: string | undefined;
+                if (await ctx.act(async () => { made = (await api.addFileLink(project.id, record.id, toKey, relation, note)).id; })) { setFreshLink(made ?? null); setLinking(false); void load(); }
               }} />
           )}
           {!linking && doc.links.length === 0 && (
             <p className="muted small">{readOnly ? 'This file is not linked to any other.' : 'Not linked to any other file yet.'}</p>
           )}
           {doc.links.map((l) => (
-            <LinkCard key={l.link.id} l={l} readOnly={readOnly} by={name(l.link.by)} opening={openingLinked} onOpen={(f) => void openLinked(f)}
+            <LinkCard key={l.link.id} l={l} readOnly={readOnly} by={name(l.link.by)} fresh={freshLink === l.link.id} opening={openingLinked} onOpen={(f) => void openLinked(f, l.link.id)}
               onRemove={async () => { if (await ctx.act(() => api.removeFileLink(project.id, l.link.id))) void load(); }} />
           ))}
 
