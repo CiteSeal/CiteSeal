@@ -5392,6 +5392,23 @@ button.person-fact:hover:not(:disabled) {
 .unlisted-row.matching {
   background: var(--accent-soft);
 }
+/* A merge just made, where its row was: what it did, with the facts to look at and an undo. */
+.unlisted-row.merged {
+  background: var(--good-soft);
+  gap: 8px 10px;
+  font-size: 13px;
+}
+.unlisted-row.merged > svg {
+  flex: none;
+  color: var(--good);
+}
+.unlisted-row.merged:focus {
+  outline: none;
+}
+.unlisted-row.merged:focus-visible {
+  outline: 2px solid var(--good-line);
+  outline-offset: -2px;
+}
 .unlisted-merge {
   flex-basis: 100%;
   margin: 0;

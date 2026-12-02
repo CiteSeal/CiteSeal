@@ -46,6 +46,8 @@ export function PeopleTab({
   const [landed, setLanded] = useState<string | null>(null);
   /** Facts a merge has just joined to someone, marked as they arrive in that person's list. */
   const [joined, setJoined] = useState<Set<string>>(new Set());
+  /** The last merge made from the names not listed yet, shown where its row was until the next one. */
+  const [merged, setMerged] = useState<Merged | null>(null);
   const unlistedRef = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLDivElement>(null);
@@ -155,15 +157,51 @@ export function PeopleTab({
     }
   };
   /**
-   * A name the chronology uses becomes another name of someone listed: their facts then include its facts, and those
-   * facts arrive in their list marked for a moment, so the merge shows what it did.
+   * A name the chronology uses becomes another name of someone listed, and their facts then include its facts. The
+   * reviewer stays where they are, working down the names: a line where the row was says what was merged, with the
+   * facts to look at and an undo. Only the entries are read again, as the chronology itself has not changed.
    */
-  const merge = async (into: Person, alias: string) => {
+  const merge = async (into: Person, alias: string, at: number) => {
     const joining = facts.filter((f) => f.status !== 'rejected' && f.people.some((n) => nameKey(n) === nameKey(alias)));
     if (await ctx.act(() => api.editPerson(into.id, { aliases: [...into.aliases, alias] }))) {
-      setLanded(into.id);
-      setJoined(new Set(joining.map((f) => f.id)));
-      refresh();
+      setMerged({ alias, into: into.id, intoName: into.name, facts: joining.map((f) => f.id), at });
+      // Nothing is brought into view: an entry shown earlier would otherwise be scrolled to again as the list reloads.
+      setLanded(null);
+      setJoined(new Set());
+      reload();
+    }
+  };
+  /** The merge's facts, marked in that person's list, which is brought into view. */
+  const seeMerged = (m: Merged) => {
+    setJoined(new Set(m.facts));
+    setLanded(m.into);
+  };
+  const receipt = (m: Merged) => (
+    <li key={`merged-${nameKey(m.alias)}`} className="unlisted-row merged" role="status" tabIndex={-1} ref={focusOnce}>
+      <Icon name="check" size={14} />
+      <span>
+        <strong>{m.alias}</strong> is now another name for <strong>{m.intoName}</strong>
+        {m.facts.length > 0 && <>: {count(m.facts.length, 'fact', 'facts')} joined</>}.
+      </span>
+      <span className="grow" />
+      {m.facts.length > 0 && (
+        <button className="small" onClick={() => seeMerged(m)}>
+          See them
+        </button>
+      )}
+      <button className="small" onClick={() => void undoMerge(m)}>
+        Undo
+      </button>
+    </li>
+  );
+  /** Takes the name off again: it goes back among the names not listed yet, where it was. */
+  const undoMerge = async (m: Merged) => {
+    const into = people.find((p) => p.id === m.into);
+    if (!into) return;
+    const aliases = into.aliases.filter((a) => nameKey(a) !== nameKey(m.alias));
+    if (await ctx.act(() => api.editPerson(into.id, { aliases }))) {
+      setMerged(null);
+      reload();
     }
   };
 
@@ -347,30 +385,50 @@ export function PeopleTab({
           {count(shown.length - drawn, 'more entry', 'more entries')} below
         </div>
       )}
-      {!hasMore && unlisted.length > 0 && (
+      {!hasMore && (unlisted.length > 0 || merged) && (
         <section ref={unlistedRef} className="chron-section" aria-label="Named in the chronology, not listed yet">
           <h2 className="chron-year">
             Named in the chronology, not listed yet <span className="chron-year-count">{unlisted.length}</span>
           </h2>
           <ol className="chron-list card">
-            {unlisted.map((u) => (
+            {unlisted.flatMap((u, i) => [
+              ...(merged && !isUnlisted(unlisted, merged.alias) && i === Math.min(merged.at, unlisted.length - 1)
+                ? [receipt(merged)]
+                : []),
               <UnlistedRow
                 key={nameKey(u.name)}
                 name={u.name}
                 facts={u.facts}
                 standing={standing}
                 readOnly={readOnly}
+                me={ctx.state.workspace.currentMemberId}
                 onFacts={() => goChronology({ person: u.name })}
                 onAdd={() => setAdding({ name: u.name })}
-                onMerge={(into) => merge(into, u.name)}
-              />
-            ))}
+                onMerge={(into) => merge(into, u.name, i)}
+              />,
+            ])}
+            {merged && !isUnlisted(unlisted, merged.alias) && merged.at >= unlisted.length && receipt(merged)}
           </ol>
         </section>
       )}
     </div>
   );
 }
+
+/** A merge just made from the names not listed yet: what was joined to whom, and where its row was. */
+interface Merged {
+  alias: string;
+  into: string;
+  intoName: string;
+  facts: string[];
+  at: number;
+}
+
+const isUnlisted = (unlisted: { name: string }[], name: string) =>
+  unlisted.some((u) => nameKey(u.name) === nameKey(name));
+
+/** Moves focus to a note as it appears, so the keyboard carries on from where the row that was acted on stood. */
+const focusOnce = (el: HTMLElement | null) => el?.focus({ preventScroll: true });
 
 /**
  * A name the chronology uses that no entry has. It is added as a new entry, or matched to someone listed. Choosing
@@ -382,6 +440,7 @@ export function UnlistedRow({
   facts,
   standing,
   readOnly,
+  me,
   onFacts,
   onAdd,
   onMerge,
@@ -390,6 +449,8 @@ export function UnlistedRow({
   facts: number;
   standing: Person[];
   readOnly: boolean;
+  /** Who is merging: an entry of someone else's that was confirmed goes back to proposed when it changes. */
+  me?: string | null;
   onFacts(): void;
   onAdd(): void;
   onMerge(into: Person): Promise<void>;
@@ -455,8 +516,10 @@ export function UnlistedRow({
       )}
       {into && (
         <p className="unlisted-merge" role="status">
-          “{name}” becomes another name for {into.name}, and its {count(facts, 'fact', 'facts')} join theirs. To take it
-          back, edit that entry and remove the name from its other names.
+          “{name}” becomes another name for {into.name}, and its {count(facts, 'fact', 'facts')} join theirs.
+          {into.status === 'confirmed' && into.author !== me
+            ? ` ${into.name} goes back to proposed, for someone to confirm as it then reads.`
+            : ''}
         </p>
       )}
     </li>

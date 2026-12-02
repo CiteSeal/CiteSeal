@@ -168,8 +168,13 @@ rejected entry gives its names up.
 it; the line under the filters links there. For each one, **Add** starts a new entry with that name. Or choose who it
 is under **Same as…**: the row then says what will happen, and **Add** gives way to **Merge** and **Cancel**. Nothing
 changes until you press **Merge**, which makes the name another name of the person you chose, so that its facts become
-theirs; they are marked in that person's list for a moment as they arrive. This is how "T. Becker" and "Tom Becker"
-become one person. To take a merge back, edit that entry and remove the name from its other names.
+theirs. This is how "T. Becker" and "Tom Becker" become one person. Merging counts as a change to that entry: if
+someone else's entry was confirmed, the row says it will go back to proposed, for someone to confirm as it then reads.
+
+You stay where you are, so you can work down the list. Where the row was, a line says what was merged and how many
+facts joined; **See them** takes you to that person with those facts marked, and **Undo** takes the name back off,
+returning it to the list. The line stays until your next merge. To take back an older merge, edit that entry and
+remove the name from its other names.
 
 Each entry's buttons, and who recorded it, are under its name. **Checking and changing an entry** work as for a fact: **Confirm**, **Reject** and **Reopen**, and **Edit** for the
 name, kind, role, other names and note, while the quotes stay as checked. A change to someone else's entry puts it back

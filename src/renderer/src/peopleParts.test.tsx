@@ -6,14 +6,19 @@ import { UnlistedRow } from './ProjectPeople';
 
 afterEach(cleanup);
 
-const person = (id: string, name: string) => ({ id, name, aliases: [], status: 'confirmed' }) as unknown as Person;
-const standing = [person('p1', 'Tom Becker'), person('p2', 'Students for Fair Admissions')];
+const person = (id: string, name: string, author = 'mem_1') =>
+  ({ id, name, aliases: [], status: 'confirmed', author }) as unknown as Person;
+const standing = [
+  person('p1', 'Tom Becker'),
+  person('p2', 'Students for Fair Admissions'),
+  person('p3', 'Harvard', 'agent:mem_1'),
+];
 
 function row() {
   const on = { onFacts: vi.fn(), onAdd: vi.fn(), onMerge: vi.fn(async () => {}) };
   render(
     <ul>
-      <UnlistedRow name="T. Becker" facts={3} standing={standing} readOnly={false} {...on} />
+      <UnlistedRow name="T. Becker" facts={3} standing={standing} readOnly={false} me="mem_1" {...on} />
     </ul>,
   );
   return on;
@@ -27,13 +32,24 @@ describe('a name the chronology uses that is not listed yet', () => {
     expect(on.onMerge).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
     expect(screen.getByRole('status').textContent).toBe(
-      '“T. Becker” becomes another name for Tom Becker, and its 3 facts join theirs. To take it back, edit that entry and remove the name from its other names.',
+      '“T. Becker” becomes another name for Tom Becker, and its 3 facts join theirs.',
     );
     // Canceled: nothing merged, and the row is as it was.
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(on.onMerge).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Add' })).toBeTruthy();
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it("says when the merge puts someone else's confirmed entry back to proposed", () => {
+    row();
+    fireEvent.change(screen.getByLabelText('T. Becker is the same as'), { target: { value: 'p3' } });
+    expect(screen.getByRole('status').textContent).toContain(
+      'Harvard goes back to proposed, for someone to confirm as it then reads.',
+    );
+    // One of your own stays confirmed, so nothing more is said.
+    fireEvent.change(screen.getByLabelText('T. Becker is the same as'), { target: { value: 'p1' } });
+    expect(screen.getByRole('status').textContent).not.toContain('proposed');
   });
 
   it('merges into the one chosen when Merge is pressed', async () => {
