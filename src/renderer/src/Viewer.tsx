@@ -906,7 +906,8 @@ export function DocumentViewer(props: {
               rows={speechRows}
               marks={speechMarks}
               active={active}
-              now={now}
+              // With a captured frame open, the line marked is the one being said at the frame's moment.
+              now={openFrame ? openFrame.atSeconds : now}
               readOnly={readOnly}
               onScroll={() => pending && setPending(null)}
               onOpen={() => props.onOpen(speech.record.id)}

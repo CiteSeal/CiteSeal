@@ -290,6 +290,8 @@ same screen. From the transcript's own page, **Open the recording** takes you th
 
 - **Following along.** The line being said is marked and kept in view as the recording plays. Click a line to play
   from it. With the keyboard, Tab to the transcript, move between lines with the up and down arrows, and press Enter.
+- **With a captured frame.** While a captured frame is open over the player, the transcript marks and scrolls to
+  the line being said at the frame's moment. **Back to the video** returns it to where the player is.
 - **Subtitles.** A video shows each line over the picture as it is said. **Hide subtitles** under the player turns
   them off, and the choice is remembered on this computer. Subtitles are the recognizer's hearing, shown at the
   transcript's times; they are not part of the video and are not in a captured frame.
