@@ -70,13 +70,18 @@ export function RelocateDialog({
 
   const current =
     plan && choice && plan.for.connectionId === choice.connectionId && plan.for.folder?.ref === choice.folder?.ref;
+  /** A path as it sits inside a folder, so a row shows only the part that tells documents apart. */
+  const within = (path: string, root: string | undefined) =>
+    root && path.startsWith(`${root}/`) ? path.slice(root.length + 1) : path.replace(/^\//, '');
+  const oldRoot = source.root?.path;
+  const newRoot = plan?.for.folder?.path;
   const moved = plan?.plan.matched.filter((m) => !m.same) ?? [];
   const changed = plan?.plan.missing.filter((m) => m.changed) ?? [];
   const missing = plan?.plan.missing.filter((m) => !m.changed) ?? [];
 
   return (
     <Modal title="Find this folder in its new place" onClose={() => busy !== 'applying' && onClose()} wide>
-      <div className="stack">
+      <div className={`stack relocate${plan && current ? ' planned' : ''}`}>
         <p className="muted">
           On record: {label} › {source.root ? source.root.path : 'the entire drive'}
           {connected ? '' : `, opened with a ${label} account that is not connected on this computer`}.
@@ -148,7 +153,7 @@ export function RelocateDialog({
                       </span>
                       <span className="custody-name">{m.name}</span>
                       <span className="custody-where">
-                        Same name, different content at {m.changed}. Not re-pointed.
+                        Its content differs from the record, so it is not re-pointed.
                       </span>
                     </li>
                   ))}
@@ -158,7 +163,7 @@ export function RelocateDialog({
                         <span className="custody-ring" />
                       </span>
                       <span className="custody-name">{m.name}</span>
-                      <span className="custody-where">Not found. On record at {m.from}</span>
+                      <span className="custody-where">Not in this folder. It keeps its record.</span>
                     </li>
                   ))}
                   {moved.map((m, i) => (
@@ -168,14 +173,19 @@ export function RelocateDialog({
                       </span>
                       <span className="custody-name">{m.name}</span>
                       <span className="custody-where">
-                        {m.from} → {m.to}
+                        {/* Said only when it sits under another name or subfolder than before. */}
+                        {within(m.from, oldRoot) !== within(m.to, newRoot) &&
+                          `was ${within(m.from, oldRoot)}, now ${within(m.to, newRoot)}`}
                       </span>
                     </li>
                   ))}
                 </ul>
                 {plan.plan.missing.length > 0 && (
                   <p className="muted small">
-                    Documents not found keep their records and findings. Their record still names where they were.
+                    Documents not re-pointed keep their records and findings, and their record still names where they
+                    were.
+                    {moved.length > 0 &&
+                      ` Pointing the folder here re-points the ${count(moved.length, 'other', 'others')}.`}
                   </p>
                 )}
               </div>

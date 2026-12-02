@@ -7995,3 +7995,11 @@ details[open] > :not(summary) {
   border-radius: 50%;
   box-shadow: inset 0 0 0 1.5px var(--muted);
 }
+
+/* Once the check has answered, the folder list steps back so the answer and its buttons are in view together. */
+.relocate.planned .browser-list {
+  max-height: 132px;
+}
+.relocate .custody {
+  max-height: 232px;
+}
