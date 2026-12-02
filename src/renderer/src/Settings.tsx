@@ -23,15 +23,17 @@ export function SettingsModal({ ctx, onClose, initial }: { ctx: Ctx; onClose(): 
       )}
       {section === 'Your profile' && <ProfileSection ctx={ctx} />}
       {section === 'This computer' && <ComputerSection ctx={ctx} />}
-      {section === 'AI models' && (
-        <>
-          <ModelSetup ctx={ctx} />
-        </>
-      )}
+      {section === 'AI models' && <ModelSetup ctx={ctx} />}
       {section === 'Cloud storage' && (
         <>
+          {ctx.state.connections.length === 0 && (
+            <p className="muted">
+              Connect an account to review folders kept in it. The app only reads from it, and never changes your files.
+            </p>
+          )}
           <CloudSetup ctx={ctx} />
-          <label className="check">
+          <h3 className="settings-sub">Copies of documents</h3>
+          <label className="check card">
             <input
               type="checkbox"
               checked={ctx.state.settings.keepCopies === true}
@@ -241,6 +243,8 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
   const [name, setName] = useState('');
   const [serverUrl, setServerUrl] = useState(ctx.state.settings.sync.serverUrl);
   const [busy, setBusy] = useState<'link' | 'sso' | null>(null);
+  // Someone with an invite joins; someone without one starts a workspace. One form at a time.
+  const [path, setPath] = useState<'join' | 'create'>('join');
   const me = ctx.state.workspace.members.find((m) => m.id === ctx.state.workspace.currentMemberId);
 
   const join = async (how: 'link' | 'sso') => {
@@ -257,16 +261,6 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
         Share projects with your team through CiteSeal Cloud or your organization's own server. Everything is encrypted
         on this computer first: the server never receives documents and cannot read what it stores.
       </p>
-      <div className="card row between">
-        <div>
-          <div className="field-label">This computer's verification code</div>
-          <div className="mono code-big">{sync.deviceCode}</div>
-          <span className="hint">
-            Read this to a teammate when they ask for it. They compare it with what their app shows for your computer
-            before sharing a project with it.
-          </span>
-        </div>
-      </div>
       {sync.signedIn ? (
         <div className="card stack">
           <div className="row between">
@@ -305,36 +299,52 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
               <p>This computer keeps its keys, so a new invite link from an owner brings the same projects back.</p>
             </ConfirmButton>
           </div>
-          <span className="hint">
-            Disconnecting returns this app to its local workspace, exactly as you left it. This computer keeps its keys,
-            so a new invite link brings the same projects back.
-          </span>
         </div>
       ) : (
         <>
-          <div className="card stack">
-            <h3>Join with an invite link</h3>
-            <Field
-              label="Invite link"
-              hint={`Sent to you by a workspace owner. It works once. A CiteSeal Cloud link starts with https://${CLOUD_HOST}/ and a server of your own with its own address; both are joined here.`}
+          <div className="seg seg-full server-path" role="radiogroup" aria-label="How to start">
+            <button
+              role="radio"
+              aria-checked={path === 'join'}
+              className={path === 'join' ? 'on' : ''}
+              onClick={() => setPath('join')}
             >
-              <input
-                id="invite-link"
-                value={link}
-                onChange={(e) => setLink(e.target.value)}
-                placeholder={`https://${CLOUD_HOST}/your-team/join#…`}
-              />
-            </Field>
-            <Field label="Your name" hint="Used only if the person who invited you left it blank.">
-              <input value={name} onChange={(e) => setName(e.target.value)} />
-            </Field>
-            <div className="row end">
-              <button className="primary" disabled={busy !== null || !link.trim()} onClick={() => void join('link')}>
-                {busy === 'link' ? 'Joining…' : 'Join the workspace'}
-              </button>
-            </div>
+              I have an invite link
+            </button>
+            <button
+              role="radio"
+              aria-checked={path === 'create'}
+              className={path === 'create' ? 'on' : ''}
+              onClick={() => setPath('create')}
+            >
+              Start a new workspace
+            </button>
           </div>
-          <CreateCloud ctx={ctx} disabled={busy !== null} />
+          {path === 'join' && (
+            <div className="card stack">
+              <h3>Join with an invite link</h3>
+              <Field
+                label="Invite link"
+                hint={`Sent to you by a workspace owner. It works once. A CiteSeal Cloud link starts with https://${CLOUD_HOST}/ and a server of your own with its own address; both are joined here.`}
+              >
+                <input
+                  id="invite-link"
+                  value={link}
+                  onChange={(e) => setLink(e.target.value)}
+                  placeholder={`https://${CLOUD_HOST}/your-team/join#…`}
+                />
+              </Field>
+              <Field label="Your name" hint="Used only if the person who invited you left it blank.">
+                <input value={name} onChange={(e) => setName(e.target.value)} />
+              </Field>
+              <div className="row end">
+                <button className="primary" disabled={busy !== null || !link.trim()} onClick={() => void join('link')}>
+                  {busy === 'link' ? 'Joining…' : 'Join the workspace'}
+                </button>
+              </div>
+            </div>
+          )}
+          {path === 'create' && <CreateCloud ctx={ctx} disabled={busy !== null} />}
           <details className="more">
             <summary>Sign in with your organization's account instead</summary>
             <div className="card stack">
@@ -357,6 +367,16 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
           </details>
         </>
       )}
+      <div className="card row between device-code">
+        <div>
+          <div className="field-label">This computer's verification code</div>
+          <div className="mono code-big">{sync.deviceCode}</div>
+          <span className="hint">
+            Read this to a teammate when they ask for it. They compare it with what their app shows for your computer
+            before sharing a project with it.
+          </span>
+        </div>
+      </div>
     </div>
   );
 }
@@ -628,17 +648,20 @@ function LocalTeam({ ctx }: { ctx: Ctx }) {
   const [draft, setDraft] = useState<(Omit<Member, 'id'> & { id?: string }) | null>(null);
   return (
     <div className="stack">
-      <Field label="Workspace name">
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onBlur={() => name !== workspace.name && void ctx.act(() => api.updateWorkspace({ name }))}
-        />
-      </Field>
-      <div className="banner">
-        Profiles here are local to this computer and are not authenticated: anyone using this copy of the app can switch
-        between them. To share projects with a team, connect under “Workspace server”.
+      <div className="card stack">
+        <Field label="Workspace name">
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={() => name !== workspace.name && void ctx.act(() => api.updateWorkspace({ name }))}
+          />
+        </Field>
       </div>
+      <h3>People on this computer</h3>
+      <p className="muted">
+        Profiles here are not signed in: anyone using this copy of the app can switch between them. To work with a team
+        on their own computers, connect under <strong>Workspace server</strong>.
+      </p>
       {workspace.members.map((m) => (
         <div key={m.id} className="card row between">
           <span>
@@ -661,8 +684,11 @@ function LocalTeam({ ctx }: { ctx: Ctx }) {
         </div>
       ))}
       {!draft && (
-        <div>
-          <button onClick={() => setDraft({ name: '', email: '', role: 'reviewer' })}>Add member</button>
+        <div className="row">
+          <button onClick={() => setDraft({ name: '', email: '', role: 'reviewer' })}>Add a person</button>
+          {workspace.members.length === 1 && (
+            <span className="muted small">Just you so far. Add someone who reviews on this computer.</span>
+          )}
         </div>
       )}
       {draft && (

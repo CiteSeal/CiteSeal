@@ -18,7 +18,8 @@ There must always be at least one owner.
 
 ## On one computer
 
-Without a server, **Settings › Team** holds a list of people who share this computer, and **Acting as** in the
+Without a server, **Settings › Team** holds a list of people who share this computer, under **People on this
+computer** (add one with **Add a person**), and **Acting as** in the
 menu under your name at the bottom of the sidebar switches between them. There is no sign-in, so the app records
 who did what on trust. This mode suits one person or a trial.
 
@@ -40,7 +41,7 @@ the server cannot be reached, or it refused a request ([chapter 8](08-limits-and
 
 ### Creating a workspace on CiteSeal Cloud
 
-1. Open **Settings › Workspace server** and find **Create a workspace on CiteSeal Cloud**.
+1. Open **Settings › Workspace server** and choose **Start a new workspace**.
 2. Give the workspace a name. The app suggests an address from it, such as `cloud.citeseal.org/acme-review`; you can
    change it. An address is 3 to 32 lowercase letters, digits and single hyphens.
 3. Check your name, add an email address if you want to be reachable about the workspace, and enter the **access
@@ -64,7 +65,8 @@ If the address is taken, or the code is not accepted, the app shows what the ser
 1. An owner sends you a one-time **invite link**. A CiteSeal Cloud link looks like
    `https://cloud.citeseal.org/your-team/join#…`; a link to your organization's own server starts with that server's
    address.
-2. In the app, open **Settings › Workspace server**, paste it under **Invite link**, and press **Join the workspace**. Joining
+2. In the app, open **Settings › Workspace server**, choose **I have an invite link** (it is chosen when the screen
+   opens), paste the link under **Invite link**, and press **Join the workspace**. Joining
    can take a few seconds.
 
 The app contacts a server only when you paste a link or an address and ask to connect. Once you are connected to a
@@ -79,7 +81,7 @@ single sign-on yet.
 
 ### Verification codes
 
-Every computer has a 12-digit **verification code**, shown under Settings › Workspace server. Before a project can
+Every computer has a 12-digit **verification code**, shown at the bottom of Settings › Workspace server. Before a project can
 be shared with your computer, a teammate who already has the project asks you for the code and ticks it under
 **Settings › Team** if it matches what their app shows.
 

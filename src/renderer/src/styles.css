@@ -7866,3 +7866,18 @@ details[open] > :not(summary) {
   padding: 2px 0 2px 12px;
   font-variant-numeric: tabular-nums;
 }
+
+/* Settings: the join-or-create choice sits above the one form it opens; the verification code, needed only when
+   sharing, closes the page. */
+.server-path {
+  max-width: 420px;
+}
+.server-path button {
+  min-height: 30px;
+}
+.settings-sub {
+  margin-top: 8px;
+}
+.check.card {
+  padding: 14px 16px;
+}
