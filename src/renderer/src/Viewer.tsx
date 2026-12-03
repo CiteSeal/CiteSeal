@@ -125,6 +125,29 @@ export function DocumentViewer(props: {
   const pages = useRef<HTMLDivElement>(null);
   /** Where the pages were scrolled to last, so the color bar can follow them. */
   const scrolled = useRef({ left: 0, top: 0 });
+  /** Where the speech transcript beside a recording was scrolled to last. */
+  const speechScrolled = useRef({ left: 0, top: 0 });
+
+  /**
+   * The color bar is fixed to the window, so when the pane under it scrolls it moves by as much rather
+   * than closing: a selection or a drawn area is still there after a scroll. It is hidden while the spot
+   * it points at is scrolled out of that pane, and back when it returns.
+   */
+  const follow = (el: HTMLElement, last: { current: { left: number; top: number } }, inSpeech = false) => {
+    const dx = el.scrollLeft - last.current.left;
+    const dy = el.scrollTop - last.current.top;
+    last.current = { left: el.scrollLeft, top: el.scrollTop };
+    // The transcript scrolls on its own, carrying only what was selected in it; the pages carry both.
+    if (!pending || (inSpeech && !pending.inSpeech) || (!dx && !dy)) return;
+    const box = el.getBoundingClientRect();
+    setPending((p) => {
+      if (!p) return p;
+      const x = p.x - dx;
+      const y = p.y - dy;
+      const away = y < box.top || y > box.bottom || x < box.left || x > box.right;
+      return { ...p, x, y, away };
+    });
+  };
   // The document itself, and the project's others to mention, are kept by useViewedDocument; opening another one starts the page view afresh.
   const { doc, load, others } = useViewedDocument(project.id, evidenceId, readOnly, ctx.notify, props.onClose);
   useEffect(() => {
@@ -718,24 +741,7 @@ export function DocumentViewer(props: {
           className={`viewer-pages${withSpeech ? ' with-speech' : ''}`}
           ref={pages}
           onScroll={(e) => {
-            // The color bar is fixed to the window, so it moves with the page rather than closing: a
-            // selection or a drawn area is still there after a scroll.
-            const el = e.currentTarget;
-            const dx = el.scrollLeft - scrolled.current.left;
-            const dy = el.scrollTop - scrolled.current.top;
-            scrolled.current = { left: el.scrollLeft, top: el.scrollTop };
-            if (pending?.inSpeech) setPending(null);
-            else if (pending && (dx || dy)) {
-              const box = el.getBoundingClientRect();
-              setPending((p) => {
-                if (!p) return p;
-                const x = p.x - dx;
-                const y = p.y - dy;
-                // Hidden while the spot it points at is scrolled out of the pages, back when it returns.
-                const away = y < box.top || y > box.bottom || x < box.left || x > box.right;
-                return { ...p, x, y, away };
-              });
-            }
+            follow(e.currentTarget, scrolled);
             trackPage();
           }}
         >
@@ -952,7 +958,9 @@ export function DocumentViewer(props: {
               // With a captured frame open, the line marked is the one being said at the frame's moment.
               now={openFrame ? openFrame.atSeconds : now}
               readOnly={readOnly}
-              onScroll={() => pending && setPending(null)}
+              onScroll={() => {
+                if (speechPane.current) follow(speechPane.current, speechScrolled, true);
+              }}
               onOpen={() => props.onOpen(withSpeech.speech.record.id)}
               onSeek={(seconds) => goToMoment(seconds, true)}
               onPick={pickInSpeech}
