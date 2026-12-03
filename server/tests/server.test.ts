@@ -85,3 +85,43 @@ describe('a hub that loses a listener', () => {
     expect((await reader.read()).done).toBe(true);
   });
 });
+
+describe('a host told when someone loses access', () => {
+  it('hears of a lower role, a removed member and a removed computer, inside the change itself', async () => {
+    const heard: unknown[] = [];
+    let fail = false;
+    const h = await harness({
+      onAccessLost: async (sql, teamId, lost) => {
+        // Inside the transaction: the member and their computers are still there to look up.
+        const devices = (
+          await sql.query<{ id: string }>('SELECT id FROM devices WHERE team_id = $1 AND member_id = $2', [
+            teamId,
+            'memberId' in lost ? lost.memberId : '',
+          ])
+        ).rows.length;
+        heard.push({ ...lost, devices });
+        if (fail) throw new Error('host refused');
+      },
+    });
+    const otto = await h.member('Otto', 'owner');
+    const rev = await h.member('Rev', 'reviewer');
+    await h.owner.call('PATCH', `/members/${otto.memberId}`, { role: 'reviewer' });
+    await h.owner.call('PATCH', `/members/${otto.memberId}`, { role: 'viewer' });
+    // Up, or the same role, is not a loss.
+    await h.owner.call('PATCH', `/members/${otto.memberId}`, { role: 'reviewer' });
+    await h.owner.call('PATCH', `/members/${otto.memberId}`, { name: 'Otto O' });
+    await h.owner.call('DELETE', `/devices/${otto.id}`);
+    await h.owner.call('DELETE', `/members/${rev.memberId}`);
+    expect(heard).toEqual([
+      { memberId: otto.memberId, demotedTo: 'reviewer', devices: 1 },
+      { memberId: otto.memberId, demotedTo: 'viewer', devices: 1 },
+      { deviceId: otto.id, memberId: otto.memberId, devices: 1 },
+      { memberId: rev.memberId, removed: true, devices: 1 },
+    ]);
+    // A host that fails stops the change.
+    fail = true;
+    const third = await h.member('Tia', 'reviewer');
+    expect((await h.owner.call('DELETE', `/members/${third.memberId}`)).status).toBe(500);
+    expect((await h.db.query('SELECT 1 FROM members WHERE id = $1', [third.memberId])).rows).toHaveLength(1);
+  });
+});

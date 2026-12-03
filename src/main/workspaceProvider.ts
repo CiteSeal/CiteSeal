@@ -29,7 +29,9 @@ import { SyncHttpError, type SyncClient } from './sync';
  *   owner's computer that vouches for it. Otherwise whoever ran the server could point every
  *   team's assistant at an address of their choosing.
  *
- * The setup is held in memory only; it is read again from the server at every refresh.
+ * The setup is held in memory only; it is read again from the server at every refresh. Only CiteSeal
+ * Cloud serves it (the routes and tables are CiteSeal Cloud's); with a server a team runs itself,
+ * GET /provider is a 404 and nothing is shown.
  */
 
 /** What a workspace setup holds: the fields of a shared session's settings that make the model connection. */
@@ -91,6 +93,8 @@ export function createWorkspaceProvider(deps: {
   let offerSetup: ProviderSetup | null = null;
   let offerError: string | undefined;
   let held: { epoch: number; key: Buffer } | null = null;
+  /** Whether the server offers workspace setups at all: CiteSeal Cloud does, a server run by the team itself does not. */
+  let supported = false;
 
   const myRole = () => db.workspace.members.find((m) => m.id === sync.session?.memberId)?.role;
   const isWriterRole = (r: string | undefined) => r === 'owner' || r === 'reviewer';
@@ -129,7 +133,11 @@ export function createWorkspaceProvider(deps: {
     return key;
   };
 
-  const read = async (): Promise<RemoteProvider> => (info = await sync.request<RemoteProvider>('GET', '/provider'));
+  const read = async (): Promise<RemoteProvider> => {
+    info = await sync.request<RemoteProvider>('GET', '/provider');
+    supported = true;
+    return info;
+  };
 
   const open = (r: RemoteProvider): ProviderSetup | null => {
     if (!r.config) return null;
@@ -192,13 +200,19 @@ export function createWorkspaceProvider(deps: {
      * computer, make a new key when someone who held the old one lost access. Called at every refresh.
      */
     async refresh(): Promise<void> {
-      if (!sync.signedIn || !isWriterRole(myRole())) return clear();
+      if (!sync.signedIn || !isWriterRole(myRole())) {
+        supported = false;
+        return clear();
+      }
       let r: RemoteProvider;
       try {
         r = await read();
       } catch (err) {
-        // A server from before workspace setups has no such route: there is simply none.
-        if (err instanceof SyncHttpError && err.status === 404) return clear();
+        // A server without workspace setups (one a team runs itself) has no such route: nothing is shown.
+        if (err instanceof SyncHttpError && err.status === 404) {
+          supported = false;
+          return clear();
+        }
         throw err;
       }
       try {
@@ -243,7 +257,7 @@ export function createWorkspaceProvider(deps: {
     current: (): ProviderSetup | null => setup,
 
     view(): WorkspaceProviderState {
-      const available = sync.signedIn && isWriterRole(myRole());
+      const available = supported && sync.signedIn && isWriterRole(myRole());
       if (!available) return { available: false, setup: null };
       const o = info?.offer;
       return {

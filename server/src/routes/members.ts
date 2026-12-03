@@ -76,12 +76,9 @@ export function register(app: App, ctx: RouteContext): void {
         if (owners === 1) throw new HttpError(409, 'A workspace needs at least one owner.');
       }
       if (input.role === 'viewer' && m.role !== 'viewer') await revokeChatKeys(sql, p.teamId, { memberId: m.id });
-      // Offers are wrapped for owners only.
-      else if (m.role === 'owner' && input.role && input.role !== 'owner')
-        await sql.query(
-          'DELETE FROM workspace_provider_offer_keys WHERE team_id = $1 AND device_id IN (SELECT id FROM devices WHERE team_id = $1 AND member_id = $2)',
-          [p.teamId, m.id],
-        );
+      const rank = { owner: 2, reviewer: 1, viewer: 0 } as const;
+      if (input.role && input.role !== 'owner' && rank[input.role] < rank[m.role])
+        await deps.onAccessLost?.(sql, p.teamId, { memberId: m.id, demotedTo: input.role });
       await sql.query('UPDATE members SET name = $1, role = $2 WHERE id = $3', [
         input.name ?? m.name,
         input.role ?? m.role,
@@ -102,6 +99,7 @@ export function register(app: App, ctx: RouteContext): void {
     await db.tx(async (sql) => {
       // Marked before the delete, which takes the keys with it but would leave no trace that a new one is needed.
       await revokeChatKeys(sql, p.teamId, { memberId: id });
+      await deps.onAccessLost?.(sql, p.teamId, { memberId: id, removed: true });
       const gone = (await sql.query('DELETE FROM members WHERE id = $1 AND team_id = $2 RETURNING id', [id, p.teamId]))
         .rows;
       if (gone.length === 0) throw new HttpError(404, 'Member not found.');
@@ -126,6 +124,7 @@ export function register(app: App, ctx: RouteContext): void {
       if (!device) throw new HttpError(404, 'Computer not found.');
       if (device.member_id !== p.memberId) requireRole(p, 'owner');
       await revokeChatKeys(sql, p.teamId, { deviceId: id });
+      await deps.onAccessLost?.(sql, p.teamId, { deviceId: id, memberId: device.member_id });
       await sql.query('DELETE FROM devices WHERE team_id = $1 AND id = $2', [p.teamId, id]);
       await log(sql, p.teamId, p.memberId, 'device.remove', { deviceId: id, memberId: device.member_id }, iso());
     });

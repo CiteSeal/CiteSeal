@@ -1,5 +1,4 @@
 import type { Host } from './host.ts';
-import { providerSuite } from './provider.ts';
 import { relaySuite } from './relay.ts';
 import { sharedChatsSuite } from './shared-chats.ts';
 import { sharedSessionsSuite } from './shared-sessions.ts';
@@ -23,5 +22,4 @@ export function protocolConformance(host: Host): void {
   relaySuite(host);
   sharedChatsSuite(host);
   sharedSessionsSuite(host);
-  providerSuite(host);
 }

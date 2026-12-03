@@ -1,6 +1,6 @@
 import { PGlite } from '@electric-sql/pglite';
 import { exportJWK, generateKeyPair, type JWK, SignJWT, createLocalJWKSet } from 'jose';
-import { createApp, ensureBootstrap } from '../src/app.ts';
+import { type AppDeps, createApp, ensureBootstrap } from '../src/app.ts';
 import { oidcVerifier } from '../src/auth.ts';
 import { type Db, migrate } from '../src/db.ts';
 import { computer, type Harness, type Host } from '../conformance/index.ts';
@@ -26,7 +26,9 @@ export async function memoryDb(): Promise<Db & { raw: PGlite }> {
   };
 }
 
-export async function harness(opts: { sso?: boolean; trustForwardedFor?: boolean } = {}) {
+export async function harness(
+  opts: { sso?: boolean; trustForwardedFor?: boolean; onAccessLost?: AppDeps['onAccessLost'] } = {},
+) {
   const db = await memoryDb();
   await migrate(db);
   const ownerToken = (await ensureBootstrap(db, {
@@ -66,6 +68,7 @@ export async function harness(opts: { sso?: boolean; trustForwardedFor?: boolean
     sso: opts.sso ? { issuer: ISSUER, clientId: AUDIENCE } : null,
     publicUrl: 'https://review.example.test',
     trustForwardedFor: opts.trustForwardedFor,
+    onAccessLost: opts.onAccessLost,
     now: () => new Date(clock.now),
     // Waiting for a lock moves the test clock instead of taking real time.
     sleep: async (ms: number) => {

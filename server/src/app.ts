@@ -13,7 +13,7 @@ import {
   MAX_UNSIGNED_REQUEST_BYTES,
 } from '../protocol/index.ts';
 import { AuthError, type TokenVerifier } from './auth.ts';
-import type { Db } from './db.ts';
+import type { Db, Sql } from './db.ts';
 import { newId, requestSigningInput, sha256Hex, verify } from './relay.ts';
 import { register as registerChats } from './routes/chats.ts';
 import {
@@ -33,7 +33,6 @@ import { register as registerJoin } from './routes/join.ts';
 import { register as registerLive } from './routes/live.ts';
 import { register as registerMembers } from './routes/members.ts';
 import { register as registerProjects } from './routes/projects.ts';
-import { register as registerProvider } from './routes/provider.ts';
 import { register as registerServerLog } from './routes/server-log.ts';
 
 /**
@@ -63,7 +62,17 @@ export interface RelayDeps {
   sleep?: (ms: number) => Promise<void>;
   /** Shared between server processes when there is more than one. Defaults to one in memory. */
   live?: Live;
+  /**
+   * Someone lost access, called inside the same transaction as the change: a member's role went down
+   * (`demotedTo`, owner to reviewer included), a member was removed, or a computer was removed. The
+   * relay has already dropped its own keys for them; a host drops what it keeps for them on its side.
+   */
+  onAccessLost?: (sql: Sql, teamId: string, lost: AccessLost) => Promise<void>;
 }
+export type AccessLost =
+  | { memberId: string; demotedTo: 'reviewer' | 'viewer' }
+  | { memberId: string; removed: true }
+  | { deviceId: string; memberId: string };
 
 /** What this server is started with: one workspace, at its root. */
 export interface AppDeps {
@@ -78,6 +87,8 @@ export interface AppDeps {
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
   live?: LiveHub;
+  /** See RelayDeps.onAccessLost. */
+  onAccessLost?: RelayDeps['onAccessLost'];
 }
 
 /**
@@ -264,7 +275,6 @@ export function createRelay(deps: RelayDeps): App {
   registerLive(app, ctx);
   registerEvents(app, ctx);
   registerChats(app, ctx);
-  registerProvider(app, ctx);
   registerServerLog(app, ctx);
 
   return app;
@@ -283,6 +293,7 @@ export function createApp(deps: AppDeps) {
     now: deps.now,
     sleep: deps.sleep,
     live: deps.live,
+    onAccessLost: deps.onAccessLost,
   });
   const app = new Hono();
   app.onError(onRelayError);

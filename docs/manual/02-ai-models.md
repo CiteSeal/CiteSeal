@@ -36,9 +36,10 @@ model**.
 
 ## The workspace setup
 
-In a team workspace ([chapter 7](07-teams.md)), an owner can set up one model for everyone who runs reviews. It
-appears at the top of **Settings › AI models**, under **Workspace setup**, for owners and reviewers. Viewers do not see
-it.
+In a workspace on CiteSeal Cloud ([chapter 7](07-teams.md#creating-a-workspace-on-citeseal-cloud)), an owner can set
+up one model for everyone who runs reviews. It appears at the top of **Settings › AI models**, under **Workspace
+setup**, for owners and reviewers. Viewers do not see it. This is a CiteSeal Cloud feature: with a workspace server
+you run yourself ([chapter 9](09-running-a-server.md)) it is not shown, and each person connects their own models.
 
 - **Setting it up.** An owner presses **Set up for the workspace**, chooses **Claude (Anthropic API)** or
   **OpenAI-compatible endpoint**, and fills in the display name, model id, base URL, API key and data-handling note.
@@ -59,7 +60,7 @@ it.
 
 ### Offers from CiteSeal staff
 
-On CiteSeal Cloud, staff can offer your workspace a ready-made setup. Owners see it under **Workspace setup** as
+CiteSeal staff can offer your workspace a ready-made setup. Owners see it under **Workspace setup** as
 "Offered by CiteSeal staff on" a date, with the model, its address and whether it comes with an API key. Nothing
 uses it until an owner presses **Accept offer**. Accepting stores it as the workspace setup, in place of any current
 one, locked again by the owner's computer, so the setup in use is always one an owner's computer vouches for. Press

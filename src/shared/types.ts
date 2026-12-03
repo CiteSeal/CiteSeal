@@ -48,7 +48,7 @@ export const WORKSPACE_PROFILE_ID = 'workspace';
 
 /** The workspace's AI provider setup, as the screens see it. The API key never leaves the main process. */
 export interface WorkspaceProviderState {
-  /** Whether this person can use a workspace setup at all: in a team workspace, as an owner or reviewer. */
+  /** Whether this person can use a workspace setup at all: on CiteSeal Cloud (whose server offers it), as an owner or reviewer. */
   available: boolean;
   setup: (Omit<ModelProfile, 'id' | 'hasKey'> & { hasKey: boolean }) | null;
   updatedAt?: string;

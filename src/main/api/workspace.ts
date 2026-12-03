@@ -302,6 +302,8 @@ export function workspaceMethods(
     async saveWorkspaceProvider(input, apiKey) {
       if (!remote()) throw new Error('A workspace setup needs a workspace server. Join or create one first.');
       const actor = requireRole('owner');
+      if (!share.workspaceProvider.view().available)
+        throw new Error('A workspace setup is a CiteSeal Cloud feature. This workspace server does not offer it.');
       if (input.kind === 'openai-compatible' && !input.baseUrl?.trim())
         throw new Error('An OpenAI-compatible setup needs a base URL, for example https://host/v1.');
       const profile = {
