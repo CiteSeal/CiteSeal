@@ -363,9 +363,15 @@ export function DocumentViewer(props: {
     });
   };
 
+  // The player keeps the address it started with. Each reading of the document is given a new one, and handing
+  // that to the player would start the recording over every time something is saved.
+  const played = useRef<{ id: string; url: string } | null>(null);
+  if (doc?.media && played.current?.id !== doc.record.id) played.current = { id: doc.record.id, url: doc.media };
+  const media = doc?.media ? played.current?.url : undefined;
+
   // A recording's speech transcript is read beside it: its lines follow the player, and words marked or quoted in it carry their time.
   const { speech, rows: speechRows, cues } = useSpeechTranscript(project.id, doc);
-  const { subtitles, setSubtitles } = useSubtitles(video, cues, doc?.media);
+  const { subtitles, setSubtitles } = useSubtitles(video, cues, media);
   const speechId = speech?.record.id;
   /** Highlights made on the transcript, and what is drawn on it: those and the passages findings quote from it. */
   const onSpeech = useMemo(
@@ -508,7 +514,9 @@ export function DocumentViewer(props: {
     return at ? `${clock(at.start)} in the transcript` : 'the transcript';
   };
   /** A document whose own words or picture can be highlighted here. A recording is marked through its transcript. */
-  const markable = doc.kind !== 'video' && !frame && !(withSpeech && doc.kind === 'other');
+  /** A sound recording that can be played here: its screen is a video's without the picture. */
+  const sound = doc.kind === 'other' && Boolean(doc.media);
+  const markable = doc.kind !== 'video' && !frame && !sound;
   /** The captured frame open over the player. The player stays until the frame is there to take its place. */
   const openFrame = openGrab === null ? undefined : doc.grabs.find((g) => g.id === openGrab);
   const copies = fromCopies.filter((a) => !withSpeech || a.evidenceId !== speechId);
@@ -739,7 +747,7 @@ export function DocumentViewer(props: {
                 {/* Kept in place while a captured frame is open over it, so it is where it was left. */}
                 <video
                   ref={video}
-                  src={doc.media}
+                  src={media}
                   controls
                   preload="metadata"
                   crossOrigin="anonymous"
@@ -850,11 +858,11 @@ export function DocumentViewer(props: {
               )}
             </div>
           )}
-          {doc.kind === 'other' && doc.media && withSpeech && (
+          {sound && (
             <div className="video-stage">
               <audio
                 ref={audio}
-                src={doc.media}
+                src={media}
                 controls
                 preload="metadata"
                 onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)}
@@ -867,37 +875,37 @@ export function DocumentViewer(props: {
               />
               <div className="video-bar">
                 {canHear && (
-                  <button id="transcribe-speech" onClick={() => setHearing(true)}>
+                  // The one thing to do with a recording that has no transcript yet.
+                  <button
+                    id="transcribe-speech"
+                    className={doc.speechId ? undefined : 'primary'}
+                    onClick={() => setHearing(true)}
+                  >
                     Transcribe speech…
                   </button>
                 )}
-                <span className="muted small">At {clock(now)}.</span>
+                <span className="muted small">
+                  At {clock(now)}.
+                  {withSpeech &&
+                    !readOnly &&
+                    ' Highlights, findings and facts are made on the transcript, and keep the time the words were said.'}
+                </span>
               </div>
             </div>
           )}
-          {doc.kind === 'other' && doc.media && !withSpeech && (
-            <div className="viewer-empty">
-              <h2 className="display">Sound recording</h2>
-              <audio
-                src={doc.media}
-                controls
-                preload="metadata"
-                onError={() =>
-                  ctx.notify(
-                    'This recording cannot be played here. Its format may be one the app cannot decode; it is still fingerprinted and recorded.',
-                  )
-                }
-              />
-              <p className="muted">
-                It has no text to mark until its speech is written out. The transcript is saved as a text document under
-                this recording, with a time on every line.
-              </p>
-              {canHear && (
-                <button id="transcribe-speech" className="primary" onClick={() => setHearing(true)}>
-                  Transcribe speech…
-                </button>
-              )}
-            </div>
+          {(sound || doc.kind === 'video') && doc.media && !doc.speechId && (
+            <section className="spoken-pane none" aria-label="Speech transcript">
+              <div className="spoken-pane-head">
+                <div>
+                  <h2>Speech transcript</h2>
+                  <span className="muted small">
+                    {canHear
+                      ? 'What is said has not been written out yet. Press Transcribe speech… and the transcript is shown here, with a time on every line, following the recording as it plays.'
+                      : 'What is said in this recording has not been written out.'}
+                  </span>
+                </div>
+              </div>
+            </section>
           )}
           {withSpeech && speech && speechRows && (
             <SpeechPane

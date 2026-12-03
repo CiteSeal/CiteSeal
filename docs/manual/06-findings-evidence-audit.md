@@ -288,6 +288,9 @@ transcript. For a recording in a folder on one computer, a teammate who needs a 
 Open a video or sound recording that has a speech transcript and the transcript is shown under the player, on the
 same screen. From the transcript's own page, **Open the recording** takes you there.
 
+A sound recording's screen is laid out like a video's, without the picture: the player, **Transcribe speech…**
+under it, then the transcript. Until a transcript has been made, its place under the player says so.
+
 - **Following along.** The line being said is marked and kept in view as the recording plays. Click a line to play
   from it. With the keyboard, Tab to the transcript, move between lines with the up and down arrows, and press Enter.
 - **With a captured frame.** While a captured frame is open over the player, the transcript marks and scrolls to

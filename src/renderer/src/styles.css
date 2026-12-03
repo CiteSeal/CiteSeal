@@ -3550,6 +3550,11 @@ tr.target > td {
   flex-direction: column;
   gap: 8px;
 }
+/* No transcript yet: its place says so, without taking the room one would. */
+.spoken-pane.none {
+  flex: none;
+  min-height: 0;
+}
 .spoken-pane-head {
   display: flex;
   align-items: flex-end;
@@ -6347,9 +6352,6 @@ body.mac .viewer.standalone .viewer-head {
 }
 .to-latest.unseen:hover {
   background: color-mix(in srgb, var(--accent) 88%, #000);
-}
-.viewer-empty audio {
-  width: 100%;
 }
 
 /* ---------- Speech transcription: where it is, in the dialog and the sidebar ---------- */
