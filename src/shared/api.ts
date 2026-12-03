@@ -388,7 +388,11 @@ export interface Api {
   /** For each connected provider, the models it offers. A provider that cannot be asked lists only its configured model. */
   listProviderModels(): Promise<ProviderModels[]>;
   listAudit(projectId: string | null, limit: number): Promise<AuditEntry[]>;
-  verifyAudit(): Promise<AuditVerification>;
+  /**
+   * Verify a project's own chain of entries (its shared log, for a shared project); without a project, the whole
+   * workspace's log and every shared project's.
+   */
+  verifyAudit(projectId?: string): Promise<AuditVerification>;
   /**
    * Saves the review where the person chooses and returns where it went and its SHA-256 (the same one
    * the audit log records), or null if they cancel.

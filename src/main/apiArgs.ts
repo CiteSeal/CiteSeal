@@ -300,7 +300,7 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   setChatModel: [id, id, opt(id)],
   listProviderModels: [],
   listAudit: [id.nullable(), num],
-  verifyAudit: [],
+  verifyAudit: [opt(id)],
   exportProject: [id, opt(z.enum(['pdf', 'json', 'xlsx']))],
   showExportedFile: [id],
   speechModel: [],

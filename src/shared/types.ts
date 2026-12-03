@@ -1195,12 +1195,27 @@ export interface AuditEntry {
   action: string;
   detail: Record<string, unknown>;
   prevHash: string;
+  /**
+   * The entry's place in its project's own chain: the number of the project's entries up to and including it, and the
+   * hash of the project's entry before it (the genesis for its first). So a project's entries verify on their own,
+   * whatever is in the rest of the workspace's log. On entries written since 2026-12-03; none on entries without a
+   * project.
+   */
+  projectSeq?: number;
+  projectPrevHash?: string;
   hash: string;
 }
 
 export interface AuditVerification {
   ok: boolean;
   count: number;
+  /** What was checked: one project's own chain, or the whole workspace's log. */
+  scope?: 'project' | 'workspace';
+  /**
+   * For a project: how many of its entries were written before projects had chains of their own. Each is checked
+   * against its own hash and counted, so one changed or removed shows; their order among themselves is not checked.
+   */
+  unlinked?: number;
   brokenAtSeq?: number;
   /** When the entry where the check stopped was written. */
   brokenAt?: string;

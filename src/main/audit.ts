@@ -30,6 +30,13 @@ export class AuditLog {
    * added since; a file that shrank or was replaced is read again from the start.
    */
   private read: { entries: AuditEntry[]; size: number; head: string } | null = null;
+  /**
+   * The last entry of each project, as its chain stands: how many entries the project has, and the last one's hash.
+   * Built from the log the first time a project's entry is written, and kept up to date from then on.
+   */
+  private heads: Map<string, { seq: number; hash: string }> | null = null;
+  /** How many of the log's entries `heads` has taken in. */
+  private headsSeen = 0;
   /** Called after each entry is durably written; used to forward entries to a workspace server. */
   onAppend: ((entry: AuditEntry) => void) | null = null;
 
@@ -74,8 +81,34 @@ export class AuditLog {
     }
   }
 
+  /** Take in the entries the log holds that `heads` has not yet: those this process did not write itself. */
+  private updateHeads(): Map<string, { seq: number; hash: string }> {
+    const all = this.readAll();
+    if (!this.heads || all.length < this.headsSeen) {
+      this.heads = new Map();
+      this.headsSeen = 0;
+    }
+    for (let i = this.headsSeen; i < all.length; i++) {
+      const e = all[i];
+      if (!e.projectId) continue;
+      const had = this.heads.get(e.projectId);
+      this.heads.set(e.projectId, { seq: e.projectSeq ?? (had?.seq ?? 0) + 1, hash: e.hash });
+    }
+    this.headsSeen = all.length;
+    return this.heads;
+  }
+
   append(input: AuditInput): AuditEntry {
+    const before = this.size;
     this.catchUp();
+    // The project's own chain: read the log again only when another process has written to it since.
+    const head =
+      input.projectId === null
+        ? null
+        : ((this.heads && this.size === before ? this.heads : this.updateHeads()).get(input.projectId) ?? {
+            seq: 0,
+            hash: GENESIS,
+          });
     const body: Omit<AuditEntry, 'hash'> = {
       seq: this.seq + 1,
       ts: now(),
@@ -84,6 +117,7 @@ export class AuditLog {
       action: input.action,
       detail: input.detail ?? {},
       prevHash: this.lastHash,
+      ...(head ? { projectSeq: head.seq + 1, projectPrevHash: head.hash } : {}),
     };
     const entry: AuditEntry = { ...body, hash: entryHash(body) };
     const line = `${JSON.stringify(entry)}\n`;
@@ -91,6 +125,10 @@ export class AuditLog {
     this.size += Buffer.byteLength(line);
     this.seq = entry.seq;
     this.lastHash = entry.hash;
+    if (this.heads) {
+      if (input.projectId) this.heads.set(input.projectId, { seq: entry.projectSeq!, hash: entry.hash });
+      this.headsSeen += 1;
+    }
     this.onAppend?.(entry);
     return entry;
   }
@@ -152,6 +190,49 @@ export class AuditLog {
     const all = this.readAll();
     const filtered = projectId ? all.filter((e) => e.projectId === projectId) : all;
     return filtered.slice(-limit).reverse();
+  }
+
+  /**
+   * Check one project's own chain: each of its entries against its hash, and each linked to the project's entry before
+   * it, numbered without a gap. Nothing else in the log is read into the result, so a break elsewhere in the workspace
+   * does not touch it. The project's entries from before projects had chains of their own are checked against their
+   * hashes and counted: the first linked entry says how many there were and which came last.
+   */
+  verifyProject(projectId: string): AuditVerification {
+    let entries: AuditEntry[];
+    try {
+      entries = this.readFresh().filter((e) => e.projectId === projectId);
+    } catch {
+      return { ok: false, count: 0, scope: 'project', reason: 'The log contains a line that is not valid JSON.' };
+    }
+    const broken = (entry: AuditEntry, reason: string): AuditVerification => ({
+      ok: false,
+      count: entries.length,
+      scope: 'project',
+      brokenAtSeq: entry.seq,
+      brokenAt: entry.ts,
+      reason,
+    });
+    let prev = { seq: 0, hash: GENESIS };
+    let unlinked = 0;
+    for (const entry of entries) {
+      const { hash, ...body } = entry;
+      if (entryHash(body) !== hash) return broken(entry, 'Entry content does not match its hash.');
+      if (entry.projectSeq === undefined) {
+        // Written before projects had chains of their own: counted, and its hash is what the next one must name.
+        if (prev.seq > unlinked)
+          return broken(entry, 'An entry without a place in the project’s chain comes after entries that have one.');
+        unlinked += 1;
+        prev = { seq: unlinked, hash };
+        continue;
+      }
+      if (entry.projectSeq !== prev.seq + 1)
+        return broken(entry, 'Sequence gap in the project’s chain: an entry of this project was removed or reordered.');
+      if (entry.projectPrevHash !== prev.hash)
+        return broken(entry, 'Chain break: the project’s entry before it was changed or removed.');
+      prev = { seq: entry.projectSeq, hash };
+    }
+    return { ok: true, count: entries.length, scope: 'project', ...(unlinked ? { unlinked } : {}) };
   }
 
   /**

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { MAX_ENTRIES_PER_FETCH, MAX_ENTRIES_PER_REQUEST } from '../../../server/protocol/limits.ts';
 import type { EntriesAnswer } from '../../../server/protocol/wire.ts';
 import type {
+  AuditVerification,
   Annotation,
   AuditEntry,
   EvidenceRecord,
@@ -537,6 +538,26 @@ export function createReplica(deps: {
   };
 
   /** Recheck every stored replica against its chain. */
+  /** One shared project's own log, as held here, checked against the server's chain for it: nothing else is read. */
+  const verifyReplica = (projectId: string): AuditVerification => {
+    const p = db.projects.find((x) => x.id === projectId);
+    let prev = { seq: 0, hash: GENESIS_HASH };
+    let count = 0;
+    for (const l of readReplica(projectId)) {
+      if (l.seq !== prev.seq + 1 || l.prevHash !== prev.hash || chainHash(prev.hash, { projectId, ...l }) !== l.hash)
+        return {
+          ok: false,
+          count,
+          scope: 'project',
+          brokenAtSeq: l.seq,
+          reason: `The shared log of "${p?.name ?? 'this project'}" breaks at entry ${l.seq}: an entry was changed, removed or reordered.`,
+        };
+      prev = { seq: l.seq, hash: l.hash };
+      count += 1;
+    }
+    return { ok: true, count, scope: 'project' };
+  };
+
   const verifyReplicas = (): { ok: boolean; count: number; reason?: string } => {
     let count = 0;
     for (const p of db.projects) {
@@ -589,6 +610,7 @@ export function createReplica(deps: {
     rebuild,
     log,
     verifyReplicas,
+    verifyReplica,
     roleOf,
     forget,
     /** The address the server last saw this computer calling from. */

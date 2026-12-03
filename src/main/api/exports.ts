@@ -246,7 +246,7 @@ export function exportMethods(
           ctx.api.listFacts(projectId),
           ctx.api.listPeople(projectId),
           ctx.api.listEvidence(projectId),
-          ctx.api.verifyAudit(),
+          ctx.api.verifyAudit(projectId),
         ]);
         const exportedAt = now();
         const html = reportHtml({
@@ -330,8 +330,8 @@ export function exportMethods(
               .map((c) => ({ ...c, reviewedByName: memberName(c.reviewedBy) })),
           })),
         evidence: await ctx.api.listEvidence(projectId),
-        // Whole-chain result; the entries below are this project's subset of that chain.
-        auditChainVerification: await ctx.api.verifyAudit(),
+        // The project's own chain: the entries below, checked on their own.
+        auditChainVerification: await ctx.api.verifyAudit(projectId),
         audit: projectAudit,
       };
       const json = JSON.stringify(bundle, null, 2);

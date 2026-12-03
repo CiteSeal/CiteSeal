@@ -316,6 +316,7 @@ export function createShare(deps: ShareDeps) {
     setBatchLimit: replica.setBatchLimit,
     log: replica.log,
     verifyReplicas: replica.verifyReplicas,
+    verifyReplica: replica.verifyReplica,
     seenFrom: replica.seenFrom,
     queueChat: chats.queueChat,
     listChats: chats.listChats,

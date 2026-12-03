@@ -359,7 +359,7 @@ export function reportHtml(r: ReportInput): string {
     <tr><td>Sessions (conversations)</td><td>${r.chats.length}</td></tr>
     <tr><td>Models used</td><td>${r.models.length ? r.models.map((m) => `${esc(m.profile)} (${esc(ACCESS_LABEL[m.access]).toLowerCase()})`).join(', ') : 'none'}</td></tr>
     <tr><td>Audit entries for this project</td><td>${r.audit.length}</td></tr>
-    <tr><td>Audit chain</td><td>${r.verification.ok ? `Intact: all ${r.verification.count} entries of the log verify.` : `<b>Broken</b>${r.verification.brokenAtSeq !== undefined ? ` at entry ${r.verification.brokenAtSeq}` : ''}: ${esc(r.verification.reason ?? 'the chain does not verify')}. Treat entries from there on as unreliable.`}</td></tr>
+    <tr><td>Audit chain</td><td>${r.verification.ok ? `Intact: all ${r.verification.count} entries of ${r.verification.scope === 'project' ? 'this project’s own chain' : 'the log'} verify.${r.verification.unlinked ? ` ${r.verification.unlinked} of them, written before projects had chains of their own, were each checked against their hash and counted; their order among themselves is not checked.` : ''}` : `<b>Broken</b>${r.verification.brokenAtSeq !== undefined ? ` at entry ${r.verification.brokenAtSeq}` : ''}: ${esc(r.verification.reason ?? 'the chain does not verify')}. Treat entries from there on as unreliable.`}</td></tr>
   </table>
   <div class="box">
     <b>How to read this report</b>

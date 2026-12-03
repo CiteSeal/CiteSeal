@@ -412,8 +412,17 @@ export function findingMethods(
       return audit.list(projectId, limit);
     },
 
-    async verifyAudit() {
+    async verifyAudit(projectId) {
       me();
+      // One project: its own chain only, whatever the rest of the workspace's log holds.
+      if (projectId) {
+        projectFor(projectId, false);
+        if (remote() && share.isShared(projectId)) {
+          await freshen();
+          return share.verifyReplica(projectId);
+        }
+        return audit.verifyProject(projectId);
+      }
       const local = audit.verify();
       if (!local.ok || !remote()) return local;
       // Shared projects: recheck the copy of each project's log held here against the server's chain.

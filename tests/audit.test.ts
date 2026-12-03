@@ -122,3 +122,84 @@ describe('audit log', () => {
     expect(log.verify()).toMatchObject({ ok: false, brokenAtSeq: 3, brokenAt: expect.any(String) });
   });
 });
+
+describe('a project’s own chain', () => {
+  const lines = (file: string) => fs.readFileSync(file, 'utf8').trim().split('\n');
+  const write = (file: string, ls: string[]) => fs.writeFileSync(file, `${ls.join('\n')}\n`);
+
+  it('links each entry to the project’s entry before it, and verifies one project whatever the rest holds', () => {
+    const file = path.join(tempDir(), 'audit.jsonl');
+    const log = new AuditLog(file);
+    for (let i = 0; i < 6; i++) log.append({ actor: 'm', projectId: i % 2 ? 'b' : 'a', action: 'test', detail: { i } });
+    log.append({ actor: 'm', projectId: null, action: 'settings', detail: {} });
+    const a = log.readAll().filter((e) => e.projectId === 'a');
+    expect(a.map((e) => e.projectSeq)).toEqual([1, 2, 3]);
+    expect(a[1].projectPrevHash).toBe(a[0].hash);
+    expect(log.readAll().at(-1)!.projectSeq).toBeUndefined();
+    expect(log.verifyProject('a')).toEqual({ ok: true, count: 3, scope: 'project' });
+
+    // An entry of project b changed: b breaks, the workspace breaks, a is still intact.
+    const ls = lines(file);
+    ls[1] = ls[1].replace('"i":1', '"i":9');
+    write(file, ls);
+    expect(log.verifyProject('b')).toMatchObject({ ok: false, brokenAtSeq: 2, reason: /does not match its hash/ });
+    expect(log.verify()).toMatchObject({ ok: false });
+    expect(log.verifyProject('a')).toEqual({ ok: true, count: 3, scope: 'project' });
+  });
+
+  it('shows one of the project’s entries removed or moved', () => {
+    const file = path.join(tempDir(), 'audit.jsonl');
+    const log = new AuditLog(file);
+    for (let i = 0; i < 4; i++) log.append({ actor: 'm', projectId: 'a', action: 'test', detail: { i } });
+    const ls = lines(file);
+    write(file, [ls[0], ls[2], ls[3]]);
+    expect(log.verifyProject('a')).toMatchObject({ ok: false, brokenAtSeq: 3, reason: /Sequence gap/ });
+    write(file, [ls[0], ls[2], ls[1], ls[3]]);
+    expect(log.verifyProject('a')).toMatchObject({ ok: false, brokenAtSeq: 3 });
+  });
+
+  it('counts the entries written before projects had chains, and shows one of them removed', () => {
+    const file = path.join(tempDir(), 'audit.jsonl');
+    // Two entries of the old kind, with no place in a project's chain, still in one workspace chain.
+    let prevHash = '0'.repeat(64);
+    const old: string[] = [];
+    for (let i = 1; i <= 2; i++) {
+      const body = {
+        seq: i,
+        ts: '2026-11-01T10:00:00.000Z',
+        actor: 'm',
+        projectId: 'a',
+        action: 'old',
+        detail: { i },
+        prevHash,
+      };
+      const hash = entryHash(body);
+      old.push(JSON.stringify({ ...body, hash }));
+      prevHash = hash;
+    }
+    write(file, old);
+    const log = new AuditLog(file);
+    if (log.verify().ok) {
+      log.append({ actor: 'm', projectId: 'a', action: 'new', detail: {} });
+      const added = log.readAll().at(-1)!;
+      expect(added).toMatchObject({ projectSeq: 3, projectPrevHash: JSON.parse(old[1]).hash });
+      expect(log.verifyProject('a')).toEqual({ ok: true, count: 3, scope: 'project', unlinked: 2 });
+      // An old entry removed: the count the first linked entry carries no longer adds up.
+      write(file, [old[1], lines(file)[2]]);
+      expect(log.verifyProject('a')).toMatchObject({ ok: false, reason: /Sequence gap/ });
+    } else {
+      throw new Error('The old-style log written by the test does not verify; its genesis may differ.');
+    }
+  });
+
+  it('keeps one project chain when two copies of the app write to the same log', () => {
+    const file = path.join(tempDir(), 'audit.jsonl');
+    const one = new AuditLog(file);
+    const two = new AuditLog(file);
+    one.append({ actor: 'm', projectId: 'a', action: 'x', detail: {} });
+    two.append({ actor: 'm', projectId: 'a', action: 'y', detail: {} });
+    one.append({ actor: 'm', projectId: 'a', action: 'z', detail: {} });
+    expect(one.readAll().map((e) => e.projectSeq)).toEqual([1, 2, 3]);
+    expect(one.verifyProject('a')).toEqual({ ok: true, count: 3, scope: 'project' });
+  });
+});

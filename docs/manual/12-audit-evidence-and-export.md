@@ -6,9 +6,15 @@ What makes a review something you can stand behind: the **Audit** tab's record o
 
 The **Audit** tab shows what happened in the project: who did what, every step the assistant took, what was sent to
 which model in each call, and which model, at which address, produced each reply. Entries cannot be edited. Each
-carries a fingerprint of the one before it, so a changed or deleted entry shows; this link from entry to entry is the
-chain. **Verify the audit log** recomputes the chain and reports whether it is intact, and if not, the entry and time
-where it stops.
+carries a fingerprint of the project's entry before it, so a changed or deleted entry shows; this link from entry to
+entry is the project's chain. **Verify the audit log** recomputes this project's chain, and only this project's: a
+problem in another project's entries does not affect the result. It reports how many entries verify, or the entry and
+time where the chain stops.
+
+In a project shared through a workspace server, the chain checked is the project's shared log, which the server keeps
+for the project alone. On this computer, each project's entries have had a chain of their own since December 3, 2026.
+A project's entries from before then are each checked against their own fingerprint and counted, so one that was
+changed or removed still shows, but their order among themselves is not checked; the result says how many there are.
 
 One model call is not in the log: the short request that gives a new session its title. It carries only your first
 message, which the session's first logged call sends to the same model anyway (see
@@ -150,7 +156,7 @@ receives the file can confirm it has not changed.
 A report to read and hand over. It contains:
 
 - **A cover page** with who made it and when, the counts (including how far each review table has got), and whether
-  the chain verified.
+  the project's chain verified.
 - **Findings**, grouped as confirmed, proposed and rejected, each with its quotes, the file, page and fingerprint
   behind each quote, and who decided.
 - **Chronology**: the facts in date order, with their quotes and who decided, the lines marking long stretches with

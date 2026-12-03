@@ -227,10 +227,10 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
         )}
         <span className="grow" />
         <button
-          title="Each entry carries a fingerprint of the one before it, so a changed or removed entry shows"
+          title="Each of this project's entries carries a fingerprint of the project's entry before it, so a changed or removed entry shows"
           onClick={async () => {
             setResult(null);
-            setResult(await api.verifyAudit().catch(warnFailed('verifyAudit', null)));
+            setResult(await api.verifyAudit(project.id).catch(warnFailed('verifyAudit', null)));
           }}
         >
           Verify the audit log
@@ -241,7 +241,15 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
           {result.ok && <SealCheck size={20} pressed />}
           {result.ok ? (
             <span>
-              Chain intact: all {result.count} entries in the workspace log verify.
+              Chain intact: all {result.count} {result.count === 1 ? 'entry' : 'entries'} of this project verify.
+              {result.unlinked ? (
+                <span className="muted">
+                  {' '}
+                  {result.unlinked === result.count ? 'All of them were' : `${result.unlinked} of them were`} written
+                  before projects had chains of their own: each was checked against its fingerprint and counted, so one
+                  changed or removed shows, but their order among themselves is not checked.
+                </span>
+              ) : null}
               {result.forks?.map((f, i) => (
                 <span key={i} className="audit-fork">
                   {' '}
