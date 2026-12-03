@@ -13,7 +13,7 @@ import { isMarkdownName, quoteAppears } from '../../extract';
 import { sheetCells } from '../../spreadsheet';
 import { MAX_REPLY, repliesTo, replyToThread } from '../../threads';
 import { newId, now } from '../../util';
-import { pageOf, whoOf } from './define';
+import { citationsSchema, pageOf, whoOf } from './define';
 import { type AgentTool, defineTool, type ToolKit } from './define';
 
 // What the assistant leaves for the reviewers: findings, highlights, and questions put to them.
@@ -36,19 +36,7 @@ export function recordTools(kit: ToolKit): AgentTool[] {
         title: z.string().min(1).max(200),
         summary: z.string().min(1).describe('What was found and why it matters, in plain language.'),
         severity: z.enum(['info', 'low', 'medium', 'high']),
-        citations: z
-          .array(
-            z.object({
-              evidence_id: z.string(),
-              page: z
-                .number()
-                .int()
-                .min(1)
-                .describe('Page, section, frame or sheet number as shown in the "--- page N ---" marker.'),
-              quote: z.string().min(8),
-            }),
-          )
-          .min(1),
+        citations: citationsSchema,
       }),
       async ({ title, summary, severity, citations }) => {
         const verified: Citation[] = [];

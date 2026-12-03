@@ -4,6 +4,8 @@ import { columnName } from './xlsx';
 import { normalizeForMatch } from './extract';
 import { compoundStreams, isCompoundFile } from './cfb';
 import { openEncryptedPackage } from './offcrypto';
+import { decodeEntities, rawAttr, resolveTarget } from './ooxml';
+import { SHEET_HEADER, sheetRef } from '../shared/sheet';
 
 /**
  * Workbooks read as text the assistant can quote: Excel (.xlsx, .xlsm, and the older binary .xls) and OpenDocument
@@ -26,21 +28,12 @@ export const MAX_COLUMNS = 16_384;
 /** At most this many rows: past Excel's own limit a sheet is malformed. */
 export const MAX_ROWS = 1_048_576;
 
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 export const unescapeXml = (s: string) =>
-  s
-    .replace(/_x([0-9A-Fa-f]{4})_/g, (_m, hex: string) => String.fromCharCode(parseInt(hex, 16)))
-    .replace(/&(#x[0-9A-Fa-f]+|#\d+|amp|lt|gt|quot|apos);/g, (_m, e: string) =>
-      e.startsWith('#x')
-        ? String.fromCodePoint(parseInt(e.slice(2), 16))
-        : e.startsWith('#')
-          ? String.fromCodePoint(Number(e.slice(1)))
-          : ENTITIES[e],
-    );
+  decodeEntities(s.replace(/_x([0-9A-Fa-f]{4})_/g, (_m, hex: string) => String.fromCharCode(parseInt(hex, 16))));
 
 export const attr = (tag: string, name: string): string | undefined => {
-  const m = new RegExp(`\\s${name}\\s*=\\s*("([^"]*)"|'([^']*)')`).exec(tag);
-  return m ? unescapeXml(m[2] ?? m[3]) : undefined;
+  const value = rawAttr(tag, name);
+  return value === undefined ? undefined : unescapeXml(value);
 };
 
 /** The words of a string item (shared or inline, or a comment): its text runs, phonetic guides left out. */
@@ -165,17 +158,19 @@ export class SheetBuilder {
     });
   }
   done(): ReadSheet {
-    const byPlace = (a: { ref: string }, b: { ref: string }) => {
-      const [x, y] = [parseCellRef(a.ref)!, parseCellRef(b.ref)!];
-      return x.row - y.row || x.col - y.col;
-    };
+    // Each reference is read once, not at every comparison of the sort.
+    const byPlace = <T extends { ref: string }>(list: T[]): T[] =>
+      list
+        .map((item) => ({ item, at: parseCellRef(item.ref)! }))
+        .sort((a, b) => a.at.row - b.at.row || a.at.col - b.at.col)
+        .map((x) => x.item);
     for (const n of [...this.cells.keys()].sort((a, b) => a - b)) {
       const cells = this.cells.get(n)!;
       this.sheet.columns = Math.max(this.sheet.columns, cells.length);
       this.sheet.rows.push({ n, cells: Array.from(cells, (x) => x ?? '') });
     }
-    this.sheet.formulas.sort(byPlace);
-    this.sheet.comments.sort(byPlace);
+    this.sheet.formulas = byPlace(this.sheet.formulas);
+    this.sheet.comments = byPlace(this.sheet.comments);
     this.sheet.hiddenRows = [...new Set(this.sheet.hiddenRows)].sort((a, b) => a - b);
     this.sheet.hiddenCols = [...new Set(this.sheet.hiddenCols)].sort((a, b) => a - b);
     return this.sheet;
@@ -189,10 +184,6 @@ interface SheetInfo {
   hidden: Hidden;
   path: string | null;
 }
-
-/** A relationship's target as a path in the package, from the part that names it. */
-const resolveTarget = (from: string, target: string) =>
-  target.startsWith('/') ? target.slice(1) : path.posix.normalize(path.posix.join(path.posix.dirname(from), target));
 
 async function relationships(zip: JSZip, part: string): Promise<{ type: string; target: string; id: string }[]> {
   const rels = await zip
@@ -356,8 +347,6 @@ function ranges(numbers: number[]): string {
   return out.join(', ');
 }
 
-/** The first line of a sheet's part: which sheet, which rows, and what it keeps out of view. */
-const HEADER = /^Sheet "((?:[^"]|"")*)"/;
 const commentLine = (c: ReadSheet['comments'][number]) =>
   `${c.ref}\t${c.author ? `${c.author}${c.date ? `, ${c.date}` : ''}: ` : c.date ? `${c.date}: ` : ''}${c.text}`;
 
@@ -398,20 +387,21 @@ export function sheetPages(sheets: ReadSheet[]): string[] {
     if (current.length)
       chunks.push({ from: sheet.rows[first].n, to: sheet.rows[sheet.rows.length - 1].n, lines: current });
     // Comments on cells past the last row with a value go with the last part.
-    const lastRow = Math.max(0, ...sheet.comments.map((c) => parseCellRef(c.ref)!.row));
+    // Each reference's row is read once, not again for every part.
+    const formulaRows = sheet.formulas.map((f) => parseCellRef(f.ref)!.row);
+    const commentRows = sheet.comments.map((c) => parseCellRef(c.ref)!.row);
+    const lastRow = commentRows.reduce((a, b) => Math.max(a, b), 0);
     if (chunks.length === 0) chunks.push({ from: 1, to: lastRow, lines: [] });
     else chunks[chunks.length - 1].to = Math.max(chunks[chunks.length - 1].to, lastRow);
-    const inRows = (ref: string, from: number, to: number, k: number) => {
-      const row = parseCellRef(ref)!.row;
-      return (k === 0 || row >= from) && (k === chunks.length - 1 || row <= to);
-    };
+    const inRows = (row: number, from: number, to: number, k: number) =>
+      (k === 0 || row >= from) && (k === chunks.length - 1 || row <= to);
     for (const [k, chunk] of chunks.entries()) {
       const rowsNote =
         chunks.length > 1
           ? `rows ${chunk.from}–${chunk.to}, part ${k + 1} of ${chunks.length}`
           : `rows ${chunk.from}–${chunk.to}`;
-      const formulas = sheet.formulas.filter((f) => inRows(f.ref, chunk.from, chunk.to, k));
-      const comments = sheet.comments.filter((c) => inRows(c.ref, chunk.from, chunk.to, k));
+      const formulas = sheet.formulas.filter((_f, n) => inRows(formulaRows[n], chunk.from, chunk.to, k));
+      const comments = sheet.comments.filter((_c, n) => inRows(commentRows[n], chunk.from, chunk.to, k));
       pages.push(
         [
           `${name} (${sheetNo}; ${rowsNote}${notes.length ? `; ${notes.join('; ')}` : ''})`,
@@ -471,9 +461,6 @@ export async function readWorkbook(bytes: Buffer, passwords: readonly string[] =
 
 // ---------- Which cells a quotation is in ----------
 
-/** A sheet name as a cell reference writes it: quoted when it is not a plain word. */
-const sheetRef = (name: string) => (/^[A-Za-z_][A-Za-z0-9_.]*$/.test(name) ? name : `'${name.replace(/'/g, "''")}'`);
-
 /**
  * The cells a quotation was taken from on a page of a workbook, as a reference: "Ledger!C14", "'Bank 2023'!B3:D3",
  * or across rows "Ledger!B3:D5"; or the cell whose comment it quotes, "Ledger!B3 (comment)". Null when the page is
@@ -481,7 +468,7 @@ const sheetRef = (name: string) => (/^[A-Za-z_][A-Za-z0-9_.]*$/.test(name) ? nam
  */
 export function sheetCells(pageText: string, quote: string): string | null {
   const lines = pageText.split('\n');
-  const head = HEADER.exec(lines[0] ?? '');
+  const head = SHEET_HEADER.exec(lines[0] ?? '');
   if (!head || !(lines[1] ?? '').startsWith('row\t')) return null;
   const q = normalizeForMatch(quote);
   if (!q) return null;

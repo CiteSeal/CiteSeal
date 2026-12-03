@@ -87,7 +87,7 @@ export function createFullText(db: DatabaseSync) {
     `INSERT OR REPLACE INTO text_file (project_id, file_key, source_id, name, path, version, evidence_id, unit, ocr, pages, skipped, indexed_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
-  const dropPages = db.prepare('DELETE FROM text_page WHERE project_id = ? AND file_key = ?');
+  const deletePages = db.prepare('DELETE FROM text_page WHERE project_id = ? AND file_key = ?');
   const putPage = db.prepare('INSERT INTO text_page (body, project_id, file_key, page) VALUES (?, ?, ?, ?)');
   const indexedEvidence = db.prepare(
     'SELECT 1 FROM text_file WHERE project_id = ? AND evidence_id = ? AND gone = 0 LIMIT 1',
@@ -107,6 +107,16 @@ export function createFullText(db: DatabaseSync) {
     skipped: string | null;
     indexed_at: string;
     gone: number;
+  };
+  /**
+   * Drops a file's pages. The delete reads the whole of text_page, whose columns other than the text have no
+   * index, so it is run only for a file that has pages: text_file counts them, written in the same transaction.
+   */
+  const dropPages = {
+    run(projectId: string, fileKey: string): void {
+      const had = getFile.get(projectId, fileKey) as FileRow | undefined;
+      if (had && had.pages > 0) deletePages.run(projectId, fileKey);
+    },
   };
   const fromRow = (r: FileRow): IndexedFile => ({
     projectId: r.project_id,
@@ -224,6 +234,13 @@ export function createFullText(db: DatabaseSync) {
         unit: string;
         ocr: string | null;
       }[];
+      // A document's list of pages read by OCR is the same on each of its rows: parsed once.
+      const ocrPages = new Map<string, Set<number>>();
+      const byOcr = (list: string, page: number) => {
+        let pages = ocrPages.get(list);
+        if (!pages) ocrPages.set(list, (pages = new Set(JSON.parse(list) as number[])));
+        return pages.has(page);
+      };
       return rows.map((r) => ({
         evidenceId: r.evidence_id,
         page: Number(r.page),
@@ -231,7 +248,7 @@ export function createFullText(db: DatabaseSync) {
         name: r.name,
         path: r.path,
         unit: (r.unit ?? 'page') as PageMatch['unit'],
-        ocr: r.ocr ? (JSON.parse(r.ocr) as number[]).includes(Number(r.page)) : false,
+        ocr: r.ocr ? byOcr(r.ocr, Number(r.page)) : false,
       }));
     },
 

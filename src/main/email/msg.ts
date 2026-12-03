@@ -35,18 +35,19 @@ const filetime = (lo: number, hi: number) => {
 /** The properties of one folder of the message (the message itself, a recipient, an attachment). */
 function properties(streams: Map<string, Buffer>, folder: string, headerSize: number) {
   const prefix = folder ? `${folder}/` : '';
-  const get = (id: number): Buffer | undefined => {
+  const get = (id: number): { bytes: Buffer; type: string } | undefined => {
     const hex = id.toString(16).toUpperCase().padStart(4, '0');
     for (const type of ['001F', '001E', '0102']) {
       const b = streams.get(`${prefix}__substg1.0_${hex}${type}`);
-      if (b) return Object.assign(b, { mapiType: type });
+      if (b) return { bytes: b, type };
     }
     return undefined;
   };
   const text = (id: number): string | undefined => {
-    const b = get(id) as (Buffer & { mapiType?: string }) | undefined;
-    if (!b) return undefined;
-    const s = b.mapiType === '001F' ? b.toString('utf16le') : b.mapiType === '001E' ? b.toString('latin1') : undefined;
+    const p = get(id);
+    if (!p) return undefined;
+    const s =
+      p.type === '001F' ? p.bytes.toString('utf16le') : p.type === '001E' ? p.bytes.toString('latin1') : undefined;
     return s?.replace(/\0+$/, '');
   };
   // Fixed-size values (numbers, times) are 16-byte entries in the properties stream, after its header.
@@ -99,20 +100,18 @@ export function parseMsg(bytes: Buffer): ParsedEmail {
   const attachments: EmailAttachment[] = folders(streams, '__attach_version1.0_').flatMap((f): EmailAttachment[] => {
     const a = properties(streams, f, 8);
     const name = a.text(0x3707) ?? a.text(0x3704) ?? a.text(0x3001) ?? 'attachment';
-    const data = a.get(0x3701);
+    const data = a.get(0x3701)?.bytes;
     const method = a.int(ATTACH_METHOD);
     // An Outlook item attached whole (method 5) is a folder of its own; it is listed but not unpacked.
-    if (!data || method === 5) {
-      return method === 5
-        ? [{ name: `${name}.msg`, contentType: 'application/vnd.ms-outlook', data: Buffer.alloc(0), message: true }]
-        : [];
-    }
+    if (method === 5)
+      return [{ name: `${name}.msg`, contentType: 'application/vnd.ms-outlook', data: Buffer.alloc(0), message: true }];
+    if (!data) return [];
     const contentId = a.text(0x3712);
     return [
       {
         name,
         contentType: a.text(0x370e) ?? 'application/octet-stream',
-        data: Buffer.from(data),
+        data,
         ...(contentId ? { inline: true } : {}),
       },
     ];
@@ -131,12 +130,8 @@ export function parseMsg(bytes: Buffer): ParsedEmail {
         ]
       : [];
   const plain = msg.text(0x1000);
-  const htmlBytes = msg.get(0x1013);
-  const html = htmlBytes
-    ? (htmlBytes as Buffer & { mapiType?: string }).mapiType === '001F'
-      ? htmlBytes.toString('utf16le')
-      : htmlBytes.toString('utf8')
-    : undefined;
+  const htmlPart = msg.get(0x1013);
+  const html = htmlPart?.bytes.toString(htmlPart.type === '001F' ? 'utf16le' : 'utf8');
   const date = sent?.date ?? msg.time(SUBMIT_TIME) ?? msg.time(DELIVERY_TIME);
   const subject = msg.text(0x0037) ?? sent?.subject;
   const messageId = msg.text(0x1035) ?? sent?.messageId;

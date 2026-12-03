@@ -117,7 +117,7 @@ export function compoundStreams(
         if (e.type === 1) visit(e.child, at);
       }
     };
-    visit(entries[entries.indexOf(root)].child, '');
+    visit(root.child, '');
   }
 
   const streams = new Map<string, Buffer>();

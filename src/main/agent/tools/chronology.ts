@@ -1,11 +1,11 @@
 import { z } from 'zod';
 import { compareFacts, factDateBounds, FACT_DATE_HINT, normalFactDate } from '../../../shared/chronology';
-import { clip, errorText } from '../../../shared/text';
-import type { Citation, Fact } from '../../../shared/types';
+import { clip } from '../../../shared/text';
+import type { Fact } from '../../../shared/types';
 import { factDetail, factFields, sameFact } from '../../facts';
-import { checkQuote } from '../../quoteCheck';
+import { checkCitations } from '../../quoteCheck';
 import { newId, now } from '../../util';
-import { type AgentTool, defineTool, pageOf, type ToolKit, whoOf } from './define';
+import { type AgentTool, citationsSchema, defineTool, pageOf, type ToolKit, whoOf } from './define';
 
 // The project's chronology: dated events, each backed by a quotation checked like a finding's.
 export function chronologyTools(kit: ToolKit): AgentTool[] {
@@ -49,34 +49,15 @@ export function chronologyTools(kit: ToolKit): AgentTool[] {
           .describe(
             "Short labels for the questions in the review this bears on, reusing the chronology's existing ones where they fit.",
           ),
-        citations: z
-          .array(
-            z.object({
-              evidence_id: z.string(),
-              page: z
-                .number()
-                .int()
-                .min(1)
-                .describe('Page, section, frame or sheet number as shown in the "--- page N ---" marker.'),
-              quote: z.string().min(8),
-            }),
-          )
-          .min(1),
+        citations: citationsSchema,
       }),
       async (input) => {
         const fields = factFields({ ...input, people: input.people ?? [], issues: input.issues ?? [] });
-        const verified: Citation[] = [];
-        const problems: string[] = [];
-        for (const [i, c] of input.citations.entries()) {
-          try {
-            const rec = await open(c.evidence_id, 'add_to_chronology');
-            const checked = await checkQuote(evidence, rec, c.page, c.quote);
-            if ('problem' in checked) problems.push(`Citation ${i + 1}: ${checked.problem}`);
-            else verified.push(checked.citation);
-          } catch (err) {
-            problems.push(`Citation ${i + 1}: ${errorText(err)}`);
-          }
-        }
+        const { verified, problems } = await checkCitations(
+          evidence,
+          (id) => open(id, 'add_to_chronology'),
+          input.citations,
+        );
         if (problems.length > 0) {
           audit.append({
             actor: agentActor,

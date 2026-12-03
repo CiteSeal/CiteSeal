@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorText } from '../../shared/text';
 import { onProjectChanged } from './api';
 
@@ -22,6 +22,30 @@ export function useLoader<T>(
   // A teammate changed something and this computer has fetched it: show it without a click.
   useEffect(() => onProjectChanged(projectId, ['project'], () => void reload()), [projectId, reload]);
   return [value, reload];
+}
+
+/**
+ * A long list drawn as it is scrolled: `more` goes on the element after the last item drawn, `scroller` on the
+ * element that scrolls, and `onMore` is called as that end comes within reach. `ready` is for a list drawn only
+ * once something else has arrived: the end is watched again then, when it first exists.
+ */
+export function useDrawMore(hasMore: boolean, drawn: number, onMore: () => void, ready = true) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const more = useRef<HTMLDivElement>(null);
+  const latest = useRef(onMore);
+  latest.current = onMore;
+  useEffect(() => {
+    if (!hasMore || !more.current || !scroller.current) return;
+    const watch = new IntersectionObserver(
+      (seen) => {
+        if (seen.some((e) => e.isIntersecting)) latest.current();
+      },
+      { root: scroller.current, rootMargin: '1200px 0px' },
+    );
+    watch.observe(more.current);
+    return () => watch.disconnect();
+  }, [hasMore, drawn, ready]);
+  return { scroller, more };
 }
 
 // ---------- Findings ----------

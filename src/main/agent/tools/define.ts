@@ -62,6 +62,21 @@ export interface ToolContext {
   }): Promise<{ record: EvidenceRecord; location: string }>;
 }
 
+/** The citations a recording tool takes: each a document, a page of it, and the words quoted from that page. */
+export const citationsSchema = z
+  .array(
+    z.object({
+      evidence_id: z.string(),
+      page: z
+        .number()
+        .int()
+        .min(1)
+        .describe('Page, section, frame or sheet number as shown in the "--- page N ---" marker.'),
+      quote: z.string().min(8),
+    }),
+  )
+  .min(1);
+
 /** "this_computer", or the id of a model connection whose server writes out speech. */
 export type SpeechPlace = string;
 export const THIS_COMPUTER = 'this_computer';

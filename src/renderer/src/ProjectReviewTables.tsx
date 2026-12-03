@@ -14,7 +14,6 @@ import {
 } from '../../shared/reviewTable';
 import type {
   EvidenceRecord,
-  ExportResult,
   FileIndex,
   Project,
   ReviewAnswerKind,
@@ -28,8 +27,9 @@ import { api, onProjectChanged } from './api';
 import type { Ctx } from './App';
 import { Overflow } from './Overflow';
 import { CitationQuote } from './ProjectFindings';
-import { ExportSaved } from './ProjectMenu';
-import { useLoader } from './useLoader';
+import { ExportChoices } from './ProjectMenu';
+import { useDrawMore, useLoader } from './useLoader';
+import { memberName } from './derived';
 import { ConfirmButton, count, Empty, errorText, Field, fmtDate, Icon, Loading, Modal, SealCheck } from './ui';
 
 // The Review tab (review tables): documents as rows, questions as columns, and in each cell one document's answer with the
@@ -227,21 +227,8 @@ export function ReviewTablesTab({
   const openAt = open ? rows.findIndex((r) => r.key === open.rowKey) : -1;
   const drawn = Math.max(limit, openAt + 1);
   const hasMore = drawn < rows.length;
-  const scroller = useRef<HTMLDivElement>(null);
-  const more = useRef<HTMLDivElement>(null);
-  const answersIn = cells !== null;
-  useEffect(() => {
-    if (!hasMore || !more.current || !scroller.current) return;
-    const watch = new IntersectionObserver(
-      (seen) => {
-        if (seen.some((e) => e.isIntersecting)) setLimit((n) => n + ROWS_AT_ONCE);
-      },
-      { root: scroller.current, rootMargin: '1200px 0px' },
-    );
-    watch.observe(more.current);
-    return () => watch.disconnect();
-    // The table is drawn only once its answers are in: watch again then, when the end of it first exists.
-  }, [hasMore, drawn, answersIn]);
+  // The table is drawn only once its answers are in: its end is watched again then, when it first exists.
+  const { scroller, more } = useDrawMore(hasMore, drawn, () => setLimit((n) => n + ROWS_AT_ONCE), cells !== null);
 
   // Handed to every row; kept the same between renders, so a row is drawn again only when its own cells change.
   const toggleOpen = useCallback(
@@ -360,6 +347,7 @@ export function ReviewTablesTab({
   };
   const allPicked = rows.length > 0 && rows.every((r) => picked.has(r.key));
   /** Nothing answered yet: the line above the table says what to do next, so the header's Fill steps back. */
+  const allSealed = progress.total > 0 && progress.confirmed === progress.total;
   const firstRun = !readOnly && Boolean(ask) && table.rows.length > 0 && progress.empty === progress.total;
   const sealOrder = new Map(sealed.map((id, i) => [id, i]));
 
@@ -479,10 +467,8 @@ export function ReviewTablesTab({
             </div>
           </Modal>
         )}
-        <p
-          className={`chron-span${progress.total > 0 && progress.confirmed === progress.total ? ' rt-all-sealed' : ''}`}
-        >
-          {progress.total > 0 && progress.confirmed === progress.total ? (
+        <p className={`chron-span${allSealed ? ' rt-all-sealed' : ''}`}>
+          {allSealed ? (
             <>
               <SealCheck size={16} pressed={sealed.length > 0} /> Every answer confirmed:{' '}
               {count(table.rows.length, 'document', 'documents')},{' '}
@@ -843,7 +829,7 @@ function CellPanel({
   const state = cellState(cell, column);
   const [writing, setWriting] = useState(false);
   const [busy, setBusy] = useState(false);
-  const name = (id: string | null | undefined) => ctx.state.workspace.members.find((m) => m.id === id)?.name ?? '—';
+  const name = memberName(ctx.state.workspace);
   const decide = async (status: ReviewCell['status']) => {
     if (!cell) return;
     setBusy(true);
@@ -1145,7 +1131,7 @@ function TableForm({
   const folders = useMemo(() => {
     const out = new Map<string, (ReviewRow & { gone?: boolean })[]>();
     for (const r of shown) {
-      const folder = r.path.slice(0, Math.max(r.path.lastIndexOf('/'), 0)) || '/';
+      const folder = folderOf(r.path);
       out.set(folder, [...(out.get(folder) ?? []), r]);
     }
     // Files at the top of a folder first, then each folder in it, in order.
@@ -1428,47 +1414,31 @@ function TableForm({
 }
 
 function ExportTable({ ctx, table, onClose }: { ctx: Ctx; table: ReviewTable; onClose(): void }) {
-  const [busy, setBusy] = useState<'xlsx' | 'csv' | null>(null);
-  const [saved, setSaved] = useState<(ExportResult & { format: 'xlsx' | 'csv' }) | null>(null);
-  const save = async (format: 'xlsx' | 'csv') => {
-    setBusy(format);
-    try {
-      const result = await api.exportReviewTable(table.id, format);
-      if (result) setSaved({ ...result, format });
-    } catch (err) {
-      ctx.notify(errorText(err));
-    } finally {
-      setBusy(null);
-    }
-  };
-  if (saved)
-    return (
-      <ExportSaved
-        ctx={ctx}
-        title="Export the review table"
-        heading={saved.format === 'xlsx' ? 'Workbook saved' : 'Spreadsheet saved'}
-        saved={saved}
-        onClose={onClose}
-      />
-    );
   return (
-    <Modal title="Export the review table" onClose={() => !busy && onClose()}>
-      <div className="choices">
-        <button className="choice" disabled={busy !== null} onClick={() => void save('xlsx')}>
-          <span className="choice-title">{busy === 'xlsx' ? 'Saving…' : 'Excel workbook'}</span>
-          <span className="choice-text">
-            The table as it is shown, with each answer's status; every quotation with its page, fingerprint and who
-            answered and confirmed it; and the questions as they were asked.
-          </span>
-        </button>
-        <button className="choice" disabled={busy !== null} onClick={() => void save('csv')}>
-          <span className="choice-title">{busy === 'csv' ? 'Saving…' : 'CSV'}</span>
-          <span className="choice-text">The table alone: one document a row, each answer beside its status.</span>
-        </button>
-      </div>
-      <p className="muted small" style={{ marginTop: 12 }}>
-        Neither file includes the documents. Each export is noted in the audit log with its fingerprint.
-      </p>
-    </Modal>
+    <ExportChoices<'xlsx' | 'csv'>
+      ctx={ctx}
+      title="Export the review table"
+      choices={[
+        {
+          format: 'xlsx',
+          title: 'Excel workbook',
+          busyTitle: 'Saving…',
+          text:
+            "The table as it is shown, with each answer's status; every quotation with its page, fingerprint and " +
+            'who answered and confirmed it; and the questions as they were asked.',
+          saved: 'Workbook saved',
+        },
+        {
+          format: 'csv',
+          title: 'CSV',
+          busyTitle: 'Saving…',
+          text: 'The table alone: one document a row, each answer beside its status.',
+          saved: 'Spreadsheet saved',
+        },
+      ]}
+      save={(format) => api.exportReviewTable(table.id, format)}
+      note="Neither file includes the documents. Each export is noted in the audit log with its fingerprint."
+      onClose={onClose}
+    />
   );
 }

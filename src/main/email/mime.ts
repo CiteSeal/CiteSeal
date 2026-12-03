@@ -310,9 +310,10 @@ function walk(headers: [string, string][], body: string, into: Collected, depth 
   }
   const data = decodeBody(body, encoding);
   if (type.value === 'message/rfc822' || type.value === 'message/global') {
-    const inner = parseEmail(data);
     into.attachments.push({
-      name: name ?? `${(inner.subject ?? 'Attached message').replace(/[\\/:*?"<>|]/g, '_').slice(0, 100)}.eml`,
+      // Named after its subject when it has no file name; read only then, as that reads the whole message.
+      name:
+        name ?? `${(parseEmail(data).subject ?? 'Attached message').replace(/[\\/:*?"<>|]/g, '_').slice(0, 100)}.eml`,
       contentType: 'message/rfc822',
       data,
       message: true,

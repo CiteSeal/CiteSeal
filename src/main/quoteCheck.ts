@@ -38,6 +38,29 @@ export async function checkQuote(
 }
 
 /**
+ * The AI assistant's citations, each document opened (and so logged) and its quote checked: the citations
+ * that passed, and why each other one did not, numbered as the assistant gave them.
+ */
+export async function checkCitations(
+  evidence: EvidenceStore,
+  open: (evidenceId: string) => Promise<EvidenceRecord>,
+  citations: { evidence_id: string; page: number; quote: string }[],
+): Promise<{ verified: Citation[]; problems: string[] }> {
+  const verified: Citation[] = [];
+  const problems: string[] = [];
+  for (const [i, c] of citations.entries()) {
+    try {
+      const checked = await checkQuote(evidence, await open(c.evidence_id), c.page, c.quote);
+      if ('problem' in checked) problems.push(`Citation ${i + 1}: ${checked.problem}`);
+      else verified.push(checked.citation);
+    } catch (err) {
+      problems.push(`Citation ${i + 1}: ${errorText(err)}`);
+    }
+  }
+  return { verified, problems };
+}
+
+/**
  * The quotes a person typed, each opened (and so logged) as they read it and held to the same check as the AI
  * assistant's: the citations that passed, and why each other one did not.
  */

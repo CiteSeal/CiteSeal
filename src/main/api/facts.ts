@@ -2,7 +2,7 @@ import { compareFacts } from '../../shared/chronology';
 import type { Api, Fact } from '../../shared/types';
 import { factDetail, factFields } from '../facts';
 import { checkTypedQuotes } from '../quoteCheck';
-import { newId, now } from '../util';
+import { changedFields, newId, now, stampReview } from '../util';
 import type { ApiContext } from './context';
 
 /** The chronology: dated facts with checked quotations, written by people or proposed by the assistant. */
@@ -72,9 +72,7 @@ export function factMethods(
     async setFactStatus(factId, status) {
       const fact = factById(factId);
       const { member } = projectFor(fact.projectId, true);
-      fact.status = status;
-      fact.reviewedBy = status === 'proposed' ? null : member.id;
-      fact.reviewedAt = status === 'proposed' ? null : now();
+      stampReview(fact, status, member.id);
       store.save();
       audit.append({ actor: member.id, projectId: fact.projectId, action: 'fact.review', detail: { factId, status } });
     },
@@ -85,11 +83,7 @@ export function factMethods(
       const changing = db.facts.filter((f) => f.projectId === projectId && wanted.has(f.id) && f.status !== status);
       if (changing.length === 0) return 0;
       const at = now();
-      for (const fact of changing) {
-        fact.status = status;
-        fact.reviewedBy = status === 'proposed' ? null : member.id;
-        fact.reviewedAt = status === 'proposed' ? null : at;
-      }
+      for (const fact of changing) stampReview(fact, status, member.id, at);
       store.save();
       // One entry each, so the log names every fact decided and each reaches teammates with its new status.
       for (const fact of changing)
@@ -106,13 +100,7 @@ export function factMethods(
       const fact = factById(factId);
       const { member } = projectFor(fact.projectId, true);
       const next = factFields({ ...fact, ...patch });
-      const before = fact as unknown as Record<string, unknown>;
-      const after = next as Record<string, unknown>;
-      const changed: Record<string, { from: unknown; to: unknown }> = {};
-      for (const key of ['date', 'until', 'approximate', 'statement', 'people', 'issues'] as const) {
-        if (JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null))
-          changed[key] = { from: before[key] ?? null, to: after[key] ?? null };
-      }
+      const changed = changedFields(fact, next, ['date', 'until', 'approximate', 'statement', 'people', 'issues']);
       if (Object.keys(changed).length === 0) return fact;
       delete fact.until;
       delete fact.approximate;
@@ -121,9 +109,7 @@ export function factMethods(
       fact.edited = { by: member.id, at };
       // Whoever confirmed it confirmed what it said before. A fact of your own stays confirmed in your name;
       // anyone else's goes back to proposed, for someone to confirm as it now reads.
-      if (fact.author === member.id)
-        Object.assign(fact, { status: 'confirmed', reviewedBy: member.id, reviewedAt: at });
-      else Object.assign(fact, { status: 'proposed', reviewedBy: null, reviewedAt: null });
+      stampReview(fact, fact.author === member.id ? 'confirmed' : 'proposed', member.id, at);
       store.save();
       audit.append({
         actor: member.id,

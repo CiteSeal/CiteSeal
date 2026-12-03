@@ -1,6 +1,6 @@
 import { FACT_DATE_FORMS, factDateBounds, normalFactDate, splitList } from '../../shared/chronology';
-import type { Fact, FactInput } from '../../shared/types';
-import { Field } from './ui';
+import type { EvidenceRecord, Fact, FactInput, FindingStatus } from '../../shared/types';
+import { Field, fmtDate } from './ui';
 
 // The fields of a fact in the chronology, as a person writes or changes one: on the Chronology tab and beside a document.
 
@@ -133,5 +133,148 @@ export function FactFields({
         <input id={`${idPrefix}-issues`} value={draft.issues} onChange={(e) => set({ issues: e.target.value })} />
       </Field>
     </>
+  );
+}
+
+// ---------- What a fact and an entry in who's who share: the quotes a person types, and the line of decisions ----------
+
+/** A quote as a person types it for a fact or an entry: the document, and the page and words as typed. */
+export interface QuoteDraft {
+  evidenceId: string;
+  page: string;
+  quote: string;
+}
+
+/** The quotes typed, as the citations to check: those left empty are dropped, and a page not given is the first. */
+export const quoteCitations = (quotes: QuoteDraft[]) =>
+  quotes
+    .filter((q) => q.quote.trim())
+    .map((q) => ({ evidenceId: q.evidenceId, page: Math.max(1, Number(q.page) || 1), quote: q.quote }));
+
+/** The quotes a person is typing, each with its document, its page and a way to take it out again. */
+export function QuoteRows({
+  docs,
+  quotes,
+  onChange,
+  idPrefix,
+}: {
+  docs: EvidenceRecord[];
+  quotes: QuoteDraft[];
+  onChange(quotes: QuoteDraft[]): void;
+  idPrefix: string;
+}) {
+  const change = (i: number, patch: Partial<QuoteDraft>) =>
+    onChange(quotes.map((q, at) => (at === i ? { ...q, ...patch } : q)));
+  return (
+    <>
+      {quotes.map((q, i) => (
+        <div key={i} className="quote-row">
+          <Field label="Document">
+            <select
+              id={`${idPrefix}-doc-${i}`}
+              value={q.evidenceId}
+              onChange={(e) => change(i, { evidenceId: e.target.value })}
+            >
+              {docs.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Page, section or frame">
+            <input
+              id={`${idPrefix}-page-${i}`}
+              type="number"
+              min={1}
+              value={q.page}
+              onChange={(e) => change(i, { page: e.target.value })}
+            />
+          </Field>
+          <Field label="Quote, exactly as written">
+            <textarea
+              id={`${idPrefix}-quote-${i}`}
+              rows={2}
+              value={q.quote}
+              onChange={(e) => change(i, { quote: e.target.value })}
+            />
+          </Field>
+          <button className="link" onClick={() => onChange(quotes.filter((_, at) => at !== i))}>
+            Remove this quote
+          </button>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/**
+ * Under a fact or an entry: who recorded it, who decided it and who changed it, and the buttons that decide it.
+ * Where a decision is still waiting, Confirm is the one strong mark; a decided record's buttons stay quiet.
+ */
+export function ReviewFoot({
+  className,
+  record: r,
+  name,
+  readOnly,
+  onEdit,
+  onStatus,
+}: {
+  className: string;
+  record: {
+    author?: string | null;
+    proposedBy?: string | null;
+    createdAt: string;
+    reviewedBy?: string | null;
+    reviewedAt?: string | null;
+    status: FindingStatus;
+    edited?: { by: string; at: string };
+  };
+  name(id: string | null | undefined): string;
+  readOnly: boolean;
+  onEdit(): void;
+  onStatus(status: FindingStatus): void;
+}) {
+  const decided = r.status !== 'proposed';
+  return (
+    <div className={className}>
+      <span className="muted small">
+        {r.author ? `Written by ${name(r.author)}` : `Proposed by ${r.proposedBy}`} · {fmtDate(r.createdAt)}
+        {r.reviewedBy && !(r.reviewedBy === r.author && r.status === 'confirmed') && (
+          <>
+            {' '}
+            · {r.status} by {name(r.reviewedBy)} {fmtDate(r.reviewedAt)}
+          </>
+        )}
+        {r.edited && (
+          <>
+            {' '}
+            · changed by {name(r.edited.by)} {fmtDate(r.edited.at)}
+          </>
+        )}
+      </span>
+      {!readOnly && (
+        <div className="row tight">
+          <button className="small" onClick={onEdit}>
+            Edit
+          </button>
+          {decided && (
+            <button className="small" onClick={() => onStatus('proposed')}>
+              Reopen
+            </button>
+          )}
+          {r.status !== 'rejected' && (
+            <button className="small" onClick={() => onStatus('rejected')}>
+              Reject
+            </button>
+          )}
+          {r.status !== 'confirmed' && (
+            <button className={`small${decided ? '' : ' primary'}`} onClick={() => onStatus('confirmed')}>
+              Confirm
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

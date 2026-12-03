@@ -1,25 +1,11 @@
 import { z } from 'zod';
 import { appearances, nameKey, namesOf, unlistedNames } from '../../../shared/people';
-import { clip, errorText } from '../../../shared/text';
+import { clip } from '../../../shared/text';
 import type { Citation, Person } from '../../../shared/types';
 import { nameClash, namesNotQuoted, personDetail, personFields } from '../../people';
-import { checkQuote } from '../../quoteCheck';
+import { checkCitations } from '../../quoteCheck';
 import { newId, now } from '../../util';
-import { type AgentTool, defineTool, pageOf, type ToolKit, whoOf } from './define';
-
-const citationsSchema = z
-  .array(
-    z.object({
-      evidence_id: z.string(),
-      page: z
-        .number()
-        .int()
-        .min(1)
-        .describe('Page, section, frame or sheet number as shown in the "--- page N ---" marker.'),
-      quote: z.string().min(8),
-    }),
-  )
-  .min(1);
+import { type AgentTool, citationsSchema, defineTool, pageOf, type ToolKit, whoOf } from './define';
 
 // Who's who: the people and organizations in the documents, each backed by quotations that name them.
 export function peopleTools(kit: ToolKit): AgentTool[] {
@@ -35,18 +21,7 @@ export function peopleTools(kit: ToolKit): AgentTool[] {
     refused: Record<string, unknown>,
     via: string,
   ): Promise<Citation[]> => {
-    const verified: Citation[] = [];
-    const problems: string[] = [];
-    for (const [i, c] of citations.entries()) {
-      try {
-        const rec = await open(c.evidence_id, via);
-        const checked = await checkQuote(evidence, rec, c.page, c.quote);
-        if ('problem' in checked) problems.push(`Citation ${i + 1}: ${checked.problem}`);
-        else verified.push(checked.citation);
-      } catch (err) {
-        problems.push(`Citation ${i + 1}: ${errorText(err)}`);
-      }
-    }
+    const { verified, problems } = await checkCitations(evidence, (id) => open(id, via), citations);
     if (problems.length === 0) {
       const missing = namesNotQuoted(
         names,

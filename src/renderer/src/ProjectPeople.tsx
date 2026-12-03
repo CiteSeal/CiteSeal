@@ -5,9 +5,11 @@ import type { EvidenceRecord, Fact, Person, PersonInput, Project } from '../../s
 import { api } from './api';
 import type { Ctx } from './App';
 import type { Jump } from './Project';
+import { type QuoteDraft, quoteCitations, QuoteRows, ReviewFoot } from './FactFields';
 import { CitationQuote } from './ProjectFindings';
-import { useLoader } from './useLoader';
-import { count, Empty, errorText, Field, fmtDate, Icon, Loading, SealCheck } from './ui';
+import { useDrawMore, useLoader } from './useLoader';
+import { memberName } from './derived';
+import { count, Empty, errorText, Field, Icon, Loading, SealCheck } from './ui';
 
 // The People tab: who's who in the documents, each entry with the chronology's facts that name them.
 
@@ -49,8 +51,6 @@ export function PeopleTab({
   /** The last merge made from the names not listed yet, shown where its row was until the next one. */
   const [merged, setMerged] = useState<Merged | null>(null);
   const unlistedRef = useRef<HTMLElement>(null);
-  const scroller = useRef<HTMLDivElement>(null);
-  const more = useRef<HTMLDivElement>(null);
   const [limit, setLimit] = useState(PAGE);
   /** Counts each press of the link to the names not listed yet, which are drawn only once every entry is. */
   const [toUnlisted, setToUnlisted] = useState(0);
@@ -92,19 +92,9 @@ export function PeopleTab({
   const drawn = Math.max(limit, wantedAt + 1);
   const hasMore = drawn < shown.length;
   const ready = Boolean(people && facts);
-  useEffect(() => {
-    if (!hasMore || !more.current || !scroller.current) return;
-    const watch = new IntersectionObserver(
-      (seenNow) => {
-        if (seenNow.some((e) => e.isIntersecting)) setLimit((n) => n + PAGE);
-      },
-      { root: scroller.current, rootMargin: '1200px 0px' },
-    );
-    watch.observe(more.current);
-    return () => watch.disconnect();
-    // `ready`: the list is drawn only once both the entries and the facts have arrived, which may be a render after
-    // the entries alone made hasMore true.
-  }, [hasMore, drawn, ready]);
+  // `ready`: the list is drawn only once both the entries and the facts have arrived, which may be a render after
+  // the entries alone made hasMore true.
+  const { scroller, more } = useDrawMore(hasMore, drawn, () => setLimit((n) => n + PAGE), ready);
   useEffect(() => {
     if (toUnlisted === 0) return;
     // Entries drawn on the way take their real height as they come into view, which moves the section: look again.
@@ -128,7 +118,7 @@ export function PeopleTab({
     reload();
     reloadFacts();
   };
-  const name = (id: string | null | undefined) => ctx.state.workspace.members.find((m) => m.id === id)?.name ?? '—';
+  const name = memberName(ctx.state.workspace);
   const addButton = !readOnly && (
     <button id="person-add" onClick={() => setAdding({ name: '' })}>
       <Icon name="plus" size={14} /> Add someone
@@ -559,7 +549,6 @@ function PersonRow({
   // Facts a merge just brought in are listed even past the first few, so the merge can be seen.
   const listed = allFacts ? factList : factList.filter((f, i) => i < FACTS_SHOWN || joined?.has(f.id));
   const quotes = allQuotes ? p.citations : p.citations.slice(0, 1);
-  const decided = p.status !== 'proposed';
   return (
     <li id={`person-${p.id}`} className={`person-row is-${p.status}${className}`}>
       <div className="person-who">
@@ -599,45 +588,14 @@ function PersonRow({
             <span className="person-note-label">Reviewer’s note</span> {p.note}
           </p>
         )}
-        <div className="person-foot">
-          <span className="muted small">
-            {p.author ? `Written by ${name(p.author)}` : `Proposed by ${p.proposedBy}`} · {fmtDate(p.createdAt)}
-            {p.reviewedBy && !(p.reviewedBy === p.author && p.status === 'confirmed') && (
-              <>
-                {' '}
-                · {p.status} by {name(p.reviewedBy)} {fmtDate(p.reviewedAt)}
-              </>
-            )}
-            {p.edited && (
-              <>
-                {' '}
-                · changed by {name(p.edited.by)} {fmtDate(p.edited.at)}
-              </>
-            )}
-          </span>
-          {!readOnly && (
-            <div className="row tight">
-              <button className="small" onClick={onEdit}>
-                Edit
-              </button>
-              {decided && (
-                <button className="small" onClick={() => onStatus('proposed')}>
-                  Reopen
-                </button>
-              )}
-              {p.status !== 'rejected' && (
-                <button className="small" onClick={() => onStatus('rejected')}>
-                  Reject
-                </button>
-              )}
-              {p.status !== 'confirmed' && (
-                <button className={`small${decided ? '' : ' primary'}`} onClick={() => onStatus('confirmed')}>
-                  Confirm
-                </button>
-              )}
-            </div>
-          )}
-        </div>
+        <ReviewFoot
+          className="person-foot"
+          record={p}
+          name={name}
+          readOnly={readOnly}
+          onEdit={onEdit}
+          onStatus={onStatus}
+        />
       </div>
       <div className="person-facts">
         {factList.length === 0 ? (
@@ -782,19 +740,15 @@ function PersonForm({
     aliases: '',
     note: '',
   });
-  const [quotes, setQuotes] = useState<{ evidenceId: string; page: string; quote: string }[]>([]);
+  const [quotes, setQuotes] = useState<QuoteDraft[]>([]);
   const [busy, setBusy] = useState(false);
   const docs = evidence ?? [];
-  const change = (i: number, patch: Partial<(typeof quotes)[number]>) =>
-    setQuotes(quotes.map((q, at) => (at === i ? { ...q, ...patch } : q)));
   const save = async () => {
     setBusy(true);
     try {
       const saved = await api.addPerson(project.id, {
         ...draftInput(draft),
-        citations: quotes
-          .filter((q) => q.quote.trim())
-          .map((q) => ({ evidenceId: q.evidenceId, page: Math.max(1, Number(q.page) || 1), quote: q.quote })),
+        citations: quoteCitations(quotes),
       });
       onSaved(saved);
     } catch (err) {
@@ -810,43 +764,7 @@ function PersonForm({
         the AI assistant. Either way the entry carries your name.
       </p>
       <PersonFields draft={draft} onChange={setDraft} idPrefix="person" />
-      {quotes.map((q, i) => (
-        <div key={i} className="quote-row">
-          <Field label="Document">
-            <select
-              id={`person-doc-${i}`}
-              value={q.evidenceId}
-              onChange={(e) => change(i, { evidenceId: e.target.value })}
-            >
-              {docs.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Page, section or frame">
-            <input
-              id={`person-page-${i}`}
-              type="number"
-              min={1}
-              value={q.page}
-              onChange={(e) => change(i, { page: e.target.value })}
-            />
-          </Field>
-          <Field label="Quote, exactly as written">
-            <textarea
-              id={`person-quote-${i}`}
-              rows={2}
-              value={q.quote}
-              onChange={(e) => change(i, { quote: e.target.value })}
-            />
-          </Field>
-          <button className="link" onClick={() => setQuotes(quotes.filter((_, at) => at !== i))}>
-            Remove this quote
-          </button>
-        </div>
-      ))}
+      <QuoteRows docs={docs} quotes={quotes} onChange={setQuotes} idPrefix="person" />
       <div className="row between">
         {docs.length > 0 ? (
           <button onClick={() => setQuotes([...quotes, { evidenceId: docs[0].id, page: '1', quote: '' }])}>

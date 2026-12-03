@@ -1,7 +1,7 @@
 import { chronologyGaps, factWhen, gapLength, factDateLabel } from '../shared/chronology';
 import { appearances } from '../shared/people';
 import type { Citation, Fact, Member, Person, Project } from '../shared/types';
-import { escapeHtml as esc } from './util';
+import { csv, escapeHtml as esc } from './util';
 
 /** The chronology as it is printed (in the review report and on its own) and as a CSV file for a spreadsheet. */
 
@@ -122,9 +122,6 @@ ${rejectedFacts(r.facts, name)}
 </html>`;
 }
 
-/** One field of a CSV row: quoted when it holds a comma, a quote mark or a line break. */
-const cell = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-
 /**
  * The chronology as CSV, one fact a row, earliest first, every status included. It starts with a byte-order
  * mark so that spreadsheet programs read it as UTF-8.
@@ -167,7 +164,7 @@ export function chronologyCsv(facts: Fact[], members: Member[]): string {
     f.citations.map((c) => c.sha256).join('\n'),
     f.id,
   ]);
-  return `\uFEFF${[head, ...rows].map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
+  return csv([head, ...rows]);
 }
 
 /** Who's who in the review report: each entry with its other names, role, the passages behind it and the facts naming it. */

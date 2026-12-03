@@ -9,14 +9,13 @@ import {
   openToAnswer,
 } from '../../../shared/reviewTable';
 import { FACT_DATE_HINT } from '../../../shared/chronology';
-import { clip, errorText } from '../../../shared/text';
-import type { Citation, ReviewCell, ReviewRow, ReviewTable } from '../../../shared/types';
-import { checkQuote } from '../../quoteCheck';
+import { clip } from '../../../shared/text';
+import type { ReviewCell, ReviewRow, ReviewTable } from '../../../shared/types';
+import { checkCitations } from '../../quoteCheck';
 import {
   cellDetail,
   cellsOf,
   columnOf,
-  documentsOfRow,
   putCell,
   rowOfDocument,
   tableById,
@@ -156,6 +155,14 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
         }
         const table = tableById(store, table_id, project.id);
         const cells = cellIndex(cellsOf(store, table.id));
+        // Each file's newest version on record, found in one pass over the documents, not one for every row.
+        const newest = new Map<string, (typeof store.db.evidence)[number]>();
+        for (const e of store.db.evidence) {
+          if (e.projectId !== project.id || e.derivedFrom) continue;
+          const key = fileKey(e.sourceId, e.fileRef);
+          const held = newest.get(key);
+          if (!held || e.acquiredAt.localeCompare(held.acquiredAt) > 0) newest.set(key, e);
+        }
         const rows = table.rows
           .map((row) => ({
             file: row.name,
@@ -164,7 +171,7 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
             file_id: row.fileRef,
             // The newest version opened, if any: answer with it, or with a text made from it.
             ...(() => {
-              const opened = documentsOfRow(store, project.id, row.key)[0];
+              const opened = newest.get(row.key);
               return opened
                 ? { evidence_id: opened.id }
                 : { evidence_id: 'not opened yet: open it with open_document(source_id, file_id)' };
@@ -271,18 +278,11 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
           throw new Error(
             'Quote the passage that gives the answer. If the document does not answer the question, set not_stated.',
           );
-        const verified: Citation[] = [];
-        const problems: string[] = [];
-        for (const [i, c] of input.citations.entries()) {
-          try {
-            const rec = await open(input.evidence_id, 'answer_review_cell');
-            const checked = await checkQuote(evidence, rec, c.page, c.quote);
-            if ('problem' in checked) problems.push(`Citation ${i + 1}: ${checked.problem}`);
-            else verified.push(checked.citation);
-          } catch (err) {
-            problems.push(`Citation ${i + 1}: ${errorText(err)}`);
-          }
-        }
+        const { verified, problems } = await checkCitations(
+          evidence,
+          (id) => open(id, 'answer_review_cell'),
+          input.citations.map((c) => ({ ...c, evidence_id: input.evidence_id })),
+        );
         if (problems.length > 0) {
           audit.append({
             actor: agentActor,

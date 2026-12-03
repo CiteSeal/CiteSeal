@@ -115,7 +115,13 @@ function verifies(cipher: BlockCipher, verifier: Buffer, hash: Buffer, hashOf: H
 /** The password hashed with `salt`, then `spin` times more, each round with the number of the round before it. */
 function spun(hash: Hash, salt: Buffer, password: string, spin: number): Buffer {
   let h = hash.of(Buffer.concat([salt, utf16(password)]));
-  for (let i = 0; i < spin; i++) h = hash.of(Buffer.concat([u32(i), h]));
+  // One buffer for every round: the round's number, then the hash before it.
+  const round = Buffer.alloc(4 + h.length);
+  for (let i = 0; i < spin; i++) {
+    round.writeUInt32LE(i, 0);
+    h.copy(round, 4);
+    h = hash.of(round);
+  }
   return h;
 }
 
@@ -310,24 +316,21 @@ function binaryRc4(password: string, salt: Buffer): BlockCipher {
 
 /** The cipher a document names in a CryptoAPI header: RC4 of so many bits, or AES-128. */
 function cryptoApiCipher(algId: number, keyBits: number): ((password: string, salt: Buffer) => BlockCipher) | null {
-  // RC4: the password hashed with the salt, and that hashed with the number of the block. A 40-bit key is padded
-  // with zeros to the 128 bits RC4 takes, as the CryptoAPI asks.
-  if (algId === 0x6801 || algId === 0)
-    return (password, salt) => {
-      const h0 = sha1(Buffer.concat([salt, utf16(password)]));
-      return (block) => {
-        const key = Buffer.alloc(16);
-        sha1(Buffer.concat([h0, u32(block)])).copy(key, 0, 0, keyBits / 8);
-        const rc4 = new RC4(key);
-        return (data) => rc4.xor(data);
-      };
+  const rc4 = algId === 0x6801 || algId === 0;
+  if (!rc4 && algId !== 0x660e) return null;
+  // Either way the key is the password hashed with the salt, and that hashed with the number of the block.
+  return (password, salt) => {
+    const h0 = sha1(Buffer.concat([salt, utf16(password)]));
+    return (block) => {
+      const hashed = sha1(Buffer.concat([h0, u32(block)]));
+      if (!rc4) return (data) => aes(hashed.subarray(0, 16), data);
+      // A 40-bit key is padded with zeros to the 128 bits RC4 takes, as the CryptoAPI asks.
+      const key = Buffer.alloc(16);
+      hashed.copy(key, 0, 0, keyBits / 8);
+      const cipher = new RC4(key);
+      return (data) => cipher.xor(data);
     };
-  if (algId === 0x660e)
-    return (password, salt) => {
-      const h0 = sha1(Buffer.concat([salt, utf16(password)]));
-      return (block) => (data) => aes(sha1(Buffer.concat([h0, u32(block)])).subarray(0, 16), data);
-    };
-  return null;
+  };
 }
 
 /** How a Word 97–2003 or Excel 97–2003 document is encrypted, from the header that says so. */
@@ -483,8 +486,11 @@ export function xorArray(password: string): number[] {
 const xorByte = (byte: number, array: number[], index: number) => ror(byte ^ array[index % 16], 5);
 
 /** A stream with each byte from `from` on unobfuscated, each at its own place in the array. */
-const unxor = (bytes: Buffer, array: number[], from = 0) =>
-  Buffer.from(Uint8Array.from(bytes, (byte, at) => (at < from ? byte : xorByte(byte, array, at))));
+const unxor = (bytes: Buffer, array: number[], from = 0) => {
+  const out = Buffer.from(bytes);
+  for (let at = from; at < out.length; at++) out[at] = xorByte(out[at], array, at);
+  return out;
+};
 
 /** A stream with its bytes after the first `plain` decrypted, a block at a time, each keeping its place in the stream. */
 const openWith =
@@ -539,13 +545,13 @@ export function openEncryptedWord(
   for (const password of passwords) {
     if (!encryption.fits(password)) continue;
     const opened = encryption.open(password);
-    const document = Buffer.from(opened(word, WORD_PLAIN));
+    const document = opened(word, WORD_PLAIN);
     // As far as its own header says, the document is not encrypted.
     document.writeUInt16LE(flags & ~(0x0100 | 0x8000), 0x0a);
     document.writeUInt32LE(0, 0x0e);
     const out = new Map(streams);
     out.set('WordDocument', document);
-    out.set(tableName, Buffer.from(opened(table, encryption.header)));
+    out.set(tableName, opened(table, encryption.header));
     return out;
   }
   throw new PasswordProtected(message);
@@ -625,16 +631,8 @@ export function openEncryptedWorkbook(stream: Buffer, passwords: readonly string
       for (const run of runs) plain.copy(out, run.at, run.at, run.at + run.length);
     } else {
       // Obfuscation goes round its array for each stretch of encrypted bytes on its own.
-      let done = 0;
-      const joined = Buffer.concat(runs.map((r) => stream.subarray(r.at, r.at + r.length)));
-      for (const run of runs) {
-        Buffer.from(
-          Uint8Array.from(joined.subarray(done, done + run.length), (byte, n) =>
-            xorByte(byte, opening.array, run.xor + n),
-          ),
-        ).copy(out, run.at);
-        done += run.length;
-      }
+      for (const run of runs)
+        for (let n = 0; n < run.length; n++) out[run.at + n] = xorByte(stream[run.at + n], opening.array, run.xor + n);
     }
     return out;
   }

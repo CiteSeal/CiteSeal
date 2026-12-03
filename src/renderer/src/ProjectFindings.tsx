@@ -5,6 +5,7 @@ import { api } from './api';
 import { useLoader } from './useLoader';
 import { MentionArea, Mentions } from './Mention';
 import type { Ctx } from './App';
+import { memberName } from './derived';
 import { count, Empty, errorText, Field, fmtDate, Icon, Loading, SealCheck, shortHash } from './ui';
 import type { Jump } from './Project';
 
@@ -24,7 +25,7 @@ export function FindingsTab({
   focus: Jump | null;
 }) {
   const [findings, reload] = useLoader<Finding[]>(project.id, () => api.listFindings(project.id), ctx.notify);
-  const name = (id: string | null) => ctx.state.workspace.members.find((m) => m.id === id)?.name ?? '—';
+  const name = memberName(ctx.state.workspace);
   const [sealed, setSealed] = useState<string | null>(null);
   // Arriving from a search result: bring that finding into view.
   const shownOnce = findings !== null;

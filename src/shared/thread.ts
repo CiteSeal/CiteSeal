@@ -61,6 +61,12 @@ const WROTE =
 /** A printed Gmail message's first line: the sender, then the date. */
 const PRINTED_SENDER = /^(.{1,100}?<[^<>\s]+@[^<>\s]+>)\s{2,}(.*\d.*)$/;
 
+/** "From: …" as a header line: its label, bold or not, and what follows the colon. */
+const HEADER_LINE = /^\s*\**([^:*]{1,30})\**\s*:\s*(.*)$/;
+
+/** The fields a message's header gives; the others a header may carry are passed over. */
+type Fields = Partial<Record<Exclude<Field, 'other'>, string>>;
+
 interface Line {
   /** Where it starts in the whole text, and its text without the ">" quoting in front of it. */
   at: number;
@@ -74,7 +80,7 @@ interface Found {
   headEnd: number;
   how: ThreadMessage['how'];
   depth: number;
-  fields: Partial<Record<Field, string>>;
+  fields: Fields;
 }
 
 function lines(full: string): Line[] {
@@ -89,21 +95,21 @@ function lines(full: string): Line[] {
 }
 
 /** A header block starting at line i ("From:" first), or null: its fields and the line after it. */
-function headerBlock(ls: Line[], i: number): { fields: Partial<Record<Field, string>>; next: number } | null {
-  const first = /^\s*\**([^:*]{1,30})\**\s*:\s*(.*)$/.exec(ls[i].text);
+function headerBlock(ls: Line[], i: number): { fields: Fields; next: number } | null {
+  const first = HEADER_LINE.exec(ls[i].text);
   if (!first || fieldOf(first[1]) !== 'from') return null;
-  const fields: Partial<Record<Field, string>> = { from: first[2].trim() };
+  const fields: Fields = { from: first[2].trim() };
   let last: Field = 'from';
   let j = i + 1;
   for (; j < ls.length && j < i + 16; j++) {
     const t = ls[j].text;
     if (!t.trim()) {
       // A printed thread may leave a blank line between header lines; one is allowed when a header line follows.
-      const after = ls[j + 1] && /^\s*\**([^:*]{1,30})\**\s*:/.exec(ls[j + 1].text);
+      const after = ls[j + 1] && HEADER_LINE.exec(ls[j + 1].text);
       if (after && fieldOf(after[1]) && fieldOf(after[1]) !== 'from' && !fields.subject) continue;
       break;
     }
-    const m = /^\s*\**([^:*]{1,30})\**\s*:\s*(.*)$/.exec(t);
+    const m = HEADER_LINE.exec(t);
     const f = m ? fieldOf(m[1]) : null;
     if (f === 'from') break;
     if (f) {
@@ -118,13 +124,11 @@ function headerBlock(ls: Line[], i: number): { fields: Partial<Record<Field, str
     }
     break;
   }
-  return fields.from && (fields.date || fields.subject) && (fields.to || fields.subject || fields.date)
-    ? { fields, next: j }
-    : null;
+  return fields.from && (fields.date || fields.subject) ? { fields, next: j } : null;
 }
 
 /** The sender and date in an "On … wrote:" line. */
-function wroteFields(said: string): Partial<Record<Field, string>> {
+function wroteFields(said: string): Fields {
   const withAddress = /^(.*?),?\s+((?:"?[^",]*"?\s*)?<[^>]+>|[^\s,]+@[^\s,]+)\s*$/.exec(said);
   if (withAddress) return { date: withAddress[1].trim().replace(/,$/, ''), from: withAddress[2].trim() };
   const comma = said.lastIndexOf(',');
@@ -162,10 +166,6 @@ export function splitThread(
       i = block.next - 1;
       continue;
     }
-    if (sep && SEPARATOR.test(l.text) && FORWARD.test(l.text)) {
-      // "Begin forwarded message:" with the headers below it in a form not recognized: still a forwarded message.
-      continue;
-    }
     // "On … wrote:", which a narrow mail program may wrap over two lines.
     const one = WROTE.exec(l.text.trim());
     const two = !one && ls[i + 1] ? WROTE.exec(`${l.text.trim()} ${ls[i + 1].text.trim()}`) : null;
@@ -180,7 +180,7 @@ export function splitThread(
     const printed = PRINTED_SENDER.exec(l.text.trim());
     if (printed && context === 'pdf') {
       let j = i + 1;
-      const fields: Partial<Record<Field, string>> = { from: printed[1].trim(), date: printed[2].trim() };
+      const fields: Fields = { from: printed[1].trim(), date: printed[2].trim() };
       for (; j < ls.length && j < i + 4; j++) {
         const m = /^\s*([^:]{1,10})\s*:\s*(.*)$/.exec(ls[j].text);
         const f = m ? fieldOf(m[1]) : null;
@@ -212,11 +212,10 @@ export function splitThread(
   if (found[0].at > 0) messages.push({ how: 'preface', depth: 0, head: [], body: toSpans(0, found[0].at) });
   for (const [n, f] of found.entries()) {
     const end = found[n + 1]?.at ?? full.length;
-    const { other: _other, ...fields } = f.fields;
     messages.push({
       how: f.how,
       depth: f.depth,
-      ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v)),
+      ...Object.fromEntries(Object.entries(f.fields).filter(([, v]) => v)),
       head: toSpans(f.at, f.headEnd),
       body: toSpans(f.headEnd, end),
     });

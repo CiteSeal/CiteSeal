@@ -1,7 +1,7 @@
 import type { Api, Person } from '../../shared/types';
 import { nameClash, personDetail, personFields } from '../people';
 import { checkTypedQuotes } from '../quoteCheck';
-import { newId, now } from '../util';
+import { changedFields, newId, now, stampReview } from '../util';
 import type { ApiContext } from './context';
 
 /** Who's who: the people and organizations in a project's documents, written by reviewers or proposed by the assistant. */
@@ -79,9 +79,7 @@ export function peopleMethods(
         const clash = nameClash(db.people, person.projectId, person, person.id);
         if (clash) throw new Error(`Not changed. ${clash} Reject or change that entry first.`);
       }
-      person.status = status;
-      person.reviewedBy = status === 'proposed' ? null : member.id;
-      person.reviewedAt = status === 'proposed' ? null : now();
+      stampReview(person, status, member.id);
       store.save();
       audit.append({
         actor: member.id,
@@ -99,13 +97,7 @@ export function peopleMethods(
         const clash = nameClash(db.people, person.projectId, next, person.id);
         if (clash) throw new Error(`Not saved. ${clash}`);
       }
-      const before = person as unknown as Record<string, unknown>;
-      const after = next as Record<string, unknown>;
-      const changed: Record<string, { from: unknown; to: unknown }> = {};
-      for (const key of ['name', 'kind', 'role', 'aliases', 'note'] as const) {
-        if (JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null))
-          changed[key] = { from: before[key] ?? null, to: after[key] ?? null };
-      }
+      const changed = changedFields(person, next, ['name', 'kind', 'role', 'aliases', 'note']);
       if (Object.keys(changed).length === 0) return person;
       delete person.role;
       delete person.note;
@@ -115,10 +107,8 @@ export function peopleMethods(
       // As for a fact: an entry of your own stays confirmed in your name; anyone else's goes back to proposed. A
       // note alone is a reviewer's own remark and changes nothing the documents are said to show.
       const onlyNote = Object.keys(changed).every((k) => k === 'note');
-      if (person.author === member.id)
-        Object.assign(person, { status: 'confirmed', reviewedBy: member.id, reviewedAt: at });
-      else if (!onlyNote && person.status !== 'rejected')
-        Object.assign(person, { status: 'proposed', reviewedBy: null, reviewedAt: null });
+      if (person.author === member.id) stampReview(person, 'confirmed', member.id, at);
+      else if (!onlyNote && person.status !== 'rejected') stampReview(person, 'proposed', member.id, at);
       store.save();
       audit.append({
         actor: member.id,

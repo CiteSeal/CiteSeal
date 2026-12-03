@@ -23,6 +23,48 @@ export function now(): string {
   return new Date().toISOString();
 }
 
+type ReviewStatus = 'proposed' | 'confirmed' | 'rejected';
+
+/** A reviewer's decision set on a record: its status, and who decided it and when, or nobody once it is proposed again. */
+export function stampReview(
+  record: { status: ReviewStatus; reviewedBy?: string | null; reviewedAt?: string | null },
+  status: ReviewStatus,
+  memberId: string,
+  at: string = now(),
+): void {
+  record.status = status;
+  record.reviewedBy = status === 'proposed' ? null : memberId;
+  record.reviewedAt = status === 'proposed' ? null : at;
+}
+
+/** The named fields that differ between two versions of a record, each with what it was and what it is now. */
+export function changedFields(
+  before: object,
+  after: object,
+  keys: readonly string[],
+): Record<string, { from: unknown; to: unknown }> {
+  const was = before as Record<string, unknown>;
+  const is = after as Record<string, unknown>;
+  const changed: Record<string, { from: unknown; to: unknown }> = {};
+  for (const key of keys) {
+    if (JSON.stringify(was[key] ?? null) !== JSON.stringify(is[key] ?? null))
+      changed[key] = { from: was[key] ?? null, to: is[key] ?? null };
+  }
+  return changed;
+}
+
+/**
+ * Rows as CSV: a field quoted when it holds a comma, a quote mark or a line break, lines ended as spreadsheet
+ * programs expect, and a byte-order mark first so that they read it as UTF-8.
+ */
+export function csv(rows: (string | number)[][]): string {
+  const cell = (v: string | number) => {
+    const s = String(v);
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return `\uFEFF${rows.map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
+}
+
 /** JSON with object keys sorted at every level, so the same value always hashes the same. */
 export function canonicalJson(value: unknown): string {
   return JSON.stringify(sortKeys(value));

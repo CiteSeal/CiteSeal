@@ -2,6 +2,7 @@ import path from 'node:path';
 import JSZip from 'jszip';
 import { compoundStreams, isCompoundFile } from './cfb';
 import { openEncryptedPackage, PasswordProtected } from './offcrypto';
+import { decodeEntities, rawAttr, resolveTarget } from './ooxml';
 
 /**
  * Word documents (.docx, .docm) read as Word shows them, into plain text the assistant can quote:
@@ -24,18 +25,10 @@ const LOCKED =
   'Enter its password on the document screen to read it.';
 const NOT_DOCX = 'This file could not be opened as a Word document: it is not a valid .docx.';
 
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-const decode = (s: string) =>
-  s.replace(/&(#x[0-9A-Fa-f]+|#\d+|amp|lt|gt|quot|apos);/g, (_m, e: string) =>
-    e.startsWith('#x')
-      ? String.fromCodePoint(parseInt(e.slice(2), 16))
-      : e.startsWith('#')
-        ? String.fromCodePoint(Number(e.slice(1)))
-        : ENTITIES[e],
-  );
+const decode = decodeEntities;
 const attr = (tag: string, name: string): string | undefined => {
-  const m = new RegExp(`\\s${name}\\s*=\\s*("([^"]*)"|'([^']*)')`).exec(tag);
-  return m ? decode(m[2] ?? m[3]) : undefined;
+  const value = rawAttr(tag, name);
+  return value === undefined ? undefined : decode(value);
 };
 /** A w:vanish, w:b and the like is on unless its value says it is off. */
 const isOn = (tag: string) => !['0', 'false', 'off'].includes(attr(tag, 'w:val') ?? 'true');
@@ -84,7 +77,7 @@ function readStory(
   const out = new Writer();
   // What the reader is inside: the open elements, by name.
   const open: string[] = [];
-  const depth = (name: string) => open.filter((n) => n === name).length;
+  const depth = (name: string) => open.includes(name);
   let runHidden = false;
   const on = new Map<string, string>();
   const ranges = new Set<string>();
@@ -179,10 +172,7 @@ async function relationships(zip: JSZip, part: string): Promise<{ type: string; 
   return [...(rels ?? '').matchAll(/<Relationship\b[^>]*>/g)].flatMap((m) => {
     const target = attr(m[0], 'Target');
     if (!target || attr(m[0], 'TargetMode') === 'External') return [];
-    const resolved = target.startsWith('/')
-      ? target.slice(1)
-      : path.posix.normalize(path.posix.join(path.posix.dirname(part), target));
-    return [{ type: attr(m[0], 'Type') ?? '', target: resolved }];
+    return [{ type: attr(m[0], 'Type') ?? '', target: resolveTarget(part, target) }];
   });
 }
 

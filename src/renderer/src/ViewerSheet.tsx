@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { SHEET_HEADER, sheetRef } from '../../shared/sheet';
 import { squash } from '../../shared/text';
 import { type Mark, MarkLayer } from './ViewerPages';
 
@@ -21,7 +22,6 @@ export interface Seek {
   n: number;
 }
 
-const HEADER = /^Sheet "((?:[^"]|"")*)"/;
 const NUMBER = /^-?\d[\d,]*(\.\d+)?(e[+-]?\d+)?%?$/i;
 
 interface Sheet {
@@ -48,7 +48,7 @@ interface Sheet {
 function parseSheet(text: string): Sheet {
   const lines = text.split('\n');
   const head = lines[0] ?? '';
-  const named = HEADER.exec(head);
+  const named = SHEET_HEADER.exec(head);
   const title = named ? named[0] : head;
   const meta = head.slice(title.length);
   const hiddenRows = new Set<number>();
@@ -90,9 +90,6 @@ function parseSheet(text: string): Sheet {
     note: '',
   };
 }
-
-/** A sheet name as a cell reference writes it: quoted when it is not a plain word. */
-const sheetRef = (name: string) => (/^[A-Za-z_][A-Za-z0-9_.]*$/.test(name) ? name : `'${name.replace(/'/g, "''")}'`);
 
 /** "C14" as its column (1 for A) and row. */
 function cellPlace(ref: string): { col: number; row: number } | null {

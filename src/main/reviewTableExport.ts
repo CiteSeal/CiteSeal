@@ -1,6 +1,7 @@
 import { answerLabel, cellIndex, cellKey, cellState, KIND_LABEL } from '../shared/reviewTable';
 import type { Member, ReviewCell, ReviewTable } from '../shared/types';
 import { place } from './chronologyReport';
+import { csv } from './util';
 import type { Sheet } from './xlsx';
 
 /** A review table as a workbook or a CSV file: the grid as it is shown, and every quotation behind it. */
@@ -119,14 +120,7 @@ export function reviewTableSheets(input: ExportInput): Sheet[] {
   ];
 }
 
-const csvCell = (v: string | number) => {
-  const s = String(v);
-  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-
 /** The grid alone, as CSV with a byte-order mark so spreadsheet programs read its accents. */
 export function reviewTableCsv(input: ExportInput): string {
-  return `\uFEFF${grid(input)
-    .map((r) => r.map(csvCell).join(','))
-    .join('\r\n')}\r\n`;
+  return csv(grid(input));
 }

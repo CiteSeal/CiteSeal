@@ -44,6 +44,9 @@ import { factWhen } from '../../shared/chronology';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
+/** A page with no marks is handed the same empty list each time, so its marks are not placed again on every render. */
+const NO_MARKS: Mark[] = [];
+
 export function DocumentViewer(props: {
   ctx: Ctx;
   project: Project;
@@ -812,7 +815,7 @@ export function DocumentViewer(props: {
                 text={text}
                 thread={doc.email!.thread}
                 attachments={[]}
-                marks={marksByPage.get(i + 1) ?? []}
+                marks={marksByPage.get(i + 1) ?? NO_MARKS}
                 active={active}
                 onPick={pickOnPage}
                 onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at })}
@@ -829,7 +832,7 @@ export function DocumentViewer(props: {
                 n={i + 1}
                 scale={base * zoom}
                 ratio={ratio}
-                marks={marksByPage.get(i + 1) ?? []}
+                marks={marksByPage.get(i + 1) ?? NO_MARKS}
                 active={active}
                 onPick={pickOnPage}
                 onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at })}
@@ -849,7 +852,7 @@ export function DocumentViewer(props: {
                 key={i + 1}
                 n={i + 1}
                 text={text}
-                marks={marksByPage.get(i + 1) ?? []}
+                marks={marksByPage.get(i + 1) ?? NO_MARKS}
                 active={active}
                 wrap={wrap}
                 current={chosen?.page === i + 1 ? chosen.ref : null}
@@ -870,7 +873,7 @@ export function DocumentViewer(props: {
                 thread={doc.email!.thread}
                 // A mailbox shows each message's attachments on its own page; an email, its one message's.
                 attachments={doc.email!.attachments.filter((a) => a.message === (unit === 'message' ? i : 0))}
-                marks={marksByPage.get(i + 1) ?? []}
+                marks={marksByPage.get(i + 1) ?? NO_MARKS}
                 active={active}
                 onPick={pickOnPage}
                 onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at })}
@@ -891,7 +894,7 @@ export function DocumentViewer(props: {
                 n={i + 1}
                 unit={unit}
                 text={text}
-                marks={marksByPage.get(i + 1) ?? []}
+                marks={marksByPage.get(i + 1) ?? NO_MARKS}
                 active={active}
                 markdown={/\.(md|markdown)$/i.test(doc.record.name)}
                 onCite={props.onOpen}
@@ -994,7 +997,7 @@ export function DocumentViewer(props: {
                 <PictureAreas
                   src={doc.image}
                   alt={record.name}
-                  marks={marksByPage.get(1) ?? []}
+                  marks={marksByPage.get(1) ?? NO_MARKS}
                   active={active}
                   drawing={readOnly ? false : drawing}
                   picked={pending?.region && pending.page === 1 ? pending.region : undefined}

@@ -408,9 +408,8 @@ export function createReplica(deps: {
     }
     if (attach.reviewCell && attach.reviewCell.projectId === projectId) {
       const cell = attach.reviewCell;
-      db.reviewCells.push(cell);
-      upgradeReviewTables(db);
-      db.reviewCells = db.reviewCells.filter((c) => c !== cell);
+      // A cell from a computer still on the first kind of table is given its row; the rest here already have theirs.
+      upgradeReviewTables({ reviewTables: [], reviewCells: [cell], evidence: db.evidence });
       const table = db.reviewTables.find((t) => t.id === cell.tableId);
       // A cell is kept only where its table still asks its question of its file: one answered on another computer
       // just as the question or the file was taken out has no place to go.
@@ -421,14 +420,13 @@ export function createReplica(deps: {
         table.rows.some((r) => r.key === cell.rowKey)
       ) {
         // One cell per file and question: an answer given on another computer replaces the one here.
-        db.reviewCells = [
-          ...db.reviewCells.filter(
-            (c) =>
-              c.id !== cell.id &&
-              !(c.tableId === cell.tableId && c.columnId === cell.columnId && c.rowKey === cell.rowKey),
-          ),
-          cell,
-        ];
+        const kept = db.reviewCells.filter(
+          (c) =>
+            c.id !== cell.id &&
+            !(c.tableId === cell.tableId && c.columnId === cell.columnId && c.rowKey === cell.rowKey),
+        );
+        kept.push(cell);
+        db.reviewCells = kept;
       }
     }
   };

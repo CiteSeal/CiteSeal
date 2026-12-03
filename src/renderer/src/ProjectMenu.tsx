@@ -59,60 +59,97 @@ export function ExportSaved({
   );
 }
 
-/** Asks which kind of export to make, and says what the report fetches before it does. */
-function ExportReview({ ctx, project, onClose }: { ctx: Ctx; project: Project; onClose(): void }) {
-  const [busy, setBusy] = useState<ExportFormat | null>(null);
-  const [saved, setSaved] = useState<(ExportResult & { format: ExportFormat }) | null>(null);
-  const save = async (format: ExportFormat) => {
-    setBusy(format);
+/**
+ * A dialog that offers the kinds of file an export can be saved as, saves the one chosen, and then shows where it
+ * went and its fingerprint.
+ */
+export function ExportChoices<F extends string>({
+  ctx,
+  title,
+  choices,
+  save,
+  note,
+  onClose,
+}: {
+  ctx: Ctx;
+  title: string;
+  /** Each kind of file: its name on the button, its name while it is made, what it holds, and the heading once saved. */
+  choices: { format: F; title: string; busyTitle: string; text: string; saved: string }[];
+  /** Saves the file; null when the person closed the save dialog without choosing a place. */
+  save(format: F): Promise<ExportResult | null>;
+  note: string;
+  onClose(): void;
+}) {
+  const [busy, setBusy] = useState<F | null>(null);
+  const [saved, setSaved] = useState<(ExportResult & { heading: string }) | null>(null);
+  const run = async (choice: (typeof choices)[number]) => {
+    setBusy(choice.format);
     try {
-      const result = await api.exportProject(project.id, format);
-      if (result) setSaved({ ...result, format });
+      const result = await save(choice.format);
+      if (result) setSaved({ ...result, heading: choice.saved });
     } catch (err) {
       ctx.notify(errorText(err));
     } finally {
       setBusy(null);
     }
   };
-  if (saved) {
-    return (
-      <ExportSaved
-        ctx={ctx}
-        title="Export review"
-        heading={saved.format === 'pdf' ? 'Report saved' : 'Data saved'}
-        saved={saved}
-        onClose={onClose}
-      />
-    );
-  }
+  if (saved) return <ExportSaved ctx={ctx} title={title} heading={saved.heading} saved={saved} onClose={onClose} />;
   return (
     <Modal
-      title="Export review"
+      title={title}
       onClose={() => {
         if (!busy) onClose();
       }}
     >
       <div className="choices">
-        <button className="choice" disabled={busy !== null} onClick={() => void save('pdf')}>
-          <span className="choice-title">{busy === 'pdf' ? 'Preparing the report…' : 'PDF report'}</span>
-          <span className="choice-text">
-            To read and hand over: findings, the chronology, documents and their fingerprints, the models used and their
-            providers' data policies, every session, and the audit log.
-          </span>
-        </button>
-        <button className="choice" disabled={busy !== null} onClick={() => void save('json')}>
-          <span className="choice-title">{busy === 'json' ? 'Saving…' : 'JSON data'}</span>
-          <span className="choice-text">
-            For other software: findings, the chronology, evidence records and audit entries as data. Conversations are
-            not included.
-          </span>
-        </button>
+        {choices.map((c) => (
+          <button key={c.format} className="choice" disabled={busy !== null} onClick={() => void run(c)}>
+            <span className="choice-title">{busy === c.format ? c.busyTitle : c.title}</span>
+            <span className="choice-text">{c.text}</span>
+          </button>
+        ))}
       </div>
       <p className="muted small" style={{ marginTop: 12 }}>
-        The PDF includes today's data-handling terms of each AI provider used, so the app visits their websites. They
-        learn nothing about the project. Neither export includes the documents. Each export is noted in the audit log.
+        {note}
       </p>
     </Modal>
+  );
+}
+
+/** Asks which kind of export to make, and says what the report fetches before it does. */
+function ExportReview({ ctx, project, onClose }: { ctx: Ctx; project: Project; onClose(): void }) {
+  return (
+    <ExportChoices<ExportFormat>
+      ctx={ctx}
+      title="Export review"
+      choices={[
+        {
+          format: 'pdf',
+          title: 'PDF report',
+          busyTitle: 'Preparing the report…',
+          text:
+            'To read and hand over: findings, the chronology, documents and their fingerprints, the models used and ' +
+            "their providers' data policies, every session, and the audit log.",
+          saved: 'Report saved',
+        },
+        {
+          format: 'json',
+          title: 'JSON data',
+          busyTitle: 'Saving…',
+          text:
+            'For other software: findings, the chronology, evidence records and audit entries as data. ' +
+            'Conversations are not included.',
+          saved: 'Data saved',
+        },
+      ]}
+      save={(format) => api.exportProject(project.id, format)}
+      note={
+        "The PDF includes today's data-handling terms of each AI provider used, so the app visits their websites. " +
+        'They learn nothing about the project. Neither export includes the documents. Each export is noted in the ' +
+        'audit log.'
+      }
+      onClose={onClose}
+    />
   );
 }
 

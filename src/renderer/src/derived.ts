@@ -4,6 +4,12 @@ import { clock } from '../../shared/time';
 /** The person using the app, among the workspace's members. */
 export const currentMember = (w: Workspace): Member | undefined => w.members.find((m) => m.id === w.currentMemberId);
 
+/** A member's name by their id, for a line that says who did something; a dash for nobody or someone unknown. */
+export const memberName =
+  (w: Workspace) =>
+  (id: string | null | undefined): string =>
+    w.members.find((m) => m.id === id)?.name ?? '—';
+
 /** Whether it was made from one original (a document the assistant wrote stands on its own). */
 export const hasParent = (r: EvidenceRecord): boolean => Boolean(r.derivedFrom?.evidenceId);
 

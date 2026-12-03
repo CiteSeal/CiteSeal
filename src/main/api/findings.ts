@@ -2,7 +2,7 @@ import type { Api, Disclosure, EvidenceRecord, Finding, TriageReport } from '../
 import { annotationsFor } from '../annotations';
 import { checkTypedQuotes } from '../quoteCheck';
 import { runTriage } from '../triage';
-import { newId, now } from '../util';
+import { newId, now, stampReview } from '../util';
 import { clientInfo, type ApiContext } from './context';
 
 /** Findings, cross-checks, highlights, the evidence list and the audit log. */
@@ -149,9 +149,7 @@ export function findingMethods(
       const finding = db.findings.find((f) => f.id === findingId);
       if (!finding) throw new Error('That finding no longer exists.');
       const { member } = projectFor(finding.projectId, true);
-      finding.status = status;
-      finding.reviewedBy = status === 'proposed' ? null : member.id;
-      finding.reviewedAt = status === 'proposed' ? null : now();
+      stampReview(finding, status, member.id);
       store.save();
       audit.append({
         actor: member.id,

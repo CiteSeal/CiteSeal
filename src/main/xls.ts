@@ -1,5 +1,5 @@
 import { cellNumber, formatKind, type Hidden, type ReadSheet, SheetBuilder } from './spreadsheet';
-import { filePassAt, openEncryptedWorkbook, PasswordProtected } from './offcrypto';
+import { filePassAt, openEncryptedWorkbook } from './offcrypto';
 
 /**
  * Excel 97–2003 workbooks (.xls): a compound file (the OLE container Office used before zip packages) holding a
@@ -139,11 +139,6 @@ const ERRORS: Record<number, string> = {
 export function readXls(streams: ReadonlyMap<string, Buffer>, passwords: readonly string[]): ReadSheet[] {
   let book = streams.get('Workbook');
   if (!book) {
-    if (streams.has('EncryptedPackage'))
-      throw new PasswordProtected(
-        'This workbook is protected with a password, so its cells cannot be read. ' +
-          'Enter its password on the document screen to read it.',
-      );
     if (streams.has('Book'))
       throw new Error(
         'This is an Excel 5.0/95 workbook, an older format than the app reads. Save it as .xlsx to read it.',
@@ -196,9 +191,15 @@ export function readXls(streams: ReadonlyMap<string, Buffer>, passwords: readonl
       }
     }
   }
+  // What each cell format shows a number as, worked out once per format, not once per cell.
+  const kinds = new Map<number, 'date' | 'time' | null>();
   const kindOf = (ixfe: number) => {
-    const ifmt = xfFormat[ixfe] ?? 0;
-    return formatKind(ifmt, formats.get(ifmt));
+    let kind = kinds.get(ixfe);
+    if (kind === undefined) {
+      const ifmt = xfFormat[ixfe] ?? 0;
+      kinds.set(ixfe, (kind = formatKind(ifmt, formats.get(ifmt))));
+    }
+    return kind;
   };
 
   return sheetsInfo.map((info) => {

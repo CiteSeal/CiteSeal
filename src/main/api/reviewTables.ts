@@ -13,7 +13,7 @@ import {
   tableDetail,
   tableFields,
 } from '../reviewTables';
-import { newId, now, sha256Hex } from '../util';
+import { newId, now, sha256Hex, stampReview } from '../util';
 import { xlsxBytes } from '../xlsx';
 import type { ApiContext } from './context';
 
@@ -102,6 +102,8 @@ export function reviewTableMethods(
       );
       const before = new Map(table.columns.map((c) => [c.id, c]));
       const after = new Set(next.columns.map((c) => c.id));
+      const rowsBefore = new Set(table.rows.map((r) => r.key));
+      const rowsAfter = new Set(next.rows.map((r) => r.key));
       const changes = {
         ...(next.name !== table.name ? { renamed: { from: table.name, to: next.name } } : {}),
         added: next.columns.filter((c) => !before.has(c.id)).map((c) => c.label),
@@ -110,8 +112,8 @@ export function reviewTableMethods(
         reworded: next.columns
           .filter((c) => before.has(c.id) && !answersColumn(before.get(c.id)!, c))
           .map((c) => c.label),
-        rowsAdded: next.rows.filter((r) => !table.rows.some((x) => x.key === r.key)).length,
-        rowsRemoved: table.rows.filter((r) => !next.rows.some((x) => x.key === r.key)).length,
+        rowsAdded: next.rows.filter((r) => !rowsBefore.has(r.key)).length,
+        rowsRemoved: table.rows.filter((r) => !rowsAfter.has(r.key)).length,
       };
       Object.assign(table, next, { updatedAt: now() });
       const cellsRemoved = pruneCells(store, table);
@@ -153,11 +155,7 @@ export function reviewTableMethods(
       );
       if (changing.length === 0) return 0;
       const at = now();
-      for (const cell of changing) {
-        cell.status = status;
-        cell.reviewedBy = status === 'proposed' ? null : member.id;
-        cell.reviewedAt = status === 'proposed' ? null : at;
-      }
+      for (const cell of changing) stampReview(cell, status, member.id, at);
       store.save();
       // One entry each, so the log names every cell decided and each reaches teammates with its new status.
       for (const cell of changing)
@@ -277,11 +275,9 @@ export function reviewTableMethods(
     },
 
     async exportReviewTable(tableId, format) {
-      const { table, member } = tableFor(tableId, false);
+      const { table, project, member } = tableFor(tableId, false);
       const cells = cellsOf(store, tableId);
-      const base = `${db.projects.find((p) => p.id === table.projectId)?.name ?? 'project'}-${table.name}`
-        .replace(/[^\w.-]+/g, '_')
-        .slice(0, 100);
+      const base = `${project.name}-${table.name}`.replace(/[^\w.-]+/g, '_').slice(0, 100);
       const file = await deps.chooseSavePath(`${base}.${format}`);
       if (!file) return null;
       const input = {
