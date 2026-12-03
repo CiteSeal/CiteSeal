@@ -8,7 +8,7 @@ import { compoundStreams } from './cfb';
  *   the comments, each with its author and the words just before the place it is attached to;
  * - fields as their results (a date field reads as the date), not their codes;
  * - tracked changes as Word keeps them: deleted text is still in the file, so it is never run in with the rest but
- *   shown as ⟦deleted: …⟧, and inserted text as ⟦inserted: …⟧.
+ *   shown as ⟦deleted: …⟧, and inserted text as ⟦inserted: …⟧; text formatted as hidden as ⟦hidden: …⟧.
  *
  * Written from Microsoft's published specification ([MS-DOC]). Every offset and length is checked before it is used:
  * a malformed or hostile file stops with an error, never a read past its end.
@@ -51,11 +51,18 @@ const CP1252: Record<number, string> = {
   0x9f: 'Ÿ',
 };
 
-/** Where a stretch of tracked change starts and ends while the text is put together; replaced at the end. */
-const DEL_START = '';
-const DEL_END = '';
-const INS_START = '';
-const INS_END = '';
+/**
+ * Where a stretch of tracked change or hidden text starts and ends while the text is put together (private-use
+ * characters no document text uses); replaced at the end.
+ */
+/** The nth of the private-use characters, U+E000 onward. */
+const PU = (n: number) => String.fromCharCode(0xe000 + n);
+const MARKS = {
+  del: { start: PU(0), end: PU(1), label: 'deleted' },
+  ins: { start: PU(2), end: PU(3), label: 'inserted' },
+  hidden: { start: PU(4), end: PU(5), label: 'hidden' },
+} as const;
+type Mark = keyof typeof MARKS;
 
 interface Piece {
   cpStart: number;
@@ -66,12 +73,13 @@ interface Piece {
   compressed: boolean;
 }
 
-/** A stretch of the WordDocument stream marked as a tracked deletion or insertion. */
+/** A stretch of the WordDocument stream marked as a tracked deletion or insertion, or as hidden. */
 interface Revision {
   start: number;
   end: number;
   del: boolean;
   ins: boolean;
+  hidden: boolean;
 }
 
 const u16 = (b: Buffer, at: number) => {
@@ -110,7 +118,7 @@ function pieces(clx: Buffer): Piece[] {
   return out;
 }
 
-/** Character formatting that marks text as deleted or inserted with changes tracked, from the CHPX pages. */
+/** Character formatting that marks text as deleted or inserted with changes tracked, or hidden, from the CHPX pages. */
 function revisions(word: Buffer, plcBte: Buffer): Revision[] {
   const n = (plcBte.length - 4) / 8;
   if (!Number.isInteger(n) || n < 0) return [];
@@ -128,6 +136,7 @@ function revisions(word: Buffer, plcBte: Buffer): Revision[] {
       const grpprl = page.subarray(b * 2 + 1, Math.min(511, b * 2 + 1 + cb));
       let del = false;
       let ins = false;
+      let hidden = false;
       for (let p = 0; p + 2 <= grpprl.length;) {
         const sprm = grpprl.readUInt16LE(p);
         p += 2;
@@ -136,9 +145,11 @@ function revisions(word: Buffer, plcBte: Buffer): Revision[] {
         const op = grpprl[size < 0 ? p + 1 : p] ?? 0;
         if (sprm === 0x0800) del = (op & 1) === 1;
         if (sprm === 0x0801) ins = (op & 1) === 1;
+        if (sprm === 0x083c) hidden = (op & 1) === 1;
         p += len;
       }
-      if (del || ins) out.push({ start: page.readUInt32LE(r * 4), end: page.readUInt32LE((r + 1) * 4), del, ins });
+      if (del || ins || hidden)
+        out.push({ start: page.readUInt32LE(r * 4), end: page.readUInt32LE((r + 1) * 4), del, ins, hidden });
     }
   }
   return out.sort((a, b) => a.start - b.start);
@@ -155,7 +166,7 @@ function asRead(raw: string): string {
       if (stack.length) stack[stack.length - 1] = 'result';
     } else if (ch === '\x15') stack.pop();
     // Where a tracked change starts or ends is kept even inside a field's code, so every one that opens closes.
-    else if (stack.every((s) => s === 'result') || (ch >= DEL_START && ch <= INS_END)) kept += ch;
+    else if (stack.every((s) => s === 'result') || (ch >= PU(0) && ch <= PU(5))) kept += ch;
   }
   return kept
     .replace(/\x07\x07/g, '\n') // the end of a cell, then the end of its row
@@ -168,16 +179,17 @@ function asRead(raw: string): string {
     .replace(/\n{3,}/g, '\n\n');
 }
 
-/** Tracked changes written out for a reader, and empty ones dropped. */
+/** Tracked changes and hidden text written out for a reader, and empty ones dropped. */
 const marked = (text: string) =>
-  text
-    .replace(new RegExp(`${DEL_START}([^${DEL_END}]*)${DEL_END}`, 'g'), (_m, t: string) =>
-      t.trim() ? `⟦deleted: ${t}⟧` : '',
+  Object.values(MARKS)
+    .reduce(
+      (t, m) =>
+        t.replace(new RegExp(`${m.start}([^${m.end}]*)${m.end}`, 'g'), (_m, inner: string) =>
+          inner.trim() ? `⟦${m.label}: ${inner}⟧` : '',
+        ),
+      text,
     )
-    .replace(new RegExp(`${INS_START}([^${INS_END}]*)${INS_END}`, 'g'), (_m, t: string) =>
-      t.trim() ? `⟦inserted: ${t}⟧` : '',
-    )
-    .replace(/[\uE000-\uE003]/g, '');
+    .replace(new RegExp(`[${PU(0)}-${PU(5)}]`, 'g'), '');
 
 export function readDoc(bytes: Buffer): string {
   const streams = compoundStreams(bytes, (what) => new Damaged(what));
@@ -212,19 +224,19 @@ export function readDoc(bytes: Buffer): string {
 
   const all = pieces(tableAt(33));
   const marks = revisions(word, tableAt(12));
-  let tracked = false;
+  const found = new Set<Mark>();
 
   /** The characters from cpStart to cpEnd, with where tracked changes start and end. */
   const range = (cpStart: number, cpEnd: number): string => {
     let out = '';
-    let state: 'del' | 'ins' | null = null;
-    const enter = (next: 'del' | 'ins' | null) => {
+    let state: Mark | null = null;
+    const enter = (next: Mark | null) => {
       if (next === state) return;
-      if (state === 'del') out += DEL_END;
-      if (state === 'ins') out += INS_END;
-      if (next === 'del') out += DEL_START;
-      if (next === 'ins') out += INS_START;
-      if (next) tracked = true;
+      if (state) out += MARKS[state].end;
+      if (next) {
+        out += MARKS[next].start;
+        found.add(next);
+      }
       state = next;
     };
     for (const p of all) {
@@ -239,7 +251,7 @@ export function readDoc(bytes: Buffer): string {
         const fc = from + k * width;
         while (r < marks.length && marks[r].end <= fc) r++;
         const m = r < marks.length && marks[r].start <= fc ? marks[r] : null;
-        enter(m?.del ? 'del' : m?.ins ? 'ins' : null);
+        enter(m?.del ? 'del' : m?.ins ? 'ins' : m?.hidden ? 'hidden' : null);
         if (p.compressed) {
           const c = bytes[k];
           out += CP1252[c] ?? String.fromCharCode(c);
@@ -299,8 +311,16 @@ export function readDoc(bytes: Buffer): string {
   }
 
   const parts = [
-    tracked
-      ? 'This document has tracked changes. Text deleted with changes tracked is shown as ⟦deleted: …⟧, and text inserted as ⟦inserted: …⟧.\n'
+    found.size
+      ? `This document has ${[
+          found.has('del') || found.has('ins') ? 'tracked changes' : '',
+          found.has('hidden') ? 'hidden text' : '',
+        ]
+          .filter(Boolean)
+          .join(' and ')}. ${(['del', 'ins', 'hidden'] as const)
+          .filter((k) => found.has(k))
+          .map((k) => `⟦${MARKS[k].label}: …⟧`)
+          .join(', ')} mark text the file keeps that Word does not show as ordinary text.\n`
       : '',
     main,
     footnotes ? `\n--- Footnotes ---\n${footnotes}` : '',

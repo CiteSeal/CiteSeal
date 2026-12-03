@@ -131,6 +131,8 @@ const ERRORS: Record<number, string> = {
 export function readXls(bytes: Buffer): ReadSheet[] {
   const streams = readCompound(bytes, (what) => new Malformed(what));
   const book = streams.get('Workbook');
+  if (!book && streams.has('EncryptedPackage'))
+    throw new Error('This workbook is protected with a password, so its cells cannot be read.');
   if (!book) {
     if (streams.has('Book'))
       throw new Error(

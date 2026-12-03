@@ -208,10 +208,13 @@ export async function extractPages(
     }
   }
 
-  if (ext === '.docx') {
-    const mammoth = await import('mammoth');
-    const { value } = await mammoth.extractRawText({ buffer: bytes });
-    return { unit: 'section', pages: splitSections(value) };
+  if (ext === '.docx' || ext === '.docm') {
+    const { readDocx } = await import('./docx');
+    try {
+      return { unit: 'section', pages: splitSections(await readDocx(bytes)) };
+    } catch (err) {
+      throw new UnsupportedDocument(errorText(err), { cause: err });
+    }
   }
 
   // Known text formats, and anything else that turns out to be text: scripts, source code, configuration.

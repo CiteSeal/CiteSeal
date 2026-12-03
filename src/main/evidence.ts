@@ -846,15 +846,19 @@ export class EvidenceStore {
   /**
    * The text kept beside a document's copy, if it was read by the way of reading in use now. v2
    * added OCR; older entries may hold empty pages for scans. v3 also reads PDF pages that are scans
-   * with a short digital stamp on them, so a PDF's v2 text is not taken. `anyVersion` takes whatever
-   * is there, for search, which only points at pages.
+   * with a short digital stamp on them, so a PDF's v2 text is not taken. v4 reads a Word .docx with its tracked
+   * changes, hidden text, notes, headers and comments, so a .docx's earlier text is not taken. `anyVersion` takes
+   * whatever is there, for search, which only points at pages.
    */
   private cachedText(rec: EvidenceRecord, anyVersion = false): ExtractedText | null {
     const cached = readJson<CachedText | null>(this.textCacheFile(rec), null);
     if (!cached) return null;
     const ext = path.extname(rec.name).toLowerCase();
     const current =
-      (cached.v === 3 || (cached.v === 2 && ext !== '.pdf')) && path.extname(cached.name ?? '').toLowerCase() === ext;
+      (cached.v === 4 ||
+        (cached.v === 3 && ext !== '.docx') ||
+        (cached.v === 2 && ext !== '.pdf' && ext !== '.docx')) &&
+      path.extname(cached.name ?? '').toLowerCase() === ext;
     if (!current && !anyVersion) return null;
     return {
       unit: cached.unit,
@@ -890,7 +894,7 @@ export class EvidenceStore {
     const extracted = heic
       ? await extractPages(this.readVerified(heic), `${rec.name}.png`, { ocr: this.ocr, video: this.video })
       : await extractPages(this.readVerified(rec), rec.name, { ocr: this.ocr, video: this.video });
-    atomicWrite(this.textCacheFile(rec), JSON.stringify({ ...extracted, name: rec.name, v: 3 }));
+    atomicWrite(this.textCacheFile(rec), JSON.stringify({ ...extracted, name: rec.name, v: 4 }));
     this.ensureTextVersion(rec, extracted);
     return extracted;
   }

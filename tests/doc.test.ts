@@ -14,7 +14,7 @@ function wordDoc(opts: { nFib?: number; encrypted?: boolean } = {}): Buffer {
     'The price is 4,500 dollars, payable on \x13 DATE \\@ "d MMMM yyyy" \x14' +
     '14 March 2023\x15.\x02\r' +
     'Price\x07Paid\x07\x07';
-  const main2 = 'Zürich Lisbon office.\r';
+  const main2 = 'Zürich Lisbon office. Side payment.\r';
   const footnote = '\x02 Signed in Lisbon.\r';
   const header = 'CONFIDENTIAL DRAFT\r';
   const comment = '\x05Paid twice, see March statement\r';
@@ -72,19 +72,21 @@ function wordDoc(opts: { nFib?: number; encrypted?: boolean } = {}): Buffer {
   put(5, u32s(0, comment.length));
   put(36, Buffer.concat([Buffer.from([8, 0]), Buffer.from('J. Smith', 'utf16le')]));
 
-  // Character formatting: "Zürich " deleted, then "Lisbon " inserted, with changes tracked.
+  // Character formatting: "Zürich " deleted, then "Lisbon " inserted, with changes tracked; " Side payment." hidden.
   const page = 4;
   const fkp = word.subarray(page * 512, page * 512 + 512);
   const delStart = fc2;
   const insStart = fc2 + 'Zürich '.length * 2;
   const insEnd = insStart + 'Lisbon '.length * 2;
-  u32s(delStart, insStart, insEnd).copy(fkp, 0);
-  fkp[12] = 200;
-  fkp[13] = 205;
+  const hidStart = insEnd + 'office.'.length * 2;
+  const hidEnd = hidStart + ' Side payment.'.length * 2;
+  u32s(delStart, insStart, insEnd, hidStart, hidEnd).copy(fkp, 0);
+  Buffer.from([200, 205, 0, 210]).copy(fkp, 20); // the third run, "office.", has no formatting of its own
   Buffer.from([3, 0x00, 0x08, 0x01]).copy(fkp, 400);
   Buffer.from([3, 0x01, 0x08, 0x01]).copy(fkp, 410);
-  fkp[511] = 2;
-  put(12, Buffer.concat([u32s(delStart, insEnd), u32s(page)]));
+  Buffer.from([3, 0x3c, 0x08, 0x01]).copy(fkp, 420);
+  fkp[511] = 4;
+  put(12, Buffer.concat([u32s(delStart, hidEnd), u32s(page)]));
 
   return compoundFile({ WordDocument: word, '1Table': Buffer.concat(table) });
 }
@@ -92,12 +94,12 @@ function wordDoc(opts: { nFib?: number; encrypted?: boolean } = {}): Buffer {
 describe('Word 97–2003 documents (.doc)', () => {
   it('reads the text as Word shows it, with notes, headers, comments and tracked changes', () => {
     expect(readDoc(wordDoc()).split('\n')).toEqual([
-      'This document has tracked changes. Text deleted with changes tracked is shown as ⟦deleted: …⟧, and text inserted as ⟦inserted: …⟧.',
+      'This document has tracked changes and hidden text. ⟦deleted: …⟧, ⟦inserted: …⟧, ⟦hidden: …⟧ mark text the file keeps that Word does not show as ordinary text.',
       '',
       'Agreement between Acme Holdings and the Buyer.',
       'The price is 4,500 dollars, payable on 14 March 2023.',
       'Price\tPaid',
-      '⟦deleted: Zürich ⟧⟦inserted: Lisbon ⟧office.',
+      '⟦deleted: Zürich ⟧⟦inserted: Lisbon ⟧office.⟦hidden:  Side payment.⟧',
       '',
       '--- Footnotes ---',
       'Signed in Lisbon.',

@@ -22,6 +22,11 @@ import { SHEET_EXT } from './spreadsheet';
 
 /** Kinds of file earlier versions of the app passed over as unreadable, which it reads now. */
 const READ_SINCE = new Set([...SHEET_EXT, '.doc']);
+/**
+ * Kinds of file the app reads more of than it did, with when: one indexed before then is read again once. A .docx
+ * has been read with its tracked changes, hidden text, notes, headers and comments since this date.
+ */
+const READ_AGAIN_IF_BEFORE: Record<string, string> = { '.docx': '2026-12-03T21:00:00.000Z' };
 import type { FullText } from './fullText';
 import { termPattern, withoutWildcards } from '../shared/searchTerms';
 
@@ -149,10 +154,12 @@ export function createSearch(deps: {
       const k = fileKey(source.id, entry.ref);
       const known = fullText.file(project.id, k);
       // The same version as last read: nothing is fetched again.
-      // A workbook or a Word 97–2003 document passed over before the app could read them is read now.
+      // A workbook or a Word 97–2003 document passed over before the app could read them is read now, and a file
+      // whose kind the app has since learned to read more of is read again once.
+      const ext = path.extname(entry.name).toLowerCase();
       const readableSince =
-        known?.skipped?.startsWith('Text extraction is not supported') === true &&
-        READ_SINCE.has(path.extname(entry.name).toLowerCase());
+        (known?.skipped?.startsWith('Text extraction is not supported') === true && READ_SINCE.has(ext)) ||
+        (known !== null && !known.skipped && known.indexedAt < (READ_AGAIN_IF_BEFORE[ext] ?? ''));
       if (
         known &&
         !known.gone &&

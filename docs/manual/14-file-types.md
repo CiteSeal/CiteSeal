@@ -6,7 +6,7 @@ the assistant can read.
 
 | Kind of file | How it is read | Can be quoted in a finding |
 |---|---|---|
-| PDF with text, Word (.docx, and .doc from Word 97–2003, see below), and any plain-text file: text, CSV, HTML, email (.eml), source code, scripts, logs | The text is taken from the file. | Yes |
+| PDF with text, Word (.docx and .doc, see below), and any plain-text file: text, CSV, HTML, email (.eml), source code, scripts, logs | The text is taken from the file. | Yes |
 | Spreadsheet: Excel (.xlsx, .xlsm, .xls) or OpenDocument (.ods) | Each sheet's cells, row by row, with its formulas, comments and what it keeps hidden (see below). | Yes, with the sheet and cells |
 | Scanned PDF, photograph or screenshot of a document (PNG, JPEG, WebP, BMP, GIF, HEIC) | Read by text recognition (OCR) on this computer: the app reads the printed text in the picture or scan. | Yes, labeled "read by OCR" |
 | Photograph of something else | The details stored inside the file (such as its author, dates and the software that made it), and the model can look at it. | No (see below) |
@@ -15,24 +15,38 @@ the assistant can read.
 | Handwriting | OCR is unreliable; the model looks at the picture and reads it itself. | Only from a formatted transcript (see below) |
 | Anything else (archives, older PowerPoint files) | Acquired and fingerprinted; the stored details where available. | No |
 
-## Word 97–2003 documents
+## Word documents
 
-A `.doc` file from Word 97 to 2003 (and from later versions saving in that format) is read as Word shows it, in
+A Word document, whether a `.docx` (Word 2007 and later) or a `.doc` (Word 97 to 2003), is read as Word shows it, in
 sections like any text document:
 
-- **The main text**, with each field as its result: a date field reads as the date, not as its code. A table's cells
-  are separated by tabs, a row to a line.
-- **Footnotes, endnotes, headers and footers, and text boxes** follow the main text, each under a heading of its own
-  (`--- Footnotes ---`).
-- **Comments** come last, under `--- Comments ---`, each with its author and the few words just before the place it
-  is attached to: `J. Smith, after “…the Buyer.”: Paid twice`.
-- **Tracked changes.** Text deleted while changes were tracked is still kept in the file, though Word hides it. The
-  app never runs it in with the rest: it shows it as ⟦deleted: …⟧, and inserted text as ⟦inserted: …⟧, and the text
-  starts with a line saying the document has tracked changes. Quote such text with its brackets, as it reads.
+- **The main text**, with each field as its result: a date field reads as the date, not as its code. In a `.docx`
+  each paragraph, a table cell's too, is followed by a blank line; in a `.doc` a table's cells are separated by tabs,
+  a row to a line.
+- **Footnotes, endnotes, headers and footers** follow the main text, each under a heading of its own
+  (`--- Footnotes ---`), and so do a `.doc`'s text boxes; a `.docx`'s text boxes are read where they stand.
+- **Comments** come last, under `--- Comments ---`, each with its author. A `.docx` comment also says when it was
+  made and the words it is on: `J. Smith, 2023-04-02 10:15, on “Either party may terminate”: Not in the signed copy`.
+  A `.doc` keeps only the place a comment is attached, so it gives the few words just before it: `J. Smith, after
+  “…the Buyer.”: Paid twice`.
+- **What the file keeps that Word does not show as ordinary text** is never run in with the rest:
+  - **tracked changes.** Text deleted while changes were tracked is still in the file. It is shown as ⟦deleted: …⟧,
+    and inserted text as ⟦inserted: …⟧; in a `.docx`, text moved with changes tracked as ⟦moved from here: …⟧ where
+    it was and ⟦moved here: …⟧ where it went;
+  - **hidden text**, formatted not to show or print, as ⟦hidden: …⟧.
+
+  The text then starts with a line saying which of these the document has. Quote such text with its brackets, as
+  it reads.
 
 Formatting, pictures and embedded objects are not read. A document protected with a password to open cannot be
 read, and neither can a Word 6.0/95 file; the app says so, and the file is still acquired and fingerprinted. A `.doc`
 that is really a web page or plain text, as some programs save one, is read as text.
+
+Earlier versions of the app read a `.docx` without its notes, headers and comments; they left out deleted and
+moved-away text without saying so, and ran hidden text in with the rest. A `.docx` read that way is read again the
+next time it is opened or an automated check runs. An ordinary document reads as before, so its sections keep their
+numbers; one with line breaks within paragraphs used to have those lines run together, and now keeps them apart, so a
+section may start a few words earlier or later than before.
 
 ## Spreadsheets
 
