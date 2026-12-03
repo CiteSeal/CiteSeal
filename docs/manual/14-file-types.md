@@ -56,6 +56,8 @@ right one and the document is read like any other.
 - The password is never sent to a workspace server, so a teammate who opens the same document enters it on their own
   computer. It is never written to the audit log either, which records only that the document was opened with its
   password.
+- A document encrypted in a way the app does not read cannot be opened with any password; the app says "This
+  document is encrypted in a way the app does not read" and names the method. It is still acquired and fingerprinted.
 - A password that only stops a document being changed (Word's "restrict editing", or Excel's protection of a sheet or
   of the workbook's structure) is not a password to open. Such a file is not encrypted and is read like any other.
 

@@ -112,6 +112,11 @@ yet is acquired and fingerprinted first.
 The page is on the left. The side panel on the right shows the file's details, its linked files, findings, chronology
 facts that quote it, and highlights. The button at the top right hides and shows the panel.
 
+A Word document or a workbook saved with a password to open shows **This document is protected with a password** in
+place of the page. Type the password in the **Password** field and press **Open**. A password that opens it is kept
+for the project on this computer, so you are not asked again for a document it opens (see
+[chapter 14](14-file-types.md#documents-saved-with-a-password-to-open)).
+
 ### File details
 
 **Edit** sets the file's title, category, tags and date written, with that date's source: the same labels the Files

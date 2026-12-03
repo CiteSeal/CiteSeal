@@ -222,7 +222,7 @@ use your operating system's notification settings for CiteSeal.
 | Findings, review tables and their answers, the chronology, who's who, and who reviewed each | Cloud sign-ins |
 | Evidence records (file, version, fingerprint, who acquired it) | The copies of the documents |
 | The project's audit log, including every document access and model call | Your computer's private keys |
-| Sessions (read-only to teammates unless shared) | |
+| Sessions (read-only to teammates unless shared) | Passwords that open [documents saved with one](14-file-types.md#documents-saved-with-a-password-to-open) |
 | Highlights, captured frames and the replies under them | |
 
 On CiteSeal Cloud, the workspace's AI model setup, with its access key, is shared with the workspace's owners and
