@@ -142,6 +142,8 @@ view as you scroll. Under the grid are the sheet's formulas and comments. Select
 to highlight them or quote them in a finding, as in a text document; the app records which cells they are in. See
 [chapter 14](14-file-types.md#spreadsheets) for how values, dates, comments and hidden rows are read.
 
+![A workbook on the document screen: the sheet as a grid, one cell outlined and shown in full, its address above the sheet beside the Wrap text button](../screens/viewer-sheet.png)
+
 - **Cells are on one line each**, cut short with "…" where they are long, and numbers are set to the right as Excel
   sets them. Press **Wrap text** to show every cell in full; the choice is remembered on this computer. A cell with
   a highlight or a quoted passage in it is always shown in full.

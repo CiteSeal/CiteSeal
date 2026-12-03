@@ -15,6 +15,9 @@ A highlight marks a passage in a document, with an optional comment and replies 
   is a link that opens it.
 - **Find its comment:** click a highlight on the page and the side panel scrolls to its comment and marks it,
   reopening the panel if you had put it away.
+- **Find it on the page:** click a highlight in the panel and the document moves to its page. In a spreadsheet it
+  moves to the words themselves, and for a passage a finding quotes, to the cells the citation names, outlined (see
+  [Spreadsheets](03-files.md#spreadsheets)).
 - **Change or remove:** each highlight has color dots and a **Remove highlight** button. Removing a highlight also
   removes its replies, and the audit log keeps a record of what it said.
 - **Reply:** once a highlight has a comment, the button reads **Reply**. Write and save a reply as you would a

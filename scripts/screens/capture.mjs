@@ -467,6 +467,24 @@ shot('form-viewer', async () => {
   await w.locator('.files-table .doc-link').first().click();
   await w.waitForTimeout(2500);
 });
+// A workbook on the document screen: the first project that has one, a cell chosen so the bar names it.
+shot('viewer-sheet', async () => {
+  const projects = w.locator('.sidebar button.nav-item', { hasText: /SFFA v/ });
+  for (let i = (await projects.count()) - 1; i >= 0; i--) {
+    await projects.nth(i).click();
+    await w.waitForTimeout(600);
+    await tab('Files');
+    await w.getByRole('tab', { name: 'List' }).click();
+    const workbook = w.locator('.files-table .doc-link', { hasText: /\.(xlsx|xlsm|xls|ods)$/ }).first();
+    if (!(await workbook.count())) continue;
+    await workbook.click();
+    await w.locator('.sheet-grid td[data-cell]').first().waitFor({ timeout: 15_000 });
+    await w.locator('.sheet-grid td[data-cell="C2"]').first().click();
+    await w.waitForTimeout(800);
+    return;
+  }
+  throw new Error('No project in this copy has a workbook to show.');
+});
 shot('form-palette', async () => {
   await w.keyboard.press('Meta+k');
   await w.waitForTimeout(500);

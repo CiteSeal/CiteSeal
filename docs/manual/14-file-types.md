@@ -33,11 +33,15 @@ sheet of its own and saying which part it is ("rows 1–850, part 1 of 3").
   it, when (`B2  J. Smith, 2023-04-02 10:15: Paid twice`). Quote a comment like a cell; its cell is recorded with
   the quotation as `Ledger!B2 (comment)`.
 - **Nothing kept out of view is lost.** Hidden and very hidden sheets, hidden rows and hidden columns are read like
-  the rest, and the line at the top of each sheet names them ("hidden rows 3, 7–9; hidden columns D").
+  the rest, and the line at the top of each sheet names them ("hidden rows 3, 7–9; hidden columns D"). On the
+  document screen their row numbers and column letters are hatched.
 - **Citing cells.** A quotation is checked word for word against the sheet, like any other. The app then works out
   which cells the quoted words are in and records them with the quotation: `'Bank 2023'!B3`, or `Ledger!B3:D3` for
   words running across cells. The cells are shown wherever the quotation is: on the Findings tab, in the review report,
-  in a review table's export.
+  in a review table's export. On the document screen the quotation is marked in those cells, and clicking it in the
+  panel brings them into view.
+
+[Spreadsheets in chapter 3](03-files.md#spreadsheets) describes the grid a sheet is shown as.
 
 Charts, pictures and formatting (colors, bold) are not read. A workbook protected with a password to open cannot be
 read, and neither can an Excel 5.0/95 file; the app says so, and the file is still acquired and fingerprinted.
