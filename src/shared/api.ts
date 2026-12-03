@@ -16,6 +16,7 @@ import type {
   Connection,
   EvidenceRecord,
   ExportFormat,
+  CiteCheckReport,
   ExportResult,
   FileIndex,
   FileLink,
@@ -276,6 +277,13 @@ export interface Api {
    * or find it unpacked already. Opening the email is recorded as an access. Returns the attachment's record id.
    */
   openEmailAttachment(projectId: string, evidenceId: string, part: string): Promise<string>;
+  /**
+   * Check every quotation in a draft (a document of the project: a memo, a brief) against the documents the project
+   * has read: where its words are, and whether that is the document and page its citation gives. Logged.
+   */
+  citeCheckDocument(projectId: string, evidenceId: string): Promise<CiteCheckReport>;
+  /** The same check, saved as a PDF report where the person chooses. Null when they cancel. */
+  exportCiteCheck(projectId: string, evidenceId: string): Promise<ExportResult | null>;
   /**
    * Have a model write a scan or photograph out as Markdown in the original's layout, one page picture per call,
    * and keep it as evidence under the original. Returns the new record's id.

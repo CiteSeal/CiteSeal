@@ -172,6 +172,32 @@ attachments. A mailbox shows one message a page. Select words anywhere, across m
 quote them in a finding, as in a text document. A PDF that holds a printed email thread has **Pages** and **Thread**
 above it. See [chapter 14](14-file-types.md#email).
 
+### Cite-checking a draft
+
+A memo, a brief or a report in the project can be checked against the evidence before it goes out. Open it and press
+**Cite-check**. The app finds every quotation in it (three words or more in quotation marks), looks for each one in
+every document the project has read, and reads the citation beside it: the page ("p. 6", "pp. 4–5", "at 6"), a
+transcript's page and lines ("45:3-7"), and the document, when the citation names one the project holds by its file
+name, its title or an exhibit number ("Ex. 12"). "Id." is the document cited just before.
+
+Each quotation gets one verdict:
+
+- **Verified**: the words are on the page of the document cited. Spacing, curly or straight quotation marks and
+  dashes do not count, nor do the marks a writer uses to shorten or fit a quotation ("…" or "[…]" for words left out,
+  "[t]he" for a letter changed, "[sic]"); the verdict says when such marks were needed. A document read in sections (a
+  Word file, an email) has no printed pages, so the page cited there is not checked, and the verdict says so.
+- **Wrong page**: the words are in the document cited, on another page.
+- **In another document**: the words are in the project, but not in the document cited.
+- **Not word for word**: the closest passage is shown, with each word the draft adds, leaves out or changes.
+- **Not found**: in no document the project has read.
+
+The dialog opens on the quotations to look at; **Verified** and **All** show the rest. Each has a button to open the
+document at the passage, and one to go to the quotation in the draft. **Save as PDF** saves the report where you
+choose, with the draft's fingerprint. Each check, and each report saved, is noted in the audit log.
+
+The check shows that the words are where they are cited, not that the draft reads them fairly. A document the project
+has not read yet is not searched; **Check** on the Automated checks tab reads every file in its folders.
+
 ### Frozen copies of text documents
 
 When a fixed page is wanted, the assistant can freeze a text document into an unchanging PDF of its text: a frozen

@@ -16,6 +16,7 @@ import { detectType } from '../forensics/metadata';
 import { keepDocumentPassword } from '../passwords';
 import { emailMessages, EMAIL_EXT } from '../email/read';
 import { splitThread } from '../../shared/thread';
+import { citeCheck } from '../citeCheck';
 import type { EmailView } from '../../shared/types';
 import { newId, now } from '../util';
 import { clientInfo, type ApiContext } from './context';
@@ -37,6 +38,7 @@ export function documentMethods(
   | 'frameImage'
   | 'freezeDocument'
   | 'openEmailAttachment'
+  | 'citeCheckDocument'
   | 'saveAnnotation'
   | 'removeAnnotation'
   | 'replyToThread'
@@ -386,6 +388,69 @@ export function documentMethods(
       const frozen = await freeze(record, member.id);
       if (runs.size === 0) evidence.releaseWorkingCopies();
       return frozen.id;
+    },
+
+    async citeCheckDocument(projectId, evidenceId) {
+      const { project, member } = projectFor(projectId, false);
+      const draft = evidence.open(evidenceId, projectId, {
+        actor: member.id,
+        via: 'cite-check',
+        user: { id: member.id, name: member.name },
+      });
+      const text = await evidence.text(draft);
+      // Every document of the project whose text has been read, but the draft and copies made from it; an email's
+      // attachments are documents of their own and are searched too.
+      const title = (rec: EvidenceRecord) =>
+        db.fileNotes.find((n) => n.projectId === projectId && n.key === fileKey(rec.sourceId, rec.fileRef))?.title;
+      const read = [
+        ...evidence.textsOnRecord(projectId, new Set(project.sources.map((s) => s.id))),
+        ...db.evidence
+          .filter((e) => e.projectId === projectId && e.derivedFrom?.method === 'email-attachment')
+          .flatMap((rec) => {
+            const t = evidence.textIfRead(rec);
+            return t ? [{ rec, text: t }] : [];
+          }),
+      ].filter(
+        ({ rec }) =>
+          rec.id !== draft.id &&
+          rec.derivedFrom?.evidenceId !== draft.id &&
+          !(rec.sourceId === draft.sourceId && rec.fileRef === draft.fileRef),
+      );
+      const results = citeCheck(
+        text.pages,
+        read.map(({ rec, text: t }) => ({
+          evidenceId: rec.id,
+          name: rec.name,
+          aliases: [title(rec)].filter((x): x is string => !!x),
+          unit: t.unit,
+          pages: t.pages,
+        })),
+      );
+      const count = (v: string) => results.filter((r) => r.verdict === v).length;
+      audit.append({
+        actor: member.id,
+        projectId,
+        action: 'draft.cite_check',
+        detail: {
+          evidenceId: draft.id,
+          name: draft.name,
+          sha256: draft.sha256,
+          documentsSearched: read.length,
+          quotations: results.length,
+          verified: count('verified'),
+          wrongPage: count('wrong-page'),
+          otherDocument: count('other-document'),
+          differs: count('differs'),
+          notFound: count('not-found'),
+        },
+      });
+      return {
+        draft: { evidenceId: draft.id, name: draft.name, sha256: draft.sha256, unit: text.unit },
+        checkedAt: now(),
+        checkedBy: member.name,
+        documentsSearched: read.length,
+        results,
+      };
     },
 
     async openEmailAttachment(projectId, evidenceId, part) {

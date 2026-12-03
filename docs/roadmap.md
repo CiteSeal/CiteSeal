@@ -105,6 +105,12 @@ wrote to whom on the People tab.
 
 ### Cite-check a draft
 
+**Built on December 3, 2026** (manual, [chapter 3](manual/03-files.md#cite-checking-a-draft)): every quotation in a
+draft in the project found in the documents read (ellipses and bracketed changes allowed), its citation read (page,
+pages, transcript lines, the document by name, title or exhibit number, "Id."), and a verdict: verified, wrong page,
+in another document, not word for word (the closest passage and the words that differ), or not found; a report saved
+as PDF; each check logged.
+
 The user brings a memo or brief and the app checks every quotation and pin cite in it against the evidence, with the
 same rule as findings. Clearbrief (a Word add-in with a Cite Check Report) and Everlaw for Word do a version of this.
 CiteSeal already has the checker.

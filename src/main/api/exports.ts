@@ -1,5 +1,6 @@
 import { errorText } from '../../shared/text';
 import { findingsSheets } from '../findingsExport';
+import { citeCheckHtml } from '../citeCheckReport';
 import { xlsxBytes } from '../xlsx';
 import fs from 'node:fs';
 import type { Api, Chat, PageRegion } from '../../shared/types';
@@ -24,7 +25,14 @@ export function exportMethods(
   } & {
     api: Pick<
       Api,
-      'listFindings' | 'listFacts' | 'listPeople' | 'listChats' | 'getChat' | 'listEvidence' | 'verifyAudit'
+      | 'listFindings'
+      | 'listFacts'
+      | 'listPeople'
+      | 'listChats'
+      | 'getChat'
+      | 'listEvidence'
+      | 'verifyAudit'
+      | 'citeCheckDocument'
     >;
   },
 ): Pick<
@@ -33,6 +41,7 @@ export function exportMethods(
   | 'exportProject'
   | 'exportChat'
   | 'exportChronology'
+  | 'exportCiteCheck'
   | 'saveCopyOf'
   | 'showSavedFile'
   | 'showExportedFile'
@@ -408,6 +417,31 @@ export function exportMethods(
         projectId,
         action: 'chronology.export',
         detail: { format, sha256, bytes: bytes.length, facts: facts.length },
+      });
+      exported.add(file);
+      return { file, sha256, bytes: bytes.length };
+    },
+
+    async exportCiteCheck(projectId, evidenceId) {
+      const { project, member } = projectFor(projectId, false);
+      if (!deps.freeze) throw new Error('A PDF cannot be made in this session.');
+      const name = evidence.get(evidenceId, projectId).name.replace(/\.[^.]+$/, '');
+      const file = await deps.chooseSavePath(`${name.replace(/[^\w.-]+/g, '_').slice(0, 90)}-cite-check.pdf`);
+      if (!file) return null;
+      const report = await ctx.api.citeCheckDocument(projectId, evidenceId);
+      const bytes = Buffer.from(
+        await deps.freeze(
+          citeCheckHtml(report, project.name),
+          `${report.draft.name} · CiteSeal cite-check · ${report.checkedAt}`,
+        ),
+      );
+      fs.writeFileSync(file, bytes);
+      const sha256 = sha256Hex(bytes);
+      audit.append({
+        actor: member.id,
+        projectId,
+        action: 'draft.cite_check_export',
+        detail: { evidenceId, name: report.draft.name, sha256, bytes: bytes.length, quotations: report.results.length },
       });
       exported.add(file);
       return { file, sha256, bytes: bytes.length };

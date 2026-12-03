@@ -132,6 +132,10 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       return `${who} saved a copy of ${doc(d.evidenceId, d.name)} to a file (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;
     case 'chat.export':
       return `${who} exported the session ${q(str(d.title) ?? 'untitled')} as a PDF: ${num(d.turns) ?? 0} message${num(d.turns) === 1 ? '' : 's'} and ${num(d.steps) ?? 0} step${num(d.steps) === 1 ? '' : 's'} (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;
+    case 'draft.cite_check':
+      return `${who} cite-checked ${doc(d.evidenceId, d.name)} (SHA-256 ${hash(d.sha256)}) against ${plural(num(d.documentsSearched) ?? 0, 'document')}: of ${plural(num(d.quotations) ?? 0, 'quotation')}, ${num(d.verified) ?? 0} verified, ${num(d.wrongPage) ?? 0} on another page, ${num(d.otherDocument) ?? 0} in another document, ${num(d.differs) ?? 0} not word for word and ${num(d.notFound) ?? 0} not found.`;
+    case 'draft.cite_check_export':
+      return `${who} saved the cite-check of ${doc(d.evidenceId, d.name)} as a PDF (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;
     case 'project.export':
       if (d.format === 'xlsx')
         return `${who} exported the project's findings as an Excel workbook: ${plural(num(d.findings) ?? 0, 'finding')} and ${plural(num(d.quotations) ?? 0, 'quotation')} (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;

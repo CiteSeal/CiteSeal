@@ -29,6 +29,7 @@ import { count, errorText, Icon, Loading, SealCheck, shortHash } from './ui';
 import { pdfAsset, type Pdf, type Tool, placesOf, PdfPage, TextSection, PictureAreas } from './ViewerPages';
 import { type PickedCell, type Seek, SheetSection } from './ViewerSheet';
 import { EmailSection, ThreadBar } from './ViewerEmail';
+import { CiteCheck } from './CiteCheck';
 import {
   Details,
   DetailsForm,
@@ -70,6 +71,7 @@ export function DocumentViewer(props: {
   const [pdf, setPdf] = useState<Pdf | null>(null);
   /** A PDF that holds an email thread: shown as its pages, or as the thread's messages. */
   const [showing, setShowing] = useState<'pages' | 'thread'>('pages');
+  const [citeChecking, setCiteChecking] = useState(false);
   useEffect(() => setShowing('pages'), [props.evidenceId]);
   const [ratio, setRatio] = useState(1.414);
   const [zoom, setZoom] = useState(1);
@@ -657,6 +659,14 @@ export function DocumentViewer(props: {
           </button>
         )}
         {doc.frozenId && <button onClick={() => props.onOpen(doc.frozenId!)}>Open the frozen copy</button>}
+        {(doc.kind === 'pdf' || (doc.kind === 'text' && !sheets)) && (
+          <button
+            title="Check every quotation in this document against the documents the project has read"
+            onClick={() => setCiteChecking(true)}
+          >
+            Cite-check
+          </button>
+        )}
         {pdf && pdf.numPages > 1 && (
           <div className="page-nav" role="group" aria-label="Go to page">
             <button
@@ -790,6 +800,17 @@ export function DocumentViewer(props: {
         </button>
       </header>
 
+      {citeChecking && (
+        <CiteCheck
+          ctx={ctx}
+          project={project}
+          evidenceId={record.id}
+          name={record.name}
+          onOpen={props.onOpen}
+          onDraftPage={(page) => jump(page)}
+          onClose={() => setCiteChecking(false)}
+        />
+      )}
       {doc.notice && (
         <div className="banner viewer-notice" role="status">
           {doc.notice}
