@@ -28,6 +28,11 @@ import { SyncHttpError, type SyncClient } from './sync';
  *   it, make a new workspace key, and store the setup again under that key; from then on it is the
  *   owner's computer that vouches for it. Otherwise whoever ran the server could point every
  *   team's assistant at an address of their choosing.
+ * - A new CiteSeal Cloud workspace may come with a setup. Its key is not wrapped for any computer
+ *   (the first owner has none yet) but travels in the owner's invite link, after the token, and
+ *   never reaches the server. Having joined with that link, the owner's app takes the setup in
+ *   without asking, as it would accept an offer: whoever sent the link vouches for it as they
+ *   vouch for the invite itself.
  *
  * The setup is held in memory only; it is read again from the server at every refresh. Only CiteSeal
  * Cloud serves it (the routes and tables are CiteSeal Cloud's); with a server a team runs itself,
@@ -84,6 +89,8 @@ export function createWorkspaceProvider(deps: {
   sync: SyncClient;
   store: Store;
   isVerified(device: { id: string; signPub: string; dhPub: string }): boolean;
+  /** Called once an invite link's setup has been taken in, for the audit log. */
+  onInviteSetup?(offer: { id: string; createdBy: string; createdAt: string }, setup: ProviderSetup): void;
 }) {
   const { sync, store } = deps;
   const db = store.db;
@@ -182,6 +189,33 @@ export function createWorkspaceProvider(deps: {
     held = { epoch, key };
   };
 
+  /**
+   * Take in the setup this computer's invite link came with: open the offer with the link's key and
+   * store it again under a new key made here. The link's key is then forgotten, and so it is when
+   * the workspace already has a setup, the offer has gone, or the key does not open it.
+   */
+  const takeInviteSetup = async (r: RemoteProvider): Promise<RemoteProvider> => {
+    const linkKey = sync.inviteSetupKey();
+    if (!linkKey) return r;
+    const o = r.offer;
+    let next: ProviderSetup | null = null;
+    if (!r.config && o && !o.key && myRole() === 'owner') {
+      try {
+        next = parseSetup(decrypt(linkKey, o.config, providerOfferContext(o.id)).toString('utf8'));
+      } catch {
+        next = null;
+      }
+    }
+    if (!next || !o) {
+      sync.forgetInviteSetupKey();
+      return r;
+    }
+    await rekey(r, next, o.id);
+    sync.forgetInviteSetupKey();
+    deps.onInviteSetup?.(o, next);
+    return read();
+  };
+
   const clear = () => {
     info = null;
     setup = null;
@@ -215,6 +249,7 @@ export function createWorkspaceProvider(deps: {
         }
         throw err;
       }
+      r = await takeInviteSetup(r);
       try {
         setup = open(r);
         error =

@@ -165,7 +165,16 @@ one, locked again by the owner's computer, so the setup in use is always one an 
 **Decline** removes the offer. An offer is made for the owners' computers at the time; an owner who has since joined
 from another computer sees it but must accept it from one of those.
 
-Saving, removing, accepting and declining the workspace setup are recorded in your computer's audit log.
+**A new workspace that comes with its setup.** When CiteSeal staff create a CiteSeal Cloud workspace for you, they
+can include the setup. The link that makes you its first owner is then longer: after the usual part it has a "." and
+the key to the setup. Staff encrypt the setup in their browser with that key, and the key goes into the link but is
+never sent to CiteSeal Cloud, so the server holds the setup but cannot open it. When you join with the link, the
+app opens the setup and stores it as the workspace setup, locked again by your computer. There is no offer to
+accept. The welcome screen skips its AI model step. Keep the link as private as the API key it unlocks. Joining with
+the shorter link, without the part after the ".", leaves the setup waiting as an offer that no computer can open.
+
+Saving, removing, accepting and declining the workspace setup are recorded in your computer's audit log. A setup
+taken in from an invite link is recorded as an accepted offer, marked as coming from the link.
 
 ## What is sent to the model
 

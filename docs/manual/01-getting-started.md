@@ -54,7 +54,8 @@ leave every other step for later, or press **Skip setup** to go straight to the 
 3. **Where you work.** On this computer alone, or with a team workspace (paste the invite link you were sent). This
    step also mentions **CiteSeal Cloud**, a team workspace run for you, so nobody on your team has to look after a
    server. You can join a workspace later from Settings.
-4. **AI model.** Connect the model that will read your documents ([chapter 13](13-ai-models.md)).
+4. **AI model.** Connect the model that will read your documents ([chapter 13](13-ai-models.md)). If you joined a
+   CiteSeal Cloud workspace that came with its AI model, this step is skipped, and the next one names the model.
 5. **Documents.** Connect Dropbox or OneDrive if your documents are there
    ([chapter 9](09-sources-and-cloud-storage.md)). For documents on this computer there is nothing to connect.
 

@@ -12,6 +12,8 @@ import type { Store } from './store';
 
 const KEYS = 'sync:device';
 const SESSION = 'sync:session';
+/** The key to the AI provider setup an invite link came with, kept until the setup is taken in. */
+const INVITE_SETUP_KEY = 'sync:invite-setup-key';
 const SCOPE = 'openid profile email';
 
 /** The server answered, and said no. */
@@ -44,22 +46,32 @@ export type { ServerInfo };
  * before the final "/join": "https://host/join#token" gives "https://host", and a server that keeps
  * each workspace at a path, "https://host/acme/join#token", gives "https://host/acme". Requests are
  * sent to that address plus the route, and signed over the route alone.
+ *
+ * A link for a new CiteSeal Cloud workspace may also carry, after a ".", the key to the AI provider
+ * setup that came with it ("#token.key"). The key is made in the browser of whoever created the
+ * workspace and is never sent to the server; only the setup encrypted with it is stored there.
  */
-export function parseInviteLink(link: string): { serverUrl: string; token: string } {
+export function parseInviteLink(link: string): { serverUrl: string; token: string; setupKey?: Buffer } {
   let url: URL;
   try {
     url = new URL(link.trim());
   } catch {
     throw new Error('That is not an invite link. Paste the whole link you were sent, starting with https://');
   }
-  const token = url.hash.replace(/^#/, '');
+  const [token = '', key, ...rest] = url.hash.replace(/^#/, '').split('.');
   if (!/^[\w-]{20,}$/.test(token))
     throw new Error('The invite link is missing its last part (after the #). Copy the whole link again.');
+  let setupKey: Buffer | undefined;
+  if (key !== undefined || rest.length > 0) {
+    setupKey = /^[\w-]{43}$/.test(key ?? '') && rest.length === 0 ? Buffer.from(key!, 'base64url') : undefined;
+    if (setupKey?.length !== 32)
+      throw new Error('The end of the invite link (after the ".") is cut short or changed. Copy the whole link again.');
+  }
   if (url.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(url.hostname)) {
     throw new Error('The server must use https:// (http:// is accepted only for a server on this computer).');
   }
   const at = /^(.*)\/join\/*$/.exec(url.pathname);
-  return { serverUrl: `${url.origin}${(at?.[1] ?? '').replace(/\/+$/, '')}`, token };
+  return { serverUrl: `${url.origin}${(at?.[1] ?? '').replace(/\/+$/, '')}`, token, ...(setupKey ? { setupKey } : {}) };
 }
 
 /**
@@ -167,7 +179,7 @@ export class SyncClient {
 
   /** Join with a one-time invite link. `name` is used if the person who invited you did not give one. */
   async join(link: string, name: string): Promise<Session> {
-    const { serverUrl, token } = parseInviteLink(link);
+    const { serverUrl, token, setupKey } = parseInviteLink(link);
     await this.info(serverUrl);
     const k = this.keys();
     const joined = await this.open<Joined>(serverUrl, 'POST', '/join', {
@@ -176,7 +188,22 @@ export class SyncClient {
       signPub: k.signPublic,
       dhPub: k.dhPublic,
     } satisfies JoinBody);
-    return this.start(serverUrl, joined);
+    const session = this.start(serverUrl, joined);
+    if (setupKey) this.secrets.set(INVITE_SETUP_KEY, JSON.stringify({ serverUrl, key: setupKey.toString('base64') }));
+    else this.secrets.delete(INVITE_SETUP_KEY);
+    return session;
+  }
+
+  /** The key to the AI provider setup the invite link for this server came with, if it has not been taken in yet. */
+  inviteSetupKey(): Buffer | null {
+    const raw = this.secrets.get(INVITE_SETUP_KEY);
+    if (!raw) return null;
+    const held = JSON.parse(raw) as { serverUrl: string; key: string };
+    return held.serverUrl === this.session?.serverUrl ? Buffer.from(held.key, 'base64') : null;
+  }
+
+  forgetInviteSetupKey(): void {
+    this.secrets.delete(INVITE_SETUP_KEY);
   }
 
   /** Join by signing in with the organization's identity provider, where the server offers that. */
@@ -252,6 +279,7 @@ export class SyncClient {
   /** Stop using the server from this computer. The keys are kept, so rejoining restores access to the same projects. */
   signOut(): void {
     this.secrets.delete(SESSION);
+    this.secrets.delete(INVITE_SETUP_KEY);
   }
 
   /**

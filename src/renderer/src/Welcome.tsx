@@ -12,7 +12,8 @@ import { errorText, Field, Icon, Logo } from './ui';
 /**
  * The first thing a new person sees: who they are, what kind of forensic work they do, whether they work alone or with a team, which
  * AI reads their documents, and where the documents are. Every step after the name can be left
- * for later, and the whole thing can be skipped; it is never shown again once it has been.
+ * for later, and the whole thing can be skipped; it is never shown again once it has been. Someone
+ * who joins a workspace that came with its AI model skips the AI step.
  */
 
 const STEPS = ['You', 'Your work', 'Where you work', 'AI model', 'Documents'] as const;
@@ -33,7 +34,10 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
   const [asked, setAsked] = useState(false);
 
   const finish = () => void ctx.act(() => api.finishWelcome());
-  const next = () => (step === STEPS.length - 1 ? finish() : setStep(step + 1));
+  /** The model the workspace came with, if any: then there is no AI step to take. */
+  const workspaceModel = state.workspaceProvider.setup;
+  const after = (s: number) => (s === 2 && workspaceModel ? 4 : s + 1);
+  const next = () => (step === STEPS.length - 1 ? finish() : setStep(after(step)));
 
   const saveProfile = async () => {
     setBusy(true);
@@ -56,7 +60,7 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
     try {
       await (how === 'link' ? api.syncJoin(link, name) : api.syncJoinSso(serverUrl));
       await ctx.refresh();
-      setStep(3);
+      setStep((await api.getState()).workspaceProvider.setup ? 4 : 3);
     } catch (err) {
       ctx.notify(errorText(err));
     }
@@ -283,9 +287,15 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
               The app only ever reads them. If they are in Dropbox or OneDrive, connect it here. If they are on this
               computer there is nothing to connect: you will pick the folder when you create a project.
             </p>
+            {workspaceModel && (
+              <div className="banner good">
+                Your workspace came with its AI model, {workspaceModel.name} ({workspaceModel.model}), so there is
+                nothing to set up there. An owner can change it under Settings › AI models.
+              </div>
+            )}
             <CloudSetup ctx={ctx} />
             <div className="welcome-foot">
-              <button onClick={() => setStep(3)}>Back</button>
+              <button onClick={() => setStep(workspaceModel ? 2 : 3)}>Back</button>
               <button className="primary" onClick={finish}>
                 {hasCloud ? 'Finish' : 'My documents are on this computer'} <Icon name="arrow" size={14} />
               </button>

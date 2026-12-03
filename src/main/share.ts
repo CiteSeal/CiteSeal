@@ -57,7 +57,25 @@ export function createShare(deps: ShareDeps) {
   const { flushOnce, pull, rebuild } = replica;
   const chats = createChatCopies({ core, store, sync, dir });
   const { flushChatsOnce } = chats;
-  const workspaceProvider = createWorkspaceProvider({ sync, store, isVerified });
+  const workspaceProvider = createWorkspaceProvider({
+    sync,
+    store,
+    isVerified,
+    onInviteSetup: (offer, setup) =>
+      audit.append({
+        actor: sync.session?.memberId ?? 'unknown',
+        projectId: null,
+        action: 'workspace_provider.accept_offer',
+        detail: {
+          offerId: offer.id,
+          offeredBy: offer.createdBy,
+          offeredAt: offer.createdAt,
+          fromInviteLink: true,
+          ...setup.profile,
+          endpoint: setup.profile.baseUrl ?? 'default',
+        },
+      }),
+  });
   const live = createLive({ core, store, sync, replica });
   const { syncListeners } = live;
 
