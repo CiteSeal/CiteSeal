@@ -186,7 +186,7 @@ export function createReplica(deps: {
       return person ? { person } : undefined;
     }
     const r = entry.detail as { tableId?: string; cellId?: string };
-    if (entry.action === 'table.create' || entry.action === 'table.edit') {
+    if (entry.action === 'table.create' || entry.action === 'table.edit' || entry.action === 'table.assign') {
       const reviewTable = db.reviewTables.find((t) => t.id === r.tableId);
       return reviewTable ? { reviewTable } : undefined;
     }

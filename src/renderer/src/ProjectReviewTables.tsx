@@ -55,12 +55,15 @@ export function ReviewTablesTab({
   readOnly,
   openDocument,
   ask,
+  focus,
 }: {
   ctx: Ctx;
   project: Project;
   readOnly: boolean;
   openDocument(evidenceId: string, page?: number, quote?: string): void;
   ask?: (draft: string) => void;
+  /** A table, and a cell of it, to open: from the search box. */
+  focus?: { tableId?: string; cell?: { columnId: string; rowKey: string }; n: number } | null;
 }) {
   const [tables, reloadTables] = useLoader<ReviewTable[]>(
     project.id,
@@ -112,6 +115,12 @@ export function ReviewTablesTab({
   const [words, setWords] = useState('');
   const needle = useDeferredValue(words.trim().toLowerCase());
   const [openOnly, setOpenOnly] = useState(false);
+  /** Whose rows to show: everyone's (""), the person's own ("me"), nobody's ("none"), or one member's. */
+  const [who, setWho] = useState('');
+  const meId = ctx.state.workspace.currentMemberId;
+  const team = ctx.state.workspace.members.filter((m) => project.memberIds.includes(m.id));
+  const memberLabel = (id: string) =>
+    id === meId ? 'you' : (team.find((m) => m.id === id)?.name ?? 'a former member');
   /** The answers just confirmed together, for their Undo. */
   const [batch, setBatch] = useState<string[]>([]);
   useEffect(() => {
@@ -119,6 +128,28 @@ export function ReviewTablesTab({
     setPicked(new Set());
     setBatch([]);
   }, [tableId]);
+  // A cell asked for from the search box: its table chosen, nothing hiding its row, and the cell open and in view.
+  const sought = useRef<{ tableId?: string; cell?: { columnId: string; rowKey: string } } | null>(null);
+  useEffect(() => {
+    if (!focus?.tableId) return;
+    sought.current = focus;
+    setChosen(focus.tableId);
+    setWords('');
+    setOpenOnly(false);
+    setWho('');
+  }, [focus]);
+  useEffect(() => {
+    const s = sought.current;
+    if (!s || !table || table.id !== s.tableId) return;
+    sought.current = null;
+    if (!s.cell) return;
+    setOpen(s.cell);
+    requestAnimationFrame(() =>
+      document
+        .querySelector(`tr[data-row="${CSS.escape(s.cell!.rowKey)}"]`)
+        ?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
+    );
+  }, [table, focus]);
 
   /** Each file opened so far, by its row key: the newest version opened, which is what clicking its name shows. */
   const opened = useMemo(() => {
@@ -162,9 +193,13 @@ export function ReviewTablesTab({
       if (needle && !`${row.name} ${row.path}`.toLowerCase().includes(needle)) return false;
       if (openOnly && !table.columns.some((c) => openToAnswer(cellState(index.get(cellKey(c.id, row.key)), c))))
         return false;
+      const given = table.assignments?.[row.key];
+      if (who === 'me' && given !== meId) return false;
+      if (who === 'none' && given) return false;
+      if (who && who !== 'me' && who !== 'none' && given !== who) return false;
       return true;
     });
-  }, [table, index, needle, openOnly]);
+  }, [table, index, needle, openOnly, who, meId]);
   const proposedShown = useMemo(() => {
     if (!table) return [];
     const out: string[] = [];
@@ -432,6 +467,23 @@ export function ReviewTablesTab({
             <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />
             <span>Only rows not yet confirmed</span>
           </label>
+          {(team.length > 1 || Object.keys(table.assignments ?? {}).length > 0) && (
+            <label className="row rt-who">
+              <span className="muted small">Rows</span>
+              <select aria-label="Whose rows to show" value={who} onChange={(e) => setWho(e.target.value)}>
+                <option value="">Everyone&rsquo;s</option>
+                <option value="me">Given to me</option>
+                <option value="none">Given to nobody</option>
+                {team
+                  .filter((m) => m.id !== meId)
+                  .map((m) => (
+                    <option key={m.id} value={m.id}>
+                      Given to {m.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
         </div>
         {confirming && (
           <Modal
@@ -512,6 +564,39 @@ export function ReviewTablesTab({
             <>
               {' '}
               {count(picked.size, 'row', 'rows')} chosen.{' '}
+              {!readOnly && (
+                <label className="rt-assign">
+                  <span className="sr-only">Give the chosen rows to</span>
+                  <select
+                    value=""
+                    onChange={async (e) => {
+                      const to = e.target.value;
+                      if (!to) return;
+                      const ok = await ctx.act(() =>
+                        api.assignRows(table.id, [...picked], to === 'nobody' ? null : to),
+                      );
+                      if (ok) {
+                        ctx.notify(
+                          to === 'nobody'
+                            ? `${count(picked.size, 'row', 'rows')} given back to nobody.`
+                            : `${count(picked.size, 'row', 'rows')} given to ${memberLabel(to)}.`,
+                          'info',
+                        );
+                        setPicked(new Set());
+                        reloadTables();
+                      }
+                    }}
+                  >
+                    <option value="">Give to…</option>
+                    {team.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.id === meId ? `Me (${m.name})` : m.name}
+                      </option>
+                    ))}
+                    <option value="nobody">Nobody</option>
+                  </select>
+                </label>
+              )}{' '}
               <button className="link" onClick={() => setPicked(new Set())}>
                 Clear
               </button>
@@ -617,6 +702,7 @@ export function ReviewTablesTab({
                       sealKey={delays.join(',')}
                       openColumnId={open?.rowKey === row.key ? open.columnId : null}
                       picked={picked.has(row.key)}
+                      assignee={table.assignments?.[row.key] ? memberLabel(table.assignments[row.key]) : undefined}
                       readOnly={readOnly}
                       onOpen={toggleOpen}
                       onPick={togglePick}
@@ -710,6 +796,8 @@ interface GridRowProps {
   sealKey: string;
   openColumnId: string | null;
   picked: boolean;
+  /** Who the row is given to, as the screen names them ("you", "Ana Diaz"). */
+  assignee?: string;
   readOnly: boolean;
   onOpen(at: At): void;
   onPick(rowKey: string): void;
@@ -725,13 +813,14 @@ const GridRow = memo(
     delays,
     openColumnId,
     picked,
+    assignee,
     readOnly,
     onOpen,
     onPick,
     openFile,
   }: GridRowProps) {
     return (
-      <tr className={picked ? 'picked' : undefined}>
+      <tr className={picked ? 'picked' : undefined} data-row={row.key}>
         <th scope="row" className="rt-doc">
           {!readOnly && (
             <input
@@ -746,6 +835,11 @@ const GridRow = memo(
               {row.name}
             </button>
             {folderOf(row.path) !== '/' && <span className="rt-doc-path">{folderOf(row.path)}</span>}
+            {assignee && (
+              <span className="rt-assignee" title={`Given to ${assignee} to answer and check`}>
+                Given to {assignee}
+              </span>
+            )}
           </span>
         </th>
         {columns.map((c, i) => {
@@ -786,6 +880,7 @@ const GridRow = memo(
     a.sealKey === b.sealKey &&
     a.openColumnId === b.openColumnId &&
     a.picked === b.picked &&
+    a.assignee === b.assignee &&
     a.row === b.row &&
     a.columns === b.columns &&
     a.readOnly === b.readOnly &&

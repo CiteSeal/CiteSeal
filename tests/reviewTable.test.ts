@@ -472,6 +472,23 @@ describe('the review table', () => {
     ]);
     expect(db.reviewCells[0].rowKey).toBe(ka);
   });
+
+  it('gives rows to a member of the project, shares and logs it, and forgets a row taken out of the table', async () => {
+    const { api, store, project, table, ka, kb, sentences } = await setup();
+    const me = store.db.workspace.currentMemberId;
+    const given = await api.assignRows(table.id, [ka, kb, 'nowhere'], me);
+    expect(given.assignments).toEqual({ [ka]: me, [kb]: me });
+    expect(sentences().at(-1)).toMatch(/gave 2 documents of the review table “Leases” to .+ to answer and check\./);
+    await api.assignRows(table.id, [kb], null);
+    expect(store.db.reviewTables[0].assignments).toEqual({ [ka]: me });
+    expect(sentences().at(-1)).toMatch(/took “lease-b.txt” of the review table “Leases” back from whoever had them\./);
+    await expect(api.assignRows(table.id, [ka], 'mem_stranger')).rejects.toThrow(/someone on the project/);
+    await expect(api.assignRows(table.id, ['nowhere'], me)).rejects.toThrow(/None of those rows/);
+    // Lease A taken out of the table: it is given to nobody any more.
+    await api.editReviewTable(table.id, { rows: [kb] });
+    expect(store.db.reviewTables[0].assignments).toEqual({});
+    expect(store.db.projects.find((p) => p.id === project.id)).toBeTruthy();
+  });
 });
 
 describe('the questions a first table starts from', () => {

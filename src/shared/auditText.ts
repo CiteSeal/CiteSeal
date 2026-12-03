@@ -353,6 +353,13 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       const gone = num(c.cellsRemoved) ? `; ${plural(num(c.cellsRemoved)!, 'answer')} went with them` : '';
       return `${who} changed the review table ${q(str(d.name) ?? 'untitled')}${parts.length ? `: ${series(parts)}` : ''}${gone}.`;
     }
+    case 'table.assign': {
+      const docs = list(d.documents).map((x) => q(String(x)));
+      const which = num(d.rows) === 1 && docs.length ? docs[0] : plural(num(d.rows) ?? 0, 'document');
+      return str(d.to)
+        ? `${who} gave ${which} of the review table ${q(str(d.name) ?? 'untitled')} to ${names.member(str(d.to)!) ?? 'a teammate'} to answer and check.`
+        : `${who} took ${which} of the review table ${q(str(d.name) ?? 'untitled')} back from whoever had them.`;
+    }
     case 'table.delete':
       return `${who} deleted the review table ${q(str(d.name) ?? 'untitled')}, with its ${plural(num(d.cells) ?? 0, 'answer')}.`;
     case 'table.export':

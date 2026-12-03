@@ -1098,6 +1098,8 @@ export interface ReviewTable {
   columns: ReviewColumn[];
   /** The files asked about, in the order they are shown. A file need not have been opened to be a row. */
   rows: ReviewRow[];
+  /** Who each row is given to, by its key: a member's id. A row given to nobody is not here. */
+  assignments?: Record<string, string>;
   createdAt: string;
   createdBy: string;
   updatedAt: string;

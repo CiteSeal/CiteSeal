@@ -1,6 +1,15 @@
 import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Finding, HighlightEntry, Project, SearchIndexStatus, SearchResult } from '../../shared/types';
+import type {
+  Finding,
+  HighlightEntry,
+  Project,
+  ReviewCell,
+  ReviewTable,
+  SearchIndexStatus,
+  SearchResult,
+} from '../../shared/types';
+import { answerLabel } from '../../shared/reviewTable';
 import { CLOUD_LABEL } from '../../shared/types';
 import { termPattern } from '../../shared/searchTerms';
 import { api } from './api';
@@ -15,6 +24,7 @@ export function FileSearch({
   project,
   readOnly,
   openDocument,
+  goReview,
   initial,
   slot,
   files,
@@ -24,6 +34,8 @@ export function FileSearch({
   project: Project;
   readOnly: boolean;
   openDocument(evidenceId: string, page?: number): void;
+  /** Opens the Review tab at a table's cell. */
+  goReview?(where: { tableId: string; cell: { columnId: string; rowKey: string } }): void;
   initial?: { query?: string; n: number } | null;
   /** Where on the toolbar line the search box goes. */ slot: HTMLElement | null;
   suggestions: string[];
@@ -64,9 +76,15 @@ export function FileSearch({
   }, [result, files.index]);
 
   // Findings and highlights whose words match: what the team has already read and marked.
-  const [marked, setMarked] = useState<{ findings: Finding[]; highlights: HighlightEntry[] }>({
+  const [marked, setMarked] = useState<{
+    findings: Finding[];
+    highlights: HighlightEntry[];
+    /** Answers in the review tables: the answer, its quotations, its question and its document. */
+    answers: { table: ReviewTable; cell: ReviewCell; label: string; row: string }[];
+  }>({
     findings: [],
     highlights: [],
+    answers: [],
   });
   useEffect(() => {
     if (!result) return;
@@ -75,15 +93,33 @@ export function FileSearch({
       const all = texts.join(' \n ');
       return patterns.every((re) => re.test(all));
     };
+    const answers = async () => {
+      const tables = await api.listReviewTables(project.id).catch(() => [] as ReviewTable[]);
+      const cells = await Promise.all(tables.map((t) => api.listReviewCells(t.id).catch(() => [] as ReviewCell[])));
+      return tables.flatMap((table, i) =>
+        cells[i].flatMap((cell) => {
+          if (cell.status === 'rejected') return [];
+          const column = table.columns.find((c) => c.id === cell.columnId);
+          const row = table.rows.find((r) => r.key === cell.rowKey);
+          if (!column || !row) return [];
+          const said = answerLabel(cell);
+          return matches(said, column.label, cell.question, row.name, ...cell.citations.map((c) => c.quote))
+            ? [{ table, cell, label: column.label, row: row.name }]
+            : [];
+        }),
+      );
+    };
     void Promise.all([
       api.listFindings(project.id).catch(() => []),
       api.listHighlights(project.id).catch(() => []),
-    ]).then(([fs, hs]) =>
+      answers(),
+    ]).then(([fs, hs, as]) =>
       setMarked({
         findings: fs.filter(
           (f) => f.status !== 'rejected' && matches(f.title, f.summary, ...f.citations.map((c) => c.quote)),
         ),
         highlights: hs.filter((h) => matches(h.quote, h.comment, h.fileName)),
+        answers: as,
       }),
     );
   }, [result, project.id]);
@@ -94,6 +130,7 @@ export function FileSearch({
     tagged.length === 0 &&
     marked.findings.length === 0 &&
     marked.highlights.length === 0 &&
+    marked.answers.length === 0 &&
     result.totalPages === 0 &&
     result.files.length === 0 &&
     result.providers.every((p) => !p.error);
@@ -340,6 +377,45 @@ export function FileSearch({
                     </button>
                   </li>
                 ))}
+              </ol>
+            </section>
+          )}
+          {marked.answers.length > 0 && (
+            <section className="tag-hits">
+              <p className="muted">
+                {count(marked.answers.length, 'answer in a review table matches', 'answers in review tables match')}.
+              </p>
+              <ol className="hits">
+                {marked.answers.slice(0, 12).map(({ table, cell, label, row }) => {
+                  const c =
+                    cell.citations.find((x) =>
+                      result.terms.every((t) => new RegExp(termPattern(t), 'iu').test(x.quote)),
+                    ) ?? cell.citations[0];
+                  return (
+                    <li key={cell.id}>
+                      <button
+                        className="hit"
+                        disabled={!goReview}
+                        onClick={() =>
+                          goReview?.({ tableId: table.id, cell: { columnId: cell.columnId, rowKey: cell.rowKey } })
+                        }
+                      >
+                        <span className="hit-where">
+                          <strong>{table.name}</strong> · {label} · {row} ·{' '}
+                          <span className={`badge status-${cell.status}`}>{cell.status}</span>
+                        </span>
+                        <span className="hit-text">
+                          <Marked text={answerLabel(cell)} terms={result.terms} />
+                          {c && (
+                            <span className="hit-note">
+                              <Marked text={`“${c.quote}”`} terms={result.terms} />
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ol>
             </section>
           )}

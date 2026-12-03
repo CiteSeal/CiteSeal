@@ -29,6 +29,7 @@ export function FilesTab({
   openDocument,
   search,
   ask,
+  goReview,
 }: {
   ctx: Ctx;
   project: Project;
@@ -37,6 +38,8 @@ export function FilesTab({
   /** Words to search the documents for, from the app-wide search. */
   search?: { query?: string; n: number } | null;
   ask?(draft: string): void;
+  /** Opens the Review tab at a table's cell. */
+  goReview?(where: { tableId: string; cell: { columnId: string; rowKey: string } }): void;
 }) {
   const [index, setIndex] = useState<FileIndex | null>(null);
   const [view, setView] = useState<View | null>(search?.query ? 'Search' : null);
@@ -128,6 +131,7 @@ export function FilesTab({
           project={project}
           readOnly={readOnly}
           openDocument={openDocument}
+          goReview={goReview}
           initial={search}
           slot={tallySlot}
           files={files}

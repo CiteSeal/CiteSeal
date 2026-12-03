@@ -48,6 +48,9 @@ export interface Jump {
   person?: string;
   personId?: string;
   evidenceId?: string;
+  /** A review table, and a cell of it, to open. */
+  tableId?: string;
+  cell?: { columnId: string; rowKey: string };
   query?: string;
   draft?: string;
   n: number;
@@ -182,7 +185,14 @@ export function ProjectView({
             />
           )}
           {tab === 'Review' && (
-            <ReviewTablesTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} ask={ask} />
+            <ReviewTablesTab
+              ctx={ctx}
+              project={project}
+              readOnly={readOnly}
+              openDocument={openDocument}
+              ask={ask}
+              focus={pending?.tableId ? pending : null}
+            />
           )}
           {tab === 'Chronology' && (
             <ChronologyTab
@@ -217,6 +227,10 @@ export function ProjectView({
               openDocument={openDocument}
               search={pending?.query ? pending : null}
               ask={ask}
+              goReview={(where) => {
+                setTab('Review');
+                setPending({ ...where, n: Date.now() });
+              }}
             />
           )}
           {tab === 'Sources' && (

@@ -231,6 +231,8 @@ export interface Api {
    */
   editReviewTable(tableId: string, patch: ReviewTablePatch): Promise<ReviewTable>;
   deleteReviewTable(tableId: string): Promise<void>;
+  /** Give rows of a table to a member of its project to answer and check, or to nobody (null). Logged and shared. */
+  assignRows(tableId: string, rowKeys: string[], memberId: string | null): Promise<ReviewTable>;
   /**
    * Set cells of one table to a status, such as confirming every proposed answer shown. Each is logged on its own.
    * An answer to an earlier wording of its question is not confirmed. Returns how many changed.

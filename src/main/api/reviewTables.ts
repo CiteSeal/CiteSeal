@@ -31,6 +31,7 @@ export function reviewTableMethods(
   | 'createReviewTable'
   | 'editReviewTable'
   | 'deleteReviewTable'
+  | 'assignRows'
   | 'setCellsStatus'
   | 'answerCell'
   | 'exportReviewTable'
@@ -116,6 +117,9 @@ export function reviewTableMethods(
         rowsRemoved: table.rows.filter((r) => !rowsAfter.has(r.key)).length,
       };
       Object.assign(table, next, { updatedAt: now() });
+      // A row taken out of the table is no longer given to anyone.
+      if (table.assignments)
+        table.assignments = Object.fromEntries(Object.entries(table.assignments).filter(([k]) => rowsAfter.has(k)));
       const cellsRemoved = pruneCells(store, table);
       store.save();
       audit.append({
@@ -123,6 +127,36 @@ export function reviewTableMethods(
         projectId: table.projectId,
         action: 'table.edit',
         detail: { ...tableDetail(table), changes: { ...changes, cellsRemoved } },
+      });
+      return table;
+    },
+
+    async assignRows(tableId, rowKeys, memberId) {
+      const { table, project, member } = tableFor(tableId, true);
+      if (memberId !== null && !project.memberIds.includes(memberId))
+        throw new Error('Rows can only be given to someone on the project.');
+      const inTable = new Set(table.rows.map((r) => r.key));
+      const keys = [...new Set(rowKeys)].filter((k) => inTable.has(k));
+      if (keys.length === 0) throw new Error('None of those rows is in the table.');
+      const next = { ...(table.assignments ?? {}) };
+      for (const k of keys) {
+        if (memberId === null) delete next[k];
+        else next[k] = memberId;
+      }
+      table.assignments = next;
+      table.updatedAt = now();
+      store.save();
+      audit.append({
+        actor: member.id,
+        projectId: table.projectId,
+        action: 'table.assign',
+        detail: {
+          tableId,
+          name: table.name,
+          rows: keys.length,
+          documents: keys.slice(0, 50).map((k) => table.rows.find((r) => r.key === k)!.name),
+          to: memberId,
+        },
       });
       return table;
     },

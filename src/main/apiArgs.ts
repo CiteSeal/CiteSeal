@@ -250,6 +250,7 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   createReviewTable: [id, reviewTableInput],
   editReviewTable: [id, reviewTablePatch],
   deleteReviewTable: [id],
+  assignRows: [id, z.array(id).max(100_000), id.nullable()],
   setCellsStatus: [id, z.array(id).max(1_000_000), z.enum(['proposed', 'confirmed', 'rejected'])],
   answerCell: [id, id, id, reviewCellInput],
   exportReviewTable: [id, z.enum(['xlsx', 'csv'])],

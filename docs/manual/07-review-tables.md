@@ -105,6 +105,14 @@ tab lists. They are grouped by folder, the files at the top of the project's fol
 - A note under the list names any folder this computer cannot reach now, such as a Dropbox folder not shared with your
   account; its files are not listed until it can be reached. Very large projects list the first 5,000 files.
 
+## Giving rows to teammates
+
+A large table can be shared out. Tick the rows (or the box at the top of the Document column for every row shown), then
+choose a member of the project in **Give to…** on the line above the table: each row then shows "Given to" them under
+its document's name. **Nobody** takes rows back. **Rows** beside the filters shows everyone's rows, those given to you,
+those given to nobody, or a teammate's. Who a row is given to is shared with the team and noted in the audit log; it
+does not stop anyone else answering or confirming the row. A row taken out of the table is given to nobody.
+
 ## Exporting a review table
 
 Choose **Export…** from the **⋯** menu beside **Fill with the assistant…**, then:

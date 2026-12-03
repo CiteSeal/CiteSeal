@@ -61,7 +61,9 @@ links are shared with its members.
 The **Search** view (the magnifying-glass button at the top right of the **Files** tab) puts its search box on the
 line with the view buttons. The assistant can run the same search. Before you search, the view offers the
 project's most-used tags; press one to search for it. Results list, in order: findings and highlights whose words
-match (not rejected findings), files whose tags match, then matches in the documents. When nothing matches, the view
+match (not rejected findings), answers in the review tables whose words match (the answer, its quotations, its
+question or its document; not rejected answers), files whose tags match, then matches in the documents. An answer
+opens its table on the Review tab, at its cell. When nothing matches, the view
 says what was searched and suggests one word at a time, a word ending in `*`, or tags close to the words.
 
 ![Search results across trial transcripts and a brief](../screens/search.png)
