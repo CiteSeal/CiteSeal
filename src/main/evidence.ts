@@ -115,6 +115,8 @@ export class EvidenceStore {
   fetchShared: ((rec: EvidenceRecord) => Promise<Buffer | null>) | null = null;
   /** Reads text in images and scanned pages. Set by the app; absent in most tests. */
   ocr: ExtractOptions['ocr'];
+  /** How many scanned pages of one document are read at once: as many as the recognizer reads side by side. */
+  ocrParallel = 1;
   /** Name of the recognizer behind `ocr`, recorded on every text version it produces. */
   ocrEngine = 'OCR';
   /** Decodes videos into still pictures. Set by the app; absent in most tests. */
@@ -985,14 +987,21 @@ export class EvidenceStore {
     const refused = this.refused.get(rec.sha256);
     const passwords = (this.passwords?.(rec) ?? []).filter((p) => !refused?.has(p));
     const extracted = heic
-      ? await extractPages(this.readVerified(heic), `${rec.name}.png`, { ocr: this.ocr, video: this.video })
-      : await extractPages(this.readVerified(rec), rec.name, { ocr: this.ocr, video: this.video, passwords }).catch(
-          (err: unknown) => {
-            if (err instanceof UnsupportedDocument && err.password && passwords.length > 0)
-              this.refused.set(rec.sha256, new Set([...(refused ?? []), ...passwords]));
-            throw err;
-          },
-        );
+      ? await extractPages(this.readVerified(heic), `${rec.name}.png`, {
+          ocr: this.ocr,
+          parallel: this.ocrParallel,
+          video: this.video,
+        })
+      : await extractPages(this.readVerified(rec), rec.name, {
+          ocr: this.ocr,
+          parallel: this.ocrParallel,
+          video: this.video,
+          passwords,
+        }).catch((err: unknown) => {
+          if (err instanceof UnsupportedDocument && err.password && passwords.length > 0)
+            this.refused.set(rec.sha256, new Set([...(refused ?? []), ...passwords]));
+          throw err;
+        });
     atomicWrite(this.textCacheFile(rec), JSON.stringify({ ...extracted, name: rec.name, v: TEXT_VERSION }));
     this.ensureTextVersion(rec, extracted);
     return extracted;

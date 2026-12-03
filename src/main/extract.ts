@@ -28,6 +28,8 @@ export interface ExtractedText {
 export interface ExtractOptions {
   /** Reads the text in a PNG or JPEG. Without it, images and scanned pages are not readable. */
   ocr?(image: Buffer): Promise<{ text: string; confidence: number }>;
+  /** How many scanned pages of one document `ocr` may be given at once: as many as it reads side by side. */
+  parallel?: number;
   /** Decodes videos into still pictures. Without it, the text shown in a video is not readable. */
   video?: VideoOpener;
   /**
@@ -175,20 +177,29 @@ export async function extractPages(
     const { text } = await extractText(new Uint8Array(bytes), { mergePages: false });
     const ocr: Record<number, number> = {};
     if (options.ocr) {
-      let done = 0;
-      for (let i = 0; i < text.length && done < MAX_OCR_PAGES; i++) {
-        if (text[i].trim().length >= SCAN_TEXT_CHARS) continue;
-        const image = await pdfPageImage(bytes, i + 1).catch(() => null);
-        if (!image) continue;
-        const read = await options.ocr(image);
-        done += 1;
-        if (read.text.trim()) {
-          // The page's own text (a stamp, a Bates number) stays, and the words on the picture follow it.
-          const own = text[i].trim();
-          text[i] = own ? `${own}\n${read.text}` : read.text;
-          ocr[i + 1] = read.confidence;
+      const read = options.ocr;
+      // Scanned pages, in order, up to the first MAX_OCR_PAGES with a picture: read several at once, as many as
+      // there are recognizers to read them, each put back on its own page.
+      const scanned = text.map((t, i) => i).filter((i) => text[i].trim().length < SCAN_TEXT_CHARS);
+      let next = 0;
+      let taken = 0;
+      const worker = async () => {
+        while (next < scanned.length && taken < MAX_OCR_PAGES) {
+          const i = scanned[next++];
+          const image = await pdfPageImage(bytes, i + 1).catch(() => null);
+          if (!image) continue;
+          if (taken >= MAX_OCR_PAGES) return;
+          taken += 1;
+          const got = await read(image);
+          if (got.text.trim()) {
+            // The page's own text (a stamp, a Bates number) stays, and the words on the picture follow it.
+            const own = text[i].trim();
+            text[i] = own ? `${own}\n${got.text}` : got.text;
+            ocr[i + 1] = got.confidence;
+          }
         }
-      }
+      };
+      await Promise.all(Array.from({ length: Math.max(1, options.parallel ?? 1) }, worker));
     }
     return { unit: 'page', pages: text, ...(Object.keys(ocr).length > 0 ? { ocr } : {}) };
   }

@@ -6,7 +6,7 @@ import { createApi } from '../api';
 import { AuditLog } from '../audit';
 import { FolderDrive } from '../connectors/demo';
 import { EvidenceStore } from '../evidence';
-import { localOcr, localOcrWords, stopOcr, warmOcr } from '../forensics/ocr';
+import { localOcr, localOcrWords, OCR_WORKERS, stopOcr, warmOcr } from '../forensics/ocr';
 import type { SpeechOptions, SpeechRecogniser } from '../forensics/speech';
 import type { VideoOpener } from '../forensics/video';
 import { newMediaAddress } from '../mediaAddress';
@@ -91,6 +91,7 @@ export function startEngine(
     secrets = await FileSecretStore.open(path.join(dataDir, 'secrets.json'), cipher);
     const evidence = new EvidenceStore(dataDir, store, audit);
     evidence.ocr = localOcr;
+    evidence.ocrParallel = OCR_WORKERS;
     evidence.ocrEngine = 'tesseract.js 7, English';
     evidence.video = video;
     // Started a little after the window, so it does not slow the start, and is ready by the first scan.
