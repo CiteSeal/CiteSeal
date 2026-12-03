@@ -183,27 +183,27 @@ export function HighlightsTab({
   const narrowed = color !== null || pattern !== '';
   return (
     <div className="scroll pad-lg stack" ref={scroller}>
-      <div className="row hl-bar" role="group" aria-label="Show highlights of one color">
-        <button
-          className={`small${color === null ? ' on' : ''}`}
-          aria-pressed={color === null}
-          onClick={() => narrow({ color: null })}
-        >
-          All {highlights.length}
-        </button>
-        {HIGHLIGHT_COLORS.filter((c) => colorCounts.has(c)).map((c) => (
-          <button
-            key={c}
-            className={`small${color === c ? ' on' : ''}`}
-            aria-pressed={color === c}
-            onClick={() => narrow({ color: color === c ? null : c })}
-          >
-            <span className={`swatch small-swatch mark-${c}`} aria-hidden="true" />{' '}
-            <span className="highlight-color">{c}</span> {colorCounts.get(c)}
-          </button>
-        ))}
-      </div>
       <div className="row hl-bar">
+        <div className="row hl-colors" role="group" aria-label="Show highlights of one color">
+          <button
+            className={`small${color === null ? ' on' : ''}`}
+            aria-pressed={color === null}
+            onClick={() => narrow({ color: null })}
+          >
+            All {highlights.length}
+          </button>
+          {HIGHLIGHT_COLORS.filter((c) => colorCounts.has(c)).map((c) => (
+            <button
+              key={c}
+              className={`small${color === c ? ' on' : ''}`}
+              aria-pressed={color === c}
+              onClick={() => narrow({ color: color === c ? null : c })}
+            >
+              <span className={`swatch small-swatch mark-${c}`} aria-hidden="true" />{' '}
+              <span className="highlight-color">{c}</span> {colorCounts.get(c)}
+            </button>
+          ))}
+        </div>
         <div className="filter-search">
           <Icon name="search" />
           <input

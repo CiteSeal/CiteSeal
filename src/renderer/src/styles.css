@@ -9762,8 +9762,12 @@ details[open] > :not(summary) {
 .hl-bar {
   flex-wrap: wrap;
 }
+.hl-colors {
+  flex-wrap: wrap;
+}
 .hl-bar .filter-search {
-  flex: 1 1 220px;
+  flex: 1 1 180px;
+  min-width: 160px;
 }
 .hl-order select {
   width: auto;
@@ -9818,4 +9822,69 @@ details[open] > :not(summary) {
   .hl-doc-move {
     transition: none;
   }
+}
+
+/* ---------- Chronology: leads the app finds ---------- */
+.chron-leads {
+  display: grid;
+  gap: 8px;
+}
+.lead-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--r-pill);
+  padding: 4px 14px;
+  font-size: 13px;
+}
+.lead-toggle.open {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.lead-panel {
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel);
+}
+.lead-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.lead-item {
+  display: grid;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.lead-item:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+.lead-kind {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--warn);
+}
+.lead-kind strong {
+  color: var(--text);
+}
+.lead-fact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.lead-when {
+  min-width: 11ch;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.lead-statement {
+  flex: 1;
+  min-width: 20ch;
 }
