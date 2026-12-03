@@ -122,5 +122,15 @@ that shared folder at a different place in their own Dropbox. One person may hav
   cannot be opened on this computer, and says why. Usually the shared folder has not been shared with your Dropbox
   account, or you have not added it to your Dropbox yet (on dropbox.com, under **Shared**). Once it is there, the app
   finds it within a minute or so.
+- **A project can have folders some people cannot open.** An owner can put several folders in one project while a
+  reviewer's Dropbox has only one of them. The reviewer works in that folder as usual. On their computer the app does
+  not list, search or open anything in the others, and their assistant is told it cannot open those folders. It
+  does not look for them under someone else's path either, so a folder of the reviewer's own that happens to have the
+  same name is never read instead. A document from one of those folders opens only if a sealed copy of it is kept
+  on their computer.
+- **This limits which files each person can open, not what they can see in the project.** Everyone on the project
+  still sees its findings with their quotes, the names of its documents, its log and its sessions, including those
+  that come from folders they cannot open. To keep a folder's work from someone altogether, put it in a separate
+  project they are not on.
 - **Folders added with an earlier version** are found the same way once the app of the person who added the folder has been opened with
   this version. Until then, a teammate whose Dropbox keeps the shared folder elsewhere sees a note under the folder.

@@ -44,7 +44,8 @@ export function createDerivedCopies({
   ): { conn: Connection; store: DerivedStore; root: CloudEntry | null } | null => {
     const source = db.projects.find((p) => p.id === rec.projectId)?.sources.find((s) => s.id === rec.sourceId);
     const conn = source && db.connections.find((c) => c.id === source.connectionId);
-    if (!source || !conn || conn.provider === 'local') return null;
+    // A shared folder this person's account has no access to: nothing is saved or read by someone else's path.
+    if (!source || !conn || conn.provider === 'local' || source.unreachable) return null;
     const made = deps.derivedStoreFor
       ? deps.derivedStoreFor(conn)
       : deps.connectorFor
@@ -56,6 +57,9 @@ export function createDerivedCopies({
   const saveDerivedOnce = async (): Promise<void> => {
     for (const id of [...db.dirtyDerived]) {
       const rec = db.evidence.find((e) => e.id === id);
+      // Its folder cannot be reached from here for now: it stays queued, for when it can.
+      const from = rec && db.projects.find((p) => p.id === rec.projectId)?.sources.find((s) => s.id === rec.sourceId);
+      if (from?.unreachable) continue;
       const place = rec?.derivedFrom ? derivedPlace(rec) : null;
       const settled = () => {
         db.dirtyDerived = db.dirtyDerived.filter((x) => x !== id);

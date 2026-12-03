@@ -11,7 +11,8 @@ export function browseTools(kit: ToolKit): AgentTool[] {
   return [
     defineTool(
       'list_sources',
-      'List the folders this project may review, in cloud storage or on this computer. Call this first to get source_id values.',
+      'List the folders this project may review, in cloud storage or on this computer. Call this first to get source_id values. ' +
+        'A folder marked can_open: false is one the person you work for has no access to: do not try to list, search or open it.',
       z.object({}),
       async () =>
         project.sources.map((s) => ({
@@ -24,6 +25,10 @@ export function browseTools(kit: ToolKit): AgentTool[] {
               : s.provider === 'local'
                 ? '/ (a folder on this computer)'
                 : '/ (entire drive)',
+          // Folders this person's account cannot reach are listed, so references to them make sense, but not opened.
+          ...(s.unreachable
+            ? { can_open: false, why: 'The account connected on this computer has no access to it.' }
+            : {}),
         })),
     ),
 

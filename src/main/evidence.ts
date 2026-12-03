@@ -219,6 +219,12 @@ export class EvidenceStore {
       return;
     }
     const found = this.resolve?.(rec);
+    if (found?.source?.unreachable) {
+      // A shared folder this person's account has no access to: not looked for by someone else's path.
+      throw new Error(
+        `"${rec.name}" cannot be opened on this computer: it is in a folder the account connected here has no access to, and no copy of it is kept here.`,
+      );
+    }
     if (!found) {
       // No account of this person's is connected for where the file is kept (a teammate's shared folder, usually).
       throw new Error(
@@ -707,6 +713,7 @@ export class EvidenceStore {
     actor: string;
   }): Promise<EvidenceRecord> {
     const { projectId, source, connector, fileRef, actor } = args;
+    if (source.unreachable) throw new Error(`This folder cannot be opened on this computer. ${source.unreachable}`);
     let entry = await connector.stat(fileRef);
     if (entry.kind !== 'file') throw new Error('That reference is a folder, not a file.');
     if (!connector.within(entry, source.root)) {

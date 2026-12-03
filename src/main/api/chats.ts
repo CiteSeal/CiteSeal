@@ -358,7 +358,9 @@ export function chatMethods(
     const sources = project.sources.map((src) => {
       const s = settings.storage[src.id];
       if (!s || ownPlace(src)) return src;
-      return { ...src, connectionId: `shared:${src.id}`, ...(s.root !== undefined ? { root: s.root } : {}) };
+      // Read with the starter's sign-in at the starter's place, which their account has: open, even if not from here.
+      if (s.root === undefined) return { ...src, connectionId: `shared:${src.id}` };
+      return { ...src, connectionId: `shared:${src.id}`, root: s.root, unreachable: undefined };
     });
     const connectorFor = (connectionId: string): Connector =>
       connectionId.startsWith('shared:')

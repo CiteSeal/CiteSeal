@@ -63,6 +63,12 @@ export function createTools(ctx: ToolContext): AgentTool[] {
   const sourceById = (id: string): Source => {
     const source = project.sources.find((s) => s.id === id);
     if (!source) throw new Error(`Unknown source_id "${id}". Call list_sources to see the valid ones.`);
+    // A shared folder this person's own account cannot reach is not read at all: looking for it by someone else's
+    // path could find another folder of theirs.
+    if (source.unreachable)
+      throw new Error(
+        `The folder of source_id "${id}" cannot be opened on this computer: the Dropbox account connected here has no access to it. Work with the other sources; documents from this one that are already on record can still be read with read_pages if a copy is kept here.`,
+      );
     return source;
   };
 

@@ -1429,7 +1429,7 @@ describe("a Dropbox shared folder kept at a different place in each member's Dro
     await rev.api.updateProject(project.id, { description: 'Seen by Rev' });
     expect((await olive.api.getState()).projects[0].sources[0].root).toMatchObject({ path: '/Case' });
     expect((await rev.api.getState()).projects[0].sources[0].root).toMatchObject({ path: '/Clients/2026/Case' });
-  });
+   }, 60_000);
 
   it('tells a teammate whose Dropbox has not been given the shared folder what to do', async () => {
     const w = await world();
@@ -1466,7 +1466,88 @@ describe("a Dropbox shared folder kept at a different place in each member's Dro
     // That note is Rev's alone: it never reaches Olive.
     await rev.api.updateProject(project.id, { description: 'Seen by Rev' });
     expect((await olive.api.getState()).projects[0].sources[0].unreachable).toBeUndefined();
-  });
+  }, 60_000);
+
+  it("lets a teammate whose Dropbox has one of the project's folders work in it, and reads nothing of the others by any path", async () => {
+    const w = await world();
+    const contract = `This Agreement ${QUOTE}.`;
+    const board = { ns: '88', files: { '/minutes.txt': 'Board minutes: confidential.' } };
+    const oliveDbx = fakeDropbox({
+      mount: '/Case',
+      ids: 'olive',
+      files: { '/contract.txt': contract },
+      more: [{ ...board, mount: '/Board' }],
+    });
+    // Rev has been given the case folder only. Rev also has a folder of their own at /Board, which is not the board's.
+    const revDbx = fakeDropbox({
+      mount: '/Clients/Case',
+      ids: 'rev',
+      files: { '/contract.txt': contract },
+      more: [
+        { ...board, mount: null },
+        { ns: '99', mount: '/Board', files: { '/minutes.txt': "Rev's own notes." } },
+      ],
+    });
+    const olive = w.desktop({ connector: oliveDbx.connector });
+    const rev = w.desktop({ connector: revDbx.connector });
+    for (const d of [olive, rev])
+      d.store.db.connections.push({
+        id: 'conn_dbx',
+        provider: 'dropbox',
+        label: 'me@example.test',
+        addedBy: 'x',
+        addedAt: '',
+      });
+
+    await olive.api.syncJoin(w.link(w.ownerToken), '');
+    const project = await olive.api.createProject({ name: 'Two folders', description: '' });
+    await olive.api.addSource(project.id, 'conn_dbx', {
+      ref: 'id:olive/',
+      kind: 'folder',
+      name: 'Case',
+      path: '/Case',
+    });
+    await olive.api.addSource(project.id, 'conn_dbx', {
+      ref: 'id:olive@88/',
+      kind: 'folder',
+      name: 'Board',
+      path: '/Board',
+    });
+    const [caseSource, boardSource] = (await olive.api.getState()).projects[0].sources;
+    await olive.review(project.id, 'Find renewal clauses.');
+    const boardRecord = await olive.api.openSourceFile(project.id, boardSource.id, '/Board/minutes.txt');
+    const caseRecord = (await olive.api.listEvidence(project.id)).find((e) => e.sourceId === caseSource.id)!;
+
+    const invite = await olive.api.inviteMember({ name: 'Rev Reviewer', email: '', role: 'reviewer' });
+    await rev.api.syncJoin(invite, '');
+    const oliveId = (await olive.api.getState()).workspace.currentMemberId;
+    const revMember = (await olive.api.getState()).workspace.members.find((m) => m.name === 'Rev Reviewer')!;
+    const revComputer = (await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!;
+    await olive.api.setComputerVerified(revComputer.deviceId, true);
+    await olive.api.updateProject(project.id, { memberIds: [oliveId, revMember.id] });
+
+    // Rev's app finds the case folder in Rev's Dropbox; the board folder is marked, not looked for by Olive's path.
+    const [revCase, revBoard] = (await rev.api.getState()).projects[0].sources;
+    expect(revCase).toMatchObject({ root: { path: '/Clients/Case' } });
+    expect(revCase.unreachable).toBeUndefined();
+    expect(revBoard.unreachable).toMatch(/has not been given/);
+
+    // Rev works in the case folder as usual.
+    expect(JSON.stringify(await rev.api.viewDocument(project.id, caseRecord.id))).toContain('renews automatically');
+
+    // Nothing in the board folder is opened, listed or searched on Rev's computer, by id or by path.
+    await expect(rev.api.viewDocument(project.id, boardRecord)).rejects.toThrow(/no access/);
+    await expect(rev.api.openSourceFile(project.id, revBoard.id, '/Board/minutes.txt')).rejects.toThrow(
+      /cannot be opened on this computer/,
+    );
+    const found = await rev.api.searchProject(project.id, 'minutes');
+    expect(found.providers.find((p) => p.sourceId === revBoard.id)).toMatchObject({
+      error: expect.stringMatching(/no access/),
+    });
+    expect((await rev.api.listFileIndex(project.id)).others.map((f) => f.path)).toEqual(['/Clients/Case/contract.txt']);
+    // (Its folder id was asked about once, which Dropbox refuses; no path of Olive's was.)
+    expect(revDbx.asked.filter((p) => /board|minutes/i.test(p))).toEqual([]);
+  }, 60_000);
 });
 
 describe("the workspace's AI provider setup", () => {

@@ -19,7 +19,7 @@ import type {
   ThreadTarget,
   TriageReport,
 } from '../../shared/types';
-import { anchorKey } from '../api/sourcePlaces';
+import { anchorKey, NOT_FOUND_YET } from '../api/sourcePlaces';
 import type { AuditLog } from '../audit';
 import { chainHash, decrypt, encrypt, entrySigningInput, GENESIS_HASH, sha256Hex, sign, verify } from '../e2e';
 import type { Store } from '../store';
@@ -271,12 +271,10 @@ export function createReplica(deps: {
             // Where this computer's own account found the folder stands, for as long as it is the same folder.
             const place = db.sourceRoots[s.id];
             const same = place && place.connectionId === connectionId && place.anchor === anchorKey(s.anchor);
-            return {
-              ...s,
-              connectionId,
-              ...(same && place.root ? { root: place.root } : {}),
-              ...(same && !place.root && here?.unreachable ? { unreachable: here.unreachable } : {}),
-            };
+            if (same && place.root) return { ...s, connectionId, root: place.root };
+            // Not found in this person's own Dropbox (yet): not read, rather than read by someone else's path.
+            const unreachable = s.provider === 'dropbox' ? (here?.unreachable ?? NOT_FOUND_YET) : undefined;
+            return { ...s, connectionId, ...(unreachable ? { unreachable } : {}) };
           }),
         });
       }

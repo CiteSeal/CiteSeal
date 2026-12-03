@@ -164,9 +164,14 @@ Neither path has been run end to end against a real DigitalOcean account yet.
   project arrives). Evidence records carry `inFolder`, the file's path inside the project folder, so a teammate whose
   Dropbox does not know the recorded id finds the file by place (`EvidenceStore.statAgain`); the SHA-256 check is
   unchanged. A source shared before anchors existed is anchored by the first owner or reviewer whose account still
-  opens it by id (`source.anchor` in the log). In a shared session the runner's own Dropbox is used for an anchored
-  folder it has found; other folders still use the starter's sign-in, at the starter's `root`. Not yet checked
-  against two real Dropbox accounts: whether members see the same file ids, and how `ns:` paths behave in team spaces.
+  opens it by id (`source.anchor` in the log). A Dropbox source this computer has not found carries
+  `unreachable` (local only, never published; set from the moment a teammate's copy of the project arrives until
+  `placeAll` finds it). Nothing reads such a folder: the assistant's tools (`sourceById`), acquisition,
+  `EvidenceStore.ensure` unless a copy is kept, project search, the file list and the `_CiteSeal` copies all refuse or
+  skip it, so another member's path is never tried in this account. In a shared session the runner's own Dropbox is
+  used for an anchored folder it has found; other folders still use the starter's sign-in, at the starter's `root`.
+  Not yet checked against two real Dropbox accounts: whether members see the same file ids, and how `ns:` paths
+  behave in team spaces.
 - **What the server guarantees.** Only a member's own computer can add to a project, and the log is served in
   arrival order with a hash chain the desktops recompute. A server that drops, reorders or alters an entry is
   caught and nothing from that point is accepted.

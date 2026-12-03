@@ -9,6 +9,10 @@ export const anchorKey = (a: SourceAnchor | undefined): string => (a ? `${a.shar
 const NOT_ANCHORED =
   'This Dropbox folder was added before the app could find a shared folder in each member’s own Dropbox, and the account connected here does not know it. It will open here once the app of whoever added it has been opened with this version, or after they choose the folder again with "Folder moved…".';
 
+/** A shared Dropbox folder this computer has not looked for yet, or could not look for (offline, say). */
+export const NOT_FOUND_YET =
+  'The app has not found this folder in the Dropbox account connected here yet. It looks again each time it fetches from the workspace server.';
+
 /** How long a folder this account could not reach is left before it is looked for again. */
 const RETRY_MS = 60_000;
 
@@ -96,6 +100,7 @@ export function createSourcePlaces(deps: {
         const current = held && held.connectionId === s.connectionId && held.anchor === anchorKey(s.anchor);
         if (current && held.root) {
           if (s.root !== held.root) s.root = held.root;
+          delete s.unreachable;
           continue;
         }
         if (current && held.problem && Date.now() - (held.triedAt ?? 0) < RETRY_MS) {

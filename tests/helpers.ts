@@ -117,45 +117,66 @@ export function fixture() {
 }
 
 /**
- * One member's view of a Dropbox shared folder (namespace 77), through the real Dropbox connector and a fake of
- * Dropbox's API. `mount`: where this member keeps it (null: not added to their Dropbox, and not shared with them).
- * `ids`: what this member's file ids start with, to play members who know a file by different ids.
+ * One member's view of Dropbox shared folders, through the real Dropbox connector and a fake of Dropbox's API.
+ * The first is namespace 77 (`mount`, `files`); `more` adds others. `mount`: where this member keeps a shared folder
+ * (null: not shared with them). `ids`: what this member's file ids start with, to play members who know a file by
+ * different ids.
  */
-export function fakeDropbox(opts: { mount: string | null; ids: string; files: Record<string, string> }) {
+export function fakeDropbox(opts: {
+  mount: string | null;
+  ids: string;
+  files: Record<string, string>;
+  more?: { ns: string; mount: string | null; files: Record<string, string> }[];
+}) {
   const asked: string[] = [];
-  const { mount, ids } = opts;
-  const files = new Map(Object.entries(opts.files).map(([k, v]) => [k, Buffer.from(v)]));
-  const isFolder = (rel: string) => rel === '' || [...files.keys()].some((k) => k.startsWith(`${rel}/`));
-  const revOf = (rel: string) => Buffer.from(rel).toString('hex').padEnd(9, '0');
-  const meta = (rel: string) => {
-    const name = rel === '' ? path.posix.basename(mount ?? '/ns') : path.posix.basename(rel);
-    const base = { name, id: `id:${ids}${rel || '/'}`, path_display: `${mount}${rel}` };
-    if (files.has(rel)) {
-      const bytes = files.get(rel)!;
+  const { ids } = opts;
+  const shares = [{ ns: '77', mount: opts.mount, files: opts.files }, ...(opts.more ?? [])].map((x) => ({
+    ns: x.ns,
+    mount: x.mount,
+    prefix: x.ns === '77' ? ids : `${ids}@${x.ns}`,
+    files: new Map(Object.entries(x.files).map(([k, v]) => [k, Buffer.from(v)])),
+  }));
+  type Share = (typeof shares)[number];
+  const isFolder = (sh: Share, rel: string) => rel === '' || [...sh.files.keys()].some((k) => k.startsWith(`${rel}/`));
+  const revOf = (sh: Share, rel: string) => Buffer.from(`${sh.ns}${rel}`).toString('hex').padEnd(9, '0');
+  const meta = (sh: Share, rel: string) => {
+    const name = rel === '' ? path.posix.basename(sh.mount ?? '/ns') : path.posix.basename(rel);
+    const base = { name, id: `id:${sh.prefix}${rel || '/'}`, path_display: `${sh.mount}${rel}` };
+    if (sh.files.has(rel)) {
+      const bytes = sh.files.get(rel)!;
       return {
         '.tag': 'file',
         ...base,
-        rev: revOf(rel),
+        rev: revOf(sh, rel),
         size: bytes.length,
         content_hash: dropboxContentHash(bytes),
-        sharing_info: { parent_shared_folder_id: '77' },
+        sharing_info: { parent_shared_folder_id: sh.ns },
       };
     }
     return {
       '.tag': 'folder',
       ...base,
-      sharing_info: rel === '' ? { shared_folder_id: '77' } : { parent_shared_folder_id: '77' },
+      sharing_info: rel === '' ? { shared_folder_id: sh.ns } : { parent_shared_folder_id: sh.ns },
     };
   };
-  /** The path inside the shared folder an argument names, or null if it names nothing there. */
-  const inside = (arg: string): string | null => {
-    if (mount === null) return null;
-    if (arg.startsWith('ns:77')) return arg.slice(5);
-    if (arg.startsWith(`id:${ids}`)) return arg.slice(3 + ids.length).replace(/^\/$/, '');
-    if (arg.startsWith('rev:')) return [...files.keys()].find((k) => revOf(k) === arg.slice(4)) ?? null;
-    const m = mount.toLowerCase();
-    const a = arg.toLowerCase();
-    return a === m ? '' : a.startsWith(`${m}/`) ? arg.slice(mount.length) : null;
+  /** The shared folder and the path inside it an argument names, or null if it names nothing this member has. */
+  const inside = (arg: string): { sh: Share; rel: string } | null => {
+    for (const sh of shares) {
+      const { mount } = sh;
+      if (mount === null) continue;
+      if (arg === `ns:${sh.ns}` || arg.startsWith(`ns:${sh.ns}/`)) return { sh, rel: arg.slice(3 + sh.ns.length) };
+      if (arg.startsWith(`id:${sh.prefix}/`)) return { sh, rel: arg.slice(3 + sh.prefix.length).replace(/^\/$/, '') };
+      if (arg.startsWith('rev:')) {
+        const rel = [...sh.files.keys()].find((k) => revOf(sh, k) === arg.slice(4));
+        if (rel) return { sh, rel };
+        continue;
+      }
+      const m = mount.toLowerCase();
+      const a = arg.toLowerCase();
+      if (a === m) return { sh, rel: '' };
+      if (a.startsWith(`${m}/`)) return { sh, rel: arg.slice(mount.length) };
+    }
+    return null;
   };
   const notFound = () => Response.json({ error_summary: 'path/not_found/..' }, { status: 409 });
   const api = async (url: string, init?: RequestInit): Promise<Response> => {
@@ -168,10 +189,11 @@ export function fakeDropbox(opts: { mount: string | null; ids: string; files: Re
     if (arg.path !== undefined) asked.push(arg.path);
     if (endpoint === '/users/get_current_account') return Response.json({ email: `${ids}@example.test` });
     if (endpoint === '/files/get_metadata') {
-      const rel = inside(arg.path!);
-      if (rel !== null && (files.has(rel) || isFolder(rel))) return Response.json(meta(rel));
-      // A folder above where this member keeps the shared folder: their own, in no shared folder.
-      if (mount && arg.path!.startsWith('/') && mount.toLowerCase().startsWith(`${arg.path!.toLowerCase()}/`))
+      const at = inside(arg.path!);
+      if (at && (at.sh.files.has(at.rel) || isFolder(at.sh, at.rel))) return Response.json(meta(at.sh, at.rel));
+      // A folder above where this member keeps a shared folder: their own, in no shared folder.
+      const p = arg.path!.toLowerCase();
+      if (p.startsWith('/') && shares.some((sh) => sh.mount?.toLowerCase().startsWith(`${p}/`)))
         return Response.json({
           '.tag': 'folder',
           name: path.posix.basename(arg.path!),
@@ -181,19 +203,20 @@ export function fakeDropbox(opts: { mount: string | null; ids: string; files: Re
       return notFound();
     }
     if (endpoint === '/files/list_folder') {
-      const rel = inside(arg.path!);
-      if (rel === null || !isFolder(rel)) return notFound();
+      const at = inside(arg.path!);
+      if (!at || !isFolder(at.sh, at.rel)) return notFound();
+      const { sh, rel } = at;
       const names = new Set(
-        [...files.keys()]
+        [...sh.files.keys()]
           .filter((k) => k.startsWith(`${rel}/`))
           .map((k) => `${rel}/${k.slice(rel.length + 1).split('/')[0]}`),
       );
-      return Response.json({ entries: [...names].map(meta), cursor: 'c', has_more: false });
+      return Response.json({ entries: [...names].map((n) => meta(sh, n)), cursor: 'c', has_more: false });
     }
     if (endpoint === '/files/search_v2') return Response.json({ matches: [] });
     if (endpoint === '/files/download') {
-      const rel = inside(arg.path!);
-      return rel !== null && files.has(rel) ? new Response(files.get(rel)) : notFound();
+      const at = inside(arg.path!);
+      return at && at.sh.files.has(at.rel) ? new Response(at.sh.files.get(at.rel)) : notFound();
     }
     return Response.json({ error_summary: 'unknown' }, { status: 400 });
   };

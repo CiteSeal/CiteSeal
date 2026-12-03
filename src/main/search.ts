@@ -183,6 +183,10 @@ export function createSearch(deps: {
     const providers: ProviderSearch[] = [];
     for (const source of project.sources.filter(isCloudSource)) {
       const base = { sourceId: source.id, provider: source.provider, folder: source.root?.path ?? '/' };
+      if (source.unreachable) {
+        providers.push({ ...base, matches: 0, error: 'The account connected here has no access to this folder.' });
+        continue;
+      }
       let connector: Connector;
       try {
         connector = deps.connectorFor(source.connectionId);

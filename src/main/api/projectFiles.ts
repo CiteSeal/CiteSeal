@@ -33,6 +33,11 @@ export function createProjectWalker({
           : source.provider === 'local'
             ? (source.localPath ?? 'a folder')
             : (source.root?.path ?? 'Entire drive');
+        // A shared folder this person's account has no access to is not looked for by someone else's path.
+        if (source.unreachable) {
+          unreachable.push(label);
+          continue;
+        }
         try {
           const connector = connectorFor(source.connectionId);
           const pending: (CloudEntry | null)[] = [source.root ?? null];
