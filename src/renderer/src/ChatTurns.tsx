@@ -178,6 +178,16 @@ const doingLabel = (call: ToolCall) =>
     .replace(/^Highlighted/, 'Highlighting')
     .toLowerCase();
 
+/** What a step under way is about, from what it was asked: a file's name, the words looked for. */
+function askedAbout(call: ToolCall): string {
+  const i = (call.input ?? {}) as Record<string, unknown>;
+  const file = typeof i.file_id === 'string' ? i.file_id : typeof i.folder_id === 'string' ? i.folder_id : '';
+  if (file) return file.split('/').filter(Boolean).pop() ?? file;
+  if (typeof i.query === 'string') return `“${i.query}”`;
+  if (typeof i.title === 'string') return i.title;
+  return '';
+}
+
 /** A length of time as the status line gives it: "42s", "3:07", "1 h 12 min". Seconds tick, so work shows as alive. */
 export function span(ms: number): string {
   const secs = Math.max(0, Math.floor(ms / 1000));
@@ -289,10 +299,18 @@ export const HelperRow = memo(function HelperRow({
     flag = `step ${status.steps + (status.doing ? 0 : 1)} · ${doing}${status.stepSince ? ` ${since(status.stepSince)}` : ''}`;
     if (status.startedAt) title = `Working on this for ${since(status.startedAt)}`;
   }
-  // Each step the helper took, with what it returned, from its history.
+  // Each step the helper took, with what it returned: from its history once it has finished, and while it works, from
+  // the steps it reports as it goes, the one under way marked with how long it has taken.
   const done = new Map<string, ToolResult>();
+  const live = !run && status?.taken ? status.taken : null;
   for (const t of run?.turns ?? []) if (t.role === 'tool') for (const r of t.results) done.set(r.id, r);
-  const taken = (run?.turns ?? []).flatMap((t) => (t.role === 'assistant' ? t.toolCalls : []));
+  for (const s of live ?? [])
+    if (s.result)
+      done.set(s.call.id, { id: s.call.id, name: s.call.name, content: s.result.content, isError: s.result.isError });
+  const taken = live
+    ? live.map((s) => s.call)
+    : (run?.turns ?? []).flatMap((t) => (t.role === 'assistant' ? t.toolCalls : []));
+  const startedAt = new Map((live ?? []).map((s) => [s.call.id, s.at]));
   return (
     <>
       <details className={`tool helper ${state}`}>
@@ -309,9 +327,15 @@ export const HelperRow = memo(function HelperRow({
         <div className="tool-detail">
           <div className="label">Brief</div>
           <pre>{input.task ?? JSON.stringify(call.input, null, 2)}</pre>
+          {live && taken.length === 0 && (
+            <>
+              <div className="label">What the helper is doing</div>
+              <p className="muted small">Reading its brief and deciding where to start.</p>
+            </>
+          )}
           {taken.length > 0 && (
             <>
-              <div className="label">What the helper did</div>
+              <div className="label">{live ? 'What the helper has done so far' : 'What the helper did'}</div>
               <ol className="helper-steps">
                 {taken.map((c) =>
                   c.name === HELPER_ASK_TOOL ? (
@@ -320,12 +344,29 @@ export const HelperRow = memo(function HelperRow({
                       {done.get(c.id) && <div className="muted">{done.get(c.id)!.content}</div>}
                     </li>
                   ) : (
-                    <li key={c.id} className={done.get(c.id)?.isError ? 'failed' : ''}>
-                      {TOOL_LABEL[c.name] ?? c.name}
-                      {toolSummary(c, done.get(c.id)) && (
-                        <span className="muted"> · {toolSummary(c, done.get(c.id))}</span>
+                    <li
+                      key={c.id}
+                      className={done.get(c.id)?.isError ? 'failed' : live && !done.has(c.id) ? 'under-way' : ''}
+                    >
+                      {live && !done.has(c.id) ? (
+                        <>
+                          {doingLabel(c).replace(/^./, (x) => x.toUpperCase())}
+                          {askedAbout(c) && <span className="muted"> · {askedAbout(c)}</span>}
+                        </>
+                      ) : (
+                        <>
+                          {TOOL_LABEL[c.name] ?? c.name}
+                          {toolSummary(c, done.get(c.id)) && (
+                            <span className="muted"> · {toolSummary(c, done.get(c.id))}</span>
+                          )}
+                        </>
                       )}
                       {done.get(c.id)?.isError && <span className="tool-flag">failed</span>}
+                      {live && !done.has(c.id) && (
+                        <span className="tool-flag live helper-step-flag">
+                          {status?.doing?.id === c.id ? `under way · ${since(startedAt.get(c.id))}` : 'next'}
+                        </span>
+                      )}
                       {onOpen && documentOf(c, done.get(c.id)) && (
                         <button
                           className="doc-link small"

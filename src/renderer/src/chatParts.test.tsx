@@ -230,6 +230,44 @@ describe('the message box', () => {
 
 describe('a task handed to a helper', () => {
   const task = call('delegate_task', { title: 'Read the exhibits', task: 'Describe each exhibit.' }, 'd1');
+  it('shows the steps a helper has taken while it works, the one under way with how long it has taken', () => {
+    const at = new Date(Date.now() - 95_000).toISOString();
+    const opened = call('open_document', { source_id: 's', file_id: '/Jail/log.pdf' }, 'o1');
+    const reading = call('read_pages', { evidence_id: 'ev_1', start_page: 3 }, 'r1');
+    render(
+      <HelperRow
+        chatId="chat_1"
+        call={task}
+        status={{
+          callId: 'd1',
+          title: 'Read the exhibits',
+          steps: 2,
+          doing: reading,
+          stepSince: at,
+          taken: [
+            {
+              call: opened,
+              at,
+              done: at,
+              result: {
+                content: '{"evidence_id":"ev_1","name":"log.pdf","unit":"page","total":40}\n--- page 1 ---',
+                isError: false,
+              },
+            },
+            { call: reading, at },
+          ],
+        }}
+        readOnly={false}
+      />,
+    );
+    expect(screen.getByText('What the helper has done so far')).toBeTruthy();
+    const steps = [...document.querySelectorAll('.helper-steps li')].map((li) => li.textContent);
+    expect(steps[0]).toMatch(/Open|log\.pdf/);
+    expect(steps[1]).toMatch(/under way · 1:3\d/);
+    expect(document.querySelector('.helper-steps li.under-way')).toBeTruthy();
+    cleanup();
+  });
+
   it('says what it is doing while it works, and offers a box when it waits on the reviewer', () => {
     render(
       <HelperRow

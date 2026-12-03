@@ -9904,3 +9904,10 @@ details[open] > :not(summary) {
   flex: 1;
   min-width: 20ch;
 }
+.helper-steps li.under-way {
+  color: var(--text);
+  font-weight: 500;
+}
+.helper-steps .helper-step-flag {
+  margin-left: 10px;
+}

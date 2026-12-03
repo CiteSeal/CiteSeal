@@ -5,6 +5,7 @@ import {
   type DelegatedRun,
   HELPER_ASK_TOOL,
   type HelperStatus,
+  type HelperStep,
   type ToolCall,
   type ToolResult,
   type Turn,
@@ -120,6 +121,15 @@ export async function runDelegated(
   const tools = [...deps.tools.filter((t) => t.name !== DELEGATE_TOOL && t.name !== ASK_TOOL), HELPER_ASK_SPEC];
   let asked = 0;
   let steps = 0;
+  /** What it has done so far, for the reviewer to follow: each call, and the start of what it returned. */
+  const taken: HelperStep[] = [];
+  const tell = (doing: ToolCall | null) => deps.progress({ steps, doing, taken: [...taken] });
+  /** Enough of a result to say what happened: its first line (a tool's summary) and a little of the rest. */
+  const brief = (content: string) => {
+    const line = content.indexOf('\n');
+    const keep = line >= 0 && line <= 4000 ? line + 300 : 1500;
+    return content.length > keep ? `${content.slice(0, keep)}…` : content;
+  };
   /** A question the helper asked: answered by the assistant or the reviewer, or refused past the limit. */
   const askFor = async (c: ToolCall): Promise<ToolResult> => {
     const q = askInput.safeParse(c.input);
@@ -169,15 +179,18 @@ export async function runDelegated(
     for (let call = 0; call < DELEGATE_MAX_CALLS; call++) {
       if (deps.signal.aborted)
         return finish('stopped', 'The reviewer stopped the assistant before the helper finished.', true);
-      deps.progress({ steps, doing: null });
+      tell(null);
       const res = await deps.callModel(turns as ModelTurn[], tools, run.id);
       answer(res);
       steps++;
+      for (const c of res.toolCalls) taken.push({ call: c, at: now() });
       if (res.stop === 'refusal') return finish('failed', 'The helper declined the task.', true);
       if (res.toolCalls.length === 0)
         return finish('done', res.text.trim() || 'The helper finished without writing a report.');
       const results: ToolResult[] = [];
       for (const c of res.toolCalls) {
+        const step = taken.find((t) => t.call.id === c.id)!;
+        step.at = now();
         results.push(
           res.stop === 'max_tokens'
             ? {
@@ -190,8 +203,12 @@ export async function runDelegated(
               ? { id: c.id, name: c.name, content: `The tool "${c.name}" is not available to a helper.`, isError: true }
               : c.name === HELPER_ASK_TOOL
                 ? await askFor(c)
-                : (deps.progress({ steps, doing: c }), await deps.runTool(c, run.id)),
+                : (tell(c), await deps.runTool(c, run.id)),
         );
+        const r = results[results.length - 1];
+        step.result = { content: brief(r.content), isError: !!r.isError };
+        step.done = now();
+        tell(null);
       }
       turns.push({ role: 'tool', results });
     }

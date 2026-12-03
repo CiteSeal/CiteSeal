@@ -1302,6 +1302,18 @@ export interface HelperStatus {
   startedAt?: string;
   /** When it began what it is doing now: waiting on the model, or running a tool. */
   stepSince?: string;
+  /**
+   * The tools it has called so far, in order, each with what it returned once it has (the start of it: enough to say
+   * what happened), and when it began and ended. So its work can be followed while it is under way.
+   */
+  taken?: HelperStep[];
+}
+
+export interface HelperStep {
+  call: ToolCall;
+  result?: { content: string; isError: boolean };
+  at: string;
+  done?: string;
 }
 
 /** The tool the assistant uses to put questions to the person. Its turn ends when it is called. */

@@ -186,6 +186,12 @@ says which step it is on, what it is doing and for how long, counting up every s
 for a free helper says **queued · starts when a helper is free**, with an empty dot. The line under the answer counts
 them all, for example "4 helpers at work · 4 queued · 1 of 9 done".
 
+Open a helper's row while it works to follow it: under its brief, **What the helper has done so far** lists each step
+it has taken, with the document it opened or the words it looked for, and a link to each document, and marks the step
+under way with what it is about and how long it has taken ("Opening document · Jail Log.pdf, under way 9:30"). Opening
+a scanned document reads every page by text recognition on this computer before the helper sees any of it, one page at
+a time for the whole app, so several helpers opening long scans at once wait on each other.
+
 Once a helper is done, its row says how many steps it took, how long, and whether it stopped at its step limit or
 failed. This shows at once, while others are still at work, and stays when you return to the session from elsewhere in the app. Open the row to see the brief, each step the helper took (with a link to each document it
 opened), the questions it asked and their answers, and its report.
