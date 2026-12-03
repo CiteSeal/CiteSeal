@@ -1,12 +1,14 @@
 """Cut the raw Playwright recording into a captioned walkthrough.
 
-Usage: python3 edit.py FRAMES.json MARKS.json OUT.mp4 (record.mjs writes the first two)
+Usage: python3 edit.py FRAMES.json MARKS.json OUT.mp4 [--captions] (record.mjs writes the first two)
 Also writes OUT.jpg, the poster the manual shows for the video.
 'skip' marks are left out; 'cap' marks play at normal speed with their caption; 'fast' marks are sped up to about FAST_SECONDS.
 """
 import json, subprocess, sys, os, tempfile
 
 frames_path, marks_path, out = sys.argv[1:4]
+# --captions burns each mark's text into the picture. Off by default: the narration says it.
+CAPTIONS = '--captions' in sys.argv[4:]
 frames = json.load(open(frames_path))
 marks = json.load(open(marks_path))
 base = frames[0]['ts']
@@ -40,6 +42,8 @@ def textfile(s):
     return p
 
 def caption(txt, size=30, y='h-110'):
+    if not CAPTIONS:
+        return 'null'
     return (f"drawtext=fontfile={FONT}:textfile={textfile(txt)}:fontsize={size}:fontcolor=white:"
             f"box=1:boxcolor=0x1b2a41@0.88:boxborderw=18:x=(w-text_w)/2:y={y}")
 

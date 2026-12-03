@@ -326,7 +326,7 @@ and shadows are named once at the top of `src/renderer/src/styles.css`; use thos
 
 ## Demo video
 
-`docs/screens/citeseal-sffa-walkthrough.mp4` is a captioned walkthrough of a live review of public records from
+`docs/screens/citeseal-sffa-walkthrough.mp4` is a narrated walkthrough of a live review of public records from
 *Students for Fair Admissions v. Harvard*. To record it again (macOS, with ffmpeg installed):
 
 1. Put the three PDFs in one folder (default `/Users/Shared/CiteSeal Demo/SFFA v. Harvard`, or set `DEMO_DOCS`):
@@ -382,9 +382,10 @@ and the export. A scene that fails (a label changed, or the model answered diffe
 frame and stops, with no model call: the page is laid out through Chrome's own device emulation, because a window
 smaller than the layout cuts off the right edge.
 
-`edit.py` adds a title card and captions, and speeds up the waits for the model. To leave a scene out of a cut (the
+`edit.py` adds a title card and speeds up the waits for the model. It leaves the picture without subtitles, since the
+narration says what each scene shows; `--captions` burns each mark's text in, which helps when timing new lines. To leave a scene out of a cut (the
 model made no highlights, say), set its mark's `kind` to `skip` in `marks.json` and cut again. The narration in
-`voiceover.py` starts each line at a time in the cut; after a new take, work out the caption times and move the lines.
+`voiceover.py` starts each line at a time in the cut; after a new take, work out when each mark starts in the cut and move the lines.
 
 ## Forensic tools
 
