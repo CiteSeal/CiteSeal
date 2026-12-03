@@ -341,6 +341,12 @@ const ICONS = {
       <path d="M8.1 7l7.8 1.5M7 8.5l1.7 6.9M16.4 10.6l-5.3 5.4" />
     </>
   ),
+  grid: (
+    <>
+      <rect x="3.5" y="5" width="17" height="14" rx="2" />
+      <path d="M3.5 9.7h17M3.5 14.3h17M9.5 5v14" />
+    </>
+  ),
   timeline: (
     <>
       <path d="M3.5 12h17" />

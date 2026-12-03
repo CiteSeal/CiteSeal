@@ -142,6 +142,7 @@ can hand it to a colleague, a client or the court.
 | **Source** | A folder the project reads from. |
 | **Session** | One conversation with the assistant inside a project. |
 | **Finding** | Something the assistant (or you) recorded, with its quote and page. It waits for a person to confirm or reject it. |
+| **Review table** | A grid that asks the same questions of many documents: documents as rows, questions as columns. Each cell is one document's answer, with the quote that gives it, and waits for a person to confirm or reject it like a finding. |
 | **Chronology** | The project's list of what happened and when. Each entry, a **fact**, has a date and the quote that shows it, and waits for a person to confirm or reject it like a finding. |
 | **Who's who** | The project's list of the people and organizations in the documents, on the People tab: what the documents say each one is, the other names they go by, and the facts that name them. |
 | **Evidence** | The record of every file the assistant opened, with a fingerprint that proves the file hasn't changed since. Check it from the project's ⋯ menu. |

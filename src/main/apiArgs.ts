@@ -124,6 +124,30 @@ const personPatch = shape({
   aliases: opt(z.array(id).max(1000)),
   note: opt(text),
 });
+const reviewColumn = shape({
+  id: opt(id),
+  label: id,
+  question: text,
+  kind: z.enum(['text', 'yes-no', 'date', 'number']),
+});
+const reviewTableFields = {
+  name: opt(id),
+  columns: opt(z.array(reviewColumn).max(1000)),
+  rows: opt(z.array(id).max(100_000)),
+};
+const reviewTableInput = shape({
+  ...reviewTableFields,
+  name: id,
+  columns: z.array(reviewColumn).max(1000),
+  rows: z.array(id).max(100_000),
+});
+const reviewTablePatch = shape(reviewTableFields);
+const reviewCellInput = shape({
+  answer: text,
+  notStated: opt(flag),
+  citations: z.array(shape({ page: num, quote: text })).max(1000),
+  dropQuotes: opt(flag),
+});
 const frameCapture = shape({ evidenceId: id, atSeconds: num, jpeg: text });
 const frameGrab = shape({
   id,
@@ -221,6 +245,14 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   setFactStatus: [id, z.enum(['proposed', 'confirmed', 'rejected'])],
   setFactsStatus: [id, z.array(id).max(100_000), z.enum(['proposed', 'confirmed', 'rejected'])],
   editFact: [id, factPatch],
+  listReviewTables: [id],
+  listReviewCells: [id],
+  createReviewTable: [id, reviewTableInput],
+  editReviewTable: [id, reviewTablePatch],
+  deleteReviewTable: [id],
+  setCellsStatus: [id, z.array(id).max(1_000_000), z.enum(['proposed', 'confirmed', 'rejected'])],
+  answerCell: [id, id, id, reviewCellInput],
+  exportReviewTable: [id, z.enum(['xlsx', 'csv'])],
   listPeople: [id],
   addPerson: [id, personInput],
   setPersonStatus: [id, z.enum(['proposed', 'confirmed', 'rejected'])],

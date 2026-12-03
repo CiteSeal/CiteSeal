@@ -8435,3 +8435,309 @@ details[open] > :not(summary) {
 .relocate .custody {
   max-height: 232px;
 }
+
+/*
+ * Review tables. Documents are rows and questions columns; the document column stays in view while the questions
+ * scroll sideways. Each cell carries its answer and a mark for where it stands: an open ring proposed, the seal
+ * confirmed, a struck ring rejected, a dashed ring for an answer to an earlier wording of its question. A cell opened
+ * shows beside the table, so the table stays in view while the answer is checked.
+ */
+.rt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+.rt.with-panel {
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+}
+.rt-main {
+  min-width: 0;
+}
+.rt-name {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 600;
+}
+.rt .chron-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.rt-open-only {
+  white-space: nowrap;
+  color: var(--muted);
+}
+.rt-scroll {
+  border-radius: var(--radius);
+}
+.rt-grid {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.rt-grid th,
+.rt-grid td {
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+}
+.rt-grid tr > :last-child {
+  border-right: none;
+}
+.rt-grid thead th {
+  min-width: 180px;
+  max-width: 280px;
+  text-transform: none;
+  letter-spacing: 0;
+  vertical-align: bottom;
+}
+.rt-col-label {
+  display: block;
+  font-size: 13px;
+  color: var(--text);
+}
+.rt-col-meta {
+  display: block;
+  font-weight: 400;
+  font-size: 11px;
+}
+/* The document column stays in view while the questions scroll sideways. */
+.rt-grid .rt-doc,
+.rt-grid .rt-doc-head {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--panel);
+  min-width: 220px;
+  max-width: 300px;
+  box-shadow: inset -1px 0 0 var(--line);
+}
+.rt-grid thead .rt-doc-head {
+  z-index: 3;
+  background: var(--head);
+}
+.rt-grid .rt-doc,
+.rt-grid .rt-doc-head {
+  display: table-cell;
+}
+.rt-doc input,
+.rt-doc-head input {
+  margin: 3px 8px 0 0;
+  vertical-align: top;
+}
+.rt-grid .rt-doc {
+  font-weight: 400;
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text);
+}
+.rt-doc-text {
+  display: inline-flex;
+  flex-direction: column;
+  max-width: calc(100% - 28px);
+  vertical-align: top;
+}
+.rt-doc-path {
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.rt-grid tr.picked .rt-doc {
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel));
+}
+.rt-cell {
+  padding: 0;
+  min-width: 180px;
+  max-width: 280px;
+}
+.rt-answer {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  height: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  text-align: left;
+  white-space: normal;
+}
+.rt-answer:hover {
+  background: var(--hover);
+}
+.rt-cell.is-open .rt-answer {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.rt-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.rt-cell.is-empty .rt-text,
+.rt-text.not-stated {
+  color: var(--muted);
+}
+.rt-text.not-stated {
+  font-style: italic;
+}
+.rt-cell.is-rejected .rt-text {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--bad) 60%, transparent);
+}
+.rt-cell.is-changed .rt-text {
+  color: var(--muted);
+}
+.rt-mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 20px;
+}
+.rt-cell.is-confirmed .rt-mark,
+.rt-legend .seal-check {
+  color: var(--good);
+}
+.rt-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+}
+.rt-dot.proposed {
+  border-color: var(--warn);
+}
+.rt-dot.rejected {
+  border-color: var(--bad);
+  background: linear-gradient(135deg, transparent 43%, var(--bad) 43% 57%, transparent 57%);
+}
+.rt-dot.changed {
+  border-style: dashed;
+  border-color: var(--muted);
+}
+.rt-dot.empty {
+  border-color: transparent;
+}
+.rt-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 14px;
+}
+.rt-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+}
+.rt-panel-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px 16px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.rt-panel-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.rt-panel-head h3 {
+  margin: 0 0 2px;
+  font-size: 15px;
+}
+.rt-panel-head p {
+  margin: 0;
+}
+.rt-panel-body {
+  overflow-y: auto;
+  padding: 14px 16px 20px;
+}
+.rt-panel-answer {
+  font-size: 16px;
+  font-family: var(--display);
+  overflow-wrap: anywhere;
+}
+.rt-panel-answer.not-stated {
+  color: var(--muted);
+  font-style: italic;
+}
+.rt-panel .badge.status-none {
+  text-transform: none;
+}
+.rt-quote-row {
+  align-items: flex-start;
+}
+.rt-quote-row textarea {
+  flex: 1;
+}
+.rt-page {
+  width: 56px;
+  flex: none;
+}
+.rt-questions,
+.rt-docs {
+  border: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rt-questions legend,
+.rt-docs legend {
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 4px;
+}
+.rt-questions p,
+.rt-docs p {
+  margin: 0;
+}
+.rt-question {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+}
+.rt-question .row > input {
+  flex: 1;
+}
+.rt-doc-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+.rt-doc-list li {
+  padding: 4px 10px;
+}
+.rt-doc-list label {
+  align-items: flex-start;
+}
+@media (max-width: 900px) {
+  .rt.with-panel {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 55%);
+  }
+  .rt-panel {
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+}

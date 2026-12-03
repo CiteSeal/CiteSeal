@@ -12,6 +12,7 @@ import { CrossChecksTab } from './ProjectCrossChecks';
 import { FindingsTab } from './ProjectFindings';
 import { ChronologyTab } from './ProjectChronology';
 import { PeopleTab } from './ProjectPeople';
+import { ReviewTablesTab } from './ProjectReviewTables';
 import { HighlightsTab } from './ProjectHighlights';
 import { ProjectMenu } from './ProjectMenu';
 import { SourcesTab } from './ProjectSources';
@@ -22,6 +23,7 @@ import { TeamTab } from './ProjectTeam';
 const TABS = [
   'Sessions',
   'Findings',
+  'Review tables',
   'Chronology',
   'People',
   'Highlights',
@@ -185,6 +187,9 @@ export function ProjectView({
               openDocument={openDocument}
               focus={pending?.findingId ? pending : null}
             />
+          )}
+          {tab === 'Review tables' && (
+            <ReviewTablesTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} ask={ask} />
           )}
           {tab === 'Chronology' && (
             <ChronologyTab

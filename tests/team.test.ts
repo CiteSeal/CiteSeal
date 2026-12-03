@@ -750,6 +750,58 @@ describe('the chronology in a shared project', () => {
   });
 });
 
+describe('review tables in a shared project', () => {
+  it('reach a teammate with their answers, and a question taken out takes its answers with it on both computers', async () => {
+    const w = await world();
+    const olive = w.desktop();
+    const rev = w.desktop();
+    await olive.api.syncJoin(w.link(w.ownerToken), '');
+    const project = await olive.api.createProject({ name: 'Acme', description: '' });
+    await olive.api.addSource(project.id, 'conn_box', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
+    await rev.api.syncJoin(await olive.api.inviteMember({ name: 'Rev', email: '', role: 'reviewer' }), '');
+    const me = (await olive.api.getState()).workspace;
+    const revId = me.members.find((m) => m.name === 'Rev')!.id;
+    await olive.api.setComputerVerified(
+      (await olive.api.listComputers()).find((c) => c.memberId === revId)!.deviceId,
+      true,
+    );
+    await olive.api.updateProject(project.id, { memberIds: [me.currentMemberId, revId] });
+    await rev.api.setComputerVerified((await rev.api.listComputers()).find((c) => !c.thisComputer)!.deviceId, true);
+
+    const source = (await olive.api.getState()).projects[0].sources[0];
+    const docId = await olive.api.openSourceFile(project.id, source.id, '/Case/contract.txt');
+    const table = await olive.api.createReviewTable(project.id, {
+      name: 'Contracts',
+      columns: [
+        { label: 'Renews', question: 'Does the agreement renew by itself?', kind: 'yes-no' },
+        { label: 'Notice', question: 'How much notice ends it?', kind: 'text' },
+      ],
+      rows: [docId],
+    });
+    const [renews, notice] = table.columns;
+    const cell = await olive.api.answerCell(table.id, renews.id, docId, {
+      answer: 'yes',
+      citations: [{ page: 1, quote: QUOTE }],
+    });
+    await rev.api.getState();
+    expect(await rev.api.listReviewTables(project.id)).toMatchObject([{ id: table.id, name: 'Contracts' }]);
+    expect(await rev.api.listReviewCells(table.id)).toMatchObject([
+      { id: cell.id, answer: 'Yes', status: 'confirmed', citations: [{ quote: QUOTE }] },
+    ]);
+    // Rev rejects it; Olive sees the decision.
+    await rev.api.setCellsStatus(table.id, [cell.id], 'rejected');
+    expect(await olive.api.listReviewCells(table.id)).toMatchObject([
+      { id: cell.id, status: 'rejected', reviewedBy: revId },
+    ]);
+    // Olive takes the question out: its answer goes on Rev's computer too.
+    await olive.api.editReviewTable(table.id, { columns: [notice] });
+    expect((await rev.api.listReviewTables(project.id))[0].columns.map((c) => c.label)).toEqual(['Notice']);
+    expect(await rev.api.listReviewCells(table.id)).toEqual([]);
+    await olive.api.deleteReviewTable(table.id);
+    expect(await rev.api.listReviewTables(project.id)).toEqual([]);
+  });
+});
+
 describe('threads under highlights in a shared project', () => {
   it('keeps both replies written at once on two computers, and an edit made before a resolve was seen does not reopen it', async () => {
     const w = await world();

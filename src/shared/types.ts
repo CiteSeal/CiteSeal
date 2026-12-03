@@ -882,6 +882,94 @@ export interface PersonInput {
 /** What a reviewer may change in someone already listed. The quotations stay as they were checked. */
 export type PersonPatch = Partial<Pick<PersonInput, 'name' | 'kind' | 'role' | 'aliases' | 'note'>>;
 
+// ---------- Review tables ----------
+
+/** The form an answer takes: words, Yes or No, a date as the chronology writes one, or a number. */
+export type ReviewAnswerKind = 'text' | 'yes-no' | 'date' | 'number';
+
+/** One question asked of every document in a review table. */
+export interface ReviewColumn {
+  id: string;
+  /** The column's heading: "Term", "Governing law". */
+  label: string;
+  /** The question as the assistant is asked it: "When does the agreement end?" */
+  question: string;
+  kind: ReviewAnswerKind;
+}
+
+/**
+ * A grid with documents as rows and questions as columns. Each cell is an answer from that one document,
+ * with a quotation checked word for word like a finding's; a person marks each cell confirmed or rejected.
+ */
+export interface ReviewTable {
+  id: string;
+  projectId: string;
+  name: string;
+  columns: ReviewColumn[];
+  /** The documents, by evidence id, in the order they are shown. */
+  rows: string[];
+  createdAt: string;
+  createdBy: string;
+  updatedAt: string;
+}
+
+/** A column a person sets up. Without an id it is a new column. */
+export interface ReviewColumnInput {
+  id?: string;
+  label: string;
+  question: string;
+  kind: ReviewAnswerKind;
+}
+
+export interface ReviewTableInput {
+  name: string;
+  columns: ReviewColumnInput[];
+  rows: string[];
+}
+
+/** What a person may change in a table: its name, its questions, and which documents are its rows. */
+export type ReviewTablePatch = Partial<ReviewTableInput>;
+
+/**
+ * The answer one document gives to one question of a table. There is one cell for each document and question;
+ * answering again replaces it, and the audit log keeps what it said before.
+ */
+export interface ReviewCell {
+  id: string;
+  projectId: string;
+  tableId: string;
+  columnId: string;
+  /** The row's document. Every quotation is from it. */
+  evidenceId: string;
+  /** The question and form it answers. When the column has changed since, the cell answers an earlier question. */
+  question: string;
+  kind: ReviewAnswerKind;
+  /** The answer as kept: "Yes" or "No", a date such as 2019-03, a number as written, or words. Empty when not stated. */
+  answer: string;
+  /** The document does not answer the question. Such a cell may have no quotation. */
+  notStated?: boolean;
+  citations: Citation[];
+  status: FindingStatus;
+  /** The session the assistant answered it in; empty for one a person wrote. */
+  chatId: string;
+  createdAt: string;
+  /** Model profile + model that answered it, or the name of the person who did. */
+  proposedBy: string;
+  author?: string;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  edited?: { by: string; at: string };
+}
+
+/** A person's own answer for a cell. Each quote must be from the row's document and is checked like the assistant's. */
+export interface ReviewCellInput {
+  answer: string;
+  notStated?: boolean;
+  /** Quotations to add. The cell's quotations already checked are kept unless `dropQuotes` is set. */
+  citations: { page: number; quote: string }[];
+  dropQuotes?: boolean;
+}
+
 export interface AuditEntry {
   seq: number;
   ts: string;

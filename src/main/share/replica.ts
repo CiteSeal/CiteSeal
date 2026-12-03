@@ -12,6 +12,8 @@ import type {
   Fact,
   Finding,
   Person,
+  ReviewCell,
+  ReviewTable,
   FrameGrab,
   Role,
   Source,
@@ -22,6 +24,7 @@ import type {
 import { anchorKey, NOT_FOUND_YET } from '../api/sourcePlaces';
 import type { AuditLog } from '../audit';
 import { chainHash, decrypt, encrypt, entrySigningInput, GENESIS_HASH, sha256Hex, sign, verify } from '../e2e';
+import { pruneCells } from '../reviewTables';
 import type { Store } from '../store';
 import { type SyncClient, SyncHttpError } from '../sync';
 import { dropThread, mayApplyReply, setResolution, threadTarget } from '../threads';
@@ -59,6 +62,10 @@ interface Attachment {
   finding?: Finding;
   fact?: Fact;
   person?: Person;
+  /** A review table as it now stands; its cells for questions or documents it no longer has go with them. */
+  reviewTable?: ReviewTable;
+  reviewTableRemoved?: string;
+  reviewCell?: ReviewCell;
   fileNote?: FileNote;
   fileLink?: FileLink;
   fileLinkRemoved?: string;
@@ -173,6 +180,16 @@ export function createReplica(deps: {
     if (['person.record', 'person.review', 'person.edit', 'person.names'].includes(entry.action)) {
       const person = db.people.find((p) => p.id === d.personId);
       return person ? { person } : undefined;
+    }
+    const r = entry.detail as { tableId?: string; cellId?: string };
+    if (entry.action === 'table.create' || entry.action === 'table.edit') {
+      const reviewTable = db.reviewTables.find((t) => t.id === r.tableId);
+      return reviewTable ? { reviewTable } : undefined;
+    }
+    if (entry.action === 'table.delete' && r.tableId) return { reviewTableRemoved: r.tableId };
+    if (['cell.record', 'cell.review', 'cell.edit'].includes(entry.action)) {
+      const reviewCell = db.reviewCells.find((c) => c.id === r.cellId);
+      return reviewCell ? { reviewCell } : undefined;
     }
     return undefined;
   };
@@ -376,6 +393,33 @@ export function createReplica(deps: {
     }
     if (attach.person && attach.person.projectId === projectId) {
       db.people = [...db.people.filter((p) => p.id !== attach.person!.id), attach.person];
+    }
+    if (attach.reviewTable && attach.reviewTable.projectId === projectId) {
+      const table = attach.reviewTable;
+      db.reviewTables = [...db.reviewTables.filter((t) => t.id !== table.id), table];
+      pruneCells(store, table);
+    }
+    if (attach.reviewTableRemoved) {
+      const gone = attach.reviewTableRemoved;
+      db.reviewTables = db.reviewTables.filter((t) => !(t.projectId === projectId && t.id === gone));
+      db.reviewCells = db.reviewCells.filter((c) => !(c.projectId === projectId && c.tableId === gone));
+    }
+    if (attach.reviewCell && attach.reviewCell.projectId === projectId) {
+      const cell = attach.reviewCell;
+      const table = db.reviewTables.find((t) => t.id === cell.tableId);
+      // A cell is kept only where its table still asks its question of its document: one answered on another
+      // computer just as the question or the document was taken out has no place to go.
+      if (table && table.columns.some((c) => c.id === cell.columnId) && table.rows.includes(cell.evidenceId)) {
+        // One cell per document and question: an answer given on another computer replaces the one here.
+        db.reviewCells = [
+          ...db.reviewCells.filter(
+            (c) =>
+              c.id !== cell.id &&
+              !(c.tableId === cell.tableId && c.columnId === cell.columnId && c.evidenceId === cell.evidenceId),
+          ),
+          cell,
+        ];
+      }
     }
   };
 

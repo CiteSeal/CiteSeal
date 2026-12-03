@@ -23,6 +23,11 @@ import type {
   Fact,
   FactInput,
   FactPatch,
+  ReviewCell,
+  ReviewCellInput,
+  ReviewTable,
+  ReviewTableInput,
+  ReviewTablePatch,
   Person,
   PersonInput,
   PersonPatch,
@@ -211,6 +216,27 @@ export interface Api {
    * back to proposed; one of your own stays confirmed in your name.
    */
   editFact(factId: string, patch: FactPatch): Promise<Fact>;
+  /** The project's review tables, oldest first. */
+  listReviewTables(projectId: string): Promise<ReviewTable[]>;
+  /** The answers in a review table, one per document and question answered. */
+  listReviewCells(tableId: string): Promise<ReviewCell[]>;
+  /** A new review table: its questions, and the documents on record to ask them of. */
+  createReviewTable(projectId: string, input: ReviewTableInput): Promise<ReviewTable>;
+  /**
+   * Rename a table, change its questions or its documents. Answers to a question taken out, or of a document
+   * taken out, are deleted; answers to a question asked differently stay, shown as answers to the earlier question.
+   */
+  editReviewTable(tableId: string, patch: ReviewTablePatch): Promise<ReviewTable>;
+  deleteReviewTable(tableId: string): Promise<void>;
+  /**
+   * Set cells of one table to a status, such as confirming every proposed answer shown. Each is logged on its own.
+   * An answer to an earlier wording of its question is not confirmed. Returns how many changed.
+   */
+  setCellsStatus(tableId: string, cellIds: string[], status: FindingStatus): Promise<number>;
+  /** A person's own answer for a cell, with quotes from the row's document checked word for word; confirmed in their name. */
+  answerCell(tableId: string, columnId: string, evidenceId: string, input: ReviewCellInput): Promise<ReviewCell>;
+  /** The table as an Excel workbook (the grid, every quotation, and the questions) or the grid as CSV. */
+  exportReviewTable(tableId: string, format: 'xlsx' | 'csv'): Promise<ExportResult | null>;
   /** Who's who: the project's people and organizations, by name. */
   listPeople(projectId: string): Promise<Person[]>;
   /** Someone a reviewer adds to who's who. Each quote is checked word for word; it starts confirmed in their name. */
@@ -392,6 +418,8 @@ export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
   'liveStep',
   'listFindings',
   'listFacts',
+  'listReviewTables',
+  'listReviewCells',
   'listPeople',
   'listHighlights',
   'lastCrossCheck',

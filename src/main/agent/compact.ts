@@ -1,4 +1,4 @@
-import type { EvidenceRecord, Fact, Finding, ModelProfile, Person, Turn } from '../../shared/types';
+import type { EvidenceRecord, Fact, Finding, ModelProfile, Person, ReviewCell, Turn } from '../../shared/types';
 import { clip } from '../../shared/text';
 import { isContextOverflow } from '../models';
 import type { ModelResponse, ModelTurn } from '../models/types';
@@ -134,7 +134,13 @@ const LEDGER_DOCUMENTS = 200;
 export function sessionLedger(
   turns: Turn[],
   chatId: string,
-  records: { evidence: EvidenceRecord[]; findings: Finding[]; facts?: Fact[]; people?: Person[] },
+  records: {
+    evidence: EvidenceRecord[];
+    findings: Finding[];
+    facts?: Fact[];
+    people?: Person[];
+    reviewCells?: ReviewCell[];
+  },
 ): string {
   const EVIDENCE_ID = /\bev_[0-9a-f]{8,}\b/g;
   const pages = new Map<string, number[]>();
@@ -201,6 +207,20 @@ export function sessionLedger(
     out.push(
       `Events this session added to the chronology (${facts.length}), with their status now:\n${facts
         .map((f) => `- ${f.id} [${f.date}${f.until ? ` to ${f.until}` : ''}, ${f.status}] ${clip(f.statement, 200)}`)
+        .join('\n')}`,
+    );
+  }
+  const cells = (records.reviewCells ?? []).filter((c) => c.chatId === chatId);
+  if (cells.length > 0) {
+    const byTable = new Map<string, ReviewCell[]>();
+    for (const c of cells) byTable.set(c.tableId, [...(byTable.get(c.tableId) ?? []), c]);
+    out.push(
+      `Cells this session answered in review tables (${cells.length}), with their status now:\n${[...byTable]
+        .map(([tableId, list]) => {
+          const n = (s: ReviewCell['status']) => list.filter((c) => c.status === s).length;
+          const docs = new Set(list.map((c) => c.evidenceId)).size;
+          return `- table ${tableId}: ${list.length} cells across ${docs} documents (${n('proposed')} proposed, ${n('confirmed')} confirmed, ${n('rejected')} rejected); read_review_table shows which`;
+        })
         .join('\n')}`,
     );
   }

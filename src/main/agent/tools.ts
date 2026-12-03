@@ -3,6 +3,7 @@ import { OutOfScopeError } from '../evidence';
 import { browseTools } from './tools/browse';
 import { chronologyTools } from './tools/chronology';
 import { peopleTools } from './tools/people';
+import { reviewTableTools } from './tools/reviewTable';
 import type { AgentTool, ToolContext, ToolKit } from './tools/define';
 import { examineTools } from './tools/examine';
 import { fileTools } from './tools/files';
@@ -53,6 +54,9 @@ const ORDER = [
   'add_person',
   'add_person_names',
   'list_people',
+  'read_review_table',
+  'answer_review_cell',
+  'add_review_rows',
 ];
 
 /** Everything the assistant can do in one session of one project. The tools themselves are in tools/, by what they are for. */
@@ -112,6 +116,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
       sessionTools,
       chronologyTools,
       peopleTools,
+      reviewTableTools,
     ]
       .flatMap((group) => group(kit))
       .map((t) => [t.spec.name, t]),

@@ -325,6 +325,37 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       const fields = Object.keys((d.changed as D | undefined) ?? {}).map((k) => PERSON_FIELD[k] ?? k);
       return `${who} changed an entry in who's who: its ${series(fields.length ? fields : ['details'])}${d.status === 'proposed' ? '. It is proposed again, for someone to confirm' : ''}.`;
     }
+    case 'table.create':
+      return `${who} set up the review table ${q(str(d.name) ?? 'untitled')}, asking ${plural(list(d.columns).length, 'question')} of ${plural(num(d.rows) ?? 0, 'document')}.`;
+    case 'table.edit': {
+      const c = (d.changes ?? {}) as D;
+      const parts = [
+        (c.renamed as D | undefined) ? `renamed it ${q(str((c.renamed as D).to) ?? '')}` : '',
+        list(c.added).length ? `added ${series(list(c.added).map((x) => q(String(x))))}` : '',
+        list(c.removed).length ? `took out ${series(list(c.removed).map((x) => q(String(x))))}` : '',
+        list(c.reworded).length ? `asked ${series(list(c.reworded).map((x) => q(String(x))))} differently` : '',
+        num(c.rowsAdded) ? `added ${plural(num(c.rowsAdded)!, 'document')}` : '',
+        num(c.rowsRemoved) ? `took out ${plural(num(c.rowsRemoved)!, 'document')}` : '',
+      ].filter(Boolean);
+      const gone = num(c.cellsRemoved) ? `; ${plural(num(c.cellsRemoved)!, 'answer')} went with them` : '';
+      return `${who} changed the review table ${q(str(d.name) ?? 'untitled')}${parts.length ? `: ${series(parts)}` : ''}${gone}.`;
+    }
+    case 'table.delete':
+      return `${who} deleted the review table ${q(str(d.name) ?? 'untitled')}, with its ${plural(num(d.cells) ?? 0, 'answer')}.`;
+    case 'table.export':
+      return `${who} exported the review table ${q(str(d.name) ?? 'untitled')} as ${str(d.format) === 'csv' ? 'a CSV file' : 'an Excel workbook'} (SHA-256 ${hash(d.sha256)}).`;
+    case 'cell.record':
+    case 'cell.edit': {
+      const cites = list(d.citations).map((c) => `p. ${(c as D).page}`);
+      const said = d.notStated ? 'that it does not say' : q(short(str(d.answer) ?? ''));
+      return `${who} ${e.action === 'cell.edit' ? 'changed the answer of' : 'answered'} ${doc(d.evidenceId)} in a review table: ${said}${cites.length ? `, citing ${series(cites)}` : ''}.`;
+    }
+    case 'cell.rejected_unverified':
+      return `The app refused the assistant's answer for ${doc(d.evidenceId)} in a review table because its quotes could not be found in that document.`;
+    case 'cell.review': {
+      const together = num(d.together) ?? 1;
+      return `${who} marked the answer of ${doc(d.evidenceId)} in a review table as ${str(d.status) ?? 'reviewed'}${together > 1 ? `, one of ${together} marked together` : ''}.`;
+    }
     case 'chronology.export':
       return `${who} exported the chronology as ${str(d.format) === 'csv' ? 'a CSV file' : 'a PDF'} (SHA-256 ${hash(d.sha256)}).`;
     case 'annotation.save':
@@ -392,6 +423,7 @@ const VIA: Record<string, string> = {
   add_to_chronology: 'to check a quote for the chronology',
   add_person: "to check a quote for who's who",
   add_person_names: "to check a quote for who's who",
+  answer_review_cell: 'to check a quote for a review table',
 };
 
 function describeTool(who: string, d: D, doc: (id: unknown, fallback?: unknown) => string): string {
@@ -438,6 +470,12 @@ function describeTool(who: string, d: D, doc: (id: unknown, fallback?: unknown) 
       return end(`added other names to an entry in who's who`);
     case 'list_people':
       return end("read who's who");
+    case 'read_review_table':
+      return end(str(i.table_id) ? 'read a review table' : 'listed the review tables');
+    case 'answer_review_cell':
+      return end(`answered for ${doc(i.evidence_id)} in a review table`);
+    case 'add_review_rows':
+      return end(`added ${plural(list(i.evidence_ids).length, 'document')} to a review table`);
     case 'read_finding':
       return end('read a finding in full');
     case 'list_highlights':
@@ -510,6 +548,7 @@ const PROBLEM_ACTIONS = new Set([
   'document.rejected_unverified',
   'fact.rejected_unverified',
   'person.rejected_unverified',
+  'cell.rejected_unverified',
 ]);
 const WARNING_ACTIONS = new Set(['model.retry', 'chat.cancel', 'evidence.not_found']);
 

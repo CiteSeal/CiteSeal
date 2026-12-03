@@ -43,6 +43,10 @@
   documents the assistant was asked to save (see [chapter 3](03-cloud-storage.md#what-the-app-adds-to-your-storage)).
   It never replaces, moves or deletes a file. A folder on this computer gets only the documents the assistant was
   asked to save, as new files in its own `_CiteSeal` folder.
+- **Use a document that has not been opened as a row of a review table.** A table's rows are documents on record. Ask
+  the assistant to open a folder's files and add them to the table.
+- **Answer a review table's question from more than one document.** Each cell is answered from its own row's document
+  only. A question that needs two documents together (a lease and its amendment) is a finding, which can quote both.
 - **Spot contradictions in the chronology by itself.** The app marks only long stretches with nothing on record. When
   documents disagree about an event, the assistant is told to add each version and record a finding quoting both;
   read the chronology yourself for the rest.

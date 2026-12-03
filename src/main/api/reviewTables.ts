@@ -1,0 +1,261 @@
+import fs from 'node:fs';
+import { answersColumn, cellKey, normalAnswer } from '../../shared/reviewTable';
+import type { Api, ReviewCell, ReviewTable } from '../../shared/types';
+import { checkTypedQuotes } from '../quoteCheck';
+import { reviewTableCsv, reviewTableSheets } from '../reviewTableExport';
+import { cellDetail, cellsOf, columnOf, pruneCells, putCell, tableDetail, tableFields } from '../reviewTables';
+import { newId, now, sha256Hex } from '../util';
+import { xlsxBytes } from '../xlsx';
+import type { ApiContext } from './context';
+
+/** Review tables: documents as rows, questions as columns, each cell an answer with a checked quotation. */
+export function reviewTableMethods(
+  ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs' | 'exported'> & {
+    team: Pick<ApiContext['team'], 'freshen'>;
+    access: Pick<ApiContext['access'], 'projectFor'>;
+  },
+): Pick<
+  Api,
+  | 'listReviewTables'
+  | 'listReviewCells'
+  | 'createReviewTable'
+  | 'editReviewTable'
+  | 'deleteReviewTable'
+  | 'setCellsStatus'
+  | 'answerCell'
+  | 'exportReviewTable'
+> {
+  const { deps, store, audit, evidence, db, runs, exported } = ctx;
+  const { freshen } = ctx.team;
+  const { projectFor } = ctx.access;
+
+  const tableFor = (tableId: string, write: boolean) => {
+    const table = db.reviewTables.find((t) => t.id === tableId);
+    if (!table) throw new Error('That review table is no longer in the project.');
+    return { table, ...projectFor(table.projectId, write) };
+  };
+
+  return {
+    async listReviewTables(projectId) {
+      projectFor(projectId, false);
+      // Teammates' tables and answers arrive through the shared log; fetch what is new before listing.
+      await freshen();
+      return db.reviewTables
+        .filter((t) => t.projectId === projectId)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    },
+
+    async listReviewCells(tableId) {
+      tableFor(tableId, false);
+      await freshen();
+      return cellsOf(store, tableId);
+    },
+
+    async createReviewTable(projectId, input) {
+      const { member } = projectFor(projectId, true);
+      const at = now();
+      const table: ReviewTable = {
+        id: newId('tbl'),
+        projectId,
+        ...tableFields(store, projectId, input),
+        createdAt: at,
+        createdBy: member.id,
+        updatedAt: at,
+      };
+      db.reviewTables.push(table);
+      store.save();
+      audit.append({ actor: member.id, projectId, action: 'table.create', detail: tableDetail(table) });
+      return table;
+    },
+
+    async editReviewTable(tableId, patch) {
+      const { table, member } = tableFor(tableId, true);
+      const next = tableFields(
+        store,
+        table.projectId,
+        {
+          name: patch.name ?? table.name,
+          columns: patch.columns ?? table.columns,
+          rows: patch.rows ?? table.rows,
+        },
+        table,
+      );
+      const before = new Map(table.columns.map((c) => [c.id, c]));
+      const after = new Set(next.columns.map((c) => c.id));
+      const changes = {
+        ...(next.name !== table.name ? { renamed: { from: table.name, to: next.name } } : {}),
+        added: next.columns.filter((c) => !before.has(c.id)).map((c) => c.label),
+        removed: table.columns.filter((c) => !after.has(c.id)).map((c) => c.label),
+        // A question asked differently: its answers stay, shown as answers to the earlier question until answered again.
+        reworded: next.columns
+          .filter((c) => before.has(c.id) && !answersColumn(before.get(c.id)!, c))
+          .map((c) => c.label),
+        rowsAdded: next.rows.filter((r) => !table.rows.includes(r)).length,
+        rowsRemoved: table.rows.filter((r) => !next.rows.includes(r)).length,
+      };
+      Object.assign(table, next, { updatedAt: now() });
+      const cellsRemoved = pruneCells(store, table);
+      store.save();
+      audit.append({
+        actor: member.id,
+        projectId: table.projectId,
+        action: 'table.edit',
+        detail: { ...tableDetail(table), changes: { ...changes, cellsRemoved } },
+      });
+      return table;
+    },
+
+    async deleteReviewTable(tableId) {
+      const { table, member } = tableFor(tableId, true);
+      const cells = cellsOf(store, tableId).length;
+      db.reviewTables = db.reviewTables.filter((t) => t.id !== tableId);
+      db.reviewCells = db.reviewCells.filter((c) => c.tableId !== tableId);
+      store.save();
+      audit.append({
+        actor: member.id,
+        projectId: table.projectId,
+        action: 'table.delete',
+        detail: { tableId, name: table.name, cells },
+      });
+    },
+
+    async setCellsStatus(tableId, cellIds, status) {
+      const { table, member } = tableFor(tableId, true);
+      const wanted = new Set(cellIds);
+      const columns = new Map(table.columns.map((c) => [c.id, c]));
+      const changing = db.reviewCells.filter(
+        (c) =>
+          c.tableId === tableId &&
+          wanted.has(c.id) &&
+          c.status !== status &&
+          // An answer to an earlier wording of the question is answered again, not confirmed.
+          !(status === 'confirmed' && !answersColumn(c, columns.get(c.columnId)!)),
+      );
+      if (changing.length === 0) return 0;
+      const at = now();
+      for (const cell of changing) {
+        cell.status = status;
+        cell.reviewedBy = status === 'proposed' ? null : member.id;
+        cell.reviewedAt = status === 'proposed' ? null : at;
+      }
+      store.save();
+      // One entry each, so the log names every cell decided and each reaches teammates with its new status.
+      for (const cell of changing)
+        audit.append({
+          actor: member.id,
+          projectId: table.projectId,
+          action: 'cell.review',
+          detail: {
+            tableId,
+            cellId: cell.id,
+            columnId: cell.columnId,
+            evidenceId: cell.evidenceId,
+            status,
+            ...(changing.length > 1 ? { together: changing.length } : {}),
+          },
+        });
+      return changing.length;
+    },
+
+    async answerCell(tableId, columnId, evidenceId, input) {
+      const { table, project, member } = tableFor(tableId, true);
+      const column = columnOf(table, columnId);
+      if (!table.rows.includes(evidenceId)) throw new Error('That document is not a row of this table.');
+      const existing = db.reviewCells.find(
+        (c) => c.tableId === tableId && cellKey(c.columnId, c.evidenceId) === cellKey(columnId, evidenceId),
+      );
+      const notStated = Boolean(input.notStated);
+      const answer = notStated ? '' : normalAnswer(column.kind, input.answer);
+      // A person's quote is held to the same check as the assistant's, and must be from the row's document.
+      const { citations, problems } = await checkTypedQuotes(
+        evidence,
+        project.id,
+        member,
+        'answer_review_cell',
+        input.citations.map((c) => ({ ...c, evidenceId })),
+      );
+      if (runs.size === 0) evidence.releaseWorkingCopies();
+      if (problems.length > 0) throw new Error(`Not saved. ${problems.join(' ')}`);
+      // Quotations already checked stay with the cell, unless the person takes them out or the question changed.
+      const kept = existing && !input.dropQuotes && answersColumn(existing, column) ? existing.citations : [];
+      const seen = new Set<string>();
+      const all = [...kept, ...citations].filter((c) => {
+        const k = `${c.page}\u0000${c.quote.replace(/\s+/g, ' ').trim()}`;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+      const at = now();
+      // Writing it is putting your name to it, so it starts confirmed by its author, as a finding does.
+      const cell: ReviewCell = putCell(store, {
+        projectId: project.id,
+        tableId,
+        columnId,
+        evidenceId,
+        question: column.question,
+        kind: column.kind,
+        answer,
+        ...(notStated ? { notStated: true } : {}),
+        citations: all,
+        status: 'confirmed',
+        chatId: '',
+        createdAt: existing?.createdAt ?? at,
+        proposedBy: member.name,
+        author: member.id,
+        reviewedBy: member.id,
+        reviewedAt: at,
+        ...(existing ? { edited: { by: member.id, at } } : {}),
+      });
+      store.save();
+      audit.append({
+        actor: member.id,
+        projectId: project.id,
+        action: existing ? 'cell.edit' : 'cell.record',
+        detail: {
+          ...cellDetail(cell),
+          by: 'person',
+          ...(existing
+            ? {
+                before: {
+                  answer: existing.answer,
+                  ...(existing.notStated ? { notStated: true } : {}),
+                  status: existing.status,
+                },
+              }
+            : {}),
+        },
+      });
+      return cell;
+    },
+
+    async exportReviewTable(tableId, format) {
+      const { table, member } = tableFor(tableId, false);
+      const cells = cellsOf(store, tableId);
+      const base = `${db.projects.find((p) => p.id === table.projectId)?.name ?? 'project'}-${table.name}`
+        .replace(/[^\w.-]+/g, '_')
+        .slice(0, 100);
+      const file = await deps.chooseSavePath(`${base}.${format}`);
+      if (!file) return null;
+      const input = {
+        table,
+        cells,
+        evidence: db.evidence.filter((e) => e.projectId === table.projectId),
+        members: db.workspace.members,
+        exportedAt: now(),
+        exportedBy: member.name,
+      };
+      const bytes =
+        format === 'csv' ? Buffer.from(reviewTableCsv(input), 'utf8') : await xlsxBytes(reviewTableSheets(input));
+      fs.writeFileSync(file, bytes);
+      const sha256 = sha256Hex(bytes);
+      audit.append({
+        actor: member.id,
+        projectId: table.projectId,
+        action: 'table.export',
+        detail: { tableId, name: table.name, format, sha256, bytes: bytes.length, cells: cells.length },
+      });
+      exported.add(file);
+      return { file, sha256, bytes: bytes.length };
+    },
+  };
+}

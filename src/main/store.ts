@@ -18,6 +18,8 @@ import type {
   Finding,
   Person,
   Project,
+  ReviewCell,
+  ReviewTable,
   Settings,
   Workspace,
 } from '../shared/types';
@@ -45,6 +47,8 @@ const ROWS: Partial<Record<keyof Db, string>> = {
   findings: 'id',
   facts: 'id',
   people: 'id',
+  reviewTables: 'id',
+  reviewCells: 'id',
   evidence: 'id',
   chats: 'id',
   fileNotes: 'key',
@@ -67,6 +71,10 @@ export interface Db {
   facts: Fact[];
   /** Who's who: each project's people and organizations. */
   people: Person[];
+  /** Each project's review tables: documents as rows, questions as columns. */
+  reviewTables: ReviewTable[];
+  /** The answers in them, one per document and question. */
+  reviewCells: ReviewCell[];
   evidence: EvidenceRecord[];
   chats: ChatMeta[];
   fileNotes: FileNote[];
@@ -137,6 +145,8 @@ function defaults(): Db {
     findings: [],
     facts: [],
     people: [],
+    reviewTables: [],
+    reviewCells: [],
     evidence: [],
     chats: [],
     fileNotes: [],

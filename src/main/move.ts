@@ -333,6 +333,12 @@ export function createMove(deps: MoveDeps) {
     }
     for (const f of [...db.facts.filter(mine), ...db.people.filter(mine)])
       if (f.edited) f.edited = { ...f.edited, by: as(f.edited.by) };
+    for (const c of db.reviewCells.filter(mine)) {
+      if (c.author) c.author = as(c.author);
+      if (c.reviewedBy) c.reviewedBy = as(c.reviewedBy);
+      if (c.edited) c.edited = { ...c.edited, by: as(c.edited.by) };
+    }
+    for (const t of db.reviewTables.filter(mine)) t.createdBy = as(t.createdBy);
     for (const a of db.annotations.filter(mine)) a.by = as(a.by);
     for (const n of db.fileNotes.filter(mine)) if (n.updatedBy) n.updatedBy = as(n.updatedBy);
     for (const l of db.fileLinks.filter(mine)) l.by = as(l.by);

@@ -89,6 +89,8 @@ Pick one of the suggested questions in the middle of the screen or type your own
 
 - "List every document in this project with a one-line description of each."
 - "Find clauses about renewal or termination and record a finding for each, with citations."
+- "Fill the Leases table." (Set the table up first on the Review tables tab; see
+  [chapter 6](06-findings-evidence-audit.md#review-tables).)
 - "Build a chronology of the events in these documents." (Each event goes on the Chronology tab with its quote; see
   [chapter 6](06-findings-evidence-audit.md#the-chronology).)
 - "Flag anything that is inconsistent between documents: amounts, dates, names or signatures."
@@ -342,10 +344,11 @@ is greyed out while the assistant is answering. The PDF review report (chapter 6
 | Label files (not folders) with a category, tags and the date they were written | Labeled files |
 | Record how two files relate | Linked files |
 | Record a finding with quotes | Recorded finding |
+| Answer the questions of a [review table](06-findings-evidence-audit.md#review-tables) for each document, with quotes, and add documents to it as rows when you ask | Answered in a review table, Added rows to a review table |
 | Add a dated event to the [chronology](06-findings-evidence-audit.md#the-chronology), with quotes | Added to the chronology |
 | Add a person or an organization to [who's who](06-findings-evidence-audit.md#whos-who), with quotes that name them | Added to who's who |
 | Add another name the documents use for someone in who's who | Added other names |
-| Read what is already on record, yours as well as its own: findings and notes in full, the chronology, who's who, highlights with their comments and replies, notes on captured frames, and labels and links with who made each | Listed findings, Read a finding, Read the chronology, Read who's who, Read highlights and comments, Listed file labels |
+| Read what is already on record, yours as well as its own: findings and notes in full, the review tables, the chronology, who's who, highlights with their comments and replies, notes on captured frames, and labels and links with who made each | Listed findings, Read a finding, Read a review table, Read the chronology, Read who's who, Read highlights and comments, Listed file labels |
 | Save what it wrote (a timeline, a table, a memo) as a new document | Saved a document |
 
 What you write yourself is sent to the session's AI model when the assistant reads it, like the text of a

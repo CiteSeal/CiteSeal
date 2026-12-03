@@ -51,6 +51,82 @@ it, and is recorded in the audit log. Anyone who can confirm findings can still 
 the PDF report and the JSON export with the findings, shown as "Written by" you. In a shared project your teammates
 see it like any other finding.
 
+## Review tables
+
+A **review table** asks the same questions of many documents. The documents are its rows and the questions its
+columns, and each cell holds one document's answer to one question, with the passage that gives it. Use one to compare
+leases, contracts, invoices or statements side by side: when each ends, what it costs, which law governs it.
+
+![A review table of four leases: dates, rents, governing law and consent to assign, with a seal on confirmed answers and an open ring on proposed ones, and one answer opened beside the table with its quotation](../screens/review-table.png)
+
+**Setting one up.** On the **Review tables** tab press **Set up a review table** (or **New** when there is one
+already). Give it a name, then its questions. Each question has a **heading**, which the column shows ("Term"), the
+question itself as you would ask a colleague ("When does the lease end?"), and the form its answer takes:
+
+- **Words**, for a short answer in the document's terms;
+- **Yes or no**;
+- **Date**, written as the chronology writes one: `2019`, `2019-03` or `2019-03-04`;
+- **Number**, digits alone (`125000` or `2.5`). Put the unit in the question: "What is the monthly rent, in USD?"
+
+Then choose its **documents**. Only documents on record are listed, which means you or the assistant have opened them.
+To add a whole folder, ask the assistant to open its files and add them to the table: "Add every lease in the Leases
+folder to the Leases table."
+
+**Filling it.** Press **Fill with the assistant…**. A new session opens with the request written in, for you to
+change or send. The assistant reads each document and answers each open cell from that document alone, quoting the
+passage that gives the answer. Each quote is checked word for word against the stored page, as a finding's is. An
+answer whose quote is not on the page, or not in that row's document, is refused. When a document does not answer a
+question, the cell says **Not stated**. Every answer starts as **proposed**. With many documents, the assistant hands
+batches of rows to helpers.
+
+To try the questions on a few documents first, tick their rows and press **Fill 2 rows…** (or however many you
+chose). Check those answers, change the questions if you need to, then fill the rest.
+
+**Checking it.** Each cell shows its answer and a mark: an open ring for proposed, the seal for confirmed, a struck
+ring for rejected. Each column's heading says how many of its answers are confirmed. Click a cell to open it beside the
+table, with the question, the answer, the passage it quotes and who gave it. There you can **Confirm**, **Reject**, or
+put it **Back to proposed**. After a decision the next proposed answer opens, reading across and then down.
+**Confirm all proposed** confirms every proposed answer the table shows. With a filter on, it confirms only those.
+**Undo**, on the line above the table, puts that batch back straight afterwards.
+
+The assistant never changes an answer that someone has confirmed. A rejected or proposed answer can be answered again,
+and the new answer replaces it. The audit log keeps every answer that was given.
+
+**Writing an answer yourself.** In the opened cell, press **Answer it yourself** (or **Write the answer**). Give the
+answer in the question's form, or tick **The document does not say**. Paste the words that give the answer, with
+their page; they are checked against that document before the answer is kept. Passages already quoted stay unless
+you untick them. An answer you write carries your name and starts as confirmed.
+
+**Changing the table.** **Edit table…** renames it, adds, reorders or takes out questions, and adds or takes out
+documents. Before saving, the dialog says what the change will cost:
+
+- Taking out a question, or a document, deletes its answers.
+- Changing a question's wording or form keeps its answers, but marks them with a dashed ring as answers to the earlier
+  question. They count as still to answer: they cannot be confirmed as they are, and filling the table answers them
+  again.
+- A document added later has empty cells. Filling the table answers only those, and leaves the confirmed answers as they
+  are.
+
+**Delete table**, in the same dialog, deletes the table and its answers for everyone on the project. The documents are
+not touched.
+
+**Finding your way.** Type in the box to show only the documents whose name or folder contains the words. Tick
+**Only rows with answers to give or check** to hide the rows whose every answer is confirmed. Click a document's name
+to open it.
+
+### Exporting a review table
+
+Press **Export…** and choose:
+
+- **Excel workbook**, with three sheets. **Answers** is the table as shown, each answer beside its status; numbers go
+  in as numbers, so they can be added up. **Quotations** has one row for each passage quoted, with its page,
+  fingerprint, and who answered and who confirmed. **About** lists the questions as they were asked.
+- **CSV**, the table alone.
+
+Neither includes the documents. Each export is written to the audit log with the file's fingerprint. The project's PDF
+report counts each table's answers on its cover page, and its JSON export includes every table with its answers (see
+[Exporting a review](#exporting-a-review)).
+
 ## The chronology
 
 The **Chronology** tab lists what happened and when, earliest first. Each entry is a **fact**: a date, what
@@ -647,7 +723,8 @@ whoever receives the file can confirm it has not changed.
 
 A report to read and hand over. It contains:
 
-- **A cover page** with who made it and when, the counts, and whether the audit chain verified.
+- **A cover page** with who made it and when, the counts (including how far each review table has got), and whether
+  the audit chain verified.
 - **Findings**, grouped as confirmed, proposed and rejected, each with its quotes, the file, page and fingerprint
   behind each quote, and who decided.
 - **Chronology**: the facts in date order, with their quotes and who decided, the lines marking long stretches with
@@ -678,5 +755,5 @@ terms your own account is under, or that the provider keeps to them.
 ### JSON data
 
 A data file (JSON) that other software can read: the project, its findings, the facts of its chronology and the entries
-of its who's who with who reviewed them, the evidence records with fingerprints, this project's audit entries, and the result of verifying the
+of its who's who and its review tables with their answers, each with who reviewed it, the evidence records with fingerprints, this project's audit entries, and the result of verifying the
 audit chain. It does not include the conversations, and making it contacts no one.

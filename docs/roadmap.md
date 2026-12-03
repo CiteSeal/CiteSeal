@@ -28,6 +28,15 @@ reviewers need before they can start.
 
 ### 1. Review table
 
+**Built on December 3, 2026** (manual, [chapter 6](manual/06-findings-evidence-audit.md#review-tables)): documents as
+rows and questions as columns, each question answered in words, yes or no, a date or a number; each cell answered from
+its own document with a quotation checked word for word (`answer_review_cell`, `read_review_table`,
+`add_review_rows`), or by a person; confirm and reject cell by cell or all at once; chosen rows filled first as a trial;
+a reworded question marks its answers as answers to the earlier wording; confirmed cells are never overwritten; shared
+with the team like findings; Excel (answers, quotations, questions) and CSV export, and a line per table on the report's
+cover. Still open from the plan below: assigning rows to reviewers, finding cells from the search box, and rows for
+files no one has opened yet (today the assistant opens them and adds them).
+
 A grid with documents as rows and questions as columns. Each cell is an answer with a quotation checked like a
 finding's, and a person marks each cell verified. Questions can be tried on a few documents before a full run; new
 documents added to the project fill in without disturbing verified cells. Exports to Excel.

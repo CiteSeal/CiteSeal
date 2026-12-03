@@ -243,6 +243,15 @@ shot('people', async () => {
   // The picture in the manual shows people; a workspace without any keeps that picture.
   if ((await w.locator('.person-row').count()) === 0) throw new Error("this workspace has no one in who's who yet");
 });
+shot('review-table', async () => {
+  await openProject();
+  await tab('Review tables');
+  // The picture in the manual shows a table with answers; a workspace without one keeps that picture.
+  if ((await w.locator('.rt-cell:not(.is-empty)').count()) === 0)
+    throw new Error('this workspace has no answered review table yet');
+  // One proposed answer opened beside the table, with its quotation.
+  await w.locator('.rt-cell.is-proposed .rt-answer').first().click();
+});
 shot('files-list', async () => {
   await openProject();
   await tab('Files');

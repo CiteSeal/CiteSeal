@@ -70,6 +70,9 @@ describe('agent tools', () => {
       'add_person',
       'add_person_names',
       'list_people',
+      'read_review_table',
+      'answer_review_cell',
+      'add_review_rows',
     ]);
     for (const t of tools) expect(t.spec.inputSchema.type).toBe('object');
   });

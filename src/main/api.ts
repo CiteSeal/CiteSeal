@@ -32,6 +32,7 @@ import { transcriptionMethods } from './api/transcription';
 import { chatMethods } from './api/chats';
 import { findingMethods } from './api/findings';
 import { factMethods } from './api/facts';
+import { reviewTableMethods } from './api/reviewTables';
 import { peopleMethods } from './api/people';
 import { exportMethods } from './api/exports';
 
@@ -120,6 +121,7 @@ export function createApi(deps: ApiDeps): Api {
     ...chatMethods(ctx),
     ...findingMethods(ctx),
     ...factMethods(ctx),
+    ...reviewTableMethods(ctx),
     ...peopleMethods(ctx),
     ...exportMethods(ctx),
   };

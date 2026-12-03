@@ -1,0 +1,1009 @@
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { FACT_DATE_HINT } from '../../shared/chronology';
+import {
+  answerLabel,
+  cellIndex,
+  cellKey,
+  cellState,
+  type CellState,
+  KIND_LABEL,
+  openToAnswer,
+  tableProgress,
+} from '../../shared/reviewTable';
+import type {
+  EvidenceRecord,
+  ExportResult,
+  Project,
+  ReviewAnswerKind,
+  ReviewCell,
+  ReviewColumn,
+  ReviewColumnInput,
+  ReviewTable,
+} from '../../shared/types';
+import { api, onProjectChanged } from './api';
+import type { Ctx } from './App';
+import { CitationQuote } from './ProjectFindings';
+import { ExportSaved } from './ProjectMenu';
+import { useLoader } from './useLoader';
+import { ConfirmButton, count, Empty, errorText, Field, fmtDate, Icon, Loading, Modal, SealCheck } from './ui';
+
+// The Review tables tab: documents as rows, questions as columns, and in each cell one document's answer with the
+// passage that gives it. The assistant proposes answers; a person confirms or rejects each one.
+
+const STATE_WORD: Record<CellState, string> = {
+  empty: 'Not answered',
+  changed: 'Answers an earlier question',
+  proposed: 'Proposed',
+  confirmed: 'Confirmed',
+  rejected: 'Rejected',
+};
+
+/** Where a cell is: a question of a table, asked of one document. */
+interface At {
+  columnId: string;
+  evidenceId: string;
+}
+
+export function ReviewTablesTab({
+  ctx,
+  project,
+  readOnly,
+  openDocument,
+  ask,
+}: {
+  ctx: Ctx;
+  project: Project;
+  readOnly: boolean;
+  openDocument(evidenceId: string, page?: number, quote?: string): void;
+  ask?: (draft: string) => void;
+}) {
+  const [tables, reloadTables] = useLoader<ReviewTable[]>(
+    project.id,
+    () => api.listReviewTables(project.id),
+    ctx.notify,
+  );
+  const [evidence] = useLoader<EvidenceRecord[]>(project.id, () => api.listEvidence(project.id), ctx.notify);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const table = tables?.find((t) => t.id === chosen) ?? tables?.[0] ?? null;
+  const [cells, setCells] = useState<ReviewCell[] | null>(null);
+  const tableId = table?.id;
+  const loadCells = useCallback(async () => {
+    if (!tableId) return setCells([]);
+    try {
+      setCells(await api.listReviewCells(tableId));
+    } catch (err) {
+      ctx.notify(errorText(err));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tableId]);
+  useEffect(() => {
+    setCells(null);
+    void loadCells();
+  }, [loadCells]);
+  // A teammate answered or decided a cell and this computer has fetched it: show it without a click.
+  useEffect(() => onProjectChanged(project.id, ['project'], () => void loadCells()), [project.id, loadCells]);
+
+  const [setup, setSetup] = useState<'new' | 'edit' | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [open, setOpen] = useState<At | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [words, setWords] = useState('');
+  const needle = useDeferredValue(words.trim().toLowerCase());
+  const [openOnly, setOpenOnly] = useState(false);
+  /** The answers just confirmed together, for their Undo. */
+  const [batch, setBatch] = useState<string[]>([]);
+  useEffect(() => {
+    setOpen(null);
+    setPicked(new Set());
+    setBatch([]);
+  }, [tableId]);
+
+  const docs = useMemo(() => new Map((evidence ?? []).map((e) => [e.id, e])), [evidence]);
+  const index = useMemo(() => cellIndex(cells ?? []), [cells]);
+  const reload = async () => {
+    await Promise.all([reloadTables(), loadCells()]);
+  };
+
+  if (!tables || !evidence) return <Loading label="Loading the review tables…" />;
+
+  const form = setup && (
+    <TableForm
+      ctx={ctx}
+      project={project}
+      evidence={evidence}
+      table={setup === 'edit' ? table : null}
+      cells={setup === 'edit' ? (cells ?? []) : []}
+      onClose={() => setSetup(null)}
+      onSaved={(t) => {
+        setSetup(null);
+        setChosen(t?.id ?? null);
+        void reload();
+      }}
+    />
+  );
+
+  if (!table) {
+    return (
+      <>
+        {form}
+        <Empty
+          icon="grid"
+          title="No review tables yet"
+          action={
+            !readOnly && (
+              <button className="primary" onClick={() => setSetup('new')}>
+                <Icon name="plus" size={14} /> Set up a review table
+              </button>
+            )
+          }
+        >
+          A review table asks the same questions of many documents: the documents are its rows and the questions its
+          columns. The assistant answers each cell from that one document, quoting the passage that gives the answer,
+          and you confirm or reject each answer.
+        </Empty>
+      </>
+    );
+  }
+
+  if (!cells) return <Loading label="Loading the answers…" />;
+  const progress = tableProgress(table, cells);
+  const rows = table.rows.filter((id) => {
+    const rec = docs.get(id);
+    if (needle && !`${rec?.name ?? ''} ${rec?.path ?? ''}`.toLowerCase().includes(needle)) return false;
+    if (openOnly && !table.columns.some((c) => openToAnswer(cellState(index.get(cellKey(c.id, id)), c)))) return false;
+    return true;
+  });
+  const proposedShown = rows.flatMap((id) =>
+    table.columns
+      .map((c) => index.get(cellKey(c.id, id)))
+      .filter(
+        (cell): cell is ReviewCell =>
+          Boolean(cell) && cellState(cell, columnById(table, cell!.columnId)) === 'proposed',
+      )
+      .map((cell) => cell.id),
+  );
+  const filtered = Boolean(needle || openOnly);
+
+  const fill = () => {
+    if (!ask) return;
+    const chosenRows = table.rows.filter((id) => picked.has(id));
+    const named = (ids: string[]) => ids.map((id) => `${docs.get(id)?.name ?? id} (${id})`).join('; ');
+    ask(
+      chosenRows.length > 0
+        ? `Fill the review table "${table.name}" (${table.id}) for these documents only: ${named(chosenRows)}. Answer each of its questions from each document, quoting the passage that gives the answer, and mark a question not stated where the document does not answer it.`
+        : `Fill the review table "${table.name}" (${table.id}): answer every open cell from its own document, quoting the passage that gives the answer, and mark a question not stated where the document does not answer it. There are ${count(table.rows.length, 'document', 'documents')}; if there are many, hand batches of rows to helpers.`,
+    );
+  };
+
+  const confirmShown = async () => {
+    try {
+      await api.setCellsStatus(table.id, proposedShown, 'confirmed');
+      setBatch(proposedShown);
+      await loadCells();
+    } catch (err) {
+      ctx.notify(errorText(err));
+    }
+  };
+
+  const openCell = open ? index.get(cellKey(open.columnId, open.evidenceId)) : undefined;
+  const openColumn = open ? table.columns.find((c) => c.id === open.columnId) : undefined;
+  /** After a decision, the next answer still waiting for one, reading across and then down. */
+  const nextProposed = (from: At): At | null => {
+    const order = rows.flatMap((evidenceId) => table.columns.map((c) => ({ columnId: c.id, evidenceId })));
+    const at = order.findIndex((p) => p.columnId === from.columnId && p.evidenceId === from.evidenceId);
+    for (const p of [...order.slice(at + 1), ...order.slice(0, Math.max(at, 0))]) {
+      const c = index.get(cellKey(p.columnId, p.evidenceId));
+      if (c && c.status === 'proposed' && cellState(c, columnById(table, p.columnId)) === 'proposed') return p;
+    }
+    return null;
+  };
+  const allPicked = rows.length > 0 && rows.every((id) => picked.has(id));
+
+  return (
+    <div className={`rt${open ? ' with-panel' : ''}`}>
+      {form}
+      {exporting && <ExportTable ctx={ctx} table={table} onClose={() => setExporting(false)} />}
+      <div className="scroll pad-lg stack rt-main">
+        <div className="chron-bar">
+          {tables.length > 1 ? (
+            <select
+              className="fit rt-pick"
+              aria-label="Review table"
+              value={table.id}
+              onChange={(e) => setChosen(e.target.value)}
+            >
+              {tables.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <h2 className="rt-name">{table.name}</h2>
+          )}
+          <div className="filter-search">
+            <Icon name="search" />
+            <input
+              type="search"
+              aria-label="Filter the documents"
+              placeholder="Filter documents by name"
+              value={words}
+              onChange={(e) => setWords(e.target.value)}
+            />
+          </div>
+          <label className="row rt-open-only">
+            <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />
+            <span>Only rows with answers to give or check</span>
+          </label>
+          <span className="grow" />
+          <div className="chron-actions">
+            {!readOnly && ask && (
+              <button
+                className="primary"
+                onClick={fill}
+                title="Opens a new session with the request written in, for you to send"
+              >
+                <Icon name="ai" size={14} />{' '}
+                {picked.size > 0 ? `Fill ${count(picked.size, 'row', 'rows')}…` : 'Fill with the assistant…'}
+              </button>
+            )}
+            {!readOnly && proposedShown.length > 0 && (
+              <button onClick={() => void confirmShown()}>
+                <Icon name="check" size={14} />{' '}
+                {filtered ? `Confirm ${proposedShown.length} proposed` : 'Confirm all proposed'}
+              </button>
+            )}
+            <button onClick={() => setExporting(true)}>Export…</button>
+            {!readOnly && <button onClick={() => setSetup('edit')}>Edit table…</button>}
+            {!readOnly && (
+              <button onClick={() => setSetup('new')} aria-label="New review table" title="New review table">
+                <Icon name="plus" size={14} /> New
+              </button>
+            )}
+          </div>
+        </div>
+        <p className="chron-span">
+          {count(table.rows.length, 'document', 'documents')}, {count(table.columns.length, 'question', 'questions')}:{' '}
+          {[
+            progress.confirmed && `${progress.confirmed} confirmed`,
+            progress.proposed && `${progress.proposed} proposed`,
+            progress.rejected && `${progress.rejected} rejected`,
+            progress.changed && `${progress.changed} answering an earlier question`,
+            progress.empty && `${progress.empty} not answered`,
+          ]
+            .filter(Boolean)
+            .join(', ')}
+          .
+          {batch.length > 0 && (
+            <>
+              {' '}
+              {count(batch.length, 'answer', 'answers')} confirmed just now.{' '}
+              <button
+                className="link"
+                onClick={async () => {
+                  if (await ctx.act(() => api.setCellsStatus(table.id, batch, 'proposed'))) {
+                    setBatch([]);
+                    void loadCells();
+                  }
+                }}
+              >
+                Undo
+              </button>
+            </>
+          )}
+          {picked.size > 0 && (
+            <>
+              {' '}
+              {count(picked.size, 'row', 'rows')} chosen.{' '}
+              <button className="link" onClick={() => setPicked(new Set())}>
+                Clear
+              </button>
+            </>
+          )}
+        </p>
+        {table.rows.length === 0 ? (
+          <p className="muted">
+            This table has no documents yet. Use Edit table to choose them, or ask the assistant to open the documents
+            and add them.
+          </p>
+        ) : rows.length === 0 ? (
+          <div className="row">
+            <span className="muted">No document matches these filters.</span>
+            <button
+              className="small"
+              onClick={() => {
+                setWords('');
+                setOpenOnly(false);
+              }}
+            >
+              Clear filters
+            </button>
+          </div>
+        ) : (
+          <div className="table-scroll rt-scroll">
+            <table className="rt-grid">
+              <thead>
+                <tr>
+                  <th className="rt-doc-head" scope="col">
+                    {!readOnly && (
+                      <input
+                        type="checkbox"
+                        aria-label={allPicked ? 'Choose no rows' : 'Choose every row shown'}
+                        checked={allPicked}
+                        onChange={() => setPicked(allPicked ? new Set() : new Set(rows))}
+                      />
+                    )}
+                    Document
+                  </th>
+                  {table.columns.map((c) => {
+                    const done = table.rows.filter(
+                      (id) => cellState(index.get(cellKey(c.id, id)), c) === 'confirmed',
+                    ).length;
+                    return (
+                      <th key={c.id} scope="col" title={c.question}>
+                        <span className="rt-col-label">{c.label}</span>
+                        <span className="rt-col-meta">
+                          {KIND_LABEL[c.kind]} · {done} of {table.rows.length} confirmed
+                        </span>
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((evidenceId) => {
+                  const rec = docs.get(evidenceId);
+                  return (
+                    <tr key={evidenceId} className={picked.has(evidenceId) ? 'picked' : undefined}>
+                      <th scope="row" className="rt-doc">
+                        {!readOnly && (
+                          <input
+                            type="checkbox"
+                            aria-label={`Choose ${rec?.name ?? 'this document'}`}
+                            checked={picked.has(evidenceId)}
+                            onChange={() => {
+                              const next = new Set(picked);
+                              if (next.has(evidenceId)) next.delete(evidenceId);
+                              else next.add(evidenceId);
+                              setPicked(next);
+                            }}
+                          />
+                        )}
+                        <span className="rt-doc-text">
+                          <button className="doc-link" onClick={() => openDocument(evidenceId)} title={rec?.path}>
+                            {rec?.name ?? 'A document no longer on record'}
+                          </button>
+                          {rec?.path && <span className="rt-doc-path">{rec.path}</span>}
+                        </span>
+                      </th>
+                      {table.columns.map((c) => {
+                        const cell = index.get(cellKey(c.id, evidenceId));
+                        const state = cellState(cell, c);
+                        const here = open?.columnId === c.id && open.evidenceId === evidenceId;
+                        return (
+                          <td key={c.id} className={`rt-cell is-${state}${here ? ' is-open' : ''}`}>
+                            <button
+                              className="rt-answer"
+                              aria-label={`${c.label}, ${rec?.name ?? 'document'}: ${cell ? answerLabel(cell) : 'no answer'}. ${STATE_WORD[state]}.`}
+                              aria-pressed={here}
+                              onClick={() => setOpen(here ? null : { columnId: c.id, evidenceId })}
+                            >
+                              <span className="rt-mark" aria-hidden="true">
+                                {state === 'confirmed' ? (
+                                  <SealCheck size={14} />
+                                ) : (
+                                  <span className={`rt-dot ${state}`} />
+                                )}
+                              </span>
+                              <span className={`rt-text${cell?.notStated ? ' not-stated' : ''}`}>
+                                {cell ? answerLabel(cell) : '—'}
+                              </span>
+                            </button>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="muted small">
+          <span className="rt-legend">
+            <span className="rt-dot proposed" /> proposed
+          </span>
+          <span className="rt-legend">
+            <SealCheck size={12} /> confirmed
+          </span>
+          <span className="rt-legend">
+            <span className="rt-dot rejected" /> rejected
+          </span>
+          <span className="rt-legend">
+            <span className="rt-dot changed" /> answers an earlier wording of the question
+          </span>
+        </p>
+      </div>
+      {open && openColumn && (
+        <CellPanel
+          key={`${open.columnId}|${open.evidenceId}`}
+          ctx={ctx}
+          table={table}
+          column={openColumn}
+          cell={openCell}
+          doc={docs.get(open.evidenceId)}
+          evidenceId={open.evidenceId}
+          readOnly={readOnly}
+          openDocument={openDocument}
+          onClose={() => setOpen(null)}
+          onChanged={async (decided) => {
+            await loadCells();
+            if (decided) {
+              const next = nextProposed(open);
+              if (next) setOpen(next);
+            }
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function columnById(table: ReviewTable, id: string): ReviewColumn {
+  return table.columns.find((c) => c.id === id)!;
+}
+
+/** One cell open beside the table: the question, the answer, the passages behind it, and the decision. */
+function CellPanel({
+  ctx,
+  table,
+  column,
+  cell,
+  doc,
+  evidenceId,
+  readOnly,
+  openDocument,
+  onClose,
+  onChanged,
+}: {
+  ctx: Ctx;
+  table: ReviewTable;
+  column: ReviewColumn;
+  cell: ReviewCell | undefined;
+  doc: EvidenceRecord | undefined;
+  evidenceId: string;
+  readOnly: boolean;
+  openDocument(evidenceId: string, page?: number, quote?: string): void;
+  onClose(): void;
+  /** `decided`: a status was set, so the next proposed answer can be opened. */
+  onChanged(decided: boolean): Promise<void>;
+}) {
+  const state = cellState(cell, column);
+  const [writing, setWriting] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const name = (id: string | null | undefined) => ctx.state.workspace.members.find((m) => m.id === id)?.name ?? '—';
+  const decide = async (status: ReviewCell['status']) => {
+    if (!cell) return;
+    setBusy(true);
+    try {
+      await api.setCellsStatus(table.id, [cell.id], status);
+      await onChanged(status !== 'proposed');
+    } catch (err) {
+      ctx.notify(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <aside className="rt-panel" aria-label={`${column.label}: ${doc?.name ?? 'document'}`}>
+      <header className="rt-panel-head">
+        <div>
+          <h3>{column.label}</h3>
+          <p className="muted small">{column.question}</p>
+        </div>
+        <button className="ghost icon-btn" onClick={onClose} aria-label="Close">
+          <Icon name="close" size={16} />
+        </button>
+      </header>
+      <div className="rt-panel-body stack">
+        <div className="row">
+          <button className="doc-link" onClick={() => openDocument(evidenceId)}>
+            {doc?.name ?? 'Document'}
+          </button>
+          <span className="grow" />
+          <span className={`badge status-${state === 'changed' || state === 'empty' ? 'none' : state}`}>
+            {STATE_WORD[state].toLowerCase()}
+          </span>
+        </div>
+        {state === 'changed' && cell && (
+          <div className="banner">
+            This answers the question as it was asked before: “{cell.question}”. Ask the assistant again, or write the
+            answer yourself.
+          </div>
+        )}
+        {cell && !writing && (
+          <>
+            <div className={`rt-panel-answer${cell.notStated ? ' not-stated' : ''}`}>
+              {cell.notStated ? 'The document does not say.' : answerLabel(cell)}
+            </div>
+            {cell.citations.map((c, i) => (
+              <CitationQuote key={i} c={c} openDocument={openDocument} />
+            ))}
+            {cell.citations.length === 0 && !cell.notStated && (
+              <p className="muted small">No passage is quoted for this answer.</p>
+            )}
+            <p className="muted small">
+              {cell.author ? `Written by ${name(cell.author)}` : `Proposed by ${cell.proposedBy}`} on{' '}
+              {fmtDate(cell.createdAt)}
+              {cell.edited &&
+                cell.edited.at !== cell.createdAt &&
+                `, changed by ${name(cell.edited.by)} on ${fmtDate(cell.edited.at)}`}
+              {cell.reviewedBy && `; ${cell.status} by ${name(cell.reviewedBy)} on ${fmtDate(cell.reviewedAt)}`}.
+            </p>
+          </>
+        )}
+        {!cell && !writing && (
+          <p className="muted">
+            No answer yet. Fill the table with the assistant, or write the answer yourself from the document.
+          </p>
+        )}
+        {writing ? (
+          <AnswerForm
+            ctx={ctx}
+            table={table}
+            column={column}
+            evidenceId={evidenceId}
+            cell={state === 'changed' ? undefined : cell}
+            onClose={() => setWriting(false)}
+            onSaved={async () => {
+              setWriting(false);
+              await onChanged(false);
+            }}
+          />
+        ) : (
+          !readOnly && (
+            <div className="row wrap">
+              {cell && state !== 'changed' && state !== 'confirmed' && (
+                <button className="primary" disabled={busy} onClick={() => void decide('confirmed')}>
+                  <Icon name="check" size={14} /> Confirm
+                </button>
+              )}
+              {cell && state !== 'rejected' && (
+                <button disabled={busy} onClick={() => void decide('rejected')}>
+                  Reject
+                </button>
+              )}
+              {cell && (state === 'confirmed' || state === 'rejected') && (
+                <button disabled={busy} onClick={() => void decide('proposed')}>
+                  Back to proposed
+                </button>
+              )}
+              <button disabled={busy} onClick={() => setWriting(true)}>
+                <Icon name="pencil" size={14} /> {cell ? 'Write the answer' : 'Answer it yourself'}
+              </button>
+            </div>
+          )
+        )}
+      </div>
+    </aside>
+  );
+}
+
+/** A person's own answer: in the question's form, with a passage of the document that is checked before it is kept. */
+function AnswerForm({
+  ctx,
+  table,
+  column,
+  evidenceId,
+  cell,
+  onClose,
+  onSaved,
+}: {
+  ctx: Ctx;
+  table: ReviewTable;
+  column: ReviewColumn;
+  evidenceId: string;
+  /** The answer there now, to the question as it is asked now. */
+  cell: ReviewCell | undefined;
+  onClose(): void;
+  onSaved(): Promise<void>;
+}) {
+  const [answer, setAnswer] = useState(cell && !cell.notStated ? cell.answer : column.kind === 'yes-no' ? 'Yes' : '');
+  const [notStated, setNotStated] = useState(Boolean(cell?.notStated));
+  const [page, setPage] = useState('1');
+  const [quote, setQuote] = useState('');
+  const [keep, setKeep] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api.answerCell(table.id, column.id, evidenceId, {
+        answer,
+        notStated,
+        citations: quote.trim() ? [{ page: Math.max(1, Number(page) || 1), quote: quote.trim() }] : [],
+        dropQuotes: !keep,
+      });
+      await onSaved();
+    } catch (err) {
+      ctx.notify(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form
+      className="stack rt-answer-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <label className="row">
+        <input type="checkbox" checked={notStated} onChange={(e) => setNotStated(e.target.checked)} />
+        <span>The document does not say</span>
+      </label>
+      {!notStated && (
+        <Field
+          label="Answer"
+          hint={
+            column.kind === 'date'
+              ? FACT_DATE_HINT
+              : column.kind === 'number'
+                ? 'Digits alone, such as 125000 or 2.5.'
+                : undefined
+          }
+        >
+          {column.kind === 'yes-no' ? (
+            <select value={answer} onChange={(e) => setAnswer(e.target.value)}>
+              <option>Yes</option>
+              <option>No</option>
+            </select>
+          ) : column.kind === 'text' ? (
+            <textarea rows={3} value={answer} onChange={(e) => setAnswer(e.target.value)} autoFocus />
+          ) : (
+            <input
+              value={answer}
+              inputMode={column.kind === 'number' ? 'decimal' : undefined}
+              onChange={(e) => setAnswer(e.target.value)}
+              autoFocus
+            />
+          )}
+        </Field>
+      )}
+      <Field
+        label="Passage that gives the answer"
+        hint="Copy the words exactly as they are in this document. They are checked against the page before the answer is kept."
+      >
+        <div className="row rt-quote-row">
+          <input
+            className="rt-page"
+            aria-label="Page"
+            inputMode="numeric"
+            value={page}
+            onChange={(e) => setPage(e.target.value.replace(/\D/g, ''))}
+          />
+          <textarea rows={3} aria-label="Quoted words" value={quote} onChange={(e) => setQuote(e.target.value)} />
+        </div>
+      </Field>
+      {cell && cell.citations.length > 0 && (
+        <label className="row">
+          <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+          <span>Keep the {count(cell.citations.length, 'passage', 'passages')} already quoted</span>
+        </label>
+      )}
+      <p className="muted small">Your answer is kept as confirmed in your name.</p>
+      <div className="row end">
+        <button type="button" onClick={onClose} disabled={busy}>
+          Cancel
+        </button>
+        <button className="primary" type="submit" disabled={busy}>
+          {busy ? 'Checking…' : 'Save answer'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+interface ColumnDraft extends ReviewColumnInput {
+  /** Kept on screen only, so a new question has a key before it has an id. */
+  key: string;
+}
+
+let drafted = 0;
+const blankColumn = (): ColumnDraft => ({ key: `new-${++drafted}`, label: '', question: '', kind: 'text' });
+
+/** Setting up a table, or changing one: its name, its questions, and the documents to ask them of. */
+function TableForm({
+  ctx,
+  project,
+  evidence,
+  table,
+  cells,
+  onClose,
+  onSaved,
+}: {
+  ctx: Ctx;
+  project: Project;
+  evidence: EvidenceRecord[];
+  table: ReviewTable | null;
+  cells: ReviewCell[];
+  onClose(): void;
+  /** The table saved, or null when it was deleted. */
+  onSaved(table: ReviewTable | null): void;
+}) {
+  const [name, setName] = useState(table?.name ?? '');
+  const [columns, setColumns] = useState<ColumnDraft[]>(
+    table ? table.columns.map((c) => ({ ...c, key: c.id })) : [blankColumn()],
+  );
+  const [rows, setRows] = useState<Set<string>>(new Set(table?.rows ?? []));
+  const [filter, setFilter] = useState('');
+  const [busy, setBusy] = useState(false);
+  const listed = useMemo(
+    () => [...evidence].sort((a, b) => a.path.localeCompare(b.path) || a.name.localeCompare(b.name)),
+    [evidence],
+  );
+  const shown = listed.filter((e) => `${e.name} ${e.path}`.toLowerCase().includes(filter.trim().toLowerCase()));
+  const change = (key: string, patch: Partial<ColumnDraft>) =>
+    setColumns(columns.map((c) => (c.key === key ? { ...c, ...patch } : c)));
+  const move = (at: number, by: -1 | 1) => {
+    const next = [...columns];
+    [next[at], next[at + by]] = [next[at + by], next[at]];
+    setColumns(next);
+  };
+
+  // What saving would take away: answers to questions taken out, and answers of documents taken out.
+  const keptColumns = new Set(columns.map((c) => c.id).filter(Boolean));
+  const lost = cells.filter((c) => !keptColumns.has(c.columnId) || !rows.has(c.evidenceId)).length;
+  const reworded = table
+    ? columns.filter((c) => {
+        const was = table.columns.find((x) => x.id === c.id);
+        return was && (was.question !== c.question.replace(/[ \t]+/g, ' ').trim() || was.kind !== c.kind);
+      }).length
+    : 0;
+
+  const save = async () => {
+    setBusy(true);
+    const input = {
+      name,
+      columns: columns.map(({ key: _key, ...c }) => c),
+      // The order the documents are listed in here.
+      rows: listed.filter((e) => rows.has(e.id)).map((e) => e.id),
+    };
+    try {
+      const saved = table
+        ? await api.editReviewTable(table.id, {
+            ...input,
+            // Rows already in the table keep their place; new ones go at the end.
+            rows: [...table.rows.filter((r) => rows.has(r)), ...input.rows.filter((r) => !table.rows.includes(r))],
+          })
+        : await api.createReviewTable(project.id, input);
+      onSaved(saved);
+    } catch (err) {
+      ctx.notify(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal title={table ? 'Edit the review table' : 'New review table'} onClose={() => !busy && onClose()} wide>
+      <form
+        className="stack rt-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <Field label="Name">
+          <input value={name} onChange={(e) => setName(e.target.value)} autoFocus placeholder="Leases" />
+        </Field>
+        <fieldset className="rt-questions">
+          <legend>Questions</legend>
+          <p className="muted small">
+            Each question is a column, asked of every document. Write it as you would ask a colleague; the heading is
+            what the column shows.
+          </p>
+          {columns.map((c, i) => (
+            <div key={c.key} className="rt-question card">
+              <div className="row">
+                <input
+                  aria-label={`Heading of question ${i + 1}`}
+                  placeholder="Heading, such as Term"
+                  value={c.label}
+                  onChange={(e) => change(c.key, { label: e.target.value })}
+                />
+                <select
+                  className="fit"
+                  aria-label={`Form of the answer to question ${i + 1}`}
+                  value={c.kind}
+                  onChange={(e) => change(c.key, { kind: e.target.value as ReviewAnswerKind })}
+                >
+                  {(Object.keys(KIND_LABEL) as ReviewAnswerKind[]).map((k) => (
+                    <option key={k} value={k}>
+                      {KIND_LABEL[k]}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="ghost icon-btn"
+                  aria-label={`Move question ${i + 1} up`}
+                  disabled={i === 0}
+                  onClick={() => move(i, -1)}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="ghost icon-btn"
+                  aria-label={`Move question ${i + 1} down`}
+                  disabled={i === columns.length - 1}
+                  onClick={() => move(i, 1)}
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  className="ghost icon-btn"
+                  aria-label={`Take out question ${i + 1}`}
+                  disabled={columns.length === 1}
+                  onClick={() => setColumns(columns.filter((x) => x.key !== c.key))}
+                >
+                  <Icon name="trash" size={14} />
+                </button>
+              </div>
+              <textarea
+                rows={2}
+                aria-label={`Question ${i + 1}`}
+                placeholder="The question, such as: When does the lease end?"
+                value={c.question}
+                onChange={(e) => change(c.key, { question: e.target.value })}
+              />
+            </div>
+          ))}
+          <div>
+            <button type="button" onClick={() => setColumns([...columns, blankColumn()])}>
+              <Icon name="plus" size={14} /> Add a question
+            </button>
+          </div>
+        </fieldset>
+        <fieldset className="rt-docs">
+          <legend>Documents ({rows.size} chosen)</legend>
+          <p className="muted small">
+            Documents appear here once they are on record: opened by you or the assistant. To add a whole folder, ask
+            the assistant to open its files and add them to this table.
+          </p>
+          <div className="row">
+            <div className="filter-search">
+              <Icon name="search" />
+              <input
+                type="search"
+                aria-label="Filter the documents"
+                placeholder="Filter by name or folder"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              />
+            </div>
+            <button
+              type="button"
+              className="small"
+              onClick={() => setRows(new Set([...rows, ...shown.map((e) => e.id)]))}
+            >
+              Choose all shown
+            </button>
+            <button
+              type="button"
+              className="small"
+              onClick={() => setRows(new Set([...rows].filter((id) => !shown.some((e) => e.id === id))))}
+            >
+              Clear shown
+            </button>
+          </div>
+          <ul className="rt-doc-list">
+            {shown.map((e) => (
+              <li key={e.id}>
+                <label className="row">
+                  <input
+                    type="checkbox"
+                    checked={rows.has(e.id)}
+                    onChange={() => {
+                      const next = new Set(rows);
+                      if (next.has(e.id)) next.delete(e.id);
+                      else next.add(e.id);
+                      setRows(next);
+                    }}
+                  />
+                  <span className="rt-doc-text">
+                    <span>{e.name}</span>
+                    <span className="rt-doc-path">
+                      {e.path}
+                      {e.derivedFrom && ' · made by the app from another document'}
+                    </span>
+                  </span>
+                </label>
+              </li>
+            ))}
+            {shown.length === 0 && <li className="muted">No document on record matches.</li>}
+          </ul>
+        </fieldset>
+        {(lost > 0 || reworded > 0) && (
+          <div className="banner" role="status">
+            {lost > 0 &&
+              `${count(lost, 'answer', 'answers')} of the questions or documents taken out will be deleted. `}
+            {reworded > 0 &&
+              `${count(reworded, 'question is', 'questions are')} asked differently: their answers stay, marked as answers to the earlier question, until answered again.`}
+          </div>
+        )}
+        <div className="row">
+          {table && (
+            <ConfirmButton
+              className="danger-text"
+              label="Delete table"
+              title={`Delete “${table.name}”?`}
+              confirm="Delete table"
+              onConfirm={async () => {
+                if (await ctx.act(() => api.deleteReviewTable(table.id))) onSaved(null);
+              }}
+            >
+              The table and its {count(cells.length, 'answer', 'answers')} are deleted for everyone on the project. The
+              audit log keeps every answer that was given. The documents are not touched.
+            </ConfirmButton>
+          )}
+          <span className="grow" />
+          <button type="button" onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
+          <button className="primary" type="submit" disabled={busy}>
+            {table ? 'Save changes' : 'Create table'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function ExportTable({ ctx, table, onClose }: { ctx: Ctx; table: ReviewTable; onClose(): void }) {
+  const [busy, setBusy] = useState<'xlsx' | 'csv' | null>(null);
+  const [saved, setSaved] = useState<(ExportResult & { format: 'xlsx' | 'csv' }) | null>(null);
+  const save = async (format: 'xlsx' | 'csv') => {
+    setBusy(format);
+    try {
+      const result = await api.exportReviewTable(table.id, format);
+      if (result) setSaved({ ...result, format });
+    } catch (err) {
+      ctx.notify(errorText(err));
+    } finally {
+      setBusy(null);
+    }
+  };
+  if (saved)
+    return (
+      <ExportSaved
+        ctx={ctx}
+        title="Export the review table"
+        heading={saved.format === 'xlsx' ? 'Workbook saved' : 'Spreadsheet saved'}
+        saved={saved}
+        onClose={onClose}
+      />
+    );
+  return (
+    <Modal title="Export the review table" onClose={() => !busy && onClose()}>
+      <div className="choices">
+        <button className="choice" disabled={busy !== null} onClick={() => void save('xlsx')}>
+          <span className="choice-title">{busy === 'xlsx' ? 'Saving…' : 'Excel workbook'}</span>
+          <span className="choice-text">
+            The table as it is shown, with each answer's status; every quotation with its page, fingerprint and who
+            answered and confirmed it; and the questions as they were asked.
+          </span>
+        </button>
+        <button className="choice" disabled={busy !== null} onClick={() => void save('csv')}>
+          <span className="choice-title">{busy === 'csv' ? 'Saving…' : 'CSV'}</span>
+          <span className="choice-text">The table alone: one document a row, each answer beside its status.</span>
+        </button>
+      </div>
+      <p className="muted small" style={{ marginTop: 12 }}>
+        Neither file includes the documents. Each export is noted in the audit log with its fingerprint.
+      </p>
+    </Modal>
+  );
+}

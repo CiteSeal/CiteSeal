@@ -123,6 +123,15 @@ export interface ReportInput {
   facts: Fact[];
   /** Who's who. */
   people: Person[];
+  /** Each review table with how its cells stand; the tables themselves are exported from their tab. */
+  reviewTables?: {
+    name: string;
+    documents: number;
+    questions: number;
+    confirmed: number;
+    proposed: number;
+    open: number;
+  }[];
   evidence: EvidenceRecord[];
   chats: (Chat | (ChatMeta & { unavailable: string }))[];
   audit: AuditEntry[];
@@ -336,6 +345,16 @@ export function reportHtml(r: ReportInput): string {
     <tr><td>Findings</td><td>${counts('confirmed')} confirmed, ${counts('proposed')} proposed, ${counts('rejected')} rejected</td></tr>
     <tr><td>Chronology</td><td>${facts.filter((f) => f.status === 'confirmed').length} confirmed, ${facts.filter((f) => f.status === 'proposed').length} proposed, ${facts.filter((f) => f.status === 'rejected').length} rejected</td></tr>
     <tr><td>Who's who</td><td>${r.people.filter((p) => p.status !== 'rejected' && p.kind === 'person').length} people and ${r.people.filter((p) => p.status !== 'rejected' && p.kind === 'organization').length} organizations, ${r.people.filter((p) => p.status === 'proposed').length} of them proposed</td></tr>
+    ${
+      r.reviewTables?.length
+        ? `<tr><td>Review tables</td><td>${r.reviewTables
+            .map(
+              (t) =>
+                `${esc(t.name)}: ${t.documents} documents × ${t.questions} questions, ${t.confirmed} answers confirmed, ${t.proposed} proposed, ${t.open} still to answer`,
+            )
+            .join('<br>')}</td></tr>`
+        : ''
+    }
     <tr><td>Documents acquired</td><td>${r.evidence.length}</td></tr>
     <tr><td>Sessions (conversations)</td><td>${r.chats.length}</td></tr>
     <tr><td>Models used</td><td>${r.models.length ? r.models.map((m) => `${esc(m.profile)} (${esc(ACCESS_LABEL[m.access]).toLowerCase()})`).join(', ') : 'none'}</td></tr>

@@ -9,6 +9,7 @@ import { docReviewHtml, type DrawnMark, withOriginal } from '../forensics/docRep
 import { fetchPage, snapshotPage } from '../policyPages';
 import { chatHtml, modelsUsed, policyUrls, reportHtml, type ReportInput } from '../report';
 import { chronologyCsv, chronologyHtml } from '../chronologyReport';
+import { tableProgress } from '../../shared/reviewTable';
 import { now, sha256Hex } from '../util';
 import { clientInfo, type ApiContext } from './context';
 
@@ -220,6 +221,22 @@ export function exportMethods(
           findings,
           facts,
           people,
+          reviewTables: db.reviewTables
+            .filter((t) => t.projectId === projectId)
+            .map((t) => {
+              const p = tableProgress(
+                t,
+                db.reviewCells.filter((c) => c.tableId === t.id),
+              );
+              return {
+                name: t.name,
+                documents: t.rows.length,
+                questions: t.columns.length,
+                confirmed: p.confirmed,
+                proposed: p.proposed,
+                open: p.empty + p.changed + p.rejected,
+              };
+            }),
           evidence,
           chats,
           audit: projectLog(projectId),
@@ -266,6 +283,14 @@ export function exportMethods(
           ...p,
           reviewedByName: memberName(p.reviewedBy),
         })),
+        reviewTables: db.reviewTables
+          .filter((t) => t.projectId === projectId)
+          .map((t) => ({
+            ...t,
+            cells: db.reviewCells
+              .filter((c) => c.tableId === t.id)
+              .map((c) => ({ ...c, reviewedByName: memberName(c.reviewedBy) })),
+          })),
         evidence: await ctx.api.listEvidence(projectId),
         // Whole-chain result; the entries below are this project's subset of that chain.
         auditChainVerification: await ctx.api.verifyAudit(),
@@ -284,6 +309,7 @@ export function exportMethods(
           findings: bundle.findings.length,
           facts: bundle.facts.length,
           people: bundle.people.length,
+          reviewTables: bundle.reviewTables.length,
           evidence: bundle.evidence.length,
         },
       });
