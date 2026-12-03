@@ -1,11 +1,14 @@
 import { errorText } from '../../shared/text';
 import type { MemberPatchBody } from '../../../server/protocol/wire.ts';
-import type { Api, AppState, Member, ProviderModels } from '../../shared/types';
-import { missingKey } from '../../shared/providers';
+import path from 'node:path';
+import type { Api, AppState, LocalModelState, Member, ProviderModels } from '../../shared/types';
+import { EMBEDDED_MODEL_ID, missingKey } from '../../shared/providers';
 import { FIELDS, type ReviewerProfile } from '../../shared/personas';
 import { createModelProvider, describeModelError, modelKeyName } from '../models';
 import { chatModels, listAnthropicModelInfo, listModels } from '../models/openaiCompat';
 import { OAUTH_REDIRECT_URI } from '../oauth';
+import { LOCAL_MODEL, localModelPresent } from '../localModel';
+import { downloadSpeechModel, modelBytes } from '../speechModel';
 import { newId, now, sha256Hex } from '../util';
 import { type ApiContext } from './context';
 
@@ -29,6 +32,8 @@ export function workspaceMethods(
   | 'testModelProfile'
   | 'listEndpointModels'
   | 'removeModelProfile'
+  | 'localModel'
+  | 'downloadLocalModel'
   | 'setProfile'
   | 'setReviewer'
   | 'setTheme'
@@ -39,6 +44,14 @@ export function workspaceMethods(
   const { deps, store, secrets, audit, db } = ctx;
   const { sync, remote, share, freshen } = ctx.team;
   const { me, requireRole, requireLocalAdmin, canSee } = ctx.access;
+  const localState = (): LocalModelState => ({
+    ready: Boolean(deps.localModel) && localModelPresent(deps.localModel!.dir),
+    label: LOCAL_MODEL.label,
+    bytes: modelBytes(LOCAL_MODEL),
+    source: `huggingface.co/${LOCAL_MODEL.repo}`,
+    folder: deps.localModel ? path.join(deps.localModel.dir, LOCAL_MODEL.id) : '',
+    file: LOCAL_MODEL.files[0].path,
+  });
   const { builtInCloud } = ctx.storage;
   const { learnVision, learnWindow, providerModels, profileById } = ctx.models;
   const { speechJobs } = ctx.speechWork;
@@ -182,6 +195,11 @@ export function workspaceMethods(
 
     async saveModelProfile(input, apiKey) {
       const actor = requireLocalAdmin();
+      if (input.kind === 'embedded') {
+        // The built-in model has no address, no key and one model.
+        Object.assign(input, { model: EMBEDDED_MODEL_ID, baseUrl: undefined });
+        apiKey = undefined;
+      }
       if (input.kind === 'openai-compatible' && !input.baseUrl?.trim()) {
         throw new Error('An OpenAI-compatible profile needs a base URL, for example https://host/v1.');
       }
@@ -228,7 +246,8 @@ export function workspaceMethods(
           system: 'This is a connection test. Reply with the single word OK.',
           turns: [{ role: 'user', text: 'Reply with the single word OK.', by: actor.id, at: now() }],
           tools: [],
-          signal: AbortSignal.timeout(45_000),
+          // The built-in model is checked and loaded into memory the first time, which takes longer than an answer.
+          signal: AbortSignal.timeout(profile.kind === 'embedded' ? 180_000 : 45_000),
           onText: () => {},
         });
         result = { ok: true, message: res.servedModel };
@@ -273,6 +292,43 @@ export function workspaceMethods(
       secrets.delete(modelKeyName(id));
       store.save();
       audit.append({ actor: actor.id, projectId: null, action: 'model_profile.remove', detail: { profileId: id } });
+    },
+
+    async localModel() {
+      return localState();
+    },
+
+    async downloadLocalModel() {
+      const actor = requireLocalAdmin();
+      if (!deps.localModel) throw new Error('The built-in model cannot be downloaded in this session.');
+      const { dir, fetch: get } = deps.localModel;
+      if (localModelPresent(dir)) return localState();
+      // Two screens asking at once share the one download.
+      ctx.state.localDownload ??= downloadSpeechModel(dir, {
+        model: LOCAL_MODEL,
+        fetch: get ?? ((url, init) => fetch(url, init)),
+        onProgress: (done, total) =>
+          deps.emit({ chatId: 'local-model', type: 'progress', done, total, step: 'Downloading the built-in model' }),
+      })
+        .then(() => {
+          audit.append({
+            actor: actor.id,
+            projectId: null,
+            action: 'model.local_download',
+            detail: {
+              model: LOCAL_MODEL.label,
+              source: `huggingface.co/${LOCAL_MODEL.repo}`,
+              revision: LOCAL_MODEL.revision,
+              bytes: modelBytes(LOCAL_MODEL),
+              files: LOCAL_MODEL.files.map((f) => ({ path: f.path, sha256: f.sha256 })),
+            },
+          });
+        })
+        .finally(() => {
+          ctx.state.localDownload = null;
+        });
+      await ctx.state.localDownload;
+      return localState();
     },
 
     async setProfile(profile) {

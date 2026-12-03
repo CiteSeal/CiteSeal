@@ -26,6 +26,9 @@ export const OPENAI_MODELS: SuggestedModel[] = [
   { id: 'gpt-5-nano', label: 'GPT-5 nano', text: 'Fastest, lowest cost' },
 ];
 
+/** The model id saved on a profile of the built-in model. */
+export const EMBEDDED_MODEL_ID = 'qwen3.5-0.8b-q4_0';
+
 export interface ProviderPreset {
   id: string;
   label: string;
@@ -412,6 +415,19 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     policyUrl: 'https://platform.kimi.ai/docs/agreement/userprivacy',
   },
   {
+    id: 'embedded',
+    label: 'Built into CiteSeal',
+    tier: 'own',
+    kind: 'embedded',
+    text: 'A small model the app runs itself. Nothing to install; downloaded once.',
+    modelExample: EMBEDDED_MODEL_ID,
+    model: EMBEDDED_MODEL_ID,
+    keyOptional: true,
+    access: 'private',
+    policy:
+      'Runs inside CiteSeal on this computer; nothing is sent to anyone. The model (Qwen3.5 0.8B, Apache 2.0 license) is downloaded once from huggingface.co and checked against its fingerprint. It is small: it follows instructions and quotes well enough to try the app, but misses more than a large model.',
+  },
+  {
     id: 'ollama',
     label: 'Ollama',
     tier: 'own',
@@ -482,6 +498,7 @@ type ProfileLike = { kind: ModelKind; baseUrl?: string; model?: string };
 /** The preset a saved profile most likely came from. */
 export function presetOf(p: ProfileLike): ProviderPreset {
   if (p.kind === 'anthropic') return PROVIDER_PRESETS.find((x) => x.id === 'anthropic')!;
+  if (p.kind === 'embedded') return PROVIDER_PRESETS.find((x) => x.id === 'embedded')!;
   const match = PROVIDER_PRESETS.find(
     (x) => x.baseUrl === p.baseUrl || x.regions?.some((r) => r.baseUrl === p.baseUrl),
   );
@@ -556,6 +573,7 @@ export function thinkingStops(p: ProfileLike): ThinkingStop[] {
     if (/haiku-4|sonnet-4-5|opus-4-[01]|claude-3/.test(m)) return ON_OFF;
     return stops(['off', 'low', 'medium', 'high', 'xhigh', 'max']);
   }
+  if (p.kind === 'embedded') return ON_OFF;
   const id = presetOf(p).id;
   const family = familyStops(m, id);
   if (family) return family;
@@ -665,8 +683,16 @@ export function noThinkingParams(p: ProfileLike): Record<string, unknown> {
   return NO_THINKING[presetOf(p).id] ?? {};
 }
 
+/** The endpoint written in the audit log for a profile's calls: its address, Anthropic's API, or the built-in model. */
+export function endpointOf(p: ProfileLike): string {
+  if (p.kind === 'embedded') return EMBEDDED_ENDPOINT;
+  return p.baseUrl ?? 'api.anthropic.com';
+}
+export const EMBEDDED_ENDPOINT = 'built-in';
+
 /** Whether document text sent to this profile leaves hardware the user controls. */
 export function accessOf(p: ProfileLike): Access {
+  if (p.kind === 'embedded') return 'private';
   if (p.kind === 'anthropic') return p.baseUrl && isPrivateAddress(p.baseUrl) ? 'unknown' : 'public';
   if (isPrivateAddress(p.baseUrl)) return 'private';
   const preset = presetOf(p);

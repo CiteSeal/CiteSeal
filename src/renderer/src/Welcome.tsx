@@ -264,7 +264,7 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
             <p className="lede">
               What the assistant reads is sent to the model you pick, with your own key. Each provider is marked private
               or public; the <em>i</em> shows what it says it does with your data. To keep everything on this computer,
-              choose Ollama or LM Studio.
+              choose Built into CiteSeal, Ollama or LM Studio.
             </p>
             <ModelSetup ctx={ctx} />
             <div className="welcome-foot">

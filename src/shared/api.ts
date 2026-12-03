@@ -53,6 +53,7 @@ import type {
   SearchResult,
   SettingsPatch,
   SpeechModelState,
+  LocalModelState,
   Thinking,
   TriageReport,
   ViewedDocument,
@@ -86,6 +87,10 @@ export interface Api {
     kind?: 'anthropic';
   }): Promise<{ id: string; label?: string }[]>;
   removeModelProfile(id: string): Promise<void>;
+  /** Whether the model built into the app is on this computer, and how big the download is if it is not. */
+  localModel(): Promise<LocalModelState>;
+  /** Fetches the built-in model, once, after the person agreed to it. Progress arrives as "progress" events for the job "local-model". */
+  downloadLocalModel(): Promise<LocalModelState>;
 
   /** Join a workspace server with a one-time invite link. */
   syncJoin(link: string, name: string): Promise<void>;
@@ -394,6 +399,7 @@ export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
   'viewDocument',
   'frameImage',
   'speechModel',
+  'localModel',
   'searchProject',
   'openSourceFolder',
   'searchIndexStatus',

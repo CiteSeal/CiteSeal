@@ -21,6 +21,8 @@ export interface EngineInit {
   appVersion: string;
   /** Where the speech model is kept; absent where speech cannot be written out. */
   speechModelDir?: string;
+  /** Where the model built into the app is kept; absent where it cannot be run. */
+  localModelDir?: string;
   /** Development: a folder served in place of Dropbox, OneDrive and Box. */
   demoFolder?: string;
 }

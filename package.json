@@ -28,6 +28,7 @@
     "jszip": "^3.10.2",
     "mammoth": "^1.13.0",
     "marked": "^18.3.0",
+    "node-llama-cpp": "^3.22.4",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",

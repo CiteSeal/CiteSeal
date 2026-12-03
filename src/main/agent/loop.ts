@@ -18,7 +18,7 @@ import {
   type Turn,
 } from '../../shared/types';
 import type { AuditLog } from '../audit';
-import { accessOf, privacyParams, regionOf } from '../../shared/providers';
+import { accessOf, privacyParams, regionOf, endpointOf } from '../../shared/providers';
 import { imageKey, type ModelImage } from '../forensics/images';
 import { DROP_RETRY, isContextOverflow, isDroppedConnection } from '../models';
 import type { ModelProvider, ModelResponse, ModelTurn, ToolSpec } from '../models/types';
@@ -320,7 +320,7 @@ function modelCalls(args: LoopArgs) {
           ...(delegated ? { delegatedRun: delegated.runId } : {}),
           profile: profile.name,
           requestedModel: profile.model,
-          endpoint: profile.baseUrl ?? 'api.anthropic.com',
+          endpoint: endpointOf(profile),
           access: accessOf(profile),
           dataPolicy: profile.dataPolicy,
           ...(profile.zdrOnly ? { zdrOnlyRequested: true } : {}),
@@ -401,7 +401,7 @@ function modelCalls(args: LoopArgs) {
         kind: profile.kind,
         requestedModel: profile.model,
         servedModel: res.servedModel,
-        endpoint: profile.baseUrl ?? 'api.anthropic.com',
+        endpoint: endpointOf(profile),
         access: accessOf(profile),
         dataPolicy: profile.dataPolicy,
         ...(profile.zdrOnly ? { zdrOnlyRequested: true } : {}),

@@ -52,6 +52,13 @@ export function assumedContext(model: string): number | undefined {
   return ASSUMED.find(([re]) => re.test(model))?.[1];
 }
 
+/**
+ * The window the built-in model is run with unless its profile sets another. The model itself takes far more,
+ * but the app holds the whole window in memory on the reviewer's computer, and a model this small reads a long
+ * conversation poorly.
+ */
+export const EMBEDDED_WINDOW = 32_768;
+
 /** Tokens a model takes in one request, and where that figure comes from; undefined when nothing is known. */
 export function contextSource(
   p: ContextProfile,
@@ -60,7 +67,7 @@ export function contextSource(
   if (p.contextWindow) return { tokens: p.contextWindow, from: 'set' };
   const listed = learned?.[contextKey(p)];
   if (listed) return { tokens: listed, from: 'listed' };
-  const assumed = assumedContext(p.model);
+  const assumed = p.kind === 'embedded' ? EMBEDDED_WINDOW : assumedContext(p.model);
   return assumed ? { tokens: assumed, from: 'assumed' } : undefined;
 }
 

@@ -406,8 +406,10 @@ void app.whenReady().then(async () => {
   const demoFolder = app.isPackaged ? undefined : process.env.CITESEAL_DEMO_DRIVE;
   // The speech model is kept beside the data, not in it: it is the same for every workspace on this computer.
   const speechModelDir = path.join(app.getPath('userData'), 'speech-models');
+  // So is the model built into the app.
+  const localModelDir = path.join(app.getPath('userData'), 'models');
   try {
-    await engine.call('init', { dataDir, appVersion: app.getVersion(), speechModelDir, demoFolder });
+    await engine.call('init', { dataDir, appVersion: app.getVersion(), speechModelDir, localModelDir, demoFolder });
   } catch (err) {
     dialog.showErrorBox('CiteSeal could not open its data', `${errorText(err)}\n\nThe app will quit.`);
     app.exit(1);

@@ -4,6 +4,7 @@ import {
   OFFERED_CLOUD_PROVIDERS,
   type CloudProvider,
   type Effort,
+  type LocalModelState,
   type ModelProfile,
   type ModelTestResult,
 } from '../../shared/types';
@@ -35,7 +36,7 @@ import {
   contextSource,
   parseTokens,
 } from '../../shared/context';
-import { api } from './api';
+import { api, onAgentEvent } from './api';
 import type { Ctx } from './App';
 import { ConfirmButton, CopyValue, errorText, Field, Flag, Icon, InfoTip, Modal, SealCheck, SealTrace } from './ui';
 import { Overflow } from './Overflow';
@@ -48,7 +49,7 @@ const blankFor = (preset: ProviderPreset): ProfileDraft => ({
   name: preset.id === 'custom' ? '' : preset.label,
   kind: preset.kind,
   model: preset.model ?? '',
-  baseUrl: preset.kind === 'anthropic' ? undefined : (preset.regions?.[0].baseUrl ?? preset.baseUrl ?? ''),
+  baseUrl: preset.kind !== 'openai-compatible' ? undefined : (preset.regions?.[0].baseUrl ?? preset.baseUrl ?? ''),
   effort: preset.kind === 'anthropic' ? 'high' : undefined,
   dataPolicy: '',
   ...(preset.zdrOption ? { zdrOnly: true } : {}),
@@ -203,6 +204,66 @@ function ContextFields(props: {
   );
 }
 
+const megabytes = (bytes: number) => `${Math.round(bytes / 1e6).toLocaleString('en-US')} MB`;
+
+/** The built-in model's file: on this computer, or a download to agree to, with its progress while it runs. */
+function LocalModelBox({ state, onState }: { state: LocalModelState | null; onState(s: LocalModelState): void }) {
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(
+    () =>
+      onAgentEvent((ev) => {
+        if (ev.type === 'progress' && ev.chatId === 'local-model') setProgress({ done: ev.done, total: ev.total });
+      }),
+    [],
+  );
+  if (!state) return null;
+  if (state.ready)
+    return (
+      <div className="banner good">
+        <Icon name="check" size={14} /> {state.label} is on this computer, in {state.folder}.
+      </div>
+    );
+  const download = async () => {
+    setError(null);
+    setProgress({ done: 0, total: state.bytes });
+    try {
+      onState(await api.downloadLocalModel());
+    } catch (err) {
+      setError(errorText(err));
+    }
+    setProgress(null);
+  };
+  return (
+    <div className="policy-box stack tight">
+      <div>
+        The model, {state.label}, is not part of the app. It is downloaded once ({megabytes(state.bytes)}) from{' '}
+        <span className="mono">{state.source}</span> and checked against its fingerprint before it is used. To give this
+        computer the file by hand instead, put <span className="mono">{state.file}</span> in{' '}
+        <span className="mono">{state.folder}</span>.
+      </div>
+      {progress ? (
+        <div className="progress-box" role="status" aria-live="polite">
+          <div className="progress-line">
+            <span>Downloading {state.label}…</span>
+            <span className="muted">
+              {megabytes(progress.done)} of {megabytes(progress.total)}
+            </span>
+          </div>
+          <progress max={progress.total || 1} value={progress.done} />
+        </div>
+      ) : (
+        <div className="row">
+          <button className="primary" onClick={() => void download()}>
+            Download {state.label} ({megabytes(state.bytes)})
+          </button>
+        </div>
+      )}
+      {error && <div className="banner bad">{error}</div>}
+    </div>
+  );
+}
+
 export function ModelSetup({ ctx }: { ctx: Ctx }) {
   const { modelProfiles, defaultModelProfileId, contextModels } = ctx.state.settings;
   const [draft, setDraft] = useState<ProfileDraft | null>(null);
@@ -218,6 +279,12 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
   const [modelLabels, setModelLabels] = useState<Record<string, string>>({});
   /** The context size as typed, so "128k" or "128,000" can be written as it is read. */
   const [windowText, setWindowText] = useState('');
+  /** Whether the built-in model's file is here, asked for when its form is opened. */
+  const [local, setLocal] = useState<LocalModelState | null>(null);
+  useEffect(() => {
+    if (draft?.kind === 'embedded') api.localModel().then(setLocal, (err) => ctx.notify(errorText(err)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft?.kind]);
   const edit = (d: ProfileDraft | null, from?: ProviderPreset) => {
     setDraft(d);
     setWindowText(d?.contextWindow ? d.contextWindow.toLocaleString('en-US') : '');
@@ -340,7 +407,9 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
                     ? 'API key stored in the OS keychain'
                     : p.kind === 'anthropic'
                       ? 'No key stored; uses ANTHROPIC_API_KEY from the environment'
-                      : 'No API key',
+                      : p.kind === 'embedded'
+                        ? 'Runs inside CiteSeal on this computer'
+                        : 'No API key',
                   p.zdrOnly && 'zero-retention hosts only',
                   p.contextWindow && `${p.contextWindow.toLocaleString('en-US')}-token context`,
                   p.compactPercent && `summarized at ${p.compactPercent}%`,
@@ -357,7 +426,7 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
                   {presetOf(p).id === 'custom' && p.baseUrl ? ` · ${p.baseUrl}` : ''}
                 </span>
                 {p.id === defaultModelProfileId && modelProfiles.length > 1 && <span className="badge">default</span>}
-                {!p.hasKey && p.kind !== 'anthropic' && <span className="badge">no key</span>}
+                {!p.hasKey && p.kind === 'openai-compatible' && <span className="badge">no key</span>}
                 <AccessBadge access={accessOf(p)} /> <ZdrBadge zdr={zdrOf(p)} /> <RegionFlag region={regionOf(p)} />
               </div>
               {t === 'running' && <div className="test-line">Sending a test request…</div>}
@@ -514,25 +583,28 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
               </Field>
             </div>
           )}
-          <Field
-            label={preset.keyOptional ? 'API key (if needed)' : 'API key'}
-            hint={
-              keySaved
-                ? 'Leave empty to keep the saved key.'
-                : 'Stored securely on this computer and sent only to this provider.'
-            }
-          >
-            <input
-              autoFocus={!custom}
-              type="password"
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              autoComplete="off"
-              placeholder={
-                keySaved ? 'A key is saved. Type a new one to replace it.' : draft.id ? 'No key saved' : undefined
+          {draft.kind === 'embedded' && <LocalModelBox state={local} onState={setLocal} />}
+          {draft.kind !== 'embedded' && (
+            <Field
+              label={preset.keyOptional ? 'API key (if needed)' : 'API key'}
+              hint={
+                keySaved
+                  ? 'Leave empty to keep the saved key.'
+                  : 'Stored securely on this computer and sent only to this provider.'
               }
-            />
-          </Field>
+            >
+              <input
+                autoFocus={!custom}
+                type="password"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                autoComplete="off"
+                placeholder={
+                  keySaved ? 'A key is saved. Type a new one to replace it.' : draft.id ? 'No key saved' : undefined
+                }
+              />
+            </Field>
+          )}
           {preset.suggestedModels && (
             <Field
               label="Model"
@@ -691,7 +763,12 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
             <button onClick={() => edit(null)}>Cancel</button>
             <button
               className="primary"
-              disabled={saving || Object.keys(contextProblems(windowText, draft.compactPercent)).length > 0}
+              disabled={
+                saving ||
+                Object.keys(contextProblems(windowText, draft.compactPercent)).length > 0 ||
+                (draft.kind === 'embedded' && !local?.ready)
+              }
+              title={draft.kind === 'embedded' && !local?.ready ? 'Download the model first.' : undefined}
               onClick={() => void saveAndTest()}
             >
               Save and test

@@ -64,6 +64,8 @@ export function guessVision(model: string): boolean | undefined {
 
 /** True, false, or undefined when nothing is known yet. */
 export function seesPictures(p: VisionProfile, learned: Record<string, boolean> | undefined): boolean | undefined {
+  // The built-in model is run for text only: its picture reader is not loaded.
+  if (p.kind === 'embedded') return false;
   return learned?.[visionKey(p)] ?? guessVision(p.model);
 }
 

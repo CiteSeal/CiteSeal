@@ -9,6 +9,7 @@ import { EvidenceStore } from '../evidence';
 import { localOcr, localOcrWords, stopOcr, warmOcr } from '../forensics/ocr';
 import type { SpeechOptions, SpeechRecogniser } from '../forensics/speech';
 import type { VideoOpener } from '../forensics/video';
+import { closeLocalModel, setLocalModelDir } from '../localModel';
 import { newMediaAddress } from '../mediaAddress';
 import { type RpcMessage, type RpcPeer, rpcPeer } from '../rpc';
 import { Entry } from '@napi-rs/keyring';
@@ -98,6 +99,7 @@ export function startEngine(
     const demoDrives = new Map<string, FolderDrive>();
     const { demoFolder } = init;
 
+    if (init.localModelDir) setLocalModelDir(init.localModelDir);
     api = createApi({
       store,
       secrets,
@@ -124,6 +126,7 @@ export function startEngine(
       openWindow: (query) => shell.note('openWindow', query),
       ocrWords: localOcrWords,
       ...(init.speechModelDir ? { speech: { modelDir: init.speechModelDir, recognise, fetch } } : {}),
+      ...(init.localModelDir ? { localModel: { dir: init.localModelDir, fetch } } : {}),
       emit: (event) => shell.note('emit', event),
       changed: (change) => shell.note('changed', change ?? { scope: 'team' }),
       media: (file, name) => {
@@ -163,6 +166,7 @@ export function startEngine(
       // A key or sign-in saved just before quitting may still be being encrypted.
       await secrets?.settled();
       await stopOcr();
+      await closeLocalModel();
     },
     speechProgress: (job, done, total, step) => speechJobs.get(job)?.onProgress?.(done, total, step),
     speechPlan: (job, plan) => speechJobs.get(job)?.onPlan?.(plan),
