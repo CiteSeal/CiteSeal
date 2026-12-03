@@ -11,6 +11,7 @@ import { createSearch } from '../src/main/search';
 import { MemorySecretStore } from '../src/main/secrets';
 import { Store } from '../src/main/store';
 import { fixture, tempDir } from './helpers';
+import type { AgentEvent } from '../src/shared/types';
 
 describe('reading documents without keeping copies', () => {
   const streaming = () => {
@@ -1431,5 +1432,62 @@ describe('transcribing a document from the Evidence tab', () => {
     // Shown on the Evidence tab as sent to that model, with a picture.
     const listed = (await api.listEvidence(project.id)).find((e) => e.id === original.id)!;
     expect(listed.sentTo).toEqual([expect.objectContaining({ profile: 'Ollama', picture: true })]);
+  });
+});
+
+describe('a document being read by text recognition', () => {
+  it('is in the app state while it is read and told to the screen as it starts, moves on and ends', async () => {
+    const dir = tempDir();
+    const store = new Store(dir);
+    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
+    const evidence = new EvidenceStore(dir, store, audit);
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    evidence.ocr = async () => {
+      await held;
+      return { text: 'Invoice 7', confidence: 80 };
+    };
+    const fx = fixture();
+    fx.drive.put('/Case/invoice.png', fs.readFileSync(path.join(__dirname, 'fixtures', 'scan.png')));
+    const events: AgentEvent[] = [];
+    const api = createApi({
+      store,
+      audit,
+      secrets: new MemorySecretStore(),
+      evidence,
+      openUrl: async () => {},
+      emit: (ev) => void events.push(ev),
+      chooseSavePath: async () => null,
+      connectorFor: () => fx.drive,
+      publicIp: async () => null,
+    });
+    store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
+    const project = await api.createProject({ name: 'P', description: '' });
+    await api.addSource(project.id, 'conn_1', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
+    const rec = await evidence.acquire({
+      projectId: project.id,
+      source: store.db.projects[0].sources[0],
+      connector: fx.drive,
+      fileRef: '/Case/invoice.png',
+      actor: store.db.workspace.currentMemberId,
+    });
+
+    const reading = evidence.text(rec);
+    await new Promise((r) => setTimeout(r, 20));
+    expect((await api.getState()).ocrJobs).toEqual([
+      expect.objectContaining({ evidenceId: rec.id, projectId: project.id, name: 'invoice.png', stage: 'reading' }),
+    ]);
+    release();
+    await reading;
+    expect((await api.getState()).ocrJobs).toEqual([]);
+    const told = events.filter((e) => e.type === 'ocr_job').map((e) => e.type === 'ocr_job' && e.job);
+    expect(told.map((j) => j && [j.stage, j.done, j.total])).toEqual([
+      ['reading', 0, 1],
+      ['reading', 1, 1],
+      ['done', 1, 1],
+    ]);
+    // Read from its cache the next time: nothing more is told.
+    await evidence.text(rec);
+    expect(events.filter((e) => e.type === 'ocr_job')).toHaveLength(3);
   });
 });

@@ -10,6 +10,7 @@ import { type Section, SettingsModal } from './Settings';
 import { Home, ProjectCreator } from './Setup';
 import { Welcome } from './Welcome';
 import { DocumentViewer } from './Viewer';
+import { OcrTray } from './OcrTray';
 import { SpeechTray } from './Speech';
 import { UserMenu } from './UserMenu';
 import { count, errorText, Icon, Loading, Logo, Modal, type Notice, Toast, warnFailed } from './ui';
@@ -301,6 +302,7 @@ export function App() {
             ctx={ctx}
             openDocument={(projectId, evidenceId) => go({ kind: 'project', projectId, evidenceId })}
           />
+          <OcrTray ctx={ctx} openDocument={(projectId, evidenceId) => go({ kind: 'project', projectId, evidenceId })} />
           <UserMenu
             ctx={ctx}
             openSettings={() => setSettingsAt('Your profile')}

@@ -30,6 +30,8 @@ export interface ExtractOptions {
   ocr?(image: Buffer): Promise<{ text: string; confidence: number }>;
   /** How many scanned pages of one document `ocr` may be given at once: as many as it reads side by side. */
   parallel?: number;
+  /** Told how many scanned pages or pictures `ocr` will read, and again as each is read. */
+  onOcr?(done: number, total: number): void;
   /** Decodes videos into still pictures. Without it, the text shown in a video is not readable. */
   video?: VideoOpener;
   /**
@@ -183,6 +185,9 @@ export async function extractPages(
       const scanned = text.map((t, i) => i).filter((i) => text[i].trim().length < SCAN_TEXT_CHARS);
       let next = 0;
       let taken = 0;
+      let readSoFar = 0;
+      const total = Math.min(scanned.length, MAX_OCR_PAGES);
+      if (total > 0) options.onOcr?.(0, total);
       const worker = async () => {
         while (next < scanned.length && taken < MAX_OCR_PAGES) {
           const i = scanned[next++];
@@ -191,6 +196,7 @@ export async function extractPages(
           if (taken >= MAX_OCR_PAGES) return;
           taken += 1;
           const got = await read(image);
+          options.onOcr?.((readSoFar += 1), total);
           if (got.text.trim()) {
             // The page's own text (a stamp, a Bates number) stays, and the words on the picture follow it.
             const own = text[i].trim();
@@ -208,7 +214,9 @@ export async function extractPages(
     if (!options.ocr) throw new UnsupportedDocument('Reading text from images is not available here.');
     let read: { text: string; confidence: number };
     try {
+      options.onOcr?.(0, 1);
       read = await options.ocr(bytes);
+      options.onOcr?.(1, 1);
     } catch (err) {
       throw new UnsupportedDocument(
         `The image could not be read for text (${errorText(err)}). Use inspect_metadata or view_image instead.`,

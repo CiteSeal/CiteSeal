@@ -48,6 +48,7 @@ const state = {
   connections: [{ id: 'conn_1', provider: 'dropbox', label: 'olive@example.test' }],
   projects: [project],
   speechJobs: [],
+  ocrJobs: [],
   batchJobs: [],
   builtInCloud: [],
   sync: { signedIn: false, status: 'local', pendingAuditEvents: 0, deviceCode: '1234 5678 9012' },

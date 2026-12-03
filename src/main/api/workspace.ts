@@ -88,6 +88,9 @@ export function workspaceMethods(
         batchJobs: db.batchJobs
           .filter((j) => db.projects.some((p) => p.id === j.projectId && canSee(p, m)))
           .map((j) => ({ ...j })),
+        ocrJobs: [...deps.evidence.ocrJobs.values()]
+          .filter((j) => db.projects.some((p) => p.id === j.projectId && canSee(p, m)))
+          .map((j) => ({ ...j })),
         sync: {
           signedIn: remote(),
           // Until the first fetch has finished, the status still says what it said before any: connecting.

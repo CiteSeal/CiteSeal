@@ -192,7 +192,8 @@ under way with what it is about and how long it has taken ("Opening document · 
 a scanned document reads every page by text recognition on this computer before the helper sees any of it. The app
 reads several pages at once (up to four, fewer on a computer with few processor cores), shared by everything reading
 at the time, so one long scan opens faster than it did page by page, and several helpers opening long scans at once
-still share those readers and take longer each.
+still share those readers and take longer each. Each document being read is listed at the bottom of the sidebar with how many of its pages
+are done (see [chapter 14](14-file-types.md#text-read-by-ocr)).
 
 Once a helper is done, its row says how many steps it took, how long, and whether it stopped at its step limit or
 failed. This shows at once, while others are still at work, and stays when you return to the session from elsewhere in the app. Open the row to see the brief, each step the helper took (with a link to each document it

@@ -47,6 +47,7 @@ export function createLiveSteps() {
       case 'progress':
       case 'speech_job':
       case 'batch_job':
+      case 'ocr_job':
         return;
       case 'started':
       case 'remote_start':

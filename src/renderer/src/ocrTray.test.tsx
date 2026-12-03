@@ -1,0 +1,66 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { AgentEvent, OcrJob } from '../../shared/types';
+import type { Ctx } from './App';
+import { OcrTray } from './OcrTray';
+
+afterEach(cleanup);
+
+const job = (over: Partial<OcrJob> = {}): OcrJob => ({
+  id: 'ocr:ev_1',
+  projectId: 'prj_1',
+  evidenceId: 'ev_1',
+  name: 'Jail Log.pdf',
+  stage: 'reading',
+  done: 3,
+  total: 12,
+  startedAt: new Date(Date.now() - 90_000).toISOString(),
+  ...over,
+});
+
+describe('documents being read by text recognition, in the sidebar', () => {
+  it('lists each with its pages read, follows it as it moves on, opens it, and lets it go when it ends', () => {
+    let send: (ev: AgentEvent) => void = () => {};
+    window.bridge = {
+      invoke: async () => ({ ok: true, value: null }),
+      onAgentEvent: (handler: (ev: AgentEvent) => void) => {
+        send = handler;
+        return () => {};
+      },
+      onStateChanged: () => () => {},
+    } as unknown as typeof window.bridge;
+    const openDocument = vi.fn();
+    const ctx = { state: { ocrJobs: [job()] } } as unknown as Ctx;
+    render(<OcrTray ctx={ctx} openDocument={openDocument} />);
+    const row = screen.getByTitle(/Jail Log\.pdf/);
+    expect(row.textContent).toBe('Jail Log.pdfReading text · 3 of 12 pages · 1 min');
+
+    act(() => send({ chatId: 'ocr:ev_1', type: 'ocr_job', job: job({ done: 7 }) }));
+    expect(screen.getByTitle(/Jail Log\.pdf/).textContent).toContain('7 of 12 pages');
+    act(() =>
+      send({
+        chatId: 'ocr:ev_2',
+        type: 'ocr_job',
+        job: job({
+          id: 'ocr:ev_2',
+          evidenceId: 'ev_2',
+          name: 'a.png',
+          startedAt: new Date().toISOString(),
+          done: 0,
+          total: 1,
+        }),
+      }),
+    );
+    expect(screen.getByTitle(/a\.png/).textContent).toMatch(/^a\.pngReading text · \d+ s$/);
+
+    fireEvent.click(screen.getByTitle(/Jail Log\.pdf/));
+    expect(openDocument).toHaveBeenCalledWith('prj_1', 'ev_1');
+
+    act(() => send({ chatId: 'ocr:ev_1', type: 'ocr_job', job: job({ stage: 'done', done: 12 }) }));
+    act(() =>
+      send({ chatId: 'ocr:ev_2', type: 'ocr_job', job: job({ id: 'ocr:ev_2', evidenceId: 'ev_2', stage: 'failed' }) }),
+    );
+    expect(screen.queryByLabelText('Text recognition')).toBeNull();
+  });
+});

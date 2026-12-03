@@ -1455,7 +1455,26 @@ export type AgentEvent =
   /** A speech transcription changed: where it has got to, what it has written so far, or how it ended. */
   | { chatId: string; type: 'speech_job'; job: SpeechJob }
   /** A transcript sent as a batch moved on: more pages answered, saved, or ended without a copy. */
-  | { chatId: string; type: 'batch_job'; job: BatchJob };
+  | { chatId: string; type: 'batch_job'; job: BatchJob }
+  /** A document's pictures are being read by text recognition, or have just been: the job's last word ends it. */
+  | { chatId: string; type: 'ocr_job'; job: OcrJob };
+
+/**
+ * A document whose scanned pages or picture are being read by text recognition on this computer, from the first
+ * page until the last. Kept only while it runs: the text read is cached with the document after.
+ */
+export interface OcrJob {
+  /** "ocr:<evidenceId>". */
+  id: string;
+  projectId: string;
+  evidenceId: string;
+  name: string;
+  stage: 'reading' | 'done' | 'failed';
+  /** Pages read so far, of the pages to read. */
+  done: number;
+  total: number;
+  startedAt: string;
+}
 
 /**
  * A transcript sent to the model's service as one batch, to be answered within 24 hours at a lower price. Kept
@@ -1543,6 +1562,8 @@ export interface AppState {
   speechJobs: SpeechJob[];
   /** Transcripts sent as a batch: waiting for answers, or ended and not yet put away. */
   batchJobs: BatchJob[];
+  /** Documents being read by text recognition now. */
+  ocrJobs: OcrJob[];
   sync: SyncState;
   workspaceProvider: WorkspaceProviderState;
   /** Development only: cloud connections are served from a folder on this computer instead of a real provider. */

@@ -1,7 +1,7 @@
 import { transcriptPages } from './forensics/transcribe';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { CloudEntry, EvidenceRecord, Source } from '../shared/types';
+import type { CloudEntry, EvidenceRecord, OcrJob, Source } from '../shared/types';
 import type { AuditLog } from './audit';
 import type { Connector } from './connectors/types';
 import { CloudApiError, MAX_DOWNLOAD_BYTES } from './connectors/types';
@@ -117,6 +117,10 @@ export class EvidenceStore {
   ocr: ExtractOptions['ocr'];
   /** How many scanned pages of one document are read at once: as many as the recognizer reads side by side. */
   ocrParallel = 1;
+  /** Documents being read by text recognition now, by evidence id. */
+  readonly ocrJobs = new Map<string, OcrJob>();
+  /** Told each time a document's reading by text recognition starts, moves on a page, or ends. */
+  onOcrJob: ((job: OcrJob) => void) | null = null;
   /** Name of the recognizer behind `ocr`, recorded on every text version it produces. */
   ocrEngine = 'OCR';
   /** Decodes videos into still pictures. Set by the app; absent in most tests. */
@@ -981,27 +985,76 @@ export class EvidenceStore {
       this.ensureTextVersion(rec, cached);
       return cached;
     }
+    // Two asking at once (a helper and the search index, say) share one reading rather than each reading it.
+    const under = this.reading.get(rec.id);
+    if (under) return under;
+    const read = this.readText(rec).finally(() => this.reading.delete(rec.id));
+    this.reading.set(rec.id, read);
+    return read;
+  }
+
+  /** Documents being read now, by evidence id. */
+  private readonly reading = new Map<string, Promise<ExtractedText>>();
+
+  /** Reads a document's text from its bytes, and caches it. */
+  private async readText(rec: EvidenceRecord): Promise<ExtractedText> {
     // A HEIC photograph is read through its PNG copy: the same pixels, in a format the recognizer takes.
     const heic = this.isHeicPhoto(rec) ? await this.pictureCopy(rec) : null;
     // A document saved with a password to open is tried with the project's kept passwords it has not refused yet.
     const refused = this.refused.get(rec.sha256);
     const passwords = (this.passwords?.(rec) ?? []).filter((p) => !refused?.has(p));
-    const extracted = heic
-      ? await extractPages(this.readVerified(heic), `${rec.name}.png`, {
-          ocr: this.ocr,
-          parallel: this.ocrParallel,
-          video: this.video,
-        })
-      : await extractPages(this.readVerified(rec), rec.name, {
-          ocr: this.ocr,
-          parallel: this.ocrParallel,
-          video: this.video,
-          passwords,
-        }).catch((err: unknown) => {
-          if (err instanceof UnsupportedDocument && err.password && passwords.length > 0)
-            this.refused.set(rec.sha256, new Set([...(refused ?? []), ...passwords]));
-          throw err;
-        });
+    const tell = (job: OcrJob) => this.onOcrJob?.({ ...job });
+    const onOcr = (done: number, total: number) => {
+      const job: OcrJob = this.ocrJobs.get(rec.id) ?? {
+        id: `ocr:${rec.id}`,
+        projectId: rec.projectId,
+        evidenceId: rec.id,
+        name: rec.name,
+        stage: 'reading',
+        done: 0,
+        total,
+        startedAt: new Date().toISOString(),
+      };
+      job.done = done;
+      job.total = total;
+      this.ocrJobs.set(rec.id, job);
+      tell(job);
+    };
+    const end = (stage: 'done' | 'failed') => {
+      const job = this.ocrJobs.get(rec.id);
+      if (!job) return;
+      this.ocrJobs.delete(rec.id);
+      tell({ ...job, stage });
+    };
+    const extracted = await (
+      heic
+        ? extractPages(this.readVerified(heic), `${rec.name}.png`, {
+            ocr: this.ocr,
+            parallel: this.ocrParallel,
+            onOcr,
+            video: this.video,
+          })
+        : extractPages(this.readVerified(rec), rec.name, {
+            ocr: this.ocr,
+            parallel: this.ocrParallel,
+            onOcr,
+            video: this.video,
+            passwords,
+          }).catch((err: unknown) => {
+            if (err instanceof UnsupportedDocument && err.password && passwords.length > 0)
+              this.refused.set(rec.sha256, new Set([...(refused ?? []), ...passwords]));
+            throw err;
+          })
+    ).then(
+      (got) => {
+        end('done');
+        return got;
+      },
+      (err: unknown) => {
+        end('failed');
+        throw err;
+      },
+    );
     atomicWrite(this.textCacheFile(rec), JSON.stringify({ ...extracted, name: rec.name, v: TEXT_VERSION }));
     this.ensureTextVersion(rec, extracted);
     return extracted;

@@ -1,0 +1,78 @@
+import { useEffect, useState } from 'react';
+import type { OcrJob } from '../../shared/types';
+import { onAgentEvent } from './api';
+import type { Ctx } from './App';
+import { useNow } from './ui';
+
+/** Seconds as "40 s" or "3 min". */
+function took(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min`;
+}
+
+/** "Reading text · 3 of 12 pages · 1 min", or for a single picture "Reading text · 40 s". */
+export function ocrWords(job: OcrJob, now: number): string {
+  const pages = job.total > 1 ? ` · ${job.done} of ${job.total} pages` : '';
+  return `Reading text${pages} · ${took((now - Date.parse(job.startedAt)) / 1000)}`;
+}
+
+/**
+ * The documents being read by text recognition now, in the sidebar beside the transcriptions: what each is, how many
+ * of its pages are read, and for how long. Each goes when its reading ends; opening one shows the document.
+ */
+export function OcrTray({
+  ctx,
+  openDocument,
+}: {
+  ctx: Ctx;
+  openDocument(projectId: string, evidenceId: string): void;
+}) {
+  const [jobs, setJobs] = useState<Map<string, OcrJob>>(() => new Map(ctx.state.ocrJobs.map((j) => [j.evidenceId, j])));
+  const known = ctx.state.ocrJobs.map((j) => j.evidenceId).join(',');
+  // A refresh of the whole state may know of readings this screen missed, or no longer hold ones that ended.
+  useEffect(() => {
+    setJobs(new Map(ctx.state.ocrJobs.map((j) => [j.evidenceId, j])));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [known]);
+  useEffect(
+    () =>
+      onAgentEvent((ev) => {
+        if (ev.type !== 'ocr_job') return;
+        setJobs((m) => {
+          const next = new Map(m);
+          if (ev.job.stage === 'reading') next.set(ev.job.evidenceId, ev.job);
+          else next.delete(ev.job.evidenceId);
+          return next;
+        });
+      }),
+    [],
+  );
+  const list = [...jobs.values()].sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  const now = useNow(list.length > 0);
+  if (list.length === 0) return null;
+  return (
+    <div className="speech-tray" aria-label="Text recognition">
+      {list.map((j) => {
+        const share = j.total > 1 ? Math.min(1, j.done / j.total) : null;
+        return (
+          <div key={j.id} className="tray-job reading">
+            <button
+              className="tray-main"
+              onClick={() => openDocument(j.projectId, j.evidenceId)}
+              title={`${ocrWords(j, now)}: ${j.name}`}
+            >
+              <span className="speech-dot" aria-hidden="true" />
+              <span className="tray-text">
+                <span className="tray-name">{j.name}</span>
+                <span className="tray-state">{ocrWords(j, now)}</span>
+              </span>
+            </button>
+            <span className={`tray-bar${share === null ? ' indeterminate' : ''}`} aria-hidden="true">
+              <span style={share === null ? undefined : { width: `${share * 100}%` }} />
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

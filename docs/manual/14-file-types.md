@@ -169,7 +169,13 @@ copied; the audit log records how many the file holds.
 ## Text read by OCR
 
 OCR runs on your computer; the picture is not sent anywhere for it. It reads printed English. In a PDF, up to 300
-scanned pages are read by OCR; pages after that are not.
+scanned pages are read by OCR; pages after that are not. Several pages are read at once (up to four, fewer on a
+computer with few processor cores), shared by everything reading at the time.
+
+A document is read by OCR the first time anyone opens it, you or a helper, or when the app indexes it for search.
+While it is read, it is listed at the bottom of the sidebar, under any transcriptions, with how many of its pages are
+read and for how long; click it to open the document. It goes from the list once its reading ends, and the text read
+is kept, so opening it again is immediate. When two ask for the same document at once, it is read once for both.
 
 OCR can misread characters, most often digits and names, so:
 
