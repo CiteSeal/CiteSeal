@@ -23,8 +23,8 @@ compared. The check keeps running if you go to another tab, and its progress is 
 check of a large project takes a while, since every file is downloaded and read. The line at the top then says how many
 documents were compared and how many were downloaded in that check. Files that could not be read (an unknown format,
 larger than the download limit) and folders this computer could not reach are listed under it, with the reason; nothing
-is left out silently. An Excel workbook (.xlsx) listed there by an earlier version of the app, which could not read
-workbooks, is read at the next check.
+is left out silently. A spreadsheet (.xlsx, .xls or .ods) listed there by an earlier version of the app, which could not
+read it, is read at the next check.
 
 The latest results are kept with the project, so they are still there when you reopen the app. In a project shared
 through a workspace server, they go to your teammates too, encrypted, through the workspace server, like the rest of

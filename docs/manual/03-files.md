@@ -134,12 +134,12 @@ A text document (plain text, Word, source code, a transcript) is shown as its te
 them in a finding, as on a PDF page; the panel lists each by section ("section 3"). Only the words are shown, not
 Word formatting (fonts, tables, pictures). There is no area highlight, since there is no fixed page to draw a box on.
 
-### Excel workbooks
+### Spreadsheets
 
-An Excel workbook is shown sheet by sheet, each as a grid with its column letters and row numbers, its formulas under
-it, and a line at the top naming the sheet and what it keeps hidden. Select words in one cell or across several to
+A spreadsheet (Excel or OpenDocument) is shown sheet by sheet, each as a grid with its column letters and row numbers,
+its formulas and comments under it, and a line at the top naming the sheet and what it keeps hidden. Select words in one cell or across several to
 highlight them or quote them in a finding, as in a text document; the app records which cells they are in. See
-[chapter 14](14-file-types.md#excel-workbooks) for how values, dates and hidden rows are read.
+[chapter 14](14-file-types.md#spreadsheets) for how values, dates, comments and hidden rows are read.
 
 ### Frozen copies of text documents
 

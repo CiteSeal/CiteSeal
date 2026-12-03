@@ -61,11 +61,38 @@ describe('reading Excel workbooks', () => {
     expect(pages[1]).toContain('1\tDo not send to auditors');
   });
 
+  it('reads comments on cells, threaded ones with their author and time, each only once', async () => {
+    const zip = await JSZip.loadAsync(await ledgerWorkbook());
+    zip.file(
+      'xl/worksheets/_rels/sheet1.xml.rels',
+      `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="../comments1.xml"/><Relationship Id="rId2" Type="http://schemas.microsoft.com/office/2017/10/relationships/threadedComment" Target="../threadedComments/threadedComment1.xml"/></Relationships>`,
+    );
+    zip.file(
+      'xl/comments1.xml',
+      `<comments><authors><author>J. Smith</author><author>tc={1}</author></authors><commentList><comment ref="B3" authorId="0"><text><r><t>J. Smith:</t></r><r><t xml:space="preserve">
+Not in the contract</t></r></text></comment><comment ref="C2" authorId="1"><text><t>[Threaded comment] Your version of Excel allows you to read this threaded comment</t></text></comment></commentList></comments>`,
+    );
+    zip.file(
+      'xl/threadedComments/threadedComment1.xml',
+      `<ThreadedComments><threadedComment ref="C2" dT="2023-04-02T10:15:31.00" personId="{P1}" id="{1}"><text>Paid twice &amp; booked once</text></threadedComment></ThreadedComments>`,
+    );
+    zip.file('xl/persons/person.xml', `<personList><person displayName="A. Auditor" id="{P1}"/></personList>`);
+    const [page] = await readWorkbook(await zip.generateAsync({ type: 'nodebuffer' }));
+    expect(page.split('\n').slice(-3)).toEqual([
+      'Comments:',
+      'C2\tA. Auditor, 2023-04-02 10:15: Paid twice & booked once',
+      'B3\tJ. Smith: Not in the contract',
+    ]);
+    expect(sheetCells(page, 'booked once')).toBe("'Bank 2023'!C2 (comment)");
+  });
+
   it('is read as sheets by the text extractor, and a broken workbook says so', async () => {
     const text = await extractPages(await ledgerWorkbook(), 'Ledger.XLSX');
     expect(text.unit).toBe('sheet');
     expect(quoteAppears(text.pages[0], 'Acme Holdings & Co 4500.1')).toBe(true);
-    await expect(extractPages(Buffer.from('not a zip'), 'broken.xlsx')).rejects.toThrow(/not a valid \.xlsx/);
+    await expect(extractPages(Buffer.from('not a zip'), 'broken.xlsx')).rejects.toThrow(
+      /not a valid Excel or OpenDocument file/,
+    );
   });
 
   it('reads the workbooks the app itself writes', async () => {

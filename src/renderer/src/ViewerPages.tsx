@@ -557,7 +557,7 @@ export function TextSection(props: {
 
 /**
  * A sheet as the app stores it (a heading line, a line of column letters, then a line per row: its number and its
- * cells, tab-separated, and the formulas under a "Formulas:" line) drawn as a grid. Every word stays a text node,
+ * cells, tab-separated, then the formulas and comments under "Formulas:" and "Comments:" lines) drawn as a grid. Every word stays a text node,
  * so a selection or a highlight across cells reads as the stored text does.
  */
 function SheetGrid(props: { text: string }) {
@@ -568,10 +568,20 @@ function SheetGrid(props: { text: string }) {
   const rows: string[][] = [];
   let i = 2;
   for (; i < lines.length && lines[i] !== '' && lines[i] !== 'Formulas:'; i++) rows.push(lines[i].split('\t'));
-  const formulas = lines
-    .slice(i)
-    .filter((l) => l.includes('\t'))
-    .map((l) => l.split('\t'));
+  // What follows the rows: "Formulas:" and "Comments:", each a line per cell, its reference then a tab.
+  const section = (title: string) => {
+    const at = lines.indexOf(title, i);
+    if (at < 0) return [];
+    const out: [string, string][] = [];
+    for (const l of lines.slice(at + 1)) {
+      if (l === '' || !l.includes('\t')) break;
+      const tab = l.indexOf('\t');
+      out.push([l.slice(0, tab), l.slice(tab + 1)]);
+    }
+    return out;
+  };
+  const formulas = section('Formulas:');
+  const comments = section('Comments:');
   return (
     <>
       <div className="sheet-heading">{head}</div>
@@ -605,6 +615,16 @@ function SheetGrid(props: { text: string }) {
           {formulas.map(([ref, f]) => (
             <div key={ref}>
               <span className="sheet-ref">{ref}</span> <code>{f}</code>
+            </div>
+          ))}
+        </div>
+      )}
+      {comments.length > 0 && (
+        <div className="sheet-formulas">
+          <div className="sheet-heading">Comments</div>
+          {comments.map(([ref, text], k) => (
+            <div key={`${ref}-${k}`}>
+              <span className="sheet-ref">{ref}</span> {text}
             </div>
           ))}
         </div>

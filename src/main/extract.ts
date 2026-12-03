@@ -189,7 +189,7 @@ export async function extractPages(
     return { unit: 'frame', pages, ocr: confidence, times: sampled.map((f) => f.time) };
   }
 
-  if (ext === '.xlsx' || ext === '.xlsm') {
+  if (['.xlsx', '.xlsm', '.xls', '.ods'].includes(ext)) {
     const { readWorkbook } = await import('./spreadsheet');
     try {
       return { unit: 'sheet', pages: await readWorkbook(bytes) };
@@ -217,7 +217,7 @@ export async function extractPages(
 
   throw new UnsupportedDocument(
     `Text extraction is not supported for "${ext || 'files without an extension'}". ` +
-      'Supported: PDF (including scans), DOCX, Excel workbooks (XLSX), images, videos, and any plain-text file such as source code, scripts and logs. The file was still acquired and hashed; inspect_metadata still works on it.',
+      'Supported: PDF (including scans), DOCX, Excel and OpenDocument workbooks (XLSX, XLS, ODS), images, videos, and any plain-text file such as source code, scripts and logs. The file was still acquired and hashed; inspect_metadata still works on it.',
   );
 }
 
