@@ -9757,3 +9757,16 @@ details[open] > :not(summary) {
   padding: 0 28px 0 8px;
   font-size: 13px;
 }
+
+.fold-mark {
+  display: inline-flex;
+  transition: transform 0.12s;
+}
+.fold-mark.open {
+  transform: rotate(90deg);
+}
+.fold-move {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 2px;
+}
