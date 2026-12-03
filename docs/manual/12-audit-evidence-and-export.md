@@ -34,9 +34,9 @@ When the assistant [delegates a task](02-projects-and-sessions.md#delegated-task
 The **What happened** column says each entry in a plain sentence, for example: "The AI assistant (for Rey Rodrigues)
 searched “20181015-Day-1.pdf” for “exhibit”." The app works the sentence out from the recorded entry by fixed rules,
 with no AI model involved, so the same entry always reads the same and anyone can check it against the entry. Documents
-and people are named from the identifiers in the entry. **Recorded JSON** under each sentence shows the entry itself as
-a data file (JSON) that other software can read; tick **Show the recorded JSON** to show it for every row. The JSON is
-the record; the sentence is a reading aid. The PDF report prints both.
+and people are named from the identifiers in the entry. The entry itself, as a data file (JSON) that other software can
+read, is in its details, which open from the arrow at the end of its row. The JSON is the record; the sentence is a
+reading aid. The PDF report prints both.
 
 Before December 2026, two copies of the app open on the same computer at once could split the log into two chains for a
 few minutes. **Verify the audit log** reports such a split as a side branch, with when it happened and how many entries are on it, not

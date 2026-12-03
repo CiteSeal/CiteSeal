@@ -5983,10 +5983,6 @@ th .sort-mark.down .to-up {
 button.transcribe {
   margin-top: 4px;
 }
-.audit-json {
-  margin-top: 4px;
-  font-size: 11px;
-}
 .audit-detail {
   max-width: 72ch;
 }

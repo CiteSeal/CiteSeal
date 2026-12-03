@@ -45,7 +45,6 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
   const advanceFrom = useRef<number | null>(null);
   const [result, setResult] = useState<AuditVerification | null>(null);
   const [docs] = useLoader<EvidenceRecord[]>(project.id, () => api.listEvidence(project.id), ctx.notify);
-  const [showJson, setShowJson] = useState(false);
   const [status, setStatus] = useState<AuditStatus | ''>('');
   const [person, setPerson] = useState('');
   const [file, setFile] = useState('');
@@ -276,11 +275,6 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
             ` These are the latest ${entries.length}; older entries are not loaded${narrowed ? ' or filtered' : ''}.`}
         </span>
         {more && loadButton(`Load ${MORE} older entries`, 'link')}
-        <span className="grow" />
-        <label className="row small">
-          <input type="checkbox" checked={showJson} onChange={(e) => setShowJson(e.target.checked)} /> Show the recorded
-          JSON
-        </label>
       </div>
       {shown.length === 0 ? (
         <div className="filter-none stack">
@@ -323,14 +317,6 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
                     </td>
                     <td className="small">
                       <div className="audit-detail">{described.get(e.seq)}</div>
-                      {showJson ? (
-                        <div className="mono detail audit-json">{JSON.stringify(e.detail)}</div>
-                      ) : (
-                        <details className="audit-json-toggle">
-                          <summary className="muted">Recorded JSON</summary>
-                          <div className="mono detail audit-json">{JSON.stringify(e.detail)}</div>
-                        </details>
-                      )}
                     </td>
                     <td className="audit-open">
                       <button
