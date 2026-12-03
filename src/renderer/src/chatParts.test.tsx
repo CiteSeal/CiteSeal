@@ -19,7 +19,7 @@ describe('what a step says for itself', () => {
     expect(toolSummary(call('search_files', { query: '"renewal"' }))).toBe('“renewal”');
     const head = JSON.stringify({ name: 'lease.pdf', unit: 'page', returned: '1-3', total: 9 });
     expect(toolSummary(call('read_pages', {}), ok(`${head}\nthe pages themselves, which are not JSON`))).toBe(
-      'lease.pdf · pages 1-3 of 9',
+      'lease.pdf · pages 1–3 of 9',
     );
     expect(toolSummary(call('list_folder', {}), ok(JSON.stringify({ folder: '/Contracts' })))).toBe('/Contracts');
   });
@@ -126,7 +126,7 @@ describe('a step whose result reached the screen in part', () => {
       />,
     );
     expect(screen.getByText(/… \(86000 more characters\)/)).toBeTruthy();
-    expect(screen.getByText('Day-1.pdf · pages 1-45 of 187')).toBeTruthy();
+    expect(screen.getByText('Day-1.pdf · pages 1–45 of 187')).toBeTruthy();
   });
 });
 
@@ -265,6 +265,53 @@ describe('a task handed to a helper', () => {
     expect(steps[0]).toMatch(/Open|log\.pdf/);
     expect(steps[1]).toMatch(/under way · 1:3\d/);
     expect(document.querySelector('.helper-steps li.under-way')).toBeTruthy();
+    cleanup();
+  });
+
+  it('names each step by its file, not a provider id, marks one next, and numbers the line above like the list', () => {
+    const at = new Date(Date.now() - 13_000).toISOString();
+    const list = call('list_folder', { source_id: 's', folder_id: 'id:F1' }, 'l1');
+    const a = call('open_document', { source_id: 's', file_id: 'id:A' }, 'a');
+    const b = call('open_document', { source_id: 's', file_id: 'id:B' }, 'b');
+    const c = call('open_document', { source_id: 's', file_id: 'id:C' }, 'c');
+    render(
+      <HelperRow
+        chatId="chat_1"
+        call={task}
+        status={{
+          callId: 'd1',
+          title: 'Read the exhibits',
+          steps: 2,
+          doing: a,
+          stepSince: new Date().toISOString(),
+          taken: [
+            // A listing whose result was cut short for the screen: the name comes from the step itself.
+            {
+              call: list,
+              at,
+              done: at,
+              about: '/Case/Exhibits',
+              result: { content: '{"folder":"/Case/Ex…', isError: false },
+            },
+            { call: a, at, about: 'Jury Questionnaire.pdf' },
+            { call: b, at, about: 'Arrest Report.pdf' },
+            { call: c, at },
+          ],
+        }}
+        readOnly={false}
+      />,
+    );
+    const steps = [...document.querySelectorAll('.helper-steps li')].map((li) => li.textContent);
+    expect(steps).toEqual([
+      'Listed folder · /Case/Exhibits',
+      expect.stringMatching(/^Opening document · Jury Questionnaire\.pdfunder way · 1[34]s$/),
+      'Opening document · Arrest Report.pdfnext',
+      'Opening document',
+    ]);
+    expect(document.querySelectorAll('.helper-steps li.to-do')).toHaveLength(2);
+    expect(document.querySelector('summary .tool-flag')!.textContent).toMatch(
+      /^step 2 of 4 · opening document Jury Questionnaire\.pdf · 1[34]s$/,
+    );
     cleanup();
   });
 

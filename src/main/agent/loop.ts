@@ -28,7 +28,7 @@ import { newId, now, sha256Hex, truncate } from '../util';
 import type { AgentTool } from './tools';
 import { type AgentHost, type AgentRunner, localHost, type TurnRequest } from './host';
 import { BETWEEN_MESSAGES_SHARE, compactAt, contextSize, modelTurns, summarize } from './compact';
-import { DELEGATE_INSTRUCTIONS, DELEGATE_MAX_PARALLEL, DELEGATE_SPEC, runDelegated } from './delegate';
+import { DELEGATE_INSTRUCTIONS, DELEGATE_MAX_PARALLEL, DELEGATE_SPEC, harvestNames, runDelegated } from './delegate';
 
 export const MAX_MODEL_CALLS = 60;
 
@@ -569,6 +569,14 @@ function modelCalls(args: LoopArgs) {
     return `The reviewer answers: ${reply}`;
   };
 
+  /** Names by id from what this session's own steps returned, for a helper's steps to be shown by. */
+  const knownNames = () => {
+    const names = new Map<string, string>();
+    for (const t of chat.turns)
+      if (t.role === 'tool') for (const r of t.results) if (!r.isError) harvestNames(r.content, names);
+    return names;
+  };
+
   const delegate = async (toolCall: ToolCall): Promise<ToolResult> => {
     const title = (toolCall.input as { title?: unknown } | null)?.title;
     let status: HelperStatus = {
@@ -597,6 +605,7 @@ function modelCalls(args: LoopArgs) {
       progress: (p) => tell({ ...p, question: status.question }),
       ask: (question, run) => guide(toolCall, run, question, (q) => tell({ question: q, doing: null })),
       tools: specs,
+      names: knownNames(),
       signal,
       memberId: args.memberId,
       profileId: profile.id,

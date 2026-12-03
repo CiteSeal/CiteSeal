@@ -188,7 +188,10 @@ them all, for example "4 helpers at work · 4 queued · 1 of 9 done".
 
 Open a helper's row while it works to follow it: under its brief, **What the helper has done so far** lists each step
 it has taken, with the document it opened or the words it looked for, and a link to each document, and marks the step
-under way with what it is about and how long it has taken ("Opening document · Jail Log.pdf, under way 9:30"). Opening
+under way with what it is about and how long it has taken ("Opening document · Jail Log.pdf, under way 9:30"). The
+steps it has decided on and not started are listed after it, more faintly, the first marked next. Each file and folder
+is named as soon as the helper or the assistant has listed it, before it is opened. The helper's row gives the same
+step by its number in that list ("step 7 of 12 · opening document Jail Log.pdf · 9:30"). Opening
 a scanned document reads every page by text recognition on this computer before the helper sees any of it. The app
 reads several pages at once (up to four, fewer on a computer with few processor cores), shared by everything reading
 at the time, so one long scan opens faster than it did page by page, and several helpers opening long scans at once

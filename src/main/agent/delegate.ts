@@ -91,6 +91,52 @@ You are now working as a helper on one task delegated by the assistant of this s
 - Work through the task with the tools, to the standards above. Record findings and highlights yourself where the brief calls for them.
 - When you are done, your last message is your report, and it is all the assistant will see of your work. Put in it only what it needs: what you established, each point with document name, page and evidence id; findings you recorded, by title; ids it will need; what you could not read or did not get to. Do not narrate your steps.`;
 
+/**
+ * File, folder and document names from what a tool returned, by the ids the model is given for them: a listing's
+ * entries, a search's matches, an opened document's head. So a step can be shown by what it is about before it runs.
+ */
+export function harvestNames(content: string, into: Map<string, string>): void {
+  let data: unknown;
+  try {
+    data = JSON.parse(content);
+  } catch {
+    try {
+      data = JSON.parse(content.split('\n')[0]);
+    } catch {
+      return;
+    }
+  }
+  const walk = (v: unknown, depth: number): void => {
+    if (depth > 4 || !v || typeof v !== 'object') return;
+    if (Array.isArray(v)) {
+      for (const x of v) walk(x, depth + 1);
+      return;
+    }
+    const o = v as Record<string, unknown>;
+    const name =
+      typeof o.name === 'string'
+        ? o.name
+        : typeof o.path === 'string'
+          ? (o.path.split('/').filter(Boolean).pop() ?? o.path)
+          : '';
+    if (name)
+      for (const key of ['id', 'file_id', 'folder_id', 'evidence_id'])
+        if (typeof o[key] === 'string' && o[key]) into.set(o[key], name);
+    for (const x of Object.values(o)) walk(x, depth + 1);
+  };
+  walk(data, 0);
+}
+
+/** The file, folder or document a call is about, by name where one is known, else '' (the screen shows the id). */
+export function aboutOf(call: ToolCall, names: Map<string, string>): string {
+  const i = (call.input ?? {}) as Record<string, unknown>;
+  for (const key of ['evidence_id', 'file_id', 'folder_id']) {
+    const id = i[key];
+    if (typeof id === 'string' && names.has(id)) return names.get(id)!;
+  }
+  return '';
+}
+
 /** The model calls and tool runs a helper needs, provided by the loop so they are audited like the session's own. */
 export interface DelegateDeps {
   callModel(turns: ModelTurn[], tools: ToolSpec[], runId: string): Promise<ModelResponse>;
@@ -100,6 +146,8 @@ export interface DelegateDeps {
   signal: AbortSignal;
   memberId: string;
   profileId: string;
+  /** Names already known by id, from the session's own steps: the helper is often given ids the assistant listed. */
+  names?: Map<string, string>;
   /** Where the helper is, for the reviewer's screen. */
   progress(status: Omit<HelperStatus, 'callId' | 'title'>): void;
   /** Puts the helper's question to the assistant, and to the reviewer if need be. Resolves to the answer. */
@@ -123,6 +171,11 @@ export async function runDelegated(
   let steps = 0;
   /** What it has done so far, for the reviewer to follow: each call, and the start of what it returned. */
   const taken: HelperStep[] = [];
+  const names = new Map(deps.names);
+  const about = (c: ToolCall) => {
+    const a = aboutOf(c, names);
+    return a ? { about: a } : {};
+  };
   const tell = (doing: ToolCall | null) => deps.progress({ steps, doing, taken: [...taken] });
   /** Enough of a result to say what happened: its first line (a tool's summary) and a little of the rest. */
   const brief = (content: string) => {
@@ -183,7 +236,7 @@ export async function runDelegated(
       const res = await deps.callModel(turns as ModelTurn[], tools, run.id);
       answer(res);
       steps++;
-      for (const c of res.toolCalls) taken.push({ call: c, at: now() });
+      for (const c of res.toolCalls) taken.push({ call: c, at: now(), ...about(c) });
       if (res.stop === 'refusal') return finish('failed', 'The helper declined the task.', true);
       if (res.toolCalls.length === 0)
         return finish('done', res.text.trim() || 'The helper finished without writing a report.');
@@ -207,6 +260,30 @@ export async function runDelegated(
         );
         const r = results[results.length - 1];
         step.result = { content: brief(r.content), isError: !!r.isError };
+        if (!r.isError) {
+          harvestNames(r.content, names);
+          // What the result itself names it: a folder's path, an opened document's name.
+          const head = (() => {
+            try {
+              return JSON.parse(r.content.split('\n')[0]) as Record<string, unknown>;
+            } catch {
+              try {
+                return JSON.parse(r.content) as Record<string, unknown>;
+              } catch {
+                return null;
+              }
+            }
+          })();
+          const named =
+            typeof head?.name === 'string'
+              ? head.name
+              : typeof head?.folder === 'string'
+                ? head.folder
+                : aboutOf(c, names);
+          if (named) step.about = named;
+        }
+        // Later steps may be about what this one listed.
+        for (const t of taken) if (!t.result && !t.about) Object.assign(t, about(t.call));
         step.done = now();
         tell(null);
       }

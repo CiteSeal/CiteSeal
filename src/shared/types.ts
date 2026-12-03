@@ -1311,6 +1311,8 @@ export interface HelperStatus {
 
 export interface HelperStep {
   call: ToolCall;
+  /** The file, folder or document it is about, by name, where the app knows it. */
+  about?: string;
   result?: { content: string; isError: boolean };
   at: string;
   done?: string;

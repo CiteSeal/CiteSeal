@@ -1785,11 +1785,18 @@ tr.bad-row td {
 .helper-steps li {
   margin: 2px 0;
 }
+.helper-steps li::marker {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
 .helper-steps li.failed {
   color: var(--bad);
 }
 .helper-steps .doc-link {
   margin-left: 6px;
+  /* No taller than the line, so a step with a link sits as close to the next as one without. */
+  min-height: 0;
+  line-height: inherit;
 }
 /* A helper's question the assistant could not answer: under the helper's row, waiting on the reviewer. */
 .helper-question {
@@ -9910,4 +9917,8 @@ details[open] > :not(summary) {
 }
 .helper-steps .helper-step-flag {
   margin-left: 10px;
+}
+/* Steps the helper has decided on and not started: there, but quieter than what is done and what is under way. */
+.helper-steps li.to-do {
+  color: var(--muted);
 }

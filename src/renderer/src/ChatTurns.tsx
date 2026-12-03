@@ -43,7 +43,9 @@ export function toolSummary(call: ToolCall, result?: ToolResult): string {
   if (head === null) return '';
   if (call.name === 'open_document' || call.name === 'read_pages') {
     const h = head as { name: string; unit: string; returned: string; total: number };
-    return `${h.name} · ${h.unit}s ${h.returned} of ${h.total}`;
+    const [from, to] = String(h.returned).split('-');
+    const which = to && to !== from ? `${h.unit}s ${from}–${to}` : `${h.unit} ${from}`;
+    return `${h.name} · ${which} of ${h.total}`;
   }
   if (['inspect_metadata', 'extract_facts', 'view_image', 'video_overview'].includes(call.name))
     return (head as { name: string }).name;
@@ -182,7 +184,8 @@ const doingLabel = (call: ToolCall) =>
 function askedAbout(call: ToolCall): string {
   const i = (call.input ?? {}) as Record<string, unknown>;
   const file = typeof i.file_id === 'string' ? i.file_id : typeof i.folder_id === 'string' ? i.folder_id : '';
-  if (file) return file.split('/').filter(Boolean).pop() ?? file;
+  // A path reads by its last part; a provider's opaque id ("id:vZ2I…") says nothing, so it is left out.
+  if (file) return file.includes('/') ? (file.split('/').filter(Boolean).pop() ?? file) : '';
   if (typeof i.query === 'string') return `“${i.query}”`;
   if (typeof i.title === 'string') return i.title;
   return '';
@@ -294,9 +297,19 @@ export const HelperRow = memo(function HelperRow({
   else if (status?.question) flag = 'asking the assistant';
   else if (status?.queued) flag = 'queued · starts when a helper is free';
   else if (status) {
-    // What it is doing, and for how long: a model that takes minutes to answer then reads as slow, not stuck.
-    const doing = status.doing ? doingLabel(status.doing) : 'waiting on the model';
-    flag = `step ${status.steps + (status.doing ? 0 : 1)} · ${doing}${status.stepSince ? ` ${since(status.stepSince)}` : ''}`;
+    // What it is doing, and for how long: a model that takes minutes to answer then reads as slow, not stuck. The
+    // step's number is its place in the list of steps below, and its clock the one shown there.
+    const list = status.taken ?? [];
+    const at = status.doing ? list.findIndex((s) => s.call.id === status.doing!.id) : -1;
+    const step = at >= 0 ? list[at] : null;
+    const subject = status.doing ? (step?.about ?? askedAbout(status.doing)) : '';
+    const doing = status.doing ? `${doingLabel(status.doing)}${subject ? ` ${subject}` : ''}` : 'waiting on the model';
+    const clock = step?.at ?? status.stepSince;
+    flag =
+      list.length === 0
+        ? // From an engine that does not report its steps: the model's turns are all there is to count.
+          `step ${status.steps + (status.doing ? 0 : 1)} · ${doing}${clock ? ` ${since(clock)}` : ''}`
+        : `${at >= 0 ? `step ${at + 1} of ${list.length}` : `${list.length} step${list.length === 1 ? '' : 's'} done`} · ${doing}${clock ? ` · ${since(clock)}` : ''}`;
     if (status.startedAt) title = `Working on this for ${since(status.startedAt)}`;
   }
   // Each step the helper took, with what it returned: from its history once it has finished, and while it works, from
@@ -311,6 +324,9 @@ export const HelperRow = memo(function HelperRow({
     ? live.map((s) => s.call)
     : (run?.turns ?? []).flatMap((t) => (t.role === 'assistant' ? t.toolCalls : []));
   const startedAt = new Map((live ?? []).map((s) => [s.call.id, s.at]));
+  const aboutById = new Map((live ?? []).filter((s) => s.about).map((s) => [s.call.id, s.about!]));
+  // Of the steps not started, the first is next; the rest wait behind it.
+  const firstWaiting = live?.find((s) => !s.result && s.call.id !== status?.doing?.id)?.call.id;
   return (
     <>
       <details className={`tool helper ${state}`}>
@@ -346,24 +362,34 @@ export const HelperRow = memo(function HelperRow({
                   ) : (
                     <li
                       key={c.id}
-                      className={done.get(c.id)?.isError ? 'failed' : live && !done.has(c.id) ? 'under-way' : ''}
+                      className={
+                        done.get(c.id)?.isError
+                          ? 'failed'
+                          : live && !done.has(c.id)
+                            ? status?.doing?.id === c.id
+                              ? 'under-way'
+                              : 'to-do'
+                            : ''
+                      }
                     >
                       {live && !done.has(c.id) ? (
                         <>
                           {doingLabel(c).replace(/^./, (x) => x.toUpperCase())}
-                          {askedAbout(c) && <span className="muted"> · {askedAbout(c)}</span>}
+                          {(aboutById.get(c.id) ?? askedAbout(c)) && (
+                            <span className="muted"> · {aboutById.get(c.id) ?? askedAbout(c)}</span>
+                          )}
                         </>
                       ) : (
                         <>
                           {TOOL_LABEL[c.name] ?? c.name}
-                          {toolSummary(c, done.get(c.id)) && (
-                            <span className="muted"> · {toolSummary(c, done.get(c.id))}</span>
+                          {(toolSummary(c, done.get(c.id)) || aboutById.get(c.id)) && (
+                            <span className="muted"> · {toolSummary(c, done.get(c.id)) || aboutById.get(c.id)}</span>
                           )}
                         </>
                       )}
                       {done.get(c.id)?.isError && <span className="tool-flag">failed</span>}
-                      {live && !done.has(c.id) && (
-                        <span className="tool-flag live helper-step-flag">
+                      {live && !done.has(c.id) && (status?.doing?.id === c.id || c.id === firstWaiting) && (
+                        <span className={`tool-flag helper-step-flag${status?.doing?.id === c.id ? ' live' : ''}`}>
                           {status?.doing?.id === c.id ? `under way · ${since(startedAt.get(c.id))}` : 'next'}
                         </span>
                       )}
