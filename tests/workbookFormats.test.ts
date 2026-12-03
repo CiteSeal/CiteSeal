@@ -2,6 +2,7 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { extractPages } from '../src/main/extract';
 import { readWorkbook, sheetCells } from '../src/main/spreadsheet';
+import { compoundFile } from './helpers';
 
 // ---------- A small .xls, written record by record as [MS-XLS] and [MS-CFB] lay it out ----------
 
@@ -94,43 +95,7 @@ function xlsBook(): Buffer {
     boundsheet(at1 + sheet1.length, 1, 'Notes'),
     after,
   ]);
-  return compoundFile('Workbook', Buffer.concat([globals, sheet1, sheet2]));
-}
-
-/** A version 3 compound file holding one stream, in ordinary 512-byte sectors (padded past the mini stream cutoff). */
-function compoundFile(name: string, stream: Buffer): Buffer {
-  const data = Buffer.concat([stream, Buffer.alloc(Math.max(0, 4096 - stream.length))]);
-  const padded = Buffer.concat([data, Buffer.alloc((512 - (data.length % 512)) % 512)]);
-  const dataSectors = padded.length / 512;
-  const header = Buffer.alloc(512, 0);
-  Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]).copy(header, 0);
-  header.writeUInt16LE(0x3e, 0x18);
-  header.writeUInt16LE(3, 0x1a);
-  header.writeUInt16LE(0xfffe, 0x1c);
-  header.writeUInt16LE(9, 0x1e);
-  header.writeUInt16LE(6, 0x20);
-  header.writeUInt32LE(1, 0x2c);
-  header.writeUInt32LE(1, 0x30);
-  header.writeUInt32LE(4096, 0x38);
-  header.writeUInt32LE(0xfffffffe, 0x3c);
-  header.writeUInt32LE(0xfffffffe, 0x44);
-  for (let i = 0; i < 109; i++) header.writeUInt32LE(i === 0 ? 0 : 0xffffffff, 0x4c + i * 4);
-  const fat = Buffer.alloc(512, 0xff);
-  fat.writeUInt32LE(0xfffffffd, 0);
-  fat.writeUInt32LE(0xfffffffe, 4);
-  for (let i = 0; i < dataSectors; i++) fat.writeUInt32LE(i === dataSectors - 1 ? 0xfffffffe : 3 + i, (2 + i) * 4);
-  const dir = Buffer.alloc(512, 0);
-  const entry = (i: number, n: string, type: number, start: number, size: number) => {
-    const at = i * 128;
-    dir.write(n, at, 'utf16le');
-    dir.writeUInt16LE((n.length + 1) * 2, at + 0x40);
-    dir[at + 0x42] = type;
-    dir.writeUInt32LE(start, at + 0x74);
-    dir.writeUInt32LE(size, at + 0x78);
-  };
-  entry(0, 'Root Entry', 5, 0xfffffffe, 0);
-  entry(1, name, 2, 2, data.length);
-  return Buffer.concat([header, fat, dir, padded]);
+  return compoundFile({ Workbook: Buffer.concat([globals, sheet1, sheet2]) });
 }
 
 // ---------- A small .ods, as LibreOffice writes one ----------

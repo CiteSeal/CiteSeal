@@ -129,7 +129,7 @@ press Enter.
 
 ### Text and Word documents
 
-A text document (plain text, Word, source code, a transcript) is shown as its text, in numbered sections of about
+A text document (plain text, Word .docx or .doc, source code, a transcript) is shown as its text, in numbered sections of about
 3,000 characters: the sections the app stores and checks quotes against. Select words to highlight them or quote
 them in a finding, as on a PDF page; the panel lists each by section ("section 3"). Only the words are shown, not
 Word formatting (fonts, tables, pictures). There is no area highlight, since there is no fixed page to draw a box on.

@@ -19,6 +19,9 @@ import type { AccessInfo, EvidenceStore } from './evidence';
 import { now } from './util';
 import { fileKey } from './fileindex';
 import { SHEET_EXT } from './spreadsheet';
+
+/** Kinds of file earlier versions of the app passed over as unreadable, which it reads now. */
+const READ_SINCE = new Set([...SHEET_EXT, '.doc']);
 import type { FullText } from './fullText';
 import { termPattern, withoutWildcards } from '../shared/searchTerms';
 
@@ -146,10 +149,10 @@ export function createSearch(deps: {
       const k = fileKey(source.id, entry.ref);
       const known = fullText.file(project.id, k);
       // The same version as last read: nothing is fetched again.
-      // A workbook passed over before the app could read workbooks is read now.
+      // A workbook or a Word 97–2003 document passed over before the app could read them is read now.
       const readableSince =
         known?.skipped?.startsWith('Text extraction is not supported') === true &&
-        SHEET_EXT.has(path.extname(entry.name).toLowerCase());
+        READ_SINCE.has(path.extname(entry.name).toLowerCase());
       if (
         known &&
         !known.gone &&

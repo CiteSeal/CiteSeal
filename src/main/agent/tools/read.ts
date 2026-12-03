@@ -108,7 +108,7 @@ export function readTools(kit: ToolKit): AgentTool[] {
       'open_document',
       'Acquire a file as evidence and start reading it. The file is downloaded read-only, hashed (SHA-256), checked against ' +
         "the provider's hash and recorded in the chain-of-custody log. Returns an evidence_id plus the text of the first " +
-        'pages. Use read_pages with next_start_page to continue. Text is read from PDF, DOCX, spreadsheets (XLSX, XLS, ' +
+        'pages. Use read_pages with next_start_page to continue. Text is read from PDF, Word (DOCX, and DOC with its comments and tracked changes), spreadsheets (XLSX, XLS, ' +
         'ODS; one sheet per unit) and plain-text files; ' +
         'photographs and scans of documents are read by OCR on this computer, and so is the writing visible in a video ' +
         '(a screen recording, a filmed document), sampled frame by frame. What is said in a sound recording or a video is ' +

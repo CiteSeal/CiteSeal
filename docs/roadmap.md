@@ -74,14 +74,15 @@ and .xlsm read sheet by sheet as rows of cells, numbers as stored, dates written
 rows and columns named; a long sheet in parts of whole rows; a quotation checked like any other, then its cells
 recorded with it (`'Bank 2023'!B3:D3`) and shown wherever the quotation is; the document screen draws a sheet as a
 grid. Older Excel .xls (from the compound file, with notes), OpenDocument .ods and comments on cells followed the same
-day. Still open: the text of .xls formulas, and everything else in this item.
+day, and Word 97–2003 .doc (with footnotes, headers, comments and tracked changes marked). Still open: the text of
+.xls formulas, and everything else in this item.
 
 Read the file types that are acquired but not read today
 ([chapter 15](manual/15-limits-and-troubleshooting.md#what-the-app-does-not-do)):
 
 - email containers: PST, MBOX and MSG (MSG is recognized but not read);
 - spreadsheets: XLSX (forensic accountants cannot work without them);
-- older Office formats: .doc, .xls, .ppt;
+- older Office formats: .doc, .xls, .ppt (.doc and .xls read since December 3, 2026);
 - ZIP archives;
 - chat exports (Slack, Teams, WhatsApp).
 

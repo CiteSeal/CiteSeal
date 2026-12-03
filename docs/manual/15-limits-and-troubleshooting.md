@@ -7,7 +7,7 @@
 - **Tell speakers apart, or hear anything but speech.** A speech transcript (see
   [chapter 14](14-file-types.md#speech-in-recordings-and-video)) writes out what is said and when, not who said it,
   and nothing about tone, music or other sounds. It can mishear, so the recording stays the evidence.
-- **Read archives, older Word and PowerPoint files** (.doc, .ppt) **or OpenDocument text and presentations.** They
+- **Read archives, older PowerPoint files** (.ppt) **or OpenDocument text and presentations.** They
   are acquired and given a fingerprint, but not read. Spreadsheets, Excel's and OpenDocument's, are read (see
   [chapter 14](14-file-types.md#spreadsheets)).
 - **Read a workbook protected with a password to open, or an Excel 5.0/95 file**, or the text of an .xls file's
@@ -68,7 +68,8 @@
 - **Tell people apart by anything but their names.** Who's who joins the chronology's facts to an entry by name
   alone. Two different people with the same name need different written names (add a middle initial or the role),
   and a name added to the wrong entry moves its facts there until it is removed.
-- **Save documents in other formats.** The assistant saves what it wrote as Markdown only, not as Word or PDF.
+- **Save documents in other formats.** The assistant saves what it wrote as Markdown, or a spreadsheet as an Excel
+  workbook; not as Word or PDF.
 - **Include captured frames in exports.** Frames captured from a video, with their comments and notes, are in the
   audit log and on the Files tab, but not yet in the PDF report or the JSON export (a data file that other software
   can read).

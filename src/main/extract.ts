@@ -198,6 +198,16 @@ export async function extractPages(
     }
   }
 
+  // A Word 97–2003 document; a ".doc" that is really text (HTML or RTF saved under that name) is read as text below.
+  if (ext === '.doc' && bytes.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0]))) {
+    const { readDoc } = await import('./doc');
+    try {
+      return { unit: 'section', pages: splitSections(readDoc(bytes)) };
+    } catch (err) {
+      throw new UnsupportedDocument(errorText(err), { cause: err });
+    }
+  }
+
   if (ext === '.docx') {
     const mammoth = await import('mammoth');
     const { value } = await mammoth.extractRawText({ buffer: bytes });
@@ -217,7 +227,7 @@ export async function extractPages(
 
   throw new UnsupportedDocument(
     `Text extraction is not supported for "${ext || 'files without an extension'}". ` +
-      'Supported: PDF (including scans), DOCX, Excel and OpenDocument workbooks (XLSX, XLS, ODS), images, videos, and any plain-text file such as source code, scripts and logs. The file was still acquired and hashed; inspect_metadata still works on it.',
+      'Supported: PDF (including scans), Word (DOCX, DOC), Excel and OpenDocument workbooks (XLSX, XLS, ODS), images, videos, and any plain-text file such as source code, scripts and logs. The file was still acquired and hashed; inspect_metadata still works on it.',
   );
 }
 

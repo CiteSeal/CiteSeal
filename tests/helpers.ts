@@ -222,3 +222,51 @@ export function fakeDropbox(opts: {
   };
   return { connector: createConnector('dropbox', async () => 'token', api), asked };
 }
+
+/**
+ * A version 3 compound file ([MS-CFB]) holding the streams given, each in ordinary 512-byte sectors (padded past the
+ * mini stream cutoff), with one FAT sector: how Office 97–2003 files (.xls, .doc) are packed.
+ */
+export function compoundFile(streams: Record<string, Buffer>): Buffer {
+  const names = Object.keys(streams);
+  const datas = names.map((n) => {
+    const d = Buffer.concat([streams[n], Buffer.alloc(Math.max(0, 4096 - streams[n].length))]);
+    return Buffer.concat([d, Buffer.alloc((512 - (d.length % 512)) % 512)]);
+  });
+  const header = Buffer.alloc(512, 0);
+  Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]).copy(header, 0);
+  header.writeUInt16LE(0x3e, 0x18);
+  header.writeUInt16LE(3, 0x1a);
+  header.writeUInt16LE(0xfffe, 0x1c);
+  header.writeUInt16LE(9, 0x1e);
+  header.writeUInt16LE(6, 0x20);
+  header.writeUInt32LE(1, 0x2c);
+  header.writeUInt32LE(1, 0x30);
+  header.writeUInt32LE(4096, 0x38);
+  header.writeUInt32LE(0xfffffffe, 0x3c);
+  header.writeUInt32LE(0xfffffffe, 0x44);
+  for (let i = 0; i < 109; i++) header.writeUInt32LE(i === 0 ? 0 : 0xffffffff, 0x4c + i * 4);
+  // Sector 0 is the FAT, sector 1 the directory, then each stream's sectors in turn.
+  const fat = Buffer.alloc(512, 0xff);
+  fat.writeUInt32LE(0xfffffffd, 0);
+  fat.writeUInt32LE(0xfffffffe, 4);
+  const dir = Buffer.alloc(512, 0);
+  const entry = (i: number, n: string, type: number, start: number, size: number) => {
+    const at = i * 128;
+    dir.write(n, at, 'utf16le');
+    dir.writeUInt16LE((n.length + 1) * 2, at + 0x40);
+    dir[at + 0x42] = type;
+    dir.writeUInt32LE(start, at + 0x74);
+    dir.writeUInt32LE(size, at + 0x78);
+  };
+  entry(0, 'Root Entry', 5, 0xfffffffe, 0);
+  let sector = 2;
+  names.forEach((n, i) => {
+    const count = datas[i].length / 512;
+    for (let k = 0; k < count; k++) fat.writeUInt32LE(k === count - 1 ? 0xfffffffe : sector + k + 1, (sector + k) * 4);
+    entry(i + 1, n, 2, sector, Math.max(streams[n].length, 4096));
+    sector += count;
+  });
+  if (sector > 128) throw new Error('compoundFile: too many sectors for one FAT sector');
+  return Buffer.concat([header, fat, dir, ...datas]);
+}

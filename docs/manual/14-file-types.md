@@ -6,14 +6,33 @@ the assistant can read.
 
 | Kind of file | How it is read | Can be quoted in a finding |
 |---|---|---|
-| PDF with text, Word (.docx), and any plain-text file: text, CSV, HTML, email (.eml), source code, scripts, logs | The text is taken from the file. | Yes |
+| PDF with text, Word (.docx, and .doc from Word 97–2003, see below), and any plain-text file: text, CSV, HTML, email (.eml), source code, scripts, logs | The text is taken from the file. | Yes |
 | Spreadsheet: Excel (.xlsx, .xlsm, .xls) or OpenDocument (.ods) | Each sheet's cells, row by row, with its formulas, comments and what it keeps hidden (see below). | Yes, with the sheet and cells |
 | Scanned PDF, photograph or screenshot of a document (PNG, JPEG, WebP, BMP, GIF, HEIC) | Read by text recognition (OCR) on this computer: the app reads the printed text in the picture or scan. | Yes, labeled "read by OCR" |
 | Photograph of something else | The details stored inside the file (such as its author, dates and the software that made it), and the model can look at it. | No (see below) |
 | Video (MP4, MOV, WebM) | Up to 40 frames spread across the video, no closer than a second apart, with on-screen writing read by OCR; the model can look at frames. What is said is read once you make a speech transcript. | On-screen writing, labeled with frame and time; speech, from its transcript |
 | Sound recording (MP3, WAV, M4A, AAC, OGG, Opus, FLAC) | Not read until you make a speech transcript: the app writes out what is said, on this computer. You can play it in the app. | Yes, from the speech transcript, with the time |
 | Handwriting | OCR is unreliable; the model looks at the picture and reads it itself. | Only from a formatted transcript (see below) |
-| Anything else (archives, older Word and PowerPoint files) | Acquired and fingerprinted; the stored details where available. | No |
+| Anything else (archives, older PowerPoint files) | Acquired and fingerprinted; the stored details where available. | No |
+
+## Word 97–2003 documents
+
+A `.doc` file from Word 97 to 2003 (and from later versions saving in that format) is read as Word shows it, in
+sections like any text document:
+
+- **The main text**, with each field as its result: a date field reads as the date, not as its code. A table's cells
+  are separated by tabs, a row to a line.
+- **Footnotes, endnotes, headers and footers, and text boxes** follow the main text, each under a heading of its own
+  (`--- Footnotes ---`).
+- **Comments** come last, under `--- Comments ---`, each with its author and the few words just before the place it
+  is attached to: `J. Smith, after “…the Buyer.”: Paid twice`.
+- **Tracked changes.** Text deleted while changes were tracked is still kept in the file, though Word hides it. The
+  app never runs it in with the rest: it shows it as ⟦deleted: …⟧, and inserted text as ⟦inserted: …⟧, and the text
+  starts with a line saying the document has tracked changes. Quote such text with its brackets, as it reads.
+
+Formatting, pictures and embedded objects are not read. A document protected with a password to open cannot be
+read, and neither can a Word 6.0/95 file; the app says so, and the file is still acquired and fingerprinted. A `.doc`
+that is really a web page or plain text, as some programs save one, is read as text.
 
 ## Spreadsheets
 
