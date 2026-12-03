@@ -164,4 +164,4 @@ confirmed findings, their quotes and pages, which documents were read, and the p
 - [Getting started in full](01-getting-started.md): every setup option.
 - [Projects and sessions](04-projects-and-reviews.md): labels, the file graph, the timeline and search.
 - [Findings, evidence and the audit log](06-findings-evidence-audit.md): reviewing a file yourself and exporting.
-- Prefer to watch? The [two-minute walkthrough](README.md#watch-a-review-first) uses the same case.
+- Prefer to watch? The [three-minute walkthrough](README.md#watch-a-review-first) uses the same case.

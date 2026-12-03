@@ -18,14 +18,15 @@ Developer notes are in the [repository README](../../README.md).
 
 ## Watch a review first
 
-[![A two-minute walkthrough of a review in CiteSeal. Press to play.](../screens/citeseal-sffa-walkthrough.jpg)](../screens/citeseal-sffa-walkthrough.mp4)
+[![A three-minute walkthrough of a review in CiteSeal. Press to play.](../screens/citeseal-sffa-walkthrough.jpg)](../screens/citeseal-sffa-walkthrough.mp4)
 
-This two-minute walkthrough follows one review from start to finish, using
-public court records from *Students for Fair Admissions v. Harvard*: the 2019 opinion and the two expert reports. It
-creates a project, points it at the folder, asks where the experts disagree and which side the court credited,
-answers the assistant's questions, then checks a finding against the page it quotes, confirms it, verifies the
-audit log and exports the report. A narrator explains each step. The assistant's reading took about two and a half
-minutes and is shown sped up.
+This three-minute walkthrough follows one review from start to finish, using public court records from *Students for
+Fair Admissions v. Harvard*: the 2019 opinion and the two expert reports. It creates a project, points it at the
+folder and shows the cross-checks, asks where the experts disagree and which side the court credited, and answers the
+assistant's questions while it hands the reading to helpers. It then opens a finding's citation beside the linked
+files, confirms the findings, asks for a chronology and a who's who, shows the files graph, verifies the audit log,
+narrows it to one file and opens an entry, and exports the report. A narrator explains each step. The assistant's
+reading took about seven minutes in all and is shown sped up.
 
 ## Three things to know before you rely on it
 

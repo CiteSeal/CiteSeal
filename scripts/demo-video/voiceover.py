@@ -15,18 +15,24 @@ MUSIC_PROMPT = ('Calm, modern instrumental underscore for a software product wal
                 'pulsing synth, gentle steady rhythm, no drum hits, no vocals. Unobtrusive, focused, trustworthy, slowly building.')
 # (start in seconds, text). A line must end before the next one starts.
 LINES = [
-    (0.6, "CiteSeal has an AI read your documents and record findings, with every quote checked against the page."),
-    (7.6, "First, connect an AI model. Every call to it is logged."),
-    (12.0, "Create a project and describe the matter. The assistant is given that description in every session."),
-    (20.4, "Point it at a folder: here, the 2019 opinion and both expert reports. Nothing is uploaded or changed."),
-    (29.2, "Start a session and ask a question: where do the experts disagree, and which side did the court credit?"),
-    (44.9, "Before it reads, it asks what you want. Then it reads, searches and records findings, shown here sped up."),
-    (57.3, "Every step it took is listed, then its answer."),
-    (62.3, "Findings stay proposed until a person confirms them. Every quote was checked word for word against the stored page."),
-    (71.6, "Click a citation to open the document at that passage, with the assistant's highlights beside it."),
-    (83.3, "Confirm it once you've checked it."),
-    (87.0, "Every document is fingerprinted, and every read is recorded. The audit log is hash-chained, so a later change would show."),
-    (101.4, "Finally, export a sealed PDF report: the findings, the documents and their fingerprints, the models used, and the full audit trail."),
+    (0.6, "CiteSeal has an AI read your evidence, and keeps every quote and every model call on record."),
+    (8.0, "Connect a model. Every call to it is logged."),
+    (12.8, "Create a project. Only the name is required."),
+    (20.7, "Point it at a folder. Files are read where they are."),
+    (28.5, "Cross-checks run at once, without a model."),
+    (33.8, "Start a session and ask your question."),
+    (42.2, "First, the assistant asks what you want."),
+    (55.4, "Then it reads, hands tasks to helpers, and records findings. Sped up here."),
+    (64.4, "Each step is listed with its time, then the answer."),
+    (74.8, "Findings stay proposed until a person decides. Each quote is checked against the page."),
+    (84.4, "A citation opens the document at that passage, with the linked files beside it."),
+    (97.2, "Check each finding, then confirm it."),
+    (107.0, "Ask for more in the same session: a chronology and a who's who."),
+    (122.5, "The chronology lists dated facts, each quoting its page."),
+    (131.9, "Who's who names the people in the documents."),
+    (138.2, "Files are labeled, and the graph shows how they relate."),
+    (146.2, "The audit log is hash-chained, so a later change would show. Narrow it to one file, and open any entry."),
+    (162.3, "Finally, export a sealed report with the full audit trail."),
 ]
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))

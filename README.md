@@ -365,11 +365,24 @@ files under `/manual/media/` (`site/src/lib/remark-manual.mjs`, `manualMediaFile
 `record.mjs` drives the built app with Playwright in a fresh data folder under `DEMO_WORK` (gitignored), which
 holds only that one model profile and its stored key, copied from this computer's app: never a server sign-in,
 project keys or cloud tokens, and it refuses to record if the app is signed in to a workspace server. The workspace
-is "My workspace" and the reviewer "John Q. Public". It shows the computer as
-`demo-laptop`, answers the assistant's questions with their first choice, and captures frames through the DevTools
-screencast, since Playwright's own video recording stops this Electron version from opening its window. The run
-makes real model calls (about 700,000 characters of document text) and takes 5–10 minutes. `DEMO_CHECK=1` starts the app, checks that the page fills the recorded 1440 × 900 frame, saves one frame and stops, with no model call: the page is laid out through Chrome's own device emulation, because a window smaller than the layout cuts off the right edge. `edit.py` adds a title
-card and captions, and speeds up the waits for the model.
+is "My workspace" and the reviewer "John Q. Public". The computer is shown as `demo-laptop` at `192.168.1.20`:
+`redact.cjs` replaces the name and addresses in both the main process and the engine (which writes the audit log),
+loaded through `CITESEAL_DEV_PRELOAD`, and the recording stops before it starts unless both processes confirm they
+loaded it. The script answers the assistant's questions with their first choice and captures frames through the
+DevTools screencast, since Playwright's own video recording stops this Electron version from opening its window.
+
+The walkthrough is a list of scenes: project, folder, cross-checks, the question and the helpers' work, findings,
+a citation in the viewer with its linked files, confirming every finding, a follow-up for the chronology and who's
+who, the chronology, who's who, highlights, the files graph, the audit log (verify, filter by file, open an entry)
+and the export. A scene that fails (a label changed, or the model answered differently) is written to
+`failures.json` with a screenshot, and the recording goes on. The run makes two rounds of real model calls and takes
+10–20 minutes. `DEMO_CHECK=1` starts the app, checks that the page fills the recorded 1440 × 900 frame, saves one
+frame and stops, with no model call: the page is laid out through Chrome's own device emulation, because a window
+smaller than the layout cuts off the right edge.
+
+`edit.py` adds a title card and captions, and speeds up the waits for the model. To leave a scene out of a cut (the
+model made no highlights, say), set its mark's `kind` to `skip` in `marks.json` and cut again. The narration in
+`voiceover.py` starts each line at a time in the cut; after a new take, work out the caption times and move the lines.
 
 ## Forensic tools
 

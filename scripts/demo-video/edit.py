@@ -2,7 +2,7 @@
 
 Usage: python3 edit.py FRAMES.json MARKS.json OUT.mp4 (record.mjs writes the first two)
 Also writes OUT.jpg, the poster the manual shows for the video.
-'cap' marks play at normal speed with their caption; 'fast' marks are sped up to about FAST_SECONDS.
+'skip' marks are left out; 'cap' marks play at normal speed with their caption; 'fast' marks are sped up to about FAST_SECONDS.
 """
 import json, subprocess, sys, os, tempfile
 
@@ -57,7 +57,7 @@ parts.append(title)
 for i, m in enumerate(marks[:-1]):
     start, end = m['t'], marks[i + 1]['t']
     dur = end - start
-    if dur <= 0.05:
+    if dur <= 0.05 or m['kind'] == 'skip':  # 'skip': a scene left out of this cut (set by hand in marks.json)
         continue
     p = os.path.join(tmp, f's{i:03}.mp4')
     if m['kind'] == 'fast' and dur > FAST_SECONDS * 1.5:

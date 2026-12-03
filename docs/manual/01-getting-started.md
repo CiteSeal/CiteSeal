@@ -1,6 +1,6 @@
 # 1. Getting started
 
-To see the whole flow before you start, watch the [two-minute walkthrough](README.md#watch-a-review-first).
+To see the whole flow before you start, watch the [three-minute walkthrough](README.md#watch-a-review-first).
 
 ## Install and start
 

@@ -12,6 +12,7 @@ const MODEL = process.env.DEMO_MODEL ?? 'DeepSeek';
 const DATA = path.join(WORK, 'data');
 const FRAMES = path.join(WORK, 'frames');
 const EXPORT = path.join(WORK, 'export');
+const REDACT_MARKS = path.join(WORK, 'redact-marks');
 
 if (!fs.existsSync(DOCS)) throw new Error(`No documents folder at ${DOCS}. Set DEMO_DOCS.`);
 for (const d of [DATA, FRAMES, EXPORT]) {
@@ -57,25 +58,19 @@ const app = await _electron.launch({
   executablePath: R + '/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron',
   args: ['.'],
   cwd: R,
-  env: { ...process.env, CITESEAL_DATA_DIR: DATA, CITESEAL_PUBLIC_IP_URL: 'off', CITESEAL_NO_SPLASH: '1' },
+  env: {
+    ...process.env,
+    CITESEAL_DATA_DIR: DATA,
+    CITESEAL_PUBLIC_IP_URL: 'off',
+    CITESEAL_NO_SPLASH: '1',
+    // Shows a stand-in computer name and address in both the main process and the engine (redact.cjs).
+    CITESEAL_DEV_PRELOAD: path.join(import.meta.dirname, 'redact.cjs'),
+    DEMO_REDACT_MARKS: REDACT_MARKS,
+  },
 });
 const w = await app.firstWindow();
 await app.evaluate(
   ({ dialog }, { docs, out }) => {
-    const os = process.getBuiltinModule('os');
-    os.hostname = () => 'demo-laptop';
-    os.networkInterfaces = () => ({
-      en0: [
-        {
-          address: '192.168.1.20',
-          family: 'IPv4',
-          internal: false,
-          netmask: '255.255.255.0',
-          mac: '00:00:00:00:00:00',
-          cidr: '192.168.1.20/24',
-        },
-      ],
-    });
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [docs] });
     dialog.showSaveDialog = async (o) => ({ canceled: false, filePath: out + '/' + (o.defaultPath || 'export.pdf') });
   },
@@ -90,6 +85,12 @@ await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]
   H,
 });
 await w.setViewportSize({ width: W, height: H });
+// Both processes must show the stand-in name: the engine writes the audit log, the main process starts it.
+const loaded = fs.existsSync(REDACT_MARKS) ? fs.readdirSync(REDACT_MARKS) : [];
+if (!loaded.some((f) => f.startsWith('browser-')) || !loaded.some((f) => f.startsWith('utility-')))
+  throw new Error(
+    `redact.cjs was not loaded in both processes (${loaded.join(', ') || 'none'}). Nothing was recorded.`,
+  );
 const state = await w.evaluate(() => window.bridge.invoke('getState'));
 if (!state.ok) throw new Error(`The app did not start cleanly: ${state.error}`);
 if (state.value.sync.signedIn) throw new Error('The recording must not be signed in to a workspace server.');
@@ -144,131 +145,248 @@ async function tap(loc, hold = 700) {
 }
 const main = w.locator('main');
 
-await pause(2500);
-mark('cap', 'CiteSeal: an AI reads your documents and records findings with verbatim, checked citations');
-await pause(4000);
-mark('cap', 'Step 1 · An AI model is connected (here DeepSeek). Every call to it is logged.');
-await pause(4000);
-
-mark('cap', 'Step 2 · Create a project for the matter');
-await tap(w.getByRole('button', { name: 'New project' }));
-const d = w.getByRole('dialog');
-await d.getByLabel('Project name').pressSequentially('SFFA v. Harvard', { delay: 40 });
-await d
-  .getByLabel('What is this review about?')
-  .pressSequentially(
-    "Students for Fair Admissions v. Harvard. Compare the competing statistical analyses of Harvard's admissions (Arcidiacono for SFFA, Card for Harvard) with the court's 2019 findings: where the experts disagree, and which side the court credited and why.",
-    { delay: 6 },
-  );
-mark('cap', 'The description is given to the assistant as background for every session');
-await pause(2500);
-await tap(d.getByRole('button', { name: 'Create project' }));
-await pause(1500);
-
-mark('cap', 'Step 3 · Point it at a folder: the 2019 opinion and both expert reports (496 pages)');
-await pause(2500);
-await tap(w.getByRole('button', { name: /A folder on this computer/ }));
-await pause(1500);
-mark('cap', 'Files are read where they are. Nothing is uploaded, moved or changed.');
-await pause(4000);
-
-mark('cap', 'Step 4 · Start a session and ask a question');
-await tap(w.getByRole('tab', { name: 'Sessions' }));
-await pause(800);
-const nb = w.getByRole('button', { name: /New session/ });
-if (await nb.count()) await tap(nb.first());
-await pause(800);
-await w
-  .getByLabel('Message to the assistant')
-  .pressSequentially(
-    'Where do the two experts disagree about whether Harvard penalizes Asian-American applicants, and which side did the court credit? Record a finding for each point of disagreement, quoting the experts and the court.',
-    { delay: 12 },
-  );
-await pause(1200);
-await w.keyboard.press('Enter');
-mark('fast', 'The assistant opens the documents and plans its questions');
-
+// Each scene runs on its own: if one fails (a label changed, the model answered differently), the failure is
+// written to WORK/failures.json with a screenshot, and the recording goes on to the next scene.
+const failures = [];
+async function scene(name, fn) {
+  try {
+    await fn();
+  } catch (e) {
+    const shot = path.join(WORK, `fail-${failures.length}.png`);
+    await w.screenshot({ path: shot }).catch(() => {});
+    failures.push({ scene: name, error: String(e.message ?? e).split('\n')[0], shot });
+    console.log('FAILED', name, failures.at(-1).error);
+    await w.keyboard.press('Escape').catch(() => {});
+  }
+}
+const tab = (name) => tap(w.getByRole('tab', { name, exact: true }));
+const transcriptToEnd = () =>
+  main
+    .evaluate((m) => {
+      const s = m.querySelector('.transcript') || m;
+      s.scrollTop = s.scrollHeight;
+    })
+    .catch(() => {});
 async function waitIdle(maxMs) {
   const start = Date.now();
   while (Date.now() - start < maxMs) {
     await pause(5000);
-    const busy = await w.getByRole('button', { name: 'Stop' }).count();
-    if (!busy) return true;
-    // keep the newest step in view
-    await main
-      .evaluate((m) => {
-        const s = m.querySelector('.transcript') || m;
-        s.scrollTop = s.scrollHeight;
-      })
-      .catch(() => {});
+    if (!(await w.getByRole('button', { name: /^Stop/ }).count())) return true;
+    await transcriptToEnd();
   }
   return false;
 }
-await waitIdle(10 * 60e3);
-
-for (let round = 0; round < 3; round++) {
-  const send = w.getByRole('button', { name: 'Send answers' });
-  if (!(await send.count())) break;
-  mark(
-    'cap',
-    round === 0
-      ? 'Before reading, it asks what you want: scope, depth, what counts as a finding'
-      : 'More questions: answer each, or leave it to the assistant',
-  );
-  const qs = w.locator('.ask-q:not([disabled])');
-  const n = await qs.count();
-  for (let i = 0; i < n; i++) await tap(qs.nth(i).locator('.ask-option').first(), 350);
-  await pause(1000);
-  await tap(send);
-  mark('fast', 'The assistant reads, searches and records findings (sped up)');
-  await waitIdle(25 * 60e3);
+// Answer every open question card with its first choice, for up to three rounds.
+async function answerQuestions(firstCaption) {
+  for (let round = 0; round < 3; round++) {
+    const send = w.getByRole('button', { name: 'Send answers' });
+    if (!(await send.count())) return;
+    mark('cap', round === 0 ? firstCaption : 'More questions: answer each, or leave it to the assistant');
+    const qs = w.locator('.ask-q:not([disabled])');
+    const n = await qs.count();
+    for (let i = 0; i < n; i++) await tap(qs.nth(i).locator('.ask-option').first(), 350);
+    await pause(1000);
+    await tap(send);
+    mark('fast', 'The assistant reads, hands tasks to helpers and records what it finds (sped up)');
+    await waitIdle(30 * 60e3);
+  }
 }
-mark('cap', 'Each step it took is listed; then its answer, with what it did not read');
-await main
-  .evaluate((m) => {
-    const s = m.querySelector('.transcript') || m;
-    s.scrollTop = s.scrollHeight;
-  })
-  .catch(() => {});
-await pause(5000);
+async function ask(text) {
+  await w.getByLabel('Message to the assistant').pressSequentially(text, { delay: 10 });
+  await pause(1000);
+  await w.keyboard.press('Enter');
+}
 
-mark('cap', 'Step 5 · Findings are "proposed" until a person confirms or rejects them');
-await tap(w.getByRole('tab', { name: 'Findings' }));
+await pause(2500);
+mark('cap', 'CiteSeal: an AI reads your evidence, and every quote and every model call is on record');
 await pause(4000);
-mark('cap', 'Every quote was checked word for word against the stored page, with its SHA-256 fingerprint');
-await w.locator('.citation').first().scrollIntoViewIfNeeded();
+mark('cap', 'An AI model is connected (here DeepSeek). Each call to it is logged: what was sent, where, and when.');
 await pause(4500);
 
-mark('cap', 'Click a citation to open the document at that passage');
-await tap(w.locator('.citation .doc-link').first());
-await pause(5500);
-mark('cap', "The assistant's highlights and the findings sit beside the page");
-await pause(4000);
-await w.keyboard.press('Escape');
-await pause(1200);
+await scene('project', async () => {
+  mark('cap', 'Create a project for the matter. Only its name is required.');
+  await tap(w.getByRole('button', { name: 'New project' }));
+  const d = w.getByRole('dialog');
+  await d.getByLabel('Project name').pressSequentially('SFFA v. Harvard', { delay: 40 });
+  await d
+    .getByLabel(/What is this review about/)
+    .pressSequentially(
+      "Students for Fair Admissions v. Harvard. Compare the competing statistical analyses of Harvard's admissions (Arcidiacono for SFFA, Card for Harvard) with the court's 2019 findings: where the experts disagree, and which side the court credited and why.",
+      { delay: 6 },
+    );
+  mark('cap', 'The description is given to the assistant in every session');
+  await pause(2000);
+  await tap(d.getByRole('button', { name: 'Create project' }));
+  await pause(1500);
+});
 
-mark('cap', 'Confirm a finding once you have checked it');
-await tap(w.getByRole('button', { name: 'Confirm', exact: true }).first());
-await pause(3000);
+await scene('folder', async () => {
+  mark('cap', 'Point it at a folder: the 2019 opinion and both expert reports, 496 pages');
+  await pause(2000);
+  await tap(w.getByRole('button', { name: /A folder on this computer/ }).first());
+  await pause(1500);
+  mark('cap', 'Files are read where they are. Nothing is uploaded, moved or changed.');
+  await pause(3500);
+});
 
-mark('cap', 'Step 6 · Evidence: each document is fingerprinted and every read is recorded');
-await tap(w.getByRole('tab', { name: 'Evidence' }));
-await pause(5000);
+await scene('cross-checks', async () => {
+  mark('cap', 'Cross-checks run at once, without a model: copies, versions, shared numbers and sums');
+  await tab('Cross-checks');
+  const start = Date.now();
+  while (Date.now() - start < 120e3 && (await main.getByText(/Reading|of \d+ read/).count())) await pause(2000);
+  await pause(4500);
+});
 
-mark('cap', 'Audit log: every action and model call, hash-chained so later changes are detectable');
-await tap(w.getByRole('tab', { name: 'Audit log' }));
-await pause(2500);
-await tap(w.getByRole('button', { name: 'Verify the audit log' }));
-await pause(4500);
+await scene('ask', async () => {
+  mark('cap', 'Start a session and ask a question');
+  await tab('Sessions');
+  await pause(800);
+  const nb = w.getByRole('button', { name: /New session/ });
+  if (await nb.count()) await tap(nb.first());
+  await pause(800);
+  await ask(
+    'Where do the two experts disagree about whether Harvard penalizes Asian-American applicants, and which side did the court credit? Hand each expert report to a helper, then record a finding for each point of disagreement, quoting the experts and the court.',
+  );
+  mark('fast', 'The assistant opens the documents and plans its questions');
+  await waitIdle(10 * 60e3);
+  await answerQuestions('Before it reads, it asks what you want: scope, depth, what counts as a finding');
+});
 
-mark('cap', 'Step 7 · Export a sealed PDF report to hand over');
-await tap(w.getByRole('button', { name: 'Export review' }));
-await pause(2500);
-await tap(w.getByRole('dialog').getByText('PDF report', { exact: true }));
-await pause(15000);
-mark('cap', 'Findings, documents and fingerprints, models used, sessions and the audit trail');
-await pause(5000);
+await scene('session', async () => {
+  mark('cap', 'Each step is listed with how long it took; each helper reports back what it did');
+  await transcriptToEnd();
+  await pause(3000);
+  const helper = main
+    .locator('.transcript')
+    .getByText(/helper/i)
+    .first();
+  if (await helper.count()) {
+    await helper.scrollIntoViewIfNeeded();
+    await pause(3500);
+  }
+  await transcriptToEnd();
+  mark('cap', 'Then its answer, with what it did not read');
+  await pause(4000);
+});
+
+await scene('findings', async () => {
+  mark('cap', 'Findings stay proposed until a person decides. The tab counts what is waiting.');
+  await tab('Findings');
+  await pause(4000);
+  mark('cap', 'Every quote was checked word for word against the stored page, with its SHA-256 fingerprint');
+  await w.locator('.citation').first().scrollIntoViewIfNeeded();
+  await pause(4500);
+});
+
+await scene('viewer', async () => {
+  mark('cap', 'A citation opens the document at that passage');
+  await tap(w.locator('.citation .doc-link').first());
+  await pause(5500);
+  mark('cap', 'Beside the page: the file’s details and the files linked to it, with the grounds for each link');
+  await w
+    .locator('aside, .viewer-panel')
+    .last()
+    .evaluate((el) => el.scrollBy({ top: 250, behavior: 'smooth' }))
+    .catch(() => {});
+  await pause(5000);
+  await w.keyboard.press('Escape');
+  await pause(1200);
+});
+
+await scene('decide', async () => {
+  mark('cap', 'Confirm each finding once you have checked it');
+  await tab('Findings');
+  await pause(800);
+  for (let i = 0; i < 20; i++) {
+    const c = w.getByRole('button', { name: 'Confirm', exact: true });
+    if (!(await c.count())) break;
+    await tap(c.first(), i < 2 ? 600 : 150);
+    await pause(i < 2 ? 1200 : 350);
+  }
+  await main.evaluate((m) => m.scrollTo({ top: 0 })).catch(() => {});
+  await pause(3500);
+});
+
+await scene('follow-up', async () => {
+  mark('cap', 'Ask for more in the same session: a chronology, a who’s who, and the files labeled and linked');
+  await tab('Sessions');
+  await pause(1000);
+  await ask(
+    'Now build a chronology of the dated events in these documents and a who’s who of the people and organizations, each with quotes. Then give each file a title, category and date, and link the files that respond to one another.',
+  );
+  mark('fast', 'The assistant builds the chronology and who’s who (sped up)');
+  await waitIdle(30 * 60e3);
+  await answerQuestions('It checks what you want before it starts');
+  await pause(2000);
+});
+
+await scene('chronology', async () => {
+  mark('cap', 'The chronology: dated facts, each quoting its page, proposed until confirmed');
+  await tab('Chronology');
+  await pause(5000);
+  await main.evaluate((m) => m.querySelector('.chrono, [class*=chrono]')?.scrollBy?.({ top: 500, behavior: 'smooth' }));
+  await pause(3000);
+});
+
+await scene('people', async () => {
+  mark('cap', 'Who’s who: the people and organizations, with what the documents say they are');
+  await tab('People');
+  await pause(5500);
+});
+
+await scene('highlights', async () => {
+  mark('cap', 'Every highlight in the project, by document, each opening its page');
+  await tab('Highlights');
+  await pause(4500);
+});
+
+await scene('files', async () => {
+  mark('cap', 'Files carry a title, category and date; the graph shows how they relate');
+  await tab('Files');
+  await pause(3000);
+  await tap(main.getByRole('tab', { name: 'Graph' }));
+  await pause(5000);
+});
+
+await scene('audit', async () => {
+  mark('cap', 'The audit log: every action and model call, hash-chained so a later change would show');
+  await tab('Audit log');
+  await pause(3000);
+  await tap(w.getByRole('button', { name: 'Verify the audit log' }));
+  await pause(3500);
+  mark('cap', 'Narrow it to one file, and open an entry to see who acted and its place in the chain');
+  const file = w.getByLabel('File', { exact: true });
+  await tap(file);
+  await file.pressSequentially('Card', { delay: 60 });
+  await pause(1000);
+  await tap(w.getByText('Expert Report (Harvard).pdf').first());
+  await pause(2500);
+  await tap(main.locator('table tbody tr').first().locator('td').nth(4));
+  await pause(5500);
+  await w.keyboard.press('Escape');
+  await pause(800);
+});
+
+await scene('export', async () => {
+  mark('cap', 'Export a sealed PDF report to hand over');
+  await tap(w.getByRole('button', { name: 'Actions for SFFA v. Harvard' }).first());
+  await pause(800);
+  await tap(
+    w
+      .getByRole('menuitem', { name: /Export review/ })
+      .or(w.getByText('Export review'))
+      .first(),
+  );
+  await pause(2000);
+  await tap(w.getByRole('dialog').getByText('PDF report', { exact: true }));
+  const start = Date.now();
+  while (Date.now() - start < 120e3 && !(await w.getByText('Fingerprint (SHA-256)').count())) await pause(1000);
+  mark('cap', 'Findings, chronology, documents and fingerprints, models used, sessions and the audit trail');
+  await pause(5000);
+});
 mark('end', '');
+fs.writeFileSync(path.join(WORK, 'failures.json'), JSON.stringify(failures, null, 1));
+console.log('FAILURES', failures.length);
 
 await cdp.send('Page.stopScreencast').catch(() => {});
 fs.writeFileSync(
