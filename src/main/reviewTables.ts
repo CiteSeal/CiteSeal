@@ -1,6 +1,14 @@
 import { cellKey, MAX_COLUMNS, MAX_LABEL, MAX_QUESTION, MAX_ROWS, MAX_TABLE_NAME } from '../shared/reviewTable';
 import { clip } from '../shared/text';
-import type { ReviewCell, ReviewColumn, ReviewTable, ReviewTableInput } from '../shared/types';
+import type {
+  EvidenceRecord,
+  ReviewCell,
+  ReviewColumn,
+  ReviewRow,
+  ReviewTable,
+  ReviewTableInput,
+} from '../shared/types';
+import { fileKey } from './fileindex';
 import type { Store } from './store';
 import { newId } from './util';
 
@@ -9,15 +17,67 @@ import { newId } from './util';
 const KINDS = new Set(['text', 'yes-no', 'date', 'number']);
 const tidy = (text: string | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
 
+/** The file a document is, or was made from: the original at the end of its chain of derived copies. */
+export function originalOf(store: Store, rec: EvidenceRecord): EvidenceRecord {
+  let r = rec;
+  for (let i = 0; i < 20 && r.derivedFrom?.evidenceId; i++) {
+    const parent = store.db.evidence.find((e) => e.id === r.derivedFrom!.evidenceId);
+    if (!parent) break;
+    r = parent;
+  }
+  return r;
+}
+
+/** A document's row: the file in the project's folders it is, or was made from. Null for one the assistant wrote. */
+export function rowOfDocument(store: Store, rec: EvidenceRecord): ReviewRow | null {
+  const original = originalOf(store, rec);
+  if (original.derivedFrom) return null;
+  return {
+    key: fileKey(original.sourceId, original.fileRef),
+    sourceId: original.sourceId,
+    fileRef: original.fileRef,
+    name: original.name,
+    path: original.path,
+  };
+}
+
+/** Every file a project's tables may ask about that is known without walking its folders: the files opened so far. */
+export function filesOnRecord(store: Store, projectId: string): Map<string, ReviewRow> {
+  const out = new Map<string, ReviewRow>();
+  for (const rec of store.db.evidence)
+    if (rec.projectId === projectId && !rec.derivedFrom) {
+      const row = rowOfDocument(store, rec);
+      if (row) out.set(row.key, row);
+    }
+  return out;
+}
+
+/**
+ * The documents an answer for a row may quote: the row's file as opened (the newest version first), then the texts
+ * the app made from it, such as the text OCR read from a scan. Empty while the file has not been opened.
+ */
+export function documentsOfRow(store: Store, projectId: string, rowKey: string): EvidenceRecord[] {
+  const originals = store.db.evidence
+    .filter((e) => e.projectId === projectId && !e.derivedFrom && fileKey(e.sourceId, e.fileRef) === rowKey)
+    .sort((a, b) => b.acquiredAt.localeCompare(a.acquiredAt));
+  const ids = new Set(originals.map((e) => e.id));
+  const made = store.db.evidence.filter(
+    (e) => e.projectId === projectId && e.derivedFrom?.evidenceId && ids.has(originalOf(store, e).id) && !ids.has(e.id),
+  );
+  return [...originals, ...made];
+}
+
 /**
  * A table's name, columns and rows as they are kept, or an error saying in plain words what is wrong. Columns that
- * keep their id keep their cells; rows must be documents on record in the project, each listed once.
+ * keep their id keep their cells. Rows are files, by key: each must be in the project's folders as last listed
+ * (`listed`), opened before, or already a row; each is kept once.
  */
 export function tableFields(
   store: Store,
   projectId: string,
   input: ReviewTableInput,
   before?: ReviewTable,
+  listed?: Map<string, ReviewRow>,
 ): Pick<ReviewTable, 'name' | 'columns' | 'rows'> {
   const name = tidy(input.name);
   if (!name) throw new Error('Give the table a name.');
@@ -42,16 +102,19 @@ export function tableFields(
     const id = c.id && known.has(c.id) ? c.id : newId('col');
     return { id, label, question, kind: c.kind };
   });
-  const rows: string[] = [];
+  const kept = new Map((before?.rows ?? []).map((r) => [r.key, r]));
+  const opened = filesOnRecord(store, projectId);
+  const rows: ReviewRow[] = [];
   const seen = new Set<string>();
-  for (const evidenceId of input.rows) {
-    if (seen.has(evidenceId)) continue;
-    const rec = store.db.evidence.find((e) => e.id === evidenceId && e.projectId === projectId);
-    if (!rec) throw new Error('One of the documents chosen is not on record in this project.');
-    seen.add(evidenceId);
-    rows.push(evidenceId);
+  for (const key of input.rows) {
+    if (seen.has(key)) continue;
+    // What the folder lists now wins: a file renamed or moved since it was opened shows as it is now.
+    const row = listed?.get(key) ?? kept.get(key) ?? opened.get(key);
+    if (!row) throw new Error("One of the files chosen is not in the project's folders any more. List them again.");
+    seen.add(key);
+    rows.push(row);
   }
-  if (rows.length > MAX_ROWS) throw new Error(`A table takes up to ${MAX_ROWS} documents.`);
+  if (rows.length > MAX_ROWS) throw new Error(`A table takes up to ${MAX_ROWS} files.`);
   return { name, columns, rows };
 }
 
@@ -70,6 +133,7 @@ export function cellDetail(c: ReviewCell): Record<string, unknown> {
   return {
     tableId: c.tableId,
     columnId: c.columnId,
+    rowKey: c.rowKey,
     evidenceId: c.evidenceId,
     cellId: c.id,
     answer: clip(c.answer, 300),
@@ -104,7 +168,7 @@ export function cellsOf(store: Store, tableId: string): ReviewCell[] {
  */
 export function putCell(store: Store, cell: Omit<ReviewCell, 'id'>): ReviewCell {
   const at = store.db.reviewCells.findIndex(
-    (c) => c.tableId === cell.tableId && cellKey(c.columnId, c.evidenceId) === cellKey(cell.columnId, cell.evidenceId),
+    (c) => c.tableId === cell.tableId && cellKey(c.columnId, c.rowKey) === cellKey(cell.columnId, cell.rowKey),
   );
   if (at >= 0) {
     const kept: ReviewCell = { ...cell, id: store.db.reviewCells[at].id };
@@ -116,13 +180,13 @@ export function putCell(store: Store, cell: Omit<ReviewCell, 'id'>): ReviewCell 
   return fresh;
 }
 
-/** Cells left without a place after a table changed: of a question taken out, or of a document no longer a row. */
+/** Cells left without a place after a table changed: of a question taken out, or of a file no longer a row. */
 export function pruneCells(store: Store, table: ReviewTable): number {
   const columns = new Set(table.columns.map((c) => c.id));
-  const rows = new Set(table.rows);
+  const rows = new Set(table.rows.map((r) => r.key));
   const before = store.db.reviewCells.length;
   store.db.reviewCells = store.db.reviewCells.filter(
-    (c) => c.tableId !== table.id || (columns.has(c.columnId) && rows.has(c.evidenceId)),
+    (c) => c.tableId !== table.id || (columns.has(c.columnId) && rows.has(c.rowKey)),
   );
   return before - store.db.reviewCells.length;
 }

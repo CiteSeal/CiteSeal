@@ -220,7 +220,7 @@ export interface Api {
   listReviewTables(projectId: string): Promise<ReviewTable[]>;
   /** The answers in a review table, one per document and question answered. */
   listReviewCells(tableId: string): Promise<ReviewCell[]>;
-  /** A new review table: its questions, and the documents on record to ask them of. */
+  /** A new review table: its questions, and the files in the project's folders to ask them of, by key. */
   createReviewTable(projectId: string, input: ReviewTableInput): Promise<ReviewTable>;
   /**
    * Rename a table, change its questions or its documents. Answers to a question taken out, or of a document
@@ -233,8 +233,11 @@ export interface Api {
    * An answer to an earlier wording of its question is not confirmed. Returns how many changed.
    */
   setCellsStatus(tableId: string, cellIds: string[], status: FindingStatus): Promise<number>;
-  /** A person's own answer for a cell, with quotes from the row's document checked word for word; confirmed in their name. */
-  answerCell(tableId: string, columnId: string, evidenceId: string, input: ReviewCellInput): Promise<ReviewCell>;
+  /**
+   * A person's own answer for a cell, confirmed in their name. Quotes are checked word for word against the row's file
+   * (opened now if no one has yet) or a text made from it, such as the text OCR read from a scan.
+   */
+  answerCell(tableId: string, columnId: string, rowKey: string, input: ReviewCellInput): Promise<ReviewCell>;
   /** The table as an Excel workbook (the grid, every quotation, and the questions) or the grid as CSV. */
   exportReviewTable(tableId: string, format: 'xlsx' | 'csv'): Promise<ExportResult | null>;
   /** Who's who: the project's people and organizations, by name. */

@@ -10,9 +10,20 @@ import {
 } from '../../../shared/reviewTable';
 import { FACT_DATE_HINT } from '../../../shared/chronology';
 import { clip, errorText } from '../../../shared/text';
-import type { Citation, ReviewCell } from '../../../shared/types';
+import type { Citation, ReviewCell, ReviewRow } from '../../../shared/types';
 import { checkQuote } from '../../quoteCheck';
-import { cellDetail, cellsOf, columnOf, putCell, tableById, tableDetail, tableFields } from '../../reviewTables';
+import {
+  cellDetail,
+  cellsOf,
+  columnOf,
+  documentsOfRow,
+  putCell,
+  rowOfDocument,
+  tableById,
+  tableDetail,
+  tableFields,
+} from '../../reviewTables';
+import { fileKey } from '../../fileindex';
 import { now } from '../../util';
 import { type AgentTool, defineTool, LIST_PAGE, type ToolKit, whoOf } from './define';
 
@@ -32,8 +43,9 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
     defineTool(
       'read_review_table',
       "Read the project's review tables. Without table_id: each table with its questions and how far it has got. " +
-        'With table_id: its questions (column ids, the question, the form each answer takes) and its documents as ' +
-        'rows (evidence ids), with every cell: its answer and status, or "empty". A cell is open for you to answer ' +
+        'With table_id: its questions (column ids, the question, the form each answer takes) and its rows, which are ' +
+        'files in the project folders (source_id and file_id to open each with open_document, and its evidence_id ' +
+        'once opened), with every cell: its answer and status, or "empty". A cell is open for you to answer ' +
         'unless it is confirmed; "changed" means it answers an earlier wording of its question. Use open_only to list ' +
         'only the rows with open cells.',
       z.object({
@@ -56,12 +68,12 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
               const cells = cellIndex(cellsOf(store, t.id));
               let open = 0;
               for (const r of t.rows)
-                for (const c of t.columns) if (openToAnswer(cellState(cells.get(cellKey(c.id, r)), c))) open++;
+                for (const c of t.columns) if (openToAnswer(cellState(cells.get(cellKey(c.id, r.key)), c))) open++;
               return {
                 table_id: t.id,
                 name: t.name,
                 questions: t.columns.map((c) => c.label),
-                documents: t.rows.length,
+                files: t.rows.length,
                 cells_open: open,
               };
             }),
@@ -69,14 +81,22 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
         }
         const table = tableById(store, table_id, project.id);
         const cells = cellIndex(cellsOf(store, table.id));
-        const names = new Map(store.db.evidence.filter((e) => e.projectId === project.id).map((e) => [e.id, e.name]));
         const rows = table.rows
-          .map((evidenceId) => ({
-            evidence_id: evidenceId,
-            document: names.get(evidenceId) ?? evidenceId,
+          .map((row) => ({
+            file: row.name,
+            path: row.path,
+            source_id: row.sourceId,
+            file_id: row.fileRef,
+            // The newest version opened, if any: answer with it, or with a text made from it.
+            ...(() => {
+              const opened = documentsOfRow(store, project.id, row.key)[0];
+              return opened
+                ? { evidence_id: opened.id }
+                : { evidence_id: 'not opened yet: open it with open_document(source_id, file_id)' };
+            })(),
             cells: Object.fromEntries(
               table.columns.map((c) => {
-                const cell = cells.get(cellKey(c.id, evidenceId));
+                const cell = cells.get(cellKey(c.id, row.key));
                 const state = cellState(cell, c);
                 if (!cell) return [c.id, 'empty'];
                 return [
@@ -89,7 +109,7 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
                 ];
               }),
             ),
-            open: table.columns.some((c) => openToAnswer(cellState(cells.get(cellKey(c.id, evidenceId)), c))),
+            open: table.columns.some((c) => openToAnswer(cellState(cells.get(cellKey(c.id, row.key)), c))),
           }))
           .filter((r) => !open_only || r.open);
         // Rows are long: a smaller page than other lists.
@@ -119,8 +139,9 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
 
     defineTool(
       'answer_review_cell',
-      "Answer one question of a review table for one document. The answer must come from that document alone (the row's " +
-        'evidence_id), and every citation must quote it verbatim: each quote is checked against the stored text of that ' +
+      "Answer one question of a review table for one row. Open the row's file with open_document first. The answer must " +
+        'come from that file alone: give the evidence_id of the file as opened, or of a text made from it (the text OCR ' +
+        'read from a scan), and quote it verbatim: each quote is checked against the stored text of that ' +
         'page and the answer is refused if it does not appear there. Quote the words that give the answer. When the ' +
         'document does not answer the question, set not_stated and give no answer; quote nothing, or the passage that ' +
         'comes closest. A cell a reviewer has confirmed is not changed. Answering a cell again replaces your earlier answer. ' +
@@ -128,7 +149,9 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
       z.object({
         table_id: z.string(),
         column_id: z.string(),
-        evidence_id: z.string().describe("The row's document."),
+        evidence_id: z
+          .string()
+          .describe("The row's file as opened with open_document, or a text made from it; the row is the file it is."),
         answer: z.string().max(2000).optional().describe('In the form the question asks for. Omit when not_stated.'),
         not_stated: z.boolean().optional().describe('True when the document does not answer the question.'),
         citations: z
@@ -150,12 +173,18 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
       async (input) => {
         const table = tableById(store, input.table_id, project.id);
         const column = columnOf(table, input.column_id);
-        if (!table.rows.includes(input.evidence_id))
+        const doc = store.db.evidence.find((e) => e.id === input.evidence_id && e.projectId === project.id);
+        if (!doc)
           throw new Error(
-            `${input.evidence_id} is not a row of "${table.name}". Answer only for its documents; a reviewer, or add_review_rows, adds more.`,
+            `${input.evidence_id} is not on record. Open the row's file with open_document(source_id, file_id) first.`,
+          );
+        const row = rowOfDocument(store, doc);
+        if (!row || !table.rows.some((r) => r.key === row.key))
+          throw new Error(
+            `"${doc.name}" is not a row of "${table.name}". Answer only for its files; a reviewer, or add_review_rows, adds more.`,
           );
         const existing = store.db.reviewCells.find(
-          (c) => c.tableId === table.id && c.columnId === column.id && c.evidenceId === input.evidence_id,
+          (c) => c.tableId === table.id && c.columnId === column.id && c.rowKey === row.key,
         );
         if (existing && cellState(existing, column) === 'confirmed')
           throw new Error(
@@ -188,6 +217,7 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
               chatId: ctx.chatId,
               tableId: table.id,
               columnId: column.id,
+              rowKey: row.key,
               evidenceId: input.evidence_id,
               answer: clip(answer, 300),
               problems,
@@ -202,6 +232,7 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
           projectId: project.id,
           tableId: table.id,
           columnId: column.id,
+          rowKey: row.key,
           evidenceId: input.evidence_id,
           question: column.question,
           kind: column.kind,
@@ -238,18 +269,34 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
 
     defineTool(
       'add_review_rows',
-      'Add documents to a review table as new rows, when the reviewer asks for documents to be added (for example ' +
-        '"every contract in the Leases folder"). Each must already be on record: open it first with open_document. ' +
-        'Rows already in the table are left as they are.',
+      'Add files to a review table as new rows, when the reviewer asks for files to be added (for example ' +
+        '"every contract in the Leases folder"). Name each file by its source_id and file_id from list_folder or ' +
+        'search_files; it need not be opened. Rows already in the table are left as they are.',
       z.object({
         table_id: z.string(),
-        evidence_ids: z.array(z.string()).min(1).max(500),
+        files: z
+          .array(z.object({ source_id: z.string(), file_id: z.string() }))
+          .min(1)
+          .max(1000),
       }),
-      async ({ table_id, evidence_ids }) => {
+      async ({ table_id, files }) => {
         const table = tableById(store, table_id, project.id);
-        const fresh = evidence_ids.filter((id) => !table.rows.includes(id));
-        if (fresh.length === 0) return { added: 0, note: 'Every one of these documents is already a row.' };
-        const next = tableFields(store, project.id, { ...table, rows: [...table.rows, ...fresh] }, table);
+        const listed = new Map<string, ReviewRow>();
+        for (const f of files) {
+          // Each file is looked up in its folder, so only files inside the project's folders become rows.
+          const { sourceId, entry } = await kit.fileIn(f.source_id, f.file_id);
+          const key = fileKey(sourceId, entry.ref);
+          listed.set(key, { key, sourceId, fileRef: entry.ref, name: entry.name, path: entry.path });
+        }
+        const fresh = [...listed.keys()].filter((k) => !table.rows.some((r) => r.key === k));
+        if (fresh.length === 0) return { added: 0, note: 'Every one of these files is already a row.' };
+        const next = tableFields(
+          store,
+          project.id,
+          { ...table, rows: [...table.rows.map((r) => r.key), ...fresh] },
+          table,
+          listed,
+        );
         Object.assign(table, next, { updatedAt: now() });
         store.save();
         audit.append({

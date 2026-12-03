@@ -13,11 +13,13 @@ import {
 import type {
   EvidenceRecord,
   ExportResult,
+  FileIndex,
   Project,
   ReviewAnswerKind,
   ReviewCell,
   ReviewColumn,
   ReviewColumnInput,
+  ReviewRow,
   ReviewTable,
 } from '../../shared/types';
 import { api, onProjectChanged } from './api';
@@ -38,10 +40,10 @@ const STATE_WORD: Record<CellState, string> = {
   rejected: 'Rejected',
 };
 
-/** Where a cell is: a question of a table, asked of one document. */
+/** Where a cell is: a question of a table, asked of one file (by the row's key). */
 interface At {
   columnId: string;
-  evidenceId: string;
+  rowKey: string;
 }
 
 export function ReviewTablesTab({
@@ -62,7 +64,11 @@ export function ReviewTablesTab({
     () => api.listReviewTables(project.id),
     ctx.notify,
   );
-  const [evidence] = useLoader<EvidenceRecord[]>(project.id, () => api.listEvidence(project.id), ctx.notify);
+  const [evidence, reloadEvidence] = useLoader<EvidenceRecord[]>(
+    project.id,
+    () => api.listEvidence(project.id),
+    ctx.notify,
+  );
   const [chosen, setChosen] = useState<string | null>(null);
   const table = tables?.find((t) => t.id === chosen) ?? tables?.[0] ?? null;
   const [cells, setCells] = useState<ReviewCell[] | null>(null);
@@ -106,7 +112,35 @@ export function ReviewTablesTab({
     setBatch([]);
   }, [tableId]);
 
-  const docs = useMemo(() => new Map((evidence ?? []).map((e) => [e.id, e])), [evidence]);
+  /** Each file opened so far, by its row key: the newest version opened, which is what clicking its name shows. */
+  const opened = useMemo(() => {
+    const out = new Map<string, EvidenceRecord>();
+    for (const e of evidence ?? []) {
+      if (e.derivedFrom) continue;
+      const key = `${e.sourceId}:${e.fileRef}`;
+      const had = out.get(key);
+      if (!had || had.acquiredAt < e.acquiredAt) out.set(key, e);
+    }
+    return out;
+  }, [evidence]);
+  const openedNow = useRef(opened);
+  openedNow.current = opened;
+  /** Shows a row's file: the copy on record, or the file itself, opened now (and so put on record) if no one has yet. */
+  const openRow = useCallback(
+    async (row: ReviewRow) => {
+      const rec = openedNow.current.get(row.key);
+      if (rec) return openDocument(rec.id);
+      try {
+        const id = await api.openSourceFile(project.id, row.sourceId, row.fileRef);
+        openDocument(id);
+        void reloadEvidence();
+      } catch (err) {
+        ctx.notify(errorText(err));
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [project.id],
+  );
   const index = useMemo(() => cellIndex(cells ?? []), [cells]);
   const reload = async () => {
     await Promise.all([reloadTables(), loadCells()]);
@@ -116,20 +150,19 @@ export function ReviewTablesTab({
   const progress = useMemo(() => (table && cells ? tableProgress(table, cells) : null), [table, cells]);
   const rows = useMemo(() => {
     if (!table) return [];
-    return table.rows.filter((id) => {
-      const rec = docs.get(id);
-      if (needle && !`${rec?.name ?? ''} ${rec?.path ?? ''}`.toLowerCase().includes(needle)) return false;
-      if (openOnly && !table.columns.some((c) => openToAnswer(cellState(index.get(cellKey(c.id, id)), c))))
+    return table.rows.filter((row) => {
+      if (needle && !`${row.name} ${row.path}`.toLowerCase().includes(needle)) return false;
+      if (openOnly && !table.columns.some((c) => openToAnswer(cellState(index.get(cellKey(c.id, row.key)), c))))
         return false;
       return true;
     });
-  }, [table, docs, index, needle, openOnly]);
+  }, [table, index, needle, openOnly]);
   const proposedShown = useMemo(() => {
     if (!table) return [];
     const out: string[] = [];
-    for (const id of rows)
+    for (const row of rows)
       for (const c of table.columns) {
-        const cell = index.get(cellKey(c.id, id));
+        const cell = index.get(cellKey(c.id, row.key));
         if (cell && cellState(cell, c) === 'proposed') out.push(cell.id);
       }
     return out;
@@ -138,7 +171,7 @@ export function ReviewTablesTab({
     const out = new Map<string, number>();
     if (!table) return out;
     for (const c of table.columns)
-      out.set(c.id, table.rows.filter((id) => cellState(index.get(cellKey(c.id, id)), c) === 'confirmed').length);
+      out.set(c.id, table.rows.filter((row) => cellState(index.get(cellKey(c.id, row.key)), c) === 'confirmed').length);
     return out;
   }, [table, index]);
 
@@ -183,7 +216,7 @@ export function ReviewTablesTab({
   // A long table is drawn as it is scrolled: the first rows at once, more as the end of those drawn comes near.
   const [limit, setLimit] = useState(ROWS_AT_ONCE);
   useEffect(() => setLimit(ROWS_AT_ONCE), [tableId, needle, openOnly]);
-  const openAt = open ? rows.indexOf(open.evidenceId) : -1;
+  const openAt = open ? rows.findIndex((r) => r.key === open.rowKey) : -1;
   const drawn = Math.max(limit, openAt + 1);
   const hasMore = drawn < rows.length;
   const scroller = useRef<HTMLDivElement>(null);
@@ -204,15 +237,15 @@ export function ReviewTablesTab({
 
   // Handed to every row; kept the same between renders, so a row is drawn again only when its own cells change.
   const toggleOpen = useCallback(
-    (at: At) => setOpen((now) => (now?.columnId === at.columnId && now.evidenceId === at.evidenceId ? null : at)),
+    (at: At) => setOpen((now) => (now?.columnId === at.columnId && now.rowKey === at.rowKey ? null : at)),
     [],
   );
   const togglePick = useCallback(
-    (evidenceId: string) =>
+    (rowKey: string) =>
       setPicked((now) => {
         const next = new Set(now);
-        if (next.has(evidenceId)) next.delete(evidenceId);
-        else next.add(evidenceId);
+        if (next.has(rowKey)) next.delete(rowKey);
+        else next.add(rowKey);
         return next;
       }),
     [],
@@ -224,7 +257,6 @@ export function ReviewTablesTab({
     <TableForm
       ctx={ctx}
       project={project}
-      evidence={evidence}
       table={setup === 'edit' ? table : null}
       cells={setup === 'edit' ? (cells ?? []) : []}
       onClose={() => setSetup(null)}
@@ -264,8 +296,9 @@ export function ReviewTablesTab({
 
   const fill = () => {
     if (!ask) return;
-    const chosenRows = table.rows.filter((id) => picked.has(id));
-    const named = (ids: string[]) => ids.map((id) => `${docs.get(id)?.name ?? id} (${id})`).join('; ');
+    const chosenRows = table.rows.filter((r) => picked.has(r.key));
+    const named = (list: ReviewRow[]) =>
+      list.map((r) => `${r.name} (source_id ${r.sourceId}, file_id ${r.fileRef})`).join('; ');
     ask(
       chosenRows.length > 0
         ? `Fill the review table "${table.name}" (${table.id}) for these documents only: ${named(chosenRows)}. Answer each of its questions from each document, quoting the passage that gives the answer, and mark a question not stated where the document does not answer it.`
@@ -284,19 +317,19 @@ export function ReviewTablesTab({
     }
   };
 
-  const openCell = open ? index.get(cellKey(open.columnId, open.evidenceId)) : undefined;
+  const openCell = open ? index.get(cellKey(open.columnId, open.rowKey)) : undefined;
   const openColumn = open ? table.columns.find((c) => c.id === open.columnId) : undefined;
   /** After a decision, the next answer still waiting for one, reading across and then down. */
   const nextProposed = (from: At, among: Map<string, ReviewCell>): At | null => {
-    const order = rows.flatMap((evidenceId) => table.columns.map((c) => ({ columnId: c.id, evidenceId })));
-    const at = order.findIndex((p) => p.columnId === from.columnId && p.evidenceId === from.evidenceId);
+    const order = rows.flatMap((row) => table.columns.map((c) => ({ columnId: c.id, rowKey: row.key })));
+    const at = order.findIndex((p) => p.columnId === from.columnId && p.rowKey === from.rowKey);
     for (const p of [...order.slice(at + 1), ...order.slice(0, Math.max(at, 0))]) {
-      const c = among.get(cellKey(p.columnId, p.evidenceId));
+      const c = among.get(cellKey(p.columnId, p.rowKey));
       if (c && cellState(c, columnById(table, p.columnId)) === 'proposed') return p;
     }
     return null;
   };
-  const allPicked = rows.length > 0 && rows.every((id) => picked.has(id));
+  const allPicked = rows.length > 0 && rows.every((r) => picked.has(r.key));
   const sealOrder = new Map(sealed.map((id, i) => [id, i]));
 
   return (
@@ -324,11 +357,11 @@ export function ReviewTablesTab({
             )}
             {!readOnly && (
               <>
-                <button className="small" onClick={() => setSetup('edit')}>
-                  <Icon name="pencil" size={13} /> Edit…
+                <button onClick={() => setSetup('edit')}>
+                  <Icon name="pencil" size={14} /> Edit…
                 </button>
-                <button className="small" onClick={() => setSetup('new')}>
-                  <Icon name="plus" size={13} /> New table
+                <button onClick={() => setSetup('new')}>
+                  <Icon name="plus" size={14} /> New table
                 </button>
               </>
             )}
@@ -485,7 +518,7 @@ export function ReviewTablesTab({
                         type="checkbox"
                         aria-label={allPicked ? 'Choose no rows' : 'Choose every row shown'}
                         checked={allPicked}
-                        onChange={() => setPicked(allPicked ? new Set() : new Set(rows))}
+                        onChange={() => setPicked(allPicked ? new Set() : new Set(rows.map((r) => r.key)))}
                       />
                     )}
                     Document
@@ -514,8 +547,8 @@ export function ReviewTablesTab({
                 </tr>
               </thead>
               <tbody>
-                {rows.slice(0, drawn).map((evidenceId) => {
-                  const rowCells = table.columns.map((c) => index.get(cellKey(c.id, evidenceId)));
+                {rows.slice(0, drawn).map((row) => {
+                  const rowCells = table.columns.map((c) => index.get(cellKey(c.id, row.key)));
                   // Each cell just confirmed, by when its seal comes down: one after another, across and then down.
                   const delays = rowCells.map((c) => {
                     const at = c ? sealOrder.get(c.id) : undefined;
@@ -523,20 +556,19 @@ export function ReviewTablesTab({
                   });
                   return (
                     <GridRow
-                      key={evidenceId}
-                      evidenceId={evidenceId}
-                      rec={docs.get(evidenceId)}
+                      key={row.key}
+                      row={row}
                       columns={table.columns}
                       cells={rowCells}
                       sig={rowSignature(rowCells)}
                       delays={delays}
                       sealKey={delays.join(',')}
-                      openColumnId={open?.evidenceId === evidenceId ? open.columnId : null}
-                      picked={picked.has(evidenceId)}
+                      openColumnId={open?.rowKey === row.key ? open.columnId : null}
+                      picked={picked.has(row.key)}
                       readOnly={readOnly}
                       onOpen={toggleOpen}
                       onPick={togglePick}
-                      openDocument={openDocument}
+                      openFile={openRow}
                     />
                   );
                 })}
@@ -566,13 +598,13 @@ export function ReviewTablesTab({
       </div>
       {open && openColumn && (
         <CellPanel
-          key={`${open.columnId}|${open.evidenceId}`}
+          key={`${open.columnId}|${open.rowKey}`}
           ctx={ctx}
           table={table}
           column={openColumn}
           cell={openCell}
-          doc={docs.get(open.evidenceId)}
-          evidenceId={open.evidenceId}
+          row={table.rows.find((r) => r.key === open.rowKey)!}
+          openFile={openRow}
           readOnly={readOnly}
           openDocument={openDocument}
           onClose={() => setOpen(null)}
@@ -606,8 +638,7 @@ function rowSignature(cells: (ReviewCell | undefined)[]): string {
 }
 
 interface GridRowProps {
-  evidenceId: string;
-  rec: EvidenceRecord | undefined;
+  row: ReviewRow;
   columns: ReviewColumn[];
   cells: (ReviewCell | undefined)[];
   sig: string;
@@ -618,15 +649,14 @@ interface GridRowProps {
   picked: boolean;
   readOnly: boolean;
   onOpen(at: At): void;
-  onPick(evidenceId: string): void;
-  openDocument(evidenceId: string): void;
+  onPick(rowKey: string): void;
+  openFile(row: ReviewRow): void;
 }
 
-/** One document's row: its name, and its answer to each question. */
+/** One file's row: its name, and its answer to each question. */
 const GridRow = memo(
   function GridRow({
-    evidenceId,
-    rec,
+    row,
     columns,
     cells,
     delays,
@@ -635,7 +665,7 @@ const GridRow = memo(
     readOnly,
     onOpen,
     onPick,
-    openDocument,
+    openFile,
   }: GridRowProps) {
     return (
       <tr className={picked ? 'picked' : undefined}>
@@ -643,16 +673,16 @@ const GridRow = memo(
           {!readOnly && (
             <input
               type="checkbox"
-              aria-label={`Choose ${rec?.name ?? 'this document'}`}
+              aria-label={`Choose ${row.name}`}
               checked={picked}
-              onChange={() => onPick(evidenceId)}
+              onChange={() => onPick(row.key)}
             />
           )}
           <span className="rt-doc-text">
-            <button className="doc-link" onClick={() => openDocument(evidenceId)} title={rec?.path}>
-              {rec?.name ?? 'A document no longer on record'}
+            <button className="doc-link" onClick={() => openFile(row)} title={row.path}>
+              {row.name}
             </button>
-            {rec?.path && <span className="rt-doc-path">{rec.path}</span>}
+            <span className="rt-doc-path">{row.path}</span>
           </span>
         </th>
         {columns.map((c, i) => {
@@ -669,9 +699,9 @@ const GridRow = memo(
             >
               <button
                 className="rt-answer"
-                aria-label={`${c.label}, ${rec?.name ?? 'document'}: ${said ?? 'no answer'}. ${STATE_WORD[state]}.`}
+                aria-label={`${c.label}, ${row.name}: ${said ?? 'no answer'}. ${STATE_WORD[state]}.`}
                 aria-pressed={here}
-                onClick={() => onOpen({ columnId: c.id, evidenceId })}
+                onClick={() => onOpen({ columnId: c.id, rowKey: row.key })}
               >
                 <span className="rt-mark" aria-hidden="true">
                   {state === 'confirmed' ? (
@@ -693,10 +723,10 @@ const GridRow = memo(
     a.sealKey === b.sealKey &&
     a.openColumnId === b.openColumnId &&
     a.picked === b.picked &&
-    a.rec === b.rec &&
+    a.row === b.row &&
     a.columns === b.columns &&
-    // openDocument is left out: the project screen makes it anew on each of its renders, and it only opens the viewer.
-    a.readOnly === b.readOnly,
+    a.readOnly === b.readOnly &&
+    a.openFile === b.openFile,
 );
 
 function columnById(table: ReviewTable, id: string): ReviewColumn {
@@ -709,8 +739,8 @@ function CellPanel({
   table,
   column,
   cell,
-  doc,
-  evidenceId,
+  row,
+  openFile,
   readOnly,
   openDocument,
   onClose,
@@ -720,8 +750,8 @@ function CellPanel({
   table: ReviewTable;
   column: ReviewColumn;
   cell: ReviewCell | undefined;
-  doc: EvidenceRecord | undefined;
-  evidenceId: string;
+  row: ReviewRow;
+  openFile(row: ReviewRow): void;
   readOnly: boolean;
   openDocument(evidenceId: string, page?: number, quote?: string): void;
   onClose(): void;
@@ -745,7 +775,7 @@ function CellPanel({
     }
   };
   return (
-    <aside className="rt-panel" aria-label={`${column.label}: ${doc?.name ?? 'document'}`}>
+    <aside className="rt-panel" aria-label={`${column.label}: ${row.name}`}>
       <header className="rt-panel-head">
         <div>
           <h3>{column.label}</h3>
@@ -757,8 +787,8 @@ function CellPanel({
       </header>
       <div className="rt-panel-body stack">
         <div className="row">
-          <button className="doc-link" onClick={() => openDocument(evidenceId)}>
-            {doc?.name ?? 'Document'}
+          <button className="doc-link" onClick={() => openFile(row)} title={row.path}>
+            {row.name}
           </button>
           <span className="grow" />
           <span className={`badge status-${state === 'changed' || state === 'empty' ? 'none' : state}`}>
@@ -802,7 +832,7 @@ function CellPanel({
             ctx={ctx}
             table={table}
             column={column}
-            evidenceId={evidenceId}
+            rowKey={row.key}
             cell={state === 'changed' ? undefined : cell}
             onClose={() => setWriting(false)}
             onSaved={async () => {
@@ -844,7 +874,7 @@ function AnswerForm({
   ctx,
   table,
   column,
-  evidenceId,
+  rowKey,
   cell,
   onClose,
   onSaved,
@@ -852,7 +882,7 @@ function AnswerForm({
   ctx: Ctx;
   table: ReviewTable;
   column: ReviewColumn;
-  evidenceId: string;
+  rowKey: string;
   /** The answer there now, to the question as it is asked now. */
   cell: ReviewCell | undefined;
   onClose(): void;
@@ -867,7 +897,7 @@ function AnswerForm({
   const save = async () => {
     setBusy(true);
     try {
-      await api.answerCell(table.id, column.id, evidenceId, {
+      await api.answerCell(table.id, column.id, rowKey, {
         answer,
         notStated,
         citations: quote.trim() ? [{ page: Math.max(1, Number(page) || 1), quote: quote.trim() }] : [],
@@ -966,7 +996,6 @@ const blankColumn = (): ColumnDraft => ({ key: `new-${++drafted}`, label: '', qu
 function TableForm({
   ctx,
   project,
-  evidence,
   table,
   cells,
   onClose,
@@ -974,7 +1003,6 @@ function TableForm({
 }: {
   ctx: Ctx;
   project: Project;
-  evidence: EvidenceRecord[];
   table: ReviewTable | null;
   cells: ReviewCell[];
   onClose(): void;
@@ -985,14 +1013,60 @@ function TableForm({
   const [columns, setColumns] = useState<ColumnDraft[]>(
     table ? table.columns.map((c) => ({ ...c, key: c.id })) : [blankColumn()],
   );
-  const [rows, setRows] = useState<Set<string>>(new Set(table?.rows ?? []));
+  const [rows, setRows] = useState<Set<string>>(new Set(table?.rows.map((r) => r.key) ?? []));
   const [filter, setFilter] = useState('');
+  const needle = useDeferredValue(filter.trim().toLowerCase());
   const [busy, setBusy] = useState(false);
-  const listed = useMemo(
-    () => [...evidence].sort((a, b) => a.path.localeCompare(b.path) || a.name.localeCompare(b.name)),
-    [evidence],
+  // Every file in the project's folders, as the Files tab lists them, listed again when a folder is added or taken out.
+  const [index, setIndex] = useState<FileIndex | null>(null);
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      api
+        .listFileIndex(project.id)
+        .then((found) => live && setIndex(found))
+        .catch((err: unknown) => live && ctx.notify(errorText(err)));
+    void load();
+    const stop = onProjectChanged(project.id, ['files', 'project'], () => void load());
+    return () => {
+      live = false;
+      stop();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.id]);
+  /** The files to choose from, by folder and name; and the table's rows that are no longer in the folders. */
+  const listed = useMemo(() => {
+    const out = new Map<string, ReviewRow & { gone?: boolean }>();
+    for (const f of [...(index?.files ?? []), ...(index?.others ?? [])]) {
+      // The app's own copies (OCR text, transcripts) are read through the file they were made from.
+      if (/(^|\/)_CiteSeal\//.test(f.path)) continue;
+      out.set(f.key, { key: f.key, sourceId: f.sourceId, fileRef: f.fileRef, name: f.name, path: f.path });
+    }
+    if (index) for (const r of table?.rows ?? []) if (!out.has(r.key)) out.set(r.key, { ...r, gone: true });
+    return [...out.values()].sort((a, b) => a.path.localeCompare(b.path));
+  }, [index, table]);
+  const shown = useMemo(
+    () => listed.filter((r) => !needle || `${r.name} ${r.path}`.toLowerCase().includes(needle)),
+    [listed, needle],
   );
-  const shown = listed.filter((e) => `${e.name} ${e.path}`.toLowerCase().includes(filter.trim().toLowerCase()));
+  /** The files shown, under the folder each is in. */
+  const folders = useMemo(() => {
+    const out = new Map<string, (ReviewRow & { gone?: boolean })[]>();
+    for (const r of shown) {
+      const folder = r.path.slice(0, Math.max(r.path.lastIndexOf('/'), 0)) || '/';
+      out.set(folder, [...(out.get(folder) ?? []), r]);
+    }
+    // Files at the top of a folder first, then each folder in it, in order.
+    return [...out].sort(([a], [b]) => (a === '/' ? -1 : b === '/' ? 1 : a.localeCompare(b)));
+  }, [shown]);
+  const toggleAll = (keys: string[], on: boolean) => {
+    const next = new Set(rows);
+    for (const k of keys) {
+      if (on) next.add(k);
+      else next.delete(k);
+    }
+    setRows(next);
+  };
   const change = (key: string, patch: Partial<ColumnDraft>) =>
     setColumns(columns.map((c) => (c.key === key ? { ...c, ...patch } : c)));
   const move = (at: number, by: -1 | 1) => {
@@ -1003,7 +1077,7 @@ function TableForm({
 
   // What saving would take away: answers to questions taken out, and answers of documents taken out.
   const keptColumns = new Set(columns.map((c) => c.id).filter(Boolean));
-  const lost = cells.filter((c) => !keptColumns.has(c.columnId) || !rows.has(c.evidenceId)).length;
+  const lost = cells.filter((c) => !keptColumns.has(c.columnId) || !rows.has(c.rowKey)).length;
   const reworded = table
     ? columns.filter((c) => {
         const was = table.columns.find((x) => x.id === c.id);
@@ -1016,15 +1090,18 @@ function TableForm({
     const input = {
       name,
       columns: columns.map(({ key: _key, ...c }) => c),
-      // The order the documents are listed in here.
-      rows: listed.filter((e) => rows.has(e.id)).map((e) => e.id),
+      // The order the files are listed in here.
+      rows: listed.filter((r) => rows.has(r.key)).map((r) => r.key),
     };
     try {
       const saved = table
         ? await api.editReviewTable(table.id, {
             ...input,
             // Rows already in the table keep their place; new ones go at the end.
-            rows: [...table.rows.filter((r) => rows.has(r)), ...input.rows.filter((r) => !table.rows.includes(r))],
+            rows: [
+              ...table.rows.filter((r) => rows.has(r.key)).map((r) => r.key),
+              ...input.rows.filter((k) => !table.rows.some((r) => r.key === k)),
+            ],
           })
         : await api.createReviewTable(project.id, input);
       onSaved(saved);
@@ -1120,8 +1197,8 @@ function TableForm({
         <fieldset className="rt-docs">
           <legend>Documents ({rows.size} chosen)</legend>
           <p className="muted small">
-            Documents appear here once they are on record: opened by you or the assistant. To add a whole folder, ask
-            the assistant to open its files and add them to this table.
+            Every file in the project's folders is listed, opened or not. A file is opened when its answers are filled
+            in. Adding or taking out a folder on the Sources tab changes this list.
           </p>
           <div className="row">
             <div className="filter-search">
@@ -1136,45 +1213,95 @@ function TableForm({
             </div>
             <button
               type="button"
-              className="small"
-              onClick={() => setRows(new Set([...rows, ...shown.map((e) => e.id)]))}
+              disabled={shown.length === 0}
+              onClick={() =>
+                toggleAll(
+                  shown.filter((r) => !r.gone).map((r) => r.key),
+                  true,
+                )
+              }
             >
               Choose all shown
             </button>
             <button
               type="button"
-              className="small"
-              onClick={() => setRows(new Set([...rows].filter((id) => !shown.some((e) => e.id === id))))}
+              disabled={!shown.some((r) => rows.has(r.key))}
+              onClick={() =>
+                toggleAll(
+                  shown.map((r) => r.key),
+                  false,
+                )
+              }
             >
               Clear shown
             </button>
           </div>
-          <ul className="rt-doc-list">
-            {shown.map((e) => (
-              <li key={e.id}>
-                <label className="row">
-                  <input
-                    type="checkbox"
-                    checked={rows.has(e.id)}
-                    onChange={() => {
-                      const next = new Set(rows);
-                      if (next.has(e.id)) next.delete(e.id);
-                      else next.add(e.id);
-                      setRows(next);
-                    }}
-                  />
-                  <span className="rt-doc-text">
-                    <span>{e.name}</span>
-                    <span className="rt-doc-path">
-                      {e.path}
-                      {e.derivedFrom && ' · made by the app from another document'}
-                    </span>
-                  </span>
-                </label>
-              </li>
-            ))}
-            {shown.length === 0 && <li className="muted">No document on record matches.</li>}
-          </ul>
+          {!index ? (
+            <Loading compact label="Listing the files in the project's folders…" />
+          ) : (
+            <ul className="rt-doc-list">
+              {folders.map(([folder, files]) => {
+                const keys = files.filter((r) => !r.gone).map((r) => r.key);
+                const on = keys.filter((k) => rows.has(k)).length;
+                return (
+                  <li key={folder} className="rt-folder">
+                    <label className="row rt-folder-head">
+                      <input
+                        type="checkbox"
+                        aria-label={`Choose every file in ${folder}`}
+                        checked={keys.length > 0 && on === keys.length}
+                        ref={(el) => {
+                          if (el) el.indeterminate = on > 0 && on < keys.length;
+                        }}
+                        disabled={keys.length === 0}
+                        onChange={() => toggleAll(keys, on < keys.length)}
+                      />
+                      <Icon name="folder" size={14} />
+                      <span className="rt-folder-name">{folder === '/' ? 'Top of the folder' : folder}</span>
+                      <span className="muted small">
+                        {on > 0 ? `${on} of ${files.length}` : count(files.length, 'file', 'files')}
+                      </span>
+                    </label>
+                    <ul>
+                      {files.map((r) => (
+                        <li key={r.key}>
+                          <label className="row">
+                            <input
+                              type="checkbox"
+                              checked={rows.has(r.key)}
+                              onChange={() => toggleAll([r.key], !rows.has(r.key))}
+                            />
+                            <span className="rt-doc-text">
+                              <span>{r.name}</span>
+                              {r.gone && (
+                                <span className="rt-doc-path">
+                                  No longer in the project's folders. Its answers stay until you take it out.
+                                </span>
+                              )}
+                            </span>
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                );
+              })}
+              {listed.length === 0 && (
+                <li className="muted">The project's folders have no files yet. Add a folder on the Sources tab.</li>
+              )}
+              {listed.length > 0 && shown.length === 0 && <li className="muted">No file matches.</li>}
+            </ul>
+          )}
+          {index && index.unreachable.length > 0 && (
+            <p className="muted small">
+              Not listed, because this computer cannot reach them now: {index.unreachable.join(', ')}.
+            </p>
+          )}
+          {index?.truncated && (
+            <p className="muted small">
+              The folders hold more files than can be listed at once; only the first 5,000 are shown.
+            </p>
+          )}
         </fieldset>
         {(lost > 0 || reworded > 0) && (
           <div className="banner" role="status">

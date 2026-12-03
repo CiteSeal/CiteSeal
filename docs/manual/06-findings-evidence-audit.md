@@ -68,9 +68,13 @@ question itself as you would ask a colleague ("When does the lease end?"), and t
 - **Date**, written as the chronology writes one: `2019`, `2019-03` or `2019-03-04`;
 - **Number**, digits alone (`125000` or `2.5`). Put the unit in the question: "What is the monthly rent, in USD?"
 
-Then choose its **documents**. Only documents on record are listed, which means you or the assistant have opened them.
-To add a whole folder, ask the assistant to open its files and add them to the table: "Add every lease in the Leases
-folder to the Leases table."
+Then choose its **documents**. Every file in the project's folders is listed, under the folder it is in, whether or
+not anyone has opened it; the copies the app makes for itself (the text OCR read from a scan, for instance) are not
+listed, as they are read through their originals. Tick a folder to choose every file in it, or filter by name or
+folder and press **Choose all shown**. A file is opened, and so put on record, only when its answers are filled in or
+when you click its name in the table. Adding a folder to the project on the Sources tab, or taking one out, changes the
+list straight away. A row whose file is no longer in the folders stays in the table, with its answers, until you take
+it out; the list marks it so.
 
 **Filling it.** Press **Fill with the assistant…**. A new session opens with the request written in, for you to
 change or send. The assistant reads each document and answers each open cell from that document alone, quoting the
@@ -97,7 +101,8 @@ and the new answer replaces it. The audit log keeps every answer that was given.
 
 **Writing an answer yourself.** In the opened cell, press **Answer it yourself** (or **Write the answer**). Give the
 answer in the question's form, or tick **The document does not say**. Paste the words that give the answer, with
-their page; they are checked against that document before the answer is kept. Passages already quoted stay unless
+their page; they are checked against that file, or the text OCR read from it, before the answer is kept. A file no one
+has opened yet is opened then. Passages already quoted stay unless
 you untick them. An answer you write carries your name and starts as confirmed.
 
 **Changing the table.** **Edit…**, beside the table's name, renames it, adds, reorders or takes out questions, and adds or takes out

@@ -1,9 +1,18 @@
 import fs from 'node:fs';
 import { answersColumn, cellKey, normalAnswer } from '../../shared/reviewTable';
-import type { Api, ReviewCell, ReviewTable } from '../../shared/types';
+import type { Api, Citation, ReviewCell, ReviewRow, ReviewTable } from '../../shared/types';
 import { checkTypedQuotes } from '../quoteCheck';
 import { reviewTableCsv, reviewTableSheets } from '../reviewTableExport';
-import { cellDetail, cellsOf, columnOf, pruneCells, putCell, tableDetail, tableFields } from '../reviewTables';
+import {
+  cellDetail,
+  cellsOf,
+  columnOf,
+  documentsOfRow,
+  pruneCells,
+  putCell,
+  tableDetail,
+  tableFields,
+} from '../reviewTables';
 import { newId, now, sha256Hex } from '../util';
 import { xlsxBytes } from '../xlsx';
 import type { ApiContext } from './context';
@@ -13,6 +22,7 @@ export function reviewTableMethods(
   ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs' | 'exported'> & {
     team: Pick<ApiContext['team'], 'freshen'>;
     access: Pick<ApiContext['access'], 'projectFor'>;
+    storage: Pick<ApiContext['storage'], 'folderContents' | 'connectorFor'>;
   },
 ): Pick<
   Api,
@@ -28,6 +38,18 @@ export function reviewTableMethods(
   const { deps, store, audit, evidence, db, runs, exported } = ctx;
   const { freshen } = ctx.team;
   const { projectFor } = ctx.access;
+  const { folderContents, connectorFor } = ctx.storage;
+
+  /** Every file in the project's folders, by key, as last listed: the files a table's rows may be. */
+  const listedFiles = async (projectId: string, wanted: string[], known: ReviewRow[] = []) => {
+    const out = new Map<string, ReviewRow>();
+    // Rows already in the table, or opened before, need no walk of the folders; a file chosen from the list does.
+    if (wanted.every((k) => known.some((r) => r.key === k))) return out;
+    const { project } = projectFor(projectId, false);
+    for (const f of (await folderContents(project)).files)
+      out.set(f.key, { key: f.key, sourceId: f.sourceId, fileRef: f.fileRef, name: f.name, path: f.path });
+    return out;
+  };
 
   const tableFor = (tableId: string, write: boolean) => {
     const table = db.reviewTables.find((t) => t.id === tableId);
@@ -57,7 +79,7 @@ export function reviewTableMethods(
       const table: ReviewTable = {
         id: newId('tbl'),
         projectId,
-        ...tableFields(store, projectId, input),
+        ...tableFields(store, projectId, input, undefined, await listedFiles(projectId, input.rows)),
         createdAt: at,
         createdBy: member.id,
         updatedAt: at,
@@ -70,15 +92,13 @@ export function reviewTableMethods(
 
     async editReviewTable(tableId, patch) {
       const { table, member } = tableFor(tableId, true);
+      const rows = patch.rows ?? table.rows.map((r) => r.key);
       const next = tableFields(
         store,
         table.projectId,
-        {
-          name: patch.name ?? table.name,
-          columns: patch.columns ?? table.columns,
-          rows: patch.rows ?? table.rows,
-        },
+        { name: patch.name ?? table.name, columns: patch.columns ?? table.columns, rows },
         table,
+        await listedFiles(table.projectId, rows, table.rows),
       );
       const before = new Map(table.columns.map((c) => [c.id, c]));
       const after = new Set(next.columns.map((c) => c.id));
@@ -90,8 +110,8 @@ export function reviewTableMethods(
         reworded: next.columns
           .filter((c) => before.has(c.id) && !answersColumn(before.get(c.id)!, c))
           .map((c) => c.label),
-        rowsAdded: next.rows.filter((r) => !table.rows.includes(r)).length,
-        rowsRemoved: table.rows.filter((r) => !next.rows.includes(r)).length,
+        rowsAdded: next.rows.filter((r) => !table.rows.some((x) => x.key === r.key)).length,
+        rowsRemoved: table.rows.filter((r) => !next.rows.some((x) => x.key === r.key)).length,
       };
       Object.assign(table, next, { updatedAt: now() });
       const cellsRemoved = pruneCells(store, table);
@@ -149,6 +169,7 @@ export function reviewTableMethods(
             tableId,
             cellId: cell.id,
             columnId: cell.columnId,
+            rowKey: cell.rowKey,
             evidenceId: cell.evidenceId,
             status,
             ...(changing.length > 1 ? { together: changing.length } : {}),
@@ -157,25 +178,51 @@ export function reviewTableMethods(
       return changing.length;
     },
 
-    async answerCell(tableId, columnId, evidenceId, input) {
+    async answerCell(tableId, columnId, rowKey, input) {
       const { table, project, member } = tableFor(tableId, true);
       const column = columnOf(table, columnId);
-      if (!table.rows.includes(evidenceId)) throw new Error('That document is not a row of this table.');
+      const row = table.rows.find((r) => r.key === rowKey);
+      if (!row) throw new Error('That file is not a row of this table.');
       const existing = db.reviewCells.find(
-        (c) => c.tableId === tableId && cellKey(c.columnId, c.evidenceId) === cellKey(columnId, evidenceId),
+        (c) => c.tableId === tableId && cellKey(c.columnId, c.rowKey) === cellKey(columnId, rowKey),
       );
       const notStated = Boolean(input.notStated);
       const answer = notStated ? '' : normalAnswer(column.kind, input.answer);
-      // A person's quote is held to the same check as the assistant's, and must be from the row's document.
-      const { citations, problems } = await checkTypedQuotes(
-        evidence,
-        project.id,
-        member,
-        'answer_review_cell',
-        input.citations.map((c) => ({ ...c, evidenceId })),
-      );
+      // The documents the quotes may be from: the row's file, opened now if no one has yet, then the texts made
+      // from it (a scan's words are in the text OCR read). Each quote is checked as the assistant's are.
+      let docs = documentsOfRow(store, project.id, rowKey);
+      if (docs.length === 0 && (input.citations.length > 0 || !notStated)) {
+        const source = project.sources.find((s) => s.id === row.sourceId);
+        if (!source) throw new Error("This file's folder is no longer part of the project, so it cannot be opened.");
+        await evidence.acquire({
+          projectId: project.id,
+          source,
+          connector: connectorFor(source.connectionId),
+          fileRef: row.fileRef,
+          actor: member.id,
+        });
+        docs = documentsOfRow(store, project.id, rowKey);
+      }
+      let citations: Citation[] = [];
+      let problems: string[] = [];
+      for (const [i, doc] of docs.entries()) {
+        const tried = await checkTypedQuotes(
+          evidence,
+          project.id,
+          member,
+          'answer_review_cell',
+          input.citations.map((c) => ({ ...c, evidenceId: doc.id })),
+        );
+        if (i === 0) problems = tried.problems;
+        if (tried.problems.length === 0) {
+          citations = tried.citations;
+          problems = [];
+          break;
+        }
+      }
       if (runs.size === 0) evidence.releaseWorkingCopies();
       if (problems.length > 0) throw new Error(`Not saved. ${problems.join(' ')}`);
+      const evidenceId = citations[0]?.evidenceId ?? existing?.evidenceId ?? docs[0]?.id ?? '';
       // Quotations already checked stay with the cell, unless the person takes them out or the question changed.
       const kept = existing && !input.dropQuotes && answersColumn(existing, column) ? existing.citations : [];
       const seen = new Set<string>();
@@ -191,6 +238,7 @@ export function reviewTableMethods(
         projectId: project.id,
         tableId,
         columnId,
+        rowKey,
         evidenceId,
         question: column.question,
         kind: column.kind,
@@ -239,7 +287,6 @@ export function reviewTableMethods(
       const input = {
         table,
         cells,
-        evidence: db.evidence.filter((e) => e.projectId === table.projectId),
         members: db.workspace.members,
         exportedAt: now(),
         exportedBy: member.name,

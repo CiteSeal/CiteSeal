@@ -172,6 +172,46 @@ function defaults(): Db {
 }
 
 /**
+ * Review tables were first kept with documents (evidence ids) as rows; rows are now files, by key, so a file can be a
+ * row before it is opened. Tables and cells of the first kind are turned into the second when they are read.
+ */
+export function upgradeReviewTables(db: Pick<Db, 'reviewTables' | 'reviewCells' | 'evidence'>): void {
+  const rowOf = (evidenceId: string) => {
+    let rec = db.evidence.find((e) => e.id === evidenceId);
+    for (let i = 0; i < 20 && rec?.derivedFrom?.evidenceId; i++) {
+      const parent = db.evidence.find((e) => e.id === rec!.derivedFrom!.evidenceId);
+      if (!parent) break;
+      rec = parent;
+    }
+    return rec
+      ? {
+          key: `${rec.sourceId}:${rec.fileRef}`,
+          sourceId: rec.sourceId,
+          fileRef: rec.fileRef,
+          name: rec.name,
+          path: rec.path,
+        }
+      : null;
+  };
+  for (const t of db.reviewTables) {
+    if (!t.rows.some((r) => typeof r === 'string')) continue;
+    const seen = new Set<string>();
+    t.rows = (t.rows as unknown as (string | ReviewTable['rows'][number])[]).flatMap((r) => {
+      const row = typeof r === 'string' ? rowOf(r) : r;
+      if (!row || seen.has(row.key)) return [];
+      seen.add(row.key);
+      return [row];
+    });
+  }
+  for (const c of db.reviewCells) {
+    if (c.rowKey) continue;
+    const row = rowOf(c.evidenceId);
+    if (row) c.rowKey = row.key;
+  }
+  db.reviewCells = db.reviewCells.filter((c) => c.rowKey);
+}
+
+/**
  * The fingerprint of a turn's JSON, by the turn itself, so that a turn already written is not written out and
  * fingerprinted again on every save. It rests on a turn not being changed once it is in a session, which holds
  * throughout: a session grows by new turns, and a changed turn is put in as a new object. Turns are frozen when
@@ -241,6 +281,7 @@ export class Store {
     this.db.settings.sync ??= { serverUrl: '' };
     // Entries queued by an earlier version of the app were not encrypted and cannot be sent as they are.
     this.db.outbox = this.db.outbox.filter((e) => typeof e.ciphertext === 'string');
+    upgradeReviewTables(this.db);
     if (fresh) {
       this.flushNow();
       // Kept, not deleted: the earlier version's file stays beside the new one, under a name nothing reads.

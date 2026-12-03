@@ -906,11 +906,24 @@ export interface ReviewTable {
   projectId: string;
   name: string;
   columns: ReviewColumn[];
-  /** The documents, by evidence id, in the order they are shown. */
-  rows: string[];
+  /** The files asked about, in the order they are shown. A file need not have been opened to be a row. */
+  rows: ReviewRow[];
   createdAt: string;
   createdBy: string;
   updatedAt: string;
+}
+
+/**
+ * A file in one of the project's folders, as a row of a review table. It is named by its folder and its place there,
+ * like a file's labels, so it can be a row before anyone opens it; the assistant opens it when it answers.
+ */
+export interface ReviewRow {
+  /** "<source id>:<file ref>", as file labels name a file. */
+  key: string;
+  sourceId: string;
+  fileRef: string;
+  name: string;
+  path: string;
 }
 
 /** A column a person sets up. Without an id it is a new column. */
@@ -924,6 +937,7 @@ export interface ReviewColumnInput {
 export interface ReviewTableInput {
   name: string;
   columns: ReviewColumnInput[];
+  /** The files to ask about, by their keys ("<source id>:<file ref>"). */
   rows: string[];
 }
 
@@ -939,7 +953,9 @@ export interface ReviewCell {
   projectId: string;
   tableId: string;
   columnId: string;
-  /** The row's document. Every quotation is from it. */
+  /** The row's file, by its key. */
+  rowKey: string;
+  /** The document the answer was read from: the row's file as opened, or a text the app made from it (OCR). */
   evidenceId: string;
   /** The question and form it answers. When the column has changed since, the cell answers an earlier question. */
   question: string;

@@ -8800,3 +8800,35 @@ details[open] > :not(summary) {
     animation: none;
   }
 }
+.rt-folder + .rt-folder {
+  border-top: 1px solid var(--line);
+}
+.rt-doc-list .rt-folder {
+  padding: 6px 10px 4px;
+}
+.rt-folder-head {
+  align-items: center;
+  font-weight: 600;
+  padding: 2px 0 4px;
+}
+.rt-folder-head .icon {
+  color: var(--muted);
+  flex: none;
+}
+.rt-folder-name {
+  overflow-wrap: anywhere;
+}
+.rt-folder ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 2px 26px;
+}
+.rt-folder li {
+  padding: 2px 0;
+}
+.rt-doc-list {
+  max-height: 340px;
+}
+.rt-folder-head .icon {
+  align-self: center;
+}

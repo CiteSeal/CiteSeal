@@ -475,7 +475,7 @@ function describeTool(who: string, d: D, doc: (id: unknown, fallback?: unknown) 
     case 'answer_review_cell':
       return end(`answered for ${doc(i.evidence_id)} in a review table`);
     case 'add_review_rows':
-      return end(`added ${plural(list(i.evidence_ids).length, 'document')} to a review table`);
+      return end(`added ${plural(list(i.files).length, 'file')} to a review table`);
     case 'read_finding':
       return end('read a finding in full');
     case 'list_highlights':

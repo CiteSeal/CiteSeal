@@ -20,12 +20,12 @@ export const KIND_LABEL: Record<ReviewAnswerKind, string> = {
   number: 'Number',
 };
 
-/** The cell of a document and a question, by both ids. */
-export const cellKey = (columnId: string, evidenceId: string) => `${columnId}\u0000${evidenceId}`;
+/** The cell of a question and a row, by the question's id and the row's file key. */
+export const cellKey = (columnId: string, rowKey: string) => `${columnId}\u0000${rowKey}`;
 
 /** The cells of one table, by document and question. */
 export function cellIndex(cells: ReviewCell[]): Map<string, ReviewCell> {
-  return new Map(cells.map((c) => [cellKey(c.columnId, c.evidenceId), c]));
+  return new Map(cells.map((c) => [cellKey(c.columnId, c.rowKey), c]));
 }
 
 /** The cell answers the question the column asks now, in the form it asks for. */
@@ -51,10 +51,10 @@ export const openToAnswer = (state: CellState) => state !== 'confirmed';
 export function tableProgress(table: ReviewTable, cells: ReviewCell[]): Record<CellState, number> & { total: number } {
   const index = cellIndex(cells);
   const out = { total: 0, empty: 0, changed: 0, proposed: 0, confirmed: 0, rejected: 0 };
-  for (const evidenceId of table.rows)
+  for (const row of table.rows)
     for (const column of table.columns) {
       out.total += 1;
-      out[cellState(index.get(cellKey(column.id, evidenceId)), column)] += 1;
+      out[cellState(index.get(cellKey(column.id, row.key)), column)] += 1;
     }
   return out;
 }

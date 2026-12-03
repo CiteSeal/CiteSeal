@@ -776,10 +776,11 @@ describe('review tables in a shared project', () => {
         { label: 'Renews', question: 'Does the agreement renew by itself?', kind: 'yes-no' },
         { label: 'Notice', question: 'How much notice ends it?', kind: 'text' },
       ],
-      rows: [docId],
+      rows: [`${source.id}:/Case/contract.txt`],
     });
+    expect(docId).toBeTruthy();
     const [renews, notice] = table.columns;
-    const cell = await olive.api.answerCell(table.id, renews.id, docId, {
+    const cell = await olive.api.answerCell(table.id, renews.id, table.rows[0].key, {
       answer: 'yes',
       citations: [{ page: 1, quote: QUOTE }],
     });

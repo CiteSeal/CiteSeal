@@ -69,6 +69,14 @@ export function projectMethods(
   } = ctx.storage;
   const { batchFor } = ctx.transcripts;
   /**
+   * A folder was added to the project or taken out: its files are listed again from the folders themselves, not from
+   * what was found before, and the screens showing them are told.
+   */
+  const folderChanged = (projectId: string) => {
+    walkedFiles.delete(projectId);
+    deps.changed?.({ scope: 'files', projectId });
+  };
+  /**
    * A folder was added: cross-check the project in the background, reading the folders on this computer
    * first so their files are compared too. The Cross-checks tab picks the run up if it is open.
    */
@@ -241,6 +249,7 @@ export function projectMethods(
         action: 'source.add',
         detail: { sourceId: source.id, provider: conn.provider, account: conn.label, root: verifiedRoot?.path ?? '/' },
       });
+      folderChanged(projectId);
       checkAfterAdding(projectId);
     },
 
@@ -284,6 +293,7 @@ export function projectMethods(
         action: 'source.add',
         detail: { sourceId: source.id, provider: 'local', folder },
       });
+      folderChanged(projectId);
       checkAfterAdding(projectId);
       return true;
     },
@@ -300,6 +310,7 @@ export function projectMethods(
       project.sources = project.sources.filter((s) => s.id !== sourceId);
       store.save();
       audit.append({ actor: member.id, projectId, action: 'source.remove', detail: { sourceId } });
+      folderChanged(projectId);
     },
 
     async planRelocateSource(projectId, sourceId, target) {

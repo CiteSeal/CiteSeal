@@ -25,7 +25,7 @@ import { anchorKey, NOT_FOUND_YET } from '../api/sourcePlaces';
 import type { AuditLog } from '../audit';
 import { chainHash, decrypt, encrypt, entrySigningInput, GENESIS_HASH, sha256Hex, sign, verify } from '../e2e';
 import { pruneCells } from '../reviewTables';
-import type { Store } from '../store';
+import { type Store, upgradeReviewTables } from '../store';
 import { type SyncClient, SyncHttpError } from '../sync';
 import { dropThread, mayApplyReply, setResolution, threadTarget } from '../threads';
 import type { ShareCore } from './core';
@@ -397,6 +397,8 @@ export function createReplica(deps: {
     if (attach.reviewTable && attach.reviewTable.projectId === projectId) {
       const table = attach.reviewTable;
       db.reviewTables = [...db.reviewTables.filter((t) => t.id !== table.id), table];
+      // A table from a computer still on the first kind (documents as rows) is brought to files as rows.
+      upgradeReviewTables(db);
       pruneCells(store, table);
     }
     if (attach.reviewTableRemoved) {
@@ -406,16 +408,24 @@ export function createReplica(deps: {
     }
     if (attach.reviewCell && attach.reviewCell.projectId === projectId) {
       const cell = attach.reviewCell;
+      db.reviewCells.push(cell);
+      upgradeReviewTables(db);
+      db.reviewCells = db.reviewCells.filter((c) => c !== cell);
       const table = db.reviewTables.find((t) => t.id === cell.tableId);
-      // A cell is kept only where its table still asks its question of its document: one answered on another
-      // computer just as the question or the document was taken out has no place to go.
-      if (table && table.columns.some((c) => c.id === cell.columnId) && table.rows.includes(cell.evidenceId)) {
-        // One cell per document and question: an answer given on another computer replaces the one here.
+      // A cell is kept only where its table still asks its question of its file: one answered on another computer
+      // just as the question or the file was taken out has no place to go.
+      if (
+        cell.rowKey &&
+        table &&
+        table.columns.some((c) => c.id === cell.columnId) &&
+        table.rows.some((r) => r.key === cell.rowKey)
+      ) {
+        // One cell per file and question: an answer given on another computer replaces the one here.
         db.reviewCells = [
           ...db.reviewCells.filter(
             (c) =>
               c.id !== cell.id &&
-              !(c.tableId === cell.tableId && c.columnId === cell.columnId && c.evidenceId === cell.evidenceId),
+              !(c.tableId === cell.tableId && c.columnId === cell.columnId && c.rowKey === cell.rowKey),
           ),
           cell,
         ];

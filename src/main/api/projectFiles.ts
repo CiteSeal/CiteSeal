@@ -20,10 +20,14 @@ export function createProjectWalker({
   type Walked = { at: number; files: FileNote[]; unreachable: string[]; truncated: boolean };
   const walkedFiles = new Map<string, Walked>();
   const walking = new Map<string, Promise<Walked>>();
+  /** Which folders each walk under way set out to list. */
+  const walkingSources = new Map<string, string>();
   const walkProject = (project: Project): Promise<Walked> => {
     const running = walking.get(project.id);
-    if (running) return running;
+    // A walk already under way is joined, unless the project's folders have changed since it started.
+    if (running && walkingSources.get(project.id) === project.sources.map((s) => s.id).join(',')) return running;
     const run = (async (): Promise<Walked> => {
+      const walkedSources = project.sources.map((s) => s.id).join(',');
       const files: FileNote[] = [];
       const unreachable: string[] = [];
       let truncated = false;
@@ -78,10 +82,14 @@ export function createProjectWalker({
       }
       files.sort((a, b) => a.path.localeCompare(b.path));
       const done = { at: Date.now(), files, unreachable, truncated };
-      walkedFiles.set(project.id, done);
+      // A folder added or taken out while this walk ran: what it found is not kept, so the next look walks again.
+      if (project.sources.map((s) => s.id).join(',') === walkedSources) walkedFiles.set(project.id, done);
       return done;
-    })().finally(() => walking.delete(project.id));
+    })().finally(() => {
+      if (walking.get(project.id) === run) walking.delete(project.id);
+    });
     walking.set(project.id, run);
+    walkingSources.set(project.id, project.sources.map((s) => s.id).join(','));
     return run;
   };
   /** The files in a project's folders: what was found last if it is recent, otherwise found again. */

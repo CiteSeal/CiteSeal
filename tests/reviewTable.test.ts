@@ -8,9 +8,10 @@ import { createApi } from '../src/main/api';
 import { AuditLog } from '../src/main/audit';
 import { EvidenceStore } from '../src/main/evidence';
 import { MemorySecretStore } from '../src/main/secrets';
-import { Store } from '../src/main/store';
+import { Store, upgradeReviewTables } from '../src/main/store';
 import { columnName } from '../src/main/xlsx';
 import { describeAudit } from '../src/shared/auditText';
+import type { ReviewCell, ReviewRow } from '../src/shared/types';
 import { answerLabel, cellState, normalAnswer, tableProgress } from '../src/shared/reviewTable';
 import { fixture, tempDir } from './helpers';
 
@@ -46,6 +47,7 @@ describe('the review table', () => {
     'Lease agreement between Northwind Logistics Ltd and Acme Corp.\n\n' +
     'This lease is governed by the laws of the State of New York.\n\n' +
     'The monthly rent is 12,500 USD. The term ends on 31 March 2027.\n';
+  const LEASE_C = 'Lease agreement between Fabrikam and Acme Corp.\n\nThe monthly rent is 3,300 USD.\n';
   const LEASE_B =
     'Lease agreement between Contoso Ltd and Acme Corp.\n\n' + 'The monthly rent is 9,000 USD, payable in advance.\n';
 
@@ -57,6 +59,9 @@ describe('the review table', () => {
     const fx = fixture();
     fx.drive.put('/Case/lease-a.txt', LEASE_A);
     fx.drive.put('/Case/lease-b.txt', LEASE_B);
+    fx.drive.put('/Case/Older/lease-c.txt', LEASE_C);
+    fx.drive.put('/Board/minutes.txt', 'Minutes of the board.');
+    fx.drive.put('/Board/Sub/resolution.txt', 'A resolution of the board.');
     const api = createApi({
       store,
       audit,
@@ -82,6 +87,11 @@ describe('the review table', () => {
       });
     const a = await acquire('/Case/lease-a.txt');
     const b = await acquire('/Case/lease-b.txt');
+    // Rows are files, by key: lease C is a row without anyone having opened it.
+    const sourceId = store.db.projects[0].sources[0].id;
+    const ka = `${sourceId}:/Case/lease-a.txt`;
+    const kb = `${sourceId}:/Case/lease-b.txt`;
+    const kc = `${sourceId}:/Case/Older/lease-c.txt`;
     const tools = createTools({
       project: store.db.projects[0],
       chatId: 'chat_1',
@@ -106,28 +116,36 @@ describe('the review table', () => {
         { label: 'Governing law', question: 'Which law governs the lease?', kind: 'text' },
         { label: 'Rent', question: 'What is the monthly rent, in USD?', kind: 'number' },
       ],
-      rows: [a.id, b.id, a.id],
+      rows: [ka, kb, ka],
     });
     const [law, rent] = table.columns;
-    return { dir, api, store, audit, project, a, b, table, law, rent, run, tool, sentences };
+    return { dir, api, store, audit, project, a, b, ka, kb, kc, sourceId, table, law, rent, run, tool, sentences };
   };
 
   it('is set up from questions and documents on record, each document once, and refuses what it cannot keep', async () => {
-    const { api, project, a, b, table, sentences } = await setup();
-    expect(table).toMatchObject({ name: 'Leases', rows: [a.id, b.id] });
+    const { api, project, ka, kb, table, sentences } = await setup();
+    expect(table).toMatchObject({
+      name: 'Leases',
+      rows: [
+        { key: ka, name: 'lease-a.txt', path: '/Case/lease-a.txt' },
+        { key: kb, name: 'lease-b.txt' },
+      ],
+    });
     expect(table.columns.map((c) => c.id)).toEqual([expect.stringMatching(/^col_/), expect.stringMatching(/^col_/)]);
-    const base = { name: 'T', columns: [{ label: 'X', question: 'Q?', kind: 'text' as const }], rows: [a.id] };
+    const base = { name: 'T', columns: [{ label: 'X', question: 'Q?', kind: 'text' as const }], rows: [ka] };
     await expect(api.createReviewTable(project.id, { ...base, columns: [] })).rejects.toThrow(/at least one question/);
     await expect(
       api.createReviewTable(project.id, { ...base, columns: [base.columns[0], { ...base.columns[0], label: ' x ' }] }),
     ).rejects.toThrow(/Two questions are headed/);
-    await expect(api.createReviewTable(project.id, { ...base, rows: ['ev_nowhere'] })).rejects.toThrow(/not on record/);
+    await expect(api.createReviewTable(project.id, { ...base, rows: ['src_x:/nowhere.txt'] })).rejects.toThrow(
+      /not in the project's folders/,
+    );
     expect(await api.listReviewTables(project.id)).toHaveLength(1);
     expect(sentences()).toContain('Owner set up the review table “Leases”, asking 2 questions of 2 documents.');
   });
 
   it("lets the assistant answer from the row's own document only, with checked quotes, and never over a confirmed cell", async () => {
-    const { api, store, audit, a, b, table, law, rent, run, tool, sentences } = await setup();
+    const { api, store, audit, a, b, ka, table, law, rent, run, tool, sentences } = await setup();
     const answer = (over: Record<string, unknown>) => ({
       table_id: table.id,
       column_id: law.id,
@@ -175,14 +193,14 @@ describe('the review table', () => {
       citations: [{ evidenceId: a.id, page: 1, sha256: a.sha256 }],
     });
 
-    const rentA = store.db.reviewCells.find((c) => c.columnId === rent.id && c.evidenceId === a.id)!;
+    const rentA = store.db.reviewCells.find((c) => c.columnId === rent.id && c.rowKey === ka)!;
     await api.setCellsStatus(table.id, [rentA.id], 'confirmed');
     const read = await run('read_review_table', { table_id: table.id, open_only: true });
     expect(read.rows.map((r: { evidence_id: string }) => r.evidence_id)).toEqual([b.id]);
     expect(read.rows[0].cells[law.id]).toMatchObject({ status: 'proposed', answer: 'Not stated' });
     expect(read.rows[0].cells[rent.id]).toBe('empty');
     expect((await run('read_review_table', {})).tables).toEqual([
-      expect.objectContaining({ name: 'Leases', documents: 2, cells_open: 2 }),
+      expect.objectContaining({ name: 'Leases', files: 2, cells_open: 2 }),
     ]);
 
     expect(sentences()).toContain(
@@ -197,7 +215,7 @@ describe('the review table', () => {
   });
 
   it("starts a person's own answer confirmed, holds their quotes to the row's document, and keeps quotes already checked", async () => {
-    const { api, a, table, law, run } = await setup();
+    const { api, store, a, ka, kc, table, law, run, sentences } = await setup();
     await run('answer_review_cell', {
       table_id: table.id,
       column_id: law.id,
@@ -206,12 +224,12 @@ describe('the review table', () => {
       citations: [{ page: 1, quote: 'governed by the laws of the State of New York' }],
     });
     await expect(
-      api.answerCell(table.id, law.id, a.id, {
+      api.answerCell(table.id, law.id, ka, {
         answer: 'Delaware',
         citations: [{ page: 1, quote: 'laws of Delaware apply' }],
       }),
     ).rejects.toThrow(/Not saved/);
-    const mine = await api.answerCell(table.id, law.id, a.id, { answer: 'New York law', citations: [] });
+    const mine = await api.answerCell(table.id, law.id, ka, { answer: 'New York law', citations: [] });
     expect(mine).toMatchObject({
       answer: 'New York law',
       status: 'confirmed',
@@ -219,12 +237,25 @@ describe('the review table', () => {
       citations: [{ quote: 'governed by the laws of the State of New York' }],
       edited: { by: mine.reviewedBy },
     });
-    const bare = await api.answerCell(table.id, law.id, a.id, { answer: 'New York', citations: [], dropQuotes: true });
+    const bare = await api.answerCell(table.id, law.id, ka, { answer: 'New York', citations: [], dropQuotes: true });
     expect(bare.citations).toEqual([]);
+
+    // A row nobody has opened: answering it opens the file (on record from then on) and checks the quote against it.
+    await api.editReviewTable(table.id, { rows: [ka, kc] });
+    expect(store.db.evidence.some((e) => e.name === 'lease-c.txt')).toBe(false);
+    const c = await api.answerCell(table.id, law.id, kc, {
+      answer: 'Not given',
+      notStated: true,
+      citations: [{ page: 1, quote: 'Lease agreement between Fabrikam' }],
+    });
+    const opened = store.db.evidence.find((e) => e.name === 'lease-c.txt')!;
+    expect(c).toMatchObject({ rowKey: kc, evidenceId: opened.id, citations: [{ evidenceId: opened.id }] });
+    expect(sentences().some((x) => x.includes('lease-c.txt'))).toBe(true);
+    expect(a.id).not.toBe(opened.id);
   });
 
   it('keeps answers to a reworded question apart, and deletes the answers of questions and documents taken out', async () => {
-    const { api, store, a, b, table, law, rent, run, sentences } = await setup();
+    const { api, store, a, b, ka, table, law, rent, run, sentences } = await setup();
     const cite = [{ page: 1, quote: 'The monthly rent is 12,500 USD' }];
     const r = await run('answer_review_cell', {
       table_id: table.id,
@@ -264,7 +295,7 @@ describe('the review table', () => {
       ),
     ).toBe('proposed');
 
-    await api.editReviewTable(table.id, { columns: [reworded.columns[1]], rows: [a.id] });
+    await api.editReviewTable(table.id, { columns: [reworded.columns[1]], rows: [ka] });
     expect(store.db.reviewCells.map((c) => c.columnId)).toEqual([rent.id]);
     expect(sentences()).toContain(
       'Owner changed the review table “Leases”: took out “Governing law” and took out 1 document; 1 answer went with them.',
@@ -275,7 +306,7 @@ describe('the review table', () => {
   });
 
   it('exports the grid and every quotation to Excel, and the grid to CSV', async () => {
-    const { api, audit, project, a, b, table, law, rent, run } = await setup();
+    const { api, audit, project, b, ka, table, law, rent, run } = await setup();
     await run('answer_review_cell', {
       table_id: table.id,
       column_id: rent.id,
@@ -283,7 +314,7 @@ describe('the review table', () => {
       answer: '9000',
       citations: [{ page: 1, quote: 'The monthly rent is 9,000 USD' }],
     });
-    await api.answerCell(table.id, law.id, a.id, {
+    await api.answerCell(table.id, law.id, ka, {
       answer: 'New York <state> & "co"',
       citations: [{ page: 1, quote: 'governed by the laws of the State of New York' }],
     });
@@ -317,13 +348,58 @@ describe('the review table', () => {
     ]);
   });
 
-  it('adds documents on record as rows when the assistant is asked to, and no other', async () => {
-    const { store, a, b, table, run } = await setup();
+  it('adds files from the folders as rows when the assistant is asked to, opened or not, and no file outside them', async () => {
+    const { store, ka, kb, kc, sourceId, table, run } = await setup();
     store.db.reviewTables[0].rows.splice(1);
-    expect((await run('add_review_rows', { table_id: table.id, evidence_ids: [a.id, b.id] })).added).toBe(1);
-    expect(store.db.reviewTables[0].rows).toEqual([a.id, b.id]);
-    await expect(run('add_review_rows', { table_id: table.id, evidence_ids: ['ev_nowhere'] })).rejects.toThrow(
-      /not on record/,
-    );
+    const added = await run('add_review_rows', {
+      table_id: table.id,
+      files: [
+        { source_id: sourceId, file_id: '/Case/lease-b.txt' },
+        { source_id: sourceId, file_id: '/Case/Older/lease-c.txt' },
+        { source_id: sourceId, file_id: '/Case/lease-a.txt' },
+      ],
+    });
+    expect(added.added).toBe(2);
+    expect(store.db.reviewTables[0].rows.map((r) => r.key)).toEqual([ka, kb, kc]);
+    await expect(
+      run('add_review_rows', { table_id: table.id, files: [{ source_id: sourceId, file_id: '/Elsewhere/x.txt' }] }),
+    ).rejects.toThrow();
+    // A row not yet opened says how to open it.
+    const read = await run('read_review_table', { table_id: table.id });
+    expect(read.rows[2]).toMatchObject({
+      file: 'lease-c.txt',
+      source_id: sourceId,
+      file_id: '/Case/Older/lease-c.txt',
+    });
+    expect(read.rows[2].evidence_id).toMatch(/not opened yet/);
+  });
+
+  it('lists every file of a folder added to the project at once, and none of one taken out', async () => {
+    const { api, project, store } = await setup();
+    const files = async () =>
+      (await api.listFileIndex(project.id)).others.map((f) => f.path).filter((p) => !p.startsWith('/Case/'));
+    expect(await files()).toEqual([]);
+    // The listing is kept for a minute; a folder added within it is still listed straight away.
+    await api.addSource(project.id, 'conn_1', { ref: '/Board', kind: 'folder', name: 'Board', path: '/Board' });
+    expect(await files()).toEqual(['/Board/minutes.txt', '/Board/Sub/resolution.txt']);
+    const board = store.db.projects[0].sources.find((x) => x.root?.path === '/Board')!;
+    await api.removeSource(project.id, board.id);
+    expect(await files()).toEqual([]);
+  });
+
+  it('turns a table made with documents as rows into one with files as rows, keeping its answers', async () => {
+    const { store, a, ka } = await setup();
+    const db = {
+      evidence: store.db.evidence,
+      reviewTables: [{ ...store.db.reviewTables[0], id: 'tbl_old', rows: [a.id, a.id] as unknown as ReviewRow[] }],
+      reviewCells: [
+        { ...({} as ReviewCell), id: 'cel_old', tableId: 'tbl_old', columnId: 'col_x', evidenceId: a.id } as ReviewCell,
+      ],
+    };
+    upgradeReviewTables(db);
+    expect(db.reviewTables[0].rows).toEqual([
+      { key: ka, sourceId: a.sourceId, fileRef: a.fileRef, name: 'lease-a.txt', path: '/Case/lease-a.txt' },
+    ]);
+    expect(db.reviewCells[0].rowKey).toBe(ka);
   });
 });

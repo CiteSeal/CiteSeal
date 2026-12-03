@@ -1,5 +1,5 @@
 import { answerLabel, cellIndex, cellKey, cellState, KIND_LABEL } from '../shared/reviewTable';
-import type { EvidenceRecord, Member, ReviewCell, ReviewTable } from '../shared/types';
+import type { Member, ReviewCell, ReviewTable } from '../shared/types';
 import { place } from './chronologyReport';
 import type { Sheet } from './xlsx';
 
@@ -16,24 +16,21 @@ const STATE_LABEL = {
 interface ExportInput {
   table: ReviewTable;
   cells: ReviewCell[];
-  evidence: EvidenceRecord[];
   members: Member[];
   exportedAt: string;
   exportedBy: string;
 }
 
 /** The grid: one row per document, and for each question its answer and where that answer stands. */
-function grid({ table, cells, evidence }: ExportInput): (string | number)[][] {
+function grid({ table, cells }: ExportInput): (string | number)[][] {
   const index = cellIndex(cells);
-  const byId = new Map(evidence.map((e) => [e.id, e]));
   const head = ['Document', 'Path', ...table.columns.flatMap((c) => [c.label, `${c.label}: status`])];
-  const rows = table.rows.map((evidenceId) => {
-    const rec = byId.get(evidenceId);
+  const rows = table.rows.map((row) => {
     return [
-      rec?.name ?? evidenceId,
-      rec?.path ?? '',
+      row.name,
+      row.path,
       ...table.columns.flatMap((col) => {
-        const cell = index.get(cellKey(col.id, evidenceId));
+        const cell = index.get(cellKey(col.id, row.key));
         const state = cellState(cell, col);
         const answer = cell ? answerLabel(cell) : '';
         // A number answered to the question as asked now goes in as a number, so it adds up.
@@ -47,9 +44,8 @@ function grid({ table, cells, evidence }: ExportInput): (string | number)[][] {
 }
 
 /** Every answer with its quotations, who gave it and who decided it. */
-function quotations({ table, cells, evidence, members }: ExportInput): (string | number)[][] {
+function quotations({ table, cells, members }: ExportInput): (string | number)[][] {
   const name = (id: string | null | undefined) => (id ? (members.find((m) => m.id === id)?.name ?? id) : '');
-  const byId = new Map(evidence.map((e) => [e.id, e]));
   const index = cellIndex(cells);
   const head = [
     'Document',
@@ -67,12 +63,12 @@ function quotations({ table, cells, evidence, members }: ExportInput): (string |
     'Asked as',
   ];
   const out: (string | number)[][] = [head];
-  for (const evidenceId of table.rows)
+  for (const row of table.rows)
     for (const col of table.columns) {
-      const cell = index.get(cellKey(col.id, evidenceId));
+      const cell = index.get(cellKey(col.id, row.key));
       if (!cell) continue;
       const common = (quote: string, where: string, ocr: string, sha: string) => [
-        byId.get(evidenceId)?.name ?? evidenceId,
+        row.name,
         col.label,
         answerLabel(cell),
         STATE_LABEL[cellState(cell, col)],
@@ -87,7 +83,16 @@ function quotations({ table, cells, evidence, members }: ExportInput): (string |
         cell.question === col.question ? '' : cell.question,
       ];
       if (cell.citations.length === 0) out.push(common('', '', '', ''));
-      for (const c of cell.citations) out.push(common(c.quote, place(c), c.ocr ? 'yes' : '', c.sha256));
+      // A quotation read from a text the app made (OCR) names that text, so its place is the document it is in.
+      for (const c of cell.citations)
+        out.push(
+          common(
+            c.quote,
+            c.fileName === row.name ? place(c) : `${c.fileName}, ${place(c)}`,
+            c.ocr ? 'yes' : '',
+            c.sha256,
+          ),
+        );
     }
   return out;
 }
