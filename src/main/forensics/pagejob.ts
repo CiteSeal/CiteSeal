@@ -1,4 +1,4 @@
-import { accessOf, privacyParams, regionOf, endpointOf } from '../../shared/providers';
+import { accessOf, privacyParams, regionOf } from '../../shared/providers';
 import type { EvidenceRecord, ModelProfile } from '../../shared/types';
 import type { AuditLog } from '../audit';
 import type { EvidenceStore } from '../evidence';
@@ -78,7 +78,7 @@ const requestDetail = (
     page,
     profile: profile.name,
     requestedModel: profile.model,
-    endpoint: endpointOf(profile),
+    endpoint: profile.baseUrl ?? 'api.anthropic.com',
     access: accessOf(profile),
     dataPolicy: profile.dataPolicy,
     ...(profile.zdrOnly ? { zdrOnlyRequested: true } : {}),
@@ -127,7 +127,7 @@ function collector(job: PageJob) {
             kind: profile.kind,
             requestedModel: profile.model,
             servedModel: res.servedModel,
-            endpoint: endpointOf(profile),
+            endpoint: profile.baseUrl ?? 'api.anthropic.com',
             access: accessOf(profile),
             stop: res.stop,
             textSha256: sha256Hex(res.text),

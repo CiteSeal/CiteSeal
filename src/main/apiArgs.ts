@@ -58,7 +58,7 @@ const settingsPatch = shape({
 const modelProfile = shape({
   id: opt(id),
   name: id,
-  kind: z.enum(['anthropic', 'openai-compatible', 'embedded']),
+  kind: z.enum(['anthropic', 'openai-compatible']),
   model: id,
   baseUrl: opt(id),
   effort: opt(z.enum(['low', 'medium', 'high', 'xhigh', 'max'])),
@@ -261,8 +261,6 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   showExportedFile: [id],
   speechModel: [],
   downloadSpeechModel: [],
-  localModel: [],
-  downloadLocalModel: [],
   transcribeSpeech: [id, id, id, opt(id)],
   cancelSpeech: [id],
   dismissSpeechJob: [id],

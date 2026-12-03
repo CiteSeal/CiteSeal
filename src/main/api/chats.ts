@@ -20,7 +20,7 @@ import { MemorySecretStore } from '../secrets';
 import type { SessionSettings } from '../sharedChats';
 import type { Store } from '../store';
 import { SyncHttpError } from '../sync';
-import { accessOf, fitThinking, missingKey, endpointOf } from '../../shared/providers';
+import { accessOf, fitThinking, missingKey } from '../../shared/providers';
 import { THINKING_ORDER } from '../../shared/types';
 import { contextUse, inProcessRunner } from '../agent/loop';
 import { liveStepForScreen, turnsForScreen } from './screenCopy';
@@ -158,7 +158,7 @@ export function chatMethods(
       model: {
         profile: profile.name,
         model: profile.model,
-        endpoint: endpointOf(profile),
+        endpoint: profile.baseUrl ?? 'api.anthropic.com',
         access: accessOf(profile),
       },
       // Looked up at most every ten minutes (see publicIp.ts). A review that is entirely on this

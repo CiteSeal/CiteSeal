@@ -58,8 +58,6 @@ export interface ApiState {
   acted: boolean;
   /** The speech model download under way, if there is one. */
   speechDownload: Promise<void> | null;
-  /** The built-in model's download under way, if there is one. */
-  localDownload: Promise<void> | null;
 }
 
 /** The workspace server, when this computer is connected to one: the connection, the shared projects, and bringing teammates' changes in. */
@@ -219,13 +217,7 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
   // log is published encrypted and teammates' entries are replayed into the local store (share.ts).
   // The rest of the app reads projects, findings and evidence from the local store in both modes.
   const sync = deps.sync ?? new SyncClient(store, secrets);
-  const state: ApiState = {
-    syncStatus: 'local',
-    syncMessage: undefined,
-    acted: false,
-    speechDownload: null,
-    localDownload: null,
-  };
+  const state: ApiState = { syncStatus: 'local', syncMessage: undefined, acted: false, speechDownload: null };
   const remote = () => sync.signedIn;
 
   /** Each reviewer opens a shared source with their own account for that provider. */

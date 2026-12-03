@@ -13,7 +13,6 @@ import {
   type Access,
   type ProviderPreset,
   type Region,
-  EMBEDDED_ENDPOINT,
 } from '../shared/providers';
 import { plainTools, TOOL_LABEL } from '../shared/toolLabels';
 import { Marked } from 'marked';
@@ -75,17 +74,8 @@ export function modelsUsed(entries: AuditEntry[]): ModelUse[] {
     const key = `${String(d.profile)}|${endpoint}`;
     let use = uses.get(key);
     if (!use) {
-      const kind =
-        kinds.get(key) ??
-        (endpoint === 'api.anthropic.com'
-          ? 'anthropic'
-          : endpoint === EMBEDDED_ENDPOINT
-            ? 'embedded'
-            : 'openai-compatible');
-      const preset = presetOf({
-        kind,
-        baseUrl: endpoint === 'api.anthropic.com' || endpoint === EMBEDDED_ENDPOINT ? undefined : endpoint,
-      });
+      const kind = kinds.get(key) ?? (endpoint === 'api.anthropic.com' ? 'anthropic' : 'openai-compatible');
+      const preset = presetOf({ kind, baseUrl: endpoint === 'api.anthropic.com' ? undefined : endpoint });
       use = {
         profile: String(d.profile ?? ''),
         endpoint,

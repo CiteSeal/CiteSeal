@@ -33,8 +33,7 @@ export interface Workspace {
 
 // ---------- AI model providers ----------
 
-/** embedded: a model run by the app itself, on this computer, with nothing sent anywhere (see src/main/localModel.ts). */
-export type ModelKind = 'anthropic' | 'openai-compatible' | 'embedded';
+export type ModelKind = 'anthropic' | 'openai-compatible';
 /** How hard the model thinks before answering. 'off' asks it not to; the others set its effort where the provider takes one. */
 export type Theme = 'system' | 'light' | 'dark';
 export type Thinking = 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
@@ -1194,19 +1193,6 @@ export interface SettingsPatch {
 }
 
 /** The speech model: whether speech can be written out on this computer yet. */
-/** The model built into the app: whether its file is on this computer, and what downloading it involves. */
-export interface LocalModelState {
-  /** The file is on this computer with the size it should have. */
-  ready: boolean;
-  label: string;
-  /** Size of the download, in bytes. */
-  bytes: number;
-  /** Where it is downloaded from, and the folder it is kept in, for a computer that has to be given the file by hand. */
-  source: string;
-  folder: string;
-  file: string;
-}
-
 export interface SpeechModelState {
   /** False where the app cannot recognise speech at all (no recognizer was supplied). */
   available: boolean;

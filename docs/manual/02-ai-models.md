@@ -18,7 +18,7 @@ the service says it keeps nothing you send it.
 | Frontier models, US | Claude (Anthropic), OpenAI, Google Gemini, Azure OpenAI | What you send is kept for a limited time so the provider can check for misuse. Zero retention only by agreement with the provider (Gemini offers none on its developer API). |
 | Europe | Mistral | Processed in the EU. Zero retention on request. |
 | Chinese model makers | Z.ai, Z.ai Coding Plan, Qwen, Qwen Token Plan, DeepSeek, Moonshot (Kimi) | Check where each processes data. Qwen lets you choose a region; your documents go to that region. The two subscription plans (Z.ai Coding Plan and Qwen Token Plan) are sold for other uses; check their terms allow document review. For sensitive material, prefer the same model on a zero-retention host. |
-| On your own hardware or network | Built into CiteSeal, Ollama, LM Studio, Other endpoint | Nothing is sent to a third party. **Built into CiteSeal** is a small model the app runs itself (see [below](#the-model-built-into-citeseal)). "Other endpoint" is any other model service that accepts requests in OpenAI's chat format, such as a gateway your organization runs or a server using vLLM. |
+| On your own hardware or network | Ollama, LM Studio, Other endpoint | Nothing is sent to a third party. "Other endpoint" is any other model service that accepts requests in OpenAI's chat format, such as a gateway your organization runs or a server using vLLM. |
 
 For **Other endpoint**, the form starts with a **Display name**: what the model is called in the model picker
 and the audit log, such as the name of the service. Left empty, the model id is used. For a named provider the
@@ -63,9 +63,8 @@ call in the audit log records the settings that were sent and the region.
 
 Every provider in the picker is marked:
 
-- **Private:** the model runs on hardware you control, so document text is not sent to a third party. The model
-  built into CiteSeal, Ollama, LM Studio, and any model service on this computer or at an address on a private
-  network.
+- **Private:** the model runs on hardware you control, so document text is not sent to a third party. Ollama,
+  LM Studio, and any model service on this computer or at an address on a private network.
 - **Public:** a hosted service run by someone else receives the text and pictures the assistant opens.
 - **Not classified:** an address the app does not recognize that is not on a private network. Treat it as public
   unless you know who runs it.
@@ -89,28 +88,6 @@ start with) stays as it is; change it yourself if you want it to say which model
 
 For other providers, **Show available models** asks the service which models your access key can use, so you do not
 have to type a model name from memory.
-
-### The model built into CiteSeal
-
-**Built into CiteSeal** runs a small model inside the app itself: Qwen3.5 0.8B, made by Alibaba's Qwen team and
-published under the Apache 2.0 license. Nothing needs installing, there is no key, and no text leaves this computer.
-
-- **Downloading it.** The model is not part of the app. Its form says how big it is (563 MB) and where it comes from
-  (huggingface.co), with a **Download** button. It is downloaded once and checked against its fingerprint
-  (SHA-256); a file that does not match is thrown away. **Save and test** stays grayed out until it is on this
-  computer. The download is recorded in the audit log. To give a computer without internet access the file by hand,
-  put the file the form names in the folder it names.
-- **Speed.** The first answer after the app starts takes longer while the model is checked and loaded into memory.
-  It answers one session at a time; a second session waits its turn.
-- **What to expect.** A model this small is useful for trying CiteSeal without an account anywhere, and for short
-  questions about a few documents. It misreads more, picks the wrong tool or the wrong file more often, and gives
-  up sooner than the large models above. For a real review, connect a larger model. Every finding is still checked
-  against the page, whichever model proposes it.
-- **Pictures.** It reads text only, including text the app recognized in a scan (OCR). It is never sent pictures.
-- **Context size.** It is run with a 32,768-token context, which you can change under **More options**. The whole
-  context is held in this computer's memory.
-
-In the audit log its calls are recorded with the endpoint `built-in`.
 
 ### What the model must be able to do
 
@@ -165,8 +142,7 @@ to their own provider.
 If the material is sensitive, choose a service that neither keeps what you send nor trains its models on it. These are
 separate promises, and where the data is processed is a third; check each one.
 
-- **Run the model yourself** (the model built into CiteSeal, Ollama, LM Studio, your own server). Nothing leaves
-  your network.
+- **Run the model yourself** (Ollama, LM Studio, your own server). Nothing leaves your network.
 - **Use a host from the Zero data retention group.** Fireworks, Cerebras and DeepInfra state it by default; for Groq and
   Together AI, switch it on in your account with them first. Or use a provider you have a zero-retention agreement
   with. Check that the exact model you want is covered.

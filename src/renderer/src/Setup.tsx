@@ -459,8 +459,8 @@ export function Home(props: {
           >
             <p className="muted">
               Your documents are sent only to the AI model you connect here, and each use is recorded in the audit log.
-              To keep everything on this computer, choose Built into CiteSeal, Ollama or LM Studio here and a folder on
-              this computer in step 3.
+              To keep everything on this computer, choose Ollama or LM Studio here and a folder on this computer in step
+              3.
             </p>
             <ModelSetup ctx={ctx} />
             {done.model && next && next !== 'model' && (

@@ -103,8 +103,6 @@ export interface ApiDeps {
    * model the first time. Absent where there is no recognizer (most tests).
    */
   speech?: { recognise: SpeechRecogniser; modelDir: string; fetch?: Fetch };
-  /** Where the model built into the app is kept (localModel.ts). Absent where it cannot be downloaded or run. */
-  localModel?: { dir: string; fetch?: Fetch };
   /** Shrinks and re-encodes a picture before it is shown to a model. */
   prepareImage?: PrepareImage;
   /** App registrations that come with the build. Defaults to the ones this build was made with. */

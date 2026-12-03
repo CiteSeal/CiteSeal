@@ -1,5 +1,5 @@
 import type { Api, EvidenceRecord, BatchJob } from '../../shared/types';
-import { accessOf, batchOf, missingKey, endpointOf } from '../../shared/providers';
+import { accessOf, batchOf, missingKey } from '../../shared/providers';
 import { createModelProvider, describeModelError, modelKeyName } from '../models';
 import { type TranscribeRun } from '../forensics/transcribe';
 import { downloadSpeechModel, speechModelPresent } from '../speechModel';
@@ -61,7 +61,7 @@ export function transcriptionMethods(
         model: {
           profile: profile.name,
           model: profile.model,
-          endpoint: endpointOf(profile),
+          endpoint: profile.baseUrl ?? 'api.anthropic.com',
           access: accessOf(profile),
         },
       });
@@ -115,7 +115,7 @@ export function transcriptionMethods(
         model: {
           profile: profile.name,
           model: profile.model,
-          endpoint: endpointOf(profile),
+          endpoint: profile.baseUrl ?? 'api.anthropic.com',
           access: accessOf(profile),
         },
       });

@@ -24,17 +24,9 @@ files:
   - '!node_modules/@huggingface/transformers/dist/**'
   - 'node_modules/@huggingface/transformers/dist/transformers.web.min.js'
   - '!node_modules/@huggingface/transformers/{src,types}/**'
-  # The built-in model runs on llama.cpp's prebuilt binaries for the platform (Metal on a Mac, Vulkan or the CPU
-  # elsewhere). The llama.cpp source, which is only for compiling it, and the CUDA builds, which are hundreds of
-  # megabytes, are left out.
-  - '!node_modules/node-llama-cpp/llama/gitRelease.bundle'
-  - '!node_modules/@node-llama-cpp/*-cuda*/**'
 # OCR runs in a worker thread that loads its code and language data from disk,
 # so these packages must sit outside the archive.
 asarUnpack:
-  # The built-in model's runtime loads native libraries, which cannot be opened from inside the archive.
-  - node_modules/node-llama-cpp/**
-  - node_modules/@node-llama-cpp/**
   - node_modules/tesseract.js/**
   - node_modules/tesseract.js-core/**
   - node_modules/@tesseract.js-data/**

@@ -34,8 +34,7 @@ Class of 2023?*
 1. **The documents**, in a folder on your computer, or in Dropbox or OneDrive.
 2. **An AI model to do the reading.** This is a service you sign up for separately, such as Claude, DeepSeek or Qwen.
    It gives you an access key (an **API key**): a long password that lets CiteSeal use your account.
-   If your documents must never leave your computer, you can instead use the small model built into CiteSeal, or run
-   a larger one on the computer itself with a free program such as Ollama.
+   If your documents must never leave your computer, you can instead run a model on the computer itself with a free program such as Ollama.
    [Chapter 2](02-ai-models.md) helps you choose.
 3. **About ten minutes** for the first setup.
 
