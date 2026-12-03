@@ -3922,48 +3922,252 @@ button.frame-pin.inline:focus-visible {
     monospace;
   cursor: text;
 }
-.text-section-body.sheet {
-  white-space: normal;
-  font: 13px/1.45 var(--font-sans, -apple-system, system-ui, sans-serif);
+/*
+ * A workbook's sheet is not a page: it takes the width of the pane and scrolls both ways within it, its heading,
+ * column letters and row numbers kept in view. It stays white in both themes, as a page does, so highlights read
+ * the same on it; what is drawn on it has its own colors, which do not change with the theme.
+ */
+.viewer-pages.sheets {
+  /* One column as wide as the widest sheet, so a narrower sheet's white does not stop short beside it. */
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr);
+  align-content: start;
+  padding: 0 0 60px;
+  gap: 0;
+  container-type: inline-size;
 }
-.sheet-heading {
+.sheet-section {
+  margin-bottom: 10px;
+  color-scheme: only light;
+  --sheet-line: #dddbd4;
+  --sheet-head: #f3f2ee;
+  --sheet-muted: #5c5952;
+  --sheet-comment: #b4531a;
+}
+.sheet-inner {
+  position: relative;
+  background: var(--page);
+  color: #1b1b1b;
+  box-shadow: 0 1px 0 var(--sheet-line);
+}
+.sheet-body {
+  position: relative;
+  font:
+    13px/18px -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+  cursor: text;
+}
+.sheet-body ::selection {
+  background: color-mix(in srgb, var(--ink) 25%, transparent);
+}
+.sheet-bar {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  height: 32px;
+  background: var(--page);
+  border-bottom: 1px solid var(--sheet-line);
+}
+.sheet-title {
+  position: sticky;
+  left: 0;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100cqw;
+  padding: 0 12px;
+  line-height: 31px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sheet-name {
   font-weight: 600;
-  margin-bottom: 8px;
+}
+.sheet-meta {
+  color: var(--sheet-muted);
 }
 .sheet-note {
+  position: sticky;
+  left: 0;
+  width: max-content;
+  max-width: 100cqw;
+  box-sizing: border-box;
+  padding: 14px 12px 18px;
   white-space: pre-wrap;
-}
-.sheet-scroll {
-  overflow-x: auto;
+  color: var(--sheet-muted);
 }
 .sheet-grid {
-  border-collapse: collapse;
+  width: auto;
+  border: 0;
+  border-radius: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: none;
   font-variant-numeric: tabular-nums;
 }
-.sheet-grid :is(th, td) {
-  border: 1px solid var(--line);
-  padding: 2px 8px;
+.sheet-grid tr :is(th, td) {
+  border-right: 1px solid var(--sheet-line);
+  border-bottom: 1px solid var(--sheet-line);
+  padding: 3px 8px;
   text-align: left;
   vertical-align: top;
   white-space: nowrap;
-  max-width: 40ch;
+}
+/* One line a cell, cut short where it is long; in full when asked for, chosen, or holding marked words. */
+.sheet-grid td {
+  min-width: 5ch;
+  max-width: 34ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sheet-body.wrap .sheet-grid td,
+.sheet-grid td:is(.current, [data-open]) {
+  white-space: normal;
   overflow-wrap: anywhere;
 }
-.sheet-grid td {
-  white-space: normal;
+.sheet-body.wrap .sheet-grid td {
+  max-width: 46ch;
+}
+.sheet-grid td.num {
+  text-align: right;
 }
 .sheet-grid th {
-  background: var(--side);
-  color: var(--muted);
+  background: var(--sheet-head);
+  color: var(--sheet-muted);
+  font-size: 12px;
   font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: default;
 }
-.sheet-formulas {
-  margin-top: 14px;
+.sheet-grid thead th {
+  position: sticky;
+  top: 32px;
+  z-index: 2;
+  text-align: center;
 }
-.sheet-ref {
-  display: inline-block;
-  min-width: 5ch;
+.sheet-grid tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 3ch;
+  text-align: right;
+}
+.sheet-grid thead th:first-child {
+  left: 0;
+  z-index: 3;
+}
+/* A row or column the workbook keeps hidden: read like the rest, its heading hatched. */
+.sheet-grid th.kept-hidden {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--sheet-head) 0 4px,
+    color-mix(in srgb, var(--sheet-muted) 22%, var(--sheet-head)) 4px 5px
+  );
+}
+/* A corner turned down on a cell with more behind it: a formula at the left, a comment at the right. */
+.sheet-grid td.has-formula {
+  background-image: linear-gradient(135deg, var(--ink) 4.5px, transparent 5px);
+}
+.sheet-grid td.has-comment {
+  background-image: linear-gradient(225deg, var(--sheet-comment) 4.5px, transparent 5px);
+}
+.sheet-grid td.has-formula.has-comment {
+  background-image:
+    linear-gradient(135deg, var(--ink) 4.5px, transparent 5px),
+    linear-gradient(225deg, var(--sheet-comment) 4.5px, transparent 5px);
+}
+.cell-focus {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--ink);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.sheet-list {
+  position: sticky;
+  left: 0;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100cqw;
+  padding: 16px 12px 4px;
+}
+.sheet-list:last-child {
+  padding-bottom: 18px;
+}
+.sheet-list-head {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.sheet-list-line {
+  display: grid;
+  grid-template-columns: 7ch 1fr;
+  gap: 0 8px;
+  padding: 1px 0;
+}
+.sheet-list-line code {
+  font:
+    12px/18px ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  overflow-wrap: anywhere;
+}
+button.sheet-ref {
+  all: unset;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+button.sheet-ref:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+button.sheet-ref:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.sheet-section .page-number {
+  position: sticky;
+  left: 0;
+  width: max-content;
+  padding: 4px 12px 0;
+  font-size: 11px;
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+/* The cells chosen on a workbook, named as a citation names them, with the formula behind a chosen cell. */
+.name-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 340px;
+  height: var(--control);
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  font:
+    12px/1 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  white-space: nowrap;
+}
+.name-box span {
+  flex: none;
+}
+.name-box code {
+  font: inherit;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .text-section-body.formatted {
   white-space: normal;

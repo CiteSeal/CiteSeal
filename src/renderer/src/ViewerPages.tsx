@@ -25,6 +25,8 @@ export interface Mark {
   quote: string;
   region?: PageRegion;
   point?: { x: number; y: number; n: number };
+  /** A passage quoted from a workbook: the cells its citation names ("'Bank 2023'!B3:D3"). */
+  cells?: string;
   kind: HighlightColor | 'cited';
 }
 
@@ -515,8 +517,6 @@ export function TextSection(props: {
   active: string | null;
   /** A Markdown file, shown formatted. Its words are the same; quotes from it are checked against them. */
   markdown?: boolean;
-  /** A workbook's sheet, shown as a grid. Its words are the same, cell by cell. */
-  sheet?: boolean;
   /** Opens the document a citation in a saved document points to, at its page. */
   onCite?(evidenceId: string, page: number): void;
   onPick(id: string): void;
@@ -538,10 +538,6 @@ export function TextSection(props: {
           <div ref={body} className="text-section-body formatted">
             <Markdown text={props.text} onCite={props.onCite} />
           </div>
-        ) : props.sheet ? (
-          <div ref={body} className="text-section-body sheet">
-            <SheetGrid text={props.text} />
-          </div>
         ) : (
           <div ref={body} className="text-section-body">
             {props.text}
@@ -552,84 +548,6 @@ export function TextSection(props: {
         {props.unit} {props.n}
       </div>
     </div>
-  );
-}
-
-/**
- * A sheet as the app stores it (a heading line, a line of column letters, then a line per row: its number and its
- * cells, tab-separated, then the formulas and comments under "Formulas:" and "Comments:" lines) drawn as a grid. Every word stays a text node,
- * so a selection or a highlight across cells reads as the stored text does.
- */
-function SheetGrid(props: { text: string }) {
-  const lines = props.text.split('\n');
-  const head = lines[0] ?? '';
-  const columns = (lines[1] ?? '').startsWith('row\t') ? lines[1].split('\t').slice(1) : null;
-  if (!columns) return <div className="sheet-note">{props.text}</div>;
-  const rows: string[][] = [];
-  let i = 2;
-  for (; i < lines.length && lines[i] !== '' && lines[i] !== 'Formulas:'; i++) rows.push(lines[i].split('\t'));
-  // What follows the rows: "Formulas:" and "Comments:", each a line per cell, its reference then a tab.
-  const section = (title: string) => {
-    const at = lines.indexOf(title, i);
-    if (at < 0) return [];
-    const out: [string, string][] = [];
-    for (const l of lines.slice(at + 1)) {
-      if (l === '' || !l.includes('\t')) break;
-      const tab = l.indexOf('\t');
-      out.push([l.slice(0, tab), l.slice(tab + 1)]);
-    }
-    return out;
-  };
-  const formulas = section('Formulas:');
-  const comments = section('Comments:');
-  return (
-    <>
-      <div className="sheet-heading">{head}</div>
-      <div className="sheet-scroll">
-        <table className="sheet-grid">
-          <thead>
-            <tr>
-              <th aria-label="Row" />
-              {columns.map((c) => (
-                <th key={c} scope="col">
-                  {c}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r[0]}>
-                <th scope="row">{r[0]}</th>
-                {columns.map((c, j) => (
-                  <td key={c}>{r[j + 1] ?? ''}</td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {formulas.length > 0 && (
-        <div className="sheet-formulas">
-          <div className="sheet-heading">Formulas</div>
-          {formulas.map(([ref, f]) => (
-            <div key={ref}>
-              <span className="sheet-ref">{ref}</span> <code>{f}</code>
-            </div>
-          ))}
-        </div>
-      )}
-      {comments.length > 0 && (
-        <div className="sheet-formulas">
-          <div className="sheet-heading">Comments</div>
-          {comments.map(([ref, text], k) => (
-            <div key={`${ref}-${k}`}>
-              <span className="sheet-ref">{ref}</span> {text}
-            </div>
-          ))}
-        </div>
-      )}
-    </>
   );
 }
 

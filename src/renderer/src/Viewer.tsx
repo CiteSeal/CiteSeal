@@ -26,6 +26,7 @@ import { SpeechDialog, SPOKEN } from './Speech';
 import { TRANSCRIBABLE, TranscribeDialog } from './Transcribe';
 import { count, errorText, Icon, Loading, SealCheck, shortHash } from './ui';
 import { pdfAsset, type Pdf, type Tool, placesOf, PdfPage, TextSection, PictureAreas } from './ViewerPages';
+import { type PickedCell, type Seek, SheetSection } from './ViewerSheet';
 import {
   Details,
   DetailsForm,
@@ -66,6 +67,27 @@ export function DocumentViewer(props: {
   const [zoom, setZoom] = useState(1);
   const [base, setBase] = useState(1);
   const [active, setActive] = useState<string | null>(null);
+  /** On a workbook: the cell chosen on a sheet, named in the bar above it. */
+  const [cell, setCell] = useState<(PickedCell & { evidenceId: string }) | null>(null);
+  /** On a workbook: the highlight or citation to bring into view on its sheet. */
+  const [sought, setSought] = useState<Seek | null>(null);
+  /** On a workbook: cells shown in full, on as many lines as they take. Remembered on this computer. */
+  const [wrap, setWrap] = useState(() => {
+    try {
+      return localStorage.getItem('citeseal:sheet-wrap') === 'on';
+    } catch {
+      return false;
+    }
+  });
+  const toggleWrap = () =>
+    setWrap((on) => {
+      try {
+        localStorage.setItem('citeseal:sheet-wrap', on ? 'off' : 'on');
+      } catch {
+        /* not remembered */
+      }
+      return !on;
+    });
   const [pending, setPending] = useState<{
     page: number;
     quote: string;
@@ -527,6 +549,18 @@ export function DocumentViewer(props: {
   const picture = doc.kind === 'image' && !frame;
   /** What a text document's parts are called: sections, or pages when its text was read page by page. */
   const unit = doc.kind === 'text' ? (doc.unit ?? 'section') : 'page';
+  const sheets = unit === 'sheet';
+  const chosen = cell && cell.evidenceId === record.id ? cell : null;
+  /** A highlight or citation chosen in the panel: its page is brought into view, or on a sheet its cells. */
+  const show = (id: string, page: number) => {
+    setActive(id);
+    if (!sheets) return goTo(page);
+    setCell(null);
+    setSought((s) => ({ id, n: (s?.n ?? 0) + 1 }));
+  };
+  /** What the bar names on a workbook: the chosen cell, or the cells of the citation being looked at. */
+  const citedCells = active?.startsWith('cite-') ? doc.citations[Number(active.slice(5))]?.cells : undefined;
+  const named = chosen ? chosen.label : citedCells;
   /** The recording is shown with its speech transcript beside it. */
   const withSpeech = doc.media && speech && speechRows ? { speech, rows: speechRows } : null;
   /** Where a finding or fact being written takes its words from: the transcript beside the recording, or the document. */
@@ -696,6 +730,23 @@ export function DocumentViewer(props: {
             </button>
           </>
         )}
+        {sheets && (
+          <>
+            {named && (
+              <output className="name-box" aria-label="Cells" title={chosen?.formula ?? named}>
+                <span>{named}</span>
+                {chosen?.formula !== undefined && <code>{chosen.formula}</code>}
+              </output>
+            )}
+            <button
+              aria-pressed={wrap}
+              title={wrap ? 'Show each cell on one line' : 'Show each cell in full, on as many lines as it takes'}
+              onClick={toggleWrap}
+            >
+              Wrap text
+            </button>
+          </>
+        )}
         {pdf && (
           <div className="segmented" aria-label="Zoom">
             <button aria-label="Smaller" onClick={() => setZoom((z) => Math.max(0.6, z - 0.2))}>
@@ -738,7 +789,7 @@ export function DocumentViewer(props: {
       )}
       <div className={`viewer-body${panel ? '' : ' no-panel'}`}>
         <div
-          className={`viewer-pages${withSpeech ? ' with-speech' : ''}`}
+          className={`viewer-pages${withSpeech ? ' with-speech' : ''}${sheets ? ' sheets' : ''}`}
           ref={pages}
           onScroll={(e) => {
             follow(e.currentTarget, scrolled);
@@ -768,6 +819,24 @@ export function DocumentViewer(props: {
             ))}
           {doc.kind === 'pdf' && !pdf && <Loading label="Drawing the pages…" />}
           {doc.kind === 'text' &&
+            sheets &&
+            (doc.sections ?? []).map((text, i) => (
+              <SheetSection
+                key={i + 1}
+                n={i + 1}
+                text={text}
+                marks={marksByPage.get(i + 1) ?? []}
+                active={active}
+                wrap={wrap}
+                current={chosen?.page === i + 1 ? chosen.ref : null}
+                seek={sought}
+                onPick={pickOnPage}
+                onCell={(picked) => setCell({ ...picked, evidenceId: record.id })}
+                onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at })}
+              />
+            ))}
+          {doc.kind === 'text' &&
+            !sheets &&
             (doc.sections ?? []).map((text, i) => (
               <TextSection
                 key={i + 1}
@@ -777,7 +846,6 @@ export function DocumentViewer(props: {
                 marks={marksByPage.get(i + 1) ?? []}
                 active={active}
                 markdown={/\.(md|markdown)$/i.test(doc.record.name)}
-                sheet={unit === 'sheet'}
                 onCite={props.onOpen}
                 onPick={pickOnPage}
                 onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at })}
@@ -1153,10 +1221,7 @@ export function DocumentViewer(props: {
               active={active}
               status={c.status}
               where={`${unit} ${c.page}${c.cells ? `, ${c.cells}` : ''}`}
-              onClick={() => {
-                setActive(`cite-${i}`);
-                goTo(c.page);
-              }}
+              onClick={() => show(`cite-${i}`, c.page)}
             >
               <span className="hl-note-quote">“{c.quote}”</span>
               <span className="muted small">{c.title}</span>
@@ -1312,10 +1377,7 @@ export function DocumentViewer(props: {
               by={name(a.by)}
               docs={others}
               onOpen={props.onOpen}
-              onPick={() => {
-                setActive(a.id);
-                goTo(a.page);
-              }}
+              onPick={() => show(a.id, a.page)}
               {...noteActions(a)}
               where={picture ? 'the picture' : `${unit} ${a.page}`}
               thread={threadOf(

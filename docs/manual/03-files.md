@@ -136,10 +136,23 @@ Word formatting (fonts, tables, pictures). There is no area highlight, since the
 
 ### Spreadsheets
 
-A spreadsheet (Excel or OpenDocument) is shown sheet by sheet, each as a grid with its column letters and row numbers,
-its formulas and comments under it, and a line at the top naming the sheet and what it keeps hidden. Select words in one cell or across several to
-highlight them or quote them in a finding, as in a text document; the app records which cells they are in. See
+A spreadsheet (Excel or OpenDocument) is shown sheet by sheet, each as a grid the width of the screen. A wide sheet
+scrolls sideways; the line naming the sheet and what it keeps hidden, the column letters and the row numbers stay in
+view as you scroll. Under the grid are the sheet's formulas and comments. Select words in one cell or across several
+to highlight them or quote them in a finding, as in a text document; the app records which cells they are in. See
 [chapter 14](14-file-types.md#spreadsheets) for how values, dates, comments and hidden rows are read.
+
+- **Cells are on one line each**, cut short with "…" where they are long, and numbers are set to the right as Excel
+  sets them. Press **Wrap text** to show every cell in full; the choice is remembered on this computer. A cell with
+  a highlight or a quoted passage in it is always shown in full.
+- **Click a cell** to outline it, show it in full and see its address above the sheet, written as a citation writes
+  it (`'Bank 2023'!C14`), with its formula beside it if it has one.
+- **Click a citation or a highlight in the panel** to bring its cells into view, outlined, with their address above
+  the sheet. A quoted passage is marked in the cells its citation names, so a figure that occurs many times in a
+  sheet is marked where it was quoted.
+- **A corner is turned down** on a cell with more behind it: at the top left for a formula, at the top right for a
+  comment. Hover over the cell to read it, or click a cell's address in the lists under the grid to go to it.
+- **A hidden row or column** is shown like the rest, its number or letter hatched.
 
 ### Frozen copies of text documents
 

@@ -12,7 +12,13 @@ export function marksOf(doc: ViewedDocument | null) {
   const fromCopies = doc ? doc.annotations.filter((a) => a.evidenceId !== doc.record.id) : [];
   const marks: Mark[] = doc
     ? [
-        ...doc.citations.map((c, i) => ({ id: `cite-${i}`, page: c.page, quote: c.quote, kind: 'cited' as const })),
+        ...doc.citations.map((c, i) => ({
+          id: `cite-${i}`,
+          page: c.page,
+          quote: c.quote,
+          cells: c.cells,
+          kind: 'cited' as const,
+        })),
         ...here.map((a) => ({
           id: a.id,
           page: a.page,
