@@ -12,6 +12,13 @@ const MAGIC = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
 /** Whether a file is a compound file, as Office 97–2003 documents are, and Office 2007 packages saved with a password. */
 export const isCompoundFile = (bytes: Buffer) => bytes.subarray(0, 8).equals(MAGIC);
 
+/** A Word document or workbook as its reader takes it: the file's bytes, or the streams of its compound file already read. */
+export type OfficeFile = Buffer | ReadonlyMap<string, Buffer>;
+
+/** The error for a compound file that cannot be read as what its name says it is: "This .doc file is damaged or not a Word document (…)." */
+export const damagedFile = (file: string, kind: string) => (what: string) =>
+  new Error(`This ${file} file is damaged or not ${kind} (${what}).`);
+
 /**
  * The streams of a compound file. By name alone (`paths` off: the streams of Excel's and Word's files, all at the top),
  * or by where each is in the file's folders ("__attach_version1.0_#00000000/__substg1.0_3701_0102"), for a file whose
@@ -103,21 +110,18 @@ export function compoundStreams(
   const where = new Map<number, string>();
   if (opts.paths) {
     const seen = new Set<number>();
-    const visit = (id: number, prefix: string) => {
-      const stack = [id];
-      while (stack.length) {
-        const i = stack.pop()!;
-        if (i === FREE || i >= entries.length) continue;
-        if (seen.has(i)) throw malformed('a loop in the directory');
-        seen.add(i);
-        const e = entries[i];
-        const at = prefix ? `${prefix}/${e.name}` : e.name;
-        where.set(i, at);
-        stack.push(e.left, e.right);
-        if (e.type === 1) visit(e.child, at);
-      }
-    };
-    visit(root.child, '');
+    const stack: [id: number, folder: string][] = [[root.child, '']];
+    while (stack.length) {
+      const [i, folder] = stack.pop()!;
+      if (i === FREE || i >= entries.length) continue;
+      if (seen.has(i)) throw malformed('a loop in the directory');
+      seen.add(i);
+      const e = entries[i];
+      const at = folder ? `${folder}/${e.name}` : e.name;
+      where.set(i, at);
+      stack.push([e.left, folder], [e.right, folder]);
+      if (e.type === 1) stack.push([e.child, at]);
+    }
   }
 
   const streams = new Map<string, Buffer>();

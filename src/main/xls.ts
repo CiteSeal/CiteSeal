@@ -1,5 +1,6 @@
 import { cellNumber, formatKind, type Hidden, type ReadSheet, SheetBuilder } from './spreadsheet';
-import { filePassAt, openEncryptedWorkbook } from './offcrypto';
+import { damagedFile } from './cfb';
+import { filePassAt, PasswordProtected } from './offcrypto';
 
 /**
  * Excel 97–2003 workbooks (.xls): a compound file (the OLE container Office used before zip packages) holding a
@@ -8,22 +9,15 @@ import { filePassAt, openEncryptedWorkbook } from './offcrypto';
  * saved it; its text is kept in a compiled form this reader does not turn back into words, so only where formulas
  * are is listed.
  *
- * A workbook saved with a password to open has its stream encrypted after the FILEPASSWORD record; it is read from
- * the first of `passwords` that opens it.
+ * A workbook saved with a password to open has its stream encrypted after the FILEPASSWORD record: it is read once
+ * that has been opened (`openProtected`), and until then the reader says it is protected.
  *
  * Written from Microsoft's published specifications ([MS-CFB], [MS-XLS]). Every length and offset in the file is
  * checked before it is used: a malformed or hostile file stops with an error, never a read past its end.
  */
 
-class Malformed extends Error {
-  constructor(what: string) {
-    super(`This .xls file is damaged or not an Excel workbook (${what}).`);
-  }
-}
-
-const LOCKED =
-  'This .xls workbook is protected with a password, so its cells cannot be read. ' +
-  'Enter its password on the document screen to read it.';
+/** The error for a file that is not the workbook its name says, or not a whole one. */
+export const malformed = damagedFile('.xls', 'an Excel workbook');
 
 // ---------- BIFF8 records ----------
 
@@ -45,7 +39,7 @@ function records(stream: Buffer, from: number): BiffRecord[] {
   while (at + 4 <= stream.length) {
     const type = stream.readUInt16LE(at);
     const len = stream.readUInt16LE(at + 2);
-    if (at + 4 + len > stream.length) throw new Malformed('a record past the end');
+    if (at + 4 + len > stream.length) throw malformed('a record past the end');
     if (type === 0x0809) depth += 1;
     if (depth <= 1) out.push({ type, data: stream.subarray(at + 4, at + 4 + len), at });
     at += 4 + len;
@@ -73,7 +67,7 @@ class Continued {
   }
   u8(): number {
     this.next();
-    if (this.pos >= this.segs[this.seg].length) throw new Malformed('a string past the end');
+    if (this.pos >= this.segs[this.seg].length) throw malformed('a string past the end');
     return this.segs[this.seg][this.pos++];
   }
   u16(): number {
@@ -136,17 +130,17 @@ const ERRORS: Record<number, string> = {
 };
 
 /** The streams of a compound file, as `cfb.ts` reads them. */
-export function readXls(streams: ReadonlyMap<string, Buffer>, passwords: readonly string[]): ReadSheet[] {
-  let book = streams.get('Workbook');
+export function readXls(streams: ReadonlyMap<string, Buffer>): ReadSheet[] {
+  const book = streams.get('Workbook');
   if (!book) {
     if (streams.has('Book'))
       throw new Error(
         'This is an Excel 5.0/95 workbook, an older format than the app reads. Save it as .xlsx to read it.',
       );
-    throw new Malformed('no Workbook stream');
+    throw malformed('no Workbook stream');
   }
   // A FILEPASSWORD record says the rest of the stream is encrypted.
-  if (filePassAt(book) !== null) book = openEncryptedWorkbook(book, passwords, LOCKED);
+  if (filePassAt(book) !== null) throw new PasswordProtected('.xls workbook');
   const globals = records(book, 0);
   if (globals[0]?.type !== 0x0809 || globals[0].data.readUInt16LE(0) !== 0x0600)
     throw new Error('This .xls is not in the Excel 97–2003 format (BIFF8) the app reads. Save it as .xlsx to read it.');
@@ -209,7 +203,7 @@ export function readXls(streams: ReadonlyMap<string, Buffer>, passwords: readonl
       b.sheet.chart = true;
       return b.done();
     }
-    if (info.at >= book.length) throw new Malformed(`sheet "${info.name}" past the end`);
+    if (info.at >= book.length) throw malformed(`sheet "${info.name}" past the end`);
     const recs = records(book, info.at);
     const objText = new Map<number, string>();
     let noteObj: number | null = null;

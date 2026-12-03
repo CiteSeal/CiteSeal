@@ -253,11 +253,8 @@ export function documentMethods(
         user: { id: member.id, name: member.name },
         client: (deps.clientInfo ?? clientInfo)(),
       });
-      await evidence.text(record, [password]).catch((err: unknown) => {
-        if (err instanceof UnsupportedDocument && err.password)
-          throw new Error('That password does not open this document. Check it and try again.');
-        throw err;
-      });
+      if (!(await evidence.opensWith(record, password)))
+        throw new Error('That password does not open this document. Check it and try again.');
       keepDocumentPassword(deps.secrets, projectId, password);
       audit.append({
         actor: member.id,

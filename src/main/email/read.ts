@@ -1,3 +1,5 @@
+import { isCompoundFile } from '../cfb';
+import { splitSections } from '../extract';
 import { addressText, type EmailAddress, parseEmail, type ParsedEmail } from './mime';
 import { parseMsg } from './msg';
 
@@ -6,7 +8,7 @@ import { parseMsg } from './msg';
  * Date, Subject, and a list of its attachments) and then its body, as a reader of the message sees it.
  *
  * - .eml: one message;
- * - .msg: one Outlook message;
+ * - .msg: one Outlook message, which is told from its bytes (a compound file) whatever the file is called;
  * - .mbox: a mailbox of many, each a "message" of its own (message 1, message 2, …), in the order the mailbox keeps.
  */
 
@@ -15,28 +17,30 @@ export const EMAIL_EXT = new Set(['.eml', '.msg', '.mbox']);
 /** A message longer than this is read in parts, on line boundaries, so one citation points at a small span. */
 const PART_CHARS = 20_000;
 
-/** The messages in a mailbox: each starts on a "From " line; ">From " in a body is unescaped (mboxrd). */
-export function splitMbox(bytes: Buffer): Buffer[] {
+/**
+ * The messages in a mailbox, each as its bytes read as Latin-1 text: each starts on a "From " line; ">From " in a
+ * body is unescaped (mboxrd). The mailbox is read into text once, and each message is a stretch of that text.
+ */
+export function splitMbox(bytes: Buffer): string[] {
   const text = bytes.toString('latin1');
-  const starts: number[] = [];
+  // Where each "From " line starts, and where the message under it does.
+  const starts: { line: number; message: number }[] = [];
   const re = /^From [^\r\n]*\r?\n/gm;
   for (let m = re.exec(text); m; m = re.exec(text))
-    if (m.index === 0 || text[m.index - 1] === '\n') starts.push(m.index);
-  if (starts.length === 0) return [bytes];
-  return starts.map((start, i) => {
-    const end = starts[i + 1] ?? text.length;
-    const chunk = text
-      .slice(start, end)
-      .replace(/^From [^\r\n]*\r?\n/, '')
-      .replace(/^>(>*From )/gm, '$1');
-    return Buffer.from(chunk.replace(/\r?\n$/, ''), 'latin1');
-  });
+    if (m.index === 0 || text[m.index - 1] === '\n') starts.push({ line: m.index, message: m.index + m[0].length });
+  if (starts.length === 0) return [text];
+  return starts.map((start, i) =>
+    text
+      .slice(start.message, starts[i + 1]?.line ?? text.length)
+      .replace(/^>(>*From )/gm, '$1')
+      .replace(/\r?\n$/, ''),
+  );
 }
 
 /** The messages in an email file, in order. */
 export function emailMessages(bytes: Buffer, ext: string): ParsedEmail[] {
-  if (ext === '.msg') return [parseMsg(bytes)];
-  if (ext === '.mbox') return splitMbox(bytes).map(parseEmail);
+  if (isCompoundFile(bytes)) return [parseMsg(bytes)];
+  if (ext === '.mbox') return splitMbox(bytes).map((message) => parseEmail(message));
   return [parseEmail(bytes)];
 }
 
@@ -61,29 +65,10 @@ export function messageText(e: ParsedEmail): string {
   return `${lines.join('\n')}\n\n${e.body.replace(/\r\n?/g, '\n').trim()}\n`;
 }
 
-/** Text split into parts of about PART_CHARS on line boundaries. */
-function parts(text: string): string[] {
-  if (text.length <= PART_CHARS) return [text];
-  const out: string[] = [];
-  let cur = '';
-  for (const line of text.split('\n')) {
-    if (cur && cur.length + line.length + 1 > PART_CHARS) {
-      out.push(cur);
-      cur = '';
-    }
-    cur += cur ? `\n${line}` : line;
-    while (cur.length > PART_CHARS * 2) {
-      out.push(cur.slice(0, PART_CHARS));
-      cur = cur.slice(PART_CHARS);
-    }
-  }
-  if (cur) out.push(cur);
-  return out;
-}
-
 /** An email file as pages of text: a message's parts, or in a mailbox one page per message. */
 export function emailPages(bytes: Buffer, ext: string): { unit: 'section' | 'message'; pages: string[] } {
-  const messages = emailMessages(bytes, ext);
-  if (ext === '.mbox') return { unit: 'message', pages: messages.map(messageText) };
-  return { unit: 'section', pages: parts(messageText(messages[0])) };
+  if (ext === '.mbox' && !isCompoundFile(bytes))
+    // A message at a time, so that one message's attachments are let go of before the next is read.
+    return { unit: 'message', pages: splitMbox(bytes).map((message) => messageText(parseEmail(message))) };
+  return { unit: 'section', pages: splitSections(messageText(emailMessages(bytes, ext)[0]), PART_CHARS) };
 }

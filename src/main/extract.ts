@@ -2,8 +2,8 @@ import path from 'node:path';
 import { spreadTimes, type VideoOpener, withVideo } from './forensics/video';
 import { withoutLineNumbers } from './forensics/transcript';
 import { SCAN_TEXT_CHARS, errorText } from '../shared/text';
-import { PasswordProtected } from './offcrypto';
-import { isCompoundFile } from './cfb';
+import { openProtected, PasswordProtected } from './offcrypto';
+import { compoundStreams, isCompoundFile, type OfficeFile } from './cfb';
 
 export type TextUnit = 'page' | 'section' | 'frame' | 'sheet' | 'message';
 
@@ -80,6 +80,32 @@ export class UnsupportedDocument extends Error {
 const unreadable = (err: unknown) =>
   new UnsupportedDocument(errorText(err), { cause: err, password: err instanceof PasswordProtected });
 
+/** The streams of a compound file that may hold a document saved with a password to open; null when it is not one, or is damaged (its reader says how). */
+function lockable(bytes: Buffer): Map<string, Buffer> | null {
+  if (!isCompoundFile(bytes)) return null;
+  try {
+    return compoundStreams(bytes, (what) => new Error(what));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A Word document or workbook as its reader takes it. One saved with a password to open is opened here, with the
+ * first of `passwords` that fits, before any reader sees it: no reader knows of passwords, only whether what it is
+ * handed is still protected.
+ */
+function office(bytes: Buffer, passwords: readonly string[] = []): OfficeFile {
+  const streams = passwords.length > 0 ? lockable(bytes) : null;
+  return streams ? openProtected(streams, passwords) : bytes;
+}
+
+/** Whether `password` opens a Word document or workbook that was saved with a password to open. */
+export function passwordOpens(bytes: Buffer, password: string): boolean {
+  const streams = lockable(bytes);
+  return streams !== null && openProtected(streams, [password]) !== streams;
+}
+
 const TEXT_EXT = new Set([
   '.txt',
   '.md',
@@ -118,19 +144,19 @@ export function looksLikeText(bytes: Buffer): boolean {
 }
 const SECTION_CHARS = 3000;
 
-/** Split text on line boundaries into sections of roughly SECTION_CHARS so citations can point at a small span. */
-export function splitSections(text: string): string[] {
+/** Split text on line boundaries into sections of roughly `max` characters so citations can point at a small span. */
+export function splitSections(text: string, max = SECTION_CHARS): string[] {
   const sections: string[] = [];
   let current = '';
   for (const line of text.split('\n')) {
-    if (current.length > 0 && current.length + line.length + 1 > SECTION_CHARS) {
+    if (current.length > 0 && current.length + line.length + 1 > max) {
       sections.push(current);
       current = '';
     }
     current += current.length > 0 ? `\n${line}` : line;
-    while (current.length > SECTION_CHARS * 2) {
-      sections.push(current.slice(0, SECTION_CHARS));
-      current = current.slice(SECTION_CHARS);
+    while (current.length > max * 2) {
+      sections.push(current.slice(0, max));
+      current = current.slice(max);
     }
   }
   if (current.length > 0 || sections.length === 0) sections.push(current);
@@ -210,13 +236,12 @@ export async function extractPages(
   if (['.xlsx', '.xlsm', '.xls', '.ods'].includes(ext)) {
     const { readWorkbook } = await import('./spreadsheet');
     try {
-      return { unit: 'sheet', pages: await readWorkbook(bytes, options.passwords) };
+      return { unit: 'sheet', pages: await readWorkbook(office(bytes, options.passwords)) };
     } catch (err) {
       throw unreadable(err);
     }
   }
 
-  // A Word 97–2003 document; a ".doc" that is really text (HTML or RTF saved under that name) is read as text below.
   // Email: a message (.eml, Outlook's .msg) or a mailbox of them (.mbox), each as its headers and then its body.
   if (ext === '.eml' || ext === '.msg' || ext === '.mbox') {
     const { emailPages } = await import('./email/read');
@@ -227,10 +252,11 @@ export async function extractPages(
     }
   }
 
+  // A Word 97–2003 document; a ".doc" that is really text (HTML or RTF saved under that name) is read as text below.
   if (ext === '.doc' && isCompoundFile(bytes)) {
     const { readDoc } = await import('./doc');
     try {
-      return { unit: 'section', pages: splitSections(readDoc(bytes, options.passwords)) };
+      return { unit: 'section', pages: splitSections(readDoc(office(bytes, options.passwords))) };
     } catch (err) {
       throw unreadable(err);
     }
@@ -239,7 +265,7 @@ export async function extractPages(
   if (ext === '.docx' || ext === '.docm') {
     const { readDocx } = await import('./docx');
     try {
-      return { unit: 'section', pages: splitSections(await readDocx(bytes, options.passwords)) };
+      return { unit: 'section', pages: splitSections(await readDocx(office(bytes, options.passwords))) };
     } catch (err) {
       throw unreadable(err);
     }

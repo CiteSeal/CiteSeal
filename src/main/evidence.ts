@@ -5,7 +5,7 @@ import type { CloudEntry, EvidenceRecord, Source } from '../shared/types';
 import type { AuditLog } from './audit';
 import type { Connector } from './connectors/types';
 import { CloudApiError, MAX_DOWNLOAD_BYTES } from './connectors/types';
-import { type ExtractedText, type ExtractOptions, extractPages } from './extract';
+import { type ExtractedText, type ExtractOptions, extractPages, passwordOpens, UnsupportedDocument } from './extract';
 import { HEIC_ENGINE, HEIF_EXT, heicToPng, isHeic } from './forensics/heic';
 import type { VideoOpener } from './forensics/video';
 import type { Store } from './store';
@@ -25,7 +25,7 @@ async function unpackAttachment(
   const { emailMessages } = await import('./email/read');
   const [m, a] = part.split('.').map(Number);
   const ext = path.extname(email.name).toLowerCase();
-  const found = emailMessages(bytes, ext === '.msg' || ext === '.mbox' ? ext : '.eml')[m]?.attachments[a];
+  const found = emailMessages(bytes, ext)[m]?.attachments[a];
   if (!found) throw new Error(`"${email.name}" has no attachment ${part}.`);
   if (found.message && found.data.length === 0)
     throw new Error(`"${found.name}" is an Outlook item attached whole, which the app cannot unpack.`);
@@ -124,6 +124,12 @@ export class EvidenceStore {
    * the app; absent in most tests, where such a document stays closed.
    */
   passwords: ((rec: EvidenceRecord) => string[]) | null = null;
+  /**
+   * The passwords already found not to open a document, by the document's SHA-256. Working out whether a password
+   * fits takes a tenth of a second by design, and a document none of them opens is read again and again (on its
+   * screen, by search, by the assistant): each is tried against it once, not every time. Kept in memory only.
+   */
+  private readonly refused = new Map<string, Set<string>>();
 
   constructor(
     dataDir: string,
@@ -943,11 +949,17 @@ export class EvidenceStore {
     };
   }
 
-  /** Extracted text is derived from the verified bytes and cached beside them.
-   *
-   * `passwords`, if given, are tried in place of the project's kept ones to open a document that was saved with a
-   * password to open. */
-  async text(rec: EvidenceRecord, passwords?: string[]): Promise<ExtractedText> {
+  /**
+   * Whether `password` opens a document that was saved with a password to open. The document itself is asked, never
+   * the text kept from an earlier reading of it.
+   */
+  async opensWith(rec: EvidenceRecord, password: string): Promise<boolean> {
+    await this.ensure(rec);
+    return passwordOpens(this.readVerified(rec), password);
+  }
+
+  /** Extracted text is derived from the verified bytes and cached beside them. */
+  async text(rec: EvidenceRecord): Promise<ExtractedText> {
     // A text version reads as its original, page for page, once its own copy checks out. A frozen PDF
     // is read as the PDF it is, because its pages are not the original's.
     const parent = rec.derivedFrom?.method === 'ocr-text' ? this.parentOf(rec) : undefined;
@@ -969,13 +981,18 @@ export class EvidenceStore {
     }
     // A HEIC photograph is read through its PNG copy: the same pixels, in a format the recognizer takes.
     const heic = this.isHeicPhoto(rec) ? await this.pictureCopy(rec) : null;
+    // A document saved with a password to open is tried with the project's kept passwords it has not refused yet.
+    const refused = this.refused.get(rec.sha256);
+    const passwords = (this.passwords?.(rec) ?? []).filter((p) => !refused?.has(p));
     const extracted = heic
       ? await extractPages(this.readVerified(heic), `${rec.name}.png`, { ocr: this.ocr, video: this.video })
-      : await extractPages(this.readVerified(rec), rec.name, {
-          ocr: this.ocr,
-          video: this.video,
-          passwords: passwords ?? this.passwords?.(rec) ?? [],
-        });
+      : await extractPages(this.readVerified(rec), rec.name, { ocr: this.ocr, video: this.video, passwords }).catch(
+          (err: unknown) => {
+            if (err instanceof UnsupportedDocument && err.password && passwords.length > 0)
+              this.refused.set(rec.sha256, new Set([...(refused ?? []), ...passwords]));
+            throw err;
+          },
+        );
     atomicWrite(this.textCacheFile(rec), JSON.stringify({ ...extracted, name: rec.name, v: TEXT_VERSION }));
     this.ensureTextVersion(rec, extracted);
     return extracted;

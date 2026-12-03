@@ -1,4 +1,5 @@
 import { createDecipheriv, createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import type { OfficeFile } from './cfb';
 
 /**
  * Documents Office saved with a password to open, opened as Microsoft's specification for them sets out
@@ -16,7 +17,14 @@ import { createDecipheriv, createHash, createHmac, timingSafeEqual } from 'node:
  */
 
 /** The document is protected with a password, and none of those given opens it. */
-export class PasswordProtected extends Error {}
+export class PasswordProtected extends Error {
+  constructor(what: 'Word document' | '.doc document' | 'workbook' | '.xls workbook') {
+    super(
+      `This ${what} is protected with a password, so its ${what.endsWith('workbook') ? 'cells' : 'text'} cannot be ` +
+        'read. Enter its password on the document screen to read it.',
+    );
+  }
+}
 
 /** The document is encrypted in a way no password opens here: a method this reader does not have. */
 class Unsupported extends Error {
@@ -143,23 +151,39 @@ function attrs(tag: string | undefined): Record<string, string> {
 const b64 = (value: string | undefined) => (value ? Buffer.from(value, 'base64') : Buffer.alloc(0));
 
 /**
+ * What a CryptoAPI header says, in an EncryptionInfo stream or a Word 97–2003 or Excel 97–2003 document: the version
+ * (4 bytes), flags (4), the size of the encryption header (4) and the header itself (flags, sizeExtra, algId,
+ * algIdHash, keySize, providerType, two reserved words and the provider's name); then the verifier: saltSize (4),
+ * the salt, the encrypted verifier, verifierHashSize (4) and the encrypted hash of the verifier.
+ */
+function cryptoApiHeader(info: Buffer) {
+  const size = info.readUInt32LE(8);
+  const verifier = info.subarray(12 + size);
+  return {
+    size,
+    algId: info.readUInt32LE(20),
+    keyBits: info.readUInt32LE(28),
+    salt: verifier.subarray(4, 20),
+    verifier: verifier.subarray(20, 36),
+    /** The encrypted hash of the verifier, which takes so many bytes. */
+    hash(bytes: number): Buffer {
+      const hash = verifier.subarray(40, 40 + bytes);
+      if (hash.length !== bytes) throw new Error('The encryption information is cut short.');
+      return hash;
+    },
+  };
+}
+
+/**
  * Standard encryption ([MS-OFFCRYPTO] 2.3.4.5 to 2.3.4.8), which Office 2007 used and later versions still read: AES
  * with SHA-1, the password hashed 50,000 times over. Gives the package for a password, or null when it does not fit.
  */
 function standard(info: Buffer, data: Buffer): (password: string) => Buffer | null {
-  // The version (4), flags (4), the size of the encryption header (4), then the header itself: flags, sizeExtra,
-  // algId, algIdHash, keySize, providerType, two reserved words and the provider's name.
-  const algId = info.readUInt32LE(20);
+  const { algId, salt, verifier: encryptedVerifier, hash } = cryptoApiHeader(info);
   // Office only ever wrote AES here; RC4 in this header is not a method this reader knows.
   if (algId !== 0x660e && algId !== 0x660f && algId !== 0x6610) throw new Unsupported('RC4 with standard encryption');
   const keyBytes = algId === 0x660e ? 16 : algId === 0x660f ? 24 : 32;
-  // The verifier follows the encryption header: saltSize (4), the salt, the encrypted verifier, verifierHashSize (4),
-  // then the encrypted hash of the verifier.
-  const verifier = info.subarray(12 + info.readUInt32LE(8));
-  const salt = verifier.subarray(4, 20);
-  const encryptedVerifier = verifier.subarray(20, 36);
-  const encryptedHash = verifier.subarray(40, 72);
-  if (encryptedHash.length !== 32) throw new Error('The encryption information is cut short.');
+  const encryptedHash = hash(32);
   const key = (password: string) => {
     const h = sha1(Buffer.concat([spun(HASH.SHA1, salt, password, 50_000), u32(0)]));
 
@@ -229,23 +253,13 @@ function agile(info: Buffer, data: Buffer): (password: string) => Buffer | null 
 
   return (password) => {
     const h = spun(passwordHash, salt, password, spin);
-    const input = aes(
-      key(h, AGILE_BLOCKS.verifierInput, keyBytes, passwordHash),
-      b64(encrypted.encryptedVerifierHashInput),
-      salt,
-    );
-    const digest = passwordHash.of(input);
-    const recorded = aes(
-      key(h, AGILE_BLOCKS.verifierValue, keyBytes, passwordHash),
-      b64(encrypted.encryptedVerifierHashValue),
-      salt,
-    );
+    /** One of the values the password's hash encrypts, under the key that is for it. */
+    const unwrap = (block: number[], value: string | undefined) =>
+      aes(key(h, block, keyBytes, passwordHash), b64(value), salt);
+    const digest = passwordHash.of(unwrap(AGILE_BLOCKS.verifierInput, encrypted.encryptedVerifierHashInput));
+    const recorded = unwrap(AGILE_BLOCKS.verifierValue, encrypted.encryptedVerifierHashValue);
     if (!same(digest, recorded.subarray(0, digest.length))) return null;
-    const secret = aes(
-      key(h, AGILE_BLOCKS.keyValue, keyBytes, passwordHash),
-      b64(encrypted.encryptedKeyValue),
-      salt,
-    ).subarray(0, keyBytes);
+    const secret = unwrap(AGILE_BLOCKS.keyValue, encrypted.encryptedKeyValue).subarray(0, keyBytes);
     // A segment's cipher, and each key of the integrity check, starts from the data salt hashed with what it is for.
     const ivFor = (block: number[]) => key(dataSalt, block, 16, dataHash);
     // That nothing in the encrypted package has changed: a hash of all of it, under a key of its own.
@@ -271,16 +285,12 @@ function agile(info: Buffer, data: Buffer): (password: string) => Buffer | null 
 
 /**
  * The package in an encrypted Word 2007 or Excel 2007 file: the EncryptedPackage stream of a compound file, opened
- * with the first of `passwords` that fits. `message` is the error when none does.
+ * with the first of `passwords` that fits, or null when none does.
  */
-export function openEncryptedPackage(
-  streams: ReadonlyMap<string, Buffer>,
-  passwords: readonly string[],
-  message: string,
-): Buffer {
+function openEncryptedPackage(streams: ReadonlyMap<string, Buffer>, passwords: readonly string[]): Buffer | null {
   const info = streams.get('EncryptionInfo');
   const data = streams.get('EncryptedPackage');
-  if (!info || !data || passwords.length === 0) throw new PasswordProtected(message);
+  if (!info || !data) return null;
   const major = info.readUInt16LE(0);
   const minor = info.readUInt16LE(2);
   const open =
@@ -295,7 +305,7 @@ export function openEncryptedPackage(
     const out = open(password);
     if (out) return out;
   }
-  throw new PasswordProtected(message);
+  return null;
 }
 
 // ---------- Word 97–2003 and Excel 97–2003 documents ----------
@@ -361,23 +371,15 @@ function rc4Header(header: Buffer): BinaryEncryption {
     };
   }
   if (minor === 2 && major >= 2 && major <= 4) {
-    // The version, flags (4), the size of the encryption header (4), the encryption header, then the verifier: saltSize
-    // (4), the salt, the encrypted verifier, verifierHashSize (4), the encrypted hash of the verifier.
-    const size = header.readUInt32LE(8);
-    const algId = header.readUInt32LE(20);
-    const keyBits = header.readUInt32LE(28) || 40;
-    const verifier = header.subarray(12 + size);
-    const cipher = cryptoApiCipher(algId, keyBits);
+    const { size, algId, keyBits, salt, verifier, hash } = cryptoApiHeader(header);
+    const cipher = cryptoApiCipher(algId, keyBits || 40);
     if (!cipher) throw new Unsupported(`cipher 0x${algId.toString(16)} through the CryptoAPI`);
     // The encrypted hash is 32 bytes under AES, which works in blocks of 16, and 20 under RC4.
     const hashBytes = algId === 0x660e ? 32 : 20;
-    const hash = verifier.subarray(40, 40 + hashBytes);
-    if (hash.length !== hashBytes) throw new Error('The encryption information is cut short.');
-    const salt = verifier.subarray(4, 20);
     return {
       cipher: (password) => cipher(password, salt),
-      verifier: verifier.subarray(20, 36),
-      hash,
+      verifier,
+      hash: hash(hashBytes),
       hashOf: HASH.SHA1,
       header: 12 + size + 40 + hashBytes,
     };
@@ -406,40 +408,20 @@ const XOR_MATRIX = [
   0x1021, 0x2042, 0x4084, 0x8108, 0x1231, 0x2462, 0x48c4,
 ];
 
-/** The characters of a password as the Windows-1252 bytes XOR obfuscation is worked out on; the rest are as Latin-1. */
-const CP1252: Record<number, number> = {
-  0x20ac: 0x80,
-  0x201a: 0x82,
-  0x192: 0x83,
-  0x201e: 0x84,
-  0x2026: 0x85,
-  0x2020: 0x86,
-  0x2021: 0x87,
-  0x2c6: 0x88,
-  0x2030: 0x89,
-  0x160: 0x8a,
-  0x2039: 0x8b,
-  0x152: 0x8c,
-  0x17d: 0x8e,
-  0x2018: 0x91,
-  0x2019: 0x92,
-  0x201c: 0x93,
-  0x201d: 0x94,
-  0x2022: 0x95,
-  0x2013: 0x96,
-  0x2014: 0x97,
-  0x2dc: 0x98,
-  0x2122: 0x99,
-  0x161: 0x9a,
-  0x203a: 0x9b,
-  0x153: 0x9c,
-  0x17e: 0x9e,
-  0x178: 0x9f,
-};
+/**
+ * The characters of a password as the Windows-1252 bytes XOR obfuscation is worked out on, for the bytes 0x80–0x9F
+ * where Windows-1252 is not Latin-1; the rest are as Latin-1.
+ */
+const CP1252 = new Map(
+  Array.from({ length: 32 }, (_, i): [number, number] => [
+    new TextDecoder('windows-1252').decode(Uint8Array.of(0x80 + i)).codePointAt(0)!,
+    0x80 + i,
+  ]),
+);
 const xorBytes = (password: string) =>
   [...password].map((c) => {
     const code = c.codePointAt(0)!;
-    return CP1252[code] ?? code & 0xff;
+    return CP1252.get(code) ?? code & 0xff;
   });
 const ror = (byte: number, places: number) => ((byte >> places) | (byte << (8 - places))) & 0xff;
 
@@ -501,66 +483,74 @@ const openWith =
 /** How many bytes of a WordDocument stream are in the clear even in an encrypted document: its FibBase, and the lengths and counts that follow it. */
 const WORD_PLAIN = 0x44;
 
+/** What opens a Word 97–2003 or Excel 97–2003 document once a password is known to fit: a cipher, or XOR obfuscation's array. */
+type Opening = { cipher: BlockCipher } | { array: number[] };
+
+/**
+ * How such a document is protected, from the header that says so: by XOR obfuscation, or by RC4 or AES. `open` gives
+ * what a password opens the document with, or null when it does not fit; `header` is how many bytes the header of a
+ * cipher takes, in the clear.
+ */
+function binaryEncryption(xor: boolean, header: Buffer): { header: number; open(password: string): Opening | null } {
+  if (xor) {
+    // A key that is not used (2 bytes), then the 16 bits the password is checked against.
+    const verifier = header.readUInt16LE(2);
+    return {
+      header: 4,
+      open: (password) => (xorVerifier(password) === verifier ? { array: xorArray(password) } : null),
+    };
+  }
+  const rc4 = rc4Header(header);
+  return {
+    header: rc4.header,
+    open: (password) => {
+      const cipher = rc4.cipher(password);
+      return verifies(cipher, rc4.verifier, rc4.hash, rc4.hashOf) ? { cipher } : null;
+    },
+  };
+}
+
 /**
  * A Word 97–2003 document's streams with its encrypted ones opened ([MS-OFFCRYPTO] 2.3.5 to 2.3.7): the
  * WordDocument stream after its first 68 bytes, which are in the clear, and the table stream after the encryption
- * header at its start. The WordDocument stream then says the document is not encrypted. `message` is the error
- * when none of `passwords` opens it.
+ * header at its start. The WordDocument stream then says the document is not encrypted. Null when none of
+ * `passwords` opens it.
  */
 export function openEncryptedWord(
   streams: ReadonlyMap<string, Buffer>,
   passwords: readonly string[],
-  message: string,
-): Map<string, Buffer> {
+): Map<string, Buffer> | null {
   const word = streams.get('WordDocument') ?? Buffer.alloc(0);
-  if (passwords.length === 0) throw new PasswordProtected(message);
+  if (passwords.length === 0) return null;
   // FibBase: its flags say how it is encrypted (fObfuscated is their top bit), and lKey is how many bytes at the
   // start of the table stream are in the clear, which is where the header that says with what is kept.
   const flags = word.readUInt16LE(0x0a);
   const tableName = flags & 0x0200 ? '1Table' : '0Table';
   const table = streams.get(tableName) ?? Buffer.alloc(0);
-  /** How the document is encrypted: by XOR obfuscation, or by RC4 or AES through the CryptoAPI. */
-  const encryption: {
-    /** How many bytes at the start of the table stream are its header, in the clear. */
-    header: number;
-    fits(password: string): boolean;
-    open(password: string): (stream: Buffer, plain: number) => Buffer;
-  } =
-    flags & 0x8000
-      ? {
-          header: word.readUInt32LE(0x0e),
-          // The header is a key that is not used (2 bytes) and the 16 bits the password is checked against.
-          fits: (password) => xorVerifier(password) === table.readUInt16LE(2),
-          // Each stream goes round the array from its start, the bytes in the clear taking their places in it.
-          open: (password) => (stream, plain) => unxor(stream, xorArray(password), plain),
-        }
-      : (() => {
-          const rc4 = rc4Header(table);
-          return {
-            header: rc4.header,
-            fits: (password) => verifies(rc4.cipher(password), rc4.verifier, rc4.hash, rc4.hashOf),
-            open: (password) => openWith(rc4.cipher(password)),
-          };
-        })();
+  const xor = (flags & 0x8000) !== 0;
+  const encryption = binaryEncryption(xor, table);
+  const tablePlain = xor ? word.readUInt32LE(0x0e) : encryption.header;
   for (const password of passwords) {
-    if (!encryption.fits(password)) continue;
-    const opened = encryption.open(password);
+    const opening = encryption.open(password);
+    if (!opening) continue;
+    // Under obfuscation each stream goes round the array from its start, the bytes in the clear taking their places.
+    const opened = (stream: Buffer, plain: number) =>
+      'array' in opening ? unxor(stream, opening.array, plain) : openWith(opening.cipher)(stream, plain);
     const document = opened(word, WORD_PLAIN);
     // As far as its own header says, the document is not encrypted.
     document.writeUInt16LE(flags & ~(0x0100 | 0x8000), 0x0a);
     document.writeUInt32LE(0, 0x0e);
     const out = new Map(streams);
     out.set('WordDocument', document);
-    out.set(tableName, opened(table, encryption.header));
+    out.set(tableName, opened(table, tablePlain));
     return out;
   }
-  throw new PasswordProtected(message);
+  return null;
 }
 
-/** What opens a workbook stream once a password is known to fit. */
-type Opening = { kind: 'cipher'; cipher: BlockCipher } | { kind: 'xor'; array: number[] };
-
 const FILE_PASS = 0x002f;
+/** What a FILEPASSWORD record's type becomes once its workbook is opened: a type no record has. */
+const OPENED = 0xffff;
 const BOUND_SHEET = 0x0085;
 /**
  * Records whose data is in the clear even in an encrypted workbook, as every record's type and length are: BOF,
@@ -588,26 +578,15 @@ export function filePassAt(stream: Buffer): number | null {
  * A workbook stream protected with a password, opened ([MS-XLS] 2.4.117, [MS-OFFCRYPTO] 2.3.5 to 2.3.7): every
  * record's type and length are in the clear, and so are a few whole records and the place each sheet starts at;
  * all the rest is decrypted as one run, a block of 1024 bytes at a time. The FILEPASSWORD record stays where it
- * is, because sheets are found by their place in the stream. `message` is the error when none of `passwords`
- * opens it.
+ * is, because sheets are found by their place in the stream, but as a record of no type (`OPENED`), so that the
+ * workbook no longer says it is protected. Null when none of `passwords` opens it.
  */
-export function openEncryptedWorkbook(stream: Buffer, passwords: readonly string[], message: string): Buffer {
+function openEncryptedWorkbook(stream: Buffer, passwords: readonly string[]): Buffer | null {
   const filePass = filePassAt(stream);
-  if (filePass === null) throw new Error('This .xls workbook is not protected with a password.');
-  if (passwords.length === 0) throw new PasswordProtected(message);
+  if (filePass === null || passwords.length === 0) return null;
   // What follows the record's type: under XOR obfuscation two bytes that are not used, then the 16 bits the
   // password is checked against; under RC4, the same header a Word document keeps at the start of its table stream.
-  const header = stream.subarray(filePass + 6);
-  const open = (password: string): Opening | null => {
-    if (stream.readUInt16LE(filePass + 4) === 0) {
-      const verifier = header.readUInt16LE(2);
-      return xorVerifier(password) === verifier ? { kind: 'xor', array: xorArray(password) } : null;
-    }
-    const encryption = rc4Header(header);
-    return verifies(encryption.cipher(password), encryption.verifier, encryption.hash, encryption.hashOf)
-      ? { kind: 'cipher', cipher: encryption.cipher(password) }
-      : null;
-  };
+  const encryption = binaryEncryption(stream.readUInt16LE(filePass + 4) === 0, stream.subarray(filePass + 6));
   // Where the encrypted bytes are, each with where it starts in the stream and, under XOR obfuscation, where in the array: a record's bytes start where its end does, and a sheet's place after the four bytes that hold it.
   const runs: { at: number; length: number; xor: number }[] = [];
   for (let pos = 0; pos + 4 <= stream.length;) {
@@ -621,10 +600,10 @@ export function openEncryptedWorkbook(stream: Buffer, passwords: readonly string
     pos = end;
   }
   for (const password of passwords) {
-    const opening = open(password);
+    const opening = encryption.open(password);
     if (!opening) continue;
     const out = Buffer.from(stream);
-    if (opening.kind === 'cipher') {
+    if ('cipher' in opening) {
       // A cipher's keystream runs over the whole stream, the bytes in the clear included, so where each encrypted
       // byte is decrypted is where it lies in the stream.
       const plain = decryptBlocks(stream, opening.cipher, 1024);
@@ -634,7 +613,33 @@ export function openEncryptedWorkbook(stream: Buffer, passwords: readonly string
       for (const run of runs)
         for (let n = 0; n < run.length; n++) out[run.at + n] = xorByte(stream[run.at + n], opening.array, run.xor + n);
     }
+    out.writeUInt16LE(OPENED, filePass);
     return out;
   }
-  throw new PasswordProtected(message);
+  return null;
+}
+
+/**
+ * A Word document or workbook's compound file with what was saved in it with a password to open opened, by the
+ * first of `passwords` that fits: the package of a Word 2007 or Excel 2007 file, which is a zip, or the streams of a
+ * Word 97–2003 or Excel 97–2003 one with the encrypted ones decrypted. This is the one place a password is tried:
+ * streams that are not protected, or that none of the passwords opens, come back as they are, and their reader
+ * says they are protected (`PasswordProtected`).
+ */
+export function openProtected(streams: ReadonlyMap<string, Buffer>, passwords: readonly string[]): OfficeFile {
+  if (passwords.length === 0) return streams;
+  if (streams.has('EncryptedPackage')) return openEncryptedPackage(streams, passwords) ?? streams;
+  const word = streams.get('WordDocument');
+  // A Word 97 or later document whose FibBase says fEncrypted.
+  if (
+    word &&
+    word.length >= WORD_PLAIN &&
+    word.readUInt16LE(0) === 0xa5ec &&
+    word.readUInt16LE(2) >= 0x00c0 &&
+    word.readUInt16LE(0x0a) & 0x0100
+  )
+    return openEncryptedWord(streams, passwords) ?? streams;
+  const book = streams.get('Workbook');
+  const opened = book && openEncryptedWorkbook(book, passwords);
+  return opened ? new Map(streams).set('Workbook', opened) : streams;
 }

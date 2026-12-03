@@ -64,6 +64,10 @@ describe('a document saved with a password to open', () => {
     expect(view.sections!.join('\n')).toMatch(/lorem\s+ipsum/i);
     expect(documentPasswords(secrets, project.id)).toEqual(['Password1234_']);
 
+    // Now that its text is kept, a password is still checked against the document itself.
+    await expect(api.unlockDocument(project.id, record.id, 'not-it')).rejects.toThrow(/does not open this document/);
+    expect(documentPasswords(secrets, project.id)).toEqual(['Password1234_']);
+
     // The log says the document was opened with its password, and keeps nothing of the password itself.
     expect(JSON.stringify(audit.readAll())).not.toContain('Password1234_');
     const entries = audit.readAll();

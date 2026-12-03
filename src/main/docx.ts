@@ -1,7 +1,7 @@
 import path from 'node:path';
 import JSZip from 'jszip';
-import { compoundStreams, isCompoundFile } from './cfb';
-import { openEncryptedPackage, PasswordProtected } from './offcrypto';
+import { compoundStreams, isCompoundFile, type OfficeFile } from './cfb';
+import { PasswordProtected } from './offcrypto';
 import { decodeEntities, rawAttr, resolveTarget } from './ooxml';
 
 /**
@@ -16,13 +16,10 @@ import { decodeEntities, rawAttr, resolveTarget } from './ooxml';
  * - then, under headings of their own, the footnotes, endnotes, headers and footers, and the comments, each with
  *   its author, its date and the words it is on.
  *
- * A document saved with a password to open is not a zip package but a compound file holding it encrypted; it is read
- * with the first of `passwords` that opens it.
+ * A document saved with a password to open is not a zip package but a compound file holding it encrypted: it is read
+ * once that has been opened (`openProtected`), and until then the reader says it is protected.
  */
 
-const LOCKED =
-  'This Word document is protected with a password, so its text cannot be read. ' +
-  'Enter its password on the document screen to read it.';
 const NOT_DOCX = 'This file could not be opened as a Word document: it is not a valid .docx.';
 
 const decode = decodeEntities;
@@ -176,21 +173,19 @@ async function relationships(zip: JSZip, part: string): Promise<{ type: string; 
   });
 }
 
-export async function readDocx(bytes: Buffer, passwords: readonly string[] = []): Promise<string> {
-  // A .docx protected with a password is not a zip package but a compound file holding it encrypted.
-  if (isCompoundFile(bytes))
-    bytes = openEncryptedPackage(
-      compoundStreams(bytes, () => new Error(NOT_DOCX)),
-      passwords,
-      LOCKED,
-    );
+export async function readDocx(file: OfficeFile): Promise<string> {
+  // A compound file is not a .docx, unless it is one protected with a password, which it holds encrypted.
+  if (!Buffer.isBuffer(file) || isCompoundFile(file)) {
+    const streams = Buffer.isBuffer(file) ? compoundStreams(file, () => new Error(NOT_DOCX)) : file;
+    throw streams.has('EncryptedPackage') ? new PasswordProtected('Word document') : new Error(NOT_DOCX);
+  }
   let zip: JSZip;
   try {
-    zip = await JSZip.loadAsync(bytes);
+    zip = await JSZip.loadAsync(file);
   } catch {
     throw new Error(NOT_DOCX);
   }
-  if (zip.file('EncryptedPackage')) throw new PasswordProtected(LOCKED);
+  if (zip.file('EncryptedPackage')) throw new PasswordProtected('Word document');
   const main =
     (await relationships(zip, '')).find((r) => /\/officeDocument$/.test(r.type))?.target ?? 'word/document.xml';
   const body = await zip.file(main)?.async('string');

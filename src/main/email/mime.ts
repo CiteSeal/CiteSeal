@@ -59,29 +59,48 @@ export function decodeCharset(bytes: Buffer, charset = 'utf-8'): string {
   try {
     return new TextDecoder(name || 'utf-8').decode(bytes);
   } catch {
-    try {
-      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    } catch {
-      return new TextDecoder('windows-1252').decode(bytes);
-    }
+    return strictUtf8(bytes) ?? new TextDecoder('windows-1252').decode(bytes);
   }
 }
 
-export function decodeQuotedPrintable(text: string): Buffer {
-  const clean = text.replace(/=\r?\n/g, '');
-  const out: number[] = [];
-  for (let i = 0; i < clean.length; i++) {
-    const c = clean[i];
-    if (c === '=' && /^[0-9A-Fa-f]{2}$/.test(clean.slice(i + 1, i + 3))) {
-      out.push(parseInt(clean.slice(i + 1, i + 3), 16));
-      i += 2;
-    } else {
-      const code = clean.charCodeAt(i);
-      if (code < 256) out.push(code);
-      else out.push(...Buffer.from(c, 'utf8'));
-    }
+/** Bytes as text if they are valid UTF-8, or null. */
+function strictUtf8(bytes: Buffer): string | null {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return null;
   }
-  return Buffer.from(out);
+}
+
+/** A hexadecimal digit's value from its character code, or -1. */
+const hexDigit = (code: number) =>
+  code >= 48 && code <= 57 ? code - 48 : (code | 32) >= 97 && (code | 32) <= 102 ? (code | 32) - 87 : -1;
+
+/**
+ * Text with each escape in it (`mark`, then two hexadecimal digits) as the byte it stands for. Every other character
+ * is its own byte where it has one (below `single`: 256 for text read as Latin-1, 128 for ASCII), or its UTF-8.
+ */
+function unescapeHex(text: string, mark: string, single: number): Buffer {
+  const escape = mark.charCodeAt(0);
+  // A character is one byte unless it has none of its own, and then at most three.
+  const wide = single === 256 ? /[^\x00-\xff]/ : /[^\x00-\x7f]/;
+  const out = Buffer.allocUnsafe(wide.test(text) ? text.length * 3 : text.length);
+  let n = 0;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    const high = code === escape ? hexDigit(text.charCodeAt(i + 1)) : -1;
+    const low = high < 0 ? -1 : hexDigit(text.charCodeAt(i + 2));
+    if (low >= 0) {
+      out[n++] = high * 16 + low;
+      i += 2;
+    } else if (code < single) out[n++] = code;
+    else n += out.write(text[i], n, 'utf8');
+  }
+  return out.subarray(0, n);
+}
+
+export function decodeQuotedPrintable(text: string): Buffer {
+  return unescapeHex(text.replace(/=\r?\n/g, ''), '=', 256);
 }
 
 /** Header words written in another character set: =?charset?B?…?= and =?charset?Q?…?=. */
@@ -155,15 +174,7 @@ function rfc2231(v: string, encoded: boolean): string {
   if (!encoded) return decodeWords(v);
   const m = /^([^']*)'[^']*'(.*)$/.exec(v);
   const charset = m?.[1] || 'utf-8';
-  const text = m ? m[2] : v;
-  const bytes: number[] = [];
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] === '%' && /^[0-9A-Fa-f]{2}$/.test(text.slice(i + 1, i + 3))) {
-      bytes.push(parseInt(text.slice(i + 1, i + 3), 16));
-      i += 2;
-    } else bytes.push(...Buffer.from(text[i], 'utf8'));
-  }
-  return decodeCharset(Buffer.from(bytes), charset);
+  return decodeCharset(unescapeHex(m ? m[2] : v, '%', 128), charset);
 }
 
 /** A list of addresses: `"Smith, J." <j@acme.com>, k@acme.com, Team: a@x.com, b@x.com;`. */
@@ -244,7 +255,7 @@ const NAMED: Record<string, string> = {
   zwnj: '',
   zwj: '',
 };
-export const decodeEntities = (s: string) =>
+const decodeHtmlEntities = (s: string) =>
   s.replace(/&(#x[0-9A-Fa-f]+|#\d+|[A-Za-z]+);/g, (m, e: string) =>
     e[0] === '#'
       ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1)))
@@ -253,7 +264,7 @@ export const decodeEntities = (s: string) =>
 
 /** The text of HTML as a reader sees it: paragraphs and line breaks kept, table cells apart, nothing hidden kept. */
 export function htmlToText(html: string): string {
-  return decodeEntities(
+  return decodeHtmlEntities(
     html
       .replace(/<!--[^]*?-->/g, '')
       .replace(/<(head|style|script|title|xml)\b[^]*?<\/\1\s*>/gi, '')
@@ -339,21 +350,13 @@ function walk(headers: [string, string][], body: string, into: Collected, depth 
   });
 }
 
-export function parseEmail(bytes: Buffer): ParsedEmail {
+/** A message from its bytes, or from its bytes already read as Latin-1 text (a message of a mailbox). */
+export function parseEmail(message: Buffer | string): ParsedEmail {
   // Read as Latin-1 so every byte survives; each part is decoded from its own character set.
-  const raw = bytes.toString('latin1');
+  const raw = typeof message === 'string' ? message : message.toString('latin1');
   const { headers: rawHeaders, body } = splitHeaders(raw);
-  // Header values may carry 8-bit UTF-8 without encoded words (RFC 6532).
-  const headers = rawHeaders.map(([n, v]): [string, string] => {
-    const bytesOf = Buffer.from(v, 'latin1');
-    let text = v;
-    try {
-      text = new TextDecoder('utf-8', { fatal: true }).decode(bytesOf);
-    } catch {
-      /* not UTF-8: kept as it is */
-    }
-    return [n, text];
-  });
+  // Header values may carry 8-bit UTF-8 without encoded words (RFC 6532); one that is not UTF-8 is kept as it is.
+  const headers = rawHeaders.map(([n, v]): [string, string] => [n, strictUtf8(Buffer.from(v, 'latin1')) ?? v]);
   const into: Collected = { plain: [], html: [], attachments: [] };
   walk(headers, body, into);
   const plain = into.plain.join('\n').replace(/\r\n?/g, '\n').trim();

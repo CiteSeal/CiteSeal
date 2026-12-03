@@ -1,4 +1,4 @@
-import { compoundStreams } from '../cfb';
+import { compoundStreams, damagedFile } from '../cfb';
 import {
   type EmailAddress,
   type EmailAttachment,
@@ -15,11 +15,7 @@ import {
  * with, they are read too, for the addresses and the Date as sent.
  */
 
-class Damaged extends Error {
-  constructor(what: string) {
-    super(`This .msg file is damaged or not an Outlook message (${what}).`);
-  }
-}
+const damaged = damagedFile('.msg', 'an Outlook message');
 
 const RECIPIENT_TYPE = 0x0c15;
 const ATTACH_METHOD = 0x3705;
@@ -69,8 +65,8 @@ const folders = (streams: Map<string, Buffer>, start: string) =>
   [...new Set([...streams.keys()].filter((k) => k.startsWith(start)).map((k) => k.split('/')[0]))].sort();
 
 export function parseMsg(bytes: Buffer): ParsedEmail {
-  const streams = compoundStreams(bytes, (what) => new Damaged(what), { paths: true });
-  if (![...streams.keys()].some((k) => k.startsWith('__substg1.0_'))) throw new Damaged('no message properties');
+  const streams = compoundStreams(bytes, damaged, { paths: true });
+  if (![...streams.keys()].some((k) => k.startsWith('__substg1.0_'))) throw damaged('no message properties');
   const msg = properties(streams, '', 32);
 
   // The internet headers it arrived with, if Outlook kept them: the addresses and Date as sent.

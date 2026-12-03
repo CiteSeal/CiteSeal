@@ -109,14 +109,13 @@ describe('XOR obfuscation', () => {
       ['WordDocument', obfuscate(word, array, 0x44)],
       ['1Table', lockedTable],
     ]);
-    const opened = openEncryptedWord(streams, ['not-it', password], 'locked');
+    const opened = openEncryptedWord(streams, ['not-it', password])!;
     // The header of the WordDocument stream then says the document is not encrypted.
     const expected = Buffer.from(word);
     expected.writeUInt16LE(0x0200, 0x0a);
     expected.writeUInt32LE(0, 0x0e);
     expect([...opened.get('WordDocument')!]).toEqual([...expected]);
     expect([...opened.get('1Table')!]).toEqual([...header, ...table]);
-    for (const passwords of [['not-it'], []])
-      expect(() => openEncryptedWord(streams, passwords, 'locked')).toThrow('locked');
+    for (const passwords of [['not-it'], []]) expect(openEncryptedWord(streams, passwords)).toBeNull();
   });
 });

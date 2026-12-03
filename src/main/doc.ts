@@ -1,5 +1,5 @@
-import { compoundStreams } from './cfb';
-import { openEncryptedWord } from './offcrypto';
+import { compoundStreams, damagedFile, type OfficeFile } from './cfb';
+import { PasswordProtected } from './offcrypto';
 
 /**
  * Word 97–2003 documents (.doc): a compound file whose "WordDocument" stream holds the text and whose table stream
@@ -11,22 +11,14 @@ import { openEncryptedWord } from './offcrypto';
  * - tracked changes as Word keeps them: deleted text is still in the file, so it is never run in with the rest but
  *   shown as ⟦deleted: …⟧, and inserted text as ⟦inserted: …⟧; text formatted as hidden as ⟦hidden: …⟧.
  *
- * A document saved with a password to open has its streams encrypted; they are read from the first of `passwords`
- * that opens it.
+ * A document saved with a password to open has its streams encrypted: it is read once they have been opened
+ * (`openProtected`), and until then the reader says it is protected.
  *
  * Written from Microsoft's published specification ([MS-DOC]). Every offset and length is checked before it is used:
  * a malformed or hostile file stops with an error, never a read past its end.
  */
 
-class Damaged extends Error {
-  constructor(what: string) {
-    super(`This .doc file is damaged or not a Word document (${what}).`);
-  }
-}
-
-const LOCKED =
-  'This .doc document is protected with a password, so its text cannot be read. ' +
-  'Enter its password on the document screen to read it.';
+const damaged = damagedFile('.doc', 'a Word document');
 
 /** Windows-1252 for the bytes 0x80–0x9F, where it differs from Latin-1: how Word stores "compressed" text. */
 const CP1252: Record<number, string> = {
@@ -91,15 +83,15 @@ interface Revision {
 }
 
 const u16 = (b: Buffer, at: number) => {
-  if (at + 2 > b.length) throw new Damaged('a value past the end');
+  if (at + 2 > b.length) throw damaged('a value past the end');
   return b.readUInt16LE(at);
 };
 const u32 = (b: Buffer, at: number) => {
-  if (at + 4 > b.length) throw new Damaged('a value past the end');
+  if (at + 4 > b.length) throw damaged('a value past the end');
   return b.readUInt32LE(at);
 };
 const slice = (b: Buffer, at: number, len: number) => {
-  if (at + len > b.length) throw new Damaged('a table past the end');
+  if (at + len > b.length) throw damaged('a table past the end');
   return b.subarray(at, at + len);
 };
 
@@ -108,10 +100,10 @@ function pieces(clx: Buffer): Piece[] {
   let pos = 0;
   // Formatting kept with the pieces (Prc) comes first and is skipped.
   while (pos < clx.length && clx[pos] === 0x01) pos += 3 + u16(clx, pos + 1);
-  if (clx[pos] !== 0x02) throw new Damaged('no piece table');
+  if (clx[pos] !== 0x02) throw damaged('no piece table');
   const plc = slice(clx, pos + 5, u32(clx, pos + 1));
   const n = (plc.length - 4) / 12;
-  if (!Number.isInteger(n) || n < 1) throw new Damaged('a piece table of the wrong size');
+  if (!Number.isInteger(n) || n < 1) throw damaged('a piece table of the wrong size');
   const out: Piece[] = [];
   for (let i = 0; i < n; i++) {
     const raw = u32(plc, (n + 1) * 4 + i * 8 + 2);
@@ -199,11 +191,11 @@ const marked = (text: string) =>
     )
     .replace(new RegExp(`[${PU(0)}-${PU(5)}]`, 'g'), '');
 
-export function readDoc(bytes: Buffer, passwords: readonly string[] = []): string {
-  let streams = compoundStreams(bytes, (what) => new Damaged(what));
+export function readDoc(file: OfficeFile): string {
+  const streams = Buffer.isBuffer(file) ? compoundStreams(file, damaged) : file;
   const head = streams.get('WordDocument');
-  if (!head) throw new Damaged('no WordDocument stream');
-  if (u16(head, 0) !== 0xa5ec) throw new Damaged('no Word header');
+  if (!head) throw damaged('no WordDocument stream');
+  if (u16(head, 0) !== 0xa5ec) throw damaged('no Word header');
   const nFib = u16(head, 2);
   if (nFib < 0x00c0)
     throw new Error(
@@ -211,10 +203,10 @@ export function readDoc(bytes: Buffer, passwords: readonly string[] = []): strin
     );
   const flags = u16(head, 0x0a);
   // fEncrypted: the streams are encrypted, and the header in the clear before them says how.
-  if (flags & 0x0100) streams = openEncryptedWord(streams, passwords, LOCKED);
-  const word = streams.get('WordDocument')!;
+  if (flags & 0x0100) throw new PasswordProtected('.doc document');
+  const word = head;
   const table = streams.get(flags & 0x0200 ? '1Table' : '0Table');
-  if (!table) throw new Damaged('no table stream');
+  if (!table) throw damaged('no table stream');
 
   // The FIB: counts of characters in each part of the document (FibRgLw97), then where its tables are (FibRgFcLcb).
   let at = 32;

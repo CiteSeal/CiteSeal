@@ -1,5 +1,6 @@
 import { errorText } from '../../shared/text';
 import path from 'node:path';
+import { isCompoundFile } from '../cfb';
 
 /**
  * Embedded metadata: what a file says about itself, as opposed to what the
@@ -34,7 +35,7 @@ export function detectType(bytes: Buffer): string {
     return /^(heic|heix|hevc|mif1|msf1|avif)/.test(brand) ? 'heif' : 'mp4';
   }
   if (bytes.readUInt32BE(0) === 0x1a45dfa3) return 'matroska';
-  if (bytes.subarray(0, 8).equals(Buffer.from('d0cf11e0a1b11ae1', 'hex'))) return 'ole';
+  if (isCompoundFile(bytes)) return 'ole';
   return 'unknown';
 }
 

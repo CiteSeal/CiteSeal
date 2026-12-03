@@ -207,6 +207,8 @@ describe('Outlook messages (.msg)', () => {
       { name: 'invoice.pdf', contentType: 'application/pdf', data: Buffer.from('%PDF-1.4 small') },
     ]);
     const [page] = emailPages(msg, '.msg').pages;
+    // An Outlook message is told from its bytes, whatever the file is called.
+    expect(emailPages(msg, '.eml').pages).toEqual([page]);
     expect(page).toContain('Attachments: invoice.pdf (14 bytes)');
     expect(splitThread([page], 'email').map((m) => [m.how, m.from])).toEqual([
       ['file', 'J. Smith <j.smith@acme.com>'],

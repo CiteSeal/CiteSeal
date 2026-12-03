@@ -2,8 +2,8 @@ import path from 'node:path';
 import JSZip from 'jszip';
 import { columnName } from './xlsx';
 import { normalizeForMatch } from './extract';
-import { compoundStreams, isCompoundFile } from './cfb';
-import { openEncryptedPackage } from './offcrypto';
+import { compoundStreams, isCompoundFile, type OfficeFile } from './cfb';
+import { PasswordProtected } from './offcrypto';
 import { decodeEntities, rawAttr, resolveTarget } from './ooxml';
 import { SHEET_HEADER, sheetRef } from '../shared/sheet';
 
@@ -419,36 +419,27 @@ export function sheetPages(sheets: ReadSheet[]): string[] {
 
 /**
  * A workbook as pages of text, one sheet (or one part of a long sheet) each. Which kind of workbook it is is told
- * from its bytes, not its name: a zip package is Excel or OpenDocument, a compound file is an Excel 97–2003 .xls,
- * or an Excel 2007 package saved with a password to open, which is opened with the first of `passwords` that fits.
+ * from what it holds, not its name: a zip package is Excel or OpenDocument, a compound file is an Excel 97–2003
+ * .xls, or an Excel 2007 package saved with a password to open, which is read once it has been opened
+ * (`openProtected`).
  */
-export async function readWorkbook(bytes: Buffer, passwords: readonly string[] = []): Promise<string[]> {
-  if (isCompoundFile(bytes)) {
-    const { readXls } = await import('./xls');
-    const streams = compoundStreams(
-      bytes,
-      (what) => new Error(`This .xls file is damaged or not an Excel workbook (${what}).`),
-    );
-    if (!streams.has('EncryptedPackage')) {
-      try {
-        return sheetPages(readXls(streams, passwords));
-      } catch (err) {
-        // A length or offset that runs past the end of a record, which the reader did not foresee.
-        if (err instanceof RangeError)
-          throw new Error('This .xls file is damaged or not an Excel workbook.', { cause: err });
-        throw err;
-      }
+export async function readWorkbook(file: OfficeFile): Promise<string[]> {
+  if (!Buffer.isBuffer(file) || isCompoundFile(file)) {
+    const { readXls, malformed } = await import('./xls');
+    const streams = Buffer.isBuffer(file) ? compoundStreams(file, malformed) : file;
+    if (streams.has('EncryptedPackage')) throw new PasswordProtected('workbook');
+    try {
+      return sheetPages(readXls(streams));
+    } catch (err) {
+      // A length or offset that runs past the end of a record, which the reader did not foresee.
+      if (err instanceof RangeError)
+        throw new Error('This .xls file is damaged or not an Excel workbook.', { cause: err });
+      throw err;
     }
-    bytes = openEncryptedPackage(
-      streams,
-      passwords,
-      'This workbook is protected with a password, so its cells cannot be read. ' +
-        'Enter its password on the document screen to read it.',
-    );
   }
   let zip: JSZip;
   try {
-    zip = await JSZip.loadAsync(bytes);
+    zip = await JSZip.loadAsync(file);
   } catch {
     throw new Error('This file could not be opened as a workbook: it is not a valid Excel or OpenDocument file.');
   }
