@@ -1,4 +1,5 @@
-import { chronologyGaps, factWhen, gapLength, factDateLabel } from '../shared/chronology';
+import { chronologyConflicts, chronologyGaps, factWhen, gapLength, factDateLabel } from '../shared/chronology';
+import { type Block, docxBytes, type Run } from './docxWriter';
 import { appearances } from '../shared/people';
 import type { Citation, Fact, Member, Person, Project } from '../shared/types';
 import { csv, escapeHtml as esc } from './util';
@@ -120,6 +121,120 @@ export function chronologyHtml(r: ChronologyExportInput): string {
 ${chronologyTable(r.facts, name)}
 ${rejectedFacts(r.facts, name)}
 </html>`;
+}
+
+/** The chronology as a Word document: the same as the printed one, to edit and send on. */
+export async function chronologyDocx(r: ChronologyExportInput): Promise<Buffer> {
+  const name: NameOf = (id) => r.members.find((m) => m.id === id)?.name ?? id ?? 'unknown';
+  const count = (s: Fact['status']) => r.facts.filter((f) => f.status === s).length;
+  const shown = r.facts.filter((f) => f.status !== 'rejected');
+  const gaps = new Map(chronologyGaps(shown).map((g) => [g.afterId, g]));
+  const byId = new Map(r.facts.map((f) => [f.id, f]));
+  const rows: Run[][][] = [];
+  for (const f of shown) {
+    rows.push([
+      [
+        { text: factWhen(f), bold: true },
+        { text: f.status, small: true, muted: true },
+      ],
+      [
+        { text: f.statement },
+        { text: f.author ? `Written by ${name(f.author)}` : `Proposed by ${f.proposedBy}`, small: true, muted: true },
+      ],
+      [
+        ...(f.people.length ? [{ text: `People: ${f.people.join(', ')}`, small: true }] : []),
+        ...(f.issues.length ? [{ text: `Issues: ${f.issues.join(', ')}`, small: true }] : []),
+      ],
+      f.citations.length
+        ? f.citations.flatMap((c) => [
+            { text: `“${c.quote}”`, italic: true, small: true },
+            { text: `${c.fileName}, ${place(c)}${c.ocr ? ' (read by OCR)' : ''}`, small: true, muted: true },
+            { text: `SHA-256 ${c.sha256}`, small: true, muted: true, mono: true },
+          ])
+        : [{ text: 'No quotation: a person’s own knowledge.', small: true, muted: true }],
+    ]);
+    const gap = gaps.get(f.id);
+    if (gap)
+      rows.push([
+        [],
+        [
+          {
+            text: `Nothing on record for ${gapLength(gap.days)}, ${factDateLabel(gap.from)} to ${factDateLabel(gap.to)}.`,
+            italic: true,
+            muted: true,
+          },
+        ],
+        [],
+        [],
+      ]);
+  }
+  const conflicts = chronologyConflicts(r.facts);
+  const blocks: Block[] = [
+    { kind: 'heading', level: 1, text: `${r.project.name}: chronology` },
+    {
+      kind: 'paragraph',
+      runs: [
+        {
+          text: `${count('confirmed')} confirmed, ${count('proposed')} proposed and ${count('rejected')} rejected. Exported ${when(r.exportedAt)} by ${r.exportedBy}, from CiteSeal.`,
+          small: true,
+          muted: true,
+        },
+      ],
+    },
+    { kind: 'paragraph', runs: [{ text: NOTE, small: true, muted: true }] },
+    shown.length
+      ? {
+          kind: 'table',
+          widths: [1500, 4000, 1700, 2438],
+          header: ['When', 'What happened', 'People and issues', 'Sources'],
+          rows,
+        }
+      : { kind: 'paragraph', runs: [{ text: 'No facts are in the chronology.' }] },
+    ...(conflicts.length
+      ? ([
+          { kind: 'heading', level: 2, text: 'Facts that may contradict each other' },
+          {
+            kind: 'paragraph',
+            runs: [
+              {
+                text: 'Found by the app from the facts’ words and dates: a lead to read, not a finding.',
+                small: true,
+                muted: true,
+              },
+            ],
+          },
+          ...conflicts.map((c): Block => ({
+            kind: 'paragraph',
+            runs: [
+              {
+                text:
+                  c.kind === 'date'
+                    ? `Dated apart: ${factWhen(byId.get(c.a)!)} and ${factWhen(byId.get(c.b)!)}. `
+                    : `Different figures: ${c.figures![0].join(', ')} and ${c.figures![1].join(', ')}. `,
+                bold: true,
+              },
+              { text: `“${byId.get(c.a)!.statement}” and “${byId.get(c.b)!.statement}”` },
+            ],
+          })),
+        ] as Block[])
+      : []),
+    ...(count('rejected')
+      ? ([
+          { kind: 'heading', level: 2, text: 'Rejected' },
+          ...r.facts
+            .filter((f) => f.status === 'rejected')
+            .map((f): Block => ({
+              kind: 'paragraph',
+              runs: [
+                { text: `${factWhen(f)}: `, bold: true },
+                { text: f.statement },
+                { text: `  Rejected by ${name(f.reviewedBy)}.`, small: true, muted: true },
+              ],
+            })),
+        ] as Block[])
+      : []),
+  ];
+  return docxBytes(blocks, `${r.project.name} chronology`);
 }
 
 /**

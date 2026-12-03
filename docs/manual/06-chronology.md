@@ -50,6 +50,22 @@ to November 18, 2019". **Clear filters**, on that line, shows every fact again.
 A long chronology is drawn as you scroll: the first 150 facts at once, more as you near their end. A fact you open from
 search is drawn wherever it is.
 
+## Leads the app finds
+
+Above the facts, when no filter is on, the app points out two kinds of lead. Neither is a finding: each says where to
+look, for a person to read and decide.
+
+- **Facts that may contradict each other.** Two facts whose statements are about the same thing (most of their words
+  the same, leaving dates and numbers aside) but whose dates do not overlap ("Dated apart"), or whose dates overlap but
+  whose amounts differ ("Different figures: 4500 and 5000"). They may be two events, or the documents may disagree.
+  Press the line to list the pairs; **Show** scrolls to each fact. Rejected facts are left out.
+- **Documents referred to but not in the project.** Press **Look for documents referred to but not in the project**
+  and the app reads the documents the project has read so far for file names ("Invoice 2023-114.pdf") and for
+  exhibits, annexes, appendices, schedules and attachments by their number or letter ("Exhibit 12", "Annex B"), and
+  lists those no file in the project's folders is named for, opened or not, with where each is mentioned. An email's
+  attachments count as in the project, and a document's own stamp ("EXHIBIT 3" on the exhibit itself) is not a
+  reference. The document may be elsewhere, under another name, or not exist.
+
 ## Adding and changing a fact yourself
 
 Press **Add a fact** and fill in **When**, **What happened**, and, if you wish, **Until**, **People** and
@@ -78,8 +94,10 @@ Press **Export…** on the Chronology tab and choose:
 - **PDF**, to read and hand over: each fact in date order with its quotes, their documents and fingerprints, who
   recorded it and who confirmed it, the lines marking long stretches with nothing on record, and the rejected facts at
   the end.
+- **Word document**, to edit and send on: the same as the PDF, as a table in Word, followed by the facts that may
+  contradict each other and the rejected facts.
 - **CSV, for a spreadsheet**: one fact a row, every status included, to open in Excel or Numbers.
 
-Neither includes the documents. Each export is written to the audit log with the file's fingerprint, shown when the
+None includes the documents. Each export is written to the audit log with the file's fingerprint, shown when the
 file is saved. The project's PDF report and JSON export also include the chronology (see
 [Exporting a review](12-audit-evidence-and-export.md#exporting-a-review)).

@@ -148,6 +148,79 @@ export function chronologyGaps(facts: Fact[]): ChronologyGap[] {
     }));
 }
 
+export interface ChronologyConflict {
+  /** The two facts, the earlier first. */
+  a: string;
+  b: string;
+  /** "date": they read as one event, dated apart. "figure": as one event at one time, with different amounts. */
+  kind: 'date' | 'figure';
+  /** For "figure": the amounts each gives that the other does not. */
+  figures?: [string[], string[]];
+}
+
+const STOP = new Set(
+  'the and for with that this from was were has have had are not but its his her their them they into onto upon about after before than then which who whom whose when where what will would shall should could been being also only same such each any all its our your there here over under between'.split(
+    ' ',
+  ),
+);
+const MONTH_WORDS =
+  /^(jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)$/;
+
+/** The words a statement is about: not small words, months, or numbers. */
+function topic(statement: string): Set<string> {
+  return new Set(
+    (statement.toLowerCase().match(/\p{L}[\p{L}'-]+/gu) ?? []).filter(
+      (w) => w.length >= 3 && !STOP.has(w) && !MONTH_WORDS.test(w),
+    ),
+  );
+}
+
+/** The amounts a statement gives: "4,500", "€1.2m", "30 days" stay as written, without their grouping. */
+function figures(statement: string): string[] {
+  return [
+    ...new Set(
+      (statement.match(/(?:[$€£]\s?)?\d[\d,.]*(?:\s?(?:k|m|bn|million|thousand|%))?/gi) ?? [])
+        .map((f) => f.replace(/[,\s]/g, '').toLowerCase())
+        .filter((f) => !/^(19|20)\d{2}$/.test(f)),
+    ),
+  ];
+}
+
+/**
+ * Facts that may contradict each other: two whose statements share most of what they are about (at least four
+ * words, and most of each) but are dated apart, or dated alike but give different amounts. A lead for a person to
+ * read, not a finding: two such facts may be two events, or the documents may disagree. Rejected facts are left out.
+ */
+export function chronologyConflicts(facts: Fact[]): ChronologyConflict[] {
+  const live = facts.filter((f) => f.status !== 'rejected').slice(0, 3000);
+  const read = live.map((f) => ({
+    f,
+    topic: topic(f.statement),
+    figures: figures(f.statement),
+    bounds: [factDateBounds(f.date)[0], factDateBounds(f.until ?? f.date)[1]] as [number, number],
+  }));
+  const out: ChronologyConflict[] = [];
+  for (let i = 0; i < read.length; i++)
+    for (let j = i + 1; j < read.length; j++) {
+      const [x, y] = [read[i], read[j]];
+      let shared = 0;
+      for (const w of x.topic) if (y.topic.has(w)) shared++;
+      const union = x.topic.size + y.topic.size - shared;
+      if (shared < 4 || shared / union < 0.6) continue;
+      const [first, second] = compareFacts(x.f, y.f) <= 0 ? [x, y] : [y, x];
+      const apart = x.bounds[1] < y.bounds[0] || y.bounds[1] < x.bounds[0];
+      if (apart) {
+        out.push({ a: first.f.id, b: second.f.id, kind: 'date' });
+        continue;
+      }
+      const onlyA = first.figures.filter((n) => !second.figures.includes(n));
+      const onlyB = second.figures.filter((n) => !first.figures.includes(n));
+      if (onlyA.length && onlyB.length)
+        out.push({ a: first.f.id, b: second.f.id, kind: 'figure', figures: [onlyA, onlyB] });
+    }
+  return out;
+}
+
 /** "45 days", "about 7 months", "about 3 years". */
 export function gapLength(days: number): string {
   if (days < 60) return `${days} days`;

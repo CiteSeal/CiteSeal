@@ -268,6 +268,7 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   citeCheckDocument: [id, id],
   secondCheckFinding: [id, id],
   listCommunications: [id],
+  listMissingDocuments: [id],
   exportCiteCheck: [id, id],
   openEmailAttachment: [id, id, z.string().regex(/^\d{1,6}\.\d{1,6}$/)],
   transcribeDocument: [id, id, id, opt(from)],
@@ -309,7 +310,7 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   dismissSpeechJob: [id],
   exportDocumentReview: [id, id, opt(reviewExtras)],
   exportChat: [id],
-  exportChronology: [id, z.enum(['pdf', 'csv'])],
+  exportChronology: [id, z.enum(['pdf', 'docx', 'csv'])],
   saveCopyOf: [id, id],
   showSavedFile: [id],
 };

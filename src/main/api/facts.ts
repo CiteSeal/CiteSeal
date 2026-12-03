@@ -4,14 +4,15 @@ import { factDetail, factFields } from '../facts';
 import { checkTypedQuotes } from '../quoteCheck';
 import { changedFields, newId, now, stampReview } from '../util';
 import type { ApiContext } from './context';
+import { missingDocuments } from '../missingDocuments';
 
 /** The chronology: dated facts with checked quotations, written by people or proposed by the assistant. */
 export function factMethods(
   ctx: Pick<ApiContext, 'store' | 'audit' | 'evidence' | 'db' | 'runs'> & {
     team: Pick<ApiContext['team'], 'freshen'>;
     access: Pick<ApiContext['access'], 'projectFor'>;
-  },
-): Pick<Api, 'listFacts' | 'addFact' | 'setFactStatus' | 'setFactsStatus' | 'editFact'> {
+  } & { api: Pick<Api, 'listFileIndex'> },
+): Pick<Api, 'listFacts' | 'addFact' | 'setFactStatus' | 'setFactsStatus' | 'editFact' | 'listMissingDocuments'> {
   const { store, audit, evidence, db, runs } = ctx;
   const { freshen } = ctx.team;
   const { projectFor } = ctx.access;
@@ -23,6 +24,36 @@ export function factMethods(
   };
 
   return {
+    async listMissingDocuments(projectId) {
+      const { project } = projectFor(projectId, false);
+      // Every file in the project's folders, opened or not, and every copy the app made, by name.
+      const index = await ctx.api.listFileIndex(projectId);
+      const known = [
+        ...index.files.map((f) => f.name),
+        ...index.others.map((f) => f.name),
+        ...index.derived.map((d) => d.record.name),
+        ...db.evidence.filter((e) => e.projectId === projectId).map((e) => e.name),
+      ];
+      // An email's attachments are named in its "Attachments:" line: they are in the project, inside the email.
+      const read = [
+        ...evidence.textsOnRecord(projectId, new Set(project.sources.map((s) => s.id))),
+        ...db.evidence
+          .filter((e) => e.projectId === projectId && e.derivedFrom?.method === 'email-attachment')
+          .flatMap((rec) => {
+            const text = evidence.textIfRead(rec);
+            return text ? [{ rec, text }] : [];
+          }),
+      ];
+      for (const { text } of read)
+        for (const page of text.pages)
+          for (const m of page.matchAll(/^Attachments: (.+)$/gm))
+            for (const a of m[1].split('; ')) known.push(a.replace(/ \([^)]*\)$/, ''));
+      return missingDocuments(
+        read.map(({ rec, text }) => ({ evidenceId: rec.id, name: rec.name, unit: text.unit, pages: text.pages })),
+        known,
+      );
+    },
+
     async listFacts(projectId) {
       projectFor(projectId, false);
       // Teammates' facts arrive through the shared log; fetch what is new before listing.

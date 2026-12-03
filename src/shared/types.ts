@@ -953,6 +953,14 @@ export interface Fact {
   edited?: { by: string; at: string };
 }
 
+/** A document the project's documents refer to that it does not hold, with where each mentions it. */
+export interface MissingDocument {
+  /** As referred to: a file name ("Invoice 114.pdf"), or a label ("Exhibit 12", "Annex B"). */
+  reference: string;
+  kind: 'file' | 'label';
+  mentions: { evidenceId: string; name: string; unit: string; page: number; snippet: string }[];
+}
+
 /** A fact a person adds. Each quote is checked against the document like the assistant's. */
 export interface FactInput {
   date: string;

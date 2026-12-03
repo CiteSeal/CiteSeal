@@ -377,7 +377,7 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       return `${who} marked the answer of ${doc(d.evidenceId)} in a review table as ${str(d.status) ?? 'reviewed'}${together > 1 ? `, one of ${together} marked together` : ''}.`;
     }
     case 'chronology.export':
-      return `${who} exported the chronology as ${str(d.format) === 'csv' ? 'a CSV file' : 'a PDF'} (SHA-256 ${hash(d.sha256)}).`;
+      return `${who} exported the chronology as ${str(d.format) === 'csv' ? 'a CSV file' : str(d.format) === 'docx' ? 'a Word document' : 'a PDF'} (SHA-256 ${hash(d.sha256)}).`;
     case 'annotation.save':
       return `${who} ${d.edited ? 'changed' : 'added'} a ${str(d.color) ?? ''} highlight on page ${num(d.page) ?? '?'} of ${doc(d.evidenceId, d.name)}: ${d.point ? `point ${num((d.point as { n?: number }).n) ?? ''}`.trim() : d.region ? 'an area of the page' : q(short(str(d.quote) ?? ''))}${str(d.comment) ? `, with the comment ${q(short(str(d.comment)!))}` : ''}.`.replace(
         'a  highlight',

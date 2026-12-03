@@ -1,4 +1,5 @@
 import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { ChronologyLeads } from './ChronologyLeads';
 import { chronologyGaps, factDateBounds, factDateLabel, factWhen, gapLength } from '../../shared/chronology';
 import { nameIndex, nameKey } from '../../shared/people';
 import type { EvidenceRecord, Fact, Person, Project } from '../../shared/types';
@@ -458,6 +459,17 @@ export function ChronologyTab({
           )}
         </p>
       )}
+      {facts && facts.length > 1 && !filtered && (
+        <ChronologyLeads
+          ctx={ctx}
+          project={project}
+          facts={facts}
+          openDocument={openDocument}
+          onFact={(id) =>
+            document.getElementById(`fact-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+          }
+        />
+      )}
       {years.length > 0 && (
         // One panel for the whole chronology, so the line of time runs unbroken from the first fact to the last:
         // each year is a heading row in it, kept at the top while its facts scroll under it.
@@ -821,7 +833,7 @@ function ConfirmAll({
 /** Asks which kind of file to save the chronology as. */
 function ExportChronology({ ctx, project, onClose }: { ctx: Ctx; project: Project; onClose(): void }) {
   return (
-    <ExportChoices<'pdf' | 'csv'>
+    <ExportChoices<'pdf' | 'docx' | 'csv'>
       ctx={ctx}
       title="Export the chronology"
       choices={[
@@ -835,6 +847,15 @@ function ExportChronology({ ctx, project, onClose }: { ctx: Ctx; project: Projec
           saved: 'Chronology saved',
         },
         {
+          format: 'docx',
+          title: 'Word document',
+          busyTitle: 'Preparing…',
+          text:
+            'To edit and send on: the same as the PDF, as a table in Word, with the stretches with nothing on record ' +
+            'and any facts that may contradict each other.',
+          saved: 'Chronology saved',
+        },
+        {
           format: 'csv',
           title: 'CSV, for a spreadsheet',
           busyTitle: 'Saving…',
@@ -843,7 +864,7 @@ function ExportChronology({ ctx, project, onClose }: { ctx: Ctx; project: Projec
         },
       ]}
       save={(format) => api.exportChronology(project.id, format)}
-      note="Neither file includes the documents. Each export is noted in the audit log with its fingerprint."
+      note="No file includes the documents. Each export is noted in the audit log with its fingerprint."
       onClose={onClose}
     />
   );

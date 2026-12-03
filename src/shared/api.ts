@@ -18,6 +18,7 @@ import type {
   ExportFormat,
   CiteCheckReport,
   Communications,
+  MissingDocument,
   ExportResult,
   FileIndex,
   FileLink,
@@ -299,6 +300,11 @@ export interface Api {
    */
   listCommunications(projectId: string): Promise<Communications>;
   /**
+   * Documents the project's documents name (a file name, or an exhibit, annex or schedule by number) that are not
+   * among the files in its folders, with where each is mentioned. From the documents read so far.
+   */
+  listMissingDocuments(projectId: string): Promise<MissingDocument[]>;
+  /**
    * Have a model write a scan or photograph out as Markdown in the original's layout, one page picture per call,
    * and keep it as evidence under the original. Returns the new record's id.
    */
@@ -422,7 +428,7 @@ export interface Api {
    */
   exportChat(chatId: string): Promise<ExportResult | null>;
   /** Save the chronology as a PDF to read or a CSV file for a spreadsheet. Null when the person cancels. */
-  exportChronology(projectId: string, format: 'pdf' | 'csv'): Promise<ExportResult | null>;
+  exportChronology(projectId: string, format: 'pdf' | 'docx' | 'csv'): Promise<ExportResult | null>;
   /** Saves a copy of a document the app made (checked against its fingerprint) where the person chooses. Returns the path, or null if canceled. */
   saveCopyOf(projectId: string, evidenceId: string): Promise<string | null>;
   /** Shows the file a saved document was written to in a folder on this computer, in the system's file manager. */
@@ -460,6 +466,7 @@ export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
   'listReviewCells',
   'listPeople',
   'listCommunications',
+  'listMissingDocuments',
   'listHighlights',
   'lastCrossCheck',
   'crossCheckProgress',

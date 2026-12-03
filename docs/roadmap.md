@@ -53,9 +53,8 @@ documents added to the project fill in without disturbing verified cells. Export
 precise as the documents give it, people, issues and quotations checked word for word; proposed by the assistant
 (`add_to_chronology`, `list_chronology`) or written by a person, from the Chronology tab or from words selected in a
 document; confirm, reject and edit; marked stretches with nothing on record; shared with the team like findings; PDF
-and CSV export, and a section in the review report. Still open from the plan below: flagging contradictions by
-itself (today the assistant records a finding quoting both sides), documents referred to but not in the project, and
-a Word export (the CSV opens in Excel).
+and CSV export, and a section in the review report. Facts that may contradict each other flagged by the app,
+documents referred to but not in the project, and a Word export, the same day.
 
 Facts as records of their own: a date, the people involved, the issues, a checked citation, and a status of "needs
 review" or "verified", which only a person can set. The app flags facts that contradict each other, date ranges with
@@ -91,9 +90,9 @@ With email come threading, attachment families (an email and its attachments as 
 
 **Email built on December 3, 2026** (manual, [chapter 14](manual/14-file-types.md#email)): .eml, Outlook .msg and
 .mbox read as headers and body; attachments unpacked on opening as documents of their own linked to the email, by a
-person or the assistant (`open_attachment`); the messages a reply quotes or forwards, and the messages of a thread
-printed to PDF from Outlook or Gmail, shown as messages of their own, rebuilt from the text and labeled so, each
-quotation still checked against the text. **Who wrote to whom built the same day** (manual,
+person or the assistant (`open_attachment`); the messages a reply quotes or forwards shown as messages of their own,
+rebuilt from the text and labeled so, each quotation still checked against the text; the messages of a thread printed
+to PDF from Outlook or Gmail found in its text (counted in who wrote to whom; the PDF opens as its pages). **Who wrote to whom built the same day** (manual,
 [chapter 8](manual/08-people.md#who-wrote-to-whom)): every message counted once with each place it was found, by people
 (matched to the who's who) and by conversation, with dates read in the main European languages. Still open: PST.
 

@@ -11,7 +11,7 @@ import { detectType } from '../forensics/metadata';
 import { docReviewHtml, type DrawnMark, withOriginal } from '../forensics/docReport';
 import { fetchPage, snapshotPage } from '../policyPages';
 import { chatHtml, modelsUsed, policyUrls, reportHtml, type ReportInput } from '../report';
-import { chronologyCsv, chronologyHtml } from '../chronologyReport';
+import { chronologyCsv, chronologyDocx, chronologyHtml } from '../chronologyReport';
 import { tableProgress } from '../../shared/reviewTable';
 import { now, sha256Hex } from '../util';
 import { clientInfo, type ApiContext } from './context';
@@ -404,12 +404,26 @@ export function exportMethods(
       const bytes =
         format === 'csv'
           ? Buffer.from(chronologyCsv(facts, db.workspace.members), 'utf8')
-          : Buffer.from(
-              await deps.freeze!(
-                chronologyHtml({ project, facts, members: db.workspace.members, exportedAt, exportedBy: member.name }),
-                `${project.name} · CiteSeal chronology · exported ${exportedAt}`,
-              ),
-            );
+          : format === 'docx'
+            ? await chronologyDocx({
+                project,
+                facts,
+                members: db.workspace.members,
+                exportedAt,
+                exportedBy: member.name,
+              })
+            : Buffer.from(
+                await deps.freeze!(
+                  chronologyHtml({
+                    project,
+                    facts,
+                    members: db.workspace.members,
+                    exportedAt,
+                    exportedBy: member.name,
+                  }),
+                  `${project.name} · CiteSeal chronology · exported ${exportedAt}`,
+                ),
+              );
       fs.writeFileSync(file, bytes);
       const sha256 = sha256Hex(bytes);
       audit.append({
