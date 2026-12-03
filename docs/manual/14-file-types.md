@@ -6,7 +6,8 @@ the assistant can read.
 
 | Kind of file | How it is read | Can be quoted in a finding |
 |---|---|---|
-| PDF with text, Word (.docx and .doc, see below), and any plain-text file: text, CSV, HTML, email (.eml), source code, scripts, logs | The text is taken from the file. | Yes |
+| PDF with text, Word (.docx and .doc, see below), and any plain-text file: text, CSV, HTML, source code, scripts, logs | The text is taken from the file. | Yes |
+| Email: a message (.eml, Outlook .msg) or a mailbox (.mbox) | Each message's headers and body; its attachments open as documents of their own (see below). | Yes |
 | Spreadsheet: Excel (.xlsx, .xlsm, .xls) or OpenDocument (.ods) | Each sheet's cells, row by row, with its formulas, comments and what it keeps hidden (see below). | Yes, with the sheet and cells |
 | Scanned PDF, photograph or screenshot of a document (PNG, JPEG, WebP, BMP, GIF, HEIC) | Read by text recognition (OCR) on this computer: the app reads the printed text in the picture or scan. | Yes, labeled "read by OCR" |
 | Photograph of something else | The details stored inside the file (such as its author, dates and the software that made it), and the model can look at it. | No (see below) |
@@ -68,6 +69,54 @@ moved-away text without saying so, and ran hidden text in with the rest. A `.doc
 next time it is opened or an automated check runs. An ordinary document reads as before, so its sections keep their
 numbers; one with line breaks within paragraphs used to have those lines run together, and now keeps them apart, so a
 section may start a few words earlier or later than before.
+
+## Email
+
+An email is read as its headers (From, To, Cc, Bcc, Date, Subject, and a list of its attachments) and then its body:
+
+- **`.eml`**, a message as mail programs save it. Its text is taken from the plain-text part, or, when there is only
+  HTML, as a reader of the HTML sees it. Names and subjects in other alphabets and character sets read as written.
+- **`.msg`**, a message saved from Outlook. Where Outlook kept the headers the message arrived with, the addresses
+  and the Date are read from them, as sent.
+- **`.mbox`**, a mailbox of many messages. Each is a unit of its own, cited as "message 12" as a PDF's page is cited
+  as "p. 12", and shown on its own page.
+
+A long message is split into sections, like a text document.
+
+### Attachments
+
+The attachments are listed in the headers and shown under the message on the document screen. Open one and the app
+unpacks it from the email, byte for byte, as a document of its own: fingerprinted, listed on the Files tab under the
+email, described as "Attachment, unpacked from the email", and read like any other document (a PDF, a spreadsheet, a
+forwarded email with attachments of its own). The audit log records which email it came from. If its copy is ever
+missing, the app takes it from the email again and checks it against the fingerprint it recorded.
+
+The assistant opens attachments the same way, by name. A picture shown inside an HTML email is listed but marked as
+shown in the body. An Outlook item attached whole to a .msg (another message, a meeting) is listed but cannot be
+unpacked.
+
+### Threads
+
+A reply usually carries the messages before it, quoted under it. The app finds them in the text, and the document
+screen shows each as a message of its own, with its sender, date, recipients and subject. It recognizes:
+
+- the header blocks mail programs write above a quoted or forwarded message ("From: … Sent: … To: … Subject: …"), in
+  English, Portuguese, Spanish, French, German, Italian, Dutch and the Scandinavian languages;
+- the "On 14 March 2023, J. Smith wrote:" line, with the `>` quoting below it, however deep;
+- "-----Original Message-----", "---------- Forwarded message ---------" and the like above them.
+
+These earlier messages are **rebuilt from the text** of the email that quotes them: they are what that email says
+they were, which the sender could have edited, not the messages themselves. Each says so on its card ("Quoted in the
+message above", "Forwarded in the message above"), and only the email's own message says "From the file's headers".
+Nothing is rewritten: each message is shown from the email's own text, and a quotation from any of them is checked
+against that text like any other.
+
+### Email threads printed to PDF
+
+A thread printed to PDF, from Outlook or from Gmail, is found the same way in the PDF's text. Once the PDF's text has
+been read (by an automated check, the assistant, or a search), the document screen offers **Pages** and **Thread**
+above it: **Thread** shows each printed message as a card, page by page, with the PDF's page numbers. A quotation
+selected there is a quotation from that page of the PDF and is checked against it.
 
 ## Spreadsheets
 

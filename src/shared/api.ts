@@ -272,6 +272,11 @@ export interface Api {
   /** Make a fixed PDF from a text document so it can be highlighted and commented on. Returns the new record's id. */
   freezeDocument(projectId: string, evidenceId: string): Promise<string>;
   /**
+   * Unpack an attachment of an email (`part` as EmailView names it) as a document of its own, linked to the email,
+   * or find it unpacked already. Opening the email is recorded as an access. Returns the attachment's record id.
+   */
+  openEmailAttachment(projectId: string, evidenceId: string, part: string): Promise<string>;
+  /**
    * Have a model write a scan or photograph out as Markdown in the original's layout, one page picture per call,
    * and keep it as evidence under the original. Returns the new record's id.
    */

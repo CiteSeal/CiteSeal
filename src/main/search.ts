@@ -21,12 +21,15 @@ import { fileKey } from './fileindex';
 import { SHEET_EXT } from './spreadsheet';
 
 /** Kinds of file earlier versions of the app passed over as unreadable, which it reads now. */
-const READ_SINCE = new Set([...SHEET_EXT, '.doc']);
+const READ_SINCE = new Set([...SHEET_EXT, '.doc', '.msg', '.mbox']);
 /**
  * Kinds of file the app reads more of than it did, with when: one indexed before then is read again once. A .docx
  * has been read with its tracked changes, hidden text, notes, headers and comments since this date.
  */
-const READ_AGAIN_IF_BEFORE: Record<string, string> = { '.docx': '2026-12-03T21:00:00.000Z' };
+const READ_AGAIN_IF_BEFORE: Record<string, string> = {
+  '.docx': '2026-12-03T21:00:00.000Z',
+  '.eml': '2026-12-03T21:40:00.000Z',
+};
 import type { FullText } from './fullText';
 import { termPattern, withoutWildcards } from '../shared/searchTerms';
 

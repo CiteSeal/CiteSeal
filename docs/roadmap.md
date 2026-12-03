@@ -81,13 +81,20 @@ marked. Still open: the text of
 Read the file types that are acquired but not read today
 ([chapter 15](manual/15-limits-and-troubleshooting.md#what-the-app-does-not-do)):
 
-- email containers: PST, MBOX and MSG (MSG is recognized but not read);
+- email containers: PST, MBOX and MSG (MBOX and MSG read since December 3, 2026);
 - spreadsheets: XLSX (forensic accountants cannot work without them);
 - older Office formats: .doc, .xls, .ppt (.doc and .xls read since December 3, 2026);
 - ZIP archives;
 - chat exports (Slack, Teams, WhatsApp).
 
 With email come threading, attachment families (an email and its attachments as one unit) and de-duplication.
+
+**Email built on December 3, 2026** (manual, [chapter 14](manual/14-file-types.md#email)): .eml, Outlook .msg and
+.mbox read as headers and body; attachments unpacked on opening as documents of their own linked to the email, by a
+person or the assistant (`open_attachment`); the messages a reply quotes or forwards, and the messages of a thread
+printed to PDF from Outlook or Gmail, shown as messages of their own, rebuilt from the text and labeled so, each
+quotation still checked against the text. Still open: PST, conversations across a mailbox, de-duplication, and who
+wrote to whom on the People tab.
 
 - **Who has it:** every eDiscovery platform (Relativity, Everlaw, DISCO, Reveal, Logikcull), Nuix, Intella.
 - **Notes:** each item unpacked from a container needs its own evidence record pointing at the container, the way OCR

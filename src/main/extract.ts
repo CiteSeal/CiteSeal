@@ -3,13 +3,14 @@ import { spreadTimes, type VideoOpener, withVideo } from './forensics/video';
 import { withoutLineNumbers } from './forensics/transcript';
 import { SCAN_TEXT_CHARS, errorText } from '../shared/text';
 import { PasswordProtected } from './offcrypto';
+import { isCompoundFile } from './cfb';
 
-export type TextUnit = 'page' | 'section' | 'frame' | 'sheet';
+export type TextUnit = 'page' | 'section' | 'frame' | 'sheet' | 'message';
 
 export interface ExtractedText {
   /**
    * "page" for paginated formats (PDF); "section" for formats we split ourselves; "frame" for stills sampled from a
-   * video; "sheet" for a workbook's sheets (a long sheet in parts of whole rows).
+   * video; "sheet" for a workbook's sheets (a long sheet in parts of whole rows); "message" for a mailbox's messages.
    */
   unit: TextUnit;
   /** pages[0] is page/section 1. */
@@ -88,7 +89,6 @@ const TEXT_EXT = new Set([
   '.xml',
   '.html',
   '.htm',
-  '.eml',
   '.log',
   '.yaml',
   '.yml',
@@ -217,7 +217,17 @@ export async function extractPages(
   }
 
   // A Word 97–2003 document; a ".doc" that is really text (HTML or RTF saved under that name) is read as text below.
-  if (ext === '.doc' && bytes.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0]))) {
+  // Email: a message (.eml, Outlook's .msg) or a mailbox of them (.mbox), each as its headers and then its body.
+  if (ext === '.eml' || ext === '.msg' || ext === '.mbox') {
+    const { emailPages } = await import('./email/read');
+    try {
+      return emailPages(bytes, ext);
+    } catch (err) {
+      throw new UnsupportedDocument(errorText(err), { cause: err });
+    }
+  }
+
+  if (ext === '.doc' && isCompoundFile(bytes)) {
     const { readDoc } = await import('./doc');
     try {
       return { unit: 'section', pages: splitSections(readDoc(bytes, options.passwords)) };

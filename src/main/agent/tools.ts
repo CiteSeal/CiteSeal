@@ -59,6 +59,7 @@ const ORDER = [
   'add_review_rows',
   'create_review_table',
   'save_spreadsheet',
+  'open_attachment',
 ];
 
 /** Everything the assistant can do in one session of one project. The tools themselves are in tools/, by what they are for. */

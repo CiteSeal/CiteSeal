@@ -161,6 +161,16 @@ to highlight them or quote them in a finding, as in a text document; the app rec
   comment. Hover over the cell to read it, or click a cell's address in the lists under the grid to go to it.
 - **A hidden row or column** is shown like the rest, its number or letter hatched.
 
+### Email
+
+An email is shown as its messages: the email's own message first, with its sender's initials, its headers set out
+(the sender and subject bold, the date and recipients beneath) and its attachments under it as buttons that open each
+one. The messages it quotes or forwards follow, each on a card of its own, indented by how deeply it is quoted and
+labeled as rebuilt from the email's text. A line above sums up the thread: how many messages, who wrote them, how many
+attachments. A mailbox shows one message a page. Select words anywhere, across messages too, to highlight them or
+quote them in a finding, as in a text document. A PDF that holds a printed email thread has **Pages** and **Thread**
+above it. See [chapter 14](14-file-types.md#email).
+
 ### Frozen copies of text documents
 
 When a fixed page is wanted, the assistant can freeze a text document into an unchanging PDF of its text: a frozen
@@ -271,8 +281,8 @@ Esc.
 
 ## Copies the app makes
 
-The app makes copies of documents: frozen copies, OCR text versions, formatted transcripts, speech transcripts and
-captured video frames. Each copy is recorded as evidence with its own fingerprint and listed under the original with a
+The app makes copies of documents: frozen copies, OCR text versions, formatted transcripts, speech transcripts,
+captured video frames, and attachments unpacked from an email. Each copy is recorded as evidence with its own fingerprint and listed under the original with a
 "↳".
 
 Most copies cannot be made again exactly, so each is kept on the computer that made it, whatever the sealed-copy

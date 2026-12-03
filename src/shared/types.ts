@@ -1,3 +1,4 @@
+import type { ThreadMessage } from './thread';
 import type { ReviewerProfile } from './personas';
 // Domain types shared by the main process, the preload bridge and the renderer.
 
@@ -401,7 +402,7 @@ export interface SearchHit {
   evidenceId: string;
   name: string;
   path: string;
-  unit: 'page' | 'section' | 'frame' | 'sheet';
+  unit: 'page' | 'section' | 'frame' | 'sheet' | 'message';
   page: number;
   /** The words around the first match on the page. */
   snippet: string;
@@ -517,7 +518,7 @@ export interface TriageReport {
 /** A highlight as listed across a project. */
 export type HighlightEntry = Annotation & {
   fileName: string;
-  unit: 'page' | 'section' | 'frame' | 'sheet';
+  unit: 'page' | 'section' | 'frame' | 'sheet' | 'message';
   /** Replies in the highlight's thread, not counting deleted ones. */
   replies: number;
 };
@@ -576,7 +577,12 @@ export interface Annotation {
    * When the marked document is a copy made from another one: the original, and where the same
    * words are in it. A comment on a frozen copy is a comment on the document it was made from.
    */
-  origin?: { evidenceId: string; name: string; unit?: 'page' | 'section' | 'frame' | 'sheet'; page?: number };
+  origin?: {
+    evidenceId: string;
+    name: string;
+    unit?: 'page' | 'section' | 'frame' | 'sheet' | 'message';
+    page?: number;
+  };
   /** A member id, or "agent:<member id>" when the assistant made it. */
   by: string;
   at: string;
@@ -620,6 +626,30 @@ export interface FrameGrab {
   resolved?: Resolution;
 }
 
+/** An email, a mailbox, or an email thread printed to PDF, as the document screen shows it. */
+export interface EmailView {
+  /** The messages found in the text, each where it is in it (see shared/thread.ts). */
+  thread: ThreadMessage[];
+  /**
+   * The attachments of each message the file holds (one for an .eml or .msg; one a message for a mailbox, `message`
+   * counting from 0). `part` names it to openEmailAttachment; `evidenceId` is set once it has been unpacked.
+   */
+  attachments: {
+    message: number;
+    part: string;
+    name: string;
+    size: number;
+    contentType: string;
+    /** A picture shown in the body rather than attached. */
+    inline?: boolean;
+    /** An Outlook item attached whole, which cannot be unpacked. */
+    item?: boolean;
+    evidenceId?: string;
+  }[];
+  /** A PDF's pages as text, which its thread is found in and shown from. */
+  pages?: string[];
+}
+
 /** What the document viewer needs to show one document. */
 export interface ViewedDocument {
   record: EvidenceRecord;
@@ -648,7 +678,9 @@ export interface ViewedDocument {
    */
   sections?: string[];
   /** What each of `sections` is: a "section" the app split the text into, or a "page" or "frame" it was read from. */
-  unit?: 'page' | 'section' | 'frame' | 'sheet';
+  unit?: 'page' | 'section' | 'frame' | 'sheet' | 'message';
+  /** An email or mailbox, or a PDF that holds an email thread: its messages and attachments. */
+  email?: EmailView;
   /** The frozen copy already made from this document, if there is one. */
   frozenId?: string;
   /** The newest speech transcript made of this recording or video, if there is one: shown beside the player. */
@@ -731,6 +763,8 @@ export interface EvidenceRecord {
      * It has no single original, so `evidenceId` and `sha256` are empty: it is a document of its own.
      * "picture-copy": a PNG of the main picture of a HEIC photograph, which the screen and the models cannot read;
      * `engine` names the decoder. The HEIC is the original; its text is read from this copy.
+     * "email-attachment": a file attached to an email (or to a message in a mailbox), unpacked byte for byte;
+     * `part` says which ("0.2": the first message's third attachment), `engine` the reader that unpacked it.
      */
     method:
       | 'ocr-text'
@@ -739,8 +773,10 @@ export interface EvidenceRecord {
       | 'speech-transcript'
       | 'video-frame'
       | 'assistant-document'
-      | 'picture-copy';
+      | 'picture-copy'
+      | 'email-attachment';
     engine: string;
+    part?: string;
     atSeconds?: number;
     chatId?: string;
     basedOn?: string[];
@@ -767,7 +803,7 @@ export interface Citation {
   filePath: string;
   sha256: string;
   version: string | null;
-  unit: 'page' | 'section' | 'frame' | 'sheet';
+  unit: 'page' | 'section' | 'frame' | 'sheet' | 'message';
   /** Videos: the moment, in seconds, of the frame the quote was read from. */
   atSeconds?: number;
   /** Workbooks: the cells the quoted words are in, found by the check ("Ledger!C14", "'Bank 2023'!B3:D3"). */

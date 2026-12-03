@@ -12,6 +12,26 @@ import type { Store } from './store';
 import { clock } from '../shared/time';
 import { atomicWrite, newId, now, readJson, sha256Hex } from './util';
 
+/** The reader that unpacks attachments, as the audit log and the records name it. */
+export const EMAIL_ENGINE = 'CiteSeal email reader 1';
+type EmailRecordRef = Pick<EvidenceRecord, 'id'>;
+
+/** Which attachment "m.a" is in an email file: the m-th message's a-th attachment, from 0. */
+async function unpackAttachment(
+  email: EvidenceRecord,
+  bytes: Buffer,
+  part: string,
+): Promise<{ name: string; contentType: string; data: Buffer }> {
+  const { emailMessages } = await import('./email/read');
+  const [m, a] = part.split('.').map(Number);
+  const ext = path.extname(email.name).toLowerCase();
+  const found = emailMessages(bytes, ext === '.msg' || ext === '.mbox' ? ext : '.eml')[m]?.attachments[a];
+  if (!found) throw new Error(`"${email.name}" has no attachment ${part}.`);
+  if (found.message && found.data.length === 0)
+    throw new Error(`"${found.name}" is an Outlook item attached whole, which the app cannot unpack.`);
+  return found;
+}
+
 export class IntegrityError extends Error {}
 
 /** Who is opening a document, through what, on whose behalf and from where. Written to the audit log on every access. */
@@ -54,6 +74,15 @@ const KEPT_WHERE_MADE: Partial<Record<Derivation['method'], (name: string, paren
 
 /** The text read from a document, as it is kept beside the document's copy. */
 type CachedText = ExtractedText & { name?: string; v?: number };
+
+/** The way of reading text in use now; kept text says which way it was read. */
+const TEXT_VERSION = 5;
+/**
+ * For kinds of file read differently since, the first way of reading whose text is still taken: v3 reads PDF pages
+ * that are scans with a short digital stamp on them; v4 a .docx with its tracked changes, hidden text, notes, headers
+ * and comments; v5 an email as its headers and body, rather than as the raw message.
+ */
+const TEXT_READ_SINCE: Record<string, number> = { '.pdf': 3, '.docx': 4, '.eml': 5 };
 
 /**
  * Content-addressed evidence store. Every document the agent reads is first
@@ -203,6 +232,17 @@ export class EvidenceStore {
     const keptWhereMade = rec.derivedFrom && KEPT_WHERE_MADE[rec.derivedFrom.method];
     if (keptWhereMade && (parent || rec.derivedFrom!.method === 'assistant-document'))
       throw new Error(keptWhereMade(rec.name, parent?.name));
+    if (parent && rec.derivedFrom?.method === 'email-attachment') {
+      // Unpacking is exact, so the attachment is taken from the email again and must come out byte for byte the same.
+      await this.ensure(parent);
+      const again = (await unpackAttachment(parent, this.readVerified(parent), rec.derivedFrom.part ?? '')).data;
+      if (sha256Hex(again) !== rec.sha256)
+        throw new IntegrityError(
+          `The attachment "${rec.name}" could not be taken from "${parent.name}" again exactly.`,
+        );
+      this.putBytes(rec.sha256, again, true);
+      return;
+    }
     if (parent && rec.derivedFrom?.method === 'picture-copy') {
       // Decoding is exact, so the copy is made again from the original and must come out byte for byte the same.
       await this.ensure(parent);
@@ -578,6 +618,39 @@ export class EvidenceStore {
     }
   }
 
+  /** The attachment of an email already unpacked, by which it is ("0.2": the first message's third attachment). */
+  attachmentOf(email: EmailRecordRef, part: string): EvidenceRecord | undefined {
+    return this.store.db.evidence.find(
+      (e) =>
+        e.derivedFrom?.evidenceId === email.id &&
+        e.derivedFrom.method === 'email-attachment' &&
+        e.derivedFrom.part === part,
+    );
+  }
+
+  /**
+   * An attachment of an email, unpacked as a document of its own and linked to the email: byte for byte what the
+   * email holds, so it is made again the same from the email whenever its copy is not at hand.
+   */
+  async emailAttachment(email: EvidenceRecord, part: string, actor = 'system'): Promise<EvidenceRecord> {
+    const existing = this.attachmentOf(email, part);
+    if (existing) {
+      await this.ensure(existing);
+      return existing;
+    }
+    await this.ensure(email);
+    const found = await unpackAttachment(email, this.readVerified(email), part);
+    return this.derive(email, found.data, {
+      method: 'email-attachment',
+      engine: EMAIL_ENGINE,
+      actor,
+      ending: found.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_'),
+      fileRef: `derived:${email.id}:email-attachment:${part}`,
+      from: { part },
+      logged: { engine: EMAIL_ENGINE, attachment: found.name, part, contentType: found.contentType },
+    });
+  }
+
   pictureCopyOf(rec: EvidenceRecord): EvidenceRecord | undefined {
     return this.store.db.evidence.find(
       (e) => e.derivedFrom?.evidenceId === rec.id && e.derivedFrom.method === 'picture-copy',
@@ -860,10 +933,7 @@ export class EvidenceStore {
     if (!cached) return null;
     const ext = path.extname(rec.name).toLowerCase();
     const current =
-      (cached.v === 4 ||
-        (cached.v === 3 && ext !== '.docx') ||
-        (cached.v === 2 && ext !== '.pdf' && ext !== '.docx')) &&
-      path.extname(cached.name ?? '').toLowerCase() === ext;
+      (cached.v ?? 0) >= (TEXT_READ_SINCE[ext] ?? 2) && path.extname(cached.name ?? '').toLowerCase() === ext;
     if (!current && !anyVersion) return null;
     return {
       unit: cached.unit,
@@ -906,7 +976,7 @@ export class EvidenceStore {
           video: this.video,
           passwords: passwords ?? this.passwords?.(rec) ?? [],
         });
-    atomicWrite(this.textCacheFile(rec), JSON.stringify({ ...extracted, name: rec.name, v: 4 }));
+    atomicWrite(this.textCacheFile(rec), JSON.stringify({ ...extracted, name: rec.name, v: TEXT_VERSION }));
     this.ensureTextVersion(rec, extracted);
     return extracted;
   }

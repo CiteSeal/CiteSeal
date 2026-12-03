@@ -25,7 +25,7 @@ export interface IndexedFile {
   version: string | null;
   /** The document read; absent for a file that could not be. */
   evidenceId?: string;
-  unit?: 'page' | 'section' | 'frame' | 'sheet';
+  unit?: 'page' | 'section' | 'frame' | 'sheet' | 'message';
   /** Page numbers read by OCR. */
   ocr?: number[];
   pages: number;
@@ -42,7 +42,7 @@ export interface PageMatch {
   body: string;
   name: string;
   path: string;
-  unit: 'page' | 'section' | 'frame' | 'sheet';
+  unit: 'page' | 'section' | 'frame' | 'sheet' | 'message';
   ocr: boolean;
 }
 

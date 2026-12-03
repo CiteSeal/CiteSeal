@@ -28,6 +28,7 @@ import { UnlockDocument } from './UnlockDocument';
 import { count, errorText, Icon, Loading, SealCheck, shortHash } from './ui';
 import { pdfAsset, type Pdf, type Tool, placesOf, PdfPage, TextSection, PictureAreas } from './ViewerPages';
 import { type PickedCell, type Seek, SheetSection } from './ViewerSheet';
+import { EmailSection, ThreadBar } from './ViewerEmail';
 import {
   Details,
   DetailsForm,
@@ -64,6 +65,9 @@ export function DocumentViewer(props: {
   /** Making a formatted transcript of this document with an AI model. */
   const [transcribing, setTranscribing] = useState(false);
   const [pdf, setPdf] = useState<Pdf | null>(null);
+  /** A PDF that holds an email thread: shown as its pages, or as the thread's messages. */
+  const [showing, setShowing] = useState<'pages' | 'thread'>('pages');
+  useEffect(() => setShowing('pages'), [props.evidenceId]);
   const [ratio, setRatio] = useState(1.414);
   const [zoom, setZoom] = useState(1);
   const [base, setBase] = useState(1);
@@ -797,8 +801,27 @@ export function DocumentViewer(props: {
             trackPage();
           }}
         >
+          {doc.email && <ThreadBar email={doc.email} pdf={doc.kind === 'pdf'} showing={showing} onShow={setShowing} />}
+          {doc.kind === 'pdf' &&
+            showing === 'thread' &&
+            (doc.email?.pages ?? []).map((text, i) => (
+              <EmailSection
+                key={i + 1}
+                n={i + 1}
+                unit="page"
+                text={text}
+                thread={doc.email!.thread}
+                attachments={[]}
+                marks={marksByPage.get(i + 1) ?? []}
+                active={active}
+                onPick={pickOnPage}
+                onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at })}
+                onAttachment={() => {}}
+              />
+            ))}
           {doc.kind === 'pdf' &&
             pdf &&
+            !(doc.email && showing === 'thread') &&
             Array.from({ length: pdf.numPages }, (_, i) => (
               <PdfPage
                 key={i + 1}
@@ -837,7 +860,31 @@ export function DocumentViewer(props: {
               />
             ))}
           {doc.kind === 'text' &&
+            doc.email &&
+            (doc.sections ?? []).map((text, i) => (
+              <EmailSection
+                key={i + 1}
+                n={i + 1}
+                unit={unit}
+                text={text}
+                thread={doc.email!.thread}
+                // A mailbox shows each message's attachments on its own page; an email, its one message's.
+                attachments={doc.email!.attachments.filter((a) => a.message === (unit === 'message' ? i : 0))}
+                marks={marksByPage.get(i + 1) ?? []}
+                active={active}
+                onPick={pickOnPage}
+                onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at })}
+                onAttachment={(part) =>
+                  void api
+                    .openEmailAttachment(project.id, record.id, part)
+                    .then((id) => props.onOpen(id))
+                    .catch((err) => ctx.notify(errorText(err)))
+                }
+              />
+            ))}
+          {doc.kind === 'text' &&
             !sheets &&
+            !doc.email &&
             (doc.sections ?? []).map((text, i) => (
               <TextSection
                 key={i + 1}

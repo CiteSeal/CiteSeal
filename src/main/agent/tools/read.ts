@@ -2,6 +2,8 @@ import { errorText } from '../../../shared/text';
 import { z } from 'zod';
 import { clock } from '../../../shared/time';
 import { normalizeForMatch } from '../../extract';
+import path from 'node:path';
+import { EMAIL_EXT, emailMessages } from '../../email/read';
 import { type AgentTool, defineTool, type ToolKit } from './define';
 
 // Reading a document: acquiring it as evidence, its pages, and where a phrase occurs in it.
@@ -37,6 +39,22 @@ export function readTools(kit: ToolKit): AgentTool[] {
       used += text.length;
     }
     const last = page - 1;
+    // An email's attachments, which open_attachment unpacks.
+    let email: { part: string; name: string; size: number; inline?: boolean }[] | null = null;
+    if (EMAIL_EXT.has(path.extname(rec.name).toLowerCase())) {
+      try {
+        email = emailMessages(evidence.readVerified(rec), path.extname(rec.name).toLowerCase()).flatMap((m, i) =>
+          m.attachments.map((a, j) => ({
+            part: `${i}.${j}`,
+            name: a.name,
+            size: a.data.length,
+            ...(a.inline ? { inline: true } : {}),
+          })),
+        );
+      } catch {
+        email = [];
+      }
+    }
     const empty = pages.every((p) => p.trim() === '');
     const shaky = Object.entries(ocr ?? {})
       .filter(([, c]) => c < LOW_OCR_CONFIDENCE)
@@ -66,6 +84,23 @@ export function readTools(kit: ToolKit): AgentTool[] {
               'and the writing visible in each was read by OCR. After the first frame, each frame lists only the lines that were not on ' +
               'screen in the frame before, and frames with nothing new are left out; a line stays citable on every frame it is visible in. ' +
               'Speech and sound are not examined. Use video_overview to see what the video shows and view_image with at_seconds to look at one moment.',
+          }
+        : {}),
+      ...(email
+        ? {
+            email_note:
+              (unit === 'message'
+                ? 'A mailbox: each message is a unit of its own, its headers (From, To, Cc, Date, Subject) and then its body. '
+                : 'An email: its headers (From, To, Cc, Date, Subject) and then its body. ') +
+              'Earlier messages it quotes or forwards are part of its text, under their own header lines or an "On … wrote:" ' +
+              'line; they are what this email says they were, not the messages themselves. Its attachments are listed below: ' +
+              'read one with open_attachment.',
+            attachments: email.map((a) => ({
+              attachment: a.part,
+              name: a.name,
+              size: a.size,
+              ...(a.inline ? { inline: true } : {}),
+            })),
           }
         : {}),
       ...(unit === 'sheet'
@@ -144,6 +179,45 @@ export function readTools(kit: ToolKit): AgentTool[] {
       'Read more pages of a document already opened with open_document.',
       z.object({ evidence_id: z.string(), start_page: z.number().int().min(1) }),
       async ({ evidence_id, start_page }) => renderPages(evidence_id, start_page, 'read_pages'),
+    ),
+
+    defineTool(
+      'open_attachment',
+      'Read a file attached to an email or to a message in a mailbox: it is unpacked from the email byte for byte, ' +
+        'recorded as a document of its own linked to the email, and read like any document (a PDF, a spreadsheet, a ' +
+        'Word file, a forwarded email). attachment is the "attachment" value open_document or read_pages lists for ' +
+        'the email ("0.2"), or the attachment\'s file name.',
+      z.object({ evidence_id: z.string(), attachment: z.string().min(1) }),
+      async ({ evidence_id, attachment }) => {
+        const email = await open(evidence_id, 'open_attachment');
+        let part = attachment.trim();
+        if (!/^\d+\.\d+$/.test(part)) {
+          const all = emailMessages(evidence.readVerified(email), path.extname(email.name).toLowerCase()).flatMap(
+            (m, i) => m.attachments.map((a, j) => ({ part: `${i}.${j}`, name: a.name })),
+          );
+          const named = all.filter((a) => a.name.toLowerCase() === part.toLowerCase());
+          if (named.length !== 1)
+            throw new Error(
+              named.length
+                ? `Several attachments are named "${part}"; give one of ${named.map((a) => a.part).join(', ')}.`
+                : `"${email.name}" has no attachment named "${part}". Its attachments: ${all.map((a) => `${a.part} ${a.name}`).join('; ') || 'none'}.`,
+            );
+          part = named[0].part;
+        }
+        const unpacked = await evidence.emailAttachment(email, part, agentActor);
+        try {
+          return await renderPages(unpacked.id, 1, 'open_attachment');
+        } catch (err) {
+          return {
+            evidence_id: unpacked.id,
+            name: unpacked.name,
+            sha256: unpacked.sha256,
+            size: unpacked.size,
+            attached_to: email.name,
+            text_unavailable: errorText(err),
+          };
+        }
+      },
     ),
 
     defineTool(

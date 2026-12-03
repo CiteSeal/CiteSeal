@@ -14,6 +14,9 @@ import { deleteThreadReply, dropThread, editThreadReply, repliesUnder, replyToTh
 import { AUDIO_EXT, UnsupportedDocument } from '../extract';
 import { detectType } from '../forensics/metadata';
 import { keepDocumentPassword } from '../passwords';
+import { emailMessages, EMAIL_EXT } from '../email/read';
+import { splitThread } from '../../shared/thread';
+import type { EmailView } from '../../shared/types';
 import { newId, now } from '../util';
 import { clientInfo, type ApiContext } from './context';
 
@@ -33,6 +36,7 @@ export function documentMethods(
   | 'removeFrameGrab'
   | 'frameImage'
   | 'freezeDocument'
+  | 'openEmailAttachment'
   | 'saveAnnotation'
   | 'removeAnnotation'
   | 'replyToThread'
@@ -105,6 +109,52 @@ export function documentMethods(
           unit = text.unit;
         }
       }
+      // An email or mailbox: its messages and attachments. A PDF already read: an email thread printed in it.
+      let email: EmailView | undefined;
+      const ext = path.extname(record.name).toLowerCase();
+      if (kind === 'text' && sections && EMAIL_EXT.has(ext)) {
+        let messages: ReturnType<typeof emailMessages> = [];
+        try {
+          messages = emailMessages(stored, ext);
+        } catch {
+          // Read as text already; without its parts there are no attachments to offer.
+        }
+        const thread =
+          ext === '.mbox'
+            ? // Each page is a message of the mailbox, with its own headers; each is split on its own.
+              sections.flatMap((page, p) =>
+                splitThread([page], 'email').map((m) => ({
+                  ...m,
+                  head: m.head.map((s) => ({ ...s, page: p + 1 })),
+                  body: m.body.map((s) => ({ ...s, page: p + 1 })),
+                })),
+              )
+            : splitThread(sections, 'email');
+        email = {
+          thread,
+          attachments: messages.flatMap((m, i) =>
+            m.attachments.map((a, j) => {
+              const part = `${i}.${j}`;
+              const done = evidence.attachmentOf(record, part);
+              return {
+                message: i,
+                part,
+                name: a.name,
+                size: a.data.length,
+                contentType: a.contentType,
+                ...(a.inline ? { inline: true } : {}),
+                ...(a.message && !a.data.length ? { item: true } : {}),
+                ...(done ? { evidenceId: done.id } : {}),
+              };
+            }),
+          ),
+        };
+      } else if (kind === 'pdf') {
+        const text = evidence.textIfRead(record);
+        const thread = text && text.unit === 'page' ? splitThread(text.pages, 'pdf') : [];
+        if (thread.filter((m) => m.how !== 'preface').length >= 2)
+          email = { thread, attachments: [], pages: text!.pages };
+      }
       const key = ((file) => fileKey(file.sourceId, file.fileRef))(fileOfDocument(projectId, record.id));
       const grabs = db.frameGrabs
         .filter((g) => g.projectId === projectId && (g.evidenceId === record.id || g.frameEvidenceId === record.id))
@@ -117,6 +167,7 @@ export function documentMethods(
         kind,
         ...(kind === 'pdf' ? { pdf: bytes.toString('base64') } : {}),
         ...(sections ? { sections, unit } : {}),
+        ...(email ? { email } : {}),
         ...(passwordRequired ? { passwordRequired: true } : {}),
         // A sound recording is played the same way, though it has nothing to show.
         ...((kind === 'video' || (kind === 'other' && AUDIO_EXT.has(path.extname(record.name).toLowerCase()))) &&
@@ -338,6 +389,18 @@ export function documentMethods(
       const frozen = await freeze(record, member.id);
       if (runs.size === 0) evidence.releaseWorkingCopies();
       return frozen.id;
+    },
+
+    async openEmailAttachment(projectId, evidenceId, part) {
+      const { member } = projectFor(projectId, false);
+      const record = evidence.open(evidenceId, projectId, {
+        actor: member.id,
+        via: 'attachment',
+        user: { id: member.id, name: member.name },
+      });
+      const attachment = await evidence.emailAttachment(record, part, member.id);
+      if (runs.size === 0) evidence.releaseWorkingCopies();
+      return attachment.id;
     },
 
     async saveAnnotation(projectId, input) {

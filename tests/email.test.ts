@@ -1,9 +1,17 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { createTools } from '../src/main/agent/tools';
+import { createApi } from '../src/main/api';
+import { AuditLog } from '../src/main/audit';
+import { EvidenceStore } from '../src/main/evidence';
+import { MemorySecretStore } from '../src/main/secrets';
+import { Store } from '../src/main/store';
 import { emailPages, splitMbox } from '../src/main/email/read';
 import { decodeWords, htmlToText, parseAddresses, parseEmail } from '../src/main/email/mime';
 import { parseMsg } from '../src/main/email/msg';
 import { splitThread, type ThreadMessage } from '../src/shared/thread';
-import { compoundFile } from './helpers';
+import { compoundFile, fixture, tempDir } from './helpers';
 
 const crlf = (s: string) => Buffer.from(s.replace(/\n/g, '\r\n'), 'latin1');
 
@@ -356,5 +364,128 @@ describe('threads found in the text', () => {
   it('finds no thread in ordinary text, even with a line that starts "From:"', () => {
     const page = 'Minutes of the meeting.\nFrom: the finance team, a summary.\nNothing else.';
     expect(splitThread([page], 'pdf')).toEqual([]);
+  });
+});
+
+describe('email in a project', () => {
+  const setup = async () => {
+    const dir = tempDir();
+    const store = new Store(dir);
+    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
+    const evidence = new EvidenceStore(dir, store, audit);
+    const fx = fixture();
+    fx.drive.put('/Case/price.eml', EML);
+    fx.drive.put(
+      '/Case/inbox.mbox',
+      'From a Mon Mar 13 17:02:00 2023\nFrom: Buyer <buyer@example.com>\nSubject: Price\n\nWhat is the price?\n\nFrom b Tue Mar 14 09:30:00 2023\nFrom: J. Smith <j.smith@acme.com>\nSubject: Re: Price\n\n4,500.\n\nOn Mon, 13 Mar 2023 at 17:02, Buyer <buyer@example.com> wrote:\n> What is the price?\n',
+    );
+    const api = createApi({
+      store,
+      audit,
+      secrets: new MemorySecretStore(),
+      evidence,
+      openUrl: async () => {},
+      emit: () => {},
+      chooseSavePath: async () => null,
+      connectorFor: () => fx.drive,
+      publicIp: async () => null,
+    });
+    store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
+    const project = await api.createProject({ name: 'Acme', description: '' });
+    await api.addSource(project.id, 'conn_1', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
+    const source = store.db.projects[0].sources[0];
+    const tools = createTools({
+      project: store.db.projects[0],
+      chatId: 'chat_1',
+      memberId: store.db.projects[0].memberIds[0],
+      modelLabel: 'Scripted / test-model',
+      store,
+      evidence,
+      audit,
+      connectorFor: () => fx.drive,
+    });
+    const tool = (name: string) => tools.find((t) => t.spec.name === name)!;
+    return { dir, store, audit, evidence, api, project, source, tool };
+  };
+
+  it('is read by the assistant as headers and body, and its attachments open as documents of their own', async () => {
+    const f = await setup();
+    const opened: string = await f
+      .tool('open_document')
+      .execute({ source_id: f.source.id, file_id: '/Case/price.eml' });
+    const head = JSON.parse(opened.split('\n')[0]);
+    expect(head).toMatchObject({ unit: 'section', total: 1 });
+    expect(head.attachments).toEqual([
+      { attachment: '0.0', name: 'fatura nº 1.pdf', size: 19 },
+      { attachment: '0.1', name: 'attachment-2.png', size: 8, inline: true },
+      { attachment: '0.2', name: 'Earlier quote.eml', size: 119 },
+    ]);
+    expect(opened).toContain('From: Smith, J. <j.smith@acme.com>');
+
+    // The forwarded message, by its name: an email of its own, linked to the one it came in.
+    const inner = JSON.parse(
+      (
+        await f.tool('open_attachment').execute({ evidence_id: head.evidence_id, attachment: 'Earlier quote.eml' })
+      ).split('\n')[0],
+    );
+    expect(inner.name).toBe('price.eml.Earlier quote.eml');
+    const rec = f.store.db.evidence.find((e) => e.id === inner.evidence_id)!;
+    expect(rec.derivedFrom).toMatchObject({ evidenceId: head.evidence_id, method: 'email-attachment', part: '0.2' });
+    expect(f.audit.readAll().find((e) => e.action === 'evidence.derive')).toMatchObject({
+      detail: {
+        method: 'email-attachment',
+        attachment: 'Earlier quote.eml',
+        part: '0.2',
+        parentEvidenceId: head.evidence_id,
+      },
+    });
+    // Opened again, it is the same record; its copy lost, it is taken from the email again and checked.
+    const again = await f.evidence.emailAttachment(
+      f.store.db.evidence.find((e) => e.id === head.evidence_id)!,
+      '0.2',
+    );
+    expect(again.id).toBe(rec.id);
+    fs.rmSync(path.join(f.dir, rec.sha256), { force: true });
+    await f.evidence.ensure(rec);
+    expect(f.evidence.readVerified(rec).toString('latin1')).toContain('Quote attached.');
+    await expect(
+      f.tool('open_attachment').execute({ evidence_id: head.evidence_id, attachment: 'nothing.pdf' }),
+    ).rejects.toThrow(/has no attachment named "nothing.pdf"/);
+  });
+
+  it('gives the document screen the thread and the attachments, and unpacks one when asked', async () => {
+    const f = await setup();
+    const head = JSON.parse(
+      (await f.tool('open_document').execute({ source_id: f.source.id, file_id: '/Case/price.eml' })).split('\n')[0],
+    );
+    const view = await f.api.viewDocument(f.project.id, head.evidence_id);
+    expect(view.kind).toBe('text');
+    expect(view.email!.thread.map((m) => [m.how, m.from])).toEqual([
+      ['file', 'Smith, J. <j.smith@acme.com>'],
+      ['quoted', 'Buyer <buyer@example.com>'],
+    ]);
+    expect(view.email!.attachments.map((a) => [a.part, a.name, a.evidenceId])).toEqual([
+      ['0.0', 'fatura nº 1.pdf', undefined],
+      ['0.1', 'attachment-2.png', undefined],
+      ['0.2', 'Earlier quote.eml', undefined],
+    ]);
+    const id = await f.api.openEmailAttachment(f.project.id, head.evidence_id, '0.0');
+    expect((await f.api.viewDocument(f.project.id, head.evidence_id)).email!.attachments[0].evidenceId).toBe(id);
+    expect((await f.api.viewDocument(f.project.id, id)).record.name).toBe('price.eml.fatura nº 1.pdf');
+  });
+
+  it('reads a mailbox message by message, each with its own thread', async () => {
+    const f = await setup();
+    const head = JSON.parse(
+      (await f.tool('open_document').execute({ source_id: f.source.id, file_id: '/Case/inbox.mbox' })).split('\n')[0],
+    );
+    expect(head).toMatchObject({ unit: 'message', total: 2 });
+    const view = await f.api.viewDocument(f.project.id, head.evidence_id);
+    expect(view.unit).toBe('message');
+    expect(view.email!.thread.map((m) => [m.how, m.from, m.head[0].page])).toEqual([
+      ['file', 'Buyer <buyer@example.com>', 1],
+      ['file', 'J. Smith <j.smith@acme.com>', 2],
+      ['quoted', 'Buyer <buyer@example.com>', 2],
+    ]);
   });
 });

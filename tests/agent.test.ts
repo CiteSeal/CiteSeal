@@ -75,6 +75,7 @@ describe('agent tools', () => {
       'add_review_rows',
       'create_review_table',
       'save_spreadsheet',
+      'open_attachment',
     ]);
     for (const t of tools) expect(t.spec.inputSchema.type).toBe('object');
   });

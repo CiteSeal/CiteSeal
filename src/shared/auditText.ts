@@ -255,6 +255,8 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     case 'evidence.unlock':
       return `${who} opened ${doc(d.evidenceId, d.name)} (SHA-256 ${hash(d.sha256)}) with its password, which is kept for the project on this computer.`;
     case 'evidence.derive': {
+      if (d.method === 'email-attachment')
+        return `${who} unpacked the attachment ${q(str(d.attachment) ?? str(d.name) ?? 'a file')} from ${doc(d.parentEvidenceId)}, recorded as ${q(str(d.name) ?? 'a new file')} (SHA-256 ${hash(d.sha256)}).`;
       if (d.method === 'assistant-document')
         return `${who} saved a document it wrote, ${q(str(d.name) ?? 'a new file')}, based on ${series(list(d.basedOn).map((id) => doc(id)))}${num(d.quotationsChecked) !== undefined ? `, with ${plural(num(d.quotationsChecked)!, 'quotation')} checked word for word` : ''} (SHA-256 ${hash(d.sha256)}).`;
       const kind =

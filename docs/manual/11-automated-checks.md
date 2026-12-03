@@ -24,8 +24,9 @@ check of a large project takes a while, since every file is downloaded and read.
 documents were compared and how many were downloaded in that check. Files that could not be read (an unknown format,
 larger than the download limit, saved with a
 [password to open](14-file-types.md#documents-saved-with-a-password-to-open) that has not been given) and folders this computer could not reach are listed under it, with the reason; nothing
-is left out silently. A spreadsheet (.xlsx, .xls or .ods) or a Word 97–2003 document (.doc) listed there by an earlier version of the app, which could not
-read it, is read at the next check.
+is left out silently. A spreadsheet (.xlsx, .xls or .ods), a Word 97–2003 document (.doc) or an email (.msg, .mbox) listed there by an
+earlier version of the app, which could not read it, is read at the next check; so is an .eml, which it read as the
+raw message.
 
 The latest results are kept with the project, so they are still there when you reopen the app. In a project shared
 through a workspace server, they go to your teammates too, encrypted, through the workspace server, like the rest of
