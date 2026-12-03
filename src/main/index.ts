@@ -187,7 +187,7 @@ function track(event: { chatId: string; type: string }): void {
 }
 
 /** Quit, after asking when the assistant is still answering, since quitting stops it. */
-async function quitFromTray(): Promise<void> {
+async function confirmQuit(): Promise<void> {
   if (running.size > 0) {
     const n = running.size;
     const { response } = await dialog.showMessageBox({
@@ -366,10 +366,10 @@ app.on('second-instance', () => {
 // background. Read from each window's keys, not the menu: Windows and Linux have no menu bar to hold it.
 app.on('web-contents-created', (_event, contents) => {
   contents.on('before-input-event', (event, input) => {
-    const mod = process.platform === 'darwin' ? input.meta && !input.control : input.control && !input.meta;
-    if (input.type !== 'keyDown' || !mod || !input.shift || input.alt || input.key.toLowerCase() !== 'q') return;
+    if (input.type !== 'keyDown' || !input.shift || input.alt || input.key.toLowerCase() !== 'q') return;
+    if (process.platform === 'darwin' ? !input.meta || input.control : !input.control || input.meta) return;
     event.preventDefault();
-    if (!input.isAutoRepeat) void quitFromTray();
+    if (!input.isAutoRepeat) void confirmQuit();
   });
 });
 
@@ -444,7 +444,7 @@ void app.whenReady().then(async () => {
   });
 
   createWindow(splash);
-  tray = createTray({ open: openMain, quit: () => void quitFromTray(), running: () => running.size });
+  tray = createTray({ open: openMain, quit: () => void confirmQuit(), running: () => running.size });
   // The Dock icon, while it shows, opens the window too.
   app.on('activate', openMain);
   // Signing out, restarting or shutting down a Mac quits the app for real (Windows: 'session-end' above).
