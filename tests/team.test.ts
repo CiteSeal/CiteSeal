@@ -14,8 +14,9 @@ import { MemorySecretStore } from '../src/main/secrets';
 import { Store } from '../src/main/store';
 import { parseInviteLink, SyncClient } from '../src/main/sync';
 import { mayApplyReply } from '../src/main/threads';
+import type { Connector } from '../src/main/connectors/types';
 import type { AgentEvent, ToolCall, Turn } from '../src/shared/types';
-import { FakeDrive, tempDir } from './helpers';
+import { fakeDropbox, FakeDrive, tempDir } from './helpers';
 
 const SERVER = 'https://review.example.test';
 
@@ -93,7 +94,15 @@ async function world() {
   /** `at`: this desktop reaches the server as a hosted workspace kept at that path, such as "/acme". */
   /** `background`: lists show what the computer has and fetch behind, as the real app does. `slow`: each request to the server takes this long. */
   const desktop = (
-    opts: { notices?: boolean; real?: boolean; at?: string; background?: boolean; slow?: number } = {},
+    opts: {
+      notices?: boolean;
+      real?: boolean;
+      at?: string;
+      background?: boolean;
+      slow?: number;
+      /** Reads cloud folders with this instead of the fake drive (a Dropbox account, say). */
+      connector?: Connector;
+    } = {},
   ) => {
     const feed = { opened: 0, controller: null as ReadableStreamDefaultController<Uint8Array> | null };
     /** Send one notice down the open stream, as the hosted server would. */
@@ -210,7 +219,7 @@ async function world() {
         changes.n += 1;
       },
       ...(opts.background ? { refresh: 'background' as const } : {}),
-      connectorFor: () => drive,
+      connectorFor: () => opts.connector ?? drive,
       modelProviderFor: () => scriptedReviewer(),
       publicIp: async () => null,
       chooseFolder: async () => picked.folder,
@@ -1348,4 +1357,112 @@ describe('moving a project from this computer into the team', () => {
     await expect(rev.api.sendMessage(chatId, 'and?')).rejects.toThrow(/Only the person who started/);
     expect(users(await olive.api.getChat(chatId))).toEqual(expected);
   }, 60_000);
+});
+
+describe("a Dropbox shared folder kept at a different place in each member's Dropbox", () => {
+  it("is found in each member's own Dropbox, and a teammate opens the same documents with their own account", async () => {
+    const w = await world();
+    const contract = `This Agreement ${QUOTE}.`;
+    // The same shared folder: Olive keeps it at /Case, Rev at /Clients/2026/Case, and Dropbox gives each their own ids.
+    const oliveDbx = fakeDropbox({ mount: '/Case', ids: 'olive', files: { '/contract.txt': contract } });
+    const revDbx = fakeDropbox({ mount: '/Clients/2026/Case', ids: 'rev', files: { '/contract.txt': contract } });
+    const olive = w.desktop({ connector: oliveDbx.connector });
+    const rev = w.desktop({ connector: revDbx.connector });
+    for (const d of [olive, rev])
+      d.store.db.connections.push({
+        id: 'conn_dbx',
+        provider: 'dropbox',
+        label: 'me@example.test',
+        addedBy: 'x',
+        addedAt: '',
+      });
+
+    await olive.api.syncJoin(w.link(w.ownerToken), '');
+    const project = await olive.api.createProject({ name: 'Shared Dropbox', description: '' });
+    await olive.api.addSource(project.id, 'conn_dbx', {
+      ref: 'id:olive/',
+      kind: 'folder',
+      name: 'Case',
+      path: '/Case',
+    });
+    expect((await olive.api.getState()).projects[0].sources[0]).toMatchObject({
+      root: { path: '/Case' },
+      anchor: { sharedFolderId: '77', inside: '', seenAt: '/Case' },
+    });
+    await olive.review(project.id, 'Find renewal clauses.');
+    const [record] = await olive.api.listEvidence(project.id);
+    expect(record).toMatchObject({
+      fileRef: '/Case/contract.txt', // the assistant opened it by Olive's path
+      path: '/Case/contract.txt',
+      inFolder: '/contract.txt',
+    });
+
+    const invite = await olive.api.inviteMember({ name: 'Rev Reviewer', email: '', role: 'reviewer' });
+    await rev.api.syncJoin(invite, '');
+    const oliveId = (await olive.api.getState()).workspace.currentMemberId;
+    const revMember = (await olive.api.getState()).workspace.members.find((m) => m.name === 'Rev Reviewer')!;
+    const revComputer = (await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!;
+    await olive.api.setComputerVerified(revComputer.deviceId, true);
+    await olive.api.updateProject(project.id, { memberIds: [oliveId, revMember.id] });
+
+    // Rev's app finds the folder in Rev's own Dropbox, where Rev keeps it.
+    const revSource = (await rev.api.getState()).projects[0].sources[0];
+    expect(revSource).toMatchObject({ connectionId: 'conn_dbx', root: { path: '/Clients/2026/Case', ref: 'id:rev/' } });
+    expect(revSource.unreachable).toBeUndefined();
+
+    // Olive's record names a file id Rev's Dropbox does not know; Rev's app finds it by its place in the folder.
+    const viewed = await rev.api.viewDocument(project.id, record.id);
+    expect(JSON.stringify(viewed)).toContain('renews automatically');
+    expect(revDbx.asked).toContain('/Clients/2026/Case/contract.txt');
+
+    // Rev opens a file from Rev's own listing: it is inside the project's folder as Rev's Dropbox has it.
+    const id = await rev.api.openSourceFile(project.id, revSource.id, 'id:rev/contract.txt');
+    expect((await rev.api.listEvidence(project.id)).find((e) => e.id === id)).toMatchObject({
+      path: '/Clients/2026/Case/contract.txt',
+      inFolder: '/contract.txt',
+    });
+
+    // What Rev's computer found stays Rev's: Olive's app still has the folder at Olive's place.
+    await olive.api.updateProject(project.id, { name: 'Shared Dropbox, renamed' });
+    await rev.api.updateProject(project.id, { description: 'Seen by Rev' });
+    expect((await olive.api.getState()).projects[0].sources[0].root).toMatchObject({ path: '/Case' });
+    expect((await rev.api.getState()).projects[0].sources[0].root).toMatchObject({ path: '/Clients/2026/Case' });
+  });
+
+  it('tells a teammate whose Dropbox has not been given the shared folder what to do', async () => {
+    const w = await world();
+    const olive = w.desktop({
+      connector: fakeDropbox({ mount: '/Case', ids: 'olive', files: { '/a.txt': 'a' } }).connector,
+    });
+    const rev = w.desktop({ connector: fakeDropbox({ mount: null, ids: 'rev', files: { '/a.txt': 'a' } }).connector });
+    for (const d of [olive, rev])
+      d.store.db.connections.push({
+        id: 'conn_dbx',
+        provider: 'dropbox',
+        label: 'me@example.test',
+        addedBy: 'x',
+        addedAt: '',
+      });
+    await olive.api.syncJoin(w.link(w.ownerToken), '');
+    const project = await olive.api.createProject({ name: 'Not shared yet', description: '' });
+    await olive.api.addSource(project.id, 'conn_dbx', {
+      ref: 'id:olive/',
+      kind: 'folder',
+      name: 'Case',
+      path: '/Case',
+    });
+    const invite = await olive.api.inviteMember({ name: 'Rev Reviewer', email: '', role: 'reviewer' });
+    await rev.api.syncJoin(invite, '');
+    const oliveId = (await olive.api.getState()).workspace.currentMemberId;
+    const revMember = (await olive.api.getState()).workspace.members.find((m) => m.name === 'Rev Reviewer')!;
+    const revComputer = (await olive.api.listComputers()).find((c) => c.memberId === revMember.id)!;
+    await olive.api.setComputerVerified(revComputer.deviceId, true);
+    await olive.api.updateProject(project.id, { memberIds: [oliveId, revMember.id] });
+
+    const source = (await rev.api.getState()).projects[0].sources[0];
+    expect(source.unreachable).toMatch(/has not been given/);
+    // That note is Rev's alone: it never reaches Olive.
+    await rev.api.updateProject(project.id, { description: 'Seen by Rev' });
+    expect((await olive.api.getState()).projects[0].sources[0].unreachable).toBeUndefined();
+  });
 });

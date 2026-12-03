@@ -9,6 +9,7 @@ import type {
   FrameGrab,
   ThreadReply,
   ChatMeta,
+  CloudEntry,
   Connection,
   EvidenceRecord,
   FileLink,
@@ -21,6 +22,17 @@ import type {
   Workspace,
 } from '../shared/types';
 import { newId, readJson, sha256Hex } from './util';
+
+/** Where this computer's own account found a shared folder (`root`), or why it could not (`problem`). */
+export interface SourcePlace {
+  connectionId: string;
+  /** The anchor it looked for, as `anchorKey` writes it; "" for a folder in no shared folder. */
+  anchor: string;
+  root?: CloudEntry;
+  problem?: string;
+  /** When it last failed to look, so a folder out of reach is not asked for on every refresh. */
+  triedAt?: number;
+}
 
 /**
  * Lists kept one row per item, by the field that identifies it, so a change writes only the items
@@ -85,6 +97,11 @@ export interface Db {
   keyFrom: Record<string, string>;
   /** Which of this user's own cloud connections opens each shared source. */
   sourceConnections: Record<string, string>;
+  /**
+   * Where this computer's own account finds each shared cloud folder that is kept at a place of each member's own
+   * (Dropbox), by source: which connection looked, for which anchor, and the folder found or why it was not.
+   */
+  sourceRoots: Record<string, SourcePlace>;
   /** The local workspace as it was before signing in to a server; restored on sign-out. */
   localBackup: { workspace: Workspace; projects: Project[] } | null;
   /** The highest point number given on each document (evidence id), so a removed point's number is never given again. */
@@ -138,6 +155,7 @@ function defaults(): Db {
     replica: {},
     keyFrom: {},
     sourceConnections: {},
+    sourceRoots: {},
     localBackup: null,
     pointsUsed: {},
   };

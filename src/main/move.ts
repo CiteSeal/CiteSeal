@@ -18,7 +18,7 @@ import { CLOUD_LABEL } from '../shared/types';
 import type { Usage } from '../../server/protocol/wire.ts';
 import type { AuditLog } from './audit';
 import type { Connector } from './connectors';
-import type { EvidenceStore } from './evidence';
+import { type EvidenceStore, inFolderOf } from './evidence';
 import { fileKey } from './fileindex';
 import type { createShare } from './share';
 import type { Store } from './store';
@@ -38,6 +38,8 @@ export interface MoveDeps {
   queueDerived(evidenceId: string): void;
   /** Forget the cached file list of a project. */
   forgetFiles(projectId: string): void;
+  /** Note which shared folder a folder just chosen is in (sourcePlaces). */
+  anchorChosen?(source: Source, connector: Connector): Promise<void>;
 }
 
 /** A folder that has to be found in cloud storage first: on this computer, or the files added to the project. */
@@ -185,7 +187,7 @@ export function createMove(deps: MoveDeps) {
    * Point a document on record at the file it was found to be, keeping its fingerprint. Its labels and links,
    * which are keyed by where the file is, follow it. Returns the old and new keys.
    */
-  const repoint = (m: Match, provider: Source['provider']): [string, string] => {
+  const repoint = (m: Match, provider: Source['provider'], root: CloudEntry | null): [string, string] => {
     const rec = m.rec;
     const oldKey = fileKey(rec.sourceId, rec.fileRef);
     const newKey = fileKey(rec.sourceId, m.entry.ref);
@@ -194,6 +196,7 @@ export function createMove(deps: MoveDeps) {
       provider,
       fileRef: m.entry.ref,
       path: m.entry.path,
+      inFolder: inFolderOf(m.entry.path, root),
       version: m.entry.version ?? null,
       providerHash: m.entry.providerHash ?? null,
       providerHashVerified: m.providerHashVerified,
@@ -371,7 +374,7 @@ export function createMove(deps: MoveDeps) {
       const rec = m.rec;
       const source = sources.find((s) => s.id === rec.sourceId)!;
       relocated.push({ rec, from: { provider: rec.provider, path: rec.path }, by: m.by });
-      const [oldKey, newKey] = repoint(m, source.provider);
+      const [oldKey, newKey] = repoint(m, source.provider, source.root);
       rekeyed.set(oldKey, newKey);
     }
     for (const m of p.missing) m.rec.leftBehind = true;
@@ -528,11 +531,15 @@ export function createMove(deps: MoveDeps) {
     source.root = root;
     // In a shared project which account opens the folder is this person's own; record it as theirs.
     db.sourceConnections[source.id] = conn.id;
+    // And which shared folder it is in, so teammates' apps find it again in their own Dropbox.
+    await deps.anchorChosen?.(source, deps.connectorFor(conn.id)).catch(() => {
+      delete source.anchor;
+    });
     const moved: { m: Match; from: { fileRef: string; path: string; version: string | null } }[] = [];
     for (const m of matched) {
       if (m.entry.ref === m.rec.fileRef && m.entry.path === m.rec.path) continue;
       const before = { fileRef: m.rec.fileRef, path: m.rec.path, version: m.rec.version };
-      repoint(m, source.provider);
+      repoint(m, source.provider, root);
       moved.push({ m, from: before });
     }
     store.save();

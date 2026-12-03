@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { CloudEntry, CloudPage, CloudProvider, SourceProvider } from '../../shared/types';
+import type { CloudEntry, CloudPage, CloudProvider, SourceAnchor, SourceProvider } from '../../shared/types';
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -24,7 +24,16 @@ export interface Connector {
   recomputeHash(algo: string, bytes: Buffer): string | null;
   /** The address of a folder (null: the whole drive) on the provider's own website, for a person to open there. */
   webUrl?(folder: CloudEntry | null): Promise<string | null>;
+  /**
+   * Providers whose shared folders each member keeps at a place of their own (Dropbox): where a folder is inside its
+   * shared folder (null if it is not in one), and the folder found again from that by another member's account.
+   */
+  anchorOf?(folder: CloudEntry): Promise<SourceAnchor | null>;
+  locate?(anchor: SourceAnchor, ref?: string): Promise<CloudEntry>;
 }
+
+/** The account connected here cannot reach a project's folder; the message says what to do. */
+export class FolderNotReachable extends Error {}
 
 export class ReadOnlyViolation extends Error {}
 export class CloudApiError extends Error {

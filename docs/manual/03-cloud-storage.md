@@ -105,3 +105,22 @@ acquired. The app asks you to confirm before it disconnects.
 
 Connecting an account lets the app read what that account can read. A project narrows this: each project source is
 one folder, and the assistant cannot list, search or open anything outside it.
+
+### Dropbox shared folders in a shared project
+
+In a team workspace ([chapter 7](07-teams.md)) each person reads a project's Dropbox folders with their own Dropbox
+account. The folder has to be in a Dropbox shared folder that has been shared with each of them. Each person can keep
+that shared folder at a different place in their own Dropbox. One person may have it at `/Smith Case` and another at
+`/Clients/2026/Smith Case`.
+
+- **The app finds it for you.** When a folder is added to a shared project, the app notes which shared folder it is in
+  and where inside it. Each teammate's app then looks for that shared folder in their own Dropbox, so their listings,
+  searches and documents follow where they keep it.
+- **Documents are the same documents.** A document someone else opened is found in your Dropbox by its place in the
+  project's folder and checked against its fingerprint before it is shown. A file that does not match is refused.
+- **If your Dropbox does not have it,** the project's **Sources** tab shows, under the folder, that its documents
+  cannot be opened on this computer, and says why. Usually the shared folder has not been shared with your Dropbox
+  account, or you have not added it to your Dropbox yet (on dropbox.com, under **Shared**). Once it is there, the app
+  finds it within a minute or so.
+- **Folders added with an earlier version** are found the same way once the app of the person who added the folder has been opened with
+  this version. Until then, a teammate whose Dropbox keeps the shared folder elsewhere sees a note under the folder.

@@ -22,6 +22,7 @@ export function projectMethods(
       | 'move'
       | 'search'
       | 'uploadsSource'
+      | 'places'
     >;
     team: Pick<ApiContext['team'], 'remote' | 'forgetProject' | 'share' | 'freshen'>;
     access: Pick<ApiContext['access'], 'requireRole' | 'requireLocalAdmin' | 'canSee' | 'projectFor'>;
@@ -216,7 +217,7 @@ export function projectMethods(
       // Re-stat the chosen folder so the stored scope comes from the provider, not from the renderer.
       const verifiedRoot = root ? await connectorFor(connectionId).stat(root.ref) : null;
       if (verifiedRoot && verifiedRoot.kind !== 'folder') throw new Error('A source must be a folder.');
-      const source = {
+      const source: Source = {
         id: newId('src'),
         connectionId,
         provider: conn.provider,
@@ -224,6 +225,12 @@ export function projectMethods(
         addedBy: member.id,
         addedAt: now(),
       };
+      // Teammates open the shared folder with their own account, which may keep it somewhere else: note which
+      // shared folder it is in, so their apps find it there. If that cannot be told now, it is tried again later.
+      if (remote())
+        await ctx.storage.places
+          .anchorChosen(source, connectorFor(connectionId))
+          .catch((err: unknown) => console.warn('[sources] not anchored', err));
       project.sources.push(source);
       // Teammates open the shared folder with their own account; this is which of mine opens it.
       if (remote()) db.sourceConnections[source.id] = connectionId;

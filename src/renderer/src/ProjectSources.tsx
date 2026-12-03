@@ -94,6 +94,9 @@ export function SourcesTab({
               )}
             </div>
             <div className="muted small">Never changed · added {fmtDate(s.addedAt)}</div>
+            {sourceConnected(ctx, s) && s.unreachable && (
+              <div className="banner small">Its documents cannot be opened on this computer. {s.unreachable}</div>
+            )}
             {!sourceConnected(ctx, s) && (
               <div className="banner small">
                 The {CLOUD_LABEL[s.provider]} account this folder is opened with is not connected on this computer, so

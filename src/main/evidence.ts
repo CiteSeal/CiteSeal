@@ -1,7 +1,7 @@
 import { transcriptPages } from './forensics/transcribe';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { EvidenceRecord, Source } from '../shared/types';
+import type { CloudEntry, EvidenceRecord, Source } from '../shared/types';
 import type { AuditLog } from './audit';
 import type { Connector } from './connectors/types';
 import { CloudApiError, MAX_DOWNLOAD_BYTES } from './connectors/types';
@@ -60,6 +60,13 @@ type CachedText = ExtractedText & { name?: string; v?: number };
  * acquired here: stat'ed, downloaded, hashed, checked against the provider's
  * own hash, written read-only under its SHA-256, and logged.
  */
+/** A file's path inside its project folder ("/Sub/a.pdf"), or undefined if it is not under the folder's path. */
+export function inFolderOf(filePath: string, root: CloudEntry | null): string | undefined {
+  const base = (root?.path ?? '').replace(/\/+$/, '');
+  if (base === '') return filePath.startsWith('/') ? filePath : undefined;
+  return filePath.toLowerCase().startsWith(`${base.toLowerCase()}/`) ? filePath.slice(base.length) : undefined;
+}
+
 export class EvidenceStore {
   /** Sealed copies: kept until removed by a person. */
   private readonly dir: string;
@@ -72,7 +79,7 @@ export class EvidenceStore {
    */
   keepCopies: (() => boolean) | null = null;
   /** How to reach a record's file again. Set by the app; without it only kept copies can be read. */
-  resolve: ((rec: EvidenceRecord) => { connector: Connector } | null) | null = null;
+  resolve: ((rec: EvidenceRecord) => { connector: Connector; source?: Source } | null) | null = null;
   /** Called once for each newly created record (not for reuse of a stored copy). */
   onAcquire: ((rec: EvidenceRecord) => void) | null = null;
   /** A copy of a document the app derived, read back from where it was saved beside the originals, if one is there. */
@@ -221,7 +228,7 @@ export class EvidenceStore {
     let entry;
     let bytes;
     try {
-      entry = await found.connector.stat(rec.fileRef);
+      entry = await this.statAgain(rec, found);
       // What was acquired was within the limit, so a file over it is no longer that file; it is not fetched to find out.
       bytes = (entry.size ?? 0) > MAX_DOWNLOAD_BYTES ? null : await found.connector.download(entry);
     } catch (err) {
@@ -672,6 +679,26 @@ export class EvidenceStore {
     return bytes;
   }
 
+  /**
+   * A record's file, as the account connected here finds it: by the id it was recorded with, else (Dropbox, whose
+   * members may each know a shared file by another id and keep the shared folder elsewhere) by where it is inside
+   * the project's folder. Whichever is found is checked against the recorded SHA-256 before it is used.
+   */
+  private async statAgain(rec: EvidenceRecord, found: { connector: Connector; source?: Source }): Promise<CloudEntry> {
+    try {
+      return await found.connector.stat(rec.fileRef);
+    } catch (err) {
+      // Only a folder in a Dropbox shared folder (anchored) is looked for by place: elsewhere an id is an id.
+      const root = found.source?.root;
+      const anchor = found.source?.anchor;
+      if (!(err instanceof CloudApiError && [404, 409].includes(err.status)) || !root || !anchor) throw err;
+      const inside = rec.inFolder ?? inFolderOf(rec.path, { ...root, path: anchor.seenAt });
+      if (inside === undefined) throw err;
+      const there = `${root.path.replace(/\/+$/, '')}${inside}`;
+      return found.connector.stat(there);
+    }
+  }
+
   async acquire(args: {
     projectId: string;
     source: Source;
@@ -742,6 +769,7 @@ export class EvidenceStore {
       fileRef,
       name: entry.name,
       path: entry.path,
+      ...(inFolderOf(entry.path, source.root) !== undefined ? { inFolder: inFolderOf(entry.path, source.root) } : {}),
       version: entry.version ?? null,
       size: bytes.length,
       sha256,

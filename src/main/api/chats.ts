@@ -9,6 +9,7 @@ import type {
   ModelProfile,
   Project,
   QueuedMessage,
+  Source,
   Thinking,
 } from '../../shared/types';
 import { LOCK_RENEW_MS, QUEUE_FALLBACK_MS } from '../../../server/protocol/limits.ts';
@@ -321,7 +322,8 @@ export function chatMethods(
         secrets,
         deps.builtInCloud ?? BUILT_IN_CLOUD,
       );
-      storage[source.id] = { provider: conn.provider, tokens, endpoints };
+      // The folder as the starter's own account sees it: a shared Dropbox folder may be elsewhere in theirs.
+      storage[source.id] = { provider: conn.provider, tokens, endpoints, root: source.root };
     }
     const { id: _id, hasKey: _hasKey, ...rest } = profile;
     return { v: 1, profile: rest, apiKey: secrets.get(modelKeyName(profile.id)) ?? null, storage };
@@ -346,10 +348,18 @@ export function chatMethods(
       }
       return aroundDerived(createConnector(s.provider as never, tm.getToken));
     };
-    // Each cloud folder is read with the session's own sign-in; folders on someone's computer, as before.
-    const sources = project.sources.map((src) =>
-      settings.storage[src.id] ? { ...src, connectionId: `shared:${src.id}` } : src,
-    );
+    // A shared Dropbox folder this computer's own account has found is read with that account. Any other cloud
+    // folder is read with the session's own sign-in, at the place the starter's account has it; folders on someone's
+    // computer, as before.
+    const ownPlace = (src: Source) => {
+      const place = db.sourceRoots[src.id];
+      return Boolean(src.anchor && place?.root && place.connectionId === src.connectionId && !src.unreachable);
+    };
+    const sources = project.sources.map((src) => {
+      const s = settings.storage[src.id];
+      if (!s || ownPlace(src)) return src;
+      return { ...src, connectionId: `shared:${src.id}`, ...(s.root !== undefined ? { root: s.root } : {}) };
+    });
     const connectorFor = (connectionId: string): Connector =>
       connectionId.startsWith('shared:')
         ? viaShared(connectionId.slice('shared:'.length))

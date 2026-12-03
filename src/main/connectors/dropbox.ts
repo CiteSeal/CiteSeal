@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import type { CloudEntry, CloudPage } from '../../shared/types';
-import { type Connector, type ConnectorDeps, ensureOk, pathWithin } from './types';
+import type { CloudEntry, CloudPage, SourceAnchor } from '../../shared/types';
+import { CloudApiError, type Connector, type ConnectorDeps, ensureOk, FolderNotReachable, pathWithin } from './types';
 
 const API = 'https://api.dropboxapi.com/2';
 const CONTENT = 'https://content.dropboxapi.com/2';
@@ -15,6 +15,8 @@ interface DbxMeta {
   size?: number;
   server_modified?: string;
   content_hash?: string;
+  /** Set when the item is in a shared folder; `shared_folder_id` only on a shared folder's own top. */
+  sharing_info?: { shared_folder_id?: string; parent_shared_folder_id?: string };
 }
 
 function toEntry(m: DbxMeta): CloudEntry {
@@ -106,6 +108,61 @@ export class DropboxConnector implements Connector {
       },
     });
     return Buffer.from(await (await ensureOk(res, 'Dropbox download')).arrayBuffer());
+  }
+
+  /**
+   * The shared folder `folder` is in, and where inside it; null for a folder that is not shared. A member keeps a
+   * shared folder wherever they like in their own Dropbox, but its id is the same for everyone, so this is how
+   * another member's app finds the same folder (`locate`).
+   */
+  async anchorOf(folder: CloudEntry): Promise<SourceAnchor | null> {
+    const meta = await this.rpc<DbxMeta>('/files/get_metadata', { path: folder.ref });
+    const at = meta.path_display ?? folder.path;
+    const own = meta.sharing_info?.shared_folder_id;
+    if (own) return { sharedFolderId: own, inside: '', seenAt: at };
+    const parent = meta.sharing_info?.parent_shared_folder_id;
+    if (!parent) return null;
+    // Walk up to the shared folder's top, to know where inside it this folder is.
+    const parts = at.split('/').filter(Boolean);
+    for (let n = parts.length - 1; n > 0; n--) {
+      const up = `/${parts.slice(0, n).join('/')}`;
+      const m = await this.rpc<DbxMeta>('/files/get_metadata', { path: up });
+      if (m.sharing_info?.shared_folder_id === parent)
+        return { sharedFolderId: parent, inside: at.slice(up.length), seenAt: at };
+    }
+    // No folder above it is the shared folder: the account's own top is (a team space), which every member sees alike.
+    return { sharedFolderId: parent, inside: at, seenAt: at };
+  }
+
+  /**
+   * The anchored folder as this account sees it: by the id it was added with, which Dropbox may give every member,
+   * else by the shared folder's namespace. Throws FolderNotReachable when this account cannot reach it.
+   */
+  async locate(anchor: SourceAnchor, ref?: string): Promise<CloudEntry> {
+    const asFolder = (m: DbxMeta): CloudEntry | null => (m['.tag'] === 'folder' && m.path_display ? toEntry(m) : null);
+    if (ref) {
+      const byId = await this.rpc<DbxMeta>('/files/get_metadata', { path: ref }).catch(() => null);
+      const found = byId && asFolder(byId);
+      if (found) return found;
+    }
+    let m: DbxMeta;
+    try {
+      m = await this.rpc<DbxMeta>('/files/get_metadata', { path: `ns:${anchor.sharedFolderId}${anchor.inside}` });
+    } catch (err) {
+      if (err instanceof CloudApiError && [400, 403, 404, 409].includes(err.status)) {
+        throw new FolderNotReachable(
+          'This folder is in a Dropbox shared folder that the Dropbox account connected here has not been given, or the folder is no longer there. Ask whoever shared the project to share the Dropbox folder with this account, add it to your Dropbox, then try again.',
+          { cause: err },
+        );
+      }
+      throw err;
+    }
+    const found = asFolder(m);
+    if (!found)
+      throw new FolderNotReachable(
+        'This folder is in a Dropbox shared folder that has not been added to the Dropbox account connected here. Add it to your Dropbox (on dropbox.com, under Shared), then try again.',
+      );
+    return found;
   }
 
   within(entry: CloudEntry, root: CloudEntry | null): boolean {

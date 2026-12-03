@@ -19,6 +19,7 @@ import type {
   ThreadTarget,
   TriageReport,
 } from '../../shared/types';
+import { anchorKey } from '../api/sourcePlaces';
 import type { AuditLog } from '../audit';
 import { chainHash, decrypt, encrypt, entrySigningInput, GENESIS_HASH, sha256Hex, sign, verify } from '../e2e';
 import type { Store } from '../store';
@@ -146,8 +147,10 @@ export function createReplica(deps: {
           description: p.description,
           createdAt: p.createdAt,
           createdBy: p.createdBy,
-          // Which account opens a folder is each person's own; the folder itself is shared.
-          sources: p.sources.filter((s) => s.provider !== 'local').map(({ connectionId: _mine, ...rest }) => rest),
+          // Which account opens a folder is each person's own, and so is whether it can; the folder itself is shared.
+          sources: p.sources
+            .filter((s) => s.provider !== 'local')
+            .map(({ connectionId: _mine, unreachable: _here, ...rest }) => rest),
         },
       };
     }
@@ -256,16 +259,25 @@ export function createReplica(deps: {
     if (attach.project) {
       const p = db.projects.find((x) => x.id === projectId);
       if (p) {
-        const mine = new Map(p.sources.map((s) => [s.id, s.connectionId]));
+        const mine = new Map(p.sources.map((s) => [s.id, s]));
         Object.assign(p, {
           name: attach.project.name,
           description: attach.project.description,
           createdAt: attach.project.createdAt,
           createdBy: attach.project.createdBy,
-          sources: attach.project.sources.map((s) => ({
-            ...s,
-            connectionId: mine.get(s.id) || deps.resolveConnection(s.id, s.provider),
-          })),
+          sources: attach.project.sources.map((s): Source => {
+            const here = mine.get(s.id);
+            const connectionId = here?.connectionId || deps.resolveConnection(s.id, s.provider);
+            // Where this computer's own account found the folder stands, for as long as it is the same folder.
+            const place = db.sourceRoots[s.id];
+            const same = place && place.connectionId === connectionId && place.anchor === anchorKey(s.anchor);
+            return {
+              ...s,
+              connectionId,
+              ...(same && place.root ? { root: place.root } : {}),
+              ...(same && !place.root && here?.unreachable ? { unreachable: here.unreachable } : {}),
+            };
+          }),
         });
       }
     }

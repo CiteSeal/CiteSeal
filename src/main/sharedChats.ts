@@ -8,7 +8,7 @@ import type {
   SaveChatBody,
   ShareChatBody,
 } from '../../server/protocol/wire.ts';
-import type { Chat, ModelProfile, Thinking } from '../shared/types';
+import type { Chat, CloudEntry, ModelProfile, Thinking } from '../shared/types';
 import { MAX_LOCK_WAIT_MS } from '../../server/protocol/limits.ts';
 import type {
   HeldKey,
@@ -40,7 +40,7 @@ export interface SessionSettings {
   profile: Omit<ModelProfile, 'id' | 'hasKey'>;
   apiKey: string | null;
   /** Per source of the project: the cloud sign-in that reads it. Sources on someone's own computer have none. */
-  storage: Record<string, { provider: string; tokens: string; endpoints: unknown }>;
+  storage: Record<string, { provider: string; tokens: string; endpoints: unknown; root?: CloudEntry | null }>;
 }
 
 export interface SharedChatInfo {

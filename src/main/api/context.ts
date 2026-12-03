@@ -36,6 +36,7 @@ import type { SecretStore } from '../secrets';
 import type { Store } from '../store';
 import { createSearch } from '../search';
 import { createMove } from '../move';
+import { createSourcePlaces } from './sourcePlaces';
 import { createShare } from '../share';
 import { SyncClient } from '../sync';
 import { newId, now } from '../util';
@@ -97,6 +98,7 @@ export interface StorageServices {
   saveAssistantDocument: DerivedCopies['saveAssistantDocument'];
   move: ReturnType<typeof createMove>;
   search: ReturnType<typeof createSearch>;
+  places: ReturnType<typeof createSourcePlaces>;
 }
 
 /** The model profiles and what is known about each model. */
@@ -257,6 +259,7 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
     // Folders on this computer stay where they are; only the app's own copies of uploaded files are deleted.
     for (const source of project?.sources ?? []) {
       delete db.sourceConnections[source.id];
+      delete db.sourceRoots[source.id];
       if (source.provider !== 'local') continue;
       db.connections = db.connections.filter((c) => c.id !== source.connectionId);
       localDrives.delete(source.connectionId);
@@ -282,7 +285,25 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
       queueDerived((entry.detail as { evidenceId?: string }).evidenceId ?? '');
   };
 
-  const { refreshMirror } = createSyncStatus({ store, state, share, remote, resolveConnection });
+  // Each computer finds a shared Dropbox folder in its own Dropbox, wherever its owner keeps it there.
+  const places = createSourcePlaces({
+    store,
+    audit,
+    connectorFor: (id) => connectorFor(id),
+    mayPublish: () => {
+      const role = db.workspace.members.find((m) => m.id === db.workspace.currentMemberId)?.role;
+      return role === 'owner' || role === 'reviewer';
+    },
+    actor: () => db.workspace.currentMemberId,
+  });
+  const { refreshMirror } = createSyncStatus({
+    store,
+    state,
+    share,
+    remote,
+    resolveConnection,
+    placeSources: () => places.placeAll(),
+  });
 
   /** When this computer last finished fetching from the server, and the fetch under way if there is one. */
   let refreshedAt = 0;
@@ -557,6 +578,7 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
     connectorFor: (id) => connectorFor(id),
     queueDerived: (id) => queueDerived(id),
     forgetFiles: (id) => walkedFiles.delete(id),
+    anchorChosen: (source, connector) => places.anchorChosen(source, connector),
   });
 
   // A teammate's copy, read back from the same folder. The evidence store checks it against the recorded fingerprint.
@@ -572,7 +594,7 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
     const source = db.projects.find((p) => p.id === rec.projectId)?.sources.find((s) => s.id === rec.sourceId);
     if (!source) return null;
     try {
-      return { connector: connectorFor(source.connectionId) };
+      return { connector: connectorFor(source.connectionId), source };
     } catch {
       return null;
     }
@@ -720,6 +742,7 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
       saveAssistantDocument,
       move,
       search,
+      places,
     },
     models: { learnVision, learnWindow, publicIpFor, providerModels, modelFor, profileById },
     transcripts: { freeze, scanLines, transcribe, batchFor, pageJobFor, publishBatch, checkBatchJobs },

@@ -194,10 +194,28 @@ export interface Source {
   localPath?: string;
   /** The folder the app keeps files uploaded to this project in. They never leave this computer. */
   uploads?: boolean;
-  /** Folder the review is confined to; null means the whole drive (or the whole local folder). */
+  /**
+   * Folder the review is confined to; null means the whole drive (or the whole local folder). In a shared project
+   * this is the folder as this computer's own account sees it: a Dropbox shared folder can be kept at a different
+   * place in each member's Dropbox, so each computer finds its own from `anchor`.
+   */
   root: CloudEntry | null;
+  /** Dropbox only: the shared folder this folder is in, so every member's app can find it in their own Dropbox. */
+  anchor?: SourceAnchor;
+  /** This computer only, never shared: why the account connected here cannot reach the folder. */
+  unreachable?: string;
   addedBy: string;
   addedAt: string;
+}
+
+/** Where a folder is inside a Dropbox shared folder, the same for every member wherever they keep it. */
+export interface SourceAnchor {
+  /** The shared folder's id (its namespace), the same in every member's Dropbox. */
+  sharedFolderId: string;
+  /** The folder's path inside the shared folder: "" for the shared folder itself, else "/Sub/Folder". */
+  inside: string;
+  /** The folder's path in the Dropbox of whoever anchored it, for records made before it was anchored. */
+  seenAt: string;
 }
 
 export interface Project {
@@ -630,6 +648,11 @@ export interface EvidenceRecord {
   fileRef: string;
   name: string;
   path: string;
+  /**
+   * The file's path inside its project folder ("/Sub/a.pdf"), the same for every member. A teammate whose Dropbox
+   * keeps the shared folder elsewhere, or knows the file by another id, finds it by this.
+   */
+  inFolder?: string;
   version: string | null;
   size: number;
   sha256: string;

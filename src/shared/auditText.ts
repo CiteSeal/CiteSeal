@@ -154,6 +154,8 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       return `${who} added ${d.uploads ? 'the uploaded-files folder' : str(d.folder) ? `the folder ${str(d.folder)}` : `a ${str(d.provider) ?? ''} folder${str(d.root) ? ` (${str(d.root)})` : ''}`} as a source.`;
     case 'source.remove':
       return `${who} removed a source.`;
+    case 'source.anchor':
+      return `${who}'s app noted which ${str(d.provider) === 'dropbox' ? 'Dropbox ' : ''}shared folder a source is in, so each member's app finds it in their own account.`;
     case 'source.relocate': {
       const from = (d.from ?? {}) as D;
       const to = (d.to ?? {}) as D;

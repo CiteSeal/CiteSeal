@@ -1,4 +1,4 @@
-import type { CloudEntry, CloudProvider } from '../../shared/types';
+import type { CloudEntry, CloudProvider, SourceAnchor } from '../../shared/types';
 import { CloudApiError, type Connector, ensureOk, type FetchLike, ReadOnlyViolation } from './types';
 
 /**
@@ -372,5 +372,7 @@ export function aroundDerived(c: Connector): Connector {
     download: (entry) => (ours(entry) ? Promise.reject(no()) : c.download(entry)),
     within: (entry, root) => c.within(entry, root),
     recomputeHash: (algo, bytes) => c.recomputeHash(algo, bytes),
+    ...(c.anchorOf ? { anchorOf: (folder: CloudEntry) => c.anchorOf!(folder) } : {}),
+    ...(c.locate ? { locate: (anchor: SourceAnchor, ref?: string) => c.locate!(anchor, ref) } : {}),
   };
 }

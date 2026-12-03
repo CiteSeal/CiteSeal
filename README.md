@@ -155,6 +155,18 @@ Neither path has been run end to end against a real DigitalOcean account yet.
   signed, and into which teammates' entries are replayed (`src/main/share.ts` and `src/main/share/`: `core` for keys and trust, `replica` for the log, `chatCopies` for conversations, `live` for what arrives while people are online). Entries that change what the team
   sees carry the object with them, so findings, evidence records and the project's name and folders are rebuilt
   identically on every computer.
+- **Dropbox shared folders.** Each member opens a shared project's folders with their own account, and a Dropbox
+  shared folder can be mounted at a different path in each member's Dropbox (and may give them different file ids).
+  A Dropbox source therefore carries an `anchor` (the shared folder's id, which is its namespace id, and the path
+  inside it, from `get_metadata`'s `sharing_info`). Each computer looks it up with its own token (`ns:<id>/…`) and
+  keeps what it found in `db.sourceRoots`, which `source.root` is replaced with on that computer and nowhere else
+  (`src/main/api/sourcePlaces.ts`, run after each refresh; the replica keeps it when a teammate's copy of the
+  project arrives). Evidence records carry `inFolder`, the file's path inside the project folder, so a teammate whose
+  Dropbox does not know the recorded id finds the file by place (`EvidenceStore.statAgain`); the SHA-256 check is
+  unchanged. A source shared before anchors existed is anchored by the first owner or reviewer whose account still
+  opens it by id (`source.anchor` in the log). In a shared session the runner's own Dropbox is used for an anchored
+  folder it has found; other folders still use the starter's sign-in, at the starter's `root`. Not yet checked
+  against two real Dropbox accounts: whether members see the same file ids, and how `ns:` paths behave in team spaces.
 - **What the server guarantees.** Only a member's own computer can add to a project, and the log is served in
   arrival order with a hash chain the desktops recompute. A server that drops, reorders or alters an entry is
   caught and nothing from that point is accepted.

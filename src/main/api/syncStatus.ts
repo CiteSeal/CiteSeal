@@ -14,12 +14,15 @@ export function createSyncStatus({
   share,
   remote,
   resolveConnection,
+  placeSources,
 }: {
   store: Store;
   state: ApiState;
   share: Share;
   remote(): boolean;
   resolveConnection(sourceId: string, provider: Project['sources'][number]['provider']): string;
+  /** Find each shared folder in this person's own account (sourcePlaces). */
+  placeSources?(): Promise<void>;
 }) {
   const db = store.db;
   const refreshMirror = async (): Promise<void> => {
@@ -33,6 +36,8 @@ export function createSyncStatus({
       // An account this person connected after a source was shared now opens it.
       for (const p of db.projects)
         for (const src of p.sources) src.connectionId ||= resolveConnection(src.id, src.provider);
+      // A folder that cannot be found here is marked on its source; it does not stop the rest of the refresh.
+      await placeSources?.().catch((err: unknown) => console.warn('[sources] not placed', err));
       state.syncStatus = 'online';
       state.syncMessage = undefined;
     } catch (err) {

@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createConnector } from '../src/main/connectors';
 import { dropboxContentHash } from '../src/main/connectors/dropbox';
-import { type FetchLike, readOnlyFetch, ReadOnlyViolation } from '../src/main/connectors/types';
+import { fakeDropbox } from './helpers';
+import { type FetchLike, FolderNotReachable, readOnlyFetch, ReadOnlyViolation } from '../src/main/connectors/types';
 
 const ok = (body: unknown) =>
   new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -184,5 +185,42 @@ describe("opening a source folder on the provider's website", () => {
       'https://contoso-my.sharepoint.com/personal/x/Documents/Case',
     );
     expect(asked[0]).toContain('/drives/drive1/items/item9?$select=webUrl');
+  });
+});
+
+describe('a Dropbox shared folder', () => {
+  const files = { '/Contracts/2024/a.pdf': 'a' };
+
+  it('is anchored by its shared folder, wherever the member keeps it and however deep the chosen folder is', async () => {
+    const { connector } = fakeDropbox({ mount: '/Clients/Acme', ids: 'olive', files });
+    const folder = await connector.stat('/Clients/Acme/Contracts/2024');
+    expect(await connector.anchorOf!(folder)).toEqual({
+      sharedFolderId: '77',
+      inside: '/Contracts/2024',
+      seenAt: '/Clients/Acme/Contracts/2024',
+    });
+    expect(await connector.anchorOf!(await connector.stat('/Clients/Acme'))).toEqual({
+      sharedFolderId: '77',
+      inside: '',
+      seenAt: '/Clients/Acme',
+    });
+  });
+
+  it("is found in another member's Dropbox by its anchor when their ids differ", async () => {
+    const { connector, asked } = fakeDropbox({ mount: '/Shared/Acme', ids: 'rev', files });
+    const anchor = { sharedFolderId: '77', inside: '/Contracts', seenAt: '/Clients/Acme/Contracts' };
+    expect(await connector.locate!(anchor, 'id:olive/Contracts')).toMatchObject({
+      kind: 'folder',
+      path: '/Shared/Acme/Contracts',
+      ref: 'id:rev/Contracts',
+    });
+    expect(asked).toEqual(['id:olive/Contracts', 'ns:77/Contracts']);
+  });
+
+  it('is not found, with what to do, by a member who has not been given it', async () => {
+    const { connector } = fakeDropbox({ mount: null, ids: 'vic', files });
+    await expect(connector.locate!({ sharedFolderId: '77', inside: '', seenAt: '/Clients/Acme' })).rejects.toThrow(
+      FolderNotReachable,
+    );
   });
 });
