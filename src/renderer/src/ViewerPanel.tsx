@@ -18,6 +18,27 @@ import { Field, fmtDate, Icon, Loading, shortHash } from './ui';
 import { sayDate } from './filesShared';
 import { draftInput, draftReady, EMPTY_DRAFT, type FactDraft, FactFields } from './FactFields';
 
+/** A frame's point is yellow until it is given a color. */
+const colorOf = (n: { color?: HighlightColor }): HighlightColor => n.color ?? 'yellow';
+
+/** One button for each highlight color, the one in use pressed. */
+function Swatches(props: {
+  value?: HighlightColor;
+  label(c: HighlightColor): string;
+  onPick(c: HighlightColor): void;
+}) {
+  return HIGHLIGHT_COLORS.map((c) => (
+    <button
+      key={c}
+      className={`swatch mark-${c}${c === props.value ? ' on' : ''}`}
+      aria-label={props.label(c)}
+      aria-pressed={c === props.value}
+      title={props.label(c)}
+      onClick={() => props.onPick(c)}
+    />
+  ));
+}
+
 // The panel beside the page on the review screen: the file's details, findings, and the frames taken from a video.
 
 /** The file's labels, as they stand. */
@@ -602,7 +623,7 @@ export function FrameStage({
       {grab.notes.map((n, i) => (
         <button
           key={n.id}
-          className={`frame-pin mark-${n.color ?? 'yellow'}${hot === n.id ? ' hot' : ''}${fresh === n.id ? ' fresh' : ''}`}
+          className={`frame-pin mark-${colorOf(n)}${hot === n.id ? ' hot' : ''}${fresh === n.id ? ' fresh' : ''}`}
           style={{ left: `${n.x * 100}%`, top: `${n.y * 100}%` }}
           title={n.text || 'A note with nothing written yet'}
           aria-label={`Note ${i + 1}: ${n.text || 'nothing written yet'}`}
@@ -670,7 +691,7 @@ export function GrabCard(props: {
               {g.notes.map((n) => (
                 <span
                   key={n.id}
-                  className={`grab-dot mark-${n.color ?? 'yellow'}${props.hot === n.id ? ' hot' : ''}`}
+                  className={`grab-dot mark-${colorOf(n)}${props.hot === n.id ? ' hot' : ''}`}
                   style={{ left: `${n.x * 100}%`, top: `${n.y * 100}%` }}
                 />
               ))}
@@ -726,13 +747,13 @@ export function GrabCard(props: {
               onMouseLeave={() => props.onHot?.(null)}
             >
               {props.readOnly ? (
-                <span className={`frame-pin inline mark-${n.color ?? 'yellow'}`} aria-hidden="true">
+                <span className={`frame-pin inline mark-${colorOf(n)}`} aria-hidden="true">
                   {i + 1}
                 </span>
               ) : (
                 <button
-                  className={`frame-pin inline mark-${n.color ?? 'yellow'}`}
-                  aria-label={`Note ${i + 1} is ${n.color ?? 'yellow'}. Change its color`}
+                  className={`frame-pin inline mark-${colorOf(n)}`}
+                  aria-label={`Note ${i + 1} is ${colorOf(n)}. Change its color`}
                   title="Change this point's color"
                   aria-expanded={coloring === n.id}
                   onClick={() => setColoring(coloring === n.id ? null : n.id)}
@@ -770,20 +791,15 @@ export function GrabCard(props: {
               )}
               {coloring === n.id && !props.readOnly && (
                 <div className="grab-colors" role="group" aria-label={`Color of note ${i + 1}`}>
-                  {HIGHLIGHT_COLORS.map((c) => (
-                    <button
-                      key={c}
-                      className={`swatch mark-${c}${c === (n.color ?? 'yellow') ? ' on' : ''}`}
-                      aria-label={c}
-                      aria-pressed={c === (n.color ?? 'yellow')}
-                      title={c}
-                      onClick={() => {
-                        setColoring(null);
-                        if (c !== (n.color ?? 'yellow'))
-                          props.onSave({ notes: g.notes.map((x) => (x.id === n.id ? { ...x, color: c } : x)) });
-                      }}
-                    />
-                  ))}
+                  <Swatches
+                    value={colorOf(n)}
+                    label={(c) => c}
+                    onPick={(c) => {
+                      setColoring(null);
+                      if (c !== colorOf(n))
+                        props.onSave({ notes: g.notes.map((x) => (x.id === n.id ? { ...x, color: c } : x)) });
+                    }}
+                  />
                 </div>
               )}
             </li>
@@ -887,15 +903,11 @@ export function Note(props: {
       {props.thread}
       {!props.readOnly && (
         <div className="hl-note-tools">
-          {HIGHLIGHT_COLORS.map((c) => (
-            <button
-              key={c}
-              className={`swatch mark-${c}${c === a.color ? ' on' : ''}`}
-              aria-label={`Change the highlight to ${c}`}
-              aria-pressed={c === a.color}
-              onClick={() => c !== a.color && props.onSave({ color: c })}
-            />
-          ))}
+          <Swatches
+            value={a.color}
+            label={(c) => `Change the highlight to ${c}`}
+            onPick={(c) => c !== a.color && props.onSave({ color: c })}
+          />
           <span className="grow" />
           <button className="small" onClick={props.onRemove}>
             Remove highlight

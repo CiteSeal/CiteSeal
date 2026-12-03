@@ -2,7 +2,7 @@ import { memo, type RefObject, useEffect, useMemo, useRef, useState } from 'reac
 import { cueAt, type SpeechCue, speechCues, speechRows, type SpeechRow } from '../../shared/speechLines';
 import type { ViewedDocument } from '../../shared/types';
 import { api } from './api';
-import { locate, type Mark } from './ViewerPages';
+import { type Mark, MarkLayer, useTextMarks } from './ViewerPages';
 
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NO_MARKS: Mark[] = [];
@@ -89,12 +89,16 @@ export function useSubtitles(video: RefObject<HTMLVideoElement | null>, cues: Sp
   return { subtitles: on, setSubtitles: setOn };
 }
 
+/** Scroll the pane so the line sits a third of the way down it. */
+function scrollToLine(pane: HTMLElement, line: HTMLElement) {
+  const top = line.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop;
+  pane.scrollTo({ top: Math.max(0, top - pane.clientHeight / 3), behavior: still() ? 'auto' : 'smooth' });
+}
+
 /** Bring a line of the transcript into view in its pane: the one in that section that starts at that second. */
 export function showSpeechLine(pane: HTMLElement | null, page: number, start: number) {
   const line = pane?.querySelector<HTMLElement>(`[data-page="${page}"] [data-start="${start}"]`);
-  if (!pane || !line) return;
-  const top = line.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop;
-  pane.scrollTo({ top: Math.max(0, top - pane.clientHeight / 3), behavior: still() ? 'auto' : 'smooth' });
+  if (pane && line) scrollToLine(pane, line);
 }
 
 interface Handlers {
@@ -170,10 +174,7 @@ export function SpeechPane(
     if (!line) return;
     const [l, b] = [line.getBoundingClientRect(), box.getBoundingClientRect()];
     if (l.top >= b.top + 8 && l.bottom <= b.bottom - b.height / 4) return;
-    box.scrollTo({
-      top: Math.max(0, l.top - b.top + box.scrollTop - b.height / 3),
-      behavior: still() ? 'auto' : 'smooth',
-    });
+    scrollToLine(box, line);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
@@ -247,50 +248,18 @@ const SpeechSection = memo(function SpeechSection(
   } & Handlers,
 ) {
   const body = useRef<HTMLDivElement>(null);
-  const [rects, setRects] = useState<{ mark: Mark; rect: DOMRect }[]>([]);
-  // The lines reflow with the pane's width, so the marks are found again whenever its size changes.
-  useEffect(() => {
-    const el = body.current;
-    if (!el) return;
-    const place = () =>
-      setRects(
-        props.marks.flatMap((mark) => (mark.quote ? locate(el, mark.quote).map((rect) => ({ mark, rect })) : [])),
-      );
-    place();
-    const watch = new ResizeObserver(place);
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, [props.marks, props.rows]);
-
-  const onMouseUp = () => {
-    const sel = window.getSelection();
-    if (!sel || sel.isCollapsed || !body.current) return;
-    const quote = sel.toString().trim();
-    if (!quote || !body.current.contains(sel.anchorNode) || !body.current.contains(sel.focusNode)) return;
-    const r = sel.getRangeAt(0).getBoundingClientRect();
-    props.onSelect(props.n, quote, { x: r.left + r.width / 2, y: r.top });
-  };
+  const { rects, onMouseUp, markAt } = useTextMarks(body, props.marks, props.rows, props.n, props.onSelect);
   const onClick = (e: React.MouseEvent) => {
-    if (!window.getSelection()?.isCollapsed || !body.current) return;
-    const o = body.current.getBoundingClientRect();
-    const [x, y] = [e.clientX - o.left, e.clientY - o.top];
+    if (!window.getSelection()?.isCollapsed) return;
     // A click on marked words chooses the mark, which plays from its line; anywhere else on a line plays from it.
-    const hit = rects.find(({ rect }) => x >= rect.x && x <= rect.right && y >= rect.y && y <= rect.bottom);
-    if (hit) return props.onPick(hit.mark.id);
+    const hit = markAt(e);
+    if (hit) return props.onPick(hit.id);
     const line = e.target instanceof HTMLElement ? e.target.closest<HTMLElement>('.spoken-line.timed') : null;
     if (line) props.onSeek(Number(line.dataset.start));
   };
   return (
     <div className="spoken-section" data-page={props.n} onMouseUp={onMouseUp} onClick={onClick}>
-      <div className="marks" aria-hidden="true">
-        {rects.map(({ mark, rect }, i) => (
-          <span
-            key={`${mark.id}-${i}`}
-            className={`mark mark-${mark.kind}${props.active === mark.id ? ' active' : ''}`}
-            style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
-          />
-        ))}
-      </div>
+      <MarkLayer rects={rects} active={props.active} />
       <div ref={body} className="spoken-body">
         {props.rows.map((row, j) =>
           row.start === undefined ? (

@@ -5,7 +5,17 @@ import { VIDEO_EXT } from '../../extract';
 import { sheetTimes } from '../../forensics/images';
 import { inspectMetadata } from '../../forensics/metadata';
 import { hasSoundtrack, SPEECH_LANGUAGES } from '../../forensics/speech';
+import { nameKey } from '../../../shared/people';
+import { PROVIDER_PRESETS } from '../../../shared/providers';
+import { SPEECH_HOSTS } from '../../speechHosts';
+import { modelBytes, SPEECH_MODEL } from '../../speechModel';
 import { type AgentTool, defineTool, THIS_COMPUTER, type ToolKit, WithImages } from './define';
+
+/** The model servers speech can be sent to, by company, and the model they run: for the tool's description. */
+const hostNames = Object.keys(SPEECH_HOSTS)
+  .map((id) => PROVIDER_PRESETS.find((p) => p.id === id)?.label ?? id)
+  .join(', ');
+const hostModels = [...new Set(Object.values(SPEECH_HOSTS).map((h) => h.label))].join(' or ');
 
 /**
  * The place the reviewer last chose for writing out speech in this session, read from their own messages: an
@@ -14,15 +24,14 @@ import { type AgentTool, defineTool, THIS_COMPUTER, type ToolKit, WithImages } f
  * assistant cannot choose for them.
  */
 export function reviewerChoice(turns: Turn[], places: { on: string; option_label: string }[]): string | undefined {
-  const norm = (t: string) => t.trim().replace(/\s+/g, ' ').toLowerCase();
-  const byLabel = new Map(places.map((p) => [norm(p.option_label), p.on]));
+  const byLabel = new Map(places.map((p) => [nameKey(p.option_label), p.on]));
   let chosen: string | undefined;
   for (const t of turns) {
     if (t.role !== 'user') continue;
     for (const block of t.text.split('\n\n')) {
       const arrow = block.indexOf('\n→ ');
       const answers = arrow >= 0 ? block.slice(arrow + 3).split('; ') : [block];
-      const named = new Set(answers.map((a) => byLabel.get(norm(a))).filter((p) => p !== undefined));
+      const named = new Set(answers.map((a) => byLabel.get(nameKey(a))).filter((p) => p !== undefined));
       if (named.size === 1) chosen = [...named][0];
     }
   }
@@ -125,10 +134,10 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
       'transcribe_speech',
       'Write out what is said in a sound recording (MP3, WAV, M4A, OGG, FLAC) or in the soundtrack of a video, with the ' +
         'time each line was spoken. It can be done in one of two places, and the reviewer decides which. ' +
-        '"this_computer": a speech recognizer (Whisper base) on the reviewer\'s own computer; no sound leaves it, but ' +
-        "the first time the recognizer's model (about 132 MB) is downloaded once from huggingface.co, and it takes " +
-        'about a minute for every ten minutes of recording. Or a model server the reviewer has connected (Groq, ' +
-        'DeepInfra, OpenRouter): a larger model (Whisper large v3 turbo), faster and usually more accurate, but the ' +
+        `"this_computer": a speech recognizer (${SPEECH_MODEL.label}) on the reviewer's own computer; no sound leaves it, but ` +
+        `the first time the recognizer's model (about ${Math.round(modelBytes(SPEECH_MODEL) / 1e6)} MB) is downloaded once from huggingface.co, and it takes ` +
+        `about a minute for every ten minutes of recording. Or a model server the reviewer has connected (${hostNames}): ` +
+        `a larger model (${hostModels}), faster and usually more accurate, but the ` +
         'pieces of the recording that hold sound are sent to that company. Call it without on and, when there is a ' +
         'choice to make and the reviewer has not made it yet, it answers with the places it can be done instead of ' +
         'starting: ask the reviewer with ask_reviewer, giving each place as an option whose label is its option_label, ' +

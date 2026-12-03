@@ -1,5 +1,5 @@
 import * as pdfjs from 'pdfjs-dist';
-import { useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import { type HighlightColor, type PageRegion, type ScanWord } from '../../shared/types';
 import { SCAN_TEXT_CHARS, squash } from '../../shared/text';
 import { Markdown, warnFailed } from './ui';
@@ -448,6 +448,62 @@ function useAreaDrag(
 }
 
 /**
+ * The marks on a body of text that reflows with the window, found again from their words whenever its size or
+ * text changes; and what selecting words in it, or clicking on a mark, does.
+ */
+export function useTextMarks(
+  body: RefObject<HTMLElement | null>,
+  marks: Mark[],
+  text: unknown,
+  n: number,
+  onSelect: (page: number, quote: string, at: { x: number; y: number }) => void,
+) {
+  const [rects, setRects] = useState<{ mark: Mark; rect: DOMRect }[]>([]);
+  useEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const place = () =>
+      setRects(marks.flatMap((mark) => (mark.quote ? locate(el, mark.quote).map((rect) => ({ mark, rect })) : [])));
+    place();
+    const watch = new ResizeObserver(place);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [body, marks, text]);
+
+  const onMouseUp = () => {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !body.current) return;
+    const quote = sel.toString().trim();
+    if (!quote || !body.current.contains(sel.anchorNode) || !body.current.contains(sel.focusNode)) return;
+    const r = sel.getRangeAt(0).getBoundingClientRect();
+    onSelect(n, quote, { x: r.left + r.width / 2, y: r.top });
+  };
+  /** The mark under a click, if any. */
+  const markAt = (e: React.MouseEvent): Mark | undefined => {
+    if (!body.current) return undefined;
+    const o = body.current.getBoundingClientRect();
+    const [x, y] = [e.clientX - o.left, e.clientY - o.top];
+    return rects.find(({ rect }) => x >= rect.x && x <= rect.right && y >= rect.y && y <= rect.bottom)?.mark;
+  };
+  return { rects, onMouseUp, markAt };
+}
+
+/** The marks found by useTextMarks, drawn under the words. */
+export function MarkLayer(props: { rects: { mark: Mark; rect: DOMRect }[]; active: string | null }) {
+  return (
+    <div className="marks" aria-hidden="true">
+      {props.rects.map(({ mark, rect }, i) => (
+        <span
+          key={`${mark.id}-${i}`}
+          className={`mark mark-${mark.kind}${props.active === mark.id ? ' active' : ''}`}
+          style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/**
  * One section of a text document (plain text, Word, source code), shown as the app stores and checks it.
  * Selecting words highlights them against this section, as selecting words on a PDF page does.
  */
@@ -466,48 +522,16 @@ export function TextSection(props: {
 }) {
   const box = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
-  const [rects, setRects] = useState<{ mark: Mark; rect: DOMRect }[]>([]);
-  // The text reflows with the window's width, so the marks are found again whenever its size changes.
-  useEffect(() => {
-    const el = body.current;
-    if (!el) return;
-    const place = () =>
-      setRects(
-        props.marks.flatMap((mark) => (mark.quote ? locate(el, mark.quote).map((rect) => ({ mark, rect })) : [])),
-      );
-    place();
-    const watch = new ResizeObserver(place);
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, [props.marks, props.text]);
-
-  const onMouseUp = () => {
-    const sel = window.getSelection();
-    if (!sel || sel.isCollapsed || !body.current) return;
-    const quote = sel.toString().trim();
-    if (!quote || !body.current.contains(sel.anchorNode) || !body.current.contains(sel.focusNode)) return;
-    const r = sel.getRangeAt(0).getBoundingClientRect();
-    props.onSelect(props.n, quote, { x: r.left + r.width / 2, y: r.top });
-  };
+  const { rects, onMouseUp, markAt } = useTextMarks(body, props.marks, props.text, props.n, props.onSelect);
   const onClick = (e: React.MouseEvent) => {
-    if (!window.getSelection()?.isCollapsed || !body.current) return;
-    const o = body.current.getBoundingClientRect();
-    const [x, y] = [e.clientX - o.left, e.clientY - o.top];
-    const hit = rects.find(({ rect }) => x >= rect.x && x <= rect.right && y >= rect.y && y <= rect.bottom);
-    if (hit) props.onPick(hit.mark.id);
+    if (!window.getSelection()?.isCollapsed) return;
+    const hit = markAt(e);
+    if (hit) props.onPick(hit.id);
   };
   return (
     <div ref={box} className="text-section" data-page={props.n} onMouseUp={onMouseUp} onClick={onClick}>
       <div className="text-section-inner">
-        <div className="marks" aria-hidden="true">
-          {rects.map(({ mark, rect }, i) => (
-            <span
-              key={`${mark.id}-${i}`}
-              className={`mark mark-${mark.kind}${props.active === mark.id ? ' active' : ''}`}
-              style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
-            />
-          ))}
-        </div>
+        <MarkLayer rects={rects} active={props.active} />
         {props.markdown ? (
           <div ref={body} className="text-section-body formatted">
             <Markdown text={props.text} onCite={props.onCite} />

@@ -53,7 +53,7 @@ describe("what a project tab reads from the project's log", () => {
     await b.change({ scope: 'team' });
     await waitFor(() => expect(h.result.current[0]).toEqual(['finding 3']));
     // And when the tab asks.
-    act(() => h.result.current[1]());
+    await act(() => h.result.current[1]());
     await waitFor(() => expect(h.result.current[0]).toEqual(['finding 4']));
   });
 

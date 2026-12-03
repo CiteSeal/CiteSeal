@@ -7,17 +7,20 @@ export function useLoader<T>(
   projectId: string,
   load: () => Promise<T>,
   notify: (message: string) => void,
-): [T | null, () => void] {
+): [T | null, () => Promise<void>] {
   const [value, setValue] = useState<T | null>(null);
-  const reload = useCallback(() => {
-    load()
-      .then(setValue)
-      .catch((err: unknown) => notify(errorText(err)));
+  // Settles once the value is in, or the failure has been told.
+  const reload = useCallback(
+    () =>
+      load()
+        .then(setValue)
+        .catch((err: unknown) => notify(errorText(err))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notify]);
-  useEffect(reload, [reload]);
+    [notify],
+  );
+  useEffect(() => void reload(), [reload]);
   // A teammate changed something and this computer has fetched it: show it without a click.
-  useEffect(() => onProjectChanged(projectId, ['project'], reload), [projectId, reload]);
+  useEffect(() => onProjectChanged(projectId, ['project'], () => void reload()), [projectId, reload]);
   return [value, reload];
 }
 

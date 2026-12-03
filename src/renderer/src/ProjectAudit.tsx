@@ -2,7 +2,7 @@ import {
   Fragment,
   type KeyboardEvent,
   type MouseEvent,
-  useCallback,
+  type ReactNode,
   useEffect,
   useMemo,
   useRef,
@@ -35,16 +35,11 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
   // useLoader keeps its first loader, so the number to read lives where that loader can see it change.
   const limit = useRef(FIRST);
   const [loadingMore, setLoadingMore] = useState(false);
-  // A failed read ends the wait as well as saying so; kept stable, since useLoader reads again when it changes.
-  const { notify: tell } = ctx;
-  const notify = useCallback(
-    (message: string) => {
-      setLoadingMore(false);
-      tell(message);
-    },
-    [tell],
+  const [entries, reload] = useLoader<AuditEntry[]>(
+    project.id,
+    () => api.listAudit(project.id, limit.current),
+    ctx.notify,
   );
-  const [entries, reload] = useLoader<AuditEntry[]>(project.id, () => api.listAudit(project.id, limit.current), notify);
   /** The entry the dialog was on when its Next asked for older entries: it moves on from there once they arrive. */
   const advanceFrom = useRef<number | null>(null);
   const [result, setResult] = useState<AuditVerification | null>(null);
@@ -139,9 +134,8 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
         (!file || index.files.get(e.seq)?.some((f) => f.id === file)),
     );
 
-  // Older entries have arrived: the wait ends, and a dialog that asked for them steps on to the next one shown.
+  // Older entries have arrived: a dialog that asked for them steps on to the next one shown.
   useEffect(() => {
-    setLoadingMore(false);
     const from = advanceFrom.current;
     advanceFrom.current = null;
     if (from === null) return;
@@ -157,12 +151,12 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
     limit.current = entries.length + MORE;
     advanceFrom.current = advance ?? null;
     setLoadingMore(true);
-    reload();
+    void reload().finally(() => setLoadingMore(false));
   };
   const loadButton = (label: string, className?: string) => (
-    <button className={className} onClick={() => loadMore()} disabled={loadingMore}>
-      {loadingMore ? 'Loading older entries…' : label}
-    </button>
+    <LoadOlder className={className} onClick={() => loadMore()} loading={loadingMore}>
+      {label}
+    </LoadOlder>
   );
   const at = openSeq === null ? -1 : shown.findIndex((e) => e.seq === openSeq);
   const open = at >= 0 ? shown[at] : (entries.find((e) => e.seq === openSeq) ?? null);
@@ -503,9 +497,9 @@ function AuditEntryDetails(props: {
                     "Not in this project's log: the workspace log is shared, and this entry follows one from elsewhere",
                   )
                 ) : (
-                  <button className="link" onClick={props.loadOlder} disabled={props.loadingOlder}>
-                    {props.loadingOlder ? 'Loading older entries…' : 'Not loaded yet: load older entries'}
-                  </button>
+                  <LoadOlder className="link" onClick={props.loadOlder} loading={props.loadingOlder}>
+                    Not loaded yet: load older entries
+                  </LoadOlder>
                 )}
                 <span className="mono small audit-hash">{e.prevHash}</span>
               </span>
@@ -567,9 +561,9 @@ function AuditEntryDetails(props: {
                 Next <Icon name="chevron" size={14} />
               </button>
             ) : (
-              <button onClick={props.loadOlder} disabled={props.loadingOlder}>
-                {props.loadingOlder ? 'Loading older entries…' : 'Load older entries'} <Icon name="chevron" size={14} />
-              </button>
+              <LoadOlder onClick={props.loadOlder} loading={props.loadingOlder}>
+                Load older entries <Icon name="chevron" size={14} />
+              </LoadOlder>
             )}
           </div>
         )}
@@ -728,6 +722,15 @@ function CopyJson({ json }: { json: string }) {
       }
     >
       <Icon name={copied ? 'check' : 'copy'} size={13} /> {copied ? 'Copied' : 'Copy the JSON'}
+    </button>
+  );
+}
+
+/** A button that reads older entries into the log, saying so while it does. */
+function LoadOlder(props: { onClick(): void; loading?: boolean; className?: string; children: ReactNode }) {
+  return (
+    <button className={props.className} onClick={props.onClick} disabled={props.loading}>
+      {props.loading ? 'Loading older entries…' : props.children}
     </button>
   );
 }
