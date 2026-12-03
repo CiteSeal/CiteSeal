@@ -169,7 +169,11 @@ export function createReplica(deps: {
       const evidence = db.evidence.find((e) => e.id === d.evidenceId);
       return evidence ? { evidence } : undefined;
     }
-    if (entry.action === 'finding.record' || entry.action === 'finding.review') {
+    if (
+      entry.action === 'finding.record' ||
+      entry.action === 'finding.review' ||
+      entry.action === 'finding.second_check'
+    ) {
       const finding = db.findings.find((f) => f.id === d.findingId);
       return finding ? { finding } : undefined;
     }

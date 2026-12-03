@@ -883,6 +883,29 @@ export interface Finding {
   about?: { evidenceId: string; fileName: string; filePath: string; sha256: string };
   reviewedBy: string | null;
   reviewedAt: string | null;
+  /** The latest second check of it: a model's reading of whether the quotations support it. */
+  secondCheck?: ClaimCheck;
+}
+
+/**
+ * A model's answer to whether a finding's quotations, read in their context, support what it says, and the strongest
+ * reading against it. A proposal for a person to weigh, not a verification: the quotations themselves are checked
+ * word for word apart from this.
+ */
+export interface ClaimCheck {
+  verdict: 'supports' | 'partly' | 'does-not-support' | 'contradicts';
+  reasons: string;
+  /** The strongest reading against the finding. */
+  against: string;
+  /** The model connection and the model that answered, and whether it is private or public. */
+  profile: string;
+  model: string;
+  access: 'private' | 'public' | 'unknown';
+  /** Who asked for it, and when. */
+  by: string;
+  at: string;
+  /** The finding's words when it was checked: a check of earlier words is shown as such. */
+  of: { title: string; summary: string };
 }
 
 /** A finding or note a person writes themselves. Each quote is checked against the document like the model's. */

@@ -265,6 +265,7 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   keepOpen: [id, id, flag],
   freezeDocument: [id, id],
   citeCheckDocument: [id, id],
+  secondCheckFinding: [id, id],
   exportCiteCheck: [id, id],
   openEmailAttachment: [id, id, z.string().regex(/^\d{1,6}\.\d{1,6}$/)],
   transcribeDocument: [id, id, id, opt(from)],

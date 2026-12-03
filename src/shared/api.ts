@@ -285,6 +285,12 @@ export interface Api {
   /** The same check, saved as a PDF report where the person chooses. Null when they cancel. */
   exportCiteCheck(projectId: string, evidenceId: string): Promise<ExportResult | null>;
   /**
+   * Ask a model (`profileId`) whether a finding's quotations, each sent with the words around it, support what the
+   * finding says, and for the strongest reading against it. Kept on the finding as the model's reading; logged as a
+   * model call. Returns the finding.
+   */
+  secondCheckFinding(findingId: string, profileId: string): Promise<Finding>;
+  /**
    * Have a model write a scan or photograph out as Markdown in the original's layout, one page picture per call,
    * and keep it as evidence under the original. Returns the new record's id.
    */

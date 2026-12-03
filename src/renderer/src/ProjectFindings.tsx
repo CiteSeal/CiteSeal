@@ -8,6 +8,7 @@ import type { Ctx } from './App';
 import { memberName } from './derived';
 import { count, Empty, errorText, Field, fmtDate, Icon, Loading, SealCheck, shortHash } from './ui';
 import type { Jump } from './Project';
+import { SecondCheckDialog, SecondCheckResult } from './SecondCheck';
 
 // The Findings tab, and the form a person writes a finding in.
 
@@ -34,6 +35,8 @@ export function FindingsTab({
       document.getElementById(`finding-${focus.findingId}`)?.scrollIntoView({ block: 'center' });
   }, [focus, shownOnce]);
   const [adding, setAdding] = useState(false);
+  /** The finding a second check is being asked for. */
+  const [checking, setChecking] = useState<Finding | null>(null);
   // Findings already listed when the tab opens are simply there; one recorded while it is open arrives.
   // Worked out once per load, so a later redraw does not cut the arrival short.
   const seen = useRef<{ list: Finding[] | null; ids: Set<string> | null; arrived: Set<string> }>({
@@ -76,6 +79,9 @@ export function FindingsTab({
   };
   return (
     <div className="scroll pad-lg stack">
+      {checking && (
+        <SecondCheckDialog ctx={ctx} finding={checking} onClose={() => setChecking(null)} onDone={() => reload()} />
+      )}
       {adding ? (
         <FindingForm
           ctx={ctx}
@@ -128,6 +134,7 @@ export function FindingsTab({
           {f.citations.map((c, i) => (
             <CitationQuote key={i} c={c} openDocument={openDocument} />
           ))}
+          {f.secondCheck && <SecondCheckResult check={f.secondCheck} finding={f} name={name} />}
           <div className="row between">
             <span className="muted small">
               {f.author ? `Written by ${name(f.author)}` : `Proposed by ${f.proposedBy}`} · {fmtDate(f.createdAt)}
@@ -140,6 +147,15 @@ export function FindingsTab({
             </span>
             {!readOnly && (
               <div className="row">
+                {f.citations.length > 0 && (
+                  <button
+                    className="ghost"
+                    title="Ask an AI model whether the quotations support this finding, and for the reading against it"
+                    onClick={() => setChecking(f)}
+                  >
+                    {f.secondCheck ? 'Check again' : 'Second check'}
+                  </button>
+                )}
                 {f.status !== 'proposed' && <button onClick={() => void setStatus(f.id, 'proposed')}>Reopen</button>}
                 {f.status !== 'rejected' && <button onClick={() => void setStatus(f.id, 'rejected')}>Reject</button>}
                 {f.status !== 'confirmed' && (

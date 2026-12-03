@@ -132,6 +132,8 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       return `${who} saved a copy of ${doc(d.evidenceId, d.name)} to a file (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;
     case 'chat.export':
       return `${who} exported the session ${q(str(d.title) ?? 'untitled')} as a PDF: ${num(d.turns) ?? 0} message${num(d.turns) === 1 ? '' : 's'} and ${num(d.steps) ?? 0} step${num(d.steps) === 1 ? '' : 's'} (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;
+    case 'finding.second_check':
+      return `${who} had ${str(d.model) ?? str(d.profile) ?? 'a model'} check whether the quotations behind the finding ${q(str(d.title) ?? 'untitled')} support it: ${({ supports: 'it said they do', partly: 'it said they do in part', 'does-not-support': 'it said they do not', contradicts: 'it said they contradict it' } as Record<string, string>)[String(d.verdict)] ?? 'it answered'}. The model's reading, not a verification.`;
     case 'draft.cite_check':
       return `${who} cite-checked ${doc(d.evidenceId, d.name)} (SHA-256 ${hash(d.sha256)}) against ${plural(num(d.documentsSearched) ?? 0, 'document')}: of ${plural(num(d.quotations) ?? 0, 'quotation')}, ${num(d.verified) ?? 0} verified, ${num(d.wrongPage) ?? 0} on another page, ${num(d.otherDocument) ?? 0} in another document, ${num(d.differs) ?? 0} not word for word and ${num(d.notFound) ?? 0} not found.`;
     case 'draft.cite_check_export':

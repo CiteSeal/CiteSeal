@@ -2,12 +2,16 @@ import type { Api, Disclosure, EvidenceRecord, Finding, TriageReport } from '../
 import { annotationsFor } from '../annotations';
 import { checkTypedQuotes } from '../quoteCheck';
 import { runTriage } from '../triage';
-import { newId, now, stampReview } from '../util';
+import { newId, now, sha256Hex, stampReview } from '../util';
+import { accessOf, missingKey } from '../../shared/providers';
+import { createModelProvider, modelKeyName } from '../models';
+import { CLAIM_CHECK_SYSTEM, claimCheckMessage, inContext, parseClaimCheck } from '../claimCheck';
 import { clientInfo, type ApiContext } from './context';
 
 /** Findings, cross-checks, highlights, the evidence list and the audit log. */
 export function findingMethods(
-  ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs' | 'crossChecks'> & {
+  ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs' | 'crossChecks' | 'secrets'> & {
+    models: Pick<ApiContext['models'], 'profileById'>;
     team: Pick<ApiContext['team'], 'remote' | 'share' | 'freshen' | 'projectLog'>;
     access: Pick<ApiContext['access'], 'me' | 'requireRole' | 'projectFor'>;
     storage: Pick<ApiContext['storage'], 'search'>;
@@ -21,12 +25,13 @@ export function findingMethods(
   | 'listFindings'
   | 'setFindingStatus'
   | 'addFinding'
+  | 'secondCheckFinding'
   | 'listEvidence'
   | 'verifyEvidence'
   | 'listAudit'
   | 'verifyAudit'
 > {
-  const { deps, store, audit, evidence, db, runs, crossChecks } = ctx;
+  const { deps, store, audit, evidence, db, runs, crossChecks, secrets } = ctx;
   const { remote, share, freshen, projectLog } = ctx.team;
   const { me, requireRole, projectFor } = ctx.access;
   return {
@@ -157,6 +162,109 @@ export function findingMethods(
         action: 'finding.review',
         detail: { findingId, status },
       });
+    },
+
+    async secondCheckFinding(findingId, profileId) {
+      const finding = db.findings.find((f) => f.id === findingId);
+      if (!finding) throw new Error('That finding no longer exists.');
+      if (finding.citations.length === 0)
+        throw new Error('This is a note: it quotes no document, so there is nothing to check it against.');
+      const { member } = projectFor(finding.projectId, true);
+      const profile = ctx.models.profileById(profileId);
+      if (!deps.modelProviderFor && missingKey({ ...profile, hasKey: secrets.has(modelKeyName(profile.id)) }))
+        throw new Error(`${profile.name} has no API key saved on this computer. Add it under Settings › AI models.`);
+      const provider = deps.modelProviderFor?.(profile) ?? createModelProvider(profile, secrets);
+      const client = (deps.clientInfo ?? clientInfo)();
+      const model = {
+        profile: profile.name,
+        model: profile.model,
+        endpoint: profile.baseUrl ?? 'api.anthropic.com',
+        access: accessOf(profile),
+      };
+      // Each document quoted is opened for this model, so what it was sent is on that document's record.
+      const contexts: string[] = [];
+      for (const c of finding.citations) {
+        const rec = evidence.open(c.evidenceId, finding.projectId, {
+          actor: member.id,
+          via: 'second-check',
+          user: { id: member.id, name: member.name },
+          client,
+          model,
+        });
+        const text = await evidence.text(rec);
+        contexts.push(inContext(text.pages[c.page - 1] ?? '', c.quote));
+      }
+      const message = claimCheckMessage(finding, contexts);
+      const evidenceSent = [...new Set(finding.citations.map((c) => c.evidenceId))];
+      audit.append({
+        actor: member.id,
+        projectId: finding.projectId,
+        action: 'model.request',
+        detail: {
+          purpose: 'second-check',
+          findingId,
+          profile: profile.name,
+          requestedModel: profile.model,
+          endpoint: model.endpoint,
+          access: model.access,
+          dataPolicy: profile.dataPolicy,
+          charsSent: CLAIM_CHECK_SYSTEM.length + message.length,
+          evidenceSent,
+          picturesSent: [],
+          ...client,
+        },
+      });
+      const res = await provider.run({
+        system: CLAIM_CHECK_SYSTEM,
+        turns: [{ role: 'user', text: message, by: member.id, at: now() }],
+        tools: [],
+        signal: new AbortController().signal,
+        onText: () => {},
+      });
+      audit.append({
+        actor: member.id,
+        projectId: finding.projectId,
+        action: 'model.response',
+        detail: {
+          purpose: 'second-check',
+          findingId,
+          profile: profile.name,
+          kind: profile.kind,
+          requestedModel: profile.model,
+          servedModel: res.servedModel,
+          endpoint: model.endpoint,
+          access: model.access,
+          stop: res.stop,
+          textSha256: sha256Hex(res.text),
+          ...(res.usage ? { usage: res.usage } : {}),
+        },
+      });
+      const read = parseClaimCheck(res.text);
+      if (!read)
+        throw new Error(`${profile.name} did not answer in the form asked for. Try again, or with another model.`);
+      finding.secondCheck = {
+        ...read,
+        profile: profile.name,
+        model: res.servedModel || profile.model,
+        access: model.access,
+        by: member.id,
+        at: now(),
+        of: { title: finding.title, summary: finding.summary },
+      };
+      store.save();
+      audit.append({
+        actor: member.id,
+        projectId: finding.projectId,
+        action: 'finding.second_check',
+        detail: {
+          findingId,
+          title: finding.title,
+          verdict: read.verdict,
+          profile: profile.name,
+          model: finding.secondCheck.model,
+        },
+      });
+      return finding;
     },
 
     async addFinding(projectId, input) {

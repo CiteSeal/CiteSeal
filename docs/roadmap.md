@@ -117,6 +117,11 @@ CiteSeal already has the checker.
 
 ### A second check on the claim
 
+**Built on December 3, 2026** (manual, [chapter 5](manual/05-findings.md#a-second-check-on-a-finding)): a chosen
+model reads a finding and each quotation in its context and answers whether they support it (supports, in part, does
+not, contradicts), why, and the strongest reading against it; kept on the finding as the model's reading, shared with
+the team, logged as a model call.
+
 The quotation check proves the words are in the document, not that they support the finding. A second model call
 would judge whether the quotation supports the summary and argue the other side, with the result shown as the
 model's proposal, never as a verification. Relativity aiR shows a "Consideration" against each call; Everlaw Deep Dive

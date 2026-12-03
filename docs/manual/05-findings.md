@@ -23,6 +23,24 @@ Every finding the assistant records starts as **proposed**. A person then presse
 **Reopen** undoes either. Who decided and when is recorded. The top of the tab says how many findings still wait for a
 decision; once none do, it reads **Every finding has a decision**, with how many were confirmed and rejected.
 
+## A second check on a finding
+
+That a quotation's words are on the page does not show that they bear the finding out. **Second check** on a finding
+asks an AI model that other question. You choose the model; the dialog says whether it is private or public before
+anything is sent. The model is sent the finding's title and summary and each of its quotations with about 600
+characters around it on its page, and answers with:
+
+- a verdict: **Supports it**, **Supports it in part**, **Does not support it** or **Contradicts it**;
+- its reasons, naming the quotations they rest on;
+- **The other side**: the strongest reading against the finding, in those passages or what they leave out.
+
+The answer is shown under the finding's quotations, with the model, who asked and when, and labeled as a model's
+reading, not a verification: it does not confirm or reject anything, and a person still decides. **Check again** asks
+again, with the same model or another, and keeps only the latest answer. If the finding is changed afterwards, the
+answer says that it is a reading of its earlier words. The call is in the audit log like the assistant's, with the
+documents sent, and each document's record shows which model was sent its words. In a shared project teammates see the
+answer with the finding. A note, which quotes nothing, has nothing to check.
+
 ## Adding your own finding or note
 
 Not everything worth recording comes from the assistant. Press **Add a finding or note** and fill in a title, what you
