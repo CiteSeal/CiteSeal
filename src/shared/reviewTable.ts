@@ -109,3 +109,82 @@ export function groupDigits(digits: string): string {
   if (!m) return digits;
   return `${m[1]}${m[2].replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${m[3] ?? ''}`;
 }
+
+/**
+ * Questions to start a first table from, for the reviews people most often begin with. Each fills the new table's
+ * form, to be changed before it is saved; none is kept anywhere but in the table made from it.
+ */
+export interface TableStarter {
+  id: string;
+  /** What the choice is called, and the table's name to begin with. */
+  name: string;
+  columns: { label: string; question: string; kind: ReviewAnswerKind }[];
+}
+
+export const TABLE_STARTERS: TableStarter[] = [
+  {
+    id: 'contracts',
+    name: 'Contracts',
+    columns: [
+      { label: 'Parties', question: 'Who are the parties to the agreement?', kind: 'text' },
+      { label: 'Signed', question: 'When was the agreement signed?', kind: 'date' },
+      { label: 'Ends', question: 'When does the term of the agreement end?', kind: 'date' },
+      { label: 'Renews by itself', question: 'Does the agreement renew automatically?', kind: 'yes-no' },
+      {
+        label: 'Notice to end',
+        question: 'How much notice must be given to end the agreement, and by whom?',
+        kind: 'text',
+      },
+      { label: 'Governing law', question: 'Which law governs the agreement?', kind: 'text' },
+    ],
+  },
+  {
+    id: 'leases',
+    name: 'Leases',
+    columns: [
+      { label: 'Premises', question: 'Which premises are leased?', kind: 'text' },
+      { label: 'Ends', question: 'When does the lease term end?', kind: 'date' },
+      { label: 'Monthly rent', question: 'What is the monthly rent? Give the amount alone.', kind: 'number' },
+      {
+        label: 'Assignment needs consent',
+        question: "Does the tenant need the landlord's consent to assign the lease?",
+        kind: 'yes-no',
+      },
+      { label: 'Governing law', question: 'Which law governs the lease?', kind: 'text' },
+    ],
+  },
+  {
+    id: 'invoices',
+    name: 'Invoices and payments',
+    columns: [
+      { label: 'Issued by', question: 'Who issued the invoice?', kind: 'text' },
+      { label: 'Billed to', question: 'Who is the invoice addressed to?', kind: 'text' },
+      { label: 'Dated', question: 'What date does the invoice carry?', kind: 'date' },
+      { label: 'Total', question: 'What is the total amount due? Give the amount alone.', kind: 'number' },
+      { label: 'Currency', question: 'In which currency is the total?', kind: 'text' },
+      { label: 'Due', question: 'When is payment due?', kind: 'date' },
+    ],
+  },
+  {
+    id: 'correspondence',
+    name: 'Correspondence',
+    columns: [
+      { label: 'Sent', question: 'When was it sent?', kind: 'date' },
+      { label: 'From', question: 'Who sent it?', kind: 'text' },
+      { label: 'To', question: 'Who was it sent to?', kind: 'text' },
+      { label: 'About', question: 'What is it about, in one sentence?', kind: 'text' },
+      { label: 'Asks for', question: 'What, if anything, does it ask the recipient to do?', kind: 'text' },
+    ],
+  },
+  {
+    id: 'reports',
+    name: 'Expert reports',
+    columns: [
+      { label: 'Author', question: 'Who wrote the report, and in what capacity?', kind: 'text' },
+      { label: 'Dated', question: 'What date does the report carry?', kind: 'date' },
+      { label: 'Instructed by', question: 'Who instructed the author?', kind: 'text' },
+      { label: 'Question', question: 'What question was the author asked to address?', kind: 'text' },
+      { label: 'Conclusion', question: 'What does the author conclude?', kind: 'text' },
+    ],
+  },
+];

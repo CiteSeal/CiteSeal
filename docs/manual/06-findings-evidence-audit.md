@@ -59,8 +59,14 @@ leases, contracts, invoices or statements side by side: when each ends, what it 
 
 ![A review table of four leases: dates, rents, governing law and consent to assign, with a seal on confirmed answers and an open ring on proposed ones, and one answer opened beside the table with its quotation](../screens/review-table.png)
 
-**Setting one up.** On the **Review tables** tab press **Set up a review table** (or **New table**, beside the table's name, when there is one
-already). Give it a name, then its questions. Each question has a **heading**, which the column shows ("Term"), the
+**Setting one up.** On the **Review tables** tab, choose what to start from. A project with no table yet offers
+sets of questions for the reviews most often begun with: **Contracts**, **Leases**, **Invoices and payments**,
+**Correspondence** and **Expert reports**, each listing the questions it asks. **Your own questions** starts a blank
+table. Whichever you choose opens the table's form with its name and questions filled in, for you to change, add to or
+take out before the table is made; nothing about the choice is kept. To make another table later, use the **⋯**
+menu beside **Fill with the assistant…** and choose **New table…**, which starts blank.
+
+Each question has a **heading**, which the column shows ("Term"), the
 question itself as you would ask a colleague ("When does the lease end?"), and the form its answer takes:
 
 - **Words**, for a short answer in the document's terms;
@@ -70,15 +76,18 @@ question itself as you would ask a colleague ("When does the lease end?"), and t
 
 Then choose its documents (see [Choosing the documents](#choosing-the-documents) below) and press **Create table**.
 
-**Filling it.** Press **Fill with the assistant…**. A new session opens with the request written in, for you to
-change or send. The assistant opens each file and answers each open cell from that file alone, quoting the
-passage that gives the answer. Each quote is checked word for word against the stored page, as a finding's is. An
-answer whose quote is not on the page, or not in that row's document, is refused. When a document does not answer a
-question, the cell says **Not stated**. Every answer starts as **proposed**. With many documents, the assistant hands
-batches of rows to helpers.
+**Filling it.** A table with no answers yet shows the next step above it. With more than three documents it offers
+**Try on the first 3…**, to see how the questions work on a few documents before running them all, and **Fill all…**;
+once there are answers, **Fill with the assistant…** above the table fills every open cell. Each opens a new session
+with the request written in, for you to change or send.
 
-To try the questions on a few documents first, tick their rows and press **Fill 2 rows…** (or however many you
-chose). Check those answers, change the questions if you need to, then fill the rest.
+The assistant opens each file and answers each open cell from that file alone, quoting the passage that gives the
+answer. Each quote is checked word for word against the stored page, as a finding's is, and an answer whose quote is not
+on the page, or not in that row's file, is refused. When a file does not answer a question, the cell says **Not
+stated**. Every answer starts as **proposed**. With many documents, the assistant hands batches of rows to helpers.
+
+To fill particular documents, tick their rows and press **Fill 2 rows…** (or however many you chose). Check those
+answers, change a question with **Edit…** if it misses, then fill the rest.
 
 **Checking it.** Each cell shows its answer and a mark: an open ring for proposed, the seal for confirmed, a struck
 ring for rejected. Each column's heading says how many of its answers are confirmed, and carries the seal once all
@@ -113,7 +122,7 @@ documents (see [Choosing the documents](#choosing-the-documents)). Before saving
 not touched.
 
 **Finding your way.** Type in the box to show only the documents whose name or folder contains the words. Tick
-**Only rows with answers to give or check** to hide the rows whose every answer is confirmed. Click a document's name
+**Only rows not yet confirmed** to hide the rows whose every answer is confirmed. Click a document's name
 to open it. A long table is drawn as you scroll: the first 100 documents at once, more as you near the end of
 them.
 
@@ -143,7 +152,7 @@ then each folder inside it.
 
 ### Exporting a review table
 
-Press **Export…** and choose:
+Choose **Export…** from the **⋯** menu beside **Fill with the assistant…**, then:
 
 - **Excel workbook**, with three sheets. **Answers** is the table as shown, each answer beside its status; numbers go
   in as numbers, so they can be added up. **Quotations** has one row for each passage quoted, with its page,

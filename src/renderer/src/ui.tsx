@@ -118,7 +118,8 @@ export function ConfirmButton(props: {
   };
   return (
     <>
-      <button className={props.className} disabled={props.disabled} onClick={() => setOpen(true)}>
+      {/* Never a submit: inside a form, a button without a type would send the form instead of asking. */}
+      <button type="button" className={props.className} disabled={props.disabled} onClick={() => setOpen(true)}>
         {props.label}
       </button>
       {open &&

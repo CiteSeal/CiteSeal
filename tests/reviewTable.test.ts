@@ -12,6 +12,8 @@ import { Store, upgradeReviewTables } from '../src/main/store';
 import { columnName } from '../src/main/xlsx';
 import { describeAudit } from '../src/shared/auditText';
 import type { ReviewCell, ReviewRow } from '../src/shared/types';
+import { tableFields } from '../src/main/reviewTables';
+import { TABLE_STARTERS } from '../src/shared/reviewTable';
 import { answerLabel, cellState, normalAnswer, tableProgress } from '../src/shared/reviewTable';
 import { fixture, tempDir } from './helpers';
 
@@ -401,5 +403,16 @@ describe('the review table', () => {
       { key: ka, sourceId: a.sourceId, fileRef: a.fileRef, name: 'lease-a.txt', path: '/Case/lease-a.txt' },
     ]);
     expect(db.reviewCells[0].rowKey).toBe(ka);
+  });
+});
+
+describe('the questions a first table starts from', () => {
+  it('each make a table as they are, with headings of their own', async () => {
+    const dir = tempDir();
+    const store = new Store(dir);
+    for (const st of TABLE_STARTERS) {
+      const t = tableFields(store, 'proj_1', { name: st.name, columns: st.columns, rows: [] });
+      expect(t.columns.map((c) => c.label)).toEqual(st.columns.map((c) => c.label));
+    }
   });
 });

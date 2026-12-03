@@ -8832,3 +8832,36 @@ details[open] > :not(summary) {
 .rt-folder-head .icon {
   align-self: center;
 }
+/* The empty tab: the questions a first table can start from, under the explanation, at its width. */
+.rt-starters {
+  width: min(720px, 100% - 48px);
+  margin: -8px auto 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rt-starters-head {
+  margin: 0;
+  font-weight: 600;
+}
+.rt-starters .choices {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.rt-starters p.muted {
+  margin: 0;
+}
+/* A table with no answers yet: the next step, in the accent's paper, above the table it is about. */
+.rt-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--quote-line);
+  border-radius: var(--r-md);
+  background: var(--quote);
+}
+.rt-next > div:first-child {
+  flex: 1 1 360px;
+}

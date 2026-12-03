@@ -8,6 +8,8 @@ import {
   type CellState,
   KIND_LABEL,
   openToAnswer,
+  TABLE_STARTERS,
+  type TableStarter,
   tableProgress,
 } from '../../shared/reviewTable';
 import type {
@@ -24,6 +26,7 @@ import type {
 } from '../../shared/types';
 import { api, onProjectChanged } from './api';
 import type { Ctx } from './App';
+import { Overflow } from './Overflow';
 import { CitationQuote } from './ProjectFindings';
 import { ExportSaved } from './ProjectMenu';
 import { useLoader } from './useLoader';
@@ -78,6 +81,9 @@ export function ReviewTablesTab({
     try {
       setCells(await api.listReviewCells(tableId));
     } catch (err) {
+      // The table was deleted, here or by a teammate: the list of tables is read again instead of telling of it.
+      const still = await api.listReviewTables(project.id).catch(() => null);
+      if (still && !still.some((t) => t.id === tableId)) return void reloadTables();
       ctx.notify(errorText(err));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -90,6 +96,8 @@ export function ReviewTablesTab({
   useEffect(() => onProjectChanged(project.id, ['project'], () => void loadCells()), [project.id, loadCells]);
 
   const [setup, setSetup] = useState<'new' | 'edit' | null>(null);
+  /** The questions a new table starts from, chosen on the empty tab. */
+  const [starter, setStarter] = useState<TableStarter | null>(null);
   const [exporting, setExporting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   /** Answers just confirmed: the seal comes down on each, one after another when several were confirmed at once. */
@@ -259,6 +267,7 @@ export function ReviewTablesTab({
       project={project}
       table={setup === 'edit' ? table : null}
       cells={setup === 'edit' ? (cells ?? []) : []}
+      starter={setup === 'new' ? starter : null}
       onClose={() => setSetup(null)}
       onSaved={(t) => {
         setSetup(null);
@@ -270,33 +279,53 @@ export function ReviewTablesTab({
 
   if (!table) {
     return (
-      <>
+      <div className="scroll">
         {form}
-        <Empty
-          icon="grid"
-          title="No review tables yet"
-          action={
-            !readOnly && (
-              <button className="primary" onClick={() => setSetup('new')}>
-                <Icon name="plus" size={14} /> Set up a review table
-              </button>
-            )
-          }
-        >
-          A review table asks the same questions of many documents: the documents are its rows and the questions its
-          columns. The assistant answers each cell from that one document, quoting the passage that gives the answer,
-          and you confirm or reject each answer.
+        <Empty icon="grid" title="Ask the same questions of many documents">
+          Each document is a row and each question a column. The assistant answers every cell from that one document,
+          quoting the passage, and you confirm each answer.
         </Empty>
-      </>
+        {!readOnly && (
+          <div className="rt-starters">
+            <p className="rt-starters-head">Start from</p>
+            <div className="choices">
+              {TABLE_STARTERS.map((st) => (
+                <button
+                  key={st.id}
+                  className="choice"
+                  onClick={() => {
+                    setStarter(st);
+                    setSetup('new');
+                  }}
+                >
+                  <span className="choice-title">{st.name}</span>
+                  <span className="choice-text">{st.columns.map((c) => c.label).join(' · ')}</span>
+                </button>
+              ))}
+              <button
+                className="choice"
+                onClick={() => {
+                  setStarter(null);
+                  setSetup('new');
+                }}
+              >
+                <span className="choice-title">Your own questions</span>
+                <span className="choice-text">A blank table to write the questions for.</span>
+              </button>
+            </div>
+            <p className="muted small">Every question can be changed before the table is made, and after.</p>
+          </div>
+        )}
+      </div>
     );
   }
 
   if (!cells || !progress) return <Loading label="Loading the answers…" />;
   const filtered = Boolean(needle || openOnly);
 
-  const fill = () => {
+  const fill = (only?: ReviewRow[]) => {
     if (!ask) return;
-    const chosenRows = table.rows.filter((r) => picked.has(r.key));
+    const chosenRows = only ?? table.rows.filter((r) => picked.has(r.key));
     const named = (list: ReviewRow[]) =>
       list.map((r) => `${r.name} (source_id ${r.sourceId}, file_id ${r.fileRef})`).join('; ');
     ask(
@@ -330,6 +359,8 @@ export function ReviewTablesTab({
     return null;
   };
   const allPicked = rows.length > 0 && rows.every((r) => picked.has(r.key));
+  /** Nothing answered yet: the line above the table says what to do next, so the header's Fill steps back. */
+  const firstRun = !readOnly && Boolean(ask) && table.rows.length > 0 && progress.empty === progress.total;
   const sealOrder = new Map(sealed.map((id, i) => [id, i]));
 
   return (
@@ -356,21 +387,16 @@ export function ReviewTablesTab({
               <h2 className="rt-name">{table.name}</h2>
             )}
             {!readOnly && (
-              <>
-                <button onClick={() => setSetup('edit')}>
-                  <Icon name="pencil" size={14} /> Edit…
-                </button>
-                <button onClick={() => setSetup('new')}>
-                  <Icon name="plus" size={14} /> New table
-                </button>
-              </>
+              <button onClick={() => setSetup('edit')}>
+                <Icon name="pencil" size={14} /> Edit…
+              </button>
             )}
           </div>
           <div className="chron-actions">
             {!readOnly && ask && (
               <button
-                className="primary"
-                onClick={fill}
+                className={firstRun ? undefined : 'primary'}
+                onClick={() => fill()}
                 title="Opens a new session with the request written in, for you to send"
               >
                 <Icon name="ai" size={14} />{' '}
@@ -383,7 +409,24 @@ export function ReviewTablesTab({
                 {filtered ? `Confirm ${proposedShown.length} proposed` : 'Confirm all proposed'}
               </button>
             )}
-            <button onClick={() => setExporting(true)}>Export…</button>
+            <Overflow
+              label="More for this table"
+              items={[
+                ...(readOnly
+                  ? []
+                  : [
+                      {
+                        label: 'New table…',
+                        icon: 'plus' as const,
+                        onSelect: () => {
+                          setStarter(null);
+                          setSetup('new');
+                        },
+                      },
+                    ]),
+                { label: 'Export…', icon: 'file' as const, onSelect: () => setExporting(true) },
+              ]}
+            />
           </div>
         </div>
         <div className="chron-bar">
@@ -399,7 +442,7 @@ export function ReviewTablesTab({
           </div>
           <label className="row rt-open-only">
             <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />
-            <span>Only rows with answers to give or check</span>
+            <span>Only rows not yet confirmed</span>
           </label>
         </div>
         {confirming && (
@@ -489,6 +532,27 @@ export function ReviewTablesTab({
             </>
           )}
         </p>
+        {firstRun && (
+          // A table with no answers yet: what to do next, and the way to try the questions before running them all.
+          <div className="rt-next" role="note">
+            <div>
+              <strong>Next, fill it in.</strong>{' '}
+              {table.rows.length > 3
+                ? 'Try the questions on a few documents first. Check those answers, change a question if it misses, then fill the rest.'
+                : 'The assistant answers each cell from its document, with the passage that gives the answer, for you to check.'}
+            </div>
+            <div className="row">
+              {table.rows.length > 3 && (
+                <button className="primary" onClick={() => fill(table.rows.slice(0, 3))}>
+                  <Icon name="ai" size={14} /> Try on the first 3…
+                </button>
+              )}
+              <button className={table.rows.length > 3 ? undefined : 'primary'} onClick={() => fill([])}>
+                {table.rows.length > 3 ? `Fill all ${table.rows.length}…` : 'Fill the table…'}
+              </button>
+            </div>
+          </div>
+        )}
         {table.rows.length === 0 ? (
           <p className="muted">
             This table has no documents yet. Use Edit… to choose them, or ask the assistant to open the documents and
@@ -535,12 +599,14 @@ export function ReviewTablesTab({
                         {c.label}
                       </span>
                       <span className="rt-col-meta">
-                        {KIND_LABEL[c.kind]} ·{' '}
+                        {KIND_LABEL[c.kind]}
                         {sealedColumns.has(c.id)
                           ? table.rows.length === 1
-                            ? 'confirmed'
-                            : `all ${table.rows.length} confirmed`
-                          : `${confirmedIn.get(c.id) ?? 0} of ${table.rows.length} confirmed`}
+                            ? ' · confirmed'
+                            : ` · all ${table.rows.length} confirmed`
+                          : (confirmedIn.get(c.id) ?? 0) > 0
+                            ? ` · ${confirmedIn.get(c.id)} of ${table.rows.length} confirmed`
+                            : ''}
                       </span>
                     </th>
                   ))}
@@ -581,20 +647,31 @@ export function ReviewTablesTab({
             )}
           </div>
         )}
-        <p className="muted small">
-          <span className="rt-legend">
-            <span className="rt-dot proposed" /> proposed
-          </span>
-          <span className="rt-legend">
-            <SealCheck size={12} /> confirmed
-          </span>
-          <span className="rt-legend">
-            <span className="rt-dot rejected" /> rejected
-          </span>
-          <span className="rt-legend">
-            <span className="rt-dot changed" /> answers an earlier wording of the question
-          </span>
-        </p>
+        {progress.empty < progress.total && (
+          // Only the marks this table shows are explained.
+          <p className="muted small">
+            {progress.proposed > 0 && (
+              <span className="rt-legend">
+                <span className="rt-dot proposed" /> proposed
+              </span>
+            )}
+            {progress.confirmed > 0 && (
+              <span className="rt-legend">
+                <SealCheck size={12} /> confirmed
+              </span>
+            )}
+            {progress.rejected > 0 && (
+              <span className="rt-legend">
+                <span className="rt-dot rejected" /> rejected
+              </span>
+            )}
+            {progress.changed > 0 && (
+              <span className="rt-legend">
+                <span className="rt-dot changed" /> answers an earlier wording of the question
+              </span>
+            )}
+          </p>
+        )}
       </div>
       {open && openColumn && (
         <CellPanel
@@ -682,7 +759,7 @@ const GridRow = memo(
             <button className="doc-link" onClick={() => openFile(row)} title={row.path}>
               {row.name}
             </button>
-            <span className="rt-doc-path">{row.path}</span>
+            {folderOf(row.path) !== '/' && <span className="rt-doc-path">{folderOf(row.path)}</span>}
           </span>
         </th>
         {columns.map((c, i) => {
@@ -728,6 +805,11 @@ const GridRow = memo(
     a.readOnly === b.readOnly &&
     a.openFile === b.openFile,
 );
+
+/** The folder a file is in, within the project's folder: "/" at its top. */
+function folderOf(path: string): string {
+  return path.slice(0, Math.max(path.lastIndexOf('/'), 0)) || '/';
+}
 
 function columnById(table: ReviewTable, id: string): ReviewColumn {
   return table.columns.find((c) => c.id === id)!;
@@ -998,6 +1080,7 @@ function TableForm({
   project,
   table,
   cells,
+  starter,
   onClose,
   onSaved,
 }: {
@@ -1005,13 +1088,19 @@ function TableForm({
   project: Project;
   table: ReviewTable | null;
   cells: ReviewCell[];
+  /** For a new table: the questions it starts from. */
+  starter?: TableStarter | null;
   onClose(): void;
   /** The table saved, or null when it was deleted. */
   onSaved(table: ReviewTable | null): void;
 }) {
-  const [name, setName] = useState(table?.name ?? '');
+  const [name, setName] = useState(table?.name ?? starter?.name ?? '');
   const [columns, setColumns] = useState<ColumnDraft[]>(
-    table ? table.columns.map((c) => ({ ...c, key: c.id })) : [blankColumn()],
+    table
+      ? table.columns.map((c) => ({ ...c, key: c.id }))
+      : starter
+        ? starter.columns.map((c) => ({ ...blankColumn(), ...c }))
+        : [blankColumn()],
   );
   const [rows, setRows] = useState<Set<string>>(new Set(table?.rows.map((r) => r.key) ?? []));
   const [filter, setFilter] = useState('');
@@ -1043,7 +1132,10 @@ function TableForm({
       out.set(f.key, { key: f.key, sourceId: f.sourceId, fileRef: f.fileRef, name: f.name, path: f.path });
     }
     if (index) for (const r of table?.rows ?? []) if (!out.has(r.key)) out.set(r.key, { ...r, gone: true });
-    return [...out.values()].sort((a, b) => a.path.localeCompare(b.path));
+    // In the order the list shows them, which is the order the table's rows take: the files at the top of the
+    // project's folder first, then each folder inside it.
+    const place = (r: ReviewRow) => (folderOf(r.path) === '/' ? '' : folderOf(r.path));
+    return [...out.values()].sort((a, b) => place(a).localeCompare(place(b)) || a.name.localeCompare(b.name));
   }, [index, table]);
   const shown = useMemo(
     () => listed.filter((r) => !needle || `${r.name} ${r.path}`.toLowerCase().includes(needle)),
@@ -1126,10 +1218,7 @@ function TableForm({
         </Field>
         <fieldset className="rt-questions">
           <legend>Questions</legend>
-          <p className="muted small">
-            Each question is a column, asked of every document. Write it as you would ask a colleague; the heading is
-            what the column shows.
-          </p>
+          <p className="muted small">Each question becomes a column. Ask it as you would ask a colleague.</p>
           {columns.map((c, i) => (
             <div key={c.key} className="rt-question card">
               <div className="row">
@@ -1179,8 +1268,7 @@ function TableForm({
                   <Icon name="trash" size={14} />
                 </button>
               </div>
-              <textarea
-                rows={2}
+              <input
                 aria-label={`Question ${i + 1}`}
                 placeholder="The question, such as: When does the lease end?"
                 value={c.question}
@@ -1197,8 +1285,8 @@ function TableForm({
         <fieldset className="rt-docs">
           <legend>Documents ({rows.size} chosen)</legend>
           <p className="muted small">
-            Every file in the project's folders is listed, opened or not. A file is opened when its answers are filled
-            in. Adding or taking out a folder on the Sources tab changes this list.
+            Every file in the project's folders. Tick a folder to choose all of its files; nothing is opened until it is
+            answered.
           </p>
           <div className="row">
             <div className="filter-search">
