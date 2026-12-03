@@ -51,10 +51,12 @@ Images are 1270 × 760, rendered at twice that size for sharp display, in `galle
 |---|---|---|
 | 1 | `01-every-quote-checked.png` | Headline and the Findings tab: confirmed findings with quote, file, page and fingerprint. |
 | 2 | `02-a-person-decides.png` | A session: each step the assistant took, ending in proposed findings. |
-| 3 | `03-read-it-yourself.png` | The review screen: a highlighted passage with its comment and the findings that quote it. |
-| 4 | `04-on-record.png` | The Evidence tab: every document fingerprinted, and which model received it. |
-| 5 | `05-whole-case.png` | The Files timeline: every document by the date it was written. |
-| 6 | `06-your-model.png` | AI model settings, and the app's three commitments. |
+| 3 | `03-chronology.png` | The Chronology tab: dated facts with checked quotes, proposed and confirmed, and a gap with nothing on record. |
+| 4 | `04-whos-who.png` | The People tab: a person with what the documents say they are, and the facts that name them. |
+| 5 | `05-read-it-yourself.png` | The review screen: a highlighted passage with its comment and the findings that quote it. |
+| 6 | `06-on-record.png` | The Evidence tab: every document fingerprinted, and which model received it. |
+| 7 | `07-whole-case.png` | The Files timeline: every document by the date it was written. |
+| 8 | `08-your-model.png` | AI model settings, and the app's three commitments. |
 
 Thumbnail: `thumbnail.png` (240 × 240), the app icon.
 

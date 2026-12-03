@@ -10,7 +10,16 @@ const out = path.resolve(here, '..', 'gallery');
 fs.mkdirSync(out, { recursive: true });
 const light = fs.readFileSync(path.join(brand, 'citeseal-mark.svg'), 'utf8');
 const dark = fs.readFileSync(path.join(brand, 'citeseal-mark-dark.svg'), 'utf8');
-const names = ['01-every-quote-checked', '02-a-person-decides', '03-read-it-yourself', '04-on-record', '05-whole-case', '06-your-model'];
+const names = [
+  '01-every-quote-checked',
+  '02-a-person-decides',
+  '03-chronology',
+  '04-whos-who',
+  '05-read-it-yourself',
+  '06-on-record',
+  '07-whole-case',
+  '08-your-model',
+];
 
 const browser = await chromium.launch({ channel: 'chrome' });
 async function open(scale) {
