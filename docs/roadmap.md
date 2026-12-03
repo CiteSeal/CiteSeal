@@ -73,7 +73,7 @@ nothing in them, and documents that are referred to but not in the project. Expo
 and .xlsm read sheet by sheet as rows of cells, numbers as stored, dates written out, formulas listed, hidden sheets,
 rows and columns named; a long sheet in parts of whole rows; a quotation checked like any other, then its cells
 recorded with it (`'Bank 2023'!B3:D3`) and shown wherever the quotation is; the document screen draws a sheet as a
-grid. Older Excel .xls (from the compound file, with notes), OpenDocument .ods and comments on cells followed the same
+grid the width of the screen, a citation's cells outlined on it. Older Excel .xls (from the compound file, with notes), OpenDocument .ods and comments on cells followed the same
 day, and Word documents, .doc and .docx, with footnotes, headers, comments, and tracked changes and hidden text
 marked. Still open: the text of
 .xls formulas, and everything else in this item.
