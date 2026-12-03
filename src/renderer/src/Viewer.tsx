@@ -24,6 +24,7 @@ import type { Ctx } from './App';
 import { clock } from '../../shared/time';
 import { SpeechDialog, SPOKEN } from './Speech';
 import { TRANSCRIBABLE, TranscribeDialog } from './Transcribe';
+import { UnlockDocument } from './UnlockDocument';
 import { count, errorText, Icon, Loading, SealCheck, shortHash } from './ui';
 import { pdfAsset, type Pdf, type Tool, placesOf, PdfPage, TextSection, PictureAreas } from './ViewerPages';
 import { type PickedCell, type Seek, SheetSection } from './ViewerSheet';
@@ -1036,15 +1037,20 @@ export function DocumentViewer(props: {
               onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at, inSpeech: true })}
             />
           )}
-          {doc.kind === 'other' && !doc.media && (
-            <div className="viewer-empty">
-              <h2 className="display">This file cannot be shown here</h2>
-              <p className="muted">
-                It is fingerprinted and recorded, and the assistant can inspect its metadata, but it has no text or
-                pages to mark.
-              </p>
-            </div>
-          )}
+          {doc.kind === 'other' &&
+            !doc.media &&
+            (doc.passwordRequired ? (
+              // A document saved with a password to open asks for it, and is shown once it is given.
+              <UnlockDocument project={project} record={record} onOpened={() => void load()} />
+            ) : (
+              <div className="viewer-empty">
+                <h2 className="display">This file cannot be shown here</h2>
+                <p className="muted">
+                  It is fingerprinted and recorded, and the assistant can inspect its metadata, but it has no text or
+                  pages to mark.
+                </p>
+              </div>
+            ))}
           {transcribing && (
             <TranscribeDialog
               ctx={ctx}

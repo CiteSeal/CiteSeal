@@ -118,6 +118,9 @@ folders on this computer or the automated checks, an entry is written to the aud
 - for the assistant, the model and its provider's address, marked private or public;
 - the name and network addresses of the computer it happened on.
 
+A document saved with a [password to open](14-file-types.md#documents-saved-with-a-password-to-open) gets one more
+entry when it is opened with its password, saying so. The password itself is never written to the log.
+
 The addresses recorded are the computer's own network addresses and its public internet address. On a workspace
 server, the server also stamps each entry with the address it saw the computer calling from, which the app on your
 computer cannot alter.

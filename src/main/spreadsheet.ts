@@ -2,6 +2,8 @@ import path from 'node:path';
 import JSZip from 'jszip';
 import { columnName } from './xlsx';
 import { normalizeForMatch } from './extract';
+import { compoundStreams, isCompoundFile } from './cfb';
+import { openEncryptedPackage } from './offcrypto';
 
 /**
  * Workbooks read as text the assistant can quote: Excel (.xlsx, .xlsm, and the older binary .xls) and OpenDocument
@@ -427,19 +429,32 @@ export function sheetPages(sheets: ReadSheet[]): string[] {
 
 /**
  * A workbook as pages of text, one sheet (or one part of a long sheet) each. Which kind of workbook it is is told
- * from its bytes, not its name: a zip package is Excel or OpenDocument, a compound file is an Excel 97–2003 .xls.
+ * from its bytes, not its name: a zip package is Excel or OpenDocument, a compound file is an Excel 97–2003 .xls,
+ * or an Excel 2007 package saved with a password to open, which is opened with the first of `passwords` that fits.
  */
-export async function readWorkbook(bytes: Buffer): Promise<string[]> {
-  if (bytes.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]))) {
+export async function readWorkbook(bytes: Buffer, passwords: readonly string[] = []): Promise<string[]> {
+  if (isCompoundFile(bytes)) {
     const { readXls } = await import('./xls');
-    try {
-      return sheetPages(readXls(bytes));
-    } catch (err) {
-      // A length or offset that runs past the end of a record, which the reader did not foresee.
-      if (err instanceof RangeError)
-        throw new Error('This .xls file is damaged or not an Excel workbook.', { cause: err });
-      throw err;
+    const streams = compoundStreams(
+      bytes,
+      (what) => new Error(`This .xls file is damaged or not an Excel workbook (${what}).`),
+    );
+    if (!streams.has('EncryptedPackage')) {
+      try {
+        return sheetPages(readXls(streams, passwords));
+      } catch (err) {
+        // A length or offset that runs past the end of a record, which the reader did not foresee.
+        if (err instanceof RangeError)
+          throw new Error('This .xls file is damaged or not an Excel workbook.', { cause: err });
+        throw err;
+      }
     }
+    bytes = openEncryptedPackage(
+      streams,
+      passwords,
+      'This workbook is protected with a password, so its cells cannot be read. ' +
+        'Enter its password on the document screen to read it.',
+    );
   }
   let zip: JSZip;
   try {

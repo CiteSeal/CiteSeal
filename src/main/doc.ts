@@ -1,4 +1,5 @@
 import { compoundStreams } from './cfb';
+import { openEncryptedWord } from './offcrypto';
 
 /**
  * Word 97–2003 documents (.doc): a compound file whose "WordDocument" stream holds the text and whose table stream
@@ -10,6 +11,9 @@ import { compoundStreams } from './cfb';
  * - tracked changes as Word keeps them: deleted text is still in the file, so it is never run in with the rest but
  *   shown as ⟦deleted: …⟧, and inserted text as ⟦inserted: …⟧; text formatted as hidden as ⟦hidden: …⟧.
  *
+ * A document saved with a password to open has its streams encrypted; they are read from the first of `passwords`
+ * that opens it.
+ *
  * Written from Microsoft's published specification ([MS-DOC]). Every offset and length is checked before it is used:
  * a malformed or hostile file stops with an error, never a read past its end.
  */
@@ -19,6 +23,10 @@ class Damaged extends Error {
     super(`This .doc file is damaged or not a Word document (${what}).`);
   }
 }
+
+const LOCKED =
+  'This .doc document is protected with a password, so its text cannot be read. ' +
+  'Enter its password on the document screen to read it.';
 
 /** Windows-1252 for the bytes 0x80–0x9F, where it differs from Latin-1: how Word stores "compressed" text. */
 const CP1252: Record<number, string> = {
@@ -191,18 +199,20 @@ const marked = (text: string) =>
     )
     .replace(new RegExp(`[${PU(0)}-${PU(5)}]`, 'g'), '');
 
-export function readDoc(bytes: Buffer): string {
-  const streams = compoundStreams(bytes, (what) => new Damaged(what));
-  const word = streams.get('WordDocument');
-  if (!word) throw new Damaged('no WordDocument stream');
-  if (u16(word, 0) !== 0xa5ec) throw new Damaged('no Word header');
-  const nFib = u16(word, 2);
+export function readDoc(bytes: Buffer, passwords: readonly string[] = []): string {
+  let streams = compoundStreams(bytes, (what) => new Damaged(what));
+  const head = streams.get('WordDocument');
+  if (!head) throw new Damaged('no WordDocument stream');
+  if (u16(head, 0) !== 0xa5ec) throw new Damaged('no Word header');
+  const nFib = u16(head, 2);
   if (nFib < 0x00c0)
     throw new Error(
       'This is a Word 6.0/95 document or older, a format the app does not read. Save it as .docx to read it.',
     );
-  const flags = u16(word, 0x0a);
-  if (flags & 0x0100) throw new Error('This .doc document is protected with a password, so its text cannot be read.');
+  const flags = u16(head, 0x0a);
+  // fEncrypted: the streams are encrypted, and the header in the clear before them says how.
+  if (flags & 0x0100) streams = openEncryptedWord(streams, passwords, LOCKED);
+  const word = streams.get('WordDocument')!;
   const table = streams.get(flags & 0x0200 ? '1Table' : '0Table');
   if (!table) throw new Damaged('no table stream');
 

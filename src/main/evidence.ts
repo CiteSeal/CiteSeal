@@ -90,6 +90,11 @@ export class EvidenceStore {
   ocrEngine = 'OCR';
   /** Decodes videos into still pictures. Set by the app; absent in most tests. */
   video: VideoOpener | undefined;
+  /**
+   * The passwords kept for a document's project that may open it if it was saved with a password to open. Set by
+   * the app; absent in most tests, where such a document stays closed.
+   */
+  passwords: ((rec: EvidenceRecord) => string[]) | null = null;
 
   constructor(
     dataDir: string,
@@ -868,8 +873,11 @@ export class EvidenceStore {
     };
   }
 
-  /** Extracted text is derived from the verified bytes and cached beside them. */
-  async text(rec: EvidenceRecord): Promise<ExtractedText> {
+  /** Extracted text is derived from the verified bytes and cached beside them.
+   *
+   * `passwords`, if given, are tried in place of the project's kept ones to open a document that was saved with a
+   * password to open. */
+  async text(rec: EvidenceRecord, passwords?: string[]): Promise<ExtractedText> {
     // A text version reads as its original, page for page, once its own copy checks out. A frozen PDF
     // is read as the PDF it is, because its pages are not the original's.
     const parent = rec.derivedFrom?.method === 'ocr-text' ? this.parentOf(rec) : undefined;
@@ -893,7 +901,11 @@ export class EvidenceStore {
     const heic = this.isHeicPhoto(rec) ? await this.pictureCopy(rec) : null;
     const extracted = heic
       ? await extractPages(this.readVerified(heic), `${rec.name}.png`, { ocr: this.ocr, video: this.video })
-      : await extractPages(this.readVerified(rec), rec.name, { ocr: this.ocr, video: this.video });
+      : await extractPages(this.readVerified(rec), rec.name, {
+          ocr: this.ocr,
+          video: this.video,
+          passwords: passwords ?? this.passwords?.(rec) ?? [],
+        });
     atomicWrite(this.textCacheFile(rec), JSON.stringify({ ...extracted, name: rec.name, v: 4 }));
     this.ensureTextVersion(rec, extracted);
     return extracted;

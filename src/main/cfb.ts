@@ -7,6 +7,11 @@
 
 const END_OF_CHAIN = 0xfffffffe;
 const FREE = 0xffffffff;
+const MAGIC = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+
+/** Whether a file is a compound file, as Office 97–2003 documents are, and Office 2007 packages saved with a password. */
+export const isCompoundFile = (bytes: Buffer) => bytes.subarray(0, 8).equals(MAGIC);
+
 /**
  * The streams of a compound file. By name alone (`paths` off: the streams of Excel's and Word's files, all at the top),
  * or by where each is in the file's folders ("__attach_version1.0_#00000000/__substg1.0_3701_0102"), for a file whose

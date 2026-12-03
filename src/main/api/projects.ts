@@ -4,6 +4,7 @@ import type { Api, Connection, EvidenceRecord, Project, Source } from '../../sha
 import { CLOUD_LABEL } from '../../shared/types';
 import { fileKey, linkFiles, noteFile } from '../fileindex';
 import { authorize, endpointsFor, resolveVia, TokenManager } from '../oauth';
+import { forgetDocumentPasswords } from '../passwords';
 import { newId, now, sha256Hex } from '../util';
 import { clientInfo, type ApiContext, tokenKey } from './context';
 
@@ -208,6 +209,7 @@ export function projectMethods(
       // A copy kept after a move is only this computer's; the team's project is not touched.
       if (remote() && !project.movedTo) await share.deleteProject(id);
       forgetProject(id);
+      forgetDocumentPasswords(secrets, id);
       // The log keeps every entry about the project, so its chain still verifies; this one says it was deleted.
       audit.append({
         actor: actor.id,

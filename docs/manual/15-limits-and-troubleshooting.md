@@ -10,8 +10,10 @@
 - **Read archives, older PowerPoint files** (.ppt) **or OpenDocument text and presentations.** They
   are acquired and given a fingerprint, but not read. Spreadsheets, Excel's and OpenDocument's, are read (see
   [chapter 14](14-file-types.md#spreadsheets)).
-- **Read a workbook protected with a password to open, or an Excel 5.0/95 file**, or the text of an .xls file's
-  formulas (their values are read).
+- **Open a document saved with a password to open without its password.** The app does not guess it. Enter it on
+  the document screen, and every document of the project it opens is read from then on (see
+  [chapter 14](14-file-types.md#documents-saved-with-a-password-to-open)). Nor can it read an Excel 5.0/95 file, or
+  the text of an .xls file's formulas (their values are read).
 - **Calculate a workbook's formulas.** The value the file last saved is read, with the formula beside it.
 - **Recognize text in languages other than English.** Text recognition (OCR) handles English only.
 - **Show every picture in a HEIC file.** Only the main picture is copied to PNG for viewing (see

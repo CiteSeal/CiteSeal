@@ -11,8 +11,9 @@ import {
 import { annotationsFor, removeAnnotation, saveAnnotation } from '../annotations';
 import { fileKey } from '../fileindex';
 import { deleteThreadReply, dropThread, editThreadReply, repliesUnder, replyToThread, resolveThread } from '../threads';
-import { AUDIO_EXT } from '../extract';
+import { AUDIO_EXT, UnsupportedDocument } from '../extract';
 import { detectType } from '../forensics/metadata';
+import { keepDocumentPassword } from '../passwords';
 import { newId, now } from '../util';
 import { clientInfo, type ApiContext } from './context';
 
@@ -39,6 +40,7 @@ export function documentMethods(
   | 'deleteThreadReply'
   | 'resolveThread'
   | 'keepOpen'
+  | 'unlockDocument'
   | 'openDocumentWindow'
 > {
   const { deps, store, audit, evidence, db, runs } = ctx;
@@ -90,8 +92,13 @@ export function documentMethods(
       else if (['jpeg', 'png', 'gif', 'webp', 'bmp'].includes(type)) kind = 'image';
       let sections: string[] | undefined;
       let unit: ViewedDocument['unit'];
+      // A document saved with a password to open asks for it on the document screen (see unlockDocument).
+      let passwordRequired = false;
       if (kind === 'other') {
-        const text = await evidence.text(record).catch(() => null);
+        const text = await evidence.text(record).catch((err: unknown) => {
+          passwordRequired = err instanceof UnsupportedDocument && err.password;
+          return null;
+        });
         if (text && text.pages.some((p) => p.trim() !== '')) {
           kind = 'text';
           sections = text.pages;
@@ -110,6 +117,7 @@ export function documentMethods(
         kind,
         ...(kind === 'pdf' ? { pdf: bytes.toString('base64') } : {}),
         ...(sections ? { sections, unit } : {}),
+        ...(passwordRequired ? { passwordRequired: true } : {}),
         // A sound recording is played the same way, though it has nothing to show.
         ...((kind === 'video' || (kind === 'other' && AUDIO_EXT.has(path.extname(record.name).toLowerCase()))) &&
         deps.media
@@ -184,6 +192,29 @@ export function documentMethods(
       return out;
     },
 
+    async unlockDocument(projectId, evidenceId, password) {
+      // Opening a document with its password is an access like any other. The password is checked against the
+      // document before it is kept, and it is never written to the audit log: only that the document was opened.
+      const { member } = projectFor(projectId, false);
+      const record = evidence.open(evidenceId, projectId, {
+        actor: member.id,
+        via: 'unlock',
+        user: { id: member.id, name: member.name },
+        client: (deps.clientInfo ?? clientInfo)(),
+      });
+      await evidence.text(record, [password]).catch((err: unknown) => {
+        if (err instanceof UnsupportedDocument && err.password)
+          throw new Error('That password does not open this document. Check it and try again.');
+        throw err;
+      });
+      keepDocumentPassword(deps.secrets, projectId, password);
+      audit.append({
+        actor: member.id,
+        projectId,
+        action: 'evidence.unlock',
+        detail: { evidenceId, name: record.name, sha256: record.sha256 },
+      });
+    },
     async captureFrame(projectId, input) {
       const { member } = projectFor(projectId, true);
       const video = evidence.open(input.evidenceId, projectId, {

@@ -256,6 +256,13 @@ export interface Api {
   /** Open a document in the viewer. Recorded as an access, like any other reading of it. */
   viewDocument(projectId: string, evidenceId: string): Promise<ViewedDocument>;
   /**
+   * Open a document that was saved with a password to open, with the password. The password is checked against
+   * the document first: it throws when it does not open it. A password that does is kept for the project on this
+   * computer, encrypted, so every document of the project it opens is read from then on, here, by search and by
+   * the assistant. The document then reads as any other: `viewDocument` gives it.
+   */
+  unlockDocument(projectId: string, evidenceId: string, password: string): Promise<void>;
+  /**
    * For a scanned page read by OCR: each line's words with their boxes, as fractions of the page.
    * Null when the page has its own text or no picture to read.
    */

@@ -52,6 +52,7 @@ import { eventForScreen } from './screenCopy';
 import { createDerivedCopies } from './derivedCopies';
 import { createBatchJobs } from './batchJobs';
 import { createSpeechJobs } from './speechJobs';
+import { documentPasswords } from '../passwords';
 
 /** State several parts of the API read and change; kept on one object so every reader sees the latest value. */
 export interface ApiState {
@@ -612,6 +613,8 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
   // Documents are held only while they are being read, unless the person chose to keep sealed
   // copies. When one is needed again it is fetched from the source its record names.
   evidence.keepCopies = () => db.settings.keepCopies === true;
+  // A document saved with a password to open is read with the passwords kept for its project, if one of them opens it.
+  evidence.passwords = (rec) => documentPasswords(deps.secrets, rec.projectId);
   evidence.resolve = (rec) => {
     const source = db.projects.find((p) => p.id === rec.projectId)?.sources.find((s) => s.id === rec.sourceId);
     if (!source) return null;

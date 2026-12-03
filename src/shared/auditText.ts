@@ -251,6 +251,9 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
             : '';
       return `${who} opened ${doc(d.evidenceId, d.name)}${through}${how}${forWhom}${str(d.model) ? `, for ${str(d.model)} at ${str(d.endpoint) ?? 'its endpoint'}` : ''}${computer()}.`;
     }
+    // The password itself is never written to the log.
+    case 'evidence.unlock':
+      return `${who} opened ${doc(d.evidenceId, d.name)} (SHA-256 ${hash(d.sha256)}) with its password, which is kept for the project on this computer.`;
     case 'evidence.derive': {
       if (d.method === 'assistant-document')
         return `${who} saved a document it wrote, ${q(str(d.name) ?? 'a new file')}, based on ${series(list(d.basedOn).map((id) => doc(id)))}${num(d.quotationsChecked) !== undefined ? `, with ${plural(num(d.quotationsChecked)!, 'quotation')} checked word for word` : ''} (SHA-256 ${hash(d.sha256)}).`;
@@ -412,6 +415,7 @@ const VIA: Record<string, string> = {
   cross_check_files: 'to check it against the other files',
   cross_check: 'to check it against the other files',
   viewer: 'in the viewer',
+  unlock: 'to give its password',
   freeze: 'to freeze it',
   transcribe: 'to transcribe it',
   speech: 'to write out its speech',

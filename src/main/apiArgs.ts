@@ -260,6 +260,7 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   listEvidence: [id],
   verifyEvidence: [id],
   viewDocument: [id, id],
+  unlockDocument: [id, id, z.string().min(1).max(255)],
   scanWords: [id, id, num],
   keepOpen: [id, id, flag],
   freezeDocument: [id, id],

@@ -629,6 +629,11 @@ export interface ViewedDocument {
   media?: string;
   /** Shown above the document when what is shown is not quite what was asked for, saying why. */
   notice?: string;
+  /**
+   * The document was saved with a password to open, so nothing in it can be read until `unlockDocument` is given
+   * the password; the document screen asks for it. Kind is then "other".
+   */
+  passwordRequired?: true;
   /** The picture, as a data address, when kind is "image". */
   image?: string;
   /** Frames captured from this video; for a captured frame's own page, the one capture it is. Each with its picture's SHA-256. */

@@ -1,5 +1,7 @@
 import path from 'node:path';
 import JSZip from 'jszip';
+import { compoundStreams, isCompoundFile } from './cfb';
+import { openEncryptedPackage, PasswordProtected } from './offcrypto';
 
 /**
  * Word documents (.docx, .docm) read as Word shows them, into plain text the assistant can quote:
@@ -12,7 +14,15 @@ import JSZip from 'jszip';
  *   formatted as hidden as ⟦hidden: …⟧;
  * - then, under headings of their own, the footnotes, endnotes, headers and footers, and the comments, each with
  *   its author, its date and the words it is on.
+ *
+ * A document saved with a password to open is not a zip package but a compound file holding it encrypted; it is read
+ * with the first of `passwords` that opens it.
  */
+
+const LOCKED =
+  'This Word document is protected with a password, so its text cannot be read. ' +
+  'Enter its password on the document screen to read it.';
+const NOT_DOCX = 'This file could not be opened as a Word document: it is not a valid .docx.';
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const decode = (s: string) =>
@@ -176,18 +186,21 @@ async function relationships(zip: JSZip, part: string): Promise<{ type: string; 
   });
 }
 
-export async function readDocx(bytes: Buffer): Promise<string> {
+export async function readDocx(bytes: Buffer, passwords: readonly string[] = []): Promise<string> {
   // A .docx protected with a password is not a zip package but a compound file holding it encrypted.
-  if (bytes.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0])))
-    throw new Error('This Word document is protected with a password, so its text cannot be read.');
+  if (isCompoundFile(bytes))
+    bytes = openEncryptedPackage(
+      compoundStreams(bytes, () => new Error(NOT_DOCX)),
+      passwords,
+      LOCKED,
+    );
   let zip: JSZip;
   try {
     zip = await JSZip.loadAsync(bytes);
   } catch {
-    throw new Error('This file could not be opened as a Word document: it is not a valid .docx.');
+    throw new Error(NOT_DOCX);
   }
-  if (zip.file('EncryptedPackage'))
-    throw new Error('This Word document is protected with a password, so its text cannot be read.');
+  if (zip.file('EncryptedPackage')) throw new PasswordProtected(LOCKED);
   const main =
     (await relationships(zip, '')).find((r) => /\/officeDocument$/.test(r.type))?.target ?? 'word/document.xml';
   const body = await zip.file(main)?.async('string');

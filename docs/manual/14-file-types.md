@@ -38,9 +38,28 @@ sections like any text document:
   The text then starts with a line saying which of these the document has. Quote such text with its brackets, as
   it reads.
 
-Formatting, pictures and embedded objects are not read. A document protected with a password to open cannot be
-read, and neither can a Word 6.0/95 file; the app says so, and the file is still acquired and fingerprinted. A `.doc`
-that is really a web page or plain text, as some programs save one, is read as text.
+Formatting, pictures and embedded objects are not read. Neither is a Word 6.0/95 file; the app says so, and the file
+is still acquired and fingerprinted. A `.doc` that is really a web page or plain text, as some programs save one, is
+read as text.
+
+### Documents saved with a password to open
+
+A Word document or an Excel workbook can be saved with a **password to open**. Such a file is encrypted, so nothing
+in it can be read without the password. Open it on the document screen and the app asks for the password. Give the
+right one and the document is read like any other.
+
+- A password that opens the document is kept for the project on this computer, encrypted, like the app's other
+  secrets. Every document of the project that opens with it is read from then on without asking: on the document
+  screen, in search, by the automated checks and by the assistant.
+- A password that does not open the document is refused and not kept. What you typed stays in the field, so it can
+  be put right.
+- The password is never sent to a workspace server, so a teammate who opens the same document enters it on their own
+  computer. It is never written to the audit log either, which records only that the document was opened with its
+  password.
+- A password that only stops a document being changed (Word's "restrict editing", or Excel's protection of a sheet or
+  of the workbook's structure) is not a password to open. Such a file is not encrypted and is read like any other.
+
+Earlier versions of the app could not read a document saved with a password to open at all.
 
 Earlier versions of the app read a `.docx` without its notes, headers and comments; they left out deleted and
 moved-away text without saying so, and ran hidden text in with the rest. A `.docx` read that way is read again the
@@ -76,8 +95,10 @@ sheet of its own and saying which part it is ("rows 1–850, part 1 of 3").
 
 [Spreadsheets in chapter 3](03-files.md#spreadsheets) describes the grid a sheet is shown as.
 
-Charts, pictures and formatting (colors, bold) are not read. A workbook protected with a password to open cannot be
-read, and neither can an Excel 5.0/95 file; the app says so, and the file is still acquired and fingerprinted.
+Charts, pictures and formatting (colors, bold) are not read. Neither is an Excel 5.0/95 workbook; the app says so,
+and the file is still acquired and fingerprinted. A workbook saved with a password to open asks for it on the
+document screen, as a Word document does (see
+[Documents saved with a password to open](#documents-saved-with-a-password-to-open)).
 
 ## HEIC photographs
 

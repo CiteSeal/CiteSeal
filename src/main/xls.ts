@@ -1,5 +1,5 @@
-import { compoundStreams as readCompound } from './cfb';
 import { cellNumber, formatKind, type Hidden, type ReadSheet, SheetBuilder } from './spreadsheet';
+import { filePassAt, openEncryptedWorkbook, PasswordProtected } from './offcrypto';
 
 /**
  * Excel 97–2003 workbooks (.xls): a compound file (the OLE container Office used before zip packages) holding a
@@ -7,6 +7,9 @@ import { cellNumber, formatKind, type Hidden, type ReadSheet, SheetBuilder } fro
  * comments (notes) with their author, hidden sheets, rows and columns. A formula's value is read as the file last
  * saved it; its text is kept in a compiled form this reader does not turn back into words, so only where formulas
  * are is listed.
+ *
+ * A workbook saved with a password to open has its stream encrypted after the FILEPASSWORD record; it is read from
+ * the first of `passwords` that opens it.
  *
  * Written from Microsoft's published specifications ([MS-CFB], [MS-XLS]). Every length and offset in the file is
  * checked before it is used: a malformed or hostile file stops with an error, never a read past its end.
@@ -17,6 +20,10 @@ class Malformed extends Error {
     super(`This .xls file is damaged or not an Excel workbook (${what}).`);
   }
 }
+
+const LOCKED =
+  'This .xls workbook is protected with a password, so its cells cannot be read. ' +
+  'Enter its password on the document screen to read it.';
 
 // ---------- BIFF8 records ----------
 
@@ -128,18 +135,23 @@ const ERRORS: Record<number, string> = {
   0x2a: '#N/A',
 };
 
-export function readXls(bytes: Buffer): ReadSheet[] {
-  const streams = readCompound(bytes, (what) => new Malformed(what));
-  const book = streams.get('Workbook');
-  if (!book && streams.has('EncryptedPackage'))
-    throw new Error('This workbook is protected with a password, so its cells cannot be read.');
+/** The streams of a compound file, as `cfb.ts` reads them. */
+export function readXls(streams: ReadonlyMap<string, Buffer>, passwords: readonly string[]): ReadSheet[] {
+  let book = streams.get('Workbook');
   if (!book) {
+    if (streams.has('EncryptedPackage'))
+      throw new PasswordProtected(
+        'This workbook is protected with a password, so its cells cannot be read. ' +
+          'Enter its password on the document screen to read it.',
+      );
     if (streams.has('Book'))
       throw new Error(
         'This is an Excel 5.0/95 workbook, an older format than the app reads. Save it as .xlsx to read it.',
       );
     throw new Malformed('no Workbook stream');
   }
+  // A FILEPASSWORD record says the rest of the stream is encrypted.
+  if (filePassAt(book) !== null) book = openEncryptedWorkbook(book, passwords, LOCKED);
   const globals = records(book, 0);
   if (globals[0]?.type !== 0x0809 || globals[0].data.readUInt16LE(0) !== 0x0600)
     throw new Error('This .xls is not in the Excel 97–2003 format (BIFF8) the app reads. Save it as .xlsx to read it.');
@@ -151,8 +163,6 @@ export function readXls(bytes: Buffer): ReadSheet[] {
   let sst: string[] = [];
   for (const [i, r] of globals.entries()) {
     switch (r.type) {
-      case 0x002f:
-        throw new Error('This .xls workbook is protected with a password, so its cells cannot be read.');
       case 0x0022:
         date1904 = r.data.readUInt16LE(0) === 1;
         break;

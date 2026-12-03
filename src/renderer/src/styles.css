@@ -3865,6 +3865,13 @@ button.frame-pin.inline:focus-visible {
   gap: 12px;
   align-items: flex-start;
 }
+/* A document saved with a password to open: the password's field, and the button beside it. */
+.unlock {
+  align-items: flex-end;
+}
+.unlock input {
+  min-width: 260px;
+}
 .viewer-side {
   border-left: 1px solid var(--line);
   overflow-y: auto;

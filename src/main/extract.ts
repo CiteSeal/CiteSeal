@@ -2,6 +2,7 @@ import path from 'node:path';
 import { spreadTimes, type VideoOpener, withVideo } from './forensics/video';
 import { withoutLineNumbers } from './forensics/transcript';
 import { SCAN_TEXT_CHARS, errorText } from '../shared/text';
+import { PasswordProtected } from './offcrypto';
 
 export type TextUnit = 'page' | 'section' | 'frame' | 'sheet';
 
@@ -28,6 +29,11 @@ export interface ExtractOptions {
   ocr?(image: Buffer): Promise<{ text: string; confidence: number }>;
   /** Decodes videos into still pictures. Without it, the text shown in a video is not readable. */
   video?: VideoOpener;
+  /**
+   * Passwords that may open a Word document or workbook saved with a password to open, tried in turn. Without the
+   * one that opens it, nothing in such a document is read.
+   */
+  passwords?: readonly string[];
 }
 
 export const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif']);
@@ -59,7 +65,19 @@ export async function pdfPageScan(
     : null;
 }
 
-export class UnsupportedDocument extends Error {}
+export class UnsupportedDocument extends Error {
+  /** The document is protected with a password to open: nothing in it can be read until that password is given. */
+  readonly password: boolean;
+
+  constructor(message: string, options?: { cause?: unknown; password?: boolean }) {
+    super(message, options);
+    this.password = options?.password === true;
+  }
+}
+
+/** Why a Word document or workbook could not be read, saying whether a password would open it. */
+const unreadable = (err: unknown) =>
+  new UnsupportedDocument(errorText(err), { cause: err, password: err instanceof PasswordProtected });
 
 const TEXT_EXT = new Set([
   '.txt',
@@ -192,9 +210,9 @@ export async function extractPages(
   if (['.xlsx', '.xlsm', '.xls', '.ods'].includes(ext)) {
     const { readWorkbook } = await import('./spreadsheet');
     try {
-      return { unit: 'sheet', pages: await readWorkbook(bytes) };
+      return { unit: 'sheet', pages: await readWorkbook(bytes, options.passwords) };
     } catch (err) {
-      throw new UnsupportedDocument(errorText(err));
+      throw unreadable(err);
     }
   }
 
@@ -202,18 +220,18 @@ export async function extractPages(
   if (ext === '.doc' && bytes.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0]))) {
     const { readDoc } = await import('./doc');
     try {
-      return { unit: 'section', pages: splitSections(readDoc(bytes)) };
+      return { unit: 'section', pages: splitSections(readDoc(bytes, options.passwords)) };
     } catch (err) {
-      throw new UnsupportedDocument(errorText(err), { cause: err });
+      throw unreadable(err);
     }
   }
 
   if (ext === '.docx' || ext === '.docm') {
     const { readDocx } = await import('./docx');
     try {
-      return { unit: 'section', pages: splitSections(await readDocx(bytes)) };
+      return { unit: 'section', pages: splitSections(await readDocx(bytes, options.passwords)) };
     } catch (err) {
-      throw new UnsupportedDocument(errorText(err), { cause: err });
+      throw unreadable(err);
     }
   }
 
