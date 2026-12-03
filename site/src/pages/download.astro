@@ -17,9 +17,9 @@ const released = release ? new Date(release.published_at).toLocaleDateString('en
 ---
 <Base
   title="Download"
-  description="Download CiteSeal for macOS or Windows. Free and open source. Installers for Linux and other formats are on the releases page."
+  description="Download CiteSeal, evidence management with AI and a full audit trail, for macOS or Windows. Free and open source. Installers for Linux and other formats are on the releases page."
   heading="Download CiteSeal"
-  lede={version ? `Version ${version}, released ${released}. Free and open source, for macOS and Windows.` : 'Free and open source, for macOS and Windows.'}
+  lede={version ? `Version ${version}, released ${released}. Evidence management with AI and a full audit trail, free and open source, for macOS and Windows.` : 'Evidence management with AI and a full audit trail, free and open source, for macOS and Windows.'}
 >
   <section class="section">
     <div class="wrap split even">
@@ -49,7 +49,7 @@ const released = release ? new Date(release.published_at).toLocaleDateString('en
             To confirm a download is exactly the one we published, your IT team can compare its fingerprint (SHA-256) with{' '}
             {sums ? <a href={sums.browser_download_url}>the checksums of this release</a> : <a href={RELEASES_URL}>the checksums on the releases page</a>}.
           </li>
-          <li><a href="/manual/getting-started/">Getting started</a> in the manual takes you from first start to a first review.</li>
+          <li><a href="/manual/getting-started/">Getting started</a> in the manual takes you from first start to a first project.</li>
           <li><a href={REPO_URL}>The source code</a>, free to read and reuse under the AGPL-3.0 license.</li>
         </ul>
         <h3 style="margin-top: 2.5rem">CiteSeal Cloud is coming soon</h3>

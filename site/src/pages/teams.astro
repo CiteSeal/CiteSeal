@@ -5,9 +5,9 @@ import { DEPLOY_DO_URL } from '../site';
 ---
 <Base
   title="Teams"
-  description="Share a review with your team. Everything shared is encrypted on your own computers before it is sent, and the server that carries it is never given the key."
+  description="Share a project and its audit trail with your team, including every call each person's assistant made to an AI model. Everything shared is encrypted on your own computers before it is sent, and the server that carries it is never given the key."
   heading="Work as a team. Keep the case to yourselves."
-  lede="Your team shares a project through a server. Everything it carries is locked on your own computers before it is sent, and the server is never given the key."
+  lede="Your team shares a project, and one audit trail for it, through a server. Everything it carries is locked on your own computers before it is sent, and the server is never given the key."
 >
   <section class="section">
     <div class="wrap split even">
@@ -15,7 +15,7 @@ import { DEPLOY_DO_URL } from '../site';
         <h2>Locked before it leaves your computer</h2>
         <p class="section-intro">
           When you share a project, your findings, the quotes behind them, your sessions with the assistant
-          and the project's log are encrypted on your computer. They reach your teammates still locked.
+          and the project's audit log are encrypted on your computer. They reach your teammates still locked.
         </p>
         <p class="section-intro">
           Only the computers of the people on that project can unlock them. The server that passes them along
@@ -76,6 +76,10 @@ import { DEPLOY_DO_URL } from '../site';
         <div>
           <dt>Everyone brings their own accounts</dt>
           <dd>Each person signs in to Dropbox or OneDrive as themselves and connects their own AI model. Those sign-ins, and any access keys for the model, stay on their computer. The one exception is a session its starter chooses to share, below.</dd>
+        </div>
+        <div>
+          <dt>One audit trail for the whole team</dt>
+          <dd>Each person connects their own AI model, so the project's audit log is shared with everyone on it: every document opened, every step each person's assistant took, and every call to a model, with which model received which document. Whoever made the call, the team sees where the evidence went.</dd>
         </div>
         <div>
           <dt>You decide who sees what</dt>

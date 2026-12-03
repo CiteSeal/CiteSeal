@@ -17,6 +17,8 @@ const limits = [
   ['Take back a shared access key', 'Someone removed from a shared session keeps the model access key and cloud sign-in their computer already read. Change the key with your AI provider when you remove a reviewer.'],
   ['Write to your storage, except to add files of its own', 'In Dropbox and OneDrive it adds PDF copies of text documents, transcripts, captured frames and documents the assistant was asked to save (Markdown only) to one folder of its own; in a folder on this computer, only the documents the assistant was asked to save. Neither the app nor the assistant can change, replace, move or delete a file.'],
   ['Change a project\'s key when someone is removed', 'They keep the key their computer already had, and what it had already received.'],
+  ['Check what a model provider does with what it is sent', 'The audit log records exactly what went to which model, and the data-handling note you wrote for it. Whether the provider keeps or trains on it is up to the provider; the app cannot check.'],
+  ['Log the request that titles a new session', 'When a session starts, your first message is sent to the same model to give the session a title. That one short request is not logged. Everything else sent to a model is.'],
 ];
 ---
 <Base
@@ -41,8 +43,8 @@ const limits = [
       <dl class="ledger">
         <div><dt>Your keys and sign-ins stay on your computer</dt><dd>The app keeps your model's access key and your cloud sign-ins in your computer's own secure password store (Keychain on a Mac, Credential Manager on Windows).</dd></div>
         <div><dt>CiteSeal Cloud is coming soon</dt><dd>Until it opens to everyone, creating a workspace there needs an access code from us. It cannot yet use your work login (single sign-on), and its database is in the United States.</dd></div>
-        <div><dt>The assistant is an AI model</dt><dd>Nothing it says is verified except the quotes in a finding. A person confirms or rejects each one.</dd></div>
-        <div><dt>Document content goes to the model you choose</dt><dd>Text, and pictures when the assistant looks at one, are sent to that model. Choose a model whose handling of your data suits the material.</dd></div>
+        <div><dt>The assistant is an AI model</dt><dd>Its labels, links and findings are proposals. Nothing it says is verified except the quotes in a finding, and a person confirms or rejects each one.</dd></div>
+        <div><dt>Document content goes to the model you choose</dt><dd>Text, and pictures when the assistant looks at one, are sent to that model, and each call is written to the audit log before it is made. Choose a model whose handling of your data suits the material.</dd></div>
       </dl>
     </div>
   </section>

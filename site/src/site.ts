@@ -23,7 +23,7 @@ export function accessLink() {
   const subject = 'CiteSeal Cloud';
   const body = [
     'Organization:',
-    'What you review (kinds of matters and documents):',
+    'What you work on (kinds of matters and evidence):',
     'Where the documents are kept (this computer, Dropbox, OneDrive):',
     'Which AI model you expect to use, if you know:',
     'Team size:',
