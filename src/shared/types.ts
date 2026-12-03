@@ -401,7 +401,7 @@ export interface SearchHit {
   evidenceId: string;
   name: string;
   path: string;
-  unit: 'page' | 'section' | 'frame';
+  unit: 'page' | 'section' | 'frame' | 'sheet';
   page: number;
   /** The words around the first match on the page. */
   snippet: string;
@@ -517,7 +517,7 @@ export interface TriageReport {
 /** A highlight as listed across a project. */
 export type HighlightEntry = Annotation & {
   fileName: string;
-  unit: 'page' | 'section' | 'frame';
+  unit: 'page' | 'section' | 'frame' | 'sheet';
   /** Replies in the highlight's thread, not counting deleted ones. */
   replies: number;
 };
@@ -576,7 +576,7 @@ export interface Annotation {
    * When the marked document is a copy made from another one: the original, and where the same
    * words are in it. A comment on a frozen copy is a comment on the document it was made from.
    */
-  origin?: { evidenceId: string; name: string; unit?: 'page' | 'section' | 'frame'; page?: number };
+  origin?: { evidenceId: string; name: string; unit?: 'page' | 'section' | 'frame' | 'sheet'; page?: number };
   /** A member id, or "agent:<member id>" when the assistant made it. */
   by: string;
   at: string;
@@ -643,14 +643,14 @@ export interface ViewedDocument {
    */
   sections?: string[];
   /** What each of `sections` is: a "section" the app split the text into, or a "page" or "frame" it was read from. */
-  unit?: 'page' | 'section' | 'frame';
+  unit?: 'page' | 'section' | 'frame' | 'sheet';
   /** The frozen copy already made from this document, if there is one. */
   frozenId?: string;
   /** The newest speech transcript made of this recording or video, if there is one: shown beside the player. */
   speechId?: string;
   annotations: Annotation[];
   /** Passages findings quote from this document, shown alongside the highlights. */
-  citations: { findingId: string; title: string; status: FindingStatus; page: number; quote: string }[];
+  citations: { findingId: string; title: string; status: FindingStatus; page: number; quote: string; cells?: string }[];
   /** Findings and notes written about this document as a whole. */
   about: { findingId: string; title: string; status: FindingStatus }[];
   /** Facts in the chronology that quote this document, earliest first, one entry per passage quoted. */
@@ -762,9 +762,11 @@ export interface Citation {
   filePath: string;
   sha256: string;
   version: string | null;
-  unit: 'page' | 'section' | 'frame';
+  unit: 'page' | 'section' | 'frame' | 'sheet';
   /** Videos: the moment, in seconds, of the frame the quote was read from. */
   atSeconds?: number;
+  /** Workbooks: the cells the quoted words are in, found by the check ("Ledger!C14", "'Bank 2023'!B3:D3"). */
+  cells?: string;
   /** The quoted text was read from an image by OCR, so characters may have been misread. */
   ocr?: boolean;
 }

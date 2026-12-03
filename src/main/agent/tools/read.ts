@@ -68,6 +68,15 @@ export function readTools(kit: ToolKit): AgentTool[] {
               'Speech and sound are not examined. Use video_overview to see what the video shows and view_image with at_seconds to look at one moment.',
           }
         : {}),
+      ...(unit === 'sheet'
+        ? {
+            sheet_note:
+              'An Excel workbook: each sheet (a long one in parts of whole rows) starts with a line naming it and what it ' +
+              'keeps hidden, then a line of column letters; each row is its row number and its cells, tab-separated. Values ' +
+              'are as stored: numbers without their display format (4500.1, not $4,500.10), dates as YYYY-MM-DD. Formulas ' +
+              'are listed under the rows. Quote cell values exactly as shown; the check records which cells a quote is in.',
+          }
+        : {}),
       ...(ocr && Object.keys(ocr).length > 0
         ? {
             ocr_pages: Object.fromEntries(Object.entries(ocr).map(([p, c]) => [p, `confidence ${c}%`])),
@@ -98,7 +107,8 @@ export function readTools(kit: ToolKit): AgentTool[] {
       'open_document',
       'Acquire a file as evidence and start reading it. The file is downloaded read-only, hashed (SHA-256), checked against ' +
         "the provider's hash and recorded in the chain-of-custody log. Returns an evidence_id plus the text of the first " +
-        'pages. Use read_pages with next_start_page to continue. Text is read from PDF, DOCX and plain-text files; ' +
+        'pages. Use read_pages with next_start_page to continue. Text is read from PDF, DOCX, Excel workbooks (XLSX, ' +
+        'one sheet per unit) and plain-text files; ' +
         'photographs and scans of documents are read by OCR on this computer, and so is the writing visible in a video ' +
         '(a screen recording, a filmed document), sampled frame by frame. What is said in a sound recording or a video is ' +
         'read only after transcribe_speech has written it out. A file whose text cannot be read (an unknown ' +

@@ -777,6 +777,7 @@ export function DocumentViewer(props: {
                 marks={marksByPage.get(i + 1) ?? []}
                 active={active}
                 markdown={/\.(md|markdown)$/i.test(doc.record.name)}
+                sheet={unit === 'sheet'}
                 onCite={props.onOpen}
                 onPick={pickOnPage}
                 onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at })}
@@ -1151,7 +1152,7 @@ export function DocumentViewer(props: {
               id={`cite-${i}`}
               active={active}
               status={c.status}
-              where={`${unit} ${c.page}`}
+              where={`${unit} ${c.page}${c.cells ? `, ${c.cells}` : ''}`}
               onClick={() => {
                 setActive(`cite-${i}`);
                 goTo(c.page);

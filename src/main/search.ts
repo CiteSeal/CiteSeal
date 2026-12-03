@@ -18,6 +18,7 @@ import { DERIVED_FOLDER } from './connectors/derived';
 import type { AccessInfo, EvidenceStore } from './evidence';
 import { now } from './util';
 import { fileKey } from './fileindex';
+import { SHEET_EXT } from './spreadsheet';
 import type { FullText } from './fullText';
 import { termPattern, withoutWildcards } from '../shared/searchTerms';
 
@@ -145,7 +146,17 @@ export function createSearch(deps: {
       const k = fileKey(source.id, entry.ref);
       const known = fullText.file(project.id, k);
       // The same version as last read: nothing is fetched again.
-      if (known && !known.gone && known.version !== null && known.version === (entry.version ?? null)) {
+      // A workbook passed over before the app could read workbooks is read now.
+      const readableSince =
+        known?.skipped?.startsWith('Text extraction is not supported') === true &&
+        SHEET_EXT.has(path.extname(entry.name).toLowerCase());
+      if (
+        known &&
+        !known.gone &&
+        !readableSince &&
+        known.version !== null &&
+        known.version === (entry.version ?? null)
+      ) {
         reading.unchanged += 1;
         onProgress?.(i + 1, todo.length, entry.name);
         continue;

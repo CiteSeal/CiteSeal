@@ -2,6 +2,7 @@ import type { Citation, EvidenceRecord } from '../shared/types';
 import type { EvidenceStore } from './evidence';
 import { isMarkdownName, quoteAppears } from './extract';
 import { errorText } from '../shared/text';
+import { sheetCells } from './spreadsheet';
 
 /**
  * A quotation checked word for word against the stored text of the page it names (spacing aside): the
@@ -18,6 +19,7 @@ export async function checkQuote(
   if (pageText === undefined) return { problem: `"${rec.name}" has no ${unit} ${page}; it has ${pages.length}.` };
   if (!quoteAppears(pageText, quote, isMarkdownName(rec.name)))
     return { problem: `The quote does not appear word for word on ${unit} ${page} of "${rec.name}".` };
+  const cells = unit === 'sheet' ? sheetCells(pageText, quote) : null;
   return {
     citation: {
       evidenceId: rec.id,
@@ -29,6 +31,7 @@ export async function checkQuote(
       version: rec.version,
       unit,
       ...(times ? { atSeconds: times[page - 1] } : {}),
+      ...(cells ? { cells } : {}),
       ...(ocr?.[page] !== undefined ? { ocr: true } : {}),
     },
   };

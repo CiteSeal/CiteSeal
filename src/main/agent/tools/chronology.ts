@@ -57,7 +57,7 @@ export function chronologyTools(kit: ToolKit): AgentTool[] {
                 .number()
                 .int()
                 .min(1)
-                .describe('Page, section or frame number as shown in the "--- page N ---" marker.'),
+                .describe('Page, section, frame or sheet number as shown in the "--- page N ---" marker.'),
               quote: z.string().min(8),
             }),
           )
@@ -185,6 +185,7 @@ export function chronologyTools(kit: ToolKit): AgentTool[] {
                     evidence_id: c.evidenceId,
                     document: c.fileName,
                     [c.unit ?? 'page']: c.page,
+                    ...(c.cells ? { cells: c.cells } : {}),
                     quote: clip(c.quote, 300),
                     ...(c.ocr ? { read_by_ocr: true } : {}),
                   })),

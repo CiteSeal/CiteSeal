@@ -3,9 +3,14 @@ import { spreadTimes, type VideoOpener, withVideo } from './forensics/video';
 import { withoutLineNumbers } from './forensics/transcript';
 import { SCAN_TEXT_CHARS, errorText } from '../shared/text';
 
+export type TextUnit = 'page' | 'section' | 'frame' | 'sheet';
+
 export interface ExtractedText {
-  /** "page" for paginated formats (PDF); "section" for formats we split ourselves; "frame" for stills sampled from a video. */
-  unit: 'page' | 'section' | 'frame';
+  /**
+   * "page" for paginated formats (PDF); "section" for formats we split ourselves; "frame" for stills sampled from a
+   * video; "sheet" for a workbook's sheets (a long sheet in parts of whole rows).
+   */
+  unit: TextUnit;
   /** pages[0] is page/section 1. */
   pages: string[];
   /**
@@ -184,6 +189,15 @@ export async function extractPages(
     return { unit: 'frame', pages, ocr: confidence, times: sampled.map((f) => f.time) };
   }
 
+  if (ext === '.xlsx' || ext === '.xlsm') {
+    const { readWorkbook } = await import('./spreadsheet');
+    try {
+      return { unit: 'sheet', pages: await readWorkbook(bytes) };
+    } catch (err) {
+      throw new UnsupportedDocument(errorText(err));
+    }
+  }
+
   if (ext === '.docx') {
     const mammoth = await import('mammoth');
     const { value } = await mammoth.extractRawText({ buffer: bytes });
@@ -203,7 +217,7 @@ export async function extractPages(
 
   throw new UnsupportedDocument(
     `Text extraction is not supported for "${ext || 'files without an extension'}". ` +
-      'Supported: PDF (including scans), DOCX, images, videos, and any plain-text file such as source code, scripts and logs. The file was still acquired and hashed; inspect_metadata still works on it.',
+      'Supported: PDF (including scans), DOCX, Excel workbooks (XLSX), images, videos, and any plain-text file such as source code, scripts and logs. The file was still acquired and hashed; inspect_metadata still works on it.',
   );
 }
 

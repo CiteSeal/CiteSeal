@@ -69,6 +69,12 @@ nothing in them, and documents that are referred to but not in the project. Expo
 
 ### 3. Email archives and spreadsheets
 
+**Excel workbooks built on December 3, 2026** (manual, [chapter 14](manual/14-file-types.md#excel-workbooks)): .xlsx
+and .xlsm read sheet by sheet as rows of cells, numbers as stored, dates written out, formulas listed, hidden sheets,
+rows and columns named; a long sheet in parts of whole rows; a quotation checked like any other, then its cells
+recorded with it (`'Bank 2023'!B3:D3`) and shown wherever the quotation is; the document screen draws a sheet as a
+grid. Still open: .xls, OpenDocument, cell comments, and everything else in this item.
+
 Read the file types that are acquired but not read today
 ([chapter 15](manual/15-limits-and-troubleshooting.md#what-the-app-does-not-do)):
 

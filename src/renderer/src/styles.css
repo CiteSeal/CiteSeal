@@ -3922,6 +3922,49 @@ button.frame-pin.inline:focus-visible {
     monospace;
   cursor: text;
 }
+.text-section-body.sheet {
+  white-space: normal;
+  font: 13px/1.45 var(--font-sans, -apple-system, system-ui, sans-serif);
+}
+.sheet-heading {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.sheet-note {
+  white-space: pre-wrap;
+}
+.sheet-scroll {
+  overflow-x: auto;
+}
+.sheet-grid {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.sheet-grid :is(th, td) {
+  border: 1px solid var(--line);
+  padding: 2px 8px;
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+  max-width: 40ch;
+  overflow-wrap: anywhere;
+}
+.sheet-grid td {
+  white-space: normal;
+}
+.sheet-grid th {
+  background: var(--side);
+  color: var(--muted);
+  font-weight: 500;
+}
+.sheet-formulas {
+  margin-top: 14px;
+}
+.sheet-ref {
+  display: inline-block;
+  min-width: 5ch;
+  color: var(--muted);
+}
 .text-section-body.formatted {
   white-space: normal;
   font: 15px/1.6 var(--font-sans, -apple-system, system-ui, sans-serif);

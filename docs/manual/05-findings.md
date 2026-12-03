@@ -16,8 +16,8 @@ What the check does and does not tell you:
 ![Findings: a person's note, a person's finding with a quote, and one from the AI assistant](../screens/findings.png)
 
 Each finding carries a severity, a label that is one of info, low, medium or high. Each finding on the tab shows its
-title, severity, summary and quotes. Under each quote: the file, the page (or section, or video frame and time), the
-file's fingerprint, its version at Dropbox or OneDrive, and a **read by OCR** label where that applies.
+title, severity, summary and quotes. Under each quote: the file, the page (or section, video frame and time, or sheet and
+cells), the file's fingerprint, its version at Dropbox or OneDrive, and a **read by OCR** label where that applies.
 
 Every finding the assistant records starts as **proposed**. A person then presses **Confirm** or **Reject**;
 **Reopen** undoes either. Who decided and when is recorded. The top of the tab says how many findings still wait for a
@@ -30,7 +30,7 @@ found and a severity.
 
 ![The form for your own finding, with one quote](../screens/finding-form.png)
 
-- **With a quote:** press **Add a quote**, choose the document, give the page (or section, or frame) and paste the
+- **With a quote:** press **Add a quote**, choose the document, give the page (or section, frame or sheet) and paste the
   words exactly as written. The app checks the quote word for word, as it does the assistant's, and refuses to save if
   it does not match. You can add several quotes.
 - **Without a quote:** it is saved and marked as a **note**: something a person knows or was told (a call, a

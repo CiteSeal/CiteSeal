@@ -173,7 +173,7 @@ export function fileTools(kit: ToolKit): AgentTool[] {
         'file: it cannot change, replace, move or delete any file, and saving again makes another new file. Use it when ' +
         'the reviewer asks for a result to be saved or written up, not for every answer. Write the whole document in ' +
         'markdown. Cite the documents in it like this, and only like this: [[ev_… p.6 "exact words"]] puts a quotation ' +
-        'from page 6 of that document (section or frame number for a text document or a video, as read_pages numbers ' +
+        'from page 6 of that document (section, frame or sheet number for a text document, a video or a workbook, as read_pages numbers ' +
         'it); [[ev_… p.6]] links to a page without quoting it. Every quotation is checked word for word against the ' +
         "stored text of that page, as a finding's are, and nothing is saved if any is not found there: you get the list " +
         'to fix or drop. Do not also put quotation marks or the document and page around a citation: the saved file ' +

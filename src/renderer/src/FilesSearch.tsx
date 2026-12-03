@@ -295,6 +295,7 @@ export function FileSearch({
                             <>
                               {' '}
                               · {c.fileName}, {c.unit} {c.page}
+                              {c.cells && <>, {c.cells}</>}
                             </>
                           )}
                         </span>

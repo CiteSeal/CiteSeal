@@ -210,6 +210,7 @@ export function CitationQuote({
           {c.fileName}
         </button>{' '}
         · {c.unit} {c.page}
+        {c.cells && <>, {c.cells}</>}
         {c.atSeconds !== undefined && <> at {clock(c.atSeconds)}</>} ·{' '}
         <span className="mono" title={c.sha256}>
           SHA-256 {shortHash(c.sha256)}

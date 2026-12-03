@@ -237,7 +237,7 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
                 .int()
                 .min(1)
                 .describe(
-                  'Page, section or frame number of the row\'s document, as shown in the "--- page N ---" marker.',
+                  'Page, section, frame or sheet number of the row\'s document, as shown in the "--- page N ---" marker.',
                 ),
               quote: z.string().min(8),
             }),

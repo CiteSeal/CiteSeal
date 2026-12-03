@@ -7,12 +7,34 @@ the assistant can read.
 | Kind of file | How it is read | Can be quoted in a finding |
 |---|---|---|
 | PDF with text, Word (.docx), and any plain-text file: text, CSV, HTML, email (.eml), source code, scripts, logs | The text is taken from the file. | Yes |
+| Excel workbook (.xlsx, .xlsm) | Each sheet's cells, row by row, with its formulas and what it keeps hidden (see below). | Yes, with the sheet and cells |
 | Scanned PDF, photograph or screenshot of a document (PNG, JPEG, WebP, BMP, GIF, HEIC) | Read by text recognition (OCR) on this computer: the app reads the printed text in the picture or scan. | Yes, labeled "read by OCR" |
 | Photograph of something else | The details stored inside the file (such as its author, dates and the software that made it), and the model can look at it. | No (see below) |
 | Video (MP4, MOV, WebM) | Up to 40 frames spread across the video, no closer than a second apart, with on-screen writing read by OCR; the model can look at frames. What is said is read once you make a speech transcript. | On-screen writing, labeled with frame and time; speech, from its transcript |
 | Sound recording (MP3, WAV, M4A, AAC, OGG, Opus, FLAC) | Not read until you make a speech transcript: the app writes out what is said, on this computer. You can play it in the app. | Yes, from the speech transcript, with the time |
 | Handwriting | OCR is unreliable; the model looks at the picture and reads it itself. | Only from a formatted transcript (see below) |
-| Anything else (spreadsheets, archives) | Acquired and fingerprinted; the stored details where available. | No |
+| Anything else (older Excel .xls, OpenDocument sheets, archives) | Acquired and fingerprinted; the stored details where available. | No |
+
+## Excel workbooks
+
+A workbook is read sheet by sheet, in the order of its tabs. Each sheet is a unit the assistant cites, like a page of a
+PDF: "sheet 2". A sheet of more than about 20,000 characters is split into parts of whole rows, each numbered as a
+sheet of its own and saying which part it is ("rows 1–850, part 1 of 3").
+
+- **Values as the file stores them.** A number is read without its display format: 4500.1, not $4,500.10. Dates are
+  written out as 2023-03-14 (with the time where there is one). Text is as typed, and a cell's line breaks read as
+  spaces.
+- **Formulas** are listed under each sheet's rows, cell by cell (`C14  =SUM(C2:C13)`), beside the value the file
+  last saved for the cell. The app does not calculate anything again.
+- **Nothing kept out of view is lost.** Hidden and very hidden sheets, hidden rows and hidden columns are read like
+  the rest, and the line at the top of each sheet names them ("hidden rows 3, 7–9; hidden columns D").
+- **Citing cells.** A quotation is checked word for word against the sheet, like any other. The app then works out
+  which cells the quoted words are in and records them with the quotation: `'Bank 2023'!B3`, or `Ledger!B3:D3` for
+  words running across cells. The cells are shown wherever the quotation is: on the Findings tab, in the review report,
+  in a review table's export.
+
+Comments on cells, charts, pictures and formatting (colors, bold) are not read. Older Excel files (.xls) are not read
+yet ([chapter 15](15-limits-and-troubleshooting.md#what-the-app-does-not-do)).
 
 ## HEIC photographs
 

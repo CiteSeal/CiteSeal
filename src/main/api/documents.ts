@@ -135,7 +135,14 @@ export function documentMethods(
           .flatMap((f) =>
             f.citations
               .filter((c) => c.evidenceId === record.id)
-              .map((c) => ({ findingId: f.id, title: f.title, status: f.status, page: c.page, quote: c.quote })),
+              .map((c) => ({
+                findingId: f.id,
+                title: f.title,
+                status: f.status,
+                page: c.page,
+                quote: c.quote,
+                ...(c.cells ? { cells: c.cells } : {}),
+              })),
           ),
         about: db.findings
           .filter((f) => f.projectId === projectId && f.about?.evidenceId === record.id)

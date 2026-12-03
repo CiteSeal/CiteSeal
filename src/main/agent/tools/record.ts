@@ -10,6 +10,7 @@ import {
 } from '../../../shared/types';
 import { annotationsFor, saveAnnotation } from '../../annotations';
 import { isMarkdownName, quoteAppears } from '../../extract';
+import { sheetCells } from '../../spreadsheet';
 import { MAX_REPLY, repliesTo, replyToThread } from '../../threads';
 import { newId, now } from '../../util';
 import { pageOf, whoOf } from './define';
@@ -43,7 +44,7 @@ export function recordTools(kit: ToolKit): AgentTool[] {
                 .number()
                 .int()
                 .min(1)
-                .describe('Page, section or frame number as shown in the "--- page N ---" marker.'),
+                .describe('Page, section, frame or sheet number as shown in the "--- page N ---" marker.'),
               quote: z.string().min(8),
             }),
           )
@@ -64,6 +65,7 @@ export function recordTools(kit: ToolKit): AgentTool[] {
                 `Citation ${i + 1}: the quote does not appear verbatim on ${unit} ${c.page} of "${rec.name}".`,
               );
             } else {
+              const cells = unit === 'sheet' ? sheetCells(pageText, c.quote) : null;
               verified.push({
                 evidenceId: rec.id,
                 page: c.page,
@@ -74,6 +76,7 @@ export function recordTools(kit: ToolKit): AgentTool[] {
                 version: rec.version,
                 unit,
                 ...(times ? { atSeconds: times[c.page - 1] } : {}),
+                ...(cells ? { cells } : {}),
                 ...(ocr?.[c.page] !== undefined ? { ocr: true } : {}),
               });
             }
@@ -191,6 +194,7 @@ export function recordTools(kit: ToolKit): AgentTool[] {
             evidence_id: c.evidenceId,
             document: c.fileName,
             [c.unit ?? 'page']: c.page,
+            ...(c.cells ? { cells: c.cells } : {}),
             quote: c.quote,
             ...(c.ocr ? { read_by_ocr: true } : {}),
           })),

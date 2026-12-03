@@ -10,7 +10,7 @@ export const when = (iso: string | null | undefined) => (iso ? `${iso.slice(0, 1
 export const place = (c: Citation) =>
   c.unit === 'frame'
     ? `frame ${c.page}${c.atSeconds !== undefined ? ` at ${Math.floor(c.atSeconds / 60)}:${String(Math.floor(c.atSeconds % 60)).padStart(2, '0')}` : ''}`
-    : `${c.unit} ${c.page}`;
+    : `${c.unit} ${c.page}${c.cells ? `, ${c.cells}` : ''}`;
 
 /** The passages behind a fact or an entry, each with where it is and the fingerprint of its file. */
 const sourcesHtml = (cs: Citation[]) =>

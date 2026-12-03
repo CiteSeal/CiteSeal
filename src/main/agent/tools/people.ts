@@ -11,7 +11,11 @@ const citationsSchema = z
   .array(
     z.object({
       evidence_id: z.string(),
-      page: z.number().int().min(1).describe('Page, section or frame number as shown in the "--- page N ---" marker.'),
+      page: z
+        .number()
+        .int()
+        .min(1)
+        .describe('Page, section, frame or sheet number as shown in the "--- page N ---" marker.'),
       quote: z.string().min(8),
     }),
   )
@@ -226,6 +230,7 @@ export function peopleTools(kit: ToolKit): AgentTool[] {
                 evidence_id: c.evidenceId,
                 document: c.fileName,
                 [c.unit ?? 'page']: c.page,
+                ...(c.cells ? { cells: c.cells } : {}),
                 quote: clip(c.quote, 200),
               })),
               chronology: a ? { facts: a.facts.length, from: a.first, to: a.last } : { facts: 0 },

@@ -7,8 +7,10 @@
 - **Tell speakers apart, or hear anything but speech.** A speech transcript (see
   [chapter 14](14-file-types.md#speech-in-recordings-and-video)) writes out what is said and when, not who said it,
   and nothing about tone, music or other sounds. It can mishear, so the recording stays the evidence.
-- **Read spreadsheets, archives or older Office formats** (.doc, .xls, .ppt). They are acquired and given a
-  fingerprint, but not read.
+- **Read archives, older Office formats** (.doc, .xls, .ppt) **or OpenDocument files.** They are acquired and given
+  a fingerprint, but not read. Excel workbooks (.xlsx, .xlsm) are read (see
+  [chapter 14](14-file-types.md#excel-workbooks)).
+- **Calculate a workbook's formulas.** The value the file last saved is read, with the formula beside it.
 - **Recognize text in languages other than English.** Text recognition (OCR) handles English only.
 - **Show every picture in a HEIC file.** Only the main picture is copied to PNG for viewing (see
   [chapter 14](14-file-types.md#heic-photographs)); bursts and depth maps are not shown.

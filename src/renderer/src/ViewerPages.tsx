@@ -515,6 +515,8 @@ export function TextSection(props: {
   active: string | null;
   /** A Markdown file, shown formatted. Its words are the same; quotes from it are checked against them. */
   markdown?: boolean;
+  /** A workbook's sheet, shown as a grid. Its words are the same, cell by cell. */
+  sheet?: boolean;
   /** Opens the document a citation in a saved document points to, at its page. */
   onCite?(evidenceId: string, page: number): void;
   onPick(id: string): void;
@@ -536,6 +538,10 @@ export function TextSection(props: {
           <div ref={body} className="text-section-body formatted">
             <Markdown text={props.text} onCite={props.onCite} />
           </div>
+        ) : props.sheet ? (
+          <div ref={body} className="text-section-body sheet">
+            <SheetGrid text={props.text} />
+          </div>
         ) : (
           <div ref={body} className="text-section-body">
             {props.text}
@@ -546,6 +552,64 @@ export function TextSection(props: {
         {props.unit} {props.n}
       </div>
     </div>
+  );
+}
+
+/**
+ * A sheet as the app stores it (a heading line, a line of column letters, then a line per row: its number and its
+ * cells, tab-separated, and the formulas under a "Formulas:" line) drawn as a grid. Every word stays a text node,
+ * so a selection or a highlight across cells reads as the stored text does.
+ */
+function SheetGrid(props: { text: string }) {
+  const lines = props.text.split('\n');
+  const head = lines[0] ?? '';
+  const columns = (lines[1] ?? '').startsWith('row\t') ? lines[1].split('\t').slice(1) : null;
+  if (!columns) return <div className="sheet-note">{props.text}</div>;
+  const rows: string[][] = [];
+  let i = 2;
+  for (; i < lines.length && lines[i] !== '' && lines[i] !== 'Formulas:'; i++) rows.push(lines[i].split('\t'));
+  const formulas = lines
+    .slice(i)
+    .filter((l) => l.includes('\t'))
+    .map((l) => l.split('\t'));
+  return (
+    <>
+      <div className="sheet-heading">{head}</div>
+      <div className="sheet-scroll">
+        <table className="sheet-grid">
+          <thead>
+            <tr>
+              <th aria-label="Row" />
+              {columns.map((c) => (
+                <th key={c} scope="col">
+                  {c}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r[0]}>
+                <th scope="row">{r[0]}</th>
+                {columns.map((c, j) => (
+                  <td key={c}>{r[j + 1] ?? ''}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {formulas.length > 0 && (
+        <div className="sheet-formulas">
+          <div className="sheet-heading">Formulas</div>
+          {formulas.map(([ref, f]) => (
+            <div key={ref}>
+              <span className="sheet-ref">{ref}</span> <code>{f}</code>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
