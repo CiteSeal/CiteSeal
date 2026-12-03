@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { type Project, type HighlightEntry, type HighlightColor, HIGHLIGHT_COLORS } from '../../shared/types';
 import { api } from './api';
+import { FileFilter } from './FileFilter';
 import { useDrawMore, useLoader } from './useLoader';
 import type { Ctx } from './App';
 import { count, Empty, fmtDate, Icon, Loading } from './ui';
@@ -11,25 +12,6 @@ import { count, Empty, fmtDate, Icon, Loading } from './ui';
 const ROWS_AT_ONCE = 150;
 const NONE: HighlightEntry[] = [];
 type Order = 'found' | 'name' | 'most';
-
-/** A file name with the words the filter matched laid over in highlighter ink, as the passages below are. */
-function NameMatch({ name, pattern }: { name: string; pattern: string }) {
-  if (!pattern) return <>{name}</>;
-  const parts = name.split(new RegExp(`(${pattern})`, 'iu'));
-  return (
-    <>
-      {parts.map((part, i) =>
-        i % 2 === 1 ? (
-          <mark key={i} className="hl-ink mark-yellow">
-            {part}
-          </mark>
-        ) : (
-          part
-        ),
-      )}
-    </>
-  );
-}
 
 /** Every highlight in the project, by document, each opening its document at the place it marks. */
 export function HighlightsTab({
@@ -67,7 +49,8 @@ export function HighlightsTab({
   }, [changed, reload]);
   const [color, setColor] = useState<HighlightColor | null>(null);
   const [refiltered, setRefiltered] = useState(false);
-  const [find, setFind] = useState('');
+  /** The one document chosen to show, by evidence id; empty for every document. */
+  const [file, setFile] = useState('');
   const [order, setOrder] = useState<Order>('found');
   /** A hand-made order of the documents, by id; kept until an order is chosen from the menu. */
   const [manual, setManual] = useState<string[] | null>(null);
@@ -83,20 +66,27 @@ export function HighlightsTab({
       return id.startsWith('agent:') ? `the AI assistant (for ${member})` : member;
     };
   }, [members]);
-  /** What is typed, as a pattern that matches it literally. */
-  const pattern = useMemo(() => find.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), [find]);
   const colorCounts = useMemo(() => {
     const counts = new Map<HighlightColor, number>();
     for (const h of all) counts.set(h.color, (counts.get(h.color) ?? 0) + 1);
     return counts;
   }, [all]);
-  const fileCount = useMemo(() => new Set(all.map((h) => h.evidenceId)).size, [all]);
+  /** Each document with highlights, with how many it has, for the file picker. */
+  const fileChoices = useMemo(() => {
+    const files = new Map<string, { id: string; name: string; n: number }>();
+    for (const h of all) {
+      const f = files.get(h.evidenceId);
+      if (f) f.n++;
+      else files.set(h.evidenceId, { id: h.evidenceId, name: h.fileName, n: 1 });
+    }
+    return [...files.values()];
+  }, [all]);
+  const fileCount = fileChoices.length;
   // The documents shown, each with its highlights in page order: worked out when the choice changes, not on every fold.
   const groups = useMemo(() => {
-    const test = pattern ? new RegExp(pattern, 'iu') : null;
     const docs = new Map<string, HighlightEntry[]>();
     for (const h of all) {
-      if ((color && h.color !== color) || (test && !test.test(h.fileName))) continue;
+      if ((color && h.color !== color) || (file && h.evidenceId !== file)) continue;
       const list = docs.get(h.evidenceId);
       if (list) list.push(h);
       else docs.set(h.evidenceId, [h]);
@@ -117,7 +107,7 @@ export function HighlightsTab({
       lists.sort((a, b) => b.length - a.length);
     }
     return lists;
-  }, [all, color, pattern, order, manual]);
+  }, [all, color, file, order, manual]);
   const ids = groups.map((l) => l[0].evidenceId);
   const allFolded = ids.length > 0 && ids.every((id) => folded.has(id));
   // Rows are drawn as they are scrolled to: a project with thousands of highlights opens at once.
@@ -137,14 +127,14 @@ export function HighlightsTab({
     highlights !== null,
   );
 
-  const narrow = (next: { color?: HighlightColor | null; find?: string }) => {
+  const narrow = (next: { color?: HighlightColor | null; file?: string }) => {
     setLimit(ROWS_AT_ONCE);
     if ('color' in next) {
       // Choosing a color draws the marks again, left to right, like a highlighter: only after a choice, never on arrival.
       setRefiltered(true);
       setColor(next.color ?? null);
     }
-    if (next.find !== undefined) setFind(next.find);
+    if (next.file !== undefined) setFile(next.file);
   };
   /** Move a document one place, among the documents now shown. */
   const move = (i: number, by: -1 | 1) => {
@@ -180,10 +170,41 @@ export function HighlightsTab({
       </Empty>
     );
   }
-  const narrowed = color !== null || pattern !== '';
+  const narrowed = color !== null || file !== '';
   return (
     <div className="scroll pad-lg stack" ref={scroller}>
       <div className="row hl-bar">
+        <FileFilter
+          files={fileChoices}
+          value={file}
+          onChange={(id) => narrow({ file: id })}
+          unit={['highlight', 'highlights']}
+          listLabel="Files with highlights"
+          noMatch="No file with highlights has that in its name."
+        />
+        <label className="row small hl-order">
+          <span className="muted">Order</span>
+          <select
+            value={manual ? 'manual' : order}
+            onChange={(e) => {
+              if (e.target.value === 'manual') return;
+              setManual(null);
+              setOrder(e.target.value as Order);
+            }}
+          >
+            <option value="found">As found</option>
+            <option value="name">File name</option>
+            <option value="most">Most highlights</option>
+            {manual && <option value="manual">My order</option>}
+          </select>
+        </label>
+        <button
+          className="small"
+          disabled={ids.length === 0}
+          onClick={() => setFolded(allFolded ? new Set() : new Set([...folded, ...ids]))}
+        >
+          {allFolded ? 'Expand all' : 'Collapse all'}
+        </button>
         <div className="row hl-colors" role="group" aria-label="Show highlights of one color">
           <button
             className={`small${color === null ? ' on' : ''}`}
@@ -205,51 +226,13 @@ export function HighlightsTab({
             </button>
           ))}
         </div>
-        <button
-          className="small"
-          disabled={ids.length === 0}
-          onClick={() => setFolded(allFolded ? new Set() : new Set([...folded, ...ids]))}
-        >
-          {allFolded ? 'Expand all' : 'Collapse all'}
-        </button>
-        <div className="filter-search">
-          <Icon name="search" />
-          <input
-            value={find}
-            onChange={(e) => narrow({ find: e.target.value })}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && find) {
-                e.stopPropagation();
-                narrow({ find: '' });
-              }
-            }}
-            placeholder="Filter by file name"
-            aria-label="Filter highlights by file name"
-          />
-        </div>
-        <label className="row small hl-order">
-          <span className="muted">Order</span>
-          <select
-            value={manual ? 'manual' : order}
-            onChange={(e) => {
-              if (e.target.value === 'manual') return;
-              setManual(null);
-              setOrder(e.target.value as Order);
-            }}
-          >
-            <option value="found">As found</option>
-            <option value="name">File name</option>
-            <option value="most">Most highlights</option>
-            {manual && <option value="manual">My order</option>}
-          </select>
-        </label>
         <span className="muted small hl-tally" aria-live="polite">
           {narrowed ? `${groups.length} of ${count(fileCount, 'file', 'files')}` : count(fileCount, 'file', 'files')}
           {narrowed && (
             <>
               {' '}
               ·{' '}
-              <button className="link" onClick={() => narrow({ color: null, find: '' })}>
+              <button className="link" onClick={() => narrow({ color: null, file: '' })}>
                 Clear filters
               </button>
             </>
@@ -258,9 +241,7 @@ export function HighlightsTab({
       </div>
       {groups.length === 0 && (
         <p className="muted">
-          {pattern
-            ? `No file with highlights${color ? ` in ${color}` : ''} has “${find.trim()}” in its name.`
-            : `No highlights in ${color}.`}
+          {file && color ? `This file has no ${color} highlights.` : `No highlights in ${color}.`}
         </p>
       )}
       <div key={color ?? 'all'} className={`stack hl-list${refiltered ? ' refiltered' : ''}`}>
@@ -286,7 +267,7 @@ export function HighlightsTab({
                   title={`Open ${list[0].fileName}`}
                   onClick={() => openDocument(id)}
                 >
-                  <NameMatch name={list[0].fileName} pattern={pattern} />
+                  {list[0].fileName}
                 </button>
                 <span className="muted small hl-doc-count">{count(list.length, 'highlight', 'highlights')}</span>
                 <span className="hl-doc-move" role="group" aria-label={`Move ${list[0].fileName}`}>

@@ -56,10 +56,15 @@ quotes are held to the same rule, and it applies to the assistant's highlights t
 
 The project's **Highlights** tab lists every highlight, grouped by document: the quoted words (or "An area of the
 page", or "Point 3 on the page"), the comment, the page, who made it and when, how many replies it has and whether its
-thread is resolved. Click one to open its document at that page; click a document's name to open it at the start. The
-colored dots at the top show only one color's highlights (point at one for its name and count; **All** shows everything). **Collapse all** and the filter box sit beside them on the same line. The box filters the list by file name, marking the matching letters in each name; Escape clears it. Each document's arrow
-folds or opens its highlights (**Collapse all** and **Expand all** do every document shown), and its up and down
-arrows move it in the list; **Order** puts the documents by file name or by how many highlights each has. The filter,
-the order and what is folded are not kept when you leave the tab. A project with a great many highlights draws them as you scroll.
+thread is resolved. Click one to open its document at that page; click a document's name to open it at the start.
+
+One line of controls sits above the list, the same file picker as the Audit tab first: type part of a file's name and
+choose it from the list (each file shows how many highlights it has) to show only that file; Escape closes the list,
+and again clears the choice. **Order** puts the documents by file name or by how many highlights each has. **Collapse
+all** folds every document shown, and **Expand all** opens them. The colored dots, with **All**, show only one color's
+highlights (point at one for its name and count). At the right is how many files are shown, with **Clear filters**
+when a choice is narrowing them. Each document's arrow folds or opens its highlights, and its up and down arrows move
+it in the list. The choices and what is folded are not kept when you leave the tab. A project with a great many
+highlights draws them as you scroll.
 
 ![An area highlight drawn around a trial exhibit sticker, listed in the panel as "An area of the page" with its comment](../screens/area-highlight.png)

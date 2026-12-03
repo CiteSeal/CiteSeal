@@ -9785,10 +9785,7 @@ details[open] > :not(summary) {
 .hl-bar .hl-color:hover .swatch {
   transform: none;
 }
-.hl-bar .filter-search {
-  flex: 1 1 180px;
-  min-width: 160px;
-}
+
 .hl-order select {
   width: auto;
 }
