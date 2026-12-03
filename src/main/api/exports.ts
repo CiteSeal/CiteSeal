@@ -47,6 +47,8 @@ export function exportMethods(
     const out: Record<string, string> = {};
     for (const rec of db.evidence) {
       if (rec.derivedFrom?.method !== 'assistant-document' || rec.derivedFrom.chatId !== chat.id) continue;
+      // A workbook it saved is not printed as text.
+      if (!/\.md$/i.test(rec.name)) continue;
       try {
         await evidence.ensure(rec);
         out[rec.id] = evidence.readVerified(rec).toString('utf8');

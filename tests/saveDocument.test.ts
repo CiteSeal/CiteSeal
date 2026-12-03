@@ -14,6 +14,7 @@ import { EvidenceStore } from '../src/main/evidence';
 import type { ModelResponse } from '../src/main/models/types';
 import { MemorySecretStore } from '../src/main/secrets';
 import { Store } from '../src/main/store';
+import { readWorkbook } from '../src/main/spreadsheet';
 import { sha256Hex } from '../src/main/util';
 import type { AgentEvent, ToolCall } from '../src/shared/types';
 import { fixture, tempDir } from './helpers';
@@ -181,6 +182,74 @@ describe('the assistant saving a document it wrote', () => {
     expect(docs.map((d) => d.name)).toEqual(['Notes.md', 'Notes (2).md']);
     expect([...f.saved.keys()]).toEqual(['Notes.md', 'Notes (2).md']);
     for (const [name, bytes] of first) expect(f.saved.get(name)).toEqual(bytes);
+  });
+
+  it('saves a spreadsheet as a new workbook: numbers, dates and formulas as Excel keeps them, each quotation checked and listed', async () => {
+    const f = await setup();
+    const source = f.store.db.projects[0].sources[0];
+    const open = () => ({
+      toolCalls: [call('t1', 'open_document', { source_id: source.id, file_id: '/Case/contract.txt' })],
+    });
+    const sheets = (id: string, quote: string) => [
+      {
+        name: 'Terms',
+        columns: ['Date', 'Term', 'Notice (days)'],
+        rows: [
+          [{ date: '2022-03-03' }, `Renewal: [[${id} s.1 "${quote}"]]`, 90],
+          [null, 'Total', { formula: '=SUM(C2:C2)' }],
+        ],
+      },
+    ];
+    // A quotation that is not on the page: nothing is saved.
+    const refused = await f.run([
+      open,
+      (_n, ids) => ({
+        toolCalls: [
+          call('t2', 'save_spreadsheet', {
+            title: 'Terms',
+            sheets: sheets(ids[0], 'renews automatically for successive two-year terms'),
+            based_on: ids,
+          }),
+        ],
+      }),
+    ]);
+    const error = f.store
+      .loadChat(refused)
+      .turns.flatMap((t) => (t.role === 'tool' ? t.results : []))
+      .find((r) => r.isError)!;
+    expect(error.content).toMatch(/sheet "Terms", cell B2.*does not appear verbatim/);
+    expect(f.saved.size).toBe(0);
+
+    const chatId = await f.run([
+      open,
+      (_n, ids) => ({
+        toolCalls: [
+          call('t2', 'save_spreadsheet', {
+            title: 'Terms',
+            sheets: sheets(ids[0], 'renews automatically for successive one-year terms'),
+            based_on: ids,
+          }),
+        ],
+      }),
+    ]);
+    const doc = f.store.db.evidence.find((e) => e.derivedFrom?.method === 'assistant-document')!;
+    expect(doc).toMatchObject({ name: 'Terms.xlsx', derivedFrom: { chatId } });
+    expect([...f.saved.keys()]).toEqual(['Terms.xlsx']);
+    expect(new Map([...f.drive.files].map(([k, v]) => [k, v.bytes]))).toEqual(f.originals);
+
+    // Read back as the app reads any workbook.
+    const [terms, sources] = await readWorkbook(f.saved.get('Terms.xlsx')!);
+    expect(terms).toContain(
+      '2\t2022-03-03\tRenewal: “renews automatically for successive one-year terms” (contract.txt, section 1)\t90',
+    );
+    expect(terms).toContain('C3\t=SUM(C2:C2)');
+    expect(sources).toContain('Sheet "Sources"');
+    expect(sources).toContain('Terms\tB2\trenews automatically for successive one-year terms\tcontract.txt\tsection 1');
+    expect(f.audit.readAll().find((e) => e.action === 'evidence.derive')).toMatchObject({
+      detail: { name: 'Terms.xlsx', quotationsChecked: 1 },
+    });
+    const view = await f.api.viewDocument(f.project.id, doc.id);
+    expect(view).toMatchObject({ kind: 'text', unit: 'sheet' });
   });
 
   it("on Box, sends nothing but a new file into the app's folder", async () => {

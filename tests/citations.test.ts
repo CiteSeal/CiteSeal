@@ -91,7 +91,7 @@ describe('saving a document with citations', () => {
       audit: fx.audit,
       connectorFor: () => fx.drive,
       saveDocument: async ({ markdown, basedOn, checked }) => {
-        saved.push({ markdown, basedOn: basedOn.map((b) => b.id), checked });
+        saved.push({ markdown: markdown as string, basedOn: basedOn.map((b) => b.id), checked });
         return { record: basedOn[0], location: 'x' };
       },
     });

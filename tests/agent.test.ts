@@ -74,6 +74,7 @@ describe('agent tools', () => {
       'answer_review_cell',
       'add_review_rows',
       'create_review_table',
+      'save_spreadsheet',
     ]);
     for (const t of tools) expect(t.spec.inputSchema.type).toBe('object');
   });
@@ -677,12 +678,12 @@ describe('agent loop', () => {
 
     await run(
       scripted([
-        () => ({ text: 'Two files.', usage: { inputTokens: 20_000, outputTokens: 5, contextTokens: 20_005 } }),
+        () => ({ text: 'Two files.', usage: { inputTokens: 25_000, outputTokens: 5, contextTokens: 25_005 } }),
       ]),
       'What is in the folder?',
     );
     const before = contextUse(f.store.loadChat('chat_1'), f.project, profile);
-    expect(before).toEqual({ used: 20_005, limit: 89_600, window: 128_000, windowFrom: 'unknown' });
+    expect(before).toEqual({ used: 25_005, limit: 89_600, window: 128_000, windowFrom: 'unknown' });
 
     const summarizer = scripted([
       (req) => {

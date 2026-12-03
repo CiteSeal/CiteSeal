@@ -1,15 +1,73 @@
 import { z } from 'zod';
-import { findCitations, savedMarkdown } from '../../../shared/citations';
+import { findCitations, savedMarkdown, unitLabel, type WrittenCitation } from '../../../shared/citations';
 import { clip, errorText } from '../../../shared/text';
 import type { EvidenceRecord } from '../../../shared/types';
 import { type ExtractedText, isMarkdownName, normalizeForMatch, quoteAppears } from '../../extract';
 import { linkFiles, noteFile } from '../../fileindex';
+import { sheetCells } from '../../spreadsheet';
+import { type Cell, columnName, dateSerial, type Sheet, xlsxBytes } from '../../xlsx';
 import { pageOf, whoOf } from './define';
 import { type AgentTool, defineTool, type ToolKit } from './define';
+
+type Cited = { rec: EvidenceRecord; text: ExtractedText };
+
+/** Columns as wide as their longest line, within reason: 8 to 60 characters. */
+const widthsOf = (rows: Cell[][]): number[] => {
+  const widths: number[] = [];
+  for (const row of rows)
+    row.forEach((v, c) => {
+      const len =
+        typeof v === 'string'
+          ? Math.max(...v.split('\n').map((l) => l.length))
+          : typeof v === 'number'
+            ? String(v).length
+            : 12;
+      widths[c] = Math.min(60, Math.max(widths[c] ?? 8, len + 2));
+    });
+  return Array.from(widths, (w) => w ?? 8);
+};
 
 // Labels and links on files, and the copies and documents the assistant may add. Nothing here changes a file that is already there.
 export function fileTools(kit: ToolKit): AgentTool[] {
   const { ctx, project, store, evidence, audit, agentActor, open, fileIn } = kit;
+
+  /**
+   * The citations written in something the assistant is saving, each checked as a finding's quotation is: the page
+   * must exist and the quoted words be on it. Each document cited is opened once, as any document read in a session
+   * is, and its text read once. Problems are added to `problems`; the documents read are returned.
+   */
+  const checkWritten = async (
+    found: { citation: WrittenCitation; where: string }[],
+    via: string,
+    problems: string[],
+  ): Promise<Map<string, Promise<Cited>>> => {
+    const read = new Map<string, Promise<Cited>>();
+    const readDoc = (id: string) => {
+      let r = read.get(id);
+      if (!r) {
+        r = open(id, via).then(async (rec) => ({ rec, text: await evidence.text(rec) }));
+        r.catch(() => {});
+        read.set(id, r);
+      }
+      return r;
+    };
+    for (const [i, { citation: c, where }] of found.entries()) {
+      const which = `Citation ${i + 1} (${where}${c.quote ? `, "${clip(c.quote.replace(/\s+/g, ' '), 50)}"` : ''})`;
+      try {
+        const { rec, text } = await readDoc(c.evidenceId);
+        const pageText = text.pages[c.page - 1];
+        if (pageText === undefined)
+          problems.push(`${which}: ${text.unit} ${c.page} does not exist ("${rec.name}" has ${text.pages.length}).`);
+        else if (c.quote !== null && normalizeForMatch(c.quote).length < 8)
+          problems.push(`${which}: the quotation is too short to check; quote at least a few words.`);
+        else if (c.quote !== null && !quoteAppears(pageText, c.quote, isMarkdownName(rec.name)))
+          problems.push(`${which}: the quotation does not appear verbatim on ${text.unit} ${c.page} of "${rec.name}".`);
+      } catch (err) {
+        problems.push(`${which}: ${errorText(err)}`);
+      }
+    }
+    return read;
+  };
 
   return [
     defineTool(
@@ -193,36 +251,11 @@ export function fileTools(kit: ToolKit): AgentTool[] {
           (m) =>
             `Line ${m.line}: "${clip(m.raw, 60)}" is not a citation the app can read. Write [[ev_… p.6 "exact words"]] or [[ev_… p.6]].`,
         );
-        // Each document cited is opened once, as any document read in a session is, and its text read once.
-        const read = new Map<string, Promise<{ rec: EvidenceRecord; text: ExtractedText }>>();
-        const readDoc = (id: string) => {
-          let r = read.get(id);
-          if (!r) {
-            r = open(id, 'save_document').then(async (rec) => ({ rec, text: await evidence.text(rec) }));
-            r.catch(() => {});
-            read.set(id, r);
-          }
-          return r;
-        };
-        for (const [i, c] of citations.entries()) {
-          const which = `Citation ${i + 1} (line ${c.line}${c.quote ? `, "${clip(c.quote.replace(/\s+/g, ' '), 50)}"` : ''})`;
-          try {
-            const { rec, text } = await readDoc(c.evidenceId);
-            const pageText = text.pages[c.page - 1];
-            if (pageText === undefined)
-              problems.push(
-                `${which}: ${text.unit} ${c.page} does not exist ("${rec.name}" has ${text.pages.length}).`,
-              );
-            else if (c.quote !== null && normalizeForMatch(c.quote).length < 8)
-              problems.push(`${which}: the quotation is too short to check; quote at least a few words.`);
-            else if (c.quote !== null && !quoteAppears(pageText, c.quote, isMarkdownName(rec.name)))
-              problems.push(
-                `${which}: the quotation does not appear verbatim on ${text.unit} ${c.page} of "${rec.name}".`,
-              );
-          } catch (err) {
-            problems.push(`${which}: ${errorText(err)}`);
-          }
-        }
+        const read = await checkWritten(
+          citations.map((c) => ({ citation: c, where: `line ${c.line}` })),
+          'save_document',
+          problems,
+        );
         if (problems.length > 0) {
           audit.append({
             actor: agentActor,
@@ -237,7 +270,7 @@ export function fileTools(kit: ToolKit): AgentTool[] {
               'Re-read each page and quote it exactly, or drop the quotation, then save the whole document again.',
           );
         }
-        const cited = new Map<string, { rec: EvidenceRecord; text: ExtractedText }>();
+        const cited = new Map<string, Cited>();
         for (const id of read.keys()) cited.set(id, await read.get(id)!);
         const saved = savedMarkdown(markdown, (id) => ({
           name: cited.get(id)!.rec.name,
@@ -268,6 +301,147 @@ export function fileTools(kit: ToolKit): AgentTool[] {
               ? `Its ${saved.quotations === 1 ? 'quotation was' : `${saved.quotations} quotations were`} found word for word on the pages cited. `
               : 'It has no checked quotation: if it quotes the documents, say that those quotes were not checked. ') +
             'Do not mention the evidence_id or the fingerprint to them; the session shows a button to open the document.',
+        };
+      },
+    ),
+    defineTool(
+      'save_spreadsheet',
+      'Save a table you made as a new Excel workbook (.xlsx) for the reviewer to sort, filter and total, when they ask for ' +
+        'a spreadsheet. Saved like save_document: a new file in the "_CiteSeal" folder, listed under Files; nothing else is ' +
+        'written. Row 1 of each sheet is its columns; data starts on row 2. A cell is text, a number (amounts as numbers, ' +
+        'not text), {"date": "YYYY-MM-DD"}, {"formula": "SUM(C2:C40)"} (worked out by Excel on opening), or null. A text ' +
+        'cell may hold citations written as in save_document, checked the same way before anything is saved; a last ' +
+        'sheet, "Sources", lists each checked quotation. based_on: the evidence_id of every document drawn from.',
+      z.object({
+        title: z.string().min(1).max(120).describe('Short title; also the file name.'),
+        sheets: z
+          .array(
+            z.object({
+              name: z.string().min(1).max(31),
+              columns: z.array(z.string().max(200)).min(1).max(200),
+              rows: z
+                .array(
+                  z
+                    .array(
+                      z.union([
+                        z.string().max(32_000),
+                        z.number(),
+                        z.null(),
+                        z.object({ date: z.string() }).strict(),
+                        z.object({ formula: z.string().min(1).max(8_000) }).strict(),
+                      ]),
+                    )
+                    .max(200),
+                )
+                .max(20_000),
+            }),
+          )
+          .min(1)
+          .max(20),
+        based_on: z.array(z.string()).min(1).max(200),
+      }),
+      async ({ title, sheets, based_on }) => {
+        if (!ctx.saveDocument) throw new Error('Spreadsheets cannot be saved in this session.');
+        const problems: string[] = [];
+        if (sheets.some((s) => s.name.toLowerCase() === 'sources'))
+          problems.push(
+            '"Sources" is the name of the sheet the app adds to list the quotations; name the sheet otherwise.',
+          );
+        // Every citation, with the cell it is written in.
+        const found: { citation: WrittenCitation; where: string; sheet: string; cell: string }[] = [];
+        for (const sheet of sheets) {
+          if (sheet.rows.length + 1 > 20_000) problems.push(`Sheet "${sheet.name}" has too many rows.`);
+          for (const [r, row] of sheet.rows.entries())
+            for (const [c, value] of row.entries()) {
+              const cell = `${columnName(c)}${r + 2}`;
+              if (value && typeof value === 'object' && 'date' in value && dateSerial(value.date) === null)
+                problems.push(
+                  `Sheet "${sheet.name}", cell ${cell}: "${clip(value.date, 30)}" is not a date written YYYY-MM-DD.`,
+                );
+              if (typeof value !== 'string') continue;
+              const { citations, malformed } = findCitations(value);
+              for (const m of malformed)
+                problems.push(
+                  `Sheet "${sheet.name}", cell ${cell}: "${clip(m.raw, 60)}" is not a citation the app can read. Write [[ev_… p.6 "exact words"]] or [[ev_… p.6]].`,
+                );
+              for (const citation of citations)
+                found.push({ citation, where: `sheet "${sheet.name}", cell ${cell}`, sheet: sheet.name, cell });
+            }
+        }
+        const read = await checkWritten(found, 'save_spreadsheet', problems);
+        if (problems.length > 0) {
+          audit.append({
+            actor: agentActor,
+            projectId: project.id,
+            action: 'document.rejected_unverified',
+            detail: { chatId: ctx.chatId, title, citations: found.length, problems },
+          });
+          const shown = problems.slice(0, 40);
+          throw new Error(
+            `Nothing was saved: ${problems.length === 1 ? 'one problem' : `${problems.length} problems`}.\n` +
+              `${shown.join('\n')}${problems.length > shown.length ? `\n…and ${problems.length - shown.length} more.` : ''}\n` +
+              'Re-read each page and quote it exactly, or drop the quotation, then save the whole spreadsheet again.',
+          );
+        }
+        const cited = new Map<string, Cited>();
+        for (const id of read.keys()) cited.set(id, await read.get(id)!);
+        // Each citation written out as the words and where they are; each quotation listed on the Sources sheet.
+        const sources: Cell[][] = [['Sheet', 'Cell', 'Quotation', 'Document', 'Where', 'SHA-256', 'Checked']];
+        const written = (sheet: string, cell: string, text: string) =>
+          text.replace(/\[\[[^]*?\]\]/g, (raw) => {
+            const c = findCitations(raw).citations[0];
+            if (!c) return raw;
+            const { rec, text: doc } = cited.get(c.evidenceId)!;
+            const cells = c.quote !== null && doc.unit === 'sheet' ? sheetCells(doc.pages[c.page - 1], c.quote) : null;
+            const place = `${unitLabel(doc.unit, c.page)}${cells ? `, ${cells}` : ''}`;
+            if (c.quote === null) return `(${rec.name}, ${place})`;
+            const quote = c.quote.replace(/\s+/g, ' ').trim();
+            sources.push([sheet, cell, quote, rec.name, place, rec.sha256, 'Found word for word']);
+            return `“${quote}” (${rec.name}, ${place})`;
+          });
+        const out: Sheet[] = sheets.map((sheet) => {
+          const rows: Cell[][] = [
+            sheet.columns,
+            ...sheet.rows.map((row, r) =>
+              row.map((v, c) =>
+                v === null ? '' : typeof v === 'string' ? written(sheet.name, `${columnName(c)}${r + 2}`, v) : v,
+              ),
+            ),
+          ];
+          return { name: sheet.name, rows, widths: widthsOf(rows) };
+        });
+        const quotations = sources.length - 1;
+        if (quotations > 0) out.push({ name: 'Sources', rows: sources, widths: [16, 8, 60, 30, 20, 66, 18] });
+        const basedOn = [...new Set([...based_on, ...cited.keys()])].map(
+          (id) => cited.get(id)?.rec ?? evidence.get(id, project.id),
+        );
+        const pageLinks = found.length - quotations;
+        const { record: rec, location } = await ctx.saveDocument({
+          title,
+          markdown: { xlsx: await xlsxBytes(out) },
+          basedOn,
+          checked: { quotations, pageLinks },
+        });
+        return {
+          evidence_id: rec.id,
+          name: rec.name,
+          sha256: rec.sha256,
+          size: rec.size,
+          saved_in: location,
+          sheets: out.map((s) => ({ name: s.name, rows: s.rows.length })),
+          based_on: basedOn.map((b) => b.name),
+          quotations_checked: quotations,
+          page_links: pageLinks,
+          ...(rec.savedTo ? { on_this_computer: true } : {}),
+          note:
+            'Saved as a new file. Tell the reviewer its name and where it was saved, in the words of saved_in, and that it is on the Files tab. ' +
+            (quotations > 0
+              ? `Its ${quotations === 1 ? 'quotation was' : `${quotations} quotations were`} found word for word on the pages cited, and are listed on its Sources sheet. `
+              : 'It has no checked quotation: if it quotes the documents, say that those quotes were not checked. ') +
+            (out.some((s) => s.rows.some((r) => r.some((v) => typeof v === 'object')))
+              ? 'Its formulas are worked out by Excel when the file is opened, not by the app. '
+              : '') +
+            'Do not mention the evidence_id or the fingerprint to them; the session shows a button to open the file.',
         };
       },
     ),

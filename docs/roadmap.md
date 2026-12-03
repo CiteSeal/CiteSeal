@@ -144,6 +144,11 @@ setting chosen at the start.
 
 ### Word and Excel output
 
+**Spreadsheets built on December 3, 2026** (manual, [chapter 2](manual/02-projects-and-sessions.md#spreadsheets)): the
+assistant saves an Excel workbook when asked (`save_spreadsheet`), with numbers, dates and formulas as Excel keeps them,
+quotations in cells checked like a saved document's, and a Sources sheet listing each one. Still open: Word, findings
+as Excel, and frames in the exports.
+
 The assistant saves only Markdown; findings export only as PDF or JSON; captured video frames are in neither export.
 Add Word for saved documents and reports, Excel or CSV for findings, and frames with their notes in both exports.
 Belkasoft exports to PDF, HTML, Word, Excel, CSV and KML; Relativity exports chronologies to Word.

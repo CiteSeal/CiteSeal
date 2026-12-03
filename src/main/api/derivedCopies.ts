@@ -111,7 +111,7 @@ export function createDerivedCopies({
     rec.derivedFrom?.method === 'assistant-document' ? rec.name : derivedName(rec.id, rec.name);
 
   /**
-   * A document the assistant wrote: saved first, as a new file in the `_CiteSeal` folder of the
+   * A document the assistant wrote (Markdown text, or a workbook's bytes saved as .xlsx): saved first, as a new file in the `_CiteSeal` folder of the
    * project's folder under its own title (" (2)" and so on when that is taken), then recorded under
    * the name it got, so the record every teammate receives names the file that is there. In cloud
    * storage by the create-only code in connectors/derived.ts, in a folder on this computer by
@@ -120,7 +120,7 @@ export function createDerivedCopies({
   const saveAssistantDocument = async (
     basedOn: EvidenceRecord[],
     title: string,
-    markdown: string,
+    content: string | { xlsx: Buffer },
     memberId: string,
     engine: string,
     chatId: string,
@@ -128,7 +128,7 @@ export function createDerivedCopies({
   ): Promise<{ record: EvidenceRecord; location: string }> => {
     const first = basedOn[0];
     if (!first) throw new Error('A saved document must name at least one document it is based on.');
-    const bytes = Buffer.from(markdown, 'utf8');
+    const bytes = typeof content === 'string' ? Buffer.from(content, 'utf8') : content.xlsx;
     const wanted = `${
       title
         .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
@@ -136,7 +136,7 @@ export function createDerivedCopies({
         .trim()
         .slice(0, 120)
         .replace(/[. ]+$/, '') || 'Document'
-    }.md`;
+    }${typeof content === 'string' ? '.md' : '.xlsx'}`;
     const source = db.projects.find((p) => p.id === first.projectId)?.sources.find((s) => s.id === first.sourceId);
     const conn = source && db.connections.find((c) => c.id === source.connectionId);
     const rootPath = (source?.root?.path ?? '').replace(/\/+$/, '');

@@ -82,7 +82,7 @@ export const ToolRow = memo(function ToolRow({
   const opened = onOpen ? documentOf(call, result) : null;
   // A document the assistant saved: open it here, and for a folder on this computer, show the file.
   const saved =
-    opened && call.name === 'save_document'
+    opened && (call.name === 'save_document' || call.name === 'save_spreadsheet')
       ? { evidenceId: opened.evidenceId, local: result!.content.includes('"on_this_computer": true') }
       : null;
   return (

@@ -1,13 +1,17 @@
 import JSZip from 'jszip';
 
 /**
- * A plain Excel workbook (.xlsx): sheets of text and numbers, a bold first row kept in view while scrolling, and
- * columns as wide as asked. Text is written inline in each cell, so nothing else is needed to read it.
+ * A plain Excel workbook (.xlsx): sheets of text, numbers, dates and formulas, a bold first row kept in view while
+ * scrolling, and columns as wide as asked. Text is written inline in each cell, so nothing else is needed to read it.
+ * A formula is written without a value: Excel works it out when the file is opened.
  */
+
+/** A cell: text, a number, a date (YYYY-MM-DD), or a formula ("SUM(C2:C9)", with or without its "="). */
+export type Cell = string | number | { date: string } | { formula: string };
 
 export interface Sheet {
   name: string;
-  rows: (string | number)[][];
+  rows: Cell[][];
   /** Column widths, in characters. */
   widths?: number[];
 }
@@ -49,6 +53,15 @@ function sheetName(name: string, taken: Set<string>): string {
   return out;
 }
 
+/** A date as Excel counts days (1900 calendar), or null when it is not a real YYYY-MM-DD date. */
+export function dateSerial(date: string): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!m) return null;
+  const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  if (new Date(ms).toISOString().slice(0, 10) !== date) return null;
+  return Math.round((ms - Date.UTC(1899, 11, 30)) / 86_400_000);
+}
+
 function sheetXml(sheet: Sheet): string {
   const rows = sheet.rows
     .map((row, r) => {
@@ -57,6 +70,14 @@ function sheetXml(sheet: Sheet): string {
           const ref = `${columnName(c)}${r + 1}`;
           const style = r === 0 ? ' s="1"' : ' s="2"';
           if (typeof value === 'number' && Number.isFinite(value)) return `<c r="${ref}"${style}><v>${value}</v></c>`;
+          if (typeof value === 'object' && value !== null && 'formula' in value)
+            return `<c r="${ref}"${style}><f>${esc(value.formula.replace(/^=/, ''))}</f></c>`;
+          if (typeof value === 'object' && value !== null && 'date' in value) {
+            const serial = dateSerial(value.date);
+            return serial === null
+              ? `<c r="${ref}" t="inlineStr"${style}><is><t>${esc(value.date)}</t></is></c>`
+              : `<c r="${ref}" s="3"><v>${serial}</v></c>`;
+          }
           const text = String(value ?? '');
           if (!text) return '';
           const kept = text.length > MAX_CELL ? `${text.slice(0, MAX_CELL - 1)}…` : text;
@@ -83,7 +104,7 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
 <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs>
+<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top"/></xf></cellXfs>
 </styleSheet>`;
 
 /** The workbook's bytes. */
@@ -111,7 +132,7 @@ export async function xlsxBytes(sheets: Sheet[]): Promise<Buffer> {
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names
       .map((n, i) => `<sheet name="${esc(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`)
-      .join('')}</sheets></workbook>`,
+      .join('')}</sheets><calcPr fullCalcOnLoad="1"/></workbook>`,
   );
   zip.file(
     'xl/_rels/workbook.xml.rels',

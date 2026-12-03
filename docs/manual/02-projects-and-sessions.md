@@ -321,7 +321,7 @@ check the page before relying on one.
 
 It cannot change, replace, move or delete anything in your storage, reach outside the project's folders, or browse the
 web. The one thing it can add is a new file in the app's own `_CiteSeal` folder: a copy it froze or transcribed, or a
-document it wrote.
+document or spreadsheet it wrote.
 
 ### Saving what the assistant wrote
 
@@ -368,6 +368,21 @@ checked quotation says so.
 As with a finding, the check shows only that the quoted words are in the document; the assistant's dates, summaries
 and conclusions around them are its own reading. Record a finding for anything that has to be proved. Documents saved
 before December 2026 have no checked quotations and no closing note.
+
+#### Spreadsheets
+
+Ask for a spreadsheet ("put those payments in a spreadsheet") and the assistant saves an **Excel workbook** (`.xlsx`)
+instead, under the same rules: a new file in the same `_CiteSeal` folder, named after its title, recorded with its own
+fingerprint, listed on the Files tab, and opened from the **Saved a spreadsheet** step in the session.
+
+- **Sheets, columns and rows.** The first row of each sheet holds the column headings, in bold, and stays in view
+  as you scroll. Amounts and counts are numbers, so Excel can sort and add them up; dates are Excel dates.
+- **Formulas** such as a total are written as formulas. Excel works them out when you open the file; the app does
+  not, so the document screen shows the formula, not its result.
+- **Quotations are checked** as in a saved document: a cell can quote a document, and nothing is saved until every
+  quotation is found word for word on the page it cites. In the file, a quotation reads as the words, then the
+  document and page in brackets. A last sheet, **Sources**, lists each one: the sheet and cell it is in, the quotation,
+  the document, the page (with the cells, for a quotation from another workbook) and the document's fingerprint.
 
 ## Making room
 
