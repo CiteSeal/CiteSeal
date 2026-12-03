@@ -5,7 +5,6 @@ import ModelCall from '../components/ModelCall.astro';
 import ChainDemo from '../components/ChainDemo.astro';
 import Shot from '../components/Shot.astro';
 import Close from '../components/Close.astro';
-import findings from '../../../docs/screens/citeseal/findings-confirmed-light.png';
 import review from '../../../docs/screens/citeseal/review-light.png';
 import graph from '../../../docs/screens/citeseal/files-graph-light.png';
 import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
@@ -49,8 +48,8 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
       </div>
       <Shot
         src={review}
-        alt="A session: one line for each step the assistant took, from opening the exhibits and searching them to recording two findings."
-        caption="Each step the assistant takes is a line you can expand: the folder it listed, the document it opened, the picture it looked at."
+        alt="A session in the SFFA v Harvard project: the assistant's steps, each a line, then its answer; under the message box, a note that what the assistant reads is sent to Claude Haiku 5.5 and that each call is logged."
+        caption="Each step the assistant takes is a line you can expand. Under the message box, the session says which model receives what it reads."
       />
     </div>
   </section>
@@ -73,7 +72,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
       </div>
       <Shot
         src={graph}
-        alt="The Files tab as a graph: a screen recording, a photographed payment notice, an invoice and an agreement, linked by what each says about the other."
+        alt="The Files tab as a graph: trial transcripts, exhibits and an amicus brief, linked by how each relates to another (refers to, replies to, is attached to), with the grounds for each link below."
         caption="Links between files, each with its grounds. The same files can be shown as a list or a timeline."
       />
     </div>
