@@ -11,7 +11,7 @@ checked the same way, and the document is not saved until all of them are found 
 ![Findings: a person's note, a person's finding with a quote, and one from the AI assistant](../screens/findings.png)
 
 On the **Findings** tab each finding shows its title, severity, summary and quotes. Under each quote: the file, the
-page (or section, or video frame and time), the file's SHA-256 fingerprint (a code that changes if a single character of the file changes), its version at Dropbox or OneDrive, and a **read by OCR** label where that applies.
+page (or section, or video frame and time), the file's SHA-256 fingerprint (a code that changes if a single character of the file changes), its version at Dropbox, OneDrive or Box, and a **read by OCR** label where that applies.
 
 Every finding starts as **proposed**. A person then presses **Confirm** or **Reject**; either can be undone with
 **Reopen**. Who decided and when is recorded. The top of the tab says how many findings still wait for a decision;
@@ -192,7 +192,7 @@ Every document the assistant opens is recorded as evidence. Opening a document:
 
 1. reads it from its source, without changing it;
 2. computes its SHA-256 fingerprint;
-3. compares it with the fingerprint Dropbox or OneDrive reports, where it gives one the app can recompute;
+3. compares it with the fingerprint Dropbox, OneDrive or Box reports, where it gives one the app can recompute;
 4. writes a chain-of-custody entry, a record of who handled the file: who, when, which file, which version, which
    fingerprint.
 
@@ -211,6 +211,8 @@ delete; see [chapter 4](04-projects-and-reviews.md#searching-every-document)).
 
 Turn on **Keep a sealed copy of every document opened** under Settings › Cloud storage if you need the original to survive
 being changed or deleted at its source. Each document opened from then on is also stored read-only here.
+The stored copy is re-checked against its fingerprint every time it is read, so a damaged or altered copy is
+caught. If the file later changes in the cloud, opening it again creates a new record; the earlier one is kept.
 
 **Check every document against its fingerprint**, in the project's ⋯ menu, re-reads each document (or recomputes the fingerprint of its kept copy) and reports
 any that no longer match.
@@ -235,6 +237,10 @@ session carries on. It is not asked at all when a session uses a private model a
 Whoever installs the app can point it at a different service or turn the lookup off; the README explains how. In a shared workspace the server also stamps each entry with the
 address the report arrived from, which the desktop cannot alter.
 
+The audit log also records, for each document, which AI models received its content, marked private or public, and
+whether a picture of it was sent (see [chapter 2](02-ai-models.md#keeping-track-of-what-was-sent)). In a shared
+project it covers every member's calls, because the project's log is shared.
+
 ### Text versions of documents read by OCR
 
 When a document is read by OCR, the app also saves the result as a plain-text file. That file is evidence in its
@@ -250,7 +256,7 @@ every use of its text version.
 A transcript the assistant makes of a scan or photograph (see
 [chapter 5](05-file-types.md#formatted-transcripts)) is saved as a PDF named after the original, ending
 `.transcribed.pdf`, with the model's headings, lists and tables. Like a text version it is evidence in its own right,
-listed under the original with a "↳" and described as **Formatted transcript written by** the model profile and model
+listed under the original with a "↳" and described as **Formatted transcript written by** the model
 that wrote it. Its first lines record the original's SHA-256, the model and when it was made. Each page of the
 original starts a new page, headed "page N of the original", with a note when that page was not transcribed.
 Transcripts made before this was added are Markdown files (plain text with simple layout marks) ending
@@ -269,17 +275,19 @@ that made it, whatever the **Keep a sealed copy** setting (Settings › Cloud st
 What the app wrote out from a sound recording or a video's soundtrack (see
 [chapter 5](05-file-types.md#speech-in-recordings-and-video)) is saved as a text file named after the original,
 ending `.speech.txt`. It is evidence in its own right, listed under the original with a "↳" and described as
-**Speech written out by Whisper base, on this computer**. Its first lines record the original's SHA-256, the
+**Speech written out by** the recognizer and where it ran: this computer, or the model server you chose. Its first lines record the original's SHA-256, the
 recognizer, when it was made, the language it was set to, how long the recording runs and how much of it was too
 quiet to hold speech. Then comes one line for each stretch of speech, starting with its times.
 
 It can be searched, quoted, highlighted and cited like any text document. A quote that includes the times at the
 start of a line shows a reader where to listen. It is a recognizer's hearing of the recording, not the recording:
 the assistant is told to say when it quotes from a speech transcript and to give the time, and you should listen to
-that moment before confirming a finding. Making one sends nothing to an AI model; reading it in a session sends it like any other document.
+that moment before confirming a finding. Making one on this computer sends
+nothing anywhere; making one on a model server sends the pieces of the recording that hold sound to that server.
+Reading it in a session sends it to the session's model like any other document.
 
 A speech transcript may not come out the same on another computer, so it is always kept on the computer that made
-it, whatever the **Keep a sealed copy** setting (Settings › Cloud storage) says. When the recording is in Dropbox or OneDrive, the transcript is
+it, whatever the **Keep a sealed copy** setting (Settings › Cloud storage) says. When the recording is in Dropbox, OneDrive or Box, the transcript is
 also saved in the app's `_CiteSeal` folder beside it, like the app's other copies, so teammates open the same
 transcript. For a recording in a folder on one computer, a teammate who needs a transcript makes their own.
 
@@ -313,13 +321,6 @@ under it, then the transcript. Until a transcript has been made, its place under
 When a recording has more than one speech transcript, the newest is shown; the others open from the Files tab. A
 transcript that is not on this computer is not shown beside the recording. Opening a recording this way is logged
 as opening both the recording and its transcript.
-
-The audit log records, for each document, which AI models received its content, marked private or public, and
-whether a picture of it was sent (see [chapter 2](02-ai-models.md#keeping-track-of-what-was-sent)). In a shared project it
-covers every member's calls, because the project's log is shared.
-
-The stored copy is re-checked against its fingerprint every time it is read, so a damaged or altered copy is
-caught. If the file later changes in the cloud, opening it again creates a new record; the earlier one is kept.
 
 ## The file review screen
 
@@ -514,7 +515,7 @@ included. The first check of a large project takes a while, because each documen
 a scan); later checks only read documents added since.
 
 **A check runs by itself when you add a folder.** For a folder on this computer, every file in it is read and
-fingerprinted first, so the whole folder is compared; for a Dropbox or OneDrive folder nothing is downloaded, and the
+fingerprinted first, so the whole folder is compared; for a Dropbox, OneDrive or Box folder nothing is downloaded, and the
 check covers the documents already opened. Open the Cross-checks tab to watch it.
 
 The results open with four counts, **Copies**, **Versions**, **Shared values** and **Worth a second look**; click one to
@@ -572,6 +573,10 @@ The **Audit log** tab shows what happened in the project: who did what, every st
 to which model in each call, and which model, at which address, produced each reply. Entries cannot be edited, and each carries a fingerprint of the one before it, so a changed
 or deleted entry shows. This link from entry to entry is the chain. **Verify the audit log** recomputes the chain and reports whether it is
 intact, and if not, the entry and time where it stops.
+
+One model call is not in the log: the short request that gives a new session its title. It carries only your first
+message, which the session's first logged call sends to the same model anyway
+(see [chapter 4](04-projects-and-reviews.md#starting-a-session)).
 
 When a [long session is summarized for the model](04-projects-and-reviews.md#long-sessions), the log records the
 call that asked for the summary, the model's reply, and an entry saying how much conversation the summary replaced

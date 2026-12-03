@@ -34,7 +34,7 @@ Click the CiteSeal icon there for its menu:
 
 - **Open CiteSeal** brings the window back. On Windows, clicking the icon does the same. Opening the app again from
   Applications or the Start menu also brings back the window.
-- The line below says how many reviews the assistant is answering now.
+- The line below says how many sessions are running: those the assistant is answering now.
 - **Quit CiteSeal** ends the app completely. If the assistant is still answering, the app asks first: quitting
   stops it, and what it has done so far is kept.
 
@@ -55,7 +55,7 @@ later, and **Skip setup** goes straight to the app. The welcome is shown once.
 3. **Where you work.** On this computer alone, or with a team workspace (paste the invite link you were sent). You
    can join a workspace later from Settings.
 4. **AI model.** Connect the model that will read your documents ([chapter 2](02-ai-models.md)).
-5. **Documents.** Connect Dropbox or OneDrive if your documents are there
+5. **Documents.** Connect Dropbox, OneDrive or Box if your documents are there
    ([chapter 3](03-cloud-storage.md)). If they are on this computer there is nothing to connect.
 
 The third step also mentions **CiteSeal Cloud**, a team workspace run for you, so nobody on your team has to look
@@ -84,7 +84,7 @@ The assistant uses this to review the way your field does. It looks first at wha
 toxicology: specimens, custody, concentrations, methods and quality control) and does not analyze or record findings
 about aspects of the documents that do not bear on it. If it comes across something outside your field that could
 matter, it mentions it in one line and leaves it to you. It also stops asking you about your field at the start of
-each review.
+each session.
 
 Your field and these answers are sent to the AI model with every message, as part of its instructions. Your name,
 email and organization are not. Change them under **Settings › Your profile › Your work**; the change applies to the
@@ -120,7 +120,7 @@ creates one from here.
 |---|---|---|
 | Connect an AI model | Pick the service that runs the model, enter its access key, **Save and test**. | [2](02-ai-models.md) |
 | Create a project | Name it and say what the review is about. | [4](04-projects-and-reviews.md) |
-| Add documents | Choose a folder on this computer, or a folder in Dropbox or OneDrive. | [3](03-cloud-storage.md) |
+| Add documents | Choose a folder on this computer, or a folder in Dropbox, OneDrive or Box. | [3](03-cloud-storage.md) |
 | Ask your first question | Open the project and start a session. | [4](04-projects-and-reviews.md) |
 
 The model step stays open after you save so you can see the test result. A green result means the app reached the
@@ -128,8 +128,8 @@ model's service and got a reply from the model you named.
 
 ## Working entirely on this computer
 
-Nothing has to leave the machine. In step 1 choose **Ollama** or **LM Studio**, which run a model on your own
-computer, and in step 3 choose **A folder on this computer**. No cloud account or app registration is needed,
+Nothing has to leave the machine. In Home's first step, **Connect an AI model**, choose **Ollama** or **LM Studio**,
+which run a model on your own computer, and in its third, **Add documents**, choose **A folder on this computer**. No cloud account or app registration is needed,
 and the public-address lookup described in [chapter 6](06-findings-evidence-audit.md) is skipped.
 If you use a hosted model with a local folder, the files stay where they are but the text the assistant reads is
 sent to that model.
@@ -148,12 +148,14 @@ sent to that model.
   the app made stays under the document it was made from; one whose original is not in the folder listing is grouped at the end under **Made by the app
   from files not listed here**. Drag the edge of a column heading to make that column wider or narrower, or move to the edge
   with Tab and use the arrow keys; double-click the edge, or press Home there, to put every column back.
-- **A project:** tabs for Sessions, Findings, Highlights, Files, Cross-checks, Sources, Team and Audit log, and a
+- **A project:** tabs for Sessions, Findings, Chronology, People, Highlights, Files, Cross-checks, Sources, Team and
+  Audit log, and a
   **⋯** menu at the top right with **Edit project**, **Export review**, **Check every document against its
   fingerprint** and, for an owner, **Delete project…**. The same menu opens from **⋮** beside each project in the sidebar.
 - **A file:** click a file's name anywhere to open it on the review screen: the page or the video, its title and
   labels, the files it is linked to, the findings about it, and your highlights and comments. See
   [chapter 6](06-findings-evidence-audit.md#the-file-review-screen).
-- **More room:** the button beside the workspace name hides the sidebar; Cmd+\\ (Ctrl+\\) brings it back.
+- **More room:** the button beside the workspace name hides the sidebar; Cmd+\\ (Ctrl+\\ on Windows and Linux) hides it or
+  brings it back.
   In a narrow window the sidebar starts hidden and opens over the page, the session list becomes a row of titles
   above the conversation, and a document's details open over the page.

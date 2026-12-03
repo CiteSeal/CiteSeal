@@ -173,7 +173,7 @@ send.
   app of the person who sent it. If their app has not picked it up after 30 seconds, for example because they
   went offline, the app of any owner or reviewer who has the session open runs it instead.
 - **The session runs with its starter's settings:** their AI model and its API key, and their sign-in to the
-  project's Dropbox or OneDrive folders. Whoever's app runs a turn uses these for that turn only; they are not saved
+  project's Dropbox, OneDrive or Box folders. Whoever's app runs a turn uses these for that turn only; they are not saved
   on that computer. The exception is a folder in a Dropbox shared folder that the runner's own Dropbox has: their app
   reads it with their own sign-in. They are encrypted with a key that only owners' and reviewers' computers hold, so viewers and
   the server cannot read them. Changing the session's model changes it for everyone.
@@ -239,7 +239,7 @@ Points that follow from this:
 
 - **Shared projects use cloud folders only.** A folder on one person's computer cannot be added.
 - **Each reviewer uses their own cloud account** and their own AI model, except in a session shared with them. A
-  shared folder is a particular folder in a particular Dropbox or OneDrive, and you need your own access to it. A
+  shared folder is a particular folder in a particular Dropbox, OneDrive or Box, and you need your own access to it. A
   Dropbox shared folder can be at a different place in each person's Dropbox; the app finds it in yours (see
   [chapter 3](03-cloud-storage.md#dropbox-shared-folders-in-a-shared-project)).
 - **Only the person who started a session can add to it**, unless they share it with owners and reviewers. Others can read it.

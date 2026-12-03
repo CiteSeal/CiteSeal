@@ -30,14 +30,14 @@ export function createTray(opts: { open(): void; quit(): void; running(): number
       Menu.buildFromTemplate([
         { label: 'Open CiteSeal', click: () => opts.open() },
         {
-          label: n === 0 ? 'No reviews running' : n === 1 ? '1 review running' : `${n} reviews running`,
+          label: n === 0 ? 'No sessions running' : n === 1 ? '1 session running' : `${n} sessions running`,
           enabled: false,
         },
         { type: 'separator' },
         { label: 'Quit CiteSeal', click: () => opts.quit() },
       ]),
     );
-    tray.setToolTip(n === 0 ? 'CiteSeal' : `CiteSeal: ${n === 1 ? '1 review' : `${n} reviews`} running`);
+    tray.setToolTip(n === 0 ? 'CiteSeal' : `CiteSeal: ${n === 1 ? '1 session' : `${n} sessions`} running`);
   };
   refresh();
   app.on('will-quit', () => tray.destroy());

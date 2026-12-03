@@ -1,6 +1,6 @@
 # 3. Where your documents are: this computer or cloud storage
 
-A project reads documents from folders you add to it. A folder can be on this computer or in Dropbox or OneDrive,
+A project reads documents from folders you add to it. A folder can be on this computer or in Dropbox, OneDrive or Box,
 and one project can have several of either kind.
 
 ## A folder on this computer
@@ -17,7 +17,7 @@ Choose **A folder on this computer** and pick the folder. That is all: there is 
 
 ## Cloud storage
 
-The app reads documents from Dropbox and OneDrive. It never edits, replaces, moves, renames or deletes
+The app reads documents from Dropbox, OneDrive and Box. It never edits, replaces, moves, renames or deletes
 anything there. It does add files of its own, in one folder, described next.
 
 ### What the app adds to your storage
@@ -49,7 +49,7 @@ documents they came from, and in a shared project your teammates' apps read the 
   `_CiteSeal` folder the app makes inside that folder; a name already taken there gets " (2)" added, so nothing is
   replaced. The app's other copies of files in a local folder stay in its own storage.
 
-Dropbox and OneDrive do not offer permission to "add files only", so the app has to ask for permission to read and to
+Dropbox, OneDrive and Box do not offer permission to "add files only", so the app has to ask for permission to read and to
 write. What keeps it to the above is its own code, not the provider. You can delete the `_CiteSeal` folder at any
 time; the app keeps its own copy of each file it made.
 
@@ -57,15 +57,19 @@ time; the app keeps its own copy of each file it made.
 keeps the copies it derives on this computer. To have them saved beside your documents, disconnect the account
 under Settings › Cloud storage and connect it again.
 
-### Dropbox and OneDrive: just sign in
+### Dropbox, OneDrive and Box: just sign in
 
-If the chooser shows **Ready to connect** under Dropbox or OneDrive, there is nothing to set up: choose it, press
+If the chooser shows **Ready to connect** under Dropbox, OneDrive or Box, there is nothing to set up: choose it, press
 **Sign in**, and approve the request in your browser. It asks to read your files and to add files (see above for
-what it adds). Dropbox or OneDrive shows the request as coming from the CiteSeal app.
+what it adds). Dropbox, OneDrive or Box shows the request as coming from the CiteSeal app.
 
-- The sign-in is stored on this computer only. Files are fetched from Dropbox or OneDrive straight to this computer;
-  nothing passes through CiteSeal's servers.
-- Your organization may block apps it has not approved. If Dropbox or OneDrive says the app needs an administrator's
+- The sign-in is stored on this computer only. Files are fetched from Dropbox, OneDrive or Box straight to this computer;
+  no file passes through anyone else's servers.
+- **Box finishes its sign-in through a sign-in service.** Box only completes a sign-in for an app that holds a secret
+  key, and a key cannot be kept safely inside an app. So the last step of a Box sign-in, and each later renewal of it,
+  goes through the service the screen names, which adds the key and passes Box's answer back. Your files do not go
+  through it. To keep the sign-in away from it, use your organization's own registration as described next.
+- Your organization may block apps it has not approved. If Dropbox, OneDrive or Box says the app needs an administrator's
   approval, ask them to approve it, or use your organization's own registration as described next.
 - To use your own registration anyway, choose **Use your organization's own app registration** on that screen. An
   ID you enter is used instead of the built-in one for new sign-ins; accounts already connected keep working.
@@ -75,7 +79,7 @@ that provider.
 
 ### Registering your organization's own app
 
-Without a built-in registration, Dropbox or OneDrive needs an "app registration": a record, owned by your
+Without a built-in registration, Dropbox, OneDrive or Box needs an "app registration": a record, owned by your
 organization, that tells the service which app is asking for access. This is a one-time task, usually for an
 administrator. **Settings › Cloud storage** shows step-by-step instructions for each provider with the values to
 copy. In short:
@@ -84,8 +88,15 @@ copy. In short:
 |---|---|---|
 | Dropbox | A scoped app with Full Dropbox access | `files.metadata.read`, `files.content.read` |
 | OneDrive | A Microsoft Entra ID app, platform "Public client/native (mobile & desktop)" | Delegated `Files.Read.All`, `User.Read` |
+| Box | A custom app with User Authentication (OAuth 2.0); you enter its Client ID and Client Secret | Read all files and folders stored in Box |
 
-Both use the redirect address `http://localhost:47823/oauth/callback`: the address on this computer where your
+These permissions allow reading only, so with a registration set up this way the app cannot add its `_CiteSeal`
+folder to your storage: it keeps the copies it makes on this computer instead, and a document the assistant is asked
+to save there is refused with a message saying the account has not allowed the app to add files. To have them saved
+beside your documents, also give the registration the provider's permission to write files, then disconnect the
+account and connect it again.
+
+All three use the redirect address `http://localhost:47823/oauth/callback`: the address on this computer where your
 browser hands the sign-in back to the app.
 
 The services' settings pages change; if a step in the app does not match what you see, the names above are what to look for.
@@ -94,7 +105,7 @@ The services' settings pages change; if a step in the app does not match what yo
 
 1. Choose **A folder in cloud storage** when adding documents, or go to **Settings › Cloud storage**.
 2. Choose the provider and, if it asks for them, enter the values from its registration.
-3. Press connect. Your browser opens the provider's sign-in page.
+3. Press **Sign in**. Your browser opens the provider's sign-in page.
 4. Sign in and approve. The browser hands control back to the app.
 
 The connection appears in the list with the account it belongs to. You can connect more than one provider.

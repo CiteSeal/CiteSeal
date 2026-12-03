@@ -5,7 +5,7 @@ and evidence that belong to it.
 
 ## Creating a project
 
-Press **New** beside Projects in the sidebar, or use the third step on Home.
+Press **New** beside Projects in the sidebar, or use the second step on Home.
 
 - **Project name** is the only thing you must fill in.
 - **What is this review about? (optional)** is given to the assistant as background, so say what you are looking
@@ -97,8 +97,8 @@ A new session is named at once from its first message, and the model you chose i
 of a few words. That request carries only your first message and goes to the same model as the session. It is
 not written to the audit log, because the session's first logged call sends the same message. If it fails, the
 first name stays. Two sessions in a project never
-share a name: a repeat gets a number, as in "Check the payment notice (2)". The model that answers is shown in the
-message box, not beside the name.
+share a name: a repeat gets a number, as in "Check the payment notice (2)". The session list shows the model under each name; the model
+that answers your next message is the one in the message box.
 
 While the assistant answers, the session follows along at the bottom. Scroll up to read something earlier and it
 stays where you are; a round button with a down arrow appears at the bottom of the session, and turns into **New
@@ -125,9 +125,9 @@ the least thinking the model allows.
 response, with its length and fingerprint (a SHA-256 code that changes if a single character changes), where the provider returns it. Claude returns a summary of its
 thinking, not the whole of it; most services that run openly published models return the full text; OpenAI returns none.
 
-In the review, that thinking appears above the answer under **Thinking**, closed. While the model is still
+In the session, that thinking appears above the answer under **Thinking**, closed. While the model is still
 thinking the line reads **Thinking…** with its latest line beside it; click it to open the whole of it, as it is
-written and afterwards. Teammates watching the review live see it too.
+written and afterwards. Teammates watching the session live see it too.
 
 Once a step is done, the line says how long the model thought, for example **Thought for 14s**. Where its thinking
 came encrypted there is nothing to open, and the line only gives the time. Each step the assistant took (each opened
@@ -180,8 +180,15 @@ Each session is listed on the left with its model and start time. Sessions are k
 
 While the assistant works, a line with a turning seal at the bottom of the session says what it is doing: which
 step of the current batch it is on (for example "Step 4 of 6: opening document"), or that it is thinking, writing
-its answer, or waiting for the model, with the seconds since it last did something. If the model's service says it is busy or has had too many requests, the app waits (as long as the service asks, up to two minutes, or a little longer each time) and asks again, up to five times, before the step fails. If the connection to the model drops partway through a step, as when your computer moves to another Wi-Fi network or a VPN reconnects, the app takes away what it had shown of that step's answer, waits a few seconds and sends the step again, up to twice; each try is in the audit log. Each step fills in its document
+its answer, or waiting for the model, with the seconds since it last did something. Each step fills in its document
 name as soon as that step finishes, without waiting for the rest of the batch.
+
+If the model's service says it is busy or has had too many requests, the app waits and asks again, up to five times,
+before the step fails. It waits as long as the service asks, up to two minutes, or a little longer each time.
+
+If the connection to the model drops partway through a step, as when your computer moves to another Wi-Fi network or
+a VPN reconnects, the app takes away what it had shown of that step's answer, waits a few seconds and sends the step
+again, up to twice. Each try is in the audit log.
 
 You do not have to watch. Closing the window, or quitting from the app menu, leaves CiteSeal running in the menu bar
 or notification area, and the assistant finishes its answer there. The session shows it when you open the window
@@ -216,7 +223,7 @@ wait.
 
 When the helper is done, the assistant receives
 only its report: what it established, with document names and pages, the findings it recorded and what it could
-not do. The helper's own steps and the pages it read are not sent to the assistant, which keeps a long review from
+not do. The helper's own steps and the pages it read are not sent to the assistant, which keeps a long session from
 filling up. They are kept with the session: every one of them is in the audit log, and the assistant can look them
 up word for word when it needs a detail the report left out, the same way it looks back in a summarized session
 (below). Stopping the assistant stops its helpers too.
@@ -224,7 +231,7 @@ up word for word when it needs a detail the report left out, the same way it loo
 ### Long sessions
 
 Every call to the model carries the whole session: your messages, its answers and the text of every page it has
-read. A long review outgrows what a model can take in at once. Before that happens, the app asks the model to
+read. A long session outgrows what a model can take in at once. Before that happens, the app asks the model to
 write a summary of the session so far: what you asked for, which documents and pages it has read, what they
 established, what is on record and what is still open. From then on the model is sent that summary and whatever
 follows it, in place of the earlier conversation.
@@ -258,7 +265,8 @@ Claude models. A model it knows nothing about is taken to have 128,000, so it is
 You can set both figures for a model yourself, its context size and the share at which it is summarized, under
 **More options** in its settings ([chapter 2](02-ai-models.md#context-size-and-when-a-session-is-summarized)). A service that takes less than
 that refuses the session as too long when it gets there; the app then has it summarized and asks again.
-When you send a message, the session is summarized first if it has already reached three quarters of that size.
+When you send a message, the session is summarized first if it has already reached 75% of the point at which it
+would be summarized anyway.
 A summary made then, before the assistant has started on your message, costs it nothing it has just read; one made
 in the middle of an answer means reading again.
 Writing the summary is one more call to the same model and can take a minute or more, during which the line at
@@ -357,7 +365,7 @@ result ("save that timeline") and it saves it as a new **Markdown** (`.md`) file
 not a copy of any one file; the assistant names the documents the content is drawn from, and these are kept with it
 as what it is based on.
 
-The document screen shows a Markdown file formatted, with its headings, lists and tables, rather than as the raw
+The review screen shows a Markdown file formatted, with its headings, lists and tables, rather than as the raw
 text. You can select words in it and quote or highlight them as in any other document; a quote is checked against
 the words as they read on screen.
 
@@ -385,7 +393,7 @@ is logged (`document.rejected_unverified`), and the `evidence.derive` entry for 
 quotations were checked.
 
 In the saved file, a checked quotation reads as the words, then the document and page in brackets:
-“renews automatically” (contract.pdf, p. 6). On the document screen, the document and page is a link that opens
+“renews automatically” (contract.pdf, p. 6). On the review screen, the document and page is a link that opens
 that page, with a ✓ after it for a checked quotation. The assistant can also link to a page without quoting it, for
 example "see contract.pdf, p. 9"; that link has no ✓, because nothing about it was checked. Anywhere else, such as
 your cloud storage's preview or a text editor, the file still reads as the words, document and page.
@@ -401,7 +409,7 @@ to be proved. Documents saved before December 2026 have no checked quotations an
 ## Making room
 
 The button beside the workspace name hides the sidebar, so a document, the graph or a session has the whole
-window. While it is hidden, a small logo and a button beside the page's title bring it back. Ctrl+\\ (⌘\\ on a Mac) does both. The app remembers the
+window. While it is hidden, a small logo and a button beside the page's title bring it back. Cmd+\\ (Ctrl+\\ on Windows and Linux) does both. The app remembers the
 choice on this computer.
 
 ## Finding anything in the app
@@ -417,7 +425,7 @@ keys and Enter, or click a result, to go to it.
 | Findings | Title, summary, severity and the quoted passages | The Findings tab, at that finding |
 | Facts in the chronology | What happened, its people and issues, and the quoted passages | The Chronology tab, at that fact |
 | Who's who | Name, other names, role and note | The People tab, at that entry |
-| Documents | Name and path of every document on record as evidence | The document in the viewer |
+| Documents | Name and path of every document on record as evidence | The document on the review screen |
 | People | Name, email and role | Settings › Team |
 | Settings and actions | Name | That settings page, Home, or a new project |
 
@@ -463,7 +471,8 @@ document at that page.
   takes a few minutes. After that, searching is immediate, and a file is read again only if it has changed.
 - **Search keeps the text of those files on this computer** so it does not have to read them every time. This is
   the one place the app keeps document content when **Keep a sealed copy** (Settings › Cloud storage) is off. **Delete the search text** under the
-  results removes it; the next search rebuilds it. Text is never kept from files in cloud storage.
+  results removes it; the next search rebuilds it. Search keeps no text of its own from files in cloud storage: a cloud
+  document already read is searched from the page text the app stores with its record to check quotes against.
 
 A project with both kinds of folder shows both kinds of result.
 
@@ -486,9 +495,8 @@ with the icon buttons at the top right:
   type in the filter box (it matches name, title, category or tag), choose tags from the **Tags** menu (showing
   files with any of the chosen tags, or with all of them), or open **Filters** to choose categories, a range of
   dates written, and whether a file is labeled, has a date or has tags. Files with no date are left out while a
-  date range is set. The filters and the count of files shown sit on one line with the view buttons; the count says how many files are shown; **Clear filters** shows them all
-  again. A folder this computer cannot read (no account connected for it) is said so above the
-  list. Very large projects list the first 5,000 files.
+  date range is set. The filters sit on one line with the view buttons, with a count of the files shown; **Clear filters** shows
+  them all again. A note above the list names any folder this computer cannot read (no account connected for it). Very large projects list the first 5,000 files.
 
   ![The Files list: every file in the project, with the text version the app made from D002.pdf listed under it](../screens/files-list.png)
 
@@ -496,7 +504,7 @@ with the icon buttons at the top right:
   attached to", "replies to"). The table below it gives the grounds for each link. The assistant records links
   when asked, and you can add one yourself from a file's review screen (see
   [Linked files](06-findings-evidence-audit.md#linked-files) in chapter 6).
-  - **Move around:** pinch on a trackpad, or hold Ctrl (⌘ on a Mac) and scroll, to zoom; drag the background to
+  - **Move around:** pinch on a trackpad, or hold Cmd (Ctrl on Windows and Linux) and scroll, to zoom; drag the background to
     move; or use the **−**, **+** and **Fit** buttons. A plain scroll moves the page, so the table below stays in
     reach.
     With the keyboard: plus and minus zoom, the arrow keys move, and 0 shows everything.
