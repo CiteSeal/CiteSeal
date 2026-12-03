@@ -9764,6 +9764,26 @@ details[open] > :not(summary) {
 }
 .hl-colors {
   flex-wrap: wrap;
+  gap: 6px;
+}
+/* Every control on the bar is as tall as a field. */
+.hl-bar button,
+.hl-bar select,
+.hl-bar input {
+  min-height: var(--control);
+  box-sizing: border-box;
+}
+.hl-bar button.hl-color {
+  width: var(--control);
+  padding: 0;
+  justify-content: center;
+}
+.hl-bar .hl-color .swatch {
+  width: 14px;
+  height: 14px;
+}
+.hl-bar .hl-color:hover .swatch {
+  transform: none;
 }
 .hl-bar .filter-search {
   flex: 1 1 180px;
@@ -9872,6 +9892,9 @@ details[open] > :not(summary) {
 .lead-kind strong {
   color: var(--text);
 }
+.lead-kind .muted {
+  font-weight: 400;
+}
 .lead-fact {
   display: flex;
   flex-wrap: wrap;
@@ -9879,7 +9902,7 @@ details[open] > :not(summary) {
   gap: 4px 12px;
 }
 .lead-when {
-  min-width: 11ch;
+  min-width: 15ch;
   color: var(--muted);
   font-size: 13px;
   font-variant-numeric: tabular-nums;

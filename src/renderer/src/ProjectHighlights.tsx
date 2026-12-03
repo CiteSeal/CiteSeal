@@ -195,15 +195,23 @@ export function HighlightsTab({
           {HIGHLIGHT_COLORS.filter((c) => colorCounts.has(c)).map((c) => (
             <button
               key={c}
-              className={`small${color === c ? ' on' : ''}`}
+              className={`small hl-color${color === c ? ' on' : ''}`}
               aria-pressed={color === c}
+              aria-label={`${c}, ${count(colorCounts.get(c) ?? 0, 'highlight', 'highlights')}`}
+              title={`${c[0].toUpperCase()}${c.slice(1)} · ${colorCounts.get(c)}`}
               onClick={() => narrow({ color: color === c ? null : c })}
             >
-              <span className={`swatch small-swatch mark-${c}`} aria-hidden="true" />{' '}
-              <span className="highlight-color">{c}</span> {colorCounts.get(c)}
+              <span className={`swatch mark-${c}`} aria-hidden="true" />
             </button>
           ))}
         </div>
+        <button
+          className="small"
+          disabled={ids.length === 0}
+          onClick={() => setFolded(allFolded ? new Set() : new Set([...folded, ...ids]))}
+        >
+          {allFolded ? 'Expand all' : 'Collapse all'}
+        </button>
         <div className="filter-search">
           <Icon name="search" />
           <input
@@ -235,13 +243,6 @@ export function HighlightsTab({
             {manual && <option value="manual">My order</option>}
           </select>
         </label>
-        <button
-          className="small"
-          disabled={ids.length === 0}
-          onClick={() => setFolded(allFolded ? new Set() : new Set([...folded, ...ids]))}
-        >
-          {allFolded ? 'Expand all' : 'Collapse all'}
-        </button>
         <span className="muted small hl-tally" aria-live="polite">
           {narrowed ? `${groups.length} of ${count(fileCount, 'file', 'files')}` : count(fileCount, 'file', 'files')}
           {narrowed && (
