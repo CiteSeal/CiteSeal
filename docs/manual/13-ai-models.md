@@ -1,4 +1,4 @@
-# 2. AI models
+# 13. AI models
 
 The assistant is whichever model you connect. You can connect several and choose one per session.
 
@@ -36,10 +36,10 @@ model**.
 
 ## The workspace setup
 
-In a workspace on CiteSeal Cloud ([chapter 7](07-teams.md#creating-a-workspace-on-citeseal-cloud)), an owner can set
+In a workspace on CiteSeal Cloud ([chapter 10](10-teams.md#creating-a-workspace-on-citeseal-cloud)), an owner can set
 up one model for everyone who runs reviews. It appears at the top of **Settings › AI models**, under **Workspace
 setup**, for owners and reviewers. Viewers do not see it. This is a CiteSeal Cloud feature: with a workspace server
-you run yourself ([chapter 9](09-running-a-server.md)) it is not shown, and each person connects their own models.
+you run yourself ([chapter 16](16-running-a-server.md)) it is not shown, and each person connects their own models.
 
 - **Setting it up.** An owner presses **Set up for the workspace**, chooses **Claude (Anthropic API)** or
   **OpenAI-compatible endpoint**, and fills in the display name, model id, base URL, API key and data-handling note.
@@ -56,7 +56,7 @@ you run yourself ([chapter 9](09-running-a-server.md)) it is not shown, and each
   removed, an owner's app locks the setup again with a new key the next time it refreshes. What they could already
   read stays with them, so also replace the API key with your provider and enter the new one under **Change**.
 - **A new computer** of an owner or reviewer is given the setup by the next owner's or reviewer's app that refreshes,
-  once that computer has been verified (see [chapter 7](07-teams.md#verification-codes)).
+  once that computer has been verified (see [chapter 10](10-teams.md#verification-codes)).
 
 ### Offers from CiteSeal staff
 
@@ -142,7 +142,7 @@ Under **More options** in a model's form are two settings for long sessions. Mos
   knows nothing about, or when your host serves less than the model's makers publish. You can type it as `32000`,
   `32,000` or `32k`.
 - **Summarize at (% of context)** is how full a session may get before the app has the model summarize it
-  ([chapter 4](04-projects-and-reviews.md#long-sessions)). Left empty, it is 70%, and never more than 400,000 tokens.
+  ([chapter 2](02-projects-and-sessions.md#long-sessions)). Left empty, it is 70%, and never more than 400,000 tokens.
   Any figure from 20% to 95% can be set, and is followed without that limit. Lower means the model is sent less
   each time, so it costs less and answers sooner, but summarizes more often. Higher keeps more of the session word
   for word, but leaves less room for a long document read in one step. The hint under the box gives the result in
@@ -203,7 +203,7 @@ The app cannot check any provider's promise. Record what you have confirmed in t
   whether a picture of it was sent. It is built from the calls logged on this computer.
 - **The export** includes these log entries. The PDF report also lists every model the project used with its
   data-handling note and a copy of its provider's published policy pages, taken when the report is made (see
-  [chapter 6](06-findings-evidence-audit.md#exporting-a-review)).
+  [chapter 12](12-audit-evidence-and-export.md#exporting-a-review)).
 
 ## The data-handling note
 

@@ -54,9 +54,9 @@ later, and **Skip setup** goes straight to the app. The welcome is shown once.
    [Your field](#your-field) below.
 3. **Where you work.** On this computer alone, or with a team workspace (paste the invite link you were sent). You
    can join a workspace later from Settings.
-4. **AI model.** Connect the model that will read your documents ([chapter 2](02-ai-models.md)).
+4. **AI model.** Connect the model that will read your documents ([chapter 13](13-ai-models.md)).
 5. **Documents.** Connect Dropbox or OneDrive if your documents are there
-   ([chapter 3](03-cloud-storage.md)). If they are on this computer there is nothing to connect.
+   ([chapter 9](09-sources-and-cloud-storage.md)). If they are on this computer there is nothing to connect.
 
 The third step also mentions **CiteSeal Cloud**, a team workspace run for you, so nobody on your team has to look
 after a server. It is open by invitation. **Ask for an access code** opens a sign-up page in your browser; the app
@@ -118,10 +118,10 @@ creates one from here.
 
 | Step | What you do | Chapter |
 |---|---|---|
-| Connect an AI model | Pick the service that runs the model, enter its access key, **Save and test**. | [2](02-ai-models.md) |
-| Create a project | Name it and say what the review is about. | [4](04-projects-and-reviews.md) |
-| Add documents | Choose a folder on this computer, or a folder in Dropbox or OneDrive. | [3](03-cloud-storage.md) |
-| Ask your first question | Open the project and start a session. | [4](04-projects-and-reviews.md) |
+| Connect an AI model | Pick the service that runs the model, enter its access key, **Save and test**. | [2](13-ai-models.md) |
+| Create a project | Name it and say what the review is about. | [4](02-projects-and-sessions.md) |
+| Add documents | Choose a folder on this computer, or a folder in Dropbox or OneDrive. | [3](09-sources-and-cloud-storage.md) |
+| Ask your first question | Open the project and start a session. | [4](02-projects-and-sessions.md) |
 
 The model step stays open after you save so you can see the test result. A green result means the app reached the
 model's service and got a reply from the model you named.
@@ -130,7 +130,7 @@ model's service and got a reply from the model you named.
 
 Nothing has to leave the machine. In Home's first step, **Connect an AI model**, choose **Ollama** or **LM Studio**,
 which run a model on your own computer, and in its third, **Add documents**, choose **A folder on this computer**. No cloud account or app registration is needed,
-and the public-address lookup described in [chapter 6](06-findings-evidence-audit.md) is skipped.
+and the public-address lookup described in [chapter 5](05-findings.md) is skipped.
 If you use a hosted model with a local folder, the files stay where they are but the text the assistant reads is
 sent to that model.
 
@@ -142,7 +142,7 @@ sent to that model.
   Cmd+, (Ctrl+, on Windows and Linux).
 - **Search:** press Cmd+K (Ctrl+K on Windows and Linux) anywhere, or **Search** in the sidebar, to find a project,
   session, finding, document on record, person or settings page by name and go straight to it. See
-  [chapter 4](04-projects-and-reviews.md#finding-anything-in-the-app).
+  [chapter 2](02-projects-and-sessions.md#finding-anything-in-the-app).
 - **Tables:** press a column heading to sort by it, again to reverse the order, and a third time to return to the
   table's usual order. Empty cells always sort last. The Files tab lists files only, not folders. A text version
   the app made stays under the document it was made from; one whose original is not in the folder listing is grouped at the end under **Made by the app
@@ -154,7 +154,7 @@ sent to that model.
   fingerprint** and, for an owner, **Delete project…**. The same menu opens from **⋮** beside each project in the sidebar.
 - **A file:** click a file's name anywhere to open it on the review screen: the page or the video, its title and
   labels, the files it is linked to, the findings about it, and your highlights and comments. See
-  [chapter 6](06-findings-evidence-audit.md#the-file-review-screen).
+  [chapter 3](03-files.md#the-file-review-screen).
 - **More room:** the button beside the workspace name hides the sidebar; Cmd+\\ (Ctrl+\\ on Windows and Linux) hides it or
   brings it back.
   In a narrow window the sidebar starts hidden and opens over the page, the session list becomes a row of titles

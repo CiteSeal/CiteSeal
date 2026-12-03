@@ -46,7 +46,7 @@ responsible for that endpoint's data handling.
 - Confirmed capabilities and limits are those in `README.md` and `docs/manual/`. The website must not claim more.
 - No released installer yet; the app runs from source (CI packages unsigned builds). Licensed AGPL-3.0. No pricing
   or hosted service has been decided.
-- Known limits must be stated plainly on the site (see `docs/manual/08-limits-and-troubleshooting.md`).
+- Known limits must be stated plainly on the site (see `docs/manual/15-limits-and-troubleshooting.md`).
 
 ## Brand Commitments
 

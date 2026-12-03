@@ -1,7 +1,7 @@
-# 9. Running a workspace server
+# 16. Running a workspace server
 
 This chapter is for the person who sets up the server a team shares. Using it from the app is in
-[chapter 7](07-teams.md).
+[chapter 10](10-teams.md).
 
 ## What you need
 
@@ -72,7 +72,7 @@ changes if the droplet's address changes. Use your own domain for a server your 
 - **A log of account changes:** who was invited, who joined, who was added to which project.
 
 It stores no documents, no access keys for AI models and no cloud sign-ins. The workspace AI model setup
-([chapter 2](02-ai-models.md#the-workspace-setup)) is a CiteSeal Cloud feature; this server does not offer it.
+([chapter 13](13-ai-models.md#the-workspace-setup)) is a CiteSeal Cloud feature; this server does not offer it.
 
 ## Looking after it
 

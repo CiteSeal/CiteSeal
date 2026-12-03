@@ -1,4 +1,6 @@
-# 4. Projects and sessions
+# 2. Projects and sessions
+
+Everything in CiteSeal happens inside a project. Its **Sessions** tab is where you work with the assistant: you ask a question, answer the questions it asks back, watch it read, and keep what it writes. This chapter covers projects and sessions; the tabs that hold what a session produces have chapters of their own.
 
 A **project** is one matter: a name, a description, one or more folders of documents, and the sessions, findings
 and evidence that belong to it.
@@ -25,49 +27,6 @@ workspace for every member. This cannot be undone, so export the review first if
 Deleting a project does not touch the folders it reviewed, on this computer or in cloud storage. The audit log keeps
 its entries about the project, so the chain still verifies, and adds one recording the deletion.
 
-## Sources
-
-The **Sources** tab lists the project's folders. A new project offers two choices there: **A folder on this
-computer** or **A folder in cloud storage** (see [chapter 3](03-cloud-storage.md)). **Add a folder** adds another
-of either kind.
-For a folder in Dropbox or OneDrive, **Open in Dropbox** (or OneDrive) beside it opens the folder on
-that service's website in your browser.
-Removing a source stops the assistant reaching that folder; documents already acquired keep their evidence records and fingerprints. The app asks you to confirm first.
-Adding or removing a folder updates the file list on the Files tab and the documents a
-[review table](06-findings-evidence-audit.md#choosing-the-documents) can ask about straight away.
-
-### When a cloud folder has moved
-
-If a project's documents are no longer where the app last found them, point the folder at its new place
-instead of adding it again. This covers two cases:
-
-- **The folder was moved within the same account.** Click **Folder moved…** beside it and open the folder where
-  the documents are now.
-- **The account is not connected on this computer.** You signed out, or you are on a new computer. The folder
-  shows a notice that its Dropbox (or OneDrive) account is not connected. Click **Reconnect Dropbox and
-  find the folder…**, click **Connect Dropbox**, sign in (a new sign-in is fine), then open the folder where the
-  documents are now.
-
-Click **Check the documents**. The app reads every file in the folder you chose and finds each document on
-record by its fingerprint, not its name, so a renamed file is still found. Before anything changes, it shows you:
-
-- the documents found with the same fingerprint, and where each one is now;
-- the documents with a file of the same name whose content is different. These are not taken for the document on
-  record;
-- the documents not found at all.
-
-Click **Point the folder here** to apply it. The folder and every document found are pointed at their new place.
-Their fingerprints are never changed, and each document is checked against its fingerprint again whenever it is
-read. A document that was not found keeps its evidence record and its findings; its record still names where it
-was. If none of the documents on record are in the folder you chose, nothing is changed.
-
-The project's log records the change: the folder's old and new account and location, each document re-pointed
-with where it was and where it is now, and each document not found. In a shared project your teammates see the
-new location; each of them still opens the folder with their own account.
-
-You choose a folder with the same service the documents came from. To use documents copied to another service,
-add that folder as a new source.
-
 ## Starting a session
 
 Open the **Sessions** tab and press **New session**.
@@ -93,9 +52,9 @@ Pick one of the suggested questions in the middle of the screen or type your own
 - "Find clauses about renewal or termination and record a finding for each, with citations."
 - "Make a table of the leases in the Leases folder: when each ends, the monthly rent and the governing law." (The
   assistant sets up the table on the Review tab and then fills it; see
-  [chapter 6](06-findings-evidence-audit.md#review-tables).)
+  [chapter 7](07-review-tables.md).)
 - "Build a chronology of the events in these documents." (Each event goes on the Chronology tab with its quote; see
-  [chapter 6](06-findings-evidence-audit.md#the-chronology).)
+  [chapter 6](06-chronology.md).)
 - "Flag anything that is inconsistent between documents: amounts, dates, names or signatures."
 
 A new session is named at once from its first message, and the model you chose is then asked for a better title
@@ -268,7 +227,7 @@ gives in its list of models, when it gives one. When it does not, the app assume
 family: for example 128,000 for DeepSeek, 200,000 for current GLM, 256,000 for Kimi and 1,000,000 for current
 Claude models. A model it knows nothing about is taken to have 128,000, so it is summarized at about 90,000 tokens.
 You can set both figures for a model yourself, its context size and the share at which it is summarized, under
-**More options** in its settings ([chapter 2](02-ai-models.md#context-size-and-when-a-session-is-summarized)). A service that takes less than
+**More options** in its settings ([chapter 13](13-ai-models.md#context-size-and-when-a-session-is-summarized)). A service that takes less than
 that refuses the session as too long when it gets there; the app then has it summarized and asks again.
 When you send a message, the session is summarized first if it has already reached 75% of the point at which it
 would be summarized anyway.
@@ -285,7 +244,7 @@ has been summarized. Click it for the figures in tokens. The bar under them runs
 context, with a tick where the session is summarized; the fainter stretch past the tick is room the model has that
 the session is summarized before it reaches. Under the bar the app says where the context size comes from (set by
 you, listed by the provider, or assumed), with a link to change it and the summary point in **Settings › AI models**
-([chapter 2](02-ai-models.md#context-size-and-when-a-session-is-summarized)). The figure is the provider's own count as of the assistant's last answer, where the provider
+([chapter 13](13-ai-models.md#context-size-and-when-a-session-is-summarized)). The figure is the provider's own count as of the assistant's last answer, where the provider
 gives one, with an estimate for what was added since; before the first answer it is all an estimate. It is shown
 for your own sessions, not a teammate's.
 
@@ -322,7 +281,7 @@ assistant saved is printed in full as it was saved, with its tables laid out, ea
 page marked ✓, and a line saying how many quotations were checked. An appendix at the end lists each step as recorded,
 with the fingerprint of the result the model received. The export is recorded in the audit log
 with the file's fingerprint, and the app shows that fingerprint when the file is saved. The button
-is greyed out while the assistant is answering. The PDF review report (chapter 6) also contains every session.
+is greyed out while the assistant is answering. The PDF review report ([chapter 12](12-audit-evidence-and-export.md#pdf-report)) also contains every session.
 
 ## What the assistant can do
 
@@ -339,18 +298,18 @@ is greyed out while the assistant is answering. The PDF review report (chapter 6
 | List what has been acquired and spot identical copies | Listed evidence |
 | Look at a picture, a scanned page or a moment of a video | Looked at picture |
 | See frames spread across a video | Looked through video |
-| Write out a scan or photograph as a transcript that keeps its layout (see [chapter 5](05-file-types.md#formatted-transcripts)) | Made a formatted transcript |
-| Write out what is said in a sound recording or a video, on this computer or on a model server you chose (see [chapter 5](05-file-types.md#speech-in-recordings-and-video)) | Wrote out the speech |
+| Write out a scan or photograph as a transcript that keeps its layout (see [chapter 14](14-file-types.md#formatted-transcripts)) | Made a formatted transcript |
+| Write out what is said in a sound recording or a video, on this computer or on a model server you chose (see [chapter 14](14-file-types.md#speech-in-recordings-and-video)) | Wrote out the speech |
 | Highlight a passage in a document, with a comment | Highlighted a passage |
 | Reply in the thread under a highlight or a captured frame, when you ask it to or when it found something about the passage (it cannot resolve a thread) | Replied in a thread |
 | Make a frozen copy (a PDF of a text document whose pages, and highlights on them, stay fixed) | Froze a copy |
 | Label files (not folders) with a category, tags and the date they were written | Labeled files |
 | Record how two files relate | Linked files |
 | Record a finding with quotes | Recorded finding |
-| Set up a [review table](06-findings-evidence-audit.md#review-tables) when you ask for one: its questions, and the files or whole folders it covers | Set up a review table |
-| Answer the questions of a [review table](06-findings-evidence-audit.md#review-tables) for each file, opening it first, with quotes; and add files from the project's folders to it as rows when you ask | Answered in a review table, Added rows to a review table |
-| Add a dated event to the [chronology](06-findings-evidence-audit.md#the-chronology), with quotes | Added to the chronology |
-| Add a person or an organization to [who's who](06-findings-evidence-audit.md#whos-who), with quotes that name them | Added to who's who |
+| Set up a [review table](07-review-tables.md) when you ask for one: its questions, and the files or whole folders it covers | Set up a review table |
+| Answer the questions of a [review table](07-review-tables.md) for each file, opening it first, with quotes; and add files from the project's folders to it as rows when you ask | Answered in a review table, Added rows to a review table |
+| Add a dated event to the [chronology](06-chronology.md), with quotes | Added to the chronology |
+| Add a person or an organization to [who's who](08-people.md), with quotes that name them | Added to who's who |
 | Add another name the documents use for someone in who's who | Added other names |
 | Read what is already on record, yours as well as its own: findings and notes in full, the review tables, the chronology, who's who, highlights with their comments and replies, notes on captured frames, and labels and links with who made each | Listed findings, Read a finding, Read a review table, Read the chronology, Read who's who, Read highlights and comments, Listed file labels |
 | Save what it wrote (a timeline, a table, a memo) as a new document | Saved a document |
@@ -367,7 +326,7 @@ transcribed, or a document it wrote.
 ### Saving what the assistant wrote
 
 A table or a memo the assistant puts together otherwise exists only in the session. (A chronology of events is
-kept on the Chronology tab instead, one fact at a time; see [chapter 6](06-findings-evidence-audit.md#the-chronology).) Ask it to save the
+kept on the Chronology tab instead, one fact at a time; see [chapter 6](06-chronology.md).) Ask it to save the
 result ("save that timeline") and it saves it as a new **Markdown** (`.md`) file, a plain text format that keeps headings and tables. It is a document of its own,
 not a copy of any one file; the assistant names the documents the content is drawn from, and these are kept with it
 as what it is based on.
@@ -441,109 +400,6 @@ This search looks at names and at what is already on record; it does not read in
 …** at the bottom of the results. That takes the words to the project's document search, described next. If the
 project's documents have been searched before, the results appear straight away; if not, the words are filled in and
 nothing is read until you press **Search**.
-
-## Searching every document
-
-The **Files** tab has a **Search** view (the magnifying-glass button at the top right), and the assistant has the same search as a tool. The search box
-sits on the same line as the view buttons. Before you search, the view offers the project's most-used tags; press
-one to search for it. Results start with the findings and highlights whose words match (rejected findings are left out), then the files
-whose tags match, then the matches in the documents. When nothing
-matches, the view says what was searched and offers other searches to try: one word at a time, a word with a `*`
-ending, or tags close to the words. How it works depends on where the documents are.
-
-![Search results across trial transcripts and a brief](../screens/search.png)
-
-**Every document the app has read is searched word for word**, page by page, from its search index: the files read
-by the [automated checks](06-findings-evidence-audit.md#automated-checks), the files in folders on this computer, and
-any document opened by you, a colleague or the assistant. Type words that must all be on the same page, or put an exact
-phrase in "double quotes". A `*` in a word stands for any letters: `admi*` finds admission, admitted and admit. Results
-show the page and the words around the match; click one to open the document at that page.
-
-- **The index is kept in the app's database on this computer**, one entry per page, so a search looks words up instead
-  of reading every document. Only the newest version read of each file is kept, and a file gone from the folders is
-  dropped. This is the one place the app keeps document content when **Keep a sealed copy** (Settings › Cloud
-  storage) is off. **Delete the search text** under the results removes it; the next search, or the next automated
-  check, rebuilds it.
-- **Folders on this computer are read as you search.** The first search reads every file in them, up to the first
-  5,000; each is fingerprinted and recorded as evidence, the same as if the assistant had opened it, and scans are read
-  by text recognition (OCR). After that, a file is read again only if it has changed.
-- **Cloud files are read by the automated checks.** Press **Download and check all files** on the Automated checks
-  tab to download every file in the project's Dropbox or OneDrive folders and add its words to the index. Until then,
-  a cloud file nobody has opened is not searched word for word.
-
-**Folders in cloud storage** (Dropbox or OneDrive) are also searched by that service, inside the project's folder, so
-files not yet downloaded can still be found:
-
-- Those results are a list of files, with no page and no snippet. The service decides what matches: file names, and
-  file contents where it indexes them. Dropbox searches inside documents only on some plans, and may not read scans or
-  every file type.
-- **The words you type are sent to the service.** The audit log records the search and which service received it.
-- Each service returns up to 50 files. If there may be more, the results say so; narrow the words.
-- Click a result to open it: the file is then downloaded, fingerprinted and recorded as evidence, and removed from this
-  computer again when it is no longer being read, unless **Keep a sealed copy** is on.
-
-A project with both kinds of folder shows both kinds of result.
-
-- **Not finding a word is not proof it is absent.** People use other words, OCR misreads, and a storage service
-  searches only what it has indexed.
-
-## Organizing files: labels, links and a timeline
-
-Ask the assistant to organize the project, for example: "Give every file a title, a category, its language and the
-date it was written, and link the files that belong together." The **Files** tab then shows three views, chosen
-with the icon buttons at the top right:
-
-![The timeline, ordered by the date each document carries](../screens/timeline.png)
-
-- **List:** every file in the project's folders, with its title, category, tags and date where it has them, and
-  under each file the copies the app made from it (recognized text, transcripts the model wrote of scans, frozen PDFs, captured frames). Labeled
-  files come first. You can edit the category, tags and date of any file here, which labels it. Type a tag in **+ tag** and press
-  Enter (or separate several with commas); the project's existing tags are suggested as you type, and a tag the file
-  already has is pointed out rather than added twice. To narrow the list,
-  type in the filter box (it matches name, title, category or tag), choose tags from the **Tags** menu (showing
-  files with any of the chosen tags, or with all of them), or open **Filters** to choose categories, a range of
-  dates written, and whether a file is labeled, has a date or has tags. Files with no date are left out while a
-  date range is set. The filters sit on one line with the view buttons, with a count of the files shown; **Clear filters** shows
-  them all again. A note above the list names any folder this computer cannot read (no account connected for it). Very large projects list the first 5,000 files.
-
-  ![The Files list: every file in the project, with the text version the app made from D002.pdf listed under it](../screens/files-list.png)
-
-- **Graph:** a map of the files joined by the relationships recorded between them ("is a later version of", "is
-  attached to", "replies to"). The table below it gives the grounds for each link. The assistant records links
-  when asked, and you can add one yourself from a file's review screen (see
-  [Linked files](06-findings-evidence-audit.md#linked-files) in chapter 6).
-  - **Move around:** pinch on a trackpad, or hold Cmd (Ctrl on Windows and Linux) and scroll, to zoom; drag the background to
-    move; or use the **−**, **+** and **Fit** buttons. A plain scroll moves the page, so the table below stays in
-    reach.
-    With the keyboard: plus and minus zoom, the arrow keys move, and 0 shows everything.
-  - **Rearrange:** drag a file to where it reads best, or drag a link to move the two files it joins. The other
-    files shift to make room. What you place stays where you put it, marked with a ring; **Tidy up** lets
-    everything go back to where its links pull it.
-  - **Focus:** select a file to see only its links. Double-click a file to go to its line in the list, or
-    double-click a link to go to its line in the table below, where its grounds are.
-  - The arrangement is remembered on this computer only. It is a way of looking at the files, not part of the
-    project, and teammates arrange their own.
-- **Timeline:** documents in the order they were **written**, using the date on or in each document, not when its
-  file was created or copied. Each date says where it came from. This orders the documents themselves; the events
-  they describe go in the [chronology](06-findings-evidence-audit.md#the-chronology).
-
-![The graph: an amicus brief linked to the trial transcript it cites and the applicant file attached to it, and two exhibits joined by "replies to", with the grounds for each link below](../screens/graph.png)
-
-A **title** says what a document is when its file name does not: "Reading Procedures, Class of 2018" for
-`P001.pdf`. The assistant is told to take it from the document's own heading, after opening the file. The file name
-is never changed; the title appears beside it.
-
-Only files are labeled and linked. A folder labeled in an earlier version of the app is left out of the list and the graph.
-
-Every file name on these views opens the file on the review screen (see
-[chapter 6](06-findings-evidence-audit.md#the-file-review-screen)), where you can also edit its title and other
-labels and link it to another file. So does the name of a document in a session's steps.
-
-Labels belong to the project. Nothing is written to the files or to where they are stored. In a shared project,
-labels and links are shared with the project's members.
-
-The assistant can label a file from its name alone, but it is told to open a file before stating its title,
-language, parties or date. Treat a date as only as good as its stated source.
 
 ## Getting good results
 

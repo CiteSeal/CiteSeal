@@ -1,6 +1,6 @@
 # Read by the "Deploy to DigitalOcean" button. It creates one small service that runs the
 # workspace server from server/Dockerfile, and one development PostgreSQL database.
-# The server stores only an account list and ciphertext; see docs/manual/09-running-a-server.md.
+# The server stores only an account list and ciphertext; see docs/manual/16-running-a-server.md.
 spec:
   name: citeseal-server
   services:

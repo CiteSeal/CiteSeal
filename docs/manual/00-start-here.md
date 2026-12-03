@@ -36,7 +36,7 @@ Class of 2023?*
    It gives you an access key (an **API key**): a long password that lets CiteSeal use your account.
    If your documents must never leave your computer, you can instead run a model on the computer itself with a free
    program such as Ollama.
-   [Chapter 2](02-ai-models.md) helps you choose.
+   [Chapter 2](13-ai-models.md) helps you choose.
 3. **About ten minutes** for the first setup.
 
 ## Step 1: Install and open the app
@@ -165,6 +165,9 @@ can hand it to a colleague, a client or the court.
 ## Where next
 
 - [Getting started in full](01-getting-started.md): every setup option.
-- [Projects and sessions](04-projects-and-reviews.md): labels, the file graph, the timeline and search.
-- [Findings, evidence and the audit log](06-findings-evidence-audit.md): reviewing a file yourself and exporting.
+- [Projects and sessions](02-projects-and-sessions.md): asking questions and following the assistant's work.
+- [Files](03-files.md): labels, the file graph, the timeline, search, and reading a document yourself.
+- [Findings](05-findings.md), [Chronology](06-chronology.md), [Review tables](07-review-tables.md) and
+  [People](08-people.md): checking and adding to what the assistant records.
+- [Audit, evidence and export](12-audit-evidence-and-export.md): the record behind it all, and the report.
 - Prefer to watch? The [three-minute walkthrough](README.md#watch-a-review-first) uses the same case.

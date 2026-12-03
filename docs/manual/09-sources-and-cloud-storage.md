@@ -1,4 +1,50 @@
-# 3. Where your documents are: this computer or cloud storage
+# 9. Sources and cloud storage
+
+The **Sources** tab lists the folders a project reads its documents from. This chapter covers adding and removing them, what to do when a cloud folder moves, and connecting Dropbox or OneDrive in the first place.
+
+## Adding and removing folders
+
+A new project offers two choices on the Sources tab: **A folder on this computer** or **A folder in cloud storage**
+(see [Where the documents can be](#where-the-documents-can-be) below). **Add a folder** adds another of either kind.
+For a folder in Dropbox or OneDrive, **Open in Dropbox** (or OneDrive) beside it opens the folder on
+that service's website in your browser.
+Removing a source stops the assistant reaching that folder; documents already acquired keep their evidence records and fingerprints. The app asks you to confirm first.
+Adding or removing a folder updates the file list on the Files tab and the documents a
+[review table](07-review-tables.md#choosing-the-documents) can ask about straight away.
+
+## When a cloud folder has moved
+
+If a project's documents are no longer where the app last found them, point the folder at its new place
+instead of adding it again. This covers two cases:
+
+- **The folder was moved within the same account.** Click **Folder moved…** beside it and open the folder where
+  the documents are now.
+- **The account is not connected on this computer.** You signed out, or you are on a new computer. The folder
+  shows a notice that its Dropbox (or OneDrive) account is not connected. Click **Reconnect Dropbox and
+  find the folder…**, click **Connect Dropbox**, sign in (a new sign-in is fine), then open the folder where the
+  documents are now.
+
+Click **Check the documents**. The app reads every file in the folder you chose and finds each document on
+record by its fingerprint, not its name, so a renamed file is still found. Before anything changes, it shows you:
+
+- the documents found with the same fingerprint, and where each one is now;
+- the documents with a file of the same name whose content is different. These are not taken for the document on
+  record;
+- the documents not found at all.
+
+Click **Point the folder here** to apply it. The folder and every document found are pointed at their new place.
+Their fingerprints are never changed, and each document is checked against its fingerprint again whenever it is
+read. A document that was not found keeps its evidence record and its findings; its record still names where it
+was. If none of the documents on record are in the folder you chose, nothing is changed.
+
+The project's log records the change: the folder's old and new account and location, each document re-pointed
+with where it was and where it is now, and each document not found. In a shared project your teammates see the
+new location; each of them still opens the folder with their own account.
+
+You choose a folder with the same service the documents came from. To use documents copied to another service,
+add that folder as a new source.
+
+## Where the documents can be
 
 A project reads documents from folders you add to it. A folder can be on this computer or in Dropbox or OneDrive,
 and one project can have several of either kind.
@@ -10,7 +56,7 @@ Choose **A folder on this computer** and pick the folder. That is all: there is 
 - Files are read where they are. Nothing is uploaded, moved or changed.
 - The assistant can reach only what is inside that folder.
 - Each file it opens is given a fingerprint (a SHA-256 code that changes if a single character of the file changes)
-  and recorded as evidence, like a cloud file. No second copy is kept unless you turn on sealed copies (see [chapter 6](06-findings-evidence-audit.md)).
+  and recorded as evidence, like a cloud file. No second copy is kept unless you turn on sealed copies (see [chapter 5](05-findings.md)).
 - The app tells versions of a file apart by its size and the time it was last changed. If the file changes on disk and is opened again,
   a new evidence record is made and the earlier one is kept.
 - Local folders are not available in a shared workspace, because teammates could not open them.
@@ -26,7 +72,7 @@ Some documents the app makes itself from yours: a **frozen PDF** of a text docum
 fixed), the **text read by OCR** (text recognition: the app reads the printed text in a
 picture or scan) or written out by a model from a scan or handwriting, a **frame captured from a video**, and a **document the AI
 assistant wrote** in a session and was asked to save, such as a timeline (see
-[chapter 4](04-projects-and-reviews.md#saving-what-the-assistant-wrote)). Each is saved as a new
+[chapter 2](02-projects-and-sessions.md#saving-what-the-assistant-wrote)). Each is saved as a new
 file in a folder named `_CiteSeal`, directly inside the folder you gave the project. They are kept with the
 documents they came from, and in a shared project your teammates' apps read the same copies from there.
 
@@ -115,7 +161,7 @@ one folder, and the assistant cannot list, search or open anything outside it.
 
 ### Dropbox shared folders in a shared project
 
-In a team workspace ([chapter 7](07-teams.md)) each person reads a project's Dropbox folders with their own Dropbox
+In a team workspace ([chapter 10](10-teams.md)) each person reads a project's Dropbox folders with their own Dropbox
 account. The folder has to be in a Dropbox shared folder that has been shared with each of them. Each person can keep
 that shared folder at a different place in their own Dropbox. One person may have it at `/Smith Case` and another at
 `/Clients/2026/Smith Case`.

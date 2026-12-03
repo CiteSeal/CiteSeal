@@ -1,4 +1,6 @@
-# 7. Working as a team
+# 10. Working as a team
+
+Who can do what in a project, and how a team shares projects across computers. The **Team** tab shows a project's members; the rest is set up under Settings.
 
 ## Roles
 
@@ -29,7 +31,7 @@ who did what on trust. This mode suits one person or a trial.
 
 A team shares projects through a workspace server. There are two kinds, and the app treats them the same:
 
-- **A server someone in your organization runs** (see [chapter 9](09-running-a-server.md)).
+- **A server someone in your organization runs** (see [chapter 16](16-running-a-server.md)).
 - **A workspace on CiteSeal Cloud**, run by the makers of the app at `cloud.citeseal.org`. You can create one from
   the app (see below). The service is open by invitation for now, so you need an access code.
 
@@ -39,7 +41,7 @@ members have the key that unlocks them. Whoever runs the server cannot read them
 
 While the app is fetching the server's copy, the account menu at the bottom of the sidebar says **Connecting to
 the server…**; it then says **Connected to the server**. A red bar at the top appears only when something is wrong:
-the server cannot be reached, or it refused a request ([chapter 8](08-limits-and-troubleshooting.md)).
+the server cannot be reached, or it refused a request ([chapter 15](15-limits-and-troubleshooting.md)).
 
 ### Creating a workspace on CiteSeal Cloud
 
@@ -189,7 +191,7 @@ send.
 ### Notifications
 
 A workspace server can tell your computer the moment something changes. The server you run yourself
-([chapter 9](09-running-a-server.md)) does this. Where it does, the change appears at once, and when the app's window
+([chapter 16](16-running-a-server.md)) does this. Where it does, the change appears at once, and when the app's window
 is not in front you get a notification from your operating system for:
 
 - a finding a teammate's reviewer proposed, or a finding or note a teammate added
@@ -222,13 +224,13 @@ use your operating system's notification settings for CiteSeal.
 | Highlights, captured frames and the replies under them | |
 
 On CiteSeal Cloud, the workspace's AI model setup, with its API key, is shared with the workspace's owners and reviewers, locked
-the same way (see [chapter 2](02-ai-models.md#the-workspace-setup)).
+the same way (see [chapter 13](13-ai-models.md#the-workspace-setup)).
 
 **Copies the app makes.** A frozen copy (a PDF the app makes of a document so its pages, and your highlights on them,
 stay fixed), a transcript a model wrote of a scan, text read by text recognition (OCR), a frame captured from a
 video and a document the assistant saved are made on one computer, and another computer could not make exactly the
 same file again. They do not go to the server. The app saves each one in the shared cloud folder itself, in a folder of its own named `_CiteSeal`,
-beside the documents it came from (see [chapter 3](03-cloud-storage.md#what-the-app-adds-to-your-storage)). A
+beside the documents it came from (see [chapter 9](09-sources-and-cloud-storage.md#what-the-app-adds-to-your-storage)). A
 teammate's app reads it from there with their own account and checks it against the fingerprint in the evidence
 record before showing it. A copy that does not match is refused.
 
@@ -241,7 +243,7 @@ Points that follow from this:
 - **Each reviewer uses their own cloud account** and their own AI model, except in a session shared with them. A
   shared folder is a particular folder in a particular Dropbox or OneDrive, and you need your own access to it. A
   Dropbox shared folder can be at a different place in each person's Dropbox; the app finds it in yours (see
-  [chapter 3](03-cloud-storage.md#dropbox-shared-folders-in-a-shared-project)).
+  [chapter 9](09-sources-and-cloud-storage.md#dropbox-shared-folders-in-a-shared-project)).
 - **Only the person who started a session can add to it**, unless they share it with owners and reviewers. Others can read it.
 - **It works offline.** What you do while the server is unreachable is kept on your computer and sent later.
 - **The app checks the server.** Each entry it receives carries a fingerprint of the one before it, so a changed or

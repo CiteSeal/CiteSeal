@@ -1,46 +1,46 @@
-# 8. Limits and troubleshooting
+# 15. Limits and troubleshooting
 
 ## What the app does not do
 
 - **Authenticate documents.** It reports signs worth following up; it cannot establish that a document, signature
   or picture is genuine.
 - **Tell speakers apart, or hear anything but speech.** A speech transcript (see
-  [chapter 5](05-file-types.md#speech-in-recordings-and-video)) writes out what is said and when, not who said it,
+  [chapter 14](14-file-types.md#speech-in-recordings-and-video)) writes out what is said and when, not who said it,
   and nothing about tone, music or other sounds. It can mishear, so the recording stays the evidence.
 - **Read spreadsheets, archives or older Office formats** (.doc, .xls, .ppt). They are acquired and given a fingerprint (a SHA-256
   code that changes if a single character of the file changes), but not read.
 - **Recognize text in languages other than English.** Text recognition (OCR), where the app reads the printed text
   in a picture or scan, handles English only.
 - **Show every picture in a HEIC file.** Only the main picture is copied to PNG for viewing (see
-  [chapter 5](05-file-types.md#heic-photographs)); bursts and depth maps are not shown.
-- **Read handwriting into quotable text with certainty.** A [formatted transcript](05-file-types.md#formatted-transcripts)
-  can be quoted, but it is the model's reading; check it against the original. See [chapter 5](05-file-types.md#handwriting).
+  [chapter 14](14-file-types.md#heic-photographs)); bursts and depth maps are not shown.
+- **Read handwriting into quotable text with certainty.** A [formatted transcript](14-file-types.md#formatted-transcripts)
+  can be quoted, but it is the model's reading; check it against the original. See [chapter 14](14-file-types.md#handwriting).
 - **Watch a whole video for you.** The assistant samples frames. You can play a video yourself and capture frames
-  (see [chapter 6](06-findings-evidence-audit.md#reviewing-a-video)).
+  (see [chapter 3](03-files.md#reviewing-a-video)).
 - **Files over 200 MB** are not acquired.
 - **Verify OneDrive for Business fingerprints.** That service supplies its own kind of fingerprint, which the app records
   but does not yet check itself. The app's own SHA-256 fingerprint is still taken and checked.
 - **Highlighting words on a picture, or highlighting video.** A scanned PDF can be highlighted by recognized words or
   by drawing an area, and a picture file (JPEG, PNG) by drawing an area only (see
-  [chapter 6](06-findings-evidence-audit.md#highlighting-and-commenting)). A video is reviewed by capturing frames.
+  [chapter 4](04-highlights.md#highlighting-and-commenting)). A video is reviewed by capturing frames.
 - **Quoting an area in a finding.** A finding quotes words; an area highlight has none. On a video you capture frames and put notes on the picture; a frame cannot be quoted in a
   finding.
 - **Reproducing a document's layout in a frozen copy** (a PDF the app makes of a document so its pages, and your
   highlights on them, stay fixed). It carries the text only. For a scan, a
-  [formatted transcript](05-file-types.md#formatted-transcripts) keeps headings, lists and tables.
+  [formatted transcript](14-file-types.md#formatted-transcripts) keeps headings, lists and tables.
 - **Unlimited steps on one message.** The assistant takes at most 60 steps (each a call to the AI model) per message.
   If it reaches that, it pauses and shows **The assistant has paused** with **Keep going** and **Stop here**.
   **Keep going** sends a message asking it to carry on where it left off.
 - **Keeping every page in the model's view for a whole long session.** When a session grows too long for the model,
   the earlier part is replaced, for the model only, by a summary it wrote; the session itself keeps everything. See
-  [chapter 4](04-projects-and-reviews.md#long-sessions).
-- **Several people writing in one session at once.** A session belongs to the person who started it, and teammates watch it live. If the starter shares it with owners and reviewers, they can all send in it, but the assistant answers one message at a time (see [chapter 7](07-teams.md#sharing-a-session-with-owners-and-reviewers)).
-- **Unlimited helpers.** When the assistant hands tasks to helpers, four work at the same time and the rest wait their turn. Each helper has up to 40 steps (see [chapter 4](04-projects-and-reviews.md)).
+  [chapter 2](02-projects-and-sessions.md#long-sessions).
+- **Several people writing in one session at once.** A session belongs to the person who started it, and teammates watch it live. If the starter shares it with owners and reviewers, they can all send in it, but the assistant answers one message at a time (see [chapter 10](10-teams.md#sharing-a-session-with-owners-and-reviewers)).
+- **Unlimited helpers.** When the assistant hands tasks to helpers, four work at the same time and the rest wait their turn. Each helper has up to 40 steps (see [chapter 2](02-projects-and-sessions.md)).
 - **Labeling or linking folders.** The Files list shows files only. Labels and links are for files; a folder labeled in an earlier version of the app is left out of the list and its links.
 - **Instant updates of everything on every server.** Typing and the assistant's answer arrive live. Where the server sends change notices (CiteSeal Cloud does not yet), new projects, findings and people appear at once; otherwise within about 20 seconds.
 - **Re-keying a project when someone is removed.** They keep the project key their computer already had. Only a shared session gets a new key on its next turn.
 - **Changing your files.** In cloud storage the app adds only its own copies, in its `_CiteSeal` folder, including
-  documents the assistant was asked to save (see [chapter 3](03-cloud-storage.md#what-the-app-adds-to-your-storage)).
+  documents the assistant was asked to save (see [chapter 9](09-sources-and-cloud-storage.md#what-the-app-adds-to-your-storage)).
   It never replaces, moves or deletes a file. A folder on this computer gets only the documents the assistant was
   asked to save, as new files in its own `_CiteSeal` folder.
 - **Answer a review table's question from more than one document.** Each cell is answered from its own row's document
@@ -76,7 +76,7 @@
 | "The connection to the model's service dropped before its answer was complete" | The network went away while the model was answering: the computer changed Wi-Fi network, a VPN reconnected, or the service closed the connection. The app had already sent the step again twice. Steps already taken, and anything the assistant or its helpers recorded, are kept. Check the connection, then send a follow-up such as "carry on". |
 | The assistant replies but never opens anything | The model cannot use the app's tools to open documents (it lacks "tool calling"). Choose a different model. |
 | "Looked at picture" fails | The model or the service does not accept pictures. Use a model that can read pictures ("vision") for that session. |
-| The browser sign-in to a cloud provider ends with an error | The settings your organization registered with Dropbox or Microsoft for the app (the redirect address or permissions) do not match [chapter 3](03-cloud-storage.md). |
+| The browser sign-in to a cloud provider ends with an error | The settings your organization registered with Dropbox or Microsoft for the app (the redirect address or permissions) do not match [chapter 9](09-sources-and-cloud-storage.md). |
 | "is outside the folder this source is limited to" | The assistant tried to reach a file outside the project's folder. Add that folder as a source if it should be in scope. |
 | A finding was not recorded: "citations could not be verified" | The quote was not word for word on that page. The assistant normally re-reads and tries again; if not, ask it to. |
 | "no longer matches its recorded SHA-256" | The stored copy of a document on this computer was damaged or changed. Do not rely on it; acquire the file again and keep the audit entry. |

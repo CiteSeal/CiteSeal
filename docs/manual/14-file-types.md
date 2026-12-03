@@ -1,4 +1,4 @@
-# 5. Documents, pictures, video and sound
+# 14. Documents, pictures, video and sound
 
 Every file the assistant opens is acquired (read from its source and recorded) and given a fingerprint (a SHA-256
 code that changes if a single character of the file changes), whatever its type. What differs is how much of it the
@@ -42,7 +42,7 @@ OCR can misread characters, most often digits and names, so:
   date or amount;
 - a finding that quotes OCR text carries a **read by OCR** label. Check it against the original before confirming;
 - the OCR result is saved as a plain-text version of the document, listed under the original on the Files tab
-  (see [chapter 6](06-findings-evidence-audit.md#text-versions-of-documents-read-by-ocr)).
+  (see [chapter 3](03-files.md#text-versions-of-documents-read-by-ocr)).
 
 On a court transcript page with line numbers down the left margin, each number is kept at the start of the line
 it numbers (` 12  Q. Where were you that night?`), so the assistant can cite page and line. A quote that runs
@@ -94,7 +94,7 @@ marked [illegible] rather than guessed.
 - A page the model could not transcribe keeps its earlier OCR text, and the transcript says so on that page.
 - The transcript is saved as one PDF listed under the original, named after it and ending `.transcribed.pdf`, and
   it opens when it is done (see
-  [chapter 6](06-findings-evidence-audit.md#formatted-transcripts-written-by-a-model)). If one already exists the
+  [chapter 3](03-files.md#formatted-transcripts-written-by-a-model)). If one already exists the
   assistant reads that one; ask it for a new one, or press **Transcribe…** again, to make another. Each is kept.
 
 ## Pictures
@@ -120,7 +120,7 @@ files in the common formats work; some (HEVC on some computers, AVI) do not, and
 
 **Reviewing a video yourself.** Separately from what the assistant does, you can play a video in the app, capture
 frames with their time, and write comments and notes on them. See
-[chapter 6](06-findings-evidence-audit.md#reviewing-a-video).
+[chapter 3](03-files.md#reviewing-a-video).
 
 ## Speech in recordings and video
 
@@ -132,7 +132,7 @@ transcript: a text document with one line for each stretch of speech and the tim
   also gets a player on its review screen, so you can listen to it.
   Once a recording has a transcript, its review screen shows the transcript under the player, following along as it
   plays, and a video shows it as subtitles (see
-  [chapter 6](06-findings-evidence-audit.md#a-recording-with-its-transcript)).
+  [chapter 3](03-files.md#a-recording-with-its-transcript)).
 - **In a session:** ask the assistant, for example "Write out what is said in the interview recording." It asks you
   where to do it (on this computer, or on a model server you have connected) and then does it, downloading the speech
   model first if this computer does not have it yet. It asks once per session and uses your answer for the other
@@ -147,7 +147,7 @@ a recording in two languages comes out poorly in one of them. Viewers cannot mak
 base, a speech model published by OpenAI, running inside the app with no network access.
 
 **Or on a model server.** If you have connected **Groq**, **DeepInfra** or **OpenRouter** as an AI model
-([chapter 2](02-ai-models.md)), the dialog has a **Where it is done** choice. Pick one of them and the speech is
+([chapter 13](13-ai-models.md)), the dialog has a **Where it is done** choice. Pick one of them and the speech is
 written out on that company's servers by Whisper large v3 turbo, a larger model than the one on your computer:
 faster, and usually more accurate. The app still unpacks the recording on your computer and skips the quiet
 stretches; only the pieces with sound in them are sent, each up to half a minute long, using that connection's access
@@ -188,7 +188,7 @@ What to keep in mind:
   whole recording is unpacked in memory first, so a recording of several hours may not fit; split it if it fails.
   Press **Stop** to give up part way; nothing is saved.
 - The transcript is saved under the original, named after it and ending `.speech.txt`
-  (see [chapter 6](06-findings-evidence-audit.md#speech-transcripts)). Made from the recording's own screen, it
+  (see [chapter 3](03-files.md#speech-transcripts)). Made from the recording's own screen, it
   appears beside the player when it is done; made from the Files tab, it opens as a document. The assistant reads the one that exists;
   ask it for a new one, or press **Transcribe speech…** again, to make another, for example in a different
   language. Each is kept.

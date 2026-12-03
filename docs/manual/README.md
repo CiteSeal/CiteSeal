@@ -3,18 +3,38 @@
 This manual is for the people who use the app: reviewers, project owners and whoever sets it up for a team.
 Developer notes are in the [repository README](../../README.md).
 
+The chapters follow the app: first the basics, then one chapter for each tab of a project in the order the tabs
+appear, then setting up models, what each kind of file gives, the limits, and running a team's server.
+
 | Chapter | Read it when you want to |
 |---|---|
 | [Start here, in plain words](00-start-here.md) | Never used it before? One worked example, the SFFA v. Harvard case, from install to exported report. |
 | [1. Getting started](01-getting-started.md) | Install the app and get from an empty window to a first answer. How closing and quitting work. |
-| [2. AI models](02-ai-models.md) | Connect Claude or another model, and understand what is sent to it. |
-| [3. Where your documents are](03-cloud-storage.md) | Use a folder on this computer, or connect Dropbox or OneDrive. What the app can and cannot do there. |
-| [4. Projects and sessions](04-projects-and-reviews.md) | Create a project, choose folders, ask the assistant questions, and organize files with labels, a graph and a timeline. |
-| [5. Documents, pictures, video and sound](05-file-types.md) | Know what the assistant can read in each kind of file, and how far to trust it. |
-| [6. Findings, evidence and the audit log](06-findings-evidence-audit.md) | Confirm or reject findings, ask the same questions of many documents in a review table, build the chronology of what happened and the who's who of the people in it, review a file or a video yourself, check file integrity, and export a review. |
-| [7. Working as a team](07-teams.md) | Add people, set roles, and share a workspace through your own server or CiteSeal Cloud. |
-| [8. Limits and troubleshooting](08-limits-and-troubleshooting.md) | Find out what the app does not do, or fix a problem. |
-| [9. Running a workspace server](09-running-a-server.md) | Install and look after the server a team shares. |
+
+**A project, tab by tab**
+
+| Chapter | Read it when you want to |
+|---|---|
+| [2. Projects and sessions](02-projects-and-sessions.md) | Create a project, ask the assistant questions, answer its questions, follow its work and keep what it writes. |
+| [3. Files](03-files.md) | Browse, label, link and search every file, and read a document, video or recording on its own screen. |
+| [4. Highlights](04-highlights.md) | Mark passages and discuss them in comments, and see every highlight in the project. |
+| [5. Findings](05-findings.md) | Confirm or reject the assistant's findings, and write your own. |
+| [6. Chronology](06-chronology.md) | Build the record of what happened and when, each fact with the passage that shows it. |
+| [7. Review tables](07-review-tables.md) | Ask the same questions of many documents in a table, and check each answer. |
+| [8. People](08-people.md) | Keep the who's who of the people and organizations in the documents. |
+| [9. Sources and cloud storage](09-sources-and-cloud-storage.md) | Add or remove the folders a project reads, and connect Dropbox or OneDrive. |
+| [10. Working as a team](10-teams.md) | Add people, set roles, and share a workspace through your own server or CiteSeal Cloud. |
+| [11. Automated checks](11-automated-checks.md) | Download and read every file, and find copies, versions and shared numbers across them. |
+| [12. Audit, evidence and export](12-audit-evidence-and-export.md) | Read the audit log, check the evidence record of each document, and export the review. |
+
+**Setting up and reference**
+
+| Chapter | Read it when you want to |
+|---|---|
+| [13. AI models](13-ai-models.md) | Connect Claude or another model, and understand what is sent to it. |
+| [14. Documents, pictures, video and sound](14-file-types.md) | Know what the assistant can read in each kind of file, and how far to trust it. |
+| [15. Limits and troubleshooting](15-limits-and-troubleshooting.md) | Find out what the app does not do, or fix a problem. |
+| [16. Running a workspace server](16-running-a-server.md) | Install and look after the server a team shares. |
 
 ## Watch a review first
 
@@ -22,7 +42,7 @@ Developer notes are in the [repository README](../../README.md).
 
 This three-minute walkthrough follows one review from start to finish, using public court records from *Students for
 Fair Admissions v. Harvard*: the 2019 opinion and the two expert reports. It creates a project, points it at the
-folder and shows the cross-checks, asks where the experts disagree and which side the court credited, and answers the
+folder and shows the automated checks, asks where the experts disagree and which side the court credited, and answers the
 assistant's questions while it hands the reading to helpers. It then opens a finding's citation beside the linked
 files, confirms the findings, asks for a chronology and a who's who, shows the files graph, verifies the audit log,
 narrows it to one file and opens an entry, and exports the report. A narrator explains each step. The assistant's

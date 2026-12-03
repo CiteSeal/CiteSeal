@@ -28,7 +28,7 @@ reviewers need before they can start.
 
 ### 1. Review table
 
-**Built on December 3, 2026** (manual, [chapter 6](manual/06-findings-evidence-audit.md#review-tables)): documents as
+**Built on December 3, 2026** (manual, [chapter 7](manual/07-review-tables.md)): documents as
 rows and questions as columns, each question answered in words, yes or no, a date or a number; each cell answered from
 its own document with a quotation checked word for word (`answer_review_cell`, `read_review_table`,
 `add_review_rows`), or by a person; confirm and reject cell by cell or all at once; chosen rows filled first as a trial;
@@ -49,7 +49,7 @@ documents added to the project fill in without disturbing verified cells. Export
 
 ### 2. Fact chronology
 
-**Built on December 2, 2026** (manual, [chapter 6](manual/06-findings-evidence-audit.md#the-chronology)): facts with a date as
+**Built on December 2, 2026** (manual, [chapter 6](manual/06-chronology.md)): facts with a date as
 precise as the documents give it, people, issues and quotations checked word for word; proposed by the assistant
 (`add_to_chronology`, `list_chronology`) or written by a person, from the Chronology tab or from words selected in a
 document; confirm, reject and edit; marked stretches with nothing on record; shared with the team like findings; PDF
@@ -70,7 +70,7 @@ nothing in them, and documents that are referred to but not in the project. Expo
 ### 3. Email archives and spreadsheets
 
 Read the file types that are acquired but not read today
-([chapter 8](manual/08-limits-and-troubleshooting.md#what-the-app-does-not-do)):
+([chapter 15](manual/15-limits-and-troubleshooting.md#what-the-app-does-not-do)):
 
 - email containers: PST, MBOX and MSG (MSG is recognized but not read);
 - spreadsheets: XLSX (forensic accountants cannot work without them);
@@ -115,7 +115,7 @@ gets measured.
 
 ### People and organizations
 
-**Built on December 2, 2026** (manual, [chapter 6](manual/06-findings-evidence-audit.md#whos-who)): a who's who per
+**Built on December 2, 2026** (manual, [chapter 8](manual/08-people.md)): a who's who per
 project, with roles, other names that merge spellings, checked quotes and review status; each entry lists the facts of
 the chronology that name it, and the chronology follows the merged names. Still open: who communicated with whom
 (needs email ingestion) and pulling people out of documents without the assistant.
@@ -176,7 +176,7 @@ routing, assignment and QC sampling; Harvey assigns rows of a review table to pe
 - **Recognizing faces, and verdicts on whether a picture, video or signature is genuine.** Belkasoft, Oxygen and
   Exterro recognize faces; Magnet and Cellebrite detect edited or generated media. Both go against the app's rule that
   the assistant reports what it sees as something to corroborate
-  ([chapter 5](manual/05-file-types.md#pictures)).
+  ([chapter 14](manual/14-file-types.md#pictures)).
 
 ## Products reviewed
 
