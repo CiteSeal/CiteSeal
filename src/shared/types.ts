@@ -335,6 +335,11 @@ export interface FileNote {
   authoredAt?: string;
   /** Where that date comes from: "date at the top of the letter", "PDF creation date", and so on. */
   authoredBasis?: string;
+  /**
+   * The file's size in bytes as its folder reports it, where it does. Filled in when the files are listed;
+   * it is not kept with the labels.
+   */
+  size?: number;
   updatedBy: string;
   updatedAt: string;
 }

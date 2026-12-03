@@ -422,9 +422,12 @@ export function projectMethods(
           )
           .map((n) => n.key),
       );
+      // A labeled file's size is the one its folder reports now; it is not kept with the labels.
+      const sizes = new Map(walked.files.map((f) => [f.key, f.size]));
       const files = db.fileNotes
         .filter((n) => n.projectId === projectId && !folders.has(n.key))
-        .sort((a, b) => a.path.localeCompare(b.path));
+        .sort((a, b) => a.path.localeCompare(b.path))
+        .map((n) => (sizes.get(n.key) === undefined ? n : { ...n, size: sizes.get(n.key) }));
       const labeled = new Set(files.map((f) => f.key));
       // The file each derived document ultimately came from, as the folder lists it.
       const rootOf = (rec: EvidenceRecord): EvidenceRecord => {

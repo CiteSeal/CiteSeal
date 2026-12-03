@@ -297,6 +297,9 @@ describe('labels, links and uploaded files', () => {
     const listed = await api.listFileIndex(project.id);
     expect(listed.files.map((f) => f.path)).toEqual(['/memo.txt']);
     expect(listed.others.map((f) => f.path)).toContain('/Letters/reply.txt');
+    // Each file carries the size its folder reports, labeled or not; the size is not kept with the labels.
+    for (const f of [...listed.files, ...listed.others]) expect(f.size).toBeGreaterThan(0);
+    expect(store.db.fileNotes.every((n) => n.size === undefined)).toBe(true);
 
     const first = store.db.settings.modelProfiles[0].id;
     const second = await api.saveModelProfile({

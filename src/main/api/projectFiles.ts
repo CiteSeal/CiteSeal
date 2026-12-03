@@ -67,6 +67,7 @@ export function createProjectWalker({
                   fileRef: e.ref,
                   name: e.name,
                   path: e.path,
+                  ...(e.size === undefined ? {} : { size: e.size }),
                   tags: [],
                   updatedBy: '',
                   updatedAt: '',

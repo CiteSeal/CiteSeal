@@ -12,7 +12,8 @@ belong together." It fills in the labels and links the views show.
 ![The timeline, ordered by the date each document carries](../screens/timeline.png)
 
 - **List:** every file in the project's folders, labeled files first, with title, category, tags and date where it
-  has them. Under each file are the copies the app made from it (OCR text, formatted transcripts, frozen PDFs,
+  has them, and its size (in KB, MB or GB; point at it for the exact number of bytes). Press a column's heading to
+  sort by it. Under each file are the copies the app made from it (OCR text, formatted transcripts, frozen PDFs,
   captured frames).
   - **Labeling:** edit any file's category, tags and date here. Type a tag in **+ tag** and press Enter, or separate
     several with commas. Existing tags are suggested as you type; a tag the file already has is pointed out, not

@@ -7607,6 +7607,10 @@ input.cell::-webkit-calendar-picker-indicator {
 .files-table td:nth-child(2) {
   min-width: 150px;
 }
+.files-table td.file-size {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 
 /* Explanations that are neither good news nor a warning. Green stays for what is confirmed or private. */
 .banner.info {

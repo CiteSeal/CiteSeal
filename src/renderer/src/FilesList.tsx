@@ -211,6 +211,7 @@ export function FileList({
     category: (f) => f.category,
     tags: (f) => [...f.tags].sort().join(' '),
     written: (f) => f.authoredAt,
+    size: (f) => f.size,
   });
   const all = useMemo(() => [...index.files, ...index.others], [index]);
   const matches = (f: FileNote) =>
@@ -263,7 +264,7 @@ export function FileList({
               : ''}
         </div>
       </td>
-      <td className="muted small" colSpan={3}>
+      <td className="muted small" colSpan={4}>
         {d.basedOn
           ? 'Written by the assistant and saved by the app.'
           : 'Made by the app. Labels belong to the file it was made from.'}
@@ -444,6 +445,7 @@ export function FileList({
               {sort.th('category', 'Category')}
               {sort.th('tags', 'Tags')}
               {sort.th('written', 'Written')}
+              {sort.th('size', 'Size')}
             </tr>
           </thead>
           <tbody ref={rows}>
@@ -541,12 +543,15 @@ export function FileList({
                   )}
                   {f.authoredBasis && <div className="muted small">{f.authoredBasis}</div>}
                 </td>
+                <td className="file-size" title={f.size === undefined ? undefined : `${f.size.toLocaleString()} bytes`}>
+                  {f.size === undefined ? '—' : fmtSize(f.size)}
+                </td>
               </tr>,
               ...(madeFrom.get(f.key) ?? []).map(derivedRow),
             ])}
             {loose.length > 0 && (
               <tr className="group-row">
-                <td colSpan={4} className="muted small">
+                <td colSpan={5} className="muted small">
                   Made by the app from files not listed here
                 </td>
               </tr>
@@ -554,7 +559,7 @@ export function FileList({
             {loose.map(derivedRow)}
             {shown.length === 0 && loose.length === 0 && (needle || narrowed) && (
               <tr>
-                <td colSpan={4} className="filter-none">
+                <td colSpan={5} className="filter-none">
                   No file matches these filters.{' '}
                   <button className="link" onClick={clearAll}>
                     Clear filters
