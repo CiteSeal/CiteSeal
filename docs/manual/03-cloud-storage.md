@@ -88,9 +88,9 @@ copy. In short:
 The write permission is there so the app can add its own files in `_CiteSeal` (see
 [What the app adds to your storage](#what-the-app-adds-to-your-storage)); it never uses it to change a file of yours.
 A registration made earlier with reading only still works for reading. The app then keeps the copies it makes on
-this computer, and a document the assistant is asked to save in cloud storage is refused with a message saying the
-account has not allowed the app to add files. Add the write permission to the registration, then disconnect the
-account and connect it again.
+this computer, and **Settings › Cloud storage** says under the account "Reads your files. Connect again to let the app
+save the copies it makes beside them." Add the write permission to the registration, then disconnect the account and
+connect it again; the copies waiting on this computer are saved then.
 
 Both use the redirect address `http://localhost:47823/oauth/callback`: the address on this computer where your
 browser hands the sign-in back to the app.
