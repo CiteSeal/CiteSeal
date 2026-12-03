@@ -20,38 +20,37 @@ the service says it keeps nothing you send it.
 | Chinese model makers | Z.ai, Z.ai Coding Plan, Qwen, Qwen Token Plan, DeepSeek, Moonshot (Kimi) | Check where each processes data. Qwen lets you choose a region; your documents go to that region. The two subscription plans (Z.ai Coding Plan and Qwen Token Plan) are sold for other uses; check their terms allow document review. For sensitive material, prefer the same model on a zero-retention host. |
 | On your own hardware or network | Ollama, LM Studio, Other endpoint | Nothing is sent to a third party. "Other endpoint" is any other model service that accepts requests in OpenAI's chat format, such as a gateway your organization runs or a server using vLLM. |
 
-For **Other endpoint**, the form starts with a **Display name**: what the model is called in the model picker
-and the audit log, such as the name of the service. Left empty, the model id is used. For a named provider the
-name is filled in, and you can change it under **More options**.
+For **Other endpoint**, the form starts with a **Display name**: what the model is called in the model picker and
+the audit log, such as the service's name. If it is empty, the model id is used. A named provider's name is filled in;
+you can change it under **More options**.
 
-When you edit a model that has an API key saved, the key box says "A key is saved". Leave it empty to keep that
-key, or type a new one to replace it. A model with no key saved says "No key saved".
+When you edit a model with a saved API key, the key box says "A key is saved". Leave it empty to keep that key, or
+type a new one to replace it. Without a saved key, it says "No key saved".
 
-Each saved model takes one line: its name, the model id, and its tags. The address is shown only for **Other
-endpoint**, since a named provider's address never changes. Hold the pointer over the line to see the rest: where the
-key is kept, the context size and any other options. The button on the right is **Add API key** when the model still
-needs one, and **Test connection** otherwise. While a test runs the seal is drawn on the model's tile; when the model
-answers the seal is pressed on in green, with how long it took. **⋯** holds **Edit**, **Make default** and **Remove
-model**.
+Each saved model takes one line: its name, model id and tags. The address is shown only for **Other endpoint**, since a
+named provider's address never changes. Hover over the line for the rest: where the key is kept, the context size and
+any other options. The button on the right reads **Add API key** when the model still needs one, and **Test
+connection** otherwise. While a test runs, the seal is drawn on the model's tile; when the model answers, the seal is
+pressed on in green, with how long it took. **⋯** holds **Edit**, **Make default** and **Remove model**.
 
 ## The workspace setup
 
 In a workspace on CiteSeal Cloud ([chapter 10](10-teams.md#creating-a-workspace-on-citeseal-cloud)), an owner can set
-up one model for everyone who runs reviews. It appears at the top of **Settings › AI models**, under **Workspace
-setup**, for owners and reviewers. Viewers do not see it. This is a CiteSeal Cloud feature: with a workspace server
-you run yourself ([chapter 16](16-running-a-server.md)) it is not shown, and each person connects their own models.
+up one model for everyone who runs reviews. Owners and reviewers see it at the top of **Settings › AI models**, under
+**Workspace setup**; viewers do not. It is a CiteSeal Cloud feature: on a workspace server you run yourself
+([chapter 16](16-running-a-server.md)) it is not shown, and each person connects their own models.
 
 - **Setting it up.** An owner presses **Set up for the workspace**, chooses **Claude (Anthropic API)** or
   **OpenAI-compatible endpoint**, and fills in the display name, model id, base URL, API key and data-handling note.
   **Save for the workspace** stores it. **Change** edits it; leave the API key empty to keep the one it has.
   **Remove** takes it away for everyone. Only owners see these buttons.
-- **Using it.** For owners and reviewers it is listed with their own models, under its display name. A new session
+- **Using it.** Owners and reviewers see it listed with their own models, under its display name, and a new session
   starts on it. Anyone can pick another model for a session, and that session keeps the model it was given. A session
-  that started on the workspace setup cannot continue once the setup is removed: pick another model for it. A shared
+  started on the workspace setup cannot continue once the setup is removed: pick another model for it. A shared
   session runs with the model its starter chose, as always. Projects do not have a model of their own.
 - **Where it is kept.** The setup, API key included, is encrypted on the owner's computer before it goes to the
-  workspace server, and only owners' and reviewers' computers can open it. The server cannot. Your computer keeps it
-  in memory only and reads it again from the server, so it is never saved in this computer's keychain.
+  workspace server. Only owners' and reviewers' computers can open it; the server cannot. Your computer keeps it in
+  memory only and reads it again from the server, so it is never saved in this computer's keychain.
 - **When someone loses access.** When an owner or reviewer is made a viewer or removed, or one of their computers is
   removed, an owner's app locks the setup again with a new key the next time it refreshes. What they could already
   read stays with them, so also replace the API key with your provider and enter the new one under **Change**.
@@ -62,10 +61,10 @@ you run yourself ([chapter 16](16-running-a-server.md)) it is not shown, and eac
 
 CiteSeal staff can offer your workspace a ready-made setup. Owners see it under **Workspace setup** as
 "Offered by CiteSeal staff on" a date, with the model, its address and whether it comes with an API key. Nothing
-uses it until an owner presses **Accept offer**. Accepting stores it as the workspace setup, in place of any current
-one, locked again by the owner's computer, so the setup in use is always one an owner's computer vouches for. Press
-**Decline** to remove the offer. An offer is made for the owners' computers at the time; an owner who joined from
-another computer since then sees it but has to accept it from one of those.
+uses it until an owner presses **Accept offer**. Accepting stores it as the workspace setup, replacing any current
+one, locked again by the owner's computer, so the setup in use is always one an owner's computer vouches for.
+**Decline** removes the offer. An offer is made for the owners' computers at the time; an owner who has since joined
+from another computer sees it but must accept it from one of those.
 
 Saving, removing, accepting and declining the workspace setup are recorded in your computer's audit log.
 
@@ -76,9 +75,8 @@ Saving, removing, accepting and declining the workspace setup are recorded in yo
   the provider's standard retention applies.
 - **ZDR on request** (gray): only for customers the provider approves. Without that, what you send is kept for a time.
 - **A flag** (United States, European Union, Singapore or China) shows where the provider says it processes
-  requests. No flag means it depends on your account (Azure) or is your own hardware. Qwen's
-  flag follows the region you choose. OpenRouter is a US company, but the host it passes a request to may be
-  elsewhere.
+  requests. No flag means it depends on your account (Azure) or is your own hardware. Qwen's flag follows the region
+  you choose. OpenRouter is a US company, but the host it passes a request to may be elsewhere.
 
 The same tag and flag appear beside each model you have connected.
 
@@ -88,11 +86,10 @@ Where a provider accepts a privacy setting on the request itself, the app always
 
 - **OpenAI:** asks that the conversation is not saved in your account's dashboard.
 - **OpenRouter:** never routes to a host that stores or trains on data. With **Zero-retention hosts only** on, it
-  routes only to hosts that declare zero retention. Some models, mostly free
-  ones, become unavailable as a result.
+  routes only to hosts that declare zero retention, so some models, mostly free ones, become unavailable.
 
 Other providers decide retention by account, not by request, so there is nothing for the app to send. Each model
-call in the audit log records the settings that were sent and the region.
+call in the audit log records the settings sent and the region.
 
 ### Private or public
 
@@ -104,25 +101,27 @@ Every provider in the picker is marked:
 - **Not classified:** an address the app does not recognize that is not on a private network. Treat it as public
   unless you know who runs it.
 
-The **i** beside each provider shows a short summary of what that provider says it does with your data. The form
-for a provider repeats it with links to the provider's **Terms of use** and, where it has one, its **Data handling**
-page. The summaries are a starting point and carry the date they were last checked; the provider's own pages are
-what count.
+The **i** beside each provider summarizes what that provider says it does with your data. The provider's form
+repeats the summary, with links to its **Terms of use** and, where it has one, its **Data handling** page. The
+summaries are a starting point and carry the date they were last checked; the provider's own pages are what count.
 
-You may use a public provider. The app does not block it, but it records it (see "Keeping track of what was sent").
+You may use a public provider. The app does not block it, but records it (see "Keeping track of what was sent").
 
-For **Claude** and **OpenAI**, **Model** is a list, fetched from the provider as soon as there is a key to ask
-with (the stored one, or one you are typing). Claude's list uses Anthropic's own names for its models. OpenAI's
-starts with GPT-5, GPT-5 mini and GPT-5 nano where your key can use them, then every other chat model it offers.
-Until the list arrives, or if the provider cannot be reached, the app offers its own short list: Claude Opus 5.5
-(the default), Sonnet 5.5, Haiku 5.5 and Fable 5.2, or GPT-5 (the default), GPT-5 mini and GPT-5 nano, with
-**Show all models** to try the provider again. The larger models read most carefully; the smaller ones answer
-faster and cost less.
-To switch a connected model, press **Edit** on it and choose another. Its display name (**Claude** or **OpenAI** to
-start with) stays as it is; change it yourself if you want it to say which model it is.
+For **Claude** and **OpenAI**, **Model** is a list fetched from the provider as soon as there is a key to ask with
+(the stored one, or one you are typing). Claude's list uses Anthropic's own model names. OpenAI's starts with GPT-5,
+GPT-5 mini and GPT-5 nano where your key can use them, then every other chat model it offers. Until the list
+arrives, or if the provider cannot be reached, the app offers its own short list, with **Show all models** to try
+the provider again:
 
-For other providers, **Show available models** asks the service which models your access key can use, so you do not
-have to type a model name from memory.
+- Claude Opus 5.5 (the default), Sonnet 5.5, Haiku 5.5 and Fable 5.2
+- GPT-5 (the default), GPT-5 mini and GPT-5 nano
+
+The larger models read most carefully; the smaller ones answer faster and cost less. To switch a connected model,
+press **Edit** on it and choose another. Its display name (**Claude** or **OpenAI** to start with) stays as it is;
+change it yourself if you want it to name the model.
+
+For other providers, **Show available models** asks the service which models your access key can use, so you need
+not type a model name from memory.
 
 ### What the model must be able to do
 
@@ -137,28 +136,27 @@ have to type a model name from memory.
 Under **More options** in a model's form are two settings for long sessions. Most people can leave both empty.
 
 - **Context size (tokens)** is how many tokens the model takes in one request (a token is about three quarters of a
-  word). Left empty, the app uses the figure in the provider's list of models, or the usual figure for the model's
-  family, and the hint under the box says which. Set it for a model on your own server or another endpoint the app
+  word). If empty, the app uses the figure in the provider's list of models, or the usual figure for the model's
+  family; the hint under the box says which. Set it for a model on your own server or another endpoint the app
   knows nothing about, or when your host serves less than the model's makers publish. You can type it as `32000`,
   `32,000` or `32k`.
 - **Summarize at (% of context)** is how full a session may get before the app has the model summarize it
-  ([chapter 2](02-projects-and-sessions.md#long-sessions)). Left empty, it is 70%, and never more than 400,000 tokens.
-  Any figure from 20% to 95% can be set, and is followed without that limit. Lower means the model is sent less
-  each time, so it costs less and answers sooner, but summarizes more often. Higher keeps more of the session word
-  for word, but leaves less room for a long document read in one step. The hint under the box gives the result in
-  tokens.
+  ([chapter 2](02-projects-and-sessions.md#long-sessions)). If empty, it is 70%, and never more than 400,000 tokens.
+  You can set any figure from 20% to 95%, and it is followed without that limit. Lower sends the model less each
+  time, so it costs less and answers sooner, but summarizes more often. Higher keeps more of the session word for
+  word, but leaves less room for a long document read in one step. The hint under the box gives the result in tokens.
 
 The model list shows either setting once it is set, for example "32,000-token context · summarized at 60%".
 
 ### Thinking that cannot be read
 
-Some services send the model's thinking encrypted. It then shows under **Thinking** in a session as a long run of
+Some services send the model's thinking encrypted, so it shows under **Thinking** in a session as a long run of
 random characters. For a model on such a service, tick **Don't read the model's thinking** under **More options**
 (OpenAI-compatible models only). Its thinking is then not shown: while the model thinks, the session shows
-**Thinking** with three pulsing dots instead, until the answer starts. Its thinking is not kept with the session and not shared with your
-team. Each answer's entry in the audit log still says that thinking came back, with its length and its SHA-256
+**Thinking** with three pulsing dots until the answer starts. The thinking is not kept with the session and not
+shared with your team. Each answer's audit log entry still says that thinking came back, with its length and SHA-256
 fingerprint, so the record shows it was received. The model list shows "thinking not read" for that model. Answers
-that came in before you ticked it keep the thinking they had.
+received before you ticked it keep the thinking they had.
 
 ## What is sent to the model
 
@@ -174,16 +172,16 @@ to their own provider.
 
 ## Zero retention and no training
 
-If the material is sensitive, choose a service that neither keeps what you send nor trains its models on it. These are
+For sensitive material, choose a service that neither keeps what you send nor trains its models on it. These are
 separate promises, and where the data is processed is a third; check each one.
 
 - **Run the model yourself** (Ollama, LM Studio, your own server). Nothing leaves your network.
-- **Use a host from the Zero data retention group.** Fireworks, Cerebras and DeepInfra state it by default; for Groq and
-  Together AI, switch it on in your account with them first. Or use a provider you have a zero-retention agreement
-  with. Check that the exact model you want is covered.
-- **OpenRouter with "Zero-retention hosts only" on.** Only hosts that say they keep nothing you send are
-  used, so some models are unavailable. OpenRouter relies on each host's word and doesn't guarantee it.
-  When it is on, each model call in the audit log is marked as having asked for it.
+- **Use a host from the Zero data retention group.** Fireworks, Cerebras and DeepInfra state it by default; for Groq
+  and Together AI, switch it on in your account with them first. Or use a provider you have a zero-retention
+  agreement with. Check that the exact model you want is covered.
+- **OpenRouter with "Zero-retention hosts only" on.** Only hosts that say they keep nothing you send are used, so some
+  models are unavailable. OpenRouter relies on each host's word and doesn't guarantee it. When it is on, each model
+  call in the audit log is marked as having asked for it.
 
 The app cannot check any provider's promise. Record what you have confirmed in the data-handling note.
 
@@ -191,16 +189,16 @@ The app cannot check any provider's promise. Record what you have confirmed in t
 
 - **When you start a session**, the screen says whether the chosen model is private or public, and that what the
   assistant reads will be sent to it.
-- **A small mark beside a model's name**, in a session, shows the same thing at a glance: a
-  green circle for a private provider, a yellow warning triangle for a public one or one the app does not
-  recognize. Hover over it for the words. Settings spells it out as **private** or **public**.
+- **A small mark beside a model's name** in a session shows the same at a glance: a green circle for a private
+  provider, a yellow warning triangle for a public one or one the app does not recognize. Hover over it for the
+  words. Settings spells it out as **private** or **public**.
 - **Every model call is logged before it is made**, with the model, its address, whether it is private or public,
-  how much text was sent, which documents' content it carried and which pictures. A call carries the whole
-  conversation, so a document read early in a session is sent again with each later call.
-  The one exception is the short request that gives a new session its title: it sends only your first message, to
-  the same model, and is not logged.
-- **The audit log records**, for each document, the models that received its content and
-  whether a picture of it was sent. It is built from the calls logged on this computer.
+  how much text was sent, and which documents' content and which pictures it carried. A call carries the whole
+  conversation, so a document read early in a session is sent again with each later call. The one exception is the
+  short request that gives a new session its title: it sends only your first message, to the same model, and is not
+  logged.
+- **The audit log records**, for each document, the models that received its content and whether a picture of it
+  was sent. It is built from the calls logged on this computer.
 - **The export** includes these log entries. The PDF report also lists every model the project used with its
   data-handling note and a copy of its provider's published policy pages, taken when the report is made (see
   [chapter 12](12-audit-evidence-and-export.md#exporting-a-review)).

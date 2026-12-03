@@ -22,10 +22,9 @@ There must always be at least one owner.
 
 ## On one computer
 
-Without a server, **Settings › Team** holds a list of people who share this computer, under **People on this
-computer** (add one with **Add a person**), and **Acting as** in the
-menu under your name at the bottom of the sidebar switches between them. There is no sign-in, so the app records
-who did what on trust. This mode suits one person or a trial.
+Without a server, **Settings › Team** lists the people who share this computer under **People on this computer**
+(add one with **Add a person**). **Acting as**, in the menu under your name at the bottom of the sidebar, switches
+between them. There is no sign-in, so the app records who did what on trust. This mode suits one person or a trial.
 
 ## Across computers: the workspace server
 
@@ -33,79 +32,78 @@ A team shares projects through a workspace server. There are two kinds, and the 
 
 - **A server someone in your organization runs** (see [chapter 16](16-running-a-server.md)).
 - **A workspace on CiteSeal Cloud**, run by the makers of the app at `cloud.citeseal.org`. You can create one from
-  the app (see below). The service is open by invitation for now, so you need an access code.
+  the app (see below). For now it is open by invitation, so you need an access code.
 
-Either way the server only passes things along. A shared project's audit log and
-conversations are locked (encrypted) on your computer before they are sent, and only the computers of that project's
-members have the key that unlocks them. Whoever runs the server cannot read them.
+Either way the server only passes things along. A shared project's audit log and conversations are locked
+(encrypted) on your computer before they are sent, and only its members' computers have the key. Whoever runs the
+server cannot read them.
 
-While the app is fetching the server's copy, the account menu at the bottom of the sidebar says **Connecting to
-the server…**; it then says **Connected to the server**. A red bar at the top appears only when something is wrong:
-the server cannot be reached, or it refused a request ([chapter 15](15-limits-and-troubleshooting.md)).
+While the app fetches the server's copy, the account menu at the bottom of the sidebar says **Connecting to
+the server…**, then **Connected to the server**. A red bar at the top appears only when something is wrong: the
+server cannot be reached, or it refused a request ([chapter 15](15-limits-and-troubleshooting.md)).
 
 ### Creating a workspace on CiteSeal Cloud
 
 1. Open **Settings › Workspace server** and choose **Start a new workspace**.
-2. Give the workspace a name. The app suggests an address from it, such as `cloud.citeseal.org/acme-review`; you can
-   change it. An address is 3 to 32 lowercase letters, digits and single hyphens.
+2. Name the workspace. The app suggests an address from the name, such as `cloud.citeseal.org/acme-review`, which
+   you can change. An address is 3 to 32 lowercase letters, digits and single hyphens.
 3. Check your name, add an email address if you want to be reachable about the workspace, and enter the **access
    code** you were given.
 4. Press **Create workspace**. It can take a few seconds.
 
 ![The form for creating a workspace on CiteSeal Cloud, in Settings](../screens/cloud-create.png)
 
-You become the workspace's first owner. There is no password and no account to sign in to: the keys on this
-computer are what prove you are the owner, so add a second computer or a second owner before you rely on it (see
+You become the workspace's first owner. There is no password and no account: the keys on this computer prove you
+are the owner, so add a second computer or a second owner before you rely on it (see
 [Inviting people](#inviting-people-owners)). Then invite your team under **Settings › Team**.
 
 Nothing is sent to CiteSeal Cloud until you press Create. That one request carries the workspace's name and
-address, your name, your email address if you gave one, the access code and this computer's two public keys (codes that identify this computer; its private keys never leave
-it). Your local workspace is set aside untouched and comes back when you disconnect.
+address, your name, your email address if given, the access code and this computer's two public keys (codes that
+identify this computer; its private keys never leave it). Your local workspace is set aside untouched and comes back
+when you disconnect.
 
-If the address is taken, or the code is not accepted, the app shows what the service answered and nothing changes.
+If the address is taken or the code is not accepted, the app shows the service's answer and nothing changes.
 
 ### Joining
 
 1. An owner sends you a one-time **invite link**. A CiteSeal Cloud link looks like
    `https://cloud.citeseal.org/your-team/join#…`; a link to your organization's own server starts with that server's
    address.
-2. In the app, open **Settings › Workspace server**, choose **I have an invite link** (it is chosen when the screen
-   opens), paste the link under **Invite link**, and press **Join the workspace**. Joining
-   can take a few seconds.
+2. In the app, open **Settings › Workspace server**, choose **I have an invite link** (chosen when the screen
+   opens), paste the link under **Invite link**, and press **Join the workspace**. Joining can take a few seconds.
 
 The app contacts a server only when you paste a link or an address and ask to connect. Once you are connected to a
 CiteSeal Cloud workspace, the screen says so under the address.
 
 There is no password. Your computer creates its own keys the first time and uses them to prove who it is from then
-on. If your organization set the server up for your usual work login (single sign-on), use **Sign in with your organization's account**
-with the server's address instead; an owner must have invited your email address. CiteSeal Cloud does not offer
-single sign-on yet.
+on. If your organization set the server up for your usual work login (single sign-on), use **Sign in with your
+organization's account** with the server's address instead; an owner must have invited your email address.
+CiteSeal Cloud does not offer single sign-on yet.
 
 ![Connected to a server, showing this computer's verification code](../screens/server-joined.png)
 
 ### Verification codes
 
-Every computer has a 12-digit **verification code**, shown at the bottom of Settings › Workspace server. Before a project can
-be shared with your computer, a teammate who already has the project asks you for the code and ticks it under
-**Settings › Team** if it matches what their app shows.
+Every computer has a 12-digit **verification code**, shown at the bottom of Settings › Workspace server. Before a
+project can be shared with your computer, a teammate who already has it asks you for the code and, if it matches
+what their app shows, ticks it under **Settings › Team**.
 
 ![Team list with each person's computers and their codes](../screens/team-computers.png)
 
 Do this over a channel you trust: in person, on a call, or in a chat you already use with that person. The check
-is what makes sure a project's key goes to your teammate's real computer and not to one that someone, including
-whoever runs the server, slipped in under their name. Verify in both directions: when you receive a project from
-someone whose computer you have not verified, the project shows a notice until you do.
+makes sure a project's key goes to your teammate's real computer, not one that someone, including whoever runs the
+server, slipped in under their name. Verify in both directions: a project you receive from someone whose computer
+you have not verified shows a notice until you do.
 
 ### Inviting people (owners)
 
 Under **Settings › Team**, press **Invite someone**, enter a name and a role, and send them the link that appears.
-It works once and expires after seven days. **Add a computer** gives a link for a second computer for the same
-person.
+It works once and expires after seven days. **Add a computer** gives a link for the same person's second computer.
 
 ### Sharing a project
 
 A project created while connected is a shared project. Open its **Team** tab, headed **Who can open this project**,
-and switch on each person who should have it. Each row says what that person's role lets them do and whether they
+and switch on each person who should have it. Each row shows what that person's role lets them do and whether they
 have access. Each person's computer must be verified first; the app tells you whose is not. If you are the only
 member, the tab offers **Invite a colleague**, which opens Settings › Team.
 
@@ -122,32 +120,33 @@ log.
 
 1. On **Home**, under **Bring a project from this computer**, press **Show**, then **Move to the team…** beside the
    project.
-2. If its documents are in a folder on this computer, or are files you added to the project, copy them to Dropbox or
-   OneDrive yourself first. The app cannot copy them for you. Then, under **Choose where these documents are
-   now**, choose that cloud folder for each folder of the project.
-3. Press **Check the documents**. The app looks for each document on record by its fingerprint (a SHA-256 code that changes if a single character of
-   the file changes), not its name, so a renamed or rearranged copy is still found. It reports how many were found and lists any it could not find. A
-   file with the same name but different content is named, because it is not the document that was reviewed.
+2. If its documents are in a folder on this computer, or are files you added to the project, first copy them to
+   Dropbox or OneDrive yourself; the app cannot do it for you. Then, under **Choose where these documents are
+   now**, choose the cloud folder for each of the project's folders.
+3. Press **Check the documents**. The app finds each document on record by its fingerprint (a SHA-256 code that
+   changes if a single character of the file changes), not its name, so a renamed or rearranged copy is still
+   found. It reports how many were found and lists any it could not find. A file with the same name but different
+   content is named, because it is not the document that was reviewed.
 4. If some are missing, find them or tick **Leave these behind**: their records and findings move, but the team
    cannot open those files.
 5. Press **Move to the team**.
 
-The project then appears in the team workspace as your project, with nobody else on it. Add people on its **Team**
-tab as usual. Its folders on this computer are replaced by the cloud folders you chose. Each document found there
-gets a log entry saying where it was and where it is now.
+The project then appears in the team workspace as yours, with nobody else on it. Add people on its **Team** tab as
+usual. Its folders on this computer are replaced by the cloud folders you chose, and each document found there gets a
+log entry saying where it was and where it is now.
 
 Profiles on this computer are not team accounts, so everything they did is credited to you in the team. Each moved
 log entry keeps its original time and the name of the profile that made it.
 
-If the move is cut off (the connection drops, say), press **Move to the team** again. It carries on from where it
-stopped and sends nothing twice.
+If the move is cut off (the connection drops, say), press **Move to the team** again. It resumes where it stopped and
+sends nothing twice.
 
-When you disconnect, the copy on this computer is still there, marked **Moved to** the workspace and the date. It is
+When you disconnect, the copy on this computer is still there, marked **Moved to** the workspace with the date. It is
 kept as it was and cannot be changed. A project can be moved only once.
 
 ### Watching a teammate's session live
 
-Open a teammate's session while they are working and you see it as it happens:
+Open a teammate's session while they work and you see it as it happens:
 
 - **"… is typing"** while they write their next message.
 - **Their question** the moment they send it.
@@ -155,61 +154,60 @@ Open a teammate's session while they are working and you see it as it happens:
 
 ![A teammate's assistant answering, seen live from another computer](../screens/live-answer.png)
 
-The model's answer goes to the person who asked first, straight from the model to their computer. Their app then
-locks it with the project's key and passes it through the server to teammates who are online. The server
-cannot read it and does not keep it. Nothing is lost if you were not online: the finished session is saved and
-shared as before. A dot beside a session in the list means a teammate's assistant is answering in it now.
+The answer goes first to the person who asked, straight from the model to their computer. Their app locks it with
+the project's key and passes it through the server to teammates who are online. The server cannot read it and does
+not keep it. If you were offline, nothing is lost: the finished session is saved and shared as before. A dot beside
+a session in the list means a teammate's assistant is answering in it now.
 
 Only the person who started a session can write in it, unless they share it (see below).
 
 ### Sharing a session with owners and reviewers
 
-The person who started a session can press **Share with reviewers** at the top of it. From then on the project's
-owners and reviewers can all send in it, and the session is marked **Shared**. Viewers can still read it but not
-send.
+The person who started a session can press **Share with reviewers** at the top of it. The project's owners and
+reviewers can then all send in it, and it is marked **Shared**. Viewers can still read it but not send.
 
 - **One turn at a time.** Pressing Send puts your message in the session's queue on the workspace server. Your app
   then tries for up to 30 seconds to take the session's turn. If it gets it, the assistant answers your message;
   if someone else's assistant is answering, your message waits in the numbered list above the box.
-- **Each message is run by its sender's app.** When the answer before it is finished, the next message goes to the
-  app of the person who sent it. If their app has not picked it up after 30 seconds, for example because they
-  went offline, the app of any owner or reviewer who has the session open runs it instead.
+- **Each message is run by its sender's app.** When the answer before it is finished, the next message goes to its
+  sender's app. If that app has not picked it up after 30 seconds, for example because they went offline, the app
+  of any owner or reviewer who has the session open runs it instead.
 - **The session runs with its starter's settings:** their AI model and its API key, and their sign-in to the
   project's Dropbox or OneDrive folders. Whoever's app runs a turn uses these for that turn only; they are not saved
   on that computer. The exception is a folder in a Dropbox shared folder that the runner's own Dropbox has: their app
-  reads it with their own sign-in. They are encrypted with a key that only owners' and reviewers' computers hold, so viewers and
-  the server cannot read them. Changing the session's model changes it for everyone.
-- **It survives a closed app.** The answer is saved to the server after every step. If the app answering a message
-  closes or loses its connection, the message goes back to the front of the queue within a minute and is answered
-  again from the last saved step.
+  reads it with their own sign-in. The settings are encrypted with a key that only owners' and reviewers' computers
+  hold, so viewers and the server cannot read them. Changing the session's model changes it for everyone.
+- **It survives a closed app.** The answer is saved to the server after every step. If the answering app closes or
+  loses its connection, the message goes back to the front of the queue within a minute and is answered again from
+  the last saved step.
 - **Taking a reviewer's access away.** When someone is made a viewer or taken off the project, the next turn gives
-  the session a new key that they do not have. What they could already read stays with them, so also change the API
-  key with your AI provider.
-- **Stop sharing** makes it the starter's alone again, with everything said in it kept. A message already queued in
+  the session a new key they do not have. What they could already read stays with them, so also change the API key
+  with your AI provider.
+- **Stop sharing** makes it the starter's alone again, keeping everything said in it. A message already queued in
   a shared session cannot be taken back.
 
 ### Notifications
 
 A workspace server can tell your computer the moment something changes. The server you run yourself
-([chapter 16](16-running-a-server.md)) does this. Where it does, the change appears at once, and when the app's window
-is not in front you get a notification from your operating system for:
+([chapter 16](16-running-a-server.md)) does this. With such a server the change appears at once, and when the app's
+window is not in front your operating system notifies you of:
 
-- a finding a teammate's reviewer proposed, or a finding or note a teammate added
+- a finding a teammate's AI assistant proposed, or a finding or note a teammate added
 - a finding a teammate confirmed, rejected or reopened
 - a comment or reply in which a teammate mentioned you with **@**, and a teammate's reply under a highlight or
   captured frame you made
 - a project you were added to or removed from
 - a new computer that needs verifying before it can be given a project's key
 
-More than three changes in one project at once are reported as one notification with a count. Clicking a
-notification brings the app to the front.
+More than three changes in one project at once become one notification with a count. Clicking a notification brings
+the app to the front.
 
 The server's message says only that something changed, and where. It never carries a project's name, a finding or
-a file name, because the server cannot read them. Your computer fetches the change, checks and unlocks it as
-usual, and writes the notification itself.
+a file name, because the server cannot read them. Your computer fetches the change, checks and unlocks it as usual,
+and writes the notification itself.
 
-CiteSeal Cloud does not send these messages yet. With a server that does not, there are no notifications, and the
-app asks for teammates' changes every 20 seconds instead, so they appear within that time. To turn notifications off,
+CiteSeal Cloud does not send these messages yet. With a server that does not, there are no notifications; the app
+asks for teammates' changes every 20 seconds instead, so they appear within that time. To turn notifications off,
 use your operating system's notification settings for CiteSeal.
 
 ### What is shared and what stays on your computer
@@ -223,16 +221,17 @@ use your operating system's notification settings for CiteSeal.
 | Sessions, read-only to teammates | |
 | Highlights, captured frames and the replies under them | |
 
-On CiteSeal Cloud, the workspace's AI model setup, with its API key, is shared with the workspace's owners and reviewers, locked
-the same way (see [chapter 13](13-ai-models.md#the-workspace-setup)).
+On CiteSeal Cloud, the workspace's AI model setup, with its API key, is shared with the workspace's owners and
+reviewers, locked the same way (see [chapter 13](13-ai-models.md#the-workspace-setup)).
 
-**Copies the app makes.** A frozen copy (a PDF the app makes of a document so its pages, and your highlights on them,
-stay fixed), a transcript a model wrote of a scan, text read by text recognition (OCR), a frame captured from a
-video and a document the assistant saved are made on one computer, and another computer could not make exactly the
-same file again. They do not go to the server. The app saves each one in the shared cloud folder itself, in a folder of its own named `_CiteSeal`,
-beside the documents it came from (see [chapter 9](09-sources-and-cloud-storage.md#what-the-app-adds-to-your-storage)). A
-teammate's app reads it from there with their own account and checks it against the fingerprint in the evidence
-record before showing it. A copy that does not match is refused.
+**Copies the app makes.** These are a frozen copy (a PDF the app makes of a document so its pages, and your
+highlights on them, stay fixed), a transcript a model wrote of a scan, text read by text recognition (OCR), a frame
+captured from a video, and a document the assistant saved. Each is made on one computer, and another computer could
+not make exactly the same file again. They do not go to the server. The app saves each one in the shared cloud
+folder itself, in its own folder named `_CiteSeal` beside the source document (see
+[chapter 9](09-sources-and-cloud-storage.md#what-the-app-adds-to-your-storage)). A teammate's app reads it from there
+with their own account and checks it against the fingerprint in the evidence record before showing it. A copy that
+does not match is refused.
 
 The server itself keeps a readable list of accounts: names, roles, which computers each person uses, and who is in
 which project.
@@ -254,8 +253,8 @@ Points that follow from this:
 - **Fingerprint conflicts are flagged.** If two people acquire the same file version and get different
   fingerprints, both records are marked in the audit log.
 - **Removing someone** stops them receiving anything new. They keep what their computer already downloaded. The app asks you to confirm first.
-- **Keep two people in every project that matters.** If every computer that holds a project's key is lost, its
-  shared data cannot be recovered by anyone.
+- **Keep two people in every project that matters.** If every computer that holds a project's key is lost, nobody
+  can recover its shared data.
 - **Your local workspace is set aside** while you are connected and comes back when you disconnect. It is not
   uploaded, unless you move a project into the team (see
   [Moving a project from this computer to the team](#moving-a-project-from-this-computer-to-the-team)).

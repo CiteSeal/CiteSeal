@@ -1,9 +1,8 @@
 # 2. Projects and sessions
 
-Everything in CiteSeal happens inside a project. Its **Sessions** tab is where you work with the assistant: you ask a question, answer the questions it asks back, watch it read, and keep what it writes. This chapter covers projects and sessions; the tabs that hold what a session produces have chapters of their own.
-
-A **project** is one matter: a name, a description, one or more folders of documents, and the sessions, findings
-and evidence that belong to it.
+Everything in CiteSeal happens inside a **project**: one matter, with a name, a description, one or more folders of
+documents, and the sessions, findings and evidence that belong to it. Its **Sessions** tab is where you work with the
+assistant: you ask a question, answer the questions it asks back, watch it read, and keep what it writes. The tabs that hold what a session produces have chapters of their own.
 
 ## Creating a project
 
@@ -13,19 +12,19 @@ Press **New** beside Projects in the sidebar, or use the second step on Home.
 - **What is this review about? (optional)** is given to the assistant as background, so say what you are looking
   for. You can leave it empty and add it later.
 
-The project is created empty. You add its documents next.
+The project is created empty; you add its documents next.
 
 ## Editing or deleting a project
 
-A project's actions are in the **⋯** menu at the top right of the project, and in the **⋮** menu that appears
-beside it in the sidebar when you point at it. **Edit project** changes the project's name and its description. The change is recorded in the audit log.
+A project's actions are in the **⋯** menu at its top right, and in the **⋮** menu that appears beside it in the sidebar
+when you point at it. **Edit project** changes its name and description; the change is recorded in the audit log.
 
-An owner also sees **Delete project…** in that menu. After you confirm, the app deletes the project's sessions, findings,
-notes, labels, evidence copies and any files uploaded into it. In a shared project it is deleted from the team
-workspace for every member. This cannot be undone, so export the review first if you may need it.
+An owner also sees **Delete project…** there. After you confirm, the app deletes the project's sessions, findings,
+notes, labels, evidence copies and any files uploaded into it. A shared project is deleted from the team workspace for
+every member. This cannot be undone, so export the review first if you may need it.
 
-Deleting a project does not touch the folders it reviewed, on this computer or in cloud storage. The audit log keeps
-its entries about the project, so the chain still verifies, and adds one recording the deletion.
+The folders it reviewed, on this computer or in cloud storage, are not touched. The audit log keeps its entries about
+the project, so the chain still verifies, and adds one recording the deletion.
 
 ## Starting a session
 
@@ -33,20 +32,19 @@ Open the **Sessions** tab and press **New session**.
 
 ![Starting a session](../screens/new-review.png)
 
-The message box is at the bottom, the same in a new session and a running one. Inside it, from left to right:
+The message box is at the bottom of every session. From left to right:
 
 - **+** adds files from this computer to the project (see "Adding files" below).
-- **The model's name** opens the model menu (see "The model menu" below): the provider (the company or service that runs the model) at
-  the top, its models,
-  and how hard the model thinks. The button shows the model and its thinking level, for example
-  "deepseek-v4.1-flash-1017 · thinking low". Models that cannot hold a conversation (for example those that only handle speech or images) are
-  left out. You can change model between messages; each answer records which model gave it. If a provider's list
-  cannot be fetched, the menu shows the model you set it up with.
-- **Send** (or Enter). While the assistant is working, **Stop** appears beside it, and Send queues your message
-  instead: it waits in a numbered list above the box and goes out when the answer is finished, then the next, in
-  order. Remove one with its ×. After you press Stop, the queue pauses; **Send now** sends it on.
+- **The model's name** opens the model menu: the provider (the company or service that runs the model), its models and
+  how hard the model thinks (see "The model menu" below). The button shows the model and its thinking level, for
+  example "deepseek-v4.1-flash-1017 · thinking low". Models that cannot hold a conversation (for example those that
+  only handle speech or images) are left out. You can change model between messages; each answer records which model
+  gave it. If a provider's list cannot be fetched, the menu shows the model you set it up with.
+- **Send** (or Enter). While the assistant works, **Stop** appears beside it, and Send queues your message instead: it
+  waits in a numbered list above the box and goes out, in order, once the answer is finished. Remove one with its ×.
+  After you press Stop, the queue pauses; **Send now** sends it on.
 
-Pick one of the suggested questions in the middle of the screen or type your own. Good first questions:
+Pick a suggested question in the middle of the screen or type your own. Good first questions:
 
 - "List every document in this project with a one-line description of each."
 - "Find clauses about renewal or termination and record a finding for each, with citations."
@@ -57,204 +55,189 @@ Pick one of the suggested questions in the middle of the screen or type your own
   [chapter 6](06-chronology.md).)
 - "Flag anything that is inconsistent between documents: amounts, dates, names or signatures."
 
-A new session is named at once from its first message, and the model you chose is then asked for a better title
-of a few words. That request carries only your first message and goes to the same model as the session. It is
-not written to the audit log, because the session's first logged call sends the same message. If it fails, the
-first name stays. Two sessions in a project never
-share a name: a repeat gets a number, as in "Check the payment notice (2)". The session list shows the model under each name; the model
-that answers your next message is the one in the message box.
+A new session is named at once from its first message; the session's model is then asked for a better title of a few
+words. That request carries only your first message. It is not written to the audit log, because the session's first
+logged call sends the same message. If it fails, the first name stays. Two sessions in a project never share a name: a
+repeat gets a number, as in "Check the payment notice (2)". The session list shows the model under each name; the
+model that answers your next message is the one in the message box.
 
-While the assistant answers, the session follows along at the bottom. Scroll up to read something earlier and it
-stays where you are; a round button with a down arrow appears at the bottom of the session, and turns into **New
-messages** when more has come in. Click it, or send a message, to go back to the latest. Opening a session, or coming back to the app from another
-window, always shows the latest message.
+While the assistant answers, the session follows along at the bottom. Scroll up and it stays where you are; a round button with a down arrow appears at the bottom, turning into **New messages** when more has come in. Click it, or send a message, to go back to the latest. Opening a session, or coming back to the app
+from another window, always shows the latest message.
 
 **The model menu.**
 
 ![The model menu, with the Thinking slider](../screens/model-menu.png)
 
-Click the model's name in the message box. The provider you are using is at the top; click it
-to switch to another one you have connected. Below it are the models that provider offers, with a search box and a
-**Vision** mark on models that can read pictures. At the bottom, the **Thinking** slider runs from no thinking to the
-most the chosen model does, with only the levels that model takes in between. The levels follow the company that
-made the model, wherever it is hosted: a DeepSeek V4 model offers Off, Low, High and Max whether you reach it through
-DeepSeek, Alibaba Cloud or DeepInfra. Claude Sonnet 5.5 has Off, Low, Medium, High, Extra high and Max; Qwen models
-Off, Low, Medium and High; gpt-oss Low, Medium and High; GLM-4.6 to 5.2, Kimi K2.5 and MiniMax M3 only Off and High.
-A model that cannot stop thinking, such as Claude Opus 5.5 or Kimi K3, starts at its lowest level; one with no levels
-at all (GLM-5.3, Kimi K2 Thinking, MiniMax M2) shows **Always on**, and one that does not think shows **None**. Your choice is remembered on this computer; when you
-switch to a model without that level, the nearest one it has below it is used. Tidying a transcript the model wrote of a scan always runs with
-the least thinking the model allows.
+Click the model's name in the message box. The provider you are using is at the top; click it to switch to another one
+you have connected. Below it are that provider's models, with a search box and a **Vision** mark on models that can
+read pictures. At the bottom, the **Thinking** slider runs from no thinking to the most the chosen model does, with
+only the levels that model takes in between.
 
-**What the model wrote while thinking** is kept with its answer and written in full to the audit log with each
-response, with its length and fingerprint (a SHA-256 code that changes if a single character changes), where the provider returns it. Claude returns a summary of its
-thinking, not the whole of it; most services that run openly published models return the full text; OpenAI returns none.
+The levels follow the company that made the model, wherever it is hosted: a DeepSeek V4 model offers Off, Low, High
+and Max whether you reach it through DeepSeek, Alibaba Cloud or DeepInfra. Others:
 
-In the session, that thinking appears above the answer under **Thinking**, closed. While the model is still
-thinking the line reads **Thinking…** with its latest line beside it; click it to open the whole of it, as it is
-written and afterwards. Teammates watching the session live see it too.
+- Claude Sonnet 5.5: Off, Low, Medium, High, Extra high and Max.
+- Qwen models: Off, Low, Medium and High.
+- gpt-oss: Low, Medium and High.
+- GLM-4.6 to 5.2, Kimi K2.5 and MiniMax M3: only Off and High.
+- A model that cannot stop thinking, such as Claude Opus 5.5 or Kimi K3, starts at its lowest level.
+- One with no levels at all (GLM-5.3, Kimi K2 Thinking, MiniMax M2) shows **Always on**; one that does not think
+  shows **None**.
 
-Once a step is done, the line says how long the model thought, for example **Thought for 14s**. Where its thinking
-came encrypted there is nothing to open, and the line only gives the time. Each step the assistant took (each opened
-document, each search) shows on the right of its row how long it took; hold the pointer over it to see when it
-started. Sessions from before this was recorded show no times.
+Your choice is remembered on this computer. If you switch to a model without that level, the nearest level it has
+below it is used. Tidying a transcript the model wrote of a scan always runs with the least thinking the model allows.
+
+**What the model wrote while thinking**, where the provider returns it, is kept with its answer and written in full to
+the audit log with each response, with its length and fingerprint (a SHA-256 code that changes if a single character
+changes). Claude returns a summary of its thinking, not all of it; most services that run openly published models
+return the full text; OpenAI returns none.
+
+In the session, the thinking appears above the answer under **Thinking**, closed. While the model is still thinking,
+the line reads **Thinking…** with its latest line beside it; click it to open all of it, as it is written and
+afterwards. Teammates watching the session live see it too.
+
+Once a step is done, the line says how long the model thought, for example **Thought for 14s**. If the thinking came
+encrypted, there is nothing to open and the line gives only the time. Each step (each opened document, each search) shows its duration on the right of its row; point at it to see when it started. Sessions
+from before this was recorded show no times.
 
 ## Questions from the assistant
 
-Before it starts reading, and whenever a decision is yours to make, the assistant asks you questions: what the
-session is for, which folders, people and dates are in scope, what counts as a finding, how deep to go, how you want
-the answer. Expect several rounds at the start of a session; each answer is one less thing it has to guess.
+Before it starts reading, and whenever a decision is yours, the assistant asks: what the session is for,
+which folders, people and dates are in scope, what counts as a finding, how deep to go, how you want the answer.
+Expect several rounds at the start; each answer is one less thing it has to guess.
 
 ![The assistant's questions, each with choices and room for your own words](../screens/ask.png)
 
-The questions appear as a form in the session. For each one, click a choice (or several, where the question allows
-it), type an answer in your own words, or both, then press **Send answers**. A question you leave empty is left to
-the assistant's judgment, and it will tell you what it assumed. You can also ignore the form and type a reply in
-the message box.
+The questions appear as a form in the session. For each one, click a choice (or several, where allowed), type your own
+answer, or both, then press **Send answers**. A question you leave empty is left to the assistant's judgment, and it
+tells you what it assumed. You can also ignore the form and reply in the message box.
 
-Your answers are sent as a message of yours, so they are part of the session and the audit log. Once sent, the form
-stays in the session as a record, with the answers you chose marked; the message itself is not shown again below it. To cut the
-questions short, tell the assistant to use its own judgment; it will carry on and state its assumptions.
+Your answers are sent as your message, so they are part of the session and the audit log. The form then stays in the
+session as a record, with your choices marked; the message itself is not shown again below it. To cut the questions
+short, tell the assistant to use its own judgment; it carries on and states its assumptions.
 
 In a teammate's session you see the questions but cannot answer them.
 
 ## Adding files
 
-Press **+** in the message box to add files from this computer to the project. They are copied into the app's own
-folder on this computer and go nowhere else: not to cloud storage and not to a workspace server. They appear under
-**Sources** as "Files added to this project", and the assistant can read them like any other file. If the model is a
-public one, what the assistant reads from them is sent to that model, as with any document.
+Press **+** in the message box to add files from this computer to the project. They are copied into the app's own folder on this computer and go nowhere else, neither to cloud storage nor to a workspace server. They appear under
+**Sources** as "Files added to this project", and the assistant can read them like any other file. With a public
+model, what the assistant reads from them is sent to that model, as with any document.
 
 ## Reading a session
 
 ![A finished session: the steps the assistant took, then its answer](../screens/review.png)
 
-Each step the assistant takes is shown as a line you can expand: the folder it listed, the document it opened, the
-picture it looked at, the finding it recorded. Its answer follows. You can ask follow-up questions in the same
-session; it keeps what it has already read, until the session grows too long for the model (see
-[Long sessions](#long-sessions)).
+Each step the assistant takes is a line you can expand: the folder it listed, the document it opened, the picture it
+looked at, the finding it recorded. Its answer follows. You can ask follow-up questions in the same session; it keeps
+what it has read until the session grows too long for the model (see [Long sessions](#long-sessions)).
 
-The assistant is told to answer briefly and plainly, and to stop once the question is answered. If you want more
-detail, ask for it. It names what it does the way the app does ("file labels", "highlights", "a frozen copy"); if
-it uses one of its internal tool names anyway, the app shows the plain name instead. The exported report keeps its
-answers exactly as it wrote them.
+The assistant is told to answer briefly and plainly and to stop once the question is answered; ask if you want more
+detail. It names what it does the way the app does ("file labels", "highlights", "a frozen copy"); if it uses one of
+its internal tool names anyway, the app shows the plain name instead. The exported report keeps its answers exactly as
+written.
 
 Each session is listed on the left with its model and start time. Sessions are kept; nothing is overwritten.
 
 ### Following the assistant while it works
 
-While the assistant works, a line with a turning seal at the bottom of the session says what it is doing: which
-step of the current batch it is on (for example "Step 4 of 6: opening document"), or that it is thinking, writing
-its answer, or waiting for the model, with the seconds since it last did something. Each step fills in its document
-name as soon as that step finishes, without waiting for the rest of the batch.
+While the assistant works, a line with a turning seal at the bottom of the session says what it is doing: which step
+of the current batch it is on (for example "Step 4 of 6: opening document"), or that it is thinking, writing its answer
+or waiting for the model, with the seconds since it last did something. Each step fills in its document name as soon as
+it finishes, without waiting for the rest of the batch.
 
 If the model's service says it is busy or has had too many requests, the app waits and asks again, up to five times,
 before the step fails. It waits as long as the service asks, up to two minutes, or a little longer each time.
 
-If the connection to the model drops partway through a step, as when your computer moves to another Wi-Fi network or
-a VPN reconnects, the app takes away what it had shown of that step's answer, waits a few seconds and sends the step
-again, up to twice. Each try is in the audit log.
+If the connection to the model drops partway through a step, as when your computer moves to another Wi-Fi network or a
+VPN reconnects, the app removes what it had shown of that step's answer, waits a few seconds and sends the step again,
+up to twice. Each try is in the audit log.
 
-You do not have to watch. Closing the window, or quitting from the app menu, leaves CiteSeal running in the menu bar
-or notification area, and the assistant finishes its answer there. The session shows it when you open the window
-again. Only **Quit CiteSeal** from that icon stops it ([chapter 1](01-getting-started.md#closing-and-quitting)).
+You do not have to watch. Closing the window, or quitting from the app menu, leaves CiteSeal running in the menu bar or
+notification area, where the assistant finishes its answer; the session shows it when you open the window again. Only
+**Quit CiteSeal** from that icon stops it ([chapter 1](01-getting-started.md#closing-and-quitting)).
 
 ### Delegated tasks
 
-For a large job, such as going through every contract in a folder, the assistant can hand self-contained parts of
-it to helpers. A helper is a fresh run of the same model with the same tools, started from a brief the assistant
-writes: it reads, searches and records findings and highlights like the assistant does, but it cannot hand work on
-to helpers of its own. Four helpers work at the same time; when the assistant hands over more, the rest wait their
-turn and each starts as soon as one finishes. Each helper has up to 40 steps; one that runs out writes a report of what it got
-done and says the task may be incomplete.
+For a large job, such as going through every contract in a folder, the assistant can hand self-contained parts of it
+to helpers. A helper is a fresh run of the same model with the same tools, started from a brief the assistant writes.
+It reads, searches and records findings and highlights like the assistant, but cannot hand work on to helpers of its
+own.
 
-In the session this shows as a step named **Delegated a task**, with the task's title. While the helper works, the
-row says which step it is on, what it is doing, and for how long, counting up every second ("step 4 · reading pages
-0:12", "step 5 · waiting on the model 2:41"); point at it to see how long the helper has been on the task. Some
-models take minutes to answer a single step, so a clock that keeps counting means the helper is waiting, not stuck.
-A task handed over while four helpers are already at work says **queued · starts when a helper is free**, with an
-empty dot, and starts as soon as one finishes. The line under the answer counts them all, for example "4 helpers at
-work · 4 queued · 1 of 9 done". Once a helper is done, its row says how many steps it took and how long, and whether
-it stopped at its step limit or failed. This shows as soon as that helper is done, while the others are still at work,
-and is there when you come back to the session from elsewhere in the app. Open the row to see the brief, each step the helper took (with a link to each document it
+- Four helpers work at the same time. Any further tasks wait their turn, each starting as soon as a helper finishes.
+- Each helper has up to 40 steps. One that runs out writes a report of what it got done and says the task may be
+  incomplete.
+
+In the session this shows as a step named **Delegated a task**, with the task's title. While the helper works, the row
+says which step it is on, what it is doing and for how long, counting up every second ("step 4 · reading pages 0:12",
+"step 5 · waiting on the model 2:41"); point at it to see how long the helper has been on the task. Some models take minutes per step, so a clock that keeps counting means waiting, not stuck. A task waiting
+for a free helper says **queued · starts when a helper is free**, with an empty dot. The line under the answer counts
+them all, for example "4 helpers at work · 4 queued · 1 of 9 done".
+
+Once a helper is done, its row says how many steps it took, how long, and whether it stopped at its step limit or
+failed. This shows at once, while others are still at work, and stays when you return to the session from elsewhere in the app. Open the row to see the brief, each step the helper took (with a link to each document it
 opened), the questions it asked and their answers, and its report.
 
-When the brief leaves something open that changes the work, such as which of two documents is meant, a helper can
-ask (up to three times). The question goes first to the assistant, which answers from what it knows of the session;
-the row says **asking the assistant** meanwhile. If only you can settle it, the question appears under the
-helper's row with a box for your answer, the row says **waiting for your answer**, and that helper waits while the
-others carry on. Write your answer and press **Send to the helper** (or Enter). Stopping the assistant ends the
-wait.
+When the brief leaves open something that changes the work, such as which of two documents is meant, a helper can ask,
+up to three times. The question goes first to the assistant, which answers from what it knows of the session; the row
+says **asking the assistant** meanwhile. If only you can settle it, the question appears under the helper's row with a
+box for your answer, the row says **waiting for your answer**, and that helper waits while the others carry on. Write
+your answer and press **Send to the helper** (or Enter). Stopping the assistant ends the wait.
 
-When the helper is done, the assistant receives
-only its report: what it established, with document names and pages, the findings it recorded and what it could
-not do. The helper's own steps and the pages it read are not sent to the assistant, which keeps a long session from
-filling up. They are kept with the session: every one of them is in the audit log, and the assistant can look them
-up word for word when it needs a detail the report left out, the same way it looks back in a summarized session
-(below). Stopping the assistant stops its helpers too.
+When the helper is done, the assistant receives only its report: what it established, with document names and pages,
+the findings it recorded and what it could not do. The helper's own steps and pages read are not sent to the assistant, which keeps a long session from filling up. They are kept with the session and in the audit log, and the assistant can look them up word for word when it needs a detail the report left out, as it looks back in
+a summarized session (below). Stopping the assistant stops its helpers too.
 
 ### Long sessions
 
-Every call to the model carries the whole session: your messages, its answers and the text of every page it has
-read. A long session outgrows what a model can take in at once. Before that happens, the app asks the model to
-write a summary of the session so far: what you asked for, which documents and pages it has read, what they
-established, what is on record and what is still open. From then on the model is sent that summary and whatever
-follows it, in place of the earlier conversation.
+Every call to the model carries the whole session: your messages, its answers and the text of every page it has read.
+A long session outgrows what a model can take in at once. Before that happens, the app asks the model to summarize the session so far: what you asked for, which documents and pages it has read, what they established, what
+is on record and what is still open. From then on the model gets that summary and what follows it, instead of the earlier conversation.
 
-The summary does not travel alone. With it the app sends two things the model did not write: every message you
-wrote earlier in the session, word for word, and a list from the app's own records of the documents the session
-opened, the pages returned from each, and the findings it recorded with their status now. Your instructions and
-that list therefore do not depend on what the model's summary kept. Both are shown under the summary when you open
-the line that marks it, and both are in the exported report.
+With the summary the app sends two things the model did not write: every earlier message of yours, word for word, and a list from the app's own records of the documents the session opened, the pages returned from
+each, and the findings it recorded with their status now. So your instructions and that list do not depend on what the
+summary kept. Both appear under the summary when you open the line that marks it, and in the exported report.
 
-Nothing is removed from the session. Every message, step and answer above stays on screen, in the exports and in
-the audit log. A line reading **Earlier conversation summarized for the model** marks the place; click it to read
-the summary the model works from.
+Nothing is removed from the session: every message, step and answer stays on screen, in the exports and in the audit
+log. A line reading **Earlier conversation summarized for the model** marks the place; click it to read the summary the
+model works from.
 
-After that line the model no longer has the text of the documents it read before. It is told so, and told to read
-a page again before it quotes it or records a finding from it, so expect it to reopen documents. Quotes in
-findings are still checked against the stored page text.
+After that line the model no longer has the text of the documents it read before. It is told so, and told to read a
+page again before it quotes it or records a finding from it, so expect it to reopen documents. Quotes in findings are
+still checked against the stored page text.
 
-The assistant can also look back. When the summary leaves out something it needs, such as your exact instruction or
-a passage it read, it searches the earlier part of the session for the words and reads that message again, word
-for word. It can narrow the search to your messages, its own, what one of its tools returned, or the work of its
-[helpers](#delegated-tasks), which it can search whether or not the session has been summarized. This shows in the session as a step named **Looked back in this session** and is written to the audit
-log like any other step. It only does so when it notices something is missing, so if a detail from early in a long
-session matters, say it again or point the assistant at the document.
+The assistant can also look back. When the summary leaves out something it needs, such as your exact instruction or a
+passage it read, it searches the earlier session for the words and rereads that message word for word. It can narrow the search to your messages, its own, what one of its tools returned, or the work of its
+[helpers](#delegated-tasks), which it can search whether or not the session has been summarized. This shows as a step
+named **Looked back in this session** and is written to the audit log like any other step. It only looks back when it notices a gap, so if an early detail matters, say it again or point the assistant at the document.
 
-The summary is asked for when the session reaches about 70% of how many tokens the model takes in one request,
-and never later than 400,000 (a token is about three quarters of a word). The app uses the figure the provider
-gives in its list of models, when it gives one. When it does not, the app assumes the usual figure for the model's
-family: for example 128,000 for DeepSeek, 200,000 for current GLM, 256,000 for Kimi and 1,000,000 for current
-Claude models. A model it knows nothing about is taken to have 128,000, so it is summarized at about 90,000 tokens.
-You can set both figures for a model yourself, its context size and the share at which it is summarized, under
-**More options** in its settings ([chapter 13](13-ai-models.md#context-size-and-when-a-session-is-summarized)). A service that takes less than
-that refuses the session as too long when it gets there; the app then has it summarized and asks again.
-When you send a message, the session is summarized first if it has already reached 75% of the point at which it
-would be summarized anyway.
-A summary made then, before the assistant has started on your message, costs it nothing it has just read; one made
-in the middle of an answer means reading again.
-Writing the summary is one more call to the same model and can take a minute or more, during which the line at
-the bottom of the session reads **Summarizing the session for the model**, with the app's seal being drawn beside
-it and a reminder that nothing is removed from the session.
+The summary is asked for when the session reaches about 70% of how many tokens the model takes in one request, and
+never later than 400,000 (a token is about three quarters of a word). The app uses the figure in the provider's list of
+models, when it gives one. Otherwise it assumes the usual figure for the model's family: for example 128,000 for
+DeepSeek, 200,000 for current GLM, 256,000 for Kimi and 1,000,000 for current Claude models. An unknown model is taken to have 128,000, so it is summarized at about 90,000 tokens. You can set both figures for a model
+yourself, its context size and the share at which it is summarized, under **More options** in its settings
+([chapter 13](13-ai-models.md#context-size-and-when-a-session-is-summarized)). A service that takes less than that
+refuses the session as too long when it gets there; the app then has it summarized and asks again.
+
+When you send a message, the session is summarized first if it has already reached 75% of the point at which it would
+be summarized anyway. A summary made then, before the assistant starts on your message, costs it nothing it has just read; one made mid-answer means reading again. Writing the summary is one more call to the same
+model and can take a minute or more. Meanwhile the bottom line reads **Summarizing the session for the model**, with the app's seal being drawn beside it and a reminder that nothing is removed from the session.
 
 **How full the session is.** A small ring with a percentage, to the right in the message box, shows how much of the
-session the model is sent, as a share of the size at which it is summarized. It turns amber from 75%, the point
-past which your next message is summarized before the assistant answers it, and runs back down when the session
-has been summarized. Click it for the figures in tokens. The bar under them runs the length of the model's whole
-context, with a tick where the session is summarized; the fainter stretch past the tick is room the model has that
-the session is summarized before it reaches. Under the bar the app says where the context size comes from (set by
-you, listed by the provider, or assumed), with a link to change it and the summary point in **Settings › AI models**
-([chapter 13](13-ai-models.md#context-size-and-when-a-session-is-summarized)). The figure is the provider's own count as of the assistant's last answer, where the provider
-gives one, with an estimate for what was added since; before the first answer it is all an estimate. It is shown
-for your own sessions, not a teammate's.
+session the model is sent, as a share of the size at which it is summarized. It turns amber from 75%, past which your
+next message is summarized before the assistant answers it, and runs back down once the session is summarized. Click
+it for the figures in tokens. The bar under them spans the model's whole context, with a tick where the session is
+summarized; the fainter stretch past the tick is room the model has but the session is summarized before reaching.
+Under the bar the app says where the context size comes from (set by you, listed by the provider, or assumed), with a
+link to change it and the summary point in **Settings › AI models**
+([chapter 13](13-ai-models.md#context-size-and-when-a-session-is-summarized)). The figure is the provider's own count
+as of the assistant's last answer, where the provider gives one, plus an estimate for what was added since; before the
+first answer it is all an estimate. It is shown for your own sessions, not a teammate's.
 
-**Summarizing when you choose.** You do not have to wait for the session to fill up. Click the ring, then
-**Summarize now**, or send `/compact` as a message on its own. While the assistant is answering the button reads
-**Summarize after this answer**; when there is nothing new to summarize it cannot be clicked and says why. This is worth doing before you change subject in a
-long session: the summary is made at a point you chose, not in the middle of an answer. It works as it does when
-the app decides: one call to the model, nothing removed from the session, the same line marking the place, and an
-entry in the audit log saying you asked for it. Sent while the assistant is answering, it waits its turn like any
-message. A session with nothing in it yet cannot be summarized, and the app says so.
+**Summarizing when you choose.** You need not wait for the session to fill up. Click the ring, then **Summarize now**,
+or send `/compact` as a message on its own. While the assistant is answering the button reads **Summarize after this
+answer**; when there is nothing new to summarize it cannot be clicked and says why. This is worth doing before changing subject in a long session, so the summary comes at a point you chose, not mid-answer. It works as when the app decides (one call to the model, the same line marking the place), plus an audit-log entry saying you asked for it. Sent while the assistant is answering, it waits its turn like
+any message. A session with nothing in it yet cannot be summarized, and the app says so.
 
 ### Renaming and archiving a session
 
@@ -264,24 +247,24 @@ The app names a session from your first message. To give it a better name:
 2. Type the new name (up to 120 characters).
 3. Press **Save**, or Enter. Escape or **Cancel** keeps the old name.
 
-To clear a session out of the list without deleting anything, press **Archive** at the top of it. The session
-folds out of the list and the next one opens. Everything in it stays: its messages, findings, highlights and its place in the audit log
-and the exported review. When a project has archived sessions, a **Show archived** button appears above the list, with
-how many there are. Press it to list them again, marked **Archived**, and press **Unarchive** in one to put it back.
+To clear a session from the list without deleting anything, press **Archive** at its top. The session folds
+out of the list and the next one opens. Everything in it stays: its messages, findings, highlights and its place in the
+audit log and the exported review. When a project has archived sessions, a **Show archived** button above the list
+says how many. Press it to list them again, marked **Archived**, and press **Unarchive** in one to put it back.
 
 Only the person who started a session can rename or archive it, and neither can be done while the assistant is
-answering. A shared session cannot be renamed until you press **Stop sharing**. On a workspace server, the new name
-and archived state reach your teammates' copies too. Each rename and archive is recorded in the audit log.
+answering. A shared session cannot be renamed until you press **Stop sharing**. On a workspace server, the new name and
+archived state reach your teammates' copies too. Each rename and archive is recorded in the audit log.
 
 ### Exporting a session
 
 Press **Export session** at the top of a session to save it as a PDF to hand over: your messages, the assistant's
-replies, and each step it took, in plain words (for example "Opened document 01-email.txt, 1 page"). A document the
-assistant saved is printed in full as it was saved, with its tables laid out, each checked quotation's document and
-page marked ✓, and a line saying how many quotations were checked. An appendix at the end lists each step as recorded,
-with the fingerprint of the result the model received. The export is recorded in the audit log
-with the file's fingerprint, and the app shows that fingerprint when the file is saved. The button
-is greyed out while the assistant is answering. The PDF review report ([chapter 12](12-audit-evidence-and-export.md#pdf-report)) also contains every session.
+replies, and each step it took in plain words (for example "Opened document 01-email.txt, 1 page"). A document the
+assistant saved is printed in full as saved, with its tables laid out, each checked quotation's document and page
+marked ✓, and a line saying how many quotations were checked. An appendix lists each step as recorded, with the
+fingerprint of the result the model received. The export is recorded in the audit log with the file's fingerprint,
+which the app shows when the file is saved. The button is grayed out while the assistant is answering. The PDF review
+report ([chapter 12](12-audit-evidence-and-export.md#pdf-report)) also contains every session.
 
 ## What the assistant can do
 
@@ -314,74 +297,71 @@ is greyed out while the assistant is answering. The PDF review report ([chapter 
 | Read what is already on record, yours as well as its own: findings and notes in full, the review tables, the chronology, who's who, highlights with their comments and replies, notes on captured frames, and labels and links with who made each | Listed findings, Read a finding, Read a review table, Read the chronology, Read who's who, Read highlights and comments, Listed file labels |
 | Save what it wrote (a timeline, a table, a memo) as a new document | Saved a document |
 
-What you write yourself is sent to the session's AI model when the assistant reads it, like the text of a
-document: a note or finding, a comment on a highlight or a captured frame, the grounds for a link, and your name
-beside each. The assistant is told to treat these as what a person said about the documents, not as what the
-documents say, and to check the page before relying on one.
+What you write yourself is sent to the session's AI model when the assistant reads it, like a document's text: a
+note or finding, a comment on a highlight or a captured frame, the grounds for a link, and your name beside each. The
+assistant is told to treat these as what a person said about the documents, not as what the documents say, and to
+check the page before relying on one.
 
-It cannot change, replace, move or delete anything in your storage, reach outside the project's folders, or browse
-the web. The one thing it can add is a new file in the app's own `_CiteSeal` folder: a copy it froze or
-transcribed, or a document it wrote.
+It cannot change, replace, move or delete anything in your storage, reach outside the project's folders, or browse the
+web. The one thing it can add is a new file in the app's own `_CiteSeal` folder: a copy it froze or transcribed, or a
+document it wrote.
 
 ### Saving what the assistant wrote
 
-A table or a memo the assistant puts together otherwise exists only in the session. (A chronology of events is
-kept on the Chronology tab instead, one fact at a time; see [chapter 6](06-chronology.md).) Ask it to save the
-result ("save that timeline") and it saves it as a new **Markdown** (`.md`) file, a plain text format that keeps headings and tables. It is a document of its own,
-not a copy of any one file; the assistant names the documents the content is drawn from, and these are kept with it
-as what it is based on.
+A table or memo the assistant puts together otherwise exists only in the session. (A chronology of events is kept on
+the Chronology tab instead, one fact at a time; see [chapter 6](06-chronology.md).) Ask it to save the result ("save
+that timeline") and it saves it as a new **Markdown** (`.md`) file, a plain text format that keeps headings and tables.
+It is a document of its own, not a copy of any one file; the documents the assistant names as its sources are kept with it as what it is based on.
 
-The review screen shows a Markdown file formatted, with its headings, lists and tables, rather than as the raw
-text. You can select words in it and quote or highlight them as in any other document; a quote is checked against
-the words as they read on screen.
+The review screen shows a Markdown file formatted, with its headings, lists and tables, not as raw text. You can select
+words in it and quote or highlight them as in any other document; a quote is checked against the words as they read on
+screen.
 
-- **Where it goes.** A new file in a `_CiteSeal` folder directly inside the project's folder, whether that folder
-  is in cloud storage or on this computer (with several folders, the folder of the first document it is based on).
-  The assistant tells you where. It cannot choose the folder or the file name: the file is named after the title it
-  gives, with " (2)", " (3)" and so on added if a file of that name is already there. Saving again makes a second
-  file; the first is left as it was. If cloud storage cannot be reached, the app keeps the document and saves it
-  when it can.
-- **How it is recorded.** Like the app's other copies, it gets its own fingerprint and an audit-log entry
-  naming the model, the session and the documents it is based on, and another when the file is saved.
-- **Where to find it.** In the session, the **Saved a document** step has **Open**, and for a folder on this
-  computer **Show in folder**. On the **Files** tab it is listed on its own, described as written
-  by the model in a session, with the documents it is based on. Click it to open it, press **Save a copy…** to save it wherever you like, or, for a folder on
-  this computer, **Show in folder** to see the file itself. Every copy the app made has **Save a copy…**, and each
+- **Where it goes.** A new file in a `_CiteSeal` folder directly inside the project's folder, whether in cloud storage
+  or on this computer (with several folders, the folder of the first document it is based on). The assistant tells you
+  where. It cannot choose the folder or the file name: the file is named after the title it gives, with " (2)", " (3)"
+  and so on added if a file of that name is already there. Saving again makes a second file and leaves the first as it
+  was. If cloud storage cannot be reached, the app keeps the document and saves it when it can.
+- **How it is recorded.** Like the app's other copies, it gets its own fingerprint and an audit-log entry naming the
+  model, the session and the documents it is based on, and another when the file is saved.
+- **Where to find it.** In the session, the **Saved a document** step has **Open**, and for a folder on this computer
+  **Show in folder**. The **Files** tab lists it on its own, described as written by the model in a session, with the
+  documents it is based on. Click it to open it, press **Save a copy…** to save it wherever you like, or, for a folder
+  on this computer, **Show in folder** to see the file itself. Every copy the app made has **Save a copy…**, and each
   one saved is logged with its fingerprint.
 
 #### Quotations in a saved document are checked
 
-A quotation in a saved document is held to the same rule as one in a finding. The assistant cites each one with the
-document and page it is from, and when it saves, the app checks every quotation word for word against the stored
-text of that page (differences in spacing are ignored). If any quotation is not found, or a page does not exist,
-nothing is saved: the assistant is told which citations failed, fixes or drops them, and saves again. Each refusal
-is logged (`document.rejected_unverified`), and the `evidence.derive` entry for the saved document says how many
-quotations were checked.
+A quotation in a saved document is held to the same rule as one in a finding. The assistant cites each one with its
+document and page, and on saving, the app checks every quotation word for word against the stored text of that page,
+ignoring differences in spacing. If any quotation is not found, or a page does not exist, nothing is saved: the
+assistant is told which citations failed, fixes or drops them, and saves again. Each refusal is logged
+(`document.rejected_unverified`), and the `evidence.derive` entry for the saved document says how many quotations were
+checked.
 
 In the saved file, a checked quotation reads as the words, then the document and page in brackets:
-“renews automatically” (contract.pdf, p. 6). On the review screen, the document and page is a link that opens
-that page, with a ✓ after it for a checked quotation. The assistant can also link to a page without quoting it, for
-example "see contract.pdf, p. 9"; that link has no ✓, because nothing about it was checked. Anywhere else, such as
-your cloud storage's preview or a text editor, the file still reads as the words, document and page.
+“renews automatically” (contract.pdf, p. 6). On the review screen, the document and page is a link that opens that
+page, followed by a ✓ for a checked quotation. The assistant can also link to a page without quoting it, for example
+"see contract.pdf, p. 9"; that link has no ✓, because nothing about it was checked. Elsewhere, such as your cloud storage's preview or a text editor, it still reads as the words, document and page.
 
-Every saved document ends with a note saying what was checked: how many quotations were found word for word, how
-many links point to a page with no quotation, and that everything else is the assistant's own writing. A document
-with no checked quotation says so.
+Every saved document ends with a note on what was checked: how many quotations were found word for word, how many
+links point to a page with no quotation, and that everything else is the assistant's own writing. A document with no
+checked quotation says so.
 
-What the check does not tell you is the same as for a finding: the quoted words are in the document, but the
-assistant's dates, summaries and conclusions around them are its own reading. Record a finding for anything that has
-to be proved. Documents saved before December 2026 have no checked quotations and no closing note.
+As with a finding, the check shows only that the quoted words are in the document; the assistant's dates, summaries
+and conclusions around them are its own reading. Record a finding for anything that has to be proved. Documents saved
+before December 2026 have no checked quotations and no closing note.
 
 ## Making room
 
-The button beside the workspace name hides the sidebar, so a document, the graph or a session has the whole
-window. While it is hidden, a small logo and a button beside the page's title bring it back. Cmd+\\ (Ctrl+\\ on Windows and Linux) does both. The app remembers the
-choice on this computer.
+The button beside the workspace name hides the sidebar, giving a document, the graph or a session the whole window.
+While it is hidden, a small logo and a button beside the page's title bring it back. Cmd+\\ (Ctrl+\\ on Windows and
+Linux) does both. The app remembers the choice on this computer.
 
 ## Finding anything in the app
 
-Press Cmd+K (Ctrl+K on Windows and Linux), or **Search** at the top of the sidebar, and start typing. Use the arrow
-keys and Enter, or click a result, to go to it.
+Press Cmd+K (Ctrl+K on Windows and Linux), or **Search** at the top of the sidebar, and start typing. Go to a result
+with the arrow keys and Enter, or click it.
 
 | It finds | By | Choosing it opens |
 | --- | --- | --- |
@@ -395,9 +375,10 @@ keys and Enter, or click a result, to go to it.
 | People | Name, email and role | Settings › Team |
 | Settings and actions | Name | That settings page, Home, or a new project |
 
-This search looks at names and at what is already on record; it does not read inside documents. It reads the
-300 most recent sessions, and not the tool calls inside them. To search inside documents, type the words and choose **Search the documents of
-…** at the bottom of the results. That takes the words to the project's document search, described next. If the
+This search looks at names and at what is already on record, not inside documents. It reads the 300 most recent
+sessions, but not the tool calls inside them. To search inside documents, type the words and choose **Search the
+documents of …** at the bottom of the results, which takes the words to the project's
+[document search](03-files.md#searching-every-document). If the
 project's documents have been searched before, the results appear straight away; if not, the words are filled in and
 nothing is read until you press **Search**.
 

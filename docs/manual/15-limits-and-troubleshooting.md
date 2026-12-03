@@ -7,58 +7,71 @@
 - **Tell speakers apart, or hear anything but speech.** A speech transcript (see
   [chapter 14](14-file-types.md#speech-in-recordings-and-video)) writes out what is said and when, not who said it,
   and nothing about tone, music or other sounds. It can mishear, so the recording stays the evidence.
-- **Read spreadsheets, archives or older Office formats** (.doc, .xls, .ppt). They are acquired and given a fingerprint (a SHA-256
-  code that changes if a single character of the file changes), but not read.
+- **Read spreadsheets, archives or older Office formats** (.doc, .xls, .ppt). They are acquired and given a
+  fingerprint (a SHA-256 code that changes if a single character of the file changes), but not read.
 - **Recognize text in languages other than English.** Text recognition (OCR), where the app reads the printed text
   in a picture or scan, handles English only.
 - **Show every picture in a HEIC file.** Only the main picture is copied to PNG for viewing (see
   [chapter 14](14-file-types.md#heic-photographs)); bursts and depth maps are not shown.
-- **Read handwriting into quotable text with certainty.** A [formatted transcript](14-file-types.md#formatted-transcripts)
-  can be quoted, but it is the model's reading; check it against the original. See [chapter 14](14-file-types.md#handwriting).
+- **Read handwriting into quotable text with certainty.** A
+  [formatted transcript](14-file-types.md#formatted-transcripts) can be quoted, but it is the model's reading; check
+  it against the original. See [chapter 14](14-file-types.md#handwriting).
 - **Watch a whole video for you.** The assistant samples frames. You can play a video yourself and capture frames
   (see [chapter 3](03-files.md#reviewing-a-video)).
-- **Files over 200 MB** are not acquired.
-- **Verify OneDrive for Business fingerprints.** That service supplies its own kind of fingerprint, which the app records
-  but does not yet check itself. The app's own SHA-256 fingerprint is still taken and checked.
-- **Highlighting words on a picture, or highlighting video.** A scanned PDF can be highlighted by recognized words or
-  by drawing an area, and a picture file (JPEG, PNG) by drawing an area only (see
+- **Acquire files over 200 MB.**
+- **Verify OneDrive for Business fingerprints.** That service supplies its own kind of fingerprint, which the app
+  records but does not yet check. The app's own SHA-256 fingerprint is still taken and checked.
+- **Highlight words on a picture, or highlight video.** A scanned PDF can be highlighted by recognized words or by
+  drawing an area; a picture file (JPEG, PNG) by drawing an area only (see
   [chapter 4](04-highlights.md#highlighting-and-commenting)). A video is reviewed by capturing frames.
-- **Quoting an area in a finding.** A finding quotes words; an area highlight has none. On a video you capture frames and put notes on the picture; a frame cannot be quoted in a
-  finding.
-- **Reproducing a document's layout in a frozen copy** (a PDF the app makes of a document so its pages, and your
+- **Quote an area in a finding.** A finding quotes words, and an area highlight has none. On a video you capture
+  frames and put notes on the picture; a frame cannot be quoted in a finding.
+- **Reproduce a document's layout in a frozen copy** (a PDF the app makes of a document so its pages, and your
   highlights on them, stay fixed). It carries the text only. For a scan, a
   [formatted transcript](14-file-types.md#formatted-transcripts) keeps headings, lists and tables.
-- **Unlimited steps on one message.** The assistant takes at most 60 steps (each a call to the AI model) per message.
-  If it reaches that, it pauses and shows **The assistant has paused** with **Keep going** and **Stop here**.
+- **Take unlimited steps on one message.** The assistant takes at most 60 steps (each a call to the AI model) per
+  message. At that point it pauses and shows **The assistant has paused** with **Keep going** and **Stop here**.
   **Keep going** sends a message asking it to carry on where it left off.
-- **Keeping every page in the model's view for a whole long session.** When a session grows too long for the model,
-  the earlier part is replaced, for the model only, by a summary it wrote; the session itself keeps everything. See
+- **Keep every page in the model's view for a whole long session.** When a session grows too long for the model, the
+  earlier part is replaced, for the model only, by a summary it wrote; the session itself keeps everything. See
   [chapter 2](02-projects-and-sessions.md#long-sessions).
-- **Several people writing in one session at once.** A session belongs to the person who started it, and teammates watch it live. If the starter shares it with owners and reviewers, they can all send in it, but the assistant answers one message at a time (see [chapter 10](10-teams.md#sharing-a-session-with-owners-and-reviewers)).
-- **Unlimited helpers.** When the assistant hands tasks to helpers, four work at the same time and the rest wait their turn. Each helper has up to 40 steps (see [chapter 2](02-projects-and-sessions.md)).
-- **Labeling or linking folders.** The Files list shows files only. Labels and links are for files; a folder labeled in an earlier version of the app is left out of the list and its links.
-- **Instant updates of everything on every server.** Typing and the assistant's answer arrive live. Where the server sends change notices (CiteSeal Cloud does not yet), new projects, findings and people appear at once; otherwise within about 20 seconds.
-- **Re-keying a project when someone is removed.** They keep the project key their computer already had. Only a shared session gets a new key on its next turn.
-- **Changing your files.** In cloud storage the app adds only its own copies, in its `_CiteSeal` folder, including
-  documents the assistant was asked to save (see [chapter 9](09-sources-and-cloud-storage.md#what-the-app-adds-to-your-storage)).
-  It never replaces, moves or deletes a file. A folder on this computer gets only the documents the assistant was
-  asked to save, as new files in its own `_CiteSeal` folder.
-- **Answer a review table's question from more than one document.** Each cell is answered from its own row's document
-  only. A question that needs two documents together (a lease and its amendment) is a finding, which can quote both.
-- **Spot contradictions in the chronology by itself.** The app marks only long stretches with nothing on record. When
-  documents disagree about an event, the assistant is told to add each version and record a finding quoting both;
-  read the chronology yourself for the rest.
+- **Let several people write in one session at once.** A session belongs to the person who started it, and
+  teammates watch it live. If the starter shares it with owners and reviewers, they can all send in it, but the
+  assistant answers one message at a time (see
+  [chapter 10](10-teams.md#sharing-a-session-with-owners-and-reviewers)).
+- **Run unlimited helpers.** When the assistant hands tasks to helpers, four work at the same time and the rest wait
+  their turn. Each helper has up to 40 steps (see [chapter 2](02-projects-and-sessions.md)).
+- **Label or link folders.** The Files list shows files only, and labels and links are for files. A folder labeled in
+  an earlier version of the app is left out of the list and its links.
+- **Update everything on every server instantly.** Typing and the assistant's answer arrive live. Where the server
+  sends change notices (CiteSeal Cloud does not yet), new projects, findings and people appear at once; otherwise
+  within about 20 seconds.
+- **Re-key a project when someone is removed.** They keep the project key their computer already had. Only a shared
+  session gets a new key, on its next turn.
+- **Change your files.** In cloud storage the app adds only its own copies, in its `_CiteSeal` folder, including
+  documents the assistant was asked to save (see
+  [chapter 9](09-sources-and-cloud-storage.md#what-the-app-adds-to-your-storage)). It never replaces, moves or
+  deletes a file. A folder on this computer gets only the documents the assistant was asked to save, as new files in
+  its own `_CiteSeal` folder.
+- **Answer a review table's question from more than one document.** Each cell is answered from its own row's
+  document only. A question that needs two documents together (a lease and its amendment) is a finding, which can
+  quote both.
+- **Spot contradictions in the chronology by itself.** The app marks only long stretches with nothing on record.
+  When documents disagree about an event, the assistant is told to add each version and record a finding quoting
+  both; read the chronology yourself for the rest.
 - **Read a date written any other way in the chronology.** Dates are typed as `2019`, `2019-03`, `2019-03-04` or
-  `2019-03-04 14:30`, so that 03/04/2019 can never be read as the wrong day. A fact's quotes cannot be changed after
-  it is saved; add a new fact instead.
-- **Tell people apart by anything but their names.** Who's who joins the chronology's facts to an entry by name alone.
-  Two different people with the same name need different written names (add a middle initial or the role), and a
-  name added to the wrong entry moves its facts there until it is removed.
-- **Other formats for saved documents.** The assistant saves what it wrote as Markdown only, not as Word or PDF.
-- **Captured frames in exports.** Frames captured from a video, with their comments and notes, are in the audit log
-  and on the Files tab, but are not yet in the PDF report or the JSON export (a data file that other software can read).
-- **CiteSeal Cloud without an access code.** Creating a workspace there needs a code while it is open by invitation.
-  It has no login through your usual work account (single sign-on) yet, and does not yet send the change notices that produce notifications.
+  `2019-03-04 14:30`, so 03/04/2019 can never be read as the wrong day. A fact's quotes cannot be changed after it is
+  saved; add a new fact instead.
+- **Tell people apart by anything but their names.** Who's who joins the chronology's facts to an entry by name
+  alone. Two different people with the same name need different written names (add a middle initial or the role),
+  and a name added to the wrong entry moves its facts there until it is removed.
+- **Save documents in other formats.** The assistant saves what it wrote as Markdown only, not as Word or PDF.
+- **Include captured frames in exports.** Frames captured from a video, with their comments and notes, are in the
+  audit log and on the Files tab, but not yet in the PDF report or the JSON export (a data file that other software
+  can read).
+- **Create a workspace on CiteSeal Cloud without an access code.** A code is needed while it is open by invitation.
+  CiteSeal Cloud has no login through your usual work account (single sign-on) yet, and does not yet send the change
+  notices that produce notifications.
 
 ## Troubleshooting
 

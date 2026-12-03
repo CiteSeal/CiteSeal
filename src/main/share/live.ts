@@ -163,7 +163,7 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
       let did: string | null = null;
       if (line.entry.action === 'finding.record') {
         did = line.entry.actor.startsWith('agent:')
-          ? `${who}'s reviewer proposed a finding`
+          ? `${who}'s assistant proposed a finding`
           : `${who} added a ${finding.citations.length > 0 ? 'finding' : 'note'}`;
       } else if (line.entry.action === 'finding.review') {
         did =
