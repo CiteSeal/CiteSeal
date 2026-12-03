@@ -205,7 +205,9 @@ Neither path has been run end to end against a real DigitalOcean account yet.
   005 drops the tables a short-lived 004 created here. The relay tells its host when someone loses access with
   `RelayDeps.onAccessLost(sql, teamId, lost)`, inside the same transaction, wherever it drops session keys: a lower
   role (`demotedTo`, owner to reviewer included), a removed member (`removed: true`, called before the delete) and a
-  removed computer. In the app (`src/main/workspaceProvider.ts`) a 404 from `GET /provider` means the server does not
+  removed computer. `RelayDeps.routes(app, ctx)` registers a host's own routes after the relay's, behind the same
+  signature check (CiteSeal Cloud serves `/provider` this way); `server/src/app.ts` exports `App`, `RouteContext`,
+  `HttpError`, `log`, `one`, `DeviceRow`, `Principal` and `Role` for them. In the app (`src/main/workspaceProvider.ts`) a 404 from `GET /provider` means the server does not
   offer it and nothing is shown. Otherwise it is the model profile `WORKSPACE_PROFILE_ID` (`'workspace'`), resolved in
   `profileById` with its API key served from memory by the secret-store overlay in `api/context.ts`; new sessions
   start on it, and a session's own choice overrides it. An owner's app makes every new key; any writer's app wraps

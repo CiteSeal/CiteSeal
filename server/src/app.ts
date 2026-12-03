@@ -24,7 +24,9 @@ import {
   log,
   type MemberRow,
   one,
+  type Principal,
   type Role,
+  type RouteContext,
   type Workspace,
 } from './routes/context.ts';
 import { register as registerEntries } from './routes/entries.ts';
@@ -68,6 +70,12 @@ export interface RelayDeps {
    * relay has already dropped its own keys for them; a host drops what it keeps for them on its side.
    */
   onAccessLost?: (sql: Sql, teamId: string, lost: AccessLost) => Promise<void>;
+  /**
+   * Routes of the host's own, registered after the relay's, behind the same signature check: they get
+   * `c.get('principal')` and the context the relay's routes use. CiteSeal Cloud serves the workspace
+   * AI provider setup this way.
+   */
+  routes?: (app: App, ctx: RouteContext) => void;
 }
 export type AccessLost =
   | { memberId: string; demotedTo: 'reviewer' | 'viewer' }
@@ -89,6 +97,8 @@ export interface AppDeps {
   live?: LiveHub;
   /** See RelayDeps.onAccessLost. */
   onAccessLost?: RelayDeps['onAccessLost'];
+  /** See RelayDeps.routes. */
+  routes?: RelayDeps['routes'];
 }
 
 /**
@@ -111,8 +121,8 @@ export interface LiveMessage extends WireLiveMessage {
   /** Set for a notice on a workspace's own channel, for GET /events. Each listener is sent only what its member may know. */
   change?: EventNotice;
 }
-export type { App, ChatNotice, Workspace };
-export { HttpError };
+export type { App, ChatNotice, DeviceRow, MemberRow, Principal, Role, RouteContext, Workspace };
+export { HttpError, log, one };
 /**
  * What the relay needs of a hub. A host with several running copies backs it with something they
  * share; `publish` may then answer later, with how many listeners it reached, and `subscribe` once
@@ -276,6 +286,8 @@ export function createRelay(deps: RelayDeps): App {
   registerEvents(app, ctx);
   registerChats(app, ctx);
   registerServerLog(app, ctx);
+  // The host's own routes, behind the same signature check, with the same context as the relay's.
+  deps.routes?.(app, ctx);
 
   return app;
 }
@@ -294,6 +306,7 @@ export function createApp(deps: AppDeps) {
     sleep: deps.sleep,
     live: deps.live,
     onAccessLost: deps.onAccessLost,
+    routes: deps.routes,
   });
   const app = new Hono();
   app.onError(onRelayError);

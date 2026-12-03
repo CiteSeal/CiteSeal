@@ -27,7 +27,12 @@ export async function memoryDb(): Promise<Db & { raw: PGlite }> {
 }
 
 export async function harness(
-  opts: { sso?: boolean; trustForwardedFor?: boolean; onAccessLost?: AppDeps['onAccessLost'] } = {},
+  opts: {
+    sso?: boolean;
+    trustForwardedFor?: boolean;
+    onAccessLost?: AppDeps['onAccessLost'];
+    routes?: AppDeps['routes'];
+  } = {},
 ) {
   const db = await memoryDb();
   await migrate(db);
@@ -69,6 +74,7 @@ export async function harness(
     publicUrl: 'https://review.example.test',
     trustForwardedFor: opts.trustForwardedFor,
     onAccessLost: opts.onAccessLost,
+    routes: opts.routes,
     now: () => new Date(clock.now),
     // Waiting for a lock moves the test clock instead of taking real time.
     sleep: async (ms: number) => {

@@ -125,3 +125,25 @@ describe('a host told when someone loses access', () => {
     expect((await h.db.query('SELECT 1 FROM members WHERE id = $1', [third.memberId])).rows).toHaveLength(1);
   });
 });
+
+describe("a host's own routes", () => {
+  it('are served behind the same signature check, with the signed-in computer and the relay context', async () => {
+    const h = await harness({
+      routes: (app, ctx) => {
+        app.get('/host-extra', async (c) => {
+          const p = c.get('principal');
+          ctx.requireRole(p, 'owner');
+          const team = await ctx.db.query<{ name: string }>('SELECT name FROM teams WHERE id = $1', [p.teamId]);
+          return c.json({ memberId: p.memberId, team: team.rows[0].name, at: ctx.iso() });
+        });
+      },
+    });
+    const rev = await h.member('Rev', 'reviewer');
+    expect(await h.owner.call('GET', '/host-extra')).toMatchObject({
+      status: 200,
+      body: { memberId: h.owner.memberId, team: 'Test team' },
+    });
+    expect((await rev.call('GET', '/host-extra')).status).toBe(403);
+    expect((await h.newComputer().call('GET', '/host-extra')).status).toBe(401);
+  });
+});
