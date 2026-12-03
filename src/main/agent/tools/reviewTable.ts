@@ -137,7 +137,7 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
         const tables = store.db.reviewTables.filter((t) => t.projectId === project.id);
         if (!table_id) {
           if (tables.length === 0)
-            return 'This project has no review tables. A reviewer sets one up on the Review tables tab.';
+            return 'This project has no review tables. A reviewer sets one up on the Review tab.';
           return {
             tables: tables.map((t) => {
               const cells = cellIndex(cellsOf(store, t.id));
@@ -349,7 +349,7 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
         'question as a reviewer would ask it of one document, and the form of its answer. Give the files by source_id ' +
         'and file_id, or whole folders; nothing need be opened. The table is made empty: fill it afterwards with ' +
         'answer_review_cell, or hand rows to helpers. Read the existing tables with read_review_table first, and do not ' +
-        'make a second table for the same questions. A reviewer can change the table on the Review tables tab.',
+        'make a second table for the same questions. A reviewer can change the table on the Review tab.',
       z.object({
         name: z.string().min(1).max(120).describe('What the table is of, as the reviewer would call it: "Leases".'),
         questions: z
@@ -419,7 +419,7 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
           note:
             table.rows.length === 0
               ? 'Made with no files yet. Add them with add_review_rows.'
-              : 'Made, with every cell empty. It is on the Review tables tab; fill it with answer_review_cell.',
+              : 'Made, with every cell empty. It is on the Review tab; fill it with answer_review_cell.',
         };
       },
     ),

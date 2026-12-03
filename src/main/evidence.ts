@@ -924,6 +924,17 @@ export class EvidenceStore {
     return this.cachedText(rec);
   }
 
+  /** The text kept beside a document when it was read, by whatever way of reading was in use then; null if none. */
+  keptText(rec: EvidenceRecord): ExtractedText | null {
+    const kept = this.cachedText(rec, true);
+    return kept?.pages ? kept : null;
+  }
+
+  /** The project's evidence records. */
+  recordsOf(projectId: string): EvidenceRecord[] {
+    return this.store.db.evidence.filter((e) => e.projectId === projectId);
+  }
+
   /**
    * Something worked out from the verified bytes that is costly to make again, such as a still
    * from a video. Kept beside the stored copy so the same picture is shown every time it is cited.

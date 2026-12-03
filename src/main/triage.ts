@@ -33,6 +33,14 @@ export async function runTriage(
   projectId: string,
   access: AccessInfo,
   onProgress?: (done: number, total: number, name: string) => void,
+  /**
+   * What earlier runs worked out from each document, kept in the database by its fingerprint. A document found there
+   * is not fetched again; without it, a document whose copy is not kept would be downloaded on every run.
+   */
+  kept?: {
+    get(projectId: string, sha256: string): string | null;
+    put(projectId: string, sha256: string, json: string): void;
+  },
 ): Promise<TriageReport> {
   const records = triageRecords(store, projectId);
   const docs: TriageDoc[] = [];
@@ -41,6 +49,11 @@ export async function runTriage(
     const base = { evidenceId: rec.id, name: rec.name, path: rec.path, sha256: rec.sha256 };
     try {
       evidence.open(rec.id, projectId, access);
+      const known = kept?.get(projectId, rec.sha256);
+      if (known) {
+        docs.push({ ...base, features: JSON.parse(known) as DocFeatures });
+        continue;
+      }
       const raw = await evidence.derived(rec, FEATURES_KEY, async (bytes) => {
         const pages = await evidence
           .text(rec)
@@ -49,6 +62,7 @@ export async function runTriage(
         const meta = await inspectMetadata(bytes, rec.name).catch(() => null);
         return Buffer.from(JSON.stringify(docFeatures(pages, meta)));
       });
+      kept?.put(projectId, rec.sha256, raw.toString('utf8'));
       docs.push({ ...base, features: JSON.parse(raw.toString('utf8')) as DocFeatures });
     } catch (err) {
       docs.push({ ...base, features: null, skipped: errorText(err).slice(0, 200) });

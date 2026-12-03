@@ -231,7 +231,7 @@ await scene('folder', async () => {
 
 await scene('cross-checks', async () => {
   mark('cap', 'Cross-checks run at once, without a model: copies, versions, shared numbers and sums');
-  await tab('Cross-checks');
+  await tab('Automated checks');
   const start = Date.now();
   while (Date.now() - start < 120e3 && (await main.getByText(/Reading|of \d+ read/).count())) await pause(2000);
   await pause(4500);
@@ -350,7 +350,7 @@ await scene('files', async () => {
 
 await scene('audit', async () => {
   mark('cap', 'The audit log: every action and model call, hash-chained so a later change would show');
-  await tab('Audit log');
+  await tab('Audit');
   await pause(3000);
   await tap(w.getByRole('button', { name: 'Verify the audit log' }));
   await pause(3500);

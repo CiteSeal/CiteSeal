@@ -8865,3 +8865,14 @@ details[open] > :not(summary) {
 .rt-next > div:first-child {
   flex: 1 1 360px;
 }
+.xc-unread summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.xc-unread-list {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}

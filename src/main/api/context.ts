@@ -37,6 +37,7 @@ import { createPublicIpLookup, publicIpUrl } from '../publicIp';
 import type { SecretStore } from '../secrets';
 import type { Store } from '../store';
 import { createSearch } from '../search';
+import { createFullText } from '../fullText';
 import { createMove } from '../move';
 import { createSourcePlaces } from './sourcePlaces';
 import { createShare } from '../share';
@@ -621,7 +622,17 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
     }
   };
 
-  const search = createSearch({ dataDir: store.dataDir, evidence, audit, connectorFor });
+  const search = createSearch({
+    dataDir: store.dataDir,
+    evidence,
+    audit,
+    fullText: createFullText(store.database()),
+    connectorFor,
+    // Downloaded copies go once read, unless a session is running: its steps may be holding them.
+    releaseWhenIdle: () => {
+      if (runs.size === 0) evidence.releaseWorkingCopies();
+    },
+  });
 
   /** Make the frozen PDF of a document, or return the one already made. */
   const freeze = async (rec: EvidenceRecord, actor: string): Promise<EvidenceRecord> => {

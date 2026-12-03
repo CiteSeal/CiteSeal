@@ -23,7 +23,7 @@ import { useLoader } from './useLoader';
 import type { Ctx } from './App';
 import { CopyValue, count, fmtDate, Icon, Loading, Modal, SealCheck, useSort, warnFailed } from './ui';
 
-// The Audit log tab.
+// The Audit tab: the project's audit log.
 
 /** Entries read at first, and how many more each press of "Load older entries" reads. */
 const FIRST = 500;

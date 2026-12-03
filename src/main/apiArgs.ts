@@ -235,7 +235,7 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
 
   listFindings: [id],
   listHighlights: [id],
-  crossCheckFiles: [id],
+  crossCheckFiles: [id, opt(shape({ readFolders: opt(flag), download: opt(flag) }))],
   lastCrossCheck: [id],
   crossCheckProgress: [id],
   setFindingStatus: [id, z.enum(['proposed', 'confirmed', 'rejected'])],

@@ -78,7 +78,7 @@ export function projectMethods(
   };
   /**
    * A folder was added: cross-check the project in the background, reading the folders on this computer
-   * first so their files are compared too. The Cross-checks tab picks the run up if it is open.
+   * first so their files are compared too. The Automated checks tab picks the run up if it is open.
    */
   const checkAfterAdding = (projectId: string) => {
     if (deps.crossCheckOnAdd === false) return;

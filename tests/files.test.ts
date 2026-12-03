@@ -6,6 +6,7 @@ import { createApi } from '../src/main/api';
 import { AuditLog } from '../src/main/audit';
 import { EvidenceStore, IntegrityError } from '../src/main/evidence';
 import { extractPages, looksLikeText } from '../src/main/extract';
+import { createFullText } from '../src/main/fullText';
 import { createSearch } from '../src/main/search';
 import { MemorySecretStore } from '../src/main/secrets';
 import { Store } from '../src/main/store';
@@ -1134,6 +1135,7 @@ describe('search across a project', () => {
       dataDir: fx.dir,
       evidence: fx.evidence,
       audit: fx.audit,
+      fullText: createFullText(fx.store.database()),
       connectorFor: () => fx.drive,
     });
     const access = { actor: 'mem_1', via: 'search' };
@@ -1189,15 +1191,15 @@ describe('search across a project', () => {
     expect(r.documents.map((d) => d.name)).toEqual(['day-1.txt']);
     expect(r.hits[0].snippet).toContain('athletic');
 
-    const kept = path.join(dir, 'index');
-    expect(fs.readdirSync(kept)).toHaveLength(1);
+    // The text is kept in the app's database, one row per page, for the files still in the folder.
+    expect(search.status(project)).toMatchObject({ files: 4, searchable: 3, skipped: 1 });
+    expect(fs.existsSync(path.join(dir, 'index'))).toBe(false);
     search.clear(project.id, 'mem_1');
-    expect(fs.readdirSync(kept)).toEqual([]);
-    expect(search.status(project)).toMatchObject({ files: 0, builtAt: null });
+    expect(search.status(project)).toMatchObject({ files: 0, pages: 0, builtAt: null });
   });
 
   it('searches cloud storage through the provider and downloads nothing', async () => {
-    const { search, project, store, audit, drive, access, dir } = setup(true);
+    const { search, project, store, audit, drive, access } = setup(true);
     const asked: unknown[][] = [];
     const native = drive.search.bind(drive);
     drive.search = async (...args: Parameters<typeof native>) => {
@@ -1214,7 +1216,6 @@ describe('search across a project', () => {
     // Nothing was fetched, recorded as evidence or kept.
     expect(drive.downloads).toBe(0);
     expect(store.db.evidence).toEqual([]);
-    expect(fs.readdirSync(path.join(dir, 'index'))).toEqual([]);
     expect(search.status(project)).toMatchObject({ files: 0, builtAt: null });
     // The audit log says where the words went.
     expect(audit.readAll().find((e) => e.action === 'project.search')?.detail).toMatchObject({
@@ -1234,13 +1235,43 @@ describe('search across a project', () => {
     expect(r.providers[0]).toMatchObject({ matches: 0, error: 'Box request failed (503)' });
   });
 
-  it('forgets text an earlier version kept from cloud files', async () => {
-    const { search, project, access, dir, source } = setup();
-    await search.search(project, 'rating', access);
-    expect(fs.readdirSync(path.join(dir, 'index'))).toHaveLength(1);
-    source.provider = 'box';
-    expect(search.status(project)).toMatchObject({ files: 0, pages: 0 });
-    expect(fs.readdirSync(path.join(dir, 'index'))).toEqual([]);
+  it('downloads every cloud file for the automated checks, once a version, and then searches their words', async () => {
+    const { search, project, store, drive, access } = setup(true);
+    const steps: string[] = [];
+    const first = await search.readAll(project, access, (done, total, name) => steps.push(`${done}/${total} ${name}`));
+    // Two files of the shared fixture are in the folder too.
+    expect(first).toMatchObject({ files: 5, read: 4, unchanged: 0, unreachable: [], truncated: false });
+    expect(first.failed).toEqual([{ name: 'P001.bin', path: '/Case/Exhibits/P001.bin', reason: expect.any(String) }]);
+    expect(steps.at(-1)).toMatch(/^4\/5 /);
+    // Each was downloaded, fingerprinted and recorded as evidence.
+    expect(store.db.evidence.map((e) => e.name)).toEqual(
+      expect.arrayContaining(['P001.bin', 'day-1.txt', 'day-2.txt']),
+    );
+    const downloads = drive.downloads;
+    // Its words are found where the provider's own search would give only file names.
+    const r = await search.search(project, '"personal rating"', access);
+    expect(r.documents.map((d) => d.name).sort()).toEqual(['day-1.txt', 'day-2.txt']);
+    expect(r.hits[0].snippet.toLowerCase()).toContain('personal rating');
+    // Asked again, nothing unchanged is downloaded again; a changed file is, and a file gone is forgotten.
+    expect(await search.readAll(project, access)).toMatchObject({ read: 0, unchanged: 5 });
+    expect(drive.downloads).toBe(downloads);
+    drive.put('/Case/Transcripts/day-1.txt', 'MR. LEE: The athletic rating is separate.');
+    drive.files.delete('/Case/Transcripts/day-2.txt');
+    expect(await search.readAll(project, access)).toMatchObject({ files: 4, read: 1 });
+    expect((await search.search(project, 'rating', access)).documents.map((d) => d.name)).toEqual(['day-1.txt']);
+  });
+
+  it('narrows to the pages holding every word, and still checks phrases, letters inside words and accents itself', async () => {
+    const { search, project, access, drive } = setup();
+    drive.put('/Case/Transcripts/day-3.txt', 'The café served the résumé reviewers. Rating rationale was cooperative.');
+    expect((await search.search(project, 'cafe', access)).documents.map((d) => d.name)).toEqual([]);
+    expect((await search.search(project, 'café', access)).documents.map((d) => d.name)).toEqual(['day-3.txt']);
+    expect((await search.search(project, 'ra*nale', access)).documents.map((d) => d.name)).toEqual(['day-3.txt']);
+    expect((await search.search(project, '*ative', access)).documents.map((d) => d.name)).toEqual(['day-3.txt']);
+    expect((await search.search(project, '"rating rationale"', access)).documents.map((d) => d.name)).toEqual([
+      'day-3.txt',
+    ]);
+    expect((await search.search(project, '"rationale rating"', access)).documents).toEqual([]);
   });
 
   it('gives the reviewer cloud files to open, marked as not yet read', async () => {

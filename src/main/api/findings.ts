@@ -63,18 +63,35 @@ export function findingMethods(
           user: { id: member.id, name: member.name },
           client: (deps.clientInfo ?? clientInfo)(),
         };
-        if (opts?.readFolders) {
-          // Files never opened are read here first, so a new folder is compared in full. Shown as "Reading …".
-          await ctx.storage.search.readLocalFolders(projectFor(projectId, false).project, access, (done, name) => {
-            entry.progress = { done, total: 0, step: name };
-            deps.emit({ chatId: job, type: 'progress', done, total: 0, step: name });
-          });
-        }
-        const report = await runTriage(store, evidence, projectId, access, (done, total, step) => {
-          entry.progress = { done, total, step };
-          deps.emit({ chatId: job, type: 'progress', done, total, step });
-        });
-        const saved = { ...report, checkedBy: member.id };
+        const reading = (done: number, total: number, name: string) => {
+          // A step named "Downloading …" while the folders are read, so the screen can tell it from comparing.
+          entry.progress = { done, total, step: `Downloading ${name}` };
+          deps.emit({ chatId: job, type: 'progress', done, total, step: `Downloading ${name}` });
+        };
+        const { project } = projectFor(projectId, false);
+        // Every file in the project's folders is downloaded and read first (those not read at this version), so the
+        // check compares all of them. Run on its own when a folder is added, only folders on this computer are read.
+        const fetched = opts?.download
+          ? await ctx.storage.search.readAll(project, access, reading)
+          : opts?.readFolders
+            ? await ctx.storage.search.readLocalFolders(project, access, reading)
+            : null;
+        const report = await runTriage(
+          store,
+          evidence,
+          projectId,
+          access,
+          (done, total, step) => {
+            entry.progress = { done, total, step };
+            deps.emit({ chatId: job, type: 'progress', done, total, step });
+          },
+          ctx.storage.search.kept,
+        );
+        const saved: TriageReport = {
+          ...report,
+          checkedBy: member.id,
+          ...(fetched && opts?.download ? { fetched } : {}),
+        };
         db.crossChecks[projectId] = saved;
         store.save();
         // In a shared project the entry carries the results, so teammates' computers show the same check.
@@ -88,6 +105,17 @@ export function findingMethods(
             flags: report.flags.length,
             versions: report.versions.length,
             shared: report.shared.length,
+            ...(fetched
+              ? {
+                  folders: {
+                    files: fetched.files,
+                    read: fetched.read,
+                    unchanged: fetched.unchanged,
+                    failed: fetched.failed.length,
+                    unreachable: fetched.unreachable,
+                  },
+                }
+              : {}),
           },
         });
         return saved;

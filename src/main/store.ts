@@ -248,6 +248,14 @@ export class Store {
   /** The order of each list as last written, so a reordering is saved too. */
   private readonly order = new Map<string, string>();
 
+  /**
+   * The database itself, for the parts of the app that keep tables of their own in it, such as the full-text index
+   * (`fullText.ts`). They create and use their own tables; the rows this class keeps are not theirs to touch.
+   */
+  database(): DatabaseSync {
+    return this.sql;
+  }
+
   constructor(readonly dataDir: string) {
     Store.flushAll();
     this.chatDir = path.join(dataDir, 'chats');

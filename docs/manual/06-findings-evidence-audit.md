@@ -59,7 +59,7 @@ leases, contracts, invoices or statements side by side: when each ends, what it 
 
 ![A review table of four leases: dates, rents, governing law and consent to assign, with a seal on confirmed answers and an open ring on proposed ones, and one answer opened beside the table with its quotation](../screens/review-table.png)
 
-**Setting one up.** On the **Review tables** tab, choose what to start from. A project with no table yet offers
+**Setting one up.** On the **Review** tab, choose what to start from. A project with no table yet offers
 sets of questions for the reviews most often begun with: **Contracts**, **Leases**, **Invoices and payments**,
 **Correspondence** and **Expert reports**, each listing the questions it asks. **Your own questions** starts a blank
 table. Whichever you choose opens the table's form with its name and questions filled in, for you to change, add to or
@@ -70,7 +70,7 @@ menu beside **Fill with the assistant…** and choose **New table…**, which st
 folder: when each ends, the monthly rent, and whether the tenant may assign." The assistant sets it up with a heading,
 a question and a form of answer for each column, and the files or whole folders you named, then says what it made. It
 checks for a table that already asks those questions first, and two tables cannot share a name. The table appears on
-the Review tables tab with every cell empty, and is yours to change like any other. The audit log records that the
+the Review tab with every cell empty, and is yours to change like any other. The audit log records that the
 assistant made it, in the session it was asked for, and on whose behalf. The assistant does not change a table's
 questions afterwards: use **Edit…** for that.
 
@@ -620,23 +620,38 @@ a case number) is read by OCR as well, and keeps the stamp's text.
 A highlight is tied to the page and the exact words, and is refused if those words are not on that page. That is
 the same rule a finding's quote is held to, and it applies to highlights the AI assistant makes too.
 
-### Cross-checks across files
+### Automated checks
 
-The project's **Cross-checks** tab compares every document already acquired in the project with the others. Press
-**Check _n_ documents** (the button counts them; if the project has opened none yet, the tab sends you to
-**Sessions** instead). While it runs, the tab shows one mark per document, filled in as each is read, with the name of the
-one being read and how many of the total are done. A check keeps running if you go to another tab, and the
-progress is there again when you come back. The latest results are kept with the project, so they are still there
-when you reopen the app; press **Check again** to bring them up to date. In a project shared through a workspace
-server, the results go to your colleagues too, encrypted like the rest of the project's log: they see the latest
-check, whoever ran it, with that person's name beside the date. Nothing is sent to a model: the checks run on this computer from the stored copies, and each document
-they read is recorded in the audit log like any other access. Cloud files that have never been opened are not
-included. The first check of a large project takes a while, because each document's text is read (by OCR where it is
-a scan); later checks only read documents added since.
+The project's **Automated checks** tab downloads every file in the project's folders and checks them against each
+other. Press **Download and check all files** (**Check again** once there are results). For each file that is new, or
+has changed since it was last read, the check:
 
-**A check runs by itself when you add a folder.** For a folder on this computer, every file in it is read and
-fingerprinted first, so the whole folder is compared; for a Dropbox or OneDrive folder nothing is downloaded, and the
-check covers the documents already opened. Open the Cross-checks tab to watch it.
+1. **downloads it** from Dropbox or OneDrive (a file in a folder on this computer is read where it is);
+2. **fingerprints it and records it as evidence**, as when the assistant opens a document, so it is on record from then
+   on, with the access in the audit log;
+3. **reads its text** (by OCR where it is a scan) and keeps it in the search index, so every word of it can be
+   searched (see [Searching every document](04-projects-and-reviews.md#searching-every-document));
+4. then **compares every document on record** with the others, as described below.
+
+A file already read at the version its folder holds now is not downloaded again, and what the comparison worked out
+from each document is kept in the app's database, so a later check only downloads and reads what is new or changed.
+The downloaded copy is removed from this computer once read, unless **Keep a sealed copy** (Settings › Cloud storage)
+is on. Up to 5,000 files are taken on in one check.
+
+While it runs, the tab names the file being downloaded and how many of the total are done, then the documents being
+compared. A check keeps running if you go to another tab, and the progress is there again when you come back. The
+first check of a large project takes a while: every file is downloaded and read, by OCR where it is a scan. The line
+at the top then says how many documents were compared and how many were downloaded in that check. Files that could not
+be read (an unknown format, larger than the download limit) and folders this computer could not reach are listed under
+it, with the reason; nothing is left out silently.
+
+The latest results are kept with the project, so they are still there when you reopen the app. In a project shared
+through a workspace server, the results go to your colleagues too, encrypted like the rest of the project's log: they
+see the latest check, whoever ran it, with that person's name beside the date. Nothing is sent to a model: the checks
+run on this computer.
+
+**A check runs by itself when you add a folder,** but only reads folders on this computer: for a Dropbox or OneDrive
+folder nothing is downloaded until you press the button. Open the Automated checks tab to watch it.
 
 The results open with four counts, **Copies**, **Versions**, **Shared values** and **Worth a second look**; click one to
 jump to its list. Long lists show their first entries and a **Show all** button. The lists are, strongest signs first:
@@ -656,8 +671,8 @@ jump to its list. Long lists show their first entries and a **Show all** button.
 
 Only dates written in a way that cannot be misread (2024-06-15, June 15, 2024, 15 June 2024) are compared; 06/07/2024
 is left out because it could be either day first or month first. Each result is a lead to read and confirm, not a
-finding. The assistant can run the same checks (**Cross-checked files** in a session), and is told to start there
-when a review covers many files.
+finding. The assistant can run the same comparison (**Cross-checked files** in a session) over the documents on record, and is
+told to start there when a review covers many files; it does not download the folders itself.
 
 ### Text and Word documents
 
@@ -689,7 +704,7 @@ text that never changes, when a fixed page is wanted.
 
 ## Audit log
 
-The **Audit log** tab shows what happened in the project: who did what, every step the assistant took, what was sent
+The **Audit** tab shows what happened in the project: who did what, every step the assistant took, what was sent
 to which model in each call, and which model, at which address, produced each reply. Entries cannot be edited, and each carries a fingerprint of the one before it, so a changed
 or deleted entry shows. This link from entry to entry is the chain. **Verify the audit log** recomputes the chain and reports whether it is
 intact, and if not, the entry and time where it stops.

@@ -203,13 +203,13 @@ describe('a project on screen', () => {
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(
       expect.arrayContaining([
         'Sessions',
-        'Findings',
-        'Highlights',
         'Files',
-        'Cross-checks',
+        'Highlights',
+        'Findings',
         'Sources',
         'Team',
-        'Audit log',
+        'Automated checks',
+        'Audit',
       ]),
     );
 
@@ -222,9 +222,9 @@ describe('a project on screen', () => {
       expect(screen.getByRole('tab', { name: 'Highlights' }).getAttribute('aria-selected')).toBe('true'),
     );
 
-    tab('Cross-checks');
+    tab('Automated checks');
     await waitFor(() =>
-      expect(screen.getByRole('tab', { name: 'Cross-checks' }).getAttribute('aria-selected')).toBe('true'),
+      expect(screen.getByRole('tab', { name: 'Automated checks' }).getAttribute('aria-selected')).toBe('true'),
     );
 
     tab('Sources');
@@ -233,7 +233,7 @@ describe('a project on screen', () => {
     tab('Team');
     await screen.findAllByText('Rev Reviewer');
 
-    tab('Audit log');
+    tab('Audit');
     await screen.findAllByText(/project\.create|Olive Owner/);
 
     tab('Sessions');

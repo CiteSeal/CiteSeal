@@ -32,7 +32,7 @@ import { ExportSaved } from './ProjectMenu';
 import { useLoader } from './useLoader';
 import { ConfirmButton, count, Empty, errorText, Field, fmtDate, Icon, Loading, Modal, SealCheck } from './ui';
 
-// The Review tables tab: documents as rows, questions as columns, and in each cell one document's answer with the
+// The Review tab (review tables): documents as rows, questions as columns, and in each cell one document's answer with the
 // passage that gives it. The assistant proposes answers; a person confirms or rejects each one.
 
 const STATE_WORD: Record<CellState, string> = {

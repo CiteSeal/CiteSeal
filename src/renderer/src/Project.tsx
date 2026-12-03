@@ -22,16 +22,16 @@ import { TeamTab } from './ProjectTeam';
 // Files tab, its fingerprint check in the project menu and its sealed-copy setting under Settings › Cloud storage.
 const TABS = [
   'Sessions',
-  'Findings',
-  'Review tables',
-  'Chronology',
-  'People',
-  'Highlights',
   'Files',
-  'Cross-checks',
+  'Highlights',
+  'Findings',
+  'Chronology',
+  'Review',
+  'People',
   'Sources',
   'Team',
-  'Audit log',
+  'Automated checks',
+  'Audit',
 ] as const;
 
 export type Tab = (typeof TABS)[number];
@@ -162,14 +162,7 @@ export function ProjectView({
               openDocument={openDocument}
             />
           )}
-          {tab === 'Cross-checks' && (
-            <CrossChecksTab
-              ctx={ctx}
-              project={project}
-              openDocument={openDocument}
-              goSessions={() => setTab('Sessions')}
-            />
-          )}
+          {tab === 'Automated checks' && <CrossChecksTab ctx={ctx} project={project} openDocument={openDocument} />}
           {tab === 'Highlights' && (
             <HighlightsTab
               ctx={ctx}
@@ -188,7 +181,7 @@ export function ProjectView({
               focus={pending?.findingId ? pending : null}
             />
           )}
-          {tab === 'Review tables' && (
+          {tab === 'Review' && (
             <ReviewTablesTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} ask={ask} />
           )}
           {tab === 'Chronology' && (
@@ -229,7 +222,7 @@ export function ProjectView({
           {tab === 'Sources' && (
             <SourcesTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} />
           )}
-          {tab === 'Audit log' && <AuditTab ctx={ctx} project={project} />}
+          {tab === 'Audit' && <AuditTab ctx={ctx} project={project} />}
           {tab === 'Team' && <TeamTab ctx={ctx} project={project} openSettings={openSettings} />}
         </div>
       </div>

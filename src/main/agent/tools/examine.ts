@@ -68,12 +68,14 @@ export function examineTools(kit: ToolKit): AgentTool[] {
         'cloud files never opened are not. Each result is a lead to read and confirm, not a finding.',
       z.object({}),
       async () => {
-        const report = await runTriage(store, evidence, project.id, {
-          actor: agentActor,
-          via: 'cross_check_files',
-          chatId: ctx.chatId,
-          ...ctx.access,
-        });
+        const report = await runTriage(
+          store,
+          evidence,
+          project.id,
+          { actor: agentActor, via: 'cross_check_files', chatId: ctx.chatId, ...ctx.access },
+          undefined,
+          ctx.search?.kept,
+        );
         return { ...report, shared: report.shared.slice(0, 80) };
       },
     ),

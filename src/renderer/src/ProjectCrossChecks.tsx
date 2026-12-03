@@ -5,7 +5,8 @@ import { useLoader } from './useLoader';
 import type { Ctx } from './App';
 import { count, Empty, errorText, fmtDate, Icon, type IconName, SealCheck, warnFailed } from './ui';
 
-// The Cross-checks tab: the project's documents compared with one another without a model.
+// The Automated checks tab: every file in the project's folders downloaded, recorded and read for search, then the
+// documents compared with one another without a model.
 
 /** What kind of sign a note about one file is, so a long list can be read by its shape. */
 function noteKind(note: string): { icon: IconName; label: string } {
@@ -49,12 +50,10 @@ export function CrossChecksTab({
   ctx,
   project,
   openDocument,
-  goSessions,
 }: {
   ctx: Ctx;
   project: Project;
   openDocument(evidenceId: string, page?: number): void;
-  goSessions(): void;
 }) {
   const [report, setReport] = useState<TriageReport | null>(null);
   const [busy, setBusy] = useState(false);
@@ -97,7 +96,7 @@ export function CrossChecksTab({
     setProgress(null);
     // Joins a check already running for this project (one started before the tab was left) rather than starting another.
     try {
-      setReport(await api.crossCheckFiles(project.id));
+      setReport(await api.crossCheckFiles(project.id, { download: true }));
       setJustRan(true);
       setAllFlags(false);
       setAllShared(false);
@@ -150,19 +149,25 @@ export function CrossChecksTab({
   // One mark per document, filled in as each is read: the stack being gone through, not a bar standing in for it.
   const total = progress?.total ?? acquired ?? 0;
   const done = progress?.done ?? 0;
-  const comparing = progress !== null && total > 0 && done >= total;
+  // While the folders are read each step names the file being downloaded; then the documents are compared.
+  const downloading = Boolean(progress?.step.startsWith('Downloading '));
+  const comparing = !downloading && progress !== null && total > 0 && done >= total;
   const checking = busy && (
     <div className="check-progress" role="status" aria-live="polite">
       <div className="check-progress-head">
         <span className="check-progress-what">
           {comparing ? (
             `Comparing ${count(total, 'document', 'documents')} against each other`
+          ) : downloading ? (
+            <>
+              Downloading <strong>{progress!.step.slice('Downloading '.length)}</strong>
+            </>
           ) : progress?.step ? (
             <>
-              Reading <strong>{progress.step}</strong>
+              Checking <strong>{progress.step}</strong>
             </>
           ) : (
-            'Getting the documents ready'
+            "Listing the files in the project's folders"
           )}
         </span>
         {total > 0 && (
@@ -171,7 +176,7 @@ export function CrossChecksTab({
           </span>
         )}
       </div>
-      {total > 0 && (
+      {total > 0 && total <= 400 && (
         <div className="check-stack" aria-hidden="true">
           {Array.from({ length: total }, (_, i) => (
             <span key={i} className={i < done ? 'read' : i === done && !comparing ? 'reading' : undefined} />
@@ -179,40 +184,28 @@ export function CrossChecksTab({
         </div>
       )}
       <span className="muted small">
-        Read on this computer from the stored copies. A document checked before is not read again.
+        {downloading
+          ? 'Each file is fingerprinted and recorded as it arrives. A file already read at its current version is not downloaded again.'
+          : 'Compared on this computer. A document checked before is not read again.'}
       </span>
     </div>
   );
   if (!report && !busy) {
     if (acquired === null) return null;
-    if (acquired === 0) {
-      return (
-        <Empty
-          icon="copy"
-          title="Nothing to compare yet"
-          action={
-            <button className="primary" onClick={goSessions}>
-              Go to Sessions
-            </button>
-          }
-        >
-          Cross-checks compare the documents this project has already opened. Start a session and let the assistant read
-          the folder, then come back here.
-        </Empty>
-      );
-    }
     return (
       <Empty
         icon="copy"
-        title="Check the documents against each other"
+        title="Check every file in this project"
         action={
           <button className="primary" onClick={() => void run()}>
-            Check {count(acquired, 'document', 'documents')}
+            Download and check all files
           </button>
         }
       >
-        Finds copies, versions of one another, and reference numbers, account numbers and sums that appear in more than
-        one file, with points worth a second look. It runs on this computer; nothing is sent to a model.
+        Downloads each file in the project's folders, fingerprints it and records it as evidence, and reads its text so
+        every word can be searched. Then it checks the files against each other: copies, versions, and numbers or sums
+        found in more than one file, with points worth a second look. It runs on this computer; nothing is sent to a
+        model.
       </Empty>
     );
   }
@@ -229,16 +222,57 @@ export function CrossChecksTab({
             <span className="muted">
               {' '}
               · {count(report.documents, 'document', 'documents')}
-              {report.skipped.length ? `, ${report.skipped.length} could not be read` : ''}
+              {report.fetched && report.fetched.read > 0 ? `, ${report.fetched.read} downloaded in this check` : ''}
+              {report.skipped.length + (report.fetched?.failed.length ?? 0)
+                ? `, ${report.skipped.length + (report.fetched?.failed.length ?? 0)} could not be read`
+                : ''}
             </span>
           </>
         )}
       </span>
-      <button className="primary" disabled={busy} onClick={() => void run()}>
+      <button
+        className="primary"
+        disabled={busy}
+        onClick={() => void run()}
+        title="Downloads the files that are new or changed, then checks them all again"
+      >
         {busy ? 'Checking…' : 'Check again'}
       </button>
     </div>
   );
+  /** Files the check could not download or read, and folders it could not reach: said, not left out silently. */
+  const unread = report?.fetched &&
+    !busy &&
+    (report.fetched.failed.length > 0 || report.fetched.unreachable.length > 0 || report.fetched.truncated) && (
+      <details className="card xc-unread">
+        <summary>
+          {[
+            report.fetched.failed.length
+              ? count(report.fetched.failed.length, 'file could not be read', 'files could not be read')
+              : '',
+            report.fetched.unreachable.length
+              ? count(report.fetched.unreachable.length, 'folder could not be reached', 'folders could not be reached')
+              : '',
+            report.fetched.truncated ? 'only the first 5,000 files were read' : '',
+          ]
+            .filter(Boolean)
+            .join('; ')}
+        </summary>
+        <ul className="xc-unread-list">
+          {report.fetched.unreachable.map((f) => (
+            <li key={`folder:${f}`}>
+              <strong>{f}</strong> <span className="muted">could not be reached from this computer.</span>
+            </li>
+          ))}
+          {report.fetched.failed.map((f) => (
+            <li key={f.path}>
+              <strong>{f.name}</strong> <span className="muted small">{f.path}</span>
+              <div className="muted small">{f.reason}</div>
+            </li>
+          ))}
+        </ul>
+      </details>
+    );
   if (!report) return <div className="scroll pad-lg stack">{checking}</div>;
   const copies = report.exactCopies.length + report.sameText.length;
   const nothing = !copies && !report.versions.length && !report.shared.length && !report.flags.length;
@@ -262,6 +296,7 @@ export function CrossChecksTab({
     <div className={`scroll pad-lg stack${justRan ? ' xc-fresh' : ''}`}>
       {head}
       {checking}
+      {unread}
       {nothing && (
         <Empty icon="check" title="Nothing stood out">
           No copies, versions, shared numbers or sums, and nothing unusual about a single file, across{' '}

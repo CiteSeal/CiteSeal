@@ -191,10 +191,11 @@ export interface Api {
   listHighlights(projectId: string): Promise<HighlightEntry[]>;
   /** Check every acquired document against the others: copies, versions, shared numbers and sums, and points about single files. */
   /**
-   * Compare the project's documents against one another. With readFolders, the project's folders on
-   * this computer are read first, so files never opened are compared too; cloud folders are not downloaded.
+   * The automated checks. With `download`, every file in the project's folders that is new or changed is downloaded,
+   * fingerprinted, recorded as evidence and read into the search index first; then every document on record is
+   * checked against the others. `readFolders` reads only folders on this computer first (as when a folder is added).
    */
-  crossCheckFiles(projectId: string, opts?: { readFolders?: boolean }): Promise<TriageReport>;
+  crossCheckFiles(projectId: string, opts?: { readFolders?: boolean; download?: boolean }): Promise<TriageReport>;
   /** The project's latest cross-check on this computer, or null if it has never been run here. */
   lastCrossCheck(projectId: string): Promise<TriageReport | null>;
   /** How far a cross-check running on this computer has got, or null when none is running. */

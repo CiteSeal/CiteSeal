@@ -481,7 +481,7 @@ export type IdentifierKind = 'reference' | 'iban' | 'amount' | 'email';
 /** What the project's cross-file checks found: leads to read, worked out without a model. */
 export interface TriageReport {
   checkedAt: string;
-  /** Member who ran the check from the Cross-checks tab; the one teammates see in a shared project. */
+  /** Member who ran the check from the Automated checks tab; the one teammates see in a shared project. */
   checkedBy?: string;
   documents: number;
   skipped: { evidenceId: string; name: string; reason: string }[];
@@ -500,6 +500,18 @@ export interface TriageReport {
   }[];
   /** Points about single files, and about versions that disagree with one another. */
   flags: { evidenceId: string; name: string; notes: string[] }[];
+  /**
+   * The reading of the project's folders that came before the comparison, when the check downloaded them: how many
+   * files were found, read now, already read at that version, and which could not be read and why.
+   */
+  fetched?: {
+    files: number;
+    read: number;
+    unchanged: number;
+    failed: { name: string; path: string; reason: string }[];
+    unreachable: string[];
+    truncated: boolean;
+  };
 }
 
 /** A highlight as listed across a project. */

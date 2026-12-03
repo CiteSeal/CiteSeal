@@ -92,7 +92,7 @@ Pick one of the suggested questions in the middle of the screen or type your own
 - "List every document in this project with a one-line description of each."
 - "Find clauses about renewal or termination and record a finding for each, with citations."
 - "Make a table of the leases in the Leases folder: when each ends, the monthly rent and the governing law." (The
-  assistant sets up the table on the Review tables tab and then fills it; see
+  assistant sets up the table on the Review tab and then fills it; see
   [chapter 6](06-findings-evidence-audit.md#review-tables).)
 - "Build a chronology of the events in these documents." (Each event goes on the Chronology tab with its quote; see
   [chapter 6](06-findings-evidence-audit.md#the-chronology).)
@@ -453,33 +453,34 @@ ending, or tags close to the words. How it works depends on where the documents 
 
 ![Search results across trial transcripts and a brief](../screens/search.png)
 
-**Folders in cloud storage** (Dropbox or OneDrive) are searched by that service, inside the project's folder. No file is
-downloaded to be searched.
+**Every document the app has read is searched word for word**, page by page, from its search index: the files read
+by the [automated checks](06-findings-evidence-audit.md#automated-checks), the files in folders on this computer, and
+any document opened by you, a colleague or the assistant. Type words that must all be on the same page, or put an exact
+phrase in "double quotes". A `*` in a word stands for any letters: `admi*` finds admission, admitted and admit. Results
+show the page and the words around the match; click one to open the document at that page.
 
-- Results are a list of files, with no page and no snippet. The service decides what matches: file names, and file
-  contents where it indexes them. Dropbox searches inside documents only on some plans, and may not read scans or
-  every file type, so a word that is only inside a PDF often finds nothing there.
-- Documents the app has already read (opened by you, a colleague or the assistant) are also searched page by page,
-  from the text the app already holds. Nothing is fetched for this; a document never read is not searched this way.
+- **The index is kept in the app's database on this computer**, one entry per page, so a search looks words up instead
+  of reading every document. Only the newest version read of each file is kept, and a file gone from the folders is
+  dropped. This is the one place the app keeps document content when **Keep a sealed copy** (Settings › Cloud
+  storage) is off. **Delete the search text** under the results removes it; the next search, or the next automated
+  check, rebuilds it.
+- **Folders on this computer are read as you search.** The first search reads every file in them, up to the first
+  5,000; each is fingerprinted and recorded as evidence, the same as if the assistant had opened it, and scans are read
+  by text recognition (OCR). After that, a file is read again only if it has changed.
+- **Cloud files are read by the automated checks.** Press **Download and check all files** on the Automated checks
+  tab to download every file in the project's Dropbox or OneDrive folders and add its words to the index. Until then,
+  a cloud file nobody has opened is not searched word for word.
+
+**Folders in cloud storage** (Dropbox or OneDrive) are also searched by that service, inside the project's folder, so
+files not yet downloaded can still be found:
+
+- Those results are a list of files, with no page and no snippet. The service decides what matches: file names, and
+  file contents where it indexes them. Dropbox searches inside documents only on some plans, and may not read scans or
+  every file type.
 - **The words you type are sent to the service.** The audit log records the search and which service received it.
 - Each service returns up to 50 files. If there may be more, the results say so; narrow the words.
-- **A file is fetched only when you or the assistant opens it.** Click a result to open it: the file is then
-  downloaded, fingerprinted and recorded as evidence, and removed from this computer again when it is no longer
-  being read, unless **Keep a sealed copy** (Settings › Cloud storage) is on.
-
-**Folders on this computer** are searched page by page. Type words that must all be on the same page, or put an
-exact phrase in "double quotes". A `*` in a word stands for any letters: `admi*` finds admission,
-admitted and admit. A `*` also works in cloud documents the app has already read; the storage service itself receives
-the words without it. Results show the page and the words around the match; click one to open the
-document at that page.
-
-- **The first search reads every file in those folders**, up to the first 3,000. Each one is fingerprinted and recorded as evidence, the
-  same as if the assistant had opened it, and scans are read by text recognition (OCR): the app reads the printed text in a picture or scan. On a few thousand pages with some scans this
-  takes a few minutes. After that, searching is immediate, and a file is read again only if it has changed.
-- **Search keeps the text of those files on this computer** so it does not have to read them every time. This is
-  the one place the app keeps document content when **Keep a sealed copy** (Settings › Cloud storage) is off. **Delete the search text** under the
-  results removes it; the next search rebuilds it. Search keeps no text of its own from files in cloud storage: a cloud
-  document already read is searched from the page text the app stores with its record to check quotes against.
+- Click a result to open it: the file is then downloaded, fingerprinted and recorded as evidence, and removed from this
+  computer again when it is no longer being read, unless **Keep a sealed copy** is on.
 
 A project with both kinds of folder shows both kinds of result.
 
