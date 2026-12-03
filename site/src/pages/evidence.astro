@@ -8,9 +8,9 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
 ---
 <Base
   title="Evidence"
-  description="How CiteSeal records every document it reads, checks every quote word for word, and keeps a log that shows if anything in it is changed."
+  description="How CiteSeal fingerprints every document, records every read and every call to an AI model, checks every quote word for word, and keeps a log that shows if anything in it is changed."
   heading="What is on record, and what that record proves"
-  lede="CiteSeal keeps a chain of custody for every document the assistant opens. This page says what each part of that record establishes, and where it stops."
+  lede="CiteSeal keeps a chain of custody for every document and an audit trail of everything done with it, including what was sent to which AI model. This page says what each part of that record establishes, and where it stops."
 >
   <section class="section">
     <div class="wrap">
@@ -49,6 +49,10 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
         <div>
           <dt>Your files cannot be changed, by design</dt>
           <dd>The AI assistant reaches your storage only through a part of the app that can read and do nothing else. A separate part adds new files to the app's own folder, <code>_CiteSeal</code>, inside the project's folder: the copies the app makes, and documents the assistant saves when you ask, such as a timeline. A request that would replace, move or delete a file is refused. Each new file is fingerprinted and logged.</dd>
+        </div>
+        <div>
+          <dt>Every call to an AI model is recorded first</dt>
+          <dd>Before the app sends anything to a model, it writes an entry: the model, its address, whether it is private or public, your data-handling note for it, how much text is sent, which documents' content it carries and which pictures. A call carries the whole conversation, so a document read early in a session is sent again with each later call, and the log says so. For any document, the log lists every model that received its content.</dd>
         </div>
         <div>
           <dt>Every read is recorded</dt>

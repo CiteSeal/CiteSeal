@@ -29,9 +29,11 @@ interest in it.
 
 ## Positioning
 
-Every quotation in a finding is checked word for word against the stored document, every document is hashed on
-acquisition and re-checked, every read is written to an audit log, and the app has no way to write to the user's
-files. The AI proposes; people decide.
+An evidence management system that works with AI and keeps an extensive audit trail of everything done. The
+assistant classifies and links documents and proposes findings; people decide. The log shows exactly what was sent
+to which AI model, and when: every model call is logged before it is made, with the documents and pictures it
+carried. Underneath: every quotation in a finding is checked word for word, every document is hashed on acquisition
+and re-checked, and the app has no way to write to the user's files.
 
 ## Operating Context
 

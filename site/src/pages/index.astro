@@ -1,71 +1,115 @@
 ---
 import Base from '../layouts/Base.astro';
 import QuoteCheck from '../components/QuoteCheck.astro';
+import ModelCall from '../components/ModelCall.astro';
 import ChainDemo from '../components/ChainDemo.astro';
 import Shot from '../components/Shot.astro';
 import Close from '../components/Close.astro';
 import findings from '../../../docs/screens/citeseal/findings-confirmed-light.png';
 import review from '../../../docs/screens/citeseal/review-light.png';
+import graph from '../../../docs/screens/citeseal/files-graph-light.png';
 import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
 ---
 <Base
   title="CiteSeal"
-  description="A desktop app for document reviews. An AI assistant proposes findings; every quote is checked word for word against the stored document, and a person confirms or rejects each one."
+  description="An evidence management system that works with AI and keeps an audit trail of everything done: it classifies documents, proposes findings, and records exactly what was sent to which AI model, and when."
 >
   <section slot="hero" class="hero">
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <h1>Every quote, checked against the page it came from.</h1>
+        <h1>Manage evidence with AI, and know exactly what it saw.</h1>
         <p class="lede">
-          CiteSeal is a desktop app for document reviews. An AI assistant reads the folders you point it at and
-          proposes findings. A finding is stored only if each quote is on the cited page, word for word.
-          Then a person confirms or rejects it.
+          CiteSeal is an evidence management system for your desktop. An AI assistant classifies your documents,
+          links the ones that belong together and proposes findings, and a person decides. Everything done, by
+          people and by the AI, goes into an audit trail, down to what was sent to which model, and when.
         </p>
         <div class="actions">
           <a class="btn" href="/download/">Download for free</a>
           <a class="btn quiet" href="/how-it-works/">See how it works</a>
         </div>
       </div>
-      <div class="hero-demo"><QuoteCheck /></div>
+      <div class="hero-demo"><ModelCall /></div>
     </div>
   </section>
 
   <section class="section">
-    <div class="wrap split flip">
+    <div class="wrap split">
       <div>
-        <h2>The AI proposes. A person decides.</h2>
+        <h2>Exactly what is sent to the AI, and when</h2>
         <p class="section-intro">
-          Every finding starts as <span class="chip proposed">proposed</span>. Someone on your team reads the
-          quote against the document and presses Confirm or Reject. Who decided, and when, is recorded, and a
-          decision can be reopened.
+          The assistant is whichever AI model you connect, and what it reads is sent to that model. So every call
+          is written to the audit log before it is made: the model, its address, whether it is private or public,
+          how much text went, which documents it carried and which pictures.
         </p>
-        <p class="section-intro">
-          The check tells you the quoted words are in the document as acquired. It does not tell you the summary
-          is a fair reading of them. That judgment stays with a person.
-        </p>
+        <ul class="ruled">
+          <li><span class="chip private">private</span>&ensp;A model that runs on your own computer or your organization's network, through a program such as Ollama or LM Studio. With a local folder, nothing leaves the machine.</li>
+          <li><span class="chip public">public</span>&ensp;A model run by another company over the internet, such as Claude or ChatGPT. The app does not block it; it records it, with the data-handling note you wrote for it.</li>
+          <li>For any document, the log shows every model that received its content and whether a picture of it was sent.</li>
+        </ul>
       </div>
       <Shot
-        src={findings}
-        alt="The Findings tab: a note a person wrote and two findings, each confirmed, with the quote, file, page and the file's fingerprint under it."
-        caption="Under each quote: the file, the page, and the file's fingerprint. A quote read from a scan says so, so a person checks it against the original."
+        src={review}
+        alt="A session: one line for each step the assistant took, from opening the exhibits and searching them to recording two findings."
+        caption="Each step the assistant takes is a line you can expand: the folder it listed, the document it opened, the picture it looked at."
       />
     </div>
   </section>
 
   <section class="section on-paper2">
+    <div class="wrap split flip">
+      <div>
+        <h2>Classify and connect the evidence</h2>
+        <p class="section-intro">
+          Point a project at folders on your computer or in Dropbox or OneDrive. Ask the assistant to give every
+          file a title, a category, tags and the date it was written, and to link the files that belong together,
+          with the reason for each link.
+        </p>
+        <ul class="ruled">
+          <li><strong>Every file in one list.</strong> With its title, category, tags and date, and the copies the app made from it, such as the text read from a scan. Filter by any of them, and change any label yourself.</li>
+          <li><strong>A map of how files relate.</strong> One replies to another, is attached to it, is a later version of it, is billed under it. Each link names who made it, a person or the assistant.</li>
+          <li><strong>A timeline.</strong> Every file placed by the date it was written.</li>
+          <li><strong>Nothing written to your files.</strong> Labels and links are kept with the project, and every one is in the audit log.</li>
+        </ul>
+      </div>
+      <Shot
+        src={graph}
+        alt="The Files tab as a graph: a screen recording, a photographed payment notice, an invoice and an agreement, linked by what each says about the other."
+        caption="Links between files, each with its grounds. The same files can be shown as a list or a timeline."
+      />
+    </div>
+  </section>
+
+  <section class="section">
     <div class="wrap split">
       <div>
-        <h2>Read the documents yourself, under the same rules</h2>
+        <h2>The AI proposes findings. A person decides.</h2>
+        <p class="section-intro">
+          A finding is a statement backed by quotes from the documents. Before one is stored, the app checks that
+          every quote is on the page it cites, word for word; if not, the finding is refused and the refusal is
+          logged. Stored findings wait as <span class="chip proposed">proposed</span> until someone on your team
+          confirms or rejects them. Who decided, and when, is recorded, and a decision can be reopened.
+        </p>
+        <p class="section-intro">
+          The check tells you the quoted words are in the document. Whether the summary is a fair reading of them
+          stays with a person.
+        </p>
+      </div>
+      <div class="qc-wrap on-ink"><QuoteCheck /></div>
+    </div>
+  </section>
+
+  <section class="section on-paper2">
+    <div class="wrap split flip">
+      <div>
+        <h2>Review the evidence yourself, on the same record</h2>
         <p class="section-intro">
           The assistant is one reader. Open any file and review it yourself; what you mark and write is held to
-          the same rules and goes into the same log.
+          the same rules and goes into the same audit trail.
         </p>
         <ul class="ruled">
           <li><strong>Highlight and comment.</strong> Select words, or draw a box around a signature, a stamp or part of a photo. Highlighted words are refused if they are not on the page. Type @ in a comment to link another document.</li>
           <li><strong>Write your own findings.</strong> Select words and the finding quotes them, checked like the assistant's. Without a quote it is saved as a note, under your name.</li>
           <li><strong>Review video and sound.</strong> Play it in the app, capture the frames that matter with their time and put numbered notes on the picture, and have what is said written out on your computer, with the time of each line.</li>
-          <li><strong>Link the files that belong together.</strong> From a file's own screen, say how it relates to another (replies to, is attached to, is a later version of) and why. The link shows on both files and goes into the log under your name.</li>
-          <li><strong>See every file at once.</strong> A list of every file with its title, its date and the copies the app made from it; a map of how the files are linked, by you or by the assistant; and a timeline by the date each document was written.</li>
           <li><strong>Hand over one document.</strong> Export it with your highlights drawn on its pages and your comments and findings after them.</li>
         </ul>
       </div>
@@ -74,6 +118,18 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
         alt="The file review screen: a trial exhibit with a highlighted passage, and a panel with the file's details, the findings that quote it, and a comment."
         caption="One screen for a file: the page, its title and labels, the files it is linked to, the findings that quote it, and your highlights and comments."
       />
+    </div>
+  </section>
+
+  <section class="section on-night">
+    <div class="wrap">
+      <h2>An audit trail you can check yourself</h2>
+      <p class="section-intro">
+        The audit log records what people did, every step the assistant took, and what was sent to which model.
+        Entries can only be added. Each is chained to the one before it, so changing or removing one breaks the
+        chain. Try it.
+      </p>
+      <div style="margin-top: clamp(28px, 4vw, 44px)"><ChainDemo /></div>
     </div>
   </section>
 
@@ -95,7 +151,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
         </div>
         <div>
           <dt>Every read is recorded.</dt>
-          <dd>Who asked, which AI model read the document, and on which computer.</dd>
+          <dd>Each time a document is opened, read or searched, by a person or by the assistant: who, which AI model, and on which computer.</dd>
         </div>
         <div>
           <dt>Its limits are listed.</dt>
@@ -103,39 +159,6 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
         </div>
       </dl>
       <p style="margin-top: 2rem"><a href="/evidence/">How the evidence record works, in detail</a></p>
-    </div>
-  </section>
-
-  <section class="section on-night">
-    <div class="wrap">
-      <h2>A log you can check yourself</h2>
-      <p class="section-intro">
-        The audit log records what people did, every step the assistant took, and what was sent to which model.
-        Each entry is chained to the one before it, so changing or removing one breaks the chain. Try it.
-      </p>
-      <div style="margin-top: clamp(28px, 4vw, 44px)"><ChainDemo /></div>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="wrap split">
-      <div>
-        <h2>You choose where the documents go</h2>
-        <p class="section-intro">
-          The assistant is whichever AI model you connect. Whatever it reads is sent to that model, so the app marks
-          each model as private or public and records every time it is used.
-        </p>
-        <ul class="ruled">
-          <li><span class="chip private">private</span>&ensp;A model that runs on your own computer or your organization's network, through a program such as Ollama or LM Studio. With a local folder, nothing leaves the machine.</li>
-          <li><span class="chip public">public</span>&ensp;A model run by another company over the internet, such as Claude or ChatGPT. The app does not block it; it records it.</li>
-          <li>The audit log records, for each document, the models that received its content.</li>
-        </ul>
-      </div>
-      <Shot
-        src={review}
-        alt="A session: one line for each step the assistant took, from opening the exhibits and searching them to recording two findings."
-        caption="Each step the assistant takes is a line you can expand: the folder it listed, the document it opened, the picture it looked at."
-      />
     </div>
   </section>
 
@@ -167,6 +190,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
   .hero-grid { display: grid; gap: clamp(32px, 5vw, 56px); align-items: center; }
   .hero h1 { max-width: 11.5em; }
   .hero .lede { margin: 1.4rem 0 0; }
+  .qc-wrap { border-radius: 12px; padding: clamp(16px, 3vw, 28px); }
   @media (min-width: 1040px) {
     .hero-grid { grid-template-columns: minmax(0, 10fr) minmax(0, 11fr); }
     .hero h1 { font-size: clamp(2.5rem, 4vw, 3.5rem); }

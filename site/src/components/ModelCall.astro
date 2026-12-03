@@ -1,0 +1,81 @@
+---
+// One model call as the audit log records it: written before the call is made, naming the model, where it runs,
+// how much was sent and which documents and pictures it carried. The entries are made up.
+const calls = [
+  {
+    time: '14:02:37',
+    model: 'qwen3 (Ollama)',
+    address: 'localhost:11434',
+    kind: 'private',
+    note: 'Runs on this computer',
+    chars: '6,900',
+    docs: [
+      { name: 'Master services agreement.pdf', hash: 'b418b16e…' },
+      { name: 'Invoice 1042.txt', hash: '4c0d93a7…' },
+    ],
+    pictures: [],
+  },
+  {
+    time: '14:05:12',
+    model: 'Claude',
+    address: 'api.anthropic.com',
+    kind: 'public',
+    note: 'Zero data retention addendum signed 2026-03',
+    chars: '11,240',
+    docs: [
+      { name: 'Master services agreement.pdf', hash: 'b418b16e…' },
+      { name: 'Invoice 1042.txt', hash: '4c0d93a7…' },
+    ],
+    pictures: [{ name: 'Payment notice (photo).png', hash: '9e71f02b…' }],
+  },
+];
+---
+<div class="mc">
+  <ol class="mc-list">
+    {calls.map((c) => (
+      <li class="mc-entry">
+        <div class="mc-head">
+          <span class="mc-act">Sent to model</span>
+          <span class="mono mc-time">{c.time}</span>
+        </div>
+        <dl class="mc-fields">
+          <div><dt>Model</dt><dd>{c.model} <span class={`chip ${c.kind}`}>{c.kind}</span></dd></div>
+          <div><dt>Address</dt><dd class="mono">{c.address}</dd></div>
+          <div><dt>Data-handling note</dt><dd>{c.note}</dd></div>
+          <div><dt>Text sent</dt><dd>{c.chars} characters</dd></div>
+          <div>
+            <dt>Documents carried</dt>
+            <dd>
+              <ul>{c.docs.map((d) => <li>{d.name} <span class="mono mc-hash">{d.hash}</span></li>)}</ul>
+            </dd>
+          </div>
+          {c.pictures.length > 0 && (
+            <div>
+              <dt>Pictures</dt>
+              <dd><ul>{c.pictures.map((p) => <li>{p.name} <span class="mono mc-hash">{p.hash}</span></li>)}</ul></dd>
+            </div>
+          )}
+        </dl>
+      </li>
+    ))}
+  </ol>
+  <p class="mc-note">Two entries from an audit log, each written before the call was made. The documents are made up.</p>
+</div>
+
+<style>
+  .mc { color: var(--text); }
+  .mc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  .mc-entry { background: var(--card); border-radius: 8px; padding: 18px 20px 20px; box-shadow: 0 1px 1px rgb(8 16 30 / 20%), 0 24px 44px -20px rgb(8 16 30 / 60%); }
+  .mc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .mc-act { font: 600 1.05rem/1.3 var(--display); }
+  .mc-time { font-size: 0.8rem; color: var(--muted); }
+  .mc-fields { margin: 0; display: grid; gap: 7px; font-size: 0.9rem; line-height: 1.4; }
+  .mc-fields > div { display: grid; grid-template-columns: minmax(7.5em, 10.5em) 1fr; gap: 12px; }
+  .mc-fields dt { color: var(--muted); }
+  .mc-fields dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .mc-fields ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+  .mc-hash { font-size: 0.75rem; color: var(--muted); }
+  .mc .chip { margin-left: 6px; font-size: 0.7rem; padding: 3px 7px; }
+  .mc-note { margin: 12px 2px 0; font-size: 0.85rem; color: var(--sky-soft); }
+  @media (max-width: 460px) { .mc-fields > div { grid-template-columns: 1fr; gap: 0; } }
+</style>

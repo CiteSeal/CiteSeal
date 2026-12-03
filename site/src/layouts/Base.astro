@@ -6,7 +6,7 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 interface Props { title: string; description: string; heading?: string; lede?: string }
 const { title, description, heading, lede } = Astro.props;
-const full = title === 'CiteSeal' ? 'CiteSeal: document review with quotes you can check' : `${title} · CiteSeal`;
+const full = title === 'CiteSeal' ? 'CiteSeal: evidence management with AI and a full audit trail' : `${title} · CiteSeal`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
 <!doctype html>
