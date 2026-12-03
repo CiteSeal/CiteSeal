@@ -154,7 +154,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
         </div>
         <div>
           <dt>Its limits are listed.</dt>
-          <dd>It does not authenticate documents, tell speakers apart or read spreadsheets. <a href="/limits/">The full list of what it does not do.</a></dd>
+          <dd>It does not authenticate documents, tell speakers apart or read scans in languages other than English. <a href="/limits/">The full list of what it does not do.</a></dd>
         </div>
       </dl>
       <p style="margin-top: 2rem"><a href="/evidence/">How the evidence record works, in detail</a></p>
@@ -168,12 +168,13 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
         <table>
           <thead><tr><th>Kind of file</th><th>How it is read</th><th>Can it be quoted in a finding?</th></tr></thead>
           <tbody>
-            <tr><td>PDF with text, Word (.docx), email (.eml), plain text, CSV, HTML</td><td>The text is taken from the file.</td><td>Yes</td></tr>
+            <tr><td>PDF with text, Word (.docx, .doc), email (.eml), plain text, CSV, HTML</td><td>The text is taken from the file.</td><td>Yes</td></tr>
+            <tr><td>Spreadsheets: Excel (.xlsx, .xlsm, .xls) and OpenDocument (.ods)</td><td>Each sheet's cells, row by row, with its formulas, comments and whatever it keeps hidden. Numbers are read as the file stores them, not as they are formatted.</td><td>Yes, cited by sheet and cells</td></tr>
             <tr><td>Scanned PDF, photograph (including iPhone HEIC) or screenshot of a document</td><td>The app recognizes the printed text in the picture (known as OCR), on your computer, in English only.</td><td>Yes, labeled “read by OCR”</td></tr>
             <tr><td>Video (MP4, MOV, WebM)</td><td>Frames sampled about once a second; on-screen writing read by OCR. You can also play it yourself and capture frames.</td><td>On-screen writing only, cited by frame and time</td></tr>
             <tr><td>Handwriting, forms and tables in scans</td><td>The model looks at the picture, or writes a transcript that keeps the layout and marks what it cannot read.</td><td>Yes, from a transcript. It is the model's reading, so check it against the original.</td></tr>
             <tr><td>Sound recordings, and what is said in a video</td><td>Written out on your computer as a speech transcript with the time of each line. It can mishear and does not say who is speaking.</td><td>Yes, from the transcript, with the time</td></tr>
-            <tr><td>Spreadsheets, archives</td><td>Listed and fingerprinted, but not read.</td><td>No</td></tr>
+            <tr><td>Archives, presentations</td><td>Listed and fingerprinted, but not read.</td><td>No</td></tr>
           </tbody>
         </table>
       </div>
