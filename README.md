@@ -354,8 +354,8 @@ python3 scripts/demo-video/voiceover.py .demo-video/run1/walkthrough.mp4 .demo-v
 cp .demo-video/run1/walkthrough-final.mp4 docs/screens/citeseal-sffa-walkthrough.mp4 && cp .demo-video/run1/walkthrough.jpg docs/screens/citeseal-sffa-walkthrough.jpg
 ```
 
-`voiceover.py` needs `ATLAS_CLOUD_KEY` in the repository's `.env` (gitignored). The narrator is MiniMax
-speech-2.6-hd (voice `English_compelling_lady1`) and the music MiniMax music-3.0, both through Atlas Cloud; each line
+`voiceover.py` needs `ATLAS_CLOUD_KEY` in the repository's `.env` (gitignored). The narrator is ElevenLabs
+v4 Turbo (voice `Jessica`) and the music MiniMax music-3.0, both through Atlas Cloud; each line
 starts at a set time in the cut and the script stops if one would run into the next, so a changed cut or wording is
 caught. What it generates is kept in a `voiceover` folder beside the output and reused. Qwen's speech models were
 tried first and do not work on a Token Plan key: every voice fails with "Engine error [411]".

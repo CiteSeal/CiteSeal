@@ -1,7 +1,7 @@
 """Add a narrator and a music bed to the cut walkthrough.
 
 Usage: python3 voiceover.py IN.mp4 OUT.mp4 [WORK_DIR]
-Needs ATLAS_CLOUD_KEY in the repository's .env. Speech is MiniMax speech-2.6-hd and music is MiniMax music-3.0,
+Needs ATLAS_CLOUD_KEY in the repository's .env. Speech is ElevenLabs v4 Turbo (voice Jessica) and music is MiniMax music-3.0,
 both through Atlas Cloud (https://www.atlascloud.ai/docs/models/audio). Generated audio is kept in WORK_DIR (default:
 beside OUT) and reused, so only changed lines are made again; delete a file there to remake it.
 
@@ -10,7 +10,7 @@ one. The script stops if a line runs over, so a change of wording or of the cut 
 """
 import hashlib, json, os, subprocess, sys, time, urllib.error, urllib.request
 
-VOICE = 'English_compelling_lady1'
+VOICE = 'Jessica'
 MUSIC_PROMPT = ('Calm, modern instrumental underscore for a software product walkthrough. Soft piano, warm pads, light '
                 'pulsing synth, gentle steady rhythm, no drum hits, no vocals. Unobtrusive, focused, trustworthy, slowly building.')
 # (start in seconds, text). A line must end before the next one starts.
@@ -78,15 +78,15 @@ def seconds(file):
     return float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], capture_output=True, text=True, check=True).stdout)
 
 
-def named(kind, body):
-    return os.path.join(work, f'{kind}-{hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:12]}.wav')
+def named(kind, body, ext='wav'):
+    return os.path.join(work, f'{kind}-{hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:12]}.{ext}')
 
 
 length = seconds(src)
 voice = []
 for i, (start, text) in enumerate(LINES):
-    body = {'model': 'minimax/speech-2.6-hd', 'text': text, 'voice': VOICE, 'format': 'wav', 'sample_rate': 44100, 'language_boost': 'English', 'speed': 1.0}
-    file = generate(body, named('line', body))
+    body = {'model': 'elevenlabs/v4-turbo/text-to-speech', 'text': text, 'voice': VOICE, 'output_format': 'mp3_44100_128', 'stability': 0.5, 'similarity_boost': 0.75, 'apply_text_normalization': 'auto'}
+    file = generate(body, named('line', body, 'mp3'))
     end = start + seconds(file)
     until = LINES[i + 1][0] if i + 1 < len(LINES) else length
     print(f'{start:6.1f}-{end:6.1f}  {text}')
