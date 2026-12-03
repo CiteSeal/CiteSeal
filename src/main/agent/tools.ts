@@ -57,6 +57,7 @@ const ORDER = [
   'read_review_table',
   'answer_review_cell',
   'add_review_rows',
+  'create_review_table',
 ];
 
 /** Everything the assistant can do in one session of one project. The tools themselves are in tools/, by what they are for. */

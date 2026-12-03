@@ -66,6 +66,14 @@ table. Whichever you choose opens the table's form with its name and questions f
 take out before the table is made; nothing about the choice is kept. To make another table later, use the **⋯**
 menu beside **Fill with the assistant…** and choose **New table…**, which starts blank.
 
+**Or ask the assistant.** In a session, ask for the table in your own words: "Make a table of the leases in the Leases
+folder: when each ends, the monthly rent, and whether the tenant may assign." The assistant sets it up with a heading,
+a question and a form of answer for each column, and the files or whole folders you named, then says what it made. It
+checks for a table that already asks those questions first, and two tables cannot share a name. The table appears on
+the Review tables tab with every cell empty, and is yours to change like any other. The audit log records that the
+assistant made it, in the session it was asked for, and on whose behalf. The assistant does not change a table's
+questions afterwards: use **Edit…** for that.
+
 Each question has a **heading**, which the column shows ("Term"), the
 question itself as you would ask a colleague ("When does the lease end?"), and the form its answer takes:
 

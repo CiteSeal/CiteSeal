@@ -376,6 +376,74 @@ describe('the review table', () => {
     expect(read.rows[2].evidence_id).toMatch(/not opened yet/);
   });
 
+  it('lets the assistant set up a table from whole folders or named files, empty, once per name', async () => {
+    const { api, store, audit, project, sourceId, ka, kc, run, sentences } = await setup();
+    const made = await run('create_review_table', {
+      name: 'Older leases',
+      questions: [
+        { heading: 'Rent', question: 'What is the monthly rent, in USD?', answer_as: 'number' },
+        { heading: 'Landlord', question: 'Who is the landlord?', answer_as: 'text' },
+      ],
+      folders: [{ source_id: sourceId, folder_id: '/Case/Older' }],
+      files: [{ source_id: sourceId, file_id: '/Case/lease-a.txt' }],
+    });
+    expect(made).toMatchObject({
+      name: 'Older leases',
+      files: 2,
+      questions: [{ heading: 'Rent' }, { heading: 'Landlord' }],
+    });
+    const table = (await api.listReviewTables(project.id)).find((t) => t.id === made.table_id)!;
+    expect(table.rows.map((r) => r.key).sort()).toEqual([ka, kc].sort());
+    expect(table.columns.map((c) => c.kind)).toEqual(['number', 'text']);
+    expect(table.createdBy).toBe(store.db.workspace.currentMemberId);
+    expect(await api.listReviewCells(table.id)).toEqual([]);
+    expect(audit.readAll().at(-1)).toMatchObject({
+      action: 'table.create',
+      actor: `agent:${store.db.workspace.currentMemberId}`,
+    });
+    expect(sentences()).toContain(
+      'The AI assistant (for Owner) set up the review table “Older leases”, asking 2 questions of 2 documents.',
+    );
+
+    // A whole source: every file in it, and in the folders inside it.
+    const all = await run('create_review_table', {
+      name: 'Every file',
+      questions: [{ heading: 'Kind', question: 'What kind of document is it?', answer_as: 'text' }],
+      folders: [{ source_id: sourceId }],
+    });
+    // The fixture's own two files in /Case count too; nothing from /Board, which is outside the project's folder.
+    expect(store.db.reviewTables.find((t) => t.id === all.table_id)!.rows.map((r) => r.path)).toEqual([
+      '/Case/contract.txt',
+      '/Case/notes.md',
+      '/Case/lease-a.txt',
+      '/Case/lease-b.txt',
+      '/Case/Older/lease-c.txt',
+    ]);
+
+    await expect(
+      run('create_review_table', {
+        name: ' older LEASES ',
+        questions: [{ heading: 'X', question: 'Q?', answer_as: 'text' }],
+      }),
+    ).rejects.toThrow(/already has a table named "Older leases"/);
+    await expect(
+      run('create_review_table', {
+        name: 'Elsewhere',
+        questions: [{ heading: 'X', question: 'Q?', answer_as: 'text' }],
+        folders: [{ source_id: sourceId, folder_id: '/Board' }],
+      }),
+    ).rejects.toThrow(/outside the folder/);
+    await expect(
+      run('create_review_table', {
+        name: 'Doubled',
+        questions: [
+          { heading: 'Rent', question: 'A?', answer_as: 'text' },
+          { heading: 'rent', question: 'B?', answer_as: 'text' },
+        ],
+      }),
+    ).rejects.toThrow(/Two questions are headed/);
+  });
+
   it('lists every file of a folder added to the project at once, and none of one taken out', async () => {
     const { api, project, store } = await setup();
     const files = async () =>

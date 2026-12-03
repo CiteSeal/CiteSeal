@@ -73,6 +73,7 @@ describe('agent tools', () => {
       'read_review_table',
       'answer_review_cell',
       'add_review_rows',
+      'create_review_table',
     ]);
     for (const t of tools) expect(t.spec.inputSchema.type).toBe('object');
   });

@@ -475,7 +475,13 @@ function describeTool(who: string, d: D, doc: (id: unknown, fallback?: unknown) 
     case 'answer_review_cell':
       return end(`answered for ${doc(i.evidence_id)} in a review table`);
     case 'add_review_rows':
-      return end(`added ${plural(list(i.files).length, 'file')} to a review table`);
+      return end(
+        list(i.folders).length
+          ? `added the files of ${plural(list(i.folders).length, 'folder')} to a review table`
+          : `added ${plural(list(i.files).length, 'file')} to a review table`,
+      );
+    case 'create_review_table':
+      return end(`set up the review table ${q(str(i.name) ?? 'untitled')}`);
     case 'read_finding':
       return end('read a finding in full');
     case 'list_highlights':

@@ -40,6 +40,7 @@ export const TOOL_LABEL: Record<string, string> = {
   read_review_table: 'Read a review table',
   answer_review_cell: 'Answered in a review table',
   add_review_rows: 'Added rows to a review table',
+  create_review_table: 'Set up a review table',
   delegate_task: 'Delegated a task',
 };
 
@@ -86,6 +87,7 @@ export const TOOL_PLAIN: Record<string, string> = {
   read_review_table: 'the review tables',
   answer_review_cell: 'answers in a review table',
   add_review_rows: 'rows added to a review table',
+  create_review_table: 'a new review table',
   delegate_task: 'a task handed to a helper',
 };
 

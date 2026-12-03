@@ -34,7 +34,7 @@ its own document with a quotation checked word for word (`answer_review_cell`, `
 `add_review_rows`), or by a person; confirm and reject cell by cell or all at once; chosen rows filled first as a trial;
 a reworded question marks its answers as answers to the earlier wording; confirmed cells are never overwritten; shared
 with the team like findings; Excel (answers, quotations, questions) and CSV export, and a line per table on the report's
-cover. Rows are files in the project's folders, chosen by folder, and opened only when answered. Still open from the
+cover. Rows are files in the project's folders, chosen by folder, and opened only when answered. The assistant can set a table up when asked (`create_review_table`), from named files or whole folders. Still open from the
 plan below: assigning rows to reviewers, and finding cells from the search box.
 
 A grid with documents as rows and questions as columns. Each cell is an answer with a quotation checked like a

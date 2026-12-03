@@ -91,7 +91,8 @@ Pick one of the suggested questions in the middle of the screen or type your own
 
 - "List every document in this project with a one-line description of each."
 - "Find clauses about renewal or termination and record a finding for each, with citations."
-- "Fill the Leases table." (Set the table up first on the Review tables tab; see
+- "Make a table of the leases in the Leases folder: when each ends, the monthly rent and the governing law." (The
+  assistant sets up the table on the Review tables tab and then fills it; see
   [chapter 6](06-findings-evidence-audit.md#review-tables).)
 - "Build a chronology of the events in these documents." (Each event goes on the Chronology tab with its quote; see
   [chapter 6](06-findings-evidence-audit.md#the-chronology).)
@@ -346,6 +347,7 @@ is greyed out while the assistant is answering. The PDF review report (chapter 6
 | Label files (not folders) with a category, tags and the date they were written | Labeled files |
 | Record how two files relate | Linked files |
 | Record a finding with quotes | Recorded finding |
+| Set up a [review table](06-findings-evidence-audit.md#review-tables) when you ask for one: its questions, and the files or whole folders it covers | Set up a review table |
 | Answer the questions of a [review table](06-findings-evidence-audit.md#review-tables) for each file, opening it first, with quotes; and add files from the project's folders to it as rows when you ask | Answered in a review table, Added rows to a review table |
 | Add a dated event to the [chronology](06-findings-evidence-audit.md#the-chronology), with quotes | Added to the chronology |
 | Add a person or an organization to [who's who](06-findings-evidence-audit.md#whos-who), with quotes that name them | Added to who's who |

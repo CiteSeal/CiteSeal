@@ -10,7 +10,7 @@ import {
 } from '../../../shared/reviewTable';
 import { FACT_DATE_HINT } from '../../../shared/chronology';
 import { clip, errorText } from '../../../shared/text';
-import type { Citation, ReviewCell, ReviewRow } from '../../../shared/types';
+import type { Citation, ReviewCell, ReviewRow, ReviewTable } from '../../../shared/types';
 import { checkQuote } from '../../quoteCheck';
 import {
   cellDetail,
@@ -24,7 +24,9 @@ import {
   tableFields,
 } from '../../reviewTables';
 import { fileKey } from '../../fileindex';
-import { now } from '../../util';
+import { DERIVED_FOLDER } from '../../connectors/derived';
+import { OutOfScopeError } from '../../evidence';
+import { now, newId } from '../../util';
 import { type AgentTool, defineTool, LIST_PAGE, type ToolKit, whoOf } from './define';
 
 /** How each form of answer is written, for the model. */
@@ -35,9 +37,82 @@ const HOW: Record<ReviewCell['kind'], string> = {
   number: 'the number alone, in digits (125000, 2.5), with no units or currency signs',
 };
 
+/** Files named one by one, or whole folders, as the tools take them. */
+const fileList = z
+  .array(z.object({ source_id: z.string(), file_id: z.string() }))
+  .max(1000)
+  .optional()
+  .describe('Files by source_id and file_id, from list_folder or search_files. They need not be opened.');
+const folderList = z
+  .array(
+    z.object({
+      source_id: z.string(),
+      folder_id: z.string().optional().describe("A folder's id from list_folder; omit for the whole source."),
+    }),
+  )
+  .max(50)
+  .optional()
+  .describe('Folders whose every file, in every folder inside them too, becomes a row.');
+
+/** The most files a folder given to a table may hold; more is a sign the wrong folder was named. */
+const MAX_FOLDER_FILES = 5000;
+
 // Review tables: the reviewers ask the same questions of many documents, and each cell is one document's answer.
 export function reviewTableTools(kit: ToolKit): AgentTool[] {
-  const { ctx, project, store, evidence, audit, agentActor, open } = kit;
+  const { ctx, project, store, evidence, audit, agentActor, open, sourceById } = kit;
+
+  /**
+   * The rows the files and folders given stand for, each looked up in its folder, so only files inside the project's
+   * folders become rows. A folder brings every file under it, leaving out the copies the app keeps in _CiteSeal.
+   */
+  const rowsFrom = async (
+    files: { source_id: string; file_id: string }[] = [],
+    folders: { source_id: string; folder_id?: string }[] = [],
+  ): Promise<Map<string, ReviewRow>> => {
+    const out = new Map<string, ReviewRow>();
+    const add = (sourceId: string, e: { ref: string; name: string; path: string }) => {
+      const key = fileKey(sourceId, e.ref);
+      out.set(key, { key, sourceId, fileRef: e.ref, name: e.name, path: e.path });
+    };
+    for (const f of files) {
+      const { sourceId, entry } = await kit.fileIn(f.source_id, f.file_id);
+      add(sourceId, entry);
+    }
+    for (const f of folders) {
+      const source = sourceById(f.source_id);
+      const connector = ctx.connectorFor(source.connectionId);
+      let top = source.root;
+      if (f.folder_id) {
+        top = await connector.stat(f.folder_id);
+        if (top.kind !== 'folder') throw new Error(`"${top.path}" is a file. Give it in files, not folders.`);
+        if (!connector.within(top, source.root))
+          throw new OutOfScopeError(`"${top.path}" is outside the folder this source is limited to.`);
+      }
+      const pending = [top];
+      let found = 0;
+      while (pending.length > 0) {
+        const folder = pending.shift()!;
+        let cursor: string | undefined;
+        do {
+          const page = await connector.list(folder, cursor);
+          for (const e of page.entries) {
+            if (!connector.within(e, source.root)) continue;
+            if (e.kind === 'folder') {
+              if (e.name !== DERIVED_FOLDER) pending.push(e);
+              continue;
+            }
+            if (++found > MAX_FOLDER_FILES)
+              throw new Error(
+                `"${top?.path ?? '/'}" holds more than ${MAX_FOLDER_FILES} files. Name a folder further down, or the files themselves.`,
+              );
+            add(source.id, e);
+          }
+          cursor = page.nextCursor;
+        } while (cursor);
+      }
+    }
+    return out;
+  };
 
   return [
     defineTool(
@@ -268,26 +343,97 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
     ),
 
     defineTool(
+      'create_review_table',
+      'Set up a new review table, when the reviewer asks for one or agrees to your suggestion of one: the same questions ' +
+        'asked of many files, one row per file and one column per question. Give each question a short heading, the ' +
+        'question as a reviewer would ask it of one document, and the form of its answer. Give the files by source_id ' +
+        'and file_id, or whole folders; nothing need be opened. The table is made empty: fill it afterwards with ' +
+        'answer_review_cell, or hand rows to helpers. Read the existing tables with read_review_table first, and do not ' +
+        'make a second table for the same questions. A reviewer can change the table on the Review tables tab.',
+      z.object({
+        name: z.string().min(1).max(120).describe('What the table is of, as the reviewer would call it: "Leases".'),
+        questions: z
+          .array(
+            z.object({
+              heading: z.string().min(1).max(80).describe('The column\'s heading: "Term", "Governing law".'),
+              question: z
+                .string()
+                .min(1)
+                .max(1000)
+                .describe('The question asked of each document: "When does the lease end?"'),
+              answer_as: z
+                .enum(['text', 'yes-no', 'date', 'number'])
+                .describe(
+                  'text: a short answer in words. yes-no: Yes or No. date: as the chronology writes one. number: digits ' +
+                    'alone, so put the unit in the question ("What is the monthly rent, in USD?").',
+                ),
+            }),
+          )
+          .min(1)
+          .max(40),
+        files: fileList,
+        folders: folderList,
+      }),
+      async ({ name, questions, files, folders }) => {
+        const same = store.db.reviewTables.find(
+          (t) => t.projectId === project.id && t.name.trim().toLowerCase() === name.trim().toLowerCase(),
+        );
+        if (same)
+          throw new Error(
+            `This project already has a table named "${same.name}" (${same.id}). Use it, or give the new one another name.`,
+          );
+        const listed = await rowsFrom(files, folders);
+        const at = now();
+        const table: ReviewTable = {
+          id: newId('tbl'),
+          projectId: project.id,
+          ...tableFields(
+            store,
+            project.id,
+            {
+              name,
+              columns: questions.map((q) => ({ label: q.heading, question: q.question, kind: q.answer_as })),
+              rows: [...listed.keys()],
+            },
+            undefined,
+            listed,
+          ),
+          createdAt: at,
+          // Who it is made for: the reviewer whose session asked for it. The audit log says the assistant made it.
+          createdBy: ctx.memberId,
+          updatedAt: at,
+        };
+        store.db.reviewTables.push(table);
+        store.save();
+        audit.append({
+          actor: agentActor,
+          projectId: project.id,
+          action: 'table.create',
+          detail: { ...tableDetail(table), chatId: ctx.chatId, model: ctx.modelLabel },
+        });
+        return {
+          table_id: table.id,
+          name: table.name,
+          questions: table.columns.map((c) => ({ column_id: c.id, heading: c.label })),
+          files: table.rows.length,
+          note:
+            table.rows.length === 0
+              ? 'Made with no files yet. Add them with add_review_rows.'
+              : 'Made, with every cell empty. It is on the Review tables tab; fill it with answer_review_cell.',
+        };
+      },
+    ),
+
+    defineTool(
       'add_review_rows',
       'Add files to a review table as new rows, when the reviewer asks for files to be added (for example ' +
-        '"every contract in the Leases folder"). Name each file by its source_id and file_id from list_folder or ' +
-        'search_files; it need not be opened. Rows already in the table are left as they are.',
-      z.object({
-        table_id: z.string(),
-        files: z
-          .array(z.object({ source_id: z.string(), file_id: z.string() }))
-          .min(1)
-          .max(1000),
-      }),
-      async ({ table_id, files }) => {
+        '"every contract in the Leases folder"). Give files by source_id and file_id, or whole folders; nothing ' +
+        'need be opened. Rows already in the table are left as they are.',
+      z.object({ table_id: z.string(), files: fileList, folders: folderList }),
+      async ({ table_id, files, folders }) => {
         const table = tableById(store, table_id, project.id);
-        const listed = new Map<string, ReviewRow>();
-        for (const f of files) {
-          // Each file is looked up in its folder, so only files inside the project's folders become rows.
-          const { sourceId, entry } = await kit.fileIn(f.source_id, f.file_id);
-          const key = fileKey(sourceId, entry.ref);
-          listed.set(key, { key, sourceId, fileRef: entry.ref, name: entry.name, path: entry.path });
-        }
+        if (!files?.length && !folders?.length) throw new Error('Name the files or the folders to add.');
+        const listed = await rowsFrom(files, folders);
         const fresh = [...listed.keys()].filter((k) => !table.rows.some((r) => r.key === k));
         if (fresh.length === 0) return { added: 0, note: 'Every one of these files is already a row.' };
         const next = tableFields(
