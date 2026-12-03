@@ -113,10 +113,7 @@ against that text like any other.
 
 ### Email threads printed to PDF
 
-A thread printed to PDF, from Outlook or from Gmail, is found the same way in the PDF's text. Once the PDF's text has
-been read (by an automated check, the assistant, or a search), the document screen offers **Pages** and **Thread**
-above it: **Thread** shows each printed message as a card, page by page, with the PDF's page numbers. A quotation
-selected there is a quotation from that page of the PDF and is checked against it.
+A thread printed to PDF is a PDF like any other: it opens as its pages. The message view is only for email files.
 
 ## Spreadsheets
 

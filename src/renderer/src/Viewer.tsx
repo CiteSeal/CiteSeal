@@ -69,7 +69,6 @@ export function DocumentViewer(props: {
   /** Making a formatted transcript of this document with an AI model. */
   const [transcribing, setTranscribing] = useState(false);
   const [pdf, setPdf] = useState<Pdf | null>(null);
-  /** A PDF that holds an email thread: shown as its pages, or as the thread's messages. */
   const [showing, setShowing] = useState<'pages' | 'thread'>('pages');
   const [citeChecking, setCiteChecking] = useState(false);
   useEffect(() => setShowing('pages'), [props.evidenceId]);
@@ -825,27 +824,11 @@ export function DocumentViewer(props: {
             trackPage();
           }}
         >
-          {doc.email && <ThreadBar email={doc.email} pdf={doc.kind === 'pdf'} showing={showing} onShow={setShowing} />}
-          {doc.kind === 'pdf' &&
-            showing === 'thread' &&
-            (doc.email?.pages ?? []).map((text, i) => (
-              <EmailSection
-                key={i + 1}
-                n={i + 1}
-                unit="page"
-                text={text}
-                thread={doc.email!.thread}
-                attachments={[]}
-                marks={marksByPage.get(i + 1) ?? NO_MARKS}
-                active={active}
-                onPick={pickOnPage}
-                onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at })}
-                onAttachment={() => {}}
-              />
-            ))}
+          {doc.email && doc.kind !== 'pdf' && (
+            <ThreadBar email={doc.email} pdf={false} showing={showing} onShow={setShowing} />
+          )}
           {doc.kind === 'pdf' &&
             pdf &&
-            !(doc.email && showing === 'thread') &&
             Array.from({ length: pdf.numPages }, (_, i) => (
               <PdfPage
                 key={i + 1}

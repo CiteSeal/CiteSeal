@@ -171,8 +171,7 @@ An email is shown as its messages: the email's own message first, with its sende
 one. The messages it quotes or forwards follow, each on a card of its own, indented by how deeply it is quoted and
 labeled as rebuilt from the email's text. A line above sums up the thread: how many messages, who wrote them, how many
 attachments. A mailbox shows one message a page. Select words anywhere, across messages too, to highlight them or
-quote them in a finding, as in a text document. A PDF that holds a printed email thread has **Pages** and **Thread**
-above it. See [chapter 14](14-file-types.md#email).
+quote them in a finding, as in a text document. See [chapter 14](14-file-types.md#email).
 
 ### Cite-checking a draft
 
