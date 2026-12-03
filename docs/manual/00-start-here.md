@@ -31,10 +31,10 @@ Class of 2023?*
 ## What you need before you start
 
 1. **The documents**, in a folder on your computer, or in Dropbox or OneDrive.
-2. **An AI model to do the reading.** This is a service you sign up for separately, such as Claude, DeepSeek or Qwen.
-   It gives you an access key (an **API key**): a long password that lets CiteSeal use your account. If your
-   documents must never leave your computer, run a model on the computer itself instead, with a free program such as
-   Ollama. [Chapter 13](13-ai-models.md) helps you choose.
+2. **An AI model to do the reading.** You sign up separately with a provider, the company or service that runs the
+   model, such as Claude, DeepSeek or Qwen. It gives you an access key (an **API key**): a long password that lets
+   CiteSeal use your account. If your documents must never leave your computer, run a model on the computer itself
+   instead, with a free program such as Ollama. [Chapter 13](13-ai-models.md) helps you choose.
 3. **About ten minutes** for the first setup.
 
 ## Step 1: Install and open the app
@@ -48,18 +48,18 @@ The first time it opens, CiteSeal asks for your name, the only thing you have to
 work you do (for our example, **Legal and litigation review**) so the assistant focuses on what matters in your
 field. **Skip setup** leaves the rest for later.
 
-Your name stays on your computer. It shows who did what in the project's history.
+The app does not send your name to the AI model. It labels what you do in the audit log and in reports.
 
 ## Step 3: Connect the AI model
 
 On the Home screen, the first step is **Connect an AI model**.
 
-1. Pick the service from the list, for example **DeepSeek**.
-2. Paste the access key the service gave you.
+1. Pick the provider from the list, for example **DeepSeek**.
+2. Paste the access key the provider gave you.
 3. Press **Save and test**. A green result means it worked.
 
-Each service in the list has a short note on what it does with your documents, and a mark: **Private** (it runs on
-your own computer) or **Public** (a company's service receives the text). An address the app does not recognize is
+Each provider in the list has a short note on what it does with your documents, and a mark: **Private** (it runs on
+your own computer) or **Public** (another company receives the text). An address the app does not recognize is
 marked **Not classified**; treat it as public. For confidential material, read the note before choosing.
 
 ## Step 4: Make a project
@@ -99,10 +99,10 @@ checking they've understood the job.
 
 ### Choosing how hard it thinks
 
-Next to the model's name in the message box is something like **· thinking high**. Click it for the **Thinking**
-slider. Further right, the model thinks longer before it answers: slower, but better on hard questions like comparing
-two versions of a document. Further left is quicker, fine for simple jobs like "list the files in this folder". If
-you're not sure, leave it where it is.
+Next to the model's name in the message box is something like **· thinking high**. Click it for the **Thinking** slider.
+Move the slider right and the model thinks longer before it answers: slower, but better on hard questions like comparing
+two versions of a document. Move it left for quicker answers, fine for simple jobs like "list the files in this folder".
+If you're not sure, leave it where it is.
 
 ## Step 7: Check what it found
 
@@ -123,13 +123,14 @@ Open the **Findings** tab, where each finding waits for you. For each one:
 2. Read them in context. Does the finding say what the page says?
 3. Press **Confirm** if it does, or **Reject** if it doesn't.
 
-Nothing counts until a person confirms it. CiteSeal has already checked the quote, character by character, against
-the stored document; you're checking whether the *conclusion* is fair.
+Nothing counts until a person confirms it. CiteSeal has already checked the quote word for word (spacing ignored)
+against the stored document. That proves the words are there, not that the finding is right; you're checking whether
+the *conclusion* is fair.
 
 ## Step 8: Share the result
 
 Open the **⋯** menu at the top right of the project and choose **Export review**, then **PDF report**. The report
-holds the confirmed findings with their quotes and pages, which documents were read, and the project's history. You
+holds the confirmed findings with their quotes and pages, which documents were read, and the audit log. You
 can hand it to a colleague, a client or the court.
 
 ## Words you'll see
@@ -139,24 +140,24 @@ can hand it to a colleague, a client or the court.
 | **Project** | One case or matter, like *SFFA v Harvard*. |
 | **Source** | A folder the project reads from. |
 | **Session** | One conversation with the assistant inside a project. |
-| **Finding** | Something the assistant (or you) recorded, with its quote and page. It waits for a person to confirm or reject it. |
+| **Finding** | Something the assistant (or you) recorded, with its quote and page. One the assistant records waits for a person to confirm or reject it; one you write starts confirmed. |
 | **Review table** | A grid asking the same questions of many documents: documents as rows, questions as columns. Each cell is one document's answer, with the quote behind it, and waits for a person to confirm or reject it like a finding. |
-| **Chronology** | The project's list of what happened and when. Each entry, a **fact**, has a date and the quote that shows it, and waits for a person to confirm or reject it like a finding. |
+| **Chronology** | The project's list of what happened and when. Each entry, a **fact**, has a date and the quote that shows it. Like a finding, one the assistant records waits for a person to confirm or reject it; one you write starts confirmed. |
 | **Who's who** | The project's list of the people and organizations in the documents, on the People tab: what the documents say each one is, the other names they go by, and the facts that name them. |
 | **Evidence** | The record of every file the assistant opened, with a fingerprint proving the file hasn't changed since. Check it from the project's ⋯ menu. |
-| **Audit log** | The project's diary: every file opened, every question sent to the AI, every decision made, and by whom. It can't be quietly edited. |
-| **Model** | The AI service doing the reading, such as DeepSeek or Claude. |
-| **Public / Private** | Whether the model is someone else's service (public) or runs on your own computer (private). |
+| **Audit log** | The project's permanent record: every file opened, every question sent to the AI, every decision made, and by whom. It can't be quietly edited. |
+| **Model** | The AI doing the reading. The **provider** is the company or service that runs it, such as DeepSeek or Claude. |
+| **Public / Private** | Whether another company runs the model (public) or it runs on your own computer (private). |
 | **Thinking** | How long the model reasons before it answers. More is slower and more careful. |
 
 ## Good habits
 
 - **Ask one clear question per session.** "Compare the 2018 and 2023 reading procedures on race" works better than
   "tell me everything about this case".
-- **Say what you want back.** "Quote each one and give the page" or "make a timeline with dates" saves a round of
-  questions.
-- **Always open the page before you confirm.** CiteSeal checks the quote, so it will be right; the conclusion drawn
-  from it might not be.
+- **Say what you want back.** "Quote each one and give the page" or "build a chronology of the key dates" saves a round
+  of questions.
+- **Always open the page before you confirm.** CiteSeal checks that the quoted words are on the page; the conclusion
+  drawn from them might still be wrong.
 - **Mind what you send.** A public model's company receives the text it reads. Choose one whose terms suit your
   material, or a private one.
 

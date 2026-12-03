@@ -8,9 +8,8 @@
   [chapter 14](14-file-types.md#speech-in-recordings-and-video)) writes out what is said and when, not who said it,
   and nothing about tone, music or other sounds. It can mishear, so the recording stays the evidence.
 - **Read spreadsheets, archives or older Office formats** (.doc, .xls, .ppt). They are acquired and given a
-  fingerprint (a SHA-256 code that changes if a single character of the file changes), but not read.
-- **Recognize text in languages other than English.** Text recognition (OCR), where the app reads the printed text
-  in a picture or scan, handles English only.
+  fingerprint, but not read.
+- **Recognize text in languages other than English.** Text recognition (OCR) handles English only.
 - **Show every picture in a HEIC file.** Only the main picture is copied to PNG for viewing (see
   [chapter 14](14-file-types.md#heic-photographs)); bursts and depth maps are not shown.
 - **Read handwriting into quotable text with certainty.** A
@@ -20,14 +19,14 @@
   (see [chapter 3](03-files.md#reviewing-a-video)).
 - **Acquire files over 200 MB.**
 - **Verify OneDrive for Business fingerprints.** That service supplies its own kind of fingerprint, which the app
-  records but does not yet check. The app's own SHA-256 fingerprint is still taken and checked.
+  records but does not yet check. The app's own fingerprint is still taken and checked.
 - **Highlight words on a picture, or highlight video.** A scanned PDF can be highlighted by recognized words or by
   drawing an area; a picture file (JPEG, PNG) by drawing an area only (see
   [chapter 4](04-highlights.md#highlighting-and-commenting)). A video is reviewed by capturing frames.
 - **Quote an area in a finding.** A finding quotes words, and an area highlight has none. On a video you capture
   frames and put notes on the picture; a frame cannot be quoted in a finding.
-- **Reproduce a document's layout in a frozen copy** (a PDF the app makes of a document so its pages, and your
-  highlights on them, stay fixed). It carries the text only. For a scan, a
+- **Reproduce a document's layout in a
+  [frozen copy](03-files.md#frozen-copies-of-text-documents).** It carries the text only. For a scan, a
   [formatted transcript](14-file-types.md#formatted-transcripts) keeps headings, lists and tables.
 - **Take unlimited steps on one message.** The assistant takes at most 60 steps (each a call to the AI model) per
   message. At that point it pauses and shows **The assistant has paused** with **Keep going** and **Stop here**.
@@ -40,14 +39,14 @@
   assistant answers one message at a time (see
   [chapter 10](10-teams.md#sharing-a-session-with-owners-and-reviewers)).
 - **Run unlimited helpers.** When the assistant hands tasks to helpers, four work at the same time and the rest wait
-  their turn. Each helper has up to 40 steps (see [chapter 2](02-projects-and-sessions.md)).
+  their turn. Each helper has up to 40 steps (see [chapter 2](02-projects-and-sessions.md#delegated-tasks)).
 - **Label or link folders.** The Files list shows files only, and labels and links are for files. A folder labeled in
   an earlier version of the app is left out of the list and its links.
-- **Update everything on every server instantly.** Typing and the assistant's answer arrive live. Where the server
-  sends change notices (CiteSeal Cloud does not yet), new projects, findings and people appear at once; otherwise
-  within about 20 seconds.
-- **Re-key a project when someone is removed.** They keep the project key their computer already had. Only a shared
-  session gets a new key, on its next turn.
+- **Update everything on every teammate's computer instantly.** Typing and the assistant's answer arrive live. Where
+  the workspace server sends [notifications](10-teams.md#notifications) (CiteSeal Cloud does not yet), new projects,
+  findings and people appear at once; otherwise within about 20 seconds.
+- **Change a project's key when someone is removed.** They keep the project key their computer already had. Only a
+  shared session gets a new key, on its next turn.
 - **Change your files.** In cloud storage the app adds only its own copies, in its `_CiteSeal` folder, including
   documents the assistant was asked to save (see
   [chapter 9](09-sources-and-cloud-storage.md#what-the-app-adds-to-your-storage)). It never replaces, moves or
@@ -60,8 +59,8 @@
   When documents disagree about an event, the assistant is told to add each version and record a finding quoting
   both; read the chronology yourself for the rest.
 - **Read a date written any other way in the chronology.** Dates are typed as `2019`, `2019-03`, `2019-03-04` or
-  `2019-03-04 14:30`, so 03/04/2019 can never be read as the wrong day. A fact's quotes cannot be changed after it is
-  saved; add a new fact instead.
+  `2019-03-04 14:30`, so 03/04/2019 can never be read as the wrong day.
+- **Change a fact's quotes.** A fact's quotes cannot be changed after it is saved; add a new fact instead.
 - **Tell people apart by anything but their names.** Who's who joins the chronology's facts to an entry by name
   alone. Two different people with the same name need different written names (add a middle initial or the role),
   and a name added to the wrong entry moves its facts there until it is removed.
@@ -70,8 +69,9 @@
   audit log and on the Files tab, but not yet in the PDF report or the JSON export (a data file that other software
   can read).
 - **Create a workspace on CiteSeal Cloud without an access code.** A code is needed while it is open by invitation.
-  CiteSeal Cloud has no login through your usual work account (single sign-on) yet, and does not yet send the change
-  notices that produce notifications.
+- **Sign in to CiteSeal Cloud with your usual work account** (single sign-on). It is not offered yet.
+- **Send notifications from CiteSeal Cloud.** It does not yet send the notices that produce
+  [notifications](10-teams.md#notifications).
 
 ## Troubleshooting
 
@@ -84,19 +84,19 @@
 | "CiteSeal could not open its data" at start | The folder the app keeps its work in could not be opened: the disk is full, the folder is not writable, or another program has it locked. The message says which. Fix that and start again. |
 | "CiteSeal stopped" | The part of the app that holds your work and runs the assistant ended unexpectedly. Everything already saved is kept. Start the app again; if it keeps happening, report it with the code the message gives. |
 | A document in a shared project "cannot be opened" | Your own Dropbox or OneDrive account is not connected, or has not been given access to the project's folder. You can still read the findings, quotes, sessions and log. Ask whoever shared the project for access to the folder, then connect that account under **Settings › Cloud storage**. The same message appears if the file was moved or deleted where it is stored. |
-| **Save and test** fails for a model | Wrong access key (API key), wrong address for the model, or a model name the access key cannot use. Use **Show available models** to pick a valid name. |
-| A helper or the assistant seems stuck on one step | Each helper shows how long it has been on its current step, counting every second. A model can take minutes to answer. If the model says it is busy or rate-limited, the app waits as long as the model asks, or a little longer each time, and asks again. If it stays busy after several tries, the step ends with the model's error; try again later or choose another model. |
-| "The connection to the model's service dropped before its answer was complete" | The network went away while the model was answering: the computer changed Wi-Fi network, a VPN reconnected, or the service closed the connection. The app had already sent the step again twice. Steps already taken, and anything the assistant or its helpers recorded, are kept. Check the connection, then send a follow-up such as "carry on". |
+| **Save and test** fails for a model | Wrong access key, wrong address for the model, or a model name the access key cannot use. Use **Show available models** to pick a valid name. |
+| A helper or the assistant seems stuck on one step | Each helper shows how long it has been on its current step, counting every second. A model can take minutes to answer. If the model says it is busy or rate-limited (the provider is refusing requests for a while because too many were sent), the app waits as long as the model asks, or a little longer each time, and asks again. If it stays busy after several tries, the step ends with the model's error; try again later or choose another model. |
+| "The connection to the model's service dropped before its answer was complete" | The network went away while the model was answering: the computer changed Wi-Fi network, a VPN reconnected, or the provider closed the connection. The app had already sent the step again twice. Steps already taken, and anything the assistant or its helpers recorded, are kept. Check the connection, then send a follow-up such as "carry on". |
 | The assistant replies but never opens anything | The model cannot use the app's tools to open documents (it lacks "tool calling"). Choose a different model. |
-| "Looked at picture" fails | The model or the service does not accept pictures. Use a model that can read pictures ("vision") for that session. |
-| The browser sign-in to a cloud provider ends with an error | The settings your organization registered with Dropbox or Microsoft for the app (the redirect address or permissions) do not match [chapter 9](09-sources-and-cloud-storage.md). |
+| "Looked at picture" fails | The model or its provider does not accept pictures. Use a model that can read pictures ("vision") for that session. |
+| The browser sign-in to a storage service ends with an error | The settings your organization registered with Dropbox or Microsoft for the app (the redirect address or permissions) do not match [chapter 9](09-sources-and-cloud-storage.md). |
 | "is outside the folder this source is limited to" | The assistant tried to reach a file outside the project's folder. Add that folder as a source if it should be in scope. |
 | A finding was not recorded: "citations could not be verified" | The quote was not word for word on that page. The assistant normally re-reads and tries again; if not, ask it to. |
 | "no longer matches its recorded SHA-256" | The stored copy of a document on this computer was damaged or changed. Do not rely on it; acquire the file again and keep the audit entry. |
 | A video "could not be decoded on this computer" | Its encoding is not supported here. The details stored inside the file (such as its author, dates and the software that made it) can still be read; convert a copy outside the app if you need to see frames, and note that the copy is not the original. |
 | "The speech model could not be downloaded" | The first speech transcript needs an internet connection to fetch the speech model from huggingface.co. Check the connection, or a firewall that blocks that site, and try again; files already fetched are kept. On a computer that must stay offline, open **This computer has no internet connection?** in the dialog and copy the files it lists into the folder it names. |
 | "The sound … could not be read on this computer" | The file has no soundtrack, or its sound is in an encoding the app cannot unpack. MP3, WAV, M4A, AAC, OGG, Opus and FLAC recordings and the soundtracks of MP4, MOV and WebM videos work. |
-| "Groq did not write out the speech (401 …)" (or DeepInfra, OpenRouter) | The server refused a piece of the recording. 401 means the access key for that AI model was wrong or revoked: fix it under **Settings › AI models**. 413 means the piece was too large, which should not happen; tell us. Other codes come from the company itself; try again later, or choose **On this computer**. |
+| "Groq did not write out the speech (401 …)" (or DeepInfra, OpenRouter) | The provider refused a piece of the recording. 401 means the access key for that provider was wrong or revoked: fix it under **Settings › AI models**. 413 means the piece was too large, which should not happen; report it to whoever supports your installation. Other codes come from the provider itself; try again later, or choose **On this computer**. |
 | "The speech recognizer ran out of memory or crashed" | The recording is too long to unpack at once on this computer. Split it into parts of an hour or so and transcribe each. |
 | "Only the person who started this session can add to it" | In a shared workspace, start your own session instead. |
 | "Verify …'s computer first" when adding someone to a project | Their computer's code has not been confirmed on yours. Ask them for the code under Settings › Workspace server and tick it under Settings › Team. |
@@ -105,7 +105,7 @@
 | A red bar: "The workspace server refused the request while …" or "Something went wrong on this computer while …" | Bringing the shared workspace up to date stopped at the step the message names. "Refused" gives the server's own reason; "on this computer" means the app itself failed. You keep seeing the last copy fetched, and what you do is sent later. Press **Retry**. If it keeps happening, the app writes each different failure once, with technical detail, to `sync-errors.log` in the app's data folder (`~/Library/Application Support/CiteSeal/data` on a Mac, `%APPDATA%\CiteSeal\data` on Windows); send that file to whoever supports your installation. It holds nothing from your documents. |
 | "The server's log for this project does not check out" | What the server sent does not match its own chain: each entry carries a fingerprint of the one before it, so a changed or deleted entry shows. Nothing from it was accepted. Tell whoever runs the server; do not rely on newer shared entries until it is explained. |
 | A shared project says it is waiting for its key | A teammate who has the project needs to verify your computer and open their app. |
-| "has changed at its source since it was acquired" | The file is no longer what was fingerprinted. Open it again to record the current version; the earlier record stays. Turn on sealed copies if you need originals preserved. |
+| "has changed at its source since it was acquired" | The file is no longer what was fingerprinted. Open it again to record the current version; the earlier record stays. Turn on **Keep a sealed copy of every document opened** ([chapter 12](12-audit-evidence-and-export.md#no-copies-are-kept-unless-you-ask)) if you need originals preserved. |
 | "not found in the folders chosen" when moving a project to the team | A document on record is not in the cloud folder you chose, or its copy there differs from what was reviewed. Copy the original there, or tick **Leave these behind**. |
 | "The move has started but not all of it has reached the server yet" | The connection dropped during a move. Press **Move to the team** again when you are back online; nothing is sent twice. |
 | Verify reports a broken audit chain | An entry was altered or removed outside the app. Treat the log from that entry onward as unreliable and keep the file as it is for examination. |

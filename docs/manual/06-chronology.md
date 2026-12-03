@@ -7,9 +7,9 @@ on the page is not saved.
 
 The facts sit in one panel; each year's heading stays at the top while you scroll through that year.
 Beside the dates runs a line, unbroken from the first year to the last fact. A seal on it marks a confirmed fact and
-an open ring a proposed one, so you can see what is left to check at a glance. Each year is a station on the line,
-showing how many facts it holds and how many are proposed. Once every fact of a year is confirmed, its station
-carries the seal and the heading says so ("7 facts, all confirmed"). A fact that quotes several passages shows the
+an open ring a proposed one, so you can see what is left to check at a glance. Each year has a mark on the line,
+showing how many facts it holds and how many are proposed. Once every fact of a year is confirmed, its mark carries
+the seal and the heading says so ("7 facts, all confirmed"). A fact that quotes several passages shows the
 first; **Show 2 more passages** (or as many as there are) shows the rest. A line under the filters says how many facts
 are shown and how many of them are proposed.
 
@@ -25,15 +25,14 @@ its document gives it and records a finding about the conflict, quoting both.
 recorded. **Confirm all proposed** confirms every proposed fact the list shows (with a filter on, it says how many,
 and confirms only those). It asks first: each fact is recorded as confirmed by you, and the audit log names each one
 and notes they were confirmed together, so use it only for facts whose passages you have read. **Undo**, on the line
-under the filters, puts that batch back to proposed straight afterward. Click a document's name under a quote to open
+under the filters, puts that batch back to proposed right afterward. Click a document's name under a quote to open
 it at that page. Rejected facts are hidden. The status menu under **Filters** shows only the proposed facts (those
 still waiting for a decision), only the confirmed, only the rejected, or every fact.
 
 **Dates.** A fact's date is as precise as the documents allow: a year (`2019`), a month (`2019-03`) or a day
-(`2019-03-04`), with a time (`2019-03-04 14:30`) when one is written. It is shown in words, such as "March 2019".
-Tick **The documents give this date only roughly** when they say "about" or "early March"; the date then reads
-"About March 2019". For something that lasted a while, give **Until** as well. A year comes before the months in
-it, and a month before its days.
+(`2019-03-04`), with a time (`2019-03-04 14:30`) when one is written. It is shown in words, such as "March 2019",
+or "About March 2019" when the documents give it only roughly. In the list, a fact dated only to a year comes before
+facts dated to a month in that year, and a month before its days.
 
 **Nothing on record.** Where the chronology has a long empty stretch, the line turns to dashes between the two facts,
 with the length beside it ("about 7 months") and a sentence: "Nothing on record between April 2019 and November 18,
@@ -58,10 +57,14 @@ Press **Add a fact** and fill in **When**, **What happened**, and, if you wish, 
 the page (or section, or frame) and paste the words exactly. A fact without a quote is saved and marked **note**: it
 rests on what you know, with no document behind it.
 
+Tick **The documents give this date only roughly** when they say "about" or "early March"; the date then reads "About
+March 2019". For something that lasted a while, give **Until** as well.
+
 You can also add a fact while reading a document: select the words that show the event and press **Add to
 chronology**. The form opens beside the page with those words as its quote.
 
-Press **Add to chronology** to save. The new fact is brought into view where it falls in time and marked for a moment.
+To save the fact, press the form's own **Add to chronology** button. It saves the fact whether you opened
+the form with **Add a fact** or from a document. The new fact is brought into view where it falls in time and marked for a moment.
 A fact you write carries your name and starts as confirmed, as your own finding does.
 
 **Edit** on a fact changes its date, statement, people and issues. Its quotes stay as they were checked; to quote

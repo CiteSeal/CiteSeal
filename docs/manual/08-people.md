@@ -1,8 +1,9 @@
 # 8. People
 
-The **People** tab lists the people and organizations in the documents, apart and by name. Each entry has the name the documents use most, what the documents say they are (their **role**, such as "Chief
+The **People** tab holds the project's who's who: the people and organizations in the documents, listed separately,
+each by name. Each entry has the name the documents use most, what the documents say they are (their **role**, such as "Chief
 Executive, Acme Corp"), the **other names** the documents use for them ("Ms. Diaz", "A. Diaz", an email address), and
-the passages that show it, checked word for word like a finding's quotes.
+the passages that name them, checked word for word like a finding's quotes.
 
 ![Who's who: each person with their role, other names and quote, and beside them the facts of the chronology that name them](../screens/people.png)
 
@@ -23,7 +24,7 @@ confirmed.
 
 **One name, one entry.** No two entries in a project share a name, whatever the capitals or spacing, because the
 chronology could not tell them apart. A name another entry already has is refused, with the name of that entry. A
-rejected entry gives its names up.
+rejected entry's names can be used again.
 
 **Names the chronology uses that are not listed yet** are gathered at the end of the tab, each with how many facts use
 it; the line under the filters links there. For each one, **Add** starts a new entry with that name. Or choose who it
@@ -37,12 +38,12 @@ facts joined. **See them** takes you to that person with those facts marked; **U
 returns it to the list. The line stays until your next merge. To take back an older merge, edit that entry and remove
 the name from its other names.
 
-Each entry's buttons, and who recorded it, are under its name. **Checking and changing an entry** work as for a fact:
-**Confirm**, **Reject** and **Reopen**, and **Edit** for the name, kind, role, other names and note, while the quotes
+**Checking and changing an entry.** Each entry's buttons, and who recorded it, are under its name. They work as for a
+fact: **Confirm**, **Reject** and **Reopen**, and **Edit** for the name, kind, role, other names and note, while the quotes
 stay as checked. A change to someone else's entry puts it back to proposed, for someone to confirm as it now reads,
 unless only the note changed; one you wrote stays confirmed in your name. Type in the search box to find someone by
 name, role, other names or note, or open **Filters** to show only people, only organizations, or entries of one
 status.
 
-In the chronology, a person in who's who is found by any of their names: choosing **Ana Diaz** in the person menu, or
-clicking a chip that says "Ms. Diaz", shows every fact that names her either way.
+In the chronology, a person in the who's who is found by any of their names: choosing **Ana Diaz** in the person menu, or
+clicking a name that says "Ms. Diaz", shows every fact that names her either way.

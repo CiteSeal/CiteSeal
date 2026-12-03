@@ -1,10 +1,10 @@
 # 4. Highlights
 
-A highlight marks a passage in a document, with an optional comment and replies under it. You and the assistant make highlights on a document's screen; the **Highlights** tab lists every one in the project.
+A highlight marks a passage in a document, with an optional comment and replies under it. You and the assistant make highlights on the document screen; the **Highlights** tab lists every one in the project.
 
 ## Highlighting and commenting
 
-![The file review screen: a trial exhibit with a highlighted line, and the panel with the findings that quote it and the comment](../screens/viewer-highlight.png)
+![The document screen: a trial exhibit with a highlighted line, and the panel with the findings that quote it and the comment](../screens/viewer-highlight.png)
 
 - **Highlight:** select words on the page and pick one of seven colors: yellow, green, blue, pink, orange, purple
   or teal.
@@ -13,20 +13,19 @@ A highlight marks a passage in a document, with an optional comment and replies 
   line; Esc or **Cancel** closes the box without saving. To change a comment, point at it and press the pencil. Type
   **@** to mention a person on the project or another document: a person's name shows in bold, and a document's name
   is a link that opens it.
-- **Find its comment:** click a highlight on the page and the panel scrolls to its comment and marks it, reopening
-  the panel if you had put it away.
+- **Find its comment:** click a highlight on the page and the side panel scrolls to its comment and marks it,
+  reopening the panel if you had put it away.
 - **Change or remove:** each highlight has color dots and a **Remove highlight** button. Removing a highlight also
   removes its replies, and the audit log keeps a record of what it said.
-- **Reply:** once there is a comment, the button says **Reply** and adds a reply under it, as in a shared document,
-  written and sent the same way. Each reply shows who wrote it and when. Only its writer can change or delete it, with
-  the pencil and bin that appear beside their name on pointing. A deleted reply leaves "A reply by … was deleted" in
+- **Reply:** once a highlight has a comment, the button reads **Reply**. Write and save a reply as you would a
+  comment. Each reply shows who wrote it and when. Only its writer can change or delete it, with
+  the pencil and bin that appear beside their name when you point at it. A deleted reply leaves "A reply by … was deleted" in
   its place, and the audit log keeps what it said.
 - **Resolve:** press **Resolve** once a thread's question is settled. The thread folds into one line, marked with a
-  seal, saying who resolved it and when; **Show** reads it and **Reopen** starts it again. Changing a highlight's color
-  or comment does not reopen its thread. Owners and reviewers can reply and resolve; viewers can read the threads.
-- **Quoted in findings:** passages that findings quote are underlined on the page and listed under Findings in the side panel, with a seal on those a person has confirmed.
-
-- **Highlight an area:** press the area button at the top of the review screen (a square inside corners), drag a
+  seal, saying who resolved it and when; **Show** opens it and **Reopen** starts it again. Changing a highlight's color
+  or comment does not reopen its thread. [Owners and reviewers](10-teams.md#roles) can reply and resolve; viewers can read the threads.
+- **Quoted in findings:** passages that findings quote are underlined on the page and listed under Findings in the panel, with a seal on those a person has confirmed.
+- **Highlight an area:** press the area button at the top of the document screen (a square inside corners), drag a
   box on the page, and pick a color. Use it for a signature, a stamp, a face in a photograph or part of a
   screenshot. It needs no words, so it works at once on any PDF page, scanned or not, without waiting for the scan to
   be read, and on a picture file (JPEG, PNG and the like). It is listed as "An area of the page" ("An area of the
@@ -39,6 +38,15 @@ A highlight marks a passage in a document, with an optional comment and replies 
   point takes a comment and cannot be quoted in a finding. When you export a document's comments, each point is drawn
   on the original as a numbered pin, and the list shows the page around it.
 
+**Scanned PDFs** can be highlighted by their words too. The words OCR read on each page are laid invisibly over the
+picture, so you select them like any other text. Each page is read when you reach it, about a second after it
+appears. What you select is the OCR's reading, which can be wrong, so check it against the picture. A scanned page
+that carries a short digital stamp (an exhibit number, a case number) is still read by OCR, not mistaken for a page
+that already has text, and keeps the stamp's text.
+
+A highlight is tied to the page and the exact words, and is refused if those words are not on that page. Finding
+quotes are held to the same rule, and it applies to the assistant's highlights too.
+
 ## Every highlight in the project
 
 ![The Highlights tab: highlights grouped by trial transcript, each with its quote, comment, color and page](../screens/highlights.png)
@@ -49,12 +57,3 @@ thread is resolved. Click one to open its document at that page; click a documen
 color buttons at the top show only one color's highlights.
 
 ![An area highlight drawn around a trial exhibit sticker, listed in the panel as "An area of the page" with its comment](../screens/area-highlight.png)
-
-**Scanned PDFs** can be highlighted by their words too. The words OCR read on each page are laid invisibly over the
-picture, so you select them like any other text. They appear about a second after the page, read for that page only,
-so a long scan does not wait for its other pages. What you select is the OCR's reading, which can be wrong, so check
-it against the picture. A page with only a short digital stamp on it (an exhibit number, a case number) is read by
-OCR as well, and keeps the stamp's text.
-
-A highlight is tied to the page and the exact words, and is refused if those words are not on that page. Finding
-quotes are held to the same rule, and it applies to the AI assistant's highlights too.

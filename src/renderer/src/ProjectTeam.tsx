@@ -96,8 +96,8 @@ export function TeamTab({
       </div>
       {alone && isOwner && (
         <div className="team-invite">
-          <span>It's just you so far. Invite a colleague to review this case with you.</span>
-          <button onClick={() => openSettings('Team')}>Invite a colleague</button>
+          <span>It's just you so far. Invite a teammate to review this case with you.</span>
+          <button onClick={() => openSettings('Team')}>Invite a teammate</button>
         </div>
       )}
       {shared && isOwner && !alone && (

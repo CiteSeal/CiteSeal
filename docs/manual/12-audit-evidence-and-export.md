@@ -25,29 +25,31 @@ When the assistant [delegates a task](02-projects-and-sessions.md#delegated-task
 - each question the helper asked and who answered it (the assistant or you), with fingerprints of both;
 - how the helper ended, how many steps it took, and fingerprints of its report and of its whole working history.
 
-Before December 2026, two copies of the app open on the same computer at once could split the log into two chains for a
-few minutes. **Verify the audit log** reports such a split as a side branch, with when it happened and how many entries are on it, not
-as a break: every entry on both sides is intact and links to an earlier one, and none is missing. The app now continues
-a single chain in that case.
-
 The **What happened** column says each entry in a plain sentence, for example: "The AI assistant (for Rey Rodrigues)
 searched “20181015-Day-1.pdf” for “exhibit”." The app works the sentence out from the recorded entry by fixed rules,
 with no AI model involved, so the same entry always reads the same and anyone can check it against the entry. Documents
 and people are named from the identifiers in the entry. **Recorded JSON** under each sentence shows the entry itself as
 a data file (JSON) that other software can read; tick **Show the recorded JSON** to show it for every row. The JSON is
-the record; the sentence is a reading aid. The PDF export prints both.
+the record; the sentence is a reading aid. The PDF report prints both.
+
+Before December 2026, two copies of the app open on the same computer at once could split the log into two chains for a
+few minutes. **Verify the audit log** reports such a split as a side branch, with when it happened and how many entries are on it, not
+as a break: every entry on both sides is intact and links to an earlier one, and none is missing. The app now continues
+a single chain in that case.
 
 ### Filtering the log and opening an entry
 
 Above the log, three filters narrow it:
 
 - **Status**: **Failed or refused** (a model call that failed, a step of the assistant that failed, a quote the app
-  refused, a file that did not match its fingerprint or its provider's hash), **Cut short or retried** (a call sent
+  refused, a file that did not match its fingerprint or the storage service's own fingerprint of it), **Cut short or retried** (a call sent
   again after the connection dropped, a stopped assistant, a reply cut off at the output limit, a document not found
   where it was looked for) or **Completed**. The app works the status out by fixed rules, as it does the sentence.
   Entries that are not completed are marked in the **Action** column.
-- **Person**: a person, with everything the assistant did for them; the assistant alone, for one person; or **The
-  app**, for what it did by itself.
+- **Person**: choose one of these:
+  - a person, with everything the assistant did for them;
+  - the assistant alone, for one person;
+  - **The app**, for what it did by itself.
 - **File**: type part of a document's name and choose it from the list, which shows how many entries name each one;
   with nothing typed, it lists the documents named most often. It keeps every entry that names that document, whether
   it was opened, sent to a model, cited, compared or checked. Escape, or the cross in the box, clears it.
@@ -66,13 +68,14 @@ person or document. **Previous** and **Next**, or the left and right arrow keys,
 show.
 
 **Place in the chain** shows the entry's fingerprint between the entry it links back to and the entry that links to
-it. Click either to open it, and so walk the chain by hand the way **Verify the audit log** walks it. When Verify has
-passed since you opened the tab, the entry's fingerprint carries the seal, meaning it was recomputed and matched. The
-seal is never shown on Verify's word from an earlier visit.
+it. Click either to open it, and so walk the chain by hand the way **Verify the audit log** walks it. When the
+verification has passed since you opened the tab, the entry's fingerprint carries the seal, meaning it was recomputed
+and matched. The seal is never shown on the strength of a verification from an earlier visit.
 
 ## Evidence
 
-Every document the assistant opens is recorded as evidence. Opening a document:
+Every document opened is recorded as evidence, whoever opens it: you, the assistant, a search reading folders on this
+computer, or the automated checks. Opening a document:
 
 1. reads it from its source, without changing it;
 2. computes its SHA-256 fingerprint;
@@ -83,19 +86,19 @@ Every document the assistant opens is recorded as evidence. Opening a document:
 ### No copies are kept, unless you ask
 
 By default the app does not keep documents on this computer. A document is held only while a session step is reading
-it and is deleted when the step ends. A document you open on the review screen is held while it is open on any screen,
+it and is deleted when the step ends. A document you open on the document screen is held while it is open on any screen,
 so moving through it does not fetch it again, and deleted when you close it. The next time it is needed, the app reads
 it from its source again and checks it against the fingerprint on record. If the file has changed, the app refuses to
 read past the change, says so, and records it; opening the file again records the new version as a separate entry.
 
 What does stay on this computer:
 
-- what the assistant quoted or read aloud in the conversation;
-- the fingerprints and the logs;
-- the copies the app made itself (text versions read by OCR, transcripts, frozen PDFs and captured frames), which could
-  not be made again word for word;
-- once you have searched folders on this computer, the text kept for searching them, which you can delete (see
-  [chapter 3](03-files.md#searching-every-document)).
+- what the assistant quoted or repeated in the conversation;
+- the fingerprints and the audit log;
+- the copies the app made itself (OCR text, formatted transcripts, speech transcripts, frozen PDFs and captured frames),
+  which could not be made again word for word;
+- the search index, which holds the text of every document the app has read, including cloud files the automated
+  checks downloaded, and which you can delete (see [chapter 3](03-files.md#searching-every-document)).
 
 Turn on **Keep a sealed copy of every document opened** under Settings › Cloud storage if you need the original to
 survive being changed or deleted at its source. Each document opened from then on is also stored read-only here. The
@@ -107,32 +110,32 @@ fingerprint of its kept copy) and reports any that no longer match.
 
 ### Every time a document is opened
 
-Each time the assistant opens, reads, searches, compares or looks at a document, an entry is written to the audit log
-with:
+Each time a document is opened, read, searched, compared or looked at, whether by you, the assistant, a search reading
+folders on this computer or the automated checks, an entry is written to the audit log with:
 
 - the document and its fingerprint, and which tool read it;
-- the person the session is running for;
-- the model and the address of the service that runs it, marked private or public;
+- the person it was done for (for the assistant, the person the session is running for);
+- for the assistant, the model and its provider's address, marked private or public;
 - the name and network addresses of the computer it happened on.
 
 The addresses recorded are the computer's own network addresses and its public internet address. On a workspace
-server, the server also stamps each entry with the address it saw the computer calling from, which the desktop cannot
-alter.
+server, the server also stamps each entry with the address it saw the computer calling from, which the app on your
+computer cannot alter.
 
 The public address comes from a lookup service, `icanhazip.com`, run by Cloudflare. That service sees only that your
 computer asked: no document, user or project detail is sent. It is asked at most once every ten minutes during a
 session; if it cannot be reached, the address is recorded as unknown and the session carries on. It is not asked at
 all when a session uses a private model and only folders on this computer. Whoever installs the app can point it at a
-different service or turn the lookup off; the README explains how.
+different service or turn the lookup off; the [repository README](../../README.md) explains how.
 
 The audit log also records, for each document, which AI models received its content, marked private or public, and
 whether a picture of it was sent (see [chapter 13](13-ai-models.md#keeping-track-of-what-was-sent)). In a shared
-project it covers every member's calls, because the project's log is shared.
+project it covers every member's calls, because the audit log is shared.
 
 ## Exporting a review
 
 **Export review** asks which kind of file you want. Either way, the export is written to the audit log with the file's
-SHA-256 fingerprint, so a copy can later be checked against the log. Neither kind contains the documents themselves.
+fingerprint, so a copy can later be checked against the log. Neither kind contains the documents themselves.
 
 When the file is saved, the dialog shows the same fingerprint with a **Copy** button, and **Show in folder** opens the
 folder it was saved to. Send the fingerprint separately from the file, for example in the covering email, so whoever
@@ -143,7 +146,7 @@ receives the file can confirm it has not changed.
 A report to read and hand over. It contains:
 
 - **A cover page** with who made it and when, the counts (including how far each review table has got), and whether
-  the audit chain verified.
+  the chain verified.
 - **Findings**, grouped as confirmed, proposed and rejected, each with its quotes, the file, page and fingerprint
   behind each quote, and who decided.
 - **Chronology**: the facts in date order, with their quotes and who decided, the lines marking long stretches with
@@ -152,13 +155,13 @@ A report to read and hand over. It contains:
   chronology name them. Rejected entries are left out.
 - **Documents**: every document acquired, with its fingerprint, version, how often it was opened and which models
   received it.
-- **Models and data handling**: every model this project's log shows a call to, each with its address, whether it is
+- **Models and data handling**: every model this project's audit log shows a call to, each with its address, whether it is
   private or public, the data-handling note in force when the calls were made, the app's own summary of the
   provider's policy with the date that summary was last checked, and a copy of the provider's published pages (see
   below).
 - **Sessions**: every conversation in full. Each step the assistant took is listed with what it asked for and the first
   400 characters of what came back, plus a fingerprint of the full result. Documents are not reproduced.
-- **The audit trail**: this project's entries, in order.
+- **The audit log**: this project's entries, in order.
 - **An appendix** with the text of the providers' pages as copied.
 
 **Making the PDF contacts the providers' websites.** To show what each provider said on the day of the report, the app
@@ -175,5 +178,5 @@ or that the provider keeps to them.
 
 A data file (JSON) that other software can read. It holds the project; its findings, the facts of its chronology, the
 entries of its who's who and its review tables with their answers, each with who reviewed it; the evidence records
-with fingerprints; this project's audit entries; and the result of verifying the audit chain. It does not include the
+with fingerprints; this project's audit entries; and the result of verifying the chain. It does not include the
 conversations, and making it contacts no one.

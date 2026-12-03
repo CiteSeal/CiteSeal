@@ -409,7 +409,7 @@ export function reportHtml(r: ReportInput): string {
 </section>
 
 <section>
-  <h2>Audit trail</h2>
+  <h2>Audit log</h2>
   <p>This project's entries from the append-only log, in order. Each entry's hash covers the entry and the hash before it; the first 12 characters are shown. Times are UTC.</p>
   <table class="audit"><thead><tr><th style="width:5%">#</th><th style="width:13%">Time</th><th style="width:12%">Actor</th><th style="width:13%">Action</th><th>What happened, and the recorded detail</th><th style="width:11%">Hash</th></tr></thead><tbody>${audit}</tbody></table>
 </section>

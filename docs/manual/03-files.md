@@ -1,18 +1,19 @@
 # 3. Files
 
-The **Files** tab lists and searches every file in the project's folders, opened or not. Any document, from there or from a citation, opens on its own screen: read it page by page, mark it up, and see what has been found in it.
+The **Files** tab lists and searches every file in the project's folders, opened or not. Any document, from there or from a citation, opens on the document screen: read it page by page, mark it up, and see what has been found in it.
 
 ## Organizing files: labels, links and a timeline
 
-Ask the assistant to organize the project, for example: "Give every file a title, a category, its language and the
-date it was written, and link the files that belong together." The **Files** tab then has three views, chosen with
-the icon buttons at the top right:
+The **Files** tab has four views, chosen with the icon buttons at the top right: **List**, **Graph**, **Timeline** and
+**Search** (see [Searching every document](#searching-every-document)). Ask the assistant to organize the project, for
+example: "Give every file a title, a category, its language and the date it was written, and link the files that
+belong together." It fills in the labels and links the views show.
 
 ![The timeline, ordered by the date each document carries](../screens/timeline.png)
 
 - **List:** every file in the project's folders, labeled files first, with title, category, tags and date where it
-  has them. Under each file are the copies the app made from it (recognized text, transcripts the model wrote of
-  scans, frozen PDFs, captured frames).
+  has them. Under each file are the copies the app made from it (OCR text, formatted transcripts, frozen PDFs,
+  captured frames).
   - **Labeling:** edit any file's category, tags and date here. Type a tag in **+ tag** and press Enter, or separate
     several with commas. Existing tags are suggested as you type; a tag the file already has is pointed out, not
     added twice.
@@ -26,8 +27,8 @@ the icon buttons at the top right:
   ![The Files list: every file in the project, with the text version the app made from D002.pdf listed under it](../screens/files-list.png)
 
 - **Graph:** the files joined by their recorded relationships ("is a later version of", "is attached to", "replies
-  to"), with a table below giving each link's grounds. The assistant records links when asked; you can add one from
-  a file's review screen (see [Linked files](#linked-files)).
+  to"), with a table below giving each link's grounds. The assistant records links when asked; you can add one on
+  the document screen (see [Linked files](#linked-files)).
   - **Move around:** zoom by pinching on a trackpad or holding Cmd (Ctrl on Windows and Linux) and scrolling. Drag
     the background to move, or use **−**, **+** and **Fit**. A plain scroll moves the page, keeping the table in
     reach. On the keyboard, plus and minus zoom, the arrow keys move, and 0 shows everything.
@@ -48,7 +49,7 @@ alone, but is told to open it before stating its title (taken from the document'
 date. A date is only as good as its stated source.
 
 Only files are labeled and linked; a folder labeled in an earlier version of the app is left out of the list and the
-graph. Any file name on these views opens the file on the review screen (see [chapter 3](#the-file-review-screen)),
+graph. Any file name on these views opens the file on the document screen (see [The document screen](#the-document-screen)),
 where you can also edit its labels and link it to another file.
 
 Labels belong to the project, and nothing is written to the files or their storage. In a shared project, labels and
@@ -57,7 +58,7 @@ links are shared with its members.
 ## Searching every document
 
 The **Search** view (the magnifying-glass button at the top right of the **Files** tab) puts its search box on the
-line with the view buttons. The assistant has the same search as a tool. Before you search, the view offers the
+line with the view buttons. The assistant can run the same search. Before you search, the view offers the
 project's most-used tags; press one to search for it. Results list, in order: findings and highlights whose words
 match (not rejected findings), files whose tags match, then matches in the documents. When nothing matches, the view
 says what was searched and suggests one word at a time, a word ending in `*`, or tags close to the words.
@@ -68,23 +69,25 @@ How search works depends on where the documents are.
 
 **Every document the app has read is searched word for word**, page by page, from its search index: files read by
 the [automated checks](11-automated-checks.md), files in folders on this computer, and any document opened by you, a
-colleague or the assistant. Type words that must all be on one page, or an exact phrase in "double quotes". A `*`
+teammate or the assistant. Type words that must all be on one page, or an exact phrase in "double quotes". A `*`
 stands for any letters: `admi*` finds admission, admitted and admit. Results show the page and the words around the
 match; click one to open the document at that page.
 
 - **The index is kept in the app's database on this computer**, one entry per page, so a search looks words up
   rather than reading every document. It holds only the newest version read of each file and drops files gone from
-  the folders. With **Keep a sealed copy** (Settings › Cloud storage) off, it is the one place the app keeps
-  document content. **Delete the search text** under the results removes it; the next search or automated check
+  the folders. It holds the text of every document read, so it is a copy of their content kept even when
+  [**Keep a sealed copy of every document opened**](12-audit-evidence-and-export.md#no-copies-are-kept-unless-you-ask)
+  (Settings › Cloud storage) is off. **Delete the search text** under the results removes it; the next search or automated check
   rebuilds it.
-- **Folders on this computer are read as you search.** The first search reads every file in them, up to 5,000,
-  fingerprinting and recording each as evidence as if the assistant had opened it, and reading scans by text
+- **Folders on this computer are read when added, and on the first search.** A folder on this computer is read when
+  you add it, by the automated check that runs then. If that has not happened, the first search reads every file in
+  it, up to 5,000, fingerprinting and recording each as evidence as if the assistant had opened it, and reading scans by text
   recognition (OCR). After that, a file is read again only if it has changed.
 - **Cloud files are read by the automated checks.** **Download and check all files** on the Automated checks tab
   downloads every file in the project's Dropbox or OneDrive folders and indexes its words. Until then, a cloud file
   nobody has opened is not searched word for word.
 
-**Folders in cloud storage** (Dropbox or OneDrive) are also searched by that service, inside the project's folder, so
+**Folders in cloud storage** (Dropbox or OneDrive) are also searched by that storage service, inside the project's folder, so
 files not yet downloaded can be found:
 
 - These results are files only, with no page or snippet. The service decides what matches: file names, and contents
@@ -93,20 +96,20 @@ files not yet downloaded can be found:
 - **The words you type are sent to the service.** The audit log records the search and which service received it.
 - Each service returns up to 50 files; if there may be more, the results say so. Narrow the words.
 - Clicking a result downloads, fingerprints and records the file as evidence. It is removed from this computer when
-  no longer being read, unless **Keep a sealed copy** is on.
+  no longer being read, unless sealed copies are kept.
 
 A project with both kinds of folder shows both kinds of result.
 
-- **Not finding a word is not proof it is absent.** People use other words, OCR misreads, and a storage service
-  searches only what it has indexed.
+Not finding a word is not proof it is absent. People use other words, OCR misreads, and a storage service
+searches only what it has indexed.
 
-## The file review screen
+## The document screen
 
 Click a file's name anywhere in a project to open it here: on the **Files** tab (list, graph table and timeline),
 under a finding's quote, or in a session's steps. Opening is recorded like any other access; a file nobody has opened
 yet is acquired and fingerprinted first.
 
-The page is on the left. The panel on the right shows the file's details, its linked files, findings, chronology
+The page is on the left. The side panel on the right shows the file's details, its linked files, findings, chronology
 facts that quote it, and highlights. The button at the top right hides and shows the panel.
 
 ### File details
@@ -133,13 +136,12 @@ Word formatting (fonts, tables, pictures). There is no area highlight, since the
 
 ### Frozen copies of text documents
 
-Copies frozen before text documents could be highlighted directly are still listed and open as before (**Open the
-frozen copy** at the top of the original). The assistant can still freeze a document into an unchanging PDF of its
-text when a fixed page is wanted.
+When a fixed page is wanted, the assistant can freeze a text document into an unchanging PDF of its text: a frozen
+copy.
 
-- The frozen copy is evidence in its own right, with its own fingerprint, listed under the original with a "↳".
-- Its first page names the source file and its fingerprint, and says the copy shows the text only. **The original
-  remains the evidence**; the copy is a working surface.
+- A frozen copy is recorded as evidence with its own fingerprint (see [Copies the app makes](#copies-the-app-makes)),
+  but what it shows is the original's text, which stays the evidence you cite. Its first page names the source file
+  and its fingerprint, and says the copy shows the text only.
 - **A Markdown file (`.md`)**, such as a document the assistant saved, is frozen rendered for reading: headings,
   lists, tables and emphasis laid out without the `#` and `|` marks, and pictures shown by their description only.
   The first page says so. Highlight the words as they read on the copy; a quote that includes Markdown marks will not
@@ -147,9 +149,9 @@ text when a fixed page is wanted.
 - **Comments on the frozen copy belong to the original too**, and are listed there with where the same words are
   ("section 3 here · page 2 of the copy"). The Files tab counts them on both. Opening or marking the copy is logged as
   an access to the original.
-- A frozen copy cannot be made again exactly, so it is always kept on the computer that made it, whatever the **Keep
-  a sealed copy** setting (Settings › Cloud storage). Teammates see its record and comments, and can freeze their own
-  copy to view the pages.
+
+Copies frozen before text documents could be highlighted directly are still listed and open as before (**Open the
+frozen copy** at the top of the original).
 
 ### Linked files
 
@@ -164,11 +166,12 @@ file".
 
 The link is listed on both files, each naming the other, marked with two joined rings, with who made it and when;
 the assistant's links look the same. Click the other file's name to open it; the link you came by is briefly marked
-there. Links also appear on the **Graph** view (see [chapter 3](#organizing-files-labels-links-and-a-timeline)).
+there. Links also appear on the **Graph** view (see
+[Organizing files](#organizing-files-labels-links-and-a-timeline)).
 **Remove link** takes one away. Making and removing links are written to the audit log with your name. A frozen copy
 shares the links of its original. Nothing is written to either file.
 
-![The review screen's panel: under Linked files, a brief that refers to a trial transcript, with the grounds for the link](../screens/linked-files.png)
+![The document screen's side panel: under Linked files, a brief that refers to a trial transcript, with the grounds for the link](../screens/linked-files.png)
 
 ### Findings from a document
 
@@ -183,32 +186,32 @@ Both carry your name and start as confirmed, like any finding you write.
 
 Under **Chronology** in the panel are the facts that quote this document, each with its date, status and quoted
 words; click one to go to its page. To add one, select the words that show the event and press **Add to chronology**
-(see [The chronology](06-chronology.md)).
+(see [Chronology](06-chronology.md)).
 
 ### Reviewing a video
 
-A video opens in a player on the review screen, for your own review; the AI assistant need not have looked at it.
+A video opens in a player on the document screen, for your own review; the assistant need not have looked at it.
 
 1. Play or scrub to the moment that matters and pause.
 2. Press **Capture this frame**. The picture is kept with its time in the video and listed under **Captured frames**
-   in the panel with its own SHA-256.
-3. Press **Comment** under the frame to write its **comment**. Type **@** to mention a person or a document.
-   Colleagues reply and the thread is resolved as for a highlight (see
+   in the panel with its own fingerprint.
+3. Press **Comment** under the frame to write its comment. Type **@** to mention a person or a document.
+   Teammates reply and the thread is resolved as for a highlight (see
    [Highlighting and commenting](04-highlights.md#highlighting-and-commenting)).
 4. To point at something, open the frame (click its small picture) and click the spot. A numbered note appears;
    write what it marks in the panel.
    - Click a note's number on the picture to go to its text; the note you are reading or writing is marked on the
      picture.
-   - To tell points apart, click a note's number in the panel and pick one of seven colors; new points are yellow.
-   - The frame's small picture in the panel shows its points. **Back to the video** returns to where you paused.
+   - To tell notes apart, click a note's number in the panel and pick one of seven colors; new notes are yellow.
+   - The frame's small picture in the panel shows its notes. **Back to the video** returns to where you paused.
 
 ![A frame captured from a video, with two numbered notes on the picture and a comment in the panel](../screens/video-frames.png)
 
 Click a frame's time to jump the video there. A video with a speech transcript shows it under the player, with
 subtitles over the picture; see [A recording with its transcript](#a-recording-with-its-transcript).
 
-A captured frame is a document of its own, listed on the Files tab under its video with its own SHA-256 and moment,
-and always kept on this computer. Capturing, commenting and removing are written to the audit log. Removing a frame
+A captured frame is a document of its own, listed on the Files tab under its video with its own fingerprint and
+moment (see [Copies the app makes](#copies-the-app-makes)). Capturing, commenting and removing are written to the audit log. Removing a frame
 takes it off the list; the log still says it was captured and what was written, and the picture stays on record. In
 a shared project teammates see your frames, comments and notes.
 
@@ -218,7 +221,7 @@ check.
 
 ### Exporting a document's comments
 
-**Export** at the top of the review screen saves a PDF of the document with its comments:
+**Export** at the top of the document screen saves a PDF of the document with its comments:
 
 - **For a PDF,** the original's pages come first, each highlight drawn in place and numbered, nothing else changed.
   If the original cannot be edited (damaged, or locked against changes), it is left out and the export says so.
@@ -233,28 +236,35 @@ To export one session with the assistant, see [chapter 2](02-projects-and-sessio
 
 ### Opening a document in its own window
 
-Click the **open in a new window** icon (a square with an arrow) next to the file name, at the top of the review
-screen or in the **Files** list. The document opens in a separate window (at your current page, from the review
+Click the **open in a new window** icon (a square with an arrow) next to the file name, at the top of the document
+screen or in the **Files** list. The document opens in a separate window (at your current page, from the document
 screen) to keep beside the project or on another screen. Everything works as in the main window: highlights,
 comments and findings made there appear in the project straight away. Close it with the window's close button, or
 Esc.
 
 ## Copies the app makes
 
-Each copy below is evidence in its own right, with its own fingerprint, listed under the original with a "↳".
+The app makes copies of documents: frozen copies, OCR text versions, formatted transcripts, speech transcripts and
+captured video frames. Each copy is recorded as evidence with its own fingerprint and listed under the original with a
+"↳".
+
+Most copies cannot be made again exactly, so each is kept on the computer that made it, whatever the sealed-copy
+setting says. For a document in Dropbox or OneDrive, the copy is also saved in the app's `_CiteSeal` folder beside the
+original, where teammates' apps open the same copy. For a document in a folder on one computer, a teammate who needs a
+copy makes their own.
 
 ### Text versions of documents read by OCR
 
 When a document is read by OCR, the app also saves the result as a plain-text file, recording which document and
 recognizer it came from. It can be opened, searched and quoted like any document, and quotes from it keep the **read
-by OCR** label. Opening it is always recorded against the original too, so the original's audit trail includes every
-use of its text version.
+by OCR** label. Opening it is always recorded against the original too, so the original's entries in the audit log
+include every use of its text version.
 
 ### Formatted transcripts written by a model
 
-A transcript the assistant makes of a scan or photograph (see [chapter 14](14-file-types.md#formatted-transcripts))
+A formatted transcript the assistant makes of a scan or photograph (see [chapter 14](14-file-types.md#formatted-transcripts))
 is saved as a PDF named after the original, ending `.transcribed.pdf`, with the model's headings, lists and tables.
-It is described as **Formatted transcript written by** the model. Its first lines record the original's SHA-256, the
+It is described as **Formatted transcript written by** the model. Its first lines record the original's fingerprint, the
 model and the time made. Each page of the original starts a new page headed "page N of the original", with a note
 when that page was not transcribed. Older transcripts are Markdown files (plain text with simple layout marks)
 ending `.transcript.md`.
@@ -263,30 +273,24 @@ It can be searched, quoted, highlighted and cited like any PDF. Its page numbers
 can run onto two transcript pages. It is a model's reading of the pages, not the document. The assistant is told to
 say when it quotes one; check names, dates and amounts against the original before confirming a finding.
 
-Unlike an OCR text version, a transcript cannot be made again word for word, so it is always kept on the computer
-that made it, whatever the **Keep a sealed copy** setting (Settings › Cloud storage). A teammate who needs one makes
-their own.
-
 ### Speech transcripts
 
 What the app writes out from a sound recording or a video's soundtrack (see
 [chapter 14](14-file-types.md#speech-in-recordings-and-video)) is saved as a text file named after the original,
-ending `.speech.txt`. It is described as **Speech written out by** the recognizer and where it ran: this computer or
-your chosen model server. Its first lines record the original's SHA-256, the recognizer, the time made, the language
+ending `.speech.txt`. It is described as **Speech written out by** the speech recognizer and where it ran: this
+computer or your chosen provider. Its first lines record the original's fingerprint, the recognizer, the time made, the language
 set, the recording's length and how much was too quiet to hold speech. Then comes one line per stretch of speech,
 starting with its times.
 
 It can be searched, quoted, highlighted and cited like any text document; a quote that includes a line's times shows
-a reader where to listen. It is a recognizer's hearing, not the recording. The assistant is told to say when it
+a reader where to listen. It is the speech recognizer's hearing, not the recording. The assistant is told to say when it
 quotes one and give the time; listen to that moment before confirming a finding.
 
-Making one on this computer sends nothing anywhere; making one on a model server sends it the parts of the recording
+Making one on this computer sends nothing anywhere; making one with a provider sends it the parts of the recording
 that hold sound. Reading it in a session sends it to the session's model like any document.
 
-A speech transcript may come out differently on another computer, so it too is always kept on the computer that made
-it, whatever **Keep a sealed copy** says. For a recording in Dropbox or OneDrive, it is also saved in the app's
-`_CiteSeal` folder beside it, like the app's other copies, so teammates open the same transcript. For a recording in
-a folder on one computer, a teammate who needs one makes their own.
+A speech transcript may come out differently on another computer, which is why it is kept like the app's other copies
+(see [Copies the app makes](#copies-the-app-makes)).
 
 #### A recording with its transcript
 

@@ -32,7 +32,7 @@ That runs the server at `http://localhost:8787`, reachable from this computer on
 ## On DigitalOcean
 
 There are two ready-made ways to put the server on DigitalOcean. Both need a DigitalOcean account, and DigitalOcean
-bills you for what they create. Neither has been tested as widely as the install script; tell us if one fails.
+bills you for what they create. Neither has been tested as widely as the install script, so use the install script for a server your team relies on.
 
 ### One click: App Platform
 
@@ -67,8 +67,8 @@ changes if the droplet's address changes. Use your own domain for a server your 
 ## What the server stores
 
 - **An account list:** names, roles, each computer's public keys (codes that identify it), and who is in which project.
-- **Locked (encrypted) project logs and conversations.** The server has no key for these. Only the computers of that
-  project's members can read them.
+- **Encrypted audit logs and conversations of each project.** The server has no key for these. Only the computers of
+  that project's members can read them.
 - **A log of account changes:** who was invited, who joined, who was added to which project.
 
 It stores no documents, no access keys for AI models and no cloud sign-ins. The workspace AI model setup
@@ -86,8 +86,9 @@ It stores no documents, no access keys for AI models and no cloud sign-ins. The 
 
 ## Things to know
 
-- **If every computer in a project is lost, that project's shared data cannot be recovered.** The server cannot
-  read it. Keep at least two members, on separate computers, in every project that matters.
-- **Removing someone stops them receiving anything new.** They keep what their computer already downloaded.
+- **Keep two members, on separate computers, in every project that matters**: the server cannot recover a project's
+  data (see [chapter 10](10-teams.md#what-is-shared-and-what-stays-on-your-computer)).
+- **Removing someone stops anything new reaching them**; they keep what they already downloaded (see
+  [chapter 10](10-teams.md#what-is-shared-and-what-stays-on-your-computer)).
 - **The server operator can see** team and member names, roles, project membership, and when entries arrive and how
   large they are, but not their content.

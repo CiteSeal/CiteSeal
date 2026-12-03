@@ -97,7 +97,7 @@ function ExportReview({ ctx, project, onClose }: { ctx: Ctx; project: Project; o
           <span className="choice-title">{busy === 'pdf' ? 'Preparing the report…' : 'PDF report'}</span>
           <span className="choice-text">
             To read and hand over: findings, the chronology, documents and their fingerprints, the models used and their
-            providers' data policies, every session, and the audit trail.
+            providers' data policies, every session, and the audit log.
           </span>
         </button>
         <button className="choice" disabled={busy !== null} onClick={() => void save('json')}>

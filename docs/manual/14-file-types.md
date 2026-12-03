@@ -1,7 +1,7 @@
 # 14. Documents, pictures, video and sound
 
 Every file the assistant opens, whatever its type, is acquired (read from its source and recorded) and given a
-fingerprint (a SHA-256 code that changes if a single character of the file changes). What differs is how much of it
+fingerprint. What differs is how much of it
 the assistant can read.
 
 | Kind of file | How it is read | Can be quoted in a finding |
@@ -24,13 +24,13 @@ first time a HEIC photograph is opened, looked at or read, the app makes a PNG c
   app's other copies;
 - PNG loses nothing, so the copy has exactly the pixels of the photograph's main picture. The conversion gives the
   same file every time, so a missing copy is made again and checked against its fingerprint;
-- the HEIC remains the evidence. The review screen shows the copy and says so; highlights, comments and quotes from
+- the HEIC remains the evidence. The document screen shows the copy and says so; highlights, comments and quotes from
   the text OCR reads in it are recorded against the photograph itself;
 - the photograph's own details (camera, time, place) are read from the HEIC, not from the copy, which does not carry
   them.
 
 A HEIC file can hold more than one picture, such as a burst or the depth map of a portrait. Only the main picture is
-copied; the log records how many the file holds.
+copied; the audit log records how many the file holds.
 
 ## Text read by OCR
 
@@ -59,25 +59,26 @@ which question. Where that matters for a scan or photograph, make a transcript i
 
 - **From the document:** open a PDF or picture and press **Transcribe…** beside File details (it is also on the
   file's row on the Files tab), then choose how:
-  - **From the scanned text:** any AI model. Only the words read on this computer are sent, with where each line
+  - **From the scanned text:** works with any model. Only the words read on this computer are sent, with where each line
     sits on the page; no picture leaves the computer. The words that come back are compared with the scanned text,
     and any word added, dropped or changed is listed on that page as **[Check: …]**. The model is asked to answer
     without thinking first, so this takes about a second a page. A word the scan reading got wrong stays wrong.
   - **From page pictures:** best for handwriting and faded pages. Only models that can read pictures are offered:
-    those known to, under **Can read pictures**, and those not checked yet, under **Not checked yet**. A model that
-    turns out not to read pictures is left out after that.
+    models known to read pictures are listed under **Can read pictures**, and those not checked yet under **Not
+    checked yet**. A model that turns out not to read pictures is left out after that.
 
-  The dialog says whether the model is private or public before anything is sent. Viewers cannot make transcripts.
+  The dialog says whether the model is private or public before anything is sent. Viewers cannot make transcripts
+  ([roles](10-teams.md#roles)).
 
   With Claude, OpenAI, Qwen or Moonshot (Kimi), the dialog also asks when:
   - **Now:** you wait while it works, at the usual price.
-  - **Within 24 hours:** every page is sent at once as a batch, which those services charge less for: about half
+  - **Within 24 hours:** every page is sent at once as a batch, which those providers charge less for: about half
     price (Moonshot: about 40% less). You can close the dialog and keep working. The batch is listed under **Sent as
     a batch** on the Files tab, with how many pages are answered. The app checks every few minutes, and also when it
     starts again after being closed; **Check now** asks straight away. When the answers are in, the transcript is
     saved under the original as usual. **Cancel** stops a waiting batch and saves nothing.
 
-    A batch is not covered by zero data retention. The service holds the pages until the answers are collected, and
+    A batch is not covered by zero data retention. The provider holds the pages until the answers are collected, and
     the app then deletes them there; Anthropic says it keeps batch requests and results for up to 29 days. So the
     choice is not offered for a model set to zero-retention hosts only. Each page is logged when the batch is sent,
     and each answer when it comes back, with the batch's id.
@@ -123,8 +124,8 @@ Limits to keep in mind:
 - what happens between frames is not seen;
 - what is said is not read until you make a speech transcript (see below).
 
-Videos are unpacked and played on your computer. MP4, MOV and WebM files in the common formats work; some (HEVC on
-some computers, AVI) do not, and the assistant will say so.
+Videos are unpacked and played on your computer. MP4, MOV and WebM files in the common encodings work; some encodings
+(HEVC on some computers) do not, and the assistant will say so. AVI files are not supported.
 
 **Reviewing a video yourself.** Separately from the assistant, you can play a video in the app, capture frames with
 their time, and write comments and notes on them. See [chapter 3](03-files.md#reviewing-a-video).
@@ -136,36 +137,38 @@ a text document with one line for each stretch of speech and the time it was sai
 `[0:42 - 0:51] We agreed to delay the shipment.`
 
 - **From the recording:** open the recording or video, or find it on the Files tab, and press **Transcribe
-  speech…**. A sound recording also gets a player on its review screen, so you can listen to it. Once a recording
-  has a transcript, its review screen shows the transcript under the player, following along as it plays; a video
+  speech…**. A sound recording also gets a player on its document screen, so you can listen to it. Once a recording
+  has a transcript, its document screen shows the transcript under the player, following along as it plays; a video
   shows it as subtitles (see [chapter 3](03-files.md#a-recording-with-its-transcript)).
 - **In a session:** ask the assistant, for example "Write out what is said in the interview recording." It asks
-  where to do it (on this computer, or on a model server you have connected), then does it, first downloading the
+  where to do it (on this computer, or with a provider you have connected), then does it, first downloading the
   speech model if this computer does not have it yet. It asks once per session and uses your answer for the other
-  recordings until you choose again. If the speech model is already here and no server that can write out speech is
+  recordings until you choose again. If the speech model is already here and no provider that can write out speech is
   connected, it does not ask. The choice is yours alone: the app reads it from your answer, and refuses to write out
   speech anywhere you did not pick, even if the assistant asks it to.
 
 Choose the **language spoken** before you start. The recognizer writes in that language; it does not translate, and
-a recording in two languages comes out poorly in one of them. Viewers cannot make speech transcripts.
+a recording in two languages comes out poorly in one of them. Viewers cannot make speech transcripts
+([roles](10-teams.md#roles)).
 
-**It runs on your computer, unless you choose a server.** The recording is not sent to any AI model or service. The
-work is done by Whisper base, a speech model published by OpenAI, running inside the app with no network access.
+**It runs on your computer, unless you choose a provider.** Done on this computer, the recording is not sent to any
+model or provider. The work is done by Whisper base, a speech model published by OpenAI, running inside the app with
+no network access.
 
-**Or on a model server.** If you have connected **Groq**, **DeepInfra** or **OpenRouter** as an AI model
+**Or with a provider.** If you have connected **Groq**, **DeepInfra** or **OpenRouter** as a provider
 ([chapter 13](13-ai-models.md)), the dialog has a **Where it is done** choice. Pick one of them and the speech is
-written out on that company's servers by Whisper large v3 turbo, a larger model than the one on your computer:
+written out by that provider with Whisper large v3 turbo, a larger model than the one on your computer:
 faster, and usually more accurate.
 
 - The app still unpacks the recording on your computer and skips the quiet stretches. Only the pieces with sound in
   them are sent, each up to half a minute long, using that connection's access key.
-- Each piece is sent as FLAC, which compresses the sound without losing any of it: the server hears exactly what the
-  app decoded.
-- The dialog shows a warning before you start, and the company's data policy for that connection applies. The audit
+- Each piece is sent as FLAC, which compresses the sound without losing any of it: the provider receives exactly what
+  the app decoded.
+- The dialog shows a warning before you start, and the provider's data policy for that connection applies. The audit
   log lists every piece sent, with its times and fingerprint.
-- Nothing needs downloading for this. The transcript names the server it was made on.
-- The dialog remembers your choice for next time. The assistant does not go by it: in a session it asks you, as
-  described above.
+- Nothing needs downloading for this. The transcript names the provider that made it.
+- The dialog remembers your choice for next time. The assistant does not use this remembered choice: in a
+  session it asks you, as described above.
 
 **The speech model is downloaded once.** It does not come with the app. The first time you make a speech transcript
 on this computer, the dialog says so and the button reads **Download and transcribe** (or, when you ask the
@@ -198,7 +201,7 @@ What to keep in mind:
   recording is unpacked in memory first, so a recording of several hours may not fit; split it if it fails. Press
   **Stop** to give up part way; nothing is saved.
 - The transcript is saved under the original, named after it and ending `.speech.txt`
-  (see [chapter 3](03-files.md#speech-transcripts)). Made from the recording's own screen, it appears beside the
+  (see [chapter 3](03-files.md#speech-transcripts)). Made from the recording's document screen, it appears beside the
   player when it is done; made from the Files tab, it opens as a document. The assistant reads the one that exists;
   ask it for a new one, or press **Transcribe speech…** again, to make another, for example in a different language.
   Each is kept.

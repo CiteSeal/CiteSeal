@@ -937,7 +937,7 @@ function CellPanel({
               )}
               {cell && (state === 'confirmed' || state === 'rejected') && (
                 <button disabled={busy} onClick={() => void decide('proposed')}>
-                  Back to proposed
+                  Reopen
                 </button>
               )}
               <button disabled={busy} onClick={() => setWriting(true)}>

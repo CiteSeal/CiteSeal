@@ -17,8 +17,8 @@ At startup, CiteSeal shows its seal and "Opening your workspace" while it reads 
 once the Home screen is ready. In a team, it also waits for the workspace server's first answer, for at most a few
 seconds; if the server is slow, the window opens anyway and the server's copy arrives in it.
 
-The app stores its data (projects, evidence copies, audit log, locked access keys) in your user profile on this
-computer. Access keys for AI models (API keys) and cloud sign-ins are saved locked (encrypted). The key that unlocks
+The app stores its data (projects, evidence copies, audit log, access keys) in your user profile on this computer.
+Access keys for AI models (API keys) and cloud sign-ins are saved encrypted. The key that unlocks
 them is one entry named **CiteSeal** in your computer's own password store (Keychain on a Mac, Credential Manager on
 Windows). If that store is unavailable, the app quits with a message. If you delete the entry, every saved access key
 becomes unreadable and must be entered again.
@@ -30,16 +30,16 @@ in the background: in the menu bar at the top of the screen on a Mac, or in the 
 Windows. The assistant finishes any answer it is writing. On a Mac, the app's icon also leaves the Dock until a
 window is open again.
 
-Click the CiteSeal icon there for its menu:
+Click the CiteSeal icon in the menu bar or notification area for its menu:
 
 - **Open CiteSeal** brings the window back. So does clicking the icon on Windows, or opening the app again from
   Applications or the Start menu.
-- The line below shows how many sessions are running: those the assistant is answering now.
+- The next line of the menu shows how many sessions are running: those the assistant is answering now.
 - **Quit CiteSeal** ends the app completely. If the assistant is still answering, the app asks first: quitting
   stops it, and what it has done so far is kept.
 
-With a CiteSeal window in front, **Cmd+Shift+Q** on a Mac or **Ctrl+Shift+Q** on Windows does the same as **Quit
-CiteSeal**, question included.
+With a CiteSeal window in front, **Cmd+Shift+Q** on a Mac or **Ctrl+Shift+Q** on Windows also quits the app, and asks
+first if the assistant is still answering.
 
 Signing out, restarting or shutting down the computer also ends the app.
 
@@ -50,18 +50,17 @@ leave every other step for later, or press **Skip setup** to go straight to the 
 
 1. **You.** Your name, and optionally your email address and organization. They stay on this computer; the app does
    not send them anywhere. Your name and email label what you do in the audit log and in exports.
-2. **Your work.** What kind of forensic work you do, and what you will use CiteSeal for. See
-   [Your field](#your-field) below.
-3. **Where you work.** On this computer alone, or with a team workspace (paste the invite link you were sent). You
-   can join a workspace later from Settings.
+2. **Your work.** What kind of work you do, and what you will use CiteSeal for. See [Your field](#your-field) below.
+3. **Where you work.** On this computer alone, or with a team workspace (paste the invite link you were sent). This
+   step also mentions **CiteSeal Cloud**, a team workspace run for you, so nobody on your team has to look after a
+   server. You can join a workspace later from Settings.
 4. **AI model.** Connect the model that will read your documents ([chapter 13](13-ai-models.md)).
 5. **Documents.** Connect Dropbox or OneDrive if your documents are there
    ([chapter 9](09-sources-and-cloud-storage.md)). For documents on this computer there is nothing to connect.
 
-The third step also mentions **CiteSeal Cloud**, a team workspace run for you, so nobody on your team has to look
-after a server. It is open by invitation. **Ask for an access code** opens a sign-up page in your browser; the app
-itself sends nothing. With an access code, you can create a workspace under **Settings › Workspace server**. If you
-were sent an invite link, paste it in this step instead.
+CiteSeal Cloud is open by invitation, and an invitation comes as an access code. **Ask for an access code** opens a
+sign-up page in your browser; the app itself sends nothing. With an access code, you can create a workspace under
+**Settings › Workspace server**.
 
 ## Your field
 
@@ -83,13 +82,14 @@ interpretation and statistics, and peer or defense review of another analysis. Y
 The assistant uses this to review the way your field does. It looks first at what matters in your work (for
 toxicology: specimens, custody, concentrations, methods and quality control) and does not analyze or record findings
 about aspects of the documents that do not bear on it. Anything outside your field that could matter, it mentions in
-one line and leaves to you. It also stops asking you about your field at the start of each session.
+one line and leaves to you. Once you have chosen, the assistant no longer asks about your field at the start of each
+session.
 
-Your field and these answers are sent to the AI model with every message, as part of its instructions; your name,
-email and organization are not. Change them under **Settings › Your profile › Your work**; the change applies from the
-next message you send. They are kept on this computer only, even in a team workspace, so each person sets their own.
+Your field and these answers are sent to the AI model with every message, as part of its instructions; your name, email
+and organization are not. Change them under **Settings › Your profile › Your work**; the change applies from the next
+message you send. They are kept on this computer only, even in a team workspace, so each person sets their own.
 
-### Appearance and the data folder
+## Appearance and the data folder
 
 **Settings › This computer** holds what each person sets for themselves on their own computer:
 
@@ -115,26 +115,28 @@ creates a project from here.
 
 | Step | What you do | Chapter |
 |---|---|---|
-| Connect an AI model | Pick the service that runs the model, enter its access key, **Save and test**. | [13](13-ai-models.md) |
+| Connect an AI model | Pick the provider that runs the model, enter its access key, **Save and test**. | [13](13-ai-models.md) |
 | Create a project | Name it and say what the review is about. | [2](02-projects-and-sessions.md) |
 | Add documents | Choose a folder on this computer, or a folder in Dropbox or OneDrive. | [9](09-sources-and-cloud-storage.md) |
 | Ask your first question | Open the project and start a session. | [2](02-projects-and-sessions.md) |
 
 The model step stays open after you save, so you can see the test result. Green means the app reached the model's
-service and got a reply from the model you named.
+provider and got a reply from the model you named.
 
 ## Working entirely on this computer
 
 Nothing has to leave the machine. In Home's first step, **Connect an AI model**, choose **Ollama** or **LM Studio**,
 which run a model on your own computer. In the third, **Add documents**, choose **A folder on this computer**. You
-need no cloud account or app registration, and the public-address lookup described in [chapter 12](12-audit-evidence-and-export.md#every-time-a-document-is-opened) is
+need no cloud account or app registration, and the public-address lookup (the app's check of this computer's
+internet address) described in [chapter 12](12-audit-evidence-and-export.md#every-time-a-document-is-opened) is
 skipped. With a hosted model and a local folder, the files stay where they are, but the text the assistant reads is
 sent to that model.
 
 ## Finding your way around
 
 - **Sidebar:** **Search**, Home, your projects, and your name at the bottom. Press your name for a menu with
-  **Settings**, **Search** and, when you are not on a workspace server, the people you can act as.
+  **Settings**, **Search** and, when you are not on a workspace server, the people you can act as: other people's
+  profiles on this computer ([chapter 10](10-teams.md#on-one-computer)).
 - **Settings:** Your profile, This computer, AI models, Cloud storage, Workspace server, Team. Open it from the menu
   under your name, or press Cmd+, (Ctrl+, on Windows and Linux).
 - **Search:** press Cmd+K (Ctrl+K on Windows and Linux) anywhere, or **Search** in the sidebar, to find a project,
@@ -142,17 +144,15 @@ sent to that model.
   [chapter 2](02-projects-and-sessions.md#finding-anything-in-the-app).
 - **Tables:** press a column heading to sort by it, again to reverse the order, and a third time to return to the
   table's usual order. Empty cells always sort last. To resize a column, drag the edge of its heading, or move to the
-  edge with Tab and use the arrow keys; double-click the edge, or press Home there, to put every column back. The
-  Files tab lists files only, not folders. A text version the app made stays under the document it was made from; one
-  whose original is not in the folder listing is grouped at the end under **Made by the app from files not listed
-  here**.
+  edge with Tab and use the arrow keys; double-click the edge, or press Home there, to put every column back.
 - **A project:** tabs for Sessions, Files, Highlights, Findings, Chronology, Review, People, Sources, Team, Automated
   checks and Audit, plus a **⋯** menu at the top right with **Edit project**, **Export review**, **Check every
   document against its fingerprint** and, for an owner, **Delete project…**. The same menu opens from **⋮** beside
   each project in the sidebar.
-- **A file:** click a file's name anywhere to open it on the review screen: the page or the video, its title and
+- **A file:** click a file's name anywhere to open it on the document screen: the page or the video, its title and
   labels, the files it is linked to, the findings about it, and your highlights and comments. See
-  [chapter 3](03-files.md#the-file-review-screen).
-- **More room:** the button beside the workspace name hides the sidebar; Cmd+\\ (Ctrl+\\ on Windows and Linux) hides
-  it or brings it back. In a narrow window the sidebar starts hidden and opens over the page, the session list
-  becomes a row of titles above the conversation, and a document's details open over the page.
+  [chapter 3](03-files.md#the-document-screen).
+- **More room:** hide the sidebar with the button beside the workspace name or Cmd+\\ (Ctrl+\\ on Windows and
+  Linux); see [Making room](02-projects-and-sessions.md#making-room). In a narrow window the sidebar starts hidden
+  and opens over the page, the session list becomes a row of titles above the conversation, and a document's details
+  open over the page.

@@ -8,13 +8,15 @@ once there are results). For each file that is new, or has changed since it was 
 2. **fingerprints it and records it as evidence**, as when the assistant opens a document, with the access in the
    audit log;
 3. **reads its text** (by OCR for a scan) into the search index, so every word of it can be searched (see
-   [Searching every document](03-files.md#searching-every-document));
-4. then **compares every document on record** with the others, as described below.
+   [Searching every document](03-files.md#searching-every-document)).
+
+Then it **compares every document on record** with the others, as described below.
 
 A file already read at the version its folder holds now is not downloaded again, and what the comparison worked out
 from each document is kept in the app's database. A later check only downloads and reads what is new or changed. The
-downloaded copy is removed from this computer once read, unless **Keep a sealed copy** (Settings › Cloud storage) is
-on. One check takes on up to 5,000 files.
+downloaded copy is removed from this computer once read, unless **Keep a sealed copy of every document opened**
+(Settings › Cloud storage, see [No copies are kept, unless you ask](12-audit-evidence-and-export.md#no-copies-are-kept-unless-you-ask))
+is on. One check takes on up to 5,000 files.
 
 While it runs, the tab names the file being downloaded and how many of the total are done, then the documents being
 compared. The check keeps running if you go to another tab, and its progress is there when you come back. The first
@@ -24,14 +26,20 @@ larger than the download limit) and folders this computer could not reach are li
 is left out silently.
 
 The latest results are kept with the project, so they are still there when you reopen the app. In a project shared
-through a workspace server, they go to your colleagues too, encrypted like the rest of the project's log: they see the
-latest check, whoever ran it, with that person's name beside the date.
+through a workspace server, they go to your teammates too, encrypted, through the workspace server, like the rest of
+the project: they see the latest check, whoever ran it, with that person's name beside the date.
 
 **A check runs by itself when you add a folder,** but only reads folders on this computer: for a Dropbox or OneDrive
 folder nothing is downloaded until you press the button. Open the Automated checks tab to watch it.
 
-The results open with four counts, **Copies**, **Versions**, **Shared values** and **Worth a second look**; click one to
-jump to its list. Long lists show their first entries and a **Show all** button. The lists, strongest signs first:
+The results open with four counts; click one to jump to its list:
+
+- **Copies** counts the entries listed under **Copies**.
+- **Versions** counts the entries listed under **Versions of one another**.
+- **Shared values** counts the values listed under **In more than one file**.
+- **Worth a second look** counts the points listed under **Worth a second look**.
+
+Long lists show their first entries and a **Show all** button. The lists, strongest signs first:
 
 - **Copies:** the same bytes under different names or paths, and different files holding the same words (a PDF and the
   Word file it was printed from, for example), ignoring spacing, capitals and quote styles.
@@ -42,10 +50,10 @@ jump to its list. Long lists show their first entries and a **Show all** button.
   "Case No." or "Account", IBANs, sums of 1,000 or more, and email addresses. Open one to see the words around it in
   each file, and click a file to open it at that page. Values found in almost every file, such as a letterhead's
   address, are listed last.
-- **Worth a second look:** points about single files. These are the observations **inspect metadata** makes (an editing
-  tool as the producer, incremental saves, tracked changes, a renamed file type), plus a date written in the text that
-  is later than the file's recorded creation date, a file modified before it was created, and versions of one document
-  made with different software.
+- **Worth a second look:** points about single files. These are what the assistant's metadata inspection reports (an
+  editing tool as the producer, incremental saves, tracked changes, a renamed file type), plus a date written in the
+  text that is later than the file's recorded creation date, a file modified before it was created, and versions of one
+  document made with different software.
 
 Only dates that cannot be misread (2024-06-15, June 15, 2024, 15 June 2024) are compared; 06/07/2024 is left out
 because it could be day first or month first. Each result is a lead to read and confirm, not a finding. The assistant

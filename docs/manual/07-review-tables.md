@@ -20,7 +20,7 @@ table that already asks those questions, and two tables cannot share a name. The
 every cell empty, yours to change like any other. The audit log records that the assistant made it, in which session,
 and on whose behalf. The assistant does not change a table's questions afterward: use **Edit…** for that.
 
-Each question has a **heading**, which the column shows ("Term"), the question itself as you would ask a colleague
+Each question has a **heading**, which the column shows ("Term"), the question itself as you would ask a teammate
 ("When does the lease end?"), and the form its answer takes:
 
 - **Words**, for a short answer in the document's terms;
@@ -28,7 +28,7 @@ Each question has a **heading**, which the column shows ("Term"), the question i
 - **Date**, written as the chronology writes one: `2019`, `2019-03` or `2019-03-04`;
 - **Number**, digits alone (`125000` or `2.5`). Put the unit in the question: "What is the monthly rent, in USD?"
 
-Then choose its documents (see [Choosing the documents](#choosing-the-documents) below) and press **Create table**.
+Then choose the table's documents (see [Choosing the documents](#choosing-the-documents) below) and press **Create table**.
 
 **Filling it.** A table with no answers yet shows the next step above it. With more than three documents it offers
 **Try on the first 3…**, to test the questions on a few documents before running them all, and **Fill all…**. Once
@@ -46,21 +46,21 @@ answers, change a question with **Edit…** if it misses, then fill the rest.
 **Checking it.** Each cell shows its answer and a mark: an open ring for proposed, the seal for confirmed, a struck
 ring for rejected. Each column's heading says how many of its answers are confirmed, and carries the seal once all are;
 when every answer in the table is confirmed, the line above it says so. Click a cell to open it beside the table, with
-the question, the answer, the passage it quotes and who gave it. There you can **Confirm**, **Reject**, or put it
-**Back to proposed**; Escape closes the cell. After a decision the next proposed answer opens, reading across and then
+the question, the answer, the passage it quotes and who gave it. There you can **Confirm**, **Reject** or **Reopen**,
+which puts it back to proposed; Escape closes the cell. After a decision the next proposed answer opens, reading across and then
 down.
 
-**Confirm all proposed** confirms every proposed answer the table shows; with a filter on, it says how many and
-confirms only those. It asks first. Each answer is recorded as confirmed by you, and the audit log names each one and
-notes they were confirmed together, so use it only for answers whose passages you have read. **Undo**, on the line
-above the table, puts that batch back right afterward.
+**Confirm all proposed** confirms every proposed answer the table shows (with a filter on, only those), and **Undo**,
+on the line above the table, puts that batch back right afterward; it works as it does for
+[the chronology](06-chronology.md).
 
 The assistant never changes a confirmed answer. A rejected or proposed answer can be answered again, and the new answer
 replaces it. The audit log keeps every answer given.
 
-**Writing an answer yourself.** In the opened cell, press **Answer it yourself** (or **Write the answer**). Give the
+**Writing an answer yourself.** In the opened cell, press **Answer it yourself** (on a cell with no answer) or **Write the answer** (on a cell that
+has one). Give the
 answer in the question's form, or tick **The document does not say**. Paste the words that give the answer, with their
-page; they are checked against that file, or the text OCR read from it, before the answer is kept. A file no one has
+page; they are checked against that file, or its OCR text, before the answer is kept. A file no one has
 opened yet is opened then. Passages already quoted stay unless you untick them. An answer you write carries your name
 and starts as confirmed.
 
@@ -96,11 +96,11 @@ tab lists. They are grouped by folder, the files at the top of the project's fol
 - **Nothing is downloaded to make a table.** A file is opened, and so fingerprinted and put on record, only when its
   answers are filled in (by the assistant or by you) or when you click its name in the table. A table of hundreds of
   files in Dropbox or OneDrive is ready at once.
-- **The copies the app makes for itself are not listed.** The text OCR read from a scan, a transcript or a frozen PDF
-  is read through the file it was made from, so choose the original: its answers may quote either.
+- **The copies the app makes for itself are not listed.** These are OCR text, a transcript and a frozen PDF.
+  Choose the original; its answers may quote either.
 - **The list follows the project's folders.** Adding a folder on the **Sources** tab lists its files straight away,
-  with all the folders inside it; taking a folder out removes them from the list, even while the dialog is open.
-- **A row whose file has gone** (its folder was taken out of the project, or the file was moved or deleted) stays in
+  with all the folders inside it; removing a folder removes them from the list, even while the dialog is open.
+- **A row whose file has gone** (its folder was removed from the project, or the file was moved or deleted) stays in
   the table with its answers. The list marks it "No longer in the project's folders"; untick it to take it out.
 - A note under the list names any folder this computer cannot reach now, such as a Dropbox folder not shared with your
   account; its files are not listed until it can be reached. Very large projects list the first 5,000 files.
