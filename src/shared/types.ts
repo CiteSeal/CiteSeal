@@ -40,6 +40,35 @@ export type Thinking = 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' |
 export const THINKING_ORDER: Thinking[] = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
+/**
+ * The id under which the workspace's AI provider setup appears among model profiles. It is held in
+ * memory only, read from the workspace server, and set under Settings › AI models by an owner.
+ */
+export const WORKSPACE_PROFILE_ID = 'workspace';
+
+/** The workspace's AI provider setup, as the screens see it. The API key never leaves the main process. */
+export interface WorkspaceProviderState {
+  /** Whether this person can use a workspace setup at all: in a team workspace, as an owner or reviewer. */
+  available: boolean;
+  setup: (Omit<ModelProfile, 'id' | 'hasKey'> & { hasKey: boolean }) | null;
+  updatedAt?: string;
+  updatedBy?: string;
+  /** Someone who held the key lost access; an owner's app makes a new one the next time it refreshes. */
+  rekeyNeeded?: boolean;
+  /** Why the setup could not be read on this computer, in words. */
+  error?: string;
+  /** Owners only: a setup offered by CiteSeal staff, waiting to be accepted or declined. */
+  offer?: {
+    id: string;
+    createdBy: string;
+    createdAt: string;
+    /** What it would set, without its key. Null when this computer cannot open it. */
+    setup: Omit<ModelProfile, 'id' | 'hasKey'> | null;
+    hasKey: boolean;
+    error?: string;
+  } | null;
+}
+
 export interface ModelProfile {
   id: string;
   name: string;
@@ -1184,6 +1213,7 @@ export interface AppState {
   /** Transcripts sent as a batch: waiting for answers, or ended and not yet put away. */
   batchJobs: BatchJob[];
   sync: SyncState;
+  workspaceProvider: WorkspaceProviderState;
   /** Development only: cloud connections are served from a folder on this computer instead of a real provider. */
   demoDrive: boolean;
   /** True on a first run: nothing is set up and the welcome has not been finished or skipped. */

@@ -189,6 +189,24 @@ Neither path has been run end to end against a real DigitalOcean account yet.
   and marks the session; the next turn makes a new key. The holder runs with the settings in memory
   (`src/main/sharedChats.ts`, `runShared` in `src/main/api/chats.ts`). Changes are announced as a `chat` event on the
   live stream, which is only a hint: apps also look every 10 s.
+- **The workspace's AI provider setup.** One model connection per workspace (`workspace_provider`, migration 004),
+  the shape of a shared session's settings without `storage`: `{ v: 1, profile, apiKey }`. It is encrypted with a
+  workspace provider key under `provider-config|<teamId>|<epoch>`, wrapped for owners' and reviewers' verified
+  computers with the signed-wrap format scoped `providerKeyScope(teamId)` = `provider:<teamId>` (wrap context
+  `wrap|provider:<teamId>|<deviceId>`). Routes: `GET /provider` (writers; viewers 403), `PUT /provider/keys` (the same
+  epoch adds wraps, from any writer; the next epoch is a new key, owners only, carrying the setup and the caller's own
+  wrap), `PUT /provider/config`, `DELETE /provider` and `POST /provider/offers/:id/decline` (owners). Revocation runs
+  in `revokeChatKeys` (without a project) and sets `rekey_needed_at`; an owner's app makes the next key at its next
+  refresh, and any writer's app wraps the current key for writers' computers that lack it
+  (`src/main/workspaceProvider.ts`, called from the share refresh). Notices are a `provider` event on `GET /events`,
+  to writers' computers. In the app it is the model profile `WORKSPACE_PROFILE_ID` (`'workspace'`), resolved in
+  `profileById` and with its API key served from memory by the secret-store overlay in `api/context.ts`; new
+  sessions start on it, and a session's own choice overrides it. **Offers** (`workspace_provider_offers`,
+  `workspace_provider_offer_keys`) are rows CiteSeal Cloud writes directly: the setup encrypted with an offer key
+  under `providerOfferContext(id)` = `provider-offer:<id>`, and that key wrapped, unsigned, with `wrapKey` under the
+  same context for each owner's computer. The app never runs an offer: accepting decrypts it, makes a new provider key
+  and stores it with `PUT /provider/keys` and `acceptOffer`, so the setup in use is always signed by an owner's
+  computer, and a server that was taken over cannot point teams' assistants at an address of its choosing.
 - **One stream per computer.** `GET /events` carries everything the server passes on to a computer. Change notices:
   `project.head` (new log entries, with how far the log has got), `chat.updated` and `team.changed`, with ids only.
   And, for the projects its member is in, what `GET /projects/:id/live` carries for one project: live messages and

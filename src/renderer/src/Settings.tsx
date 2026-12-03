@@ -7,6 +7,7 @@ import { ReviewerForm } from './Reviewer';
 import type { ReviewerProfile } from '../../shared/personas';
 import type { Ctx } from './App';
 import { CloudSetup, ModelSetup } from './Connect';
+import { WorkspaceProviderSetup } from './WorkspaceProvider';
 import { ConfirmButton, CopyValue, errorText, Field, fmtDate, Modal, SealCheck, TabList, warnFailed } from './ui';
 
 const SECTIONS = ['Your profile', 'This computer', 'AI models', 'Cloud storage', 'Workspace server', 'Team'] as const;
@@ -23,7 +24,13 @@ export function SettingsModal({ ctx, onClose, initial }: { ctx: Ctx; onClose(): 
       )}
       {section === 'Your profile' && <ProfileSection ctx={ctx} />}
       {section === 'This computer' && <ComputerSection ctx={ctx} />}
-      {section === 'AI models' && <ModelSetup ctx={ctx} />}
+      {section === 'AI models' && (
+        <>
+          <WorkspaceProviderSetup ctx={ctx} />
+          {ctx.state.workspaceProvider?.available && <h3 className="settings-sub">Your own models</h3>}
+          <ModelSetup ctx={ctx} />
+        </>
+      )}
       {section === 'Cloud storage' && (
         <>
           {ctx.state.connections.length === 0 && (

@@ -247,6 +247,9 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
         );
         return;
       }
+      // The workspace's AI provider setup or an offer changed: read it again with everything else.
+      case 'provider':
+        return hooks?.reconcile(true);
       case 'chat.updated':
         if (projectId && typeof d.chatId === 'string' && projectKey(projectId)) hooks?.chat(projectId, d.chatId);
         return;

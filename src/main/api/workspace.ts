@@ -1,6 +1,6 @@
 import { errorText } from '../../shared/text';
 import type { MemberPatchBody } from '../../../server/protocol/wire.ts';
-import type { Api, AppState, Member, ProviderModels } from '../../shared/types';
+import { type Api, type AppState, type Member, type ProviderModels, WORKSPACE_PROFILE_ID } from '../../shared/types';
 import { missingKey } from '../../shared/providers';
 import { FIELDS, type ReviewerProfile } from '../../shared/personas';
 import { createModelProvider, describeModelError, modelKeyName } from '../models';
@@ -29,6 +29,10 @@ export function workspaceMethods(
   | 'testModelProfile'
   | 'listEndpointModels'
   | 'removeModelProfile'
+  | 'saveWorkspaceProvider'
+  | 'removeWorkspaceProvider'
+  | 'acceptProviderOffer'
+  | 'declineProviderOffer'
   | 'setProfile'
   | 'setReviewer'
   | 'setTheme'
@@ -46,11 +50,25 @@ export function workspaceMethods(
     async getState(): Promise<AppState> {
       await freshen();
       const m = me();
+      const workspaceSetup = remote() ? share.workspaceProvider.current()?.profile : undefined;
       return {
         workspace: db.workspace,
+        workspaceProvider: remote() ? share.workspaceProvider.view() : { available: false, setup: null },
         settings: {
           ...db.settings,
-          modelProfiles: db.settings.modelProfiles.map((p) => ({ ...p, hasKey: secrets.has(modelKeyName(p.id)) })),
+          modelProfiles: [
+            ...db.settings.modelProfiles.map((p) => ({ ...p, hasKey: secrets.has(modelKeyName(p.id)) })),
+            // The workspace's setup, for owners and reviewers, offered beside their own profiles.
+            ...(workspaceSetup
+              ? [
+                  {
+                    id: WORKSPACE_PROFILE_ID,
+                    ...workspaceSetup,
+                    hasKey: secrets.has(modelKeyName(WORKSPACE_PROFILE_ID)),
+                  },
+                ]
+              : []),
+          ],
           cloud: {
             ...db.settings.cloud,
             box: { ...db.settings.cloud.box, hasSecret: secrets.has('cloud:box:clientSecret') },
@@ -182,6 +200,8 @@ export function workspaceMethods(
 
     async saveModelProfile(input, apiKey) {
       const actor = requireLocalAdmin();
+      if (input.id === WORKSPACE_PROFILE_ID)
+        throw new Error("The workspace's AI provider setup is changed under Settings › AI models › Workspace setup.");
       if (input.kind === 'openai-compatible' && !input.baseUrl?.trim()) {
         throw new Error('An OpenAI-compatible profile needs a base URL, for example https://host/v1.');
       }
@@ -266,6 +286,8 @@ export function workspaceMethods(
 
     async removeModelProfile(id) {
       const actor = requireLocalAdmin();
+      if (id === WORKSPACE_PROFILE_ID)
+        throw new Error("The workspace's AI provider setup is removed under Settings › AI models › Workspace setup.");
       db.settings.modelProfiles = db.settings.modelProfiles.filter((p) => p.id !== id);
       if (db.settings.defaultModelProfileId === id) {
         db.settings.defaultModelProfileId = db.settings.modelProfiles[0]?.id ?? null;
@@ -273,6 +295,73 @@ export function workspaceMethods(
       secrets.delete(modelKeyName(id));
       store.save();
       audit.append({ actor: actor.id, projectId: null, action: 'model_profile.remove', detail: { profileId: id } });
+    },
+
+    // ---------- the workspace's AI provider setup (owners) ----------
+
+    async saveWorkspaceProvider(input, apiKey) {
+      if (!remote()) throw new Error('A workspace setup needs a workspace server. Join or create one first.');
+      const actor = requireRole('owner');
+      if (input.kind === 'openai-compatible' && !input.baseUrl?.trim())
+        throw new Error('An OpenAI-compatible setup needs a base URL, for example https://host/v1.');
+      const profile = {
+        name: input.name.trim() || input.model.trim(),
+        kind: input.kind,
+        model: input.model.trim(),
+        ...(input.baseUrl?.trim() ? { baseUrl: input.baseUrl.trim() } : {}),
+        ...(input.kind === 'anthropic' && input.effort ? { effort: input.effort } : {}),
+        dataPolicy: input.dataPolicy.trim(),
+        ...(input.kind === 'openai-compatible' && input.zdrOnly ? { zdrOnly: true } : {}),
+        ...(input.contextWindow ? { contextWindow: input.contextWindow } : {}),
+        ...(input.compactPercent ? { compactPercent: input.compactPercent } : {}),
+        ...(input.kind === 'openai-compatible' && input.skipReasoning ? { skipReasoning: true } : {}),
+      };
+      if (!profile.model) throw new Error('Enter a model id.');
+      await share.workspaceProvider.save(profile, apiKey?.trim() ? apiKey.trim() : undefined);
+      audit.append({
+        actor: actor.id,
+        projectId: null,
+        action: 'workspace_provider.save',
+        detail: { ...profile, endpoint: profile.baseUrl ?? 'default', keyChanged: Boolean(apiKey?.trim()) },
+      });
+    },
+
+    async removeWorkspaceProvider() {
+      if (!remote()) return;
+      const actor = requireRole('owner');
+      await share.workspaceProvider.remove();
+      audit.append({ actor: actor.id, projectId: null, action: 'workspace_provider.remove', detail: {} });
+    },
+
+    async acceptProviderOffer(offerId) {
+      if (!remote()) throw new Error('Offers come through a workspace server.');
+      const actor = requireRole('owner');
+      const offer = share.workspaceProvider.view().offer;
+      const setup = await share.workspaceProvider.acceptOffer(offerId);
+      audit.append({
+        actor: actor.id,
+        projectId: null,
+        action: 'workspace_provider.accept_offer',
+        detail: {
+          offerId,
+          offeredBy: offer?.createdBy ?? '',
+          offeredAt: offer?.createdAt ?? '',
+          ...setup.profile,
+          endpoint: setup.profile.baseUrl ?? 'default',
+        },
+      });
+    },
+
+    async declineProviderOffer(offerId) {
+      if (!remote()) return;
+      const actor = requireRole('owner');
+      await share.workspaceProvider.declineOffer(offerId);
+      audit.append({
+        actor: actor.id,
+        projectId: null,
+        action: 'workspace_provider.decline_offer',
+        detail: { offerId },
+      });
     },
 
     async setProfile(profile) {

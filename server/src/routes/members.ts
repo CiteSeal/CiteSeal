@@ -76,6 +76,12 @@ export function register(app: App, ctx: RouteContext): void {
         if (owners === 1) throw new HttpError(409, 'A workspace needs at least one owner.');
       }
       if (input.role === 'viewer' && m.role !== 'viewer') await revokeChatKeys(sql, p.teamId, { memberId: m.id });
+      // Offers are wrapped for owners only.
+      else if (m.role === 'owner' && input.role && input.role !== 'owner')
+        await sql.query(
+          'DELETE FROM workspace_provider_offer_keys WHERE team_id = $1 AND device_id IN (SELECT id FROM devices WHERE team_id = $1 AND member_id = $2)',
+          [p.teamId, m.id],
+        );
       await sql.query('UPDATE members SET name = $1, role = $2 WHERE id = $3', [
         input.name ?? m.name,
         input.role ?? m.role,

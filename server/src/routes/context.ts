@@ -207,7 +207,8 @@ export function createRouteContext(
    * Someone lost write access (made a viewer, taken off a project, removed), or a computer was
    * removed: drop the session keys wrapped for those computers, and mark those sessions so a writer
    * makes a new key. What they already decrypted stays with them; a new key keeps them out of
-   * settings saved from now on.
+   * settings saved from now on. Without a project, the same goes for the workspace's AI provider
+   * setup, whose new key an owner makes.
    */
   const revokeChatKeys = async (
     sql: Sql,
@@ -226,6 +227,23 @@ export function createRouteContext(
         [teamId, 'memberId' in who ? who.memberId : who.deviceId, ...(projectId ? [projectId] : [])],
       )
     ).rows.map((r) => r.chat_id);
+    // The workspace's AI provider setup is for the whole workspace: only losing write access to it, or
+    // a computer, counts there, not being taken off one project. Offers wrapped for them go too.
+    if (!projectId) {
+      const held = await sql.query(
+        `DELETE FROM workspace_provider_keys WHERE team_id = $1 AND ${devices} RETURNING device_id`,
+        [teamId, 'memberId' in who ? who.memberId : who.deviceId],
+      );
+      await sql.query(`DELETE FROM workspace_provider_offer_keys WHERE team_id = $1 AND ${devices}`, [
+        teamId,
+        'memberId' in who ? who.memberId : who.deviceId,
+      ]);
+      if (held.rows.length > 0)
+        await sql.query(
+          'UPDATE workspace_provider SET rekey_needed_at = $1 WHERE team_id = $2 AND rekey_needed_at IS NULL',
+          [iso(), teamId],
+        );
+    }
     if (hit.length > 0) {
       await sql.query(
         'UPDATE chats SET rekey_needed_at = $1 WHERE team_id = $2 AND id = ANY($3) AND rekey_needed_at IS NULL',

@@ -5,6 +5,8 @@ export {
   chainHash,
   chatKeyScope,
   deviceIdOf,
+  providerKeyScope,
+  providerOfferContext,
   entrySigningInput,
   GENESIS_HASH,
   requestSigningInput,

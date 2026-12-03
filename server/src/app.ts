@@ -5,6 +5,7 @@ import { z } from 'zod';
 import {
   CLOCK_SKEW_MS,
   type ChatNotice,
+  type ProviderNotice,
   type ErrorBody,
   type EventNotice,
   type LiveMessage as WireLiveMessage,
@@ -32,6 +33,7 @@ import { register as registerJoin } from './routes/join.ts';
 import { register as registerLive } from './routes/live.ts';
 import { register as registerMembers } from './routes/members.ts';
 import { register as registerProjects } from './routes/projects.ts';
+import { register as registerProvider } from './routes/provider.ts';
 import { register as registerServerLog } from './routes/server-log.ts';
 
 /**
@@ -91,6 +93,8 @@ export interface LiveMessage extends WireLiveMessage {
    */
   event?: 'chat';
   notice?: ChatNotice;
+  /** Set for a notice about the workspace's AI provider setup: sent as a "provider" event to owners' and reviewers' computers. */
+  providerNotice?: ProviderNotice;
   /** The project a live message or a session notice belongs to. Everything in a workspace goes through one channel, and each listener is sent its own projects' only. */
   projectId?: string;
   /** Set for a notice on a workspace's own channel, for GET /events. Each listener is sent only what its member may know. */
@@ -260,6 +264,7 @@ export function createRelay(deps: RelayDeps): App {
   registerLive(app, ctx);
   registerEvents(app, ctx);
   registerChats(app, ctx);
+  registerProvider(app, ctx);
   registerServerLog(app, ctx);
 
   return app;

@@ -11,6 +11,7 @@ import { createShareCore, keyName, wrapContext } from './share/core';
 import { createLive } from './share/live';
 import { createReplica } from './share/replica';
 import { createSharedChats } from './sharedChats';
+import { createWorkspaceProvider } from './workspaceProvider';
 import type { Store } from './store';
 import { type SyncClient, SyncHttpError } from './sync';
 import { newId } from './util';
@@ -56,6 +57,7 @@ export function createShare(deps: ShareDeps) {
   const { flushOnce, pull, rebuild } = replica;
   const chats = createChatCopies({ core, store, sync, dir });
   const { flushChatsOnce } = chats;
+  const workspaceProvider = createWorkspaceProvider({ sync, store, isVerified });
   const live = createLive({ core, store, sync, replica });
   const { syncListeners } = live;
 
@@ -167,6 +169,10 @@ export function createShare(deps: ShareDeps) {
     step = 'sending sessions';
     await flushChatsOnce();
     store.save();
+    step = "reading the workspace's AI provider setup";
+    await workspaceProvider
+      .refresh()
+      .catch((err) => console.warn("[share] the workspace's AI provider setup could not be refreshed", err));
     step = 'opening the live connection';
     syncListeners();
     step = '';
@@ -278,6 +284,7 @@ export function createShare(deps: ShareDeps) {
     setEventHooks: live.setEventHooks,
     noticesConnected: live.noticesConnected,
     sharedChats: createSharedChats({ sync, store, projectKey, isVerified }),
+    workspaceProvider,
     isShared,
     refresh,
     computers,

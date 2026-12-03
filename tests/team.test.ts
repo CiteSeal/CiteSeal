@@ -1,5 +1,6 @@
 // Two desktops (separate data folders, separate keys) sharing a project through the real server
 // code, running in memory. Nothing here is mocked except the cloud drive and the model.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -8,6 +9,7 @@ import { migrate } from '../server/src/db.ts';
 import { memoryDb } from '../server/tests/helpers.ts';
 import { createApi } from '../src/main/api';
 import { AuditLog } from '../src/main/audit';
+import { encrypt, providerOfferContext, wrapKey } from '../src/main/e2e';
 import { EvidenceStore } from '../src/main/evidence';
 import type { ModelProvider, ModelResponse } from '../src/main/models/types';
 import { MemorySecretStore } from '../src/main/secrets';
@@ -15,7 +17,7 @@ import { Store } from '../src/main/store';
 import { parseInviteLink, SyncClient } from '../src/main/sync';
 import { mayApplyReply } from '../src/main/threads';
 import type { Connector } from '../src/main/connectors/types';
-import type { AgentEvent, ToolCall, Turn } from '../src/shared/types';
+import { type AgentEvent, type ToolCall, type Turn, WORKSPACE_PROFILE_ID } from '../src/shared/types';
 import { fakeDropbox, FakeDrive, tempDir } from './helpers';
 
 const SERVER = 'https://review.example.test';
@@ -1465,4 +1467,131 @@ describe("a Dropbox shared folder kept at a different place in each member's Dro
     await rev.api.updateProject(project.id, { description: 'Seen by Rev' });
     expect((await olive.api.getState()).projects[0].sources[0].unreachable).toBeUndefined();
   });
+});
+
+describe("the workspace's AI provider setup", () => {
+  it('is set by an owner for owners and reviewers, kept from viewers and the server, and an offer is run only once an owner re-signs it', async () => {
+    const w = await world();
+    const olive = w.desktop();
+    const rev = w.desktop();
+    const vic = w.desktop();
+    await olive.api.syncJoin(w.link(w.ownerToken), '');
+    await rev.api.syncJoin(await olive.api.inviteMember({ name: 'Rev Reviewer', email: '', role: 'reviewer' }), '');
+    await vic.api.syncJoin(await olive.api.inviteMember({ name: 'Vic Viewer', email: '', role: 'viewer' }), '');
+    for (const d of [olive, rev, vic]) {
+      await d.api.getState();
+      for (const c of (await d.api.listComputers()).filter((x) => !x.thisComputer))
+        await d.api.setComputerVerified(c.deviceId, true);
+    }
+    await expect(
+      rev.api.saveWorkspaceProvider({ name: 'Mine', kind: 'anthropic', model: 'm', dataPolicy: '' }, 'sk-rev'),
+    ).rejects.toThrow(/owner/);
+    await olive.api.saveWorkspaceProvider(
+      {
+        name: 'Firm model',
+        kind: 'openai-compatible',
+        model: 'firm-model',
+        baseUrl: 'https://llm.firm.test/v1',
+        dataPolicy: 'ZDR agreement',
+      },
+      'sk-firm-secret-0001',
+    );
+
+    // The server holds only ciphertext.
+    const row = (await w.db.query<{ config: string }>('SELECT config FROM workspace_provider', [])).rows[0];
+    expect(row.config).not.toMatch(/firm-model|sk-firm|llm\.firm/);
+
+    // The reviewer's app opens it and offers it as a model; new sessions can run on it.
+    const revState = await rev.api.getState();
+    expect(revState.workspaceProvider.setup).toMatchObject({ name: 'Firm model', model: 'firm-model', hasKey: true });
+    expect(revState.settings.modelProfiles.find((p) => p.id === WORKSPACE_PROFILE_ID)).toMatchObject({
+      model: 'firm-model',
+      hasKey: true,
+    });
+    expect(revState.workspaceProvider.offer).toBeUndefined();
+    // The viewer is told nothing of it.
+    const vicState = await vic.api.getState();
+    expect(vicState.workspaceProvider).toEqual({ available: false, setup: null });
+    expect(vicState.settings.modelProfiles.some((p) => p.id === WORKSPACE_PROFILE_ID)).toBe(false);
+    // Its key is never written to the reviewer's keychain.
+    expect(rev.store.db.settings.modelProfiles.some((p) => p.id === WORKSPACE_PROFILE_ID)).toBe(false);
+
+    // CiteSeal staff offer another setup, wrapped (unsigned) for the owner's computer.
+    const oliveDevice = (
+      await w.db.query<{ id: string; dh_pub: string; team_id: string }>(
+        "SELECT d.id, d.dh_pub, d.team_id FROM devices d JOIN members m ON m.team_id = d.team_id AND m.id = d.member_id WHERE m.role = 'owner'",
+        [],
+      )
+    ).rows[0];
+    const offerKey = crypto.randomBytes(32);
+    const offered = {
+      v: 1,
+      profile: { name: 'CiteSeal Claude', kind: 'anthropic', model: 'claude-offered', dataPolicy: 'Offered' },
+      apiKey: 'sk-offered-0001',
+    };
+    await w.db.query(
+      'INSERT INTO workspace_provider_offers (team_id, id, config, created_by, created_at) VALUES ($1,$2,$3,$4,$5)',
+      [
+        oliveDevice.team_id,
+        'offer_1',
+        encrypt(offerKey, JSON.stringify(offered), providerOfferContext('offer_1')),
+        'staff@citeseal.example',
+        '2026-12-01T10:00:00.000Z',
+      ],
+    );
+    await w.db.query(
+      'INSERT INTO workspace_provider_offer_keys (team_id, offer_id, device_id, wrapped) VALUES ($1,$2,$3,$4)',
+      [
+        oliveDevice.team_id,
+        'offer_1',
+        oliveDevice.id,
+        wrapKey(offerKey, oliveDevice.dh_pub, providerOfferContext('offer_1')),
+      ],
+    );
+    const oliveState = await olive.api.getState();
+    expect(oliveState.workspaceProvider.offer).toMatchObject({
+      id: 'offer_1',
+      createdBy: 'staff@citeseal.example',
+      setup: { name: 'CiteSeal Claude', model: 'claude-offered' },
+      hasKey: true,
+    });
+    // Until it is accepted, nobody runs it.
+    expect(oliveState.workspaceProvider.setup).toMatchObject({ model: 'firm-model' });
+    expect((await rev.api.getState()).workspaceProvider.setup).toMatchObject({ model: 'firm-model' });
+
+    await olive.api.acceptProviderOffer('offer_1');
+    // Stored again under a new key the owner's computer made and signed.
+    const after = (
+      await w.db.query<{ key_epoch: number; config: string }>('SELECT key_epoch, config FROM workspace_provider', [])
+    ).rows[0];
+    expect(after.key_epoch).toBe(2);
+    expect(after.config).not.toContain('claude-offered');
+    const wraps = (
+      await w.db.query<{ wrapped_by: string }>('SELECT wrapped_by FROM workspace_provider_keys', [])
+    ).rows.map((r) => r.wrapped_by);
+    expect(new Set(wraps)).toEqual(new Set([oliveDevice.id]));
+    expect((await w.db.query('SELECT 1 FROM workspace_provider_offers', [])).rows).toHaveLength(0);
+    expect((await rev.api.getState()).workspaceProvider.setup).toMatchObject({
+      name: 'CiteSeal Claude',
+      model: 'claude-offered',
+    });
+    expect(olive.audit.readAll().some((e) => e.action === 'workspace_provider.accept_offer')).toBe(true);
+
+    // Rev made a viewer: the key is replaced and Rev's computer is left out of the new one.
+    const revId = (await olive.api.getState()).workspace.members.find((m) => m.name === 'Rev Reviewer')!.id;
+    await olive.api.saveMember({ id: revId, name: 'Rev Reviewer', email: '', role: 'viewer' });
+    await olive.api.getState();
+    const now = (
+      await w.db.query<{ key_epoch: number; rekey_needed_at: string | null }>(
+        'SELECT key_epoch, rekey_needed_at FROM workspace_provider',
+        [],
+      )
+    ).rows[0];
+    expect(now).toEqual({ key_epoch: 3, rekey_needed_at: null });
+    expect((await rev.api.getState()).workspaceProvider).toEqual({ available: false, setup: null });
+
+    // Removed: gone for everyone.
+    await olive.api.removeWorkspaceProvider();
+    expect((await olive.api.getState()).workspaceProvider.setup).toBeNull();
+  }, 60_000);
 });

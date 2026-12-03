@@ -158,6 +158,10 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   testModelProfile: [id],
   listEndpointModels: [endpointModels],
   removeModelProfile: [id],
+  saveWorkspaceProvider: [modelProfile, opt(id)],
+  removeWorkspaceProvider: [],
+  acceptProviderOffer: [id],
+  declineProviderOffer: [id],
 
   syncJoin: [id, id],
   syncJoinSso: [id],

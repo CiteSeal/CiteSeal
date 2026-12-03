@@ -34,6 +34,40 @@ needs one, and **Test connection** otherwise. While a test runs the seal is draw
 answers the seal is pressed on in green, with how long it took. **⋯** holds **Edit**, **Make default** and **Remove
 model**.
 
+## The workspace setup
+
+In a team workspace ([chapter 7](07-teams.md)), an owner can set up one model for everyone who runs reviews. It
+appears at the top of **Settings › AI models**, under **Workspace setup**, for owners and reviewers. Viewers do not see
+it.
+
+- **Setting it up.** An owner presses **Set up for the workspace**, chooses **Claude (Anthropic API)** or
+  **OpenAI-compatible endpoint**, and fills in the display name, model id, base URL, API key and data-handling note.
+  **Save for the workspace** stores it. **Change** edits it; leave the API key empty to keep the one it has.
+  **Remove** takes it away for everyone. Only owners see these buttons.
+- **Using it.** For owners and reviewers it is listed with their own models, under its display name. A new session
+  starts on it. Anyone can pick another model for a session, and that session keeps the model it was given. A session
+  that started on the workspace setup cannot continue once the setup is removed: pick another model for it. A shared
+  session runs with the model its starter chose, as always. Projects do not have a model of their own.
+- **Where it is kept.** The setup, API key included, is encrypted on the owner's computer before it goes to the
+  workspace server, and only owners' and reviewers' computers can open it. The server cannot. Your computer keeps it
+  in memory only and reads it again from the server, so it is never saved in this computer's keychain.
+- **When someone loses access.** When an owner or reviewer is made a viewer or removed, or one of their computers is
+  removed, an owner's app locks the setup again with a new key the next time it refreshes. What they could already
+  read stays with them, so also replace the API key with your provider and enter the new one under **Change**.
+- **A new computer** of an owner or reviewer is given the setup by the next owner's or reviewer's app that refreshes,
+  once that computer has been verified (see [chapter 7](07-teams.md#verification-codes)).
+
+### Offers from CiteSeal staff
+
+On CiteSeal Cloud, staff can offer your workspace a ready-made setup. Owners see it under **Workspace setup** as
+"Offered by CiteSeal staff on" a date, with the model, its address and whether it comes with an API key. Nothing
+uses it until an owner presses **Accept offer**. Accepting stores it as the workspace setup, in place of any current
+one, locked again by the owner's computer, so the setup in use is always one an owner's computer vouches for. Press
+**Decline** to remove the offer. An offer is made for the owners' computers at the time; an owner who joined from
+another computer since then sees it but has to accept it from one of those.
+
+Saving, removing, accepting and declining the workspace setup are recorded in your computer's audit log.
+
 ### Tags and flags
 
 - **ZDR** (green): the provider states it keeps nothing you send and none of the model's replies by default.

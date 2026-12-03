@@ -99,7 +99,7 @@ describe('upgrading a server from before rows named their workspace', () => {
     ];
     for (const [text, params] of rows) await db.query(text, params);
 
-    expect(await migrate(db)).toEqual(['003_workspace_keys.sql']);
+    expect(await migrate(db)).toEqual(['003_workspace_keys.sql', '004_workspace_provider.sql']);
 
     // The same computer, with the keys it always had, reads everything back through the server.
     const clock = Date.parse('2026-12-01T12:00:00.000Z');

@@ -69,9 +69,12 @@ changes if the droplet's address changes. Use your own domain for a server your 
 - **An account list:** names, roles, each computer's public keys (codes that identify it), and who is in which project.
 - **Locked (encrypted) project logs and conversations.** The server has no key for these. They can only be read on the
   computers of that project's members.
-- **A log of account changes:** who was invited, who joined, who was added to which project.
+- **The workspace's AI model setup, locked**, if an owner made one: the model, its address and its API key, which
+  only owners' and reviewers' computers can open (see [chapter 2](02-ai-models.md#the-workspace-setup)).
+- **A log of account changes:** who was invited, who joined, who was added to which project, and when the workspace's
+  AI model setup was set, changed or removed.
 
-It stores no documents, no access keys for AI models and no cloud sign-ins.
+It stores no documents and no cloud sign-ins, and no access key for an AI model that it can read.
 
 ## Looking after it
 

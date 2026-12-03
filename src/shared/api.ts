@@ -86,6 +86,13 @@ export interface Api {
     kind?: 'anthropic';
   }): Promise<{ id: string; label?: string }[]>;
   removeModelProfile(id: string): Promise<void>;
+  /** Owners: set or change the workspace's AI provider setup. With no apiKey, the setup keeps the key it has. */
+  saveWorkspaceProvider(profile: Omit<ModelProfile, 'id' | 'hasKey'>, apiKey?: string): Promise<void>;
+  /** Owners: remove the workspace's AI provider setup for everyone. */
+  removeWorkspaceProvider(): Promise<void>;
+  /** Owners: take on the setup CiteSeal staff offered. This computer stores it again under a new key it makes. */
+  acceptProviderOffer(offerId: string): Promise<void>;
+  declineProviderOffer(offerId: string): Promise<void>;
 
   /** Join a workspace server with a one-time invite link. */
   syncJoin(link: string, name: string): Promise<void>;

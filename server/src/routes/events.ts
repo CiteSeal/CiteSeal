@@ -35,7 +35,7 @@ export function register(app: App, ctx: RouteContext): void {
       const unsubscribe = await live.subscribe(
         eventsChannel(p.teamId),
         (m) => {
-          if (m.deviceId === p.deviceId && !m.notice) return;
+          if (m.deviceId === p.deviceId && !m.notice && !m.providerNotice) return;
           waiting.push(m);
           wake?.();
         },
@@ -54,7 +54,11 @@ export function register(app: App, ctx: RouteContext): void {
           while (waiting.length > 0) {
             const m = waiting.shift()!;
             const change = m.change;
-            if (change) {
+            if (m.providerNotice) {
+              // The setup is for owners and reviewers; a viewer's computer is not told about it.
+              if (p.role !== 'viewer')
+                await stream.writeSSE({ event: 'provider', data: JSON.stringify(m.providerNotice) });
+            } else if (change) {
               // Which projects this member is in may be the very thing that changed.
               if (change.type === 'team.changed') mine = await projectsOf();
               else if (!mine.has(change.projectId)) continue;

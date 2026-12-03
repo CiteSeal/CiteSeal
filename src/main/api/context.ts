@@ -18,6 +18,8 @@ import type {
   SyncState,
   TriageReport,
 } from '../../shared/types';
+import { WORKSPACE_PROFILE_ID } from '../../shared/types';
+import type { ProviderSetup } from '../workspaceProvider';
 import { accessOf, usableModel } from '../../shared/providers';
 import type { AuditLog } from '../audit';
 import { type Connector, createConnector } from '../connectors';
@@ -188,7 +190,23 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
       rawDeps.emit(eventForScreen(ev));
     },
   };
-  const { store, secrets, audit, evidence } = deps;
+  const { store, audit, evidence } = deps;
+  // The workspace's AI provider setup is read from the server and held in memory only. Its API key is
+  // served under the setup's profile id here, so everything that runs a model finds it as it finds any
+  // other key, and none of it is ever written to this computer's keychain.
+  let workspaceSetup: () => ProviderSetup | null = () => null;
+  const workspaceKeyName = modelKeyName(WORKSPACE_PROFILE_ID);
+  const secrets: SecretStore = {
+    get: (key) => (key === workspaceKeyName ? (workspaceSetup()?.apiKey ?? null) : deps.secrets.get(key)),
+    has: (key) => (key === workspaceKeyName ? Boolean(workspaceSetup()?.apiKey) : deps.secrets.has(key)),
+    set: (key, value) => {
+      if (key === workspaceKeyName) throw new Error("The workspace setup's key is changed under Settings › AI models.");
+      deps.secrets.set(key, value);
+    },
+    delete: (key) => {
+      if (key !== workspaceKeyName) deps.secrets.delete(key);
+    },
+  };
   const db = store.db;
   const tokenManagers = new Map<string, TokenManager>();
   const builtInCloud = deps.builtInCloud ?? BUILT_IN_CLOUD;
@@ -277,6 +295,7 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
     resolveConnection,
     forgetProject: (id) => forgetProject(id),
   });
+  workspaceSetup = () => share.workspaceProvider.current();
   audit.onAppend = (entry) => {
     share.enqueue(entry);
     // A document the app has just derived here is saved beside its original, so teammates can open the same copy.
@@ -699,6 +718,14 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
   };
 
   const profileById = (id: string): ModelProfile => {
+    if (id === WORKSPACE_PROFILE_ID) {
+      const setup = workspaceSetup();
+      if (!setup)
+        throw new Error(
+          "This session uses the workspace's AI provider setup, which this computer cannot use now. Pick another model, or ask an owner to set it up again.",
+        );
+      return { id, ...setup.profile };
+    }
     const p = db.settings.modelProfiles.find((x) => x.id === id);
     if (!p) throw new Error('The AI model profile this session used was removed. Start a new session.');
     return p;

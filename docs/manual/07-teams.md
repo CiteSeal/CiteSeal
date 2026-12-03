@@ -11,6 +11,8 @@
 | Rename a project or change its description | Yes | Yes | No |
 | Delete a project | Yes | No | No |
 | Add or change AI models, remove cloud connections | Yes | On a server: their own. On one computer: no | On a server: their own. On one computer: no |
+| Use the workspace's AI model setup | Yes | Yes | No |
+| Set, change or remove the workspace's AI model setup; accept or decline an offered one | Yes | No | No |
 | Add, change or remove people; choose who is on a project | Yes | No | No |
 | Read this computer's whole audit log | Yes | No | No |
 
@@ -212,12 +214,15 @@ use your operating system's notification settings for CiteSeal.
 
 | Shared with the project's members, locked | Stays on each computer |
 |---|---|
-| The project's name, description and cloud folders | AI model settings and access keys for models (API keys) |
+| The project's name, description and cloud folders | Your own AI model settings and access keys for models (API keys) |
 | Findings, the chronology, who's who, and who reviewed each | Cloud sign-ins |
 | Evidence records (file, version, fingerprint, who acquired it) | The copies of the documents |
 | The project's audit log, including every document access and model call | Your computer's private keys |
 | Sessions, read-only to teammates | |
 | Highlights, captured frames and the replies under them | |
+
+The workspace's AI model setup, with its API key, is shared with the workspace's owners and reviewers, locked
+the same way (see [chapter 2](02-ai-models.md#the-workspace-setup)).
 
 **Copies the app makes.** A frozen copy (a PDF the app makes of a document so its pages, and your highlights on them,
 stay fixed), a transcript a model wrote of a scan, text read by text recognition (OCR), a frame captured from a

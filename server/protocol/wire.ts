@@ -217,6 +217,16 @@ export type EventNotice =
   | { type: 'chat.updated'; projectId: string; chatId: string }
   | { type: 'team.changed' };
 
+/**
+ * The data of a "provider" event on GET /events, sent to owners' and reviewers' computers: the
+ * workspace's AI provider setup changed ('setup'), or an offer came or went ('offer'). Never content.
+ */
+export interface ProviderNotice {
+  kind: 'provider';
+  change: 'setup' | 'offer';
+  at: string;
+}
+
 /** The data of a "chat" event: which session changed, and in what. Never content. */
 export interface ChatNotice {
   kind: 'chat';
@@ -332,6 +342,51 @@ export interface TakeAnswer {
   item: RemoteQueueItem | null;
 }
 
+// ---------- the workspace's AI provider setup ----------
+
+/** An offer as an owner sees it in GET /provider. `key` is the offer key wrapped (unsigned) for this computer. */
+export interface ProviderOfferView {
+  id: string;
+  createdBy: string;
+  createdAt: string;
+  config: string;
+  key: string | null;
+}
+/**
+ * GET /provider, for owners and reviewers. With no setup yet: `config` null and `keyEpoch` 0.
+ * `offer` (the newest one) is shown to owners only.
+ */
+export interface RemoteProvider {
+  teamId: string;
+  config: string | null;
+  configVersion: number;
+  keyEpoch: number;
+  rekeyNeeded: boolean;
+  updatedBy: string | null;
+  updatedAt: string | null;
+  key: HeldKey | null;
+  /** Computers that already hold this epoch's key. */
+  keyHolders: string[];
+  offer?: ProviderOfferView | null;
+}
+/**
+ * PUT /provider/keys. The same epoch adds wraps. The next epoch is a new key (owners only): it carries
+ * the setup encrypted with it, is wrapped for the caller's computer, and may accept an offer.
+ */
+export const providerKeysRequest = z.object({
+  epoch: z.number().int().min(1),
+  keys: z.array(wrappedKey).min(1).max(500),
+  config: blob(MAX_CONFIG_CHARS).optional(),
+  configVersion: z.number().int().min(0).optional(),
+  acceptOffer: z.string().max(100).optional(),
+});
+/** PUT /provider/config (owners). `version` is the configVersion last read; `epoch` the key it is encrypted with. */
+export const providerConfigRequest = z.object({
+  config: blob(MAX_CONFIG_CHARS),
+  version: z.number().int().min(0),
+  epoch: z.number().int().min(1),
+});
+
 // ---------- request bodies, as a desktop writes them ----------
 // `satisfies` one of these where a request is made, and a body the server would refuse does not compile.
 
@@ -348,6 +403,8 @@ export type SaveChatBody = z.input<typeof saveChatRequest>;
 export type ShareChatBody = z.input<typeof shareChatRequest>;
 export type ChatKeysBody = z.input<typeof chatKeysRequest>;
 export type ChatConfigBody = z.input<typeof chatConfigRequest>;
+export type ProviderKeysBody = z.input<typeof providerKeysRequest>;
+export type ProviderConfigBody = z.input<typeof providerConfigRequest>;
 export type LockBody = z.input<typeof lockRequest>;
 export type LockTokenBody = z.input<typeof lockTokenRequest>;
 export type QueueMessageBody = z.input<typeof queueMessageRequest>;

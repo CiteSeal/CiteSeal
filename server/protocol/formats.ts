@@ -40,12 +40,19 @@ export const entrySigningInput = (projectId: string, entryId: string, ciphertext
 
 /**
  * What a computer signs when it hands a key to another computer. `scope` is the project's id for a
- * project key, and `chatKeyScope(chatId)` for a shared session's key.
+ * project key, `chatKeyScope(chatId)` for a shared session's key, and `providerKeyScope(teamId)` for
+ * the key of a workspace's AI provider setup.
  */
 export const wrapSigningInput = (scope: string, deviceId: string, wrapped: string) =>
   `wrap\n${scope}\n${deviceId}\n${sha256Hex(wrapped)}`;
 
 export const chatKeyScope = (chatId: string) => `chat:${chatId}`;
+export const providerKeyScope = (teamId: string) => `provider:${teamId}`;
+/**
+ * The context an offer's key is wrapped under (for each owner's computer, with `wrapKey`) and its
+ * setup encrypted under (with `encrypt`). An offer's wraps are not signed.
+ */
+export const providerOfferContext = (offerId: string) => `provider-offer:${offerId}`;
 
 /**
  * The server's chain over a project's log: each hash covers the entry and everything before it.

@@ -6,6 +6,7 @@ import {
   type Effort,
   type ModelProfile,
   type ModelTestResult,
+  WORKSPACE_PROFILE_ID,
 } from '../../shared/types';
 import {
   type Access,
@@ -204,7 +205,9 @@ function ContextFields(props: {
 }
 
 export function ModelSetup({ ctx }: { ctx: Ctx }) {
-  const { modelProfiles, defaultModelProfileId, contextModels } = ctx.state.settings;
+  const { defaultModelProfileId, contextModels } = ctx.state.settings;
+  // The workspace's own setup is shown and changed apart, under Workspace setup.
+  const modelProfiles = ctx.state.settings.modelProfiles.filter((p) => p.id !== WORKSPACE_PROFILE_ID);
   const [draft, setDraft] = useState<ProfileDraft | null>(null);
   const [apiKey, setApiKey] = useState('');
   const [saving, setSaving] = useState(false);

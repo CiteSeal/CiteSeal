@@ -9,6 +9,7 @@ import {
   type ProviderModels,
   type Thinking,
   THINKING_ORDER,
+  WORKSPACE_PROFILE_ID,
 } from '../../shared/types';
 import { plainTools } from '../../shared/toolLabels';
 import { api } from './api';
@@ -78,8 +79,14 @@ export function ReviewTab({
   } = useSessions(project, notify, open?.chatId ?? null);
   // Start on the default model, unless it is the built-in Claude profile that was never given a key.
   const usable = (id: string | null | undefined) => profiles.find((p) => p.id === id && usableModel(p));
+  // In a team workspace, a new session starts on the workspace's own setup when there is one; any session can pick another.
   const [profileId, setProfileId] = useState(
-    (usable(ctx.state.settings.defaultModelProfileId) ?? profiles.find((p) => usable(p.id)) ?? profiles[0])?.id ?? '',
+    (
+      usable(WORKSPACE_PROFILE_ID) ??
+      usable(ctx.state.settings.defaultModelProfileId) ??
+      profiles.find((p) => usable(p.id)) ??
+      profiles[0]
+    )?.id ?? '',
   );
   const picked = profiles.find((p) => p.id === profileId);
   // Which of the provider's models answers; the profile's own unless another was picked.
