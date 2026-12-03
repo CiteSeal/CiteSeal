@@ -9758,15 +9758,64 @@ details[open] > :not(summary) {
   font-size: 13px;
 }
 
+/* The Highlights tab: a document's heading holds its fold, its name, its count and its move buttons on one line. */
+.hl-bar {
+  flex-wrap: wrap;
+}
+.hl-bar .filter-search {
+  flex: 1 1 220px;
+}
+.hl-order select {
+  width: auto;
+}
+.hl-tally {
+  margin-left: auto;
+}
+.hl-doc-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.hl-doc-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.hl-doc-count {
+  flex: none;
+  white-space: nowrap;
+}
+.hl-doc-move {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 2px;
+  opacity: 0.55;
+  transition: opacity 0.12s;
+}
+.hl-doc:hover .hl-doc-move,
+.hl-doc:focus-within .hl-doc-move {
+  opacity: 1;
+}
+.hl-doc [hidden] {
+  display: none;
+}
 .fold-mark {
   display: inline-flex;
-  transition: transform 0.12s;
+  transition: transform 0.12s var(--ease-out);
 }
 .fold-mark.open {
   transform: rotate(90deg);
 }
-.fold-move {
-  margin-left: auto;
-  display: inline-flex;
-  gap: 2px;
+.highlight-quote,
+.highlight-comment {
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fold-mark,
+  .hl-doc-move {
+    transition: none;
+  }
 }
