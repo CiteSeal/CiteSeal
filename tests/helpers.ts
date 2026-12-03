@@ -224,15 +224,108 @@ export function fakeDropbox(opts: {
 }
 
 /**
- * A version 3 compound file ([MS-CFB]) holding the streams given, each in ordinary 512-byte sectors (padded past the
- * mini stream cutoff), with one FAT sector: how Office 97–2003 files (.xls, .doc) are packed.
+ * A version 3 compound file ([MS-CFB]) holding the streams given: how Office 97–2003 files (.xls, .doc, .msg) are
+ * packed. A name with "/" in it puts the stream in a folder ("__attach_version1.0_#00000000/__substg1.0_3701_0102").
+ * Streams under 4096 bytes go in the mini stream, as Office puts them.
  */
 export function compoundFile(streams: Record<string, Buffer>): Buffer {
-  const names = Object.keys(streams);
-  const datas = names.map((n) => {
-    const d = Buffer.concat([streams[n], Buffer.alloc(Math.max(0, 4096 - streams[n].length))]);
-    return Buffer.concat([d, Buffer.alloc((512 - (d.length % 512)) % 512)]);
+  const NONE = 0xffffffff;
+  const END = 0xfffffffe;
+  // The directory: the root, each folder once, each stream; children chained by their right sibling.
+  type Entry = { name: string; type: number; children: number[]; data?: Buffer; start: number; size: number };
+  const entries: Entry[] = [{ name: 'Root Entry', type: 5, children: [], start: END, size: 0 }];
+  const folders = new Map<string, number>([['', 0]]);
+  for (const [path, data] of Object.entries(streams)) {
+    const parts = path.split('/');
+    let parent = 0;
+    for (let k = 0; k < parts.length - 1; k++) {
+      const at = parts.slice(0, k + 1).join('/');
+      if (!folders.has(at)) {
+        entries.push({ name: parts[k], type: 1, children: [], start: 0, size: 0 });
+        folders.set(at, entries.length - 1);
+        entries[parent].children.push(entries.length - 1);
+      }
+      parent = folders.get(at)!;
+    }
+    entries.push({ name: parts[parts.length - 1], type: 2, children: [], data, start: END, size: data.length });
+    entries[parent].children.push(entries.length - 1);
+  }
+
+  // Small streams in the mini stream, 64 bytes a mini sector; large ones in 512-byte sectors.
+  const mini: Buffer[] = [];
+  const miniFat: number[] = [];
+  const big: Buffer[] = [];
+  const bigFor: { entry: Entry; sectors: number; offset: number }[] = [];
+  let bigSectors = 0;
+  for (const e of entries) {
+    if (e.type !== 2 || !e.data) continue;
+    if (e.data.length < 4096) {
+      const count = Math.max(1, Math.ceil(e.data.length / 64));
+      e.start = e.data.length ? miniFat.length : END;
+      if (!e.data.length) continue;
+      for (let k = 0; k < count; k++) miniFat.push(k === count - 1 ? END : miniFat.length + 1);
+      mini.push(Buffer.concat([e.data, Buffer.alloc(count * 64 - e.data.length)]));
+    } else {
+      const count = Math.ceil(e.data.length / 512);
+      bigFor.push({ entry: e, sectors: count, offset: bigSectors });
+      big.push(Buffer.concat([e.data, Buffer.alloc(count * 512 - e.data.length)]));
+      bigSectors += count;
+    }
+  }
+  const miniStream = Buffer.concat(mini);
+  const miniStreamSectors = Math.ceil(miniStream.length / 512);
+  const miniFatBytes = Buffer.alloc(Math.ceil((miniFat.length * 4) / 512) * 512, 0xff);
+  miniFat.forEach((v, i) => miniFatBytes.writeUInt32LE(v, i * 4));
+  const miniFatSectors = miniFatBytes.length / 512;
+  const dirSectors = Math.ceil(entries.length / 4);
+
+  // Layout after the header: the FAT, the directory, the mini FAT, the mini stream, then the large streams.
+  const others = dirSectors + miniFatSectors + miniStreamSectors + bigSectors;
+  let fatSectors = 1;
+  while (fatSectors * 128 < fatSectors + others) fatSectors++;
+  if (fatSectors > 109) throw new Error('compoundFile: too large for the header alone');
+  const dirAt = fatSectors;
+  const miniFatAt = dirAt + dirSectors;
+  const miniStreamAt = miniFatAt + miniFatSectors;
+  const bigAt = miniStreamAt + miniStreamSectors;
+  const fat = Buffer.alloc(fatSectors * 512, 0xff);
+  const chain = (from: number, count: number) => {
+    for (let k = 0; k < count; k++) fat.writeUInt32LE(k === count - 1 ? END : from + k + 1, (from + k) * 4);
+  };
+  for (let k = 0; k < fatSectors; k++) fat.writeUInt32LE(0xfffffffd, k * 4);
+  chain(dirAt, dirSectors);
+  if (miniFatSectors) chain(miniFatAt, miniFatSectors);
+  if (miniStreamSectors) chain(miniStreamAt, miniStreamSectors);
+  for (const b of bigFor) {
+    b.entry.start = bigAt + b.offset;
+    chain(bigAt + b.offset, b.sectors);
+  }
+  entries[0].start = miniStreamSectors ? miniStreamAt : END;
+  entries[0].size = miniStream.length;
+
+  const dir = Buffer.alloc(dirSectors * 512, 0);
+  entries.forEach((e, i) => {
+    const at = i * 128;
+    dir.write(e.name, at, 'utf16le');
+    dir.writeUInt16LE((e.name.length + 1) * 2, at + 0x40);
+    dir[at + 0x42] = e.type;
+    dir.writeUInt32LE(NONE, at + 0x44);
+    dir.writeUInt32LE(NONE, at + 0x48);
+    dir.writeUInt32LE(e.children[0] ?? NONE, at + 0x4c);
+    dir.writeUInt32LE(e.start, at + 0x74);
+    dir.writeUInt32LE(e.size, at + 0x78);
   });
+  for (const e of entries)
+    e.children.forEach((c, k) => {
+      if (k + 1 < e.children.length) dir.writeUInt32LE(e.children[k + 1], c * 128 + 0x48);
+    });
+  // Unused directory slots.
+  for (let i = entries.length; i < dirSectors * 4; i++) {
+    dir.writeUInt32LE(NONE, i * 128 + 0x44);
+    dir.writeUInt32LE(NONE, i * 128 + 0x48);
+    dir.writeUInt32LE(NONE, i * 128 + 0x4c);
+  }
+
   const header = Buffer.alloc(512, 0);
   Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]).copy(header, 0);
   header.writeUInt16LE(0x3e, 0x18);
@@ -240,33 +333,13 @@ export function compoundFile(streams: Record<string, Buffer>): Buffer {
   header.writeUInt16LE(0xfffe, 0x1c);
   header.writeUInt16LE(9, 0x1e);
   header.writeUInt16LE(6, 0x20);
-  header.writeUInt32LE(1, 0x2c);
-  header.writeUInt32LE(1, 0x30);
+  header.writeUInt32LE(fatSectors, 0x2c);
+  header.writeUInt32LE(dirAt, 0x30);
   header.writeUInt32LE(4096, 0x38);
-  header.writeUInt32LE(0xfffffffe, 0x3c);
-  header.writeUInt32LE(0xfffffffe, 0x44);
-  for (let i = 0; i < 109; i++) header.writeUInt32LE(i === 0 ? 0 : 0xffffffff, 0x4c + i * 4);
-  // Sector 0 is the FAT, sector 1 the directory, then each stream's sectors in turn.
-  const fat = Buffer.alloc(512, 0xff);
-  fat.writeUInt32LE(0xfffffffd, 0);
-  fat.writeUInt32LE(0xfffffffe, 4);
-  const dir = Buffer.alloc(512, 0);
-  const entry = (i: number, n: string, type: number, start: number, size: number) => {
-    const at = i * 128;
-    dir.write(n, at, 'utf16le');
-    dir.writeUInt16LE((n.length + 1) * 2, at + 0x40);
-    dir[at + 0x42] = type;
-    dir.writeUInt32LE(start, at + 0x74);
-    dir.writeUInt32LE(size, at + 0x78);
-  };
-  entry(0, 'Root Entry', 5, 0xfffffffe, 0);
-  let sector = 2;
-  names.forEach((n, i) => {
-    const count = datas[i].length / 512;
-    for (let k = 0; k < count; k++) fat.writeUInt32LE(k === count - 1 ? 0xfffffffe : sector + k + 1, (sector + k) * 4);
-    entry(i + 1, n, 2, sector, Math.max(streams[n].length, 4096));
-    sector += count;
-  });
-  if (sector > 128) throw new Error('compoundFile: too many sectors for one FAT sector');
-  return Buffer.concat([header, fat, dir, ...datas]);
+  header.writeUInt32LE(miniFatSectors ? miniFatAt : END, 0x3c);
+  header.writeUInt32LE(miniFatSectors, 0x40);
+  header.writeUInt32LE(END, 0x44);
+  for (let i = 0; i < 109; i++) header.writeUInt32LE(i < fatSectors ? i : NONE, 0x4c + i * 4);
+  const pad = (b: Buffer, sectors: number) => Buffer.concat([b, Buffer.alloc(sectors * 512 - b.length)]);
+  return Buffer.concat([header, fat, dir, miniFatBytes, pad(miniStream, miniStreamSectors), ...big]);
 }

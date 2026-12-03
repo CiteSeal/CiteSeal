@@ -7,9 +7,16 @@
 
 const END_OF_CHAIN = 0xfffffffe;
 const FREE = 0xffffffff;
-
-/** The streams of a compound file, by name. */
-export function compoundStreams(buf: Buffer, malformed: (what: string) => Error): Map<string, Buffer> {
+/**
+ * The streams of a compound file. By name alone (`paths` off: the streams of Excel's and Word's files, all at the top),
+ * or by where each is in the file's folders ("__attach_version1.0_#00000000/__substg1.0_3701_0102"), for a file whose
+ * folders hold streams of the same name, such as an Outlook .msg.
+ */
+export function compoundStreams(
+  buf: Buffer,
+  malformed: (what: string) => Error,
+  opts: { paths?: boolean } = {},
+): Map<string, Buffer> {
   if (buf.length < 512) throw malformed('too short');
   const sectorSize = 1 << buf.readUInt16LE(0x1e);
   const miniSize = 1 << buf.readUInt16LE(0x20);
@@ -55,7 +62,15 @@ export function compoundStreams(buf: Buffer, malformed: (what: string) => Error)
 
   // The directory: each entry's name, kind, first sector and size.
   const dir = read(buf.readUInt32LE(0x30));
-  const entries: { name: string; type: number; start: number; size: number }[] = [];
+  const entries: {
+    name: string;
+    type: number;
+    start: number;
+    size: number;
+    left: number;
+    right: number;
+    child: number;
+  }[] = [];
   for (let at = 0; at + 128 <= dir.length; at += 128) {
     const len = Math.min(dir.readUInt16LE(at + 0x40), 64);
     entries.push({
@@ -63,6 +78,9 @@ export function compoundStreams(buf: Buffer, malformed: (what: string) => Error)
       type: dir[at + 0x42],
       start: dir.readUInt32LE(at + 0x74),
       size: dir.readUInt32LE(at + 0x78),
+      left: dir.readUInt32LE(at + 0x44),
+      right: dir.readUInt32LE(at + 0x48),
+      child: dir.readUInt32LE(at + 0x4c),
     });
   }
   const root = entries.find((e) => e.type === 5);
@@ -76,9 +94,31 @@ export function compoundStreams(buf: Buffer, malformed: (what: string) => Error)
   }
   const miniStream = root.start === END_OF_CHAIN ? Buffer.alloc(0) : read(root.start);
 
+  // Where each entry is: its folders' names, from the root down. A folder's entries are a tree of siblings under it.
+  const where = new Map<number, string>();
+  if (opts.paths) {
+    const seen = new Set<number>();
+    const visit = (id: number, prefix: string) => {
+      const stack = [id];
+      while (stack.length) {
+        const i = stack.pop()!;
+        if (i === FREE || i >= entries.length) continue;
+        if (seen.has(i)) throw malformed('a loop in the directory');
+        seen.add(i);
+        const e = entries[i];
+        const at = prefix ? `${prefix}/${e.name}` : e.name;
+        where.set(i, at);
+        stack.push(e.left, e.right);
+        if (e.type === 1) visit(e.child, at);
+      }
+    };
+    visit(entries[entries.indexOf(root)].child, '');
+  }
+
   const streams = new Map<string, Buffer>();
-  for (const e of entries) {
+  for (const [i, e] of entries.entries()) {
     if (e.type !== 2) continue;
+    if (opts.paths && !where.has(i)) continue;
     let data: Buffer;
     if (e.size < cutoff) {
       data = Buffer.concat(
@@ -89,7 +129,7 @@ export function compoundStreams(buf: Buffer, malformed: (what: string) => Error)
       );
     } else data = read(e.start);
     if (data.length < e.size) throw malformed(`the "${e.name}" stream is cut short`);
-    streams.set(e.name, data.subarray(0, e.size));
+    streams.set(opts.paths ? where.get(i)! : e.name, data.subarray(0, e.size));
   }
   return streams;
 }
