@@ -33,6 +33,8 @@ of either kind.
 For a folder in Dropbox or OneDrive, **Open in Dropbox** (or OneDrive) beside it opens the folder on
 that service's website in your browser.
 Removing a source stops the assistant reaching that folder; documents already acquired keep their evidence records and fingerprints. The app asks you to confirm first.
+Adding or removing a folder updates the file list on the Files tab and the documents a
+[review table](06-findings-evidence-audit.md#choosing-the-documents) can ask about straight away.
 
 ### When a cloud folder has moved
 
@@ -344,7 +346,7 @@ is greyed out while the assistant is answering. The PDF review report (chapter 6
 | Label files (not folders) with a category, tags and the date they were written | Labeled files |
 | Record how two files relate | Linked files |
 | Record a finding with quotes | Recorded finding |
-| Answer the questions of a [review table](06-findings-evidence-audit.md#review-tables) for each document, with quotes, and add documents to it as rows when you ask | Answered in a review table, Added rows to a review table |
+| Answer the questions of a [review table](06-findings-evidence-audit.md#review-tables) for each file, opening it first, with quotes; and add files from the project's folders to it as rows when you ask | Answered in a review table, Added rows to a review table |
 | Add a dated event to the [chronology](06-findings-evidence-audit.md#the-chronology), with quotes | Added to the chronology |
 | Add a person or an organization to [who's who](06-findings-evidence-audit.md#whos-who), with quotes that name them | Added to who's who |
 | Add another name the documents use for someone in who's who | Added other names |

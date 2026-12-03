@@ -68,16 +68,10 @@ question itself as you would ask a colleague ("When does the lease end?"), and t
 - **Date**, written as the chronology writes one: `2019`, `2019-03` or `2019-03-04`;
 - **Number**, digits alone (`125000` or `2.5`). Put the unit in the question: "What is the monthly rent, in USD?"
 
-Then choose its **documents**. Every file in the project's folders is listed, under the folder it is in, whether or
-not anyone has opened it; the copies the app makes for itself (the text OCR read from a scan, for instance) are not
-listed, as they are read through their originals. Tick a folder to choose every file in it, or filter by name or
-folder and press **Choose all shown**. A file is opened, and so put on record, only when its answers are filled in or
-when you click its name in the table. Adding a folder to the project on the Sources tab, or taking one out, changes the
-list straight away. A row whose file is no longer in the folders stays in the table, with its answers, until you take
-it out; the list marks it so.
+Then choose its documents (see [Choosing the documents](#choosing-the-documents) below) and press **Create table**.
 
 **Filling it.** Press **Fill with the assistant…**. A new session opens with the request written in, for you to
-change or send. The assistant reads each document and answers each open cell from that document alone, quoting the
+change or send. The assistant opens each file and answers each open cell from that file alone, quoting the
 passage that gives the answer. Each quote is checked word for word against the stored page, as a finding's is. An
 answer whose quote is not on the page, or not in that row's document, is refused. When a document does not answer a
 question, the cell says **Not stated**. Every answer starts as **proposed**. With many documents, the assistant hands
@@ -106,7 +100,7 @@ has opened yet is opened then. Passages already quoted stay unless
 you untick them. An answer you write carries your name and starts as confirmed.
 
 **Changing the table.** **Edit…**, beside the table's name, renames it, adds, reorders or takes out questions, and adds or takes out
-documents. Before saving, the dialog says what the change will cost:
+documents (see [Choosing the documents](#choosing-the-documents)). Before saving, the dialog says what the change will cost:
 
 - Taking out a question, or a document, deletes its answers.
 - Changing a question's wording or form keeps its answers, but marks them with a dashed ring as answers to the earlier
@@ -122,6 +116,30 @@ not touched.
 **Only rows with answers to give or check** to hide the rows whose every answer is confirmed. Click a document's name
 to open it. A long table is drawn as you scroll: the first 100 documents at once, more as you near the end of
 them.
+
+### Choosing the documents
+
+The **Documents** part of the dialog lists every file in the project's folders, whether or not anyone has opened it,
+the same files the Files tab lists. They are grouped by folder: the files at the top of the project's folder first,
+then each folder inside it.
+
+![The documents of a review table: every file in the project's folders, grouped by folder, with a checkbox on each folder that chooses all of its files](../screens/review-table-documents.png)
+
+- **Tick a file** to make it a row, or **tick a folder** to choose every file in it. A folder with some of its files
+  chosen shows a dash and says how many ("2 of 5").
+- **Filter by name or folder** to narrow the list, then press **Choose all shown** or **Clear shown** to choose or
+  drop every file the filter shows.
+- **Nothing is downloaded to make a table.** A file is opened, and so fingerprinted and put on record, only when its
+  answers are filled in, by the assistant or by you, or when you click its name in the table. A table of hundreds of
+  files in Dropbox or OneDrive is ready at once.
+- **The copies the app makes for itself are not listed.** The text OCR read from a scan, a transcript or a frozen
+  PDF is read through the file it was made from, so choose the original: its answers may quote either.
+- **The list follows the project's folders.** Adding a folder on the **Sources** tab lists its files straight away,
+  with all the folders inside it, and taking a folder out removes them from the list, even while the dialog is open.
+- **A row whose file has gone** (its folder was taken out of the project, or the file was moved or deleted) stays in
+  the table with its answers. The list marks it "No longer in the project's folders"; untick it to take it out.
+- A note under the list names any folder this computer cannot reach now, such as a Dropbox folder not shared with
+  your account; its files are not listed until it can be reached. Very large projects list the first 5,000 files.
 
 ### Exporting a review table
 

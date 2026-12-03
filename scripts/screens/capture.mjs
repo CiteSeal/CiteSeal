@@ -252,6 +252,14 @@ shot('review-table', async () => {
   // One proposed answer opened beside the table, with its quotation.
   await w.locator('.rt-cell.is-proposed .rt-answer').first().click();
 });
+shot('review-table-documents', async () => {
+  await openProject();
+  await tab('Review tables');
+  if ((await w.locator('.rt-grid').count()) === 0) throw new Error('this workspace has no review table yet');
+  await w.getByRole('button', { name: 'Edit…' }).click();
+  await w.locator('.rt-folder').first().waitFor({ timeout: 30_000 });
+  await w.locator('.rt-docs legend').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+});
 shot('files-list', async () => {
   await openProject();
   await tab('Files');

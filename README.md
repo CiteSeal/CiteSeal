@@ -301,7 +301,7 @@ npm run build && node scripts/screens/capture.mjs
 ```
 
 `scripts/screens/capture.mjs` copies this computer's app data into `.screens/` (gitignored), opens it in the built
-app and saves 2640 × 1720 pictures of the review screen, the model menu, a new session, the Findings, Review tables, Chronology,
+app and saves 2640 × 1720 pictures of the review screen, the model menu, a new session, the Findings, Review tables (and its document list), Chronology,
 People, Highlights and Files tabs (list, search, timeline and graph), the finding form and the AI models settings to `docs/screens/`. The copy never touches the network:
 `scripts/screens/offline.cjs` makes every request fail, and the app loads it into the main process and the engine
 through `CITESEAL_DEV_PRELOAD` (honored only when the app is not packaged; Playwright removes `NODE_OPTIONS`, so that
