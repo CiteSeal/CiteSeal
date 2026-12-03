@@ -137,8 +137,9 @@ project it covers every member's calls, because the audit log is shared.
 
 ## Exporting a review
 
-**Export review** asks which kind of file you want. Either way, the export is written to the audit log with the file's
-fingerprint, so a copy can later be checked against the log. Neither kind contains the documents themselves.
+**Export review** asks which kind of file you want: a PDF report, an Excel workbook of the findings, or JSON data.
+Whichever you choose, the export is written to the audit log with the file's fingerprint, so a copy can later be
+checked against the log. None of them contains the documents themselves.
 
 When the file is saved, the dialog shows the same fingerprint with a **Copy** button, and **Show in folder** opens the
 folder it was saved to. Send the fingerprint separately from the file, for example in the covering email, so whoever
@@ -176,6 +177,19 @@ entry in the audit log.
 
 What the copy tells you: what the provider published that day. It does not show which terms your own account is under,
 or that the provider keeps to them.
+
+### Excel workbook of findings
+
+The findings, to sort, filter and share as a spreadsheet, in two sheets:
+
+- **Findings**: one row each, numbered, with its title, status, severity and summary, how many quotations back it (a
+  note has none), who recorded it and when, and who decided it and when. Confirmed findings come first, then those
+  still to decide, then those rejected; within each, the most severe first.
+- **Quotations**: one row for every quotation behind them, with the finding's number and title, the words quoted,
+  the document, where in it (the page, section, frame and time, or sheet and cells), whether it was read by OCR, and
+  the document's fingerprint and version.
+
+Making it contacts no one. The audit log notes how many findings and quotations it holds.
 
 ### JSON data
 

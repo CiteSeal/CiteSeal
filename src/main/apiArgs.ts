@@ -295,7 +295,7 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   listProviderModels: [],
   listAudit: [id.nullable(), num],
   verifyAudit: [],
-  exportProject: [id, opt(z.enum(['pdf', 'json']))],
+  exportProject: [id, opt(z.enum(['pdf', 'json', 'xlsx']))],
   showExportedFile: [id],
   speechModel: [],
   downloadSpeechModel: [],

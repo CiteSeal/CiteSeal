@@ -9,6 +9,9 @@ import { modelsUsed, policyUrls, reportHtml, type ReportInput } from '../src/mai
 import { MemorySecretStore } from '../src/main/secrets';
 import { Store } from '../src/main/store';
 import { sha256Hex } from '../src/main/util';
+import { findingsSheets } from '../src/main/findingsExport';
+import { readWorkbook } from '../src/main/spreadsheet';
+import { describeAudit } from '../src/shared/auditText';
 import type { AuditEntry } from '../src/shared/types';
 import { tempDir } from './helpers';
 
@@ -359,6 +362,105 @@ describe('exporting from the app', () => {
       action: 'project.export',
       detail: { format: 'json', sha256: sha256Hex(fs.readFileSync(out.file)) },
     });
+  });
+
+  it('is saved where the person chooses and noted in the audit log', async () => {
+    const { api, audit, out, asked } = desktop();
+    const project = await api.createProject({ name: 'Vendor review', description: '' });
+    const result = await api.exportProject(project.id, 'xlsx');
+    expect(result).toEqual({
+      file: out.file,
+      sha256: sha256Hex(fs.readFileSync(out.file)),
+      bytes: fs.statSync(out.file).size,
+    });
+    const pages = await readWorkbook(fs.readFileSync(out.file));
+    expect(pages[0]).toContain('Sheet "Findings"');
+    expect(asked).toEqual([]);
+    const entry = audit.readAll().at(-1)!;
+    expect(entry).toMatchObject({ action: 'project.export', detail: { format: 'xlsx', findings: 0, quotations: 0 } });
+    expect(describeAudit(entry, { evidence: () => undefined, member: () => 'Ana' })).toMatch(
+      /exported the project's findings as an Excel workbook: 0 findings and 0 quotations/,
+    );
+  });
+});
+
+describe('findings exported as a workbook', () => {
+  it('lists every finding, and every quotation with its document, place and fingerprint', async () => {
+    const at = '2026-12-01T10:00:00.000Z';
+    const members = [{ id: 'mem_1', name: 'Ana Reviewer' }] as never;
+    const sheets = findingsSheets({
+      members,
+      findings: [
+        {
+          id: 'f1',
+          projectId: 'p',
+          chatId: 'c',
+          title: 'Fee hidden from view',
+          summary: 'A fee sits on a hidden row.',
+          severity: 'medium',
+          status: 'proposed',
+          createdAt: at,
+          proposedBy: 'Claude / claude-opus-5-5',
+          reviewedBy: null,
+          reviewedAt: null,
+          citations: [
+            {
+              evidenceId: 'ev1',
+              page: 1,
+              quote: 'Consulting fee',
+              fileName: 'ledger.xlsx',
+              filePath: '/Case/ledger.xlsx',
+              sha256: 'a'.repeat(64),
+              version: 'v2',
+              unit: 'sheet',
+              cells: "'Bank 2023'!B3",
+            },
+          ],
+        },
+        {
+          id: 'f2',
+          projectId: 'p',
+          chatId: '',
+          title: 'Price agreed by phone',
+          summary: 'Told so on a call.',
+          severity: 'high',
+          status: 'confirmed',
+          createdAt: at,
+          proposedBy: '',
+          author: 'mem_1',
+          reviewedBy: 'mem_1',
+          reviewedAt: at,
+          citations: [],
+        },
+      ],
+    });
+    expect(sheets.map((s) => s.name)).toEqual(['Findings', 'Quotations']);
+    // Confirmed first, then those still to decide.
+    expect(sheets[0].rows.slice(1).map((r) => r.slice(0, 7))).toEqual([
+      [1, 'Price agreed by phone', 'Confirmed', 'High', 'Told so on a call.', 'None: a note', 'Ana Reviewer'],
+      [
+        2,
+        'Fee hidden from view',
+        'Proposed',
+        'Medium',
+        'A fee sits on a hidden row.',
+        1,
+        'AI assistant (Claude / claude-opus-5-5)',
+      ],
+    ]);
+    expect(sheets[1].rows.slice(1)).toEqual([
+      [
+        2,
+        'Fee hidden from view',
+        'Proposed',
+        'Consulting fee',
+        'ledger.xlsx',
+        "sheet 1, 'Bank 2023'!B3",
+        '',
+        'a'.repeat(64),
+        'v2',
+      ],
+    ]);
   });
 });
 

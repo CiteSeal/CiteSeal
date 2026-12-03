@@ -156,8 +156,10 @@ setting chosen at the start.
 
 **Spreadsheets built on December 3, 2026** (manual, [chapter 2](manual/02-projects-and-sessions.md#spreadsheets)): the
 assistant saves an Excel workbook when asked (`save_spreadsheet`), with numbers, dates and formulas as Excel keeps them,
-quotations in cells checked like a saved document's, and a Sources sheet listing each one. Still open: Word, findings
-as Excel, and frames in the exports.
+quotations in cells checked like a saved document's, and a Sources sheet listing each one. **Findings as Excel
+built the same day** ([chapter 12](manual/12-audit-evidence-and-export.md#excel-workbook-of-findings)): a sheet of
+findings and a sheet of every quotation with its document, place and fingerprint. Still open: Word, and frames in the
+exports.
 
 The assistant saves only Markdown; findings export only as PDF or JSON; captured video frames are in neither export.
 Add Word for saved documents and reports, Excel or CSV for findings, and frames with their notes in both exports.

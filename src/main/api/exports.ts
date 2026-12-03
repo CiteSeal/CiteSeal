@@ -1,4 +1,6 @@
 import { errorText } from '../../shared/text';
+import { findingsSheets } from '../findingsExport';
+import { xlsxBytes } from '../xlsx';
 import fs from 'node:fs';
 import type { Api, Chat, PageRegion } from '../../shared/types';
 import { annotationsFor } from '../annotations';
@@ -169,9 +171,34 @@ export function exportMethods(
       if (format === 'pdf' && !print) throw new Error('A PDF report cannot be made in this session.');
       const base = project.name.replace(/[^\w.-]+/g, '_');
       const file = await deps.chooseSavePath(
-        format === 'pdf' ? `${base}-review-report.pdf` : `${base}-review-export.json`,
+        format === 'pdf'
+          ? `${base}-review-report.pdf`
+          : format === 'xlsx'
+            ? `${base}-findings.xlsx`
+            : `${base}-review-export.json`,
       );
       if (!file) return null;
+      if (format === 'xlsx') {
+        // The findings, and every quotation behind them, to sort and filter in a spreadsheet.
+        const findings = await ctx.api.listFindings(projectId);
+        const bytes = await xlsxBytes(findingsSheets({ findings, members: db.workspace.members }));
+        fs.writeFileSync(file, bytes);
+        const sha256 = sha256Hex(bytes);
+        audit.append({
+          actor: member.id,
+          projectId,
+          action: 'project.export',
+          detail: {
+            format: 'xlsx',
+            sha256,
+            bytes: bytes.length,
+            findings: findings.length,
+            quotations: findings.reduce((n, f) => n + f.citations.length, 0),
+          },
+        });
+        exported.add(file);
+        return { file, sha256, bytes: bytes.length };
+      }
       const memberName = (id: string | null) => db.workspace.members.find((m) => m.id === id)?.name ?? id;
       const shared = remote();
       const recordSource = shared
