@@ -31,21 +31,26 @@ const localMe = local?.members?.find((m) => m.id === local.currentMemberId) ?? l
 const serverPaths = [...new Set(JSON.stringify(db0).match(/https:\/\/[\w.-]+\/[\w-]+(?=["/])/g) ?? [])].filter((u) =>
   /citeseal|workspace/.test(u),
 );
-const swaps = [
-  [me?.name, 'John Q. Public'],
-  [me?.email, 'john@example.com'],
-  [db0.workspace?.name, 'My workspace'],
-  [localMe?.name, 'John Q. Public'],
-  [localMe?.email, 'john@example.com'],
-  [local?.name, 'My workspace'],
-  [db0.settings?.reviewer?.company, 'My workspace'],
-  ...(db0.connections ?? []).map((c) => [
-    c.label,
-    c.label?.includes('@') ? 'john@example.com' : '/Users/demo/Documents',
-  ]),
-  ...serverPaths.map((u) => [u, u.replace(/\/[\w-]+$/, '/my-workspace')]),
-  [os.userInfo().username, 'demo'],
-].filter(([from]) => from && from.length > 2);
+// SCREENS_KEEP_NAMES=1 is for data that is already anonymized, such as a demo-video run: nothing is renamed. Renaming
+// rewrites the audit log, so every renamed entry no longer matches its hash and Verify reports the chain broken there,
+// and it renames a local folder's path, so the folder can no longer be read.
+const swaps = process.env.SCREENS_KEEP_NAMES
+  ? []
+  : [
+      [me?.name, 'John Q. Public'],
+      [me?.email, 'john@example.com'],
+      [db0.workspace?.name, 'My workspace'],
+      [localMe?.name, 'John Q. Public'],
+      [localMe?.email, 'john@example.com'],
+      [local?.name, 'My workspace'],
+      [db0.settings?.reviewer?.company, 'My workspace'],
+      ...(db0.connections ?? []).map((c) => [
+        c.label,
+        c.label?.includes('@') ? 'john@example.com' : '/Users/demo/Documents',
+      ]),
+      ...serverPaths.map((u) => [u, u.replace(/\/[\w-]+$/, '/my-workspace')]),
+      [os.userInfo().username, 'demo'],
+    ].filter(([from]) => from && from.length > 2);
 const walk = (dir) =>
   fs
     .readdirSync(dir, { withFileTypes: true })

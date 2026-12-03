@@ -286,6 +286,12 @@ the file review screen need one. Your name, email and workspace name are
 replaced with "John Q. Public" and "My workspace" in the copy and on screen. `SCREENS_ONLY=review,findings` takes
 only those; `SCREENS_OUT` saves elsewhere. Look at every picture before committing it.
 
+Renaming rewrites the copy's audit log, so in the pictures **Verify the audit log** reports the chain broken at the
+first renamed entry (your own log is untouched), and a folder on this computer whose path is renamed cannot be read.
+For data that is already anonymized, such as a demo-video run, set `SCREENS_KEEP_NAMES=1` to rename nothing, and
+`SCREENS_SOURCE_DATA` to its data folder. The website's light pictures in `docs/screens/citeseal/` are taken that way
+from a demo-video run, with `SCREENS_SCHEME=light`.
+
 For checking the design rather than illustrating the manual: `SCREENS_FORMS=1` adds the forms, dialogs and menus,
 `SCREENS_SCHEME=light` takes the light theme (dark is the default), `SCREENS_SIZE=640x480` takes another window
 size, and `SCREENS_MEASURE=controls.json` writes the height, corner radius and type size of every button and field
