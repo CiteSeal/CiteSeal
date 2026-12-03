@@ -23,7 +23,12 @@ export function marksOf(doc: ViewedDocument | null) {
         })),
       ]
     : [];
-  const marksByPage = new Map<number, Mark[]>();
-  for (const m of marks) marksByPage.set(m.page, [...(marksByPage.get(m.page) ?? []), m]);
-  return { here, fromCopies, marks, marksByPage };
+  return { here, fromCopies, marks, marksByPage: byPage(marks) };
+}
+
+/** Marks grouped by the page they are drawn on. */
+export function byPage(marks: Mark[]): Map<number, Mark[]> {
+  const out = new Map<number, Mark[]>();
+  for (const m of marks) out.set(m.page, [...(out.get(m.page) ?? []), m]);
+  return out;
 }

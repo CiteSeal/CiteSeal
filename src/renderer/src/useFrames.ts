@@ -17,7 +17,7 @@ export function useFrames(input: {
   load(): Promise<void>;
   act(fn: () => Promise<unknown>): Promise<boolean>;
   notify(message: string): void;
-  /** A frame was captured and is now open: the screen brings its panel back for the note and shows the new card. */
+  /** A frame was captured, is open, and its card has been read in: the screen brings that card into view. */
   onCaptured(grabId: string): void;
 }) {
   const { projectId, doc, video, startAt, load, act, notify, onCaptured } = input;
@@ -72,9 +72,9 @@ export function useFrames(input: {
         jpeg: url.slice(url.indexOf(',') + 1),
       });
       setPictures((p) => ({ ...p, [grab.id]: url }));
-      onCaptured(grab.id);
       setOpenGrab(grab.id);
       await load();
+      onCaptured(grab.id);
     } catch (err) {
       notify(`The frame could not be captured: ${errorText(err)}`);
     }
