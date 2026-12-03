@@ -59,7 +59,7 @@ leases, contracts, invoices or statements side by side: when each ends, what it 
 
 ![A review table of four leases: dates, rents, governing law and consent to assign, with a seal on confirmed answers and an open ring on proposed ones, and one answer opened beside the table with its quotation](../screens/review-table.png)
 
-**Setting one up.** On the **Review tables** tab press **Set up a review table** (or **New** when there is one
+**Setting one up.** On the **Review tables** tab press **Set up a review table** (or **New table**, beside the table's name, when there is one
 already). Give it a name, then its questions. Each question has a **heading**, which the column shows ("Term"), the
 question itself as you would ask a colleague ("When does the lease end?"), and the form its answer takes:
 
@@ -83,10 +83,13 @@ To try the questions on a few documents first, tick their rows and press **Fill 
 chose). Check those answers, change the questions if you need to, then fill the rest.
 
 **Checking it.** Each cell shows its answer and a mark: an open ring for proposed, the seal for confirmed, a struck
-ring for rejected. Each column's heading says how many of its answers are confirmed. Click a cell to open it beside the
+ring for rejected. Each column's heading says how many of its answers are confirmed, and carries the seal once all
+of them are; when every answer in the table is confirmed, the line above it says so. Click a cell to open it beside the
 table, with the question, the answer, the passage it quotes and who gave it. There you can **Confirm**, **Reject**, or
-put it **Back to proposed**. After a decision the next proposed answer opens, reading across and then down.
-**Confirm all proposed** confirms every proposed answer the table shows. With a filter on, it confirms only those.
+put it **Back to proposed**, and Escape puts the cell away. After a decision the next proposed answer opens, reading
+across and then down. **Confirm all proposed** confirms every proposed answer the table shows; with a filter on, it
+says how many and confirms only those. It asks first: each answer is recorded as confirmed by you, and the audit log
+names each one and notes they were confirmed together, so use it only for answers whose passages you have read.
 **Undo**, on the line above the table, puts that batch back straight afterwards.
 
 The assistant never changes an answer that someone has confirmed. A rejected or proposed answer can be answered again,
@@ -97,7 +100,7 @@ answer in the question's form, or tick **The document does not say**. Paste the 
 their page; they are checked against that document before the answer is kept. Passages already quoted stay unless
 you untick them. An answer you write carries your name and starts as confirmed.
 
-**Changing the table.** **Edit table…** renames it, adds, reorders or takes out questions, and adds or takes out
+**Changing the table.** **Edit…**, beside the table's name, renames it, adds, reorders or takes out questions, and adds or takes out
 documents. Before saving, the dialog says what the change will cost:
 
 - Taking out a question, or a document, deletes its answers.
@@ -112,7 +115,8 @@ not touched.
 
 **Finding your way.** Type in the box to show only the documents whose name or folder contains the words. Tick
 **Only rows with answers to give or check** to hide the rows whose every answer is confirmed. Click a document's name
-to open it.
+to open it. A long table is drawn as you scroll: the first 100 documents at once, more as you near the end of
+them.
 
 ### Exporting a review table
 

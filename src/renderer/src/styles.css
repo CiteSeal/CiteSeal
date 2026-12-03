@@ -8741,3 +8741,62 @@ details[open] > :not(summary) {
     border-top: 1px solid var(--line);
   }
 }
+.rt-more {
+  padding: 10px 12px;
+}
+.rt-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.rt-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.rt-title .rt-name {
+  margin-right: 4px;
+}
+.rt-grid {
+  font-variant-numeric: tabular-nums;
+}
+.rt-answer:focus-visible {
+  outline-offset: -3px;
+}
+.rt-cell .rt-answer[aria-pressed='true'] {
+  color: var(--text);
+  border-color: transparent;
+}
+/* Confirmed: the seal comes down on the answer and the cell is washed in green a moment, one cell after another
+   when many are confirmed together. A question whose every answer is confirmed carries the seal in its heading. */
+.rt-cell.just-sealed .rt-answer {
+  animation: sealed-wash 1.2s var(--ease-out) var(--seal-delay, 0ms) both;
+}
+.rt-cell.just-sealed .seal-check.pressed {
+  animation-delay: var(--seal-delay, 0ms);
+}
+.rt-col-label .seal-check {
+  color: var(--good);
+  margin-right: 5px;
+  vertical-align: -2px;
+  --seal-cut: var(--head);
+}
+.rt-col-sealed .rt-col-meta {
+  color: var(--good);
+}
+.rt-all-sealed {
+  color: var(--text);
+}
+.rt-all-sealed .seal-check {
+  vertical-align: -3px;
+  margin-right: 4px;
+  color: var(--good);
+  --seal-cut: var(--bg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rt-cell.just-sealed .rt-answer {
+    animation: none;
+  }
+}

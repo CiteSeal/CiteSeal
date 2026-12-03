@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { FACT_DATE_HINT } from '../../shared/chronology';
 import {
   answerLabel,
@@ -85,6 +85,14 @@ export function ReviewTablesTab({
 
   const [setup, setSetup] = useState<'new' | 'edit' | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  /** Answers just confirmed: the seal comes down on each, one after another when several were confirmed at once. */
+  const [sealed, setSealed] = useState<string[]>([]);
+  useEffect(() => {
+    if (sealed.length === 0) return;
+    const done = setTimeout(() => setSealed([]), 1400 + Math.min(sealed.length, 24) * 45);
+    return () => clearTimeout(done);
+  }, [sealed]);
   const [open, setOpen] = useState<At | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [words, setWords] = useState('');
@@ -103,6 +111,112 @@ export function ReviewTablesTab({
   const reload = async () => {
     await Promise.all([reloadTables(), loadCells()]);
   };
+
+  // Worked out once per load or filter, not on every click: a large table is thousands of cells.
+  const progress = useMemo(() => (table && cells ? tableProgress(table, cells) : null), [table, cells]);
+  const rows = useMemo(() => {
+    if (!table) return [];
+    return table.rows.filter((id) => {
+      const rec = docs.get(id);
+      if (needle && !`${rec?.name ?? ''} ${rec?.path ?? ''}`.toLowerCase().includes(needle)) return false;
+      if (openOnly && !table.columns.some((c) => openToAnswer(cellState(index.get(cellKey(c.id, id)), c))))
+        return false;
+      return true;
+    });
+  }, [table, docs, index, needle, openOnly]);
+  const proposedShown = useMemo(() => {
+    if (!table) return [];
+    const out: string[] = [];
+    for (const id of rows)
+      for (const c of table.columns) {
+        const cell = index.get(cellKey(c.id, id));
+        if (cell && cellState(cell, c) === 'proposed') out.push(cell.id);
+      }
+    return out;
+  }, [table, rows, index]);
+  const confirmedIn = useMemo(() => {
+    const out = new Map<string, number>();
+    if (!table) return out;
+    for (const c of table.columns)
+      out.set(c.id, table.rows.filter((id) => cellState(index.get(cellKey(c.id, id)), c) === 'confirmed').length);
+    return out;
+  }, [table, index]);
+
+  // Escape puts the open cell away, unless a dialog or a field inside the panel has the key.
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest('.modal, .rt-answer-form')) return;
+      setOpen(null);
+    };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [open]);
+
+  // A question whose every answer is confirmed carries the seal; one that has just become so has it pressed on.
+  const sealedColumns = useMemo(
+    () =>
+      new Set(
+        (table?.columns ?? [])
+          .filter((c) => table!.rows.length > 0 && confirmedIn.get(c.id) === table!.rows.length)
+          .map((c) => c.id),
+      ),
+    [table, confirmedIn],
+  );
+  const columnsBefore = useRef<{ table: string | undefined; ids: Set<string> } | null>(null);
+  const [pressedColumns, setPressedColumns] = useState<string[]>([]);
+  useEffect(() => {
+    if (!cells) return;
+    const before = columnsBefore.current;
+    columnsBefore.current = { table: tableId, ids: sealedColumns };
+    // Columns sealed when the table opens are simply there.
+    if (!before || before.table !== tableId) return;
+    const fresh = [...sealedColumns].filter((id) => !before.ids.has(id));
+    if (fresh.length === 0) return;
+    setPressedColumns(fresh);
+    const done = setTimeout(() => setPressedColumns([]), 1200);
+    return () => clearTimeout(done);
+  }, [sealedColumns, tableId, cells]);
+
+  // A long table is drawn as it is scrolled: the first rows at once, more as the end of those drawn comes near.
+  const [limit, setLimit] = useState(ROWS_AT_ONCE);
+  useEffect(() => setLimit(ROWS_AT_ONCE), [tableId, needle, openOnly]);
+  const openAt = open ? rows.indexOf(open.evidenceId) : -1;
+  const drawn = Math.max(limit, openAt + 1);
+  const hasMore = drawn < rows.length;
+  const scroller = useRef<HTMLDivElement>(null);
+  const more = useRef<HTMLDivElement>(null);
+  const answersIn = cells !== null;
+  useEffect(() => {
+    if (!hasMore || !more.current || !scroller.current) return;
+    const watch = new IntersectionObserver(
+      (seen) => {
+        if (seen.some((e) => e.isIntersecting)) setLimit((n) => n + ROWS_AT_ONCE);
+      },
+      { root: scroller.current, rootMargin: '1200px 0px' },
+    );
+    watch.observe(more.current);
+    return () => watch.disconnect();
+    // The table is drawn only once its answers are in: watch again then, when the end of it first exists.
+  }, [hasMore, drawn, answersIn]);
+
+  // Handed to every row; kept the same between renders, so a row is drawn again only when its own cells change.
+  const toggleOpen = useCallback(
+    (at: At) => setOpen((now) => (now?.columnId === at.columnId && now.evidenceId === at.evidenceId ? null : at)),
+    [],
+  );
+  const togglePick = useCallback(
+    (evidenceId: string) =>
+      setPicked((now) => {
+        const next = new Set(now);
+        if (next.has(evidenceId)) next.delete(evidenceId);
+        else next.add(evidenceId);
+        return next;
+      }),
+    [],
+  );
 
   if (!tables || !evidence) return <Loading label="Loading the review tables…" />;
 
@@ -145,23 +259,7 @@ export function ReviewTablesTab({
     );
   }
 
-  if (!cells) return <Loading label="Loading the answers…" />;
-  const progress = tableProgress(table, cells);
-  const rows = table.rows.filter((id) => {
-    const rec = docs.get(id);
-    if (needle && !`${rec?.name ?? ''} ${rec?.path ?? ''}`.toLowerCase().includes(needle)) return false;
-    if (openOnly && !table.columns.some((c) => openToAnswer(cellState(index.get(cellKey(c.id, id)), c)))) return false;
-    return true;
-  });
-  const proposedShown = rows.flatMap((id) =>
-    table.columns
-      .map((c) => index.get(cellKey(c.id, id)))
-      .filter(
-        (cell): cell is ReviewCell =>
-          Boolean(cell) && cellState(cell, columnById(table, cell!.columnId)) === 'proposed',
-      )
-      .map((cell) => cell.id),
-  );
+  if (!cells || !progress) return <Loading label="Loading the answers…" />;
   const filtered = Boolean(needle || openOnly);
 
   const fill = () => {
@@ -179,6 +277,7 @@ export function ReviewTablesTab({
     try {
       await api.setCellsStatus(table.id, proposedShown, 'confirmed');
       setBatch(proposedShown);
+      setSealed(proposedShown);
       await loadCells();
     } catch (err) {
       ctx.notify(errorText(err));
@@ -188,39 +287,73 @@ export function ReviewTablesTab({
   const openCell = open ? index.get(cellKey(open.columnId, open.evidenceId)) : undefined;
   const openColumn = open ? table.columns.find((c) => c.id === open.columnId) : undefined;
   /** After a decision, the next answer still waiting for one, reading across and then down. */
-  const nextProposed = (from: At): At | null => {
+  const nextProposed = (from: At, among: Map<string, ReviewCell>): At | null => {
     const order = rows.flatMap((evidenceId) => table.columns.map((c) => ({ columnId: c.id, evidenceId })));
     const at = order.findIndex((p) => p.columnId === from.columnId && p.evidenceId === from.evidenceId);
     for (const p of [...order.slice(at + 1), ...order.slice(0, Math.max(at, 0))]) {
-      const c = index.get(cellKey(p.columnId, p.evidenceId));
-      if (c && c.status === 'proposed' && cellState(c, columnById(table, p.columnId)) === 'proposed') return p;
+      const c = among.get(cellKey(p.columnId, p.evidenceId));
+      if (c && cellState(c, columnById(table, p.columnId)) === 'proposed') return p;
     }
     return null;
   };
   const allPicked = rows.length > 0 && rows.every((id) => picked.has(id));
+  const sealOrder = new Map(sealed.map((id, i) => [id, i]));
 
   return (
     <div className={`rt${open ? ' with-panel' : ''}`}>
       {form}
       {exporting && <ExportTable ctx={ctx} table={table} onClose={() => setExporting(false)} />}
-      <div className="scroll pad-lg stack rt-main">
+      <div ref={scroller} className="scroll pad-lg stack rt-main">
+        <div className="rt-head">
+          <div className="rt-title">
+            {tables.length > 1 ? (
+              <select
+                className="fit rt-pick"
+                aria-label="Review table"
+                value={table.id}
+                onChange={(e) => setChosen(e.target.value)}
+              >
+                {tables.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <h2 className="rt-name">{table.name}</h2>
+            )}
+            {!readOnly && (
+              <>
+                <button className="small" onClick={() => setSetup('edit')}>
+                  <Icon name="pencil" size={13} /> Edit…
+                </button>
+                <button className="small" onClick={() => setSetup('new')}>
+                  <Icon name="plus" size={13} /> New table
+                </button>
+              </>
+            )}
+          </div>
+          <div className="chron-actions">
+            {!readOnly && ask && (
+              <button
+                className="primary"
+                onClick={fill}
+                title="Opens a new session with the request written in, for you to send"
+              >
+                <Icon name="ai" size={14} />{' '}
+                {picked.size > 0 ? `Fill ${count(picked.size, 'row', 'rows')}…` : 'Fill with the assistant…'}
+              </button>
+            )}
+            {!readOnly && proposedShown.length > 0 && (
+              <button onClick={() => setConfirming(true)}>
+                <Icon name="check" size={14} />{' '}
+                {filtered ? `Confirm ${proposedShown.length} proposed` : 'Confirm all proposed'}
+              </button>
+            )}
+            <button onClick={() => setExporting(true)}>Export…</button>
+          </div>
+        </div>
         <div className="chron-bar">
-          {tables.length > 1 ? (
-            <select
-              className="fit rt-pick"
-              aria-label="Review table"
-              value={table.id}
-              onChange={(e) => setChosen(e.target.value)}
-            >
-              {tables.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <h2 className="rt-name">{table.name}</h2>
-          )}
           <div className="filter-search">
             <Icon name="search" />
             <input
@@ -235,44 +368,65 @@ export function ReviewTablesTab({
             <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />
             <span>Only rows with answers to give or check</span>
           </label>
-          <span className="grow" />
-          <div className="chron-actions">
-            {!readOnly && ask && (
+        </div>
+        {confirming && (
+          <Modal
+            title={`Confirm ${count(proposedShown.length, 'proposed answer', 'proposed answers')}?`}
+            onClose={() => setConfirming(false)}
+          >
+            <div className="confirm-text stack tight">
+              <p>
+                {filtered
+                  ? `Every proposed answer the filters show (${proposedShown.length})`
+                  : `Every proposed answer in the table (${proposedShown.length})`}{' '}
+                will be recorded as confirmed by you, now. The audit log names each one and notes they were confirmed
+                together.
+              </p>
+              <p className="muted">
+                Confirm them only if you have read the passages they quote. You can undo this straight afterwards, or
+                put any answer back to proposed later on its own.
+              </p>
+            </div>
+            <div className="row end">
+              <button autoFocus onClick={() => setConfirming(false)}>
+                Cancel
+              </button>
               <button
                 className="primary"
-                onClick={fill}
-                title="Opens a new session with the request written in, for you to send"
+                onClick={() => {
+                  setConfirming(false);
+                  void confirmShown();
+                }}
               >
-                <Icon name="ai" size={14} />{' '}
-                {picked.size > 0 ? `Fill ${count(picked.size, 'row', 'rows')}…` : 'Fill with the assistant…'}
+                Confirm {count(proposedShown.length, 'answer', 'answers')}
               </button>
-            )}
-            {!readOnly && proposedShown.length > 0 && (
-              <button onClick={() => void confirmShown()}>
-                <Icon name="check" size={14} />{' '}
-                {filtered ? `Confirm ${proposedShown.length} proposed` : 'Confirm all proposed'}
-              </button>
-            )}
-            <button onClick={() => setExporting(true)}>Export…</button>
-            {!readOnly && <button onClick={() => setSetup('edit')}>Edit table…</button>}
-            {!readOnly && (
-              <button onClick={() => setSetup('new')} aria-label="New review table" title="New review table">
-                <Icon name="plus" size={14} /> New
-              </button>
-            )}
-          </div>
-        </div>
-        <p className="chron-span">
-          {count(table.rows.length, 'document', 'documents')}, {count(table.columns.length, 'question', 'questions')}:{' '}
-          {[
-            progress.confirmed && `${progress.confirmed} confirmed`,
-            progress.proposed && `${progress.proposed} proposed`,
-            progress.rejected && `${progress.rejected} rejected`,
-            progress.changed && `${progress.changed} answering an earlier question`,
-            progress.empty && `${progress.empty} not answered`,
-          ]
-            .filter(Boolean)
-            .join(', ')}
+            </div>
+          </Modal>
+        )}
+        <p
+          className={`chron-span${progress.total > 0 && progress.confirmed === progress.total ? ' rt-all-sealed' : ''}`}
+        >
+          {progress.total > 0 && progress.confirmed === progress.total ? (
+            <>
+              <SealCheck size={16} pressed={sealed.length > 0} /> Every answer confirmed:{' '}
+              {count(table.rows.length, 'document', 'documents')},{' '}
+              {count(table.columns.length, 'question', 'questions')}
+            </>
+          ) : (
+            <>
+              {count(table.rows.length, 'document', 'documents')},{' '}
+              {count(table.columns.length, 'question', 'questions')}:{' '}
+              {[
+                progress.confirmed && `${progress.confirmed} confirmed`,
+                progress.proposed && `${progress.proposed} proposed`,
+                progress.rejected && `${progress.rejected} rejected`,
+                progress.changed && `${progress.changed} answering an earlier question`,
+                progress.empty && `${progress.empty} not answered`,
+              ]
+                .filter(Boolean)
+                .join(', ')}
+            </>
+          )}
           .
           {batch.length > 0 && (
             <>
@@ -283,6 +437,7 @@ export function ReviewTablesTab({
                 onClick={async () => {
                   if (await ctx.act(() => api.setCellsStatus(table.id, batch, 'proposed'))) {
                     setBatch([]);
+                    setSealed([]);
                     void loadCells();
                   }
                 }}
@@ -303,8 +458,8 @@ export function ReviewTablesTab({
         </p>
         {table.rows.length === 0 ? (
           <p className="muted">
-            This table has no documents yet. Use Edit table to choose them, or ask the assistant to open the documents
-            and add them.
+            This table has no documents yet. Use Edit… to choose them, or ask the assistant to open the documents and
+            add them.
           </p>
         ) : rows.length === 0 ? (
           <div className="row">
@@ -335,78 +490,63 @@ export function ReviewTablesTab({
                     )}
                     Document
                   </th>
-                  {table.columns.map((c) => {
-                    const done = table.rows.filter(
-                      (id) => cellState(index.get(cellKey(c.id, id)), c) === 'confirmed',
-                    ).length;
-                    return (
-                      <th key={c.id} scope="col" title={c.question}>
-                        <span className="rt-col-label">{c.label}</span>
-                        <span className="rt-col-meta">
-                          {KIND_LABEL[c.kind]} · {done} of {table.rows.length} confirmed
-                        </span>
-                      </th>
-                    );
-                  })}
+                  {table.columns.map((c) => (
+                    <th
+                      key={c.id}
+                      scope="col"
+                      title={c.question}
+                      className={sealedColumns.has(c.id) ? 'rt-col-sealed' : undefined}
+                    >
+                      <span className="rt-col-label">
+                        {sealedColumns.has(c.id) && <SealCheck size={13} pressed={pressedColumns.includes(c.id)} />}
+                        {c.label}
+                      </span>
+                      <span className="rt-col-meta">
+                        {KIND_LABEL[c.kind]} ·{' '}
+                        {sealedColumns.has(c.id)
+                          ? table.rows.length === 1
+                            ? 'confirmed'
+                            : `all ${table.rows.length} confirmed`
+                          : `${confirmedIn.get(c.id) ?? 0} of ${table.rows.length} confirmed`}
+                      </span>
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
-                {rows.map((evidenceId) => {
-                  const rec = docs.get(evidenceId);
+                {rows.slice(0, drawn).map((evidenceId) => {
+                  const rowCells = table.columns.map((c) => index.get(cellKey(c.id, evidenceId)));
+                  // Each cell just confirmed, by when its seal comes down: one after another, across and then down.
+                  const delays = rowCells.map((c) => {
+                    const at = c ? sealOrder.get(c.id) : undefined;
+                    return at === undefined ? null : Math.min(at, 24) * 45;
+                  });
                   return (
-                    <tr key={evidenceId} className={picked.has(evidenceId) ? 'picked' : undefined}>
-                      <th scope="row" className="rt-doc">
-                        {!readOnly && (
-                          <input
-                            type="checkbox"
-                            aria-label={`Choose ${rec?.name ?? 'this document'}`}
-                            checked={picked.has(evidenceId)}
-                            onChange={() => {
-                              const next = new Set(picked);
-                              if (next.has(evidenceId)) next.delete(evidenceId);
-                              else next.add(evidenceId);
-                              setPicked(next);
-                            }}
-                          />
-                        )}
-                        <span className="rt-doc-text">
-                          <button className="doc-link" onClick={() => openDocument(evidenceId)} title={rec?.path}>
-                            {rec?.name ?? 'A document no longer on record'}
-                          </button>
-                          {rec?.path && <span className="rt-doc-path">{rec.path}</span>}
-                        </span>
-                      </th>
-                      {table.columns.map((c) => {
-                        const cell = index.get(cellKey(c.id, evidenceId));
-                        const state = cellState(cell, c);
-                        const here = open?.columnId === c.id && open.evidenceId === evidenceId;
-                        return (
-                          <td key={c.id} className={`rt-cell is-${state}${here ? ' is-open' : ''}`}>
-                            <button
-                              className="rt-answer"
-                              aria-label={`${c.label}, ${rec?.name ?? 'document'}: ${cell ? answerLabel(cell) : 'no answer'}. ${STATE_WORD[state]}.`}
-                              aria-pressed={here}
-                              onClick={() => setOpen(here ? null : { columnId: c.id, evidenceId })}
-                            >
-                              <span className="rt-mark" aria-hidden="true">
-                                {state === 'confirmed' ? (
-                                  <SealCheck size={14} />
-                                ) : (
-                                  <span className={`rt-dot ${state}`} />
-                                )}
-                              </span>
-                              <span className={`rt-text${cell?.notStated ? ' not-stated' : ''}`}>
-                                {cell ? answerLabel(cell) : '—'}
-                              </span>
-                            </button>
-                          </td>
-                        );
-                      })}
-                    </tr>
+                    <GridRow
+                      key={evidenceId}
+                      evidenceId={evidenceId}
+                      rec={docs.get(evidenceId)}
+                      columns={table.columns}
+                      cells={rowCells}
+                      sig={rowSignature(rowCells)}
+                      delays={delays}
+                      sealKey={delays.join(',')}
+                      openColumnId={open?.evidenceId === evidenceId ? open.columnId : null}
+                      picked={picked.has(evidenceId)}
+                      readOnly={readOnly}
+                      onOpen={toggleOpen}
+                      onPick={togglePick}
+                      openDocument={openDocument}
+                    />
                   );
                 })}
               </tbody>
             </table>
+            {hasMore && (
+              <div ref={more} className="rt-more muted small">
+                Showing {drawn} of {rows.length} documents; more appear as you scroll.
+              </div>
+            )}
           </div>
         )}
         <p className="muted small">
@@ -436,10 +576,16 @@ export function ReviewTablesTab({
           readOnly={readOnly}
           openDocument={openDocument}
           onClose={() => setOpen(null)}
-          onChanged={async (decided) => {
-            await loadCells();
+          onChanged={async (decided, confirmedId) => {
+            if (confirmedId) setSealed([confirmedId]);
+            const fresh = await api.listReviewCells(table.id).catch((err: unknown) => {
+              ctx.notify(errorText(err));
+              return null;
+            });
+            if (!fresh) return;
+            setCells(fresh);
             if (decided) {
-              const next = nextProposed(open);
+              const next = nextProposed(open, cellIndex(fresh));
               if (next) setOpen(next);
             }
           }}
@@ -448,6 +594,110 @@ export function ReviewTablesTab({
     </div>
   );
 }
+
+/** How many rows are drawn at first, and how many more each time the table is scrolled near its end. */
+const ROWS_AT_ONCE = 100;
+
+/** What a row shows of its cells, as one string: a row is drawn again only when this, its choice or its open cell changes. */
+function rowSignature(cells: (ReviewCell | undefined)[]): string {
+  return cells
+    .map((c) => (c ? `${c.id}|${c.status}|${c.answer}|${c.notStated ? 1 : 0}|${c.question}|${c.kind}` : ''))
+    .join('\u0000');
+}
+
+interface GridRowProps {
+  evidenceId: string;
+  rec: EvidenceRecord | undefined;
+  columns: ReviewColumn[];
+  cells: (ReviewCell | undefined)[];
+  sig: string;
+  /** For each cell just confirmed, when its seal comes down (ms); null for the rest. */
+  delays: (number | null)[];
+  sealKey: string;
+  openColumnId: string | null;
+  picked: boolean;
+  readOnly: boolean;
+  onOpen(at: At): void;
+  onPick(evidenceId: string): void;
+  openDocument(evidenceId: string): void;
+}
+
+/** One document's row: its name, and its answer to each question. */
+const GridRow = memo(
+  function GridRow({
+    evidenceId,
+    rec,
+    columns,
+    cells,
+    delays,
+    openColumnId,
+    picked,
+    readOnly,
+    onOpen,
+    onPick,
+    openDocument,
+  }: GridRowProps) {
+    return (
+      <tr className={picked ? 'picked' : undefined}>
+        <th scope="row" className="rt-doc">
+          {!readOnly && (
+            <input
+              type="checkbox"
+              aria-label={`Choose ${rec?.name ?? 'this document'}`}
+              checked={picked}
+              onChange={() => onPick(evidenceId)}
+            />
+          )}
+          <span className="rt-doc-text">
+            <button className="doc-link" onClick={() => openDocument(evidenceId)} title={rec?.path}>
+              {rec?.name ?? 'A document no longer on record'}
+            </button>
+            {rec?.path && <span className="rt-doc-path">{rec.path}</span>}
+          </span>
+        </th>
+        {columns.map((c, i) => {
+          const cell = cells[i];
+          const state = cellState(cell, c);
+          const here = openColumnId === c.id;
+          const said = cell ? answerLabel(cell) : null;
+          const delay = delays[i];
+          return (
+            <td
+              key={c.id}
+              className={`rt-cell is-${state}${here ? ' is-open' : ''}${delay !== null && state === 'confirmed' ? ' just-sealed' : ''}`}
+              style={delay ? ({ '--seal-delay': `${delay}ms` } as CSSProperties) : undefined}
+            >
+              <button
+                className="rt-answer"
+                aria-label={`${c.label}, ${rec?.name ?? 'document'}: ${said ?? 'no answer'}. ${STATE_WORD[state]}.`}
+                aria-pressed={here}
+                onClick={() => onOpen({ columnId: c.id, evidenceId })}
+              >
+                <span className="rt-mark" aria-hidden="true">
+                  {state === 'confirmed' ? (
+                    <SealCheck size={14} pressed={delay !== null} />
+                  ) : (
+                    <span className={`rt-dot ${state}`} />
+                  )}
+                </span>
+                <span className={`rt-text${cell?.notStated ? ' not-stated' : ''}`}>{said ?? '—'}</span>
+              </button>
+            </td>
+          );
+        })}
+      </tr>
+    );
+  },
+  (a, b) =>
+    a.sig === b.sig &&
+    a.sealKey === b.sealKey &&
+    a.openColumnId === b.openColumnId &&
+    a.picked === b.picked &&
+    a.rec === b.rec &&
+    a.columns === b.columns &&
+    // openDocument is left out: the project screen makes it anew on each of its renders, and it only opens the viewer.
+    a.readOnly === b.readOnly,
+);
 
 function columnById(table: ReviewTable, id: string): ReviewColumn {
   return table.columns.find((c) => c.id === id)!;
@@ -475,8 +725,8 @@ function CellPanel({
   readOnly: boolean;
   openDocument(evidenceId: string, page?: number, quote?: string): void;
   onClose(): void;
-  /** `decided`: a status was set, so the next proposed answer can be opened. */
-  onChanged(decided: boolean): Promise<void>;
+  /** `decided`: a status was set, so the next proposed answer can be opened; `confirmedId` when it was confirmed. */
+  onChanged(decided: boolean, confirmedId?: string): Promise<void>;
 }) {
   const state = cellState(cell, column);
   const [writing, setWriting] = useState(false);
@@ -487,7 +737,7 @@ function CellPanel({
     setBusy(true);
     try {
       await api.setCellsStatus(table.id, [cell.id], status);
-      await onChanged(status !== 'proposed');
+      await onChanged(status !== 'proposed', status === 'confirmed' ? cell.id : undefined);
     } catch (err) {
       ctx.notify(errorText(err));
     } finally {
