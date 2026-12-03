@@ -75,6 +75,8 @@ export function DocumentViewer(props: {
     y: number;
     /** The words are in the speech transcript shown beside the recording, not in the document itself. */
     inSpeech?: boolean;
+    /** Scrolled out of view: the bar is hidden until the spot comes back. */
+    away?: boolean;
   } | null>(null);
   /** Drawing areas to highlight, for scans and other pages without words to select. */
   const [drawing, setDrawing] = useState<Tool>(false);
@@ -121,6 +123,8 @@ export function DocumentViewer(props: {
       return !shown;
     });
   const pages = useRef<HTMLDivElement>(null);
+  /** Where the pages were scrolled to last, so the color bar can follow them. */
+  const scrolled = useRef({ left: 0, top: 0 });
   // The document itself, and the project's others to mention, are kept by useViewedDocument; opening another one starts the page view afresh.
   const { doc, load, others } = useViewedDocument(project.id, evidenceId, readOnly, ctx.notify, props.onClose);
   useEffect(() => {
@@ -713,8 +717,25 @@ export function DocumentViewer(props: {
         <div
           className={`viewer-pages${withSpeech ? ' with-speech' : ''}`}
           ref={pages}
-          onScroll={() => {
-            if (pending) setPending(null);
+          onScroll={(e) => {
+            // The color bar is fixed to the window, so it moves with the page rather than closing: a
+            // selection or a drawn area is still there after a scroll.
+            const el = e.currentTarget;
+            const dx = el.scrollLeft - scrolled.current.left;
+            const dy = el.scrollTop - scrolled.current.top;
+            scrolled.current = { left: el.scrollLeft, top: el.scrollTop };
+            if (pending?.inSpeech) setPending(null);
+            else if (pending && (dx || dy)) {
+              const box = el.getBoundingClientRect();
+              setPending((p) => {
+                if (!p) return p;
+                const x = p.x - dx;
+                const y = p.y - dy;
+                // Hidden while the spot it points at is scrolled out of the pages, back when it returns.
+                const away = y < box.top || y > box.bottom || x < box.left || x > box.right;
+                return { ...p, x, y, away };
+              });
+            }
             trackPage();
           }}
         >
@@ -1361,7 +1382,7 @@ export function DocumentViewer(props: {
         </aside>
       </div>
 
-      {pending && (
+      {pending && !pending.away && (
         <div
           className="select-bar"
           style={{ left: pending.x, top: pending.y }}
