@@ -21,6 +21,19 @@ that date; few were checked independently, and vendors change quickly.
 - **No way to write to the user's files.**
 - **A free desktop app under AGPL**, against enterprise cloud products sold by quote.
 
+## Tabled
+
+On December 3, 2026 the three items under **Now**, and cite-checking, the second check on a claim, people and who
+wrote to whom, findings as Excel, and the gaps left in review tables and the chronology were built. Everything else
+below is tabled until it is taken up again:
+
+- reading Outlook data files (PST), ZIP archives, older PowerPoint files (.ppt) and chat exports (Slack, Teams,
+  WhatsApp);
+- languages other than English; first-pass coding with measured accuracy; search by meaning; reusable instructions;
+- Word output for saved documents and reports, and captured frames in the exports;
+- a quality-check step and batches in review (rows can be given to teammates);
+- everything under **Later**, **To decide** and **Not planned**.
+
 ## Now
 
 The three that matter most: two build on the quotation check, and the third is what legal and forensic-accounting
@@ -177,6 +190,10 @@ Add Word for saved documents and reports, Excel or CSV for findings, and frames 
 Belkasoft exports to PDF, HTML, Word, Excel, CSV and KML; Relativity exports chronologies to Word.
 
 ### Assigning and batching review
+
+**Partly built on December 3, 2026**: a review table's rows can be given to members of the project
+([chapter 7](manual/07-review-tables.md#giving-rows-to-teammates)). Still open, and tabled: batches beyond a table, and
+the quality-check step.
 
 Hand batches of documents to reviewers, with a quality-check step before work is accepted. Everlaw Workflows has
 routing, assignment and QC sampling; Harvey assigns rows of a review table to people.
