@@ -93,8 +93,9 @@ With email come threading, attachment families (an email and its attachments as 
 .mbox read as headers and body; attachments unpacked on opening as documents of their own linked to the email, by a
 person or the assistant (`open_attachment`); the messages a reply quotes or forwards, and the messages of a thread
 printed to PDF from Outlook or Gmail, shown as messages of their own, rebuilt from the text and labeled so, each
-quotation still checked against the text. Still open: PST, conversations across a mailbox, de-duplication, and who
-wrote to whom on the People tab.
+quotation still checked against the text. **Who wrote to whom built the same day** (manual,
+[chapter 8](manual/08-people.md#who-wrote-to-whom)): every message counted once with each place it was found, by people
+(matched to the who's who) and by conversation, with dates read in the main European languages. Still open: PST.
 
 - **Who has it:** every eDiscovery platform (Relativity, Everlaw, DISCO, Reveal, Logikcull), Nuix, Intella.
 - **Notes:** each item unpacked from a container needs its own evidence record pointing at the container, the way OCR

@@ -12,8 +12,8 @@
   are acquired and given a fingerprint, but not read. Spreadsheets, Excel's and OpenDocument's, are read (see
   [chapter 14](14-file-types.md#spreadsheets)).
 - **Tell whether a quoted email is what was sent.** The earlier messages of a thread are rebuilt from the text of the
-  email that quotes them (see [chapter 14](14-file-types.md#threads)). The app does not yet group the messages of a
-  mailbox into conversations, or find the same email in two places.
+  email that quotes them (see [chapter 14](14-file-types.md#threads)). It counts a message once wherever it is found,
+  by its sender, date, subject and opening words; two copies that differ in those are counted apart.
 - **Open a document saved with a password to open without its password.** The app does not guess it. Enter it on
   the document screen, and every document of the project it opens is read from then on (see
   [chapter 14](14-file-types.md#documents-saved-with-a-password-to-open)). Nor can it read an Excel 5.0/95 file, or

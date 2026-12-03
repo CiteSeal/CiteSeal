@@ -3,6 +3,9 @@ import { nameClash, personDetail, personFields } from '../people';
 import { checkTypedQuotes } from '../quoteCheck';
 import { changedFields, newId, now, stampReview } from '../util';
 import type { ApiContext } from './context';
+import path from 'node:path';
+import { communications, type MailSource } from '../communications';
+import { EMAIL_EXT } from '../email/read';
 
 /** Who's who: the people and organizations in a project's documents, written by reviewers or proposed by the assistant. */
 export function peopleMethods(
@@ -10,7 +13,7 @@ export function peopleMethods(
     team: Pick<ApiContext['team'], 'freshen'>;
     access: Pick<ApiContext['access'], 'projectFor'>;
   },
-): Pick<Api, 'listPeople' | 'addPerson' | 'setPersonStatus' | 'editPerson'> {
+): Pick<Api, 'listPeople' | 'addPerson' | 'setPersonStatus' | 'editPerson' | 'listCommunications'> {
   const { store, audit, evidence, db, runs } = ctx;
   const { freshen } = ctx.team;
   const { projectFor } = ctx.access;
@@ -22,6 +25,37 @@ export function peopleMethods(
   };
 
   return {
+    async listCommunications(projectId) {
+      const { project } = projectFor(projectId, false);
+      await freshen();
+      // Every email, mailbox and attachment whose text is read, and every PDF (a printed thread is found in its text).
+      const read = [
+        ...evidence.textsOnRecord(projectId, new Set(project.sources.map((s) => s.id))),
+        ...db.evidence
+          .filter((e) => e.projectId === projectId && e.derivedFrom?.method === 'email-attachment')
+          .flatMap((rec) => {
+            const text = evidence.textIfRead(rec);
+            return text ? [{ rec, text }] : [];
+          }),
+      ];
+      const sources: MailSource[] = read.flatMap(({ rec, text }) => {
+        const ext = path.extname(rec.name).toLowerCase();
+        const kind =
+          ext === '.mbox'
+            ? 'mailbox'
+            : EMAIL_EXT.has(ext)
+              ? 'email'
+              : text.unit === 'page' && ext === '.pdf'
+                ? 'pdf'
+                : null;
+        return kind ? [{ evidenceId: rec.id, name: rec.name, unit: text.unit, pages: text.pages, kind }] : [];
+      });
+      return communications(
+        sources,
+        db.people.filter((p) => p.projectId === projectId && p.status !== 'rejected'),
+      );
+    },
+
     async listPeople(projectId) {
       projectFor(projectId, false);
       // Teammates' entries arrive through the shared log; fetch what is new before listing.

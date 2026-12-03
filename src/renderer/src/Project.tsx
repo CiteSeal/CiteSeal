@@ -11,7 +11,7 @@ import { AuditTab } from './ProjectAudit';
 import { CrossChecksTab } from './ProjectCrossChecks';
 import { FindingsTab } from './ProjectFindings';
 import { ChronologyTab } from './ProjectChronology';
-import { PeopleTab } from './ProjectPeople';
+import { PeopleViews } from './Communications';
 import { ReviewTablesTab } from './ProjectReviewTables';
 import { HighlightsTab } from './ProjectHighlights';
 import { ProjectMenu } from './ProjectMenu';
@@ -196,7 +196,7 @@ export function ProjectView({
             />
           )}
           {tab === 'People' && (
-            <PeopleTab
+            <PeopleViews
               ctx={ctx}
               project={project}
               readOnly={readOnly}

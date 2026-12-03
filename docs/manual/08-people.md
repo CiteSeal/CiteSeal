@@ -47,3 +47,25 @@ status.
 
 In the chronology, a person in the who's who is found by any of their names: choosing **Ana Diaz** in the person menu, or
 clicking a name that says "Ms. Diaz", shows every fact that names her either way.
+
+## Who wrote to whom
+
+**Who wrote to whom**, at the top of the People tab, shows the email the project has read: every message in its email
+files and mailboxes and their attachments, every earlier message they quote or forward, and every message of an email
+thread printed to PDF (see [chapter 14](14-file-types.md#email)). Nothing is downloaded or read again for it; a
+document the project has not read yet is not counted.
+
+- **By people** lists each sender and each person they wrote to, the busiest first: how many messages, how many of
+  them with the person only copied (Cc), the dates of the first and last, and a line marking when each was written. A
+  person in the who's who is shown by their who's-who name, with a check mark, found by their name or by an email
+  address among their other names; anyone else is shown as their name and address. Open a pair to list its messages.
+- **By conversation** groups the messages by subject, without "Re:", "Fwd:" and their translations, the latest first,
+  with the people in each. Open one to list its messages in date order.
+
+The same message is often found in several places: in its own email file, quoted in a reply, in a mailbox, printed in a
+PDF. It is counted once, and listed with each place it was found, the email's own copy first; each opens the document
+there. A message found only quoted in another is counted as that email gives it, which its sender could have edited.
+
+Dates are read as each email writes them, in English and the main European languages; a date written only in numbers
+that could be day first or month first (03/04/2023) is not read, and the message is listed with the date as written.
+Filter by a name, an address or a subject.

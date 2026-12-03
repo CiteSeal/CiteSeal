@@ -263,10 +263,18 @@ export function ThreadBar(props: {
         )}
         {props.pdf && (
           <span className="segmented thread-toggle" role="group" aria-label="Show">
-            <button aria-pressed={props.showing === 'pages'} onClick={() => props.onShow('pages')}>
+            <button
+              className={props.showing === 'pages' ? 'active' : ''}
+              aria-pressed={props.showing === 'pages'}
+              onClick={() => props.onShow('pages')}
+            >
               Pages
             </button>
-            <button aria-pressed={props.showing === 'thread'} onClick={() => props.onShow('thread')}>
+            <button
+              className={props.showing === 'thread' ? 'active' : ''}
+              aria-pressed={props.showing === 'thread'}
+              onClick={() => props.onShow('thread')}
+            >
               Thread
             </button>
           </span>

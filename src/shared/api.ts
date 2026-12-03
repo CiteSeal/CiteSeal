@@ -17,6 +17,7 @@ import type {
   EvidenceRecord,
   ExportFormat,
   CiteCheckReport,
+  Communications,
   ExportResult,
   FileIndex,
   FileLink,
@@ -291,6 +292,11 @@ export interface Api {
    */
   secondCheckFinding(findingId: string, profileId: string): Promise<Finding>;
   /**
+   * Who wrote to whom: the messages of the emails, mailboxes, attachments and printed threads the project has read,
+   * each counted once, grouped into conversations, and matched to the who's who.
+   */
+  listCommunications(projectId: string): Promise<Communications>;
+  /**
    * Have a model write a scan or photograph out as Markdown in the original's layout, one page picture per call,
    * and keep it as evidence under the original. Returns the new record's id.
    */
@@ -451,6 +457,7 @@ export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
   'listReviewTables',
   'listReviewCells',
   'listPeople',
+  'listCommunications',
   'listHighlights',
   'lastCrossCheck',
   'crossCheckProgress',

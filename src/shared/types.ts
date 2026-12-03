@@ -997,6 +997,68 @@ export interface Person {
   edited?: { by: string; at: string };
 }
 
+/** Someone who sent or received email in the project's documents: by address, or by name where none is given. */
+export interface MailParty {
+  key: string;
+  label: string;
+  address?: string;
+  /** The who's-who entry they are, matched by name or address. */
+  personId?: string;
+  personName?: string;
+}
+
+/** One email message, however many places it was found in. */
+export interface MailMessage {
+  key: string;
+  /** Party keys. */
+  from: string | null;
+  to: string[];
+  cc: string[];
+  /** As written, and as "2023-03-14T09:30" when it can be read. */
+  dateText?: string;
+  date?: string;
+  subject: string;
+  conversation: string;
+  /**
+   * Where it was found, the first the best: "file" from an email file's own headers, "quoted" or "forwarded" as
+   * another email quotes it, "printed" in a PDF of a thread.
+   */
+  copies: {
+    evidenceId: string;
+    name: string;
+    page: number;
+    unit: string;
+    how: 'file' | 'quoted' | 'forwarded' | 'printed';
+  }[];
+}
+
+/** Who wrote to whom, from the emails the project has read. */
+export interface Communications {
+  messages: MailMessage[];
+  parties: MailParty[];
+  /** Each sender to each recipient, the busiest first. */
+  links: {
+    from: string;
+    to: string;
+    messages: string[];
+    direct: number;
+    copied: number;
+    first?: string;
+    last?: string;
+  }[];
+  /** Messages grouped by subject, the latest first. */
+  conversations: {
+    id: string;
+    subject: string;
+    messages: string[];
+    parties: string[];
+    first?: string;
+    last?: string;
+  }[];
+  /** How many documents the messages were found in. */
+  documents: number;
+}
+
 /** Someone a reviewer adds. Quotations are optional; each one given is checked against the document. */
 export interface PersonInput {
   name: string;
