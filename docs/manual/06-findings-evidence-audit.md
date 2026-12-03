@@ -11,7 +11,7 @@ checked the same way, and the document is not saved until all of them are found 
 ![Findings: a person's note, a person's finding with a quote, and one from the AI assistant](../screens/findings.png)
 
 On the **Findings** tab each finding shows its title, severity, summary and quotes. Under each quote: the file, the
-page (or section, or video frame and time), the file's SHA-256 fingerprint (a code that changes if a single character of the file changes), its version at Dropbox, OneDrive or Box, and a **read by OCR** label where that applies.
+page (or section, or video frame and time), the file's SHA-256 fingerprint (a code that changes if a single character of the file changes), its version at Dropbox or OneDrive, and a **read by OCR** label where that applies.
 
 Every finding starts as **proposed**. A person then presses **Confirm** or **Reject**; either can be undone with
 **Reopen**. Who decided and when is recorded. The top of the tab says how many findings still wait for a decision;
@@ -192,7 +192,7 @@ Every document the assistant opens is recorded as evidence. Opening a document:
 
 1. reads it from its source, without changing it;
 2. computes its SHA-256 fingerprint;
-3. compares it with the fingerprint Dropbox, OneDrive or Box reports, where it gives one the app can recompute;
+3. compares it with the fingerprint Dropbox or OneDrive reports, where it gives one the app can recompute;
 4. writes a chain-of-custody entry, a record of who handled the file: who, when, which file, which version, which
    fingerprint.
 
@@ -287,7 +287,7 @@ nothing anywhere; making one on a model server sends the pieces of the recording
 Reading it in a session sends it to the session's model like any other document.
 
 A speech transcript may not come out the same on another computer, so it is always kept on the computer that made
-it, whatever the **Keep a sealed copy** setting (Settings › Cloud storage) says. When the recording is in Dropbox, OneDrive or Box, the transcript is
+it, whatever the **Keep a sealed copy** setting (Settings › Cloud storage) says. When the recording is in Dropbox or OneDrive, the transcript is
 also saved in the app's `_CiteSeal` folder beside it, like the app's other copies, so teammates open the same
 transcript. For a recording in a folder on one computer, a teammate who needs a transcript makes their own.
 
@@ -515,7 +515,7 @@ included. The first check of a large project takes a while, because each documen
 a scan); later checks only read documents added since.
 
 **A check runs by itself when you add a folder.** For a folder on this computer, every file in it is read and
-fingerprinted first, so the whole folder is compared; for a Dropbox, OneDrive or Box folder nothing is downloaded, and the
+fingerprinted first, so the whole folder is compared; for a Dropbox or OneDrive folder nothing is downloaded, and the
 check covers the documents already opened. Open the Cross-checks tab to watch it.
 
 The results open with four counts, **Copies**, **Versions**, **Shared values** and **Worth a second look**; click one to

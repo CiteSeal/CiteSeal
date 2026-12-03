@@ -30,7 +30,7 @@ its entries about the project, so the chain still verifies, and adds one recordi
 The **Sources** tab lists the project's folders. A new project offers two choices there: **A folder on this
 computer** or **A folder in cloud storage** (see [chapter 3](03-cloud-storage.md)). **Add a folder** adds another
 of either kind.
-For a folder in Dropbox, OneDrive or Box, **Open in Dropbox** (or OneDrive, or Box) beside it opens the folder on
+For a folder in Dropbox or OneDrive, **Open in Dropbox** (or OneDrive) beside it opens the folder on
 that service's website in your browser.
 Removing a source stops the assistant reaching that folder; documents already acquired keep their evidence records and fingerprints. The app asks you to confirm first.
 
@@ -42,7 +42,7 @@ instead of adding it again. This covers two cases:
 - **The folder was moved within the same account.** Click **Folder moved…** beside it and open the folder where
   the documents are now.
 - **The account is not connected on this computer.** You signed out, or you are on a new computer. The folder
-  shows a notice that its Dropbox (or OneDrive, or Box) account is not connected. Click **Reconnect Dropbox and
+  shows a notice that its Dropbox (or OneDrive) account is not connected. Click **Reconnect Dropbox and
   find the folder…**, click **Connect Dropbox**, sign in (a new sign-in is fine), then open the folder where the
   documents are now.
 
@@ -446,7 +446,7 @@ ending, or tags close to the words. How it works depends on where the documents 
 
 ![Search results across trial transcripts and a brief](../screens/search.png)
 
-**Folders in cloud storage** (Dropbox, OneDrive or Box) are searched by that service, inside the project's folder. No file is
+**Folders in cloud storage** (Dropbox or OneDrive) are searched by that service, inside the project's folder. No file is
 downloaded to be searched.
 
 - Results are a list of files, with no page and no snippet. The service decides what matches: file names, and file

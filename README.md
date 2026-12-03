@@ -22,10 +22,10 @@ npm run format     # Prettier, over the whole repo; format:check only reports
 ## First-time setup (in the app, under Settings)
 
 1. **AI models** – add one or more endpoints. Claude uses the Anthropic API (key stored encrypted, or `ANTHROPIC_API_KEY`). Any OpenAI-compatible endpoint (Azure OpenAI, vLLM, Ollama, an internal gateway) can be added with its base URL; the model must support tool calling. Each profile carries a free-text data-handling note (for example "ZDR addendum signed") that is written to the audit log with every model call. The app records that note; it cannot verify it.
-2. **Cloud storage** – a release built with CiteSeal's own registrations (see below) signs in to Dropbox and OneDrive with no setup, and can complete a Box sign-in through a sign-in service. Otherwise each provider needs an app registration your organization owns, with redirect URI `http://localhost:47823/oauth/callback` and read-only permissions:
-   - Dropbox: scoped app with `files.metadata.read`, `files.content.read`, `account_info.read`.
-   - OneDrive: Entra ID app, "Mobile and desktop" platform, delegated `Files.Read.All`, `User.Read`, `offline_access`.
-   - Box (hidden in the app for now: `OFFERED_CLOUD_PROVIDERS` in `src/shared/types.ts` leaves it out of **Settings › Cloud storage**; Box connections made earlier keep working): Custom App with OAuth 2.0 user authentication and only "Read all files and folders" (client secret required).
+2. **Cloud storage** – a release built with CiteSeal's own registrations (see below) signs in to Dropbox and OneDrive with no setup, and can complete a Box sign-in through a sign-in service. Otherwise each provider needs an app registration your organization owns, with redirect URI `http://localhost:47823/oauth/callback` and permission to read files and to add them (the app adds only copies it makes itself, in its `_CiteSeal` folder):
+   - Dropbox: scoped app with `files.metadata.read`, `files.content.read`, `files.content.write`, `account_info.read`.
+   - OneDrive: Entra ID app, "Mobile and desktop" platform, delegated `Files.ReadWrite.All`, `User.Read`, `offline_access`.
+   - Box (hidden in the app for now: `OFFERED_CLOUD_PROVIDERS` in `src/shared/types.ts` leaves it out of **Settings › Cloud storage**; Box connections made earlier keep working): Custom App with OAuth 2.0 user authentication and "Read and write all files and folders" (client secret required).
 
 ## App registrations built into a release
 

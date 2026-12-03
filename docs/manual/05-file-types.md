@@ -20,7 +20,7 @@ HEIC is the format iPhones save photos in by default. Neither the app's screen n
 first time a HEIC photograph is opened, looked at or read, the app makes a PNG copy of its main picture:
 
 - the copy is a document of its own, listed under the photograph on the Files tab, with its own fingerprint and a
-  note of the decoder that made it. In Dropbox, OneDrive or Box it is saved in the app's `_CiteSeal` folder, like the
+  note of the decoder that made it. In Dropbox or OneDrive it is saved in the app's `_CiteSeal` folder, like the
   app's other copies;
 - PNG loses nothing, so the copy has exactly the pixels of the photograph's main picture. The conversion gives the
   same file every time, so a copy that goes missing is made again and checked against its fingerprint;

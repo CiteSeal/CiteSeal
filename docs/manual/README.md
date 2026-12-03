@@ -8,7 +8,7 @@ Developer notes are in the [repository README](../../README.md).
 | [Start here, in plain words](00-start-here.md) | Never used it before? One worked example, the SFFA v. Harvard case, from install to exported report. |
 | [1. Getting started](01-getting-started.md) | Install the app and get from an empty window to a first answer. How closing and quitting work. |
 | [2. AI models](02-ai-models.md) | Connect Claude or another model, and understand what is sent to it. |
-| [3. Where your documents are](03-cloud-storage.md) | Use a folder on this computer, or connect Dropbox, OneDrive or Box. What the app can and cannot do there. |
+| [3. Where your documents are](03-cloud-storage.md) | Use a folder on this computer, or connect Dropbox or OneDrive. What the app can and cannot do there. |
 | [4. Projects and sessions](04-projects-and-reviews.md) | Create a project, choose folders, ask the assistant questions, and organize files with labels, a graph and a timeline. |
 | [5. Documents, pictures, video and sound](05-file-types.md) | Know what the assistant can read in each kind of file, and how far to trust it. |
 | [6. Findings, evidence and the audit log](06-findings-evidence-audit.md) | Confirm or reject findings, build the chronology of what happened and the who's who of the people in it, review a file or a video yourself, check file integrity, and export a review. |

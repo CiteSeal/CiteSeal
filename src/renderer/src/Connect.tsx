@@ -723,7 +723,8 @@ const GUIDE: Record<CloudProvider, Guide> = {
       </>,
       <>
         On the <b>Permissions</b> tab tick <span className="mono">files.metadata.read</span> and{' '}
-        <span className="mono">files.content.read</span>, then <b>Submit</b>. Leave every write permission unticked.
+        <span className="mono">files.content.read</span> and <span className="mono">files.content.write</span>, then{' '}
+        <b>Submit</b>. The app writes only to add copies it makes itself, in a folder of its own.
       </>,
       <>
         On the <b>Settings</b> tab add this redirect URI: {uri}
@@ -744,8 +745,8 @@ const GUIDE: Record<CloudProvider, Guide> = {
       </>,
       <>
         Under <b>API permissions</b> add the Microsoft Graph <b>delegated</b> permissions{' '}
-        <span className="mono">Files.Read.All</span> and <span className="mono">User.Read</span>. Add nothing that can
-        write.
+        <span className="mono">Files.ReadWrite.All</span> and <span className="mono">User.Read</span>. The app writes
+        only to add copies it makes itself, in a folder of its own.
       </>,
       <>
         Copy the <b>Application (client) ID</b> from the Overview page and paste it below.
@@ -762,7 +763,7 @@ const GUIDE: Record<CloudProvider, Guide> = {
         On the <b>Configuration</b> tab set the OAuth 2.0 redirect URI to: {uri}
       </>,
       <>
-        Under <b>Application Scopes</b> tick only <b>Read all files and folders stored in Box</b>, then save.
+        Under <b>Application Scopes</b> tick <b>Read and write all files and folders stored in Box</b>, then save.
       </>,
       <>
         Copy the <b>Client ID</b> and <b>Client Secret</b> and paste them below.
