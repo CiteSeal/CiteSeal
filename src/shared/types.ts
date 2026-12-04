@@ -756,6 +756,8 @@ export interface ViewedDocument {
   holdsDocuments?: number;
   /** The frozen copy already made from this document, if there is one. */
   frozenId?: string;
+  /** The plain-text version the recognizer in use now made of this document, if there is one: shown beside it on request. */
+  textVersionId?: string;
   /** The newest speech transcript made of this recording or video, if there is one: shown beside the player. */
   speechId?: string;
   annotations: Annotation[];

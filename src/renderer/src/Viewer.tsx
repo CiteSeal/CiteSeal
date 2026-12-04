@@ -1,6 +1,7 @@
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   type FileNote,
   HIGHLIGHT_COLORS,
@@ -29,6 +30,10 @@ import { PageTables } from './PageTables';
 import { SplitReview } from './SplitReview';
 import { pagesText } from './reviewParts';
 import { derivedKind } from './derived';
+import { type ParsedVersion, parsedVersions } from './parsedVersions';
+import { type Embedded, SideBySide } from './SideBySide';
+import { anchorAt, type Anchor, scrollAtAnchor } from './paneLayout';
+import { measure, type Side } from './useLinkedScroll';
 
 /** Page numbers as a short list: the first few, and how many more. */
 const pagesNamed = (pages: number[]): string =>
@@ -62,7 +67,7 @@ pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 /** A page with no marks is handed the same empty list each time, so its marks are not placed again on every render. */
 const NO_MARKS: Mark[] = [];
 
-export function DocumentViewer(props: {
+export interface ViewerProps {
   ctx: Ctx;
   project: Project;
   evidenceId: string;
@@ -77,8 +82,88 @@ export function DocumentViewer(props: {
   onOpen(evidenceId: string, page?: number): void;
   /** Shown in a window of its own: Back closes the window, and there is no button to open yet another. */
   standalone?: boolean;
-}) {
-  const { ctx, project, evidenceId, readOnly } = props;
+}
+
+/** A document and a version of it shown side by side: the original on the left, the version on the right. */
+interface Pair {
+  left: string;
+  right: string;
+  /** Every version the right pane can show, and what each is called. */
+  versions: ParsedVersion[];
+  /** The side of the document the person started from. */
+  start: Side;
+}
+
+/**
+ * The document screen: one document, or a document beside a version of it (its text version or a model's formatted
+ * transcript), which is shown by the same screen twice, each pane its own document with its own marks.
+ */
+export function DocumentViewer(props: ViewerProps) {
+  const [pair, setPair] = useState<Pair | null>(null);
+  /** A page asked for from inside a pane, for both panes to go to. */
+  const [pin, setPin] = useState<number | undefined>();
+  const { evidenceId } = props;
+  // A document opened from elsewhere (a citation, a search) is shown on its own, unless it is one of these: then
+  // both panes stay, the right one showing it if it is a version.
+  useEffect(() => {
+    setPin(undefined);
+    setPair((p) => {
+      if (!p || evidenceId === p.left || evidenceId === p.right) return p;
+      return p.versions.some((v) => v.id === evidenceId) ? { ...p, right: evidenceId } : null;
+    });
+  }, [evidenceId, props.page]);
+  const beside = pair && (evidenceId === pair.left || pair.versions.some((v) => v.id === evidenceId)) ? pair : null;
+  if (!beside) return <DocumentPane {...props} onBeside={setPair} />;
+
+  /** Close a pane: what is left is the other document, on its own screen, at the page it was scrolled to. */
+  const closePane = (side: Side, page?: number) => {
+    setPair(null);
+    props.onOpen(side === 'left' ? beside.right : beside.left, page && page > 1 ? page : undefined);
+  };
+  const open = (id: string, page?: number) => {
+    if (id === beside.left || id === beside.right) setPin(page);
+    else if (beside.versions.some((v) => v.id === id)) {
+      setPair({ ...beside, right: id });
+      setPin(page);
+    } else props.onOpen(id, page);
+  };
+  return (
+    <SideBySide
+      start={beside.start}
+      versions={beside.versions}
+      right={beside.right}
+      onRight={(id) => setPair({ ...beside, right: id })}
+      onClosePane={closePane}
+      onBack={props.onClose}
+      standalone={props.standalone}
+      pane={(side, embedded) => {
+        const id = side === 'left' ? beside.left : beside.right;
+        return (
+          <DocumentPane
+            key={id}
+            ctx={props.ctx}
+            project={props.project}
+            evidenceId={id}
+            page={pin ?? props.page}
+            readOnly={props.readOnly}
+            embedded={embedded}
+            onClose={() => closePane(side)}
+            onOpen={open}
+          />
+        );
+      }}
+    />
+  );
+}
+
+/** Where a pane's details are drawn: where they are, or, in a pane of a side-by-side view, in the one column they share. */
+function PanelSlot(props: { embedded?: Embedded; children: ReactNode }) {
+  if (!props.embedded) return props.children;
+  return props.embedded.panelHost ? createPortal(props.children, props.embedded.panelHost) : null;
+}
+
+function DocumentPane(props: ViewerProps & { embedded?: Embedded; onBeside?(pair: Pair): void }) {
+  const { ctx, project, evidenceId, readOnly, embedded } = props;
   const [hearing, setHearing] = useState(false);
   /** Making a formatted transcript of this document with an AI model. */
   const [transcribing, setTranscribing] = useState(false);
@@ -99,6 +184,8 @@ export function DocumentViewer(props: {
   const [ratio, setRatio] = useState(1.414);
   const [zoom, setZoom] = useState(1);
   const [base, setBase] = useState(1);
+  /** The first page's width at actual size, which the pages not yet drawn are held open at. */
+  const [firstWidth, setFirstWidth] = useState(820);
   const [active, setActive] = useState<string | null>(null);
   /** On a workbook: the cell chosen on a sheet, named in the bar above it. */
   const [cell, setCell] = useState<(PickedCell & { evidenceId: string }) | null>(null);
@@ -159,7 +246,7 @@ export function DocumentViewer(props: {
   /** Counts captures, so the shutter is drawn afresh for each. */
   const [shutter, setShutter] = useState(0);
   /** The panel beside the page can be put away to give the page the width. Remembered on this computer. */
-  const [panel, setPanel] = useState(() => {
+  const [ownPanel, setOwnPanel] = useState(() => {
     // In a narrow window the details open over the page, so the page is shown first.
     if (matchMedia('(max-width: 760px)').matches) return false;
     try {
@@ -168,16 +255,19 @@ export function DocumentViewer(props: {
       return true;
     }
   });
-  const togglePanel = () =>
-    setPanel((shown) => {
-      try {
-        localStorage.setItem('citeseal:review-panel', shown ? 'hidden' : 'shown');
-      } catch {
-        /* not remembered */
-      }
-      return !shown;
-    });
+  /** Beside another document, the panel is one shared column, and shows the details of the pane touched last. */
+  const panel = embedded ? embedded.panel && embedded.active : ownPanel;
+  const setPanel = (shown: boolean) => (embedded ? embedded.setPanel(shown) : setOwnPanel(shown));
+  const togglePanel = () => {
+    try {
+      localStorage.setItem('citeseal:review-panel', panel ? 'hidden' : 'shown');
+    } catch {
+      /* not remembered */
+    }
+    setPanel(!panel);
+  };
   const pages = useRef<HTMLDivElement>(null);
+  const panelBox = useRef<HTMLElement>(null);
   /** Where the pages were scrolled to last, so the color bar can follow them. */
   const scrolled = useRef({ left: 0, top: 0 });
   /** Where the speech transcript beside a recording was scrolled to last. */
@@ -210,6 +300,34 @@ export function DocumentViewer(props: {
     setLinking(false);
   }, [project.id, evidenceId]);
 
+  // Beside another document, the pane's scrolling element is handed over so the other pane can follow it.
+  const onScroller = embedded?.onScroller;
+  const loaded = Boolean(doc);
+  useEffect(() => {
+    onScroller?.(pages.current);
+    return () => onScroller?.(null);
+  }, [onScroller, loaded]);
+
+  /** The versions made of this document, or of the one this is a version of: what can be shown beside it. */
+  const [listed, setListed] = useState<EvidenceRecord[] | null>(null);
+  const versionKey = doc?.textVersionId;
+  useEffect(() => {
+    if (embedded) return;
+    let current = true;
+    api.listEvidence(project.id).then(
+      (list) => current && setListed(list),
+      (err: unknown) => console.warn('[listEvidence] failed', err),
+    );
+    return () => {
+      current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.id, evidenceId, readKey, versionKey]);
+  const parsed = useMemo(
+    () => (doc && listed ? parsedVersions(listed, doc.record, doc.textVersionId) : null),
+    [doc, listed],
+  );
+
   const data = doc?.pdf;
   useEffect(() => {
     if (!data) return;
@@ -229,7 +347,8 @@ export function DocumentViewer(props: {
         const first = (await loaded.getPage(1)).getViewport({ scale: 1 });
         // Fit the page to the room there is for it.
         const room = (pages.current?.clientWidth ?? 868) - 48;
-        setBase(Math.max(0.5, Math.min(1.6, room / first.width)));
+        setBase(Math.max(embedded ? 0.3 : 0.5, Math.min(1.6, room / first.width)));
+        setFirstWidth(first.width);
         setRatio(first.height / first.width);
         setPdf(loaded);
       })
@@ -321,8 +440,51 @@ export function DocumentViewer(props: {
     pages,
     pdf?.numPages ?? null,
     props.page,
-    `${ratio} ${base}`,
+    // Beside another document the pages are fitted again as the divider moves; that is not a reason to go back to the page asked for.
+    embedded ? 'fitted' : `${ratio} ${base}`,
   );
+
+  // Beside another document the pages are fitted to the pane again when the divider has stopped moving, and the
+  // place the reader was at is kept through it.
+  const paned = Boolean(embedded);
+  const fitWidth = useRef(firstWidth);
+  fitWidth.current = firstWidth;
+  const anchor = useRef<Anchor | null>(null);
+  useEffect(() => {
+    const el = pages.current;
+    if (!paned || !pdf || !el || typeof ResizeObserver === 'undefined') return;
+    let last = el.clientWidth;
+    let timer = 0;
+    const watch = new ResizeObserver(() => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (Math.abs(el.clientWidth - last) < 8) return;
+        last = el.clientWidth;
+        anchor.current = anchorAt(measure(el), el.scrollTop);
+        setBase(Math.max(0.3, Math.min(1.6, (el.clientWidth - 48) / fitWidth.current)));
+      }, 200);
+    });
+    watch.observe(el);
+    return () => {
+      window.clearTimeout(timer);
+      watch.disconnect();
+    };
+  }, [paned, pdf]);
+  useEffect(() => {
+    const at = anchor.current;
+    const el = pages.current;
+    if (!at || !el) return;
+    const put = () => {
+      el.scrollTop = scrollAtAnchor(measure(el), at);
+    };
+    put();
+    // The pages already drawn take their new size a moment after the others do.
+    const later = window.setTimeout(() => {
+      put();
+      anchor.current = null;
+    }, 250);
+    return () => window.clearTimeout(later);
+  }, [base]);
 
   const { here, fromCopies, marksByPage } = useMemo(() => marksOf(doc), [doc]);
 
@@ -402,7 +564,7 @@ export function DocumentViewer(props: {
     setActive(id);
     setPanel(true);
     requestAnimationFrame(() => {
-      const card = document.querySelector<HTMLElement>(`#review-panel [data-mark="${CSS.escape(id)}"]`);
+      const card = panelBox.current?.querySelector<HTMLElement>(`[data-mark="${CSS.escape(id)}"]`);
       if (!card) return;
       const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       card.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
@@ -472,7 +634,7 @@ export function DocumentViewer(props: {
     setHotNote(noteId);
     setPanel(true);
     requestAnimationFrame(() => {
-      const line = document.querySelector<HTMLElement>(`#review-panel [data-note="${CSS.escape(noteId)}"]`);
+      const line = panelBox.current?.querySelector<HTMLElement>(`[data-note="${CSS.escape(noteId)}"]`);
       line?.scrollIntoView({ block: 'nearest' });
       line?.querySelector('input')?.focus();
     });
@@ -594,19 +756,21 @@ export function DocumentViewer(props: {
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLElement && e.target.matches('input, textarea, select');
       if (e.key !== 'Escape' || typing || e.defaultPrevented) return;
-      // Esc first leaves area drawing, then closes the document.
+      // Esc first leaves area drawing, then closes the document. Beside another document the screen around both closes it.
       if (drawingRef.current) {
         setDrawing(false);
         setPending(null);
+        e.preventDefault();
         return;
       }
-      closeRef.current();
+      if (!paned) closeRef.current();
     };
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
-      before?.focus?.();
+      if (!paned) before?.focus?.();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (!doc || heard)
@@ -679,9 +843,9 @@ export function DocumentViewer(props: {
   const copies = fromCopies.filter((a) => !withSpeech || a.evidenceId !== speechId);
 
   return (
-    <div className={`viewer${props.standalone ? ' standalone' : ''}`}>
+    <div className={`viewer${props.standalone && !embedded ? ' standalone' : ''}${embedded ? ' embedded' : ''}`}>
       <header className="viewer-head">
-        {props.standalone ? null : ( // On a Mac the window's own close button is right there; elsewhere the window's frame has one too.
+        {props.standalone || embedded ? null : ( // On a Mac the window's own close button is right there; elsewhere the window's frame has one too.
           <button
             autoFocus
             className="icon-btn"
@@ -697,7 +861,7 @@ export function DocumentViewer(props: {
         <div className="viewer-title">
           <div className="viewer-name">
             <h1>{doc.note?.title || record.name}</h1>
-            {!props.standalone && (
+            {!props.standalone && !embedded && (
               <button
                 className="icon-btn ghost small-icon"
                 aria-label="Open in a new window"
@@ -738,6 +902,25 @@ export function DocumentViewer(props: {
             onClick={() => props.onOpen(partOf.evidenceId, partOf.from + current - 1)}
           >
             Open the file
+          </button>
+        )}
+        {parsed && !embedded && props.onBeside && (
+          <button
+            title={
+              parsed.isVersion
+                ? 'Show the original beside this, scrolled together'
+                : 'Show its transcription beside it, scrolled together'
+            }
+            onClick={() =>
+              props.onBeside!({
+                left: parsed.original,
+                right: parsed.isVersion ? record.id : parsed.versions[0].id,
+                versions: parsed.versions,
+                start: parsed.isVersion ? 'right' : 'left',
+              })
+            }
+          >
+            {parsed.isVersion ? 'View original' : 'View transcript'}
           </button>
         )}
         {(doc.kind === 'pdf' || (doc.kind === 'text' && !sheets)) && (
@@ -869,19 +1052,21 @@ export function DocumentViewer(props: {
         >
           {exporting ? 'Exporting…' : 'Export'}
         </button>
-        <button
-          id="panel-toggle"
-          className="icon-btn"
-          aria-label={panel ? 'Hide the details panel' : 'Show the details panel'}
-          title={panel ? 'Hide details, findings and highlights' : 'Show details, findings and highlights'}
-          aria-expanded={panel}
-          aria-controls="review-panel"
-          onClick={togglePanel}
-        >
-          <span className="flip">
-            <Icon name="panel" />
-          </span>
-        </button>
+        {!embedded && (
+          <button
+            id="panel-toggle"
+            className="icon-btn"
+            aria-label={panel ? 'Hide the details panel' : 'Show the details panel'}
+            title={panel ? 'Hide details, findings and highlights' : 'Show details, findings and highlights'}
+            aria-expanded={panel}
+            aria-controls="review-panel"
+            onClick={togglePanel}
+          >
+            <span className="flip">
+              <Icon name="panel" />
+            </span>
+          </button>
+        )}
       </header>
 
       {citeChecking && (
@@ -900,7 +1085,7 @@ export function DocumentViewer(props: {
           {doc.notice}
         </div>
       )}
-      <div className={`viewer-body${panel ? '' : ' no-panel'}`}>
+      <div className={`viewer-body${panel && !embedded ? '' : ' no-panel'}`}>
         <div
           className={`viewer-pages${withSpeech ? ' with-speech' : ''}${sheets ? ' sheets' : ''}`}
           ref={pages}
@@ -921,6 +1106,7 @@ export function DocumentViewer(props: {
                 n={i + 1}
                 scale={base * zoom}
                 ratio={ratio}
+                width={firstWidth * base * zoom}
                 marks={marksByPage.get(i + 1) ?? NO_MARKS}
                 active={active}
                 onPick={pickOnPage}
@@ -1235,427 +1421,402 @@ export function DocumentViewer(props: {
           )}
         </div>
 
-        <aside className="viewer-side" id="review-panel" hidden={!panel}>
-          <div className="row between">
-            <h2>File details</h2>
-            <div className="row">
-              {canTranscribe && !editing && (
-                <button
-                  className="small"
-                  title="Have an AI model write it out in the layout of the original, as a PDF saved beside it"
-                  onClick={() => {
-                    setTranscribeFrom('ocr');
-                    setTranscribing(true);
-                  }}
-                >
-                  Transcribe…
-                </button>
-              )}
-              {canSplit && !editing && (
-                <button
-                  className="small"
-                  title="Look for the documents inside this file, and make each one a document of its own"
-                  onClick={() => setSplitting(true)}
-                >
-                  Split into documents…
-                </button>
-              )}
-              {!readOnly && !editing && (
-                <button id="details-edit" className="small" onClick={() => setEditing(true)}>
-                  Edit
-                </button>
-              )}
-            </div>
-          </div>
-          {partOf && (
-            <p className="small">
-              This document is {partPages} of{' '}
-              <button
-                className="doc-link"
-                title="Open the file at the first of these pages"
-                onClick={() => props.onOpen(partOf.evidenceId, partOf.from)}
-              >
-                {partOf.name}
-              </button>
-              .{partOf.from !== partOf.to ? ` Its page 1 is page ${partOf.from} there.` : ''}
-            </p>
-          )}
-          {canSplit && (doc.holdsDocuments ?? 0) > parts.length && (
-            <div className="banner row between">
-              <span>This file looks like it holds {doc.holdsDocuments} documents.</span>
-              <button className="small" onClick={() => setSplitting(true)}>
-                Review
-              </button>
-            </div>
-          )}
-          {parts.length > 0 && (
-            <>
-              <h2>Documents in this file</h2>
-              <p className="muted small">
-                {count(parts.length, 'document was', 'documents were')} split from this file.
-              </p>
-              {parts.map((e) => (
-                <div key={e.id}>
-                  <button className="doc-link" title="Open" onClick={() => props.onOpen(e.id)}>
-                    {e.name}
-                  </button>
-                  <div className="muted small">{derivedKind(e)}</div>
-                </div>
-              ))}
-            </>
-          )}
-          {editing ? (
-            <DetailsForm
-              note={doc.note}
-              onCancel={() => setEditing(false)}
-              onSave={async (patch) => {
-                if (await ctx.act(() => api.saveDocumentNote(project.id, record.id, patch))) {
-                  setEditing(false);
-                  void load();
-                }
-              }}
-            />
-          ) : (
-            <Details note={doc.note} readOnly={readOnly} />
-          )}
-
-          {(canReadAgain || unsure.length > 0) && (
-            <>
-              <h2>Text recognition</h2>
-              {unsure.length > 0 && (
-                <p className="muted small">
-                  Text recognition was unsure of {count(unsure.length, 'page', 'pages')} ({pagesNamed(unsure)}). The
-                  words it read there may be wrong.
-                </p>
-              )}
+        <PanelSlot embedded={embedded}>
+          <aside
+            ref={panelBox}
+            className="viewer-side"
+            id={embedded ? `review-panel-${embedded.side}` : 'review-panel'}
+            hidden={!panel}
+          >
+            {embedded && <p className="panel-for small">These are the details of {embedded.role}.</p>}
+            <div className="row between">
+              <h2>File details</h2>
               <div className="row">
-                {unsure.length > 0 && canTranscribe && (
+                {canTranscribe && !editing && (
                   <button
                     className="small"
-                    title="Have an AI model that reads pictures write the pages out"
+                    title="Have an AI model write it out in the layout of the original, as a PDF saved beside it"
                     onClick={() => {
-                      setTranscribeFrom('pictures');
+                      setTranscribeFrom('ocr');
                       setTranscribing(true);
                     }}
                   >
-                    Have a model read this document
+                    Transcribe…
                   </button>
                 )}
-                {canReadAgain && (
+                {canSplit && !editing && (
                   <button
                     className="small"
-                    disabled={rereading}
-                    title="Throw away the words read from the pages and read them again with text recognition"
-                    onClick={() => void readAgain()}
+                    title="Look for the documents inside this file, and make each one a document of its own"
+                    onClick={() => setSplitting(true)}
                   >
-                    {rereading ? 'Reading again…' : 'Read again with text recognition'}
+                    Split into documents…
+                  </button>
+                )}
+                {!readOnly && !editing && (
+                  <button id="details-edit" className="small" onClick={() => setEditing(true)}>
+                    Edit
                   </button>
                 )}
               </div>
-            </>
-          )}
-
-          {doc.tablePages?.[current] ? (
-            <PageTables ctx={ctx} projectId={project.id} evidenceId={evidenceId} page={current} readKey={readKey} />
-          ) : null}
-
-          <div className="row between">
-            <h2>Linked files</h2>
-            {!readOnly && !linking && (
-              <button id="link-add" className="small" onClick={() => setLinking(true)}>
-                <Icon name="plus" size={13} /> Link
-              </button>
-            )}
-          </div>
-          {linking && (
-            <LinkForm
-              onCancel={() => setLinking(false)}
-              files={() =>
-                api.listFileIndex(project.id).then(
-                  (index) => [...index.files, ...index.others].filter((f) => f.key !== doc.fileKey),
-                  (err) => {
-                    ctx.notify(errorText(err));
-                    return [];
-                  },
-                )
-              }
-              onSave={async (toKey, relation, note) => {
-                let made: string | undefined;
-                if (
-                  await ctx.act(async () => {
-                    made = (await api.addFileLink(project.id, record.id, toKey, relation, note)).id;
-                  })
-                ) {
-                  setFreshLink(made ?? null);
-                  setLinking(false);
-                  void load();
-                }
-              }}
-            />
-          )}
-          {!linking && doc.links.length === 0 && (
-            <p className="muted small">
-              {readOnly ? 'This file is not linked to any other.' : 'Not linked to any other file yet.'}
-            </p>
-          )}
-          {doc.links.map((l) => (
-            <LinkCard
-              key={l.link.id}
-              l={l}
-              readOnly={readOnly}
-              by={name(l.link.by)}
-              fresh={freshLink === l.link.id}
-              opening={openingLinked}
-              onOpen={(f) => void openLinked(f, l.link.id)}
-              onRemove={async () => {
-                if (await ctx.act(() => api.removeFileLink(project.id, l.link.id))) void load();
-              }}
-            />
-          ))}
-
-          <div className="row between">
-            <h2>Findings</h2>
-            {!readOnly && !writing && (
-              <button id="finding-about" className="small" onClick={() => setWriting({})}>
-                <Icon name="plus" size={13} /> Add
-              </button>
-            )}
-          </div>
-          {writing && (
-            <FindingBox
-              docs={others}
-              about={quoted(writing).name}
-              unit={quoted(writing).unit}
-              page={writing.page}
-              quote={writing.quote}
-              onCancel={() => setWriting(null)}
-              onSave={async (f) => {
-                const saved = await ctx.act(() =>
-                  api.addFinding(project.id, {
-                    ...f,
-                    citations: writing.quote
-                      ? [{ evidenceId: quoted(writing).id, page: writing.page!, quote: writing.quote }]
-                      : [],
-                    ...(writing.quote ? {} : { aboutEvidenceId: record.id }),
-                  }),
-                );
-                if (saved) {
-                  setWriting(null);
-                  window.getSelection()?.removeAllRanges();
-                  void load();
-                }
-              }}
-            />
-          )}
-          {!writing && doc.about.length === 0 && doc.citations.length === 0 && !withSpeech?.speech.citations.length && (
-            <p className="muted small">
-              {readOnly
-                ? 'No finding is about this document yet.'
-                : doc.kind === 'pdf' || doc.kind === 'text'
-                  ? 'Select words in the document to write a finding that quotes them, or add one about the document as a whole.'
-                  : withSpeech
-                    ? 'Select words in the transcript to write a finding that quotes them, or add one about this file as a whole.'
-                    : 'Add a finding about this file as a whole.'}
-            </p>
-          )}
-          {doc.about.map((f) => (
-            <div key={f.findingId} className="hl-note cited">
-              <span className="hl-note-where">
-                {f.status === 'confirmed' && <SealCheck size={13} />} the whole document · {f.status}
-              </span>
-              <span>{f.title}</span>
             </div>
-          ))}
-          {doc.citations.map((c, i) => (
-            <CitedCard
-              key={i}
-              id={`cite-${i}`}
-              active={active}
-              status={c.status}
-              where={`${unit} ${c.page}${c.cells ? `, ${c.cells}` : ''}`}
-              onClick={() => show(`cite-${i}`, c.page)}
-            >
-              <span className="hl-note-quote">“{c.quote}”</span>
-              <span className="muted small">{c.title}</span>
-            </CitedCard>
-          ))}
-          {withSpeech?.speech.citations.map((c, i) => (
-            <CitedCard
-              key={`speech-${i}`}
-              id={`speech-cite-${i}`}
-              active={active}
-              status={c.status}
-              where={said(c.page, c.quote)}
-              onClick={() => showSaid(`speech-cite-${i}`, c.page, c.quote)}
-            >
-              <span className="hl-note-quote">“{c.quote}”</span>
-              <span className="muted small">{c.title}</span>
-            </CitedCard>
-          ))}
+            {partOf && (
+              <p className="small">
+                This document is {partPages} of{' '}
+                <button
+                  className="doc-link"
+                  title="Open the file at the first of these pages"
+                  onClick={() => props.onOpen(partOf.evidenceId, partOf.from)}
+                >
+                  {partOf.name}
+                </button>
+                .{partOf.from !== partOf.to ? ` Its page 1 is page ${partOf.from} there.` : ''}
+              </p>
+            )}
+            {canSplit && (doc.holdsDocuments ?? 0) > parts.length && (
+              <div className="banner row between">
+                <span>This file looks like it holds {doc.holdsDocuments} documents.</span>
+                <button className="small" onClick={() => setSplitting(true)}>
+                  Review
+                </button>
+              </div>
+            )}
+            {parts.length > 0 && (
+              <>
+                <h2>Documents in this file</h2>
+                <p className="muted small">
+                  {count(parts.length, 'document was', 'documents were')} split from this file.
+                </p>
+                {parts.map((e) => (
+                  <div key={e.id}>
+                    <button className="doc-link" title="Open" onClick={() => props.onOpen(e.id)}>
+                      {e.name}
+                    </button>
+                    <div className="muted small">{derivedKind(e)}</div>
+                  </div>
+                ))}
+              </>
+            )}
+            {editing ? (
+              <DetailsForm
+                note={doc.note}
+                onCancel={() => setEditing(false)}
+                onSave={async (patch) => {
+                  if (await ctx.act(() => api.saveDocumentNote(project.id, record.id, patch))) {
+                    setEditing(false);
+                    void load();
+                  }
+                }}
+              />
+            ) : (
+              <Details note={doc.note} readOnly={readOnly} />
+            )}
 
-          <h2>Chronology</h2>
-          {dating && (
-            <FactBox
-              quote={dating.quote}
-              page={dating.page}
-              unit={quoted(dating).unit}
-              onCancel={() => setDating(null)}
-              onSave={async (input) => {
-                try {
-                  const saved = await api.addFact(project.id, {
-                    ...input,
-                    citations: [{ evidenceId: quoted(dating).id, page: dating.page, quote: dating.quote }],
-                  });
-                  setDating(null);
-                  window.getSelection()?.removeAllRanges();
-                  // The new fact takes its place in the panel and is washed in the accent as it arrives.
-                  await load();
-                  pickOnPage(`fact-${saved.id}`);
-                } catch (err) {
-                  ctx.notify(errorText(err));
+            {(canReadAgain || unsure.length > 0) && (
+              <>
+                <h2>Text recognition</h2>
+                {unsure.length > 0 && (
+                  <p className="muted small">
+                    Text recognition was unsure of {count(unsure.length, 'page', 'pages')} ({pagesNamed(unsure)}). The
+                    words it read there may be wrong.
+                  </p>
+                )}
+                <div className="row">
+                  {unsure.length > 0 && canTranscribe && (
+                    <button
+                      className="small"
+                      title="Have an AI model that reads pictures write the pages out"
+                      onClick={() => {
+                        setTranscribeFrom('pictures');
+                        setTranscribing(true);
+                      }}
+                    >
+                      Have a model read this document
+                    </button>
+                  )}
+                  {canReadAgain && (
+                    <button
+                      className="small"
+                      disabled={rereading}
+                      title="Throw away the words read from the pages and read them again with text recognition"
+                      onClick={() => void readAgain()}
+                    >
+                      {rereading ? 'Reading again…' : 'Read again with text recognition'}
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+
+            {doc.tablePages?.[current] ? (
+              <PageTables ctx={ctx} projectId={project.id} evidenceId={evidenceId} page={current} readKey={readKey} />
+            ) : null}
+
+            <div className="row between">
+              <h2>Linked files</h2>
+              {!readOnly && !linking && (
+                <button id="link-add" className="small" onClick={() => setLinking(true)}>
+                  <Icon name="plus" size={13} /> Link
+                </button>
+              )}
+            </div>
+            {linking && (
+              <LinkForm
+                onCancel={() => setLinking(false)}
+                files={() =>
+                  api.listFileIndex(project.id).then(
+                    (index) => [...index.files, ...index.others].filter((f) => f.key !== doc.fileKey),
+                    (err) => {
+                      ctx.notify(errorText(err));
+                      return [];
+                    },
+                  )
                 }
-              }}
-            />
-          )}
-          {!dating && doc.facts.length === 0 && !withSpeech?.speech.facts.length && (
-            <p className="muted small">
-              {!readOnly && withSpeech
-                ? 'Select the words in the transcript that show an event and press Add to chronology.'
-                : readOnly || !(doc.kind === 'pdf' || doc.kind === 'text')
-                  ? 'No fact in the chronology quotes this document.'
-                  : 'Select the words that show an event and press Add to chronology.'}
-            </p>
-          )}
-          {doc.facts.map((f, i) => (
-            <CitedCard
-              key={`${f.factId}-${i}`}
-              id={`fact-${f.factId}`}
-              active={active}
-              status={f.status}
-              where={`${factWhen(f)} · ${unit} ${f.page}`}
-              onClick={() => {
-                setActive(`fact-${f.factId}`);
-                goTo(f.page);
-              }}
-            >
-              <span>{f.statement}</span>
-              <span className="hl-note-quote">“{f.quote}”</span>
-            </CitedCard>
-          ))}
-          {withSpeech?.speech.facts.map((f, i) => (
-            <CitedCard
-              key={`speech-${f.factId}-${i}`}
-              id={`speech-fact-${f.factId}`}
-              active={active}
-              status={f.status}
-              where={`${factWhen(f)} · ${said(f.page, f.quote)}`}
-              onClick={() => showSaid(`speech-fact-${f.factId}`, f.page, f.quote)}
-            >
-              <span>{f.statement}</span>
-              <span className="hl-note-quote">“{f.quote}”</span>
-            </CitedCard>
-          ))}
+                onSave={async (toKey, relation, note) => {
+                  let made: string | undefined;
+                  if (
+                    await ctx.act(async () => {
+                      made = (await api.addFileLink(project.id, record.id, toKey, relation, note)).id;
+                    })
+                  ) {
+                    setFreshLink(made ?? null);
+                    setLinking(false);
+                    void load();
+                  }
+                }}
+              />
+            )}
+            {!linking && doc.links.length === 0 && (
+              <p className="muted small">
+                {readOnly ? 'This file is not linked to any other.' : 'Not linked to any other file yet.'}
+              </p>
+            )}
+            {doc.links.map((l) => (
+              <LinkCard
+                key={l.link.id}
+                l={l}
+                readOnly={readOnly}
+                by={name(l.link.by)}
+                fresh={freshLink === l.link.id}
+                opening={openingLinked}
+                onOpen={(f) => void openLinked(f, l.link.id)}
+                onRemove={async () => {
+                  if (await ctx.act(() => api.removeFileLink(project.id, l.link.id))) void load();
+                }}
+              />
+            ))}
 
-          {(doc.kind === 'video' || doc.grabs.length > 0) && (
-            <>
-              <h2>Captured frames</h2>
-              {doc.grabs.length === 0 && (
+            <div className="row between">
+              <h2>Findings</h2>
+              {!readOnly && !writing && (
+                <button id="finding-about" className="small" onClick={() => setWriting({})}>
+                  <Icon name="plus" size={13} /> Add
+                </button>
+              )}
+            </div>
+            {writing && (
+              <FindingBox
+                docs={others}
+                about={quoted(writing).name}
+                unit={quoted(writing).unit}
+                page={writing.page}
+                quote={writing.quote}
+                onCancel={() => setWriting(null)}
+                onSave={async (f) => {
+                  const saved = await ctx.act(() =>
+                    api.addFinding(project.id, {
+                      ...f,
+                      citations: writing.quote
+                        ? [{ evidenceId: quoted(writing).id, page: writing.page!, quote: writing.quote }]
+                        : [],
+                      ...(writing.quote ? {} : { aboutEvidenceId: record.id }),
+                    }),
+                  );
+                  if (saved) {
+                    setWriting(null);
+                    window.getSelection()?.removeAllRanges();
+                    void load();
+                  }
+                }}
+              />
+            )}
+            {!writing &&
+              doc.about.length === 0 &&
+              doc.citations.length === 0 &&
+              !withSpeech?.speech.citations.length && (
                 <p className="muted small">
                   {readOnly
-                    ? 'No frame has been captured from this video.'
-                    : 'Pause where something matters and press Capture this frame. Each one is listed here with its moment.'}
+                    ? 'No finding is about this document yet.'
+                    : doc.kind === 'pdf' || doc.kind === 'text'
+                      ? 'Select words in the document to write a finding that quotes them, or add one about the document as a whole.'
+                      : withSpeech
+                        ? 'Select words in the transcript to write a finding that quotes them, or add one about this file as a whole.'
+                        : 'Add a finding about this file as a whole.'}
                 </p>
               )}
-              {doc.grabs.map((g) => (
-                <GrabCard
-                  key={g.id}
-                  grab={g}
-                  picture={pictures[g.id] ?? (doc.kind === 'image' ? doc.image : undefined)}
-                  open={openGrab === g.id}
-                  readOnly={readOnly || doc.kind !== 'video'}
-                  by={name(g.by)}
-                  sha256={g.frameSha256}
-                  docs={others}
-                  focusNote={focusNote}
-                  hot={hotNote}
-                  onHot={setHotNote}
-                  onOpenDoc={props.onOpen}
-                  onOpen={() => {
-                    video.current?.pause();
-                    setOpenGrab(openGrab === g.id ? null : g.id);
-                  }}
-                  onSeek={() => (doc.kind === 'video' ? seek(g.atSeconds) : props.onOpen(g.evidenceId, g.atSeconds))}
-                  onSave={(patch) => void saveGrab(g.id, patch)}
-                  thread={threadOf({ kind: 'frame', id: g.id }, g.resolved, `the frame at ${clock(g.atSeconds)}`, {
-                    text: g.comment,
-                    // A frame's comment is written on the video's own page.
-                    canEdit: !readOnly && doc.kind === 'video',
-                    onSave: async (comment) => {
-                      await saveGrab(g.id, { comment });
-                      return true;
-                    },
-                  })}
-                  onRemove={async () => {
-                    if (await ctx.act(() => api.removeFrameGrab(project.id, g.id))) {
-                      setOpenGrab(null);
-                      void load();
-                    }
-                  }}
-                />
-              ))}
-            </>
-          )}
+            {doc.about.map((f) => (
+              <div key={f.findingId} className="hl-note cited">
+                <span className="hl-note-where">
+                  {f.status === 'confirmed' && <SealCheck size={13} />} the whole document · {f.status}
+                </span>
+                <span>{f.title}</span>
+              </div>
+            ))}
+            {doc.citations.map((c, i) => (
+              <CitedCard
+                key={i}
+                id={`cite-${i}`}
+                active={active}
+                status={c.status}
+                where={`${unit} ${c.page}${c.cells ? `, ${c.cells}` : ''}`}
+                onClick={() => show(`cite-${i}`, c.page)}
+              >
+                <span className="hl-note-quote">“{c.quote}”</span>
+                <span className="muted small">{c.title}</span>
+              </CitedCard>
+            ))}
+            {withSpeech?.speech.citations.map((c, i) => (
+              <CitedCard
+                key={`speech-${i}`}
+                id={`speech-cite-${i}`}
+                active={active}
+                status={c.status}
+                where={said(c.page, c.quote)}
+                onClick={() => showSaid(`speech-cite-${i}`, c.page, c.quote)}
+              >
+                <span className="hl-note-quote">“{c.quote}”</span>
+                <span className="muted small">{c.title}</span>
+              </CitedCard>
+            ))}
 
-          {markable && <h2>Highlights and comments</h2>}
-          {markable && here.length === 0 && copies.length === 0 && (
-            <p className="muted small">
-              {readOnly
-                ? 'Nothing has been marked on this document.'
-                : doc.kind === 'pdf'
-                  ? 'Select words on the page, or drag a box with the area button at the top, to highlight. Then add a comment here.'
-                  : doc.kind === 'text'
-                    ? 'Select words in the document to highlight them. Then add a comment here.'
-                    : picture
-                      ? 'Press the area button at the top and drag a box over the picture to highlight part of it. Then add a comment here.'
-                      : 'Nothing has been marked yet.'}
-            </p>
-          )}
-          {here.map((a) => (
-            <Note
-              key={a.id}
-              a={a}
-              active={active === a.id}
-              readOnly={readOnly}
-              by={name(a.by)}
-              docs={others}
-              onOpen={props.onOpen}
-              onPick={() => show(a.id, a.page)}
-              {...noteActions(a)}
-              where={picture ? 'the picture' : `${unit} ${a.page}`}
-              thread={threadOf(
-                { kind: 'annotation', id: a.id },
-                a.resolved,
-                `the highlight on ${picture ? 'the picture' : `${unit} ${a.page}`}`,
-                openingOf(a),
-              )}
-              areaOf={picture ? 'picture' : 'page'}
-              also={
-                a.origin
-                  ? `Also recorded against ${a.origin.name}${a.origin.page ? `, ${a.origin.unit} ${a.origin.page}` : ''}`
-                  : undefined
-              }
-            />
-          ))}
-          {withSpeech && <h2>Highlights on the transcript</h2>}
-          {withSpeech && onSpeech.length === 0 && (
-            <p className="muted small">
-              {readOnly
-                ? 'Nothing has been highlighted in the transcript.'
-                : 'Select words in the transcript to highlight them. The highlight keeps the time they were said.'}
-            </p>
-          )}
-          {withSpeech &&
-            onSpeech.map((a) => (
+            <h2>Chronology</h2>
+            {dating && (
+              <FactBox
+                quote={dating.quote}
+                page={dating.page}
+                unit={quoted(dating).unit}
+                onCancel={() => setDating(null)}
+                onSave={async (input) => {
+                  try {
+                    const saved = await api.addFact(project.id, {
+                      ...input,
+                      citations: [{ evidenceId: quoted(dating).id, page: dating.page, quote: dating.quote }],
+                    });
+                    setDating(null);
+                    window.getSelection()?.removeAllRanges();
+                    // The new fact takes its place in the panel and is washed in the accent as it arrives.
+                    await load();
+                    pickOnPage(`fact-${saved.id}`);
+                  } catch (err) {
+                    ctx.notify(errorText(err));
+                  }
+                }}
+              />
+            )}
+            {!dating && doc.facts.length === 0 && !withSpeech?.speech.facts.length && (
+              <p className="muted small">
+                {!readOnly && withSpeech
+                  ? 'Select the words in the transcript that show an event and press Add to chronology.'
+                  : readOnly || !(doc.kind === 'pdf' || doc.kind === 'text')
+                    ? 'No fact in the chronology quotes this document.'
+                    : 'Select the words that show an event and press Add to chronology.'}
+              </p>
+            )}
+            {doc.facts.map((f, i) => (
+              <CitedCard
+                key={`${f.factId}-${i}`}
+                id={`fact-${f.factId}`}
+                active={active}
+                status={f.status}
+                where={`${factWhen(f)} · ${unit} ${f.page}`}
+                onClick={() => {
+                  setActive(`fact-${f.factId}`);
+                  goTo(f.page);
+                }}
+              >
+                <span>{f.statement}</span>
+                <span className="hl-note-quote">“{f.quote}”</span>
+              </CitedCard>
+            ))}
+            {withSpeech?.speech.facts.map((f, i) => (
+              <CitedCard
+                key={`speech-${f.factId}-${i}`}
+                id={`speech-fact-${f.factId}`}
+                active={active}
+                status={f.status}
+                where={`${factWhen(f)} · ${said(f.page, f.quote)}`}
+                onClick={() => showSaid(`speech-fact-${f.factId}`, f.page, f.quote)}
+              >
+                <span>{f.statement}</span>
+                <span className="hl-note-quote">“{f.quote}”</span>
+              </CitedCard>
+            ))}
+
+            {(doc.kind === 'video' || doc.grabs.length > 0) && (
+              <>
+                <h2>Captured frames</h2>
+                {doc.grabs.length === 0 && (
+                  <p className="muted small">
+                    {readOnly
+                      ? 'No frame has been captured from this video.'
+                      : 'Pause where something matters and press Capture this frame. Each one is listed here with its moment.'}
+                  </p>
+                )}
+                {doc.grabs.map((g) => (
+                  <GrabCard
+                    key={g.id}
+                    grab={g}
+                    picture={pictures[g.id] ?? (doc.kind === 'image' ? doc.image : undefined)}
+                    open={openGrab === g.id}
+                    readOnly={readOnly || doc.kind !== 'video'}
+                    by={name(g.by)}
+                    sha256={g.frameSha256}
+                    docs={others}
+                    focusNote={focusNote}
+                    hot={hotNote}
+                    onHot={setHotNote}
+                    onOpenDoc={props.onOpen}
+                    onOpen={() => {
+                      video.current?.pause();
+                      setOpenGrab(openGrab === g.id ? null : g.id);
+                    }}
+                    onSeek={() => (doc.kind === 'video' ? seek(g.atSeconds) : props.onOpen(g.evidenceId, g.atSeconds))}
+                    onSave={(patch) => void saveGrab(g.id, patch)}
+                    thread={threadOf({ kind: 'frame', id: g.id }, g.resolved, `the frame at ${clock(g.atSeconds)}`, {
+                      text: g.comment,
+                      // A frame's comment is written on the video's own page.
+                      canEdit: !readOnly && doc.kind === 'video',
+                      onSave: async (comment) => {
+                        await saveGrab(g.id, { comment });
+                        return true;
+                      },
+                    })}
+                    onRemove={async () => {
+                      if (await ctx.act(() => api.removeFrameGrab(project.id, g.id))) {
+                        setOpenGrab(null);
+                        void load();
+                      }
+                    }}
+                  />
+                ))}
+              </>
+            )}
+
+            {markable && <h2>Highlights and comments</h2>}
+            {markable && here.length === 0 && copies.length === 0 && (
+              <p className="muted small">
+                {readOnly
+                  ? 'Nothing has been marked on this document.'
+                  : doc.kind === 'pdf'
+                    ? 'Select words on the page, or drag a box with the area button at the top, to highlight. Then add a comment here.'
+                    : doc.kind === 'text'
+                      ? 'Select words in the document to highlight them. Then add a comment here.'
+                      : picture
+                        ? 'Press the area button at the top and drag a box over the picture to highlight part of it. Then add a comment here.'
+                        : 'Nothing has been marked yet.'}
+              </p>
+            )}
+            {here.map((a) => (
               <Note
                 key={a.id}
                 a={a}
@@ -1664,45 +1825,81 @@ export function DocumentViewer(props: {
                 by={name(a.by)}
                 docs={others}
                 onOpen={props.onOpen}
-                onPick={() => showSaid(a.id, a.page, a.quote)}
+                onPick={() => show(a.id, a.page)}
                 {...noteActions(a)}
-                where={said(a.page, a.quote)}
+                where={picture ? 'the picture' : `${unit} ${a.page}`}
                 thread={threadOf(
                   { kind: 'annotation', id: a.id },
                   a.resolved,
-                  `the highlight at ${said(a.page, a.quote)}`,
+                  `the highlight on ${picture ? 'the picture' : `${unit} ${a.page}`}`,
+                  openingOf(a),
+                )}
+                areaOf={picture ? 'picture' : 'page'}
+                also={
+                  a.origin
+                    ? `Also recorded against ${a.origin.name}${a.origin.page ? `, ${a.origin.unit} ${a.origin.page}` : ''}`
+                    : undefined
+                }
+              />
+            ))}
+            {withSpeech && <h2>Highlights on the transcript</h2>}
+            {withSpeech && onSpeech.length === 0 && (
+              <p className="muted small">
+                {readOnly
+                  ? 'Nothing has been highlighted in the transcript.'
+                  : 'Select words in the transcript to highlight them. The highlight keeps the time they were said.'}
+              </p>
+            )}
+            {withSpeech &&
+              onSpeech.map((a) => (
+                <Note
+                  key={a.id}
+                  a={a}
+                  active={active === a.id}
+                  readOnly={readOnly}
+                  by={name(a.by)}
+                  docs={others}
+                  onOpen={props.onOpen}
+                  onPick={() => showSaid(a.id, a.page, a.quote)}
+                  {...noteActions(a)}
+                  where={said(a.page, a.quote)}
+                  thread={threadOf(
+                    { kind: 'annotation', id: a.id },
+                    a.resolved,
+                    `the highlight at ${said(a.page, a.quote)}`,
+                    openingOf(a),
+                  )}
+                />
+              ))}
+            {copies.length > 0 && <h2>Marked on a frozen copy of this document</h2>}
+            {copies.map((a) => (
+              <Note
+                key={a.id}
+                a={a}
+                active={false}
+                readOnly
+                by={name(a.by)}
+                docs={others}
+                onOpen={props.onOpen}
+                onPick={() => props.onOpen(a.evidenceId, a.page)}
+                onSave={() => {}}
+                onRemove={() => {}}
+                where={
+                  a.origin?.page
+                    ? `${a.origin.unit} ${a.origin.page} here · page ${a.page} of the copy`
+                    : `page ${a.page} of the copy`
+                }
+                also="Select to open it on the frozen copy"
+                thread={threadOf(
+                  { kind: 'annotation', id: a.id },
+                  a.resolved,
+                  `the highlight on page ${a.page} of the copy`,
                   openingOf(a),
                 )}
               />
             ))}
-          {copies.length > 0 && <h2>Marked on a frozen copy of this document</h2>}
-          {copies.map((a) => (
-            <Note
-              key={a.id}
-              a={a}
-              active={false}
-              readOnly
-              by={name(a.by)}
-              docs={others}
-              onOpen={props.onOpen}
-              onPick={() => props.onOpen(a.evidenceId, a.page)}
-              onSave={() => {}}
-              onRemove={() => {}}
-              where={
-                a.origin?.page
-                  ? `${a.origin.unit} ${a.origin.page} here · page ${a.page} of the copy`
-                  : `page ${a.page} of the copy`
-              }
-              also="Select to open it on the frozen copy"
-              thread={threadOf(
-                { kind: 'annotation', id: a.id },
-                a.resolved,
-                `the highlight on page ${a.page} of the copy`,
-                openingOf(a),
-              )}
-            />
-          ))}
-        </aside>
+          </aside>
+        </PanelSlot>
       </div>
 
       {pending && !pending.away && (

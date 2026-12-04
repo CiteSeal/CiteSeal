@@ -174,6 +174,8 @@ export function PdfPage(props: {
   n: number;
   scale: number;
   ratio: number;
+  /** The width the page is held open at until it is drawn: the first page's, at this scale. */
+  width?: number;
   marks: Mark[];
   active: string | null;
   /** The OCR words of a scanned page, with their places, when the page has no text of its own. */
@@ -310,8 +312,8 @@ export function PdfPage(props: {
       onMouseUp={onMouseUp}
       onClick={onClick}
       style={{
-        width: size?.w ?? 820,
-        height: size?.h ?? 820 * props.ratio,
+        width: size?.w ?? props.width ?? 820,
+        height: size?.h ?? (props.width ?? 820) * props.ratio,
         ['--total-scale-factor' as string]: scale,
         ['--scale-round-x' as string]: '1px',
         ['--scale-round-y' as string]: '1px',

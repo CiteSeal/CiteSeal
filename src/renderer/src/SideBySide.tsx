@@ -1,0 +1,306 @@
+import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { Icon } from './ui';
+import { clampSplit, DIVIDER, HALF, nudgeSplit, splitAtPointer, storedSplit } from './paneLayout';
+import { type Side, useLinkedScroll } from './useLinkedScroll';
+import type { ParsedVersion } from './parsedVersions';
+
+/** What a document screen shown as one of the two panes is told, to take its place among them. */
+export interface Embedded {
+  side: Side;
+  /** What this pane's document is called in the words of the screen: "the original", "the transcription". */
+  role: string;
+  /** Whether this pane was touched last: its details are the ones in the side panel. */
+  active: boolean;
+  /** Where its details panel is drawn: one column beside both panes, shared. Null until that column exists. */
+  panelHost: HTMLElement | null;
+  /** Whether the side panel is shown at all, and a way to show or put it away. */
+  panel: boolean;
+  setPanel(shown: boolean): void;
+  /** Hands over the element this pane's pages scroll in, so the other pane can follow it. */
+  onScroller(el: HTMLElement | null): void;
+}
+
+const KEY = 'citeseal:side-by-side';
+const PANEL_KEY = 'citeseal:review-panel';
+
+/** Below this, two panes of any use do not fit. */
+const NARROW = 640;
+/** Below this, the details panel is laid over the panes instead of beside them. */
+const TIGHT = 1000;
+
+/** A document beside its transcription: two document screens, a divider between them, scrolling that keeps them level. */
+export function SideBySide(props: {
+  /** The side the person started from: its details are shown first. */
+  start: Side;
+  /** The versions the right pane can show, and the one it shows now. */
+  versions: ParsedVersion[];
+  right: string;
+  onRight(id: string): void;
+  /** Close a pane, leaving the other as a document screen of its own, at the page given. */
+  onClosePane(side: Side, page?: number): void;
+  /** Leave the side-by-side view for the project. */
+  onBack(): void;
+  standalone?: boolean;
+  /** One of the two document screens. */
+  pane(side: Side, embedded: Embedded): ReactNode;
+}) {
+  const [split, setSplit] = useState(() => {
+    try {
+      return storedSplit(localStorage.getItem(KEY));
+    } catch {
+      return HALF;
+    }
+  });
+  const [active, setActive] = useState<Side>(props.start);
+  const [linked, setLinked] = useState(true);
+  const [panel, setPanel] = useState(() => {
+    // Two panes and a panel need room: in a window not wide, the details start put away and open when something is marked.
+    if (typeof matchMedia === 'function' && !matchMedia('(min-width: 1400px)').matches) return false;
+    try {
+      return localStorage.getItem(PANEL_KEY) !== 'hidden';
+    } catch {
+      return true;
+    }
+  });
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  const [width, setWidth] = useState(Infinity);
+  /** How wide the two panes together are, which the divider's share is of. */
+  const [room, setRoom] = useState(1200);
+  const root = useRef<HTMLDivElement>(null);
+  const panes = useRef<HTMLDivElement>(null);
+  const { attachLeft, attachRight, aligned, pageOf } = useLinkedScroll(linked);
+
+  useEffect(() => {
+    const el = root.current;
+    const both = panes.current;
+    if (!el || !both || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      // A box with no width is not laid out (hidden, or no screen): it is not taken for a narrow one.
+      setWidth(el.clientWidth || Infinity);
+      setRoom(both.clientWidth || 1200);
+    };
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    watch.observe(both);
+    measure();
+    return () => watch.disconnect();
+  }, []);
+
+  // Escape goes back to the project, unless a pane used it first (to leave drawing areas, say).
+  const back = useRef(props.onBack);
+  back.current = props.onBack;
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && e.target.matches('input, textarea, select');
+      if (e.key === 'Escape' && !typing && !e.defaultPrevented) back.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      before?.focus?.();
+    };
+  }, []);
+
+  const remember = (f: number) => {
+    try {
+      localStorage.setItem(KEY, String(f));
+    } catch {
+      /* not remembered */
+    }
+  };
+  const area = () => {
+    const box = panes.current?.getBoundingClientRect();
+    return box && box.width ? box : { left: 0, width: room };
+  };
+  const dragging = useRef(false);
+  const shown = clampSplit(split, room);
+
+  const togglePanel = () =>
+    setPanel((on) => {
+      try {
+        localStorage.setItem(PANEL_KEY, on ? 'hidden' : 'shown');
+      } catch {
+        /* not remembered */
+      }
+      return !on;
+    });
+  const showPanel = useCallback((on: boolean) => setPanel(on), []);
+
+  const narrow = width < NARROW;
+  const tight = width < TIGHT;
+  const names = { left: 'the original', right: 'the transcription' } as const;
+  const embedded = (side: Side): Embedded => ({
+    side,
+    role: names[side],
+    active: active === side,
+    panelHost: host,
+    panel,
+    setPanel: showPanel,
+    onScroller: side === 'left' ? attachLeft : attachRight,
+  });
+  const close = (side: Side) => props.onClosePane(side, pageOf(side === 'left' ? 'right' : 'left'));
+  const current = props.versions.find((v) => v.id === props.right);
+
+  const bar = (side: Side) => (
+    <div className="sbs-bar">
+      {side === 'left' ? (
+        <span className="sbs-tag">Original</span>
+      ) : props.versions.length > 1 ? (
+        <select aria-label="Transcription shown" value={props.right} onChange={(e) => props.onRight(e.target.value)}>
+          {props.versions.map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.label}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <span className="sbs-tag">{current?.label ?? 'Transcription'}</span>
+      )}
+      {active === side && <span className="sbs-now muted small">Details shown</span>}
+      <button
+        className="icon-btn ghost small-icon"
+        aria-label={`Close ${names[side]}`}
+        title={`Close ${names[side]} and keep ${names[side === 'left' ? 'right' : 'left']}`}
+        onClick={() => close(side)}
+      >
+        <Icon name="close" size={14} />
+      </button>
+    </div>
+  );
+
+  return (
+    <div
+      ref={root}
+      className={`viewer sbs${props.standalone ? ' standalone' : ''}${tight ? ' tight' : ''}`}
+      role="group"
+      aria-label="The original beside its transcription"
+    >
+      <header className="viewer-head">
+        {props.standalone ? null : (
+          <button
+            autoFocus
+            className="icon-btn"
+            aria-label="Back to the project"
+            title="Back (Esc)"
+            onClick={props.onBack}
+          >
+            <span className="back">
+              <Icon name="arrow" size={16} />
+            </span>
+          </button>
+        )}
+        <div className="viewer-title">
+          <h1>Side by side</h1>
+          <span className="muted small">
+            {linked && !aligned
+              ? 'These have different numbers of pages, so scrolling keeps to how far through each you are.'
+              : 'The original and its transcription, scrolled together.'}
+          </span>
+        </div>
+        <button
+          aria-pressed={linked}
+          title={
+            linked
+              ? 'Scroll one and the other follows. Press to scroll each on its own, to look at page 3 against page 4.'
+              : 'Scroll each on its own. Press to keep the two on the same page again.'
+          }
+          onClick={() => setLinked((on) => !on)}
+        >
+          Link scrolling
+        </button>
+        <button
+          className="icon-btn"
+          aria-label={panel ? 'Hide the details panel' : 'Show the details panel'}
+          title={panel ? 'Hide details, findings and highlights' : 'Show details, findings and highlights'}
+          aria-expanded={panel}
+          onClick={togglePanel}
+        >
+          <span className="flip">
+            <Icon name="panel" />
+          </span>
+        </button>
+      </header>
+      {narrow && (
+        <div className="viewer-empty">
+          <h2 className="display">This window is too narrow for two documents</h2>
+          <p className="muted">Make it wider to see them side by side, or close one of them.</p>
+          <div className="row">
+            <button onClick={() => close('left')}>Close the original</button>
+            <button onClick={() => close('right')}>Close the transcription</button>
+          </div>
+        </div>
+      )}
+      <div className="sbs-body" hidden={narrow}>
+        <div className="sbs-panes" ref={panes}>
+          {(['left', 'right'] as const).map((side) => (
+            <Fragment key={side}>
+              <section
+                className={`sbs-pane ${side}${active === side ? ' active' : ''}`}
+                style={side === 'left' ? { flexBasis: `calc((100% - ${DIVIDER}px) * ${shown})` } : undefined}
+                aria-label={side === 'left' ? 'Original' : 'Transcription'}
+                onPointerDownCapture={() => setActive(side)}
+                onFocusCapture={() => setActive(side)}
+              >
+                {bar(side)}
+                {props.pane(side, embedded(side))}
+              </section>
+              {side === 'left' && (
+                <div
+                  className="sbs-split"
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label="Width of the two documents. Arrow keys move the divider; Home shares the width equally."
+                  title="Drag, or use the arrow keys, to resize. Double-click, or press Home, to share the width equally."
+                  tabIndex={0}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(shown * 100)}
+                  onPointerDown={(e) => {
+                    if (e.button !== 0) return;
+                    e.preventDefault();
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    dragging.current = true;
+                    document.body.classList.add('resizing-split');
+                  }}
+                  onPointerMove={(e) => {
+                    if (!dragging.current) return;
+                    const a = area();
+                    setSplit(splitAtPointer(e.clientX, a.left, a.width));
+                  }}
+                  onPointerUp={() => {
+                    dragging.current = false;
+                    document.body.classList.remove('resizing-split');
+                    remember(shown);
+                  }}
+                  onPointerCancel={() => {
+                    dragging.current = false;
+                    document.body.classList.remove('resizing-split');
+                  }}
+                  onDoubleClick={() => {
+                    setSplit(HALF);
+                    remember(HALF);
+                  }}
+                  onKeyDown={(e) => {
+                    const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+                    if (step) {
+                      e.preventDefault();
+                      const next = nudgeSplit(shown, step, area().width, e.shiftKey);
+                      setSplit(next);
+                      remember(next);
+                    } else if (e.key === 'Home') {
+                      e.preventDefault();
+                      setSplit(HALF);
+                      remember(HALF);
+                    }
+                  }}
+                />
+              )}
+            </Fragment>
+          ))}
+        </div>
+        <div className="sbs-panel" ref={setHost} />
+      </div>
+    </div>
+  );
+}

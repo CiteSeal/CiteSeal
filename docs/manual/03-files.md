@@ -114,7 +114,9 @@ under a finding's quote, or in a session's steps. Opening is recorded like any o
 yet is acquired and fingerprinted first.
 
 The page is on the left. The side panel on the right shows the file's details, its linked files, findings, chronology
-facts that quote it, and highlights. The button at the top right hides and shows the panel.
+facts that quote it, and highlights. The button at the top right hides and shows the panel. A document with a text
+version or a formatted transcript can be shown beside it (see
+[A document beside its transcription](#a-document-beside-its-transcription)).
 
 A Word document or a workbook saved with a password to open shows **This document is protected with a password** in
 place of the page. Type the password in the **Password** field and press **Open**. A password that opens it is kept
@@ -143,6 +145,44 @@ A PDF of more than one page has a page navigator at the top, beside the zoom but
 the total, for example **12 of 231**. **‹** and **›** go back or forward a page; or click the number, type a page and
 press Enter. On a document that was split from a larger file, the navigator also gives the page's place in that file,
 for example **1 of 3 (page 3 of the file)**.
+
+### A document beside its transcription
+
+A scan or picture the app has read by OCR has a **text version**, and one a model has written out has a **formatted
+transcript** (see [Copies the app makes](#copies-the-app-makes)). To read one against the other, press **View
+transcription** at the top of the original, or **View original** at the top of a text version or a formatted
+transcript. Both open the same screen in the same window: the original on the left, the transcription on the right,
+whichever you started from. A document that has neither shows no button; make a transcript with **Transcribe…** first.
+Opening a document from the Files tab, a citation or a search still shows it alone.
+
+- **Which transcription.** Above the right pane is its name, for example **Text version made by OCR (…)**. When the
+  original has more than one (a formatted transcript and a text version, or text versions made by two ways of
+  reading), a list there chooses which is shown. It starts on the formatted transcript if there is one.
+- **The divider.** Drag the bar between the panes to give one more room, or focus it and press the left and right
+  arrows (hold Shift for larger steps). Double-click it, or press Home, to share the width equally. Neither pane
+  goes narrower than 300 pixels. Where you leave it is remembered on this computer, for every document.
+- **Linked scrolling.** Scroll either pane and the other follows to the same page, and to the same fraction of the way
+  down it, so a page and its text stay level though they are not the same height. The page navigator in either pane
+  moves both. **Link scrolling** at the top turns this off, to look at page 3 of one against page 4 of the other, and on
+  again. When the two do not have the same number of pages (a long original page can run onto two pages of a formatted
+  transcript), the screen says **These have different numbers of pages, so scrolling keeps to how far through each you are.**
+  and the panes are matched by how far through the whole of each they are.
+- **Each pane is a document screen.** Select words, highlight, draw areas, write findings and add to the chronology in
+  either pane, as on a document alone. A highlight made in the transcription is made on the transcription, and its card in
+  the panel says it is also recorded against the original.
+- **The details panel** is one column shared by both. It shows the details of the pane you touched last: that pane's bar
+  reads **Details shown** under a line in the accent color, and the panel's first line says **These are the details of
+  the original.** or **… the transcription.** The panel button at the top hides and shows it. It starts hidden in a
+  window narrower than 1,400 pixels, opens when you highlight or write something, and in a window narrower than 1,000
+  pixels it opens over the panes instead of beside them.
+- **Closing a pane.** The **×** at the right of a pane's bar closes it and leaves the other document on a screen of its
+  own, at the page you were on. **Close the original** leaves the transcription; **Close the transcription** leaves the
+  original. The back arrow at the top left, or Esc, goes back to the project.
+- **Opening something else.** A citation or link to one of these two documents moves the panes to its page. One to any
+  other document leaves the side-by-side view and shows that document alone.
+- **A narrow window.** Where two panes cannot fit (under 640 pixels wide) the screen says **This window is too narrow
+  for two documents** and offers **Close the original** and **Close the transcription**; widening the window brings the
+  panes back.
 
 ### Text and Word documents
 
@@ -436,6 +476,9 @@ the reason (see [chapter 14](14-file-types.md#which-pages-of-a-pdf-are-read-by-o
 change in how the app reads scans gets a second text version, listed beside the first; the first stays on record and
 reads as the words it held.
 
+**View transcript** on the original shows the text version beside it, and **View original** on the text version
+shows the original beside it (see [A document beside its transcription](#a-document-beside-its-transcription)).
+
 ### Formatted transcripts written by a model
 
 A formatted transcript the assistant makes of a scan or photograph (see [chapter 14](14-file-types.md#formatted-transcripts))
@@ -447,7 +490,8 @@ ending `.transcript.md`.
 
 It can be searched, quoted, highlighted and cited like any PDF. Its page numbers are its own: a long original page
 can run onto two transcript pages. It is a model's reading of the pages, not the document. The assistant is told to
-say when it quotes one; check names, dates and amounts against the original before confirming a finding.
+say when it quotes one; check names, dates and amounts against the original before confirming a finding. **View
+transcription** on the original shows it beside the pages it was written from.
 
 ### Speech transcripts
 
