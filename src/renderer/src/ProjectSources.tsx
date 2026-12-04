@@ -93,7 +93,12 @@ export function SourcesTab({
                 </>
               )}
             </div>
-            <div className="muted small">Never changed · added {fmtDate(s.addedAt)}</div>
+            <div className="muted small">
+              {s.uploads
+                ? 'Read only: the app never changes these files'
+                : 'Read only: the app never changes a file in this folder'}{' '}
+              · added {fmtDate(s.addedAt)}
+            </div>
             {sourceConnected(ctx, s) && s.unreachable && (
               <div className="banner small">Its documents cannot be opened on this computer. {s.unreachable}</div>
             )}

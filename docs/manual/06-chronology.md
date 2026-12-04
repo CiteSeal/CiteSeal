@@ -16,7 +16,9 @@ are shown and how many of them are proposed.
 ![The chronology: facts in date order beside a line of time, a seal on the confirmed ones, and a dashed stretch marking seven months with nothing on record](../screens/chronology.png)
 
 **Building one.** Ask the assistant, for example "Build a chronology of the events in these documents", or press
-**Ask the assistant to build one** on the empty tab. It adds each dated event it finds as a **proposed** fact. It
+**Ask the assistant to build one** on the empty tab. While an assistant is already at work in one of the project's
+sessions, the empty tab says so and offers **Go to the session** instead, and the facts it adds appear as it saves
+each step. It adds each dated event it finds as a **proposed** fact. It
 reads the chronology first, so asking again does not add the same event twice: an event already there with the same
 date and quote is refused. When two documents give different dates or accounts of the same event, it adds each as
 its document gives it and records a finding about the conflict, quoting both.

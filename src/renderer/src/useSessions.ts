@@ -298,3 +298,71 @@ export function useSessions(project: { id: string }, notify: (message: string) =
     isRunning: chatId !== null && running.has(chatId),
   };
 }
+
+/**
+ * Whether an assistant is at work in one of this project's sessions, for the screens it adds to: the session it is
+ * working in (the most recent, if several are), and a count that moves each time one of the project's sessions
+ * saves a step, so a list the assistant may have added to is read again without a click.
+ */
+export function useProjectWork(projectId: string): { working: ChatMeta | null; saved: number } {
+  const [chats, setChats] = useState<ChatMeta[]>([]);
+  const [running, setRunning] = useState<Set<string>>(new Set());
+  const [saved, setSaved] = useState(0);
+  /** This project's sessions, and every session an event has come from that the list was read again for. */
+  const mine = useRef<Set<string>>(new Set());
+  const checked = useRef<Set<string>>(new Set());
+  const load = useCallback(async () => {
+    try {
+      const list = await api.listChats(projectId);
+      mine.current = new Set(list.map((c) => c.id));
+      setChats(list);
+      setRunning((s) => {
+        const next = new Set(s);
+        for (const c of list) {
+          if (c.running) next.add(c.id);
+          else if (c.running === false) next.delete(c.id);
+        }
+        return next;
+      });
+    } catch {
+      // The sessions screen reports a list it cannot read; here the empty screens simply say less.
+    }
+  }, [projectId]);
+  useEffect(() => {
+    setRunning(new Set());
+    checked.current = new Set();
+    void load();
+  }, [load]);
+  useEffect(() => onProjectChanged(projectId, ['chats'], () => void load()), [projectId, load]);
+  useEffect(
+    () =>
+      onAgentEvent((ev) => {
+        if (ev.type === 'typing' || ev.type === 'queue') return;
+        // A session started since the list was read: read it again to learn whether it is this project's.
+        if (!mine.current.has(ev.chatId)) {
+          if (!checked.current.has(ev.chatId)) {
+            checked.current.add(ev.chatId);
+            void load();
+          }
+          return;
+        }
+        if (ev.type === 'done' || ev.type === 'error') {
+          setRunning((s) => {
+            const n = new Set(s);
+            n.delete(ev.chatId);
+            return n;
+          });
+          setSaved((n) => n + 1);
+          return;
+        }
+        if (ev.type === 'turn_saved') setSaved((n) => n + 1);
+        setRunning((s) => (s.has(ev.chatId) ? s : new Set(s).add(ev.chatId)));
+      }),
+    [load],
+  );
+  const working = useMemo(
+    () => chats.filter((c) => running.has(c.id)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null,
+    [chats, running],
+  );
+  return { working, saved };
+}

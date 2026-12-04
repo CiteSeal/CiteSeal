@@ -52,6 +52,25 @@ and people are named from the identifiers in the entry. The entry itself, as a d
 read, is in its details, which open from the arrow at the end of its row. The JSON is the record; the sentence is a
 reading aid. The PDF report prints both.
 
+The **Action** column names the kind of entry in a word or two, such as **Opened**, **Added**, **Made from a
+document**, **Sent to model** or **Finding recorded**. The code the entry records (`evidence.access`,
+`evidence.acquire`, `evidence.derive` and so on) shows when you point at the label, in the entry's details beside the
+label, and under the label in the PDF report; it is what the entry's JSON holds.
+
+What the app does by itself is credited to **The app**, never to a person. When it does it for someone, such as reading
+a folder for the [automated checks](11-automated-checks.md) after a folder is added, or reading new files into the
+search index when someone searches, the **Actor** column says **The app (for Rey Rodrigues)** and the sentence says so:
+"The app read “/Civil suit/51-Affidavit.pdf” from a folder on this computer for Rey Rodrigues and recorded it (425.0 KB,
+SHA-256 …); it read the same both times it was read." A file in a folder on this computer is fingerprinted when the
+folder is listed and again when the file is read; the two must match, or the file changed while it was read and is not
+accepted. A file from Dropbox, OneDrive or Box is checked against the fingerprint the storage service reports instead:
+"…; it matched the provider's own hash." Entries written by earlier versions of the app credit these reads to the
+person who ran the check or added the folder, as they were recorded.
+
+In a project that is not shared, the **#** column is the entry's number in the whole log of this computer, which also holds entries that belong to no
+project (the app starting, a change of settings) and entries of other projects. So the numbers of one project's entries
+can skip, and the highest can be larger than the count above the log.
+
 Before December 2026, two copies of the app open on the same computer at once could split the log into two chains for a
 few minutes. **Verify the audit log** reports such a split as a side branch, with when it happened and how many entries are on it, not
 as a break: every entry on both sides is intact and links to an earlier one, and none is missing. The app now continues

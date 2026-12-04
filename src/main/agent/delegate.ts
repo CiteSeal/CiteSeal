@@ -10,9 +10,10 @@ import {
   type ToolResult,
   type Turn,
 } from '../../shared/types';
-import { describeModelError } from '../models';
+import { describeModelError, type InputRefusedError, isInputRefused } from '../models';
 import type { ModelResponse, ModelTurn, ToolSpec } from '../models/types';
 import { newId, now } from '../util';
+import { withholdOneResult } from './withhold';
 
 /*
  * Delegated tasks. The assistant can hand a self-contained piece of a large job (read these forty contracts and
@@ -228,12 +229,45 @@ export async function runDelegated(
       ...(res.usage?.contextTokens ? { contextTokens: res.usage.contextTokens } : {}),
     });
 
+  /** Why the provider last refused the helper's text, when it did. */
+  let refusal: InputRefusedError | null = null;
+  /**
+   * One model call. When the provider refuses what it was sent for its content, the results it was given since its
+   * last answer are taken out one at a time, and the call made again, so the helper goes on without them. Null when
+   * nothing is left to take out: what was refused is the brief itself.
+   */
+  const callModel = async (): Promise<ModelResponse | null> => {
+    for (;;) {
+      try {
+        return await deps.callModel(turns as ModelTurn[], tools, run.id);
+      } catch (err) {
+        if (!isInputRefused(err)) throw err;
+        refusal = err;
+        const out = withholdOneResult(turns, err);
+        if (!out) return null;
+        const step = taken.find((t) => t.call.id === out.id);
+        if (step) step.result = { content: out.content, isError: true, withheld: out.withheld };
+        tell(null);
+      }
+    }
+  };
+  const refused = () =>
+    finish(
+      'refused',
+      `The helper could not go on: ${describeModelError(refusal)} The refused text is in its brief or in what it had ` +
+        'already read, so a helper on this model given the same brief is refused too. Tell the reviewer which ' +
+        'documents were not read and that another model is needed to read them. Do not hand the same task to ' +
+        'another helper on this model, reworded or not: the filter reads the documents, not the brief.',
+      true,
+    );
+
   try {
     for (let call = 0; call < DELEGATE_MAX_CALLS; call++) {
       if (deps.signal.aborted)
         return finish('stopped', 'The reviewer stopped the assistant before the helper finished.', true);
       tell(null);
-      const res = await deps.callModel(turns as ModelTurn[], tools, run.id);
+      const res = await callModel();
+      if (!res) return refused();
       answer(res);
       steps++;
       for (const c of res.toolCalls) taken.push({ call: c, at: now(), ...about(c) });
@@ -294,13 +328,17 @@ export async function runDelegated(
     const last = turns[turns.length - 1] as Extract<Turn, { role: 'tool' }>;
     const note = last.results[last.results.length - 1];
     note.content += `\n\n[From the application.] You have used your ${DELEGATE_MAX_CALLS} steps. Call no more tools: write your report now, with what you established and what is left undone.`;
-    const res = await deps.callModel(turns as ModelTurn[], tools, run.id);
+    const res = await callModel();
+    if (!res) return refused();
     answer(res);
     return finish(
       'limit',
       `${res.text.trim() || 'The helper wrote no report.'}\n\n[The helper reached its step limit; the task may be incomplete.]`,
     );
   } catch (err) {
+    // Stopped by the reviewer while a model call was under way: the call ends with an abort error, not a failure.
+    if (deps.signal.aborted)
+      return finish('stopped', 'The reviewer stopped the assistant before the helper finished.', true);
     return finish('failed', `The helper failed: ${describeModelError(err)}`, true);
   }
 }

@@ -5,6 +5,7 @@ import { api } from './api';
 import type { Ctx } from './App';
 import type { ProjectTab } from './Project';
 import type { Section } from './Settings';
+import { around, markWords } from './snippet';
 import { count, Icon, type IconName } from './ui';
 
 /** Where a search result takes the app. */
@@ -46,6 +47,8 @@ interface Row {
   sub?: string;
   /** Searched but not shown. */
   more?: string;
+  /** Words drawn bold in the title: the ones searched for, in a passage quoted around them. */
+  marks?: string[];
   to: Destination;
   /** Listed only when something has been typed. */
   typedOnly?: boolean;
@@ -74,19 +77,6 @@ const GROUPS: Row['group'][] = [
 const PER_GROUP = 6;
 /** Conversations are read newest first, and no more than this many, so a long history does not hold the search up. */
 const MAX_CHATS_READ = 300;
-
-/** The words around the first of `words` in `text`, on one line. */
-function around(text: string, words: string[]): string {
-  // Answers are written in Markdown; its marks are noise on a single line.
-  const flat = text
-    .replace(/[*_`#>|]+/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const hit = Math.max(0, flat.toLowerCase().indexOf(words[0]));
-  const from = Math.max(0, hit - 40);
-  const to = Math.min(flat.length, hit + 110);
-  return `${from > 0 ? '…' : ''}${flat.slice(from, to)}${to < flat.length ? '…' : ''}`;
-}
 
 /**
  * Search over what the app already knows: projects, reviews, findings, the documents on record,
@@ -307,6 +297,7 @@ export function Palette({
           group: 'Said in sessions',
           icon: 'chat',
           title: around(turn, words),
+          marks: words,
           sub: c.title,
           to: { kind: 'project', projectId: c.projectId, tab: 'Sessions', chatId: c.id },
         });
@@ -403,7 +394,13 @@ export function Palette({
                 onClick={() => pick(row)}
               >
                 <Icon name={row.icon} />
-                <span className="palette-title">{row.title}</span>
+                <span className="palette-title">
+                  {row.marks
+                    ? markWords(row.title, row.marks).map((p, j) =>
+                        p.hit ? <strong key={j}>{p.text}</strong> : <span key={j}>{p.text}</span>,
+                      )
+                    : row.title}
+                </span>
                 {row.sub && <span className="palette-sub">{row.sub}</span>}
               </div>
             </div>

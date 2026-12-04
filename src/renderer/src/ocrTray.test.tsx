@@ -34,10 +34,12 @@ describe('documents being read by text recognition, in the sidebar', () => {
     const ctx = { state: { ocrJobs: [job()] } } as unknown as Ctx;
     render(<OcrTray ctx={ctx} openDocument={openDocument} />);
     const row = screen.getByTitle(/Jail Log\.pdf/);
-    expect(row.textContent).toBe('Jail Log.pdfReading text · 3 of 12 pages · 1 min');
+    expect(row.textContent?.replace(/\u00a0/g, ' ')).toBe('Jail Log.pdfReading text · 3 of 12 pages · 1 min');
+    // The time and the count of pages never break from their units.
+    expect(row.textContent).toContain('3\u00a0of\u00a012\u00a0pages ·\u00a01\u00a0min');
 
     act(() => send({ chatId: 'ocr:ev_1', type: 'ocr_job', job: job({ done: 7 }) }));
-    expect(screen.getByTitle(/Jail Log\.pdf/).textContent).toContain('7 of 12 pages');
+    expect(screen.getByTitle(/Jail Log\.pdf/).textContent).toContain('7\u00a0of\u00a012\u00a0pages');
     act(() =>
       send({
         chatId: 'ocr:ev_2',
@@ -52,7 +54,7 @@ describe('documents being read by text recognition, in the sidebar', () => {
         }),
       }),
     );
-    expect(screen.getByTitle(/a\.png/).textContent).toMatch(/^a\.pngReading text · \d+ s$/);
+    expect(screen.getByTitle(/a\.png/).textContent).toMatch(/^a\.pngReading text ·\u00a0\d+\u00a0s$/);
 
     fireEvent.click(screen.getByTitle(/Jail Log\.pdf/));
     expect(openDocument).toHaveBeenCalledWith('prj_1', 'ev_1');

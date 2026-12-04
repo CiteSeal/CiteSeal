@@ -238,14 +238,24 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       return `The connection to ${model()} dropped (${short(str(d.message) ?? 'unknown error', 80)}${str(d.cause) ? `: ${short(str(d.cause)!, 80)}` : ''}); the call is sent again after ${plural(Math.round((num(d.waitMs) ?? 0) / 1000), 'second')}${helper()}.`;
     case 'model.error':
       return `The model call failed: ${short(str(d.message) ?? 'unknown error', 160)}`;
+    case 'model.refused':
+      return `${model()}'s content filter refused what it was sent (${str(d.code) ?? 'no code'}${str(d.message) ? `: ${q(short(str(d.message)!, 120))}` : ''}); the latest text it was given is taken out and the call sent again without it${helper()}.`;
     case 'agent.tool_call':
       return describeTool(str(d.delegatedRun) ? `${who}, as a helper on a delegated task,` : who, d, doc);
     case 'agent.delegate':
       return d.stage === 'start'
         ? `${who} handed the task ${q(str(d.title) ?? 'untitled')} to a helper (${plural(num(d.taskChars) ?? 0, 'character')} of brief, SHA-256 ${hash(d.taskSha256)}).`
-        : `The helper on ${q(str(d.title) ?? 'untitled')} ${d.outcome === 'done' ? 'finished' : d.outcome === 'limit' ? 'reached its step limit' : d.outcome === 'stopped' ? 'was stopped' : 'failed'} after ${plural(num(d.steps) ?? 0, 'step')} and reported back ${plural(num(d.reportChars) ?? 0, 'character')} (SHA-256 ${hash(d.reportSha256)}); its full history is kept with the session (SHA-256 ${hash(d.historySha256)}).`;
-    case 'evidence.acquire':
-      return `${who} acquired ${q(str(d.path) ?? 'a file')} from ${str(d.provider) ?? 'a source'} (${bytes(num(d.size))}, SHA-256 ${hash(d.sha256)})${d.providerHashVerified === true ? "; it matched the provider's own hash" : d.providerHashVerified === false ? "; it did NOT match the provider's own hash" : ''}.`;
+        : `The helper on ${q(str(d.title) ?? 'untitled')} ${d.outcome === 'done' ? 'finished' : d.outcome === 'limit' ? 'reached its step limit' : d.outcome === 'stopped' ? 'was stopped' : d.outcome === 'refused' ? "could not go on, as the model's provider refused its text" : 'failed'} after ${plural(num(d.steps) ?? 0, 'step')} and reported back ${plural(num(d.reportChars) ?? 0, 'character')} (SHA-256 ${hash(d.reportSha256)}); its full history is kept with the session (SHA-256 ${hash(d.historySha256)}).`;
+    case 'evidence.acquire': {
+      // The app reading a folder in the background names the person it did it for.
+      const forWhom = str(d.userName) && who !== str(d.userName) ? ` for ${str(d.userName)}` : '';
+      const what = `${bytes(num(d.size))}, SHA-256 ${hash(d.sha256)}`;
+      // A folder on this computer has no provider's hash: the app hashes the file when it lists the folder and again
+      // when it reads it, so what was compared is two readings of the file.
+      if (d.provider === 'local')
+        return `${who} read ${q(str(d.path) ?? 'a file')} from a folder on this computer${forWhom} and recorded it (${what})${d.providerHashVerified === true ? '; it read the same both times it was read' : d.providerHashVerified === false ? '; it did NOT read the same both times it was read' : ''}.`;
+      return `${who} acquired ${q(str(d.path) ?? 'a file')} from ${PROVIDER[str(d.provider) ?? ''] ?? str(d.provider) ?? 'a source'}${forWhom} (${what})${d.providerHashVerified === true ? "; it matched the provider's own hash" : d.providerHashVerified === false ? "; it did NOT match the provider's own hash" : ''}.`;
+    }
     case 'evidence.relocate': {
       const from = (d.from ?? {}) as D;
       const to = (d.to ?? {}) as D;
@@ -262,7 +272,10 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
           : str(d.userName) && who !== str(d.userName)
             ? ` for ${str(d.userName)}`
             : '';
-      return `${who} opened ${doc(d.evidenceId, d.name)}${through}${how}${forWhom}${str(d.model) ? `, for ${str(d.model)} at ${str(d.endpoint) ?? 'its endpoint'}` : ''}${computer()}.`;
+      // The app reading in the background for someone reads "The app opened … for Rey Rodrigues (to …) on <computer>".
+      const byApp = e.actor === 'system';
+      const on = byApp && str(d.clientHost) ? ` on ${str(d.clientHost)}` : computer();
+      return `${who} opened ${doc(d.evidenceId, d.name)}${through}${byApp ? `${forWhom}${how}` : `${how}${forWhom}`}${str(d.model) ? `, for ${str(d.model)} at ${str(d.endpoint) ?? 'its endpoint'}` : ''}${on}.`;
     }
     // The password itself is never written to the log.
     case 'evidence.unlock':
@@ -306,6 +319,8 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       return `${who} checked ${plural(num(d.checked) ?? 0, 'document')} against their fingerprints: ${failed ? `${failed} did NOT match` : 'all matched'}${num(d.unreachable) ? `, ${d.unreachable} could not be reached` : ''}.`;
     }
     case 'evidence.integrity_failure':
+      if (d.provider === 'local')
+        return `A file in a folder on this computer changed while it was being read, so it did not read the same twice, and was not accepted: ${q(str(d.path) ?? 'unknown')}.`;
       return `A file from ${str(d.provider) ?? 'a source'} did not match the provider's own hash and was not accepted: ${q(str(d.path) ?? 'unknown')}.`;
     case 'evidence.changed_at_source':
       return `${q(str(d.path) ?? 'A document')} has changed at its source since it was acquired: its SHA-256 is now ${hash(d.nowSha256)}, not ${hash(d.recordedSha256)}.`;
@@ -444,6 +459,9 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
 }
 
 /** What each way of opening a document means. */
+/** A cloud storage provider's name, from the code an entry records. */
+const PROVIDER: Record<string, string> = { dropbox: 'Dropbox', onedrive: 'OneDrive', box: 'Box' };
+
 const VIA: Record<string, string> = {
   open_document: 'to read it',
   read_pages: 'to read more pages',
@@ -455,6 +473,8 @@ const VIA: Record<string, string> = {
   inspect_metadata: 'to inspect its metadata',
   cross_check_files: 'to check it against the other files',
   cross_check: 'to check it against the other files',
+  search: 'to read it into the search index',
+  search_project: 'to read it into the search index',
   viewer: 'in the viewer',
   unlock: 'to give its password',
   freeze: 'to freeze it',
@@ -620,7 +640,8 @@ export function auditStatus(e: Pick<AuditEntry, 'action' | 'detail'>): AuditStat
   if ((e.action === 'model_profile.test' || e.action === 'policy.snapshot') && d.ok === false) return 'problem';
   if (e.action === 'evidence.acquire' && d.providerHashVerified === false) return 'problem';
   if (e.action === 'evidence.verify' && list(d.failed).length > 0) return 'problem';
-  if (e.action === 'agent.delegate' && d.outcome === 'failed') return 'problem';
+  if (e.action === 'agent.delegate' && (d.outcome === 'failed' || d.outcome === 'refused')) return 'problem';
+  if (e.action === 'model.refused') return 'problem';
   if (WARNING_ACTIONS.has(e.action)) return 'warning';
   if (e.action === 'model.response' && (d.stop === 'max_tokens' || d.stop === 'refusal')) return 'warning';
   if (e.action === 'agent.delegate' && (d.outcome === 'limit' || d.outcome === 'stopped')) return 'warning';

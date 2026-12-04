@@ -5,8 +5,8 @@ import { useLoader } from './useLoader';
 import type { Ctx } from './App';
 import { count, Empty, errorText, fmtDate, Icon, type IconName, SealCheck, warnFailed } from './ui';
 
-// The Automated checks tab: every file in the project's folders downloaded, recorded and read for search, then the
-// documents compared with one another without a model.
+// The Automated checks tab: every file in the project's folders read (downloaded first from cloud storage), recorded and
+// kept for search, then the documents compared with one another without a model.
 
 /** What kind of sign a note about one file is, so a long list can be read by its shape. */
 function noteKind(note: string): { icon: IconName; label: string } {
@@ -146,33 +146,35 @@ export function CrossChecksTab({
     </button>
   );
   const acquired = records ? records.filter((r) => !r.derivedFrom).length : null;
-  // One mark per document, filled in as each is read: the stack being gone through, not a bar standing in for it.
+  // Whether any of the project's folders is in cloud storage, whose files are downloaded; a folder on this computer is read where it is.
+  const cloud = project.sources.some((s) => s.provider !== 'local');
+  // One mark per file, filled in as each is read: the stack being gone through, not a bar standing in for it.
   const total = progress?.total ?? acquired ?? 0;
   const done = progress?.done ?? 0;
-  // While the folders are read each step names the file being downloaded; then the documents are compared.
-  const downloading = Boolean(progress?.step.startsWith('Downloading '));
-  const comparing = !downloading && progress !== null && total > 0 && done >= total;
+  // Each step says what is being done: a file downloaded from cloud storage, a file read from a folder on this
+  // computer, or a document being checked against the others.
+  const stage = /^(Downloading|Reading|Checking) ([\s\S]*)$/.exec(progress?.step ?? '');
+  const phase = stage?.[1] === 'Downloading' ? 'download' : stage?.[1] === 'Reading' ? 'read' : stage ? 'check' : null;
+  const current = stage?.[2] ?? '';
+  const fetching = phase === 'download' || phase === 'read';
+  const comparing = !fetching && progress !== null && total > 0 && done >= total;
   const checking = busy && (
     <div className="check-progress" role="status" aria-live="polite">
       <div className="check-progress-head">
         <span className="check-progress-what">
-          {comparing ? (
-            `Comparing ${count(total, 'document', 'documents')} against each other`
-          ) : downloading ? (
-            <>
-              Downloading <strong>{progress!.step.slice('Downloading '.length)}</strong>
-            </>
-          ) : progress?.step ? (
-            <>
-              Checking <strong>{progress.step}</strong>
-            </>
-          ) : (
-            "Listing the files in the project's folders"
-          )}
+          {comparing
+            ? `Comparing ${count(total, 'document', 'documents')} against each other`
+            : phase === 'download'
+              ? "Downloading and reading the files in the project's folders"
+              : phase === 'read'
+                ? "Reading the files in the project's folders"
+                : phase === 'check'
+                  ? 'Checking the documents against each other'
+                  : "Listing the files in the project's folders"}
         </span>
         {total > 0 && (
-          <span className="muted tabular">
-            {Math.min(done, total)} of {total}
+          <span className="muted tabular nowrap">
+            {Math.min(done, total)} of {count(total, fetching ? 'file' : 'document', fetching ? 'files' : 'documents')}
           </span>
         )}
       </div>
@@ -183,10 +185,35 @@ export function CrossChecksTab({
           ))}
         </div>
       )}
+      {total > 0 && !comparing && phase && (
+        <div className="check-legend muted small">
+          <span>One mark for each {fetching ? 'file' : 'document'}:</span>
+          {total <= 400 && (
+            <span>
+              <i className="read" aria-hidden="true" /> {fetching ? 'read' : 'checked'}
+            </span>
+          )}
+          <span className="check-legend-now">
+            {total <= 400 && <i className="reading" aria-hidden="true" />} {fetching ? 'reading now' : 'checking now'}
+            {current && (
+              <>
+                : <strong>{current}</strong>
+              </>
+            )}
+          </span>
+          {total <= 400 && (
+            <span>
+              <i aria-hidden="true" /> still to {fetching ? 'read' : 'check'}
+            </span>
+          )}
+        </div>
+      )}
       <span className="muted small">
-        {downloading
-          ? 'Each file is fingerprinted and recorded as it arrives. A file already read at its current version is not downloaded again.'
-          : 'Compared on this computer. A document checked before is not read again.'}
+        {phase === 'download'
+          ? 'Each file is fingerprinted and recorded as evidence as it arrives. A file already read at its current version is not downloaded again.'
+          : phase === 'read'
+            ? 'Each file is read where it is, fingerprinted and recorded as evidence; nothing in the folder is changed. A file already read at its current version is not read again.'
+            : 'Compared on this computer. A document checked before is not read again.'}
       </span>
     </div>
   );
@@ -198,14 +225,15 @@ export function CrossChecksTab({
         title="Check every file in this project"
         action={
           <button className="primary" onClick={() => void run()}>
-            Download and check all files
+            {cloud ? 'Download and check all files' : 'Read and check all files'}
           </button>
         }
       >
-        Downloads each file in the project's folders, fingerprints it and records it as evidence, and reads its text so
-        every word can be searched. Then it checks the files against each other: copies, versions, and numbers or sums
-        found in more than one file, with points worth a second look. It runs on this computer; nothing is sent to a
-        model.
+        {cloud
+          ? "Downloads each file in the project's folders, fingerprints it and records it as evidence, and reads its text so every word can be searched."
+          : "Reads each file in the project's folders where it is, fingerprints it and records it as evidence, and keeps its text so every word can be searched."}{' '}
+        Then it checks the files against each other: copies, versions, and numbers or sums found in more than one file,
+        with points worth a second look. It runs on this computer; nothing is sent to a model.
       </Empty>
     );
   }
@@ -222,7 +250,7 @@ export function CrossChecksTab({
             <span className="muted">
               {' '}
               · {count(report.documents, 'document', 'documents')}
-              {report.fetched && report.fetched.read > 0 ? `, ${report.fetched.read} downloaded in this check` : ''}
+              {report.fetched && report.fetched.read > 0 ? `, ${report.fetched.read} read in this check` : ''}
               {report.skipped.length + (report.fetched?.failed.length ?? 0)
                 ? `, ${report.skipped.length + (report.fetched?.failed.length ?? 0)} could not be read`
                 : ''}
@@ -234,7 +262,11 @@ export function CrossChecksTab({
         className="primary"
         disabled={busy}
         onClick={() => void run()}
-        title="Downloads the files that are new or changed, then checks them all again"
+        title={
+          cloud
+            ? 'Downloads and reads the files that are new or changed, then checks them all again'
+            : 'Reads the files that are new or changed, then checks them all again'
+        }
       >
         {busy ? 'Checking…' : 'Check again'}
       </button>

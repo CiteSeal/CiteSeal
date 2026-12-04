@@ -3,6 +3,7 @@ import { privacyParams } from '../../shared/providers';
 import { imageKey } from '../forensics/images';
 import { thinkingParams } from '../../shared/providers';
 import { sha256Hex } from '../util';
+import { InputRefusedError, inputRefusalOf } from './refusal';
 import { IMAGE_DROPPED, type ModelProvider, type ModelRequest, type ModelResponse, type ModelTurn } from './types';
 
 /**
@@ -198,6 +199,9 @@ export class OpenAICompatProvider implements ModelProvider {
     });
     if (!res.ok || !res.body) {
       const body = await res.text().catch(() => '');
+      // The provider turned the text away for its content: not a setting to drop or a fault to send again.
+      const refused = inputRefusalOf(res.status, body);
+      if (refused) throw new InputRefusedError(this.profile.name, res.status, refused.code, refused.message);
       throw new OpenAICompatError(res.status, `${this.profile.name} returned ${res.status}: ${body.slice(0, 400)}`);
     }
 

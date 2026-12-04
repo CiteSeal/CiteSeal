@@ -257,3 +257,87 @@ describe('audit status and files', () => {
     ).toMatch(/to split it into documents/);
   });
 });
+
+describe('reading files the app does for someone', () => {
+  const sha256 = 'b767006b768a'.padEnd(64, '0');
+  const userOf = { userId: 'mem_1', userName: 'Rey Rodrigues' };
+
+  it('says the app opened a file for the person, not that the person opened it', () => {
+    expect(
+      say('system', 'evidence.access', {
+        evidenceId: 'ev_a',
+        name: 'scan.png',
+        via: 'cross_check',
+        ...userOf,
+        clientHost: 'laptop.local',
+      }),
+    ).toBe('The app opened “scan.png” for Rey Rodrigues (to check it against the other files) on laptop.local.');
+    expect(say('system', 'evidence.access', { evidenceId: 'ev_a', name: 'scan.png', via: 'search', ...userOf })).toBe(
+      'The app opened “scan.png” for Rey Rodrigues (to read it into the search index).',
+    );
+  });
+
+  it('reads an entry written before then as it was recorded', () => {
+    expect(
+      say('mem_1', 'evidence.access', {
+        evidenceId: 'ev_a',
+        name: 'scan.png',
+        via: 'cross_check',
+        ...userOf,
+        clientHost: 'laptop.local',
+      }),
+    ).toBe('Rey Rodrigues opened “scan.png” (to check it against the other files) from laptop.local.');
+    expect(
+      say('mem_1', 'evidence.acquire', {
+        provider: 'local',
+        path: '/a.pdf',
+        size: 435200,
+        sha256,
+        providerHashVerified: true,
+      }),
+    ).toBe(
+      'Rey Rodrigues read “/a.pdf” from a folder on this computer and recorded it (425.0 KB, SHA-256 b767006b768a…); it read the same both times it was read.',
+    );
+  });
+
+  it('says a file in a folder on this computer was read, with no provider hash claimed', () => {
+    const local = say('system', 'evidence.acquire', {
+      provider: 'local',
+      path: '/07/51-Affidavit.pdf',
+      size: 435200,
+      sha256,
+      providerHashVerified: true,
+      ...userOf,
+    });
+    expect(local).toBe(
+      'The app read “/07/51-Affidavit.pdf” from a folder on this computer for Rey Rodrigues and recorded it (425.0 KB, SHA-256 b767006b768a…); it read the same both times it was read.',
+    );
+    expect(local).not.toMatch(/provider|download/i);
+    expect(say('system', 'evidence.integrity_failure', { provider: 'local', path: '/a.pdf' })).not.toMatch(/provider/);
+  });
+
+  it("names a cloud provider and keeps the provider's own hash for a cloud file", () => {
+    expect(
+      say('system', 'evidence.acquire', {
+        provider: 'dropbox',
+        path: '/Case/a.pdf',
+        size: 2048,
+        sha256,
+        providerHashVerified: true,
+        ...userOf,
+      }),
+    ).toBe(
+      "The app acquired “/Case/a.pdf” from Dropbox for Rey Rodrigues (2.0 KB, SHA-256 b767006b768a…); it matched the provider's own hash.",
+    );
+  });
+});
+
+describe('audit action labels', () => {
+  it('gives each action shown in the log a plain label, and falls back to the code', async () => {
+    const { auditActionLabel } = await import('../src/shared/auditActions');
+    expect(auditActionLabel('evidence.access')).toBe('Opened');
+    expect(auditActionLabel('evidence.acquire')).toBe('Added');
+    expect(auditActionLabel('evidence.derive')).toBe('Made from a document');
+    expect(auditActionLabel('something.new')).toBe('something.new');
+  });
+});

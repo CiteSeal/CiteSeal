@@ -62,17 +62,22 @@ export function findingMethods(
       };
       const job = `crosscheck:${projectId}`;
       entry.promise = (async () => {
+        // The app reads and compares the files, for this person: the log says so, not that they opened each one.
         const access = {
           actor: member.id,
+          byApp: true,
           via: 'cross_check',
           user: { id: member.id, name: member.name },
           client: (deps.clientInfo ?? clientInfo)(),
         };
-        const reading = (done: number, total: number, name: string) => {
-          // A step named "Downloading …" while the folders are read, so the screen can tell it from comparing.
-          entry.progress = { done, total, step: `Downloading ${name}` };
-          deps.emit({ chatId: job, type: 'progress', done, total, step: `Downloading ${name}` });
+        // Each step starts with what is being done, so the screen can tell the stages apart: "Downloading …" for a file
+        // from cloud storage, "Reading …" for one in a folder on this computer, then "Checking …" as documents are compared.
+        const step = (done: number, total: number, what: string) => {
+          entry.progress = { done, total, step: what };
+          deps.emit({ chatId: job, type: 'progress', done, total, step: what });
         };
+        const reading = (done: number, total: number, name: string, downloaded: boolean) =>
+          step(done, total, `${downloaded ? 'Downloading' : 'Reading'} ${name}`);
         const { project } = projectFor(projectId, false);
         // Every file in the project's folders is downloaded and read first (those not read at this version), so the
         // check compares all of them. Run on its own when a folder is added, only folders on this computer are read.
@@ -86,10 +91,7 @@ export function findingMethods(
           evidence,
           projectId,
           access,
-          (done, total, step) => {
-            entry.progress = { done, total, step };
-            deps.emit({ chatId: job, type: 'progress', done, total, step });
-          },
+          (done, total, name) => step(done, total, `Checking ${name}`),
           ctx.storage.search.kept,
         );
         const saved: TriageReport = {

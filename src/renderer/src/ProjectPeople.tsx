@@ -4,7 +4,7 @@ import { type Appearance, appearances, nameKey, unlistedNames } from '../../shar
 import type { EvidenceRecord, Fact, Person, PersonInput, Project } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
-import type { Jump } from './Project';
+import type { Jump, Working } from './Project';
 import { type QuoteDraft, quoteCitations, QuoteRows, ReviewFoot } from './FactFields';
 import { CitationQuote } from './ProjectFindings';
 import { useDrawMore, useLoader } from './useLoader';
@@ -26,6 +26,8 @@ export function PeopleTab({
   focus,
   goChronology,
   ask,
+  changed = 0,
+  working,
 }: {
   ctx: Ctx;
   project: Project;
@@ -35,9 +37,19 @@ export function PeopleTab({
   /** Opens the Chronology tab at a fact, or filtered to a person by their name. */
   goChronology(where: { factId?: string; person?: string }): void;
   ask?: (draft: string) => void;
+  /** Moves each time a session saves a step: people and facts may have been added. */
+  changed?: number;
+  /** A session whose assistant is working now, which may be adding people. */
+  working?: Working;
 }) {
   const [people, reload] = useLoader<Person[]>(project.id, () => api.listPeople(project.id), ctx.notify);
   const [facts, reloadFacts] = useLoader<Fact[]>(project.id, () => api.listFacts(project.id), ctx.notify);
+  useEffect(() => {
+    if (changed > 0) {
+      void reload();
+      void reloadFacts();
+    }
+  }, [changed, reload, reloadFacts]);
   const [words, setWords] = useState('');
   const [kind, setKind] = useState<'' | Person['kind']>('');
   const [status, setStatus] = useState<'open' | Person['status'] | 'all'>('open');
@@ -204,22 +216,31 @@ export function PeopleTab({
         title="No one listed yet"
         action={
           <div className="row">
-            {ask && (
-              <button
-                className="primary"
-                onClick={() =>
-                  ask(
-                    "Build a who's who of these documents: add each person and organization they name, with what the documents say they are and the other names they use for them.",
-                  )
-                }
-              >
-                Ask the assistant to build one
+            {working ? (
+              <button className="primary" onClick={working.open}>
+                Go to the session
               </button>
+            ) : (
+              ask && (
+                <button
+                  className="primary"
+                  onClick={() =>
+                    ask(
+                      "Build a who's who of these documents: add each person and organization they name, with what the documents say they are and the other names they use for them.",
+                    )
+                  }
+                >
+                  Ask the assistant to build one
+                </button>
+              )
             )}
             {addButton}
           </div>
         }
       >
+        {working && (
+          <>The assistant is working in the session “{working.title}”. Anyone it adds appears here as it saves them. </>
+        )}
         Who's who lists the people and organizations in the documents: what the documents say each one is, the other
         names they go by, and the facts in the chronology that name them. The assistant proposes entries for you to
         confirm, and you can add your own.

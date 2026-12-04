@@ -43,6 +43,29 @@ function Choice({
 }
 
 /** The tags as a list of checkboxes behind one button, so a project with many tags keeps a short filter row. */
+/**
+ * A written date to type in. Empty, it shows a quiet dash like the category beside it; the form a date takes shows only
+ * while it is pointed at or being typed in, so a column of empty dates does not read as a column of broken ones.
+ */
+function DateCell({ value, label, onSave }: { value: string; label: string; onSave(value: string): void }) {
+  const [hint, setHint] = useState(false);
+  return (
+    <input
+      className="cell date"
+      defaultValue={value}
+      placeholder={hint ? 'YYYY-MM-DD' : '—'}
+      aria-label={label}
+      onMouseEnter={() => setHint(true)}
+      onMouseLeave={(e) => setHint(document.activeElement === e.currentTarget)}
+      onFocus={() => setHint(true)}
+      onBlur={(e) => {
+        setHint(false);
+        if (e.target.value.trim() !== value) onSave(e.target.value);
+      }}
+    />
+  );
+}
+
 function TagPicker({
   tags,
   chosen,
@@ -529,16 +552,13 @@ export function FileList({
                       '—'
                     )
                   ) : (
-                    <input
-                      className="cell date"
-                      defaultValue={f.authoredAt ?? ''}
-                      placeholder="YYYY-MM-DD"
-                      aria-label={`Date ${f.name} was written`}
-                      onBlur={(e) =>
-                        e.target.value.trim() !== (f.authoredAt ?? '') &&
+                    <DateCell
+                      value={f.authoredAt ?? ''}
+                      label={`Date ${f.name} was written, as YYYY-MM-DD`}
+                      onSave={(value) =>
                         void save(f, {
-                          authoredAt: e.target.value,
-                          authoredBasis: e.target.value.trim() ? 'entered by a reviewer' : '',
+                          authoredAt: value,
+                          authoredBasis: value.trim() ? 'entered by a reviewer' : '',
                         })
                       }
                     />

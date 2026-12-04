@@ -18,6 +18,7 @@ import {
   auditStatus,
   describeAudit,
 } from '../../shared/auditText';
+import { auditActionLabel } from '../../shared/auditActions';
 import { api } from './api';
 import { FileFilter } from './FileFilter';
 import { useLoader } from './useLoader';
@@ -57,8 +58,10 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
     return { evidence: (id) => docName.get(id), member: (id) => memberById.get(id) };
   }, [docs, members]);
   const memberName = names.member;
-  const actorName = (actor: string) => {
-    if (actor === 'system') return 'The app';
+  const actorName = (actor: string, detail?: AuditEntry['detail']) => {
+    // What the app did by itself for someone, such as reading a folder for the automated checks, names them.
+    const forWhom = (detail as { userName?: unknown } | undefined)?.userName;
+    if (actor === 'system') return typeof forWhom === 'string' && forWhom ? `The app (for ${forWhom})` : 'The app';
     const id = actor.replace(/^agent:/, '');
     const name = memberName(id);
     if (actor.startsWith('agent:')) return `AI assistant (for ${name ?? 'unknown'})`;
@@ -67,8 +70,8 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
   const sort = useSort<AuditEntry>({
     seq: (e) => e.seq,
     time: (e) => e.ts,
-    actor: (e) => actorName(e.actor),
-    action: (e) => e.action,
+    actor: (e) => actorName(e.actor, e.detail),
+    action: (e) => auditActionLabel(e.action),
     detail: (e) => described.get(e.seq) ?? '',
   });
 
@@ -306,9 +309,9 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
                   <tr key={e.seq} className="audit-row" onClick={(ev) => rowClick(ev, e.seq)}>
                     <td className="mono small">{e.seq}</td>
                     <td className="small nowrap">{fmtDate(e.ts)}</td>
-                    <td className="small">{actorName(e.actor)}</td>
+                    <td className="small">{actorName(e.actor, e.detail)}</td>
                     <td className="small">
-                      <span className="mono">{e.action}</span>
+                      <span title={e.action}>{auditActionLabel(e.action)}</span>
                       {s !== 'ok' && (
                         <div>
                           <StatusBadge status={s} />
@@ -403,7 +406,7 @@ function AuditEntryDetails(props: {
   entries: AuditEntry[];
   project: Project;
   names: AuditNames;
-  actorName(actor: string): string;
+  actorName(actor: string, detail?: AuditEntry['detail']): string;
   status: AuditStatus;
   files: { id: string; name?: string }[];
   /** Verify ran in this visit and found the whole chain intact. */
@@ -451,13 +454,15 @@ function AuditEntryDetails(props: {
           </dd>
           <dt>Who</dt>
           <dd>
-            {props.actorName(e.actor)} <span className="muted mono small">{e.actor}</span>{' '}
+            {props.actorName(e.actor, e.detail)} <span className="muted mono small">{e.actor}</span>{' '}
             <button className="link small" onClick={() => props.onOnlyPerson(e.actor)}>
               Only theirs
             </button>
           </dd>
           <dt>Action</dt>
-          <dd className="mono">{e.action}</dd>
+          <dd>
+            {auditActionLabel(e.action)} <span className="muted mono small">{e.action}</span>
+          </dd>
           <dt>Status</dt>
           <dd>{AUDIT_STATUS_LABEL[status]}</dd>
           <dt>Project</dt>

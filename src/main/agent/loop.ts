@@ -20,7 +20,7 @@ import {
 import type { AuditLog } from '../audit';
 import { accessOf, privacyParams, regionOf } from '../../shared/providers';
 import { imageKey, type ModelImage } from '../forensics/images';
-import { DROP_RETRY, isContextOverflow, isDroppedConnection } from '../models';
+import { DROP_RETRY, isContextOverflow, isDroppedConnection, isInputRefused } from '../models';
 import type { ModelProvider, ModelResponse, ModelTurn, ToolSpec } from '../models/types';
 import { reviewTitle, TITLE_PROMPT, titleFromModel } from '../../shared/title';
 import type { Store } from '../store';
@@ -30,6 +30,7 @@ import { type AgentHost, type AgentRunner, localHost, type TurnRequest } from '.
 import { BETWEEN_MESSAGES_SHARE, compactAt, contextSize, modelTurns, summarize } from './compact';
 import { keepPictures, shownPictures } from './pictures';
 import { DELEGATE_INSTRUCTIONS, DELEGATE_MAX_PARALLEL, DELEGATE_SPEC, harvestNames, runDelegated } from './delegate';
+import { withholdOneResult } from './withhold';
 
 export const MAX_MODEL_CALLS = 60;
 
@@ -384,6 +385,25 @@ function modelCalls(args: LoopArgs) {
         res = { ...res, ms: Date.now() - started, ...(thoughtAt ? { thinkingMs: thoughtAt - started } : {}) };
         break;
       } catch (err) {
+        // The provider refused what it was sent for its content. On the record, then up to the caller, which takes
+        // the refused text out and asks again.
+        if (isInputRefused(err))
+          await host.audit({
+            actor,
+            projectId: project.id,
+            action: 'model.refused',
+            detail: {
+              chatId: chat.id,
+              ...(purpose ? { purpose } : {}),
+              ...(delegated ? { delegatedRun: delegated.runId } : {}),
+              profile: profile.name,
+              requestedModel: profile.model,
+              endpoint: profile.baseUrl ?? 'api.anthropic.com',
+              status: err.status,
+              code: err.code,
+              message: err.providerMessage,
+            },
+          });
         // The connection dropped, as when the computer changes network: wait a moment and send the call again.
         // The audit log records each try, as each sends the conversation again.
         const wait = DROP_RETRY.waits[attempt];
@@ -700,12 +720,22 @@ async function runTurn(args: LoopArgs): Promise<void> {
     )
       mayCompact = await compact('size');
     let res: ModelResponse;
-    try {
-      res = await callModel(modelTurns(chat.turns));
-    } catch (err) {
-      // The model's limit is lower than assumed, or one step brought back more than expected.
-      if (!isContextOverflow(err) || signal.aborted || !(await compact('overflow'))) throw err;
-      res = await callModel(modelTurns(chat.turns));
+    for (;;) {
+      try {
+        res = await callModel(modelTurns(chat.turns));
+        break;
+      } catch (err) {
+        // The provider refused what it was sent for its content: take out the latest result it was given, one at a
+        // time, and ask again. When nothing is left to take out, the refused text is the reviewer's own message.
+        if (isInputRefused(err) && !signal.aborted && withholdOneResult(chat.turns, err)) {
+          await save();
+          continue;
+        }
+        // The model's limit is lower than assumed, or one step brought back more than expected.
+        if (!isContextOverflow(err) || signal.aborted || !(await compact('overflow'))) throw err;
+        res = await callModel(modelTurns(chat.turns));
+        break;
+      }
     }
 
     chat.turns.push({

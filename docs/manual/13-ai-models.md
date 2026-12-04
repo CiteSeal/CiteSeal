@@ -196,6 +196,21 @@ taken in from an invite link is recorded as an accepted offer, marked as coming 
 
 Access keys are saved encrypted on this computer and are never sent anywhere except to their own provider.
 
+### When a provider refuses what it is sent
+
+Some providers screen what they are sent before any model reads it, and refuse text for its content: Qwen
+("data_inspection_failed"), Azure OpenAI's content filter, OpenAI's content policy. Case files often hold exactly what
+these filters are made to stop, such as a police report of a homicide or a sexual assault.
+
+Sending the same text to the same provider is refused again, so the app does not. It takes the text the model was
+last given out of what it sends, one result at a time, and asks again. The model is told that it was not sent those
+pages, goes on with the rest, and lists in its answer or report what was not read. In the session, the step that
+read the text is marked **not sent · refused by the provider**; point at it to see which provider and why. The pages
+stay in the project, and the audit log records each refusal with the provider's own code and words.
+
+To have the refused pages read, choose a model from another provider for the session and ask it to read them.
+That sends those pages to that provider. The app never moves to another model by itself.
+
 ## Zero retention and no training
 
 For sensitive material, choose a provider that neither keeps what you send nor trains its models on it. These are
@@ -216,8 +231,8 @@ The app cannot check any provider's promise. Record what you have confirmed in t
 - **When you start a session**, the screen says whether the chosen model is private or public, and that what the
   assistant reads will be sent to it.
 - **A small mark beside a model's name** in a session shows the same at a glance: a green circle for a private
-  provider, a yellow warning triangle for a public one or one the app does not recognize. Hover over it for the
-  words. Settings spells it out as **Private**, **Public** or **Not classified**.
+  provider, a yellow warning triangle for a public one or one the app does not recognize. Hover over it, or move to
+  it with Tab, for the words. Settings spells it out as **Private**, **Public** or **Not classified**.
 - **Every model call is logged before it is made**, with the model, its address, whether it is private or public,
   how much text was sent, and which documents' content and which pictures it carried. A call carries the whole
   conversation, so a document read early in a session is sent again with each later call. The one exception is the

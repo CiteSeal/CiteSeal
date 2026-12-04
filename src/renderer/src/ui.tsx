@@ -567,12 +567,22 @@ export const fmtDate = (iso: string | null | undefined) => {
 /** "1 file", "3 files": both forms are written out in full so each can be translated. */
 export const count: (n: number, one: string, many: string) => string = plural;
 
+/**
+ * A file's size in the largest unit that keeps it under four figures: 1,025,229 bytes is "1.0 MB", not "1001.2 KB".
+ * Units are of 1024, as the operating system's own file lists count them.
+ */
 export function fmtSize(bytes: number | undefined): string {
   if (bytes === undefined) return '';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-  return `${(bytes / 1024 / 1024 / 1024).toFixed(1)} GB`;
+  if (bytes < 1000) return `${bytes} B`;
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let value = bytes / 1024;
+  let unit = 0;
+  // Rolled on once the figure shown would be 1000 or more.
+  while (Number(value.toFixed(1)) >= 1000 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return `${value.toFixed(1)} ${units[unit]}`;
 }
 
 /** The time now, moved on every second while `live`, for the clocks. */
@@ -847,12 +857,12 @@ const ACCESS_NAME: Record<Access, string> = {
 /**
  * Whether a model runs on hardware the person controls, as a small mark: a green circle for a
  * private provider, a yellow warning triangle for a public or unrecognized one. The words are in
- * its tooltip and are what a screen reader says.
+ * its tooltip and are what a screen reader says. It takes focus, so the same words show from the keyboard.
  */
 export function AccessMark({ access }: { access: Access }) {
   const tip = `${ACCESS_NAME[access]}. ${ACCESS_TEXT[access]}`;
   return (
-    <span className={`access-mark ${access}`} role="img" aria-label={tip} title={tip}>
+    <span className={`access-mark ${access}`} role="img" aria-label={tip} title={tip} data-tip={tip} tabIndex={0}>
       <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
         {access === 'private' ? (
           <circle cx="8" cy="8" r="5.5" />

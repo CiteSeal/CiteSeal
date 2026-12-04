@@ -17,6 +17,7 @@ import { HighlightsTab } from './ProjectHighlights';
 import { ProjectMenu } from './ProjectMenu';
 import { SourcesTab } from './ProjectSources';
 import { TeamTab } from './ProjectTeam';
+import { useProjectWork } from './useSessions';
 
 // The Evidence tab is set aside for now: its transcribe button is in the document viewer, its batch list on the
 // Files tab, its fingerprint check in the project menu and its sealed-copy setting under Settings › Cloud storage.
@@ -37,6 +38,12 @@ const TABS = [
 export type Tab = (typeof TABS)[number];
 
 export type ProjectTab = Tab;
+
+/** The session an assistant is at work in, for an empty screen to point to instead of asking for a second build. */
+export interface Working {
+  title: string;
+  open(): void;
+}
 
 /** A place inside a project to go to, from a search result. `n` changes each time, so the same place can be asked for twice. */
 export interface Jump {
@@ -83,6 +90,18 @@ export function ProjectView({
     if (jump.tab) setTab(jump.tab);
     setViewing(jump.evidenceId ? { evidenceId: jump.evidenceId } : null);
   }, [jump]);
+  // An assistant at work in a session: the screens it adds to say so, and read their lists again as it saves each step.
+  const work = useProjectWork(project.id);
+  const busy = work.working;
+  const working = busy
+    ? {
+        title: busy.title,
+        open: () => {
+          setTab('Sessions');
+          setPending({ chatId: busy.id, n: Date.now() });
+        },
+      }
+    : undefined;
   const me = currentMember(ctx.state.workspace);
   // A project moved into a team workspace stays here as it was, for the record.
   const readOnly = me?.role === 'viewer' || Boolean(project.movedTo);
@@ -201,8 +220,9 @@ export function ProjectView({
               readOnly={readOnly}
               openDocument={openDocument}
               focus={pending?.factId || pending?.person ? pending : null}
-              changed={closedViewer}
+              changed={closedViewer + work.saved}
               ask={ask}
+              working={working}
             />
           )}
           {tab === 'People' && (
@@ -217,6 +237,8 @@ export function ProjectView({
                 setPending({ ...where, n: Date.now() });
               }}
               ask={ask}
+              changed={work.saved}
+              working={working}
             />
           )}
           {tab === 'Files' && (

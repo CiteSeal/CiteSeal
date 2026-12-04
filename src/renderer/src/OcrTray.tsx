@@ -4,16 +4,19 @@ import { onAgentEvent } from './api';
 import type { Ctx } from './App';
 import { useNow } from './ui';
 
-/** Seconds as "40 s" or "3 min". */
+/** Seconds as "40 s" or "3 min", the number and its unit joined by a space that does not break. */
 function took(seconds: number): string {
   const s = Math.max(0, Math.round(seconds));
-  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min`;
+  return s < 60 ? `${s}\u00a0s` : `${Math.floor(s / 60)}\u00a0min`;
 }
 
-/** "Reading text · 3 of 12 pages · 1 min", or for a single picture "Reading text · 40 s". */
+/**
+ * "Reading text · 3 of 12 pages · 1 min", or for a single picture "Reading text · 40 s". In a narrow card a line
+ * breaks only before a dot: the count of pages and the time each stay whole.
+ */
 export function ocrWords(job: OcrJob, now: number): string {
-  const pages = job.total > 1 ? ` · ${job.done} of ${job.total} pages` : '';
-  return `Reading text${pages} · ${took((now - Date.parse(job.startedAt)) / 1000)}`;
+  const pages = job.total > 1 ? ` ·\u00a0${job.done}\u00a0of\u00a0${job.total}\u00a0pages` : '';
+  return `Reading text${pages} ·\u00a0${took((now - Date.parse(job.startedAt)) / 1000)}`;
 }
 
 /**

@@ -12,11 +12,13 @@ belong together." It fills in the labels and links the views show.
 ![The timeline, ordered by the date each document carries](../screens/timeline.png)
 
 - **List:** every file in the project's folders, labeled files first, with title, category, tags and date where it
-  has them, and its size (in KB, MB or GB; point at it for the exact number of bytes). Press a column's heading to
+  has them, and its size (in KB, MB or GB, rolling to the next unit before it reaches 1000; point at it for the exact number of
+  bytes). Press a column's heading to
   sort by it. Under each file are the copies the app made from it (OCR text, formatted transcripts, frozen PDFs,
   captured frames) and the documents split from it, in page order (see
   [Files that hold several documents](#files-that-hold-several-documents)).
-  - **Labeling:** edit any file's category, tags and date here. Type a tag in **+ tag** and press Enter, or separate
+  - **Labeling:** edit any file's category, tags and date here. An empty category or date shows a dash; point at the
+    date or click in it to see the form it takes (YYYY-MM-DD). Type a tag in **+ tag** and press Enter, or separate
     several with commas. Existing tags are suggested as you type; a tag the file already has is pointed out, not
     added twice.
   - **Narrowing:** use the filter box (it matches name, title, category or tag), the **Tags** menu (files with any,

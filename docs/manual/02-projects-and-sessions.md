@@ -97,7 +97,9 @@ Expect several rounds at the start; each answer is one less thing it has to gues
 
 The questions appear as a form in the session. For each one, click a choice (or several, where allowed), type your own
 answer, or both, then press **Send answers**. A question you leave empty is left to the assistant's judgment, and it
-tells you what it assumed. You can also ignore the form and reply in the message box.
+tells you what it assumed; with nothing chosen at all, the button reads **Let the assistant decide** and leaves every
+question to it. The button stays in sight at the foot of the form while you scroll through a long one. You can also
+ignore the form and reply in the message box.
 
 Your answers are sent as your message, so they are part of the session and the audit log. The form then stays in the
 session as a record, with your choices marked; the message itself is not shown again below it. To cut the questions
@@ -198,9 +200,15 @@ at the time, so one long scan opens faster than it did page by page, and several
 still share those readers and take longer each. Each document being read is listed at the bottom of the sidebar with how many of its pages
 are done (see [chapter 14](14-file-types.md#text-read-by-ocr)).
 
-Once a helper is done, its row says how many steps it took, how long, and whether it stopped at its step limit or
-failed. This shows at once, while others are still at work, and stays when you return to the session from elsewhere in the app. Open the row to see the brief, each step the helper took (with a link to each document it
+Once a helper is done, its row says how many steps it took, how long, and whether it stopped at its step limit,
+failed, or was **refused by the model's provider**. This shows at once, while others are still at work, and stays when you return to the session from elsewhere in the app. Open the row to see the brief, each step the helper took (with a link to each document it
 opened), the questions it asked and their answers, and its report.
+
+Some providers screen what they are sent and refuse text for its content, as Qwen does with violent or sexual
+material in a police report ([chapter 13](13-ai-models.md#when-a-provider-refuses-what-it-is-sent)). The assistant or
+helper then goes on without that text: the step that read it is marked **not sent · refused by the provider**, and
+the report or answer lists the pages that were not read. When what the provider refuses is the helper's brief itself,
+the helper stops and its row says **refused by the model's provider**.
 
 When the brief leaves open something that changes the work, such as which of two documents is meant, a helper can ask,
 up to three times. The question goes first to the assistant, which answers from what it knows of the session; the row
@@ -421,7 +429,7 @@ with the arrow keys and Enter, or click it.
 | --- | --- | --- |
 | Projects | Name and description | The project |
 | Sessions | Title | That session |
-| What was said in sessions | The words of a question or of the assistant's answer; all the words must be in the same message | That session |
+| What was said in sessions | The words of a question or of the assistant's answer; all the words must be in the same message, and they are shown in bold in the lines quoted around them | That session |
 | Findings | Title, summary, severity and the quoted passages | The Findings tab, at that finding |
 | Facts in the chronology | What happened, its people and issues, and the quoted passages | The Chronology tab, at that fact |
 | Who's who | Name, other names, role and note | The People tab, at that entry |

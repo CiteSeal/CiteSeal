@@ -17,7 +17,7 @@ import {
 } from './FactFields';
 import { api } from './api';
 import type { Ctx } from './App';
-import type { Jump } from './Project';
+import type { Jump, Working } from './Project';
 import { CitationQuote } from './ProjectFindings';
 import { ExportChoices } from './ProjectMenu';
 import { useDrawMore, useLoader } from './useLoader';
@@ -37,15 +37,18 @@ export function ChronologyTab({
   focus,
   changed,
   ask,
+  working,
 }: {
   ctx: Ctx;
   project: Project;
   readOnly: boolean;
   openDocument(evidenceId: string, page?: number): void;
   focus: Jump | null;
-  /** Counts each time the document screen closes: facts may have been added there. */
+  /** Moves each time the document screen closes or a session saves a step: facts may have been added. */
   changed: number;
   ask?: (draft: string) => void;
+  /** A session whose assistant is working now, which may be adding facts. */
+  working?: Working;
 }) {
   const [facts, reload] = useLoader<Fact[]>(project.id, () => api.listFacts(project.id), ctx.notify);
   // Who's who: a fact naming someone by any of their names is theirs, so filtering by a person finds them all.
@@ -243,22 +246,34 @@ export function ChronologyTab({
         title="No chronology yet"
         action={
           <div className="row">
-            {ask && (
-              <button
-                className="primary"
-                onClick={() =>
-                  ask(
-                    'Build a chronology of the events in these documents: add each dated event to the chronology, with the passage that shows it.',
-                  )
-                }
-              >
-                Ask the assistant to build one
+            {working ? (
+              <button className="primary" onClick={working.open}>
+                Go to the session
               </button>
+            ) : (
+              ask && (
+                <button
+                  className="primary"
+                  onClick={() =>
+                    ask(
+                      'Build a chronology of the events in these documents: add each dated event to the chronology, with the passage that shows it.',
+                    )
+                  }
+                >
+                  Ask the assistant to build one
+                </button>
+              )
             )}
             {addButton}
           </div>
         }
       >
+        {working && (
+          <>
+            The assistant is working in the session “{working.title}”. Any events it adds appear here as it saves
+            them.{' '}
+          </>
+        )}
         The chronology lists what happened and when, each event with the passage that shows it. The assistant proposes
         events for you to confirm; you can add your own, or select words in a document and press Add to chronology.
       </Empty>

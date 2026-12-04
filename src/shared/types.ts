@@ -1415,6 +1415,11 @@ export interface ToolResult {
   /** When the tool started, and how many milliseconds it took. Absent on results saved before these were kept. */
   startedAt?: string;
   ms?: number;
+  /**
+   * The model was not sent what this tool returned: the provider of the named model profile refused it for its
+   * content (code as the provider gave it). content then says so in place of what the tool returned.
+   */
+  withheld?: { profile: string; code: string };
 }
 
 /** The tool the assistant hands a self-contained piece of work to a helper with. */
@@ -1430,7 +1435,8 @@ export interface DelegatedRun {
   turns: Turn[];
   startedAt: string;
   endedAt: string;
-  outcome: 'done' | 'limit' | 'stopped' | 'failed';
+  /** refused: the model's provider refused the helper's brief itself for its content, so it could not start. */
+  outcome: 'done' | 'limit' | 'stopped' | 'failed' | 'refused';
 }
 
 /** The tool a helper asks the assistant that started it a question with. The reviewer is asked when the assistant cannot answer. */
@@ -1464,7 +1470,7 @@ export interface HelperStep {
   call: ToolCall;
   /** The file, folder or document it is about, by name, where the app knows it. */
   about?: string;
-  result?: { content: string; isError: boolean };
+  result?: { content: string; isError: boolean; withheld?: ToolResult['withheld'] };
   at: string;
   done?: string;
 }

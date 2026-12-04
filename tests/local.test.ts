@@ -13,17 +13,20 @@ function desktop() {
   const store = new Store(dir);
   const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
   const picked: { folder: string | null } = { folder: null };
+  const steps: string[] = [];
   const api = createApi({
     store,
     audit,
     secrets: new MemorySecretStore(),
     evidence: new EvidenceStore(dir, store, audit),
     openUrl: async () => {},
-    emit: () => {},
+    emit: (ev) => {
+      if (ev.type === 'progress') steps.push(ev.step);
+    },
     chooseSavePath: async () => null,
     chooseFolder: async () => picked.folder,
   });
-  return { api, store, audit, picked };
+  return { api, store, audit, picked, steps };
 }
 
 describe('a project that reviews a folder on this computer', () => {
@@ -68,7 +71,7 @@ describe('a project that reviews a folder on this computer', () => {
 
 describe('adding a folder', () => {
   it('reads the new folder on this computer and cross-checks it, without being asked', async () => {
-    const { api, picked } = desktop();
+    const { api, store, audit, picked, steps } = desktop();
     const docs = fs.realpathSync(tempDir());
     fs.writeFileSync(path.join(docs, 'a.txt'), 'Invoice INV-2024-0042 for 48,500 USD, payable to Northwind.');
     fs.writeFileSync(path.join(docs, 'b.txt'), 'Northwind confirms invoice INV-2024-0042 was received.');
@@ -84,6 +87,17 @@ describe('adding a folder', () => {
     // Both files were read and recorded as evidence, though nobody opened them.
     expect((await api.listEvidence(project.id)).map((r) => r.name).sort()).toEqual(['a.txt', 'b.txt']);
     expect(report!.shared.map((v) => v.value)).toContain('INV-2024-0042');
+
+    // The app read them, for the person who added the folder: the log says so, and does not credit the person with it.
+    const me = store.db.workspace.members[0];
+    const reads = audit.readAll().filter((e) => e.action === 'evidence.acquire' || e.action === 'evidence.access');
+    expect(reads.length).toBeGreaterThanOrEqual(4);
+    for (const e of reads) expect(e).toMatchObject({ actor: 'system', detail: { userId: me.id, userName: me.name } });
+    // The record still says who it was acquired for, so opening the file later reuses it.
+    expect(store.db.evidence.every((r) => r.acquiredBy === me.id)).toBe(true);
+    // Nothing is downloaded from a folder on this computer: the steps say it is read.
+    expect(steps).toContain('Reading a.txt');
+    expect(steps.some((s) => s.startsWith('Downloading'))).toBe(false);
   });
 });
 

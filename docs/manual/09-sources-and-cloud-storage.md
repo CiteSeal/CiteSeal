@@ -7,7 +7,10 @@ Dropbox or OneDrive, and one project can have several of either kind. This chapt
 
 A new project offers two choices on the Sources tab: **A folder on this computer** or **A folder in cloud storage**
 (see [A folder on this computer](#a-folder-on-this-computer) and [Cloud storage](#cloud-storage) below). **Add a folder** adds another of either kind.
-Beside a Dropbox or OneDrive folder, **Open in Dropbox** (or OneDrive) opens it on that service's website.
+Beside a Dropbox or OneDrive folder, **Open in Dropbox** (or OneDrive) opens it on that service's website. Under each
+folder, **Read only: the app never changes a file in this folder** and the date it was added: the app reads the
+folder's files and never edits, moves or deletes one. The only thing it adds is a document you ask it to save, in its
+own `_CiteSeal` folder (see [What the app adds to your storage](#what-the-app-adds-to-your-storage)).
 
 Removing a folder stops the assistant reaching it. The app asks you to confirm first. Documents already
 acquired keep their evidence records and fingerprints.

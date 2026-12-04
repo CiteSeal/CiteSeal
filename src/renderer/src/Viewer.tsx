@@ -990,14 +990,19 @@ function DocumentPane(
     </div>
   );
   const zoomBox = pdf && (
-    <div className="segmented" aria-label="Zoom">
-      <button aria-label="Smaller" onClick={() => setZoom((z) => Math.max(0.6, z - 0.2))}>
+    <div className="segmented" role="group" aria-label="Zoom">
+      <button aria-label="Zoom out" title="Zoom out" onClick={() => setZoom((z) => Math.max(0.6, z - 0.2))}>
         −
       </button>
-      <button aria-label="Actual size" onClick={() => setZoom(1)}>
+      {/* Named by the figure it shows, so the name read out is the one on the button. */}
+      <button
+        aria-label={`${Math.round(zoom * 100)}%, back to actual size`}
+        title="Back to actual size (100%)"
+        onClick={() => setZoom(1)}
+      >
         {Math.round(zoom * 100)}%
       </button>
-      <button aria-label="Larger" onClick={() => setZoom((z) => Math.min(2.4, z + 0.2))}>
+      <button aria-label="Zoom in" title="Zoom in" onClick={() => setZoom((z) => Math.min(2.4, z + 0.2))}>
         +
       </button>
     </div>

@@ -13,7 +13,9 @@ the issues they bear on. Click a fact to open it in the chronology, or **Open in
 chronology filtered to that person.
 
 **Building it.** Ask the assistant, for example "Build a who's who of these documents", or press **Ask the assistant
-to build one** on the empty tab. Its entries start as **proposed**. Every name it gives, the entry's own and each other
+to build one** on the empty tab. While an assistant is already at work in one of the project's sessions, the empty
+tab says so and offers **Go to the session** instead, and the people it adds appear as it saves each step. Its
+entries start as **proposed**. Every name it gives, the entry's own and each other
 name, must appear in one of the passages it quotes; the app checks that as well as the quotes. It adds another name to
 someone only when the documents make clear it is the same person; when that is only likely, it is told to ask you.
 

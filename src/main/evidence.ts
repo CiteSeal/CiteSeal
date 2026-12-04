@@ -98,6 +98,11 @@ function partName(title: string, from: number, to: number): string {
 export interface AccessInfo {
   /** Audit actor: a member id, or "agent:<member id>" when the model asked. */
   actor: string;
+  /**
+   * The app does the reading itself, in the background, for `user` (the automated checks reading a folder): the log
+   * names the app as the actor, and `user` as the person it was done for, rather than crediting the person with it.
+   */
+  byApp?: boolean;
   /** The tool or feature that read the document, for example "read_pages". */
   via: string;
   chatId?: string;
@@ -459,7 +464,8 @@ export class EvidenceStore {
    */
   open(evidenceId: string, projectId: string, info: AccessInfo): EvidenceRecord {
     const rec = this.get(evidenceId, projectId);
-    const { actor, via, chatId, user, model, client } = info;
+    const { via, chatId, user, model, client } = info;
+    const actor = info.byApp ? 'system' : info.actor;
     const log = (r: EvidenceRecord, through?: EvidenceRecord) =>
       this.audit.append({
         actor,
@@ -1077,8 +1083,15 @@ export class EvidenceStore {
     connector: Connector;
     fileRef: string;
     actor: string;
+    /**
+     * The app reads the file itself, in the background, for this person (the automated checks reading a folder): the
+     * log names the app as the actor and this person as who it was done for. The record still says `actor` acquired it.
+     */
+    forUser?: { id: string; name: string };
   }): Promise<EvidenceRecord> {
-    const { projectId, source, connector, fileRef, actor } = args;
+    const { projectId, source, connector, fileRef, actor, forUser } = args;
+    const logActor = forUser ? 'system' : actor;
+    const onBehalf = forUser ? { userId: forUser.id, userName: forUser.name } : {};
     if (source.unreachable) throw new Error(`This folder cannot be opened on this computer. ${source.unreachable}`);
     let entry = await connector.stat(fileRef);
     if (entry.kind !== 'file') throw new Error('That reference is a folder, not a file.');
@@ -1120,13 +1133,17 @@ export class EvidenceStore {
       verified = this.checkProviderHash(connector, entry.providerHash, bytes);
       if (verified === false) {
         this.audit.append({
-          actor,
+          actor: logActor,
           projectId,
           action: 'evidence.integrity_failure',
-          detail: { provider: source.provider, path: entry.path, providerHash: entry.providerHash },
+          detail: { provider: source.provider, path: entry.path, providerHash: entry.providerHash, ...onBehalf },
         });
+        // A folder on this computer reports no hash of its own: the app hashes the file when it lists it and again
+        // when it reads it, so a mismatch means the file changed while it was being read.
         throw new IntegrityError(
-          `Downloaded bytes for "${entry.name}" do not match the hash ${source.provider} reports.`,
+          source.provider === 'local'
+            ? `"${entry.name}" changed while it was being read: it did not read the same twice in a row. Try again once nothing is writing to it.`
+            : `Downloaded bytes for "${entry.name}" do not match the hash ${source.provider} reports.`,
         );
       }
     }
@@ -1155,7 +1172,7 @@ export class EvidenceStore {
     this.store.db.evidence.push(rec);
     this.store.save();
     this.audit.append({
-      actor,
+      actor: logActor,
       projectId,
       action: 'evidence.acquire',
       detail: {
@@ -1167,6 +1184,7 @@ export class EvidenceStore {
         sha256,
         providerHash: rec.providerHash,
         providerHashVerified: verified,
+        ...onBehalf,
       },
     });
     this.onAcquire?.(rec);

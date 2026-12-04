@@ -1,27 +1,35 @@
 # 11. Automated checks
 
-The **Automated checks** tab downloads every file in the project's folders and checks them against each other, on this
-computer, without sending anything to a model. Press **Download and check all files** (**Check again**
-once there are results). For each file that is new, or has changed since it was last read, the check:
+The **Automated checks** tab reads every file in the project's folders and checks them against each other, on this
+computer, without sending anything to a model. Press **Download and check all files** (**Read and check all files**
+when every folder of the project is on this computer; **Check again** once there are results). For each file that is
+new, or has changed since it was last read, the check:
 
-1. **downloads it** from Dropbox or OneDrive (a file in a folder on this computer is read where it is);
+1. **downloads it** from Dropbox, OneDrive or Box; a file in a folder on this computer is not downloaded but read where it
+   is, and nothing in the folder is changed;
 2. **fingerprints it and records it as evidence**, as when the assistant opens a document, with the access in the
-   audit log;
+   audit log. The log names **The app** as the one who read it, for the person who ran the check or added the folder,
+   for example: "The app opened “51-Affidavit.pdf” for Rey Rodrigues (to check it against the other files) on
+   reys-laptop.local." The person is not recorded as having opened a file they never opened;
 3. **reads its text** (by OCR for a scan) into the search index, so every word of it can be searched (see
    [Searching every document](03-files.md#searching-every-document)).
 
 Then it **compares every document on record** with the others, as described below.
 
-A file already read at the version its folder holds now is not downloaded again, and what the comparison worked out
-from each document is kept in the app's database. A later check only downloads and reads what is new or changed. The
+A file already read at the version its folder holds now is not read or downloaded again, and what the comparison worked
+out from each document is kept in the app's database. A later check only reads what is new or changed. The
 downloaded copy is removed from this computer once read, unless **Keep a sealed copy of every document opened**
 (Settings › Cloud storage, see [No copies are kept, unless you ask](12-audit-evidence-and-export.md#no-copies-are-kept-unless-you-ask))
 is on. One check takes on up to 5,000 files.
 
-While it runs, the tab names the file being downloaded and how many of the total are done, then the documents being
-compared. The check keeps running if you go to another tab, and its progress is there when you come back. The first
-check of a large project takes a while, since every file is downloaded and read. The line at the top then says how many
-documents were compared and how many were downloaded in that check. Files that could not be read (an unknown format,
+While it runs, the tab says what it is doing ("Reading the files in the project's folders", "Downloading and reading
+the files in the project's folders", then "Comparing 117 documents against each other") and how many of the total are
+done, for example "53 of 117 files". Below that is one mark for each file: filled once it is read, outlined for the
+file being read now (named beside **reading now**), and gray for those still to read; a key under the marks says so.
+While the documents are compared the marks stand for documents, filled as each is checked. The check keeps running if
+you go to another tab, and its progress is there when you come back. The first check of a large project takes a while,
+since every file is read, and downloaded first from cloud storage. The line at the top then says how many documents were
+compared and how many files were read in that check. Files that could not be read (an unknown format,
 larger than the download limit, saved with a
 [password to open](14-file-types.md#documents-saved-with-a-password-to-open) that has not been given) and folders this computer could not reach are listed under it, with the reason; nothing
 is left out silently. A spreadsheet (.xlsx, .xls or .ods), a Word 97–2003 document (.doc) or an email (.msg, .mbox) listed there by an

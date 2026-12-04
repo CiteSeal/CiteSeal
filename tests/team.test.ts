@@ -330,7 +330,10 @@ describe('a team sharing a project through the server', () => {
       ]),
     );
     const oliveId = state.workspace.currentMemberId;
-    expect(new Set(log.map((e) => e.actor.replace(/^agent:/, '')))).toEqual(new Set([oliveId]));
+    // What the app read by itself for the cross-check is the app's, done for Olive; everything else is hers.
+    const own = log.filter((e) => e.actor !== 'system');
+    expect(new Set(own.map((e) => e.actor.replace(/^agent:/, '')))).toEqual(new Set([oliveId]));
+    for (const e of log.filter((x) => x.actor === 'system')) expect(e.detail).toMatchObject({ userId: oliveId });
     expect((await rev.api.listChats(project.id)).map((c) => [c.id, c.title, c.createdBy])).toEqual([
       [chatId, 'Find renewal clauses', oliveId],
     ]);

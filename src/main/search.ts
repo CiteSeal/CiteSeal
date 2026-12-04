@@ -125,7 +125,8 @@ export function createSearch(deps: {
     project: Project,
     access: AccessInfo,
     which: (source: Source) => boolean,
-    onProgress?: (done: number, total: number, name: string) => void,
+    /** `downloaded` is whether the file comes from cloud storage (downloaded) or a folder on this computer (read where it is). */
+    onProgress?: (done: number, total: number, name: string, downloaded: boolean) => void,
   ): Promise<FolderReading> {
     const reading: FolderReading = { files: 0, read: 0, unchanged: 0, failed: [], unreachable: [], truncated: false };
     // First every file is listed, so the reading can say how far it has got.
@@ -171,10 +172,10 @@ export function createSearch(deps: {
         known.version === (entry.version ?? null)
       ) {
         reading.unchanged += 1;
-        onProgress?.(i + 1, todo.length, entry.name);
+        onProgress?.(i + 1, todo.length, entry.name, isCloudSource(source));
         continue;
       }
-      onProgress?.(i, todo.length, entry.name);
+      onProgress?.(i, todo.length, entry.name, isCloudSource(source));
       const base = {
         projectId: project.id,
         fileKey: k,
@@ -196,6 +197,7 @@ export function createSearch(deps: {
           connector,
           fileRef: entry.ref,
           actor: access.actor,
+          ...(access.byApp && access.user ? { forUser: access.user } : {}),
         });
         deps.evidence.open(rec.id, project.id, access);
         const text = await deps.evidence.text(rec);
@@ -429,7 +431,7 @@ export function createSearch(deps: {
     async readLocalFolders(
       project: Project,
       access: AccessInfo,
-      onProgress?: (done: number, total: number, name: string) => void,
+      onProgress?: (done: number, total: number, name: string, downloaded: boolean) => void,
     ): Promise<FolderReading | null> {
       if (!project.sources.some((s) => !isCloudSource(s))) return null;
       return readFolders(project, access, (s) => !isCloudSource(s), onProgress);
@@ -441,7 +443,7 @@ export function createSearch(deps: {
     async readAll(
       project: Project,
       access: AccessInfo,
-      onProgress?: (done: number, total: number, name: string) => void,
+      onProgress?: (done: number, total: number, name: string, downloaded: boolean) => void,
     ): Promise<FolderReading> {
       return readFolders(project, access, () => true, onProgress);
     },
@@ -457,7 +459,8 @@ export function createSearch(deps: {
       const built = project.sources.some((s) => !isCloudSource(s))
         ? await readFolders(
             project,
-            access,
+            // New and changed files are read into the index by the app itself, for whoever searched: logged as the app's.
+            access.user ? { ...access, byApp: true } : access,
             (s) => !isCloudSource(s),
             (done, _total, name) => onProgress?.(done, name),
           )

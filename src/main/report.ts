@@ -2,6 +2,7 @@ import { escapeHtml } from './util';
 import { rewriteCitations, savedCitations } from '../shared/citations';
 import { clip, plural } from '../shared/text';
 import { type AuditNames, describeAudit } from '../shared/auditText';
+import { auditActionLabel } from '../shared/auditActions';
 import { plainMentions } from '../shared/mentions';
 import {
   ACCESS_LABEL,
@@ -187,9 +188,11 @@ function chatArticle(
 export function reportHtml(r: ReportInput): string {
   const name = (id: string | null | undefined) => r.members.find((m) => m.id === id)?.name ?? id ?? 'unknown';
   const actor = (a: string) =>
-    a.startsWith('agent')
-      ? `AI assistant${a.includes(':') ? ` (for ${name(a.replace(/^agent:/, ''))})` : ''}`
-      : name(a);
+    a === 'system'
+      ? 'The app'
+      : a.startsWith('agent')
+        ? `AI assistant${a.includes(':') ? ` (for ${name(a.replace(/^agent:/, ''))})` : ''}`
+        : name(a);
   const counts = (s: Finding['status']) => r.findings.filter((f) => f.status === s).length;
   const facts = r.facts;
 
@@ -276,7 +279,7 @@ export function reportHtml(r: ReportInput): string {
   const audit = r.audit
     .map(
       (e) =>
-        `<tr><td>${e.seq}</td><td>${when(e.ts)}</td><td>${esc(actor(e.actor))}</td><td class="mono">${esc(e.action)}</td><td><div class="what">${esc(describeAudit(e, names))}</div><div class="mono detail">${esc(JSON.stringify(e.detail))}</div></td><td class="mono">${esc(e.hash.slice(0, 12))}</td></tr>`,
+        `<tr><td>${e.seq}</td><td>${when(e.ts)}</td><td>${esc(actor(e.actor))}</td><td>${esc(auditActionLabel(e.action))}<div class="mono detail">${esc(e.action)}</div></td><td><div class="what">${esc(describeAudit(e, names))}</div><div class="mono detail">${esc(JSON.stringify(e.detail))}</div></td><td class="mono">${esc(e.hash.slice(0, 12))}</td></tr>`,
     )
     .join('');
 

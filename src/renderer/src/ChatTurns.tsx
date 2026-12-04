@@ -137,7 +137,14 @@ export const ToolRow = memo(function ToolRow({
             )}
           </span>
         )}
-        {status === 'error' && <span className="tool-flag">failed</span>}
+        {status === 'error' &&
+          (result?.withheld ? (
+            <span className="tool-flag" title={withheldTitle(result.withheld)}>
+              not sent · refused by the provider
+            </span>
+          ) : (
+            <span className="tool-flag">failed</span>
+          ))}
         {status === 'running' && <span className="tool-flag">running…</span>}
         {result?.ms !== undefined && (
           <span
@@ -204,7 +211,13 @@ const OUTCOME: Record<string, string> = {
   limit: 'stopped at its step limit',
   stopped: 'stopped',
   failed: 'failed',
+  refused: "refused by the model's provider",
 };
+
+/** What a step whose result was withheld from the model says when pointed at. */
+function withheldTitle(w: { profile: string; code: string }): string {
+  return `${w.profile}'s content filter refused this text (${w.code}), so the model was not sent it and went on without it. Another model, from another provider, can read it.`;
+}
 
 /** A question a helper put to the reviewer, with a box to answer it in. */
 function HelperQuestion({ chatId, status }: { chatId: string; status: HelperStatus }) {
@@ -319,7 +332,13 @@ export const HelperRow = memo(function HelperRow({
   for (const t of run?.turns ?? []) if (t.role === 'tool') for (const r of t.results) done.set(r.id, r);
   for (const s of live ?? [])
     if (s.result)
-      done.set(s.call.id, { id: s.call.id, name: s.call.name, content: s.result.content, isError: s.result.isError });
+      done.set(s.call.id, {
+        id: s.call.id,
+        name: s.call.name,
+        content: s.result.content,
+        isError: s.result.isError,
+        ...(s.result.withheld ? { withheld: s.result.withheld } : {}),
+      });
   const taken = live
     ? live.map((s) => s.call)
     : (run?.turns ?? []).flatMap((t) => (t.role === 'assistant' ? t.toolCalls : []));
@@ -387,7 +406,14 @@ export const HelperRow = memo(function HelperRow({
                           )}
                         </>
                       )}
-                      {done.get(c.id)?.isError && <span className="tool-flag">failed</span>}
+                      {done.get(c.id)?.isError &&
+                        (done.get(c.id)?.withheld ? (
+                          <span className="tool-flag" title={withheldTitle(done.get(c.id)!.withheld!)}>
+                            not sent · refused by the provider
+                          </span>
+                        ) : (
+                          <span className="tool-flag">failed</span>
+                        ))}
                       {live && !done.has(c.id) && (status?.doing?.id === c.id || c.id === firstWaiting) && (
                         <span className={`tool-flag helper-step-flag${status?.doing?.id === c.id ? ' live' : ''}`}>
                           {status?.doing?.id === c.id ? `under way · ${since(startedAt.get(c.id))}` : 'next'}
@@ -692,12 +718,15 @@ function AskCard({
           <span className="muted small">
             Questions you leave empty are left to the assistant's judgment. You can also just type a reply below.
           </span>
-          <button className="primary" disabled={answered === 0} onClick={submit}>
-            {answered < questions.length && answered > 0
-              ? answered === 1
-                ? 'Send 1 answer'
-                : `Send ${answered} answers`
-              : 'Send answers'}
+          {/* Nothing chosen is an answer too: every question is left to the assistant, as the line beside says. */}
+          <button className="primary" onClick={submit}>
+            {answered === 0
+              ? 'Let the assistant decide'
+              : answered < questions.length
+                ? answered === 1
+                  ? 'Send 1 answer'
+                  : `Send ${answered} answers`
+                : 'Send answers'}
           </button>
         </div>
       )}

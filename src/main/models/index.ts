@@ -4,6 +4,7 @@ import type { ModelProfile } from '../../shared/types';
 import type { SecretStore } from '../secrets';
 import { AnthropicProvider, describeAnthropicError } from './anthropic';
 import { OpenAICompatError, OpenAICompatProvider } from './openaiCompat';
+import { isInputRefused } from './refusal';
 import type { ModelProvider } from './types';
 
 export const modelKeyName = (profileId: string) => `model:${profileId}:apiKey`;
@@ -92,6 +93,8 @@ export const DROPPED_CONNECTION_MESSAGE =
 
 export function describeModelError(err: unknown): string {
   if (isDroppedConnection(err)) return DROPPED_CONNECTION_MESSAGE;
+  if (isInputRefused(err))
+    return `${err.message} The provider screened the text before the model read it, so sending the same text to this model is refused again. Another model, from another provider, may read it.`;
   const anthropic = describeAnthropicError(err);
   if (anthropic) return anthropic;
   if (err instanceof OpenAICompatError) {
@@ -105,3 +108,4 @@ export function describeModelError(err: unknown): string {
 }
 
 export type { ModelProvider } from './types';
+export { InputRefusedError, isInputRefused } from './refusal';
