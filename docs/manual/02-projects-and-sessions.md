@@ -278,23 +278,23 @@ any message. A session with nothing in it yet cannot be summarized, and the app 
 
 To give a session a better name than the one the app chose:
 
-1. Open the session and press **Rename** at the top.
+1. Open the session and choose **Rename** from **Actions** at the top.
 2. Type the new name (up to 120 characters).
 3. Press **Save**, or Enter. Escape or **Cancel** keeps the old name.
 
-To clear a session from the list without deleting anything, press **Archive** at its top. The session leaves the list
+To clear a session from the list without deleting anything, choose **Archive** from **Actions** at its top. The session leaves the list
 and the next one opens. Everything in it stays: its messages, findings, highlights and its place in the
 audit log and the exported review. When a project has archived sessions, a **Show archived** button above the list
-says how many. Press it to list them again, marked **Archived**, and press **Unarchive** in one to put it back.
+says how many. Press it to list them again, marked **Archived**, and choose **Unarchive** from **Actions** in one to put it back.
 
 Only the person who started a session can rename or archive it, and neither can be done while the assistant is
-answering. A shared session cannot be renamed until you press **Stop sharing**
+answering. A shared session cannot be renamed until you choose **Stop sharing** from **Actions**
 ([chapter 10](10-teams.md#sharing-a-session-with-owners-and-reviewers)). On a workspace server, the new name and
 archived state reach your teammates' copies too. Each rename and archive is recorded in the audit log.
 
 ### Exporting a session
 
-Press **Export session** at the top of a session to save it as a PDF to hand over: your messages, the assistant's
+Choose **Export session** from **Actions** at the top of a session to save it as a PDF to hand over: your messages, the assistant's
 replies, and each step it took in plain words (for example "Opened document 01-email.txt, 1 page"). A document the
 assistant saved is printed in full as saved, with its tables laid out, each checked quotation's document and page
 marked ✓, and a line saying how many quotations were checked. An appendix lists each step as recorded, with the

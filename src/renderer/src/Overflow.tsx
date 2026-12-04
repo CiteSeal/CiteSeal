@@ -1,6 +1,7 @@
 import {
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type RefObject,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -30,14 +31,21 @@ export function Overflow({
   label,
   items,
   compact,
+  text,
+  triggerRef,
 }: {
   label: string;
   items: OverflowItem[];
   /** The size of the icon buttons beside it in a bar of a pane, instead of the row's. */
   compact?: boolean;
+  /** The button says this word, with a mark that it opens, in place of the three dots: for a bar whose actions are all in the menu. */
+  text?: string;
+  /** Where focus is sent back to from elsewhere (a field the menu opened, once it closes). */
+  triggerRef?: RefObject<HTMLButtonElement | null>;
 }) {
   const [open, setOpen] = useState<{ top: number; right: number } | null>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const own = useRef<HTMLButtonElement>(null);
+  const trigger = triggerRef ?? own;
   const menu = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -55,7 +63,7 @@ export function Overflow({
       window.removeEventListener('resize', away);
       document.removeEventListener('scroll', away, true);
     };
-  }, [open]);
+  }, [open, trigger]);
 
   // Brought back inside the window if it would run off the bottom.
   useLayoutEffect(() => {
@@ -103,14 +111,20 @@ export function Overflow({
     <>
       <button
         ref={trigger}
-        className={`icon-button${compact ? ' compact' : ''}`}
+        className={text ? 'small menu-button' : `icon-button${compact ? ' compact' : ''}`}
         aria-label={label}
-        title={label}
+        title={text ? undefined : label}
         aria-haspopup="menu"
         aria-expanded={open !== null}
         onClick={toggle}
       >
-        <Icon name="more" />
+        {text ? (
+          <>
+            {text} <Icon name="down" size={14} />
+          </>
+        ) : (
+          <Icon name="more" />
+        )}
       </button>
       {open &&
         createPortal(

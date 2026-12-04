@@ -167,7 +167,7 @@ Only the person who started a session can write in it, unless they share it (see
 
 ### Sharing a session with owners and reviewers
 
-The person who started a session can press **Share with reviewers** at the top of it. The project's reviewers, and
+The person who started a session can choose **Share with reviewers** from **Actions** at the top of it. The project's reviewers, and
 its owners too, can then send in it, and it is marked **Shared**. Viewers can still read it but not send.
 
 - **One turn at a time.** If no one else's assistant is answering, the assistant answers your message. If one is,

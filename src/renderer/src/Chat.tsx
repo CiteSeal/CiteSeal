@@ -20,6 +20,7 @@ import { useTranscriptScroll } from './useTranscriptScroll';
 import type { Ctx } from './App';
 import type { Section } from './Settings';
 import { Empty, errorText, fmtDate, Icon, type IconName, Markdown, warnFailed } from './ui';
+import { Overflow } from './Overflow';
 
 // The Review tab: the project's sessions on the left, and the open one's conversation and message box.
 
@@ -509,68 +510,69 @@ export function ReviewTab({
                 </span>
               )}
               <div className="chat-actions">
-                {ctx.state.sync.signedIn && !startedByOther && !readOnly && (
-                  <button
-                    className="small"
-                    disabled={isRunning}
-                    title={
-                      sharedChat
-                        ? 'Make this session yours alone again. Everything said in it so far stays.'
-                        : "Let the project's owners and reviewers send in this session. They get its model, API key and cloud sign-ins, encrypted so viewers cannot read them."
-                    }
-                    onClick={() =>
-                      void ctx.act(async () => {
-                        await api.setChatShared(chat.id, !sharedChat);
-                        await loadChats();
-                        void loadChat(chat.id);
-                      })
-                    }
-                  >
-                    {sharedChat ? 'Stop sharing' : 'Share with reviewers'}
-                  </button>
-                )}
-                {!startedByOther && !readOnly && renaming === null && (
-                  <>
-                    <button
-                      ref={renameButton}
-                      className="small"
-                      disabled={isRunning || sharedChat}
-                      title={sharedChat ? 'Stop sharing this session to rename it' : 'Give this session a new name'}
-                      onClick={() => setRenaming(chat.title)}
-                    >
-                      Rename
-                    </button>
-                    <button
-                      className="small"
-                      disabled={isRunning}
-                      title={
-                        chat.archived
-                          ? 'Put this session back in the session list'
-                          : 'Take this session out of the session list. Nothing in it is deleted, and Show archived brings it back.'
-                      }
-                      onClick={() => void ctx.act(() => archive(chat.id, !chat.archived))}
-                    >
-                      {chat.archived ? 'Unarchive' : 'Archive'}
-                    </button>
-                  </>
-                )}
-                <button
-                  className="chat-export small"
-                  disabled={isRunning || chat.turns.length === 0}
-                  title="Save this session as a PDF: your messages, the replies and every step the assistant took"
-                  onClick={() =>
-                    void ctx.act(async () => {
-                      const saved = await api.exportChat(chat.id);
-                      if (saved)
-                        ctx.notify(
-                          `Session saved as ${saved.file.split(/[\\/]/).pop()}. Its fingerprint (SHA-256 ${saved.sha256}) is in the audit log.`,
-                          'info',
-                        );
-                    })
-                  }
-                >
-                  Export session
-                </button>
+                <Overflow
+                  label="Actions for this session"
+                  text="Actions"
+                  triggerRef={renameButton}
+                  items={[
+                    ...(ctx.state.sync.signedIn && !startedByOther && !readOnly
+                      ? [
+                          {
+                            label: sharedChat ? 'Stop sharing' : 'Share with reviewers',
+                            icon: 'user' as const,
+                            disabled: isRunning,
+                            hint: sharedChat
+                              ? 'Make this session yours alone again. Everything said in it so far stays.'
+                              : "Let the project's owners and reviewers send in this session. They get its model, API key and cloud sign-ins, encrypted so viewers cannot read them.",
+                            onSelect: () =>
+                              void ctx.act(async () => {
+                                await api.setChatShared(chat.id, !sharedChat);
+                                await loadChats();
+                                void loadChat(chat.id);
+                              }),
+                          },
+                        ]
+                      : []),
+                    ...(!startedByOther && !readOnly && renaming === null
+                      ? [
+                          {
+                            label: 'Rename',
+                            icon: 'pencil' as const,
+                            disabled: isRunning || sharedChat,
+                            hint: sharedChat
+                              ? 'Stop sharing this session to rename it'
+                              : 'Give this session a new name',
+                            onSelect: () => setRenaming(chat.title),
+                          },
+                          {
+                            label: chat.archived ? 'Unarchive' : 'Archive',
+                            icon: 'layers' as const,
+                            disabled: isRunning,
+                            hint: chat.archived
+                              ? 'Put this session back in the session list'
+                              : 'Take this session out of the session list. Nothing in it is deleted, and Show archived brings it back.',
+                            onSelect: () => void ctx.act(() => archive(chat.id, !chat.archived)),
+                          },
+                        ]
+                      : []),
+                    {
+                      label: 'Export session',
+                      icon: 'file' as const,
+                      apart: true,
+                      disabled: isRunning || chat.turns.length === 0,
+                      hint: 'Save this session as a PDF: your messages, the replies and every step the assistant took',
+                      onSelect: () =>
+                        void ctx.act(async () => {
+                          const saved = await api.exportChat(chat.id);
+                          if (saved)
+                            ctx.notify(
+                              `Session saved as ${saved.file.split(/[\\/]/).pop()}. Its fingerprint (SHA-256 ${saved.sha256}) is in the audit log.`,
+                              'info',
+                            );
+                        }),
+                    },
+                  ]}
+                />
               </div>
             </div>
             <div className="transcript-wrap">

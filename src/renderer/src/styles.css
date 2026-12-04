@@ -8464,8 +8464,11 @@ mark.hl-ink {
   margin-left: auto;
   flex-shrink: 0;
 }
-.chat-actions .chat-export {
-  margin-left: 6px;
+/* A button that says what its menu holds, with a mark that it opens. */
+.menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 .chat-rename {
   display: flex;
