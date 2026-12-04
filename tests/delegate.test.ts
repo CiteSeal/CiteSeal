@@ -117,3 +117,58 @@ describe('what a helper step is about', () => {
     ]);
   });
 });
+
+describe('a helper that ends before its report', () => {
+  const deps = (
+    callModel: () => Promise<never | ReturnType<typeof stepOne>>,
+    signal = new AbortController().signal,
+  ) => ({
+    callModel,
+    runTool: async (c: { id: string; name: string }) => ({ id: c.id, name: c.name, content: 'ok', isError: false }),
+    tools: [{ name: 'read_pages', description: '', inputSchema: {} }],
+    signal,
+    memberId: 'm',
+    profileId: 'p',
+    progress: () => {},
+    ask: async () => '',
+    started: () => {},
+    ended: () => {},
+  });
+  const stepOne = () => ({
+    text: '',
+    toolCalls: [{ id: 'r1', name: 'read_pages', input: { evidence_id: 'ev', start_page: 1 } }],
+    stop: 'tool_use' as const,
+    servedModel: 'm',
+  });
+
+  it('says why it was stopped, by whom, and where it was', async () => {
+    const stop = new AbortController();
+    let call = 0;
+    const out = await runDelegated(
+      { title: 'Post-conviction filings', task: 'Read them.' },
+      deps(async () => {
+        if (call++ === 0) return stepOne();
+        stop.abort('The reviewer stopped the assistant.');
+        throw new DOMException('This operation was aborted', 'AbortError');
+      }, stop.signal),
+    );
+    expect(out.run?.outcome).toBe('stopped');
+    expect(out.report).toMatch(
+      /^The reviewer stopped the assistant\. It was waiting \d+ seconds? for the model's answer to step 2, after 1 step\./,
+    );
+    expect(out.report).toContain('What it recorded before then');
+    expect(out.report).not.toContain('This operation was aborted');
+  });
+
+  it('says what failed in plain words, and on which step', async () => {
+    const out = await runDelegated(
+      { title: 'Jail records', task: 'Read them.' },
+      deps(async () => {
+        throw new DOMException('signal timed out', 'TimeoutError');
+      }),
+    );
+    expect(out.run?.outcome).toBe('failed');
+    expect(out.report).toContain('The model did not answer in time');
+    expect(out.report).toContain("for the model's answer to step 1.");
+  });
+});

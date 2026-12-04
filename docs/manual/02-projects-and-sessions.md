@@ -210,7 +210,11 @@ are done (see [chapter 14](14-file-types.md#text-read-by-ocr)).
 
 Once a helper is done, its row says how many steps it took, how long, and whether it stopped at its step limit,
 failed, or was **refused by the model's provider**. This shows at once, while others are still at work, and stays when you return to the session from elsewhere in the app. Open the row to see the brief, each step the helper took (with a link to each document it
-opened), the questions it asked and their answers, and its report.
+opened), the questions it asked and their answers, and its report. A step that failed is marked **failed** with its
+reason under it (for example, that there is no file at the place the helper named). When a helper ended without a
+report, **What went wrong** says why in plain words: that you stopped the assistant, that another computer took over a
+shared session, or what the model's service answered. It also says which step it was waiting on and for how long, and
+that what it recorded before then is kept.
 
 Some providers screen what they are sent and refuse text for its content, as Qwen does with violent or sexual
 material in a police report ([chapter 13](13-ai-models.md#when-a-provider-refuses-what-it-is-sent)). The assistant or

@@ -260,3 +260,16 @@ describe('first run', () => {
     expect((await again.getState()).firstRun).toBe(false);
   });
 });
+
+describe('a file that is not in a folder on this computer', () => {
+  it('is said to be missing by its place in the folder, not by the full path on this computer', async () => {
+    const { FolderDrive } = await import('../src/main/connectors/demo');
+    const { tempDir } = await import('./helpers');
+    const root = tempDir();
+    const drive = new FolderDrive('local', root);
+    await expect(drive.stat('/court/Search Warrant.pdf')).rejects.toThrow(
+      'There is no file or folder at "/court/Search Warrant.pdf" in this folder.',
+    );
+    await expect(drive.stat('/court/Search Warrant.pdf')).rejects.not.toThrow(root);
+  });
+});

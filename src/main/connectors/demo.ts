@@ -21,7 +21,18 @@ export class FolderDrive implements Connector {
   /** Refs are drive paths ("/Contracts/a.pdf"); resolve one without letting it escape the folder. */
   private resolve(ref: string): string {
     const full = path.resolve(this.root, `.${path.posix.normalize(`/${ref}`)}`);
-    const real = fs.realpathSync(full);
+    let real: string;
+    try {
+      real = fs.realpathSync(full);
+    } catch (err) {
+      // Said by its place in the folder, not in the system's words with the full path on this computer.
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT')
+        throw new Error(
+          `There is no file or folder at "${path.posix.normalize(`/${ref}`)}" in this folder. List its folder to see what is there.`,
+          { cause: err },
+        );
+      throw err;
+    }
     if (real !== this.root && !real.startsWith(this.root + path.sep)) throw new Error(`Not found: ${ref}`);
     return real;
   }

@@ -195,6 +195,13 @@ const doingLabel = (call: ToolCall) =>
     .toLowerCase();
 
 /** What a step under way is about, from what it was asked: a file's name, the words looked for. */
+/** Why a step failed, in a line: what the tool said, without the note to the model that may follow it. */
+function whyFailed(content: string): string {
+  const said = content.split(/\n\n\[From the application\.\]/)[0].trim();
+  const line = said.split('\n')[0];
+  return line.length > 240 ? `${line.slice(0, 240)}…` : line || 'The tool gave no reason.';
+}
+
 function askedAbout(call: ToolCall): string {
   const i = (call.input ?? {}) as Record<string, unknown>;
   const file = typeof i.file_id === 'string' ? i.file_id : typeof i.folder_id === 'string' ? i.folder_id : '';
@@ -410,8 +417,15 @@ export const HelperRow = memo(function HelperRow({
                       ) : (
                         <>
                           {TOOL_LABEL[c.name] ?? c.name}
-                          {(toolSummary(c, done.get(c.id)) || aboutById.get(c.id)) && (
-                            <span className="muted"> · {toolSummary(c, done.get(c.id)) || aboutById.get(c.id)}</span>
+                          {(toolSummary(c, done.get(c.id)) ||
+                            aboutById.get(c.id) ||
+                            (done.get(c.id)?.isError ? askedAbout(c) : '')) && (
+                            <span className="muted">
+                              {' · '}
+                              {toolSummary(c, done.get(c.id)) ||
+                                aboutById.get(c.id) ||
+                                (done.get(c.id)?.isError ? askedAbout(c) : '')}
+                            </span>
                           )}
                         </>
                       )}
@@ -426,7 +440,10 @@ export const HelperRow = memo(function HelperRow({
                             not sent · refused by the provider
                           </span>
                         ) : (
-                          <span className="tool-flag">failed</span>
+                          <>
+                            <span className="tool-flag step-failed">failed</span>
+                            <div className="step-why">{whyFailed(done.get(c.id)!.content)}</div>
+                          </>
                         ))}
                       {live && !done.has(c.id) && (status?.doing?.id === c.id || c.id === firstWaiting) && (
                         <span className={`tool-flag helper-step-flag${status?.doing?.id === c.id ? ' live' : ''}`}>
@@ -450,7 +467,13 @@ export const HelperRow = memo(function HelperRow({
           {result && (
             <>
               <div className="label">{result.isError ? 'What went wrong' : 'Report given to the assistant'}</div>
-              <Markdown text={result.content} />
+              {result.isError ? (
+                <div className="went-wrong" role="note">
+                  <Markdown text={result.content} />
+                </div>
+              ) : (
+                <Markdown text={result.content} />
+              )}
             </>
           )}
         </div>

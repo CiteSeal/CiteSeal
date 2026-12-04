@@ -273,7 +273,9 @@ export function chatMethods(
       },
       host,
     );
-    controller.signal.addEventListener('abort', () => run.cancel());
+    controller.signal.addEventListener('abort', () =>
+      run.cancel(typeof controller.signal.reason === 'string' ? controller.signal.reason : undefined),
+    );
     void run.done
       .then(() => emit({ chatId, type: 'done' }))
       .catch((err: unknown) => {
@@ -439,7 +441,11 @@ export function chatMethods(
                 version = await sc.save(copy, version, lockToken);
               } catch (err) {
                 lost = true;
-                runs.get(chatId)?.abort();
+                runs
+                  .get(chatId)
+                  ?.abort(
+                    `The shared session could not be saved to the workspace server (${errorText(err)}), so its turn was stopped.`,
+                  );
                 emit({ chatId, type: 'error', message: `This turn stopped: ${errorText(err)}` });
               }
             });
@@ -450,7 +456,7 @@ export function chatMethods(
         sc.renew(chatId, lockToken).catch((err: unknown) => {
           if (err instanceof SyncHttpError && err.status === 409) {
             lost = true;
-            runs.get(chatId)?.abort();
+            runs.get(chatId)?.abort('Another computer took over this shared session, so its turn here was stopped.');
           }
         });
       }, LOCK_RENEW_MS);
@@ -849,7 +855,7 @@ export function chatMethods(
     async cancelRun(chatId) {
       const run = runs.get(chatId);
       if (!run) return;
-      run.abort();
+      run.abort('The reviewer stopped the assistant.');
       audit.append({
         actor: me().id,
         projectId: store.chatMeta(chatId).projectId,

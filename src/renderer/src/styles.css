@@ -1793,8 +1793,32 @@ tr.bad-row td {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.helper-steps li.failed {
+/* A failed step: its flag and its reason in the danger color; the step itself reads like the others. */
+.helper-steps li.failed .tool-flag {
   color: var(--bad);
+}
+.helper-steps .tool-flag {
+  margin-left: 8px;
+}
+.step-why {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 1px 0 4px;
+  overflow-wrap: anywhere;
+}
+/* A tool or helper that failed keeps its text in the usual colors (the global .error would turn it all red);
+   only its mark, its flags and what went wrong say so. */
+.tool.error {
+  color: var(--text);
+}
+.went-wrong {
+  border-left: 3px solid var(--bad);
+  background: color-mix(in srgb, var(--bad) 8%, var(--panel));
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  padding: 6px 12px;
+}
+.went-wrong p {
+  margin: 4px 0;
 }
 .helper-steps .doc-link {
   margin-left: 6px;

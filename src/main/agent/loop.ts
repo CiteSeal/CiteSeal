@@ -262,7 +262,7 @@ export function inProcessRunner(providerFor: (profile: ModelProfile) => ModelPro
         ...(req.backup ? { backupProvider: providerFor(req.backup) } : {}),
         signal: controller.signal,
       });
-      return { done, cancel: () => controller.abort() };
+      return { done, cancel: (reason?: string) => controller.abort(reason) };
     },
   };
 }

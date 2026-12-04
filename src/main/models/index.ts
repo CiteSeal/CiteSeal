@@ -93,6 +93,10 @@ export const DROPPED_CONNECTION_MESSAGE =
 
 export function describeModelError(err: unknown): string {
   if (isDroppedConnection(err)) return DROPPED_CONNECTION_MESSAGE;
+  if (err instanceof Error && err.name === 'TimeoutError')
+    return 'The model did not answer in time, so the request was given up. Try again, or choose another model.';
+  if (err instanceof Error && err.name === 'AbortError')
+    return 'The request to the model was cancelled before it answered.';
   if (isInputRefused(err))
     return `${err.message} The provider screened the text before the model read it, so sending the same text to this model is refused again. Another model, from another provider, may read it.`;
   const anthropic = describeAnthropicError(err);

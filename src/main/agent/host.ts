@@ -72,8 +72,11 @@ export interface AgentHost {
 export interface RunHandle {
   /** Settles when the answer has ended: finished, stopped or failed. */
   done: Promise<void>;
-  /** Stop the answer. The loop finishes the step it is on and records that it was stopped. */
-  cancel(): void;
+  /**
+   * Stop the answer. The loop finishes the step it is on and records that it was stopped. `reason`, in a sentence,
+   * says why, for whatever was under way to say so (a helper's report).
+   */
+  cancel(reason?: string): void;
 }
 
 /** Where messages are answered. Today in this process; later, possibly, in a server of its own. */

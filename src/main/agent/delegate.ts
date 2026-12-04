@@ -138,6 +138,16 @@ export function aboutOf(call: ToolCall, names: Map<string, string>): string {
   return '';
 }
 
+/** A wait in words: "40 seconds", "3 minutes", "1 hour 12 minutes". */
+export function waitedFor(ms: number): string {
+  const secs = Math.max(0, Math.round(ms / 1000));
+  if (secs < 90) return `${secs} second${secs === 1 ? '' : 's'}`;
+  const mins = Math.round(secs / 60);
+  if (mins < 90) return `${mins} minutes`;
+  const h = Math.floor(mins / 60);
+  return `${h} hour${h === 1 ? '' : 's'} ${mins % 60} minutes`;
+}
+
 /** The model calls and tool runs a helper needs, provided by the loop so they are audited like the session's own. */
 export interface DelegateDeps {
   callModel(turns: ModelTurn[], tools: ToolSpec[], runId: string): Promise<ModelResponse>;
@@ -245,9 +255,12 @@ export async function runDelegated(
    * last answer are taken out one at a time, and the call made again, so the helper goes on without them. Null when
    * nothing is left to take out: what was refused is the brief itself.
    */
+  /** What the helper was doing when it ended, for its report: the step it was on, and since when it had waited. */
+  let asking = { step: 1, since: Date.now() };
   const callModel = async (): Promise<ModelResponse | null> => {
     for (;;) {
       try {
+        asking = { step: steps + 1, since: Date.now() };
         return await deps.callModel(turns as ModelTurn[], tools, run.id);
       } catch (err) {
         if (!isInputRefused(err)) throw err;
@@ -353,9 +366,16 @@ export async function runDelegated(
       `${res.text.trim() || 'The helper wrote no report.'}\n\n[The helper reached its step limit; the task may be incomplete.]`,
     );
   } catch (err) {
-    // Stopped by the reviewer while a model call was under way: the call ends with an abort error, not a failure.
-    if (deps.signal.aborted)
-      return finish('stopped', 'The reviewer stopped the assistant before the helper finished.', true);
-    return finish('failed', `The helper failed: ${describeModelError(err)}`, true);
+    // Where it was: the step and how long it had waited for the model, and what it had done so far.
+    const waited = waitedFor(Date.now() - asking.since);
+    const doing = `It was waiting ${waited} for the model's answer to step ${asking.step}`;
+    const sofar = steps > 0 ? `, after ${steps} step${steps === 1 ? '' : 's'}` : '';
+    const kept = steps > 0 ? ' What it recorded before then (chronology entries, findings, highlights) is kept.' : '';
+    // Stopped while a model call was under way: the call ends with an abort error, not a failure.
+    if (deps.signal.aborted) {
+      const why = typeof deps.signal.reason === 'string' ? deps.signal.reason : 'The reviewer stopped the assistant.';
+      return finish('stopped', `${why} ${doing}${sofar}.${kept}`, true);
+    }
+    return finish('failed', `The helper failed: ${describeModelError(err)}\n\n${doing}${sofar}.${kept}`, true);
   }
 }
