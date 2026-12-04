@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { CopyButton, Icon, InfoPop, InfoTip } from './ui';
 import { clampSplit, DIVIDER, HALF, MIN_PANE, nudgeSplit, splitAtPointer, storedSplit } from './paneLayout';
+import { recall, remember, REVIEW_PANEL_KEY, typingIn } from './remembered';
 import { type Side, useLinkedScroll } from './useLinkedScroll';
 import type { ParsedVersion } from './parsedVersions';
 
@@ -43,7 +44,6 @@ export interface Embedded {
 }
 
 const KEY = 'citeseal:side-by-side';
-const PANEL_KEY = 'citeseal:review-panel';
 
 /** Below this, two panes of any use do not fit. */
 const NARROW = 640;
@@ -73,23 +73,13 @@ export function SideBySide(props: {
   /** One of the two document screens. */
   pane(side: Side, embedded: Embedded): ReactNode;
 }) {
-  const [split, setSplit] = useState(() => {
-    try {
-      return storedSplit(localStorage.getItem(KEY));
-    } catch {
-      return HALF;
-    }
-  });
+  const [split, setSplit] = useState(() => storedSplit(recall(KEY)));
   const [active, setActive] = useState<Side>(props.start);
   const [linked, setLinked] = useState(true);
   const [panel, setPanel] = useState(() => {
     // Two panes and a panel need room: in a window not wide, the details start put away and open when something is marked.
     if (typeof matchMedia === 'function' && !matchMedia('(min-width: 1400px)').matches) return false;
-    try {
-      return localStorage.getItem(PANEL_KEY) !== 'hidden';
-    } catch {
-      return true;
-    }
+    return recall(REVIEW_PANEL_KEY) !== 'hidden';
   });
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [navLeft, setNavLeft] = useState<HTMLElement | null>(null);
@@ -128,8 +118,7 @@ export function SideBySide(props: {
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => {
-      const typing = e.target instanceof HTMLElement && e.target.matches('input, textarea, select');
-      if (e.key === 'Escape' && !typing && !e.defaultPrevented) back.current();
+      if (e.key === 'Escape' && !typingIn(e) && !e.defaultPrevented) back.current();
     };
     document.addEventListener('keydown', onKey);
     return () => {
@@ -138,17 +127,10 @@ export function SideBySide(props: {
     };
   }, []);
 
-  const remember = (f: number) => {
-    try {
-      localStorage.setItem(KEY, String(f));
-    } catch {
-      /* not remembered */
-    }
-  };
   /** Moves the divider and remembers where it is. */
   const commitSplit = (f: number) => {
     setSplit(f);
-    remember(f);
+    remember(KEY, String(f));
   };
   const area = () => {
     const box = panes.current?.getBoundingClientRect();
@@ -159,11 +141,7 @@ export function SideBySide(props: {
 
   const togglePanel = () =>
     setPanel((on) => {
-      try {
-        localStorage.setItem(PANEL_KEY, on ? 'hidden' : 'shown');
-      } catch {
-        /* not remembered */
-      }
+      remember(REVIEW_PANEL_KEY, on ? 'hidden' : 'shown');
       return !on;
     });
 
@@ -384,7 +362,7 @@ export function SideBySide(props: {
                   onPointerUp={() => {
                     dragging.current = false;
                     document.body.classList.remove('resizing-split');
-                    remember(shown);
+                    remember(KEY, String(shown));
                   }}
                   onPointerCancel={() => {
                     dragging.current = false;

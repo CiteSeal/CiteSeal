@@ -1,5 +1,5 @@
 import { compareFacts } from '../../shared/chronology';
-import { LOW_OCR_CONFIDENCE, shortHash } from '../../shared/text';
+import { lowConfidencePages, shortHash } from '../../shared/text';
 import path from 'node:path';
 import {
   type Api,
@@ -22,17 +22,11 @@ import { emailMessages, EMAIL_EXT } from '../email/read';
 import { splitThread } from '../../shared/thread';
 import { citeCheck } from '../citeCheck';
 import type { EmailView } from '../../shared/types';
-import { csv, newId, now, saveChosenFile, sha256Hex } from '../util';
+import { csv, fileNameBase, newId, now, saveChosenFile, sha256Hex } from '../util';
 import { xlsxBytes } from '../xlsx';
 import { clientInfo, type ApiContext } from './context';
 
 /** The pages a recognizer read with less confidence than it takes to trust, by number. */
-const lowConfidencePages = (ocr: Record<number, number> | undefined): number[] =>
-  Object.entries(ocr ?? {})
-    .filter(([, c]) => c < LOW_OCR_CONFIDENCE)
-    .map(([page]) => Number(page))
-    .sort((a, b) => a - b);
-
 /** One of a page's tables, by its place in the list; throws when there is none there. */
 function tableOf(tables: PageTable[], index: number): PageTable {
   const table = tables[index];
@@ -140,9 +134,7 @@ export function documentMethods(
       const { member } = projectFor(projectId, false);
       const record = evidence.get(evidenceId, projectId);
       const table = tableOf(evidence.keptTables(record, page), index);
-      const base = `${record.name.replace(/\.[^.]*$/, '')}-p${page}-table${index + 1}`
-        .replace(/[^\w.-]+/g, '_')
-        .slice(0, 100);
+      const base = fileNameBase(`${record.name.replace(/\.[^.]*$/, '')}-p${page}-table${index + 1}`);
       const file = await deps.chooseSavePath(`${base}.xlsx`);
       if (!file) return null;
       // Each cell is written as the text it was read as: a number read from a scan is not turned into one.

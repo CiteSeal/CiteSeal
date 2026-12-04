@@ -15,7 +15,7 @@ import {
   type Project,
 } from '../../shared/types';
 import { api, onProjectChanged } from './api';
-import { useViewedDocument } from './useViewedDocument';
+import { mentionable, useViewedDocument } from './useViewedDocument';
 import { useFrames } from './useFrames';
 import { usePageTracking } from './usePageTracking';
 import { byPage, marksOf } from './viewerMarks';
@@ -25,6 +25,8 @@ import type { Mark } from './ViewerPages';
 import { Thread } from './Thread';
 import type { Ctx } from './App';
 import { clock } from '../../shared/time';
+import { partsOfFile } from '../../shared/parts';
+import { recall, remember, REVIEW_PANEL_KEY, typingIn } from './remembered';
 import { SpeechDialog, SPOKEN } from './Speech';
 import { TRANSCRIBABLE, TranscribeDialog } from './Transcribe';
 import { PageTables } from './PageTables';
@@ -60,6 +62,9 @@ import {
   Note,
 } from './ViewerPanel';
 import { factWhen } from '../../shared/chronology';
+
+/** The pages whose words are kept at hand: enough for those on screen and either side of them. */
+const WORDS_KEPT = 40;
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -203,20 +208,10 @@ function DocumentPane(
   /** On a workbook: the highlight or citation to bring into view on its sheet. */
   const [sought, setSought] = useState<Seek | null>(null);
   /** On a workbook: cells shown in full, on as many lines as they take. Remembered on this computer. */
-  const [wrap, setWrap] = useState(() => {
-    try {
-      return localStorage.getItem('citeseal:sheet-wrap') === 'on';
-    } catch {
-      return false;
-    }
-  });
+  const [wrap, setWrap] = useState(() => recall('citeseal:sheet-wrap') === 'on');
   const toggleWrap = () =>
     setWrap((on) => {
-      try {
-        localStorage.setItem('citeseal:sheet-wrap', on ? 'off' : 'on');
-      } catch {
-        /* not remembered */
-      }
+      remember('citeseal:sheet-wrap', on ? 'off' : 'on');
       return !on;
     });
   const [pending, setPending] = useState<{
@@ -260,21 +255,13 @@ function DocumentPane(
   const [ownPanel, setOwnPanel] = useState(() => {
     // In a narrow window the details open over the page, so the page is shown first.
     if (matchMedia('(max-width: 760px)').matches) return false;
-    try {
-      return localStorage.getItem('citeseal:review-panel') !== 'hidden';
-    } catch {
-      return true;
-    }
+    return recall(REVIEW_PANEL_KEY) !== 'hidden';
   });
   /** Beside another document, the panel is one shared column, and shows the details of the pane touched last. */
   const panel = embedded ? embedded.panel && embedded.active : ownPanel;
   const setPanel = (shown: boolean) => (embedded ? embedded.setPanel(shown) : setOwnPanel(shown));
   const togglePanel = () => {
-    try {
-      localStorage.setItem('citeseal:review-panel', panel ? 'hidden' : 'shown');
-    } catch {
-      /* not remembered */
-    }
+    remember(REVIEW_PANEL_KEY, panel ? 'hidden' : 'shown');
     setPanel(!panel);
   };
   const pages = useRef<HTMLDivElement>(null);
@@ -304,8 +291,8 @@ function DocumentPane(
       return { ...p, x, y, away };
     });
   };
-  // The document itself, and the project's others to mention, are kept by useViewedDocument; opening another one starts the page view afresh.
-  const { doc, load, others, readNow } = useViewedDocument(project.id, evidenceId, readOnly, ctx.notify, props.onClose);
+  // The document itself is kept by useViewedDocument; opening another one starts the page view afresh.
+  const { doc, load, readNow } = useViewedDocument(project.id, evidenceId, ctx.notify, props.onClose);
   // A document read for the first time is not shown until its pages are read: say how far that has got.
   const reading = useOcrJob(evidenceId, ctx.state.ocrJobs, props.readingOf);
   useEffect(() => {
@@ -342,11 +329,17 @@ function DocumentPane(
     };
   }, [onMarks, pdf, transcript]);
 
-  /** The versions made of this document, or of the one this is a version of: what can be shown beside it. */
+  /** An original PDF, which can be split into the documents it holds. */
+  const original = doc?.kind === 'pdf' && !doc.record.derivedFrom;
+  /**
+   * The project's documents, asked for once and read again when this one is read again, gets a new version or is
+   * split: the versions that can be shown beside it, the parts split from it and the others to mention come from it.
+   */
   const [listed, setListed] = useState<EvidenceRecord[] | null>(null);
   const versionKey = doc?.textVersionId;
+  const wantList = !embedded || !readOnly || original;
   useEffect(() => {
-    if (embedded) return;
+    if (!wantList) return;
     let current = true;
     api.listEvidence(project.id).then(
       (list) => current && setListed(list),
@@ -355,11 +348,21 @@ function DocumentPane(
     return () => {
       current = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [project.id, evidenceId, readKey, versionKey]);
+  }, [project.id, evidenceId, readKey, versionKey, partsKey, wantList]);
+  /** The versions made of this document, or of the one this is a version of: what can be shown beside it. */
   const parsed = useMemo(
-    () => (doc && listed ? parsedVersions(listed, doc.record, doc.textVersionId) : null),
-    [doc, listed],
+    () => (!embedded && doc && listed ? parsedVersions(listed, doc.record, doc.textVersionId) : null),
+    [embedded, doc, listed],
+  );
+  /** The documents already split from this file, in page order. */
+  const parts = useMemo(
+    () => (original && listed ? partsOfFile(listed, evidenceId) : []),
+    [original, listed, evidenceId],
+  );
+  /** The project's other documents, to mention one in a comment. */
+  const others = useMemo(
+    () => (readOnly || !listed ? [] : mentionable(listed, evidenceId)),
+    [readOnly, listed, evidenceId],
   );
 
   const data = doc?.pdf;
@@ -398,16 +401,23 @@ function DocumentPane(
   const areaPictures = async (): Promise<Record<string, string>> => {
     const out: Record<string, string> = {};
     if (!pdf || !doc) return out;
+    // Each page is drawn once, however many marks are on it; one that cannot be drawn leaves its marks without pictures.
+    const drawn = new Map<number, Promise<HTMLCanvasElement>>();
+    const drawPage = async (n: number) => {
+      const page = await pdf.getPage(n);
+      const viewport = page.getViewport({ scale: 2 });
+      const c = document.createElement('canvas');
+      c.width = Math.floor(viewport.width);
+      c.height = Math.floor(viewport.height);
+      await page.render({ canvas: c, canvasContext: c.getContext('2d')!, viewport }).promise;
+      return c;
+    };
     for (const a of doc.annotations.filter(
       (x) => (x.region || x.point) && (x.evidenceId === doc.record.id || x.markedOn),
     )) {
       try {
-        const page = await pdf.getPage(a.page);
-        const viewport = page.getViewport({ scale: 2 });
-        const c = document.createElement('canvas');
-        c.width = Math.floor(viewport.width);
-        c.height = Math.floor(viewport.height);
-        await page.render({ canvas: c, canvasContext: c.getContext('2d')!, viewport }).promise;
+        if (!drawn.has(a.page)) drawn.set(a.page, drawPage(a.page));
+        const c = await drawn.get(a.page)!;
         // A point is shown with the page around it, so the reader can see what it marks.
         const r = a.region ?? {
           x0: Math.max(0, a.point!.x - 0.12),
@@ -466,7 +476,8 @@ function DocumentPane(
   };
 
   // The words read on a page do not change until the document is read again: a page drawn a second time (one that was
-  // let go of while far off, say) has them from here, not by another round trip.
+  // let go of while far off, say) has them from here, not by another round trip. Only the pages drawn last are kept,
+  // so a long scan read through does not hold every page's words.
   const wordsKept = useRef(new Map<number, Promise<Awaited<ReturnType<typeof api.scanWords>>>>());
   useEffect(() => {
     wordsKept.current.clear();
@@ -474,7 +485,12 @@ function DocumentPane(
   const scanWords = useCallback(
     (page: number) => {
       const kept = wordsKept.current.get(page);
-      if (kept) return kept;
+      if (kept) {
+        // Used again, so it is the last to be let go of.
+        wordsKept.current.delete(page);
+        wordsKept.current.set(page, kept);
+        return kept;
+      }
       const asked = api.scanWords(project.id, evidenceId, page).then((words) => {
         // Answered, so the document has been read: what its reading shows can now be added to the panel.
         readNow();
@@ -483,6 +499,7 @@ function DocumentPane(
         return words;
       });
       wordsKept.current.set(page, asked);
+      if (wordsKept.current.size > WORDS_KEPT) wordsKept.current.delete(wordsKept.current.keys().next().value!);
       asked.catch(() => wordsKept.current.delete(page));
       return asked;
     },
@@ -540,29 +557,6 @@ function DocumentPane(
   }, [base]);
 
   const { here, fromCopies, marksByPage } = useMemo(() => marksOf(doc), [doc]);
-
-  /** An original PDF, which can be split into the documents it holds. */
-  const original = doc?.kind === 'pdf' && !doc.record.derivedFrom;
-  /** The documents already split from this file, in page order. */
-  const [parts, setParts] = useState<EvidenceRecord[]>([]);
-  useEffect(() => {
-    setParts([]);
-    if (!original) return;
-    let current = true;
-    api.listEvidence(project.id).then(
-      (list) =>
-        current &&
-        setParts(
-          list
-            .filter((e) => e.derivedFrom?.method === 'split-pdf' && e.derivedFrom.evidenceId === evidenceId)
-            .sort((a, b) => (a.derivedFrom?.pages?.[0] ?? 0) - (b.derivedFrom?.pages?.[0] ?? 0)),
-        ),
-      (err: unknown) => console.warn('[listEvidence] failed', err),
-    );
-    return () => {
-      current = false;
-    };
-  }, [project.id, evidenceId, original, partsKey]);
 
   const name = (by: string) => {
     const member = ctx.state.workspace.members.find((m) => m.id === by.replace(/^agent:/, ''))?.name ?? 'someone';
@@ -851,8 +845,7 @@ function DocumentPane(
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => {
-      const typing = e.target instanceof HTMLElement && e.target.matches('input, textarea, select');
-      if (e.key !== 'Escape' || typing || e.defaultPrevented) return;
+      if (e.key !== 'Escape' || typingIn(e) || e.defaultPrevented) return;
       // Esc first leaves area drawing, then closes the document. Beside another document the screen around both closes it.
       if (drawingRef.current) {
         setDrawing(false);
@@ -1009,6 +1002,27 @@ function DocumentPane(
       </button>
     </div>
   );
+  // What the header's buttons and a pane's menu both offer, said once.
+  const canCiteCheck = doc.kind === 'pdf' || (doc.kind === 'text' && !sheets);
+  const canDraw = Boolean(pdf || picture) && !readOnly;
+  const surface = picture ? 'picture' : 'page';
+  const toolHint = (t: 'area' | 'point') =>
+    t === 'area'
+      ? drawing === 'area'
+        ? 'Stop highlighting areas (Esc)'
+        : `Highlight an area: drag a box on the ${surface}`
+      : drawing === 'point'
+        ? 'Stop placing points (Esc)'
+        : `Place a numbered point: click a spot on the ${surface}`;
+  const toggleTool = (t: 'area' | 'point') => {
+    setDrawing((d) => (d === t ? false : t));
+    setPending(null);
+  };
+  const CITE_CHECK_HINT = 'Check every quotation in this document against the documents the project has read';
+  const EXPORT_HINT = 'Save a PDF of this document with its highlights, followed by the comments and findings';
+  const partHint = partOf && `Open ${partOf.name}, the file this was split from, at the page you are on`;
+  const openPartFile = () => partOf && props.onOpen(partOf.evidenceId, partOf.from + current - 1);
+
   /** Beside another document, the controls that stay in the pane's bar are the page and the zoom; the rest are one menu. */
   const menu: OverflowItem[] = [];
   if (frozenCopy)
@@ -1023,41 +1037,29 @@ function DocumentPane(
     menu.push({
       label: 'Open the file',
       icon: 'external',
-      hint: `Open ${partOf.name}, the file this was split from, at the page you are on`,
-      onSelect: () => props.onOpen(partOf.evidenceId, partOf.from + current - 1),
+      hint: partHint!,
+      onSelect: openPartFile,
     });
-  if (doc.kind === 'pdf' || (doc.kind === 'text' && !sheets))
+  if (canCiteCheck)
     menu.push({
       label: 'Cite-check',
       icon: 'check',
-      hint: 'Check every quotation in this document against the documents the project has read',
+      hint: CITE_CHECK_HINT,
       onSelect: () => setCiteChecking(true),
     });
-  if ((pdf || picture) && !readOnly)
+  if (canDraw)
     menu.push(
       {
         label: drawing === 'area' ? 'Stop highlighting areas' : 'Highlight an area',
         icon: 'area',
-        hint:
-          drawing === 'area'
-            ? 'Stop highlighting areas (Esc)'
-            : `Highlight an area: drag a box on the ${picture ? 'picture' : 'page'}`,
-        onSelect: () => {
-          setDrawing((d) => (d === 'area' ? false : 'area'));
-          setPending(null);
-        },
+        hint: toolHint('area'),
+        onSelect: () => toggleTool('area'),
       },
       {
         label: drawing === 'point' ? 'Stop placing points' : 'Place a numbered point',
         icon: 'pin',
-        hint:
-          drawing === 'point'
-            ? 'Stop placing points (Esc)'
-            : `Place a numbered point: click a spot on the ${picture ? 'picture' : 'page'}`,
-        onSelect: () => {
-          setDrawing((d) => (d === 'point' ? false : 'point'));
-          setPending(null);
-        },
+        hint: toolHint('point'),
+        onSelect: () => toggleTool('point'),
       },
     );
   menu.push({
@@ -1065,7 +1067,7 @@ function DocumentPane(
     icon: 'external',
     apart: menu.length > 0,
     disabled: exporting,
-    hint: 'Save a PDF of this document with its highlights, followed by the comments and findings',
+    hint: EXPORT_HINT,
     onSelect: () => void exportComments(),
   });
   const paneTools = embedded && (
@@ -1087,11 +1089,8 @@ function DocumentPane(
                 className="icon-btn on"
                 aria-pressed
                 aria-label={drawing === 'area' ? 'Stop highlighting areas' : 'Stop placing points'}
-                title={drawing === 'area' ? 'Stop highlighting areas (Esc)' : 'Stop placing points (Esc)'}
-                onClick={() => {
-                  setDrawing(false);
-                  setPending(null);
-                }}
+                title={toolHint(drawing)}
+                onClick={() => toggleTool(drawing)}
               >
                 <Icon name={drawing === 'area' ? 'area' : 'pin'} />
               </button>
@@ -1162,10 +1161,7 @@ function DocumentPane(
           )}
           {doc.frozenId && <button onClick={() => props.onOpen(doc.frozenId!)}>Open the frozen copy</button>}
           {partOf && (
-            <button
-              title={`Open ${partOf.name}, the file this was split from, at the page you are on`}
-              onClick={() => props.onOpen(partOf.evidenceId, partOf.from + current - 1)}
-            >
+            <button title={partHint} onClick={openPartFile}>
               Open the file
             </button>
           )}
@@ -1189,30 +1185,20 @@ function DocumentPane(
               {parsed.isVersion ? 'View original' : 'View transcript'}
             </button>
           )}
-          {(doc.kind === 'pdf' || (doc.kind === 'text' && !sheets)) && (
-            <button
-              title="Check every quotation in this document against the documents the project has read"
-              onClick={() => setCiteChecking(true)}
-            >
+          {canCiteCheck && (
+            <button title={CITE_CHECK_HINT} onClick={() => setCiteChecking(true)}>
               Cite-check
             </button>
           )}
           {pageNav}
-          {(pdf || picture) && !readOnly && (
+          {canDraw && (
             <>
               <button
                 className={`icon-btn${drawing === 'area' ? ' on' : ''}`}
                 aria-pressed={drawing === 'area'}
                 aria-label="Highlight an area"
-                title={
-                  drawing === 'area'
-                    ? 'Stop highlighting areas (Esc)'
-                    : `Highlight an area: drag a box on the ${picture ? 'picture' : 'page'}`
-                }
-                onClick={() => {
-                  setDrawing((d) => (d === 'area' ? false : 'area'));
-                  setPending(null);
-                }}
+                title={toolHint('area')}
+                onClick={() => toggleTool('area')}
               >
                 <Icon name="area" />
               </button>
@@ -1220,15 +1206,8 @@ function DocumentPane(
                 className={`icon-btn${drawing === 'point' ? ' on' : ''}`}
                 aria-pressed={drawing === 'point'}
                 aria-label="Place a numbered point"
-                title={
-                  drawing === 'point'
-                    ? 'Stop placing points (Esc)'
-                    : `Place a numbered point: click a spot on the ${picture ? 'picture' : 'page'}`
-                }
-                onClick={() => {
-                  setDrawing((d) => (d === 'point' ? false : 'point'));
-                  setPending(null);
-                }}
+                title={toolHint('point')}
+                onClick={() => toggleTool('point')}
               >
                 <Icon name="pin" />
               </button>
@@ -1252,28 +1231,22 @@ function DocumentPane(
             </>
           )}
           {zoomBox}
-          <button
-            disabled={exporting}
-            title="Save a PDF of this document with its highlights, followed by the comments and findings"
-            onClick={() => void exportComments()}
-          >
+          <button disabled={exporting} title={EXPORT_HINT} onClick={() => void exportComments()}>
             {exporting ? 'Exporting…' : 'Export'}
           </button>
-          {
-            <button
-              id="panel-toggle"
-              className="icon-btn"
-              aria-label={panel ? 'Hide the details panel' : 'Show the details panel'}
-              title={panel ? 'Hide details, findings and highlights' : 'Show details, findings and highlights'}
-              aria-expanded={panel}
-              aria-controls="review-panel"
-              onClick={togglePanel}
-            >
-              <span className="flip">
-                <Icon name="panel" />
-              </span>
-            </button>
-          }
+          <button
+            id="panel-toggle"
+            className="icon-btn"
+            aria-label={panel ? 'Hide the details panel' : 'Show the details panel'}
+            title={panel ? 'Hide details, findings and highlights' : 'Show details, findings and highlights'}
+            aria-expanded={panel}
+            aria-controls="review-panel"
+            onClick={togglePanel}
+          >
+            <span className="flip">
+              <Icon name="panel" />
+            </span>
+          </button>
         </header>
       )}
 

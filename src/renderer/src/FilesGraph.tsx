@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MENTION_REMOVAL, mentionPlaceCapital } from '../../shared/mentionLinks';
+import { MENTION_REMOVAL } from '../../shared/mentionLinks';
+import { MentionPlaces } from './ViewerPanel';
 import type { FileLink, Project } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
@@ -601,19 +602,10 @@ export function FileGraph({
                 </td>
                 <td className="small">
                   {l.mentions ? (
-                    <ul className="mention-places">
-                      {l.mentions.map((m) => (
-                        <li key={`${m.where}:${m.id}`}>
-                          <button
-                            className="doc-link"
-                            title="Open the document at this place"
-                            onClick={() => given.openRecord(m.evidenceId, m.page ?? m.atSeconds)}
-                          >
-                            {mentionPlaceCapital(m)}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
+                    <MentionPlaces
+                      mentions={l.mentions}
+                      onOpen={(m) => given.openRecord(m.evidenceId, m.page ?? m.atSeconds)}
+                    />
                   ) : (
                     (l.note ?? '—')
                   )}

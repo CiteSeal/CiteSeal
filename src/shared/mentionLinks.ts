@@ -16,9 +16,7 @@ export interface MentionSource {
 }
 
 /** The id a link worked out from mentions carries: the same for the same two files every time. */
-export const mentionLinkId = (from: string, to: string) => `mention:${from}→${to}`;
-
-export const isMentionLink = (link: Pick<FileLink, 'mentions'>): boolean => link.mentions !== undefined;
+const mentionLinkId = (from: string, to: string) => `mention:${from}→${to}`;
 
 /**
  * The links that mentions make between files: one for each file that mentions another, carrying every place it does.

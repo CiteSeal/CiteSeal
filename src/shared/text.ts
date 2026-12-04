@@ -27,6 +27,13 @@ export const SCAN_TEXT_CHARS = 200;
  */
 export const LOW_OCR_CONFIDENCE = 60;
 
+/** The pages text recognition was unsure of (below LOW_OCR_CONFIDENCE), in page order. */
+export const lowConfidencePages = (ocr: Record<number, number> | undefined): number[] =>
+  Object.entries(ocr ?? {})
+    .filter(([, c]) => c < LOW_OCR_CONFIDENCE)
+    .map(([page]) => Number(page))
+    .sort((a, b) => a - b);
+
 /** Line breaks and spacing differ between renderings of the same words, so none of it counts when a quote is matched. */
 export const squash = (text: string): string => text.normalize('NFKC').replace(/\s+/g, '');
 

@@ -1,5 +1,6 @@
 import { deriveMentionLinks, type MentionSource } from '../shared/mentionLinks';
 import type { DocumentLink, EvidenceRecord, FileLink, FileNote } from '../shared/types';
+import { fileRecordIn } from '../shared/parts';
 import { fileKey } from './fileindex';
 import type { Store } from './store';
 
@@ -14,18 +15,8 @@ type Db = Store['db'];
 
 /** The file a document belongs to, as the Files tab keeps files: a copy the app made belongs to its original, a part is its own. */
 function fileRecordOf(db: Db, projectId: string, evidenceId: string): EvidenceRecord | null {
-  let rec = db.evidence.find((e) => e.id === evidenceId && e.projectId === projectId);
-  if (!rec) return null;
-  if (rec.derivedFrom?.method === 'split-pdf') return rec;
-  const seen = new Set<string>();
-  while (rec.derivedFrom && !seen.has(rec.id)) {
-    seen.add(rec.id);
-    const from: string = rec.derivedFrom.evidenceId;
-    const parent: EvidenceRecord | undefined = db.evidence.find((e) => e.id === from);
-    if (!parent) break;
-    rec = parent;
-  }
-  return rec;
+  const rec = db.evidence.find((e) => e.id === evidenceId && e.projectId === projectId);
+  return rec ? fileRecordIn(db.evidence, rec) : null;
 }
 
 /** The text of every highlight, reply, finding and frame note in a project, each with the documents it is written on. */
@@ -108,32 +99,45 @@ export function allLinks(db: Db, projectId: string): FileLink[] {
  * A file as the links name it: its labels when it has any, else just where it is. Nothing is saved for it; a file
  * joined only by a mention is not labeled by that.
  */
-export function noteForKey(db: Db, projectId: string, key: string): FileNote | null {
-  const labeled = db.fileNotes.find((n) => n.projectId === projectId && n.key === key);
-  if (labeled) return labeled;
-  const rec = db.evidence.find((e) => e.projectId === projectId && fileKey(e.sourceId, e.fileRef) === key);
-  const file = rec && fileRecordOf(db, projectId, rec.id);
-  if (!file || fileKey(file.sourceId, file.fileRef) !== key) return null;
-  return {
-    key,
-    projectId,
-    sourceId: file.sourceId,
-    fileRef: file.fileRef,
-    name: file.name,
-    path: file.path,
-    tags: [],
-    updatedBy: file.acquiredBy,
-    updatedAt: file.acquiredAt,
+export function notesByKey(db: Db, projectId: string): (key: string) => FileNote | null {
+  const labeled = new Map<string, FileNote>();
+  for (const n of db.fileNotes) if (n.projectId === projectId && !labeled.has(n.key)) labeled.set(n.key, n);
+  let byFile: Map<string, EvidenceRecord> | null = null;
+  return (key) => {
+    const note = labeled.get(key);
+    if (note) return note;
+    if (!byFile) {
+      byFile = new Map();
+      for (const e of db.evidence) {
+        const k = fileKey(e.sourceId, e.fileRef);
+        if (e.projectId === projectId && !byFile.has(k)) byFile.set(k, e);
+      }
+    }
+    const rec = byFile.get(key);
+    const file = rec && fileRecordIn(db.evidence, rec);
+    if (!file || fileKey(file.sourceId, file.fileRef) !== key) return null;
+    return {
+      key,
+      projectId,
+      sourceId: file.sourceId,
+      fileRef: file.fileRef,
+      name: file.name,
+      path: file.path,
+      tags: [],
+      updatedBy: file.acquiredBy,
+      updatedAt: file.acquiredAt,
+    };
   };
 }
 
 /** The links that join a file to others, read from the file's side. */
 export function linksOfFile(db: Db, projectId: string, key: string): DocumentLink[] {
+  const noteOf = notesByKey(db, projectId);
   return allLinks(db, projectId)
     .filter((l) => l.from === key || l.to === key)
     .map((link) => {
       const outgoing = link.from === key;
-      return { link, outgoing, other: noteForKey(db, projectId, outgoing ? link.to : link.from) };
+      return { link, outgoing, other: noteOf(outgoing ? link.to : link.from) };
     });
 }
 

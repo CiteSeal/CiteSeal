@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { StateChange } from '../../shared/types';
+import type { EvidenceRecord, StateChange } from '../../shared/types';
 import { useLoader } from './useLoader';
-import { useViewedDocument } from './useViewedDocument';
+import { mentionable, useViewedDocument } from './useViewedDocument';
 
 // The project tabs' loader and the review screen's document, against a stand-in for the main process.
 
@@ -101,12 +101,10 @@ describe('the document on the review screen', () => {
   it('is read when the screen opens on it, kept at hand while it shows, and given up when the screen leaves', async () => {
     const b = world();
     const gone = vi.fn();
-    const h = renderHook(({ id }) => useViewedDocument('proj_1', id, false, notify, gone), {
+    const h = renderHook(({ id }) => useViewedDocument('proj_1', id, notify, gone), {
       initialProps: { id: 'ev_1' },
     });
     await waitFor(() => expect(h.result.current.doc?.record.id).toBe('ev_1'));
-    // The others to mention: not itself, and not copies the app made.
-    await waitFor(() => expect(h.result.current.others).toEqual([{ id: 'ev_2', name: 'letter.pdf' }]));
     expect(b.calls).toContain('keepOpen(proj_1,ev_1,true)');
 
     h.rerender({ id: 'ev_2' });
@@ -132,7 +130,7 @@ describe('the document on the review screen', () => {
       if (method === 'documentHints') return { unsurePages: [3], tablePages: { 7: 1 }, holdsDocuments: 4 };
       return [];
     });
-    const h = renderHook(() => useViewedDocument('proj_1', 'ev_1', false, notify, vi.fn()));
+    const h = renderHook(() => useViewedDocument('proj_1', 'ev_1', notify, vi.fn()));
     await waitFor(() => expect(h.result.current.doc?.record.id).toBe('ev_1'));
     expect(h.result.current.doc?.unsurePages).toBeUndefined();
     const before = h.result.current.doc;
@@ -147,12 +145,20 @@ describe('the document on the review screen', () => {
     expect(b.calls.filter((c) => c.startsWith('viewDocument'))).toHaveLength(1);
   });
 
-  it('says why and leaves the screen when the document cannot be shown; a viewer is not offered documents to mention', async () => {
-    const b = world(['ev_9']);
+  it('says why and leaves the screen when the document cannot be shown', async () => {
+    world(['ev_9']);
     const gone = vi.fn();
-    renderHook(() => useViewedDocument('proj_1', 'ev_9', true, notify, gone));
+    renderHook(() => useViewedDocument('proj_1', 'ev_9', notify, gone));
     await waitFor(() => expect(gone).toHaveBeenCalledTimes(1));
     expect(notify).toHaveBeenCalledWith('That document is not in this project.');
-    expect(b.calls.some((c) => c.startsWith('listEvidence'))).toBe(false);
+  });
+
+  it("offers to mention the project's other documents: not itself, and not copies the app made", () => {
+    const docs = [
+      { id: 'ev_1', name: 'scan.pdf' },
+      { id: 'ev_2', name: 'letter.pdf' },
+      { id: 'ev_3', name: 'scan.txt', derivedFrom: { evidenceId: 'ev_1', method: 'ocr-text' } },
+    ] as unknown as EvidenceRecord[];
+    expect(mentionable(docs, 'ev_1')).toEqual([{ id: 'ev_2', name: 'letter.pdf' }]);
   });
 });

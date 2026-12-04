@@ -13,7 +13,7 @@ import { fetchPage, snapshotPage } from '../policyPages';
 import { chatHtml, modelsUsed, policyUrls, reportHtml, type ReportInput } from '../report';
 import { chronologyCsv, chronologyDocx, chronologyHtml } from '../chronologyReport';
 import { tableProgress } from '../../shared/reviewTable';
-import { now, saveChosenFile, sha256Hex } from '../util';
+import { fileNameBase, now, saveChosenFile, sha256Hex } from '../util';
 import { clientInfo, type ApiContext } from './context';
 
 /** Exports and reports, and showing saved files. */
@@ -363,7 +363,7 @@ export function exportMethods(
       const chat = await ctx.api.getChat(chatId);
       const { project, member } = projectFor(chat.projectId, false);
       if (!deps.freeze) throw new Error('A PDF cannot be made in this session.');
-      const base = `${project.name}-${chat.title}`.replace(/[^\w.-]+/g, '_').slice(0, 100);
+      const base = fileNameBase(`${project.name}-${chat.title}`);
       const file = await deps.chooseSavePath(`${base}-session.pdf`);
       if (!file) return null;
       const exportedAt = now();
@@ -401,7 +401,7 @@ export function exportMethods(
       const { project, member } = projectFor(projectId, false);
       if (format === 'pdf' && !deps.freeze) throw new Error('A PDF cannot be made in this session.');
       const facts = await ctx.api.listFacts(projectId);
-      const base = `${project.name}-chronology`.replace(/[^\w.-]+/g, '_').slice(0, 100);
+      const base = fileNameBase(`${project.name}-chronology`);
       const file = await deps.chooseSavePath(`${base}.${format}`);
       if (!file) return null;
       const exportedAt = now();

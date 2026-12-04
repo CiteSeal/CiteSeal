@@ -12,7 +12,7 @@ import {
   tableDetail,
   tableFields,
 } from '../reviewTables';
-import { newId, now, saveChosenFile, sha256Hex, stampReview } from '../util';
+import { fileNameBase, newId, now, saveChosenFile, sha256Hex, stampReview } from '../util';
 import { xlsxBytes } from '../xlsx';
 import type { ApiContext } from './context';
 
@@ -310,7 +310,7 @@ export function reviewTableMethods(
     async exportReviewTable(tableId, format) {
       const { table, project, member } = tableFor(tableId, false);
       const cells = cellsOf(store, tableId);
-      const base = `${project.name}-${table.name}`.replace(/[^\w.-]+/g, '_').slice(0, 100);
+      const base = fileNameBase(`${project.name}-${table.name}`);
       const file = await deps.chooseSavePath(`${base}.${format}`);
       if (!file) return null;
       const input = {

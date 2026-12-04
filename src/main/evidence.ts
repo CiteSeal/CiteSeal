@@ -20,6 +20,7 @@ import { EncryptedPdf, looksLikePdf, openForSplit, SPLIT_ENGINE, splitPages } fr
 import { ASIDE_LABEL, parseTextVersion } from './forensics/textversion';
 import type { VideoOpener } from './forensics/video';
 import type { Store } from './store';
+import { partsOfFile } from '../shared/parts';
 import { pageRange } from '../shared/text';
 import { clock } from '../shared/time';
 import { atomicWrite, newId, now, readJson, sha256Hex } from './util';
@@ -758,11 +759,7 @@ export class EvidenceStore {
 
   /** Every part cut from a file, in page order. */
   partsOf(file: Pick<EvidenceRecord, 'id'>): EvidenceRecord[] {
-    return this.store.db.evidence
-      .filter(
-        (e) => e.derivedFrom?.evidenceId === file.id && e.derivedFrom.method === 'split-pdf' && e.derivedFrom.pages,
-      )
-      .sort((a, b) => a.derivedFrom!.pages![0] - b.derivedFrom!.pages![0]);
+    return partsOfFile(this.store.db.evidence, file.id);
   }
 
   /** What a part is cut from: the file, and the pages of it the part holds; undefined for anything that is not a part. */

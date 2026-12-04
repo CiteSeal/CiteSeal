@@ -105,6 +105,9 @@ export function atomicWrite(file: string, data: string | Buffer, mode?: number):
   writeThenRename(file, data, mode);
 }
 
+/** A suggested file name from free text: letters, digits, dots and dashes kept, the rest underscores, 100 at most. */
+export const fileNameBase = (text: string): string => text.replace(/[^\w.-]+/g, '_').slice(0, 100);
+
 /**
  * Saves a file a person chose the place of: an export, a copy, a table. The bytes go to a temporary file beside it and
  * are renamed into place, so a disk that fills up or a folder that stops being writable leaves no half-written file

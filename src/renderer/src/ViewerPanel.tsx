@@ -171,6 +171,25 @@ export function DetailsForm({
 }
 
 /** One link between this file and another, read as a sentence, with its grounds. */
+/** The places a file mentions another, each a press away from being opened there. */
+export function MentionPlaces(props: { mentions: FileMention[]; onOpen(m: FileMention): void; small?: boolean }) {
+  return (
+    <ul className="mention-places">
+      {props.mentions.map((m) => (
+        <li key={`${m.where}:${m.id}`}>
+          <button
+            className={`doc-link${props.small ? ' small' : ''}`}
+            title="Open the document at this place"
+            onClick={() => props.onOpen(m)}
+          >
+            {mentionPlaceCapital(m)}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function LinkCard(props: {
   l: DocumentLink;
   readOnly: boolean;
@@ -231,21 +250,7 @@ export function LinkCard(props: {
       </span>
       {other?.title && <span className="muted small">{other.name}</span>}
       {link.note && <p className="hl-note-comment">{link.note}</p>}
-      {mentions && (
-        <ul className="mention-places">
-          {mentions.map((m) => (
-            <li key={`${m.where}:${m.id}`}>
-              <button
-                className="doc-link small"
-                title="Open the document at this place"
-                onClick={() => props.onOpenPlace(m)}
-              >
-                {mentionPlaceCapital(m)}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      {mentions && <MentionPlaces mentions={mentions} onOpen={props.onOpenPlace} small />}
       <span className="muted small">
         {mentions ? 'First mentioned by' : 'By'} {props.by} · {fmtDate(link.at)}
       </span>

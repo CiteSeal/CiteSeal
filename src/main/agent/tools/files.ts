@@ -4,7 +4,7 @@ import { clip, errorText } from '../../../shared/text';
 import type { EvidenceRecord, FileMention } from '../../../shared/types';
 import { type ExtractedText, isMarkdownName, normalizeForMatch, quoteAppears } from '../../extract';
 import { linkFiles, noteFile } from '../../fileindex';
-import { allLinks, noteForKey } from '../../mentionLinks';
+import { allLinks, notesByKey } from '../../mentionLinks';
 import { sheetCells } from '../../spreadsheet';
 import { type Cell, columnName, dateSerial, type Sheet, xlsxBytes } from '../../xlsx';
 import { pageOf, whoOf } from './define';
@@ -186,7 +186,8 @@ export function fileTools(kit: ToolKit): AgentTool[] {
       async ({ start }) => {
         const notes = store.db.fileNotes.filter((n) => n.projectId === project.id);
         const links = allLinks(store.db, project.id);
-        const pathOf = (key: string) => noteForKey(store.db, project.id, key)?.path;
+        const noteOf = notesByKey(store.db, project.id);
+        const pathOf = (key: string) => noteOf(key)?.path;
         // Files and links are paged together: the same start applies to both lists.
         const files = pageOf(notes, start);
         const linked = pageOf(links, start);

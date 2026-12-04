@@ -30,6 +30,7 @@ import { modelKeyName } from '../models';
 import { transcribeDocument, type TranscribeRun } from '../forensics/transcribe';
 import { frozenHtml } from '../forensics/freeze';
 import { contextKey } from '../../shared/context';
+import { fileRecordIn } from '../../shared/parts';
 import { visionKey } from '../../shared/vision';
 import { pdfPageScan } from '../extract';
 import { BUILT_IN_CLOUD, type BuiltInCloud, endpointsForConnection, TokenManager } from '../oauth';
@@ -473,11 +474,9 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
    * its volume and from the parts beside it. (An email's attachment still belongs to its email.)
    */
   const fileOfDocument = (projectId: string, evidenceId: string): EvidenceRecord => {
-    let rec = db.evidence.find((e) => e.id === evidenceId && e.projectId === projectId);
+    const rec = db.evidence.find((e) => e.id === evidenceId && e.projectId === projectId);
     if (!rec) throw new Error('That document is not in this project.');
-    if (rec.derivedFrom?.method === 'split-pdf') return rec;
-    for (let parent = evidence.parentOf(rec); parent; parent = evidence.parentOf(rec)) rec = parent;
-    return rec;
+    return fileRecordIn(db.evidence, rec);
   };
 
   const { walkedFiles, folderContents } = createProjectWalker({ deps, connectorFor: (id) => connectorFor(id) });

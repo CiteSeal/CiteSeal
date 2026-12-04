@@ -1,4 +1,4 @@
-import { errorText, LOW_OCR_CONFIDENCE } from '../../../shared/text';
+import { errorText, lowConfidencePages } from '../../../shared/text';
 import { z } from 'zod';
 import { clock } from '../../../shared/time';
 import { normalizeForMatch } from '../../extract';
@@ -59,9 +59,7 @@ export function readTools(kit: ToolKit): AgentTool[] {
       }
     }
     const empty = pages.every((p) => p.trim() === '');
-    const shaky = Object.entries(ocr ?? {})
-      .filter(([, c]) => c < LOW_OCR_CONFIDENCE)
-      .map(([p]) => Number(p));
+    const shaky = lowConfidencePages(ocr);
     // The pages shown here that text recognition read with tables in them.
     const tabled = Object.keys(tables ?? {})
       .map(Number)
