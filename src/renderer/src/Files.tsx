@@ -42,6 +42,8 @@ export function FilesTab({
   goReview?(where: { tableId: string; cell: { columnId: string; rowKey: string } }): void;
 }) {
   const [index, setIndex] = useState<FileIndex | null>(null);
+  /** Why the list could not be read, when it could not: said in place of a wait that would never end. */
+  const [failed, setFailed] = useState<string | null>(null);
   const [view, setView] = useState<View | null>(search?.query ? 'Search' : null);
   useEffect(() => {
     if (search?.query) setView('Search');
@@ -50,9 +52,12 @@ export function FilesTab({
     () =>
       void api
         .listFileIndex(project.id)
-        .then(setIndex)
-        .catch((err) => ctx.notify(errorText(err))),
-    [project.id, ctx],
+        .then((got) => {
+          setIndex(got);
+          setFailed(null);
+        })
+        .catch((err) => setFailed(errorText(err))),
+    [project.id],
   );
   useEffect(load, [load]);
   // A teammate's or the assistant's new labels show without leaving the tab.
@@ -76,6 +81,26 @@ export function FilesTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [project.id],
   );
+  if (!index && failed)
+    return (
+      <Empty
+        icon="folder"
+        title="The files could not be listed"
+        action={
+          <button
+            className="primary"
+            onClick={() => {
+              setFailed(null);
+              load();
+            }}
+          >
+            Try again
+          </button>
+        }
+      >
+        {failed}
+      </Empty>
+    );
   if (!index) return <Loading label="Loading files…" />;
   const files: FilesProps = {
     index,

@@ -721,8 +721,9 @@ h2.display {
   min-height: max(40vh, 100%);
   padding: 24px;
   color: var(--muted);
-  opacity: 0;
-  animation: loading-in 0.2s ease 0.15s forwards;
+  /* Shown unless its own fade says otherwise: a rule that gives it another animation (a tab settling in) must not
+     leave it unseen for as long as the wait lasts. */
+  animation: loading-in 0.2s ease 0.15s backwards;
 }
 .loading-detail {
   font-variant-numeric: tabular-nums;
@@ -736,8 +737,8 @@ h2.display {
   font-size: 13px;
 }
 @keyframes loading-in {
-  to {
-    opacity: 1;
+  from {
+    opacity: 0;
   }
 }
 /* The seal's outline is inked in from one point, filled for a beat, then lifted, and again. */
@@ -8516,6 +8517,10 @@ details.muted[open] > summary::before {
 /* A different tab settles into place instead of appearing at once; the underline above already slides to it. */
 .tab-body > * {
   animation: tab-settle 0.2s var(--ease-out);
+}
+/* A tab that opens on a wait keeps the wait's own short delay, so a quick load still shows nothing. */
+.tab-body > .loading {
+  animation: loading-in 0.2s ease 0.15s backwards;
 }
 @keyframes tab-settle {
   from {
