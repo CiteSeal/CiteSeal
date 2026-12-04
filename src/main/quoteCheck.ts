@@ -14,10 +14,10 @@ export async function checkQuote(
   page: number,
   quote: string,
 ): Promise<{ citation: Citation } | { problem: string }> {
-  const { unit, pages, ocr, times } = await evidence.text(rec);
+  const { unit, pages, ocr, times, dismissed } = await evidence.text(rec);
   const pageText = pages[page - 1];
   if (pageText === undefined) return { problem: `"${rec.name}" has no ${unit} ${page}; it has ${pages.length}.` };
-  if (!quoteAppears(pageText, quote, isMarkdownName(rec.name)))
+  if (!quoteAppears(pageText, quote, isMarkdownName(rec.name), dismissed?.[page]))
     return { problem: `The quote does not appear word for word on ${unit} ${page} of "${rec.name}".` };
   const cells = unit === 'sheet' ? sheetCells(pageText, quote) : null;
   return {

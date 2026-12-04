@@ -13,6 +13,7 @@ import type {
   Connection,
   EvidenceRecord,
   FileLink,
+  TableDismissal,
   FileNote,
   Fact,
   Finding,
@@ -53,6 +54,7 @@ const ROWS: Partial<Record<keyof Db, string>> = {
   chats: 'id',
   fileNotes: 'key',
   fileLinks: 'id',
+  tableDismissals: 'id',
   annotations: 'id',
   frameGrabs: 'id',
   threadReplies: 'id',
@@ -79,6 +81,8 @@ export interface Db {
   chats: ChatMeta[];
   fileNotes: FileNote[];
   fileLinks: FileLink[];
+  /** Tables a person said are not tables, one row each (see `TableDismissal`). */
+  tableDismissals: TableDismissal[];
   annotations: Annotation[];
   frameGrabs: FrameGrab[];
   /** Replies in the threads under highlights and captured frames. */
@@ -151,6 +155,7 @@ function defaults(): Db {
     chats: [],
     fileNotes: [],
     fileLinks: [],
+    tableDismissals: [],
     annotations: [],
     frameGrabs: [],
     threadReplies: [],

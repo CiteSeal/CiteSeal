@@ -44,11 +44,11 @@ export function recordTools(kit: ToolKit): AgentTool[] {
         for (const [i, c] of citations.entries()) {
           try {
             const rec = await open(c.evidence_id, 'record_finding');
-            const { unit, pages, ocr, times } = await evidence.text(rec);
+            const { unit, pages, ocr, times, dismissed } = await evidence.text(rec);
             const pageText = pages[c.page - 1];
             if (pageText === undefined) {
               problems.push(`Citation ${i + 1}: ${unit} ${c.page} does not exist (document has ${pages.length}).`);
-            } else if (!quoteAppears(pageText, c.quote, isMarkdownName(rec.name))) {
+            } else if (!quoteAppears(pageText, c.quote, isMarkdownName(rec.name), dismissed?.[c.page])) {
               problems.push(
                 `Citation ${i + 1}: the quote does not appear verbatim on ${unit} ${c.page} of "${rec.name}".`,
               );

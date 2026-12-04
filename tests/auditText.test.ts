@@ -212,6 +212,15 @@ describe('audit status and files', () => {
     expect(said).toContain('worked out from where the words sit');
   });
 
+  it('says a person called a table found on a page not a table, and showed it again', () => {
+    expect(say('mem_1', 'document.table_dismiss', { evidenceId: 'ev_a', name: 'scan.png', page: 4 })).toBe(
+      'Rey Rodrigues said the table found on page 4 of “scan.png” is not a table.',
+    );
+    expect(say('mem_1', 'document.table_restore', { evidenceId: 'ev_a', name: 'scan.png', page: 4 })).toBe(
+      'Rey Rodrigues showed the table dismissed on page 4 of “scan.png” as a table again.',
+    );
+  });
+
   it('describes pages cut from a file as a document of their own, and who drew the boundaries', () => {
     const detail = {
       method: 'split-pdf',

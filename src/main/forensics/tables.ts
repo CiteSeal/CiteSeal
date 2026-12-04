@@ -550,23 +550,69 @@ export function findTables(lines: ScanWord[][]): FoundTable[] {
 }
 
 /** A table as GitHub-style Markdown: the first row is the header; a pipe in a cell is written \| and the cell is otherwise as read. */
-export function tableMarkdown(table: FoundTable): string {
+export function tableMarkdown(table: Pick<FoundTable, 'rows'>): string {
   if (table.rows.length === 0) return '';
   const row = (cells: string[]) => `| ${cells.map((c) => c.replace(/\|/g, '\\|')).join(' | ')} |`;
   const header = table.rows[0];
   return [row(header), `| ${header.map(() => '---').join(' | ')} |`, ...table.rows.slice(1).map(row)].join('\n');
 }
 
+/** A table's place on the page: fractions of the page's width and height. */
+export interface TableBox {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/**
+ * How much of two boxes is shared, as the area they have in common over the area either covers. Two readings of the
+ * same words find the same table, give or take an edge; a table beside or below another shares nothing with it.
+ */
+function overlapOf(a: TableBox, b: TableBox): number {
+  const w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+  const h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+  if (w <= 0 || h <= 0) return 0;
+  const shared = w * h;
+  const area = (t: TableBox) => Math.max(0, t.x1 - t.x0) * Math.max(0, t.y1 - t.y0);
+  const either = area(a) + area(b) - shared;
+  return either > 0 ? shared / either : 0;
+}
+
+/** A table found again is the one a person dismissed when at least this much of the two boxes is the same. */
+export const SAME_TABLE = 0.6;
+
+/**
+ * Which of the `found` tables each of the `marked` boxes is, by index into `found`: the best overlap first, each table
+ * answering to one box and each box to one table, and none when the overlap is under `SAME_TABLE`. A box that
+ * matches nothing (the table is not found this time) is left out.
+ */
+export function matchTables(found: TableBox[], marked: TableBox[]): Map<number, number> {
+  const pairs = found.flatMap((f, i) => marked.map((m, k) => ({ i, k, share: overlapOf(f, m) })));
+  const taken = new Map<number, number>();
+  const used = new Set<number>();
+  for (const { i, k } of pairs.filter((p) => p.share >= SAME_TABLE).sort((a, b) => b.share - a.share)) {
+    if (taken.has(i) || used.has(k)) continue;
+    taken.set(i, k);
+    used.add(k);
+  }
+  return taken;
+}
+
 /**
  * The page's text with each table written in place of the lines it was read from: the lines
  * before it, a blank line, its Markdown, a blank line, the lines after. The table goes where the
  * first of its lines was. With no table this is the lines, each through `lineText`, joined by newlines.
+ * A table at a place in `dismissed` (see `matchTables`) is not one: its lines are written as lines, like any others.
  */
 export function pageTextWithTables(
   lines: ScanWord[][],
   lineText: (line: ScanWord[]) => string,
+  dismissed: TableBox[] = [],
 ): { text: string; tables: FoundTable[] } {
-  const tables = findTables(lines);
+  const all = findTables(lines);
+  const not = dismissed.length > 0 ? matchTables(all, dismissed) : null;
+  const tables = not ? all.filter((_, i) => !not.has(i)) : all;
   if (tables.length === 0) return { text: lines.map(lineText).join('\n'), tables };
   const consumed = new Set(tables.flatMap((t) => t.lines));
   const startsAt = new Map<number, FoundTable>();

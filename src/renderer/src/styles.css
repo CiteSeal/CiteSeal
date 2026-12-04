@@ -10254,6 +10254,14 @@ details[open] > :not(summary) {
   vertical-align: bottom;
 }
 
+/* Tables a person said are not tables: said in a sentence, with a way back for each, under the tables still found. */
+.page-table-dismissed {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
 /* The review of a file that holds several documents: one card a part, in page order. */
 .split-parts {
   list-style: none;

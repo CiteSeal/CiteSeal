@@ -53,9 +53,7 @@ export function useViewedDocument(
   useEffect(() => {
     hinted.current = null;
   }, [projectId, evidenceId]);
-  const readNow = useCallback(() => {
-    if (hinted.current === evidenceId) return;
-    hinted.current = evidenceId;
+  const askHints = useCallback(() => {
     void api
       .documentHints(projectId, evidenceId)
       .then((hints) =>
@@ -65,6 +63,7 @@ export function useViewedDocument(
                 ...d,
                 unsurePages: hints.unsurePages,
                 tablePages: hints.tablePages,
+                dismissedTablePages: hints.dismissedTablePages,
                 holdsDocuments: hints.holdsDocuments,
               }
             : d,
@@ -73,5 +72,12 @@ export function useViewedDocument(
       .catch((err: unknown) => console.warn('[documentHints] failed', err));
   }, [projectId, evidenceId]);
 
-  return { doc, load, readNow };
+  const readNow = useCallback(() => {
+    if (hinted.current === evidenceId) return;
+    hinted.current = evidenceId;
+    askHints();
+  }, [evidenceId, askHints]);
+
+  // A table was dismissed or shown again: the pages that have tables are not the same as they were.
+  return { doc, load, readNow, askHints };
 }

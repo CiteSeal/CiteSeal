@@ -29,7 +29,7 @@ There may also be a few lines of digital text that sits on top of the scan, such
 
 Write the page out in Markdown, using that layout to restore its structure:
 - Headings as Markdown headings at the level their size and position suggest.
-- Paragraphs as paragraphs: join lines that were only wrapped by the page width. Keep line breaks where they carry meaning: addresses, letterheads, signature blocks, forms.
+- Paragraphs as paragraphs: join lines that were only wrapped by the page width. Keep line breaks where they carry meaning: addresses, letterheads, signature blocks, forms; write each line of such a block on a line of its own, one under the other with no blank line between them, and they print as separate lines.
 - Bulleted and numbered lists as Markdown lists, keeping the document's own numbering ("1.", "(a)", "iv.").
 - Text in columns as a Markdown table with the same rows and columns. Leave an empty cell empty.
 - Form fields as "Label: value".

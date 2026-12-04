@@ -18,7 +18,7 @@ export function readTools(kit: ToolKit): AgentTool[] {
 
   const renderPages = async (evidenceId: string, startPage: number, via: string) => {
     const rec = await open(evidenceId, via);
-    const { unit, pages, ocr, times, unread, tables } = await evidence.text(rec);
+    const { unit, pages, ocr, times, unread, tables, dismissed } = await evidence.text(rec);
     const partOf = evidence.partOf(rec);
     if (startPage > pages.length) {
       throw new Error(`start_page ${startPage} is past the end; the document has ${pages.length} ${unit}s.`);
@@ -62,6 +62,11 @@ export function readTools(kit: ToolKit): AgentTool[] {
     const shaky = lowConfidencePages(ocr);
     // The pages shown here that text recognition read with tables in them.
     const tabled = Object.keys(tables ?? {})
+      .map(Number)
+      .filter((p) => p >= startPage && p <= last)
+      .sort((a, b) => a - b);
+    // The pages shown here where a person said a table the recognizer found is not one; they read as plain lines there.
+    const dismissedHere = Object.keys(dismissed ?? {})
       .map(Number)
       .filter((p) => p >= startPage && p <= last)
       .sort((a, b) => a - b);
@@ -133,6 +138,14 @@ export function readTools(kit: ToolKit): AgentTool[] {
         ? {
             table_pages: tabled,
             tables_note: TABLES_NOTE,
+          }
+        : {}),
+      ...(dismissedHere.length > 0
+        ? {
+            dismissed_table_pages: dismissedHere,
+            dismissed_tables_note:
+              `On ${unit} ${dismissedHere.join(', ')} a person looked at a table text recognition had found and said it is not a table, ` +
+              'so its words are written here as plain lines, in the order they sit on the page. A quote of the table as it was written, with its pipes, still checks.',
           }
         : {}),
       ...(unread && unread.length > 0

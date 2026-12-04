@@ -32,6 +32,8 @@ export interface Aside {
   box: AsideBox | null;
   /** The words on the thing, on one line, as the model wrote them (Markdown inside is not yet rendered). */
   text: string;
+  /** The same words in the lines the model wrote them in: a stamp that reads RECEIVED over MAR 30 2006 has two. */
+  lines: string[];
 }
 
 const LABEL: Record<AsideKind, string> = {
@@ -77,7 +79,9 @@ const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
 function asideOf(attrs: string, inner: string): Aside {
   const a = readAttrs(attrs);
   const text = oneLine(inner) || `[${a.kind ?? 'note'}]`;
-  return { ...a, text };
+  // Line breaks are kept for drawing; the words of the page (search, quotes) stay on one line as before.
+  const lines = inner.split(/\r?\n/).map(oneLine).filter(Boolean);
+  return { ...a, text, lines: lines.length ? lines : [text] };
 }
 
 /**
@@ -115,21 +119,23 @@ export function takeAsides(md: string): { source: string; found: Aside[]; token(
   return { source, found, token };
 }
 
-/** The class names and style that place an aside on its page; null when it has no position and sits in the text. */
-export function placement(a: Aside): { cls: string; style: string } | null {
-  if (a.box) {
-    const [x, y, w, h] = a.box;
-    return { cls: 'boxed', style: `left:${x}%;top:${y}%;width:${w}%;min-height:${h}%` };
-  }
-  if (a.at) return { cls: `at-${a.at}`, style: '' };
-  return null;
-}
-
-/** The HTML of an aside. `words` is its text already turned into HTML (inline Markdown, other tags shown as text). */
-export function asideHtml(a: Aside, words: string): string {
+/**
+ * The HTML of an aside. `words` is each of its lines already turned into HTML (inline Markdown, other tags shown as
+ * text); the lines are kept as lines, as stamped.
+ *
+ * A box the model gave says where the thing sits and how big it looks, and is a minimum: the thing grows as wide as its
+ * longest line needs and its words wrap only when the page itself is not wide enough. It is drawn as a row that spans
+ * the page, holding a gap and the thing: the gap is as wide as the box's left edge, and shrinks first when the thing
+ * would run past the page's right edge, so it moves left instead of off the page.
+ */
+export function asideHtml(a: Aside, words: string[]): string {
   const kind = a.kind ?? 'note';
   const label = asideLabel(a.kind);
-  const at = placement(a);
-  if (!at) return `<span class="flowbox k-${kind}"><b>${label}:</b> ${words}</span>`;
-  return `<span class="ov k-${kind} ${at.cls}"${at.style ? ` style="${at.style}"` : ''}><i>${label}</i> ${words}</span>`;
+  const html = words.join('<br>');
+  if (a.box) {
+    const [x, y, w, h] = a.box;
+    return `<span class="ovrow" style="top:${y}%;height:${h}%"><span class="ovgap" style="flex-basis:${x}%"></span><span class="ov boxed k-${kind}" style="min-width:${w}%"><i>${label}</i> ${html}</span></span>`;
+  }
+  if (a.at) return `<span class="ov k-${kind} at-${a.at}"><i>${label}</i> ${html}</span>`;
+  return `<span class="flowbox k-${kind}"><b>${label}:</b> ${html}</span>`;
 }

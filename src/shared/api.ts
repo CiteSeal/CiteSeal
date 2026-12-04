@@ -61,6 +61,7 @@ import type {
   DocumentHints,
   ScanWord,
   PageTable,
+  DismissedTable,
   ThreadReply,
   ThreadTarget,
   SearchIndexStatus,
@@ -285,8 +286,9 @@ export interface Api {
    */
   documentHints(projectId: string, evidenceId: string): Promise<DocumentHints>;
   /**
-   * The tables found on a page text recognition read, as they were kept when the document was read; an empty list when
-   * the page has none (or the document was read by an earlier way of reading).
+   * The tables found on a page text recognition read, as they were kept when the document was read, less any a person
+   * dismissed as not a table; an empty list when the page has none (or the document was read by an earlier way of
+   * reading).
    */
   pageTables(projectId: string, evidenceId: string, page: number): Promise<PageTable[]>;
   /** One of the page's tables (`index` from 0, as `pageTables` lists them) as CSV text, for the clipboard. */
@@ -295,6 +297,15 @@ export interface Api {
    * One of the page's tables saved as an Excel workbook where the person chooses. Logged. Null when they cancel.
    */
   exportPageTable(projectId: string, evidenceId: string, page: number, index: number): Promise<ExportResult | null>;
+  /** The tables a person dismissed as not tables on a page, each with what is needed to show it as a table again. */
+  dismissedTables(projectId: string, evidenceId: string, page: number): Promise<DismissedTable[]>;
+  /**
+   * Says that one of the page's tables (`index` from 0, as `pageTables` lists them) is not a table: from then on the
+   * page reads as plain lines there, for everyone on the project. Owner or reviewer. Logged. It can be undone.
+   */
+  dismissTable(projectId: string, evidenceId: string, page: number, index: number): Promise<void>;
+  /** Shows a dismissed table as a table again (`dismissalId` from `dismissedTables`). Owner or reviewer. Logged. */
+  restoreTable(projectId: string, evidenceId: string, dismissalId: string): Promise<void>;
   /** A screen has a document open (true) or has closed it (false). While it is open its copy is kept, so it is not fetched again. */
   keepOpen(projectId: string, evidenceId: string, open: boolean): Promise<void>;
   /** Make a fixed PDF from a text document so it can be highlighted and commented on. Returns the new record's id. */
@@ -508,6 +519,7 @@ export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
   'scanWords',
   'documentHints',
   'pageTables',
+  'dismissedTables',
   'pageTableCsv',
   'keepOpen',
   'openDocumentWindow',

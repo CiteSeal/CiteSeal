@@ -1,6 +1,6 @@
 import { pairedRows } from '../../shared/pageRegions';
 import type { PageTable, ScanWord } from '../../shared/types';
-import { pageTextWithTables } from './tables';
+import { pageTextWithTables, type TableBox } from './tables';
 import { lineText, stampOf, stampsOf, tagText, type PageLayout } from './layout';
 import { layoutNumberedLines } from './transcript';
 
@@ -62,6 +62,65 @@ interface ReadPage {
   tables: PageTable[];
 }
 
+/** The body of a page, written from its lines, and the tables found in it. */
+interface Body {
+  text: string;
+  tables: PageTable[];
+}
+
+/**
+ * The lines of a page's body written as text: where a table is found it is written in place of its lines (see
+ * `readPage`). `dismissed` is the places of tables a person said are not tables; given (even empty), the page is being
+ * made again from its kept words, for a page that had tables, so it is not a transcript page of numbered lines and is
+ * not searched for them.
+ */
+function bodyOf(input: {
+  reading: string;
+  layout: PageLayout;
+  size?: ReadPageInput['size'];
+  dismissed?: TableBox[];
+}): Body {
+  const { reading, layout, size, dismissed } = input;
+  const tagged = layout.tagged;
+  let text = reading;
+  let tables: PageTable[] = [];
+  // Transcript line numbers are worked out in pixels; fractions of a page would put every number in one column.
+  const [w, h] = [size?.width ?? 1000, size?.height ?? 1000];
+  const placed = layout.body.map((l) => ({
+    words: l.map((x) => ({ text: x.text, x0: x.x0 * w, y0: x.y0 * h, x1: x.x1 * w, y1: x.y1 * h })),
+  }));
+  const numbered = dismissed ? null : layoutNumberedLines(placed);
+  const found = numbered === null ? pageTextWithTables(layout.body, lineText, dismissed) : null;
+  if (found && found.tables.length > 0) {
+    text = found.text.trim();
+    tables = found.tables.map(({ rows, x0, y0, x1, y1 }) => ({ rows, x0, y0, x1, y1 }));
+  } else if (tagged.length > 0) text = (numbered ?? layout.body.map(lineText).join('\n')).trim();
+  // A page of lines set across from each other (a caption) is written row by row, where nothing else rewrote it.
+  if (numbered === null && tables.length === 0) {
+    const aspect = size && size.width > 0 ? size.height / size.width : undefined;
+    text = withPairedRows(layout.body, aspect ?? 11 / 8.5, tagged.length > 0 ? null : reading) ?? text;
+  }
+  return { text, tables };
+}
+
+/**
+ * A page's body as it was written with every table found in it, and as it is written without the ones at the places
+ * in `dismissed`: the same lines, laid out as lines where those tables were. Null when no table at such a place is
+ * found on the page. The recognizer's own text is not kept, so where a page has nothing else to be written from, its
+ * lines stand in for it, which loses only the paragraph breaks the recognizer wrote.
+ */
+export function bodyWithoutTables(
+  layout: PageLayout,
+  dismissed: TableBox[],
+): { before: string; after: string; remaining: PageTable[] } | null {
+  if (layout.body.length === 0 || dismissed.length === 0) return null;
+  const before = bodyOf({ reading: '', layout, dismissed: [] });
+  if (before.tables.length === 0) return null;
+  const after = bodyOf({ reading: layout.body.map(lineText).join('\n'), layout, dismissed });
+  if (after.tables.length === before.tables.length) return null;
+  return { before: before.text, after: after.text, remaining: after.tables };
+}
+
 /**
  * The text of a page that was read by the recognizer, and the tables found in it. Where nothing on the page is a
  * header, footer or stamp, and no table is found, it is the reading as the recognizer wrote it. Where something is,
@@ -74,26 +133,8 @@ interface ReadPage {
 export function readPage(input: ReadPageInput): ReadPage {
   const { reading, layout, size, keptOwn } = input;
   const tagged = layout?.tagged ?? [];
-  let body = reading;
-  let tables: PageTable[] = [];
-  if (layout && layout.body.length > 0) {
-    // Transcript line numbers are worked out in pixels; fractions of a page would put every number in one column.
-    const [w, h] = [size?.width ?? 1000, size?.height ?? 1000];
-    const placed = layout.body.map((l) => ({
-      words: l.map((x) => ({ text: x.text, x0: x.x0 * w, y0: x.y0 * h, x1: x.x1 * w, y1: x.y1 * h })),
-    }));
-    const numbered = layoutNumberedLines(placed);
-    const found = numbered === null ? pageTextWithTables(layout.body, lineText) : null;
-    if (found && found.tables.length > 0) {
-      body = found.text.trim();
-      tables = found.tables.map(({ rows, x0, y0, x1, y1 }) => ({ rows, x0, y0, x1, y1 }));
-    } else if (tagged.length > 0) body = (numbered ?? layout.body.map(lineText).join('\n')).trim();
-    // A page of lines set across from each other (a caption) is written row by row, where nothing else rewrote it.
-    if (numbered === null && tables.length === 0) {
-      const aspect = size && size.width > 0 ? size.height / size.width : undefined;
-      body = withPairedRows(layout.body, aspect ?? 11 / 8.5, tagged.length > 0 ? null : reading) ?? body;
-    }
-  }
+  const { text: body, tables } =
+    layout && layout.body.length > 0 ? bodyOf({ reading, layout, size }) : { text: reading, tables: [] };
   const ownStamp = keptOwn ? stampOf(keptOwn) : null;
   // The file's own stamp is exact; the same words read from the picture are not written twice.
   const dropped = ownStamp ? sameStamp(stampsOf(ownStamp)[0] ?? '') : null;

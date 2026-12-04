@@ -285,6 +285,7 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
     db.reviewCells = mine(db.reviewCells);
     db.fileNotes = mine(db.fileNotes);
     db.fileLinks = mine(db.fileLinks);
+    db.tableDismissals = mine(db.tableDismissals);
     db.annotations = mine(db.annotations);
     db.frameGrabs = mine(db.frameGrabs);
     db.threadReplies = mine(db.threadReplies);

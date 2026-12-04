@@ -382,6 +382,10 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       return `${who} deleted the review table ${q(str(d.name) ?? 'untitled')}, with its ${plural(num(d.cells) ?? 0, 'answer')}.`;
     case 'document.table_export':
       return `${who} saved a table from page ${num(d.page) ?? '?'} of ${doc(d.evidenceId, d.name)} as an Excel workbook (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}). The grid was worked out from where the words sit on the page.`;
+    case 'document.table_dismiss':
+      return `${who} said the table found on page ${num(d.page) ?? '?'} of ${doc(d.evidenceId, d.name)} is not a table.`;
+    case 'document.table_restore':
+      return `${who} showed the table dismissed on page ${num(d.page) ?? '?'} of ${doc(d.evidenceId, d.name)} as a table again.`;
     case 'table.export':
       return `${who} exported the review table ${q(str(d.name) ?? 'untitled')} as ${str(d.format) === 'csv' ? 'a CSV file' : 'an Excel workbook'} (SHA-256 ${hash(d.sha256)}).`;
     case 'cell.record':

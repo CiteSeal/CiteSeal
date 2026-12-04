@@ -295,7 +295,52 @@ columns run out of view. Each has two buttons, which say **Copying…** or **Sav
   file's fingerprint. Viewers can copy and save too: neither changes the document.
 
 The panel says once that the grid was worked out from where the words sit on the page. Check it against the page before
-relying on a cell. A page with no tables shows nothing of this. Court transcript pages, where the line numbers down the
+relying on a cell. A page with no tables shows nothing of this.
+
+#### When a table is not a table
+
+Where the finder has taken something for a table that is not one (a letterhead, a log of records, a label and its
+value on several lines), say so. Under each table is **Not a table**, an ordinary button with no question to answer,
+because it can be undone. The grid goes from the panel, and the panel says, for that page, **1 table found on this
+page was dismissed as not a table.** (**2 tables found on this page were dismissed as not tables.** when there are
+more, each listed by its number of rows and columns and its heading, so one can be chosen) with **Show it as a table
+again** for each. Focus moves to **Show it as a table again**, so the keyboard can undo it at once. **Copy as CSV** and
+**Save as Excel** are not offered for a table that was dismissed. Owners and reviewers can dismiss and show again;
+viewers see what was decided and can still copy and save the tables that remain.
+
+What a dismissal does, for everyone on the project, as soon as it is made:
+
+- **The page reads as plain lines where the table was.** They are exactly the lines the page would have had if the
+  finder had not found that table; the page's other tables, headers, footers and stamps are as they were. This is so in
+  the text you read, in search, in what the assistant reads (it is told that a person dismissed a table, and its list of
+  pages with tables no longer counts it), in the cite check, and when a quote or a highlight is checked against the page.
+  Nothing is read again by text recognition: the words kept when the document was read are laid out again.
+- **The words are the same and so is their order, except where a cell ran over more than one line.** A table is written
+  row by row, so a cell whose words are on two lines of the page is written whole; as plain lines those words come in
+  the order they sit on the page, line by line across the page. Marks the finder left out of the table (the bars and
+  rules of ruled lines) appear in the lines. The panel says so.
+- **A quote that was made before still checks, and so does one made after.** A highlight or finding that quoted the
+  Markdown row of the table with its bars (`| 2024 | 4 | 9 | 3 |`) is still found, and so are the same words as plain
+  text; the table as it was written is kept with the decision for that. Words that are not on the page are refused as
+  before.
+- **The plain-text version is not rewritten.** It is evidence written when the document was read, a file with its own
+  fingerprint, and stays as it was, with the table in it; it is the reading as the recognizer made it. The document's
+  text as shown differs from it only in how those lines are laid out. A text version shown beside the document is the
+  version, not the changed text.
+- **A part follows its file.** One decision is kept against the file: dismissing on page 171 of a volume reads page 171
+  as lines in the part that holds it, and the other way round, and either can show it again.
+- **Reading again keeps it.** When the document is read again, the same table found in the same place is still taken
+  for not a table, even if the finder draws its box a little differently. A table found somewhere else, or one that is
+  no longer found, is not affected. A dismissal belongs to the document by its fingerprint, so a changed version of the
+  file starts with every table found.
+- **A team has it too.** It is shared like a highlight, is recorded in the audit log ("Rey Rodrigues said the table
+  found on page 4 of “DNA report.pdf” is not a table." and, when shown again, "Rey Rodrigues showed the table
+  dismissed on page 4 of “DNA report.pdf” as a table again."), and a teammate's computer applies it to its own reading
+  of the same document.
+- **If the words the page was read from are not kept here** (the document's working copy was let go, so its reading went
+  with it), the table cannot be shown as lines yet: dismissing says so and asks you to read the document again first.
+  A decision that reaches a computer in that state waits, and the panel says so; it is applied when the document is
+  read next. Court transcript pages, where the line numbers down the
 margin would pass for a column, are not searched for tables.
 
 What is not handled, because position alone cannot tell:
@@ -386,13 +431,24 @@ than guessed. A stamp, seal, sticker, handwritten note, signature or margin note
 apart from it, is written as a thing of its own, with where it sits on the page, and is **drawn in place over the
 page**: a stamp outlined in red and a little crooked, a seal in blue, a sticker in yellow, handwriting in a script
 face, a signature as a labeled mark, a margin note in a dashed box. Each carries its kind in small capitals above its
-words. The text under it is written whole, as if it were lifted off, and shows through; nothing is covered by a solid
+words. The place the model gave is where the thing starts and the least room it takes: it grows as wide as its longest
+line needs, so the words of a stamp do not wrap because the model judged the box narrow, and the lines the model wrote
+inside it stay lines (RECEIVED over MAR 30 2006, as stamped). A thing that would run past the right edge of the page
+moves left to stay on it, and its words wrap only if even the whole width of the page is not enough. The text under it is written whole, as if it were lifted off, and shows through; nothing is covered by a solid
 block. Where the model gave no usable place, the thing is printed as a small labeled box in the text where it occurs,
 such as **Stamp: RECEIVED MAR 30 2006**. Only these things are drawn: any other markup a model writes (a link, a
 picture, a script) is printed as the words it was, and nothing is fetched or run. Where a model keeps to the older
 brackets, those print as they are written. The words of a stamp, seal or note are part of the page's text: they can
 be searched, selected, highlighted and quoted like any other words of that page.
 
+- **Lines that are separate on the page stay separate where they carry meaning.** The model is asked to write a
+  sentence that the page only wraps at its edge on one line, and to write an address, a letterhead, a signature block,
+  a poem or a form one line under the other. In a transcript made from now on, a line the model wrote that is 60
+  characters or fewer and is followed by another line of the same paragraph ends there, so a letterhead prints as the
+  lines it was ("Wisconsin Department of Justice", then "Division of Law Enforcement Services", then the address)
+  instead of one run-on paragraph. A longer line is joined to the next, as it always was, so a paragraph the model
+  wrapped at the width of a line still prints as a paragraph. A transcript already made is a PDF and does not change;
+  neither does a frozen copy.
 - **Each page picture is sent to the model**, one call per page (four pages at a time, retried if the provider asks
   to slow down), and logged like every other model call. The audit log shows the model's address for that document,
   marked "+ picture".

@@ -18,9 +18,9 @@ import { lineText } from './forensics/layout';
  * Whether the words are on the page. In a Markdown file they are compared with the words as they read
  * once formatted too, since that is what is shown and selected: no heading hashes, bullets or asterisks.
  */
-const onPage = (pageText: string, quote: string, markdown: boolean) =>
+const onPage = (pageText: string, quote: string, markdown: boolean, dismissed?: string[]) =>
   squash(pageText).includes(squash(quote)) ||
-  quoteAppears(pageText, quote, markdown) ||
+  quoteAppears(pageText, quote, markdown, dismissed) ||
   (markdown && squash(markdownText(pageText)).includes(squash(quote)));
 
 /**
@@ -119,7 +119,7 @@ export async function saveAnnotation(
     const pageText = text.pages[input.page - 1];
     if (pageText === undefined) throw new Error(`"${rec.name}" has no ${text.unit} ${input.page}.`);
     if (
-      !onPage(pageText, quote, isMarkdownName(rec.name)) &&
+      !onPage(pageText, quote, isMarkdownName(rec.name), text.dismissed?.[input.page]) &&
       !(await onScannedPage(deps.scanLines, rec, input.page, quote))
     ) {
       throw new Error(
@@ -139,7 +139,9 @@ export async function saveAnnotation(
     origin = { evidenceId: parent.id, name: parent.name };
     try {
       const parentText = await evidence.text(parent);
-      const at = parentText.pages.findIndex((p) => onPage(p, quote, isMarkdownName(parent.name)));
+      const at = parentText.pages.findIndex((p, i) =>
+        onPage(p, quote, isMarkdownName(parent.name), parentText.dismissed?.[i + 1]),
+      );
       if (at >= 0) origin = { ...origin, unit: parentText.unit, page: at + 1 };
     } catch {
       /* the original cannot be read right now: the link to it stands without a place */

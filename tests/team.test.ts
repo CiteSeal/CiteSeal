@@ -16,7 +16,7 @@ import { parseInviteLink, SyncClient } from '../src/main/sync';
 import { mayApplyReply } from '../src/main/threads';
 import type { Connector } from '../src/main/connectors/types';
 import { type AgentEvent, type ToolCall, type Turn, WORKSPACE_PROFILE_ID } from '../src/shared/types';
-import { fakeDropbox, FakeDrive, tempDir } from './helpers';
+import { fakeDropbox, FakeDrive, scanPdf, tempDir } from './helpers';
 
 const SERVER = 'https://review.example.test';
 
@@ -858,6 +858,77 @@ describe('threads under highlights in a shared project', () => {
     const revReply = rev.store.db.threadReplies.find((r) => r.by === revId)!;
     expect(mayApplyReply(olive.store, project.id, { ...revReply, body: 'forged' }, me.currentMemberId)).toBe(false);
     expect(mayApplyReply(olive.store, project.id, { ...revReply, body: 'edited' }, revId)).toBe(true);
+  }, 60_000);
+});
+
+describe('a table dismissed in a shared project', () => {
+  it('reaches a teammate, who reads that page as lines without reading the document again, and so does showing it again', async () => {
+    const w = await world();
+    const olive = w.desktop();
+    const rev = w.desktop();
+    await olive.api.syncJoin(w.link(w.ownerToken), '');
+    const project = await olive.api.createProject({ name: 'Acme', description: '' });
+    await olive.api.addSource(project.id, 'conn_box', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
+    await rev.api.syncJoin(await olive.api.inviteMember({ name: 'Rev', email: '', role: 'reviewer' }), '');
+    const me = (await olive.api.getState()).workspace;
+    const revId = me.members.find((m) => m.name === 'Rev')!.id;
+    await olive.api.setComputerVerified(
+      (await olive.api.listComputers()).find((c) => c.memberId === revId)!.deviceId,
+      true,
+    );
+    await olive.api.updateProject(project.id, { memberIds: [me.currentMemberId, revId] });
+    await rev.api.setComputerVerified((await rev.api.listComputers()).find((c) => !c.thisComputer)!.deviceId, true);
+
+    // Both computers read the same scan the same way: a table of three rows under a line of words.
+    const cell = (text: string, x: number, y: number) => ({
+      text,
+      x0: x,
+      y0: y,
+      x1: x + text.length * 0.01,
+      y1: y + 0.02,
+    });
+    const lines = [
+      [cell('Summary', 0.1, 0.1), cell('of', 0.19, 0.1), cell('results', 0.23, 0.1)],
+      ...[
+        ['Year', 'Seen', 'Rate'],
+        ['2023', '4', '9'],
+        ['2024', '5', '7'],
+        ['2025', '6', '8'],
+      ].map((r, i) => r.map((t, c) => cell(t, 0.1 + c * 0.3, 0.2 + i * 0.04))),
+    ];
+    const pdf = await scanPdf([{}]);
+    for (const desk of [olive, rev]) {
+      desk.drive.put('/Case/volume.pdf', pdf);
+      desk.evidence.ocr = async () => ({
+        text: lines.map((l) => l.map((x) => x.text).join(' ')).join('\n'),
+        confidence: 90,
+        lines,
+      });
+    }
+    const source = (await olive.api.getState()).projects[0].sources[0];
+    const docId = await olive.api.openSourceFile(project.id, source.id, '/Case/volume.pdf');
+    await olive.api.documentHints(project.id, docId);
+    await olive.evidence.text(olive.store.db.evidence.find((e) => e.id === docId)!);
+    expect(await olive.api.pageTables(project.id, docId, 1)).toHaveLength(1);
+
+    await olive.api.dismissTable(project.id, docId, 1, 0);
+    await rev.api.getState();
+    expect(rev.store.db.tableDismissals).toMatchObject([{ evidenceId: docId, page: 1, by: me.currentMemberId }]);
+    const theirs = rev.store.db.evidence.find((e) => e.id === docId)!;
+    // The teammate's own reading of the same scan, with the decision applied: lines, and no table to copy.
+    expect((await rev.evidence.text(theirs)).pages[0]).toContain('Year Seen Rate\n2023 4 9');
+    expect(await rev.api.pageTables(project.id, docId, 1)).toEqual([]);
+    expect(await rev.api.dismissedTables(project.id, docId, 1)).toMatchObject([{ rows: 4, columns: 3, applied: true }]);
+
+    // Taken back by the teammate, it is a table again on both computers.
+    const [gone] = await rev.api.dismissedTables(project.id, docId, 1);
+    await rev.api.restoreTable(project.id, docId, gone.id);
+    await olive.api.getState();
+    expect(olive.store.db.tableDismissals).toEqual([]);
+    expect(await olive.api.pageTables(project.id, docId, 1)).toHaveLength(1);
+    expect((await olive.evidence.text(olive.store.db.evidence.find((e) => e.id === docId)!)).pages[0]).toContain(
+      '| Year |',
+    );
   }, 60_000);
 });
 

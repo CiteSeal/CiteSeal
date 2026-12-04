@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { EvidenceRecord } from '../src/shared/types';
 import { quoteAppears } from '../src/main/extract';
-import { FIT_FLOOR, FIT_SCRIPT, transcriptHtml } from '../src/main/forensics/freeze';
+import type { ExtractedText } from '../src/main/extract';
+import { FIT_FLOOR, FIT_SCRIPT, frozenHtml, transcriptHtml } from '../src/main/forensics/freeze';
 import { wordsOf } from '../src/main/forensics/format';
 import { asidesAsText, readBox } from '../src/main/forensics/overlays';
 import { transcriptMarkdown, transcriptPages, TRANSCRIBE_PROMPT } from '../src/main/forensics/transcribe';
@@ -74,10 +75,30 @@ describe('an overlay in what is printed', () => {
       'Body\n\n<aside data-kind="seal" data-at="top-left">[seal of the State]</aside>\n\n<aside data-kind="stamp" data-at="bottom" data-box="60 70 30 10">RECEIVED</aside>',
     );
     expect(out).toContain('<span class="ov k-seal at-top-left"><i>Seal</i> [seal of the State]</span>');
-    expect(out).toContain('class="ov k-stamp boxed" style="left:60%;top:70%;width:30%;min-height:10%"');
+    expect(out).toContain('class="ovrow" style="top:70%;height:10%"');
+    expect(out).toContain('<span class="ovgap" style="flex-basis:60%"></span>');
+    expect(out).toContain('class="ov boxed k-stamp" style="min-width:30%"');
     // On a line of its own it is not left in a paragraph.
     expect(out).not.toMatch(/<p><span class="ov/);
     expect(out).toContain('<p>Body</p>');
+  });
+
+  it('keeps the lines the model wrote inside it, and takes its box as a least width, not a cage', () => {
+    const body = '<aside data-kind="stamp" data-at="top" data-box="25 8 17 6">RECEIVED\nMAR 30 2006</aside>';
+    const out = printed(body);
+    expect(out).toContain('<i>Stamp</i> RECEIVED<br>MAR 30 2006</span>');
+    // The box gives a least width, and the gap before it is what gives way at the page's edge.
+    expect(out).toContain('min-width:17%');
+    const css = html(body);
+    expect(css).toMatch(/\.ovgap \{ flex: 0 1 0;/);
+    expect(css).toMatch(/\.ov\.boxed \{ flex: 0 0 auto; max-width: 100%;/);
+    // Its words for search and quoting are still on one line.
+    expect(asidesAsText(body)).toBe('[stamp: "RECEIVED MAR 30 2006"]');
+  });
+
+  it('is not measured when the page is fitted: it is placed, and takes no room in the text', () => {
+    expect(html('x')).toMatch(/\.ovrow \{ position: absolute;/);
+    expect(FIT_SCRIPT).not.toContain('ov');
   });
 
   it('is a labeled box in the text when it has no usable place', () => {
@@ -217,5 +238,58 @@ describe('what the model is asked', () => {
     expect(TRANSCRIBE_PROMPT).toContain('data-box="x y w h"');
     expect(TRANSCRIBE_PROMPT).toContain('[handwritten: ...]');
     expect(TRANSCRIBE_PROMPT).toContain('[illegible]');
+  });
+});
+
+describe('lines that are separate on the page', () => {
+  const letterhead = [
+    '**CONFIDENTIAL REPORT OF LABORATORY FINDINGS**',
+    'DJ-LE-103 (4/92)',
+    '',
+    'Wisconsin Department of Justice',
+    'Division of Law Enforcement Services',
+    'State Crime Laboratory - Madison',
+    '4626 University Avenue',
+    'Madison, Wisconsin 53705-2156',
+    '608/266-2031 FAX 608/267-1303',
+  ].join('\n');
+
+  it('stay separate lines in a letterhead, an address or a block of title and number', () => {
+    const out = printed(letterhead);
+    expect(out).toContain(
+      '<p>Wisconsin Department of Justice<br>\nDivision of Law Enforcement Services<br>\nState Crime Laboratory - Madison<br>\n4626 University Avenue<br>\nMadison, Wisconsin 53705-2156<br>\n608/266-2031 FAX 608/267-1303</p>',
+    );
+    expect(out).toContain('<p><strong>CONFIDENTIAL REPORT OF LABORATORY FINDINGS</strong><br>\nDJ-LE-103 (4/92)</p>');
+  });
+
+  it('do not break a paragraph the model wrapped at the width of a line, or one on a single line', () => {
+    const wrapped =
+      'I do hereby certify this document, consisting of 7 page(s), to be a true and\ncorrect report of the findings of the State Crime Laboratory on the items\nexamined as shown by this report.';
+    const out = printed(wrapped);
+    expect(out).toContain(`<p>${wrapped}</p>`);
+    expect(out).not.toContain('<br>');
+    expect(printed('One long line that is only wrapped by the page in the original.')).not.toContain('<br>');
+  });
+
+  it('leave emphasis, lists, tables and a break the model made itself as they were', () => {
+    const out = printed('- a\n- b\n\n| x | y |\n| - | - |\n| 1 | 2 |\n\nfirst  \nsecond\nthird');
+    expect(out).not.toMatch(/<li>[^<]*<br>/);
+    expect(out).toContain('<td>1</td>');
+    // Two spaces still make a break, and the count of newlines no longer matches: nothing more is added.
+    expect(out).toContain('first<br>second\nthird');
+  });
+
+  it('does not change how a frozen copy or an older transcript renders', () => {
+    const frozen = frozenHtml(
+      {
+        name: 'T.pdf',
+        sha256: 'a'.repeat(64),
+        derivedFrom: { method: 'model-transcript' },
+      } as unknown as EvidenceRecord,
+      { pages: [letterhead], unit: 'page' } as unknown as ExtractedText,
+      'today',
+    );
+    expect(frozen).toContain('Wisconsin Department of Justice\nDivision of Law Enforcement Services\nState Crime');
+    expect(frozen).not.toContain('<br>');
   });
 });

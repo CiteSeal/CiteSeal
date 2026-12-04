@@ -10,6 +10,7 @@ import type {
   EvidenceRecord,
   FileLink,
   FileNote,
+  TableDismissal,
   Fact,
   Finding,
   Person,
@@ -70,6 +71,9 @@ interface Attachment {
   fileNote?: FileNote;
   fileLink?: FileLink;
   fileLinkRemoved?: string;
+  /** A table a person said is not one, as stored; or one shown again, by id. */
+  tableDismissal?: TableDismissal;
+  tableDismissalRemoved?: string;
   annotation?: Annotation;
   annotationRemoved?: string;
   frameGrab?: FrameGrab;
@@ -146,6 +150,13 @@ export function createReplica(deps: {
       return fileLink ? { fileLink } : undefined;
     }
     if (entry.action === 'file.unlink' && d.linkId) return { fileLinkRemoved: d.linkId };
+    const dismissal = entry.detail as { dismissalId?: string };
+    if (entry.action === 'document.table_dismiss') {
+      const tableDismissal = db.tableDismissals.find((t) => t.id === dismissal.dismissalId);
+      return tableDismissal ? { tableDismissal } : undefined;
+    }
+    if (entry.action === 'document.table_restore' && dismissal.dismissalId)
+      return { tableDismissalRemoved: dismissal.dismissalId };
     if (/^(project|source)\./.test(entry.action)) {
       const p = db.projects.find((x) => x.id === entry.projectId);
       if (!p) return undefined;
@@ -386,6 +397,17 @@ export function createReplica(deps: {
     }
     if (attach.fileLinkRemoved)
       db.fileLinks = db.fileLinks.filter((l) => !(l.projectId === projectId && l.id === attach.fileLinkRemoved));
+    // A dismissal is one decision with one id: seen twice it is the same one, and a person who took it back is heard.
+    if (
+      attach.tableDismissal &&
+      attach.tableDismissal.projectId === projectId &&
+      !db.tableDismissals.some((t) => t.id === attach.tableDismissal!.id)
+    )
+      db.tableDismissals.push(attach.tableDismissal);
+    if (attach.tableDismissalRemoved)
+      db.tableDismissals = db.tableDismissals.filter(
+        (t) => !(t.projectId === projectId && t.id === attach.tableDismissalRemoved),
+      );
     // The newest check wins, whichever computer ran it.
     if (attach.crossCheck && !(db.crossChecks[projectId]?.checkedAt > attach.crossCheck.checkedAt)) {
       db.crossChecks[projectId] = attach.crossCheck;

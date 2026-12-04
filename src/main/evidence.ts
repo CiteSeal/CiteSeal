@@ -1,7 +1,16 @@
 import { transcriptPages } from './forensics/transcribe';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { CloudEntry, EvidenceRecord, OcrJob, PageTable, PartProposer, ScanWord, Source } from '../shared/types';
+import type {
+  CloudEntry,
+  EvidenceRecord,
+  OcrJob,
+  PageTable,
+  PartProposer,
+  ScanWord,
+  Source,
+  TableDismissal,
+} from '../shared/types';
 import type { AuditLog } from './audit';
 import type { Connector } from './connectors/types';
 import { CloudApiError, MAX_DOWNLOAD_BYTES } from './connectors/types';
@@ -15,7 +24,10 @@ import {
   UnsupportedDocument,
 } from './extract';
 import { HEIC_ENGINE, HEIF_EXT, heicToPng, isHeic } from './forensics/heic';
+import { type PageLayout, tagPages } from './forensics/layout';
 import { isExportPage } from './forensics/parts';
+import { bodyWithoutTables } from './forensics/readpage';
+import { matchTables, tableMarkdown } from './forensics/tables';
 import { EncryptedPdf, looksLikePdf, openForSplit, SPLIT_ENGINE, splitPages } from './forensics/splitPdf';
 import { ASIDE_LABEL, parseTextVersion } from './forensics/textversion';
 import type { VideoOpener } from './forensics/video';
@@ -58,6 +70,7 @@ function textOfPages(text: ExtractedText, from: number, to: number): ExtractedTe
   const ocr = within(text.ocr);
   const own = within(text.own);
   const tables = within(text.tables);
+  const dismissed = within(text.dismissed);
   const unread = text.unread?.filter((p) => p >= from && p <= to).map((p) => p - from + 1);
   return {
     unit: text.unit,
@@ -66,6 +79,7 @@ function textOfPages(text: ExtractedText, from: number, to: number): ExtractedTe
     ...(own ? { own } : {}),
     ...(unread?.length ? { unread } : {}),
     ...(tables ? { tables } : {}),
+    ...(dismissed ? { dismissed } : {}),
   };
 }
 
@@ -117,6 +131,18 @@ const KEPT_WHERE_MADE: Partial<Record<Derivation['method'], (name: string, paren
   'speech-transcript': (name, parent) =>
     `The speech transcript "${name}" is kept on the computer that made it and is not on this one. Transcribe "${parent}" here to make your own.`,
 };
+
+/** What one page shows once the tables a person dismissed on it are taken out (see `EvidenceStore.pageView`). */
+interface PageView {
+  /** The tables still found on it, as grids. */
+  shown: PageTable[];
+  /** The dismissals that apply to it now, by id. */
+  applied: string[];
+  /** The page's text with those tables written as lines; null when none applies. */
+  text: string | null;
+  /** The Markdown of the tables taken out. */
+  written: string[];
+}
 
 /** The text read from a document, as it is kept beside the document's copy; `engine` is the recognizer's, when one read any of it. */
 type CachedText = ExtractedText & { name?: string; v?: number; engine?: string };
@@ -1204,6 +1230,12 @@ export class EvidenceStore {
     return value;
   }
 
+  /** The text kept beside a document (see `cachedBase`), with the tables a person dismissed written as lines. */
+  private cachedText(rec: EvidenceRecord, anyVersion = false): ExtractedText | null {
+    const base = this.cachedBase(rec, anyVersion);
+    return base ? this.withDismissals(rec, base) : null;
+  }
+
   /**
    * The text kept beside a document's copy, if it was read by the way of reading in use now. v2
    * added OCR; older entries may hold empty pages for scans. v3 also reads PDF pages that are scans
@@ -1211,7 +1243,7 @@ export class EvidenceStore {
    * changes, hidden text, notes, headers and comments, so a .docx's earlier text is not taken. `anyVersion` takes
    * whatever is there, for search, which only points at pages.
    */
-  private cachedText(rec: EvidenceRecord, anyVersion = false): ExtractedText | null {
+  private cachedBase(rec: EvidenceRecord, anyVersion = false): ExtractedText | null {
     const cached = this.readTextCache(this.textCacheFile(rec));
     if (!cached) return null;
     const ext = path.extname(rec.name).toLowerCase();
@@ -1244,6 +1276,14 @@ export class EvidenceStore {
 
   /** Extracted text is derived from the verified bytes and cached beside them. */
   async text(rec: EvidenceRecord): Promise<ExtractedText> {
+    return this.withDismissals(rec, await this.textAsRead(rec));
+  }
+
+  /**
+   * A document's text as it was read, before any table a person dismissed is written as lines. What a text version
+   * is made of, and what is kept beside a part, is this.
+   */
+  private async textAsRead(rec: EvidenceRecord): Promise<ExtractedText> {
     // A part holds some pages of its original: its text is the original's reading of those pages, never a reading of
     // its own, so it follows the file when the file is read again. That is so only while the file's reading is already
     // kept here. Otherwise the part opens at once from the slice kept beside it, which is made again whenever the file
@@ -1252,11 +1292,11 @@ export class EvidenceStore {
     const part = this.partOf(rec);
     if (part) {
       await this.ensure(rec);
-      if (this.cachedText(part.parent)) return textOfPages(await this.text(part.parent), part.from, part.to);
-      const kept = this.cachedText(rec);
+      if (this.cachedBase(part.parent)) return textOfPages(await this.textAsRead(part.parent), part.from, part.to);
+      const kept = this.cachedBase(rec);
       if (kept) return kept;
       // Not kept beside the part yet: the file is read, and what it says of these pages is kept.
-      const sliced = textOfPages(await this.text(part.parent), part.from, part.to);
+      const sliced = textOfPages(await this.textAsRead(part.parent), part.from, part.to);
       this.keepPartReading(rec, part.parent, part.from, sliced);
       return sliced;
     }
@@ -1272,7 +1312,7 @@ export class EvidenceStore {
         const earlier = parseTextVersion(own.toString('utf8'));
         if (earlier) return earlier;
       }
-      return this.text(parent);
+      return this.textAsRead(parent);
     }
     // A transcript saved as Markdown is split back into the original's pages; one printed as a PDF is read as the PDF it is.
     if (rec.derivedFrom?.method === 'model-transcript' && !rec.name.toLowerCase().endsWith('.pdf')) {
@@ -1280,7 +1320,7 @@ export class EvidenceStore {
       return { unit: 'page', pages: transcriptPages(this.readVerified(rec).toString('utf8')) };
     }
     await this.ensure(rec);
-    const cached = this.cachedText(rec);
+    const cached = this.cachedBase(rec);
     if (cached) {
       this.ensureTextVersion(rec, cached);
       return cached;
@@ -1295,6 +1335,12 @@ export class EvidenceStore {
 
   /** Documents being read now, by evidence id. */
   private readonly reading = new Map<string, Promise<ExtractedText>>();
+
+  /** What a page shows once dismissed tables are taken out, by document, page and dismissals; forgotten when a reading changes. */
+  private readonly dismissedViews = new Map<string, PageView>();
+
+  /** The layouts of a file's pages, by document, for the same. */
+  private readonly dismissedLayouts = new Map<string, Map<number, PageLayout>>();
 
   /** Documents being read again on a person's request, by evidence id. */
   private readonly readingAgain = new Map<string, Promise<ExtractedText>>();
@@ -1331,6 +1377,7 @@ export class EvidenceStore {
     const file = this.blobPath(rec.sha256);
     const kept = [`${path.basename(file)}.scan-words-`, `${path.basename(file)}.scan-tables-`];
     fs.rmSync(this.textCacheFile(rec), { force: true });
+    this.forgetDismissed();
     for (const name of fs.readdirSync(path.dirname(file)))
       if (kept.some((k) => name.startsWith(k))) fs.rmSync(path.join(path.dirname(file), name), { force: true });
   }
@@ -1409,6 +1456,7 @@ export class EvidenceStore {
       atomicWrite(this.wordsFile(rec, Number(page)), JSON.stringify(lines));
     for (const [page, tables] of Object.entries(grids ?? {}))
       atomicWrite(this.tablesFile(rec, Number(page)), JSON.stringify(tables));
+    this.forgetDismissed();
     // The pages of a part follow this reading; what is kept beside each part is made again from it.
     for (const part of this.partsOf(rec)) {
       const [from, to] = part.derivedFrom!.pages!;
@@ -1425,6 +1473,7 @@ export class EvidenceStore {
    * it, and what is kept here is made again each time the file is read.
    */
   private keepPartReading(part: EvidenceRecord, parent: EvidenceRecord, from: number, text: ExtractedText): void {
+    this.forgetDismissed();
     atomicWrite(
       this.textCacheFile(part),
       JSON.stringify({
@@ -1458,10 +1507,161 @@ export class EvidenceStore {
   keptTables(rec: EvidenceRecord, page: number): PageTable[] {
     const part = this.partOf(rec);
     // A part's pages are the file's, as the file was last read; its own copy of them is for when the file is not here.
-    if (part && this.cachedText(part.parent)) return this.keptTables(part.parent, part.from + page - 1);
+    if (part && this.cachedBase(part.parent)) return this.keptTables(part.parent, part.from + page - 1);
     const own = readJson<PageTable[] | null>(this.tablesFile(rec, page), null);
     if (part && !own) return this.keptTables(part.parent, part.from + page - 1);
     return own ?? [];
+  }
+
+  /** Forgets what dismissed tables made of pages, because the words or tables kept for a document have changed. */
+  private forgetDismissed(): void {
+    this.dismissedViews.clear();
+    this.dismissedLayouts.clear();
+  }
+
+  /** The file a document's pages belong to, and how many pages before its first are the file's: a part's are its file's. */
+  private fileAndOffset(rec: EvidenceRecord): { root: EvidenceRecord; offset: number } {
+    const part = this.partOf(rec);
+    return part ? { root: part.parent, offset: part.from - 1 } : { root: rec, offset: 0 };
+  }
+
+  /** The tables a person said are not tables on a page of this document, which are stored against its file's page. */
+  marksOn(rec: EvidenceRecord, page: number): TableDismissal[] {
+    const { root, offset } = this.fileAndOffset(rec);
+    return this.store.db.tableDismissals.filter(
+      (d) => d.projectId === root.projectId && d.sha256 === root.sha256 && d.page === offset + page,
+    );
+  }
+
+  /** The tables people dismissed in a project. */
+  dismissalsOf(projectId: string): TableDismissal[] {
+    return this.store.db.tableDismissals.filter((d) => d.projectId === projectId);
+  }
+
+  /** How many tables a person dismissed on each page of this document, by page of the document. */
+  dismissedPages(rec: EvidenceRecord, pages: number): Record<number, number> {
+    const { root, offset } = this.fileAndOffset(rec);
+    const out: Record<number, number> = {};
+    for (const d of this.store.db.tableDismissals) {
+      const page = d.page - offset;
+      if (d.projectId === root.projectId && d.sha256 === root.sha256 && page >= 1 && page <= pages)
+        out[page] = (out[page] ?? 0) + 1;
+    }
+    return out;
+  }
+
+  /** The file and the page of it that a page of this document is, for a decision stored against the file. */
+  pageInFile(rec: EvidenceRecord, page: number): { root: EvidenceRecord; page: number } {
+    const { root, offset } = this.fileAndOffset(rec);
+    return { root, page: offset + page };
+  }
+
+  /**
+   * What a page shows once tables a person dismissed are taken out: the tables still found, which dismissals apply,
+   * and the page's text. A dismissal applies when its table is found on the page again and the page can be written
+   * without it, from the words kept for the document; where either is not so (the document's kept reading was
+   * thrown away with its working copy), it waits, and applies when the document is read next.
+   */
+  private pageView(rec: EvidenceRecord, base: ExtractedText, page: number, marks: TableDismissal[]): PageView {
+    const key = `${rec.id}|${page}|${marks.map((m) => m.id).join(',')}`;
+    const had = this.dismissedViews.get(key);
+    if (had) return had;
+    const grids = this.keptTables(rec, page);
+    const found = matchTables(
+      grids,
+      marks.map((m) => m.box),
+    );
+    const none: PageView = { shown: grids, applied: [], text: null, written: [] };
+    let view = none;
+    const text = base.pages[page - 1];
+    const layout = found.size > 0 && text !== undefined ? this.layoutOf(rec, base).at(page) : undefined;
+    const built = layout
+      ? bodyWithoutTables(
+          layout,
+          marks.map((m) => m.box),
+        )
+      : null;
+    if (built && text.includes(built.before)) {
+      const applied = [...found].map(([i, k]) => ({ mark: marks[k], grid: grids[i] }));
+      view = {
+        shown: grids.filter((_, i) => !found.has(i)),
+        applied: applied.map(({ mark }) => mark.id),
+        text: text.replace(built.before, () => built.after),
+        // Each table as it was written when the person dismissed it, and as it is found now if that differs.
+        written: applied.flatMap(({ mark, grid }) => {
+          const then = tableMarkdown({ rows: mark.rows });
+          const now = tableMarkdown(grid);
+          return now === then ? [then] : [then, now];
+        }),
+      };
+    }
+    if (this.dismissedViews.size > 400) this.dismissedViews.clear();
+    this.dismissedViews.set(key, view);
+    return view;
+  }
+
+  /** The layouts (what is body, header, footer or stamp) of the pages of a document's file, from the words kept for them. */
+  private layoutOf(rec: EvidenceRecord, base: ExtractedText): { at(page: number): PageLayout | undefined } {
+    const { root, offset } = this.fileAndOffset(rec);
+    // A part's layout is its file's, where the file's words are at hand: a header is told from the pages around it.
+    const rootBase = root.id !== rec.id ? this.cachedBase(root) : null;
+    const [from, text] = rootBase ? ([root, rootBase] as const) : ([rec, base] as const);
+    const key = `layout|${from.id}`;
+    let layouts = this.dismissedLayouts.get(key);
+    if (!layouts) {
+      const read = Object.keys(text.ocr ?? {})
+        .map(Number)
+        .sort((a, b) => a - b);
+      const tagged = tagPages(read.map((n) => this.keptWords(from, n) ?? []));
+      layouts = new Map(read.map((n, i) => [n, tagged[i]]));
+      if (this.dismissedLayouts.size > 4) this.dismissedLayouts.clear();
+      this.dismissedLayouts.set(key, layouts);
+    }
+    const shift = rootBase ? offset : 0;
+    return { at: (page) => layouts.get(page + shift) };
+  }
+
+  /**
+   * A document's text with the tables a person said are not tables written as the lines they were read from. The
+   * page's own words are the same ones in each line, left in the lines' order: a table is written row by row, with
+   * the cells of a row that ran over more than one line together, which lines do not. The counts of tables and the
+   * words of each dismissed table (`dismissed`) are given too. A text with nothing dismissed on it is returned as it is.
+   */
+  private withDismissals(rec: EvidenceRecord, base: ExtractedText): ExtractedText {
+    if (!base.tables || this.store.db.tableDismissals.length === 0) return base;
+    let out: ExtractedText | null = null;
+    for (const key of Object.keys(base.tables)) {
+      const page = Number(key);
+      const marks = this.marksOn(rec, page);
+      if (marks.length === 0) continue;
+      const view = this.pageView(rec, base, page, marks);
+      if (view.applied.length === 0 || view.text === null) continue;
+      out ??= { ...base, pages: [...base.pages], tables: { ...base.tables }, dismissed: { ...base.dismissed } };
+      out.pages[page - 1] = view.text;
+      if (view.shown.length > 0) out.tables![page] = view.shown.length;
+      else delete out.tables![page];
+      out.dismissed![page] = view.written;
+    }
+    if (out && Object.keys(out.tables ?? {}).length === 0) delete out.tables;
+    return out ?? base;
+  }
+
+  /**
+   * The tables found on a page as a person sees them: those not dismissed, and the dismissals on the page with whether
+   * each applies now (see `pageView`). Reads nothing again.
+   */
+  tablesOn(
+    rec: EvidenceRecord,
+    page: number,
+  ): { shown: PageTable[]; dismissed: { mark: TableDismissal; applied: boolean }[] } {
+    const marks = this.marksOn(rec, page);
+    const base = marks.length > 0 ? this.cachedBase(rec, true) : null;
+    if (!base) return { shown: this.keptTables(rec, page), dismissed: marks.map((mark) => ({ mark, applied: false })) };
+    const view = this.pageView(rec, base, page, marks);
+    return {
+      shown: view.shown,
+      dismissed: marks.map((mark) => ({ mark, applied: view.applied.includes(mark.id) })),
+    };
   }
 
   /**
@@ -1471,7 +1671,7 @@ export class EvidenceStore {
    */
   keptWords(rec: EvidenceRecord, page: number): ScanWord[][] | null {
     const part = this.partOf(rec);
-    if (part && this.cachedText(part.parent)) return this.keptWords(part.parent, part.from + page - 1);
+    if (part && this.cachedBase(part.parent)) return this.keptWords(part.parent, part.from + page - 1);
     const own = readJson<ScanWord[][] | null>(this.wordsFile(rec, page), null);
     if (part && !own) return this.keptWords(part.parent, part.from + page - 1);
     return own;
@@ -1479,6 +1679,7 @@ export class EvidenceStore {
 
   /** Keeps the words of one page read again, for a document whose words were not kept. */
   keepWords(rec: EvidenceRecord, page: number, lines: ScanWord[][]): void {
+    this.forgetDismissed();
     atomicWrite(this.wordsFile(rec, page), JSON.stringify(lines));
   }
 

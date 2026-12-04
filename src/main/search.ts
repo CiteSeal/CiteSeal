@@ -218,11 +218,45 @@ export function createSearch(deps: {
     return reading;
   }
 
+  /** The tables dismissed on each file the index was last made with, by the file's evidence id; a file's pages are kept again when this changes. */
+  const indexedWith = new Map<string, string>();
+
+  /** A document's pages kept again in the index, for a document whose text changed: a table dismissed or shown again. */
+  function retext(projectId: string, root: EvidenceRecord): void {
+    for (const rec of [root, ...deps.evidence.partsOf(root)]) {
+      if (!fullText.hasDocument(projectId, rec.id)) continue;
+      const text = deps.evidence.keptText(rec);
+      if (text?.pages.length) fullText.putDocument(rec, fileKey(rec.sourceId, rec.fileRef), text, now());
+    }
+    indexedWith.set(
+      root.id,
+      deps.evidence
+        .dismissalsOf(projectId)
+        .filter((d) => d.evidenceId === root.id)
+        .map((d) => d.id)
+        .join(','),
+    );
+  }
+
+  /** A dismissal a teammate made (or took back) arrives without this computer having kept the file's pages again. */
+  function refreshDismissed(project: Project): void {
+    const marks = new Map<string, string[]>();
+    for (const d of deps.evidence.dismissalsOf(project.id))
+      marks.set(d.evidenceId, [...(marks.get(d.evidenceId) ?? []), d.id]);
+    for (const id of new Set([...marks.keys(), ...indexedWith.keys()])) {
+      if ((indexedWith.get(id) ?? '') === (marks.get(id) ?? []).join(',')) continue;
+      const root = deps.evidence.recordsOf(project.id).find((e) => e.id === id);
+      if (root) retext(project.id, root);
+      else indexedWith.delete(id);
+    }
+  }
+
   /**
    * Keep the text of documents read some other way (opened by a person or the assistant) for files the index has
    * not got at that version. Only the text already kept beside each document is used; nothing is read here.
    */
   function keepRecorded(project: Project): void {
+    refreshDismissed(project);
     const latest = new Map<string, EvidenceRecord>();
     for (const e of deps.evidence.recordsOf(project.id)) {
       // A part cut from a file is a document of its own, searched under its own name; its pages are the file's.
@@ -459,6 +493,7 @@ export function createSearch(deps: {
       });
       return result;
     },
+    retext,
     status(project: Project): IndexStatus {
       const st = fullText.stats(project.id);
       return { ...st, bytes: fullText.textBytes(project.id) };

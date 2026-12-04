@@ -740,6 +740,8 @@ export interface DocumentHints {
   unsurePages?: number[];
   /** The pages of a document read by text recognition that have tables, and how many each has, by page number; absent when there are none. */
   tablePages?: Record<number, number>;
+  /** The pages that have tables a person dismissed as not tables, and how many each has, by page number; absent when there are none. */
+  dismissedTablePages?: Record<number, number>;
   /**
    * How many documents the app thinks this file holds, when its text has been read, it is an original PDF and the
    * pages carry real evidence (exhibit stamps, repeated pages): the screen offers to look at them. From the text
@@ -1796,6 +1798,39 @@ export interface PageTable {
   y0: number;
   x1: number;
   y1: number;
+}
+
+/**
+ * A person's decision that a table text recognition found on one page of one document is not a table. It is stored
+ * against the file (a part's page is the file's page), by the document's fingerprint, so it applies to that content
+ * and no other. The table is told by where it sits on the page, not by a number, so the decision still holds when
+ * the document is read again and the same table is found again.
+ */
+export interface TableDismissal {
+  id: string;
+  projectId: string;
+  /** The document it was decided on: the file, not a part cut from it. */
+  evidenceId: string;
+  sha256: string;
+  /** The page of that document, from 1. */
+  page: number;
+  /** Where the table sat on the page, as fractions of its width and height, when it was found. */
+  box: { x0: number; y0: number; x1: number; y1: number };
+  /** Its cells as they were found, so the table can be named in the panel and a quote of its rows still checks. */
+  rows: string[][];
+  by: string;
+  at: string;
+}
+
+/** A table that was dismissed on a page, as the panel lists it for a way back. */
+export interface DismissedTable {
+  id: string;
+  rows: number;
+  columns: number;
+  /** The words of its heading row, to tell it from another dismissed on the same page. */
+  heading: string;
+  /** Whether the page is written without it now. Not so while the words the page was read from are not kept here: it applies when the document is read next. */
+  applied: boolean;
 }
 
 // The calls the screens can make are in ./api; they are re-exported here so one import serves both.

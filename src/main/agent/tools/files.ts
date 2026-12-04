@@ -70,7 +70,10 @@ export function fileTools(kit: ToolKit): AgentTool[] {
           problems.push(`${which}: ${text.unit} ${c.page} does not exist ("${rec.name}" has ${text.pages.length}).`);
         else if (c.quote !== null && normalizeForMatch(c.quote).length < 8)
           problems.push(`${which}: the quotation is too short to check; quote at least a few words.`);
-        else if (c.quote !== null && !quoteAppears(pageText, c.quote, isMarkdownName(rec.name)))
+        else if (
+          c.quote !== null &&
+          !quoteAppears(pageText, c.quote, isMarkdownName(rec.name), text.dismissed?.[c.page])
+        )
           problems.push(`${which}: the quotation does not appear verbatim on ${text.unit} ${c.page} of "${rec.name}".`);
       } catch (err) {
         problems.push(`${which}: ${errorText(err)}`);

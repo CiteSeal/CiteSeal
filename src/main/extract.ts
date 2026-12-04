@@ -44,6 +44,12 @@ export interface ExtractedText {
    * each has. The grids themselves are kept a page at a time beside the document's copy.
    */
   tables?: Record<number, number>;
+  /**
+   * For a page where a person said a table that was found is not one: the Markdown of each such table, as it was
+   * written before. The page's text now reads those lines as lines. These are not shown; they are what a quote made
+   * of the table's rows, with its pipes, is still checked against.
+   */
+  dismissed?: Record<number, string[]>;
   /** Videos only: times[i] is the moment, in seconds, that pages[i] was sampled at. */
   times?: number[];
 }
@@ -587,14 +593,22 @@ const LINE_END_HYPHEN = /[-\u00ad\u2010\u2011][ \t]*\r?\n[ \t]*/g;
  * that was read by the recognizer is also tried without the header, footer and stamp lines written after its body,
  * and a quote running across a line that ends in a hyphen is found whether the quote joins the word, keeps the
  * hyphen or spaces it: "court mandated", "court-mandated" and "courtmandated" all match "court-" ending one line
- * and "mandated" starting the next. A quote that runs from a header into the body, or from the body into a footer,
+ * and "mandated" starting the next. A quote written as a table's row, with pipes, is its words, found on a page that
+ * has them as lines. A quote that runs from a header into the body, or from the body into a footer,
  * is found too: that is the order the page's words are laid down in, though the text writes them after the body. The
  * text itself is kept as printed.
  */
-export function quoteAppears(pageText: string, quote: string, markdown = false): boolean {
+export function quoteAppears(pageText: string, quote: string, markdown = false, dismissed: string[] = []): boolean {
   const q = normalizeForMatch(quote);
   if (q.length === 0) return false;
   if (normalizeForMatch(pageText).includes(q)) return true;
+  // A quote of a table's row, with its pipes, is the words of the row: found on a page that reads them as lines too.
+  if (q.includes('|')) {
+    const bare = normalizeForMatch(withoutTablePipes(quote));
+    if (bare !== '' && normalizeForMatch(withoutTablePipes(pageText)).includes(bare)) return true;
+  }
+  // A table a person said is not one is no longer written as a table, and a quote of it as it was written still holds.
+  if (dismissed.some((table) => quoteAppears(table, quote, markdown))) return true;
   if (markdown && normalizeForMatch(markdownText(pageText)).includes(q)) return true;
   // A table the recognizer's page carries is written with pipes between its cells; a quote may run across them.
   if (WRITTEN_TABLE.test(pageText) && normalizeForMatch(withoutTablePipes(pageText)).includes(q)) return true;

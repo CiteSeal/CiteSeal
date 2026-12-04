@@ -46,6 +46,14 @@ function markdownWith(linksAsText: boolean) {
   const m = new Marked({ gfm: true, breaks: false, async: false });
   m.use({
     renderer: {
+      // A transcript made now keeps a line break the model wrote where the line before it is short (see keepShortLines).
+      ...(linksAsText
+        ? {
+            paragraph(token) {
+              return `<p>${keepShortLines(this.parser.parseInline(token.tokens), token.text)}</p>\n`;
+            },
+          }
+        : {}),
       html({ text }) {
         return /^<\/?u>$/i.test(text.trim()) ? text : esc(text);
       },
@@ -66,6 +74,30 @@ function markdownWith(linksAsText: boolean) {
   });
   return m;
 }
+/**
+ * A line of this many characters or fewer, followed by another line of the same paragraph, is a line the model meant
+ * to end there: an address, a letterhead, a signature block. Text wrapped only by a page's width is written (the prompt
+ * asks) as one line, and a model that wraps anyway does so near 70 to 80 characters, past this, so it still joins. The
+ * lines of the sample letterhead are 22 to 38 characters.
+ */
+const SHORT_LINE = 60;
+
+/**
+ * Markdown joins the lines of a paragraph, so a letterhead would print as one run-on line. This puts a break after each
+ * short line and leaves the rest joined. It works on the finished HTML, so emphasis, tables and code are not touched,
+ * and does nothing when the newlines in the HTML and in the source do not match one for one (an explicit break the
+ * model wrote with two spaces has already been made).
+ */
+function keepShortLines(html: string, source: string): string {
+  const lines = source.split('\n');
+  if (lines.length < 2) return html;
+  const parts = html.split('\n');
+  if (parts.length !== lines.length) return html;
+  return parts
+    .map((part, i) => (i === parts.length - 1 ? part : `${part}${lines[i].length <= SHORT_LINE ? '<br>' : ''}\n`))
+    .join('');
+}
+
 const markdown = markdownWith(false);
 const transcriptMarkdownIt = markdownWith(true);
 const renderMarkdown = (md: string, md_ = markdown) => md_.parse(md) as string;
@@ -127,7 +159,10 @@ function renderPage(md: string): string {
   const { source, found, token } = takeAsides(md);
   let html = renderMarkdown(source, transcriptMarkdownIt);
   found.forEach((a, i) => {
-    const span = asideHtml(a, transcriptMarkdownIt.parseInline(a.text) as string);
+    const span = asideHtml(
+      a,
+      a.lines.map((l) => transcriptMarkdownIt.parseInline(l) as string),
+    );
     // On a line of its own the token has been made a paragraph; a span is not one.
     html = html.replace(`<p>${token(i)}</p>`, () => span).replace(token(i), () => span);
   });
@@ -222,7 +257,12 @@ export function transcriptHtml(parent: EvidenceRecord, pages: PrintedPage[], abo
   .md table { border-collapse: collapse; margin: .4em 0 .75em; font-size: .92em; max-width: 100%; }
   .md th, .md td { border: 1px solid #999; padding: .2em .5em; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
   /* What sits on top of the page, or apart from its text: drawn in place, outlined, with the words under it still readable. */
-  .ov { position: absolute; z-index: 2; box-sizing: border-box; max-width: 46%; padding: .2em .5em; font: .85em/1.25 Helvetica, Arial, sans-serif; overflow-wrap: anywhere; transform: translate(var(--tx, 0), var(--ty, 0)) rotate(var(--rot, 0deg)); }
+  .ovrow { position: absolute; left: 0; right: 0; z-index: 2; display: flex; align-items: flex-start; pointer-events: none; }
+  .ovgap { flex: 0 1 0; min-width: 0; }
+  .ov { box-sizing: border-box; padding: .2em .5em; font: .85em/1.25 Helvetica, Arial, sans-serif; transform: rotate(var(--rot, 0deg)); }
+  /* In a box the model judged, the thing is at least that wide and as wide as its longest line; it wraps only past the page's edge. */
+  .ov.boxed { flex: 0 0 auto; max-width: 100%; min-height: 100%; overflow-wrap: break-word; }
+  .ov[class*='at-'] { position: absolute; z-index: 2; width: max-content; max-width: 90%; overflow-wrap: break-word; transform: translate(var(--tx, 0), var(--ty, 0)) rotate(var(--rot, 0deg)); }
   .ov i, .flowbox b { font: normal .62em/1 Helvetica, Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
   .ov i { display: block; margin-bottom: .2em; }
   .at-top-left { left: 2%; top: 2%; } .at-top { left: 50%; top: 2%; --tx: -50%; } .at-top-right { right: 2%; top: 2%; }

@@ -342,6 +342,7 @@ export function createMove(deps: MoveDeps) {
     for (const a of db.annotations.filter(mine)) a.by = as(a.by);
     for (const n of db.fileNotes.filter(mine)) if (n.updatedBy) n.updatedBy = as(n.updatedBy);
     for (const l of db.fileLinks.filter(mine)) l.by = as(l.by);
+    for (const t of db.tableDismissals.filter(mine)) t.by = as(t.by);
     for (const g of db.frameGrabs.filter(mine)) g.by = as(g.by);
     for (const x of [...db.annotations.filter(mine), ...db.frameGrabs.filter(mine)])
       if (x.resolved) x.resolved = { ...x.resolved, by: as(x.resolved.by) };

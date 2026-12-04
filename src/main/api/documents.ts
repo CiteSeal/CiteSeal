@@ -6,6 +6,7 @@ import {
   type EvidenceRecord,
   type FrameGrab,
   type PageTable,
+  type TableDismissal,
   HIGHLIGHT_COLORS,
   type DocumentHints,
   type ViewedDocument,
@@ -37,7 +38,7 @@ function tableOf(tables: PageTable[], index: number): PageTable {
 /** Opening documents in the viewer: scanned words, video frames, frozen copies and annotations. */
 export function documentMethods(
   ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs' | 'exported'> & {
-    storage: Pick<ApiContext['storage'], 'fileOfDocument'>;
+    storage: Pick<ApiContext['storage'], 'fileOfDocument' | 'search'>;
     access: Pick<ApiContext['access'], 'projectFor'>;
     transcripts: Pick<ApiContext['transcripts'], 'freeze' | 'scanLines'>;
   } & { api: Pick<Api, 'viewDocument'> },
@@ -48,6 +49,9 @@ export function documentMethods(
   | 'pageTables'
   | 'pageTableCsv'
   | 'exportPageTable'
+  | 'dismissedTables'
+  | 'dismissTable'
+  | 'restoreTable'
   | 'readAgain'
   | 'findDocumentParts'
   | 'splitDocument'
@@ -97,9 +101,12 @@ export function documentMethods(
     // An original PDF already read that looks like several documents: worked out from the kept text alone (a few
     // regular expressions over the pages, about 20 ms for 250 pages, and remembered by fingerprint), never from the PDF.
     const holds = kind === 'pdf' && !record.derivedFrom ? holdsOf(record.sha256, text) : undefined;
+    const marked = evidence.dismissedPages(record, text.pages.length);
+    const dismissed = Object.keys(marked).length > 0 ? marked : undefined;
     return {
       ...(unsure.length > 0 ? { unsurePages: unsure } : {}),
       ...(readable && text.tables ? { tablePages: text.tables } : {}),
+      ...(readable && dismissed ? { dismissedTablePages: dismissed } : {}),
       ...(holds ? { holdsDocuments: holds } : {}),
     };
   };
@@ -122,18 +129,18 @@ export function documentMethods(
 
     async pageTables(projectId, evidenceId, page) {
       projectFor(projectId, false);
-      return evidence.keptTables(evidence.get(evidenceId, projectId), page);
+      return evidence.tablesOn(evidence.get(evidenceId, projectId), page).shown;
     },
 
     async pageTableCsv(projectId, evidenceId, page, index) {
       projectFor(projectId, false);
-      return csv(tableOf(evidence.keptTables(evidence.get(evidenceId, projectId), page), index).rows);
+      return csv(tableOf(evidence.tablesOn(evidence.get(evidenceId, projectId), page).shown, index).rows);
     },
 
     async exportPageTable(projectId, evidenceId, page, index) {
       const { member } = projectFor(projectId, false);
       const record = evidence.get(evidenceId, projectId);
-      const table = tableOf(evidence.keptTables(record, page), index);
+      const table = tableOf(evidence.tablesOn(record, page).shown, index);
       const base = fileNameBase(`${record.name.replace(/\.[^.]*$/, '')}-p${page}-table${index + 1}`);
       const file = await deps.chooseSavePath(`${base}.xlsx`);
       if (!file) return null;
@@ -164,6 +171,79 @@ export function documentMethods(
       });
       exported.add(file);
       return { file, sha256, bytes: bytes.length };
+    },
+
+    async dismissedTables(projectId, evidenceId, page) {
+      projectFor(projectId, false);
+      return evidence.tablesOn(evidence.get(evidenceId, projectId), page).dismissed.map(({ mark, applied }) => ({
+        id: mark.id,
+        rows: mark.rows.length,
+        columns: mark.rows[0]?.length ?? 0,
+        heading: (mark.rows[0] ?? []).filter((c) => c !== '').join(', '),
+        applied,
+      }));
+    },
+
+    async dismissTable(projectId, evidenceId, page, index) {
+      const { member } = projectFor(projectId, true);
+      const record = evidence.get(evidenceId, projectId);
+      const table = tableOf(evidence.tablesOn(record, page).shown, index);
+      const at = evidence.pageInFile(record, page);
+      const mark: TableDismissal = {
+        id: newId('tdm'),
+        projectId,
+        evidenceId: at.root.id,
+        sha256: at.root.sha256,
+        page: at.page,
+        box: { x0: table.x0, y0: table.y0, x1: table.x1, y1: table.y1 },
+        rows: table.rows,
+        by: member.id,
+        at: now(),
+      };
+      db.tableDismissals.push(mark);
+      // It has to change the page, or it would only hide a table that is still in the text: the words it is written
+      // from are kept with the reading, and a document read before they were (or whose copy was let go) says so.
+      if (!evidence.tablesOn(record, page).dismissed.some((d) => d.mark.id === mark.id && d.applied)) {
+        db.tableDismissals = db.tableDismissals.filter((d) => d.id !== mark.id);
+        throw new Error(
+          `The words this page was read from are not kept here, so its table cannot be shown as lines. Read "${record.name}" again with text recognition first.`,
+        );
+      }
+      store.save();
+      audit.append({
+        actor: member.id,
+        projectId,
+        action: 'document.table_dismiss',
+        detail: {
+          evidenceId: record.id,
+          name: record.name,
+          page,
+          dismissalId: mark.id,
+          rows: table.rows.length,
+          columns: table.rows[0].length,
+        },
+      });
+      ctx.storage.search.retext(projectId, at.root);
+    },
+
+    async restoreTable(projectId, evidenceId, dismissalId) {
+      const { member } = projectFor(projectId, true);
+      const record = evidence.get(evidenceId, projectId);
+      const { root } = evidence.pageInFile(record, 1);
+      const mark = db.tableDismissals.find(
+        (d) => d.projectId === projectId && d.id === dismissalId && d.sha256 === root.sha256,
+      );
+      if (!mark) throw new Error('That table was not dismissed on this document.');
+      db.tableDismissals = db.tableDismissals.filter((d) => d.id !== mark.id);
+      store.save();
+      const page = mark.page - (evidence.pageInFile(record, 1).page - 1);
+      audit.append({
+        actor: member.id,
+        projectId,
+        action: 'document.table_restore',
+        detail: { evidenceId: record.id, name: record.name, page, dismissalId: mark.id },
+      });
+      ctx.storage.search.retext(projectId, root);
     },
 
     async readAgain(projectId, evidenceId) {

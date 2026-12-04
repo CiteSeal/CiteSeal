@@ -292,7 +292,7 @@ function DocumentPane(
     });
   };
   // The document itself is kept by useViewedDocument; opening another one starts the page view afresh.
-  const { doc, load, readNow } = useViewedDocument(project.id, evidenceId, ctx.notify, props.onClose);
+  const { doc, load, readNow, askHints } = useViewedDocument(project.id, evidenceId, ctx.notify, props.onClose);
   // A document read for the first time is not shown until its pages are read: say how far that has got.
   const reading = useOcrJob(evidenceId, ctx.state.ocrJobs, props.readingOf);
   useEffect(() => {
@@ -1748,8 +1748,16 @@ function DocumentPane(
               </>
             )}
 
-            {doc.tablePages?.[current] ? (
-              <PageTables ctx={ctx} projectId={project.id} evidenceId={evidenceId} page={current} readKey={readKey} />
+            {doc.tablePages?.[current] || doc.dismissedTablePages?.[current] ? (
+              <PageTables
+                ctx={ctx}
+                projectId={project.id}
+                evidenceId={evidenceId}
+                page={current}
+                readKey={readKey}
+                canChange={!readOnly}
+                onChanged={askHints}
+              />
             ) : null}
 
             <div className="row between">
