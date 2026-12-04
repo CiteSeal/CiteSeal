@@ -204,7 +204,7 @@ Opening a document from the Files tab, a citation or a search still shows it alo
   is no **i**.
 - **The buttons in a pane's bar.** A pane that has pages shows its page navigator and zoom buttons; the **×** closes
   the pane. Everything else is in the **⋯** menu (**More for the original**, **More for the transcription**):
-  **Cite-check**, **Highlight an area**, **Place a numbered point** and **Export** (and, where they apply, **Open the
+  **Highlight an area**, **Place a numbered point** and **Export** (and, where they apply, **Open the
   original**, **Open the frozen copy** and **Open the file**). A pane takes one row when it is wide enough (about 540
   pixels, 620 when it has a list of transcriptions), and two otherwise: the name and the menu on the first, the page and
   zoom buttons on the second. While highlighting areas or placing points is on, a button for it shows beside **⋯**;
@@ -266,32 +266,6 @@ one. The messages it quotes or forwards follow, each on a card of its own, inden
 labeled as rebuilt from the email's text. A line above sums up the thread: how many messages, who wrote them, how many
 attachments. A mailbox shows one message a page. Select words anywhere, across messages too, to highlight them or
 quote them in a finding, as in a text document. See [chapter 14](14-file-types.md#email).
-
-### Cite-checking a draft
-
-A memo, a brief or a report in the project can be checked against the evidence before it goes out. Open it and press
-**Cite-check**. The app finds every quotation in it (three words or more in quotation marks), looks for each one in
-every document the project has read, and reads the citation beside it: the page ("p. 6", "pp. 4–5", "at 6"), a
-transcript's page and lines ("45:3-7"), and the document, when the citation names one the project holds by its file
-name, its title or an exhibit number ("Ex. 12"). "Id." is the document cited just before.
-
-Each quotation gets one verdict:
-
-- **Verified**: the words are on the page of the document cited. Spacing, curly or straight quotation marks and
-  dashes do not count, nor do the marks a writer uses to shorten or fit a quotation ("…" or "[…]" for words left out,
-  "[t]he" for a letter changed, "[sic]"); the verdict says when such marks were needed. A document read in sections (a
-  Word file, an email) has no printed pages, so the page cited there is not checked, and the verdict says so.
-- **Wrong page**: the words are in the document cited, on another page.
-- **In another document**: the words are in the project, but not in the document cited.
-- **Not word for word**: the closest passage is shown, with each word the draft adds, leaves out or changes.
-- **Not found**: in no document the project has read.
-
-The dialog opens on the quotations to look at; **Verified** and **All** show the rest. Each has a button to open the
-document at the passage, and one to go to the quotation in the draft. **Save as PDF** saves the report where you
-choose, with the draft's fingerprint. Each check, and each report saved, is noted in the audit log.
-
-The check shows that the words are where they are cited, not that the draft reads them fairly. A document the project
-has not read yet is not searched; **Check** on the Automated checks tab reads every file in its folders.
 
 ### Frozen copies of text documents
 
@@ -424,8 +398,8 @@ Esc.
 
 A single PDF often holds many documents: a volume of court exhibits has a cover, separator pages and each exhibit in
 turn. CiteSeal can find where each one seems to start and end, and, once you have checked and corrected that, split
-the file into **documents** of their own (a **part** of the file) that can be labeled, linked, cited, searched and
-cite-checked one by one.
+the file into **documents** of their own (a **part** of the file) that can be labeled, linked, cited and searched one
+by one.
 
 ### The prompt
 
@@ -548,7 +522,7 @@ page 1 of "State's Exhibit 302" is page 3 of the file.
 ![A part's own screen: its header says which pages of the file it is, and the panel says it is pages 3–5 of the file](../screens/part-document.png)
 
 A part is a document like any other. It can be labeled, linked, highlighted, cited in findings and the chronology,
-searched and cite-checked by itself. Its
+and searched by itself. Its
 page navigator shows both numbers (**1 of 3 (page 3 of the file)**), and the panel says which file it is part of, with a link that
 opens the file at the part's first page. **Open the file** at the top opens the file at the page you are on.
 

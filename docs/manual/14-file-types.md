@@ -324,7 +324,7 @@ What a dismissal does, for everyone on the project, as soon as it is made:
 - **The page reads as plain lines where the table was.** They are exactly the lines the page would have had if the
   finder had not found that table; the page's other tables, headers, footers and stamps are as they were. This is so in
   the text you read, in search, in what the assistant reads (it is told that a person dismissed a table, and its list of
-  pages with tables no longer counts it), in the cite check, and when a quote or a highlight is checked against the page.
+  pages with tables no longer counts it), and when a quote or a highlight is checked against the page.
   Nothing is read again by text recognition: the words kept when the document was read are laid out again.
 - **The words are the same and so is their order, except where a cell ran over more than one line.** A table is written
   row by row, so a cell whose words are on two lines of the page is written whole; as plain lines those words come in

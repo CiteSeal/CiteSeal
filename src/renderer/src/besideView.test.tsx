@@ -211,14 +211,13 @@ describe('a document beside its transcription', () => {
     expect(made.textContent).toContain('Made byOCR (tesseract)');
   });
 
-  it('keeps Cite-check and Export out of the bar of a pane and in one menu for each pane', async () => {
+  it('keeps Export out of the bar of a pane and in one menu for each pane', async () => {
     const { open } = setup([text]);
     open('ev_1');
     fireEvent.click(await screen.findByRole('button', { name: 'View transcript' }));
     const left = await screen.findByRole('region', { name: 'Original' });
     await within(left).findByText('scan.pdf first page');
-    // None of them is a button of the bar itself.
-    expect(within(left).queryByRole('button', { name: 'Cite-check' })).toBeNull();
+    // It is not a button of the bar itself.
     expect(within(left).queryByRole('button', { name: 'Export' })).toBeNull();
     fireEvent.click(within(left).getByRole('button', { name: 'More for the original' }));
     const menu = await screen.findByRole('menu', { name: 'More for the original' });
@@ -226,10 +225,7 @@ describe('a document beside its transcription', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((i) => i.textContent?.trim()),
-    ).toEqual(['Cite-check', 'Export']);
-    // Choosing one does what the button did: Cite-check opens its dialog.
-    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Cite-check' }));
-    expect(await screen.findByRole('dialog')).toBeTruthy();
+    ).toEqual(['Export']);
     // The transcription has a menu of its own.
     expect(screen.getByRole('button', { name: 'More for the transcription' })).toBeTruthy();
   });

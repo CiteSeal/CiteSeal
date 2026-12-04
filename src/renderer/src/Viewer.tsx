@@ -50,7 +50,6 @@ import { count, errorText, Icon, Loading, SealCheck, shortHash, warnFailed } fro
 import { pdfAsset, type Pdf, type Tool, placesOf, PdfPage, TextSection, PictureAreas } from './ViewerPages';
 import { type PickedCell, type Seek, SheetSection } from './ViewerSheet';
 import { EmailSection, ThreadBar } from './ViewerEmail';
-import { CiteCheck } from './CiteCheck';
 import {
   Details,
   DetailsForm,
@@ -196,7 +195,6 @@ function DocumentPane(
   const [readKey, setReadKey] = useState(0);
   const [pdf, setPdf] = useState<Pdf | null>(null);
   const [showing, setShowing] = useState<'pages' | 'thread'>('pages');
-  const [citeChecking, setCiteChecking] = useState(false);
   useEffect(() => setShowing('pages'), [props.evidenceId]);
   const [ratio, setRatio] = useState(1.414);
   const [zoom, setZoom] = useState(1);
@@ -1011,7 +1009,6 @@ function DocumentPane(
     </div>
   );
   // What the header's buttons and a pane's menu both offer, said once.
-  const canCiteCheck = doc.kind === 'pdf' || (doc.kind === 'text' && !sheets);
   const canDraw = Boolean(pdf || picture) && !readOnly;
   const surface = picture ? 'picture' : 'page';
   const toolHint = (t: 'area' | 'point') =>
@@ -1026,7 +1023,6 @@ function DocumentPane(
     setDrawing((d) => (d === t ? false : t));
     setPending(null);
   };
-  const CITE_CHECK_HINT = 'Check every quotation in this document against the documents the project has read';
   const EXPORT_HINT = 'Save a PDF of this document with its highlights, followed by the comments and findings';
   const partHint = partOf && `Open ${partOf.name}, the file this was split from, at the page you are on`;
   const openPartFile = () => partOf && props.onOpen(partOf.evidenceId, partOf.from + current - 1);
@@ -1047,13 +1043,6 @@ function DocumentPane(
       icon: 'external',
       hint: partHint!,
       onSelect: openPartFile,
-    });
-  if (canCiteCheck)
-    menu.push({
-      label: 'Cite-check',
-      icon: 'check',
-      hint: CITE_CHECK_HINT,
-      onSelect: () => setCiteChecking(true),
     });
   if (canDraw)
     menu.push(
@@ -1193,11 +1182,6 @@ function DocumentPane(
               {parsed.isVersion ? 'View original' : 'View transcript'}
             </button>
           )}
-          {canCiteCheck && (
-            <button title={CITE_CHECK_HINT} onClick={() => setCiteChecking(true)}>
-              Cite-check
-            </button>
-          )}
           {pageNav}
           {canDraw && (
             <>
@@ -1258,17 +1242,6 @@ function DocumentPane(
         </header>
       )}
 
-      {citeChecking && (
-        <CiteCheck
-          ctx={ctx}
-          project={project}
-          evidenceId={record.id}
-          name={record.name}
-          onOpen={props.onOpen}
-          onDraftPage={(page) => jump(page)}
-          onClose={() => setCiteChecking(false)}
-        />
-      )}
       {doc.notice && (
         <div className="banner viewer-notice" role="status">
           {doc.notice}

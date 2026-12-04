@@ -407,25 +407,6 @@ describe('child documents', () => {
     expect(found.documents.map((d) => d.evidenceId)).toContain(part.id);
   });
 
-  it('cite-checks a quotation against a part and against the file it is in', async () => {
-    const f = await setup();
-    const volume = await f.acquire('/Case/volume.pdf');
-    const draft = await f.acquire('/Case/draft.md');
-    await f.evidence.text(volume);
-    const [part] = await f.api.splitDocument(f.project.id, volume.id, [{ from: 3, to: 5, title: 'Exhibit 302' }]);
-    const report = await f.api.citeCheckDocument(f.project.id, draft.id);
-    expect(report.documentsSearched).toBe(2);
-    const [result] = report.results;
-    expect(result.verdict).toBe('verified');
-    const where = [result.found?.[0], ...(result.found ?? [])].filter(Boolean);
-    expect(where.map((w) => [w!.evidenceId, w!.page])).toEqual(
-      expect.arrayContaining([
-        [part.id, 2],
-        [volume.id, 4],
-      ]),
-    );
-  });
-
   describe('the assistant', () => {
     const answer = (f: Awaited<ReturnType<typeof setup>>, text: string) => {
       const chat = f.store.loadChat('chat_1');

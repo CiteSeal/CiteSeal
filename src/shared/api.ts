@@ -20,7 +20,6 @@ import type {
   Connection,
   EvidenceRecord,
   ExportFormat,
-  CiteCheckReport,
   Communications,
   MissingDocument,
   ExportResult,
@@ -321,13 +320,6 @@ export interface Api {
    * or find it unpacked already. Opening the email is recorded as an access. Returns the attachment's record id.
    */
   openEmailAttachment(projectId: string, evidenceId: string, part: string): Promise<string>;
-  /**
-   * Check every quotation in a draft (a document of the project: a memo, a brief) against the documents the project
-   * has read: where its words are, and whether that is the document and page its citation gives. Logged.
-   */
-  citeCheckDocument(projectId: string, evidenceId: string): Promise<CiteCheckReport>;
-  /** The same check, saved as a PDF report where the person chooses. Null when they cancel. */
-  exportCiteCheck(projectId: string, evidenceId: string): Promise<ExportResult | null>;
   /**
    * Ask a model (`profileId`) whether a finding's quotations, each sent with the words around it, support what the
    * finding says, and for the strongest reading against it. Kept on the finding as the model's reading; logged as a

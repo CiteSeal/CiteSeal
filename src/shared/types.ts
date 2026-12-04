@@ -701,51 +701,6 @@ export interface EmailView {
   pages?: string[];
 }
 
-/** Where a quotation was found: a document, and its page (or section, sheet, message). */
-export interface CiteLocation {
-  evidenceId: string;
-  name: string;
-  page: number;
-  unit: string;
-}
-
-/**
- * One quotation of a draft, checked. "verified": found where it is cited (or anywhere, when the citation names no
- * document the project holds). "wrong-page": found in the document, not on the page cited. "other-document": found,
- * but not in the document cited. "differs": not found word for word; its closest passage is given. "not-found".
- */
-export interface CiteCheckResult {
-  quote: string;
-  /** The draft's page or section it is on. */
-  draftPage: number;
-  /** The citation written beside it. */
-  citedAs: string;
-  /** The documents and pages the citation gives, as the app reads them. */
-  citedDocuments?: string[];
-  citedPages?: [number, number];
-  verdict: 'verified' | 'wrong-page' | 'other-document' | 'differs' | 'not-found';
-  /**
-   * How the words were found: "exact" word for word; "capitals" all but capital letters; "marked" with the marks a
-   * writer uses to shorten or fit a quotation (an ellipsis, a letter changed in brackets, [sic]).
-   */
-  how?: 'exact' | 'capitals' | 'marked';
-  /** Where the words are: the place that bears on the verdict first. */
-  found: CiteLocation[];
-  /** The page cited could not be checked: the document is read in sections, not in its printed pages. */
-  pageUnchecked?: boolean;
-  /** For a quotation not found word for word: the passage most like it, and the words that differ. */
-  closest?: { passage: string; changes: { draft: string; document: string }[]; share: number };
-}
-
-export interface CiteCheckReport {
-  draft: { evidenceId: string; name: string; sha256: string; unit: string };
-  checkedAt: string;
-  checkedBy: string;
-  /** How many documents' text was searched, and how many in the project's folders have not been read yet. */
-  documentsSearched: number;
-  results: CiteCheckResult[];
-}
-
 /**
  * What a document's reading says about it, for its panel. They are known only once its text has been read, so a
  * document opened before then has none, and `documentHints` gives them when the reading is done.
