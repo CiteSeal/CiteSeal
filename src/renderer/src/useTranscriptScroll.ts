@@ -23,6 +23,9 @@ export function useTranscriptScroll(session: unknown, content: DependencyList) {
   const held = useRef(false);
   /** True while a smooth scroll to the bottom is on its way there. */
   const gliding = useRef(false);
+  /** The height a smooth scroll to the bottom is aiming at, and the jump that ends it should it fall short. */
+  const glideTo = useRef(0);
+  const glideEnd = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // Off-screen turns are laid out lazily (content-visibility), so the height keeps growing for a few frames after
   // the first jump. Keep pinning to the bottom until it stops changing.
   const settle = useRef(0);
@@ -49,7 +52,16 @@ export function useTranscriptScroll(session: unknown, content: DependencyList) {
     if (!el) return;
     if (smooth) {
       gliding.current = true;
+      glideTo.current = el.scrollHeight;
       el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+      // Turns laid out as the glide passes them make the transcript longer than it aimed for. Should it end short
+      // of the bottom, it is finished with a jump.
+      clearTimeout(glideEnd.current);
+      glideEnd.current = setTimeout(() => {
+        if (!gliding.current || !following.current) return;
+        gliding.current = false;
+        pin();
+      }, 900);
     } else pin();
   };
   const byReader = () => held.current || Date.now() - touched.current < 400;
@@ -67,6 +79,12 @@ export function useTranscriptScroll(session: unknown, content: DependencyList) {
       cancelAnimationFrame(settle.current);
       following.current = false;
       setAtBottom(false);
+    } else if (gliding.current && following.current) {
+      // The transcript grew under the glide: aim it at the new bottom.
+      if (el.scrollHeight > glideTo.current) {
+        glideTo.current = el.scrollHeight;
+        el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+      }
     } else if (following.current && !gliding.current) {
       // The transcript grew under it, or was moved by the page: back to the latest message.
       pin();
@@ -107,6 +125,7 @@ export function useTranscriptScroll(session: unknown, content: DependencyList) {
     return () => {
       window.removeEventListener('focus', onFocus);
       cancelAnimationFrame(settle.current);
+      clearTimeout(glideEnd.current);
     };
   }, []);
   useEffect(() => {
