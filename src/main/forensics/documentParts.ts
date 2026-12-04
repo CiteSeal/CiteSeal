@@ -129,6 +129,62 @@ const none = (rec: EvidenceRecord, why: string, pages = 0): DocumentPartsFound =
 });
 
 /**
+ * The proposal laid against the documents already made from the file. A proposed part made as it stands is marked so.
+ * A document a person made from other pages than a proposal (a part split in two, two parts joined, a run cut short)
+ * is listed as made, and the pages of the proposal it does not cover stay proposed on their own, so that no page is
+ * offered twice and a split that would overlap a document is never proposed.
+ */
+export function settleWithMade(
+  found: DocumentPartProposal[],
+  made: { from: number; to: number; id: string; name: string }[],
+  pageTexts: string[],
+): DocumentPartProposal[] {
+  const out: DocumentPartProposal[] = [];
+  const covered = (n: number) => made.some((m) => m.from <= n && n <= m.to);
+  for (const p of found) {
+    const same = made.find((m) => m.from === p.from && m.to === p.to);
+    if (same) {
+      out.push({ ...p, splitAs: { evidenceId: same.id, name: same.name } });
+      continue;
+    }
+    for (let n = p.from; n <= p.to; n++) {
+      if (covered(n)) continue;
+      let end = n;
+      while (end < p.to && !covered(end + 1)) end++;
+      out.push(
+        n === p.from
+          ? { ...p, to: end }
+          : {
+              ...p,
+              from: n,
+              to: end,
+              title: end === n ? `Page ${n}` : `Pages ${n}–${end}`,
+              reasons: [
+                `These pages were left over from pages ${p.from}–${p.to} after the documents made from the rest of them.`,
+              ],
+              firstWords: firstWords(pageTexts[n - 1] ?? ''),
+            },
+      );
+      n = end;
+    }
+  }
+  const kept = new Set(out.flatMap((p) => (p.splitAs ? [p.splitAs.evidenceId] : [])));
+  for (const m of made) {
+    if (kept.has(m.id)) continue;
+    out.push({
+      from: m.from,
+      to: m.to,
+      title: m.name.replace(/\.pdf$/i, ''),
+      reasons: [],
+      confidence: 1,
+      firstWords: firstWords(pageTexts[m.from - 1] ?? ''),
+      splitAs: { evidenceId: m.id, name: m.name },
+    });
+  }
+  return out.sort((a, b) => a.from - b.from);
+}
+
+/**
  * Where the documents inside an original PDF seem to start and end. Reads the PDF's text first if it has not been
  * read (once, as opening it does), then looks at its pages' sizes and bookmarks, and lists the files attached inside
  * it (they are not unpacked). Changes nothing.
@@ -162,20 +218,20 @@ export async function proposeParts(evidence: EvidenceStore, rec: EvidenceRecord)
     // Without sizes and bookmarks the text alone still gives a proposal.
   }
   const pages = partPagesOf(text, layout.sizes);
-  const already = new Map(evidence.partsOf(rec).map((p) => [p.derivedFrom!.part!, p]));
-  const parts: DocumentPartProposal[] = findParts(pages, layout.outline).map((p) => {
-    const made = already.get(`${p.from}-${p.to}`);
-    return {
-      from: p.from,
-      to: p.to,
-      title: p.title,
-      reasons: p.reasons,
-      confidence: p.confidence,
-      ...(p.placeholder ? { placeholder: true as const } : {}),
-      firstWords: firstWords(text.pages[p.from - 1] ?? ''),
-      ...(made ? { splitAs: { evidenceId: made.id, name: made.name } } : {}),
-    };
+  const found: DocumentPartProposal[] = findParts(pages, layout.outline).map((p) => ({
+    from: p.from,
+    to: p.to,
+    title: p.title,
+    reasons: p.reasons,
+    confidence: p.confidence,
+    ...(p.placeholder ? { placeholder: true as const } : {}),
+    firstWords: firstWords(text.pages[p.from - 1] ?? ''),
+  }));
+  const made = evidence.partsOf(rec).flatMap((e) => {
+    const m = /^(\d+)-(\d+)$/.exec(e.derivedFrom?.part ?? '');
+    return m ? [{ from: Number(m[1]), to: Number(m[2]), id: e.id, name: e.name }] : [];
   });
+  const parts = settleWithMade(found, made, text.pages);
   return {
     evidenceId: rec.id,
     name: rec.name,

@@ -13,7 +13,7 @@ import { fetchPage, snapshotPage } from '../policyPages';
 import { chatHtml, modelsUsed, policyUrls, reportHtml, type ReportInput } from '../report';
 import { chronologyCsv, chronologyDocx, chronologyHtml } from '../chronologyReport';
 import { tableProgress } from '../../shared/reviewTable';
-import { now, sha256Hex } from '../util';
+import { now, saveChosenFile, sha256Hex } from '../util';
 import { clientInfo, type ApiContext } from './context';
 
 /** Exports and reports, and showing saved files. */
@@ -159,7 +159,7 @@ export function exportMethods(
         bytes = await deps.freeze(html(false), footer);
       }
       if (runs.size === 0) evidence.releaseWorkingCopies();
-      fs.writeFileSync(file, bytes);
+      saveChosenFile(file, bytes);
       audit.append({
         actor: member.id,
         projectId,
@@ -195,7 +195,7 @@ export function exportMethods(
         // The findings, and every quotation behind them, to sort and filter in a spreadsheet.
         const findings = await ctx.api.listFindings(projectId);
         const bytes = await xlsxBytes(findingsSheets({ findings, members: db.workspace.members }));
-        fs.writeFileSync(file, bytes);
+        saveChosenFile(file, bytes);
         const sha256 = sha256Hex(bytes);
         audit.append({
           actor: member.id,
@@ -287,7 +287,7 @@ export function exportMethods(
           pages,
         });
         const bytes = await print(html, `${project.name} · CiteSeal review report · generated ${exportedAt}`);
-        fs.writeFileSync(file, bytes);
+        saveChosenFile(file, bytes);
         const sha256 = sha256Hex(bytes);
         audit.append({
           actor: member.id,
@@ -339,7 +339,7 @@ export function exportMethods(
         audit: projectAudit,
       };
       const json = JSON.stringify(bundle, null, 2);
-      fs.writeFileSync(file, json);
+      saveChosenFile(file, json);
       const sha256 = sha256Hex(json);
       audit.append({
         actor: member.id,
@@ -377,7 +377,7 @@ export function exportMethods(
         exportedBy: member.name,
       });
       const bytes = await deps.freeze(html, `${chat.title} · CiteSeal session · exported ${exportedAt}`);
-      fs.writeFileSync(file, bytes);
+      saveChosenFile(file, bytes);
       const sha256 = sha256Hex(bytes);
       audit.append({
         actor: member.id,
@@ -428,7 +428,7 @@ export function exportMethods(
                   `${project.name} · CiteSeal chronology · exported ${exportedAt}`,
                 ),
               );
-      fs.writeFileSync(file, bytes);
+      saveChosenFile(file, bytes);
       const sha256 = sha256Hex(bytes);
       audit.append({
         actor: member.id,
@@ -453,7 +453,7 @@ export function exportMethods(
           `${report.draft.name} · CiteSeal cite-check · ${report.checkedAt}`,
         ),
       );
-      fs.writeFileSync(file, bytes);
+      saveChosenFile(file, bytes);
       const sha256 = sha256Hex(bytes);
       audit.append({
         actor: member.id,
@@ -480,7 +480,7 @@ export function exportMethods(
       });
       await evidence.ensure(record);
       const bytes = evidence.readVerified(record);
-      fs.writeFileSync(file, bytes);
+      saveChosenFile(file, bytes);
       audit.append({
         actor: member.id,
         projectId,

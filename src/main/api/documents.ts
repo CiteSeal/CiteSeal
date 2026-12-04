@@ -21,8 +21,7 @@ import { emailMessages, EMAIL_EXT } from '../email/read';
 import { splitThread } from '../../shared/thread';
 import { citeCheck } from '../citeCheck';
 import type { EmailView } from '../../shared/types';
-import fs from 'node:fs';
-import { csv, newId, now, sha256Hex } from '../util';
+import { csv, newId, now, saveChosenFile, sha256Hex } from '../util';
 import { xlsxBytes } from '../xlsx';
 import { clientInfo, type ApiContext } from './context';
 
@@ -152,7 +151,7 @@ export function documentMethods(
           widths: table.rows[0].map((_, c) => Math.min(60, Math.max(8, ...table.rows.map((r) => r[c].length + 2)))),
         },
       ]);
-      fs.writeFileSync(file, bytes);
+      saveChosenFile(file, bytes);
       const sha256 = sha256Hex(bytes);
       audit.append({
         actor: member.id,
@@ -647,7 +646,7 @@ export function documentMethods(
 
     async saveAnnotation(projectId, input) {
       const { project, member } = projectFor(projectId, true);
-      const saved = await saveAnnotation({ store, audit, evidence }, project, input, {
+      const saved = await saveAnnotation({ store, audit, evidence, scanLines }, project, input, {
         actor: member.id,
         via: 'annotate',
         user: { id: member.id, name: member.name },

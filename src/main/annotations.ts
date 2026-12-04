@@ -1,4 +1,4 @@
-import type { Annotation, HighlightColor, PageRegion, Project } from '../shared/types';
+import type { Annotation, EvidenceRecord, HighlightColor, PageRegion, Project, ScanWord } from '../shared/types';
 import type { AuditLog } from './audit';
 import type { AccessInfo, EvidenceStore } from './evidence';
 import type { Store } from './store';
@@ -6,6 +6,7 @@ import { isMarkdownName, markdownText, quoteAppears } from './extract';
 import { dropThread } from './threads';
 import { newId, now } from './util';
 import { squash } from '../shared/text';
+import { readingOrder } from '../shared/scanOrder';
 
 /**
  * Highlights and comments. Each is anchored to a page and the exact words on it, and is refused
@@ -20,6 +21,30 @@ const onPage = (pageText: string, quote: string, markdown: boolean) =>
   squash(pageText).includes(squash(quote)) ||
   quoteAppears(pageText, quote, markdown) ||
   (markdown && squash(markdownText(pageText)).includes(squash(quote)));
+
+/**
+ * A selection on a scanned page follows the order the words are laid over the page in (a row of a table across, a date
+ * beside its description), which can differ from the order the recognizer wrote the page's text in (the dates down, then
+ * the descriptions). The words are there on the page either way, so the selection is also checked against them.
+ */
+async function onScannedPage(
+  scanLines: ((rec: EvidenceRecord, page: number) => Promise<ScanWord[][] | null>) | undefined,
+  rec: EvidenceRecord,
+  page: number,
+  quote: string,
+): Promise<boolean> {
+  if (!scanLines) return false;
+  try {
+    const lines = await scanLines(rec, page);
+    if (!lines) return false;
+    const text = readingOrder(lines)
+      .map((line) => line.map((w) => w.text).join(' '))
+      .join('\n');
+    return onPage(text, quote, false);
+  } catch {
+    return false;
+  }
+}
 
 export interface AnnotationInput {
   id?: string;
@@ -57,7 +82,13 @@ function checkPoint(p: { x: number; y: number }): { x: number; y: number } {
 }
 
 export async function saveAnnotation(
-  deps: { store: Store; audit: AuditLog; evidence: EvidenceStore },
+  deps: {
+    store: Store;
+    audit: AuditLog;
+    evidence: EvidenceStore;
+    /** The words kept for a scanned page, to check a selection against the order they are laid over it in. */
+    scanLines?: (rec: EvidenceRecord, page: number) => Promise<ScanWord[][] | null>;
+  },
   project: Project,
   input: AnnotationInput,
   access: AccessInfo,
@@ -88,7 +119,10 @@ export async function saveAnnotation(
     const text = await evidence.text(rec);
     const pageText = text.pages[input.page - 1];
     if (pageText === undefined) throw new Error(`"${rec.name}" has no ${text.unit} ${input.page}.`);
-    if (!onPage(pageText, quote, isMarkdownName(rec.name))) {
+    if (
+      !onPage(pageText, quote, isMarkdownName(rec.name)) &&
+      !(await onScannedPage(deps.scanLines, rec, input.page, quote))
+    ) {
       throw new Error(
         `Those words do not appear on ${text.unit} ${input.page} of "${rec.name}", so they cannot be highlighted there.`,
       );

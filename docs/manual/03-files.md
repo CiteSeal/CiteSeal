@@ -164,6 +164,8 @@ transcript. Both open the same screen in the same window: the original on the le
 whichever you started from. A document that has neither shows no button; make a transcript with **Transcribe…** first.
 Opening a document from the Files tab, a citation or a search still shows it alone.
 
+![A scanned laboratory report beside its formatted transcript, on a page with a table](../screens/side-by-side.png)
+
 - **Which transcription.** Above the right pane is its name, for example **Text version made by OCR (…)**. When the
   original has more than one (a formatted transcript and a text version, or text versions made by two ways of
   reading), a list there chooses which is shown. It starts on the formatted transcript if there is one. While the
@@ -171,7 +173,7 @@ Opening a document from the Files tab, a citation or a search still shows it alo
   how many pages are read, and opens when the reading ends; the original is shown at once on the left.
 - **The divider.** Drag the bar between the panes to give one more room, or focus it and press the left and right
   arrows (hold Shift for larger steps). Double-click it, or press Home, to share the width equally. Neither pane
-  goes narrower than 300 pixels. Where you leave it is remembered on this computer, for every document.
+  goes narrower than 330 pixels. Where you leave it is remembered on this computer, for every document.
 - **Linked scrolling.** Scroll either pane and the other follows to the same page, and to the same fraction of the way
   down it, so a page and its text stay level though they are not the same height. The page navigator in either pane
   moves both. **Link scrolling** at the top turns this off, to look at page 3 of one against page 4 of the other, and on
@@ -182,8 +184,8 @@ Opening a document from the Files tab, a citation or a search still shows it alo
   original” lines.** If those lines cannot all be found, in order, the screen says **These have different numbers of
   pages, so scrolling keeps to how far through each you are.** and the panes are matched by how far through the whole
   of each they are.
-- **Each pane's bar** takes two rows, or three in a narrow window: the document's name with its actions, and under them the page and zoom
-  controls.
+- **Each pane's bar** takes two rows at most, even in the narrowest window: the document's name with its actions, and
+  under them the page and zoom controls. A long name is cut short with an ellipsis before any control is hidden.
 - **Each pane is a document screen.** Select words, highlight, draw areas, write findings and add to the chronology in
   either pane, as on a document alone. A highlight made in the transcription is made on the transcription, and its card in
   the panel says it is also recorded against the original.
@@ -400,6 +402,8 @@ documents stays at the top as the list scrolls, and the button stays at the bott
 make, for example **Split into 7 documents**. Nothing is split until you press it. If the file cannot be split, the window says why (it is not a
 PDF, it is a copy the app made, it is protected with a password, or it cannot be read) and offers only **Close**.
 
+![The review window for a scanned volume: a picture of each part's first page, its pages and title, and the documents already split marked as such](../screens/split-review.png)
+
 Each proposed document is a card with:
 
 - **its pages**, for example **Pages 3–5** or **Page 161**;
@@ -472,8 +476,10 @@ document found is not sent unless you put it in.
 Merging and splitting keep the pages side by side: documents can never overlap, and none can reach past the file's last
 page. A card marked **changed** differs from what the app proposed in its pages or title.
 
-A document made from exactly these pages before is shown as **already split**, with the name it was given and **Open**;
-it is not made again.
+A document made before is shown as **already split**, with the name it was given and **Open**; it is not made again.
+This holds when you opened the review again after splitting a run of pages your own way: a proposed part that you cut
+into smaller documents is listed as those documents, and any pages of it that no document was made from stay as parts
+of their own.
 
 The page CiteSeal adds to the end of an exported PDF is never part of a document. **Split into documents** makes every
 document that is in, shows that it is working, then closes and lists them in the panel. If the main process refuses
@@ -496,6 +502,8 @@ here, reads its file the first time. A highlight or finding on a part quotes the
 is, when those words change, as any highlight is on a file read again (see
 [chapter 15](15-limits-and-troubleshooting.md#troubleshooting)). Its page numbers start at 1:
 page 1 of "State's Exhibit 302" is page 3 of the file.
+
+![A part's own screen: its header says which pages of the file it is, and the panel says it is pages 3–5 of the file](../screens/part-document.png)
 
 A part is a document like any other. It can be labeled, linked, highlighted, cited in findings and the chronology,
 searched and cite-checked by itself. Its

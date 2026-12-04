@@ -90,6 +90,44 @@ export function atomicWrite(file: string, data: string | Buffer, mode?: number):
   fs.renameSync(tmp, file);
 }
 
+/**
+ * Saves a file a person chose the place of: an export, a copy, a table. The bytes go to a temporary file beside it and
+ * are renamed into place, so a disk that fills up or a folder that stops being writable leaves no half-written file
+ * and leaves an earlier file of the same name as it was. A failure is told in a sentence a person can act on, in place
+ * of the operating system's code and path.
+ */
+export function saveChosenFile(file: string, data: string | Buffer): void {
+  const tmp = `${file}.${process.pid}.saving`;
+  try {
+    fs.writeFileSync(tmp, data);
+    fs.renameSync(tmp, file);
+  } catch (err) {
+    try {
+      fs.unlinkSync(tmp);
+    } catch {
+      // Nothing was written, or it is not ours to remove.
+    }
+    const name = path.basename(file);
+    const why: Record<string, string> = {
+      EACCES: 'This app is not allowed to write in that folder.',
+      EPERM: 'This app is not allowed to write in that folder.',
+      EROFS: 'That folder is on a disk that cannot be written to.',
+      ENOSPC: 'There is not enough room on that disk.',
+      EDQUOT: 'There is not enough room on that disk.',
+      ENOENT: 'That folder no longer exists.',
+      ENAMETOOLONG: 'The file name is too long.',
+      EISDIR: 'There is a folder with that name.',
+    };
+    const reason = why[(err as NodeJS.ErrnoException).code ?? ''];
+    throw new Error(
+      reason
+        ? `"${name}" was not saved. ${reason} Choose another place.`
+        : `"${name}" was not saved: ${err instanceof Error ? err.message : String(err)}`,
+      { cause: err },
+    );
+  }
+}
+
 export function readJson<T>(file: string, fallback: T): T {
   try {
     return JSON.parse(fs.readFileSync(file, 'utf8')) as T;

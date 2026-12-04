@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { settleWithMade } from '../src/main/forensics/documentParts';
 import { exhibitLabel, findParts, type PartPage, type ProposedPart } from '../src/main/forensics/parts';
 
 const LETTER = { width: 612, height: 792 };
@@ -346,5 +347,48 @@ describe('findParts', () => {
       expectCovers(parts, pages);
       expect(parts.map((p) => p.from)).toEqual([1, 2, 3]);
     });
+  });
+});
+
+describe('the proposal laid against documents already made', () => {
+  const proposal = (from: number, to: number, title: string, extra: object = {}) => ({
+    from,
+    to,
+    title,
+    reasons: ['a stamp'],
+    confidence: 0.9,
+    firstWords: '',
+    ...extra,
+  });
+  const texts = Array.from({ length: 12 }, (_, i) => `page ${i + 1}`);
+
+  it('marks a part made from exactly the proposed pages, as before', () => {
+    const out = settleWithMade([proposal(3, 5, 'Exhibit 302')], [{ from: 3, to: 5, id: 'ev_1', name: 'a.pdf' }], texts);
+    expect(out).toHaveLength(1);
+    expect(out[0].splitAs).toEqual({ evidenceId: 'ev_1', name: 'a.pdf' });
+  });
+
+  it('lists a run a person split into smaller documents as those documents, never as one to split again', () => {
+    const made = [
+      { from: 6, to: 6, id: 'ev_1', name: 'Exhibit 308.pdf' },
+      { from: 7, to: 7, id: 'ev_2', name: 'Exhibit 309.pdf' },
+      { from: 8, to: 9, id: 'ev_3', name: 'Exhibit 310.pdf' },
+    ];
+    const out = settleWithMade([proposal(1, 2, 'Cover'), proposal(6, 9, 'Exhibit')], made, texts);
+    expect(out.map((p) => [p.from, p.to, p.splitAs?.name])).toEqual([
+      [1, 2, undefined],
+      [6, 6, 'Exhibit 308.pdf'],
+      [7, 7, 'Exhibit 309.pdf'],
+      [8, 9, 'Exhibit 310.pdf'],
+    ]);
+  });
+
+  it('keeps the pages of a proposal that no document covers as parts of their own', () => {
+    const out = settleWithMade([proposal(6, 10, 'Exhibit')], [{ from: 7, to: 8, id: 'ev_1', name: 'b.pdf' }], texts);
+    expect(out.map((p) => [p.from, p.to, p.title, p.splitAs?.name])).toEqual([
+      [6, 6, 'Exhibit', undefined],
+      [7, 8, 'b', 'b.pdf'],
+      [9, 10, 'Pages 9–10', undefined],
+    ]);
   });
 });

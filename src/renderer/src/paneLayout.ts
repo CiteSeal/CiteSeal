@@ -3,8 +3,11 @@
  * scrolled to when the other is. No React and no DOM in here, so it is tested on its own (tests/sideBySide.test.ts).
  */
 
-/** The narrowest either pane may be, in pixels. */
-export const MIN_PANE = 300;
+/**
+ * The narrowest either pane may be, in pixels: the least that holds a pane's name and actions on one row and its page
+ * and zoom controls on another (the styles for `.viewer.embedded` are sized to it).
+ */
+export const MIN_PANE = 330;
 /** The width of the divider between them, in pixels. */
 export const DIVIDER = 8;
 /** Where the divider starts: half and half. */

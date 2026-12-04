@@ -375,6 +375,198 @@ shot('providers', async () => {
     .catch(() => {});
 });
 
+// The pictures of a document broken into parts and read by text recognition. Each needs a document of a kind a
+// workspace may not have; where there is none the picture is skipped with a note, and the one in the manual stays.
+class Skip extends Error {}
+const WAIT_READ = 150_000;
+// Waits for the document screen to be ready: the reading of a scan, which is the first thing it shows, to be over.
+const settled = async () => {
+  // A document of one page has no page field, so the screen is known by its header.
+  await w.locator('.viewer-head h1').first().waitFor({ timeout: 30_000 });
+  // The reading of a scan is listed a moment after the screen opens.
+  await w.waitForTimeout(3500);
+  await w
+    .waitForFunction(() => !/Reading (text|the pages)/.test(document.body.innerText), null, { timeout: WAIT_READ })
+    .catch(() => {});
+  await w.waitForTimeout(1200);
+};
+const showDetails = async () => {
+  const show = w.getByRole('button', { name: 'Show the details panel' });
+  if (await show.count()) await show.first().click();
+  await w.waitForTimeout(500);
+};
+// Opens, in the first project that has one, a document that `suits` accepts, looking at no more than `limit` of them.
+// `kind` says which rows to try: the files as added ('original') or the documents made from them ('derived'). A copy
+// of a workspace cannot read the folders it was added from (their names are changed), so the files as added are not
+// listed in it; their screens are reached from what was made from them instead: a part has a button that opens its file,
+// and a transcript one that opens it beside its original, where the transcript can be closed.
+const openDocument = async ({ kind = 'original', name = /\.pdf$/i, suits, limit = 8 }) => {
+  const projects = w.locator('.sidebar button.nav-item');
+  const seen = new Set();
+  const title = () => w.locator('.viewer-head h1').first().innerText();
+  let tried = 0;
+  const consider = async () => {
+    await settled();
+    const listed = await title();
+    if (seen.has(listed)) return false;
+    seen.add(listed);
+    return !suits || (await suits(listed));
+  };
+  for (let i = 0; i < (await projects.count()); i++) {
+    if (/^Get started/.test(await projects.nth(i).innerText())) continue;
+    await projects.nth(i).click();
+    await w.waitForTimeout(600);
+    try {
+      await tab('Files');
+      await w.getByRole('tab', { name: 'List' }).click();
+      await w.locator('.files-table .doc-link').first().waitFor({ timeout: 15_000 });
+    } catch {
+      continue; // a project with no files
+    }
+    const rowsOf = (which) =>
+      w.locator(
+        which === 'derived' ? '.files-table tr.derived-row .doc-link' : '.files-table tr:not(.derived-row) .doc-link',
+      );
+    const back = async () => {
+      await w.keyboard.press('Escape');
+      await w.waitForTimeout(600);
+      await tab('Files');
+    };
+    const listedOriginals = await rowsOf('original').evaluateAll((els) => els.map((e) => e.textContent?.trim() ?? ''));
+    for (const [at, listed] of listedOriginals.entries()) {
+      if (!name.test(listed) || tried++ >= limit) continue;
+      await rowsOf('original').nth(at).click();
+      if (await consider()) return listed;
+      await back();
+    }
+    if (kind === 'derived') {
+      const made = await rowsOf('derived').evaluateAll((els) => els.map((e) => e.textContent?.trim() ?? ''));
+      for (const [at, listed] of made.entries()) {
+        if (!name.test(listed) || tried++ >= limit) continue;
+        await rowsOf('derived').nth(at).click();
+        await settled();
+        if (await suits(listed)) return listed;
+        await back();
+      }
+      continue;
+    }
+    // The files themselves are not listed: reach them from what was made from them.
+    const made = await rowsOf('derived').evaluateAll((els) => els.map((e) => e.textContent?.trim() ?? ''));
+    for (const [at, listed] of made.entries()) {
+      if (!name.test(listed) || tried++ >= limit) continue;
+      await rowsOf('derived').nth(at).click();
+      await settled();
+      const file = w.getByRole('button', { name: 'Open the file' });
+      const original = w.getByRole('button', { name: 'View original' });
+      await file
+        .or(original)
+        .first()
+        .waitFor({ timeout: 15_000 })
+        .catch(() => {});
+      if (await file.count()) await file.click();
+      else if (await original.count()) {
+        await original.click();
+        await w.getByRole('button', { name: 'Close the transcription' }).click({ timeout: 30_000 });
+      } else {
+        await back();
+        continue;
+      }
+      if (await consider()) return await title();
+      await back();
+    }
+  }
+  return null;
+};
+// The page of the open document, from 1 to `upTo`, that has the most tables, or null when none has.
+const tablePage = async (upTo = 12) => {
+  // The tables are listed in the details panel, which a window this narrow starts without.
+  await showDetails();
+  const pages = Number((await w.locator('.viewer-head').first().innerText()).match(/of (\d+)/)?.[1] ?? 1);
+  let best = null;
+  for (let n = 1; n <= Math.min(upTo, pages); n++) {
+    const field = w.getByLabel('Page number').first();
+    await field.fill(String(n));
+    await field.press('Enter');
+    await w.waitForTimeout(1200);
+    const tables = await w.locator('.page-table').count();
+    if (tables > (best?.tables ?? 0)) best = { page: n, tables };
+  }
+  return best;
+};
+const goToPage = async (n) => {
+  const field = w.getByLabel('Page number').first();
+  await field.fill(String(n));
+  await field.press('Enter');
+  await w.waitForTimeout(1500);
+};
+// A file the app has split, or can offer to: it shows the banner about the documents it holds, or lists its parts.
+const holdsParts = () => w.evaluate(() => /holds \d+ documents|Documents in this file/i.test(document.body.innerText));
+shot('split-review', async () => {
+  const found = await openDocument({ suits: holdsParts });
+  if (!found) throw new Skip('no PDF in this workspace holds several documents');
+  await w.getByRole('button', { name: 'Split into documents…' }).click();
+  await w.locator('.split-parts li').nth(2).waitFor({ timeout: 90_000 });
+  // The pictures of the first pages are drawn one after another: wait for them.
+  await w
+    .waitForFunction(() => document.querySelectorAll('.split-thumb canvas').length >= 3, null, { timeout: 60_000 })
+    .catch(() => {});
+  await w.waitForTimeout(2500);
+  // The review opens at the first part it is unsure of; the picture shows it from the top.
+  await w.locator('.split-parts').evaluate((el) => {
+    for (let p = el; p; p = p.parentElement) if (p.scrollHeight > p.clientHeight + 5) p.scrollTop = 0;
+  });
+});
+shot('part-document', async () => {
+  const found = await openDocument({
+    kind: 'derived',
+    suits: () =>
+      w.evaluate(
+        () =>
+          /pages? \d+(–\d+)? of [^\n]+\./i.test(document.body.innerText) &&
+          /of the file\)/.test(document.body.innerText),
+      ),
+  });
+  if (!found) throw new Skip('no document in this workspace was split from a file');
+  await showDetails();
+});
+shot('side-by-side', async () => {
+  const found = await openDocument({
+    suits: async () =>
+      (await w.getByRole('button', { name: 'View transcript' }).count()) > 0 && (await tablePage()) !== null,
+  });
+  if (!found) throw new Skip('no PDF here has both a transcript and a page with a table');
+  const table = await tablePage();
+  await w.getByRole('button', { name: 'View transcript' }).click();
+  await w.getByLabel('Transcription shown').waitFor({ timeout: 30_000 });
+  const options = await w
+    .getByLabel('Transcription shown')
+    .evaluate((s) => [...s.options].map((o) => [o.value, o.textContent]));
+  const formatted = options.find(([, label]) => /transcri/i.test(label) && !/OCR/.test(label)) ?? options[0];
+  await w.getByLabel('Transcription shown').selectOption(formatted[0]);
+  await w.waitForTimeout(2500);
+  await goToPage(table.page);
+  await w.waitForTimeout(1500);
+});
+shot('page-tables', async () => {
+  const found = await openDocument({ suits: async () => (await tablePage()) !== null });
+  if (!found) throw new Skip('no PDF in this workspace has a page with a table');
+  const table = await tablePage();
+  await goToPage(table.page);
+  await showDetails();
+  await w
+    .getByRole('heading', { name: /Tables? on this page/ })
+    .first()
+    .scrollIntoViewIfNeeded();
+});
+shot('text-recognition', async () => {
+  const found = await openDocument({
+    suits: () => w.evaluate(() => /Text recognition was unsure of/.test(document.body.innerText)),
+  });
+  if (!found) throw new Skip('no scanned PDF in this workspace has pages that text recognition was unsure of');
+  await showDetails();
+  await w.getByRole('heading', { name: 'Text recognition' }).first().scrollIntoViewIfNeeded();
+});
+
 // Forms, for checking the app's design; not pictures for the manual. Taken only when asked for by name,
 // or with SCREENS_FORMS=1.
 const settings = async (name) => {
@@ -515,8 +707,11 @@ for (const s of shots) {
     await s.fn();
     await snap(s.name);
   } catch (err) {
-    console.error('failed', s.name, err.message.split('\n')[0]);
-    await snap(`${s.name}-failed`).catch(() => {});
+    if (err instanceof Skip) console.log('skipped', s.name + ':', err.message);
+    else {
+      console.error('failed', s.name, err.message.split('\n')[0]);
+      await snap(`${s.name}-failed`).catch(() => {});
+    }
   }
   await w.keyboard.press('Escape').catch(() => {});
   await w.keyboard.press('Escape').catch(() => {});

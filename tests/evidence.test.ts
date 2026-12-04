@@ -590,6 +590,34 @@ describe('parts of a file', () => {
     expect(f.evidence.partsOf(volume).map((p) => p.derivedFrom!.part)).toEqual(['1-2', '3-4', '5-7']);
   });
 
+  it('accepts a selection that follows the order the words are laid over a scanned page in', async () => {
+    const f = fixture();
+    const volume = await open(f, await textPdf(PAGES));
+    const word = (text: string, x0: number, y0: number) => ({ text, x0, y0, x1: x0 + 0.08, y1: y0 + 0.02 });
+    // The page's text reads "Alpha cover"; laid over the page its words sit on two rows, a date beside a description.
+    const scanLines = async () => [[word('Zulu', 0.1, 0.1), word('Alpha', 0.3, 0.1)], [word('cover', 0.3, 0.14)]];
+    const access = { actor: 'mem_1', via: 'annotate' };
+    const input = { evidenceId: volume.id, page: 1, quote: 'Zulu Alpha cover' };
+    await expect(
+      saveAnnotation({ store: f.store, audit: f.audit, evidence: f.evidence }, f.project, input, access),
+    ).rejects.toThrow(/do not appear on page 1/);
+    const saved = await saveAnnotation(
+      { store: f.store, audit: f.audit, evidence: f.evidence, scanLines },
+      f.project,
+      input,
+      access,
+    );
+    expect(saved.quote).toBe('Zulu Alpha cover');
+    await expect(
+      saveAnnotation(
+        { store: f.store, audit: f.audit, evidence: f.evidence, scanLines },
+        f.project,
+        { ...input, quote: 'Zulu Bravo' },
+        access,
+      ),
+    ).rejects.toThrow(/do not appear on page 1/);
+  });
+
   it('marks a part on its file by arithmetic, for words, areas and points alike', async () => {
     const f = fixture();
     const volume = await open(f, await textPdf(PAGES));

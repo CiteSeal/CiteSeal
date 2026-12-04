@@ -6362,12 +6362,12 @@ body.mac .viewer.standalone .viewer-head {
 .sbs-pane {
   display: flex;
   flex-direction: column;
-  min-width: 300px;
+  min-width: 330px;
   min-height: 0;
 }
 .sbs-pane.left {
   flex: 0 0 auto;
-  max-width: calc(100% - 308px);
+  max-width: calc(100% - 338px);
 }
 .sbs-pane.right {
   flex: 1 1 0;
@@ -6449,11 +6449,27 @@ body.resizing-split * {
 }
 .viewer.embedded .viewer-head {
   flex-wrap: wrap;
-  gap: 6px 8px;
-  padding: 6px 12px;
+  gap: 6px;
+  padding: 6px 8px;
 }
+/* The name gives way first (it is cut with an ellipsis), so that the actions and the
+   page and zoom controls keep to two rows down to the narrowest a pane can be (MIN_PANE in paneLayout.ts). */
 .viewer.embedded .viewer-title {
-  flex: 1 1 200px;
+  flex: 1 1 96px;
+  min-width: 0;
+}
+.viewer.embedded .viewer-head > button {
+  padding: 4px 8px;
+}
+.viewer.embedded .viewer-head .icon-btn,
+.viewer.embedded .page-nav .icon-btn {
+  width: 28px;
+}
+.viewer.embedded .page-nav input {
+  width: 40px;
+}
+.viewer.embedded .segmented button {
+  padding: 0 6px;
 }
 
 /* A pane's header is two rows at most: the name and the actions on the first, the page and zoom controls on the second. */

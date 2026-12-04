@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import { answersColumn, cellKey, normalAnswer } from '../../shared/reviewTable';
 import type { Api, Citation, ReviewCell, ReviewRow, ReviewTable } from '../../shared/types';
 import { checkTypedQuotes } from '../quoteCheck';
@@ -13,7 +12,7 @@ import {
   tableDetail,
   tableFields,
 } from '../reviewTables';
-import { newId, now, sha256Hex, stampReview } from '../util';
+import { newId, now, saveChosenFile, sha256Hex, stampReview } from '../util';
 import { xlsxBytes } from '../xlsx';
 import type { ApiContext } from './context';
 
@@ -323,7 +322,7 @@ export function reviewTableMethods(
       };
       const bytes =
         format === 'csv' ? Buffer.from(reviewTableCsv(input), 'utf8') : await xlsxBytes(reviewTableSheets(input));
-      fs.writeFileSync(file, bytes);
+      saveChosenFile(file, bytes);
       const sha256 = sha256Hex(bytes);
       audit.append({
         actor: member.id,

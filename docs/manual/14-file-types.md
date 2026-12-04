@@ -282,6 +282,8 @@ A quote that runs across the cells of a row is found: the bars between cells and
 are not counted. The assistant is told that a page has tables, that a cell is quoted as it stands, and that a cell may
 be in the wrong column on a poor scan, so it looks at the picture when a figure matters.
 
+![A scanned page with two tables, and the same tables as grids in the panel, each with Copy as CSV and Save as Excel](../screens/page-tables.png)
+
 On the document screen, a page that has tables adds **Table on this page** (or **Tables on this page**) to the panel
 beside the page, under **Text recognition**. Each table is shown as a small grid, headed **Table 1 of 2** when the page
 has more than one, which scrolls sideways inside the panel when it is wide; its column headings wrap so that fewer
@@ -341,6 +343,8 @@ that page, and with more than six pages, **Next unsure page** goes to the next o
 read this document**. It opens the same dialog as **Transcribe…**, with **From page pictures** already chosen, so only
 models that can read pictures are offered (see [Formatted transcripts](#formatted-transcripts)). Nothing is sent until
 you press the dialog's button, and it names where the pictures go first. Each page sent is logged as ever.
+
+![The panel beside a long scan: the pages text recognition was unsure of, as links, with Next unsure page and Have a model read this document](../screens/text-recognition.png)
 
 ## Formatted transcripts
 
