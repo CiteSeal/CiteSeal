@@ -10415,3 +10415,11 @@ details[open] > :not(summary) {
 .unread-backup {
   flex-basis: 100%;
 }
+
+/* The session's message box sits at the foot of the window: what @ offers opens above it. */
+.composer-mention .mention-list {
+  top: auto;
+  bottom: calc(100% + 6px);
+  max-height: 320px;
+  overflow-y: auto;
+}

@@ -44,6 +44,13 @@ The message box is at the bottom of every session. From left to right:
   waits in a numbered list above the box and goes out, in order, once the answer is finished. Remove one with its ×.
   After you press Stop, the queue pauses; **Send now** sends it on.
 
+**Mentioning a document or a person.** Type **@** in the message box and the start of a name: it offers the project's
+documents (those already read) and the people and organizations in its who's who, with what each one is. Use the
+arrow keys and Enter or Tab to choose, or click; Escape closes the list. While the list is open, Enter chooses and does
+not send. The name goes into your message as **@name**, and the assistant is told exactly which document or entry you
+mean, so it reads that document rather than searching for it by name. In the session, a mentioned document is a link
+that opens it, and a mentioned person's name is in bold.
+
 Pick a suggested question in the middle of the screen or type your own. Good first questions:
 
 - "List every document in this project with a one-line description of each."

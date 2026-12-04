@@ -14,6 +14,7 @@ import {
 import { plainTools } from '../../shared/toolLabels';
 import { api } from './api';
 import { Composer, QueuedList } from './ChatComposer';
+import type { MentionDoc, MentionPerson } from './Mention';
 import { HiddenThinking, Reasoning, RunStatus, ToolRow, Turns } from './ChatTurns';
 import { useSessions } from './useSessions';
 import { useTranscriptScroll } from './useTranscriptScroll';
@@ -106,6 +107,38 @@ export function ReviewTab({
       live = false;
     };
   }, [profileKey]);
+  // What the message box offers after @: the project's documents and the people in its who's who, read again when an
+  // answer ends, since the assistant may have read documents or added people.
+  const [mentionDocs, setMentionDocs] = useState<MentionDoc[]>([]);
+  const [mentionPeople, setMentionPeople] = useState<MentionPerson[]>([]);
+  useEffect(() => {
+    if (isRunning) return;
+    let live = true;
+    void Promise.all([api.listEvidence(project.id), api.listPeople(project.id)])
+      .then(([docs, people]) => {
+        if (!live) return;
+        // A .txt beside a file of the same name is most likely its text copy: offered after the original.
+        const originals = docs.filter((d) => !d.derivedFrom);
+        const stem = (n: string) => n.replace(/\.[^.]+$/, '').toLowerCase();
+        const named = new Set(originals.filter((d) => !/\.txt$/i.test(d.name)).map((d) => stem(d.name)));
+        const copy = (n: string) => /\.txt$/i.test(n) && named.has(stem(n));
+        setMentionDocs(
+          [...originals.filter((d) => !copy(d.name)), ...originals.filter((d) => copy(d.name))].map((d) => ({
+            id: d.id,
+            name: d.name,
+          })),
+        );
+        setMentionPeople(
+          people
+            .filter((p) => p.status !== 'rejected')
+            .map((p) => ({ id: p.id, name: p.name, ...(p.role ? { title: p.role } : {}) })),
+        );
+      })
+      .catch(warnFailed('mentions'));
+    return () => {
+      live = false;
+    };
+  }, [project.id, isRunning]);
   // How often each model's provider refused text in this project, read again when an answer ends.
   const [refusals, setRefusals] = useState<Record<string, number>>({});
   // The project's backup reader on this computer: the model that reads what a session's model is refused.
@@ -482,6 +515,8 @@ export function ReviewTab({
               onThinking={changeThinking}
               visionModels={ctx.state.settings.visionModels}
               refusals={refusals}
+              docs={mentionDocs}
+              people={mentionPeople}
               starting
               backup={backup}
               onBackup={chooseBackup}
@@ -737,6 +772,8 @@ export function ReviewTab({
                 onThinking={changeThinking}
                 visionModels={ctx.state.settings.visionModels}
                 refusals={refusals}
+                docs={mentionDocs}
+                people={mentionPeople}
                 context={chat.context}
                 nothingNew={
                   chat.turns.at(-1)?.role === 'summary'

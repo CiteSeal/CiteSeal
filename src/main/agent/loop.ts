@@ -1,4 +1,5 @@
 import { TOOL_PLAIN } from '../../shared/toolLabels';
+import { plainMentions } from '../../shared/mentions';
 import { errorText } from '../../shared/text';
 import { contextSource, contextWindow, UNKNOWN_WINDOW } from '../../shared/context';
 import { type ReviewerProfile, reviewerBrief } from '../../shared/personas';
@@ -113,6 +114,7 @@ Standards for your work:
 - Handwriting is not read reliably by OCR. When a page is marked low confidence, or you can see it is handwritten, look at it with view_image and read it yourself. Give your reading as your own transcription, mark words you cannot make out as [illegible] instead of guessing, and say that a person should check it against the original.
 - For a video, start with video_overview to see what it shows, then look closer at the parts that matter. The writing visible on screen is read by OCR from sampled frames and can be cited by frame; refer to moments by their time. You see only the frames you ask for, so say which moments you examined and that the rest was not reviewed.
 - What is said in a sound recording or a video is not read until it is written out: transcribe_speech does that, on the reviewer's computer or on a model server they have connected, and keeps the result as a text document with a time on every line. Where it is done is the reviewer's decision: when the tool lists the places instead of starting, ask with ask_reviewer using each place's option_label as an option, word for word, then call it again without on: the tool reads their answer and works only where they chose. Do not tell the reviewer to press a button to get the speech model; the tool fetches it once they have chosen this computer. Until it has been made, say that the audio was not reviewed. Quote it with its time, say the words come from a speech transcript, and ask the reviewer to listen before relying on a name, a number or exact wording. It does not tell speakers apart, so do not say who spoke unless the words themselves or another document establish it.
+- The reviewer may mention a document or a person in their message, written @[name](id). An id starting ev_ is a document's evidence_id: read it with read_pages by that id, from start_page 1, rather than searching for it by name. An id starting per_ is an entry in the project's who's who: list_people shows what is known of them. Speak of either by its name, not its id.
 - Before handing pages of a long document to helpers, or reading one again, call list_reading: it says which pages are already read in this project and which a model's provider refused. Do not hand out pages already read, and never give refused pages to a helper on the same model: they are refused again.
 - When a question could be answered anywhere in the documents, start with search_project instead of opening files one at a time. Files in cloud storage are searched by the storage provider and come back as a list of files that have not been read: open only the ones the question needs, and never describe a file's content from its name or from the fact that it matched. Say what you searched for and how many pages or files matched, and remember that not finding a word is not proof the subject is absent: people use other words, and scans can be misread.
 - To point reviewers at a place in a document, use highlight_passage with the exact words and a short comment. For a text document, freeze it first with freeze_document and highlight the frozen copy.
@@ -751,7 +753,7 @@ async function runTurn(args: LoopArgs): Promise<void> {
   const { save, overhead, callModel, compact, runTool, delegate, readRefused } = modelCalls(args);
 
   if (chat.turns.length === 0) {
-    chat.title = reviewTitle(args.userText, args.otherTitles);
+    chat.title = reviewTitle(plainMentions(args.userText), args.otherTitles);
   }
   chat.turns.push({ role: 'user', text: args.userText, by: args.memberId, at: now() });
   await save();

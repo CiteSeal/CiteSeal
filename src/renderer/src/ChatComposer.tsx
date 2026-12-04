@@ -13,6 +13,8 @@ import type { Chat, ModelProfile, ProviderModels, QueuedMessage, Thinking } from
 import { BETWEEN_MESSAGES_SHARE } from '../../shared/context';
 import type { Section } from './Settings';
 import { AccessMark, Icon } from './ui';
+import { MentionArea, type MentionDoc, type MentionPerson } from './Mention';
+import { shownMentions } from '../../shared/mentions';
 
 // The message box of a session: the text, the files just added, the model that answers and how hard
 // it thinks, and the messages waiting their turn above it.
@@ -451,7 +453,7 @@ export function QueuedList({
             <span className="queued-n" aria-hidden="true">
               {i + 1}
             </span>
-            <span className="queued-text">{m.text}</span>
+            <span className="queued-text">{shownMentions(m.text)}</span>
             {removable && (
               <button
                 className="icon-btn ghost"
@@ -497,6 +499,9 @@ export function Composer(props: {
   context?: Chat['context'];
   /** By profile id, how many times its provider refused text in this project. */
   refusals?: Record<string, number>;
+  /** What @ offers in the box: the project's documents, and the people in its who's who. */
+  docs?: MentionDoc[];
+  people?: MentionPerson[];
   /** The message about to be sent starts the session: a profile that refused text here is pointed out first. */
   starting?: boolean;
   /** The project's backup reader (a profile id), and how to choose one: it reads what this model is refused. */
@@ -553,15 +558,20 @@ export function Composer(props: {
         </div>
       )}
       <div className="composer-box">
-        <textarea
+        <MentionArea
+          className="composer-mention"
           rows={lines}
           value={props.value}
           placeholder={props.placeholder}
           autoFocus={props.autoFocus}
-          aria-label="Message to the assistant"
-          onChange={(e) => props.onChange(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
+          ariaLabel="Message to the assistant"
+          docs={props.docs ?? []}
+          people={props.people ?? []}
+          personLabel="In who's who"
+          noneFound="No document read in this project, and no one in its who's who, has that in its name."
+          onChange={props.onChange}
+          onKeys={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               if (canSend) props.onSend();
             }

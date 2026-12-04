@@ -13,6 +13,7 @@ import { plainTools, TOOL_LABEL } from '../../shared/toolLabels';
 import { SEAL_PATH } from '../../shared/brand';
 import { api } from './api';
 import { Icon, Markdown, SealCheck, SealTrace, useNow, warnFailed } from './ui';
+import { Mentions } from './Mention';
 
 // What has been said in a session, as it is drawn: the person's messages, the assistant's answers,
 // each step it took, and the questions it put to the person.
@@ -842,7 +843,9 @@ export const Turns = memo(function Turns({
           return (
             <div key={i} className={`turn user${Date.now() - Date.parse(t.at) < SENT_MS ? ' sent' : ''}`}>
               <div className="who">{member(t.by)}</div>
-              <div className="bubble">{t.text}</div>
+              <div className="bubble">
+                <Mentions text={t.text} onOpen={onOpen} />
+              </div>
             </div>
           );
         }

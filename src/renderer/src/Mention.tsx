@@ -13,6 +13,8 @@ export interface MentionDoc {
 export interface MentionPerson {
   id: string;
   name: string;
+  /** What they are, where known ("Investigator, Calumet County"), shown beside the name in the list. */
+  title?: string;
 }
 
 /** Text with its mentions of other documents as links that open them, and of people as their names. */
@@ -20,7 +22,7 @@ export function Mentions({ text, onOpen }: { text: string; onOpen(evidenceId: st
   return splitMentions(text).map((part, i) =>
     'text' in part ? (
       <span key={i}>{part.text}</span>
-    ) : 'memberId' in part ? (
+    ) : 'memberId' in part || 'personId' in part ? (
       <span key={i} className="mention person">
         {part.name}
       </span>
@@ -62,6 +64,17 @@ export function MentionArea(props: {
   /** False while what is written cannot be sent yet. */
   canSubmit?: boolean;
   onCancel?(): void;
+  /**
+   * The box's own keys while no list is open, for a box whose sending is done by its caller (the session's message
+   * box): called before anything else, and may prevent the default.
+   */
+  onKeys?(e: React.KeyboardEvent<HTMLTextAreaElement>): void;
+  /** What the people offered are called in the list ("Person", "In who's who"). */
+  personLabel?: string;
+  /** Said when nothing has the letters typed in its name. */
+  noneFound?: string;
+  /** Classes for the box (the session's message box opens its list above it). */
+  className?: string;
 }) {
   const own = useRef<HTMLTextAreaElement>(null);
   const box = props.boxRef ?? own;
@@ -74,7 +87,7 @@ export function MentionArea(props: {
         ...(props.people ?? [])
           .filter((p) => p.name.toLowerCase().includes(asking.query.toLowerCase()))
           .slice(0, 4)
-          .map((p) => ({ kind: 'person' as const, id: p.id, name: p.name })),
+          .map((p) => ({ kind: 'person' as const, id: p.id, name: p.name, title: p.title })),
         ...props.docs
           .filter((d) => `${d.name} ${d.title ?? ''}`.toLowerCase().includes(asking.query.toLowerCase()))
           .slice(0, 7)
@@ -88,6 +101,17 @@ export function MentionArea(props: {
   for (const [n, id] of mentionNames(props.value)) names.current.set(n, id);
   const shown = shownMentions(props.value);
   const store = (text: string) => props.onChange(storedMentions(text, names.current));
+
+  /** Where the caret goes once a chosen name is in the text. */
+  const caretAt = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (caretAt.current === null || !el) return;
+    const next = caretAt.current;
+    caretAt.current = null;
+    el.focus();
+    el.setSelectionRange(next, next);
+  }, [shown, box]);
 
   // A box that sends grows with what is written, up to a point, instead of scrolling inside two lines.
   useLayoutEffect(() => {
@@ -111,16 +135,14 @@ export function MentionArea(props: {
     const inserted = `@${name} `;
     store(shown.slice(0, asking.from) + inserted + shown.slice(caret));
     setAsking(null);
-    const next = asking.from + inserted.length;
-    requestAnimationFrame(() => {
-      el?.focus();
-      el?.setSelectionRange(next, next);
-    });
+    // The caret goes after the name as the new text is drawn, before the next key can land: a frame later, a key
+    // typed at once would go to the end of the text instead.
+    caretAt.current = asking.from + inserted.length;
   };
   const listId = `${props.id ?? 'mention'}-list`;
   const ready = props.canSubmit ?? props.value.trim() !== '';
   return (
-    <div className={`mention-box${props.onSubmit ? ' sends' : ''}`}>
+    <div className={`mention-box${props.onSubmit ? ' sends' : ''}${props.className ? ` ${props.className}` : ''}`}>
       <textarea
         ref={box}
         id={props.id}
@@ -145,6 +167,8 @@ export function MentionArea(props: {
         }}
         onKeyDown={(e) => {
           if (offered.length === 0) {
+            props.onKeys?.(e);
+            if (e.defaultPrevented) return;
             if (props.onSubmit && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               if (ready) props.onSubmit();
@@ -206,7 +230,9 @@ export function MentionArea(props: {
             >
               <span className={d.kind === 'person' ? 'mention-person' : undefined}>{d.name}</span>
               {d.kind === 'person' ? (
-                <span className="muted small">Person</span>
+                <span className="muted small">
+                  {d.title ? `${props.personLabel ?? 'Person'} · ${d.title}` : (props.personLabel ?? 'Person')}
+                </span>
               ) : (
                 d.title && <span className="muted small">{d.title}</span>
               )}
@@ -216,9 +242,10 @@ export function MentionArea(props: {
       )}
       {asking && offered.length === 0 && asking.query !== '' && (
         <div className="mention-list muted small" role="status">
-          {props.people
-            ? 'No one on this project, and no document opened in it, has that in its name.'
-            : 'No document opened in this project has that in its name.'}
+          {props.noneFound ??
+            (props.people
+              ? 'No one on this project, and no document opened in it, has that in its name.'
+              : 'No document opened in this project has that in its name.')}
         </div>
       )}
     </div>

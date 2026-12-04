@@ -1,12 +1,17 @@
 /**
- * A mention inside a comment, reply or finding's text: of another document, kept as "@[file name](evidence id)",
- * or of a person, kept as "@[name](member id)". It travels wherever the text does (the shared log, the export) and
- * still reads as the name where nothing turns it into a link.
+ * A mention inside a comment, reply, finding's text or a message to the assistant: of a document, kept as
+ * "@[file name](evidence id)"; of a person on the project, as "@[name](member id)"; of someone in the project's who's
+ * who, as "@[name](person id)". It travels wherever the text does (the shared log, the export) and still reads as the
+ * name where nothing turns it into a link.
  */
 
-const MENTION = /@\[([^\]\n]+)\]\(((?:ev|mem)_[A-Za-z0-9_-]+)\)/g;
+const MENTION = /@\[([^\]\n]+)\]\(((?:ev|mem|per)_[A-Za-z0-9_-]+)\)/g;
 
-export type MentionPart = { text: string } | { name: string; evidenceId: string } | { name: string; memberId: string };
+export type MentionPart =
+  | { text: string }
+  | { name: string; evidenceId: string }
+  | { name: string; memberId: string }
+  | { name: string; personId: string };
 
 export const mentionOf = (target: { id: string; name: string }) =>
   `@[${target.name.replace(/[[\]\n]/g, ' ').trim()}](${target.id})`;
@@ -17,7 +22,13 @@ export function splitMentions(text: string): MentionPart[] {
   let at = 0;
   for (const m of text.matchAll(MENTION)) {
     if (m.index > at) parts.push({ text: text.slice(at, m.index) });
-    parts.push(m[2].startsWith('mem_') ? { name: m[1], memberId: m[2] } : { name: m[1], evidenceId: m[2] });
+    parts.push(
+      m[2].startsWith('mem_')
+        ? { name: m[1], memberId: m[2] }
+        : m[2].startsWith('per_')
+          ? { name: m[1], personId: m[2] }
+          : { name: m[1], evidenceId: m[2] },
+    );
     at = m.index + m[0].length;
   }
   if (at < text.length) parts.push({ text: text.slice(at) });
