@@ -234,6 +234,56 @@ When OCR was unsure of a page, the assistant is told the text is unreliable, usu
 scan or a picture with little writing in it. The document panel counts those pages (see
 [below](#when-ocr-was-unsure-of-a-page)).
 
+### Tables on a scanned page
+
+A table on a page read by OCR is found from where its words sit. The app gathers the words of the page, sets the ones
+at the same height in a row, and cuts the rows into columns where a strip of the page stays clear down the table. A
+block of three or more rows that line up in two or more columns is written in place as a table, in Markdown, with its
+first row as the heading:
+
+```
+| YEAR | APPROVED | DENIED | PENDING |
+| --- | --- | --- | --- |
+| 2020 | 30 | 5 |  |
+| 2024 | 4 | 9 | 3 |
+```
+
+Each cell holds the words OCR read for it, joined by spaces and never moved from one cell to another, so a star or a
+parenthesis in a cell (`**15,16,18`, `16,(17),18`) stays where it was read. A cell with nothing in it is left empty. A
+heading set over two or three lines is joined into one cell, and a second line in a cell (a date over its time) is kept
+in that cell. Specks of the ruling that OCR read as dots, colons and dashes, and a bar stuck to the edge of a word, are
+left out. The page's other text is written as before, and a page with no table reads exactly as it did.
+
+A quote that runs across the cells of a row is found: the bars between cells and the row of dashes under the heading
+are not counted. The assistant is told that a page has tables, that a cell is quoted as it stands, and that a cell may
+be in the wrong column on a poor scan, so it looks at the picture when a figure matters.
+
+On the document screen, a page that has tables adds **Table on this page** (or **Tables on this page**) to the panel
+beside the page, under **Text recognition**. Each table is shown as a small grid, which scrolls sideways inside the
+panel when it is wide, with two buttons:
+
+- **Copy as CSV** puts the table on the clipboard as comma-separated values, ready to paste into a spreadsheet.
+- **Save as Excel** asks where to save an Excel workbook (.xlsx) with the table on one sheet. Every cell is kept as the
+  text that was read, so a number with leading zeros keeps them. The save is recorded in the audit log with the
+  file's fingerprint. Viewers can copy and save too: neither changes the document.
+
+The panel says once that the grid was worked out from where the words sit on the page. Check it against the page before
+relying on a cell. A page with no tables shows nothing of this. Court transcript pages, where the line numbers down the
+margin would pass for a column, are not searched for tables.
+
+What is not handled, because position alone cannot tell:
+
+- A heading over two columns goes into one of them.
+- Two tables side by side on a page read as one, and a short list of two columns of labels and values (a caption beside
+  its signature block, say) can pass as a table if it has three or more rows.
+- Columns set closer together than about two characters, or a table of fewer than three rows, are not found.
+- A page of mostly empty cells is not taken for a table.
+- A table the recognizer read badly, for instance with a column read down the page before the next, can come out with
+  a cell in the wrong column or a row split in two. The words are the recognizer's, so a misread digit stays misread.
+
+A document read by OCR before this version is read again the first time it is opened ([Reading again](#reading-again)),
+and its tables are found then.
+
 ### Reading again
 
 The app reads scans a little differently than it once did. A document read by OCR in an earlier version is read again
@@ -247,7 +297,7 @@ A highlight or a quote on a word that is now read differently is checked against
 see [chapter 15](15-limits-and-troubleshooting.md#troubleshooting).
 
 To make the app read a document again, open a PDF, picture or HEIC photograph and press **Read again with text
-recognition** under **Text recognition** in the panel beside the page. The text and words kept for it are thrown away
+recognition** under **Text recognition** in the panel beside the page. The text, words and tables kept for it are thrown away
 and read again, listed at the bottom of the sidebar while it is read. The page then shows the new words, and the
 reading is recorded in the audit log as the document opened to read it again. A copy the app made, such as a text
 version, cannot be read again; read its original. Viewers cannot read again ([roles](10-teams.md#roles)).
@@ -262,8 +312,8 @@ you press the dialog's button, and it names where the pictures go first. Each pa
 
 ## Formatted transcripts
 
-OCR gives plain text and loses most of the layout: a table becomes a run of words, and a form loses which answer goes with
-which question. Where that matters for a scan or photograph, make a transcript in one of two ways:
+OCR gives plain text and loses most of the layout: a form loses which answer goes with which question, and a table the
+app does not find (see [Tables on a scanned page](#tables-on-a-scanned-page)) becomes a run of words. Where that matters for a scan or photograph, make a transcript in one of two ways:
 
 - **From the document:** open a PDF or picture and press **Transcribe…** beside File details (it is also on the
   file's row on the Files tab), then choose how:

@@ -12,9 +12,13 @@ export function readTools(kit: ToolKit): AgentTool[] {
 
   const PAGE_CHAR_BUDGET = 60_000;
 
+  const TABLES_NOTE =
+    'On these pages text recognition found tables and wrote each as a Markdown table, a cell quoted as it stands in its row. ' +
+    'The grid was worked out from where the words sit, so on a poor scan a cell may be in the wrong column or a row split: use view_image to compare with the page when a figure matters.';
+
   const renderPages = async (evidenceId: string, startPage: number, via: string) => {
     const rec = await open(evidenceId, via);
-    const { unit, pages, ocr, times, unread } = await evidence.text(rec);
+    const { unit, pages, ocr, times, unread, tables } = await evidence.text(rec);
     if (startPage > pages.length) {
       throw new Error(`start_page ${startPage} is past the end; the document has ${pages.length} ${unit}s.`);
     }
@@ -57,6 +61,11 @@ export function readTools(kit: ToolKit): AgentTool[] {
     const shaky = Object.entries(ocr ?? {})
       .filter(([, c]) => c < LOW_OCR_CONFIDENCE)
       .map(([p]) => Number(p));
+    // The pages shown here that text recognition read with tables in them.
+    const tabled = Object.keys(tables ?? {})
+      .map(Number)
+      .filter((p) => p >= startPage && p <= last)
+      .sort((a, b) => a - b);
     const header = {
       evidence_id: rec.id,
       name: rec.name,
@@ -119,6 +128,12 @@ export function readTools(kit: ToolKit): AgentTool[] {
               'Quote the text exactly as it appears here, say that it was read by OCR, and use view_image to check anything that matters.',
           }
         : {}),
+      ...(tabled.length > 0
+        ? {
+            table_pages: tabled,
+            tables_note: TABLES_NOTE,
+          }
+        : {}),
       ...(unread && unread.length > 0
         ? {
             unread_note:
@@ -151,7 +166,7 @@ export function readTools(kit: ToolKit): AgentTool[] {
         'pages. Use read_pages with next_start_page to continue. Text is read from PDF, Word (DOCX and DOC, with notes, headers, comments, tracked changes and hidden text), spreadsheets (XLSX, XLS, ' +
         'ODS; one sheet per unit) and plain-text files; ' +
         'photographs and scans of documents are read by OCR on this computer, and so is the writing visible in a video ' +
-        '(a screen recording, a filmed document), sampled frame by frame. What is said in a sound recording or a video is ' +
+        '(a screen recording, a filmed document), sampled frame by frame. A table on a page read by OCR is written as a Markdown table, found from where its words sit. What is said in a sound recording or a video is ' +
         'read only after transcribe_speech has written it out. A file whose text cannot be read (an unknown ' +
         'format, a video this computer cannot decode) is still acquired and hashed, and the error tells you its evidence_id for inspect_metadata.',
       z.object({ source_id: z.string(), file_id: z.string() }),

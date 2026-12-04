@@ -30,6 +30,10 @@
 - **Read page numbers and captions without a mistake.** A page number at the foot of a scan is sometimes misread
   ("Page 00"), and a caption in two columns is read down one column and then the other, so its sentences can run
   together. The picture is the evidence; check the page against it.
+- **Be sure a table read from a scan is right.** A table on a scanned page is written as a table from where its words
+  sit, so a heading over two columns, two tables side by side, or a column OCR read badly can put a cell in the wrong
+  place, and a short two-column list can be taken for a table. Check a figure against the picture before relying on it
+  (see [chapter 14](14-file-types.md#tables-on-a-scanned-page)).
 - **Read handwriting into quotable text with certainty.** A
   [formatted transcript](14-file-types.md#formatted-transcripts) can be quoted, but it is the model's reading; check
   it against the original. See [chapter 14](14-file-types.md#handwriting).

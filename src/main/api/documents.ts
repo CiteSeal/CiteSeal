@@ -5,6 +5,7 @@ import {
   type Api,
   type EvidenceRecord,
   type FrameGrab,
+  type PageTable,
   HIGHLIGHT_COLORS,
   type ViewedDocument,
 } from '../../shared/types';
@@ -18,7 +19,9 @@ import { emailMessages, EMAIL_EXT } from '../email/read';
 import { splitThread } from '../../shared/thread';
 import { citeCheck } from '../citeCheck';
 import type { EmailView } from '../../shared/types';
-import { newId, now } from '../util';
+import fs from 'node:fs';
+import { csv, newId, now, sha256Hex } from '../util';
+import { xlsxBytes } from '../xlsx';
 import { clientInfo, type ApiContext } from './context';
 
 /** The pages a recognizer read with less confidence than it takes to trust, by number. */
@@ -28,9 +31,16 @@ const lowConfidencePages = (ocr: Record<number, number> | undefined): number[] =
     .map(([page]) => Number(page))
     .sort((a, b) => a - b);
 
+/** One of a page's tables, by its place in the list; throws when there is none there. */
+function tableOf(tables: PageTable[], index: number): PageTable {
+  const table = tables[index];
+  if (!table || table.rows.length === 0) throw new Error('That page has no such table.');
+  return table;
+}
+
 /** Opening documents in the viewer: scanned words, video frames, frozen copies and annotations. */
 export function documentMethods(
-  ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs'> & {
+  ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs' | 'exported'> & {
     storage: Pick<ApiContext['storage'], 'fileOfDocument'>;
     access: Pick<ApiContext['access'], 'projectFor'>;
     transcripts: Pick<ApiContext['transcripts'], 'freeze' | 'scanLines'>;
@@ -38,6 +48,9 @@ export function documentMethods(
 ): Pick<
   Api,
   | 'scanWords'
+  | 'pageTables'
+  | 'pageTableCsv'
+  | 'exportPageTable'
   | 'readAgain'
   | 'viewDocument'
   | 'captureFrame'
@@ -57,7 +70,7 @@ export function documentMethods(
   | 'unlockDocument'
   | 'openDocumentWindow'
 > {
-  const { deps, store, audit, evidence, db, runs } = ctx;
+  const { deps, store, audit, evidence, db, runs, exported } = ctx;
   const { projectFor } = ctx.access;
   const { fileOfDocument } = ctx.storage;
   const { freeze, scanLines } = ctx.transcripts;
@@ -65,6 +78,54 @@ export function documentMethods(
     async scanWords(projectId, evidenceId, page) {
       projectFor(projectId, false);
       return scanLines(evidence.get(evidenceId, projectId), page);
+    },
+
+    async pageTables(projectId, evidenceId, page) {
+      projectFor(projectId, false);
+      return evidence.keptTables(evidence.get(evidenceId, projectId), page);
+    },
+
+    async pageTableCsv(projectId, evidenceId, page, index) {
+      projectFor(projectId, false);
+      return csv(tableOf(evidence.keptTables(evidence.get(evidenceId, projectId), page), index).rows);
+    },
+
+    async exportPageTable(projectId, evidenceId, page, index) {
+      const { member } = projectFor(projectId, false);
+      const record = evidence.get(evidenceId, projectId);
+      const table = tableOf(evidence.keptTables(record, page), index);
+      const base = `${record.name.replace(/\.[^.]*$/, '')}-p${page}-table${index + 1}`
+        .replace(/[^\w.-]+/g, '_')
+        .slice(0, 100);
+      const file = await deps.chooseSavePath(`${base}.xlsx`);
+      if (!file) return null;
+      // Each cell is written as the text it was read as: a number read from a scan is not turned into one.
+      const bytes = await xlsxBytes([
+        {
+          name: `Page ${page} table ${index + 1}`.slice(0, 31),
+          rows: table.rows,
+          widths: table.rows[0].map((_, c) => Math.min(60, Math.max(8, ...table.rows.map((r) => r[c].length + 2)))),
+        },
+      ]);
+      fs.writeFileSync(file, bytes);
+      const sha256 = sha256Hex(bytes);
+      audit.append({
+        actor: member.id,
+        projectId,
+        action: 'document.table_export',
+        detail: {
+          evidenceId: record.id,
+          name: record.name,
+          page,
+          table: index + 1,
+          rows: table.rows.length,
+          columns: table.rows[0].length,
+          sha256,
+          bytes: bytes.length,
+        },
+      });
+      exported.add(file);
+      return { file, sha256, bytes: bytes.length };
     },
 
     async readAgain(projectId, evidenceId) {
@@ -194,12 +255,16 @@ export function documentMethods(
         record.derivedFrom || (kind !== 'pdf' && kind !== 'image')
           ? []
           : lowConfidencePages(evidence.textIfRead(record)?.ocr);
+      // Pages with tables written into their text: the screen lists them beside the page, to copy or save.
+      const tablePages =
+        record.derivedFrom || (kind !== 'pdf' && kind !== 'image') ? undefined : evidence.textIfRead(record)?.tables;
       const out: ViewedDocument = {
         record,
         kind,
         ...(kind === 'pdf' ? { pdf: bytes.toString('base64') } : {}),
         ...(sections ? { sections, unit } : {}),
         ...(unsure.length > 0 ? { unsurePages: unsure } : {}),
+        ...(tablePages ? { tablePages } : {}),
         ...(email ? { email } : {}),
         ...(passwordRequired ? { passwordRequired: true } : {}),
         // A sound recording is played the same way, though it has nothing to show.

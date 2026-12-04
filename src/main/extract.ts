@@ -5,10 +5,10 @@ import { tagPages, type PageLayout } from './forensics/layout';
 import { imageSize } from './forensics/imagesize';
 import { pictureFacts } from './forensics/pdfpage';
 import { readingRule, type PageReading } from './forensics/pagekind';
-import { readPageText } from './forensics/readpage';
+import { readPage } from './forensics/readpage';
 import { suspectTextLayer } from './forensics/textlayer';
 import { LOW_OCR_CONFIDENCE, errorText } from '../shared/text';
-import type { ScanWord } from '../shared/types';
+import type { PageTable, ScanWord } from '../shared/types';
 import { openProtected, PasswordProtected } from './offcrypto';
 import { compoundStreams, isCompoundFile, type OfficeFile } from './cfb';
 
@@ -39,6 +39,11 @@ export interface ExtractedText {
    * MAX_OCR_PAGES pages. They carry the file's own text, whatever it is worth.
    */
   unread?: number[];
+  /**
+   * The pages read by text recognition that have tables written into their text (as Markdown tables), and how many
+   * each has. The grids themselves are kept a page at a time beside the document's copy.
+   */
+  tables?: Record<number, number>;
   /** Videos only: times[i] is the moment, in seconds, that pages[i] was sampled at. */
   times?: number[];
 }
@@ -49,6 +54,8 @@ export interface ExtractedText {
  */
 export interface ReadPages extends ExtractedText {
   words?: Record<number, ScanWord[][]>;
+  /** The tables found on each page that has any, as grids with their boxes (`tables` counts them). */
+  grids?: Record<number, PageTable[]>;
 }
 
 export interface ExtractOptions {
@@ -229,6 +236,13 @@ interface PageJob {
   reading: PageReading;
 }
 
+/** The grids of the pages that have tables, and how many each has, as a result of reading takes them. */
+function tablesOf(grids: Record<number, PageTable[]>): Pick<ReadPages, 'grids' | 'tables'> {
+  const pages = Object.keys(grids).map(Number);
+  if (pages.length === 0) return {};
+  return { grids, tables: Object.fromEntries(pages.map((n) => [n, grids[n].length])) };
+}
+
 /** What the recognizer made of one page, with the picture's size the words are placed on. */
 interface PageRead {
   text: string;
@@ -323,16 +337,19 @@ async function pdfPages(bytes: Buffer, options: ExtractOptions): Promise<ReadPag
     const ocr: Record<number, number> = {};
     const own: Record<number, { text: string; reasons: string[] }> = {};
     const words: Record<number, ScanWord[][]> = {};
+    const grids: Record<number, PageTable[]> = {};
     for (const [n, job] of used) {
       const got = done.get(n)!;
       const ownText = text[n - 1].trim();
       const short = job.reading.rule === 'short';
-      pages[n - 1] = readPageText({
+      const page = readPage({
         reading: got.text,
         layout: got.lines.length > 0 ? layouts.get(n)! : null,
         size: got.size,
         keptOwn: short ? ownText : '',
       });
+      pages[n - 1] = page.text;
+      if (page.tables.length > 0) grids[n] = page.tables;
       ocr[n] = got.confidence;
       if (got.lines.length > 0) words[n] = got.lines;
       if (!short && ownText) own[n] = { text: ownText, reasons: job.reading.reasons };
@@ -345,6 +362,7 @@ async function pdfPages(bytes: Buffer, options: ExtractOptions): Promise<ReadPag
       ...(Object.keys(own).length > 0 ? { own } : {}),
       ...(unread.length > 0 ? { unread } : {}),
       ...(Object.keys(words).length > 0 ? { words } : {}),
+      ...tablesOf(grids),
     };
   } finally {
     await pdf.loadingTask.destroy();
@@ -372,11 +390,13 @@ export async function extractPages(bytes: Buffer, fileName: string, options: Ext
     // One page: only a stamp or sticker can be told apart from the rest (a running header needs three pages).
     const lines = read.lines ?? [];
     const layout = lines.length > 0 ? tagPages([lines])[0] : null;
+    const page = readPage({ reading: read.text, layout, size, keptOwn: '' });
     return {
       unit: 'page',
-      pages: [readPageText({ reading: read.text, layout, size, keptOwn: '' })],
+      pages: [page.text],
       ocr: { 1: read.confidence },
       ...(lines.length > 0 ? { words: { 1: lines } } : {}),
+      ...tablesOf(page.tables.length > 0 ? { 1: page.tables } : {}),
     };
   }
 
@@ -477,10 +497,25 @@ export function markdownText(md: string): string {
   return md
     .replace(/^ {0,3}(#{1,6}\s+|>\s?|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+)/gm, '')
     .replace(/^ {0,3}([-*_]\s*){3,}$/gm, '')
-    .replace(/^\s*\|?(\s*:?-+:?\s*\|)+\s*:?-*:?\s*$/gm, '')
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/(\*\*|__|\*|_|~~|`+)(?=\S)([^]*?\S)\1/g, '$2')
-    .replace(/\|/g, ' ');
+    .replace(TABLE_RULE_ROW, '')
+    .replace(TABLE_PIPE, ' ');
+}
+
+/** The row of dashes under a Markdown table's heading. */
+const TABLE_RULE_ROW = /^\s*\|?(\s*:?-+:?\s*\|)+\s*:?-*:?\s*$/gm;
+/** A table written as Markdown: its heading's row of dashes between pipes. */
+const WRITTEN_TABLE = /^\|(?: ?---+ ?\|)+$/m;
+/** A pipe between cells, or one written \| inside a cell. */
+const TABLE_PIPE = /\\?\|/g;
+
+/**
+ * Markdown tables read as the words of their cells: the pipes and the row of dashes under the heading turned to
+ * spaces. A table the recognizer's text carries is written that way, and a quote may run across the cells of a row.
+ */
+export function withoutTablePipes(text: string): string {
+  return text.replace(TABLE_RULE_ROW, '').replace(TABLE_PIPE, ' ');
 }
 
 /** The lines the recognizer's headers, footers and stamps are written as, after a page's body. */
@@ -501,6 +536,8 @@ export function quoteAppears(pageText: string, quote: string, markdown = false):
   if (q.length === 0) return false;
   if (normalizeForMatch(pageText).includes(q)) return true;
   if (markdown && normalizeForMatch(markdownText(pageText)).includes(q)) return true;
+  // A table the recognizer's page carries is written with pipes between its cells; a quote may run across them.
+  if (WRITTEN_TABLE.test(pageText) && normalizeForMatch(withoutTablePipes(pageText)).includes(q)) return true;
   const lines = pageText.split('\n');
   const body = lines.some((l) => TAG_LINE.test(l)) ? lines.filter((l) => !TAG_LINE.test(l)).join('\n') : null;
   for (const text of body === null ? [pageText] : [pageText, body]) {

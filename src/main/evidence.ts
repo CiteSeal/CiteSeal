@@ -1,7 +1,7 @@
 import { transcriptPages } from './forensics/transcribe';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { CloudEntry, EvidenceRecord, OcrJob, ScanWord, Source } from '../shared/types';
+import type { CloudEntry, EvidenceRecord, OcrJob, PageTable, ScanWord, Source } from '../shared/types';
 import type { AuditLog } from './audit';
 import type { Connector } from './connectors/types';
 import { CloudApiError, MAX_DOWNLOAD_BYTES } from './connectors/types';
@@ -91,8 +91,8 @@ const TEXT_VERSION = 6;
  * that are scans with a short digital stamp on them; v4 a .docx with its tracked changes, hidden text, notes, headers
  * and comments; v5 an email as its headers and body, rather than as the raw message; v6 reads a PDF page that is a
  * scan with someone else's text layer, or whose own text is a poor reading, by text recognition instead, and every
- * picture and scan with the recognizer's newer settings, keeping where each word sits and setting headers, footers and
- * stamps apart from the body.
+ * picture and scan with the recognizer's newer settings, keeping where each word sits, setting headers, footers and
+ * stamps apart from the body, and writing the tables it finds on a page as Markdown tables, their grids kept beside.
  */
 const TEXT_READ_SINCE: Record<string, number> = {
   '.pdf': 6,
@@ -997,6 +997,7 @@ export class EvidenceStore {
       ...(cached.own ? { own: cached.own } : {}),
       ...(cached.unread ? { unread: cached.unread } : {}),
       ...(cached.times ? { times: cached.times } : {}),
+      ...(cached.tables ? { tables: cached.tables } : {}),
     };
   }
 
@@ -1077,13 +1078,13 @@ export class EvidenceStore {
     return again;
   }
 
-  /** Removes the text kept beside a document's copy, and the words kept for each of its pages. */
+  /** Removes the text kept beside a document's copy, and the words and tables kept for each of its pages. */
   private discardKeptText(rec: EvidenceRecord): void {
     const file = this.blobPath(rec.sha256);
-    const kept = `${path.basename(file)}.scan-words-`;
+    const kept = [`${path.basename(file)}.scan-words-`, `${path.basename(file)}.scan-tables-`];
     fs.rmSync(this.textCacheFile(rec), { force: true });
     for (const name of fs.readdirSync(path.dirname(file)))
-      if (name.startsWith(kept)) fs.rmSync(path.join(path.dirname(file), name), { force: true });
+      if (kept.some((k) => name.startsWith(k))) fs.rmSync(path.join(path.dirname(file), name), { force: true });
   }
 
   /** Reads a document's text from its bytes, and caches it. */
@@ -1146,7 +1147,7 @@ export class EvidenceStore {
       },
     );
     // The words are kept a page at a time beside the copy, not in the text, which is read whole for every search.
-    const { words, ...extracted } = read;
+    const { words, grids, ...extracted } = read;
     atomicWrite(
       this.textCacheFile(rec),
       JSON.stringify({
@@ -1158,6 +1159,8 @@ export class EvidenceStore {
     );
     for (const [page, lines] of Object.entries(words ?? {}))
       atomicWrite(this.wordsFile(rec, Number(page)), JSON.stringify(lines));
+    for (const [page, tables] of Object.entries(grids ?? {}))
+      atomicWrite(this.tablesFile(rec, Number(page)), JSON.stringify(tables));
     this.ensureTextVersion(rec, extracted);
     return extracted;
   }
@@ -1165,6 +1168,16 @@ export class EvidenceStore {
   /** Where the words the recognizer found on a page are kept, beside the document's copy. */
   private wordsFile(rec: EvidenceRecord, page: number): string {
     return `${this.blobPath(rec.sha256)}.scan-words-${page}-r${TEXT_VERSION}.json`;
+  }
+
+  /** Where the tables found on a page are kept, beside the document's copy. */
+  private tablesFile(rec: EvidenceRecord, page: number): string {
+    return `${this.blobPath(rec.sha256)}.scan-tables-${page}-r${TEXT_VERSION}.json`;
+  }
+
+  /** The tables found on a page when the document was read, as grids; an empty list when the page has none or none were kept. */
+  keptTables(rec: EvidenceRecord, page: number): PageTable[] {
+    return readJson<PageTable[]>(this.tablesFile(rec, page), []);
   }
 
   /**

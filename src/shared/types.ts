@@ -731,6 +731,8 @@ export interface ViewedDocument {
   unit?: 'page' | 'section' | 'frame' | 'sheet' | 'message';
   /** The pages text recognition read with little confidence (under `LOW_OCR_CONFIDENCE`), by number; absent when there are none. */
   unsurePages?: number[];
+  /** The pages of a document read by text recognition that have tables, and how many each has, by page number; absent when there are none. */
+  tablePages?: Record<number, number>;
   /** An email or mailbox, or a PDF that holds an email thread: its messages and attachments. */
   email?: EmailView;
   /** The frozen copy already made from this document, if there is one. */
@@ -1636,6 +1638,19 @@ export interface ScanWord {
   y1: number;
   /** How sure the recognizer was of this word, 0 to 100. Words kept before this was recorded have none. */
   confidence?: number;
+}
+
+/**
+ * A table found on a page text recognition read, from where its words sit: its cells by row then column ('' for an
+ * empty one, the same number of columns in every row; the first row is the heading), and its box on the page as
+ * fractions of the page's width and height.
+ */
+export interface PageTable {
+  rows: string[][];
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
 }
 
 // The calls the screens can make are in ./api; they are re-exported here so one import serves both.

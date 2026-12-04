@@ -149,11 +149,15 @@ describe('reading the pages of a PDF made of pictures', () => {
       3,
     );
 
-  /** One word on a line, 1% of the page wide per character. */
-  const line = (text: string, x: number, y: number): ScanWord[] =>
-    text
-      .split(' ')
-      .map((t, i) => ({ text: t, x0: x + i * 0.1, y0: y, x1: x + i * 0.1 + t.length * 0.01, y1: y + 0.02 }));
+  /** One word on a line, 1% of the page wide per character, a space of one character between words, as text is set. */
+  const line = (text: string, x: number, y: number): ScanWord[] => {
+    let at = x;
+    return text.split(' ').map((t) => {
+      const word = { text: t, x0: at, y0: y, x1: at + t.length * 0.01, y1: y + 0.02 };
+      at += (t.length + 1) * 0.01;
+      return word;
+    });
+  };
   /** Eight body lines and a footer that repeats from page to page, as the recognizer would return them. */
   const pageLines = (n: number, sticker = false): ScanWord[][] => [
     ...Array.from({ length: 8 }, (_, i) => line(`Body ${n} line ${i} runs across`, 0.1, 0.2 + i * 0.04)),
@@ -262,6 +266,106 @@ describe('reading the pages of a PDF made of pictures', () => {
     expect(t.pages[0].split('\n').slice(-1)).toEqual(['[stamp: "STATE\'S EXHIBIT 302"]']);
     expect(t.pages[0]).not.toContain('[footer]');
     expect(t.words![1]).toHaveLength(10);
+  });
+});
+
+describe('tables on a page read by the recognizer', () => {
+  /** A line of words one character wide each, a space of one character between them. */
+  const text = (t: string, x: number, y: number): ScanWord[] => {
+    let at = x;
+    return t.split(' ').map((w) => {
+      const word = { text: w, x0: at, y0: y, x1: at + w.length * 0.01, y1: y + 0.02 };
+      at += (w.length + 1) * 0.01;
+      return word;
+    });
+  };
+  /** A row of cells, one word each, in four columns well apart. */
+  const row = (cells: string[], y: number): ScanWord[] =>
+    cells.flatMap((c, k) => (c === '' ? [] : text(c, [0.1, 0.3, 0.5, 0.7][k], y)));
+  const GRID = [
+    ['Year', 'Approved', 'Denied', 'Pending'],
+    ['2020', '30', '5', ''],
+    ['2021', '31', '4', ''],
+    ['2022', '36', '8', ''],
+    ['2023', '4', '9', '3'],
+  ];
+  const tableLines = (): ScanWord[][] => [
+    text('The decisions by year are below.', 0.1, 0.2),
+    text('They cover the last four years.', 0.1, 0.24),
+    ...GRID.map((cells, i) => row(cells, 0.32 + i * 0.035)),
+    text('Each count is of persons.', 0.1, 0.56),
+    text('The total is stated in paragraph five.', 0.1, 0.6),
+  ];
+  const plain = (lines: ScanWord[][]) => lines.map((l) => l.map((w) => w.text).join(' ')).join('\n');
+
+  /** A recognizer that finds a table on its second page only. */
+  const recognizer = (page2: (n: number) => ScanWord[][] = tableLines) => {
+    let calls = 0;
+    return async () => {
+      const n = ++calls;
+      const lines =
+        n === 2
+          ? page2(n)
+          : [text(`Plain page ${n} of the filing.`, 0.1, 0.2), text('It has nothing like a table.', 0.1, 0.24)];
+      return { text: plain(lines), confidence: 90, lines };
+    };
+  };
+
+  it('writes the table in place as a Markdown table, in the recognizer’s words, and keeps its grid', async () => {
+    const t = await extractPages(await scanPdf([{}, {}, {}]), 'decisions.pdf', { ocr: recognizer() });
+    expect(t.pages[1]).toBe(
+      [
+        'The decisions by year are below.\nThey cover the last four years.',
+        '| Year | Approved | Denied | Pending |\n| --- | --- | --- | --- |\n| 2020 | 30 | 5 |  |\n| 2021 | 31 | 4 |  |\n| 2022 | 36 | 8 |  |\n| 2023 | 4 | 9 | 3 |',
+        'Each count is of persons.\nThe total is stated in paragraph five.',
+      ].join('\n\n'),
+    );
+    expect(t.tables).toEqual({ 2: 1 });
+    expect(t.grids![2]).toHaveLength(1);
+    expect(t.grids![2][0].rows).toEqual(GRID);
+    expect(t.grids![2][0].y0).toBeCloseTo(0.32, 2);
+    // Each of the words is still on the page's kept words.
+    expect(t.words![2]).toHaveLength(tableLines().length);
+  });
+
+  it('leaves a page with no table exactly as the recognizer wrote it', async () => {
+    const t = await extractPages(await scanPdf([{}, {}, {}]), 'decisions.pdf', { ocr: recognizer() });
+    expect(t.pages[0]).toBe('Plain page 1 of the filing.\nIt has nothing like a table.');
+    expect(t.pages[2]).toBe('Plain page 3 of the filing.\nIt has nothing like a table.');
+    expect(t.grids![1]).toBeUndefined();
+  });
+
+  it('finds a table in a single picture', async () => {
+    const lines = tableLines();
+    const t = await extractPages(fs.readFileSync(path.join(__dirname, 'fixtures', 'scan.png')), 'decisions.png', {
+      ocr: async () => ({ text: plain(lines), confidence: 90, lines }),
+    });
+    expect(t.pages[0]).toContain('| 2022 | 36 | 8 |  |');
+    expect(t.tables).toEqual({ 1: 1 });
+  });
+
+  it('does not look for tables on a court transcript page', async () => {
+    // Numbered lines down the margin, each with an answer and a gap: set that way, they would pass for a table.
+    const numbered = Array.from({ length: 12 }, (_, i) => [
+      { text: String(i + 1), x0: 0.05, y0: 0.2 + i * 0.035, x1: 0.065, y1: 0.22 + i * 0.035 },
+      ...text(i % 2 ? 'A. Yes' : 'Q. Did you', 0.15, 0.2 + i * 0.035),
+      ...text(i % 3 ? 'at home' : 'see it', 0.55, 0.2 + i * 0.035),
+    ]);
+    const t = await extractPages(await scanPdf([{}, {}, {}]), 'transcript.pdf', { ocr: recognizer(() => numbered) });
+    expect(t.pages[1]).not.toContain('|');
+    expect(t.tables).toBeUndefined();
+    expect(t.pages[1]).toBe(plain(numbered));
+  });
+
+  it('is quoted across the cells of a row, and the page still shows its pipes', async () => {
+    const t = await extractPages(await scanPdf([{}, {}, {}]), 'decisions.pdf', { ocr: recognizer() });
+    const page = t.pages[1];
+    expect(page).toContain('| 2021 | 31 | 4 |  |');
+    expect(quoteAppears(page, '2021 31 4')).toBe(true);
+    expect(quoteAppears(page, 'Year Approved Denied Pending')).toBe(true);
+    expect(quoteAppears(page, '2021 99')).toBe(false);
+    // Pipes in a page that carries no table are not set aside.
+    expect(quoteAppears('a | b', 'a b')).toBe(false);
   });
 });
 

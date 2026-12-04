@@ -138,4 +138,16 @@ describe('audit status and files', () => {
     ).toEqual([{ id: 'ev_1', name: 'contract.pdf' }, { id: 'ev_2' }, { id: 'ev_3' }, { id: 'ev_4' }]);
     expect(auditFiles({ detail: { query: 'exhibit' } })).toEqual([]);
   });
+
+  it('says a table from a scanned page was saved as a workbook, and that its grid came from where the words sit', () => {
+    const said = say('mem_1', 'document.table_export', {
+      evidenceId: 'ev_a',
+      name: 'scan.png',
+      page: 4,
+      sha256: 'ab'.repeat(32),
+      bytes: 5120,
+    });
+    expect(said).toMatch(/^Rey Rodrigues saved a table from page 4 of “scan\.png” as an Excel workbook \(/);
+    expect(said).toContain('worked out from where the words sit');
+  });
 });

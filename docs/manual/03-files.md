@@ -130,7 +130,7 @@ written to the file.
 layout, as a PDF saved beside it (see [Formatted transcripts](14-file-types.md#formatted-transcripts) in chapter 14).
 
 **Read again with text recognition**, under **Text recognition** in the panel beside a PDF, picture or HEIC photograph,
-throws away the words read from it and reads it again. When text recognition was unsure of some pages, the panel counts
+throws away the words and tables read from it and reads it again. When text recognition was unsure of some pages, the panel counts
 them and offers **Have a model read this document** (see [Reading again](14-file-types.md#reading-again) in chapter 14).
 
 ### Moving between pages

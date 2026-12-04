@@ -7,6 +7,7 @@ import { AuditLog } from '../src/main/audit';
 import { EvidenceStore, IntegrityError } from '../src/main/evidence';
 import { extractPages, looksLikeText } from '../src/main/extract';
 import { createFullText } from '../src/main/fullText';
+import { readWorkbook } from '../src/main/spreadsheet';
 import { createSearch } from '../src/main/search';
 import { MemorySecretStore } from '../src/main/secrets';
 import { Store } from '../src/main/store';
@@ -1492,6 +1493,94 @@ describe('reading a document again by text recognition', () => {
     await api.updateProject(project.id, { memberIds: [store.db.workspace.currentMemberId, vic] });
     store.db.workspace.currentMemberId = vic;
     await expect(api.readAgain(project.id, original.id)).rejects.toThrow(/owner or reviewer/);
+  });
+});
+
+describe('the tables found on a page read by text recognition', () => {
+  const cell = (text: string, x: number, y: number) => ({
+    text,
+    x0: x,
+    y0: y,
+    x1: x + text.length * 0.01,
+    y1: y + 0.02,
+  });
+  const lines = [
+    [cell('Item', 0.1, 0.2), cell('Note', 0.4, 0.2), cell('Total', 0.7, 0.2)],
+    [cell('Pens', 0.1, 0.24), cell('a, "box"', 0.4, 0.24), cell('0012', 0.7, 0.24)],
+    [cell('Ink', 0.1, 0.28), cell('', 0.4, 0.28), cell('45', 0.7, 0.28)],
+    [cell('Pads', 0.1, 0.32), cell('plain', 0.4, 0.32), cell('7', 0.7, 0.32)],
+  ].map((l) => l.filter((w) => w.text !== ''));
+
+  it('are listed for the page, copied as CSV and saved as an Excel workbook, and the save is logged', async () => {
+    const dir = tempDir();
+    const store = new Store(dir);
+    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
+    const evidence = new EvidenceStore(dir, store, audit);
+    evidence.ocr = async () => ({
+      text: lines.map((l) => l.map((w) => w.text).join(' ')).join('\n'),
+      confidence: 90,
+      lines,
+    });
+    const fx = fixture();
+    fx.drive.put('/Case/order.png', fs.readFileSync(path.join(__dirname, 'fixtures', 'scan.png')));
+    const saveTo = path.join(dir, 'order-table.xlsx');
+    let asked: string | null = null;
+    let cancel = false;
+    const api = createApi({
+      store,
+      audit,
+      secrets: new MemorySecretStore(),
+      evidence,
+      openUrl: async () => {},
+      emit: () => {},
+      chooseSavePath: async (name: string) => {
+        asked = name;
+        return cancel ? null : saveTo;
+      },
+      connectorFor: () => fx.drive,
+      publicIp: async () => null,
+    });
+    store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
+    const project = await api.createProject({ name: 'P', description: '' });
+    await api.addSource(project.id, 'conn_1', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
+    const rec = await evidence.acquire({
+      projectId: project.id,
+      source: store.db.projects[0].sources[0],
+      connector: fx.drive,
+      fileRef: '/Case/order.png',
+      actor: store.db.workspace.currentMemberId,
+    });
+    await evidence.text(rec);
+
+    const [table] = await api.pageTables(project.id, rec.id, 1);
+    expect(table.rows).toEqual([
+      ['Item', 'Note', 'Total'],
+      ['Pens', 'a, "box"', '0012'],
+      ['Ink', '', '45'],
+      ['Pads', 'plain', '7'],
+    ]);
+    expect(await api.pageTables(project.id, rec.id, 2)).toEqual([]);
+    expect((await api.viewDocument(project.id, rec.id)).tablePages).toEqual({ 1: 1 });
+
+    // CSV for the clipboard: a quoted cell, an empty one, and a number's leading zeros kept.
+    expect(await api.pageTableCsv(project.id, rec.id, 1, 0)).toBe(
+      '\uFEFFItem,Note,Total\r\nPens,"a, ""box""",0012\r\nInk,,45\r\nPads,plain,7\r\n',
+    );
+    await expect(api.pageTableCsv(project.id, rec.id, 1, 1)).rejects.toThrow(/no such table/);
+
+    cancel = true;
+    expect(await api.exportPageTable(project.id, rec.id, 1, 0)).toBeNull();
+    expect(fs.existsSync(saveTo)).toBe(false);
+    cancel = false;
+    const saved = await api.exportPageTable(project.id, rec.id, 1, 0);
+    expect(asked).toBe('order-p1-table1.xlsx');
+    expect(saved!.file).toBe(saveTo);
+    const [sheet] = await readWorkbook(fs.readFileSync(saveTo));
+    expect(sheet).toContain('Pens\ta, "box"\t0012');
+    expect(sheet).toContain('Ink\t\t45');
+    const logged = audit.readAll().filter((e) => e.action === 'document.table_export');
+    expect(logged).toHaveLength(1);
+    expect(logged[0].detail).toMatchObject({ evidenceId: rec.id, page: 1, rows: 4, columns: 3, sha256: saved!.sha256 });
   });
 });
 

@@ -1,4 +1,5 @@
-import type { ScanWord } from '../../shared/types';
+import type { PageTable, ScanWord } from '../../shared/types';
+import { pageTextWithTables } from './tables';
 import { stampOf, tagText, type PageLayout } from './layout';
 import { layoutNumberedLines } from './transcript';
 
@@ -23,23 +24,38 @@ const lineText = (line: ScanWord[]) => line.map((w) => w.text).join(' ');
 /** Letters and digits only, lower case: enough to tell that two stamps say the same. */
 const sameStamp = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '');
 
+/** What a page read by the recognizer comes to: its text, and the tables written into it, as the grids kept beside it. */
+export interface ReadPage {
+  text: string;
+  tables: PageTable[];
+}
+
 /**
- * The text of a page that was read by the recognizer. Where nothing on the page is a header, footer or stamp, it is
- * the reading as the recognizer wrote it. Where something is, the body lines come first and the tagged lines follow
- * them, each marked as what it is, so a sticker in a corner no longer runs into the sentence it was stuck over. A
- * short stamp the file carries as text (a Bates number) is written the same way, after the body, rather than before it.
+ * The text of a page that was read by the recognizer, and the tables found in it. Where nothing on the page is a
+ * header, footer or stamp, and no table is found, it is the reading as the recognizer wrote it. Where something is,
+ * the body lines come first and the tagged lines follow them, each marked as what it is, so a sticker in a corner no
+ * longer runs into the sentence it was stuck over. A short stamp the file carries as text (a Bates number) is written
+ * the same way, after the body, rather than before it. A table in the body is written in place of the lines it was
+ * read from, as a Markdown table, in the recognizer's words; a court transcript page, whose line numbers would pass
+ * for a column, is not searched for tables.
  */
-export function readPageText(input: ReadPageInput): string {
+export function readPage(input: ReadPageInput): ReadPage {
   const { reading, layout, size, keptOwn } = input;
   const tagged = layout?.tagged ?? [];
   let body = reading;
-  if (layout && tagged.length > 0) {
+  let tables: PageTable[] = [];
+  if (layout && layout.body.length > 0) {
     // Transcript line numbers are worked out in pixels; fractions of a page would put every number in one column.
     const [w, h] = [size?.width ?? 1000, size?.height ?? 1000];
     const placed = layout.body.map((l) => ({
       words: l.map((x) => ({ text: x.text, x0: x.x0 * w, y0: x.y0 * h, x1: x.x1 * w, y1: x.y1 * h })),
     }));
-    body = (layoutNumberedLines(placed) ?? layout.body.map(lineText).join('\n')).trim();
+    const numbered = layoutNumberedLines(placed);
+    const found = numbered === null ? pageTextWithTables(layout.body, lineText) : null;
+    if (found && found.tables.length > 0) {
+      body = found.text.trim();
+      tables = found.tables.map(({ rows, x0, y0, x1, y1 }) => ({ rows, x0, y0, x1, y1 }));
+    } else if (tagged.length > 0) body = (numbered ?? layout.body.map(lineText).join('\n')).trim();
   }
   const ownStamp = keptOwn ? stampOf(keptOwn) : null;
   // The file's own stamp is exact; the same words read from the picture are not written twice.
@@ -48,5 +64,10 @@ export function readPageText(input: ReadPageInput): string {
   const after = lines.length > 0 ? tagText(lines) : '';
   const own = keptOwn.trim();
   const parts = ownStamp ? [body, ownStamp, after] : own ? [own, body, after] : [body, after];
-  return parts.filter((p) => p !== '').join('\n');
+  return { text: parts.filter((p) => p !== '').join('\n'), tables };
+}
+
+/** The text of a page read by the recognizer (see `readPage`). */
+export function readPageText(input: ReadPageInput): string {
+  return readPage(input).text;
 }

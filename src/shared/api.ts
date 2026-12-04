@@ -55,6 +55,7 @@ import type {
   QueuedMessage,
   Role,
   ScanWord,
+  PageTable,
   ThreadReply,
   ThreadTarget,
   SearchIndexStatus,
@@ -272,6 +273,17 @@ export interface Api {
    * Null when the page has its own text or no picture to read.
    */
   scanWords(projectId: string, evidenceId: string, page: number): Promise<ScanWord[][] | null>;
+  /**
+   * The tables found on a page text recognition read, as they were kept when the document was read; an empty list when
+   * the page has none (or the document was read by an earlier way of reading).
+   */
+  pageTables(projectId: string, evidenceId: string, page: number): Promise<PageTable[]>;
+  /** One of the page's tables (`index` from 0, as `pageTables` lists them) as CSV text, for the clipboard. */
+  pageTableCsv(projectId: string, evidenceId: string, page: number, index: number): Promise<string>;
+  /**
+   * One of the page's tables saved as an Excel workbook where the person chooses. Logged. Null when they cancel.
+   */
+  exportPageTable(projectId: string, evidenceId: string, page: number, index: number): Promise<ExportResult | null>;
   /** A screen has a document open (true) or has closed it (false). While it is open its copy is kept, so it is not fetched again. */
   keepOpen(projectId: string, evidenceId: string, open: boolean): Promise<void>;
   /** Make a fixed PDF from a text document so it can be highlighted and commented on. Returns the new record's id. */
@@ -453,6 +465,8 @@ export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
   'openDataFolder',
   'getState',
   'scanWords',
+  'pageTables',
+  'pageTableCsv',
   'keepOpen',
   'openDocumentWindow',
   'testModelProfile',

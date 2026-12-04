@@ -195,6 +195,58 @@ describe('text read by the recognizer', () => {
     expect(cache).toMatchObject({ v: 6 });
   });
 
+  it('keeps the tables found on a page beside the copy, counts them in the text, and discards them on read again', async () => {
+    const f = fixture();
+    // Page 2 has a table of three rows and three columns, the rest is a line of text.
+    const cell = (t: string, x: number, y: number): ScanWord => ({
+      text: t,
+      x0: x,
+      y0: y,
+      x1: x + t.length * 0.01,
+      y1: y + 0.02,
+    });
+    let calls = 0;
+    let withTable = true;
+    f.evidence.ocr = async () => {
+      const n = ++calls;
+      const lines: ScanWord[][] =
+        n === 2 && withTable
+          ? [
+              [cell('Item', 0.1, 0.2), cell('Count', 0.4, 0.2), cell('Total', 0.7, 0.2)],
+              [cell('Pens', 0.1, 0.24), cell('12', 0.4, 0.24), cell('60', 0.7, 0.24)],
+              [cell('Ink', 0.1, 0.28), cell('3', 0.4, 0.28), cell('45', 0.7, 0.28)],
+            ]
+          : [[cell(`Page${n}`, 0.1, 0.2), cell('only', 0.2, 0.2)]];
+      return { text: lines.map((l) => l.map((w) => w.text).join(' ')).join('\n'), confidence: 90, lines };
+    };
+    const rec = await open(f, await scanPdf([{}, {}]));
+    const text = await f.evidence.text(rec);
+    expect(text.tables).toEqual({ 2: 1 });
+    expect(text.pages[1]).toBe('| Item | Count | Total |\n| --- | --- | --- |\n| Pens | 12 | 60 |\n| Ink | 3 | 45 |');
+    expect(text.pages[0]).toBe('Page1 only');
+    const [table] = f.evidence.keptTables(rec, 2);
+    expect(table.rows).toEqual([
+      ['Item', 'Count', 'Total'],
+      ['Pens', '12', '60'],
+      ['Ink', '3', '45'],
+    ]);
+    expect(table.x0).toBeCloseTo(0.1, 3);
+    expect(f.evidence.keptTables(rec, 1)).toEqual([]);
+    expect(fs.existsSync(path.join(f.dir, 'evidence', `${rec.sha256}.scan-tables-2-r6.json`))).toBe(true);
+    // The count survives the kept text, and the grids are not part of it.
+    expect((await f.evidence.text(rec)).tables).toEqual({ 2: 1 });
+    expect(f.evidence.textIfRead(rec)?.tables).toEqual({ 2: 1 });
+    const cache = JSON.parse(fs.readFileSync(path.join(f.dir, 'evidence', `${rec.sha256}.text.json`), 'utf8'));
+    expect(cache).not.toHaveProperty('grids');
+
+    // Read again, with no table found this time: the kept grids and the count are gone.
+    withTable = false;
+    const again = await f.evidence.readAgain(rec);
+    expect(again.tables).toBeUndefined();
+    expect(f.evidence.keptTables(rec, 2)).toEqual([]);
+    expect(fs.existsSync(path.join(f.dir, 'evidence', `${rec.sha256}.scan-tables-2-r6.json`))).toBe(false);
+  });
+
   it('keeps the file’s own text of a page it set aside, in the cache and in the text version', async () => {
     const f = fixture();
     f.evidence.ocrEngine = 'engine A';

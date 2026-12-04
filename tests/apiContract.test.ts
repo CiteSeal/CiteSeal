@@ -11,6 +11,9 @@ describe('the list of calls the screens can make', () => {
   it('checks what a call carries before it runs', () => {
     expect(apiArgsProblem('viewDocument', ['proj_1', 'ev_1'])).toBeNull();
     expect(apiArgsProblem('openDocumentWindow', ['proj_1', 'ev_1'])).toBeNull();
+    expect(apiArgsProblem('pageTableCsv', ['proj_1', 'ev_1', 3, 0])).toBeNull();
+    expect(apiArgsProblem('pageTableCsv', ['proj_1', 'ev_1', 3])).toMatch(/argument 4/);
+    expect(apiArgsProblem('exportPageTable', ['proj_1', 'ev_1', '3', 0])).toMatch(/argument 3/);
     expect(apiArgsProblem('listAudit', [null, 50])).toBeNull();
     expect(apiArgsProblem('sendMessage', ['chat_1', 'hello', { thinking: 'high' }])).toBeNull();
     // An object where an id belongs, a missing argument, one too many, and something that is not a plain object.

@@ -24,6 +24,7 @@ import type { Ctx } from './App';
 import { clock } from '../../shared/time';
 import { SpeechDialog, SPOKEN } from './Speech';
 import { TRANSCRIBABLE, TranscribeDialog } from './Transcribe';
+import { PageTables } from './PageTables';
 
 /** Page numbers as a short list: the first few, and how many more. */
 const pagesNamed = (pages: number[]): string =>
@@ -1237,6 +1238,10 @@ export function DocumentViewer(props: {
               </div>
             </>
           )}
+
+          {doc.tablePages?.[current] ? (
+            <PageTables ctx={ctx} projectId={project.id} evidenceId={evidenceId} page={current} readKey={readKey} />
+          ) : null}
 
           <div className="row between">
             <h2>Linked files</h2>
