@@ -126,9 +126,6 @@ survive being changed or deleted at its source. Each document opened from then o
 stored copy is re-checked against its fingerprint every time it is read, so a damaged or altered copy is caught. If
 the file later changes in the cloud, opening it again creates a new record; the earlier one is kept.
 
-**Check every document against its fingerprint**, in the project's ⋯ menu, re-reads each document (or recomputes the
-fingerprint of its kept copy) and reports any that no longer match.
-
 ### Every time a document is opened
 
 Each time a document is opened, read, searched, compared or looked at, whether by you, the assistant, a search reading

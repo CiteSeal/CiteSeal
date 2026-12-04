@@ -147,8 +147,7 @@ sent to that model.
   table's usual order. Empty cells always sort last. To resize a column, drag the edge of its heading, or move to the
   edge with Tab and use the arrow keys; double-click the edge, or press Home there, to put every column back.
 - **A project:** tabs for Sessions, Files, Highlights, Findings, Chronology, Review, People, Sources, Team, Automated
-  checks and Audit, plus a **⋯** menu at the top right with **Edit project**, **Export review**, **Check every
-  document against its fingerprint** and, for an owner, **Delete project…**. The same menu opens from **⋮** beside
+  checks and Audit, plus a **⋯** menu at the top right with **Edit project**, **Export review** and, for an owner, **Delete project…**. The same menu opens from **⋮** beside
   each project in the sidebar.
 - **A file:** click a file's name anywhere to open it on the document screen: the page or the video, its title and
   labels, the files it is linked to, the findings about it, and your highlights and comments. See

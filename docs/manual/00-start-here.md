@@ -144,7 +144,7 @@ can hand it to a colleague, a client or the court.
 | **Review table** | A grid asking the same questions of many documents: documents as rows, questions as columns. Each cell is one document's answer, with the quote behind it, and waits for a person to confirm or reject it like a finding. |
 | **Chronology** | The project's list of what happened and when. Each entry, a **fact**, has a date and the quote that shows it. Like a finding, one the assistant records waits for a person to confirm or reject it; one you write starts confirmed. |
 | **Who's who** | The project's list of the people and organizations in the documents, on the People tab: what the documents say each one is, the other names they go by, and the facts that name them. |
-| **Evidence** | The record of every file the assistant opened, with a fingerprint proving the file hasn't changed since. Check it from the project's ⋯ menu. |
+| **Evidence** | The record of every file the assistant opened, with a fingerprint proving the file hasn't changed since. Each file is checked against it again whenever it is read. |
 | **Audit log** | The project's permanent record: every file opened, every question sent to the AI, every decision made, and by whom. It can't be quietly edited. |
 | **Model** | The AI doing the reading. The **provider** is the company or service that runs it, such as DeepSeek or Claude. |
 | **Public / Private** | Whether another company runs the model (public) or it runs on your own computer (private). |

@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom';
 import { type ExportFormat, type ExportResult, type Project } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
-import { CopyValue, count, errorText, Field, fmtSize, Icon, Modal, SealCheck } from './ui';
+import { CopyValue, errorText, Field, fmtSize, Icon, Modal, SealCheck } from './ui';
 
 // A project's own menu: export the review, rename it, delete it.
 
@@ -321,23 +321,6 @@ export function ProjectMenu({
     close(false);
     setDialog(d);
   };
-  /** Read every document on record again and compare it with its fingerprint. */
-  const checkAll = () => {
-    close(false);
-    void ctx.act(async () => {
-      const r = await api.verifyEvidence(project.id);
-      const changed = r.failed.length;
-      ctx.notify(
-        `${count(r.checked, 'document', 'documents')} checked against ${r.checked === 1 ? 'its fingerprint' : 'their fingerprints'}: ` +
-          (changed
-            ? `${changed} ${changed === 1 ? 'has changed since it was' : 'have changed since they were'} recorded.`
-            : 'none has changed.') +
-          (r.unreachable ? ` ${r.unreachable} could not be read right now.` : ''),
-        changed ? undefined : 'info',
-      );
-    });
-  };
-
   return (
     <>
       <button
@@ -367,9 +350,6 @@ export function ProjectMenu({
             )}
             <button role="menuitem" onClick={pick('export')}>
               <Icon name="external" /> <span>Export review</span>
-            </button>
-            <button role="menuitem" onClick={checkAll}>
-              <Icon name="shield" /> <span>Check every document against its fingerprint</span>
             </button>
             {canDelete && (
               <>
