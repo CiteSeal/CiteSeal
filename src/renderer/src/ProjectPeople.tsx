@@ -581,7 +581,7 @@ function PersonRow({
           </button>
         )}
         {p.author && p.citations.length === 0 && (
-          <p className="muted small">Written by a reviewer, with no quote from a document behind it.</p>
+          <p className="muted small">Added by a reviewer. No document passage is attached.</p>
         )}
         {p.note && (
           <p className="person-note">

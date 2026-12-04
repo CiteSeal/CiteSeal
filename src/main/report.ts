@@ -204,7 +204,7 @@ export function reportHtml(r: ReportInput): string {
     <div class="meta">${esc(c.fileName)} · ${esc(place(c))}${c.ocr ? ' · <b>read by OCR</b>' : ''}${c.version ? ` · version ${esc(c.version)}` : ''}<br>SHA-256 <span class="mono">${esc(c.sha256)}</span></div></blockquote>`,
     )
     .join('')}
-  <div class="meta">${f.author ? `Written by ${esc(name(f.author))}` : `Proposed by ${esc(f.proposedBy)}`} on ${when(f.createdAt)}.${f.author && f.citations.length === 0 ? ' A note: no quote from a document backs it.' : ''}
+  <div class="meta">${f.author ? `Written by ${esc(name(f.author))}` : `Proposed by ${esc(f.proposedBy)}`} on ${when(f.createdAt)}.${f.author && f.citations.length === 0 ? ' A note: no document passage is attached.' : ''}
   ${f.status === 'proposed' ? 'Not yet reviewed by a person.' : `${f.status === 'confirmed' ? 'Confirmed' : 'Rejected'} by ${esc(name(f.reviewedBy))} on ${when(f.reviewedAt)}.`}</div>
 </article>`;
 

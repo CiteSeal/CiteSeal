@@ -600,7 +600,7 @@ function FactRow({
         <span className="row tight">
           <span className={`badge status-${f.status}`}>{f.status}</span>
           {f.author && f.citations.length === 0 && (
-            <span className="badge kind-note" title="Written by a person, with no quote from a document behind it.">
+            <span className="badge kind-note" title="Written by a person. No document passage is attached.">
               note
             </span>
           )}
