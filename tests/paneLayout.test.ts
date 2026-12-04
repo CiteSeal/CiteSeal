@@ -6,9 +6,11 @@ import {
   linkedScroll,
   MIN_PANE,
   nudgeSplit,
+  originalPageMark,
   type PaneLayout,
   pageInView,
   pagesAgree,
+  pagesByMarks,
   scrollAtAnchor,
   splitAtPointer,
   storedSplit,
@@ -140,5 +142,66 @@ describe('where the reader is', () => {
     const smaller = pane([400, 400, 400]);
     expect(scrollAtAnchor(smaller, at)).toBeCloseTo(440 + 0.5 * 418, 0);
     expect(anchorAt({ boxes: [], scrollHeight: 0, clientHeight: 0 }, 5)).toBeNull();
+  });
+});
+
+describe('a transcript that says which page of the original each of its pages is', () => {
+  it('reads the mark a page carries, in any case', () => {
+    expect(originalPageMark('PAGE 4 OF THE ORIGINAL [header] CONFIDENTIAL REPORT')).toBe(4);
+    expect(originalPageMark('Transcript of a.pdf. A model wrote this.  page 12 of the original  Text')).toBe(12);
+  });
+
+  it('reads no mark from a page without one, or with several', () => {
+    expect(originalPageMark('Genetic marker Item BU')).toBeNull();
+    expect(originalPageMark('page 3 of the original, then page 4 of the original')).toBeNull();
+    expect(originalPageMark('see the original, page 3')).toBeNull();
+  });
+
+  // A cover and the first page share the first transcript page; page 4 of the original ran over onto a fifth page.
+  const boxes = pane([800, 800, 800, 800, 800, 800, 800, 800, 800]).boxes;
+  const marks = [1, 2, 3, 4, null, 5, 6, 7, 8];
+
+  it('regroups the transcript to one box a page of the original, a page that ran over taking both', () => {
+    const grouped = pagesByMarks(boxes, marks, 8)!;
+    expect(grouped).toHaveLength(8);
+    expect(grouped[0].top).toBe(boxes[0].top);
+    expect(grouped[3].top).toBe(boxes[3].top);
+    expect(grouped[3].height).toBe(boxes[4].top + boxes[4].height - boxes[3].top);
+    expect(grouped[4].top).toBe(boxes[5].top);
+    expect(grouped[7].top + grouped[7].height).toBe(boxes[8].top + boxes[8].height);
+  });
+
+  it('keeps the two panes on the same page of the original, where counting pages would drift', () => {
+    const original = pane(Array(8).fill(700));
+    const transcript = pane(Array(9).fill(800));
+    const grouped = { ...transcript, boxes: pagesByMarks(transcript.boxes, marks, 8)! };
+    // The top of the original's page 4 is level with the top of transcript page 4, and page 5 with transcript page 6.
+    expect(linkedScroll(original, grouped, original.boxes[3].top)).toBeCloseTo(transcript.boxes[3].top);
+    expect(linkedScroll(original, grouped, original.boxes[4].top)).toBeCloseTo(transcript.boxes[5].top);
+    // The same share of the way down page 4 is the same share of the way down both transcript pages that carry it.
+    const share = 350 / (original.boxes[4].top - original.boxes[3].top);
+    const half = linkedScroll(original, grouped, original.boxes[3].top + 350);
+    expect(half).toBeCloseTo(transcript.boxes[3].top + share * (transcript.boxes[5].top - transcript.boxes[3].top));
+    expect(linkedScroll(grouped, original, half)).toBeCloseTo(original.boxes[3].top + 350);
+  });
+
+  it('puts a cover before the first mark above the first page of the original', () => {
+    const b = pane([800, 800, 800]).boxes;
+    const grouped = pagesByMarks(b, [null, 1, 2], 2)!;
+    expect(grouped[0].top).toBe(b[1].top);
+  });
+
+  it("is not used when the marks skip, repeat, run out of order or do not reach the original's last page", () => {
+    expect(pagesByMarks(boxes, [1, 2, 4, 5, null, 6, 7, 8, 9], 8)).toBeNull();
+    expect(pagesByMarks(boxes, [1, 2, 2, 3, null, 4, 5, 6, 7], 8)).toBeNull();
+    expect(pagesByMarks(boxes, [2, 1, 3, 4, null, 5, 6, 7, 8], 8)).toBeNull();
+    expect(pagesByMarks(boxes, [1, 2, 3, 4, null, 5, 6, 7, 8], 9)).toBeNull();
+    expect(pagesByMarks(boxes, [null, null, null, null, null, null, null, null, null], 8)).toBeNull();
+  });
+
+  it('is not used with no pages, or marks that are not one to a page', () => {
+    expect(pagesByMarks([], [], 8)).toBeNull();
+    expect(pagesByMarks(boxes, [1, 2], 8)).toBeNull();
+    expect(pagesByMarks(boxes, marks, 0)).toBeNull();
   });
 });

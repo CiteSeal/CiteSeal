@@ -103,6 +103,43 @@ export function linkedScroll(from: PaneLayout, to: PaneLayout, scrollTop: number
   return clamp(to.boxes[i].top + fraction * stretch(to.boxes, i));
 }
 
+// ---------- A transcript's own page markers ----------
+
+/**
+ * The page of the original a transcript's page says it holds, from "page 4 of the original" on its first line: the
+ * mark the app prints before each page of the original it transcribes. Null when the text has none, and when it has
+ * more than one (a transcript page that holds two pages of the original cannot be told apart by where it begins).
+ */
+export function originalPageMark(pageText: string): number | null {
+  const found = [...pageText.matchAll(/\bpage\s+(\d+)\s+of\s+the\s+original\b/gi)];
+  return found.length === 1 ? Number(found[0][1]) : null;
+}
+
+/**
+ * A transcript's pages regrouped to the pages of the original they were made from, one box a page of the original,
+ * from the top of the first transcript page that is marked as it to the bottom of the last that carries on from it (a
+ * page of the original that ran over onto a second transcript page). `marks` has one entry a transcript page, and the
+ * marks must count 1, 2, 3 up to `count` in order, once each: a transcript that skips, repeats or has an unmarked
+ * page between its first and last marks is not matched this way, and the answer is null. Pages before the first mark
+ * (a cover) belong to no page of the original.
+ */
+export function pagesByMarks(boxes: PageBox[], marks: (number | null)[], count: number): PageBox[] | null {
+  if (count < 1 || boxes.length === 0 || marks.length !== boxes.length) return null;
+  const starts: number[] = [];
+  for (let i = 0; i < marks.length; i++) {
+    const m = marks[i];
+    if (m === null) continue;
+    if (m !== starts.length + 1) return null;
+    starts.push(i);
+  }
+  if (starts.length !== count) return null;
+  return starts.map((start, n) => {
+    const last = (n + 1 < starts.length ? starts[n + 1] : boxes.length) - 1;
+    const top = boxes[start].top;
+    return { top, height: boxes[last].top + boxes[last].height - top };
+  });
+}
+
 /** The page in view, from 1: the last whose top has passed a third of the way down the pane, as the page navigator counts it. */
 export function pageInView(layout: PaneLayout, scrollTop: number): number {
   return Math.max(1, pageIndexAt(layout.boxes, scrollTop + layout.clientHeight / 3) + 1);

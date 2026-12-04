@@ -259,8 +259,9 @@ are not counted. The assistant is told that a page has tables, that a cell is qu
 be in the wrong column on a poor scan, so it looks at the picture when a figure matters.
 
 On the document screen, a page that has tables adds **Table on this page** (or **Tables on this page**) to the panel
-beside the page, under **Text recognition**. Each table is shown as a small grid, which scrolls sideways inside the
-panel when it is wide, with two buttons:
+beside the page, under **Text recognition**. Each table is shown as a small grid, headed **Table 1 of 2** when the page
+has more than one, which scrolls sideways inside the panel when it is wide; its column headings wrap so that fewer
+columns run out of view. Each has two buttons, which say **Copying…** or **Saving…** while they work:
 
 - **Copy as CSV** puts the table on the clipboard as comma-separated values, ready to paste into a spreadsheet.
 - **Save as Excel** asks where to save an Excel workbook (.xlsx) with the table on one sheet. Every cell is kept as the
@@ -305,7 +306,8 @@ version, cannot be read again; read its original. Viewers cannot read again ([ro
 ### When OCR was unsure of a page
 
 When OCR read a page with little confidence (under 60%), the panel beside the page says so, for example "Text
-recognition was unsure of 3 pages (pages 4, 9, 12). The words it read there may be wrong." Beside it is **Have a model
+recognition was unsure of 3 pages (pages 4, 9, 12). The words it read there may be wrong." Each page number goes to
+that page, and with more than six pages, **Next unsure page** goes to the next one. Beside it is **Have a model
 read this document**. It opens the same dialog as **Transcribe…**, with **From page pictures** already chosen, so only
 models that can read pictures are offered (see [Formatted transcripts](#formatted-transcripts)). Nothing is sent until
 you press the dialog's button, and it names where the pictures go first. Each page sent is logged as ever.

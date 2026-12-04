@@ -141,7 +141,9 @@ them and offers **Have a model read this document** (see [Reading again](14-file
 Buttons in the panel move to a second line when the panel is too narrow for them in one. A document opened before its
 text was read, as a long scan is the first time, shows its pages at once; the panel's notes about the reading (the pages
 text recognition was unsure of, a table on the page, a file that looks like several documents) appear when the reading
-ends, without the pages moving.
+ends, without the pages moving. Under **Text recognition** the panel says **Reading the pages now** with how many are
+read while that goes on, and **Read again with text recognition** waits until it ends. Each page number in the sentence
+about unsure pages goes to that page when pressed, and **Next unsure page** goes to the next after the one in view.
 
 ### Moving between pages
 
@@ -161,7 +163,9 @@ Opening a document from the Files tab, a citation or a search still shows it alo
 
 - **Which transcription.** Above the right pane is its name, for example **Text version made by OCR (…)**. When the
   original has more than one (a formatted transcript and a text version, or text versions made by two ways of
-  reading), a list there chooses which is shown. It starts on the formatted transcript if there is one.
+  reading), a list there chooses which is shown. It starts on the formatted transcript if there is one. While the
+  document is still being read for the first time, the right pane says **Reading the pages with text recognition** with
+  how many pages are read, and opens when the reading ends; the original is shown at once on the left.
 - **The divider.** Drag the bar between the panes to give one more room, or focus it and press the left and right
   arrows (hold Shift for larger steps). Double-click it, or press Home, to share the width equally. Neither pane
   goes narrower than 300 pixels. Where you leave it is remembered on this computer, for every document.
@@ -169,9 +173,13 @@ Opening a document from the Files tab, a citation or a search still shows it alo
   down it, so a page and its text stay level though they are not the same height. The page navigator in either pane
   moves both. **Link scrolling** at the top turns this off, to look at page 3 of one against page 4 of the other, and on
   again. When the two do not have the same number of pages (a long original page can run onto two pages of a formatted
-  transcript), the screen says **These have different numbers of pages, so scrolling keeps to how far through each you are.**
-  and the panes are matched by how far through the whole of each they are.
-- **Each pane's bar** takes two rows at most: the document's name with its actions, and under them the page and zoom
+  transcript, and a cover adds one), the app uses the **page 4 of the original** line that a formatted transcript prints
+  before each page it made, so page 4 of the original stays level with the transcript's page for it however many pages
+  the transcript has; the screen says **The transcription has more pages, so scrolling follows its “page n of the
+  original” lines.** If those lines cannot all be found, in order, the screen says **These have different numbers of
+  pages, so scrolling keeps to how far through each you are.** and the panes are matched by how far through the whole
+  of each they are.
+- **Each pane's bar** takes two rows, or three in a narrow window: the document's name with its actions, and under them the page and zoom
   controls.
 - **Each pane is a document screen.** Select words, highlight, draw areas, write findings and add to the chronology in
   either pane, as on a document alone. A highlight made in the transcription is made on the transcription, and its card in
@@ -383,8 +391,10 @@ project, see neither. Once documents have been split from a file, the panel list
 ### The review
 
 **Review** and **Split into documents…** open a window that first says it is looking for the documents. It reads the
-file's text if that has not been read yet, as opening it does, then lists every document it proposes, in page order.
-Nothing is split until you press **Split into documents**. If the file cannot be split, the window says why (it is not a
+file's text if that has not been read yet, as opening it does, and says so, **Reading the pages of … with text
+recognition**, with how many are read; then it lists every document it proposes, in page order. The count of pages and
+documents stays at the top as the list scrolls, and the button stays at the bottom: it says how many documents it will
+make, for example **Split into 7 documents**. Nothing is split until you press it. If the file cannot be split, the window says why (it is not a
 PDF, it is a copy the app made, it is protected with a password, or it cannot be read) and offers only **Close**.
 
 Each proposed document is a card with:
@@ -393,7 +403,12 @@ Each proposed document is a card with:
 - **its title**, which you can change. The app takes it from an exhibit stamp, a bookmark or the first lines of the
   page (for example "State's Exhibit 302"); a document with nothing to name it is titled by its pages, such as "Pages
   168–169". A title cannot be empty; two documents may have the same title;
-- **its first words**: the opening of its first page, as the app read it, so you can tell it from the next;
+- **a picture of its first page**, beside the title, so you can check the title against the page itself, a handwritten
+  exhibit number on a stamp, say. Press the picture to read the page larger inside the window, and press it again to
+  make it smaller. Pictures are drawn as the cards come into view. The picture is drawn from the file as it is, not from
+  the text read;
+- **its first words**: the opening of its first page, as the app read it, so you can tell it from the next (two lines at
+  most; hold the pointer over them for the whole);
 - **why it is proposed**: the app's reasons in plain sentences, such as "Page 3 carries the
   stamp "State's Exhibit 302"" or "The PDF has a bookmark "Exhibit 12" at page 40", and a reminder to check the number
   against the page when it was read by text recognition;
@@ -411,6 +426,9 @@ On each card you can:
   be any page after the card's first, up to its last, and press **Split here**. The first part keeps the title; the
   new one is titled by its pages, such as "Pages 168–169", until you rename it. Use this where the app missed a
   document inside a longer one.
+
+The window opens with the cursor in the first title the app is not sure of, at its end, for adding a number to a title.
+In a title, **Enter** moves to the next title, and after the last, to the button at the bottom.
 
 Merging and splitting keep the pages side by side: documents can never overlap, and none can reach past the file's last
 page. A card marked **changed** differs from what the app proposed in its pages or title.

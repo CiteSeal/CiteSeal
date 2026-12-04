@@ -68,12 +68,16 @@ export function PageTables(props: {
       </p>
       {tables.map((table, index) => (
         <div className="page-table" key={index}>
-          {tables.length > 1 && <div className="muted small">Table {index + 1}</div>}
+          {tables.length > 1 && (
+            <div className="muted small">
+              Table {index + 1} of {tables.length}
+            </div>
+          )}
           <div
             className="page-table-scroll"
             tabIndex={0}
             role="region"
-            aria-label={`Table ${index + 1}, scrolls sideways`}
+            aria-label={`Table ${index + 1} of ${tables.length}, scrolls sideways`}
           >
             <table>
               <thead>
@@ -101,7 +105,7 @@ export function PageTables(props: {
               title="Put this table on the clipboard as comma-separated values"
               onClick={() => void copy(index)}
             >
-              Copy as CSV
+              {busy === `copy ${index}` ? 'Copying…' : 'Copy as CSV'}
             </button>
             <button
               className="small"
@@ -109,7 +113,7 @@ export function PageTables(props: {
               title="Save this table as an Excel workbook where you choose"
               onClick={() => void save(index)}
             >
-              Save as Excel
+              {busy === `save ${index}` ? 'Saving…' : 'Save as Excel'}
             </button>
           </div>
         </div>

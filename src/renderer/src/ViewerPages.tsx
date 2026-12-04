@@ -11,6 +11,18 @@ import { Markdown, warnFailed } from './ui';
 // the character maps, fonts and color profiles a PDF may rely on without carrying them.
 export const pdfAsset = (folder: string) => new URL(`pdfjs/${folder}/`, document.baseURI).href;
 
+/** How far, in pixels, a page may be from the window above or below before it is let go of. */
+const KEEP_DRAWN = 6000;
+
+/** The element a page scrolls in: the nearest ancestor that scrolls. Null when none does, which is the window. */
+function scrollParent(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const overflow = getComputedStyle(p).overflowY;
+    if (overflow === 'auto' || overflow === 'scroll') return p;
+  }
+  return null;
+}
+
 /**
  * The file review screen: a document, page by page, with the passages people and the assistant have
  * marked, the file's labels, and a place to write a finding about a passage or the whole document. Highlights are
@@ -230,6 +242,28 @@ export function PdfPage(props: {
     );
     watch.observe(box.current);
     return () => watch.disconnect();
+  }, [near]);
+
+  // A long document is not kept drawn from end to end: a page far above or below the window gives back its picture's
+  // pixels and the words laid over it (a scan of 250 pages holds some 100,000 of them), and is drawn again on return.
+  useEffect(() => {
+    const el = box.current;
+    if (!near || n <= 2 || !el || typeof IntersectionObserver === 'undefined') return;
+    const watch = new IntersectionObserver(
+      (entries) => {
+        if (entries.every((e) => !e.isIntersecting)) setNear(false);
+      },
+      { root: scrollParent(el), rootMargin: `${KEEP_DRAWN}px` },
+    );
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [near, n]);
+  useEffect(() => {
+    if (near) return;
+    // A canvas of no size holds no pixels.
+    if (canvas.current) canvas.current.width = canvas.current.height = 0;
+    layer.current?.replaceChildren();
+    setReady(0);
   }, [near]);
 
   useEffect(() => {

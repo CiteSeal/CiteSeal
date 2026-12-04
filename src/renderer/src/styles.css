@@ -724,6 +724,9 @@ h2.display {
   opacity: 0;
   animation: loading-in 0.2s ease 0.15s forwards;
 }
+.loading-detail {
+  font-variant-numeric: tabular-nums;
+}
 .loading.compact {
   flex-direction: row;
   min-height: 0;
@@ -3457,8 +3460,10 @@ tr.target > td {
 }
 .viewer-head {
   display: flex;
+  /* In a narrow window the controls drop to a second row, instead of squeezing the name to a sliver. */
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 6px 12px;
   padding: 10px var(--gutter);
   border-bottom: 1px solid var(--line);
 }
@@ -3483,7 +3488,7 @@ tr.target > td {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 200px;
   line-height: 1.3;
 }
 .viewer-title h1 {
@@ -6402,6 +6407,25 @@ body.mac .viewer.standalone .viewer-head {
   background: var(--bg);
   border-inline: 1px solid var(--line);
 }
+/* A short bar in the middle of the divider says it can be taken hold of; it takes the accent when it is. */
+.sbs-split::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 2px;
+  height: 36px;
+  transform: translate(-50%, -50%);
+  border-radius: 1px;
+  background: var(--muted);
+  opacity: 0.55;
+}
+.sbs-split:hover::after,
+.sbs-split:focus-visible::after,
+body.resizing-split .sbs-split::after {
+  background: var(--accent);
+  opacity: 1;
+}
 .sbs-split:hover,
 .sbs-split:focus-visible {
   background: color-mix(in srgb, var(--accent) 18%, var(--bg));
@@ -6495,7 +6519,8 @@ body.mac .viewer.standalone .viewer.embedded .viewer-head {
   gap: 12px;
   font-size: 13px;
 }
-.progress-box progress {
+.progress-box progress,
+.loading progress {
   width: 100%;
   height: 6px;
   appearance: none;
@@ -6505,14 +6530,19 @@ body.mac .viewer.standalone .viewer.embedded .viewer-head {
   background: var(--line);
   overflow: hidden;
 }
-.progress-box progress::-webkit-progress-bar {
+.progress-box progress::-webkit-progress-bar,
+.loading progress::-webkit-progress-bar {
   background: var(--line);
   border-radius: 3px;
 }
-.progress-box progress::-webkit-progress-value {
+.progress-box progress::-webkit-progress-value,
+.loading progress::-webkit-progress-value {
   background: var(--accent);
   border-radius: 3px;
   transition: width 0.3s;
+}
+.loading > progress {
+  width: min(280px, 70%);
 }
 
 /* Area highlights: a tinted box with an edge, so it reads on a busy scan. */
@@ -8269,10 +8299,6 @@ mark.hl-ink {
     flex-wrap: wrap;
   }
   /* A document: its details open over the page rather than beside it. */
-  .viewer-head {
-    flex-wrap: wrap;
-    row-gap: 6px;
-  }
   .viewer-title {
     flex-basis: calc(100% - 56px);
   }
@@ -10106,6 +10132,13 @@ details[open] > :not(summary) {
 .page-table-scroll td {
   padding: 4px 8px;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* A heading may wrap, so a table of many columns is not much wider than the panel for the sake of its titles alone. */
+.page-table-scroll th {
+  white-space: normal;
+  min-width: 8ch;
+  vertical-align: bottom;
 }
 
 /* The review of a file that holds several documents: one card a part, in page order. */
@@ -10125,6 +10158,8 @@ details[open] > :not(summary) {
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: var(--r-md);
+  /* Brought into view under the sticky count. */
+  scroll-margin-top: 44px;
 }
 .split-part.left-out {
   background: var(--panel);
@@ -10144,6 +10179,95 @@ details[open] > :not(summary) {
 }
 .split-words {
   overflow-wrap: anywhere;
+  /* A long first line is cut at two lines; its whole is the tooltip. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+/* The picture of a part's first page beside what is known of it, so a title can be checked against the page itself. */
+.split-body {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.split-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.split-thumb {
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  cursor: zoom-in;
+  line-height: 0;
+  overflow: hidden;
+}
+.split-thumb[aria-expanded='true'] {
+  cursor: zoom-out;
+  border-color: var(--accent);
+}
+.split-part.left-out .split-thumb {
+  opacity: 0.7;
+}
+.split-enlarged {
+  margin-top: 10px;
+  line-height: 0;
+}
+.split-enlarged .page-picture {
+  max-width: 100%;
+}
+/* A page's picture is white paper whatever the theme, so it is as it is on the page: the stamp is read on it as printed. */
+.page-picture {
+  display: block;
+  position: relative;
+  background: #fff;
+  box-sizing: border-box;
+}
+.page-picture canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.page-picture.drawn canvas {
+  opacity: 1;
+}
+.page-picture > span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  text-align: center;
+  line-height: 1.3;
+  color: #555;
+}
+/* The count and the button stay in view over the cards, so what will happen is never a scroll away. */
+.split-summary {
+  position: sticky;
+  top: -8px;
+  z-index: 1;
+  margin: 0 -20px;
+  padding: 8px 20px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.split-foot {
+  position: sticky;
+  bottom: -20px;
+  z-index: 1;
+  margin: 0 -20px -20px;
+  padding: 12px 20px;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
 }
 .split-ask input {
   width: 6ch;

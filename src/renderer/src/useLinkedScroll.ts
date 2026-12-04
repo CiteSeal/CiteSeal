@@ -1,13 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { linkedScroll, type PaneLayout, pageInView, pagesAgree } from './paneLayout';
+import { linkedScroll, type PaneLayout, pageInView, pagesAgree, pagesByMarks } from './paneLayout';
 
 export type Side = 'left' | 'right';
 const OTHER: Record<Side, Side> = { left: 'right', right: 'left' };
 
-/** A pane's pages as laid out now: each page's box is read as it is, so pages not yet drawn count by the room they hold. */
+/** What was measured of a pane, and the size of the pane's content when it was: the same size means the same layout. */
+const measured = new WeakMap<HTMLElement, { key: string; layout: PaneLayout }>();
+
+/**
+ * A pane's pages as laid out now: each page's box is read as it is, so pages not yet drawn count by the room they hold.
+ * Reading every page's box costs a good deal on a long document, and it is asked for on every frame of a scroll, so the
+ * reading is kept until the pane's content changes size (a page drawn in place of its room, a zoom, a resized window).
+ */
 export function measure(pane: HTMLElement): PaneLayout {
+  const key = `${pane.scrollHeight}:${pane.clientHeight}:${pane.clientWidth}`;
+  const kept = measured.get(pane);
+  if (kept?.key === key) return kept.layout;
   const top = pane.getBoundingClientRect().top;
-  return {
+  const layout: PaneLayout = {
     boxes: [...pane.querySelectorAll<HTMLElement>('[data-page]')].map((el) => {
       const r = el.getBoundingClientRect();
       return { top: r.top - top + pane.scrollTop, height: r.height };
@@ -15,6 +25,17 @@ export function measure(pane: HTMLElement): PaneLayout {
     scrollHeight: pane.scrollHeight,
     clientHeight: pane.clientHeight,
   };
+  measured.set(pane, { key, layout });
+  return layout;
+}
+
+/** How the two panes are matched: by page number, by the page markers in a transcript, or by how far through each. */
+export type Matched = 'pages' | 'marks' | 'share';
+
+/** The marks regrouped into pages of the other pane's document, when the pane has them and they fit. */
+function regrouped(layout: PaneLayout, marks: (number | null)[] | null, count: number): PaneLayout | null {
+  const boxes = marks ? pagesByMarks(layout.boxes, marks, count) : null;
+  return boxes ? { ...layout, boxes } : null;
 }
 
 /**
@@ -22,8 +43,9 @@ export function measure(pane: HTMLElement): PaneLayout {
  * same fraction of the way through it. The moves made here are told apart from the person's by the place they leave
  * the pane at, and ignored, so the panes do not chase each other. Moves are made once a frame.
  *
- * `attach(side)` is the ref of each pane's scrolling element. `aligned` says whether the two are divided into the same
- * number of pages (when not, they are matched by how far through the whole each is).
+ * `attach(side)` is the ref of each pane's scrolling element. `matched` says how the two are kept level: page for page
+ * when they are divided into the same number of pages; by the "page n of the original" lines of a transcript, which a
+ * pane can hand over with `setMarks`, when they are not; and otherwise by how far through the whole each is.
  */
 export function useLinkedScroll(linked: boolean) {
   const els = useRef<Record<Side, HTMLElement | null>>({ left: null, right: null });
@@ -33,15 +55,27 @@ export function useLinkedScroll(linked: boolean) {
   const frame = useRef<{ id: number; side: Side } | null>(null);
   const on = useRef(linked);
   on.current = linked;
-  const [aligned, setAligned] = useState(true);
+  const [matched, setMatched] = useState<Matched>('pages');
+  const marks = useRef<Record<Side, (number | null)[] | null>>({ left: null, right: null });
 
   const follow = useCallback((side: Side) => {
     const from = els.current[side];
     const to = els.current[OTHER[side]];
     if (!from || !to) return;
-    const a = measure(from);
-    const b = measure(to);
-    setAligned(pagesAgree(a, b) || a.boxes.length === 0 || b.boxes.length === 0);
+    let a = measure(from);
+    let b = measure(to);
+    let how: Matched = pagesAgree(a, b) || a.boxes.length === 0 || b.boxes.length === 0 ? 'pages' : 'share';
+    if (how === 'share') {
+      // Divided differently: a transcript says which page of the original each of its pages is.
+      const ga = regrouped(a, marks.current[side], b.boxes.length);
+      const gb = regrouped(b, marks.current[OTHER[side]], a.boxes.length);
+      if (ga || gb) {
+        a = ga ?? a;
+        b = gb ?? b;
+        how = 'marks';
+      }
+    }
+    setMatched(how);
     const target = linkedScroll(a, b, from.scrollTop);
     if (Math.abs(to.scrollTop - target) < 1) return;
     const other = OTHER[side];
@@ -112,11 +146,24 @@ export function useLinkedScroll(linked: boolean) {
     [],
   );
 
+  /** A pane's pages as the pages of the original they are marked as, or null when it has no such marks. */
+  const setMarks = useCallback(
+    (side: Side, found: (number | null)[] | null) => {
+      marks.current[side] = found;
+      if (on.current) requestAnimationFrame(() => follow('left'));
+    },
+    [follow],
+  );
+
+  // Handed to the panes' screens, which run an effect on them: the same function each time.
+  const marksLeft = useRef((found: (number | null)[] | null) => setMarks('left', found)).current;
+  const marksRight = useRef((found: (number | null)[] | null) => setMarks('right', found)).current;
+
   /** The page in view in a pane, from 1, for leaving the other pane at it. */
   const pageOf = useCallback((side: Side): number | undefined => {
     const el = els.current[side];
     return el ? pageInView(measure(el), el.scrollTop) : undefined;
   }, []);
 
-  return { attachLeft, attachRight, aligned, pageOf };
+  return { attachLeft, attachRight, matched, pageOf, marksLeft, marksRight };
 }

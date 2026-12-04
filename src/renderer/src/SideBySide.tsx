@@ -18,6 +18,11 @@ export interface Embedded {
   setPanel(shown: boolean): void;
   /** Hands over the element this pane's pages scroll in, so the other pane can follow it. */
   onScroller(el: HTMLElement | null): void;
+  /**
+   * Hands over which page of the original each page of this pane's document says it is, when it says (a transcript's
+   * "page 4 of the original" lines), one entry a page, so the other pane can be kept level with them.
+   */
+  onMarks(marks: (number | null)[] | null): void;
 }
 
 const KEY = 'citeseal:side-by-side';
@@ -68,7 +73,7 @@ export function SideBySide(props: {
   const [room, setRoom] = useState(1200);
   const root = useRef<HTMLDivElement>(null);
   const panes = useRef<HTMLDivElement>(null);
-  const { attachLeft, attachRight, aligned, pageOf } = useLinkedScroll(linked);
+  const { attachLeft, attachRight, matched, pageOf, marksLeft, marksRight } = useLinkedScroll(linked);
 
   useEffect(() => {
     const el = root.current;
@@ -138,6 +143,7 @@ export function SideBySide(props: {
     panel,
     setPanel: showPanel,
     onScroller: side === 'left' ? attachLeft : attachRight,
+    onMarks: side === 'left' ? marksLeft : marksRight,
   });
   const close = (side: Side) => props.onClosePane(side, pageOf(side === 'left' ? 'right' : 'left'));
   const current = props.versions.find((v) => v.id === props.right);
@@ -193,9 +199,11 @@ export function SideBySide(props: {
         <div className="viewer-title">
           <h1>Side by side</h1>
           <span className="muted small">
-            {linked && !aligned
+            {linked && matched === 'share'
               ? 'These have different numbers of pages, so scrolling keeps to how far through each you are.'
-              : 'The original and its transcription, scrolled together.'}
+              : linked && matched === 'marks'
+                ? 'The transcription has more pages, so scrolling follows its “page n of the original” lines.'
+                : 'The original and its transcription, scrolled together.'}
           </span>
         </div>
         <button

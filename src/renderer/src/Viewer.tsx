@@ -28,6 +28,9 @@ import { SpeechDialog, SPOKEN } from './Speech';
 import { TRANSCRIBABLE, TranscribeDialog } from './Transcribe';
 import { PageTables } from './PageTables';
 import { SplitReview } from './SplitReview';
+import { ocrCount, useOcrJob } from './useOcrJob';
+import { NAMED, PagesNamed } from './PagesNamed';
+import { originalPageMark } from './paneLayout';
 import { pagesText } from './reviewParts';
 import { derivedKind } from './derived';
 import { type ParsedVersion, parsedVersions } from './parsedVersions';
@@ -35,16 +38,10 @@ import { type Embedded, SideBySide } from './SideBySide';
 import { anchorAt, type Anchor, scrollAtAnchor } from './paneLayout';
 import { measure, type Side } from './useLinkedScroll';
 
-/** Page numbers as a short list: the first few, and how many more. */
-const pagesNamed = (pages: number[]): string =>
-  pages.length <= 6
-    ? `page${pages.length === 1 ? '' : 's'} ${pages.join(', ')}`
-    : `pages ${pages.slice(0, 6).join(', ')} and ${pages.length - 6} more`;
-
 /** What text recognition can read again: PDFs, pictures and HEIC photographs. */
 const READABLE_AGAIN = /\.(pdf|png|jpe?g|webp|gif|bmp|heic|heif)$/i;
 import { UnlockDocument } from './UnlockDocument';
-import { count, errorText, Icon, Loading, SealCheck, shortHash } from './ui';
+import { count, errorText, Icon, Loading, SealCheck, shortHash, warnFailed } from './ui';
 import { pdfAsset, type Pdf, type Tool, placesOf, PdfPage, TextSection, PictureAreas } from './ViewerPages';
 import { type PickedCell, type Seek, SheetSection } from './ViewerSheet';
 import { EmailSection, ThreadBar } from './ViewerEmail';
@@ -151,6 +148,7 @@ export function DocumentViewer(props: ViewerProps) {
             page={pin ?? beside.page ?? props.page}
             readOnly={props.readOnly}
             embedded={embedded}
+            readingOf={beside.left}
             onClose={() => closePane(side)}
             onOpen={open}
           />
@@ -166,7 +164,14 @@ function PanelSlot(props: { embedded?: Embedded; children: ReactNode }) {
   return props.embedded.panelHost ? createPortal(props.children, props.embedded.panelHost) : null;
 }
 
-function DocumentPane(props: ViewerProps & { embedded?: Embedded; onBeside?(pair: Pair): void }) {
+function DocumentPane(
+  props: ViewerProps & {
+    embedded?: Embedded;
+    onBeside?(pair: Pair): void;
+    /** The document whose reading this one waits on, when it is made from it (a pane beside its original). */
+    readingOf?: string;
+  },
+) {
   const { ctx, project, evidenceId, readOnly, embedded } = props;
   const [hearing, setHearing] = useState(false);
   /** Making a formatted transcript of this document with an AI model. */
@@ -299,6 +304,8 @@ function DocumentPane(props: ViewerProps & { embedded?: Embedded; onBeside?(pair
   };
   // The document itself, and the project's others to mention, are kept by useViewedDocument; opening another one starts the page view afresh.
   const { doc, load, others, readNow } = useViewedDocument(project.id, evidenceId, readOnly, ctx.notify, props.onClose);
+  // A document read for the first time is not shown until its pages are read: say how far that has got.
+  const reading = useOcrJob(evidenceId, ctx.state.ocrJobs, props.readingOf);
   useEffect(() => {
     setPdf(null);
     setLinking(false);
@@ -311,6 +318,27 @@ function DocumentPane(props: ViewerProps & { embedded?: Embedded; onBeside?(pair
     onScroller?.(pages.current);
     return () => onScroller?.(null);
   }, [onScroller, loaded]);
+
+  // A model's transcript marks each page of the original it was made from; beside the original, those marks keep the
+  // two level even when the transcript runs to more pages (a cover, a page that ran over).
+  const onMarks = embedded?.onMarks;
+  const transcript = doc?.record.derivedFrom?.method === 'model-transcript';
+  useEffect(() => {
+    if (!onMarks || !pdf || !transcript) return;
+    let canceled = false;
+    void (async () => {
+      const found: (number | null)[] = [];
+      for (let n = 1; n <= pdf.numPages && !canceled; n++) {
+        const content = await (await pdf.getPage(n)).getTextContent();
+        found.push(originalPageMark(content.items.map((i) => ('str' in i ? i.str : '')).join(' ')));
+      }
+      if (!canceled) onMarks(found);
+    })().catch(warnFailed('page marks', null));
+    return () => {
+      canceled = true;
+      onMarks(null);
+    };
+  }, [onMarks, pdf, transcript]);
 
   /** The versions made of this document, or of the one this is a version of: what can be shown beside it. */
   const [listed, setListed] = useState<EvidenceRecord[] | null>(null);
@@ -435,13 +463,27 @@ function DocumentPane(props: ViewerProps & { embedded?: Embedded; onBeside?(pair
     setExporting(false);
   };
 
+  // The words read on a page do not change until the document is read again: a page drawn a second time (one that was
+  // let go of while far off, say) has them from here, not by another round trip.
+  const wordsKept = useRef(new Map<number, Promise<Awaited<ReturnType<typeof api.scanWords>>>>());
+  useEffect(() => {
+    wordsKept.current.clear();
+  }, [project.id, evidenceId, readKey]);
   const scanWords = useCallback(
-    (page: number) =>
-      api.scanWords(project.id, evidenceId, page).then((words) => {
+    (page: number) => {
+      const kept = wordsKept.current.get(page);
+      if (kept) return kept;
+      const asked = api.scanWords(project.id, evidenceId, page).then((words) => {
         // Answered, so the document has been read: what its reading shows can now be added to the panel.
         readNow();
+        // A page with no words yet may have them once it is read: only words are kept.
+        if (words === null) wordsKept.current.delete(page);
         return words;
-      }),
+      });
+      wordsKept.current.set(page, asked);
+      asked.catch(() => wordsKept.current.delete(page));
+      return asked;
+    },
     [project.id, evidenceId, readNow],
   );
 
@@ -784,8 +826,17 @@ function DocumentPane(props: ViewerProps & { embedded?: Embedded; onBeside?(pair
 
   if (!doc || heard)
     return (
-      <div className="viewer">
-        <Loading label="Opening the document…" />
+      // A pane beside another keeps to its own place while it opens, instead of covering both.
+      <div className={`viewer${embedded ? ' embedded' : ''}`}>
+        {reading ? (
+          <Loading
+            label="Reading the pages with text recognition"
+            detail={`${ocrCount(reading) ?? 'This picture'} · it opens when the reading ends`}
+            progress={reading.total > 1 ? reading.done / reading.total : null}
+          />
+        ) : (
+          <Loading label="Opening the document…" />
+        )}
       </div>
     );
   const { record } = doc;
@@ -1403,6 +1454,7 @@ function DocumentPane(props: ViewerProps & { embedded?: Embedded; onBeside?(pair
             <SplitReview
               project={project}
               record={record}
+              pdf={pdf}
               onClose={() => setSplitting(false)}
               onOpen={(id) => {
                 setSplitting(false);
@@ -1522,16 +1574,33 @@ function DocumentPane(props: ViewerProps & { embedded?: Embedded; onBeside?(pair
               <Details note={doc.note} readOnly={readOnly} />
             )}
 
-            {(canReadAgain || unsure.length > 0) && (
+            {(canReadAgain || unsure.length > 0 || reading) && (
               <>
                 <h2>Text recognition</h2>
+                {reading && (
+                  <p className="muted small" role="status">
+                    Reading the pages now
+                    <span aria-hidden="true">{ocrCount(reading) ? ` · ${ocrCount(reading)}` : ''}</span>. What it is
+                    unsure of, and any tables, are listed here when it ends.
+                  </p>
+                )}
                 {unsure.length > 0 && (
                   <p className="muted small">
-                    Text recognition was unsure of {count(unsure.length, 'page', 'pages')} ({pagesNamed(unsure)}). The
-                    words it read there may be wrong.
+                    Text recognition was unsure of {count(unsure.length, 'page', 'pages')} (
+                    <PagesNamed pages={unsure} onGo={goTo} />
+                    ). The words it read there may be wrong.
                   </p>
                 )}
                 <div className="row">
+                  {unsure.length > NAMED && (
+                    <button
+                      className="small"
+                      onClick={() => goTo(unsure.find((n) => n > current) ?? unsure[0])}
+                      title="Go to the next page text recognition was unsure of"
+                    >
+                      Next unsure page
+                    </button>
+                  )}
                   {unsure.length > 0 && canTranscribe && (
                     <button
                       className="small"
@@ -1547,7 +1616,7 @@ function DocumentPane(props: ViewerProps & { embedded?: Embedded; onBeside?(pair
                   {canReadAgain && (
                     <button
                       className="small"
-                      disabled={rereading}
+                      disabled={rereading || reading !== null}
                       title="Throw away the words read from the pages and read them again with text recognition"
                       onClick={() => void readAgain()}
                     >

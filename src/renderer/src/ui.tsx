@@ -500,11 +500,29 @@ export function Empty(props: { title: string; icon?: IconName; children?: ReactN
 }
 
 /** Shown while a screen's data is read from this computer or the workspace server. It fades in after a moment, so a quick load shows nothing at all. */
-export function Loading({ label = 'Loading…', compact = false }: { label?: string; compact?: boolean }) {
+export function Loading({
+  label = 'Loading…',
+  compact = false,
+  detail,
+  progress,
+}: {
+  label?: string;
+  compact?: boolean;
+  /** How far the work is, in words, next to the label. Not announced each time it changes: the label is. */
+  detail?: string | null;
+  /** How far the work is, as a share from 0 to 1. */
+  progress?: number | null;
+}) {
   return (
     <div className={`loading${compact ? ' compact' : ''}`} role="status" aria-live="polite">
       <SealTrace size={compact ? 16 : 30} />
       <span>{label}</span>
+      {detail && (
+        <span className="loading-detail small" aria-hidden="true">
+          {detail}
+        </span>
+      )}
+      {typeof progress === 'number' && <progress aria-hidden="true" max={1} value={progress} />}
     </div>
   );
 }
