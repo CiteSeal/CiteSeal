@@ -45,7 +45,7 @@ export function storedSplit(text: string | null): number {
 // ---------- Scrolling ----------
 
 /** Where one page sits in the pane's scrolled content: its top, measured from the top of that content, and its height. */
-export interface PageBox {
+interface PageBox {
   top: number;
   height: number;
 }

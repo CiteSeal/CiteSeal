@@ -30,7 +30,7 @@ export function measure(pane: HTMLElement): PaneLayout {
 }
 
 /** How the two panes are matched: by page number, by the page markers in a transcript, or by how far through each. */
-export type Matched = 'pages' | 'marks' | 'share';
+type Matched = 'pages' | 'marks' | 'share';
 
 /** The marks regrouped into pages of the other pane's document, when the pane has them and they fit. */
 function regrouped(layout: PaneLayout, marks: (number | null)[] | null, count: number): PaneLayout | null {

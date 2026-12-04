@@ -7,6 +7,7 @@ import { dropThread } from './threads';
 import { newId, now } from './util';
 import { squash } from '../shared/text';
 import { readingOrder } from '../shared/scanOrder';
+import { lineText } from './forensics/layout';
 
 /**
  * Highlights and comments. Each is anchored to a page and the exact words on it, and is refused
@@ -37,9 +38,7 @@ async function onScannedPage(
   try {
     const lines = await scanLines(rec, page);
     if (!lines) return false;
-    const text = readingOrder(lines)
-      .map((line) => line.map((w) => w.text).join(' '))
-      .join('\n');
+    const text = readingOrder(lines).map(lineText).join('\n');
     return onPage(text, quote, false);
   } catch {
     return false;

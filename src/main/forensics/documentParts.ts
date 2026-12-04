@@ -2,19 +2,15 @@ import type { DocumentPartProposal, DocumentPartsFound, EvidenceRecord } from '.
 import type { EvidenceStore } from '../evidence';
 import type { ExtractedText } from '../extract';
 import { errorText } from '../../shared/text';
+import { stampsOf } from './layout';
 import { findParts, type OutlineEntry, type PartPage, type ProposedPart } from './parts';
 import { EncryptedPdf, looksLikePdf, pdfPageCount } from './splitPdf';
-
-/** The stamps text recognition found on a page, as the words in each `[stamp: "…"]` line. */
-export function stampsOf(pageText: string): string[] {
-  return [...pageText.matchAll(/^\[stamp: "(.*)"\]$/gm)].map((m) => m[1]);
-}
 
 /**
  * The pages as `findParts` takes them: their text, the stamps on them, whether each was read as a picture, and, when
  * the PDF has been looked at, each page's size.
  */
-export function partPagesOf(text: ExtractedText, sizes: { width: number; height: number }[] = []): PartPage[] {
+function partPagesOf(text: ExtractedText, sizes: { width: number; height: number }[] = []): PartPage[] {
   return text.pages.map((page, i) => ({
     text: page,
     stamps: stampsOf(page),
@@ -37,7 +33,7 @@ export function firstWords(pageText: string): string {
  * them by name and hands over each one's bytes only when asked, so each is fetched to be measured and let go. A name
  * the PDF leaves out is the key it is listed under; a file whose bytes cannot be had is listed with size 0.
  */
-export async function pdfAttachments(pdf: {
+async function pdfAttachments(pdf: {
   getAttachments(): Promise<unknown>;
   getAttachmentContent(id: string): Promise<unknown>;
 }): Promise<{ name: string; size: number }[]> {
@@ -62,7 +58,7 @@ export async function pdfAttachments(pdf: {
  * top-level bookmarks resolved to the pages they point at, and the files attached inside it. Read from one document
  * proxy; a bookmark that points nowhere is left out.
  */
-export async function pdfLayout(bytes: Buffer): Promise<{
+async function pdfLayout(bytes: Buffer): Promise<{
   sizes: { width: number; height: number }[];
   outline: OutlineEntry[];
   attachments: { name: string; size: number }[];
@@ -100,7 +96,7 @@ export async function pdfLayout(bytes: Buffer): Promise<{
 }
 
 /** The proposal for a file's text alone, with nothing from the PDF itself: what opening a document can afford. */
-export function proposePartsFromText(text: ExtractedText): ProposedPart[] {
+function proposePartsFromText(text: ExtractedText): ProposedPart[] {
   return findParts(partPagesOf(text));
 }
 
@@ -227,9 +223,9 @@ export async function proposeParts(evidence: EvidenceStore, rec: EvidenceRecord)
     ...(p.placeholder ? { placeholder: true as const } : {}),
     firstWords: firstWords(text.pages[p.from - 1] ?? ''),
   }));
-  const made = evidence.partsOf(rec).flatMap((e) => {
-    const m = /^(\d+)-(\d+)$/.exec(e.derivedFrom?.part ?? '');
-    return m ? [{ from: Number(m[1]), to: Number(m[2]), id: e.id, name: e.name }] : [];
+  const made = evidence.partsOf(rec).map((e) => {
+    const [from, to] = e.derivedFrom!.pages!;
+    return { from, to, id: e.id, name: e.name };
   });
   const parts = settleWithMade(found, made, text.pages);
   return {

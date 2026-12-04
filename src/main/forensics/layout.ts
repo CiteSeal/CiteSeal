@@ -1,5 +1,5 @@
 import type { ScanWord } from '../../shared/types';
-import { MIN_NUMBERED } from './transcript';
+import { median, MIN_NUMBERED } from './transcript';
 
 /**
  * Where things sit on a scanned page. Text recognition returns every line, so a sticker such as
@@ -8,12 +8,7 @@ import { MIN_NUMBERED } from './transcript';
  * the body, marked as what they are. Boxes are fractions of the page's width and height.
  */
 
-/** The middle value of a list, or 0 for an empty one. */
-export function median(xs: number[]): number {
-  if (xs.length === 0) return 0;
-  const s = [...xs].sort((a, b) => a - b);
-  return s[Math.floor(s.length / 2)];
-}
+export { median };
 
 /** The height of the page's usual text line: the middle of the lines' own middle word heights. */
 export function bodyHeight(lines: ScanWord[][]): number {
@@ -41,7 +36,7 @@ export function usualLineGap(lines: ScanWord[][]): number {
 }
 
 /** A line of a page that is not body text, and what kind of thing it is. */
-export interface TaggedLine {
+interface TaggedLine {
   kind: 'header' | 'footer' | 'stamp';
   text: string;
   words: ScanWord[];
@@ -113,7 +108,7 @@ function party(caseless: boolean, required = false): string {
 }
 
 /** Bates-style page numbers: a few letters, then four or more digits. They only count in a corner. */
-export const BATES_PATTERN = /^[A-Z]{2,10}[-_ ]?\d{4,10}(?:[-_.]\d+)?$/;
+const BATES_PATTERN = /^[A-Z]{2,10}[-_ ]?\d{4,10}(?:[-_.]\d+)?$/;
 
 /**
  * What stamps and stickers say, matched against a whole line. Exhibit stickers with or without a
@@ -142,8 +137,14 @@ export const STAMP_PATTERNS: RegExp[] = [
   BATES_PATTERN,
 ];
 
-const wordsText = (words: ScanWord[]) => words.map((w) => w.text).join(' ');
+/** A line of words as one line of text: the words joined by single spaces. */
+export const lineText = (words: ScanWord[]): string => words.map((w) => w.text).join(' ');
 const stampLine = (text: string) => `[stamp: "${text.replace(/"/g, "'")}"]`;
+
+/** The stamps text recognition found on a page, as the words in each `[stamp: "…"]` line (see `stampLine`). */
+export function stampsOf(pageText: string): string[] {
+  return [...pageText.matchAll(/^\[stamp: "(.*)"\]$/gm)].map((m) => m[1]);
+}
 
 /**
  * What a stamp says, from the lines it was read as, or null when it is not one. A recognizer reads the edge of a
@@ -191,7 +192,7 @@ function place(words: ScanWord[]): Placed {
     x0: Math.min(...words.map((w) => w.x0)),
     x1: Math.max(...words.map((w) => w.x1)),
     height: median(words.map((w) => w.y1 - w.y0)),
-    text: wordsText(words),
+    text: lineText(words),
   };
 }
 
@@ -277,15 +278,9 @@ export function tagPages(pages: ScanWord[][][]): PageLayout[] {
     const key = runningKey(line);
     return band && key ? `${band}|${key}` : null;
   };
-  if (withText >= MIN_PAGES_FOR_RUNNING)
-    for (const [p, page] of placed.entries()) {
-      const onPage = new Set<string>();
-      for (const line of page) {
-        const k = keyOf(line, p);
-        if (k) onPage.add(k);
-      }
-      for (const k of onPage) seen.set(k, (seen.get(k) ?? 0) + 1);
-    }
+  // Each line's key, worked out once; with too few pages of text nothing repeats, so none is needed.
+  const keys = withText >= MIN_PAGES_FOR_RUNNING ? placed.map((page, p) => page.map((line) => keyOf(line, p))) : null;
+  for (const onPage of keys ?? []) for (const k of new Set(onPage)) if (k) seen.set(k, (seen.get(k) ?? 0) + 1);
   const repeats = (k: string) => {
     const n = seen.get(k) ?? 0;
     return n >= MIN_PAGES_FOR_RUNNING && n > withText / 2;
@@ -295,8 +290,8 @@ export function tagPages(pages: ScanWord[][][]): PageLayout[] {
     const tagged: { top: number; line: TaggedLine }[] = [];
     const removed = new Set<Placed>();
     const rest: Placed[] = [];
-    for (const line of page) {
-      const k = keyOf(line, p);
+    for (const [i, line] of page.entries()) {
+      const k = keys?.[p][i];
       if (k && repeats(k)) {
         removed.add(line);
         tagged.push({ top: line.top, line: { kind: bandOf(line)!, text: line.text, words: line.words } });
@@ -307,7 +302,7 @@ export function tagPages(pages: ScanWord[][][]): PageLayout[] {
       const words = found.lines.flatMap((l) => l.words);
       tagged.push({
         top: found.lines[0].top,
-        line: { kind: 'stamp', text: stampText(found.lines.map((l) => l.text)) ?? wordsText(words), words },
+        line: { kind: 'stamp', text: stampText(found.lines.map((l) => l.text)) ?? lineText(words), words },
       });
     }
     return {

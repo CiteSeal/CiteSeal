@@ -145,6 +145,11 @@ export function SideBySide(props: {
       /* not remembered */
     }
   };
+  /** Moves the divider and remembers where it is. */
+  const commitSplit = (f: number) => {
+    setSplit(f);
+    remember(f);
+  };
   const area = () => {
     const box = panes.current?.getBoundingClientRect();
     return box && box.width ? box : { left: 0, width: room };
@@ -161,7 +166,6 @@ export function SideBySide(props: {
       }
       return !on;
     });
-  const showPanel = useCallback((on: boolean) => setPanel(on), []);
 
   const narrow = width < NARROW;
   const tight = width < TIGHT;
@@ -172,7 +176,7 @@ export function SideBySide(props: {
     active: active === side,
     panelHost: host,
     panel,
-    setPanel: showPanel,
+    setPanel,
     onScroller: side === 'left' ? attachLeft : attachRight,
     onMarks: side === 'left' ? marksLeft : marksRight,
     barNav: side === 'left' ? navLeft : navRight,
@@ -386,21 +390,15 @@ export function SideBySide(props: {
                     dragging.current = false;
                     document.body.classList.remove('resizing-split');
                   }}
-                  onDoubleClick={() => {
-                    setSplit(HALF);
-                    remember(HALF);
-                  }}
+                  onDoubleClick={() => commitSplit(HALF)}
                   onKeyDown={(e) => {
                     const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
                     if (step) {
                       e.preventDefault();
-                      const next = nudgeSplit(shown, step, area().width, e.shiftKey);
-                      setSplit(next);
-                      remember(next);
+                      commitSplit(nudgeSplit(shown, step, area().width, e.shiftKey));
                     } else if (e.key === 'Home') {
                       e.preventDefault();
-                      setSplit(HALF);
-                      remember(HALF);
+                      commitSplit(HALF);
                     }
                   }}
                 />

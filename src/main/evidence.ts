@@ -20,6 +20,7 @@ import { EncryptedPdf, looksLikePdf, openForSplit, SPLIT_ENGINE, splitPages } fr
 import { ASIDE_LABEL, parseTextVersion } from './forensics/textversion';
 import type { VideoOpener } from './forensics/video';
 import type { Store } from './store';
+import { pageRange } from '../shared/text';
 import { clock } from '../shared/time';
 import { atomicWrite, newId, now, readJson, sha256Hex } from './util';
 
@@ -75,7 +76,7 @@ function partName(title: string, from: number, to: number): string {
     .trim()
     .slice(0, 120)
     .replace(/[. ]+$/, '');
-  return `${base || (from === to ? `Page ${from}` : `Pages ${from}–${to}`)}.pdf`;
+  return `${base || pageRange(from, to)}.pdf`;
 }
 
 /** Who is opening a document, through what, on whose behalf and from where. Written to the audit log on every access. */
@@ -1185,6 +1186,27 @@ export class EvidenceStore {
     return `${this.blobPath(rec.sha256)}.text.json`;
   }
 
+  /** The last few text caches parsed, by file, with the file's inode, mtime and size (a rewrite renames a new file into place): a part asks for its volume's every page. */
+  private parsedText = new Map<string, { ino: number; mtimeMs: number; size: number; value: CachedText | null }>();
+
+  /** A text cache file parsed, or null when there is none; parsed again only when the file has changed. */
+  private readTextCache(file: string): CachedText | null {
+    let stat: fs.Stats;
+    try {
+      stat = fs.statSync(file);
+    } catch {
+      this.parsedText.delete(file);
+      return null;
+    }
+    const hit = this.parsedText.get(file);
+    if (hit && hit.ino === stat.ino && hit.mtimeMs === stat.mtimeMs && hit.size === stat.size) return hit.value;
+    const value = readJson<CachedText | null>(file, null);
+    this.parsedText.delete(file);
+    this.parsedText.set(file, { ino: stat.ino, mtimeMs: stat.mtimeMs, size: stat.size, value });
+    if (this.parsedText.size > 8) this.parsedText.delete(this.parsedText.keys().next().value!);
+    return value;
+  }
+
   /**
    * The text kept beside a document's copy, if it was read by the way of reading in use now. v2
    * added OCR; older entries may hold empty pages for scans. v3 also reads PDF pages that are scans
@@ -1193,7 +1215,7 @@ export class EvidenceStore {
    * whatever is there, for search, which only points at pages.
    */
   private cachedText(rec: EvidenceRecord, anyVersion = false): ExtractedText | null {
-    const cached = readJson<CachedText | null>(this.textCacheFile(rec), null);
+    const cached = this.readTextCache(this.textCacheFile(rec));
     if (!cached) return null;
     const ext = path.extname(rec.name).toLowerCase();
     // Text a recognizer read is taken only if it was this recognizer, with these settings, that read it.

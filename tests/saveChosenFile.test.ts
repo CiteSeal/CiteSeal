@@ -37,7 +37,7 @@ describe('saving a file a person chose the place of', () => {
     const file = path.join(dir, 'a.txt');
     fs.writeFileSync(file, 'old');
     // A folder where the temporary file would go makes the write fail after the earlier file was checked.
-    fs.mkdirSync(`${file}.${process.pid}.saving`);
+    fs.mkdirSync(`${file}.${process.pid}.tmp`);
     expect(() => saveChosenFile(file, 'new')).toThrow('There is a folder with that name.');
     expect(fs.readFileSync(file, 'utf8')).toBe('old');
   });

@@ -666,6 +666,11 @@ export function noThinkingParams(p: ProfileLike): Record<string, unknown> {
 }
 
 /** Whether document text sent to this profile leaves hardware the user controls. */
+/** The model a document is opened for, as its access record names it: the profile, the model, where it is sent, and how. */
+export function modelOf(p: ProfileLike & { name: string; model: string }) {
+  return { profile: p.name, model: p.model, endpoint: p.baseUrl ?? 'api.anthropic.com', access: accessOf(p) };
+}
+
 export function accessOf(p: ProfileLike): Access {
   if (p.kind === 'anthropic') return p.baseUrl && isPrivateAddress(p.baseUrl) ? 'unknown' : 'public';
   if (isPrivateAddress(p.baseUrl)) return 'private';

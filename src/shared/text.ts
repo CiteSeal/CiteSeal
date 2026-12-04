@@ -6,6 +6,13 @@ export const errorText = (err: unknown): string => (err instanceof Error ? err.m
 /** "1 file", "3 files". */
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
+/** "Pages 3–5", or "Page 161" for one page: how a part's pages are named on screen and in its default title. */
+export const pageRange = (from: number, to: number): string => (from === to ? `Page ${from}` : `Pages ${from}–${to}`);
+
+/** "pages 3 to 5", or "page 161": the same range inside a sentence. */
+export const pagesInWords = (from: number, to: number): string =>
+  from === to ? `page ${from}` : `pages ${from} to ${to}`;
+
 /**
  * A PDF page with less text than this, and a large picture on it, is read by OCR too. Court exhibits
  * are often scans with a short digital stamp ("DX002.0001", a case number), so a little text does

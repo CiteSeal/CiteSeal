@@ -1,5 +1,5 @@
 import { factWhen } from './chronology';
-import { plural, shortHash } from './text';
+import { pagesInWords, plural, shortHash } from './text';
 import type { AuditEntry } from './types';
 
 /**
@@ -281,7 +281,7 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
         const read = str(d.titleReadBy)
           ? `; the title was read from the first page by ${str(d.titleReadBy)} and accepted by a person`
           : '';
-        return `${who} made ${from === to ? `page ${from}` : `pages ${from} to ${to}`} of ${doc(d.parentEvidenceId)} a document of its own${str(d.title) ? `, titled ${q(str(d.title)!)}` : ''}, recorded as ${q(str(d.name) ?? 'a new file')} (SHA-256 ${hash(d.sha256)}); ${by}${read}.`;
+        return `${who} made ${pagesInWords(from, to)} of ${doc(d.parentEvidenceId)} a document of its own${str(d.title) ? `, titled ${q(str(d.title)!)}` : ''}, recorded as ${q(str(d.name) ?? 'a new file')} (SHA-256 ${hash(d.sha256)}); ${by}${read}.`;
       }
       if (d.method === 'assistant-document')
         return `${who} saved a document it wrote, ${q(str(d.name) ?? 'a new file')}, based on ${series(list(d.basedOn).map((id) => doc(id)))}${num(d.quotationsChecked) !== undefined ? `, with ${plural(num(d.quotationsChecked)!, 'quotation')} checked word for word` : ''} (SHA-256 ${hash(d.sha256)}).`;

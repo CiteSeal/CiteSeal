@@ -21,7 +21,7 @@ import { MemorySecretStore } from '../secrets';
 import type { SessionSettings } from '../sharedChats';
 import type { Store } from '../store';
 import { SyncHttpError } from '../sync';
-import { accessOf, fitThinking, missingKey } from '../../shared/providers';
+import { accessOf, fitThinking, missingKey, modelOf } from '../../shared/providers';
 import { THINKING_ORDER } from '../../shared/types';
 import { contextUse, inProcessRunner } from '../agent/loop';
 import { liveStepForScreen, turnsForScreen } from './screenCopy';
@@ -156,12 +156,7 @@ export function chatMethods(
     runs.set(chatId, controller);
     const access = {
       user: { id: member.id, name: member.name },
-      model: {
-        profile: profile.name,
-        model: profile.model,
-        endpoint: profile.baseUrl ?? 'api.anthropic.com',
-        access: accessOf(profile),
-      },
+      model: modelOf(profile),
       // Looked up at most every ten minutes (see publicIp.ts). A review that is entirely on this
       // computer, local model and local folders, makes no outside request, so it is skipped there.
       client: {

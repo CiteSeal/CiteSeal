@@ -1,9 +1,9 @@
 import type { Api } from '../../shared/types';
-import { accessOf, missingKey } from '../../shared/providers';
+import { modelOf } from '../../shared/providers';
 import { NO_PICTURES } from '../../shared/vision';
 import { readPageLabels } from '../forensics/pageLabels';
-import { createModelProvider, describeModelError, modelKeyName } from '../models';
-import { clientInfo, type ApiContext } from './context';
+import { createModelProvider, describeModelError } from '../models';
+import { clientInfo, requireModelKey, type ApiContext } from './context';
 
 /**
  * Having a model read the exhibit label on pages of a file that holds several documents, for the review that splits it.
@@ -25,11 +25,7 @@ export function partLabelMethods(
       // It changes nothing, but it sends pictures out and spends the person's model: allowed to whoever may split.
       const { project, member } = projectFor(projectId, true);
       const profile = profileById(profileId);
-      if (!deps.modelProviderFor && missingKey({ ...profile, hasKey: secrets.has(modelKeyName(profile.id)) })) {
-        throw new Error(
-          `${profile.name} has no API key saved on this computer. Add it under Settings › AI models, then try again.`,
-        );
-      }
+      requireModelKey(profile, secrets, Boolean(deps.modelProviderFor));
       if (reading.has(evidenceId)) throw new Error('The pages of this file are already being read.');
       const controller = new AbortController();
       reading.set(evidenceId, controller);
@@ -41,12 +37,7 @@ export function partLabelMethods(
           via: 'read_labels',
           user: { id: member.id, name: member.name },
           client,
-          model: {
-            profile: profile.name,
-            model: profile.model,
-            endpoint: profile.baseUrl ?? 'api.anthropic.com',
-            access: accessOf(profile),
-          },
+          model: modelOf(profile),
         });
         const wanted = [...new Set(pages)].sort((a, b) => a - b);
         const job = `read-labels:${evidenceId}`;

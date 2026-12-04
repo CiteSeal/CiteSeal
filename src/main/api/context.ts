@@ -20,7 +20,7 @@ import type {
 } from '../../shared/types';
 import { WORKSPACE_PROFILE_ID } from '../../shared/types';
 import type { ProviderSetup } from '../workspaceProvider';
-import { accessOf, usableModel } from '../../shared/providers';
+import { accessOf, missingKey, usableModel } from '../../shared/providers';
 import type { AuditLog } from '../audit';
 import { type Connector, createConnector } from '../connectors';
 import { FolderDrive } from '../connectors/demo';
@@ -178,6 +178,17 @@ export function clientInfo(): { ip: string[]; host: string } {
     .filter((a): a is os.NetworkInterfaceInfo => Boolean(a) && !a!.internal && !a!.address.startsWith('fe80'))
     .map((a) => a.address);
   return { ip: [...new Set(ip)].sort(), host: os.hostname() };
+}
+
+/**
+ * Stops a model call before it starts when the profile needs an API key and none is saved here. `ownClient` is true
+ * when a test or the workspace supplies the client, which needs no key of its own.
+ */
+export function requireModelKey(profile: ModelProfile, secrets: SecretStore, ownClient: boolean): void {
+  if (!ownClient && missingKey({ ...profile, hasKey: secrets.has(modelKeyName(profile.id)) }))
+    throw new Error(
+      `${profile.name} has no API key saved on this computer. Add it under Settings › AI models, then try again.`,
+    );
 }
 
 export const tokenKey = (connectionId: string) => `cloud:${connectionId}:tokens`;

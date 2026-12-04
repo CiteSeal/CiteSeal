@@ -1,6 +1,7 @@
 // What a person does in the review of a file that holds several documents: leave a proposed part out, rename it,
 // merge it with the next, split it at a page. Pure, so the dialog only draws it. Pages never overlap or leave the
 // file by construction: parts are kept in page order and each edit keeps them side by side.
+import { pageRange } from '../../shared/text';
 import type { DocumentPartProposal, DocumentPartsFound, PageLabel, PartToSplit } from '../../shared/types';
 
 /** One row of the review. */
@@ -30,8 +31,8 @@ export interface ReviewPart {
   titleReadBy?: string;
 }
 
-/** "Pages 3–5", or "Page 161" for one page. */
-export const pagesText = (from: number, to: number): string => (from === to ? `Page ${from}` : `Pages ${from}–${to}`);
+/** "Pages 3–5", or "Page 161" for one page: the same words main gives a part's default title. */
+export const pagesText = pageRange;
 
 /** Confidence in words. Only what is little more than a guess is marked. */
 export const unsure = (p: Pick<ReviewPart, 'confidence'>): boolean => p.confidence !== undefined && p.confidence < 0.5;
@@ -241,7 +242,7 @@ export function addReadings(had: Readings, labels: PageLabel[]): Readings {
 }
 
 /** What the model read on a part's first page, as the card shows it. */
-export type Suggestion =
+type Suggestion =
   /** Nothing asked yet, or the part is not one to read. */
   | { kind: 'none' }
   /** The model looked and saw no exhibit label. */
@@ -292,7 +293,7 @@ export const unread = (readings: Readings, pages: number[]): number[] =>
   pages.filter((n) => !readings[n] || readings[n].failed);
 
 /** A page where the model read a label that is not the one before it: a document that may start there. */
-export interface StickerSplit {
+interface StickerSplit {
   key: string;
   page: number;
   label: string;

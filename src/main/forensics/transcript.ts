@@ -7,10 +7,12 @@ const LINE_NUMBER = /^\d{1,2}$/;
 /** The fewest numbered lines that make a page a numbered transcript page. */
 export const MIN_NUMBERED = 8;
 
-const median = (xs: number[]) => {
+/** The middle value of a list (the upper of the two middles for an even count), or 0 for an empty one. */
+export function median(xs: number[]): number {
+  if (xs.length === 0) return 0;
   const s = [...xs].sort((a, b) => a - b);
-  return s.length === 0 ? 0 : s[Math.floor(s.length / 2)];
-};
+  return s[Math.floor(s.length / 2)];
+}
 
 /**
  * Court transcripts number every line down the left margin (1 to 25 or 28). Read on its own, the

@@ -1,13 +1,13 @@
 import type { Api, EvidenceRecord, BatchJob } from '../../shared/types';
-import { accessOf, batchOf, missingKey } from '../../shared/providers';
-import { createModelProvider, describeModelError, modelKeyName } from '../models';
+import { batchOf, modelOf } from '../../shared/providers';
+import { createModelProvider, describeModelError } from '../models';
 import { type TranscribeRun } from '../forensics/transcribe';
 import { downloadSpeechModel, speechModelPresent } from '../speechModel';
 import { NO_PICTURES } from '../../shared/vision';
 import { formatFromOcr } from '../forensics/format';
 import { submitBatch } from '../forensics/pagejob';
 import { now } from '../util';
-import { clientInfo, type ApiContext } from './context';
+import { clientInfo, requireModelKey, type ApiContext } from './context';
 
 /** Transcripts: by a model page by page, as a batch, and of speech in recordings. */
 export function transcriptionMethods(
@@ -46,11 +46,7 @@ export function transcriptionMethods(
     async transcribeDocument(projectId, evidenceId, profileId, from = 'pictures') {
       const { project, member } = projectFor(projectId, true);
       const profile = profileById(profileId);
-      if (!deps.modelProviderFor && missingKey({ ...profile, hasKey: secrets.has(modelKeyName(profile.id)) })) {
-        throw new Error(
-          `${profile.name} has no API key saved on this computer. Add it under Settings › AI models, then try again.`,
-        );
-      }
+      requireModelKey(profile, secrets, Boolean(deps.modelProviderFor));
       const provider = deps.modelProviderFor?.(profile) ?? createModelProvider(profile, secrets);
       const client = (deps.clientInfo ?? clientInfo)();
       const record = evidence.open(evidenceId, projectId, {
@@ -58,12 +54,7 @@ export function transcriptionMethods(
         via: 'transcribe',
         user: { id: member.id, name: member.name },
         client,
-        model: {
-          profile: profile.name,
-          model: profile.model,
-          endpoint: profile.baseUrl ?? 'api.anthropic.com',
-          access: accessOf(profile),
-        },
+        model: modelOf(profile),
       });
       try {
         const runWith =
@@ -96,11 +87,7 @@ export function transcriptionMethods(
       const { project, member } = projectFor(projectId, true);
       const profile = profileById(profileId);
       if (!batchOf(profile)) throw new Error(`${profile.name} does not take batches. Transcribe it now instead.`);
-      if (!deps.batchClientFor && missingKey({ ...profile, hasKey: secrets.has(modelKeyName(profile.id)) })) {
-        throw new Error(
-          `${profile.name} has no API key saved on this computer. Add it under Settings › AI models, then try again.`,
-        );
-      }
+      requireModelKey(profile, secrets, Boolean(deps.batchClientFor));
       const batch = batchFor(profile);
       if (!batch) throw new Error(`${profile.name} does not take batches. Transcribe it now instead.`);
       if (db.batchJobs.some((j) => j.evidenceId === evidenceId && (j.stage === 'waiting' || j.stage === 'saving'))) {
@@ -112,12 +99,7 @@ export function transcriptionMethods(
         via: 'transcribe',
         user: { id: member.id, name: member.name },
         client,
-        model: {
-          profile: profile.name,
-          model: profile.model,
-          endpoint: profile.baseUrl ?? 'api.anthropic.com',
-          access: accessOf(profile),
-        },
+        model: modelOf(profile),
       });
       const runInfo = {
         profile,

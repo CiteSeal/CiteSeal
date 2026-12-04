@@ -6,7 +6,7 @@ import { SCAN_TEXT_CHARS } from '../../shared/text';
  */
 
 /** A picture this much of the page or more covers it, for the purpose of calling the page a scan. */
-export const COVERS_PAGE = 0.8;
+const COVERS_PAGE = 0.8;
 
 /** What a page's reading needs to know: plain facts, worked out from the PDF elsewhere. */
 export interface PageFacts {
@@ -28,7 +28,7 @@ export interface PageFacts {
  *   else's OCR layer. A digital page with visible text over a background picture is not this;
  * - suspect: the page's own text shows the marks of a poor earlier reading.
  */
-export type ReadRule = 'short' | 'hidden' | 'suspect';
+type ReadRule = 'short' | 'hidden' | 'suspect';
 
 export interface PageReading {
   rule: ReadRule;
@@ -36,7 +36,7 @@ export interface PageReading {
   reasons: string[];
 }
 
-export const HIDDEN_LAYER_REASON = 'the page is a scan with a hidden text layer';
+const HIDDEN_LAYER_REASON = 'the page is a scan with a hidden text layer';
 
 /** Whether a page is read by the recognizer, and by which rule; null when its own text is kept as it is. */
 export function readingRule(f: PageFacts): PageReading | null {

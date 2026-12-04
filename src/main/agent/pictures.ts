@@ -16,7 +16,7 @@ export const SMALL_PICTURE_TOKENS = 600;
  * The share of the window the attached pictures may take. A quarter leaves room for the text of the session, which
  * is summarized at 70%, and for the summary request itself, which carries the whole conversation again.
  */
-export const PICTURE_SHARE = 0.25;
+const PICTURE_SHARE = 0.25;
 /** Never fewer than this many, whatever the window: a model has to be able to compare a few pages. */
 export const MIN_PICTURES = 4;
 /** Never more than this many: providers cap the pictures in one request, and a hundred pages is a skim, not a look. */

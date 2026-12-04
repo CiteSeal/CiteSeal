@@ -23,7 +23,7 @@ export const imageKey = (ref: ImageRef) =>
 export const sheetTimes = (sheet: NonNullable<ImageRef['sheet']>) => spreadTimes(sheet.start, sheet.end, sheet.count);
 
 /** The long side of a survey-size picture, in pixels: enough to tell what a page is, not to read handwriting. */
-export const SMALL_LONG_SIDE = 768;
+const SMALL_LONG_SIDE = 768;
 
 const MAX_RAW_BYTES = 4 * 1024 * 1024;
 

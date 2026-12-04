@@ -433,11 +433,11 @@ export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
 }
 
 /** A button that puts a value on the clipboard and says so for a moment. */
-export function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }) {
+export function CopyButton({ value, label = 'Copy', fit }: { value: string; label?: string; fit?: boolean }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
-      className={`small${copied ? ' copied' : ''}`}
+      className={`small${fit ? ' fit' : ''}${copied ? ' copied' : ''}`}
       onClick={() => {
         void navigator.clipboard.writeText(value).then(() => {
           setCopied(true);

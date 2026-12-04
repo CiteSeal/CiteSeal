@@ -8,7 +8,7 @@ export interface ParsedVersion {
 }
 
 /** What a document can be shown beside: the original, and the versions made from it, the one to show first leading. */
-export interface ParsedVersions {
+interface ParsedVersions {
   /** The document the versions were made from. */
   original: string;
   /** Whether the document asked about is one of the versions, not the original. */

@@ -1,11 +1,11 @@
 import { pairedRows } from '../../shared/pageRegions';
 import type { PageTable, ScanWord } from '../../shared/types';
 import { pageTextWithTables } from './tables';
-import { stampOf, tagText, type PageLayout } from './layout';
+import { lineText, stampOf, stampsOf, tagText, type PageLayout } from './layout';
 import { layoutNumberedLines } from './transcript';
 
 /** What a page's text is made of once the recognizer has read it. */
-export interface ReadPageInput {
+interface ReadPageInput {
   /** What the recognizer returned for the page, as it wrote it (with a transcript's line numbers put back in place). */
   reading: string;
   /** The page's lines after headers, footers and stamps were taken out; null when the reading came without words. */
@@ -19,11 +19,8 @@ export interface ReadPageInput {
   keptOwn: string;
 }
 
-/** A line of words as one line of text: the words joined by single spaces. */
-const lineText = (line: ScanWord[]) => line.map((w) => w.text).join(' ');
-
-/** Spacing collapsed, so a line is compared by its words. */
-const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
+/** Spacing collapsed to single spaces, so a line is compared by its words. */
+const oneSpaced = (text: string) => text.replace(/\s+/g, ' ').trim();
 
 /**
  * A page's text with the lines it sets across from each other written row by row, as a person reads a caption
@@ -46,7 +43,7 @@ function withPairedRows(lines: ScanWord[][], aspect: number, reading: string | n
   const rows = reading.split('\n');
   const written = rows.map((r, at) => ({ r, at })).filter(({ r }) => r.trim() !== '');
   // The reading's lines are the words' lines, in the same order; if they are not, it is left as the recognizer wrote it.
-  if (written.length !== lines.length || written.some(({ r }, k) => squash(r) !== squash(texts[k]))) return null;
+  if (written.length !== lines.length || written.some(({ r }, k) => oneSpaced(r) !== oneSpaced(texts[k]))) return null;
   const at = new Map(written.map(({ at: row }, k) => [row, k]));
   const out = rows.flatMap((r, row) => (at.has(row) ? write(at.get(row)!, r) : [r]));
   // Where a line that stood alone in its paragraph was moved into a row, the blank lines around it are one.
@@ -60,7 +57,7 @@ function withPairedRows(lines: ScanWord[][], aspect: number, reading: string | n
 const sameStamp = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '');
 
 /** What a page read by the recognizer comes to: its text, and the tables written into it, as the grids kept beside it. */
-export interface ReadPage {
+interface ReadPage {
   text: string;
   tables: PageTable[];
 }
@@ -99,7 +96,7 @@ export function readPage(input: ReadPageInput): ReadPage {
   }
   const ownStamp = keptOwn ? stampOf(keptOwn) : null;
   // The file's own stamp is exact; the same words read from the picture are not written twice.
-  const dropped = ownStamp ? sameStamp(ownStamp.replace(/^\[stamp: "|"\]$/g, '')) : null;
+  const dropped = ownStamp ? sameStamp(stampsOf(ownStamp)[0] ?? '') : null;
   const lines = tagged.filter((t) => !(t.kind === 'stamp' && dropped !== null && sameStamp(t.text) === dropped));
   const after = lines.length > 0 ? tagText(lines) : '';
   const own = keptOwn.trim();

@@ -22,7 +22,7 @@ import { api } from './api';
 import { FileFilter } from './FileFilter';
 import { useLoader } from './useLoader';
 import type { Ctx } from './App';
-import { CopyValue, count, fmtDate, Icon, Loading, Modal, SealCheck, useSort, warnFailed } from './ui';
+import { CopyButton, CopyValue, count, fmtDate, Icon, Loading, Modal, SealCheck, useSort, warnFailed } from './ui';
 
 // The Audit tab: the project's audit log.
 
@@ -540,7 +540,7 @@ function AuditEntryDetails(props: {
           <summary className="muted">The whole entry as JSON</summary>
           <div className="stack">
             <pre className="mono audit-json-block">{json}</pre>
-            <CopyJson json={json} />
+            <CopyButton value={json} label="Copy the JSON" fit />
           </div>
         </details>
         {props.position && (
@@ -567,23 +567,6 @@ function AuditEntryDetails(props: {
         )}
       </div>
     </Modal>
-  );
-}
-
-function CopyJson({ json }: { json: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <button
-      className={`small fit${copied ? ' copied' : ''}`}
-      onClick={() =>
-        void navigator.clipboard.writeText(json).then(() => {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        })
-      }
-    >
-      <Icon name={copied ? 'check' : 'copy'} size={13} /> {copied ? 'Copied' : 'Copy the JSON'}
-    </button>
   );
 }
 

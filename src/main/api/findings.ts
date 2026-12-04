@@ -3,7 +3,7 @@ import { annotationsFor } from '../annotations';
 import { checkTypedQuotes } from '../quoteCheck';
 import { runTriage } from '../triage';
 import { newId, now, sha256Hex, stampReview } from '../util';
-import { accessOf, missingKey } from '../../shared/providers';
+import { missingKey, modelOf } from '../../shared/providers';
 import { createModelProvider, modelKeyName } from '../models';
 import { CLAIM_CHECK_SYSTEM, claimCheckMessage, inContext, parseClaimCheck } from '../claimCheck';
 import { clientInfo, type ApiContext } from './context';
@@ -175,12 +175,7 @@ export function findingMethods(
         throw new Error(`${profile.name} has no API key saved on this computer. Add it under Settings › AI models.`);
       const provider = deps.modelProviderFor?.(profile) ?? createModelProvider(profile, secrets);
       const client = (deps.clientInfo ?? clientInfo)();
-      const model = {
-        profile: profile.name,
-        model: profile.model,
-        endpoint: profile.baseUrl ?? 'api.anthropic.com',
-        access: accessOf(profile),
-      };
+      const model = modelOf(profile);
       // Each document quoted is opened for this model, so what it was sent is on that document's record.
       const contexts: string[] = [];
       for (const c of finding.citations) {

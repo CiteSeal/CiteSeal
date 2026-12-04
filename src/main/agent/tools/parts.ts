@@ -1,10 +1,9 @@
 import { z } from 'zod';
 import { proposeParts } from '../../forensics/documentParts';
+import { pagesInWords, plural } from '../../../shared/text';
 import { sha256Hex } from '../../util';
 import { type AgentTool, defineTool, LIST_PAGE, pageOf, type ToolKit } from './define';
 import { reviewerChoice } from './media';
-
-const range = (from: number, to: number) => (from === to ? `page ${from}` : `pages ${from} to ${to}`);
 
 // Finding the documents inside a file that holds several (a volume of exhibits), and making each one a document of its own.
 export function partsTools(kit: ToolKit): AgentTool[] {
@@ -130,7 +129,7 @@ export function partsTools(kit: ToolKit): AgentTool[] {
         ).slice(0, 6);
         const choice = {
           on: 'split',
-          option_label: `Split into ${asked.length} ${asked.length === 1 ? 'document' : 'documents'} (${code})`,
+          option_label: `Split into ${plural(asked.length, 'document')} (${code})`,
         };
         const agreed = reviewerChoice(store.loadChat(ctx.chatId).turns, [choice]) === 'split';
         if (!agreed) {
@@ -139,7 +138,7 @@ export function partsTools(kit: ToolKit): AgentTool[] {
             needs_reviewer_choice: true,
             nothing_was_changed: true,
             will_make: asked.map((p) => ({
-              pages: range(p.from, p.to),
+              pages: pagesInWords(p.from, p.to),
               title: p.title,
               ...(made(p) ? { already_a_document: made(p)!.id } : {}),
             })),

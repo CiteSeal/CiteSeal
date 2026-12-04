@@ -514,7 +514,7 @@ const TABLE_PIPE = /\\?\|/g;
  * Markdown tables read as the words of their cells: the pipes and the row of dashes under the heading turned to
  * spaces. A table the recognizer's text carries is written that way, and a quote may run across the cells of a row.
  */
-export function withoutTablePipes(text: string): string {
+function withoutTablePipes(text: string): string {
   return text.replace(TABLE_RULE_ROW, '').replace(TABLE_PIPE, ' ');
 }
 

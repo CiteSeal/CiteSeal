@@ -9,7 +9,7 @@ import { requestDetail, responseDetail } from './pagejob';
 import { TRANSCRIBE_PARALLEL, type TranscribeRun, withRetry } from './transcribe';
 
 /** The audit log's name for these calls. */
-export const LABEL_PURPOSE = 'read-label';
+const LABEL_PURPOSE = 'read-label';
 
 /**
  * Asks a model to read the exhibit label off one page picture: what a sticker or stamp says, as it says it. The
@@ -77,7 +77,7 @@ export function parseLabel(answer: string): string | null {
   return label.length > LABEL_MAX ? '' : label;
 }
 
-export interface PageLabelsRun extends TranscribeRun {
+interface PageLabelsRun extends TranscribeRun {
   /** The pages are told as they are read, so a screen can say where it is. */
   onPage?(page: number, done: number, total: number): void;
 }

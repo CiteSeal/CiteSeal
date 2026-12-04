@@ -5,6 +5,8 @@
  * PDF's bookmarks, and it always gives the same answer for the same pages.
  */
 
+import { pageRange } from '../../shared/text';
+
 export interface PartPage {
   /** The page's text as read. */
   text: string;
@@ -94,8 +96,6 @@ export const isExportPage = (text: string): boolean => EXPORT_MARK.test(text);
 const TAG_LINE = /^\s*\[(?:header|footer|stamp)\b.*$/gim;
 const SIGNATURE = /(?:\bDated:|\/s\/|\bRespectfully submitted)/i;
 const SIGNATURE_TAIL = 240;
-
-const range = (from: number, to: number) => (from === to ? `Page ${from}` : `Pages ${from}–${to}`);
 
 type Strong = 'stamp' | 'outline' | 'short';
 type Weak = 'kind' | 'size' | 'signature';
@@ -370,7 +370,7 @@ export function findParts(pages: PartPage[], outline: OutlineEntry[] = []): Prop
     strong(
       i,
       'short',
-      `${range(i + 1, last + 1)} ${last === i ? 'carries' : 'carry'} only the line "${line}" and a page number, as many other pages of the file do.`,
+      `${pageRange(i + 1, last + 1)} ${last === i ? 'carries' : 'carry'} only the line "${line}" and a page number, as many other pages of the file do.`,
       line.length > 80 ? `${line.slice(0, 79).trimEnd()}…` : line,
     );
     if (isIn(last + 1)) at(last + 1).notes.push(`The placeholder pages before it end on page ${last + 1}.`);
@@ -408,7 +408,7 @@ export function findParts(pages: PartPage[], outline: OutlineEntry[] = []): Prop
       'short',
       last === i
         ? `Page ${i + 1} has the same short text as other pages, "${own}".`
-        : `${range(i + 1, last + 1)} repeat the same short text, "${own}".`,
+        : `${pageRange(i + 1, last + 1)} repeat the same short text, "${own}".`,
       own.length > 80 ? `${own.slice(0, 79).trimEnd()}…` : own,
     );
     if (isIn(last + 1)) at(last + 1).notes.push(`The repeated pages before it end on page ${last + 1}.`);
@@ -501,7 +501,7 @@ export function findParts(pages: PartPage[], outline: OutlineEntry[] = []): Prop
     let to = k + 1 < starts.length ? starts[k + 1] - 1 : n - 1;
     while (to > from && !isIn(to)) to -= 1;
     const b = boundaries.get(from)!;
-    const title = b.title ?? range(from + 1, to + 1);
+    const title = b.title ?? pageRange(from + 1, to + 1);
     const kinds = b.strong.size;
     let confidence: number;
     if (b.strong.size > 0) {

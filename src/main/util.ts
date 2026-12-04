@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { errorText } from '../shared/text';
 
 export function sha256Hex(data: Buffer | string): string {
   return createHash('sha256').update(data).digest('hex');
@@ -83,11 +84,25 @@ function sortKeys(value: unknown): unknown {
   return value;
 }
 
+/** Writes beside `file` and renames into place, so a failure leaves no half-written file; the temporary file is removed. */
+function writeThenRename(file: string, data: string | Buffer, mode?: number): void {
+  const tmp = `${file}.${process.pid}.tmp`;
+  try {
+    fs.writeFileSync(tmp, data, mode ? { mode } : undefined);
+    fs.renameSync(tmp, file);
+  } catch (err) {
+    try {
+      fs.unlinkSync(tmp);
+    } catch {
+      // Nothing was written, or it is not ours to remove.
+    }
+    throw err;
+  }
+}
+
 export function atomicWrite(file: string, data: string | Buffer, mode?: number): void {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, data, mode ? { mode } : undefined);
-  fs.renameSync(tmp, file);
+  writeThenRename(file, data, mode);
 }
 
 /**
@@ -97,16 +112,9 @@ export function atomicWrite(file: string, data: string | Buffer, mode?: number):
  * of the operating system's code and path.
  */
 export function saveChosenFile(file: string, data: string | Buffer): void {
-  const tmp = `${file}.${process.pid}.saving`;
   try {
-    fs.writeFileSync(tmp, data);
-    fs.renameSync(tmp, file);
+    writeThenRename(file, data);
   } catch (err) {
-    try {
-      fs.unlinkSync(tmp);
-    } catch {
-      // Nothing was written, or it is not ours to remove.
-    }
     const name = path.basename(file);
     const why: Record<string, string> = {
       EACCES: 'This app is not allowed to write in that folder.',
@@ -122,7 +130,7 @@ export function saveChosenFile(file: string, data: string | Buffer): void {
     throw new Error(
       reason
         ? `"${name}" was not saved. ${reason} Choose another place.`
-        : `"${name}" was not saved: ${err instanceof Error ? err.message : String(err)}`,
+        : `"${name}" was not saved: ${errorText(err)}`,
       { cause: err },
     );
   }

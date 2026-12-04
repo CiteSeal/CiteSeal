@@ -70,7 +70,7 @@ export interface OcrResult {
  * Reads one picture. `size` is the picture's width and height in pixels; with it, the words come back placed as
  * fractions of the picture, and without it only the text is returned.
  */
-export type Ocr = (image: Buffer, size?: { width: number; height: number }) => Promise<OcrResult>;
+type Ocr = (image: Buffer, size?: { width: number; height: number }) => Promise<OcrResult>;
 
 type Worker = Awaited<ReturnType<(typeof import('tesseract.js'))['createWorker']>>;
 

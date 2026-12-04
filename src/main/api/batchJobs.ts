@@ -1,5 +1,5 @@
 import type { EvidenceRecord, ModelProfile, ScanWord, BatchJob } from '../../shared/types';
-import { accessOf } from '../../shared/providers';
+import { modelOf } from '../../shared/providers';
 import type { AuditLog } from '../audit';
 import type { EvidenceStore } from '../evidence';
 import { describeModelError } from '../models';
@@ -57,12 +57,7 @@ export function createBatchJobs({
         actor: job.by,
         via: 'transcribe',
         ...(member ? { user: { id: member.id, name: member.name } } : {}),
-        model: {
-          profile: profile.name,
-          model: profile.model,
-          endpoint: profile.baseUrl ?? 'api.anthropic.com',
-          access: accessOf(profile),
-        },
+        model: modelOf(profile),
       });
       const answers = await batch.results(job.batchId);
       const plan = await pageJobFor(job.from, rec, job.by);
