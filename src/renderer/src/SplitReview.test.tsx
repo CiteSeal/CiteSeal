@@ -246,6 +246,8 @@ describe('the first page of each part', () => {
     const fake = fakePdf();
     setup(found(), undefined, fake.pdf);
     await screen.findByDisplayValue('Cover');
+    // Each part's first page starts watching once its row is drawn, which can be a moment after the titles show.
+    await waitFor(() => expect(watching.length).toBeGreaterThan(1));
     expect(fake.asked).toEqual([]);
     const second = watching[1];
     second.callback(
