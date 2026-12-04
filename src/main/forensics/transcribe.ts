@@ -118,8 +118,8 @@ export function transcriptPages(file: string): string[] {
   return Array.from(pages, (p) => p ?? '');
 }
 
-/** How many pages are sent to the model at once. */
-export const TRANSCRIBE_PARALLEL = 3;
+/** How many pages are sent to the model at once: four, each tried again after a rate limit or a dropped connection, waiting longer each time (see withRetry). */
+export const TRANSCRIBE_PARALLEL = 4;
 
 /** Tries again after a rate limit, overload or dropped connection, waiting longer each time. */
 export async function withRetry<T>(call: () => Promise<T>, signal: AbortSignal, tries = 4): Promise<T> {
