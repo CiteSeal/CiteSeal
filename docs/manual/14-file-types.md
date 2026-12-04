@@ -226,6 +226,26 @@ A header or footer is a line that repeats near the top or bottom of most pages, 
 pages for the app to tell one. A quote is checked without these lines, and a quote that runs across a line that ends
 in a hyphen is still found, whether the word is joined, hyphenated or spaced.
 
+The words are laid over the page in the order you read it, so a selection can begin in a header and run on into the
+body, or run from the body into a footer or a stamp, though the page's text writes those lines after the body. Such a
+quote is found, as long as each part is where the selection would have passed through: it ends a header (or the
+body), and the part after it begins the body (or the footer or stamp), with any whole lines between. The same words in
+another order, or beginning partway into a header, are not on the page that way and are refused.
+
+Where a page sets short lines across from each other, as in the caption of a court filing (the parties down the left,
+the court and the cause number down the right), the lines are written row by row, as you read them, with three spaces
+between the two sides:
+
+```
+STATE OF INDIANA ~~)   IN THE CARROLL CIRCUIT COURT
+}SS:
+COUNTY OF ALLEN ~~)   CAUSE NO.: 02D08-2210-MR-1
+```
+
+This is done only where the lines on one side stand alone, each across from a line of the other, and are short. Two
+columns of running text, two blocks that each run down the page (an address beside an address), a table and a list are
+left as they were read. A page where this is not clear is written exactly as before.
+
 On a court transcript page with line numbers down the left margin, each number is kept at the start of the line it
 numbers (` 12  Q. Where were you that night?`), so the assistant can cite page and line. A quote that runs across two
 lines is still found, without the line number between them.
@@ -254,6 +274,10 @@ heading set over two or three lines is joined into one cell, and a second line i
 in that cell. Specks of the ruling that OCR read as dots, colons and dashes, and a bar stuck to the edge of a word, are
 left out. The page's other text is written as before, and a page with no table reads exactly as it did.
 
+A group of words OCR was mostly unsure of is not made into a table. A figure, a screenshot or a chart's labels, read
+as noise, fall into rows and columns as easily as a table does, and a grid of that would only look sure of itself. When
+the median confidence of the words in what would be the table is under 60 percent, the lines stay lines of the page.
+
 A quote that runs across the cells of a row is found: the bars between cells and the row of dashes under the heading
 are not counted. The assistant is told that a page has tables, that a cell is quoted as it stands, and that a cell may
 be in the wrong column on a poor scan, so it looks at the picture when a figure matters.
@@ -277,7 +301,11 @@ What is not handled, because position alone cannot tell:
 - A heading over two columns goes into one of them.
 - Two tables side by side on a page read as one, and a short list of two columns of labels and values (a caption beside
   its signature block, say) can pass as a table if it has three or more rows.
-- Columns set closer together than about two characters, or a table of fewer than three rows, are not found.
+- Columns set closer together than about two characters, or a table of fewer than three rows, are not found. Nor is a
+  table whose rows stand more than two lines of space apart, or one whose heading stands that far above its first row:
+  those read as separate lines.
+- A form, a letterhead or a log of records laid out in a few short rows and columns (a header with a name at each end,
+  two transfers in a custody log) can pass as a table if it has three or more rows.
 - A page of mostly empty cells is not taken for a table.
 - A table the recognizer read badly, for instance with a column read down the page before the next, can come out with
   a cell in the wrong column or a row split in two. The words are the recognizer's, so a misread digit stays misread.
@@ -288,7 +316,9 @@ and its tables are found then.
 ### Reading again
 
 The app reads scans a little differently than it once did. A document read by OCR in an earlier version is read again
-the first time it is opened afterward, which can take as long as the first reading did.
+the first time it is opened afterward, which can take as long as the first reading did. The recognizer's name, as the
+text version states it, ends with the version of how a page's words are put together ("page layout 2" since captions are
+written by row and a figure is no longer made into a table), so a change there is a new reading on record.
 
 A document read again this way gets a second plain-text version. It is listed beside the first, which stays on record
 and reads as the words it held, so a finding that quoted it is still checked against those words. Reading it again

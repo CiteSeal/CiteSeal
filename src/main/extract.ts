@@ -521,6 +521,64 @@ export function withoutTablePipes(text: string): string {
 /** The lines the recognizer's headers, footers and stamps are written as, after a page's body. */
 const TAG_LINE = /^\[(?:header|footer)\] |^\[stamp: ".*"\]$/;
 
+/** What a tagged line says, and what kind of line it is, or null for a line of the body. */
+const TAG_PARTS = /^\[(header|footer)\] (.*)$|^\[stamp: "(.*)"\]$/;
+
+/**
+ * Whether a quote runs from one part of a scanned page into the next in the order the words are laid over the page:
+ * a header's words, then the body's, then a footer's. The page's text writes the body first and the tagged lines
+ * after it, so such a selection is not one run of the text, but each of its parts is: the first is the end of a
+ * header (or of the body), the ones between are whole lines, and the last is the start of the line (or the body)
+ * it ends in. A stamp may stand before the body or after it, as it sits on the page, or not be in the quote. A quote whose parts are not
+ * found like that, or in that order, is not accepted.
+ */
+function acrossTaggedLines(pageText: string, quote: string): boolean {
+  const body: string[] = [];
+  const before: string[] = [];
+  const after: string[] = [];
+  const stamps: string[] = [];
+  for (const line of pageText.split('\n')) {
+    const m = TAG_PARTS.exec(line);
+    if (!m) body.push(line);
+    else if (m[1] === 'header') before.push(normalizeForMatch(m[2]));
+    else if (m[1] === 'footer') after.push(normalizeForMatch(m[2]));
+    else stamps.push(normalizeForMatch(m[3]));
+  }
+  if (before.length + after.length + stamps.length === 0) return false;
+  const middle = normalizeForMatch(body.join('\n'));
+  // Where each stamp sits is not in the text: it is tried before the body, after it, and out of the way of the quote.
+  const placed = stamps.slice(0, MAX_STAMPS);
+  for (let where = 0; where < 3 ** placed.length; where++) {
+    const at = (k: number) => Math.floor(where / 3 ** k) % 3;
+    const first = [...before, ...placed.filter((_, k) => at(k) === 0)];
+    const last = [...placed.filter((_, k) => at(k) === 1), ...after];
+    if (partsInOrder([...first, middle, ...last], quote)) return true;
+  }
+  return false;
+}
+
+/** Stamps beyond this many on one page are not tried in every place. */
+const MAX_STAMPS = 4;
+
+/** Whether `quote` is the end of one of the `units`, whole units after it, and the start of a later one. */
+function partsInOrder(units: string[], quote: string): boolean {
+  for (let a = 0; a < units.length - 1; a++) {
+    if (units[a] === '') continue;
+    // The first part ends where its unit does, and ends a word of the quote.
+    for (let at = quote.indexOf(' '); at > 0; at = quote.indexOf(' ', at + 1)) {
+      if (!units[a].endsWith(quote.slice(0, at))) continue;
+      let rest = quote.slice(at + 1);
+      for (let b = a + 1; b < units.length && rest !== ''; b++) {
+        if (units[b] !== '' && units[b].startsWith(rest)) return true;
+        // Not the last part: the whole unit, then a space, then the rest.
+        if (units[b] === '' || !rest.startsWith(`${units[b]} `)) break;
+        rest = rest.slice(units[b].length + 1);
+      }
+    }
+  }
+  return false;
+}
+
 /** A hyphen at the end of a line, with the break after it: a word split across two lines. */
 const LINE_END_HYPHEN = /[-\u00ad\u2010\u2011][ \t]*\r?\n[ \t]*/g;
 
@@ -529,7 +587,9 @@ const LINE_END_HYPHEN = /[-\u00ad\u2010\u2011][ \t]*\r?\n[ \t]*/g;
  * that was read by the recognizer is also tried without the header, footer and stamp lines written after its body,
  * and a quote running across a line that ends in a hyphen is found whether the quote joins the word, keeps the
  * hyphen or spaces it: "court mandated", "court-mandated" and "courtmandated" all match "court-" ending one line
- * and "mandated" starting the next. The text itself is kept as printed.
+ * and "mandated" starting the next. A quote that runs from a header into the body, or from the body into a footer,
+ * is found too: that is the order the page's words are laid down in, though the text writes them after the body. The
+ * text itself is kept as printed.
  */
 export function quoteAppears(pageText: string, quote: string, markdown = false): boolean {
   const q = normalizeForMatch(quote);
@@ -552,5 +612,6 @@ export function quoteAppears(pageText: string, quote: string, markdown = false):
       }
     }
   }
-  return false;
+  // A selection that began in a header, or ran on into a footer, is read in the order the words are on the page.
+  return acrossTaggedLines(pageText, q);
 }

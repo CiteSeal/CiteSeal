@@ -33,13 +33,40 @@ export function firstWords(pageText: string): string {
 }
 
 /**
- * What the PDF itself says about its layout: each page's size as it is shown (a turned page's sides swapped) and its
- * top-level bookmarks resolved to the pages they point at. Read from one document proxy; a bookmark that points
- * nowhere is left out.
+ * The files attached inside a PDF, by name and size in bytes, in the order the PDF lists them. The PDF reader lists
+ * them by name and hands over each one's bytes only when asked, so each is fetched to be measured and let go. A name
+ * the PDF leaves out is the key it is listed under; a file whose bytes cannot be had is listed with size 0.
  */
-export async function pdfLayout(
-  bytes: Buffer,
-): Promise<{ sizes: { width: number; height: number }[]; outline: OutlineEntry[] }> {
+export async function pdfAttachments(pdf: {
+  getAttachments(): Promise<unknown>;
+  getAttachmentContent(id: string): Promise<unknown>;
+}): Promise<{ name: string; size: number }[]> {
+  const found = await pdf.getAttachments().catch(() => null);
+  if (!found) return [];
+  const entries: [string, unknown][] = found instanceof Map ? [...found] : Object.entries(found);
+  const out: { name: string; size: number }[] = [];
+  for (const [key, value] of entries) {
+    const file = value as { filename?: unknown; content?: { byteLength?: number } | null };
+    const content =
+      file.content ?? ((await pdf.getAttachmentContent(key).catch(() => null)) as { byteLength?: number } | null);
+    out.push({
+      name: typeof file.filename === 'string' && file.filename !== '' ? file.filename : key,
+      size: content?.byteLength ?? 0,
+    });
+  }
+  return out;
+}
+
+/**
+ * What the PDF itself says about its layout: each page's size as it is shown (a turned page's sides swapped), its
+ * top-level bookmarks resolved to the pages they point at, and the files attached inside it. Read from one document
+ * proxy; a bookmark that points nowhere is left out.
+ */
+export async function pdfLayout(bytes: Buffer): Promise<{
+  sizes: { width: number; height: number }[];
+  outline: OutlineEntry[];
+  attachments: { name: string; size: number }[];
+}> {
   const { getDocumentProxy } = await import('unpdf');
   const pdf = await getDocumentProxy(new Uint8Array(bytes));
   try {
@@ -66,7 +93,7 @@ export async function pdfLayout(
         // A bookmark that cannot be followed is of no use as evidence.
       }
     }
-    return { sizes, outline };
+    return { sizes, outline, attachments: await pdfAttachments(pdf) };
   } finally {
     await pdf.loadingTask.destroy();
   }
@@ -98,13 +125,13 @@ const none = (rec: EvidenceRecord, why: string, pages = 0): DocumentPartsFound =
   parts: [],
   bookmarks: false,
   unavailable: why,
-  attachmentsNotChecked: true,
+  attachments: [],
 });
 
 /**
  * Where the documents inside an original PDF seem to start and end. Reads the PDF's text first if it has not been
- * read (once, as opening it does), then looks at its pages' sizes and bookmarks. Changes nothing. Files attached
- * inside the PDF are not looked for.
+ * read (once, as opening it does), then looks at its pages' sizes and bookmarks, and lists the files attached inside
+ * it (they are not unpacked). Changes nothing.
  */
 export async function proposeParts(evidence: EvidenceStore, rec: EvidenceRecord): Promise<DocumentPartsFound> {
   if (rec.derivedFrom)
@@ -128,7 +155,7 @@ export async function proposeParts(evidence: EvidenceStore, rec: EvidenceRecord)
   } catch (err) {
     return none(rec, `"${rec.name}" could not be read: ${errorText(err)}`);
   }
-  let layout: Awaited<ReturnType<typeof pdfLayout>> = { sizes: [], outline: [] };
+  let layout: Awaited<ReturnType<typeof pdfLayout>> = { sizes: [], outline: [], attachments: [] };
   try {
     layout = await pdfLayout(bytes);
   } catch {
@@ -155,6 +182,6 @@ export async function proposeParts(evidence: EvidenceStore, rec: EvidenceRecord)
     pages: text.pages.length,
     parts,
     bookmarks: layout.outline.length > 0,
-    attachmentsNotChecked: true,
+    attachments: layout.attachments,
   };
 }

@@ -36,7 +36,7 @@ const found = (over: Partial<DocumentPartsFound> = {}): DocumentPartsFound => ({
   name: 'Volume.pdf',
   pages: 10,
   bookmarks: false,
-  attachmentsNotChecked: true,
+  attachments: [],
   parts: [
     {
       from: 1,
@@ -117,6 +117,28 @@ describe('the review of a file that holds several documents', () => {
     expect(screen.getByText(/Made earlier as/).textContent).toContain('ex303.pdf');
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     expect(props.onOpen).toHaveBeenCalledWith('ev_9');
+  });
+
+  it('names the files attached inside the PDF, and says they are not split out', async () => {
+    setup(
+      found({
+        attachments: [
+          { name: 'costs.xlsx', size: 80 },
+          { name: 'note.msg', size: 13 },
+        ],
+      }),
+    );
+    expect(
+      await screen.findByText(
+        /2 files are attached inside this PDF: costs\.xlsx, note\.msg\. They are not split out here\./,
+      ),
+    ).toBeTruthy();
+  });
+
+  it('says nothing of attached files when there are none', async () => {
+    setup(found());
+    await screen.findByDisplayValue('Cover');
+    expect(screen.queryByText(/attached inside/)).toBeNull();
   });
 
   it('sends what is in, with the corrected title and who drew each boundary, then reports the parts made', async () => {

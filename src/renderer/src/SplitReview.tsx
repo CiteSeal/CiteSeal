@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { DocumentPartsFound, EvidenceRecord, Project } from '../../shared/types';
 import { api } from './api';
 import {
+  attachedText,
   canMerge,
   canSplitAt,
   changed,
@@ -341,7 +342,7 @@ export function SplitReview({
         <p className="muted small split-summary" aria-live="polite">
           {count(found.pages, 'page', 'pages')}. {count(totals.in, 'document', 'documents')} to split
           {totals.out > 0 ? `, ${totals.out} left out` : ''}
-          {totals.done > 0 ? `, ${totals.done} already split` : ''}. Files attached inside a PDF are not looked for.
+          {totals.done > 0 ? `, ${totals.done} already split` : ''}. {attachedText(found.attachments)}
         </p>
         {found.parts.length === 0 && (
           <div className="banner">

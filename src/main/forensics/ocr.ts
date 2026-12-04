@@ -49,13 +49,16 @@ function scanLines(lines: PixelLine[], size: { width: number; height: number }):
  * - the picture is read at its own pixels, never enlarged;
  * - the "best_int" model reads as accurately as the library's standard one at a third of the size.
  * They are set once for each recognizer when it starts, and are part of the engine's name below, so text read under
- * other settings is told apart on record.
+ * other settings is told apart on record. So is how a page's text is put together from the recognizer's words, since
+ * that changes the text a page comes to: "page layout 2" is the second set of rules (see readpage.ts and tables.ts),
+ * which writes short lines set across from each other, as in a caption, row by row, and does not make a grid of words
+ * read with little confidence (a figure or a screenshot).
  */
 const MODEL_FOLDER = '4.0.0_best_int';
 const READ_AS_DPI = 300;
 
 /** The name of the recognizer and its settings, as written into evidence records and text versions. Never reworded. */
-export const OCR_ENGINE = `tesseract.js 7, English (best_int), automatic segmentation, ${READ_AS_DPI} dpi`;
+export const OCR_ENGINE = `tesseract.js 7, English (best_int), automatic segmentation, ${READ_AS_DPI} dpi, page layout 2`;
 
 export interface OcrResult {
   text: string;

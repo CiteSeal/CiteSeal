@@ -97,11 +97,66 @@ describe('quotes across a hyphen at the end of a line', () => {
     expect(quoteAppears(lines.join('\n'), 'a court mandated search')).toBe(true);
     const tagged = `${lines.join('\n')}\n[footer] Page 4 of 9\n[stamp: "STATE'S EXHIBIT 302"]`;
     expect(quoteAppears(tagged, 'a court-mandated search of words on line 5')).toBe(true);
-    expect(quoteAppears(tagged, 'words on line 9 Page 4 of 9')).toBe(false);
+    // Across into the footer is found as well: the footer is laid over the page after the body.
+    expect(quoteAppears(tagged, 'words on line 9 Page 4 of 9')).toBe(true);
   });
   it('leave a hyphen inside a line alone', () => {
     expect(quoteAppears('a well-known fact', 'well known')).toBe(false);
     expect(quoteAppears('a well-known fact', 'well-known fact')).toBe(true);
+  });
+});
+
+describe('quotes across a header, the body and a footer', () => {
+  // The body first, and the tagged lines after it, as a scanned page's text is written; the words are laid over the
+  // page the other way (header, body, footer), so a selection that crosses one is these parts in that order.
+  const page = [
+    'Dear Sir, the contract is void.',
+    'Second line of the body.',
+    '[header] SMITH V. JONES',
+    '[footer] Page 4',
+    '[stamp: "EXHIBIT 5"]',
+  ].join('\n');
+
+  it('are found from a header into the body, and from the body into a footer', () => {
+    expect(quoteAppears(page, 'SMITH V. JONES Dear Sir, the contract')).toBe(true);
+    expect(quoteAppears(page, 'V. JONES Dear Sir,')).toBe(true);
+    expect(quoteAppears(page, 'JONES Dear')).toBe(true);
+    expect(quoteAppears(page, 'line of the body. Page 4')).toBe(true);
+    expect(quoteAppears(page, 'the body. Page')).toBe(true);
+    // Across the whole body, header to footer, and with the lines between its own.
+    expect(quoteAppears(page, 'SMITH V. JONES Dear Sir, the contract is void. Second line of the body. Page 4')).toBe(
+      true,
+    );
+  });
+
+  it('are found with a stamp before the body or after it', () => {
+    expect(quoteAppears(page, 'EXHIBIT 5 Dear Sir,')).toBe(true);
+    expect(quoteAppears(page, 'of the body. EXHIBIT 5')).toBe(true);
+    expect(quoteAppears(page, 'SMITH V. JONES EXHIBIT 5 Dear Sir,')).toBe(true);
+  });
+
+  it('are refused when the words are on the page but not in the order they are laid down in', () => {
+    expect(quoteAppears(page, 'Dear Sir, SMITH V. JONES')).toBe(false);
+    expect(quoteAppears(page, 'Page 4 Dear Sir,')).toBe(false);
+    expect(quoteAppears(page, 'Page 4 SMITH V. JONES')).toBe(false);
+    expect(quoteAppears(page, 'the body. SMITH V. JONES')).toBe(false);
+  });
+
+  it('are refused when a part is not where a selection running on from it would be', () => {
+    // Not the end of the header, so the selection could not have run on into the body.
+    expect(quoteAppears(page, 'SMITH Dear Sir,')).toBe(false);
+    // Not the start of the body.
+    expect(quoteAppears(page, 'SMITH V. JONES the contract is void.')).toBe(false);
+    expect(quoteAppears(page, 'JONES contract')).toBe(false);
+    // A line skipped between two parts.
+    expect(quoteAppears(page, 'SMITH V. JONES Page 4')).toBe(false);
+    // Words that are not on the page at all.
+    expect(quoteAppears(page, 'SMITH V. JONES Dear Madam,')).toBe(false);
+  });
+
+  it('are not found on a page with nothing tagged', () => {
+    expect(quoteAppears('Dear Sir.\nSecond line.', 'Sir. Second')).toBe(true);
+    expect(quoteAppears('Dear Sir.\nSecond line.', 'Second Dear')).toBe(false);
   });
 });
 

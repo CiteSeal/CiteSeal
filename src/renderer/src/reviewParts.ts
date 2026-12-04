@@ -183,3 +183,17 @@ export function tally(parts: ReviewPart[]): { in: number; out: number; done: num
     done: parts.filter((p) => p.done).length,
   };
 }
+
+/**
+ * What to tell a reviewer about the files attached inside the PDF, or an empty string when there are none: they are
+ * named (the first five, then how many more) and said not to be split out, since only the pages are.
+ */
+export function attachedText(attachments: { name: string }[]): string {
+  if (attachments.length === 0) return '';
+  const shown = attachments.slice(0, 5).map((a) => a.name);
+  const more = attachments.length - shown.length;
+  const names = more > 0 ? `${shown.join(', ')} and ${more} more` : shown.join(', ');
+  return attachments.length === 1
+    ? `1 file is attached inside this PDF: ${names}. It is not split out here.`
+    : `${attachments.length} files are attached inside this PDF: ${names}. They are not split out here.`;
+}

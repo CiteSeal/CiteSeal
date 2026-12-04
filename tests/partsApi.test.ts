@@ -7,6 +7,7 @@ import { EvidenceStore } from '../src/main/evidence';
 import { MemorySecretStore } from '../src/main/secrets';
 import { Store } from '../src/main/store';
 import type { ScanWord } from '../src/shared/types';
+import { PDFDocument } from 'pdf-lib';
 import { fixture, scanPdf, tempDir, textPdf } from './helpers';
 
 /** The documents inside a file, from the review screen's calls and the assistant's tools. */
@@ -89,7 +90,7 @@ describe('child documents', () => {
     const volume = await f.acquire('/Case/volume.pdf');
     await f.api.keepOpen(f.project.id, volume.id, true);
     const found = await f.api.findDocumentParts(f.project.id, volume.id);
-    expect(found).toMatchObject({ evidenceId: volume.id, pages: 8, bookmarks: false, attachmentsNotChecked: true });
+    expect(found).toMatchObject({ evidenceId: volume.id, pages: 8, bookmarks: false, attachments: [] });
     expect(found.unavailable).toBeUndefined();
     const parts = found.parts.map((p) => [p.from, p.to, p.title]);
     expect(parts).toContainEqual([3, 5, "State's Exhibit 302"]);
@@ -113,6 +114,33 @@ describe('child documents', () => {
       name: "State's Exhibit 302.pdf",
     });
     expect(again.parts.find((p) => p.from === 6)!.splitAs).toBeUndefined();
+  });
+
+  it('lists the files attached inside a PDF by name and size, and does not unpack them', async () => {
+    const f = await setup();
+    const doc = await PDFDocument.load(await textPdf(['One', 'Two']));
+    await doc.attach(Buffer.from('a,b\n1,2\n'), 'costs.xlsx', { mimeType: 'application/octet-stream' });
+    await doc.attach(Buffer.from('From: someone'), 'note.msg', { mimeType: 'application/octet-stream' });
+    f.fx.drive.put('/Case/portfolio.pdf', Buffer.from(await doc.save()));
+    const portfolio = await f.acquire('/Case/portfolio.pdf');
+    const found = await f.api.findDocumentParts(f.project.id, portfolio.id);
+    expect(found.attachments).toEqual([
+      { name: 'costs.xlsx', size: 8 },
+      { name: 'note.msg', size: 13 },
+    ]);
+    // Nothing was made from them.
+    expect(f.store.db.evidence.filter((e) => e.derivedFrom)).toHaveLength(0);
+    const told = JSON.parse(await f.tool('find_document_parts').execute({ evidence_id: portfolio.id }));
+    expect(told.files_attached_inside).toEqual([
+      { name: 'costs.xlsx', bytes: 8 },
+      { name: 'note.msg', bytes: 13 },
+    ]);
+    // A PDF with none says none.
+    const plain = await f.acquire('/Case/plain.pdf');
+    expect((await f.api.findDocumentParts(f.project.id, plain.id)).attachments).toEqual([]);
+    expect(
+      JSON.parse(await f.tool('find_document_parts').execute({ evidence_id: plain.id })).files_attached_inside,
+    ).toBeUndefined();
   });
 
   it('opens a part with its pages’ reading when the file’s working copy has been let go, and reads nothing again', async () => {

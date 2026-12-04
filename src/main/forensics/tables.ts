@@ -94,6 +94,14 @@ interface Item {
   seq?: number;
 }
 
+/**
+ * Words the recognizer read with a median confidence under this are not a table: a figure, a screenshot or a chart's
+ * labels read as noise falls into rows and columns as readily as a table does, and a grid made of that is worse than
+ * the lines it came from. A page of real print reads at a median of 85 and over; the tables measured on scans of
+ * lab manuals that were real stood at 64 and over, the ones that were pictures at 56 and under.
+ */
+const MIN_TABLE_CONFIDENCE = 60;
+
 /** A cell: words of one row that sit together. */
 interface Cell {
   items: Item[];
@@ -499,6 +507,9 @@ export function findTables(lines: ScanWord[][]): FoundTable[] {
     const found = fitTable(run, cw, bh);
     if (!found) return;
     const used = found.placed.flatMap((p) => p.cols.flat());
+    // Where the recognizer says how sure it was of each word, a table of words it was mostly unsure of is a picture.
+    const sure = used.flatMap((i) => (i.word.confidence === undefined ? [] : [i.word.confidence]));
+    if (sure.length >= MIN_ALIGNED_CELLS && median(sure) < MIN_TABLE_CONFIDENCE) return;
     const y0 = Math.min(...used.map((i) => i.word.y0));
     const y1 = Math.max(...used.map((i) => i.word.y1));
     const taken = new Set(used.map((i) => i.line));

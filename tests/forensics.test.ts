@@ -103,7 +103,7 @@ describe('reading text from pictures', () => {
     }
     // Without the picture's size only the text comes back.
     expect((await localOcr(file('scan.png'))).lines).toEqual([]);
-    expect(OCR_ENGINE).toBe('tesseract.js 7, English (best_int), automatic segmentation, 300 dpi');
+    expect(OCR_ENGINE).toBe('tesseract.js 7, English (best_int), automatic segmentation, 300 dpi, page layout 2');
   }, 60_000);
 
   it('reads a scanned PDF page that has no text of its own', async () => {
@@ -112,6 +112,42 @@ describe('reading text from pictures', () => {
     const t = await extractPages(file('scan.pdf'), 'scan.pdf', { ocr: localOcr });
     expect(t.pages[0]).toContain('Northwind Logistics Ltd');
     expect(t.ocr).toHaveProperty('1');
+  }, 60_000);
+});
+
+describe('tables in a picture, read by the real recognizer', () => {
+  // Two invented pages (see tests/fixtures/tables/README.md): a table ruled in a grid, and one with no lines at all.
+  const read = (name: string) => extractPages(file(`tables/${name}`), name, { ocr: localOcr });
+
+  it('finds a ruled table, keeps its blank cell, and writes it in place in the page text', async () => {
+    const t = await read('parts-inventory.png');
+    expect(t.grids?.[1]).toHaveLength(1);
+    const { rows } = t.grids![1][0];
+    expect(rows).toHaveLength(7);
+    expect(rows.every((r) => r.length === 5)).toBe(true);
+    expect(rows[0]).toEqual(['Part No.', 'Description', 'Qty', 'Unit', 'Bin']);
+    expect(rows[1]).toEqual(['A-1001', 'Hex bolt M8 x 40', '120', 'each', 'B-04']);
+    expect(rows[4]).toEqual(['B-2215', 'Cable tie, 300 mm', '', 'pack', 'C-14']);
+    expect(rows[6][1]).toBe('Work gloves, large');
+    // The title and the note under the table stay lines of the page, on either side of it.
+    const text = t.pages[0];
+    expect(text.indexOf('Parts inventory, east store')).toBeLessThan(text.indexOf('| Part No. | Description |'));
+    expect(text.indexOf('| C-3305 |')).toBeLessThan(text.indexOf('Counted on the first of the month'));
+    expect(text).toContain('| B-2215 | Cable tie, 300 mm |  | pack | C-14 |');
+    expect(t.tables).toEqual({ 1: 1 });
+  }, 60_000);
+
+  it('finds a table with no lines, header row and blank cell included', async () => {
+    const t = await read('visit-schedule.png');
+    expect(t.grids?.[1]).toHaveLength(1);
+    const { rows } = t.grids![1][0];
+    expect(rows).toHaveLength(7);
+    expect(rows.every((r) => r.length === 5)).toBe(true);
+    expect(rows[0]).toEqual(['Date', 'Site', 'Crew', 'Start', 'Status']);
+    expect(rows[1]).toEqual(['Mon 3 Mar', 'North Depot', 'Crew A', '08:00', 'Done']);
+    expect(rows[3]).toEqual(['Wed 5 Mar', 'North Depot', 'Crew A', '08:00', '']);
+    expect(rows[6]).toEqual(['Mon 10 Mar', 'River Lock', 'Crew C', '07:30', 'Open']);
+    expect(t.pages[0]).toContain('| Wed 5 Mar | North Depot | Crew A | 08:00 |  |');
   }, 60_000);
 });
 

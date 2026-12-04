@@ -24,6 +24,10 @@ files:
   - '!node_modules/@huggingface/transformers/dist/**'
   - 'node_modules/@huggingface/transformers/dist/transformers.web.min.js'
   - '!node_modules/@huggingface/transformers/{src,types}/**'
+  # The recognizer reads with the smaller "best_int" English model (src/main/forensics/ocr.ts names the folder). The
+  # package's other model folder, the library's standard English data, is about 10 MB and nothing in the app opens it;
+  # only scripts/ocr-eval.mjs and the tests in a checkout do.
+  - '!node_modules/@tesseract.js-data/eng/4.0.0/**'
 # OCR runs in a worker thread that loads its code and language data from disk,
 # so these packages must sit outside the archive.
 asarUnpack:

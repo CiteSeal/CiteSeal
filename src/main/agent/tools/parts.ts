@@ -34,6 +34,10 @@ export function partsTools(kit: ToolKit): AgentTool[] {
           name: rec.name,
           pages: found.pages,
           bookmarks_used: found.bookmarks,
+          // Listed only: they are not split out, and the reviewer is told of them on the review screen.
+          ...(found.attachments.length > 0
+            ? { files_attached_inside: found.attachments.map((a) => ({ name: a.name, bytes: a.size })) }
+            : {}),
           parts: listed.items.map((p) => ({
             pages: `${p.from}-${p.to}`,
             title: p.title,
@@ -50,7 +54,7 @@ export function partsTools(kit: ToolKit): AgentTool[] {
           })),
           ...listed.more,
           note:
-            'Proposals for the reviewer to confirm. Files attached inside the PDF were not looked for. ' +
+            'Proposals for the reviewer to confirm. Files attached inside the PDF are listed (files_attached_inside) but not split out. ' +
             'A document is made from a part only with split_document, after the reviewer has agreed to it.',
         };
       },

@@ -1224,13 +1224,16 @@ export class EvidenceStore {
 
   /** Extracted text is derived from the verified bytes and cached beside them. */
   async text(rec: EvidenceRecord): Promise<ExtractedText> {
-    // A part holds some pages of its original: its text is the original's for those pages, never read a second time.
+    // A part holds some pages of its original: its text is the original's reading of those pages, never a reading of
+    // its own, so it follows the file when the file is read again. Only where the file is not on this computer (a part
+    // made on another one) is the slice kept beside the part used.
     const part = this.partOf(rec);
     if (part) {
       await this.ensure(rec);
+      if (this.fileAtHand(part.parent)) return textOfPages(await this.text(part.parent), part.from, part.to);
       const kept = this.cachedText(rec);
       if (kept) return kept;
-      // Not kept beside the part yet (it was made on another computer): taken from the original's reading and kept.
+      // Not kept beside the part yet: taken from the original's reading and kept.
       const sliced = textOfPages(await this.text(part.parent), part.from, part.to);
       this.keepPartReading(rec, part.parent, part.from, sliced);
       return sliced;
@@ -1384,14 +1387,25 @@ export class EvidenceStore {
       atomicWrite(this.wordsFile(rec, Number(page)), JSON.stringify(lines));
     for (const [page, tables] of Object.entries(grids ?? {}))
       atomicWrite(this.tablesFile(rec, Number(page)), JSON.stringify(tables));
+    // The pages of a part follow this reading; what is kept beside each part is made again from it.
+    for (const part of this.partsOf(rec)) {
+      const [from, to] = part.derivedFrom!.pages!;
+      if (to <= extracted.pages.length) this.keepPartReading(part, rec, from, textOfPages(extracted, from, to));
+    }
     this.ensureTextVersion(rec, extracted);
     return extracted;
   }
 
+  /** Whether a part's file is on this computer, or has its reading kept here: its parts follow its reading. */
+  private fileAtHand(file: EvidenceRecord): boolean {
+    return this.hasCopy(file) || this.cachedText(file) !== null;
+  }
+
   /**
    * Keeps beside a part's own copy what the file's reading holds for the part's pages: their text, and the words and
-   * tables found on them. A part's copy is always kept, and so is this, so a part opens with its pages' reading when
-   * its file's working copy has been let go, without reading a page again. It is the reading the part was made from.
+   * tables found on them. A part's copy is always kept, and so is this, so a part still opens with its pages' reading
+   * when its file is not on this computer. It is only the fallback: while the file is at hand a part shows the file's
+   * current reading, and what is kept here is made again each time the file is read.
    */
   private keepPartReading(part: EvidenceRecord, parent: EvidenceRecord, from: number, text: ExtractedText): void {
     atomicWrite(
@@ -1406,8 +1420,10 @@ export class EvidenceStore {
     for (let page = 1; page <= text.pages.length; page++) {
       const words = readJson<ScanWord[][] | null>(this.wordsFile(parent, from + page - 1), null);
       if (words) atomicWrite(this.wordsFile(part, page), JSON.stringify(words));
+      else fs.rmSync(this.wordsFile(part, page), { force: true });
       const tables = readJson<PageTable[]>(this.tablesFile(parent, from + page - 1), []);
       if (tables.length > 0) atomicWrite(this.tablesFile(part, page), JSON.stringify(tables));
+      else fs.rmSync(this.tablesFile(part, page), { force: true });
     }
   }
 
@@ -1424,6 +1440,8 @@ export class EvidenceStore {
   /** The tables found on a page when the document was read, as grids; an empty list when the page has none or none were kept. */
   keptTables(rec: EvidenceRecord, page: number): PageTable[] {
     const part = this.partOf(rec);
+    // A part's pages are the file's, as the file was last read; its own copy of them is for when the file is not here.
+    if (part && this.cachedText(part.parent)) return this.keptTables(part.parent, part.from + page - 1);
     const own = readJson<PageTable[] | null>(this.tablesFile(rec, page), null);
     if (part && !own) return this.keptTables(part.parent, part.from + page - 1);
     return own ?? [];
@@ -1435,8 +1453,9 @@ export class EvidenceStore {
    * kept words are gone). Nothing is read again to answer.
    */
   keptWords(rec: EvidenceRecord, page: number): ScanWord[][] | null {
-    const own = readJson<ScanWord[][] | null>(this.wordsFile(rec, page), null);
     const part = this.partOf(rec);
+    if (part && this.cachedText(part.parent)) return this.keptWords(part.parent, part.from + page - 1);
+    const own = readJson<ScanWord[][] | null>(this.wordsFile(rec, page), null);
     if (part && !own) return this.keptWords(part.parent, part.from + page - 1);
     return own;
   }
@@ -1474,8 +1493,8 @@ export class EvidenceStore {
   textIfRead(rec: EvidenceRecord): ExtractedText | null {
     const part = this.partOf(rec);
     if (part) {
-      const whole = this.cachedText(rec) ? null : this.textIfRead(part.parent);
-      return this.cachedText(rec) ?? (whole ? textOfPages(whole, part.from, part.to) : null);
+      const whole = this.textIfRead(part.parent);
+      return whole ? textOfPages(whole, part.from, part.to) : this.cachedText(rec);
     }
     return this.cachedText(rec);
   }
@@ -1483,9 +1502,9 @@ export class EvidenceStore {
   /** The text kept beside a document when it was read, by whatever way of reading was in use then; null if none. */
   keptText(rec: EvidenceRecord): ExtractedText | null {
     const part = this.partOf(rec);
-    if (part && !this.cachedText(rec, true)) {
+    if (part) {
       const whole = this.keptText(part.parent);
-      return whole ? textOfPages(whole, part.from, part.to) : null;
+      if (whole) return textOfPages(whole, part.from, part.to);
     }
     const kept = this.cachedText(rec, true);
     return kept?.pages ? kept : null;

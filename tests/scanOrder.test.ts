@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { quoteAppears } from '../src/main/extract';
+import { readPageText } from '../src/main/forensics/readpage';
 import { readingOrder } from '../src/shared/scanOrder';
 import type { ScanWord } from '../src/shared/types';
 
@@ -45,5 +47,36 @@ describe('the order words are laid over a scan', () => {
   it('keeps a slightly skewed line whole', () => {
     const lines = [[word('left', 0.1, 0.2), word('side', 0.2, 0.2)], [word('tilted', 0.3, 0.205)]];
     expect(read(lines)).toEqual(['left side tilted']);
+  });
+});
+
+describe('a selection that runs from a header into the body', () => {
+  it('is a quote the page text accepts, though the text writes the header after the body', () => {
+    const header = [word('SMITH', 0.1, 0.03), word('V.', 0.2, 0.03), word('JONES', 0.3, 0.03)];
+    const body = [
+      [word('Dear', 0.1, 0.2), word('Sir', 0.2, 0.2), word('the', 0.3, 0.2)],
+      [word('contract', 0.1, 0.25), word('is', 0.2, 0.25), word('void', 0.3, 0.25)],
+    ];
+    // The recognizer returned the body first; the header is tagged, so the text puts it last.
+    const text = readPageText({
+      reading: '',
+      layout: { body, tagged: [{ kind: 'header', text: 'SMITH V. JONES', words: header }] },
+      size: { width: 1000, height: 1300 },
+      keptOwn: '',
+    });
+    expect(text).toBe('Dear Sir the\ncontract is void\n[header] SMITH V. JONES');
+    // Laid over the page, the header comes first: a drag from "JONES" down to "Sir" selects this.
+    const words = readingOrder([...body, header]).flat();
+    const from = words.findIndex((w) => w.text === 'JONES');
+    const quote = words
+      .slice(from, words.findIndex((w) => w.text === 'Sir') + 1)
+      .map((w) => w.text)
+      .join(' ');
+    expect(quote).toBe('JONES Dear Sir');
+    expect(text.includes(quote)).toBe(false);
+    expect(quoteAppears(text, quote)).toBe(true);
+    // The same words the other way round are not on the page in that order.
+    expect(quoteAppears(text, 'Sir Dear JONES')).toBe(false);
+    expect(quoteAppears(text, 'Sir JONES')).toBe(false);
   });
 });

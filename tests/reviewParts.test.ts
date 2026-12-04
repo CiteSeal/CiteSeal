@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DocumentPartProposal } from '../src/shared/types';
 import {
+  attachedText,
   canMerge,
   canSplitAt,
   changed,
@@ -235,5 +236,21 @@ describe('splitting at a page', () => {
     expect(canSplitAt(parts, key(parts, 3), 10)).toBe(false);
     expect(canSplitAt(parts, 'nope', 4)).toBe(false);
     expect(splitAt(parts, k, 9)).toBe(parts);
+  });
+});
+
+describe('files attached inside the PDF', () => {
+  it('are named and said not to be split out, with the first five and a count of the rest', () => {
+    expect(attachedText([])).toBe('');
+    expect(attachedText([{ name: 'a.xlsx' }])).toBe(
+      '1 file is attached inside this PDF: a.xlsx. It is not split out here.',
+    );
+    expect(attachedText([{ name: 'a.xlsx' }, { name: 'b.msg' }])).toBe(
+      '2 files are attached inside this PDF: a.xlsx, b.msg. They are not split out here.',
+    );
+    const many = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((name) => ({ name }));
+    expect(attachedText(many)).toBe(
+      '7 files are attached inside this PDF: a, b, c, d, e and 2 more. They are not split out here.',
+    );
   });
 });

@@ -446,8 +446,13 @@ can change it and press the button again. **Cancel**, **Close** and Esc leave ev
 A part is a new PDF of just those pages of the file, copied as they are. It is recorded as evidence with its own
 fingerprint, listed under the file in page order, and saved in the `_CiteSeal` folder beside the originals (see
 [Copies the app makes](#copies-the-app-makes)). If its copy is ever missing, the app makes it again exactly from the
-file. It is **not read again**: its text, the words on its scanned pages and its tables come from the file's own
-reading, so it keeps the reading it was split from, and you never wait for OCR. Its page numbers start at 1:
+file. It is **not read again**: its text, the words on its scanned pages and its tables are the file's own reading of
+those pages, so you never wait for OCR on a part. It follows the file: when the file is read again, with
+**Read again with text recognition** or after the app began reading scans differently, its parts show the new words.
+A copy of the reading is kept beside each part, and is what the part shows only when its file is not on this computer
+(a part made on a teammate's computer, say). A highlight or finding on a part quotes the words it was made with and
+is, when those words change, as any highlight is on a file read again (see
+[chapter 15](15-limits-and-troubleshooting.md#troubleshooting)). Its page numbers start at 1:
 page 1 of "State's Exhibit 302" is page 3 of the file.
 
 A part is a document like any other. It can be labeled, linked, highlighted, cited in findings and the chronology,
@@ -476,8 +481,10 @@ handwritten, and text recognition reads them wrongly (302 as 202) or not at all,
 Exhibit". Look at each part's first page before you rely on its title, and rename it in the review (or afterward, with
 **Edit** on its own screen). The app can also miss a document inside a longer one: use **Split at a page…**.
 
-Only an original PDF that is not protected with a password can be split. Files attached inside a PDF are not looked
-for. See [chapter 15](15-limits-and-troubleshooting.md) for the limits.
+Only an original PDF that is not protected with a password can be split. Files attached inside a PDF (a spreadsheet
+or an email embedded in it) are named in the review, for instance "2 files are attached inside this PDF: costs.xlsx,
+note.msg. They are not split out here.", and the assistant is told of them too, but they are not unpacked as
+documents. See [chapter 15](15-limits-and-troubleshooting.md) for the limits.
 
 ## Copies the app makes
 

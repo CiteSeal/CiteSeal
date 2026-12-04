@@ -52,9 +52,12 @@ stamp's text.
 
 On a scanned page the words are selected in the order you read the page: down the page, and along each row from left to
 right, whatever order OCR found them in. A drag that ends in the empty space past the end of a line selects to the end of
-that line. Where a page has columns, such as the caption of a court filing, rows run across the whole page, so a
-selection down one column also takes in the other column's words on the rows between; select a line or two at a time,
-or draw an area, to take one column alone.
+that line. Where a page sets running text in two columns, the words are laid down the left column and then the right
+one, so a drag down a column takes that column only. Where a page sets lines across from each other, such as the caption
+of a court filing, rows run across the page, so a selection down one side also takes in the other side's words on the
+rows between; select a line or two at a time, or draw an area, to take one side alone. A selection can begin in a
+header and run on into the page, or run on into a footer or a stamp (see
+[chapter 14](14-file-types.md#what-ocr-reads-and-how-it-is-written)).
 
 A highlight made on a document that was split from a larger file (see
 [Files that hold several documents](03-files.md#files-that-hold-several-documents)) is also a highlight on that file. It is

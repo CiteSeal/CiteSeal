@@ -129,6 +129,34 @@ const STR_PROFILE = [
 const BADGE_OPTIONS: GridOptions = { cw: 0.008, height: 0.016, pitch: 0.03, x: 0.01 };
 const NUMERIC_OPTIONS: GridOptions = { align: ['l', 'r', 'r', 'r'] };
 
+describe('a grid of words the recognizer was unsure of', () => {
+  const sureOf = (lines: ScanWord[][], confidence: (w: ScanWord) => number) =>
+    lines.map((l) => l.map((w) => ({ ...w, confidence: confidence(w) })));
+
+  it('is not a table when its words are mostly low in confidence: a figure or screenshot read as noise', () => {
+    const lines = byRows(STR_PROFILE);
+    expect(findTables(sureOf(lines, () => 91))).toHaveLength(1);
+    expect(findTables(sureOf(lines, () => 35))).toEqual([]);
+    // Just under the line, as most of the words of a chart's labels are.
+    expect(findTables(sureOf(lines, () => 59))).toEqual([]);
+    expect(findTables(sureOf(lines, () => 60))).toHaveLength(1);
+  });
+
+  it('is kept when a few words are unsure but most are not, and when no confidence is given', () => {
+    const lines = byRows(STR_PROFILE);
+    let n = 0;
+    expect(findTables(sureOf(lines, () => (n++ % 4 === 0 ? 20 : 92)))).toHaveLength(1);
+    expect(findTables(lines)).toHaveLength(1);
+  });
+
+  it('leaves the words as lines of the page when it is not a table', () => {
+    const lines = sureOf(byRows(STR_PROFILE), () => 30);
+    const { text, tables } = pageTextWithTables(lines, textOf);
+    expect(tables).toEqual([]);
+    expect(text).toBe(lines.map(textOf).join('\n'));
+  });
+});
+
 describe('findTables', () => {
   const layouts: [string, typeof byRows][] = [
     ['one line per row', byRows],

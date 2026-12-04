@@ -486,6 +486,57 @@ describe('parts of a file', () => {
     expect(calls).toBe(6);
   });
 
+  it('follows its file when the file is read again, and keeps its own copy of the reading for when the file is not here', async () => {
+    const f = fixture();
+    let calls = 0;
+    let said = 'First';
+    const cell = (t: string, x: number, y: number): ScanWord => ({ text: t, x0: x, y0: y, x1: x + 0.05, y1: y + 0.02 });
+    f.evidence.ocr = async () => {
+      const n = ++calls;
+      // Only the first reading finds a table, on page 4 (of 6).
+      const lines: ScanWord[][] =
+        said === 'First' && n === 4
+          ? [
+              [cell('Item', 0.1, 0.2), cell('Count', 0.4, 0.2), cell('Total', 0.7, 0.2)],
+              [cell('Pens', 0.1, 0.24), cell('12', 0.4, 0.24), cell('60', 0.7, 0.24)],
+              [cell('Ink', 0.1, 0.28), cell('3', 0.4, 0.28), cell('45', 0.7, 0.28)],
+            ]
+          : [[cell(`${said}${n}`, 0.1, 0.2), cell('only', 0.2, 0.2)]];
+      return { text: lines.map((l) => l.map((w) => w.text).join(' ')).join('\n'), confidence: 90, lines };
+    };
+    const volume = await open(f, await scanPdf([{}, {}, {}, {}, {}, {}]));
+    const part = await f.evidence.addPart(volume, 3, 5, 'Middle');
+    expect((await f.evidence.text(part)).pages[0]).toBe('First3 only');
+    expect(f.evidence.keptTables(part, 2)).toHaveLength(1);
+
+    // The file is read again: its parts show the new words, and no table where the new reading found none.
+    said = 'Second';
+    calls = 0;
+    await f.evidence.readAgain(volume);
+    const again = await f.evidence.text(part);
+    expect(again.pages).toEqual((await f.evidence.text(volume)).pages.slice(2, 5));
+    expect(again.pages[0]).toBe('Second3 only');
+    expect(again.tables).toBeUndefined();
+    expect(f.evidence.keptWords(part, 1)![0][0].text).toBe('Second3');
+    expect(f.evidence.keptWords(part, 3)![0][0].text).toBe('Second5');
+    expect(f.evidence.keptTables(part, 2)).toEqual([]);
+    expect(f.evidence.textIfRead(part)?.pages[0]).toBe('Second3 only');
+    expect(f.evidence.keptText(part)?.pages[0]).toBe('Second3 only');
+    // A part is not read itself, and a mark on it is as any mark when its words changed: it keeps its quote.
+    expect(calls).toBe(6);
+
+    // What is kept beside the part is that reading too, and is what a part shows where the file is not on this computer.
+    const blob = (rec: { sha256: string }) => path.join(f.dir, 'evidence', rec.sha256);
+    for (const name of fs.readdirSync(path.join(f.dir, 'evidence')).filter((n) => n.startsWith(volume.sha256))) {
+      fs.chmodSync(path.join(f.dir, 'evidence', name), 0o644);
+      fs.rmSync(path.join(f.dir, 'evidence', name));
+    }
+    expect(fs.existsSync(blob(volume))).toBe(false);
+    expect((await f.evidence.text(part)).pages[0]).toBe('Second3 only');
+    expect(f.evidence.keptWords(part, 1)![0][0].text).toBe('Second3');
+    expect(calls).toBe(6);
+  });
+
   it('refuses what cannot be split, and says why', async () => {
     const f = fixture();
     const volume = await open(f, await textPdf([...PAGES, 'Comments and findings exported by Someone from CiteSeal']));

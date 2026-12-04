@@ -829,8 +829,12 @@ export interface DocumentPartsFound {
   bookmarks: boolean;
   /** Why no proposal was made (the file is not a PDF, is encrypted, cannot be read), when that is so. */
   unavailable?: string;
-  /** Files attached inside the PDF are not looked for yet; true says so, so the screen need not guess. */
-  attachmentsNotChecked: true;
+  /**
+   * The files attached inside the PDF (embedded files, as a PDF portfolio or an attached spreadsheet holds them), by
+   * name and size in bytes, in the order the PDF lists them. They are only listed: none is unpacked as a document.
+   * Empty when there are none, or when the PDF could not be looked at.
+   */
+  attachments: { name: string; size: number }[];
 }
 
 /** A part a person (or the screen) asks to be made. */
