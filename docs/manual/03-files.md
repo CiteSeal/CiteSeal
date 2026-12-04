@@ -18,7 +18,7 @@ belong together." It fills in the labels and links the views show.
   captured frames) and the documents split from it, in page order (see
   [Files that hold several documents](#files-that-hold-several-documents)). A plain-text file that is a copy of
   another file in the folders is listed under that file too, marked "↳" and "Text copy of _the file_", and counted
-  apart: "117 files · 119 text copies" (see [Text copies in your folders](#text-copies-in-your-folders)).
+  apart, for example "136 files · 100 text copies" (see [Text copies in your folders](#text-copies-in-your-folders)).
   - **Labeling:** edit any file's category, tags and date here. An empty category or date shows a dash; point at the
     date or click in it to see the form it takes (YYYY-MM-DD). Type a tag in **+ tag** and press Enter, or separate
     several with commas. Existing tags are suggested as you type; a tag the file already has is pointed out, not
@@ -601,6 +601,8 @@ A folder of scans sometimes comes with a plain-text copy of each one, made by so
 Dassey Criminal Complaint.txt` for `04_court_record/dassey/Brendan Dassey Criminal Complaint.pdf`). These are files
 of yours, not copies the app made, but the app recognizes them, so a folder of 117 documents does not read as 236
 unrelated files.
+
+![The Files tab filtered to three trial exhibits: under each PDF, the text version the app made by OCR and the folder's own .txt copy, which reads "Text copy of Steven Avery Trial Exhibit 311.pdf · same name; its text matches (95% alike)"](../screens/text-copies.png)
 
 A `.txt` file is taken for a copy of another file only when both of these are so:
 

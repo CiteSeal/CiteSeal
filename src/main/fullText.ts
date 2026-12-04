@@ -152,6 +152,16 @@ export function createFullText(db: DatabaseSync) {
       return r ? fromRow(r) : null;
     },
 
+    /** The text kept of a file's pages, in page order, or null when none is kept. */
+    filePages(projectId: string, fileKey: string): { indexedAt: string; pages: string[] } | null {
+      const f = getFile.get(projectId, fileKey) as FileRow | undefined;
+      if (!f || f.pages === 0 || f.gone) return null;
+      const rows = db
+        .prepare('SELECT body FROM text_page WHERE project_id = ? AND file_key = ? ORDER BY page')
+        .all(projectId, fileKey) as { body: string }[];
+      return rows.length ? { indexedAt: f.indexed_at, pages: rows.map((r) => r.body) } : null;
+    },
+
     /** Whether this document's text is the one kept for its file. */
     hasDocument(projectId: string, evidenceId: string): boolean {
       return indexedEvidence.get(projectId, evidenceId) !== undefined;

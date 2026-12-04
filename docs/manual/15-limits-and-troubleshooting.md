@@ -20,6 +20,10 @@
   the text of an .xls file's formulas (their values are read).
 - **Calculate a workbook's formulas.** The value the file last saved is read, with the formula beside it.
 - **Recognize text in languages other than English.** Text recognition (OCR) handles English only.
+- **Make a provider read what its filter refuses.** Some providers refuse pages for their content (Qwen, Azure OpenAI,
+  OpenAI). The app does not reword or slip text past a filter: it leaves the pages out, lists them as not read, and has
+  another model read them only if you chose one (see
+  [chapter 13](13-ai-models.md#when-a-provider-refuses-what-it-is-sent)).
 - **Show every picture in a HEIC file.** Only the main picture is copied to PNG for viewing (see
   [chapter 14](14-file-types.md#heic-photographs)); bursts and depth maps are not shown.
 - **Know where a file's documents begin from how the pages look.** A PDF that holds several documents is split

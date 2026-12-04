@@ -13,19 +13,42 @@ export const TEXT_COPY_RELATION = 'is a text copy of';
 
 type Reader = Pick<EvidenceStore, 'textIfRead' | 'keptTextStamp'>;
 
+/**
+ * The text the search index keeps of a file's pages. A document's own kept text goes once it has been read, unless
+ * sealed copies are kept; the index keeps every page, so a pair can still be compared. Set where the index is made.
+ */
+let indexedPages: ((projectId: string, fileKey: string) => { indexedAt: string; pages: string[] } | null) | null = null;
+export function useIndexedPages(fn: typeof indexedPages): void {
+  indexedPages = fn;
+}
+
 /** What each document's text gave to compare, by fingerprint, with the stamp of the text it came from. */
 const prints = new Map<string, { stamp: string; print: TextPrint }>();
 const PRINTS_KEPT = 4000;
 
 /** A document's words to compare, worked out again only when its kept text has been written again (read again). */
-function printOf(evidence: Reader, rec: EvidenceRecord): TextPrint | null {
+function printOf(evidence: Reader, rec: EvidenceRecord, key: string): TextPrint | null {
   const stamp = evidence.keptTextStamp(rec);
-  if (stamp === null) return null;
+  if (stamp === null) return indexedPrintOf(rec, key);
   const had = prints.get(rec.sha256);
   if (had?.stamp === stamp) return had.print;
   const text = evidence.textIfRead(rec);
   if (!text?.pages.length) return null;
   const print = textPrint(text.pages);
+  prints.delete(rec.sha256);
+  if (prints.size >= PRINTS_KEPT) prints.delete(prints.keys().next().value!);
+  prints.set(rec.sha256, { stamp, print });
+  return print;
+}
+
+/** A document's words to compare from the search index, when its own kept text is gone. */
+function indexedPrintOf(rec: EvidenceRecord, key: string): TextPrint | null {
+  const kept = indexedPages?.(rec.projectId, key);
+  if (!kept) return null;
+  const stamp = `index:${kept.indexedAt}`;
+  const had = prints.get(rec.sha256);
+  if (had?.stamp === stamp) return had.print;
+  const print = textPrint(kept.pages);
   prints.delete(rec.sha256);
   if (prints.size >= PRINTS_KEPT) prints.delete(prints.keys().next().value!);
   prints.set(rec.sha256, { stamp, print });
@@ -62,7 +85,7 @@ export function textCopiesIn(db: Db, evidence: Reader, projectId: string, about?
     const rec = latest.get(key);
     if (!rec) return null;
     try {
-      return printOf(evidence, rec);
+      return printOf(evidence, rec, key);
     } catch {
       return null;
     }

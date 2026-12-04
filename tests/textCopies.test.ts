@@ -9,7 +9,7 @@ import { fileKey } from '../src/main/fileindex';
 import { findTextCopies, textAgrees, textPrint } from '../src/main/forensics/textCopies';
 import { MemorySecretStore } from '../src/main/secrets';
 import { Store } from '../src/main/store';
-import { textCopiesIn } from '../src/main/textCopies';
+import { textCopiesIn, useIndexedPages } from '../src/main/textCopies';
 import { fixture, tempDir } from './helpers';
 
 /** A page of a complaint, as its original holds it. */
@@ -174,6 +174,39 @@ describe('text copies in a project', () => {
     ]);
     // Nothing is stored: the pair is worked out from the texts.
     expect(fx.store.db.fileLinks).toEqual([]);
+  });
+});
+
+describe('text copies once the documents are no longer kept', () => {
+  it('are compared by the pages the search index keeps', async () => {
+    const fx = fixture();
+    fx.drive.put('/Case/court/Complaint.md', COMPLAINT);
+    fx.drive.put('/Case/text/court/Complaint.txt', COMPLAINT_READ);
+    const pagesByKey = new Map<string, string[]>();
+    const recs = [];
+    for (const ref of ['/Case/court/Complaint.md', '/Case/text/court/Complaint.txt']) {
+      const rec = await fx.evidence.acquire({
+        projectId: fx.project.id,
+        source: fx.source,
+        connector: fx.drive,
+        fileRef: ref,
+        actor: 'mem_1',
+      });
+      pagesByKey.set(fileKey('src_1', ref), (await fx.evidence.text(rec)).pages);
+      recs.push(rec);
+    }
+    // As with sealed copies off: the text kept beside each document is gone once it has been read.
+    const gone = { textIfRead: () => null, keptTextStamp: () => null };
+    expect(textCopiesIn(fx.store.db, gone, fx.project.id)).toEqual([]);
+    useIndexedPages((_p, key) => (pagesByKey.has(key) ? { indexedAt: 'then', pages: pagesByKey.get(key)! } : null));
+    try {
+      expect(textCopiesIn(fx.store.db, gone, fx.project.id)).toMatchObject([
+        { copy: fileKey('src_1', '/Case/text/court/Complaint.txt'), of: fileKey('src_1', '/Case/court/Complaint.md') },
+      ]);
+    } finally {
+      useIndexedPages(null);
+    }
+    expect(recs).toHaveLength(2);
   });
 });
 

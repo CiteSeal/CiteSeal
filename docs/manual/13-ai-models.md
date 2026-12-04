@@ -235,6 +235,8 @@ session in the project has read the same pages. The list is gathered from the pr
 The chronology's PDF and Word exports carry the same list under **Not read**, so a reader knows what the chronology
 does not rest on.
 
+![The Chronology tab: under the count of facts, a note that every passage a provider refused in this project has been read since, listing three ranges of pages of the investigative report that Qwen Token Plan refused, each read since by DeepSeek, and below them "From now on, DeepSeek reads what a provider refuses in this project. Stop"](../screens/unread-passages.png)
+
 **Having another model read them.** Under the note, choose a model and press **Read these with …**. It starts a
 session on that model, asks it to read exactly those pages and add what they show to the chronology and findings, and
 opens the session. The note says where the pages go before you press it.
@@ -249,7 +251,10 @@ model unless you chose one here.
 **Knowing before you start.** A provider the app knows screens what it is sent carries the **Screens content** tag in
 Settings › AI models, in the provider list and in the model menu. Once a model has refused text in a project, the
 model menu says how many times ("refused text 14 times in this project"), counted from the project's audit log, and a
-notice above the message box of a new session points it out before you send. Neither stops you sending.
+notice above the message box of a new session points it out before you send, with a link to have another model
+read what it refuses. Neither stops you sending.
+
+![A new session on Qwen Token Plan: above the message box, "Qwen Token Plan refused text 6 times in this project. Its provider screens what it is sent; another model may read more. DeepSeek reads what it refuses in this project", with Stop and Choose another model](../screens/model-screening.png)
 
 For criminal and abuse matters, prefer a model on this computer or your own server, which screens nothing, or a
 provider without the tag.

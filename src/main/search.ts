@@ -31,6 +31,7 @@ const READ_AGAIN_IF_BEFORE: Record<string, string> = {
   '.eml': '2026-12-03T21:40:00.000Z',
 };
 import type { FullText } from './fullText';
+import { useIndexedPages } from './textCopies';
 import { termPattern, withoutWildcards } from '../shared/searchTerms';
 
 /**
@@ -86,6 +87,8 @@ export function createSearch(deps: {
   releaseWhenIdle?(): void;
 }) {
   const { fullText } = deps;
+  // Text copies are compared by the pages the index keeps, once a document's own kept text is gone.
+  useIndexedPages((projectId, fileKey) => fullText.filePages(projectId, fileKey));
   // An earlier version kept each project's text in a JSON file here; the index in the database replaces it.
   fs.rmSync(path.join(deps.dataDir, 'index'), { recursive: true, force: true });
 
