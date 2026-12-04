@@ -104,8 +104,8 @@ export function startEngine(
       secrets,
       audit,
       evidence,
-      prepareImage: async (data) => {
-        const out = await shell.call('prepareImage', data);
+      prepareImage: async (data, longSide) => {
+        const out = await shell.call('prepareImage', data, longSide);
         return out && { mediaType: out.mediaType, bytes: bytes(out.bytes) };
       },
       ...(demoFolder

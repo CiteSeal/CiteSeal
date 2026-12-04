@@ -34,6 +34,8 @@ const ASSUMED: [RegExp, number][] = [
   [/gpt-oss/i, 128_000],
   [/gpt-4/i, 128_000],
   [/gemini/i, 1_000_000],
+  // DeepSeek V4 (flash, pro and the dated releases) takes 500,000 at least; the older names (chat, reasoner, R1, V3) 128,000.
+  [/deepseek-(ai\/deepseek-)?(v[4-9]|flash\b|pro\b)/i, 500_000],
   [/deepseek/i, 128_000],
   [/qwen[\d.]*-?(plus|turbo|flash|long)/i, 1_000_000],
   [/qwen[\d.]*-?coder/i, 256_000],

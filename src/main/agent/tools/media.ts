@@ -54,7 +54,9 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
         'PDF, or one moment of a video. Use it to describe what a picture shows, to read handwriting, to check OCR text ' +
         'against the original, and to look for signs of alteration such as mismatched fonts, misaligned text, erased areas ' +
         'or a pasted signature. The picture is sent to the model endpoint this review runs on. Describe only what is ' +
-        'visible; what you see is your observation, not a verified quote.',
+        'visible; what you see is your observation, not a verified quote. ' +
+        'The default size is for reading text and handwriting. Use detail "small" to survey: what kind of page this is, ' +
+        'whether there is a sticker or a photograph. Small pictures cost about a quarter as much, so more of them stay attached.',
       z.object({
         evidence_id: z.string(),
         page: z.number().int().min(1).optional().describe('For a PDF: which page. Omit for an image file.'),
@@ -63,10 +65,17 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
           .min(0)
           .optional()
           .describe('For a video: the moment to look at, in seconds from the start.'),
+        detail: z
+          .enum(['page', 'small'])
+          .optional()
+          .describe(
+            '"page" (default) is the size for reading text. "small" is for surveying, and ignored for a video.',
+          ),
       }),
-      async ({ evidence_id, page, at_seconds }) => {
+      async ({ evidence_id, page, at_seconds, detail }) => {
         // Checked before the document is opened: a refused look is not an access, so nothing is logged for it.
-        const key = `${evidence_id}|${page ?? ''}|${at_seconds ?? ''}`;
+        // A page looked at small may then be read at full size, so the two sizes are counted apart.
+        const key = `${evidence_id}|${page ?? ''}|${at_seconds ?? ''}|${detail === 'small' ? 'small' : ''}`;
         if ((shown.get(key) ?? 0) >= MOST_VIEWS) {
           throw new Error(
             `This picture was already shown to you twice in this turn, so it is not shown again. What you noted from it stands: either answer with what you read, or tell the reviewer that this page could not be read.`,
@@ -78,6 +87,7 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
         const ref: ImageRef = {
           evidenceId: rec.id,
           ...(isVideo ? { atSeconds: at_seconds ?? 0 } : page ? { page } : {}),
+          ...(detail === 'small' && !isVideo ? { size: 'small' as const } : {}),
         };
         await ctx.loadImage(ref);
         shown.set(key, (shown.get(key) ?? 0) + 1);

@@ -2,7 +2,9 @@ import type { EvidenceRecord, Fact, Finding, ModelProfile, Person, ReviewCell, T
 import { clip } from '../../shared/text';
 import { isContextOverflow } from '../models';
 import type { ModelResponse, ModelTurn } from '../models/types';
+import { imageKey } from '../forensics/images';
 import { now } from '../util';
+import { keepPictures, pictureTokens, shownPictures } from './pictures';
 
 /**
  * Every model call carries the whole conversation, and a long review outgrows what a model can take in. When it
@@ -27,9 +29,6 @@ export { compactAt } from '../../shared/context';
 
 /** Text runs at three to four characters a token; the low end errs toward summarizing early. */
 const CHARS_PER_TOKEN = 3;
-/** Roughly what a page-sized picture costs. Only the latest few are sent. */
-const IMAGE_CHARS = 1_500 * CHARS_PER_TOKEN;
-const MAX_IMAGES_COUNTED = 4;
 
 function turnChars(t: ModelTurn): number {
   if (t.role === 'user') return t.text.length;
@@ -39,18 +38,22 @@ function turnChars(t: ModelTurn): number {
 
 /**
  * The size of the next model call in tokens: what the provider last counted, plus an estimate of what was added
- * since. `overheadChars` is what every call carries besides the conversation: the instructions and the tools.
+ * since. `overheadChars` is what every call carries besides the conversation: the instructions and the tools;
+ * `window` is the model's, which decides how many pictures are attached.
  */
-export function contextSize(overheadChars: number, turns: ModelTurn[]): number {
+export function contextSize(overheadChars: number, turns: ModelTurn[], window: number): number {
   const known = turns.findLastIndex((t) => t.role === 'assistant' && t.contextTokens !== undefined);
   const counted =
     known >= 0 ? (turns[known] as { contextTokens: number }).contextTokens : overheadChars / CHARS_PER_TOKEN;
   const since = turns.slice(known + 1);
-  const pictures = Math.min(
-    MAX_IMAGES_COUNTED,
-    since.reduce((n, t) => n + (t.role === 'tool' ? t.results.reduce((m, r) => m + (r.images?.length ?? 0), 0) : 0), 0),
+  // Only the pictures that will be sent count, each at its cost by size (see pictures.ts), and only those the
+  // provider has not counted yet, which are the ones shown since its last count.
+  const sent = new Set(keepPictures(shownPictures(turns), window).map(imageKey));
+  const pictureTokensSince = shownPictures(since).reduce(
+    (n, ref) => n + (sent.delete(imageKey(ref)) ? pictureTokens(ref) : 0),
+    0,
   );
-  return Math.round(counted + (since.reduce((n, t) => n + turnChars(t), 0) + pictures * IMAGE_CHARS) / CHARS_PER_TOKEN);
+  return Math.round(counted + since.reduce((n, t) => n + turnChars(t), 0) / CHARS_PER_TOKEN + pictureTokensSince);
 }
 
 /** What the model reads in place of the conversation a summary stands for. */

@@ -77,6 +77,22 @@ describe('audit descriptions', () => {
     ).toBe('Rey Rodrigues opened “20181015-Day-1.pdf” (to read it again with text recognition).');
   });
 
+  it('says how many of the pictures a conversation call carried were small', () => {
+    const detail = {
+      charsSent: 900,
+      evidenceSent: [],
+      picturesSent: ['ev_a'],
+      pictureCount: 6,
+      smallPictureCount: 4,
+      requestedModel: 'm',
+      profile: 'P',
+      endpoint: 'https://models.example.test/v1',
+      access: 'public',
+    };
+    expect(say('mem_1', 'model.request', detail)).toContain('900 characters of conversation and 6 pictures (4 small)');
+    expect(say('mem_1', 'model.request', { ...detail, smallPictureCount: 0 })).toContain(' and 6 pictures to ');
+  });
+
   it('says a transcript call sent one page picture', () => {
     expect(
       say('mem_1', 'model.request', {

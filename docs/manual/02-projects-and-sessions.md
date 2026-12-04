@@ -238,11 +238,19 @@ named **Looked back in this session** and is written to the audit log like any o
 The session is summarized when it reaches the summary point: about 70% of how many tokens the model takes in one
 request, and never later than 400,000 (a token is about three quarters of a word). The app uses the figure in the
 provider's list of models, when it gives one. Otherwise it assumes the usual figure for the model's family: for example
-128,000 for DeepSeek, 200,000 for current GLM, 256,000 for Kimi and 1,000,000 for current Claude models. An unknown
+500,000 for DeepSeek V4 (128,000 for its older models), 200,000 for current GLM, 256,000 for Kimi and 1,000,000 for current Claude models. An unknown
 model is taken to have 128,000, so it is summarized at about 90,000 tokens. You can set both figures for a model
 yourself, its context size and the summary point (**Summarize at (% of context)**), under **More options** in its
 settings ([chapter 13](13-ai-models.md#context-size-and-when-a-session-is-summarized)). If the provider accepts less
 than the app assumed, it refuses the session as too long; the app then summarizes it and asks again.
+
+**Pictures in a long session.** Each call to the model carries the pictures the assistant has looked at recently, as
+many as fit in about a quarter of the model's context size: at least the latest four, and never more than 40. The
+oldest are left out first, and the model is told a picture is no longer attached and that what it noted about it
+stands; it can look again if it needs to. A model with a large context therefore keeps many pages in view at once,
+and one with a small context only a few. The assistant can also look at a page at a small size, about a quarter of the
+cost, to tell what kind of page it is; more of those stay attached. Reading text and handwriting is done at the full
+size.
 
 If the session is already three-quarters of the way to the summary point when you send a message, the app summarizes
 it first, before the assistant starts reading. That way the assistant loses nothing it has just read; a summary made

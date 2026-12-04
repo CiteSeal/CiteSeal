@@ -292,6 +292,43 @@ describe('forensic tools in a review', () => {
     expect(audit.readAll().length).toBe(logged);
   }, 60_000);
 
+  it('counts a small look and a full-size look at the same page apart, and records the size on the reference', async () => {
+    const { tool, open } = setup();
+    const photo = await open('/Case/photo.jpg').catch(async () => {
+      const all = JSON.parse(await tool('list_evidence').execute({})) as {
+        documents: { evidence_id: string; name: string }[];
+      };
+      return all.documents.find((d) => d.name === 'photo.jpg')!.evidence_id;
+    });
+    const small = await tool('view_image').run({ evidence_id: photo, detail: 'small' });
+    expect(small.images).toEqual([{ evidenceId: photo, size: 'small' }]);
+    await tool('view_image').run({ evidence_id: photo, detail: 'small' });
+    await expect(tool('view_image').run({ evidence_id: photo, detail: 'small' })).rejects.toThrow(/twice/);
+    // The full size of the same picture is a look of its own.
+    const full = await tool('view_image').run({ evidence_id: photo });
+    expect(full.images).toEqual([{ evidenceId: photo }]);
+    expect(imageKey(small.images![0])).not.toBe(imageKey(full.images![0]));
+  }, 60_000);
+
+  it('shrinks a small picture to 768 px and a page picture to the usual size', async () => {
+    const seen: (number | undefined)[] = [];
+    const { tool, open, evidence, project } = setup();
+    const photo = await open('/Case/photo.jpg').catch(async () => {
+      const all = JSON.parse(await tool('list_evidence').execute({})) as {
+        documents: { evidence_id: string; name: string }[];
+      };
+      return all.documents.find((d) => d.name === 'photo.jpg')!.evidence_id;
+    });
+    const rec = evidence.get(photo, project.id);
+    const prepare = (b: Buffer, longSide?: number) => {
+      seen.push(longSide);
+      return { mediaType: 'image/jpeg', bytes: b };
+    };
+    await evidenceImage(evidence, rec, {}, prepare);
+    await evidenceImage(evidence, rec, { size: 'small' }, prepare);
+    expect(seen).toEqual([undefined, 768]);
+  }, 60_000);
+
   it('shows a picture to the model through both adapters and refuses a file that is not one', async () => {
     const { tool, open, evidence, project } = setup();
     const photo = await open('/Case/photo.jpg').catch(async () => {

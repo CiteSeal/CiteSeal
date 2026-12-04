@@ -23,8 +23,8 @@ export function partsTools(kit: ToolKit): AgentTool[] {
         'title, how sure it is (0 to 1, and 0.75 or more rests on a stamp, a bookmark or repeated pages), the reasons, and ' +
         'the first words of each. It only proposes and changes nothing. Stamps are read by text recognition and a ' +
         'handwritten number is often misread or dropped, so a title can be wrong, lack its number, or two exhibits can ' +
-        'sit inside one part. If exact numbers matter, look at the first page of each part with view_image once ' +
-        '(first_page in the result), stating the number you read in your reply before the next look. A part with a low confidence and a title of ' +
+        'sit inside one part. If exact numbers matter, look at the first page of each part with view_image once, ' +
+        'at the default size (first_page in the result; handwritten numbers need it), stating the number you read in your reply before the next look. A part with a low confidence and a title of ' +
         '"Pages 6 to 160" only means no evidence was found there, not that it is one document. Reads the file first if it ' +
         'has not been read. Use split_document to make parts.',
       z.object({ evidence_id: z.string() }),
@@ -61,7 +61,7 @@ export function partsTools(kit: ToolKit): AgentTool[] {
           ...listed.more,
           // One bounded way to check: each first page once, the number written down before the next look.
           check:
-            'Titles come from text recognition, so a handwritten number may be misread or missing; if exact numbers matter, look at each listed first page ONCE, and state the number you read for that page in your reply text before looking at the next, so it survives when older pictures are dropped.',
+            'Titles come from text recognition, so a handwritten number may be misread or missing; if exact numbers matter, look at each listed first page ONCE at the default size (handwritten numbers need it; small pictures are for telling what a page is), and state the number you read for that page in your reply text before looking at the next, so it survives when older pictures are dropped.',
           note:
             'Proposals for the reviewer to confirm. Files attached inside the PDF are listed (files_attached_inside) but not split out. ' +
             'A document is made from a part only with split_document, after the reviewer has agreed to it.',

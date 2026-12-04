@@ -188,13 +188,14 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       return `${who} stopped the assistant.`;
     case 'model.request': {
       const docs = list(d.evidenceSent).length;
-      const pics = list(d.picturesSent).length;
+      const pics = num(d.pictureCount) ?? list(d.picturesSent).length;
+      const small = num(d.smallPictureCount) ?? 0;
       const what =
         d.purpose === 'transcribe'
           ? `page ${num(d.page) ?? '?'} of ${doc(list(d.picturesSent)[0])} as a picture, to transcribe it`
           : d.purpose === 'read-label'
             ? `page ${num(d.page) ?? '?'} of ${doc(list(d.picturesSent)[0])} as a picture, to read its exhibit label`
-            : `${plural(num(d.charsSent) ?? 0, 'character')} of conversation${docs ? `, including text from ${plural(docs, 'document')}` : ''}${pics ? ` and ${plural(pics, 'picture')}` : ''}${d.purpose === 'compact' ? ', to have it summarized' : ''}`;
+            : `${plural(num(d.charsSent) ?? 0, 'character')} of conversation${docs ? `, including text from ${plural(docs, 'document')}` : ''}${pics ? ` and ${plural(pics, 'picture')}${small ? ` (${small} small)` : ''}` : ''}${d.purpose === 'compact' ? ', to have it summarized' : ''}`;
       return `${who} sent ${what} to ${model()} at ${where()}${computer()}${helper()}.`;
     }
     case 'model.response': {

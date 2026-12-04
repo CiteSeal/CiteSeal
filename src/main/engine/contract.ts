@@ -60,7 +60,7 @@ export interface ShellCalls {
   chooseSavePath(defaultName: string): Promise<string | null>;
 
   /** A picture shrunk and re-encoded for a model; null when it could not be read. */
-  prepareImage(bytes: Uint8Array): Promise<{ mediaType: string; bytes: Uint8Array } | null>;
+  prepareImage(bytes: Uint8Array, longSide?: number): Promise<{ mediaType: string; bytes: Uint8Array } | null>;
   /** A page printed to PDF. */
   freeze(html: string, footer: string): Promise<Uint8Array>;
   /** Let the screens play this file under the address made for it (mediaAddress.ts). */

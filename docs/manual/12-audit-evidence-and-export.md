@@ -24,6 +24,8 @@ When a [long session is summarized for the model](02-projects-and-sessions.md#lo
 asking for the summary, the model's reply, and an entry saying how much conversation the summary replaced and why, with
 the summary's fingerprint. Later calls list only what was sent from then on.
 
+A call that carried pictures says how many, and how many of them were small, for example "and 6 pictures (4 small)".
+
 When the assistant [delegates a task](02-projects-and-sessions.md#delegated-tasks), the log records:
 
 - the hand-over, with the brief's fingerprint;

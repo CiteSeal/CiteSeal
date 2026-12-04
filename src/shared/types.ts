@@ -1369,6 +1369,8 @@ export interface ImageRef {
   page?: number;
   atSeconds?: number;
   sheet?: { start: number; end: number; count: number };
+  /** 'small' is a survey-size picture (about 768 px); absent is the full size for reading text. */
+  size?: 'small';
 }
 
 export interface ToolResult {

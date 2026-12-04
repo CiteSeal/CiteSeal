@@ -288,11 +288,11 @@ function startEngineProcess(): RpcPeer<EngineCalls & Record<string, never>> {
       return r.canceled ? null : (r.filePath ?? null);
     },
     // Models accept pictures up to a limited size; 1568 px on the long side keeps text legible.
-    prepareImage: async (bytes) => {
+    prepareImage: async (bytes, longSide = 1568) => {
       const image = nativeImage.createFromBuffer(buf(bytes));
       if (image.isEmpty()) return null;
       const { width, height } = image.getSize();
-      const scale = Math.min(1, 1568 / Math.max(width, height));
+      const scale = Math.min(1, longSide / Math.max(width, height));
       const sized =
         scale < 1
           ? image.resize({ width: Math.round(width * scale), height: Math.round(height * scale), quality: 'best' })

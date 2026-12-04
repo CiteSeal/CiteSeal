@@ -1,6 +1,6 @@
 import { TOOL_PLAIN } from '../../shared/toolLabels';
 import { errorText } from '../../shared/text';
-import { contextSource, UNKNOWN_WINDOW } from '../../shared/context';
+import { contextSource, contextWindow, UNKNOWN_WINDOW } from '../../shared/context';
 import { type ReviewerProfile, reviewerBrief } from '../../shared/personas';
 import {
   ASK_TOOL,
@@ -28,19 +28,20 @@ import { newId, now, sha256Hex, truncate } from '../util';
 import type { AgentTool } from './tools';
 import { type AgentHost, type AgentRunner, localHost, type TurnRequest } from './host';
 import { BETWEEN_MESSAGES_SHARE, compactAt, contextSize, modelTurns, summarize } from './compact';
+import { keepPictures, shownPictures } from './pictures';
 import { DELEGATE_INSTRUCTIONS, DELEGATE_MAX_PARALLEL, DELEGATE_SPEC, harvestNames, runDelegated } from './delegate';
 
 export const MAX_MODEL_CALLS = 60;
 
 // Kept free of anything that changes between requests so the prompt prefix stays cacheable.
-/** Pictures are large, so only the most recent few travel with each model call. */
-const MAX_LIVE_IMAGES = 4;
-
-async function recentImages(turns: ModelTurn[], load: AgentHost['loadImage']) {
+/**
+ * The pictures that travel with a model call: the latest ones that fit in a share of the window (see
+ * keepPictures). One shown on the previous call stays attached unless the share forces it out, the oldest first.
+ */
+async function recentImages(turns: ModelTurn[], load: AgentHost['loadImage'], window: number) {
   const images = new Map<string, ModelImage>();
   if (!load) return images;
-  const refs = turns.flatMap((t) => (t.role === 'tool' ? t.results.flatMap((r) => r.images ?? []) : []));
-  const recent = refs.slice(-MAX_LIVE_IMAGES);
+  const recent = keepPictures(shownPictures(turns), window);
   const loaded = await Promise.allSettled(recent.map((ref) => load(ref)));
   loaded.forEach((r, i) => {
     if (r.status === 'fulfilled') images.set(imageKey(recent[i]), r.value);
@@ -67,8 +68,16 @@ export function disclosure(system: string, turns: ModelTurn[], images: Map<strin
       chars += t.text.length;
     }
   }
-  const pictures = [...new Set([...images.keys()].map((k) => k.split('#')[0]))];
-  return { charsSent: chars, evidenceSent: [...evidence].sort(), picturesSent: pictures.sort() };
+  const keys = [...images.keys()];
+  const pictures = [...new Set(keys.map((k) => k.split('#')[0]))];
+  return {
+    charsSent: chars,
+    evidenceSent: [...evidence].sort(),
+    picturesSent: pictures.sort(),
+    ...(keys.length
+      ? { pictureCount: keys.length, smallPictureCount: keys.filter((k) => k.endsWith('^small')).length }
+      : {}),
+  };
 }
 
 /** How each tool is to be named to the reviewer, for the instructions: "label the files" for label_files, and so on. */
@@ -100,7 +109,7 @@ Standards for your work:
 - Highlights and captured frames have threads where the reviewers discuss them; list_highlights shows them. When a reviewer asks you to answer in a thread, or you found something about a passage they marked, reply there with reply_in_thread. Leave resolving a thread to them.
 - When the reviewer asks for a result to be kept (a timeline, a table, a memo), save it with save_document. It is saved as a new Markdown file in the app's own folder and nothing else can be written: you cannot change, replace or delete any file. In a saved document, cite every quotation as [[ev_… p.6 "exact words"]] and link to a page you do not quote as [[ev_… p.6]]: each quotation is checked word for word against that page like a finding's, and the document is not saved until all of them are found. Quote nothing outside a citation; it would not be checked.
 - When the reviewer asks for a spreadsheet, save it with save_spreadsheet, under the same rules.
-- A PDF can hold many documents (a volume of court exhibits, a scanned bundle). For any question about what a file holds, where each document begins, or which exhibits a volume contains, call find_document_parts first, before reading pages: it proposes where each begins and ends from exhibit stamps, bookmarks and repeated pages in one call. Titles come from text recognition, so a handwritten number may be misread or missing; if exact numbers matter, look at each listed first page ONCE, and state the number you read for that page in your reply text before looking at the next, so it survives when older pictures are dropped. Split a file into documents of their own with split_document only when the reviewer asked for it, and only for the parts they agreed to: it tells you what to put to them with ask_reviewer, and does nothing until their answer is in. Give the parts the titles the reviewer approved. Each part is then a document you can read, search and cite by its own name, with its own page numbers.
+- A PDF can hold many documents (a volume of court exhibits, a scanned bundle). For any question about what a file holds, where each document begins, or which exhibits a volume contains, call find_document_parts first, before reading pages: it proposes where each begins and ends from exhibit stamps, bookmarks and repeated pages in one call. Titles come from text recognition, so a handwritten number may be misread or missing; if exact numbers matter, look at each listed first page ONCE at the default size (handwritten numbers need it; detail "small" is only for telling what kind of page it is), and state the number you read for that page in your reply text before looking at the next, so it survives when older pictures are dropped. Split a file into documents of their own with split_document only when the reviewer asked for it, and only for the parts they agreed to: it tells you what to put to them with ask_reviewer, and does nothing until their answer is in. Give the parts the titles the reviewer approved. Each part is then a document you can read, search and cite by its own name, with its own page numbers.
 - The project has a chronology of dated events that the reviewers build with you. When asked for a chronology or a timeline of what happened, or when the review turns on what happened when, add each event with add_to_chronology: the date as precisely as the documents state it and no more (a year, a month or a day; mark it approximate when they hedge), what happened in one or two plain sentences, the people involved by the names the documents use, short issue labels, and a quotation that shows the event and, where the document states it, its date. One event per entry. Read the chronology with list_chronology first, so you do not add an event twice and reuse its issue labels. When documents give different dates or accounts of the same event, add each as the document gives it and record a finding about the conflict that quotes both. Events start as "proposed"; a human confirms or rejects them.
 - The project also keeps a who's who of the people and organizations in the documents. Whenever you name people in the chronology, or are asked who someone is, read it with list_people and use the names it lists, so the chronology and who's who agree. Add someone the documents establish with add_person: the name the documents use most, what they say the person is, in their words, and a quotation that names them; every name you give must appear in a quotation. When a document calls a listed person by another name (a title and surname, initials, an email address), add it with add_person_names, but only when the documents make clear it is the same person; if it is only likely, ask the reviewer. Do not say who someone is from anything but the documents.
 - When asked to tag, categorize, sort or organize files, use label_files; whenever you label a file you have opened, give it a title too, saying what the document is in the words of its own heading; when asked how documents relate, use link_files. When asked for a timeline of the documents themselves (when each was written), not of the events in them, give each one its authored date with label_files: the date written on or in the document, with where you found it. A file's creation or modified time is not when it was written; use it only when nothing better exists, and say so in the basis.
@@ -274,7 +283,11 @@ export function contextUse(
 ): NonNullable<Chat['context']> {
   const window = contextSource(profile, learned);
   return {
-    used: contextSize(systemPrompt(project, reviewer).length + specChars, modelTurns(chat.turns)),
+    used: contextSize(
+      systemPrompt(project, reviewer).length + specChars,
+      modelTurns(chat.turns),
+      window?.tokens ?? UNKNOWN_WINDOW,
+    ),
     limit: compactAt(profile, learned),
     window: window?.tokens ?? UNKNOWN_WINDOW,
     windowFrom: window?.from ?? 'unknown',
@@ -307,7 +320,11 @@ function modelCalls(args: LoopArgs) {
     purpose?: 'compact' | 'guide',
     delegated?: { runId: string; tools: ToolSpec[] },
   ): Promise<ModelResponse> => {
-    const images = await recentImages(turns, host.loadImage?.bind(host));
+    const images = await recentImages(
+      turns,
+      host.loadImage?.bind(host),
+      contextWindow(profile, args.contextModels) ?? UNKNOWN_WINDOW,
+    );
     const sys = delegated ? system + DELEGATE_INSTRUCTIONS : system;
     const quiet = purpose || delegated;
     let res: ModelResponse;
@@ -676,7 +693,12 @@ async function runTurn(args: LoopArgs): Promise<void> {
   for (let call = 0; call < MAX_MODEL_CALLS; call++) {
     // Before the first step of an answer the session is summarized sooner than in the middle of one.
     const limit = compactAt(profile, args.contextModels) * (call === 0 ? BETWEEN_MESSAGES_SHARE : 1);
-    if (mayCompact && contextSize(overhead, modelTurns(chat.turns)) > limit) mayCompact = await compact('size');
+    if (
+      mayCompact &&
+      contextSize(overhead, modelTurns(chat.turns), contextWindow(profile, args.contextModels) ?? UNKNOWN_WINDOW) >
+        limit
+    )
+      mayCompact = await compact('size');
     let res: ModelResponse;
     try {
       res = await callModel(modelTurns(chat.turns));
