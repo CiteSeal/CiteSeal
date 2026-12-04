@@ -10231,47 +10231,6 @@ details[open] > :not(summary) {
   color: var(--muted);
 }
 
-/* A table found on the page being viewed: the grid scrolls inside the panel, so a wide one does not widen it. */
-.page-table {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-.page-table-scroll {
-  max-width: 100%;
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-.page-table-scroll table {
-  width: max-content;
-  min-width: 100%;
-  border: none;
-  border-radius: 0;
-  font-size: 12px;
-}
-.page-table-scroll th,
-.page-table-scroll td {
-  padding: 4px 8px;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-/* A heading may wrap, so a table of many columns is not much wider than the panel for the sake of its titles alone. */
-.page-table-scroll th {
-  white-space: normal;
-  min-width: 8ch;
-  vertical-align: bottom;
-}
-
-/* Tables a person said are not tables: said in a sentence, with a way back for each, under the tables still found. */
-.page-table-dismissed {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
 /* The review of a file that holds several documents: one card a part, in page order. */
 .split-parts {
   list-style: none;

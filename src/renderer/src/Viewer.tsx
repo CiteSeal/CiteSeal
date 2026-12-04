@@ -30,7 +30,6 @@ import { pageSpans } from '../../shared/text';
 import { recall, remember, REVIEW_PANEL_KEY, typingIn } from './remembered';
 import { SpeechDialog, SPOKEN } from './Speech';
 import { TRANSCRIBABLE, TranscribeDialog } from './Transcribe';
-import { PageTables } from './PageTables';
 import { SplitReview } from './SplitReview';
 import { ocrCount, useOcrJob } from './useOcrJob';
 import { NAMED, PagesNamed } from './PagesNamed';
@@ -291,7 +290,7 @@ function DocumentPane(
     });
   };
   // The document itself is kept by useViewedDocument; opening another one starts the page view afresh.
-  const { doc, load, readNow, askHints } = useViewedDocument(project.id, evidenceId, ctx.notify, props.onClose);
+  const { doc, load, readNow } = useViewedDocument(project.id, evidenceId, ctx.notify, props.onClose);
   // A document read for the first time is not shown until its pages are read: say how far that has got.
   const reading = useOcrJob(evidenceId, ctx.state.ocrJobs, props.readingOf);
   useEffect(() => {
@@ -1683,7 +1682,7 @@ function DocumentPane(
                   <p className="muted small" role="status">
                     Reading the pages now
                     <span aria-hidden="true">{ocrCount(reading) ? ` · ${ocrCount(reading)}` : ''}</span>. What it is
-                    unsure of, and any tables, are listed here when it ends.
+                    unsure of is listed here when it ends.
                   </p>
                 )}
                 {unsure.length > 0 && (
@@ -1740,18 +1739,6 @@ function DocumentPane(
                 </div>
               </>
             )}
-
-            {doc.tablePages?.[current] || doc.dismissedTablePages?.[current] ? (
-              <PageTables
-                ctx={ctx}
-                projectId={project.id}
-                evidenceId={evidenceId}
-                page={current}
-                readKey={readKey}
-                canChange={!readOnly}
-                onChanged={askHints}
-              />
-            ) : null}
 
             <div className="row between">
               <h2>Linked files</h2>

@@ -547,17 +547,6 @@ shot('side-by-side', async () => {
   await goToPage(table.page);
   await w.waitForTimeout(1500);
 });
-shot('page-tables', async () => {
-  const found = await openDocument({ suits: async () => (await tablePage()) !== null });
-  if (!found) throw new Skip('no PDF in this workspace has a page with a table');
-  const table = await tablePage();
-  await goToPage(table.page);
-  await showDetails();
-  await w
-    .getByRole('heading', { name: /Tables? on this page/ })
-    .first()
-    .scrollIntoViewIfNeeded();
-});
 shot('text-recognition', async () => {
   const found = await openDocument({
     suits: () => w.evaluate(() => /Text recognition was unsure of/.test(document.body.innerText)),

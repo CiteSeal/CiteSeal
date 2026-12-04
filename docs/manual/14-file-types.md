@@ -293,83 +293,9 @@ A quote that runs across the cells of a row is found: the bars between cells and
 are not counted. The assistant is told that a page has tables, that a cell is quoted as it stands, and that a cell may
 be in the wrong column on a poor scan, so it looks at the picture when a figure matters.
 
-![A scanned page with two tables, and the same tables as grids in the panel, each with Copy as CSV and Save as Excel](../screens/page-tables.png)
-
-On the document screen, a page that has tables adds **Table on this page** (or **Tables on this page**) to the panel
-beside the page, under **Text recognition**. Each table is shown as a small grid, headed **Table 1 of 2** when the page
-has more than one, which scrolls sideways inside the panel when it is wide; its column headings wrap so that fewer
-columns run out of view. Each has two buttons, which say **Copying…** or **Saving…** while they work:
-
-- **Copy as CSV** puts the table on the clipboard as comma-separated values, ready to paste into a spreadsheet.
-- **Save as Excel** asks where to save an Excel workbook (.xlsx) with the table on one sheet. Every cell is kept as the
-  text that was read, so a number with leading zeros keeps them. The save is recorded in the audit log with the
-  file's fingerprint. Viewers can copy and save too: neither changes the document.
-
-The panel says once that the grid was worked out from where the words sit on the page. Check it against the page before
-relying on a cell. A page with no tables shows nothing of this.
-
-#### When a table is not a table
-
-Where the finder has taken something for a table that is not one (a letterhead, a log of records, a label and its
-value on several lines), say so. Under each table is **Not a table**, an ordinary button with no question to answer,
-because it can be undone. The grid goes from the panel, and the panel says, for that page, **1 table found on this
-page was dismissed as not a table.** (**2 tables found on this page were dismissed as not tables.** when there are
-more, each listed by its number of rows and columns and its heading, so one can be chosen) with **Show it as a table
-again** for each. Focus moves to **Show it as a table again**, so the keyboard can undo it at once. **Copy as CSV** and
-**Save as Excel** are not offered for a table that was dismissed. Owners and reviewers can dismiss and show again;
-viewers see what was decided and can still copy and save the tables that remain.
-
-What a dismissal does, for everyone on the project, as soon as it is made:
-
-- **The page reads as plain lines where the table was.** They are exactly the lines the page would have had if the
-  finder had not found that table; the page's other tables, headers, footers and stamps are as they were. This is so in
-  the text you read, in search, in what the assistant reads (it is told that a person dismissed a table, and its list of
-  pages with tables no longer counts it), and when a quote or a highlight is checked against the page.
-  Nothing is read again by text recognition: the words kept when the document was read are laid out again.
-- **The words are the same and so is their order, except where a cell ran over more than one line.** A table is written
-  row by row, so a cell whose words are on two lines of the page is written whole; as plain lines those words come in
-  the order they sit on the page, line by line across the page. Marks the finder left out of the table (the bars and
-  rules of ruled lines) appear in the lines. The panel says so.
-- **A quote that was made before still checks, and so does one made after.** A highlight or finding that quoted the
-  Markdown row of the table with its bars (`| 2024 | 4 | 9 | 3 |`) is still found, and so are the same words as plain
-  text; the table as it was written is kept with the decision for that. Words that are not on the page are refused as
-  before.
-- **The plain-text version is not rewritten.** It is evidence written when the document was read, a file with its own
-  fingerprint, and stays as it was, with the table in it; it is the reading as the recognizer made it. The document's
-  text as shown differs from it only in how those lines are laid out. A text version shown beside the document is the
-  version, not the changed text.
-- **A part follows its file.** One decision is kept against the file: dismissing on page 171 of a volume reads page 171
-  as lines in the part that holds it, and the other way round, and either can show it again.
-- **Reading again keeps it.** When the document is read again, the same table found in the same place is still taken
-  for not a table, even if the finder draws its box a little differently. A table found somewhere else, or one that is
-  no longer found, is not affected. A dismissal belongs to the document by its fingerprint, so a changed version of the
-  file starts with every table found.
-- **A team has it too.** It is shared like a highlight, is recorded in the audit log ("Rey Rodrigues said the table
-  found on page 4 of “DNA report.pdf” is not a table." and, when shown again, "Rey Rodrigues showed the table
-  dismissed on page 4 of “DNA report.pdf” as a table again."), and a teammate's computer applies it to its own reading
-  of the same document.
-- **If the words the page was read from are not kept here** (the document's working copy was let go, so its reading went
-  with it), the table cannot be shown as lines yet: dismissing says so and asks you to read the document again first.
-  A decision that reaches a computer in that state waits, and the panel says so; it is applied when the document is
-  read next. Court transcript pages, where the line numbers down the
-margin would pass for a column, are not searched for tables.
-
-What is not handled, because position alone cannot tell:
-
-- A heading over two columns goes into one of them.
-- Two tables side by side on a page read as one, and a short list of two columns of labels and values (a caption beside
-  its signature block, say) can pass as a table if it has three or more rows.
-- Columns set closer together than about two characters, or a table of fewer than three rows, are not found. Nor is a
-  table whose rows stand more than two lines of space apart, or one whose heading stands that far above its first row:
-  those read as separate lines.
-- A form, a letterhead or a log of records laid out in a few short rows and columns (a header with a name at each end,
-  two transfers in a custody log) can pass as a table if it has three or more rows.
-- A page of mostly empty cells is not taken for a table.
-- A table the recognizer read badly, for instance with a column read down the page before the next, can come out with
-  a cell in the wrong column or a row split in two. The words are the recognizer's, so a misread digit stays misread.
-
-A document read by OCR before this version is read again the first time it is opened ([Reading again](#reading-again)),
-and its tables are found then.
+The tables are part of the page's text: you see them on the page, and search and the assistant read them as tables.
+They are not shown again beside the page. A table that someone said was not a table, in an earlier version of the app,
+still reads as plain lines where it was.
 
 ### Reading again
 
