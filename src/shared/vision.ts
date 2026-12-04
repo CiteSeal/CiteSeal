@@ -41,6 +41,7 @@ const SEES = [
   /kimi-(vl|k2\.5)/i,
   /moondream/i,
   /phi-?(3\.5|4)-?(vision|multimodal)/i,
+  /deepseek-v4\.1-flash/i,
 ];
 /** Families known not to: text-only models a provider may still list beside the others. */
 const BLIND = [
