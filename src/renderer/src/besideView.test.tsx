@@ -106,6 +106,10 @@ describe('a document beside its transcription', () => {
     await within(left).findByText('scan.pdf first page');
     await within(right).findByText('scan.pdf.ocr.txt first page');
     expect(within(right).getByText('Text version made by OCR (tesseract)')).toBeTruthy();
+    // The screen is named for the original, once, and the file names are not repeated in the panes' bars.
+    expect(screen.getByRole('heading', { level: 1, name: 'scan.pdf' })).toBeTruthy();
+    expect(screen.queryByText('Side by side')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'scan.pdf.ocr.txt' })).toBeNull();
     // One version: nothing to choose.
     expect(screen.queryByRole('combobox', { name: 'Transcription shown' })).toBeNull();
     const divider = screen.getByRole('separator', { name: /Width of the two documents/ });
@@ -168,5 +172,76 @@ describe('a document beside its transcription', () => {
     expect(Number(localStorage.getItem('citeseal:side-by-side'))).toBeCloseTo(0.52);
     fireEvent.keyDown(divider, { key: 'Home' });
     expect(Number(localStorage.getItem('citeseal:side-by-side'))).toBe(0.5);
+  });
+
+  it('names the screen for the original: its title when it has one', async () => {
+    const { open } = setup([text]);
+    open('ev_1');
+    fireEvent.click(await screen.findByRole('button', { name: 'View transcript' }));
+    await screen.findByRole('region', { name: 'Original' });
+    // The fake main process gives no title, so the file name is used (a title replaces it in the same place).
+    expect(await screen.findByRole('heading', { level: 1, name: 'scan.pdf' })).toBeTruthy();
+  });
+
+  it("shows each document's file, hash, length and what it was made from in an (i) beside its name", async () => {
+    const { open } = setup([text]);
+    open('ev_1');
+    fireEvent.click(await screen.findByRole('button', { name: 'View transcript' }));
+    const left = await screen.findByRole('region', { name: 'Original' });
+    const right = screen.getByRole('region', { name: 'Transcription' });
+    await within(left).findByText('scan.pdf first page');
+    // Closed until asked for, by pointer, focus or a press.
+    expect(screen.queryByRole('group', { name: 'About the original file' })).toBeNull();
+    fireEvent.click(await within(left).findByRole('button', { name: 'About the original file' }));
+    const facts = await screen.findByRole('group', { name: 'About the original file' });
+    expect(facts.textContent).toContain('scan.pdf');
+    expect(facts.textContent).toContain(sha);
+    expect(facts.textContent).toContain('2 pages');
+    expect(facts.textContent).not.toContain('Made from');
+    expect(within(facts).getByRole('button', { name: /Copy the hash/ })).toBeTruthy();
+    // Escape puts it away, and does not leave the screen.
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'About the original file' })).toBeNull());
+    expect(screen.getByRole('region', { name: 'Original' })).toBeTruthy();
+
+    fireEvent.focus(await within(right).findByRole('button', { name: 'About the transcription file' }));
+    const made = await screen.findByRole('group', { name: 'About the transcription file' });
+    expect(made.textContent).toContain('scan.pdf.ocr.txt');
+    expect(made.textContent).toContain('Made fromscan.pdf');
+    expect(made.textContent).toContain('Made byOCR (tesseract)');
+  });
+
+  it('keeps Cite-check and Export out of the bar of a pane and in one menu for each pane', async () => {
+    const { open } = setup([text]);
+    open('ev_1');
+    fireEvent.click(await screen.findByRole('button', { name: 'View transcript' }));
+    const left = await screen.findByRole('region', { name: 'Original' });
+    await within(left).findByText('scan.pdf first page');
+    // None of them is a button of the bar itself.
+    expect(within(left).queryByRole('button', { name: 'Cite-check' })).toBeNull();
+    expect(within(left).queryByRole('button', { name: 'Export' })).toBeNull();
+    fireEvent.click(within(left).getByRole('button', { name: 'More for the original' }));
+    const menu = await screen.findByRole('menu', { name: 'More for the original' });
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((i) => i.textContent?.trim()),
+    ).toEqual(['Cite-check', 'Export']);
+    // Choosing one does what the button did: Cite-check opens its dialog.
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Cite-check' }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    // The transcription has a menu of its own.
+    expect(screen.getByRole('button', { name: 'More for the transcription' })).toBeTruthy();
+  });
+
+  it('has nothing to say about how the panes are matched while they are page for page', async () => {
+    const { open } = setup([text]);
+    open('ev_1');
+    fireEvent.click(await screen.findByRole('button', { name: 'View transcript' }));
+    await screen.findByRole('region', { name: 'Original' });
+    const toggle = screen.getByRole('button', { name: 'Link scrolling' });
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    // The two have two pages each here, so there is nothing to explain.
+    expect(screen.queryByRole('note')).toBeNull();
   });
 });

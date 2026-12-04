@@ -32,7 +32,8 @@ import { ocrCount, useOcrJob } from './useOcrJob';
 import { NAMED, PagesNamed } from './PagesNamed';
 import { originalPageMark } from './paneLayout';
 import { pagesText } from './reviewParts';
-import { derivedKind } from './derived';
+import { derivedKind, madeBy } from './derived';
+import { Overflow, type OverflowItem } from './Overflow';
 import { type ParsedVersion, parsedVersions } from './parsedVersions';
 import { type Embedded, SideBySide } from './SideBySide';
 import { anchorAt, type Anchor, scrollAtAnchor } from './paneLayout';
@@ -799,6 +800,37 @@ function DocumentPane(
     if (heard) openRef.current(heard.evidenceId, heard.at);
   }, [heard]);
 
+  // Beside another document, what this one is goes up to the screen: its title for the top of it, and the facts its
+  // own (i) shows. They are handed over again as they change (the page count, once the pages are known), and taken
+  // back when the pane goes.
+  const onFacts = embedded?.onFacts;
+  const factsRecord = doc?.record;
+  const factsTitle = doc?.note?.title;
+  const factsPages = pdf?.numPages;
+  const factsSections = doc?.kind === 'text' ? doc.sections?.length : undefined;
+  const factsUnit = doc?.unit ?? 'section';
+  const factsPart = doc?.partOf;
+  useEffect(() => {
+    if (!onFacts || !factsRecord) return;
+    const length =
+      factsPages !== undefined
+        ? count(factsPages, 'page', 'pages')
+        : factsSections !== undefined
+          ? count(factsSections, factsUnit, `${factsUnit}s`)
+          : '';
+    onFacts({
+      title: factsTitle || factsRecord.name,
+      name: factsRecord.name,
+      sha256: factsRecord.sha256,
+      length:
+        length && factsPart
+          ? `${length} (${pagesText(factsPart.from, factsPart.to).toLowerCase()} of the file)`
+          : length,
+      ...(factsRecord.derivedFrom ? { madeBy: madeBy(factsRecord) } : {}),
+    });
+  }, [onFacts, factsRecord, factsTitle, factsPages, factsSections, factsUnit, factsPart]);
+  useEffect(() => () => onFacts?.(null), [onFacts]);
+
   // Escape goes back to the project, and focus returns to whatever opened the document.
   const closeRef = useRef(props.onClose);
   closeRef.current = props.onClose;
@@ -902,233 +934,334 @@ function DocumentPane(
   });
   const copies = fromCopies.filter((a) => !withSpeech || a.evidenceId !== speechId);
 
-  return (
-    <div className={`viewer${props.standalone && !embedded ? ' standalone' : ''}${embedded ? ' embedded' : ''}`}>
-      <header className="viewer-head">
-        {props.standalone || embedded ? null : ( // On a Mac the window's own close button is right there; elsewhere the window's frame has one too.
-          <button
-            autoFocus
-            className="icon-btn"
-            aria-label="Back to the project"
-            title="Back (Esc)"
-            onClick={props.onClose}
-          >
-            <span className="back">
-              <Icon name="arrow" size={16} />
-            </span>
-          </button>
+  const pageNav = pdf && pdf.numPages > 1 && (
+    <div className="page-nav" role="group" aria-label="Go to page">
+      <button
+        className="icon-btn"
+        aria-label="Previous page"
+        title="Previous page"
+        disabled={current <= 1}
+        onClick={() => jump(current - 1)}
+      >
+        <span className="flip">
+          <Icon name="chevron" />
+        </span>
+      </button>
+      <input
+        aria-label="Page number"
+        inputMode="numeric"
+        value={typed ?? String(current)}
+        onFocus={(e) => {
+          setTyped(String(current));
+          e.currentTarget.select();
+        }}
+        onChange={(e) => setTyped(e.target.value.replace(/\D/g, ''))}
+        onBlur={() => setTyped(null)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            if (typed) jump(Number(typed));
+            e.currentTarget.blur();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            e.currentTarget.blur();
+          }
+        }}
+      />
+      <span className="muted small">
+        of {pdf.numPages}
+        {partOf ? ` (page ${partOf.from + current - 1} of the file)` : ''}
+      </span>
+      <button
+        className="icon-btn"
+        aria-label="Next page"
+        title="Next page"
+        disabled={current >= pdf.numPages}
+        onClick={() => jump(current + 1)}
+      >
+        <Icon name="chevron" />
+      </button>
+    </div>
+  );
+  const zoomBox = pdf && (
+    <div className="segmented" aria-label="Zoom">
+      <button aria-label="Smaller" onClick={() => setZoom((z) => Math.max(0.6, z - 0.2))}>
+        −
+      </button>
+      <button aria-label="Actual size" onClick={() => setZoom(1)}>
+        {Math.round(zoom * 100)}%
+      </button>
+      <button aria-label="Larger" onClick={() => setZoom((z) => Math.min(2.4, z + 0.2))}>
+        +
+      </button>
+    </div>
+  );
+  /** Beside another document, the controls that stay in the pane's bar are the page and the zoom; the rest are one menu. */
+  const menu: OverflowItem[] = [];
+  if (frozenCopy)
+    menu.push({
+      label: 'Open the original',
+      icon: 'arrow',
+      onSelect: () => props.onOpen(record.derivedFrom!.evidenceId),
+    });
+  if (doc.frozenId)
+    menu.push({ label: 'Open the frozen copy', icon: 'layers', onSelect: () => props.onOpen(doc.frozenId!) });
+  if (partOf)
+    menu.push({
+      label: 'Open the file',
+      icon: 'external',
+      hint: `Open ${partOf.name}, the file this was split from, at the page you are on`,
+      onSelect: () => props.onOpen(partOf.evidenceId, partOf.from + current - 1),
+    });
+  if (doc.kind === 'pdf' || (doc.kind === 'text' && !sheets))
+    menu.push({
+      label: 'Cite-check',
+      icon: 'check',
+      hint: 'Check every quotation in this document against the documents the project has read',
+      onSelect: () => setCiteChecking(true),
+    });
+  if ((pdf || picture) && !readOnly)
+    menu.push(
+      {
+        label: drawing === 'area' ? 'Stop highlighting areas' : 'Highlight an area',
+        icon: 'area',
+        hint:
+          drawing === 'area'
+            ? 'Stop highlighting areas (Esc)'
+            : `Highlight an area: drag a box on the ${picture ? 'picture' : 'page'}`,
+        onSelect: () => {
+          setDrawing((d) => (d === 'area' ? false : 'area'));
+          setPending(null);
+        },
+      },
+      {
+        label: drawing === 'point' ? 'Stop placing points' : 'Place a numbered point',
+        icon: 'pin',
+        hint:
+          drawing === 'point'
+            ? 'Stop placing points (Esc)'
+            : `Place a numbered point: click a spot on the ${picture ? 'picture' : 'page'}`,
+        onSelect: () => {
+          setDrawing((d) => (d === 'point' ? false : 'point'));
+          setPending(null);
+        },
+      },
+    );
+  menu.push({
+    label: exporting ? 'Exporting…' : 'Export',
+    icon: 'external',
+    apart: menu.length > 0,
+    disabled: exporting,
+    hint: 'Save a PDF of this document with its highlights, followed by the comments and findings',
+    onSelect: () => void exportComments(),
+  });
+  const paneTools = embedded && (
+    <>
+      {embedded.barNav &&
+        createPortal(
+          <>
+            {pageNav}
+            {zoomBox}
+          </>,
+          embedded.barNav,
         )}
-        <div className="viewer-title">
-          <div className="viewer-name">
-            <h1>{doc.note?.title || record.name}</h1>
-            {!props.standalone && !embedded && (
+      {embedded.barMore &&
+        createPortal(
+          <>
+            {/* A tool that is on is shown outside the menu, so it is not forgotten and can be put away at a press. */}
+            {drawing && (
               <button
-                className="icon-btn ghost small-icon"
-                aria-label="Open in a new window"
-                title="Open in a new window"
-                onClick={() =>
-                  void api
-                    .openDocumentWindow(project.id, record.id, current > 1 ? current : undefined)
-                    .catch((err) => ctx.notify(errorText(err)))
-                }
+                className="icon-btn on"
+                aria-pressed
+                aria-label={drawing === 'area' ? 'Stop highlighting areas' : 'Stop placing points'}
+                title={drawing === 'area' ? 'Stop highlighting areas (Esc)' : 'Stop placing points (Esc)'}
+                onClick={() => {
+                  setDrawing(false);
+                  setPending(null);
+                }}
               >
-                <Icon name="external" size={14} />
+                <Icon name={drawing === 'area' ? 'area' : 'pin'} />
               </button>
             )}
-          </div>
-          <span className="muted small">
-            {doc.note?.title ? `${record.name} · ` : ''}
-            {frozenCopy ? 'Frozen copy · ' : ''}SHA-256{' '}
-            <span className="mono" title={record.sha256}>
-              {shortHash(record.sha256)}
-            </span>
-            {pdf ? ` · ${count(pdf.numPages, 'page', 'pages')}` : ''}
-            {partOf ? ` (${partPages} of the file)` : ''}
-          </span>
-        </div>
-        {frozenCopy && <button onClick={() => props.onOpen(record.derivedFrom!.evidenceId)}>Open the original</button>}
-        {record.derivedFrom?.method === 'speech-transcript' && (
-          <button
-            title="Open the recording this was written out from, with this transcript beside it"
-            onClick={() => props.onOpen(record.derivedFrom!.evidenceId)}
-          >
-            Open the recording
-          </button>
+            <Overflow compact label={`More for ${embedded.role}`} items={menu} />
+          </>,
+          embedded.barMore,
         )}
-        {doc.frozenId && <button onClick={() => props.onOpen(doc.frozenId!)}>Open the frozen copy</button>}
-        {partOf && (
-          <button
-            title={`Open ${partOf.name}, the file this was split from, at the page you are on`}
-            onClick={() => props.onOpen(partOf.evidenceId, partOf.from + current - 1)}
-          >
-            Open the file
-          </button>
-        )}
-        {parsed && !embedded && props.onBeside && (
-          <button
-            title={
-              parsed.isVersion
-                ? 'Show the original beside this, scrolled together'
-                : 'Show its transcription beside it, scrolled together'
-            }
-            onClick={() =>
-              props.onBeside!({
-                left: parsed.original,
-                right: parsed.isVersion ? record.id : parsed.versions[0].id,
-                versions: parsed.versions,
-                start: parsed.isVersion ? 'right' : 'left',
-                ...(current > 1 ? { page: current } : {}),
-              })
-            }
-          >
-            {parsed.isVersion ? 'View original' : 'View transcript'}
-          </button>
-        )}
-        {(doc.kind === 'pdf' || (doc.kind === 'text' && !sheets)) && (
-          <button
-            title="Check every quotation in this document against the documents the project has read"
-            onClick={() => setCiteChecking(true)}
-          >
-            Cite-check
-          </button>
-        )}
-        {pdf && pdf.numPages > 1 && (
-          <div className="page-nav" role="group" aria-label="Go to page">
+    </>
+  );
+  return (
+    <div className={`viewer${props.standalone && !embedded ? ' standalone' : ''}${embedded ? ' embedded' : ''}`}>
+      {embedded ? (
+        paneTools
+      ) : (
+        <header className="viewer-head">
+          {props.standalone ? null : ( // On a Mac the window's own close button is right there; elsewhere the window's frame has one too.
             <button
+              autoFocus
               className="icon-btn"
-              aria-label="Previous page"
-              title="Previous page"
-              disabled={current <= 1}
-              onClick={() => jump(current - 1)}
+              aria-label="Back to the project"
+              title="Back (Esc)"
+              onClick={props.onClose}
             >
-              <span className="flip">
-                <Icon name="chevron" />
+              <span className="back">
+                <Icon name="arrow" size={16} />
               </span>
             </button>
-            <input
-              aria-label="Page number"
-              inputMode="numeric"
-              value={typed ?? String(current)}
-              onFocus={(e) => {
-                setTyped(String(current));
-                e.currentTarget.select();
-              }}
-              onChange={(e) => setTyped(e.target.value.replace(/\D/g, ''))}
-              onBlur={() => setTyped(null)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  if (typed) jump(Number(typed));
-                  e.currentTarget.blur();
-                } else if (e.key === 'Escape') {
-                  e.preventDefault();
-                  e.currentTarget.blur();
-                }
-              }}
-            />
+          )}
+          <div className="viewer-title">
+            <div className="viewer-name">
+              <h1>{doc.note?.title || record.name}</h1>
+              {!props.standalone && (
+                <button
+                  className="icon-btn ghost small-icon"
+                  aria-label="Open in a new window"
+                  title="Open in a new window"
+                  onClick={() =>
+                    void api
+                      .openDocumentWindow(project.id, record.id, current > 1 ? current : undefined)
+                      .catch((err) => ctx.notify(errorText(err)))
+                  }
+                >
+                  <Icon name="external" size={14} />
+                </button>
+              )}
+            </div>
             <span className="muted small">
-              of {pdf.numPages}
-              {partOf ? ` (page ${partOf.from + current - 1} of the file)` : ''}
+              {doc.note?.title ? `${record.name} · ` : ''}
+              {frozenCopy ? 'Frozen copy · ' : ''}SHA-256{' '}
+              <span className="mono" title={record.sha256}>
+                {shortHash(record.sha256)}
+              </span>
+              {pdf ? ` · ${count(pdf.numPages, 'page', 'pages')}` : ''}
+              {partOf ? ` (${partPages} of the file)` : ''}
             </span>
-            <button
-              className="icon-btn"
-              aria-label="Next page"
-              title="Next page"
-              disabled={current >= pdf.numPages}
-              onClick={() => jump(current + 1)}
-            >
-              <Icon name="chevron" />
-            </button>
           </div>
-        )}
-        {(pdf || picture) && !readOnly && (
-          <>
+          {frozenCopy && (
+            <button onClick={() => props.onOpen(record.derivedFrom!.evidenceId)}>Open the original</button>
+          )}
+          {record.derivedFrom?.method === 'speech-transcript' && (
             <button
-              className={`icon-btn${drawing === 'area' ? ' on' : ''}`}
-              aria-pressed={drawing === 'area'}
-              aria-label="Highlight an area"
+              title="Open the recording this was written out from, with this transcript beside it"
+              onClick={() => props.onOpen(record.derivedFrom!.evidenceId)}
+            >
+              Open the recording
+            </button>
+          )}
+          {doc.frozenId && <button onClick={() => props.onOpen(doc.frozenId!)}>Open the frozen copy</button>}
+          {partOf && (
+            <button
+              title={`Open ${partOf.name}, the file this was split from, at the page you are on`}
+              onClick={() => props.onOpen(partOf.evidenceId, partOf.from + current - 1)}
+            >
+              Open the file
+            </button>
+          )}
+          {parsed && !embedded && props.onBeside && (
+            <button
               title={
-                drawing === 'area'
-                  ? 'Stop highlighting areas (Esc)'
-                  : `Highlight an area: drag a box on the ${picture ? 'picture' : 'page'}`
+                parsed.isVersion
+                  ? 'Show the original beside this, scrolled together'
+                  : 'Show its transcription beside it, scrolled together'
               }
-              onClick={() => {
-                setDrawing((d) => (d === 'area' ? false : 'area'));
-                setPending(null);
-              }}
-            >
-              <Icon name="area" />
-            </button>
-            <button
-              className={`icon-btn${drawing === 'point' ? ' on' : ''}`}
-              aria-pressed={drawing === 'point'}
-              aria-label="Place a numbered point"
-              title={
-                drawing === 'point'
-                  ? 'Stop placing points (Esc)'
-                  : `Place a numbered point: click a spot on the ${picture ? 'picture' : 'page'}`
+              onClick={() =>
+                props.onBeside!({
+                  left: parsed.original,
+                  right: parsed.isVersion ? record.id : parsed.versions[0].id,
+                  versions: parsed.versions,
+                  start: parsed.isVersion ? 'right' : 'left',
+                  ...(current > 1 ? { page: current } : {}),
+                })
               }
-              onClick={() => {
-                setDrawing((d) => (d === 'point' ? false : 'point'));
-                setPending(null);
-              }}
             >
-              <Icon name="pin" />
+              {parsed.isVersion ? 'View original' : 'View transcript'}
             </button>
-          </>
-        )}
-        {sheets && (
-          <>
-            {named && (
-              <output className="name-box" aria-label="Cells" title={chosen?.formula ?? named}>
-                <span>{named}</span>
-                {chosen?.formula !== undefined && <code>{chosen.formula}</code>}
-              </output>
-            )}
+          )}
+          {(doc.kind === 'pdf' || (doc.kind === 'text' && !sheets)) && (
             <button
-              aria-pressed={wrap}
-              title={wrap ? 'Show each cell on one line' : 'Show each cell in full, on as many lines as it takes'}
-              onClick={toggleWrap}
+              title="Check every quotation in this document against the documents the project has read"
+              onClick={() => setCiteChecking(true)}
             >
-              Wrap text
+              Cite-check
             </button>
-          </>
-        )}
-        {pdf && (
-          <div className="segmented" aria-label="Zoom">
-            <button aria-label="Smaller" onClick={() => setZoom((z) => Math.max(0.6, z - 0.2))}>
-              −
-            </button>
-            <button aria-label="Actual size" onClick={() => setZoom(1)}>
-              {Math.round(zoom * 100)}%
-            </button>
-            <button aria-label="Larger" onClick={() => setZoom((z) => Math.min(2.4, z + 0.2))}>
-              +
-            </button>
-          </div>
-        )}
-        <button
-          disabled={exporting}
-          title="Save a PDF of this document with its highlights, followed by the comments and findings"
-          onClick={() => void exportComments()}
-        >
-          {exporting ? 'Exporting…' : 'Export'}
-        </button>
-        {!embedded && (
+          )}
+          {pageNav}
+          {(pdf || picture) && !readOnly && (
+            <>
+              <button
+                className={`icon-btn${drawing === 'area' ? ' on' : ''}`}
+                aria-pressed={drawing === 'area'}
+                aria-label="Highlight an area"
+                title={
+                  drawing === 'area'
+                    ? 'Stop highlighting areas (Esc)'
+                    : `Highlight an area: drag a box on the ${picture ? 'picture' : 'page'}`
+                }
+                onClick={() => {
+                  setDrawing((d) => (d === 'area' ? false : 'area'));
+                  setPending(null);
+                }}
+              >
+                <Icon name="area" />
+              </button>
+              <button
+                className={`icon-btn${drawing === 'point' ? ' on' : ''}`}
+                aria-pressed={drawing === 'point'}
+                aria-label="Place a numbered point"
+                title={
+                  drawing === 'point'
+                    ? 'Stop placing points (Esc)'
+                    : `Place a numbered point: click a spot on the ${picture ? 'picture' : 'page'}`
+                }
+                onClick={() => {
+                  setDrawing((d) => (d === 'point' ? false : 'point'));
+                  setPending(null);
+                }}
+              >
+                <Icon name="pin" />
+              </button>
+            </>
+          )}
+          {sheets && (
+            <>
+              {named && (
+                <output className="name-box" aria-label="Cells" title={chosen?.formula ?? named}>
+                  <span>{named}</span>
+                  {chosen?.formula !== undefined && <code>{chosen.formula}</code>}
+                </output>
+              )}
+              <button
+                aria-pressed={wrap}
+                title={wrap ? 'Show each cell on one line' : 'Show each cell in full, on as many lines as it takes'}
+                onClick={toggleWrap}
+              >
+                Wrap text
+              </button>
+            </>
+          )}
+          {zoomBox}
           <button
-            id="panel-toggle"
-            className="icon-btn"
-            aria-label={panel ? 'Hide the details panel' : 'Show the details panel'}
-            title={panel ? 'Hide details, findings and highlights' : 'Show details, findings and highlights'}
-            aria-expanded={panel}
-            aria-controls="review-panel"
-            onClick={togglePanel}
+            disabled={exporting}
+            title="Save a PDF of this document with its highlights, followed by the comments and findings"
+            onClick={() => void exportComments()}
           >
-            <span className="flip">
-              <Icon name="panel" />
-            </span>
+            {exporting ? 'Exporting…' : 'Export'}
           </button>
-        )}
-      </header>
+          {
+            <button
+              id="panel-toggle"
+              className="icon-btn"
+              aria-label={panel ? 'Hide the details panel' : 'Show the details panel'}
+              title={panel ? 'Hide details, findings and highlights' : 'Show details, findings and highlights'}
+              aria-expanded={panel}
+              aria-controls="review-panel"
+              onClick={togglePanel}
+            >
+              <span className="flip">
+                <Icon name="panel" />
+              </span>
+            </button>
+          }
+        </header>
+      )}
 
       {citeChecking && (
         <CiteCheck

@@ -31,11 +31,14 @@ A highlight marks a passage in a document, with an optional comment and replies 
 - **Highlight an area:** press the area button at the top of the document screen (a square inside corners), drag a
   box on the page, and pick a color. Use it for a signature, a stamp, a face in a photograph or part of a
   screenshot. It needs no words, so it works at once on any PDF page, scanned or not, without waiting for the scan to
-  be read, and on a picture file (JPEG, PNG and the like). It is listed as "An area of the page" ("An area of the
+  be read, and on a picture file (JPEG, PNG and the like). A document beside its transcription has no such button in the bar: choose
+  **Highlight an area** in the pane's **⋯** menu (see [chapter 3](03-files.md#a-document-beside-its-transcription)),
+  and a button for it shows beside **⋯** until you stop. It is listed as "An area of the page" ("An area of the
   picture" on a picture file) and takes a comment like any highlight. Press the button again, or Esc, to go back to
   selecting words. An area cannot be quoted in a finding, because there are no words to check. A frame captured from
   a video takes numbered notes instead (see [Reviewing a video](03-files.md#reviewing-a-video)).
-- **Place a numbered point:** press the pin button beside the area button, click the spot on the page or picture,
+- **Place a numbered point:** press the pin button beside the area button (beside a transcription, choose **Place a
+  numbered point** in the pane's **⋯** menu), click the spot on the page or picture,
   and pick a color. A numbered pin marks the spot, listed as "Point 3 on the page". Numbers count up on each document
   and are never reused, so "point 3" keeps meaning the same spot after another point is removed. Like an area, a
   point takes a comment and cannot be quoted in a finding. When you export a document's comments, each point is drawn

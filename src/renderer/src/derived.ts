@@ -39,3 +39,10 @@ export function derivedKind(r: EvidenceRecord): string {
   if (d.method === 'model-transcript') return `Formatted transcript written by ${d.engine}`;
   return `Text version made by OCR (${d.engine})`;
 }
+
+/** Who or what made a document the app made, for a line that says "made by": the recognizer, or the model. */
+export function madeBy(r: EvidenceRecord): string {
+  const d = r.derivedFrom;
+  if (!d?.engine) return '';
+  return d.method === 'ocr-text' ? `OCR (${d.engine})` : d.engine;
+}

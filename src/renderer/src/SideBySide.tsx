@@ -1,8 +1,20 @@
 import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { Icon } from './ui';
-import { clampSplit, DIVIDER, HALF, nudgeSplit, splitAtPointer, storedSplit } from './paneLayout';
+import { CopyButton, Icon, InfoPop, InfoTip } from './ui';
+import { clampSplit, DIVIDER, HALF, MIN_PANE, nudgeSplit, splitAtPointer, storedSplit } from './paneLayout';
 import { type Side, useLinkedScroll } from './useLinkedScroll';
 import type { ParsedVersion } from './parsedVersions';
+
+/** What a pane says of its document, for the title at the top of the screen and for the (i) in its own bar. */
+export interface PaneFacts {
+  /** What the document is called: its title when it has one, else its file name. */
+  title: string;
+  name: string;
+  sha256: string;
+  /** How long it is, in its own words: "8 pages", "3 sections". */
+  length: string;
+  /** For a document the app made from another: who or what made it. */
+  madeBy?: string;
+}
 
 /** What a document screen shown as one of the two panes is told, to take its place among them. */
 export interface Embedded {
@@ -23,6 +35,11 @@ export interface Embedded {
    * "page 4 of the original" lines), one entry a page, so the other pane can be kept level with them.
    */
   onMarks(marks: (number | null)[] | null): void;
+  /** Where the pane's page and zoom controls, and its menu, are drawn: in its bar, which the screen draws. */
+  barNav: HTMLElement | null;
+  barMore: HTMLElement | null;
+  /** Hands over what the pane's document is, to be named at the top and in its bar. */
+  onFacts(facts: PaneFacts | null): void;
 }
 
 const KEY = 'citeseal:side-by-side';
@@ -32,6 +49,13 @@ const PANEL_KEY = 'citeseal:review-panel';
 const NARROW = 640;
 /** Below this, the details panel is laid over the panes instead of beside them. */
 const TIGHT = 1000;
+/**
+ * Below this, a pane's bar puts its page and zoom controls on a second row, under the name and the menu: the name, the
+ * (i), "Details shown", page, zoom, menu and close do not fit in one.
+ */
+const ONE_ROW = 540;
+/** The same, for the right pane when it has a list to choose a transcription from, which wants room to be read. */
+const ONE_ROW_CHOOSER = 620;
 
 /** A document beside its transcription: two document screens, a divider between them, scrolling that keeps them level. */
 export function SideBySide(props: {
@@ -68,6 +92,13 @@ export function SideBySide(props: {
     }
   });
   const [host, setHost] = useState<HTMLElement | null>(null);
+  const [navLeft, setNavLeft] = useState<HTMLElement | null>(null);
+  const [navRight, setNavRight] = useState<HTMLElement | null>(null);
+  const [moreLeft, setMoreLeft] = useState<HTMLElement | null>(null);
+  const [moreRight, setMoreRight] = useState<HTMLElement | null>(null);
+  const [facts, setFacts] = useState<Record<Side, PaneFacts | null>>({ left: null, right: null });
+  const factsLeft = useCallback((f: PaneFacts | null) => setFacts((all) => ({ ...all, left: f })), []);
+  const factsRight = useCallback((f: PaneFacts | null) => setFacts((all) => ({ ...all, right: f })), []);
   const [width, setWidth] = useState(Infinity);
   /** How wide the two panes together are, which the divider's share is of. */
   const [room, setRoom] = useState(1200);
@@ -144,26 +175,100 @@ export function SideBySide(props: {
     setPanel: showPanel,
     onScroller: side === 'left' ? attachLeft : attachRight,
     onMarks: side === 'left' ? marksLeft : marksRight,
+    barNav: side === 'left' ? navLeft : navRight,
+    barMore: side === 'left' ? moreLeft : moreRight,
+    onFacts: side === 'left' ? factsLeft : factsRight,
   });
   const close = (side: Side) => props.onClosePane(side, pageOf(side === 'left' ? 'right' : 'left'));
   const current = props.versions.find((v) => v.id === props.right);
+  /** The screen is named for the original: its title when it has one, else its file name. */
+  const name = facts.left?.title || 'The original beside its transcription';
+  const heading = useRef<HTMLHeadingElement>(null);
+  /** The name is cut short by the window: the whole of it is in a tooltip then, and not otherwise. */
+  const [cut, setCut] = useState(false);
+  useEffect(() => {
+    const h = heading.current;
+    if (!h) return;
+    const check = () => setCut(h.scrollWidth > h.clientWidth);
+    check();
+    if (typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(check);
+    watch.observe(h);
+    return () => watch.disconnect();
+  }, [name]);
+  /** How the two are matched, said only when it is not page for page: that is the one a person should know. */
+  const note =
+    matched === 'share'
+      ? 'These have different numbers of pages, so scrolling keeps to how far through each you are.'
+      : matched === 'marks'
+        ? 'The transcription has more pages, so scrolling follows its “page n of the original” lines.'
+        : null;
+
+  /** How wide a pane is: the divider's share of the room, as the styles give it, and not under the least a pane takes. */
+  const paneWidth = (side: Side) => {
+    const left = Math.max(MIN_PANE, (room - DIVIDER) * shown);
+    return side === 'left' ? left : Math.max(MIN_PANE, room - DIVIDER - left);
+  };
+  const identity = (side: Side) => {
+    const mine = facts[side];
+    if (!mine) return null;
+    const made = side === 'right' && mine.madeBy;
+    return (
+      <InfoPop label={`About the ${side === 'left' ? 'original' : 'transcription'} file`}>
+        <dl className="tip-facts">
+          <dt>File</dt>
+          <dd>{mine.name}</dd>
+          <dt>SHA-256</dt>
+          <dd className="mono">{mine.sha256}</dd>
+          {mine.length && (
+            <>
+              <dt>Length</dt>
+              <dd>{mine.length}</dd>
+            </>
+          )}
+          {made && facts.left && (
+            <>
+              <dt>Made from</dt>
+              <dd>{facts.left.name}</dd>
+            </>
+          )}
+          {made && (
+            <>
+              <dt>Made by</dt>
+              <dd>{mine.madeBy}</dd>
+            </>
+          )}
+        </dl>
+        <CopyButton value={mine.sha256} label="Copy the hash" />
+      </InfoPop>
+    );
+  };
 
   const bar = (side: Side) => (
-    <div className="sbs-bar">
-      {side === 'left' ? (
-        <span className="sbs-tag">Original</span>
-      ) : props.versions.length > 1 ? (
-        <select aria-label="Transcription shown" value={props.right} onChange={(e) => props.onRight(e.target.value)}>
-          {props.versions.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.label}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <span className="sbs-tag">{current?.label ?? 'Transcription'}</span>
-      )}
-      {active === side && <span className="sbs-now muted small">Details shown</span>}
+    <div
+      className={`sbs-bar${paneWidth(side) < (side === 'right' && props.versions.length > 1 ? ONE_ROW_CHOOSER : ONE_ROW) ? ' stacked' : ''}`}
+    >
+      <div className="sbs-lead">
+        {side === 'left' ? (
+          <span className="sbs-tag">Original</span>
+        ) : props.versions.length > 1 ? (
+          <select aria-label="Transcription shown" value={props.right} onChange={(e) => props.onRight(e.target.value)}>
+            {props.versions.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.label}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span className="sbs-tag" title={current?.label}>
+            {current?.label ?? 'Transcription'}
+          </span>
+        )}
+        {identity(side)}
+        {panel && active === side && <span className="sbs-now muted small">Details shown</span>}
+      </div>
+      <span className="sbs-nav" ref={side === 'left' ? setNavLeft : setNavRight} />
+      <span className="sbs-more" ref={side === 'left' ? setMoreLeft : setMoreRight} />
       <button
         className="icon-btn ghost small-icon"
         aria-label={`Close ${names[side]}`}
@@ -197,15 +302,11 @@ export function SideBySide(props: {
           </button>
         )}
         <div className="viewer-title">
-          <h1>Side by side</h1>
-          <span className="muted small">
-            {linked && matched === 'share'
-              ? 'These have different numbers of pages, so scrolling keeps to how far through each you are.'
-              : linked && matched === 'marks'
-                ? 'The transcription has more pages, so scrolling follows its “page n of the original” lines.'
-                : 'The original and its transcription, scrolled together.'}
-          </span>
+          <h1 ref={heading} title={cut ? name : undefined}>
+            {name}
+          </h1>
         </div>
+        {linked && note && <InfoTip text={note} align="end" />}
         <button
           aria-pressed={linked}
           title={

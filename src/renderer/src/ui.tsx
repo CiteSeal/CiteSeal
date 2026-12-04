@@ -22,6 +22,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -431,23 +432,30 @@ export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
   );
 }
 
+/** A button that puts a value on the clipboard and says so for a moment. */
+export function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      className={`small${copied ? ' copied' : ''}`}
+      onClick={() => {
+        void navigator.clipboard.writeText(value).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        });
+      }}
+    >
+      <Icon name={copied ? 'check' : 'copy'} size={13} /> {copied ? 'Copied' : label}
+    </button>
+  );
+}
+
 /** A value the user has to paste somewhere else, with a one-click copy. */
 export function CopyValue({ value }: { value: string }) {
-  const [copied, setCopied] = useState(false);
   return (
     <span className="copy-value">
       <span className="mono">{value}</span>
-      <button
-        className={`small${copied ? ' copied' : ''}`}
-        onClick={() => {
-          void navigator.clipboard.writeText(value).then(() => {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
-          });
-        }}
-      >
-        <Icon name={copied ? 'check' : 'copy'} size={13} /> {copied ? 'Copied' : 'Copy'}
-      </button>
+      <CopyButton value={value} />
     </span>
   );
 }
@@ -579,7 +587,7 @@ export function useNow(live: boolean): number {
 }
 
 /** A small "i" that shows a note on hover or focus. */
-export function InfoTip({ text, inert }: { text: string; inert?: boolean }) {
+export function InfoTip({ text, inert, align }: { text: string; inert?: boolean; align?: 'end' }) {
   const [open, setOpen] = useState(false);
   // Escape puts the note away without moving the pointer or the focus, and before it closes a dialog around it.
   useEffect(() => {
@@ -595,7 +603,7 @@ export function InfoTip({ text, inert }: { text: string; inert?: boolean }) {
   }, [open]);
   return (
     <span
-      className={`tip${open ? ' open' : ''}`}
+      className={`tip${open ? ' open' : ''}${align === 'end' ? ' end' : ''}`}
       role="note"
       aria-label={text}
       tabIndex={inert ? undefined : 0}
@@ -605,6 +613,118 @@ export function InfoTip({ text, inert }: { text: string; inert?: boolean }) {
       onBlur={() => setOpen(false)}
     >
       i<span className="tip-body">{text}</span>
+    </span>
+  );
+}
+
+/**
+ * A small "i" that opens a panel of facts: more than a sentence, and some of it to be copied. It opens as InfoTip does,
+ * on hover or focus, and also stays open when pressed, so the words in it can be selected and its Copy button reached.
+ * Escape, or a press anywhere else, puts it away. The panel hangs from the "i" at the window, so no pane clips it, and
+ * is kept inside the window.
+ */
+export function InfoPop({ label, children }: { label: string; children: ReactNode }) {
+  const [hover, setHover] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  /** Escape put it away; the next hover or focus brings it back. */
+  const [dismissed, setDismissed] = useState(false);
+  const [at, setAt] = useState<{ top: number; left: number } | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const open = !dismissed && (hover || focus || pinned);
+
+  useLayoutEffect(() => {
+    const button = trigger.current;
+    const box = pop.current;
+    if (!open || !button || !box) return setAt(null);
+    const r = button.getBoundingClientRect();
+    const EDGE = 8;
+    const left = Math.min(Math.max(EDGE, r.left - 12), window.innerWidth - box.offsetWidth - EDGE);
+    const below = r.bottom + 8;
+    const top =
+      below + box.offsetHeight > window.innerHeight - EDGE ? Math.max(EDGE, r.top - box.offsetHeight - 8) : below;
+    setAt({ top, left });
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      setDismissed(true);
+      setPinned(false);
+    };
+    const away = (e: Event) => {
+      if (pop.current?.contains(e.target as Node)) return;
+      setPinned(false);
+      setHover(false);
+    };
+    const press = (e: MouseEvent) => {
+      if (!pop.current?.contains(e.target as Node) && !trigger.current?.contains(e.target as Node)) setPinned(false);
+    };
+    window.addEventListener('keydown', esc, true);
+    document.addEventListener('mousedown', press);
+    document.addEventListener('wheel', away, true);
+    window.addEventListener('resize', away);
+    return () => {
+      window.removeEventListener('keydown', esc, true);
+      document.removeEventListener('mousedown', press);
+      document.removeEventListener('wheel', away, true);
+      window.removeEventListener('resize', away);
+    };
+  }, [open]);
+
+  const enter = () => {
+    setDismissed(false);
+    setHover(true);
+  };
+  const stillInside = (e: { relatedTarget: EventTarget | null }) =>
+    e.relatedTarget instanceof Node &&
+    (trigger.current?.contains(e.relatedTarget) || pop.current?.contains(e.relatedTarget));
+  return (
+    <span className="tip-wrap" onMouseEnter={enter} onMouseLeave={() => setHover(false)}>
+      <button
+        ref={trigger}
+        type="button"
+        className={`tip tip-button${open ? ' open' : ''}`}
+        aria-label={label}
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onFocus={() => {
+          setDismissed(false);
+          setFocus(true);
+        }}
+        onBlur={(e) => {
+          if (!stillInside(e)) setFocus(false);
+        }}
+        onClick={() => {
+          setDismissed(false);
+          setPinned((on) => !on);
+        }}
+      >
+        i
+      </button>
+      {open &&
+        createPortal(
+          <div
+            ref={pop}
+            id={id}
+            role="group"
+            aria-label={label}
+            className="tip-pop"
+            style={at ? { top: at.top, left: at.left } : { top: 0, left: 0, visibility: 'hidden' }}
+            onMouseEnter={enter}
+            onMouseLeave={() => setHover(false)}
+            onBlur={(e) => {
+              if (!stillInside(e)) setFocus(false);
+            }}
+          >
+            {children}
+          </div>,
+          document.body,
+        )}
     </span>
   );
 }

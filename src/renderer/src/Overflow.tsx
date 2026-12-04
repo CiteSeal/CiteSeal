@@ -16,20 +16,33 @@ export interface OverflowItem {
   danger?: boolean;
   /** Drawn after a separator, apart from the items before it. */
   apart?: boolean;
+  /** Shown but not to be chosen now (an export that is under way). */
+  disabled?: boolean;
+  /** What the item does, when its label alone does not say. */
+  hint?: string;
 }
 
 /**
  * The "…" button at the end of a row, and the menu it opens: the row's less frequent actions, so the row itself
  * carries one. The menu hangs from the button's right edge and works from the keyboard as menus do.
  */
-export function Overflow({ label, items }: { label: string; items: OverflowItem[] }) {
+export function Overflow({
+  label,
+  items,
+  compact,
+}: {
+  label: string;
+  items: OverflowItem[];
+  /** The size of the icon buttons beside it in a bar of a pane, instead of the row's. */
+  compact?: boolean;
+}) {
   const [open, setOpen] = useState<{ top: number; right: number } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
-    menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    menu.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus();
     const outside = (e: MouseEvent) => {
       if (!menu.current?.contains(e.target as Node) && !trigger.current?.contains(e.target as Node)) setOpen(null);
     };
@@ -64,7 +77,7 @@ export function Overflow({ label, items }: { label: string; items: OverflowItem[
     if (refocus) trigger.current?.focus();
   };
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
-    const all = [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const all = [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [])];
     const i = all.indexOf(document.activeElement as HTMLElement);
     const to =
       e.key === 'ArrowDown'
@@ -90,7 +103,7 @@ export function Overflow({ label, items }: { label: string; items: OverflowItem[
     <>
       <button
         ref={trigger}
-        className="icon-button"
+        className={`icon-button${compact ? ' compact' : ''}`}
         aria-label={label}
         title={label}
         aria-haspopup="menu"
@@ -115,6 +128,8 @@ export function Overflow({ label, items }: { label: string; items: OverflowItem[
                 <button
                   role="menuitem"
                   className={it.danger ? 'danger-text' : undefined}
+                  disabled={it.disabled}
+                  title={it.hint}
                   onClick={() => {
                     close(false);
                     it.onSelect();

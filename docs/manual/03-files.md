@@ -166,31 +166,44 @@ Opening a document from the Files tab, a citation or a search still shows it alo
 
 ![A scanned laboratory report beside its formatted transcript, on a page with a table](../screens/side-by-side.png)
 
-- **Which transcription.** Above the right pane is its name, for example **Text version made by OCR (…)**. When the
-  original has more than one (a formatted transcript and a text version, or text versions made by two ways of
-  reading), a list there chooses which is shown. It starts on the formatted transcript if there is one. While the
-  document is still being read for the first time, the right pane says **Reading the pages with text recognition** with
-  how many pages are read, and opens when the reading ends; the original is shown at once on the left.
+- **The title.** The top of the screen is the original's title, as on a document alone: the title set under **File
+  details** when there is one, otherwise the file's name. A title too long for the window is cut short with an
+  ellipsis, and its whole is shown when you rest the pointer on it. It is not repeated in the panes.
+- **Each pane's bar** says what the pane is: **Original** on the left, and on the right the kind of text it shows, for
+  example **Text version made by OCR (…)**. When the original has more than one (a formatted transcript and a text
+  version, or text versions made by two ways of reading), a list there chooses which is shown. It starts on the
+  formatted transcript if there is one. While the document is still being read for the first time, the right pane
+  says **Reading the pages with text recognition** with how many pages are read, and opens when the reading ends; the
+  original is shown at once on the left.
+- **The file's name and hash.** The **i** beside a pane's name shows that document's file name, its full SHA-256 hash
+  (select it, or press **Copy the hash**) and how many pages it has; for the right pane it also says **Made from** the
+  original and **Made by** the recognizer or model that wrote it. It opens when you rest the pointer on it or tab to it,
+  stays open when you press it, and closes with Esc or a press anywhere else.
 - **The divider.** Drag the bar between the panes to give one more room, or focus it and press the left and right
   arrows (hold Shift for larger steps). Double-click it, or press Home, to share the width equally. Neither pane
   goes narrower than 330 pixels. Where you leave it is remembered on this computer, for every document.
 - **Linked scrolling.** Scroll either pane and the other follows to the same page, and to the same fraction of the way
   down it, so a page and its text stay level though they are not the same height. The page navigator in either pane
-  moves both. **Link scrolling** at the top turns this off, to look at page 3 of one against page 4 of the other, and on
+  moves both. **Link scrolling** at the top right turns this off, to look at page 3 of one against page 4 of the other, and on
   again. When the two do not have the same number of pages (a long original page can run onto two pages of a formatted
   transcript, and a cover adds one), the app uses the **page 4 of the original** line that a formatted transcript prints
   before each page it made, so page 4 of the original stays level with the transcript's page for it however many pages
-  the transcript has; the screen says **The transcription has more pages, so scrolling follows its “page n of the
-  original” lines.** If those lines cannot all be found, in order, the screen says **These have different numbers of
-  pages, so scrolling keeps to how far through each you are.** and the panes are matched by how far through the whole
-  of each they are.
-- **Each pane's bar** takes two rows at most, even in the narrowest window: the document's name with its actions, and
-  under them the page and zoom controls. A long name is cut short with an ellipsis before any control is hidden.
+  the transcript has; an **i** appears beside **Link scrolling** at the top and says **The transcription has more
+  pages, so scrolling follows its “page n of the original” lines.** If those lines cannot all be found, in order, it
+  says **These have different numbers of pages, so scrolling keeps to how far through each you are.** and the panes
+  are matched by how far through the whole of each they are. While the panes match page for page there is no **i**.
+- **The buttons in a pane's bar.** A pane that has pages shows its page navigator and zoom buttons; the **×** closes
+  the pane. Everything else is in the **⋯** menu (**More for the original**, **More for the transcription**):
+  **Cite-check**, **Highlight an area**, **Place a numbered point** and **Export** (and, where they apply, **Open the
+  original**, **Open the frozen copy** and **Open the file**). A pane takes one row when it is wide enough (about 540
+  pixels, 620 when it has a list of transcriptions), and two otherwise: the name and the menu on the first, the page and
+  zoom buttons on the second. While highlighting areas or placing points is on, a button for it shows beside **⋯**;
+  press it, or Esc, to stop.
 - **Each pane is a document screen.** Select words, highlight, draw areas, write findings and add to the chronology in
   either pane, as on a document alone. A highlight made in the transcription is made on the transcription, and its card in
   the panel says it is also recorded against the original.
 - **The details panel** is one column shared by both. It shows the details of the pane you touched last: that pane's bar
-  reads **Details shown** under a line in the accent color, and the panel's first line says **These are the details of
+  reads **Details shown** (while the panel is shown) under a line in the accent color, and the panel's first line says **These are the details of
   the original.** or **… the transcription.** The panel button at the top hides and shows it. It starts hidden in a
   window narrower than 1,400 pixels, opens when you highlight or write something, and in a window narrower than 1,000
   pixels it opens over the panes instead of beside them.

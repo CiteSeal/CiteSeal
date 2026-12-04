@@ -2647,9 +2647,72 @@ label.check strong {
 .tip.open .tip-body {
   display: block;
 }
+.tip.end .tip-body {
+  left: auto;
+  right: -12px;
+}
 .choices .choice:nth-child(3n) .tip-body {
   left: auto;
   right: -12px;
+}
+/* An "i" that opens a panel of facts (InfoPop): pressed, it stays, so the words in it can be selected. */
+.tip-wrap {
+  display: inline-flex;
+  flex: none;
+}
+button.tip-button {
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+button.tip-button:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--text);
+}
+/* The mark is small; the area that answers a press is not. */
+.tip-button::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+.tip-pop {
+  position: fixed;
+  z-index: 60;
+  width: min(360px, calc(100vw - 16px));
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  box-shadow: var(--shadow-pop);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+  user-select: text;
+  -webkit-app-region: no-drag;
+}
+/* Keeps the pointer inside the panel as it crosses the gap from the mark. */
+.tip-pop::before {
+  content: '';
+  position: absolute;
+  inset: -10px 0 auto;
+  height: 10px;
+}
+.tip-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0 0 8px;
+}
+.tip-facts dt {
+  color: var(--muted);
+}
+.tip-facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tip-facts dd.mono {
+  font-size: 12px;
 }
 .access-mark {
   display: inline-flex;
@@ -6336,7 +6399,7 @@ table[style*='fixed'] td {
 .viewer.standalone .viewer-head {
   -webkit-app-region: drag;
 }
-.viewer.standalone .viewer-head :is(button, input, select, a, .segmented) {
+.viewer.standalone .viewer-head :is(button, input, select, a, .segmented, .tip) {
   -webkit-app-region: no-drag;
 }
 body.mac .viewer.standalone .viewer-head {
@@ -6346,6 +6409,11 @@ body.mac .viewer.standalone .viewer-head {
  * A document beside its transcription: two document screens with a divider between them, and one column of details for
  * whichever was touched last. The details are laid over the panes in a window not wide enough for all three.
  */
+/* The note beside Link scrolling hangs over the panes, which draw layers of their own over the pages. */
+.viewer.sbs > .viewer-head {
+  position: relative;
+  z-index: 60;
+}
 .sbs-body {
   flex: 1;
   min-height: 0;
@@ -6376,15 +6444,26 @@ body.mac .viewer.standalone .viewer-head {
 .sbs-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px 8px;
   padding: 6px var(--gutter);
   border-bottom: 2px solid var(--line);
-  min-height: 40px;
+  min-height: 46px;
 }
 .sbs-pane.active .sbs-bar {
   border-bottom-color: var(--accent);
 }
-.sbs-bar select {
+/* The name, the (i) and what the details follow: one group that takes what the controls leave, so that a long name or
+   a long list entry is cut short in it, and the controls are not sent to a row of their own. */
+.sbs-lead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 0;
+  min-width: 0;
+  /* As tall as the list a right pane may have, so the two bars are the same height whichever has one. */
+  min-height: var(--control);
+}
+.sbs-lead select {
   min-width: 0;
   flex: 0 1 auto;
 }
@@ -6395,9 +6474,45 @@ body.mac .viewer.standalone .viewer-head {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sbs-bar .icon-btn {
+.sbs-now {
+  white-space: nowrap;
   flex: none;
-  margin-left: auto;
+}
+.sbs-nav,
+.sbs-more {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.sbs-nav:empty,
+.sbs-more:empty {
+  display: none;
+}
+/* In a pane too narrow for one row, the page and zoom controls take a row under the name and the menu. */
+.sbs-bar.stacked {
+  flex-wrap: wrap;
+}
+.sbs-bar.stacked .sbs-nav {
+  order: 2;
+  flex: 1 0 100%;
+}
+.sbs-bar .icon-btn,
+.sbs-bar button.icon-button.compact {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+}
+.sbs-bar .page-nav input {
+  width: 40px;
+  height: 30px;
+  min-height: 30px;
+}
+.sbs-bar .segmented button {
+  padding: 0 6px;
+  height: 28px;
+  min-height: 28px;
 }
 .sbs-split {
   flex: none;
@@ -6448,35 +6563,6 @@ body.resizing-split * {
   min-height: 0;
   min-width: 0;
 }
-.viewer.embedded .viewer-head {
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 6px 8px;
-}
-/* The name gives way first (it is cut with an ellipsis), so that the actions and the
-   page and zoom controls keep to two rows down to the narrowest a pane can be (MIN_PANE in paneLayout.ts). */
-.viewer.embedded .viewer-title {
-  flex: 1 1 96px;
-  min-width: 0;
-}
-.viewer.embedded .viewer-head > button {
-  padding: 4px 8px;
-}
-.viewer.embedded .viewer-head .icon-btn,
-.viewer.embedded .page-nav .icon-btn {
-  width: 28px;
-}
-.viewer.embedded .page-nav input {
-  width: 40px;
-}
-.viewer.embedded .segmented button {
-  padding: 0 6px;
-}
-
-/* A pane's header is two rows at most: the name and the actions on the first, the page and zoom controls on the second. */
-.viewer.embedded .viewer-head > :is(.page-nav, .icon-btn, .segmented, .name-box) {
-  order: 1;
-}
 .sbs-panel {
   flex: none;
   width: 340px;
@@ -6504,13 +6590,6 @@ body.resizing-split * {
   padding: 6px 8px;
   border-left: 3px solid var(--accent);
   background: color-mix(in srgb, var(--accent) 8%, var(--bg));
-}
-/* A pane's header in a document window of its own is not the window's title bar, whatever is around it. */
-.viewer.standalone .viewer.embedded .viewer-head {
-  -webkit-app-region: no-drag;
-}
-body.mac .viewer.standalone .viewer.embedded .viewer-head {
-  padding-left: var(--gutter);
 }
 .app.solo {
   display: block;
