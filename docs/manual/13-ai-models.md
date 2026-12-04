@@ -181,6 +181,9 @@ taken in from an invite link is recorded as an accepted offer, marked as coming 
 - The text of each document the assistant opens, and its file name and the folder it is in.
 - A picture, each time the assistant chooses to look at one: a photograph, a scanned page, a video frame or a sheet
   of video frames.
+- A picture of a page, when you ask a model to read the exhibit labels on the pages of a file that holds several
+  documents ([chapter 3](03-files.md#having-a-model-read-the-titles)): only the pages you chose, after you have been told
+  how many and to which model.
 - Your questions and the project name and description.
 - What you wrote, when the assistant reads it: notes and findings, comments on highlights and captured frames, and
   the grounds for links, with your name beside each

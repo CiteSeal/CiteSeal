@@ -288,11 +288,14 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
           to: z.number().int().min(1).max(1_000_000),
           title: z.string().min(1).max(200),
           proposedBy: opt(z.enum(['detector', 'person', 'assistant'])),
+          titleReadBy: opt(z.string().max(300)),
         }),
       )
       .min(1)
       .max(2000),
   ],
+  readPartLabels: [id, id, id, z.array(z.number().int().min(1).max(1_000_000)).min(1).max(600)],
+  cancelReadingLabels: [id],
   batchTranscribe: [id, id, id, from],
   checkBatches: [],
   cancelBatch: [id],

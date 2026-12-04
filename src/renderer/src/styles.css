@@ -10272,3 +10272,17 @@ details[open] > :not(summary) {
 .split-ask input {
   width: 6ch;
 }
+/* What a model read off a page picture, as a suggestion under a title, and the bar that asks for it. */
+.split-read {
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+}
+.split-read-bar {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}

@@ -64,8 +64,9 @@ export interface PageJobRun {
   client?: Record<string, unknown>;
 }
 
-const requestDetail = (
-  job: PageJob,
+/** What the audit log says about a page sent to a model: the job's purpose and document, who answers, and what went. */
+export const requestDetail = (
+  job: Pick<PageJob, 'purpose' | 'rec'>,
   run: PageJobRun,
   page: number,
   sent: Record<string, unknown>,
@@ -91,6 +92,29 @@ const requestDetail = (
   };
 };
 
+/** What the audit log says about a model's answer to a page. */
+export const responseDetail = (
+  job: Pick<PageJob, 'purpose'>,
+  run: PageJobRun,
+  page: number,
+  res: ModelResponse,
+  batchId?: string,
+) => ({
+  ...(run.chatId ? { chatId: run.chatId } : {}),
+  purpose: job.purpose,
+  page,
+  profile: run.profile.name,
+  kind: run.profile.kind,
+  requestedModel: run.profile.model,
+  servedModel: res.servedModel,
+  endpoint: run.profile.baseUrl ?? 'api.anthropic.com',
+  access: accessOf(run.profile),
+  stop: res.stop,
+  textSha256: sha256Hex(res.text),
+  usage: res.usage,
+  ...(batchId ? { batchId } : {}),
+});
+
 /** Collects the pages as they come out, then saves the copy. */
 function collector(job: PageJob) {
   const out: string[] = new Array(job.pages);
@@ -113,27 +137,12 @@ function collector(job: PageJob) {
       batchId?: string,
     ) {
       const page = i + 1;
-      const { profile } = run;
       if (!(res instanceof Error)) {
         deps.audit.append({
           actor,
           projectId: job.rec.projectId,
           action: 'model.response',
-          detail: {
-            ...(run.chatId ? { chatId: run.chatId } : {}),
-            purpose: job.purpose,
-            page,
-            profile: profile.name,
-            kind: profile.kind,
-            requestedModel: profile.model,
-            servedModel: res.servedModel,
-            endpoint: profile.baseUrl ?? 'api.anthropic.com',
-            access: accessOf(profile),
-            stop: res.stop,
-            textSha256: sha256Hex(res.text),
-            usage: res.usage,
-            ...(batchId ? { batchId } : {}),
-          },
+          detail: responseDetail(job, run, page, res, batchId),
         });
         try {
           out[i] = plan.finish(res);

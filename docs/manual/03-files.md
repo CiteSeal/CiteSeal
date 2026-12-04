@@ -75,7 +75,10 @@ How search works depends on where the documents are.
 the [automated checks](11-automated-checks.md), files in folders on this computer, and any document opened by you, a
 teammate or the assistant. Type words that must all be on one page, or an exact phrase in "double quotes". A `*`
 stands for any letters: `admi*` finds admission, admitted and admit. Results show the page and the words around the
-match; click one to open the document at that page.
+match; click one to open the document at that page. A hit on a page that belongs to a document split from a file
+(an exhibit in a volume) is listed under that document, with where it comes from: **State's Exhibit 302.pdf · page 2 ·
+pages 3–5 of Exhibits Volume 13.pdf**, and opens the document at the page found. The same passage is not listed again
+under the file.
 
 - **The index is kept in the app's database on this computer**, one entry per page, so a search looks words up
   rather than reading every document. It holds only the newest version read of each file and drops files gone from
@@ -407,6 +410,8 @@ Each proposed document is a card with:
   exhibit number on a stamp, say. Press the picture to read the page larger inside the window, and press it again to
   make it smaller. Pictures are drawn as the cards come into view. The picture is drawn from the file as it is, not from
   the text read;
+- **what a model read**, once you have asked for it (see [Having a model read the titles](#having-a-model-read-the-titles)):
+  a line under the title, **The model reads: State's Exhibit 302**, with **Use**;
 - **its first words**: the opening of its first page, as the app read it, so you can tell it from the next (two lines at
   most; hold the pointer over them for the whole);
 - **why it is proposed**: the app's reasons in plain sentences, such as "Page 3 carries the
@@ -427,8 +432,42 @@ On each card you can:
   new one is titled by its pages, such as "Pages 168–169", until you rename it. Use this where the app missed a
   document inside a longer one.
 
+- **Check each page for a sticker (4 pictures)**, on a document of more than one page that is in, to have a model look
+  at every one of its pages for an exhibit sticker (see below). The button says how many pictures will be sent; it
+  is not shown once every page has been read.
+
 The window opens with the cursor in the first title the app is not sure of, at its end, for adding a number to a title.
 In a title, **Enter** moves to the next title, and after the last, to the button at the bottom.
+
+#### Having a model read the titles
+
+Text recognition often misreads a handwritten sticker number, so **Have a model read the titles**, above the list,
+sends a picture of the first page of each document that is in (not those left out, nor those already split) to a model
+that reads pictures and asks it for the exhibit label exactly as it is stamped or written, "State's Exhibit 302", or
+nothing where the page shows none. A window first asks you to choose the model, as **Transcribe…** does, only among
+models that read pictures or are not checked yet, says where the pictures go (**Page pictures go to Qwen Token Plan**,
+with whether that is a private or public provider) and how many go (**2 page pictures will be sent to …**), and sends
+nothing until you press **Send 2 pictures**. It shows each page as it is read (**Reading page 164… 3 of 9**) and
+**Stop** keeps the pages already read. A page that cannot be read (it has no picture, or the model gave no usable
+answer) is reported and does not lose the others; if the model cannot be reached or refuses, the window shows the
+provider's own sentence and nothing is lost.
+
+What the model read is only a suggestion. Under each title the card says **The model reads: State's Exhibit 302** with
+**Use**, which puts it in the title; **The model reads the same: …** where it agrees with the title already there; **The
+model sees no exhibit label on the first page.**; or why the page could not be read. Nothing replaces a title until you
+press **Use**. **Use all (3)**, which appears when there is something to use and says how many titles it would change, does it for
+every title at once, except a title you typed yourself, which it never writes over. A title you took from the model makes the
+document yours as well as the model's: it is recorded as drawn by a person, and the audit log's entry for the split says
+the title was read from the first page by that model and accepted by a person. Typing in the title afterward makes it
+your own again. Every picture sent is its own entry in the audit log, as for a transcript.
+
+**Check each page for a sticker** sends every page of one document the same way (the window says how many, and not the
+pages already read), for a document in which the app missed that a second exhibit starts. Where a page carries a label
+different from the page before it and from the title, the card says **Page 167 looks like the start of State's Exhibit
+309.** with **Split here**, which starts a document there, titled with that label. A label that repeats, in different
+capitals or spacing, is the same document going on and is not offered. It is a separate button for each document, rather
+than part of reading the titles, so a long run of pages is never sent without you choosing it; a run of pages with no
+document found is not sent unless you put it in.
 
 Merging and splitting keep the pages side by side: documents can never overlap, and none can reach past the file's last
 page. A card marked **changed** differs from what the app proposed in its pages or title.
@@ -449,8 +488,11 @@ fingerprint, listed under the file in page order, and saved in the `_CiteSeal` f
 file. It is **not read again**: its text, the words on its scanned pages and its tables are the file's own reading of
 those pages, so you never wait for OCR on a part. It follows the file: when the file is read again, with
 **Read again with text recognition** or after the app began reading scans differently, its parts show the new words.
-A copy of the reading is kept beside each part, and is what the part shows only when its file is not on this computer
-(a part made on a teammate's computer, say). A highlight or finding on a part quotes the words it was made with and
+A copy of the reading is kept beside each part, and is made again whenever the file is read. A part shows the file's
+reading while that is kept on this computer; otherwise (the file is not kept, which is the usual case when copies are
+not kept, or it is a part made on a teammate's computer) it opens at once from its own copy, so opening three pages
+never waits for a reading of the whole file. Only a part with neither, one made on another computer and never read
+here, reads its file the first time. A highlight or finding on a part quotes the words it was made with and
 is, when those words change, as any highlight is on a file read again (see
 [chapter 15](15-limits-and-troubleshooting.md#troubleshooting)). Its page numbers start at 1:
 page 1 of "State's Exhibit 302" is page 3 of the file.
@@ -473,6 +515,10 @@ Ask the assistant to find the documents in a file and it proposes them in the se
 file only after you agree: it puts the exact documents (their pages and titles) to you as a choice, **Split into N
 documents** followed by a short code that stands for those exact pages and titles, and goes ahead only when you pick it. If it changes a page or a title, you are asked again. Parts it made
 are recorded as proposed by the assistant and confirmed by you.
+
+For a question such as "which documents does this file hold, and where does each begin?" the assistant looks for the
+documents first, rather than reading the file page by page. It then looks at the first page of each document it
+found, to check the stamp numbers, and says which titles it checked against the picture and which it did not.
 
 ### What to check
 

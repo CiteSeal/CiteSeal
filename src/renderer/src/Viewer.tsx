@@ -1452,6 +1452,7 @@ function DocumentPane(
           )}
           {splitting && (
             <SplitReview
+              ctx={ctx}
               project={project}
               record={record}
               pdf={pdf}

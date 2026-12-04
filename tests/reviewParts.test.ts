@@ -2,21 +2,32 @@
 import { describe, expect, it } from 'vitest';
 import type { DocumentPartProposal } from '../src/shared/types';
 import {
+  addReadings,
   attachedText,
   canMerge,
   canSplitAt,
   changed,
+  firstPages,
   mergeWithNext,
+  pagesOf,
   pagesText,
   problem,
   proposedBy,
   rename,
+  sameLabel,
   setIncluded,
   splitAt,
+  splitWithLabel,
   startReview,
+  stickerSplits,
+  suggestionFor,
   tally,
   toSend,
+  unread,
   unsure,
+  usable,
+  takeAllLabels,
+  takeLabel,
 } from '../src/renderer/src/reviewParts';
 
 const proposal = (from: number, to: number, title: string, over: Partial<DocumentPartProposal> = {}) => ({
@@ -252,5 +263,126 @@ describe('files attached inside the PDF', () => {
     expect(attachedText(many)).toBe(
       '7 files are attached inside this PDF: a, b, c, d, e and 2 more. They are not split out here.',
     );
+  });
+});
+
+describe('what a model read off the page pictures', () => {
+  const by = 'Vision Co · qwen3-vl';
+  const at = (parts: ReturnType<typeof volume>, from: number) => parts.find((p) => p.from === from)!;
+
+  it('compares labels as a person reads them', () => {
+    expect(sameLabel("State's Exhibit 302", 'STATE’S EXHIBIT  302')).toBe(true);
+    expect(sameLabel("State's Exhibit 302", "State's Exhibit 202")).toBe(false);
+    expect(sameLabel("State's Exhibit 310", 'STATES EXHIBIT 310')).toBe(true);
+    expect(sameLabel('', '')).toBe(false);
+  });
+
+  it('offers a reading that differs, says so quietly when it is the title, and offers nothing for what was not read', () => {
+    const parts = volume();
+    const readings = addReadings({}, [
+      { page: 1, label: 'cover' },
+      { page: 3, label: "State's Exhibit 302" },
+      { page: 6, label: "State's Exhibit 9" },
+    ]);
+    expect(suggestionFor(readings, at(parts, 1))).toEqual({ kind: 'same', label: 'cover' });
+    expect(suggestionFor(readings, at(parts, 3))).toEqual({ kind: 'offer', label: "State's Exhibit 302" });
+    // Left out, or made before: not part of what is being decided.
+    expect(suggestionFor(readings, at(parts, 6)).kind).toBe('none');
+    expect(suggestionFor(readings, at(parts, 9)).kind).toBe('none');
+    expect(suggestionFor({ 3: { page: 3, label: '' } }, at(parts, 3)).kind).toBe('blank');
+    expect(suggestionFor({ 3: { page: 3, label: '', failed: 'No picture.' } }, at(parts, 3))).toEqual({
+      kind: 'failed',
+      why: 'No picture.',
+    });
+  });
+
+  it('keeps what an earlier try read of a page that fails the next time', () => {
+    const had = addReadings({}, [{ page: 3, label: 'Exhibit 1' }]);
+    expect(addReadings(had, [{ page: 3, label: '', failed: 'refused' }])[3].label).toBe('Exhibit 1');
+    expect(
+      addReadings({ 3: { page: 3, label: '', failed: 'refused' } }, [{ page: 3, label: 'Exhibit 1' }])[3].failed,
+    ).toBeUndefined();
+  });
+
+  it('makes the part the person’s once its title is used, and says a model read it', () => {
+    const base = volume();
+    const parts = takeLabel(base, at(base, 3).key, " State's Exhibit 302 ", by);
+    const used = parts.find((p) => p.title === "State's Exhibit 302")!;
+    expect(used.titleReadBy).toBe(by);
+    // The title no longer matches the proposal, so it is the person's boundaries.
+    expect(proposedBy(used)).toBe('person');
+    expect(toSend(parts)).toContainEqual({
+      from: 3,
+      to: 5,
+      title: "State's Exhibit 302",
+      proposedBy: 'person',
+      titleReadBy: by,
+    });
+    // Typing over it afterwards is no longer a model's reading.
+    const typed = rename(parts, used.key, "State's Exhibit 302A");
+    expect(toSend(typed).find((p) => p.from === 3)).not.toHaveProperty('titleReadBy');
+    // A blank reading is never used.
+    expect(takeLabel(base, used.key, '  ', by)).toEqual(base);
+  });
+
+  it('does not write Use all over a title that was typed, nor over a part that is out or made before', () => {
+    let parts = volume();
+    parts = rename(parts, at(parts, 1).key, 'Volume cover');
+    const readings = addReadings({}, [
+      { page: 1, label: 'Front cover' },
+      { page: 3, label: "State's Exhibit 302" },
+      { page: 6, label: 'Something' },
+      { page: 9, label: 'Another' },
+    ]);
+    expect(usable(parts, readings).map((p) => p.from)).toEqual([3]);
+    const next = takeAllLabels(parts, readings, by);
+    expect(next.map((p) => p.title)).toEqual([
+      'Volume cover',
+      "State's Exhibit 302",
+      'Pages 6–8',
+      "State's Exhibit 303",
+    ]);
+    expect(next.filter((p) => p.titleReadBy).map((p) => p.from)).toEqual([3]);
+    // Doing it again changes nothing: the title is now what the model read.
+    expect(usable(next, readings)).toEqual([]);
+  });
+
+  it('counts the pictures a reading sends: the first page of each part that is in, and no page already read', () => {
+    const parts = volume();
+    // The placeholder run is out and the part made earlier is done: neither is sent.
+    expect(firstPages(parts)).toEqual([1, 3]);
+    expect(pagesOf({ from: 3, to: 5 })).toEqual([3, 4, 5]);
+    const readings = addReadings({}, [
+      { page: 3, label: '' },
+      { page: 4, label: '', failed: 'no picture' },
+    ]);
+    expect(unread(readings, [3, 4, 5])).toEqual([4, 5]);
+    // Putting the placeholder run in sends its first page, and only that, unless a person checks its pages.
+    expect(firstPages(setIncluded(parts, at(parts, 6).key, true))).toEqual([1, 3, 6]);
+  });
+
+  it('finds a page with a sticker of its own, and none where the label only repeats', () => {
+    const parts = startReview({ name: 'V.pdf', pages: 6, parts: [proposal(1, 6, "State's Exhibit 308")] });
+    const readings = addReadings({}, [
+      { page: 1, label: "State's Exhibit 308" },
+      { page: 2, label: '' },
+      { page: 3, label: "STATE'S EXHIBIT 308" },
+      { page: 4, label: "State's Exhibit 309" },
+      { page: 5, label: "State's Exhibit 309" },
+      { page: 6, label: "State's Exhibit 310" },
+    ]);
+    expect(stickerSplits(parts, readings).map((s) => [s.page, s.label])).toEqual([
+      [4, "State's Exhibit 309"],
+      [6, "State's Exhibit 310"],
+    ]);
+    // Taking one starts a part there, titled with it, made by a person and read by a model; the other still stands.
+    const once = splitWithLabel(parts, parts[0].key, 4, "State's Exhibit 309", by);
+    expect(once.map((p) => [p.from, p.to, p.title, p.titleReadBy])).toEqual([
+      [1, 3, "State's Exhibit 308", undefined],
+      [4, 6, "State's Exhibit 309", by],
+    ]);
+    expect(stickerSplits(once, readings).map((s) => [s.key === once[1].key, s.page])).toEqual([[true, 6]]);
+    // Not offered for a part left out.
+    expect(stickerSplits(setIncluded(parts, parts[0].key, false), readings)).toEqual([]);
   });
 });

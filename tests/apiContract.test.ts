@@ -26,6 +26,24 @@ describe('the list of calls the screens can make', () => {
     expect(apiArgsProblem('splitDocument', ['proj_1', 'ev_1', 'pages 3 to 5'])).toMatch(/argument 3/);
   });
 
+  it('lists reading labels from page pictures as a read, and checks the pages it names', () => {
+    expect(API_READS.has('readPartLabels')).toBe(true);
+    expect(API_READS.has('cancelReadingLabels')).toBe(true);
+    expect(apiArgsProblem('readPartLabels', ['proj_1', 'ev_1', 'model_1', [1, 3]])).toBeNull();
+    expect(apiArgsProblem('readPartLabels', ['proj_1', 'ev_1', 'model_1', []])).toMatch(/argument 4/);
+    expect(apiArgsProblem('readPartLabels', ['proj_1', 'ev_1', 'model_1', [0]])).toMatch(/argument 4/);
+    expect(
+      apiArgsProblem('readPartLabels', ['proj_1', 'ev_1', 'model_1', Array.from({ length: 601 }, (_, i) => i + 1)]),
+    ).toMatch(/argument 4/);
+    expect(
+      apiArgsProblem('splitDocument', [
+        'proj_1',
+        'ev_1',
+        [{ from: 3, to: 5, title: 'X', titleReadBy: 'Vision Co · m' }],
+      ]),
+    ).toBeNull();
+  });
+
   it('checks what a call carries before it runs', () => {
     expect(apiArgsProblem('viewDocument', ['proj_1', 'ev_1'])).toBeNull();
     expect(apiArgsProblem('openDocumentWindow', ['proj_1', 'ev_1'])).toBeNull();

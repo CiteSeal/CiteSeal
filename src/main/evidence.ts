@@ -797,7 +797,7 @@ export class EvidenceStore {
    */
   async addParts(
     parent: EvidenceRecord,
-    parts: { from: number; to: number; title: string; proposedBy?: PartProposer }[],
+    parts: { from: number; to: number; title: string; proposedBy?: PartProposer; titleReadBy?: string }[],
     actor = 'system',
   ): Promise<EvidenceRecord[]> {
     const same = (p: EvidenceRecord, from: number, to: number) =>
@@ -847,6 +847,7 @@ export class EvidenceStore {
             pages: [x.from, x.to],
             title: x.title.trim(),
             proposedBy: x.proposedBy ?? 'person',
+            ...(x.titleReadBy ? { titleReadBy: x.titleReadBy } : {}),
           },
         });
         // The reading of its pages is kept with it, so it opens without the file being at hand or read again.
@@ -1225,15 +1226,17 @@ export class EvidenceStore {
   /** Extracted text is derived from the verified bytes and cached beside them. */
   async text(rec: EvidenceRecord): Promise<ExtractedText> {
     // A part holds some pages of its original: its text is the original's reading of those pages, never a reading of
-    // its own, so it follows the file when the file is read again. Only where the file is not on this computer (a part
-    // made on another one) is the slice kept beside the part used.
+    // its own, so it follows the file when the file is read again. That is so only while the file's reading is already
+    // kept here. Otherwise the part opens at once from the slice kept beside it, which is made again whenever the file
+    // is read; reading a whole volume to show three of its pages would be a long wait. Only a part with neither (made
+    // on another computer and never read here) has the file read.
     const part = this.partOf(rec);
     if (part) {
       await this.ensure(rec);
-      if (this.fileAtHand(part.parent)) return textOfPages(await this.text(part.parent), part.from, part.to);
+      if (this.cachedText(part.parent)) return textOfPages(await this.text(part.parent), part.from, part.to);
       const kept = this.cachedText(rec);
       if (kept) return kept;
-      // Not kept beside the part yet: taken from the original's reading and kept.
+      // Not kept beside the part yet: the file is read, and what it says of these pages is kept.
       const sliced = textOfPages(await this.text(part.parent), part.from, part.to);
       this.keepPartReading(rec, part.parent, part.from, sliced);
       return sliced;
@@ -1396,16 +1399,11 @@ export class EvidenceStore {
     return extracted;
   }
 
-  /** Whether a part's file is on this computer, or has its reading kept here: its parts follow its reading. */
-  private fileAtHand(file: EvidenceRecord): boolean {
-    return this.hasCopy(file) || this.cachedText(file) !== null;
-  }
-
   /**
    * Keeps beside a part's own copy what the file's reading holds for the part's pages: their text, and the words and
    * tables found on them. A part's copy is always kept, and so is this, so a part still opens with its pages' reading
-   * when its file is not on this computer. It is only the fallback: while the file is at hand a part shows the file's
-   * current reading, and what is kept here is made again each time the file is read.
+   * when its file's reading is not kept here. It is only the fallback: while the file's reading is at hand a part shows
+   * it, and what is kept here is made again each time the file is read.
    */
   private keepPartReading(part: EvidenceRecord, parent: EvidenceRecord, from: number, text: ExtractedText): void {
     atomicWrite(

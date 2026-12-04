@@ -1,11 +1,11 @@
 // Transcripts made by an AI model: one document at a time, or sent as a batch.
 import { useEffect, useState } from 'react';
 import { type BatchJob, type EvidenceRecord, type Project } from '../../shared/types';
-import { accessOf, batchOf, usableModel } from '../../shared/providers';
-import { seesPictures } from '../../shared/vision';
+import { batchOf } from '../../shared/providers';
 import { api, onAgentEvent } from './api';
 import type { Ctx } from './App';
-import { AccessMark, ConfirmButton, count, errorText, Field, fmtDate, Modal } from './ui';
+import { ConfirmButton, count, errorText, fmtDate, Modal } from './ui';
+import { firstModel, ModelChoice, modelsFor } from './ModelChoice';
 
 /** Scans and photographs: what a model can look at page by page. */
 export const TRANSCRIBABLE = /\.(pdf|png|jpe?g|webp|gif|bmp)$/i;
@@ -26,17 +26,11 @@ export function TranscribeDialog({
   onClose(): void;
   onDone(id: string): void;
 }) {
-  const { modelProfiles, defaultModelProfileId, visionModels } = ctx.state.settings;
-  const ready = modelProfiles.filter(usableModel);
+  const { settings } = ctx.state;
   /** From the OCR text any model will do and only words are sent; from pictures, the model has to see. */
   const [from, setFrom] = useState<'ocr' | 'pictures'>(opened);
-  // Only models that can read pictures. Ones the app has not learned about yet are offered too, marked as such.
-  const sees = ready.filter((p) => seesPictures(p, visionModels) === true);
-  const untested = ready.filter((p) => seesPictures(p, visionModels) === undefined);
-  const usable = from === 'ocr' ? ready : [...sees, ...untested];
-  const [profileId, setProfileId] = useState(
-    usable.find((p) => p.id === defaultModelProfileId)?.id ?? usable[0]?.id ?? '',
-  );
+  const { ready, sees, untested, usable } = modelsFor(settings, from);
+  const [profileId, setProfileId] = useState(firstModel(settings, opened));
   const [busy, setBusy] = useState(false);
   /** Now, live at the usual price; or as a batch, answered within 24 hours for less, where the service takes one. */
   const [when, setWhen] = useState<'now' | 'batch'>('now');
@@ -84,11 +78,6 @@ export function TranscribeDialog({
       setProgress(null);
     }
   };
-  const option = (p: (typeof ready)[number]) => (
-    <option key={p.id} value={p.id}>
-      {p.name} · {p.model}
-    </option>
-  );
   return (
     <Modal title={`Transcribe ${record.name}`} onClose={() => !busy && onClose()}>
       <div className="stack">
@@ -118,40 +107,7 @@ export function TranscribeDialog({
             <span className="choice-text">Best for handwriting. Needs a model that reads pictures.</span>
           </button>
         </div>
-        {usable.length === 0 ? (
-          <div className="banner">
-            {ready.length === 0
-              ? 'Set up an AI model under Settings › AI models first.'
-              : 'None of your AI models can read pictures. Add one under Settings › AI models, or use the scanned text.'}
-          </div>
-        ) : (
-          <>
-            <Field label="AI model">
-              <select value={profileId} disabled={busy} onChange={(e) => setProfileId(e.target.value)}>
-                {from === 'ocr' ? (
-                  ready.map(option)
-                ) : (
-                  <>
-                    {sees.length > 0 && <optgroup label="Can read pictures">{sees.map(option)}</optgroup>}
-                    {untested.length > 0 && <optgroup label="Not checked yet">{untested.map(option)}</optgroup>}
-                  </>
-                )}
-              </select>
-            </Field>
-            {profile && (
-              <div className={`banner${accessOf(profile) === 'public' ? ' bad' : ''}`}>
-                <span>
-                  {from === 'ocr' ? 'Page text goes to ' : 'Page pictures go to '}
-                  <strong>{profile.name}</strong> <AccessMark access={accessOf(profile)} />.
-                  {from === 'ocr' && ' Changed words are flagged.'}
-                  {from === 'pictures' &&
-                    seesPictures(profile, visionModels) === undefined &&
-                    ' Not yet known if it reads pictures.'}
-                </span>
-              </div>
-            )}
-          </>
-        )}
+        <ModelChoice settings={settings} from={from} profileId={profileId} disabled={busy} onChange={setProfileId} />
         {batch && (
           <div className="choices" role="radiogroup" aria-label="When">
             <button

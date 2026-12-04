@@ -28,6 +28,7 @@ import { teamMethods } from './api/team';
 import { projectMethods } from './api/projects';
 import { documentMethods } from './api/documents';
 import { transcriptionMethods } from './api/transcription';
+import { partLabelMethods } from './api/partLabels';
 import { chatMethods } from './api/chats';
 import { findingMethods } from './api/findings';
 import { factMethods } from './api/facts';
@@ -115,6 +116,7 @@ export function createApi(deps: ApiDeps): Api {
     ...projectMethods(ctx),
     ...documentMethods(ctx),
     ...transcriptionMethods(ctx),
+    ...partLabelMethods(ctx),
     ...chatMethods(ctx),
     ...findingMethods(ctx),
     ...factMethods(ctx),

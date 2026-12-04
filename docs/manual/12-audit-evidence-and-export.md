@@ -36,7 +36,10 @@ each document made, for example: "Rey Rodrigues made pages 3 to 5 of “20181015
 “State's Exhibit 302”, recorded as “… .pdf” (SHA-256 …); the boundaries were drawn by a person." The last clause says who
 proposed the boundaries: **the app's detector proposed the boundaries** (taken exactly as proposed), **the boundaries
 were drawn by a person** (you changed the pages or the title, or split or merged them), or **the assistant proposed the
-boundaries**. Looking for the documents in a file, and each time it is opened for that, are recorded like any other
+boundaries**. When you used a title a model read from the first page, the entry goes on: "; the title was read from the first
+page by Qwen Token Plan · deepseek-v4.1-flash-1017 and accepted by a person." Each page picture sent for that is its own
+entry, "sent page 164 of “Exhibits Volume 13.pdf” as a picture, to read its exhibit label to …", with the model's answer
+recorded as one that is a suggestion for a person to decide on. Looking for the documents in a file, and each time it is opened for that, are recorded like any other
 reading of it ("to look for the documents inside it", "to split it into documents"). A part's export lists the pages and
 file it was cut from (see [chapter 3](03-files.md#files-that-hold-several-documents)).
 

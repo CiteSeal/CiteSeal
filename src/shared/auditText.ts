@@ -192,7 +192,9 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       const what =
         d.purpose === 'transcribe'
           ? `page ${num(d.page) ?? '?'} of ${doc(list(d.picturesSent)[0])} as a picture, to transcribe it`
-          : `${plural(num(d.charsSent) ?? 0, 'character')} of conversation${docs ? `, including text from ${plural(docs, 'document')}` : ''}${pics ? ` and ${plural(pics, 'picture')}` : ''}${d.purpose === 'compact' ? ', to have it summarized' : ''}`;
+          : d.purpose === 'read-label'
+            ? `page ${num(d.page) ?? '?'} of ${doc(list(d.picturesSent)[0])} as a picture, to read its exhibit label`
+            : `${plural(num(d.charsSent) ?? 0, 'character')} of conversation${docs ? `, including text from ${plural(docs, 'document')}` : ''}${pics ? ` and ${plural(pics, 'picture')}` : ''}${d.purpose === 'compact' ? ', to have it summarized' : ''}`;
       return `${who} sent ${what} to ${model()} at ${where()}${computer()}${helper()}.`;
     }
     case 'model.response': {
@@ -217,6 +219,8 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
         return `${model()} returned its summary of the conversation so far${tokens}.${stop}${unread}`;
       if (d.purpose === 'transcribe')
         return `${model()} returned its transcript of page ${num(d.page) ?? '?'}${tokens}.${stop}`;
+      if (d.purpose === 'read-label')
+        return `${model()} returned what it reads as the exhibit label on page ${num(d.page) ?? '?'}${tokens}. It is a suggestion; a person decides whether to use it.${stop}`;
       return `${model()} answered${tools.length ? ` and asked to use ${series(tools)}` : ' with text only'}${tokens}.${stop}${unread}`;
     }
     case 'chat.compact': {
@@ -273,7 +277,10 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
             : d.proposedBy === 'assistant'
               ? 'the assistant proposed the boundaries'
               : 'the boundaries were drawn by a person';
-        return `${who} made ${from === to ? `page ${from}` : `pages ${from} to ${to}`} of ${doc(d.parentEvidenceId)} a document of its own${str(d.title) ? `, titled ${q(str(d.title)!)}` : ''}, recorded as ${q(str(d.name) ?? 'a new file')} (SHA-256 ${hash(d.sha256)}); ${by}.`;
+        const read = str(d.titleReadBy)
+          ? `; the title was read from the first page by ${str(d.titleReadBy)} and accepted by a person`
+          : '';
+        return `${who} made ${from === to ? `page ${from}` : `pages ${from} to ${to}`} of ${doc(d.parentEvidenceId)} a document of its own${str(d.title) ? `, titled ${q(str(d.title)!)}` : ''}, recorded as ${q(str(d.name) ?? 'a new file')} (SHA-256 ${hash(d.sha256)}); ${by}${read}.`;
       }
       if (d.method === 'assistant-document')
         return `${who} saved a document it wrote, ${q(str(d.name) ?? 'a new file')}, based on ${series(list(d.basedOn).map((id) => doc(id)))}${num(d.quotationsChecked) !== undefined ? `, with ${plural(num(d.quotationsChecked)!, 'quotation')} checked word for word` : ''} (SHA-256 ${hash(d.sha256)}).`;
@@ -448,6 +455,7 @@ const VIA: Record<string, string> = {
   freeze: 'to freeze it',
   read_again: 'to read it again with text recognition',
   find_parts: 'to look for the documents inside it',
+  read_labels: 'to read exhibit labels from its page pictures',
   split: 'to split it into documents',
   find_document_parts: 'to look for the documents inside it',
   split_document: 'to split it into documents',

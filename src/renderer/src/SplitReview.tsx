@@ -1,31 +1,45 @@
 // A file that holds several documents (an exhibit volume): where each seems to start and end, for a person to check,
 // correct and confirm before the file is split into documents of their own.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { DocumentPartsFound, EvidenceRecord, Project } from '../../shared/types';
+import type { DocumentPartsFound, EvidenceRecord, PageLabelsRead, Project } from '../../shared/types';
 import { api } from './api';
+import type { Ctx } from './App';
 import {
+  addReadings,
   attachedText,
   canMerge,
   canSplitAt,
   changed,
+  firstPages,
   mergeWithNext,
+  pagesOf,
   pagesText,
   problem,
   rename,
   setIncluded,
   splitAt,
+  splitWithLabel,
   startReview,
+  stickerSplits,
+  suggestionFor,
   tally,
   toSend,
+  unread,
   unsure,
+  usable,
+  takeAllLabels,
+  takeLabel,
   type ReviewPart,
+  type Readings,
 } from './reviewParts';
+import { ReadLabelsDialog } from './ReadLabels';
 import { PagePicture } from './PagePicture';
 import { ocrCount, useOcrJob } from './useOcrJob';
 import { count, errorText, Modal } from './ui';
 import type { Pdf } from './ViewerPages';
 
 export function SplitReview({
+  ctx,
   project,
   record,
   pdf,
@@ -33,6 +47,7 @@ export function SplitReview({
   onOpen,
   onDone,
 }: {
+  ctx: Ctx;
   project: Project;
   record: EvidenceRecord;
   /** The file as the document screen has it open, to show the first page of each part from. */
@@ -58,6 +73,14 @@ export function SplitReview({
   const [enlarged, setEnlarged] = useState<string | null>(null);
   // Finding the parts needs the file's text: when it is not read yet, say how far the reading is.
   const reading = useOcrJob(record.id);
+  /** What a model read as the exhibit label on pages, by page: suggestions, until a person uses one. */
+  const [readings, setReadings] = useState<Readings>({});
+  /** The model that read them, as "Profile · model", for the record of a split that uses a title it read. */
+  const [readBy, setReadBy] = useState('');
+  /** The pictures about to be sent to a model, with what they are for; set while its dialog is open. */
+  const [asking, setAsking] = useState<{ title: string; about: string; pages: number[] } | null>(null);
+  /** What came back from the last reading, in a sentence. */
+  const [readNote, setReadNote] = useState('');
 
   useEffect(() => {
     let current = true;
@@ -168,8 +191,43 @@ export function SplitReview({
     }
   };
 
+  const gotReadings = (result: PageLabelsRead) => {
+    setAsking(null);
+    setReadings((had) => addReadings(had, result.labels));
+    setReadBy(result.by);
+    const read = result.labels.filter((l) => !l.failed);
+    const failedPages = result.labels.filter((l) => l.failed);
+    setReadNote(
+      `${result.by} read ${count(read.length, 'page', 'pages')} of ${result.labels.length}${result.canceled ? ' before it was stopped' : ''}.` +
+        (failedPages.length > 0
+          ? ` ${failedPages.length === 1 ? `Page ${failedPages[0].page} could not be read` : `${failedPages.length} pages could not be read`}: ${failedPages[0].failed}`
+          : ''),
+    );
+  };
+  const readTitles = () => {
+    const pages = unread(readings, firstPages(parts));
+    if (pages.length === 0)
+      return setReadNote('The model has read the first page of every document that is in already.');
+    setAsking({
+      title: 'Have a model read the titles',
+      about: 'The first page of each document that is in is sent as a picture.',
+      pages,
+    });
+  };
+  const checkPages = (p: ReviewPart) =>
+    setAsking({
+      title: `Check each page of ${pagesText(p.from, p.to).toLowerCase()} for a sticker`,
+      about: 'Every page of this document is sent as a picture, to find a page that has an exhibit sticker of its own.',
+      pages: unread(readings, pagesOf(p)),
+    });
+  const accept = (key: string, label: string) => edit(takeLabel(parts, key, label, readBy));
+  const stickers = stickerSplits(parts, readings);
+  const offered = usable(parts, readings);
+
   const row = (p: ReviewPart) => {
     const pages = pagesText(p.from, p.to);
+    const said = suggestionFor(readings, p);
+    const found = stickers.filter((x) => x.key === p.key);
     if (p.done)
       return (
         <li key={p.key} className="split-part done">
@@ -187,7 +245,6 @@ export function SplitReview({
           </div>
         </li>
       );
-    const asking = splitting?.key === p.key;
     return (
       <li key={p.key} id={`split-part-${p.key}`} className={`split-part${p.included ? '' : ' left-out'}`}>
         <div className={`split-body${pdf ? ' with-picture' : ''}`}>
@@ -248,6 +305,23 @@ export function SplitReview({
                 }}
               />
             )}
+            {said.kind === 'offer' && (
+              <div className="row split-read">
+                <span>
+                  The model reads: <strong>{said.label}</strong>
+                </span>
+                <button className="small" disabled={busy} onClick={() => accept(p.key, said.label)}>
+                  Use
+                </button>
+              </div>
+            )}
+            {said.kind === 'same' && <div className="muted small">The model reads the same: {said.label}</div>}
+            {said.kind === 'blank' && (
+              <div className="muted small">The model sees no exhibit label on the first page.</div>
+            )}
+            {said.kind === 'failed' && (
+              <div className="muted small">The model could not read the first page: {said.why}</div>
+            )}
             {p.placeholder && p.included && <div className="muted small">No document was found on these pages.</div>}
             {p.firstWords ? (
               <div className="muted small split-words" title={p.firstWords}>
@@ -263,7 +337,26 @@ export function SplitReview({
                 ))}
               </ul>
             )}
-            {asking ? (
+            {found.map((x) => (
+              <div key={x.page} className="row split-read">
+                <span>
+                  Page {x.page} looks like the start of <strong>{x.label}</strong>.
+                </span>
+                <button
+                  className="small"
+                  disabled={busy}
+                  onClick={() => {
+                    const before = new Set(parts.map((q) => q.key));
+                    const next = splitWithLabel(parts, p.key, x.page, x.label, readBy);
+                    edit(next);
+                    setFocusKey(next.find((q) => !before.has(q.key))?.key ?? null);
+                  }}
+                >
+                  Split here
+                </button>
+              </div>
+            ))}
+            {splitting?.key === p.key ? (
               <form className="row split-ask" onSubmit={(e) => submitSplit(e, p.key)}>
                 <label htmlFor={`split-page-${p.key}`} className="small">
                   New document starts at page
@@ -317,6 +410,16 @@ export function SplitReview({
                 >
                   Merge with next
                 </button>
+                {p.included && p.to > p.from && unread(readings, pagesOf(p)).length > 0 && (
+                  <button
+                    className="small"
+                    disabled={busy}
+                    title="Have a model look at the picture of every page of this document for an exhibit sticker that starts another"
+                    onClick={() => checkPages(p)}
+                  >
+                    Check each page for a sticker ({count(unread(readings, pagesOf(p)).length, 'picture', 'pictures')})
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -344,6 +447,24 @@ export function SplitReview({
           {totals.out > 0 ? `, ${totals.out} left out` : ''}
           {totals.done > 0 ? `, ${totals.done} already split` : ''}. {attachedText(found.attachments)}
         </p>
+        <div className="row split-read-bar">
+          <button disabled={busy || totals.in === 0} onClick={readTitles}>
+            Have a model read the titles
+          </button>
+          {offered.length > 0 && (
+            <button
+              disabled={busy}
+              title="Use what the model read for every title you have not typed yourself"
+              onClick={() => edit(takeAllLabels(parts, readings, readBy))}
+            >
+              Use all ({offered.length})
+            </button>
+          )}
+          <span className="muted small">
+            {readNote ||
+              'Sends a picture of the first page of each document that is in to a model that reads pictures. Nothing is sent until you choose a model.'}
+          </span>
+        </div>
         {found.parts.length === 0 && (
           <div className="banner">
             Nothing in the text shows where one document ends and the next begins. The whole file is one document below.
@@ -365,6 +486,18 @@ export function SplitReview({
           <div className="banner bad" role="alert">
             {error}
           </div>
+        )}
+        {asking && (
+          <ReadLabelsDialog
+            ctx={ctx}
+            project={project}
+            evidenceId={record.id}
+            title={asking.title}
+            about={asking.about}
+            pages={asking.pages}
+            onClose={() => setAsking(null)}
+            onRead={gotReadings}
+          />
         )}
         <div className="row end split-foot">
           {blocked && !busy && <span className="muted small">{blocked}</span>}

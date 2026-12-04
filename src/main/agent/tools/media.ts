@@ -41,6 +41,11 @@ export function reviewerChoice(turns: Turn[], places: { on: string; option_label
 // Pictures, scans, recordings and videos: looking at them, and having them written out.
 export function mediaTools(kit: ToolKit): AgentTool[] {
   const { ctx, evidence, open, store } = kit;
+  // How often each picture was shown in this run (the tools are made afresh for every turn). A model that has
+  // had a picture dropped from its conversation can ask for the same one over and over and never answer, so a
+  // third request is refused rather than asked nicely to stop.
+  const shown = new Map<string, number>();
+  const MOST_VIEWS = 2;
 
   return [
     defineTool(
@@ -60,6 +65,13 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
           .describe('For a video: the moment to look at, in seconds from the start.'),
       }),
       async ({ evidence_id, page, at_seconds }) => {
+        // Checked before the document is opened: a refused look is not an access, so nothing is logged for it.
+        const key = `${evidence_id}|${page ?? ''}|${at_seconds ?? ''}`;
+        if ((shown.get(key) ?? 0) >= MOST_VIEWS) {
+          throw new Error(
+            `This picture was already shown to you twice in this turn, so it is not shown again. What you noted from it stands: either answer with what you read, or tell the reviewer that this page could not be read.`,
+          );
+        }
         const rec = await open(evidence_id, 'view_image');
         if (!ctx.loadImage) throw new Error('Pictures cannot be shown to the model in this session.');
         const isVideo = VIDEO_EXT.has(rec.name.slice(rec.name.lastIndexOf('.')).toLowerCase());
@@ -68,6 +80,7 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
           ...(isVideo ? { atSeconds: at_seconds ?? 0 } : page ? { page } : {}),
         };
         await ctx.loadImage(ref);
+        shown.set(key, (shown.get(key) ?? 0) + 1);
         return new WithImages(
           {
             evidence_id: rec.id,

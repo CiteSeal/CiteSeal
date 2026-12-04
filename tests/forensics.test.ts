@@ -272,6 +272,26 @@ describe('forensic tools in a review', () => {
     expect(facts.facts).toEqual([]);
   });
 
+  it('shows the same picture twice in a run and refuses a third look, writing nothing for it', async () => {
+    const { tool, open, audit } = setup();
+    const photo = await open('/Case/photo.jpg').catch(async () => {
+      const all = JSON.parse(await tool('list_evidence').execute({})) as {
+        documents: { evidence_id: string; name: string }[];
+      };
+      return all.documents.find((d) => d.name === 'photo.jpg')!.evidence_id;
+    });
+    const first = await tool('view_image').run({ evidence_id: photo });
+    const second = await tool('view_image').run({ evidence_id: photo });
+    expect(first.images).toHaveLength(1);
+    expect(second.images).toHaveLength(1);
+    const logged = audit.readAll().length;
+    await expect(tool('view_image').run({ evidence_id: photo })).rejects.toThrow(
+      /already shown to you twice in this turn.*what you noted from it stands.*could not be read/i,
+    );
+    // No access was recorded for the refused look.
+    expect(audit.readAll().length).toBe(logged);
+  }, 60_000);
+
   it('shows a picture to the model through both adapters and refuses a file that is not one', async () => {
     const { tool, open, evidence, project } = setup();
     const photo = await open('/Case/photo.jpg').catch(async () => {

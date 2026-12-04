@@ -30,9 +30,9 @@
   split. A copy the app made, a picture, a Word document and a protected PDF cannot. Documents may not overlap one
   another, and the page CiteSeal adds to an exported PDF is never in one. Files attached inside a PDF are listed by name
   but not unpacked, so they are not offered as documents. A part shows its file's reading, so reading the file again
-  changes the part's words too (a copy kept beside the part is shown only when the file is not on this computer).
+  changes the part's words too while the file's reading is kept; a part opens from the copy kept beside it when it is not.
 - **Read a handwritten number on a sticker.** A number written on an exhibit sticker is read as text, and often wrongly
-  ("302" may come out "202") or not at all. Look at the picture before relying on it, or have a model read the page (see
+  ("302" may come out "202") or not at all. Look at the picture before relying on it, have a model read the first page in the split review (see [chapter 3](03-files.md#having-a-model-read-the-titles)), or have a model read the page (see
   [chapter 14](14-file-types.md#when-ocr-was-unsure-of-a-page)). A document split from a file takes its title from such
   a sticker, so check each title against the page and rename it.
 - **Read every page of a long scan by OCR.** The first 300 scanned pages of a PDF are read; later pages keep the text

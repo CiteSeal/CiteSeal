@@ -844,6 +844,26 @@ export interface PartToSplit {
   title: string;
   /** Who drew these boundaries; defaults to "person". The screen says "detector" when the person took the proposal as it stood. */
   proposedBy?: PartProposer;
+  /** Set when the title is what a model read off the first page and a person accepted: the model, as "Profile · model". Written to the audit log with the split. */
+  titleReadBy?: string;
+}
+
+/** What a model read off the picture of one page as its exhibit label. */
+export interface PageLabel {
+  page: number;
+  /** The label exactly as the model read it ("State's Exhibit 302"); empty when it saw none or was not sure. */
+  label: string;
+  /** Why the page was not read, in a sentence; absent when it was. */
+  failed?: string;
+}
+
+/** The answer to having a model read the exhibit labels on some pages of a file. */
+export interface PageLabelsRead {
+  labels: PageLabel[];
+  /** The model, as "Profile · model", for the audit entry of a split that uses what it read. */
+  by: string;
+  /** Stopped by the person before every page was read. */
+  canceled: boolean;
 }
 
 // ---------- Evidence ----------

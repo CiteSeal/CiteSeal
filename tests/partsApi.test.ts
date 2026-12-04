@@ -22,6 +22,8 @@ describe('child documents', () => {
     // Eight scanned pages. A recognizer that says "Body words page N" on each and counts how often it is asked; a
     // sticker is digital text laid over page 3 and another, whose number was lost, over page 6.
     const state = { calls: 0 };
+    // What a model says of each page it is shown, by page, and the requests it was sent.
+    const model = { says: (_page: number) => '{"label": ""}', sent: [] as { page: number; pictures: number }[] };
     const cell = (text: string, i: number): ScanWord => ({ text, x0: i * 0.1, y0: 0.2, x1: i * 0.1 + 0.08, y1: 0.22 });
     evidence.ocr = async () => {
       const n = ++state.calls;
@@ -47,6 +49,16 @@ describe('child documents', () => {
       chooseSavePath: async () => null,
       connectorFor: () => fx.drive,
       publicIp: async () => null,
+      clientInfo: () => ({ ip: ['10.0.0.9'], host: 'laptop' }),
+      modelProviderFor: () => ({
+        async run(req) {
+          const call = req.turns.find((t) => t.role === 'assistant')?.toolCalls?.[0];
+          const page = Number((call?.input as { page?: number } | undefined)?.page);
+          model.sent.push({ page, pictures: req.images?.size ?? 0 });
+          return { text: model.says(page), toolCalls: [], stop: 'end', servedModel: 'vision-1' };
+        },
+      }),
+      prepareImage: async (bytes) => ({ mediaType: 'image/png', bytes }),
     });
     store.db.settings.keepCopies = keepCopies;
     store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
@@ -82,7 +94,7 @@ describe('child documents', () => {
       });
     const tool = (name: string) => tools.find((t) => t.spec.name === name)!;
     const member = store.db.projects[0].memberIds[0];
-    return { dir, store, audit, evidence, api, project, source, tool, acquire, state, fx, member };
+    return { dir, store, audit, evidence, api, project, source, tool, acquire, state, fx, member, model };
   };
 
   it('proposes the parts of a PDF with their first words and what is already made, and changes nothing', async () => {
@@ -161,6 +173,99 @@ describe('child documents', () => {
     expect(await f.api.scanWords(f.project.id, part.id, 1)).not.toBeNull();
     expect((await f.api.viewDocument(f.project.id, part.id)).kind).toBe('pdf');
     expect(f.state.calls).toBe(8);
+  });
+
+  it('opens a part from its own kept reading, not by reading its whole file, when the file is back but its reading is gone', async () => {
+    const f = await setup(false);
+    const volume = await f.acquire('/Case/volume.pdf');
+    await f.api.keepOpen(f.project.id, volume.id, true);
+    await f.api.findDocumentParts(f.project.id, volume.id);
+    const [part] = await f.api.splitDocument(f.project.id, volume.id, [{ from: 3, to: 5, title: 'Exhibit' }]);
+    f.evidence.graceMs = 0;
+    await f.api.keepOpen(f.project.id, volume.id, false);
+    const readSoFar = f.state.calls;
+    // The file is fetched again (its copy is at hand) but nothing of its reading is.
+    await f.evidence.ensure(volume);
+    expect(f.evidence.hasCopy(volume)).toBe(true);
+    expect(f.evidence.textIfRead(volume)).toBeNull();
+    expect((await f.evidence.text(part)).pages[0]).toMatch(/^Body words page 3\./);
+    expect(await f.api.scanWords(f.project.id, part.id, 1)).not.toBeNull();
+    expect((await f.api.viewDocument(f.project.id, part.id)).kind).toBe('pdf');
+    expect(f.state.calls).toBe(readSoFar);
+  });
+
+  it('has a model read the label on pages, logs every picture sent, and records a title it read when the part is made', async () => {
+    const f = await setup();
+    const volume = await f.acquire('/Case/volume.pdf');
+    const profile = await f.api.saveModelProfile({
+      name: 'Vision Co',
+      kind: 'openai-compatible',
+      model: 'vision-1',
+      baseUrl: 'https://models.example.test/v1',
+      dataPolicy: '',
+    });
+    f.model.says = (page) =>
+      page === 3 ? 'Here it is: {"label": "State\'s Exhibit 302"}' : page === 4 ? 'no idea' : '{"label": null}';
+    const read = await f.api.readPartLabels(f.project.id, volume.id, profile, [4, 3, 3, 5]);
+    expect(read).toMatchObject({ by: 'Vision Co · vision-1', canceled: false });
+    // Sent once each, each with its picture (a few at a time, so in no set order).
+    expect([...f.model.sent].sort((a, b) => a.page - b.page)).toEqual([
+      { page: 3, pictures: 1 },
+      { page: 4, pictures: 1 },
+      { page: 5, pictures: 1 },
+    ]);
+    // A page whose answer says nothing does not lose the others.
+    expect(read.labels).toEqual([
+      { page: 3, label: "State's Exhibit 302" },
+      { page: 4, label: '', failed: 'The model’s answer could not be read.' },
+      { page: 5, label: '' },
+    ]);
+    const entries = f.audit.readAll();
+    const sent = entries.filter((e) => e.action === 'model.request');
+    expect(sent).toHaveLength(3);
+    expect(sent.find((e) => e.detail.page === 3)?.detail).toMatchObject({
+      purpose: 'read-label',
+      page: 3,
+      picturesSent: [volume.id],
+      endpoint: 'https://models.example.test/v1',
+      clientHost: 'laptop',
+    });
+    expect(entries.filter((e) => e.action === 'model.response' && e.detail.purpose === 'read-label')).toHaveLength(3);
+    expect(entries.find((e) => e.action === 'evidence.access' && e.detail.via === 'read_labels')?.detail).toMatchObject(
+      {
+        model: 'vision-1',
+      },
+    );
+    // Nothing was changed by reading.
+    expect(f.store.db.evidence.filter((e) => e.derivedFrom)).toHaveLength(0);
+    // Using it is the person's: the split says a model read the title.
+    await f.api.splitDocument(f.project.id, volume.id, [
+      { from: 3, to: 5, title: "State's Exhibit 302", titleReadBy: read.by },
+    ]);
+    const made = f.audit.readAll().find((e) => e.action === 'evidence.derive' && e.detail.method === 'split-pdf');
+    expect(made?.detail).toMatchObject({ proposedBy: 'person', titleReadBy: 'Vision Co · vision-1' });
+  });
+
+  it('shows the provider’s sentence when no page could be read, and sends nothing for a page with no picture', async () => {
+    const f = await setup();
+    const volume = await f.acquire('/Case/volume.pdf');
+    const profile = await f.api.saveModelProfile({
+      name: 'Vision Co',
+      kind: 'openai-compatible',
+      model: 'vision-1',
+      baseUrl: 'https://models.example.test/v1',
+      dataPolicy: '',
+    });
+    f.model.says = () => {
+      throw Object.assign(new Error('The key was refused.'), { status: 403 });
+    };
+    await expect(f.api.readPartLabels(f.project.id, volume.id, profile, [3, 4])).rejects.toThrow(/refused/);
+    // A text PDF has no picture on its pages: each page says so, and no model is asked.
+    f.model.sent.length = 0;
+    const plain = await f.acquire('/Case/plain.pdf');
+    const none = await f.api.readPartLabels(f.project.id, plain.id, profile, [1]).catch((e: Error) => e);
+    expect(none).toBeInstanceOf(Error);
+    expect(f.model.sent).toEqual([]);
   });
 
   it('says why a file that is not an original PDF has no proposal', async () => {
@@ -341,6 +446,16 @@ describe('child documents', () => {
         }),
       );
       expect(out.note).toMatch(/only with split_document/);
+      // What it takes to check the titles against the pictures cheaply: each part's first page, and where to look.
+      expect(
+        out.parts.every((p: { first_page: number; pages: string }) => p.pages.startsWith(`${p.first_page}-`)),
+      ).toBe(true);
+      expect(out.check).toMatch(/look at each listed first page ONCE.*in your reply text before looking at the next/);
+      // Said as what to do first, and what to do after, where a model chooses a tool.
+      const spec = f.tool('find_document_parts').spec.description;
+      expect(spec).toMatch(/^START HERE/);
+      expect(spec).toMatch(/where each document begins/);
+      expect(spec).toMatch(/view_image/);
       const plain = await f.acquire('/Case/draft.md');
       expect(JSON.parse(await f.tool('find_document_parts').execute({ evidence_id: plain.id }))).toMatchObject({
         can_be_split: false,

@@ -3,6 +3,7 @@ import type {
   Annotation,
   DocumentPartsFound,
   PartToSplit,
+  PageLabelsRead,
   Theme,
   AppState,
   AuditEntry,
@@ -360,6 +361,18 @@ export interface Api {
    * PDF that is not encrypted. Needs permission to change the project. Logged, with who proposed each boundary.
    */
   splitDocument(projectId: string, evidenceId: string, parts: PartToSplit[]): Promise<EvidenceRecord[]>;
+  /**
+   * Sends a picture of each of `pages` of a PDF (from 1) to a model that reads pictures, and asks for the exhibit
+   * label on each exactly as stamped or written ("State's Exhibit 302"), or nothing where the page shows none. What
+   * comes back is a suggestion for the review of a split: nothing is changed. A page that fails (no picture on it,
+   * a refused or unclear answer) is returned with `failed` and does not lose the others; a model that cannot be
+   * reached throws the provider's sentence. Every picture sent is logged as a model call with the picture it
+   * carried. Progress arrives as "progress" events for the job "read-labels:<evidenceId>" (step "Reading page 164").
+   * Needs permission to change the project, as `splitDocument` does.
+   */
+  readPartLabels(projectId: string, evidenceId: string, profileId: string, pages: number[]): Promise<PageLabelsRead>;
+  /** Stops the reading of labels under way for a file, keeping what was read so far. */
+  cancelReadingLabels(evidenceId: string): Promise<void>;
   /** Sends the pages as one batch, answered within 24 hours for less. The copy is saved when the answers come back. */
   batchTranscribe(
     projectId: string,
@@ -523,6 +536,8 @@ export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
   'verifyEvidence',
   'viewDocument',
   'findDocumentParts',
+  'readPartLabels',
+  'cancelReadingLabels',
   'frameImage',
   'speechModel',
   'searchProject',

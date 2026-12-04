@@ -93,6 +93,51 @@ describe('audit descriptions', () => {
     );
   });
 
+  it('says a model was sent a page picture to read its exhibit label, what it returned, and that a person used it', () => {
+    expect(
+      say('mem_1', 'model.request', {
+        purpose: 'read-label',
+        page: 164,
+        picturesSent: ['ev_a'],
+        requestedModel: 'qwen3-vl',
+        profile: 'Vision Co',
+        endpoint: 'https://models.example.test/v1',
+        access: 'public',
+      }),
+    ).toBe(
+      'Rey Rodrigues sent page 164 of “scan.png” as a picture, to read its exhibit label to qwen3-vl (Vision Co) at https://models.example.test/v1, a public endpoint.',
+    );
+    expect(
+      say('mem_1', 'model.response', {
+        purpose: 'read-label',
+        page: 164,
+        requestedModel: 'qwen3-vl',
+        profile: 'Vision Co',
+        endpoint: 'https://models.example.test/v1',
+        usage: { inputTokens: 900, outputTokens: 12 },
+      }),
+    ).toMatch(
+      /returned what it reads as the exhibit label on page 164 \(900 tokens in, 12 out\)\. It is a suggestion; a person decides whether to use it\.$/,
+    );
+    expect(
+      say('mem_1', 'evidence.derive', {
+        method: 'split-pdf',
+        pages: [3, 5],
+        title: "State's Exhibit 302",
+        name: "State's Exhibit 302.pdf",
+        sha256: '6a286104fb7323bbacb955eb0b0d5ca53b9330402c9b32b52676a8d503cc6217',
+        parentEvidenceId: 'ev_7bec88d848b94ff2',
+        proposedBy: 'person',
+        titleReadBy: 'Vision Co · qwen3-vl',
+      }),
+    ).toMatch(
+      /; the boundaries were drawn by a person; the title was read from the first page by Vision Co · qwen3-vl and accepted by a person\.$/,
+    );
+    expect(say('mem_1', 'evidence.access', { evidenceId: 'ev_a', name: 'scan.png', via: 'read_labels' })).toMatch(
+      /\(to read exhibit labels from its page pictures\)/,
+    );
+  });
+
   it('is deterministic and falls back to the action name for anything it does not know', () => {
     const entry = { actor: 'system', action: 'something.new', detail: { a: 1 } };
     expect(describeAudit(entry, names)).toBe(describeAudit(entry, names));

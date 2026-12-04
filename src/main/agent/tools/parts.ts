@@ -13,15 +13,20 @@ export function partsTools(kit: ToolKit): AgentTool[] {
   return [
     defineTool(
       'find_document_parts',
-      'Look for the separate documents inside one PDF that holds several: a volume of court exhibits with a cover, ' +
-        'separators and exhibit stickers, a scanned bundle, a file of many letters. It weighs exhibit stamps, bookmarks, ' +
-        'pages that repeat the same short text and, weakly, changes of page kind and size, and lists the parts it ' +
-        'proposes in page order with their pages, a title, how sure it is (0 to 1, and 0.75 or more rests on a stamp, a ' +
-        'bookmark or repeated pages), the reasons, and the first words of each. It only proposes and changes nothing. ' +
-        'Stamps are read by text recognition and can be wrong: a number may be misread or missing, which the title then ' +
-        'lacks, so check a title that matters with view_image on the first page of the part before relying on it. A ' +
-        'part with a low confidence and a title of "Pages 6 to 160" only means no evidence was found there, not that ' +
-        'it is one document. Reads the file first if it has not been read. Use split_document to make parts.',
+      'START HERE for any question about what one PDF holds, how many documents are in it, where each document begins ' +
+        'or ends, or which exhibits a volume contains (for example "which documents does this file hold and where does ' +
+        'each begin?"). Do not work that out by reading pages or looking at pictures one by one: this finds the ' +
+        'boundaries for the whole file in one call, and what it finds is then checked. It looks inside one PDF that holds ' +
+        'several documents (a volume of court exhibits with a cover, separators and exhibit stickers, a scanned bundle, a ' +
+        'file of many letters), weighing exhibit stamps, bookmarks, pages that repeat the same short text and, weakly, ' +
+        'changes of page kind and size. It lists the parts it proposes in page order with their first page and pages, a ' +
+        'title, how sure it is (0 to 1, and 0.75 or more rests on a stamp, a bookmark or repeated pages), the reasons, and ' +
+        'the first words of each. It only proposes and changes nothing. Stamps are read by text recognition and a ' +
+        'handwritten number is often misread or dropped, so a title can be wrong, lack its number, or two exhibits can ' +
+        'sit inside one part. If exact numbers matter, look at the first page of each part with view_image once ' +
+        '(first_page in the result), stating the number you read in your reply before the next look. A part with a low confidence and a title of ' +
+        '"Pages 6 to 160" only means no evidence was found there, not that it is one document. Reads the file first if it ' +
+        'has not been read. Use split_document to make parts.',
       z.object({ evidence_id: z.string() }),
       async ({ evidence_id }) => {
         const rec = await open(evidence_id, 'find_document_parts');
@@ -39,6 +44,7 @@ export function partsTools(kit: ToolKit): AgentTool[] {
             ? { files_attached_inside: found.attachments.map((a) => ({ name: a.name, bytes: a.size })) }
             : {}),
           parts: listed.items.map((p) => ({
+            first_page: p.from,
             pages: `${p.from}-${p.to}`,
             title: p.title,
             confidence: Math.round(p.confidence * 100) / 100,
@@ -53,6 +59,9 @@ export function partsTools(kit: ToolKit): AgentTool[] {
             ...(p.splitAs ? { already_a_document: p.splitAs.evidenceId } : {}),
           })),
           ...listed.more,
+          // One bounded way to check: each first page once, the number written down before the next look.
+          check:
+            'Titles come from text recognition, so a handwritten number may be misread or missing; if exact numbers matter, look at each listed first page ONCE, and state the number you read for that page in your reply text before looking at the next, so it survives when older pictures are dropped.',
           note:
             'Proposals for the reviewer to confirm. Files attached inside the PDF are listed (files_attached_inside) but not split out. ' +
             'A document is made from a part only with split_document, after the reviewer has agreed to it.',

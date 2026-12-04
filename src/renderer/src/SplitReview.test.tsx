@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { DocumentPartsFound, EvidenceRecord, Project } from '../../shared/types';
+import type { DocumentPartsFound, EvidenceRecord, PageLabelsRead, Project } from '../../shared/types';
+import type { Ctx } from './App';
 import { SplitReview } from './SplitReview';
 import type { Pdf } from './ViewerPages';
 
@@ -68,7 +69,30 @@ const found = (over: Partial<DocumentPartsFound> = {}): DocumentPartsFound => ({
   ...over,
 });
 
-const setup = (result: DocumentPartsFound | Error, split: (...a: unknown[]) => unknown = async () => [], pdf?: Pdf) => {
+/** An app with one model that reads pictures set up, as the dialogs that send a page to a model need. */
+const ctxWith = (models: Record<string, unknown>[] = [VISION]): Ctx =>
+  ({
+    state: { settings: { modelProfiles: models, defaultModelProfileId: 'm1', visionModels: {} } },
+    notify: vi.fn(),
+    refresh: async () => {},
+    act: async (fn: () => Promise<unknown>) => (await fn(), true),
+  }) as unknown as Ctx;
+const VISION = {
+  id: 'm1',
+  name: 'Vision Co',
+  kind: 'openai-compatible',
+  model: 'qwen3-vl',
+  baseUrl: 'https://models.example.test/v1',
+  dataPolicy: '',
+};
+
+const setup = (
+  result: DocumentPartsFound | Error,
+  split: (...a: unknown[]) => unknown = async () => [],
+  pdf?: Pdf,
+  calls: Record<string, (...a: unknown[]) => unknown> = {},
+  ctx: Ctx = ctxWith(),
+) => {
   window.bridge = {
     invoke: async (name: string, ...args: unknown[]) => {
       if (name === 'findDocumentParts') {
@@ -82,6 +106,13 @@ const setup = (result: DocumentPartsFound | Error, split: (...a: unknown[]) => u
           return { ok: false, error: (err as Error).message };
         }
       }
+      if (calls[name]) {
+        try {
+          return { ok: true, value: await calls[name](...args) };
+        } catch (err) {
+          return { ok: false, error: (err as Error).message };
+        }
+      }
       return { ok: true, value: null };
     },
     onAgentEvent: () => () => {},
@@ -90,6 +121,7 @@ const setup = (result: DocumentPartsFound | Error, split: (...a: unknown[]) => u
   const props = { onClose: vi.fn(), onOpen: vi.fn(), onDone: vi.fn() };
   render(
     <SplitReview
+      ctx={ctx}
       project={{ id: 'prj_1' } as Project}
       record={{ id: 'ev_1', name: 'Volume.pdf' } as EvidenceRecord}
       pdf={pdf}
@@ -282,5 +314,133 @@ describe('the keyboard in the review', () => {
     expect(screen.getByRole('button', { name: 'Split into 2 documents' })).toBeTruthy();
     fireEvent.click(screen.getAllByRole('button', { name: /^Leave out/ })[0]);
     expect(screen.getByRole('button', { name: 'Split into 1 document' })).toBeTruthy();
+  });
+});
+
+describe('having a model read the titles', () => {
+  const said = (labels: [number, string][], over: Partial<PageLabelsRead> = {}): PageLabelsRead => ({
+    labels: labels.map(([page, label]) => ({ page, label })),
+    by: 'Vision Co · qwen3-vl',
+    canceled: false,
+    ...over,
+  });
+
+  it('says how many pictures go and to whom before sending, then offers what the model read beside each title', async () => {
+    const read = vi.fn(async (..._a: unknown[]) =>
+      said([
+        [1, ''],
+        [3, "State's Exhibit 302"],
+      ]),
+    );
+    setup(found(), undefined, undefined, { readPartLabels: read });
+    await screen.findByDisplayValue('Cover');
+    fireEvent.click(screen.getByRole('button', { name: 'Have a model read the titles' }));
+    // Pages 1 and 3: the two parts that are in; the placeholder run and the part made earlier are not sent.
+    expect(await screen.findByText('2 page pictures will be sent to Vision Co.')).toBeTruthy();
+    expect(screen.getByText(/Page pictures go to/).textContent).toContain('Vision Co');
+    fireEvent.click(screen.getByRole('button', { name: 'Send 2 pictures' }));
+    await waitFor(() => expect(read).toHaveBeenCalledWith('prj_1', 'ev_1', 'm1', [1, 3]));
+    expect(await screen.findByText(/The model reads:/)).toBeTruthy();
+    expect(screen.getByText("State's Exhibit 302")).toBeTruthy();
+    expect(screen.getByText('The model sees no exhibit label on the first page.')).toBeTruthy();
+    // Nothing was replaced.
+    expect(screen.getByDisplayValue("State's Exhibit 202")).toBeTruthy();
+  });
+
+  it('uses a reading on its part only when asked, and records that a model read the title', async () => {
+    const split = vi.fn(async () => [{ id: 'a' }, { id: 'b' }]);
+    setup(found(), split, undefined, {
+      readPartLabels: async () =>
+        said([
+          [1, 'Cover'],
+          [3, "State's Exhibit 302"],
+        ]),
+    });
+    await screen.findByDisplayValue('Cover');
+    fireEvent.click(screen.getByRole('button', { name: 'Have a model read the titles' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Send 2 pictures' }));
+    // The same as the title: said so, with nothing to use.
+    expect(await screen.findByText('The model reads the same: Cover')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Use' }));
+    expect(screen.getByDisplayValue("State's Exhibit 302")).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Split into \d+ documents?$/ }));
+    await waitFor(() => expect(split).toHaveBeenCalled());
+    expect(split).toHaveBeenCalledWith('prj_1', 'ev_1', [
+      { from: 1, to: 2, title: 'Cover', proposedBy: 'detector' },
+      { from: 3, to: 5, title: "State's Exhibit 302", proposedBy: 'person', titleReadBy: 'Vision Co · qwen3-vl' },
+    ]);
+  });
+
+  it('does not write Use all over a title that was typed', async () => {
+    setup(found(), undefined, undefined, {
+      readPartLabels: async () =>
+        said([
+          [1, 'Front cover'],
+          [3, "State's Exhibit 302"],
+        ]),
+    });
+    const cover = await screen.findByDisplayValue('Cover');
+    fireEvent.change(cover, { target: { value: 'Volume cover' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Have a model read the titles' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Send 2 pictures' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use all (1)' }));
+    expect(screen.getByDisplayValue('Volume cover')).toBeTruthy();
+    expect(screen.getByDisplayValue("State's Exhibit 302")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Use all/ })).toBeNull();
+  });
+
+  it('shows the provider’s sentence when the model cannot be reached, and a page that failed beside those that did not', async () => {
+    let fail = true;
+    setup(found(), undefined, undefined, {
+      readPartLabels: async () => {
+        if (fail) throw new Error('Vision Co could not be reached. Check the connection.');
+        return {
+          labels: [
+            { page: 1, label: 'Cover' },
+            { page: 3, label: '', failed: 'Page 3 has no picture on it.' },
+          ],
+          by: 'Vision Co · qwen3-vl',
+          canceled: false,
+        };
+      },
+    });
+    await screen.findByDisplayValue('Cover');
+    fireEvent.click(screen.getByRole('button', { name: 'Have a model read the titles' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Send 2 pictures' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('could not be reached');
+    fail = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Send 2 pictures' }));
+    expect(
+      await screen.findByText(/The model could not read the first page: Page 3 has no picture on it\./),
+    ).toBeTruthy();
+    expect(screen.getByText(/read 1 page of 2/)).toBeTruthy();
+  });
+
+  it('checks each page of a part and offers to split where a page carries a sticker of its own', async () => {
+    const read = vi.fn(async (..._a: unknown[]) =>
+      said([
+        [3, "State's Exhibit 302"],
+        [4, ''],
+        [5, "State's Exhibit 303"],
+      ]),
+    );
+    setup(found(), undefined, undefined, { readPartLabels: read });
+    await screen.findByDisplayValue('Cover');
+    fireEvent.click(screen.getByRole('button', { name: 'Check each page for a sticker (3 pictures)' }));
+    expect(await screen.findByText('3 page pictures will be sent to Vision Co.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Send 3 pictures' }));
+    await waitFor(() => expect(read).toHaveBeenCalledWith('prj_1', 'ev_1', 'm1', [3, 4, 5]));
+    expect(await screen.findByText(/Page 5 looks like the start of/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Split here' }));
+    expect(screen.getByDisplayValue("State's Exhibit 303")).toBeTruthy();
+    expect(screen.queryByText(/Page 5 looks like the start of/)).toBeNull();
+  });
+
+  it('offers no model when none reads pictures', async () => {
+    setup(found(), undefined, undefined, {}, ctxWith([{ ...VISION, model: 'deepseek-chat' }]));
+    await screen.findByDisplayValue('Cover');
+    fireEvent.click(screen.getByRole('button', { name: 'Have a model read the titles' }));
+    expect(await screen.findByText(/None of your AI models can read pictures/)).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Send 2 pictures' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

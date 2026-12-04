@@ -16,6 +16,7 @@ import { api } from './api';
 import type { Ctx } from './App';
 import { ConfirmButton, count, errorText, fmtDate, Icon, fmtSize, SealTrace, warnFailed } from './ui';
 import { type FilesProps, FileName, Marked } from './filesShared';
+import { pagesText } from './reviewParts';
 
 // The Files tab's search: words looked for in the documents' text, with each place they were found.
 
@@ -472,6 +473,12 @@ export function FileSearch({
                   <button className="hit" onClick={() => openDocument(h.evidenceId, h.page)}>
                     <span className="hit-where">
                       <strong>{h.name}</strong> · {h.unit} {h.page}
+                      {h.partOf && (
+                        <span className="muted">
+                          {' '}
+                          · {pagesText(h.partOf.from, h.partOf.to).toLowerCase()} of {h.partOf.name}
+                        </span>
+                      )}
                       {h.ocr && <span className="badge status-proposed keep-case">read by OCR</span>}
                     </span>
                     <span className="hit-text">
