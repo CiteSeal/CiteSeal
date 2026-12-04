@@ -272,6 +272,7 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   exportCiteCheck: [id, id],
   openEmailAttachment: [id, id, z.string().regex(/^\d{1,6}\.\d{1,6}$/)],
   transcribeDocument: [id, id, id, opt(from)],
+  readAgain: [id, id],
   batchTranscribe: [id, id, id, from],
   checkBatches: [],
   cancelBatch: [id],

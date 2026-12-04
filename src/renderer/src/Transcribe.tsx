@@ -14,25 +14,28 @@ export function TranscribeDialog({
   ctx,
   project,
   record,
+  from: opened = 'ocr',
   onClose,
   onDone,
 }: {
   ctx: Ctx;
   project: Project;
   record: EvidenceRecord;
+  /** What the copy is made from when the dialog opens; "pictures" offers only models that read pictures. */
+  from?: 'ocr' | 'pictures';
   onClose(): void;
   onDone(id: string): void;
 }) {
   const { modelProfiles, defaultModelProfileId, visionModels } = ctx.state.settings;
   const ready = modelProfiles.filter(usableModel);
   /** From the OCR text any model will do and only words are sent; from pictures, the model has to see. */
-  const [from, setFrom] = useState<'ocr' | 'pictures'>('ocr');
+  const [from, setFrom] = useState<'ocr' | 'pictures'>(opened);
   // Only models that can read pictures. Ones the app has not learned about yet are offered too, marked as such.
   const sees = ready.filter((p) => seesPictures(p, visionModels) === true);
   const untested = ready.filter((p) => seesPictures(p, visionModels) === undefined);
   const usable = from === 'ocr' ? ready : [...sees, ...untested];
   const [profileId, setProfileId] = useState(
-    ready.find((p) => p.id === defaultModelProfileId)?.id ?? ready[0]?.id ?? '',
+    usable.find((p) => p.id === defaultModelProfileId)?.id ?? usable[0]?.id ?? '',
   );
   const [busy, setBusy] = useState(false);
   /** Now, live at the usual price; or as a batch, answered within 24 hours for less, where the service takes one. */

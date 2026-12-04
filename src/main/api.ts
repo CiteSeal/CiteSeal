@@ -16,7 +16,6 @@ import type { PrepareImage } from './forensics/images';
 import type { SpeechRecogniser } from './forensics/speech';
 import type { Fetch } from './speechModel';
 import type { Freezer } from './forensics/freeze';
-import type { OcrWords } from './forensics/ocr';
 import type { BatchClient } from './models/batch';
 import type { BuiltInCloud } from './oauth';
 import type { SecretStore } from './secrets';
@@ -48,8 +47,6 @@ export interface ApiDeps {
   audit: AuditLog;
   evidence: EvidenceStore;
   openUrl(url: string): Promise<void>;
-  /** Reads a scan word by word with positions, for the selectable text over scanned pages. */
-  ocrWords?: OcrWords;
   /** Opens the app's document viewer in a new window. Absent in tests. */
   openWindow?(query: Record<string, string>): void;
   emit(event: AgentEvent): void;

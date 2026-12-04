@@ -729,6 +729,8 @@ export interface ViewedDocument {
   sections?: string[];
   /** What each of `sections` is: a "section" the app split the text into, or a "page" or "frame" it was read from. */
   unit?: 'page' | 'section' | 'frame' | 'sheet' | 'message';
+  /** The pages text recognition read with little confidence (under `LOW_OCR_CONFIDENCE`), by number; absent when there are none. */
+  unsurePages?: number[];
   /** An email or mailbox, or a PDF that holds an email thread: its messages and attachments. */
   email?: EmailView;
   /** The frozen copy already made from this document, if there is one. */
@@ -1632,6 +1634,8 @@ export interface ScanWord {
   y0: number;
   x1: number;
   y1: number;
+  /** How sure the recognizer was of this word, 0 to 100. Words kept before this was recorded have none. */
+  confidence?: number;
 }
 
 // The calls the screens can make are in ./api; they are re-exported here so one import serves both.

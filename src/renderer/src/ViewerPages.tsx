@@ -97,8 +97,11 @@ function drawScanWords(layer: HTMLElement, lines: ScanWord[][], w: number, h: nu
 }
 
 /**
- * Lay a page's own text over it, and when it has too little (maybe a scan), the words OCR read, so they can
- * be selected and highlighted. Stops before drawing the OCR words once `canceled()` is true.
+ * Lay a page's text over it so it can be selected and highlighted. A page that was read by OCR (`scan` has its words)
+ * gets the words OCR read, and the file's own text is not laid over them when it is more than a stamp: on a scan that
+ * carries someone else's text layer, or one that was read poorly, that text is not what the page's text is now, and
+ * highlights are found in the text the page was read as. A short own text (a Bates number) is laid with them as before.
+ * A page not read by OCR keeps its own text. Stops before drawing the OCR words once `canceled()` is true.
  */
 async function layTextLayer(
   page: Awaited<ReturnType<Pdf['getPage']>>,
@@ -107,17 +110,19 @@ async function layTextLayer(
   scan: () => Promise<ScanWord[][] | null>,
   canceled: () => boolean = () => false,
 ): Promise<void> {
+  // Asked for at once, so a page's own text is not held up by it; whether the page was read is known only by asking.
+  const asked = scan().catch(warnFailed('scanWords', null));
   const content = await page.getTextContent();
   await new pdfjs.TextLayer({ textContentSource: content, container, viewport }).render();
   const own = content.items
     .map((i) => ('str' in i ? i.str : ''))
     .join('')
     .trim();
-  if (own.length < SCAN_TEXT_CHARS) {
-    const lines = await scan().catch(warnFailed('scanWords', null));
-    if (canceled()) return;
-    if (lines) drawScanWords(container, lines, viewport.width, viewport.height);
-  }
+  const lines = await asked;
+  if (canceled() || !lines) return;
+  // More than a stamp is the file's old text, which is no longer the page's text.
+  if (own.length >= SCAN_TEXT_CHARS) container.replaceChildren();
+  drawScanWords(container, lines, viewport.width, viewport.height);
 }
 
 /**

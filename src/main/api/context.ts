@@ -654,17 +654,23 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
     return evidence.addFrozen(rec, bytes, actor, 'CiteSeal print to PDF');
   };
 
-  /** The words OCR read on a scanned page, with their places. Kept beside the stored copy once read. */
+  /**
+   * The words OCR read on a scanned page, with their places, as fractions of the page's picture. They were kept when
+   * the document was read, so nothing is read again; only a document whose words are gone (read by an earlier way of
+   * reading, or its kept files cleared) has that one page read again, and the words kept for next time.
+   */
   const scanLines = async (record: EvidenceRecord, page: number): Promise<ScanWord[][] | null> => {
-    if (!deps.ocrWords) return null;
-    const read = deps.ocrWords;
     const text = await evidence.text(record);
     if (text.unit !== 'page' || text.ocr?.[page] === undefined) return null;
-    const json = await evidence.derived(record, `scan-words-${page}.json`, async (bytes) => {
-      const scan = await pdfPageScan(bytes, page);
-      return Buffer.from(JSON.stringify(scan ? await read(scan.image, scan) : []));
-    });
-    return JSON.parse(json.toString('utf8')) as ScanWord[][];
+    const kept = evidence.keptWords(record, page);
+    if (kept) return kept;
+    if (!evidence.ocr || !/\.pdf$/i.test(record.name)) return null;
+    const scan = await pdfPageScan(evidence.readVerified(record), page);
+    const lines = scan
+      ? ((await evidence.ocr(scan.image, { width: scan.width, height: scan.height })).lines ?? [])
+      : [];
+    evidence.keepWords(record, page, lines);
+    return lines;
   };
 
   const transcribe = (rec: EvidenceRecord, actor: string, run: TranscribeRun) =>

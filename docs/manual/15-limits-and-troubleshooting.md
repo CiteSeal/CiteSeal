@@ -22,6 +22,14 @@
 - **Recognize text in languages other than English.** Text recognition (OCR) handles English only.
 - **Show every picture in a HEIC file.** Only the main picture is copied to PNG for viewing (see
   [chapter 14](14-file-types.md#heic-photographs)); bursts and depth maps are not shown.
+- **Read a handwritten number on a sticker.** A number written on an exhibit sticker is read as text, and often wrongly
+  ("302" may come out "202") or not at all. Look at the picture before relying on it, or have a model read the page (see
+  [chapter 14](14-file-types.md#when-ocr-was-unsure-of-a-page)).
+- **Read every page of a long scan by OCR.** The first 300 scanned pages of a PDF are read; later pages keep the text
+  the file has of its own, which is none for a scan. The assistant is told which pages these are.
+- **Read page numbers and captions without a mistake.** A page number at the foot of a scan is sometimes misread
+  ("Page 00"), and a caption in two columns is read down one column and then the other, so its sentences can run
+  together. The picture is the evidence; check the page against it.
 - **Read handwriting into quotable text with certainty.** A
   [formatted transcript](14-file-types.md#formatted-transcripts) can be quoted, but it is the model's reading; check
   it against the original. See [chapter 14](14-file-types.md#handwriting).
@@ -104,6 +112,7 @@
 | "Looked at picture" fails | The model or its provider does not accept pictures. Use a model that can read pictures ("vision") for that session. |
 | The browser sign-in to a storage service ends with an error | The settings your organization registered with Dropbox or Microsoft for the app (the redirect address or permissions) do not match [chapter 9](09-sources-and-cloud-storage.md). |
 | "is outside the folder this source is limited to" | The assistant tried to reach a file outside the project's folder. Add that folder as a source if it should be in scope. |
+| A highlight or quote on a word that is now read differently | A scan read by OCR is read again the first time it is opened after the app began reading scans differently, and when you press **Read again with text recognition**. A highlight or a finding made earlier keeps the words it was made with, and stays on record, with its comment. If OCR now reads one of those words another way, the highlight may not be drawn on the page where it was, because its words are no longer there. Select the words again as they are now and make a new highlight, and ask the assistant to record the finding again, which checks the quote against the page as it reads now. The earlier ones stay, so the change is on record. A text version made by the earlier reading is checked against the words it holds. |
 | A finding was not recorded: "citations could not be verified" | The quote was not word for word on that page. The assistant normally re-reads and tries again; if not, ask it to. |
 | "no longer matches its recorded SHA-256" | The stored copy of a document on this computer was damaged or changed. Do not rely on it; acquire the file again and keep the audit entry. |
 | A video "could not be decoded on this computer" | Its encoding is not supported here. The details stored inside the file (such as its author, dates and the software that made it) can still be read; convert a copy outside the app if you need to see frames, and note that the copy is not the original. |

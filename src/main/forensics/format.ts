@@ -3,6 +3,7 @@ import type { ModelTurn } from '../models/types';
 import type { AuditLog } from '../audit';
 import type { EvidenceStore } from '../evidence';
 import { now, sha256Hex } from '../util';
+import { bodyHeight, charWidth, median, usualLineGap } from './layout';
 import { madeWhen, type PageJob, runLive } from './pagejob';
 import { pageHeading, type RenderPdf, stripFences, type TranscribeResult, type TranscribeRun } from './transcribe';
 
@@ -62,22 +63,12 @@ The board met twice in the quarter and approved the budget for the new site.
 /** One line of layout text per OCR line. Columns are 1/100 of the page's width. */
 export function layoutText(lines: ScanWord[][]): string {
   if (lines.length === 0) return '';
-  const heights = lines.map((l) => median(l.map((w) => w.y1 - w.y0))).filter((h) => h > 0);
-  const body = median(heights);
-  // The width of one character, from the words themselves, to turn gaps into spaces.
-  let chars = 0,
-    width = 0;
-  for (const l of lines)
-    for (const w of l) {
-      chars += w.text.length;
-      width += w.x1 - w.x0;
-    }
-  const charW = chars > 0 ? width / chars : 0.01;
-  // Space between lines, against the page's usual spacing, so a double-spaced page is not all blank lines.
+  const body = bodyHeight(lines);
+  const charW = charWidth(lines);
+  const usual = usualLineGap(lines);
   const tops = lines.map((l) => Math.min(...l.map((w) => w.y0)));
   const bottoms = lines.map((l) => Math.max(...l.map((w) => w.y1)));
   const gaps = tops.slice(1).map((t, i) => t - bottoms[i]);
-  const usual = Math.max(median(gaps.filter((g) => g > 0)), body * 0.3);
   const out: string[] = [];
   lines.forEach((line, n) => {
     const height = median(line.map((w) => w.y1 - w.y0));
@@ -94,12 +85,6 @@ export function layoutText(lines: ScanWord[][]): string {
     out.push(text.trimEnd());
   });
   return out.join('\n');
-}
-
-function median(xs: number[]): number {
-  if (xs.length === 0) return 0;
-  const s = [...xs].sort((a, b) => a - b);
-  return s[Math.floor(s.length / 2)];
 }
 
 /** The words of a text, for comparing: letters and digits only, capitals kept. Markdown and checkboxes are left out. */

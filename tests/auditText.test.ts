@@ -71,6 +71,12 @@ describe('audit descriptions', () => {
     );
   });
 
+  it('says a person had a document read again by text recognition', () => {
+    expect(
+      say('mem_1', 'evidence.access', { evidenceId: 'ev_7bec88d848b94ff2', name: 'x.pdf', via: 'read_again' }),
+    ).toBe('Rey Rodrigues opened “20181015-Day-1.pdf” (to read it again with text recognition).');
+  });
+
   it('says a transcript call sent one page picture', () => {
     expect(
       say('mem_1', 'model.request', {

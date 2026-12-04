@@ -4,7 +4,8 @@ export interface PlacedLine {
 }
 
 const LINE_NUMBER = /^\d{1,2}$/;
-const MIN_NUMBERED = 8;
+/** The fewest numbered lines that make a page a numbered transcript page. */
+export const MIN_NUMBERED = 8;
 
 const median = (xs: number[]) => {
   const s = [...xs].sort((a, b) => a - b);

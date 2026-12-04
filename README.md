@@ -77,6 +77,7 @@ not. Without the variable, Box always uses the organization's own registration.
   more than drawing lives in a hook or a plain module beside the screen and is tested there, in a DOM, against a
   stand-in for the main process: `useSessions`, `useViewedDocument`, `usePageTracking`, `useFrames`, `useLoader`,
   `viewerMarks`, `fileFilters`. `src/shared/types.ts` – types; `src/shared/api.ts` – the IPC contract.
+- `src/main/forensics/` – the readers of what a file holds. How a scan or picture is read by OCR is split across small modules, each tested on its own: `ocr.ts` (the recognizer and its settings), `pdfpage.ts` (what a PDF page's drawing instructions say about its pictures and its text), `pagekind.ts` (which pages are read by the recognizer and why), `textlayer.ts` (whether a page's own text shows the marks of a poor earlier reading), `layout.ts` (headers, footers and stamps taken out of the words of a read page), `readpage.ts` (the page's text made from the reading and that layout), `imagesize.ts` (a picture's size from its header, to turn pixel boxes into fractions of the page) and `textversion.ts` (a plain-text version's file read back into pages). `transcript.ts` puts a court transcript's margin line numbers beside their lines.
 - `src/main/api/` – the calls the screens can make, grouped by subject. The shared context (`api/context.ts`) is a few stores plus six services (`team`, `access`, `storage`, `models`, `transcripts`, `speechWork`), and each group names the parts of each it uses. `src/main/apiArgs.ts` checks what every call carries before it runs; a new method needs an entry there (a compile error says so) and, if it changes nothing, one in `API_READS`.
 - `server/protocol` – what the app and a workspace server agree on; imported by both (see "The protocol, in one place").
 
@@ -403,6 +404,16 @@ Besides browsing and reading, the AI assistant can:
 
 Photographs and scans of documents are read by OCR on this computer (English only; the recognizer and its data ship
 with the app). Text read that way is marked, and a finding that quotes it carries a "read by OCR" label.
+
+**Reading a scan.** `OCR_ENGINE` in `src/main/forensics/ocr.ts` names the recognizer and its settings, and is kept with every text read by it. A reading that came from other settings is not taken as read, so a document read before a change of settings is read again the next time it is opened, and gets a second `.ocr.txt` version; the earlier one stays on record and reads as the words it held (`textversion.ts`). One reading of a page gives its text, its confidence and each word's place; the words are kept per page beside the copy (`scan-words-<page>-r<version>.json`). A PDF page with a picture is read by the recognizer when it has under 200 characters of its own (`SCAN_TEXT_CHARS`), when it is a scan whose picture covers the page and whose text is a hidden layer, or when its own text shows the marks of a poor reading (`textlayer.ts`). In the last two cases the reading replaces the page's text if its confidence is `LOW_OCR_CONFIDENCE` (60) or more; the file's own text is kept aside, with the reason, and written under the page in the plain-text version. Headers, footers and stamps on a read page are written after the body as `[header]`, `[footer]` and `[stamp: "…"]` (`layout.ts`); a running header or footer needs three pages. `EvidenceStore.readAgain` (the document screen's **Read again with text recognition**) discards the kept text and words and reads through the same path as any reading.
+
+`scripts/ocr-eval.mjs` is a developer measurement, not part of the app. It reads the pictures of chosen pages of a scanned PDF under many recognizer settings (model, page segmentation mode, dpi, upscaling) and scores each run:
+
+```bash
+node scripts/ocr-eval.mjs <pdf> --pages 1,3,169 --out <folder> [--reference <folder of page-N.txt>] [--quick]
+```
+
+It writes each run's text and words and a `summary.csv` under `<folder>`, and prints the same as a table; the header of the script lists every option. On eight sample pages, automatic page segmentation (3) at 300 dpi with the smaller `best_int` English model raised the mean confidence from 82.6 to 89.3; upscaling the picture did not help. Those are the settings in `ocr.ts`.
 
 **Video.** Frames are decoded on this computer by the video decoder built into the app, in a hidden page with no
 network access, so no extra software is needed. MP4, MOV and WebM files using H.264, VP8, VP9 or AV1 work; HEVC

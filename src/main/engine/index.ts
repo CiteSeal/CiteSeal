@@ -6,7 +6,7 @@ import { createApi } from '../api';
 import { AuditLog } from '../audit';
 import { FolderDrive } from '../connectors/demo';
 import { EvidenceStore } from '../evidence';
-import { localOcr, localOcrWords, OCR_WORKERS, stopOcr, warmOcr } from '../forensics/ocr';
+import { localOcr, OCR_ENGINE, OCR_WORKERS, stopOcr, warmOcr } from '../forensics/ocr';
 import type { SpeechOptions, SpeechRecogniser } from '../forensics/speech';
 import type { VideoOpener } from '../forensics/video';
 import { newMediaAddress } from '../mediaAddress';
@@ -92,7 +92,7 @@ export function startEngine(
     const evidence = new EvidenceStore(dataDir, store, audit);
     evidence.ocr = localOcr;
     evidence.ocrParallel = OCR_WORKERS;
-    evidence.ocrEngine = 'tesseract.js 7, English';
+    evidence.ocrEngine = OCR_ENGINE;
     evidence.video = video;
     // Started a little after the window, so it does not slow the start, and is ready by the first scan.
     warming = setTimeout(warmOcr, 4000);
@@ -123,7 +123,6 @@ export function startEngine(
       openFolder: (folder) => shell.note('openFolder', folder),
       setTheme: (theme) => shell.note('setTheme', theme),
       openWindow: (query) => shell.note('openWindow', query),
-      ocrWords: localOcrWords,
       ...(init.speechModelDir ? { speech: { modelDir: init.speechModelDir, recognise, fetch } } : {}),
       emit: (event) => shell.note('emit', event),
       changed: (change) => shell.note('changed', change ?? { scope: 'team' }),

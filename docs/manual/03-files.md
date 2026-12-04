@@ -129,6 +129,10 @@ written to the file.
 **Transcribe…**, beside **Edit** on a scan, PDF or picture, has an AI model write the document out in the original's
 layout, as a PDF saved beside it (see [Formatted transcripts](14-file-types.md#formatted-transcripts) in chapter 14).
 
+**Read again with text recognition**, under **Text recognition** in the panel beside a PDF, picture or HEIC photograph,
+throws away the words read from it and reads it again. When text recognition was unsure of some pages, the panel counts
+them and offers **Have a model read this document** (see [Reading again](14-file-types.md#reading-again) in chapter 14).
+
 ### Moving between pages
 
 A PDF of more than one page has a page navigator at the top, beside the zoom buttons, showing the page in view and
@@ -324,6 +328,11 @@ When a document is read by OCR, the app also saves the result as a plain-text fi
 recognizer it came from. It can be opened, searched and quoted like any document, and quotes from it keep the **read
 by OCR** label. Opening it is always recorded against the original too, so the original's entries in the audit log
 include every use of its text version.
+
+A page whose own text was set aside in favor of OCR's reading has that text written under it in the text version, with
+the reason (see [chapter 14](14-file-types.md#which-pages-of-a-pdf-are-read-by-ocr)). A document read again after a
+change in how the app reads scans gets a second text version, listed beside the first; the first stays on record and
+reads as the words it held.
 
 ### Formatted transcripts written by a model
 

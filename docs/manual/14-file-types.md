@@ -6,14 +6,14 @@ the assistant can read.
 
 | Kind of file | How it is read | Can be quoted in a finding |
 |---|---|---|
-| PDF with text, Word (.docx and .doc, see below), and any plain-text file: text, CSV, HTML, source code, scripts, logs | The text is taken from the file. | Yes |
+| PDF with text, Word (.docx and .doc, see below), and any plain-text file: text, CSV, HTML, source code, scripts, logs | The text is taken from the file. A page that is a scan, or whose text is a poor reading, is read by OCR instead (see [below](#text-read-by-ocr)). | Yes |
 | Email: a message (.eml, Outlook .msg) or a mailbox (.mbox) | Each message's headers and body; its attachments open as documents of their own (see below). | Yes |
 | Spreadsheet: Excel (.xlsx, .xlsm, .xls) or OpenDocument (.ods) | Each sheet's cells, row by row, with its formulas, comments and what it keeps hidden (see below). | Yes, with the sheet and cells |
 | Scanned PDF, photograph or screenshot of a document (PNG, JPEG, WebP, BMP, GIF, HEIC) | Read by text recognition (OCR) on this computer: the app reads the printed text in the picture or scan. | Yes, labeled "read by OCR" |
 | Photograph of something else | The details stored inside the file (such as its author, dates and the software that made it), and the model can look at it. | No (see below) |
 | Video (MP4, MOV, WebM) | Up to 40 frames spread across the video, no closer than a second apart, with on-screen writing read by OCR; the model can look at frames. What is said is read once you make a speech transcript. | On-screen writing, labeled with frame and time; speech, from its transcript |
 | Sound recording (MP3, WAV, M4A, AAC, OGG, Opus, FLAC) | Not read until you make a speech transcript: the app writes out what is said, on this computer. You can play it in the app. | Yes, from the speech transcript, with the time |
-| Handwriting | OCR is unreliable; the model looks at the picture and reads it itself. | Only from a formatted transcript (see below) |
+| Handwriting | OCR is unreliable, and so is a handwritten number on a sticker; the model looks at the picture and reads it itself. | Only from a formatted transcript (see below) |
 | Anything else (archives, older PowerPoint files) | Acquired and fingerprinted; the stored details where available. | No |
 
 ## Word documents
@@ -169,13 +169,41 @@ copied; the audit log records how many the file holds.
 ## Text read by OCR
 
 OCR runs on your computer; the picture is not sent anywhere for it. It reads printed English. In a PDF, up to 300
-scanned pages are read by OCR; pages after that are not. Several pages are read at once (up to four, fewer on a
-computer with few processor cores), shared by everything reading at the time.
+scanned pages are read by OCR; pages after that keep the text the file has of its own, and the assistant is told which
+pages they are. Several pages are read at once (up to four, fewer on a computer with few processor cores), shared by
+everything reading at the time.
 
 A document is read by OCR the first time anyone opens it, you or a helper, or when the app indexes it for search.
 While it is read, it is listed at the bottom of the sidebar, under any transcriptions, with how many of its pages are
 read and for how long; click it to open the document. It goes from the list once its reading ends, and the text read
 is kept, so opening it again is immediate. When two ask for the same document at once, it is read once for both.
+
+### Which pages of a PDF are read by OCR
+
+A page that has a picture on it is read by OCR when any one of these is so:
+
+- **It has little text of its own:** under 200 characters. A short digital stamp on a scan, such as an exhibit number
+  or a case number, does not make the page one that already has text.
+- **It is a scan with text hidden under the picture.** The picture covers the page, and the text the file holds is an
+  invisible layer, put there by someone else's earlier OCR.
+- **Its own text looks like a poor reading.** Odd characters, words run together, words with no vowels, letters mixed
+  with digits and common scanning mistakes are signs of text that an earlier program read badly.
+
+For the second and third, the app trusts its own reading only when OCR was fairly sure of it (a confidence of 60% or
+more). Then OCR's reading becomes the page's text, and the page is marked as read by OCR like any other. When OCR was
+less sure, the file's own text stays as the page's text.
+
+The file's own text is not thrown away. When OCR's reading takes the place of it, the app keeps the file's own text
+aside with the reason it was set aside, and writes it under that page in the document's plain-text version (see
+[chapter 3](03-files.md#text-versions-of-documents-read-by-ocr)), after a line such as:
+
+```
+--- page 3: the file's own text, set aside (the page is a scan with a hidden text layer) ---
+```
+
+A page with a picture that has text of its own, and none of these signs, keeps that text.
+
+### What OCR reads, and how it is written
 
 OCR can misread characters, most often digits and names, so:
 
@@ -185,16 +213,56 @@ OCR can misread characters, most often digits and names, so:
 - the OCR result is saved as a plain-text version of the document, listed under the original on the Files tab
   (see [chapter 3](03-files.md#text-versions-of-documents-read-by-ocr)).
 
+On a page read by OCR, what sits at the top and bottom of the page, and any stamp or sticker, is written after the
+page's own words, one to a line, so it does not run into the sentences:
+
+```
+[header] SMITH V. JONES
+[footer] Page 3 of 12
+[stamp: "STATE'S EXHIBIT 302"]
+```
+
+A header or footer is a line that repeats near the top or bottom of most pages, so a document needs at least three
+pages for the app to tell one. A quote is checked without these lines, and a quote that runs across a line that ends
+in a hyphen is still found, whether the word is joined, hyphenated or spaced.
+
 On a court transcript page with line numbers down the left margin, each number is kept at the start of the line it
 numbers (` 12  Q. Where were you that night?`), so the assistant can cite page and line. A quote that runs across two
 lines is still found, without the line number between them.
 
 When OCR was unsure of a page, the assistant is told the text is unreliable, usually because of handwriting, a poor
-scan or a picture with little writing in it.
+scan or a picture with little writing in it. The document panel counts those pages (see
+[below](#when-ocr-was-unsure-of-a-page)).
+
+### Reading again
+
+The app reads scans a little differently than it once did. A document read by OCR in an earlier version is read again
+the first time it is opened afterward, which can take as long as the first reading did.
+
+A document read again this way gets a second plain-text version. It is listed beside the first, which stays on record
+and reads as the words it held, so a finding that quoted it is still checked against those words. Reading it again
+after that, with the same settings, adds no further version.
+
+A highlight or a quote on a word that is now read differently is checked against the page's words as they are now;
+see [chapter 15](15-limits-and-troubleshooting.md#troubleshooting).
+
+To make the app read a document again, open a PDF, picture or HEIC photograph and press **Read again with text
+recognition** under **Text recognition** in the panel beside the page. The text and words kept for it are thrown away
+and read again, listed at the bottom of the sidebar while it is read. The page then shows the new words, and the
+reading is recorded in the audit log as the document opened to read it again. A copy the app made, such as a text
+version, cannot be read again; read its original. Viewers cannot read again ([roles](10-teams.md#roles)).
+
+### When OCR was unsure of a page
+
+When OCR read a page with little confidence (under 60%), the panel beside the page says so, for example "Text
+recognition was unsure of 3 pages (pages 4, 9, 12). The words it read there may be wrong." Beside it is **Have a model
+read this document**. It opens the same dialog as **Transcribe…**, with **From page pictures** already chosen, so only
+models that can read pictures are offered (see [Formatted transcripts](#formatted-transcripts)). Nothing is sent until
+you press the dialog's button, and it names where the pictures go first. Each page sent is logged as ever.
 
 ## Formatted transcripts
 
-OCR gives plain text and loses the layout: a table becomes a run of words, and a form loses which answer goes with
+OCR gives plain text and loses most of the layout: a table becomes a run of words, and a form loses which answer goes with
 which question. Where that matters for a scan or photograph, make a transcript in one of two ways:
 
 - **From the document:** open a PDF or picture and press **Transcribe…** beside File details (it is also on the

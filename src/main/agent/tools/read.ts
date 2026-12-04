@@ -1,4 +1,4 @@
-import { errorText } from '../../../shared/text';
+import { errorText, LOW_OCR_CONFIDENCE } from '../../../shared/text';
 import { z } from 'zod';
 import { clock } from '../../../shared/time';
 import { normalizeForMatch } from '../../extract';
@@ -11,12 +11,10 @@ export function readTools(kit: ToolKit): AgentTool[] {
   const { ctx, project, evidence, agentActor, sourceById, open } = kit;
 
   const PAGE_CHAR_BUDGET = 60_000;
-  /** Below this, OCR text is more likely wrong than right: handwriting, a poor scan, or a picture with little writing. */
-  const LOW_OCR_CONFIDENCE = 60;
 
   const renderPages = async (evidenceId: string, startPage: number, via: string) => {
     const rec = await open(evidenceId, via);
-    const { unit, pages, ocr, times } = await evidence.text(rec);
+    const { unit, pages, ocr, times, unread } = await evidence.text(rec);
     if (startPage > pages.length) {
       throw new Error(`start_page ${startPage} is past the end; the document has ${pages.length} ${unit}s.`);
     }
@@ -119,6 +117,13 @@ export function readTools(kit: ToolKit): AgentTool[] {
             ocr_note:
               'These pages are pictures of text, read by OCR. Characters can be misread, especially digits and names. ' +
               'Quote the text exactly as it appears here, say that it was read by OCR, and use view_image to check anything that matters.',
+          }
+        : {}),
+      ...(unread && unread.length > 0
+        ? {
+            unread_note:
+              `${unit} ${unread.length > 20 ? `${unread.slice(0, 20).join(', ')} and ${unread.length - 20} more` : unread.join(', ')} ${unread.length === 1 ? 'was' : 'were'} not read by text recognition, which stops after ` +
+              'a fixed number of pages in one document; they carry the text the file itself holds, which may be a poor reading or empty.',
           }
         : {}),
       ...(shaky.length > 0

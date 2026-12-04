@@ -434,6 +434,7 @@ const VIA: Record<string, string> = {
   viewer: 'in the viewer',
   unlock: 'to give its password',
   freeze: 'to freeze it',
+  read_again: 'to read it again with text recognition',
   transcribe: 'to transcribe it',
   speech: 'to write out its speech',
   transcribe_speech: 'to write out its speech',

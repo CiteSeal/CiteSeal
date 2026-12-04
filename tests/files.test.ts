@@ -1435,6 +1435,66 @@ describe('transcribing a document from the Evidence tab', () => {
   });
 });
 
+describe('reading a document again by text recognition', () => {
+  it('reads a picture again on a person’s request, records who asked, and is refused for a viewer and for a copy', async () => {
+    const dir = tempDir();
+    const store = new Store(dir);
+    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
+    const evidence = new EvidenceStore(dir, store, audit);
+    let said = 'Invoice 7';
+    let calls = 0;
+    evidence.ocr = async () => {
+      calls += 1;
+      return { text: said, confidence: 80 };
+    };
+    const fx = fixture();
+    fx.drive.put('/Case/invoice.png', fs.readFileSync(path.join(__dirname, 'fixtures', 'scan.png')));
+    const api = createApi({
+      store,
+      audit,
+      secrets: new MemorySecretStore(),
+      evidence,
+      openUrl: async () => {},
+      emit: () => {},
+      chooseSavePath: async () => null,
+      connectorFor: () => fx.drive,
+      publicIp: async () => null,
+    });
+    store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
+    const project = await api.createProject({ name: 'P', description: '' });
+    await api.addSource(project.id, 'conn_1', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
+    const original = await evidence.acquire({
+      projectId: project.id,
+      source: store.db.projects[0].sources[0],
+      connector: fx.drive,
+      fileRef: '/Case/invoice.png',
+      actor: store.db.workspace.currentMemberId,
+    });
+    expect((await evidence.text(original)).pages[0]).toBe('Invoice 7');
+    expect(calls).toBe(1);
+
+    said = 'Invoice 7 (second reading)';
+    await api.readAgain(project.id, original.id);
+    expect(calls).toBe(2);
+    expect((await evidence.text(original)).pages[0]).toBe('Invoice 7 (second reading)');
+    expect(
+      audit
+        .readAll()
+        .filter((e) => e.action === 'evidence.access' && (e.detail as { via: string }).via === 'read_again'),
+    ).toHaveLength(1);
+
+    // A copy the app made is not read; its original is.
+    const [version] = evidence.textVersionsOf(original);
+    await expect(api.readAgain(project.id, version.id)).rejects.toThrow(/copy the app made/);
+    // A viewer cannot ask for it.
+    await api.saveMember({ name: 'Vic Viewer', email: '', role: 'viewer' });
+    const vic = store.db.workspace.members.find((m) => m.name === 'Vic Viewer')!.id;
+    await api.updateProject(project.id, { memberIds: [store.db.workspace.currentMemberId, vic] });
+    store.db.workspace.currentMemberId = vic;
+    await expect(api.readAgain(project.id, original.id)).rejects.toThrow(/owner or reviewer/);
+  });
+});
+
 describe('a document being read by text recognition', () => {
   it('is in the app state while it is read and told to the screen as it starts, moves on and ends', async () => {
     const dir = tempDir();

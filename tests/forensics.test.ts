@@ -6,7 +6,7 @@ import { extractPages } from '../src/main/extract';
 import { compareTexts, extractFacts } from '../src/main/forensics/analysis';
 import { evidenceImage, imageKey } from '../src/main/forensics/images';
 import { inspectMetadata, parsePdfDate } from '../src/main/forensics/metadata';
-import { localOcr, stopOcr } from '../src/main/forensics/ocr';
+import { localOcr, OCR_ENGINE, stopOcr } from '../src/main/forensics/ocr';
 import { spreadTimes, type VideoOpener } from '../src/main/forensics/video';
 import { stripFences, transcribeDocument, transcribeJob, transcriptPages } from '../src/main/forensics/transcribe';
 import { finishBatch, submitBatch } from '../src/main/forensics/pagejob';
@@ -88,6 +88,22 @@ describe('reading text from pictures', () => {
     expect(t.pages[0]).toContain('Invoice 1042 is due on 14 March 2024');
     expect(t.pages[0]).toContain('51,200.00');
     expect(t.ocr?.[1]).toBeGreaterThan(60);
+  }, 60_000);
+
+  it('returns each word with where it sits as a fraction of the picture, and names its settings', async () => {
+    const read = await localOcr(file('scan.png'), { width: 1100, height: 520 });
+    const words = read.lines.flat();
+    expect(words.map((w) => w.text)).toContain('PAYMENT');
+    for (const w of words) {
+      expect(w.x0).toBeGreaterThanOrEqual(0);
+      expect(w.x1).toBeLessThanOrEqual(1);
+      expect(w.y1).toBeLessThanOrEqual(1);
+      expect(w.x1).toBeGreaterThan(w.x0);
+      expect(w.confidence).toBeGreaterThanOrEqual(0);
+    }
+    // Without the picture's size only the text comes back.
+    expect((await localOcr(file('scan.png'))).lines).toEqual([]);
+    expect(OCR_ENGINE).toBe('tesseract.js 7, English (best_int), automatic segmentation, 300 dpi');
   }, 60_000);
 
   it('reads a scanned PDF page that has no text of its own', async () => {

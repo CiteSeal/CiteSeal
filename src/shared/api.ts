@@ -318,6 +318,11 @@ export interface Api {
     profileId: string,
     from?: 'pictures' | 'ocr',
   ): Promise<string>;
+  /**
+   * Throws away what was read from a PDF, picture or HEIC photograph and reads it again by text recognition. Two
+   * asking at once share one reading. Only an original can be read again, not a copy the app made.
+   */
+  readAgain(projectId: string, evidenceId: string): Promise<void>;
   /** Sends the pages as one batch, answered within 24 hours for less. The copy is saved when the answers come back. */
   batchTranscribe(
     projectId: string,

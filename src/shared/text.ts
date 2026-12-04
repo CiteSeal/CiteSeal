@@ -13,6 +13,13 @@ export const plural = (n: number, one: string, many = `${one}s`): string => `${n
  */
 export const SCAN_TEXT_CHARS = 200;
 
+/**
+ * Below this confidence (0 to 100), text read by OCR is more likely wrong than right: handwriting, a poor scan, or a
+ * picture with little writing. The assistant is told to look at such a page itself, and a page of a PDF that carries
+ * its own text keeps that text when the recognizer is this unsure of its reading.
+ */
+export const LOW_OCR_CONFIDENCE = 60;
+
 /** Line breaks and spacing differ between renderings of the same words, so none of it counts when a quote is matched. */
 export const squash = (text: string): string => text.normalize('NFKC').replace(/\s+/g, '');
 

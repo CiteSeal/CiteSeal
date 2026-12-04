@@ -1,6 +1,14 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {
+  PDFDocument,
+  popGraphicsState,
+  pushGraphicsState,
+  setTextRenderingMode,
+  StandardFonts,
+  TextRenderingMode,
+} from 'pdf-lib';
 import type { CloudEntry, CloudPage, Project, Source } from '../src/shared/types';
 import { AuditLog } from '../src/main/audit';
 import { createConnector } from '../src/main/connectors';
@@ -342,4 +350,28 @@ export function compoundFile(streams: Record<string, Buffer>): Buffer {
   for (let i = 0; i < 109; i++) header.writeUInt32LE(i < fatSectors ? i : NONE, 0x4c + i * 4);
   const pad = (b: Buffer, sectors: number) => Buffer.concat([b, Buffer.alloc(sectors * 512 - b.length)]);
   return Buffer.concat([header, fat, dir, miniFatBytes, pad(miniStream, miniStreamSectors), ...big]);
+}
+
+/**
+ * A PDF whose every page is the picture of a scan (tests/fixtures/scan.png, a page of 1100 by 520), with the page's own
+ * text drawn in the way `how` says: invisibly over the picture, under it (covered), or visibly over it.
+ */
+export async function scanPdf(pages: { text?: string; how?: 'invisible' | 'under' | 'over' }[]): Promise<Buffer> {
+  const doc = await PDFDocument.create();
+  const image = await doc.embedPng(fs.readFileSync(path.join(__dirname, 'fixtures', 'scan.png')));
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  for (const { text, how } of pages) {
+    const page = doc.addPage([image.width, image.height]);
+    const draw = () => {
+      if (!text) return;
+      if (how === 'invisible')
+        page.pushOperators(pushGraphicsState(), setTextRenderingMode(TextRenderingMode.Invisible));
+      page.drawText(text, { x: 10, y: 10, size: 8, font, maxWidth: 1000, lineHeight: 9 });
+      if (how === 'invisible') page.pushOperators(popGraphicsState());
+    };
+    if (how === 'under') draw();
+    page.drawImage(image, { x: 0, y: 0, width: image.width, height: image.height });
+    if (how !== 'under') draw();
+  }
+  return Buffer.from(await doc.save());
 }

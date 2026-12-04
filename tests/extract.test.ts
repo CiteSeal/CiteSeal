@@ -1,5 +1,11 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { extractPages, quoteAppears, splitSections, UnsupportedDocument } from '../src/main/extract';
+import { imageSize } from '../src/main/forensics/imagesize';
+import { readingRule, type PageFacts } from '../src/main/forensics/pagekind';
+import type { ScanWord } from '../src/shared/types';
+import { scanPdf } from './helpers';
 
 /** Two-page PDF built by hand; offsets are computed so the xref table is valid. */
 function tinyPdf(pageTexts: string[]): Buffer {
@@ -73,5 +79,210 @@ describe('quotes from a Markdown file', () => {
     expect(quoteAppears(md, 'one two', true)).toBe(true);
     expect(quoteAppears(md, 'date printed on P9, wrong by a year', false)).toBe(false);
     expect(quoteAppears(md, 'wrong by two years', true)).toBe(false);
+  });
+});
+
+describe('quotes across a hyphen at the end of a line', () => {
+  const page = 'The order was court-\nmandated and the parties\ncomplied.';
+  it('are found whether they join the word, keep the hyphen or space it', () => {
+    for (const quote of ['court mandated', 'court-mandated', 'courtmandated', 'The order was court-mandated'])
+      expect(quoteAppears(page, quote)).toBe(true);
+    expect(quoteAppears(page, 'court mandate')).toBe(true); // a prefix of the joined word, as any quote may be
+    expect(quoteAppears(page, 'courtroom mandated')).toBe(false);
+  });
+  it('are found on a transcript page, with its line numbers, and past the lines written after the body', () => {
+    const lines = Array.from({ length: 9 }, (_, i) => `${String(i + 1).padStart(2)}  words on line ${i + 1}`);
+    lines[2] = ' 3  a court-';
+    lines[3] = ' 4  mandated search of';
+    expect(quoteAppears(lines.join('\n'), 'a court mandated search')).toBe(true);
+    const tagged = `${lines.join('\n')}\n[footer] Page 4 of 9\n[stamp: "STATE'S EXHIBIT 302"]`;
+    expect(quoteAppears(tagged, 'a court-mandated search of words on line 5')).toBe(true);
+    expect(quoteAppears(tagged, 'words on line 9 Page 4 of 9')).toBe(false);
+  });
+  it('leave a hyphen inside a line alone', () => {
+    expect(quoteAppears('a well-known fact', 'well known')).toBe(false);
+    expect(quoteAppears('a well-known fact', 'well-known fact')).toBe(true);
+  });
+});
+
+describe('which pages of a PDF are read by the recognizer', () => {
+  const facts = (over: Partial<PageFacts>): PageFacts => ({
+    chars: 1200,
+    hasPicture: true,
+    coverage: 1,
+    hiddenText: false,
+    score: { suspect: false, reasons: [] },
+    ...over,
+  });
+  it('reads a page with little text of its own that has a picture', () => {
+    expect(readingRule(facts({ chars: 40 }))).toEqual({ rule: 'short', reasons: [] });
+    expect(readingRule(facts({ chars: 0, coverage: 0.1 }))?.rule).toBe('short');
+    expect(readingRule(facts({ chars: 40, hasPicture: false }))).toBeNull();
+  });
+  it('reads a full-page scan that carries a hidden text layer, and says why', () => {
+    expect(readingRule(facts({ hiddenText: true }))).toEqual({
+      rule: 'hidden',
+      reasons: ['the page is a scan with a hidden text layer'],
+    });
+    expect(readingRule(facts({ hiddenText: true, coverage: 0.79 }))).toBeNull();
+    expect(readingRule(facts({ hiddenText: true, coverage: 0.8 }))?.rule).toBe('hidden');
+  });
+  it('keeps a digital page with visible text over a picture', () => {
+    expect(readingRule(facts({ hiddenText: false }))).toBeNull();
+    expect(readingRule(facts({ hiddenText: true, hasPicture: false }))).toBeNull();
+  });
+  it('reads a page whose own text shows the marks of a poor reading, with the scorer’s reasons', () => {
+    const score = { suspect: true, reasons: ['9% of words look like common scanning mistakes'] };
+    expect(readingRule(facts({ score, coverage: 0.3 }))).toEqual({ rule: 'suspect', reasons: score.reasons });
+    expect(readingRule(facts({ score, hiddenText: true }))).toEqual({
+      rule: 'hidden',
+      reasons: ['the page is a scan with a hidden text layer', ...score.reasons],
+    });
+    expect(readingRule(facts({ score: null }))).toBeNull();
+  });
+});
+
+describe('reading the pages of a PDF made of pictures', () => {
+  const scan = fs.readFileSync(path.join(__dirname, 'fixtures', 'scan.png'));
+  const LONG =
+    'This page carries the words of an earlier recognizer, which a reviewer cannot see on the page but a search can. '.repeat(
+      3,
+    );
+
+  /** One word on a line, 1% of the page wide per character. */
+  const line = (text: string, x: number, y: number): ScanWord[] =>
+    text
+      .split(' ')
+      .map((t, i) => ({ text: t, x0: x + i * 0.1, y0: y, x1: x + i * 0.1 + t.length * 0.01, y1: y + 0.02 }));
+  /** Eight body lines and a footer that repeats from page to page, as the recognizer would return them. */
+  const pageLines = (n: number, sticker = false): ScanWord[][] => [
+    ...Array.from({ length: 8 }, (_, i) => line(`Body ${n} line ${i} runs across`, 0.1, 0.2 + i * 0.04)),
+    line(`Page ${n} of 9`, 0.4, 0.95),
+    ...(sticker ? [line("STATE'S EXHIBIT 302", 0.7, 0.9)] : []),
+  ];
+
+  /** A recognizer that returns the page's lines as the numbered call it is. */
+  const recognizer = (sticker = false) => {
+    let calls = 0;
+    const seen: { size?: { width: number; height: number } }[] = [];
+    const ocr = async (_: Buffer, size?: { width: number; height: number }) => {
+      const n = ++calls;
+      seen.push({ size });
+      const lines = pageLines(n, sticker);
+      return {
+        text: lines.map((l) => l.map((w) => w.text).join(' ')).join('\n'),
+        confidence: 90,
+        lines,
+      };
+    };
+    return { ocr, seen, calls: () => calls };
+  };
+
+  it('sets the footer and a corner sticker after the body, and gives back every word', async () => {
+    const pdf = await scanPdf([{}, {}, {}]);
+    const r = recognizer(true);
+    const t = await extractPages(pdf, 'exhibits.pdf', { ocr: r.ocr, parallel: 1 });
+    expect(r.seen[0].size).toEqual({ width: 1100, height: 520 });
+    expect(Object.keys(t.ocr!)).toEqual(['1', '2', '3']);
+    t.pages.forEach((page, i) => {
+      const n = i + 1;
+      expect(page.split('\n')).toEqual([
+        ...Array.from({ length: 8 }, (_, k) => `Body ${n} line ${k} runs across`),
+        '[stamp: "STATE\'S EXHIBIT 302"]',
+        `[footer] Page ${n} of 9`,
+      ]);
+      // All words, tagged ones too, as fractions of the page, for the viewer.
+      expect(t.words![n]).toHaveLength(10);
+      expect(t.words![n].flat().some((w) => w.text === "STATE'S")).toBe(true);
+    });
+  });
+
+  it('leaves a page as the recognizer wrote it where nothing is a header, footer or stamp', async () => {
+    const r = recognizer();
+    const t = await extractPages(await scanPdf([{}]), 'one.pdf', { ocr: r.ocr });
+    expect(t.pages[0]).toBe(
+      pageLines(1)
+        .map((l) => l.map((w) => w.text).join(' '))
+        .join('\n'),
+    );
+  });
+
+  it('writes a short stamp the file carries after the body, and other short text before it', async () => {
+    const t = await extractPages(await scanPdf([{ text: 'ABC00123' }, { text: 'Received by hand' }]), 'two.pdf', {
+      ocr: recognizer().ocr,
+    });
+    const body = (n: number) =>
+      pageLines(n)
+        .map((l) => l.map((w) => w.text).join(' '))
+        .join('\n');
+    expect(t.pages[0]).toBe(`${body(1)}\n[stamp: "ABC00123"]`);
+    expect(t.pages[1]).toBe(`Received by hand\n${body(2)}`);
+    expect(t.own).toBeUndefined();
+  });
+
+  it('reads a scan under an invisible or covered text layer, and keeps what the file said', async () => {
+    const pdf = await scanPdf([
+      { text: LONG, how: 'invisible' },
+      { text: LONG, how: 'under' },
+      { text: LONG, how: 'over' },
+    ]);
+    const r = recognizer();
+    const t = await extractPages(pdf, 'layers.pdf', { ocr: r.ocr });
+    // The first two are scans carrying a hidden layer; the third has visible text drawn over the picture.
+    expect(r.calls()).toBe(2);
+    expect(Object.keys(t.ocr!)).toEqual(['1', '2']);
+    expect(t.pages[0]).toContain('Body 1 line 0');
+    expect(t.pages[2]).toContain('This page carries the words');
+    expect(t.own![1].text.startsWith('This page carries the words')).toBe(true);
+    expect(t.own![1].reasons).toEqual(['the page is a scan with a hidden text layer']);
+    expect(t.own![3]).toBeUndefined();
+  });
+
+  it('keeps the file’s own text where the reading is too unsure to stand in for it', async () => {
+    const pdf = await scanPdf([{ text: LONG, how: 'invisible' }, { text: 'Stamp' }]);
+    const ocr = async () => ({ text: 'smudge', confidence: 30, lines: [] });
+    const t = await extractPages(pdf, 'poor.pdf', { ocr });
+    expect(t.pages[0]).toContain('This page carries the words');
+    expect(t.ocr).toEqual({ 2: 30 });
+    expect(t.own).toBeUndefined();
+  });
+
+  it('lists the qualifying pages past the limit, which keep the file’s own text', async () => {
+    const pages = Array.from({ length: 302 }, () => ({ text: 'ABC00123' }));
+    const t = await extractPages(await scanPdf(pages), 'long.pdf', { ocr: recognizer().ocr, parallel: 2 });
+    expect(Object.keys(t.ocr!)).toHaveLength(300);
+    expect(t.unread).toEqual([301, 302]);
+    expect(t.pages[300]).toBe('ABC00123');
+  }, 30_000);
+
+  it('reads a plain picture as one page, with its words and a sticker set apart', async () => {
+    const r = recognizer(true);
+    const t = await extractPages(scan, 'photo.png', { ocr: r.ocr });
+    expect(r.seen[0].size).toEqual({ width: 1100, height: 520 });
+    expect(t.pages[0].split('\n').slice(-1)).toEqual(['[stamp: "STATE\'S EXHIBIT 302"]']);
+    expect(t.pages[0]).not.toContain('[footer]');
+    expect(t.words![1]).toHaveLength(10);
+  });
+});
+
+describe('the size of a picture', () => {
+  it('is read from the header of a PNG', () => {
+    expect(imageSize(fs.readFileSync(path.join(__dirname, 'fixtures', 'scan.png')))).toEqual({
+      width: 1100,
+      height: 520,
+    });
+  });
+  it('is read from a JPEG, a GIF and a BMP, and is null for anything else', () => {
+    const jpeg = fs.readFileSync(path.join(__dirname, 'fixtures', 'photo.jpg'));
+    const size = imageSize(jpeg);
+    expect(size && size.width > 0 && size.height > 0).toBe(true);
+    const gif = Buffer.from('474946383961', 'hex');
+    expect(imageSize(Buffer.concat([gif, Buffer.from([3, 0, 2, 0, 0, 0])]))).toEqual({ width: 3, height: 2 });
+    const bmp = Buffer.alloc(30);
+    bmp.write('BM');
+    bmp.writeInt32LE(7, 18);
+    bmp.writeInt32LE(-5, 22);
+    expect(imageSize(bmp)).toEqual({ width: 7, height: 5 });
+    expect(imageSize(Buffer.from('plain text, not a picture at all'))).toBeNull();
   });
 });

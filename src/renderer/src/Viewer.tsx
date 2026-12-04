@@ -24,6 +24,15 @@ import type { Ctx } from './App';
 import { clock } from '../../shared/time';
 import { SpeechDialog, SPOKEN } from './Speech';
 import { TRANSCRIBABLE, TranscribeDialog } from './Transcribe';
+
+/** Page numbers as a short list: the first few, and how many more. */
+const pagesNamed = (pages: number[]): string =>
+  pages.length <= 6
+    ? `page${pages.length === 1 ? '' : 's'} ${pages.join(', ')}`
+    : `pages ${pages.slice(0, 6).join(', ')} and ${pages.length - 6} more`;
+
+/** What text recognition can read again: PDFs, pictures and HEIC photographs. */
+const READABLE_AGAIN = /\.(pdf|png|jpe?g|webp|gif|bmp|heic|heif)$/i;
 import { UnlockDocument } from './UnlockDocument';
 import { count, errorText, Icon, Loading, SealCheck, shortHash } from './ui';
 import { pdfAsset, type Pdf, type Tool, placesOf, PdfPage, TextSection, PictureAreas } from './ViewerPages';
@@ -68,6 +77,12 @@ export function DocumentViewer(props: {
   const [hearing, setHearing] = useState(false);
   /** Making a formatted transcript of this document with an AI model. */
   const [transcribing, setTranscribing] = useState(false);
+  /** What the transcript dialog starts from: the scanned text, or page pictures when a model is asked to read hard pages. */
+  const [transcribeFrom, setTranscribeFrom] = useState<'ocr' | 'pictures'>('ocr');
+  /** The document is being read again by text recognition. */
+  const [rereading, setRereading] = useState(false);
+  /** Counts readings made again, so the pages are drawn again with the new words. */
+  const [readKey, setReadKey] = useState(0);
   const [pdf, setPdf] = useState<Pdf | null>(null);
   const [showing, setShowing] = useState<'pages' | 'thread'>('pages');
   const [citeChecking, setCiteChecking] = useState(false);
@@ -215,7 +230,7 @@ export function DocumentViewer(props: {
       void task.destroy();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data]);
+  }, [data, readKey]);
 
   /** Pictures of each area highlight, cut from its page, so the export shows what was marked. */
   const areaPictures = async (): Promise<Record<string, string>> => {
@@ -251,6 +266,20 @@ export function DocumentViewer(props: {
       }
     }
     return out;
+  };
+  const readAgain = async () => {
+    setRereading(true);
+    try {
+      await api.readAgain(project.id, evidenceId);
+      // The pages are drawn again, so the words laid over them are the ones just read.
+      setPdf(null);
+      setReadKey((k) => k + 1);
+      await load();
+      ctx.notify(`${doc?.record.name ?? 'The document'} was read again.`, 'info');
+    } catch (err) {
+      ctx.notify(errorText(err));
+    }
+    setRereading(false);
   };
   const [exporting, setExporting] = useState(false);
   const exportComments = async () => {
@@ -552,6 +581,8 @@ export function DocumentViewer(props: {
   const frozenCopy = record.derivedFrom?.method === 'frozen-pdf';
   const canHear = !readOnly && !record.derivedFrom && SPOKEN.test(record.name);
   const canTranscribe = !readOnly && !record.derivedFrom && TRANSCRIBABLE.test(record.name);
+  const canReadAgain = !readOnly && !record.derivedFrom && READABLE_AGAIN.test(record.name);
+  const unsure = doc.unsurePages ?? [];
   /** A frame captured from a video: its notes are made on the video's own screen, not highlighted here. */
   const frame = doc.kind === 'image' && doc.grabs.length > 0;
   /** A picture file, which takes area highlights as a page does. */
@@ -1110,6 +1141,7 @@ export function DocumentViewer(props: {
               ctx={ctx}
               project={project}
               record={record}
+              from={transcribeFrom}
               onClose={() => setTranscribing(false)}
               onDone={(id) => {
                 setTranscribing(false);
@@ -1140,7 +1172,10 @@ export function DocumentViewer(props: {
                 <button
                   className="small"
                   title="Have an AI model write it out in the layout of the original, as a PDF saved beside it"
-                  onClick={() => setTranscribing(true)}
+                  onClick={() => {
+                    setTranscribeFrom('ocr');
+                    setTranscribing(true);
+                  }}
                 >
                   Transcribe…
                 </button>
@@ -1165,6 +1200,42 @@ export function DocumentViewer(props: {
             />
           ) : (
             <Details note={doc.note} readOnly={readOnly} />
+          )}
+
+          {(canReadAgain || unsure.length > 0) && (
+            <>
+              <h2>Text recognition</h2>
+              {unsure.length > 0 && (
+                <p className="muted small">
+                  Text recognition was unsure of {count(unsure.length, 'page', 'pages')} ({pagesNamed(unsure)}). The
+                  words it read there may be wrong.
+                </p>
+              )}
+              <div className="row">
+                {unsure.length > 0 && canTranscribe && (
+                  <button
+                    className="small"
+                    title="Have an AI model that reads pictures write the pages out"
+                    onClick={() => {
+                      setTranscribeFrom('pictures');
+                      setTranscribing(true);
+                    }}
+                  >
+                    Have a model read this document
+                  </button>
+                )}
+                {canReadAgain && (
+                  <button
+                    className="small"
+                    disabled={rereading}
+                    title="Throw away the words read from the pages and read them again with text recognition"
+                    onClick={() => void readAgain()}
+                  >
+                    {rereading ? 'Reading again…' : 'Read again with text recognition'}
+                  </button>
+                )}
+              </div>
+            </>
           )}
 
           <div className="row between">

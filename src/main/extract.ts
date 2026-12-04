@@ -1,7 +1,14 @@
 import path from 'node:path';
 import { spreadTimes, type VideoOpener, withVideo } from './forensics/video';
 import { withoutLineNumbers } from './forensics/transcript';
-import { SCAN_TEXT_CHARS, errorText } from '../shared/text';
+import { tagPages, type PageLayout } from './forensics/layout';
+import { imageSize } from './forensics/imagesize';
+import { pictureFacts } from './forensics/pdfpage';
+import { readingRule, type PageReading } from './forensics/pagekind';
+import { readPageText } from './forensics/readpage';
+import { suspectTextLayer } from './forensics/textlayer';
+import { LOW_OCR_CONFIDENCE, errorText } from '../shared/text';
+import type { ScanWord } from '../shared/types';
 import { openProtected, PasswordProtected } from './offcrypto';
 import { compoundStreams, isCompoundFile, type OfficeFile } from './cfb';
 
@@ -21,13 +28,38 @@ export interface ExtractedText {
    * they are quoted.
    */
   ocr?: Record<number, number>;
+  /**
+   * For a page of a PDF whose text is now the recognizer's although the file has text of its own: what the file's own
+   * text said, and why it was not used (the page is a scan carrying a hidden text layer, or its own text shows the
+   * marks of a poor earlier reading). Kept so a reviewer can see what was set aside.
+   */
+  own?: Record<number, { text: string; reasons: string[] }>;
+  /**
+   * Pages that qualified for reading by the recognizer but were not read, because a document is read for at most
+   * MAX_OCR_PAGES pages. They carry the file's own text, whatever it is worth.
+   */
+  unread?: number[];
   /** Videos only: times[i] is the moment, in seconds, that pages[i] was sampled at. */
   times?: number[];
 }
 
+/**
+ * What reading a document by its pages gives: the text, and, not kept with it, the words the recognizer found on each
+ * page it read, as fractions of the page's picture. The store keeps them beside the document, one page at a time.
+ */
+export interface ReadPages extends ExtractedText {
+  words?: Record<number, ScanWord[][]>;
+}
+
 export interface ExtractOptions {
-  /** Reads the text in a PNG or JPEG. Without it, images and scanned pages are not readable. */
-  ocr?(image: Buffer): Promise<{ text: string; confidence: number }>;
+  /**
+   * Reads the text in a PNG or JPEG, given its size in pixels when known. With the size, the words may come back
+   * placed (see `lines`); without it, only the text is used. Without `ocr`, images and scanned pages are not readable.
+   */
+  ocr?(
+    image: Buffer,
+    size?: { width: number; height: number },
+  ): Promise<{ text: string; confidence: number; lines?: ScanWord[][] }>;
   /** How many scanned pages of one document `ocr` may be given at once: as many as it reads side by side. */
   parallel?: number;
   /** Told how many scanned pages or pictures `ocr` will read, and again as each is read. */
@@ -52,6 +84,12 @@ const VIDEO_TEXT_FRAMES = 40;
 /** Footage with no writing in it still yields a few stray characters; below this confidence they are dropped. */
 const VIDEO_TEXT_MIN_CONFIDENCE = 35;
 
+/** Pictures are handed over as pixels, never as bitmaps a canvas holds, which is how unpdf opens a document it reads pictures from. */
+const PICTURE_OPTIONS = { isOffscreenCanvasSupported: false, isImageDecoderSupported: false };
+
+/** A PDF opened for reading: opened once, then asked for its text, its pages' facts and their pictures. */
+type PdfDocument = Awaited<ReturnType<(typeof import('unpdf'))['getDocumentProxy']>>;
+
 /** The largest picture painted on a PDF page: for a scanned document, the scan itself. */
 export async function pdfPageImage(bytes: Buffer, page: number): Promise<Buffer | null> {
   return (await pdfPageScan(bytes, page))?.image ?? null;
@@ -62,8 +100,23 @@ export async function pdfPageScan(
   bytes: Buffer,
   page: number,
 ): Promise<{ image: Buffer; width: number; height: number } | null> {
+  const { getDocumentProxy, registerImageDecoders } = await import('unpdf');
+  registerImageDecoders();
+  const pdf = await getDocumentProxy(new Uint8Array(bytes), PICTURE_OPTIONS);
+  try {
+    return await pdfPageScanIn(pdf, page);
+  } finally {
+    await pdf.loadingTask.destroy();
+  }
+}
+
+/** `pdfPageScan` for a document already open, so that reading many pages parses the file once. */
+export async function pdfPageScanIn(
+  pdf: PdfDocument,
+  page: number,
+): Promise<{ image: Buffer; width: number; height: number } | null> {
   const { extractImages } = await import('unpdf');
-  const images = await extractImages(new Uint8Array(bytes), page, { format: 'png' } as never);
+  const images = await extractImages(pdf, page, { format: 'png' } as never);
   const best = images.sort((a, b) => b.width * b.height - a.width * a.height)[0];
   return best && best.width * best.height >= 200 * 200
     ? { image: Buffer.from(best.data), width: best.width, height: best.height }
@@ -167,62 +220,164 @@ export function splitSections(text: string, max = SECTION_CHARS): string[] {
   return sections;
 }
 
-export async function extractPages(
-  bytes: Buffer,
-  fileName: string,
-  options: ExtractOptions = {},
-): Promise<ExtractedText> {
+/** How many pages' facts are worked out at once: the pages' drawing instructions are read by one worker, so a few ahead keep it busy. */
+const FACT_BATCH = 8;
+
+/** A page chosen to be read, and by which rule. */
+interface PageJob {
+  page: number;
+  reading: PageReading;
+}
+
+/** What the recognizer made of one page, with the picture's size the words are placed on. */
+interface PageRead {
+  text: string;
+  confidence: number;
+  lines: ScanWord[][];
+  size: { width: number; height: number };
+}
+
+/**
+ * A PDF's pages, each as its own text, with the pages that are pictures of text read by the recognizer instead or as
+ * well. The file is opened once and every page's text, facts and picture come from that. Which pages are read, and
+ * how a page's text is put together from the file's and the recognizer's, is explained where it is decided below.
+ */
+async function pdfPages(bytes: Buffer, options: ExtractOptions): Promise<ReadPages> {
+  const { extractText, getDocumentProxy, getResolvedPDFJS, registerImageDecoders } = await import('unpdf');
+  // Before the pages' drawing instructions are read: a scan's picture that needs a decoder (a fax's JBIG2, a JPEG 2000)
+  // is decoded as they are read, and one read before the decoders are known stays undecoded for good.
+  registerImageDecoders();
+  const pdf = await getDocumentProxy(new Uint8Array(bytes), PICTURE_OPTIONS);
+  try {
+    const { text } = await extractText(pdf, { mergePages: false });
+    const read = options.ocr;
+    if (!read) return { unit: 'page', pages: text };
+    const { OPS } = await getResolvedPDFJS();
+
+    // Which pages are read: those with a picture, and a reason (see readingRule).
+    const jobs: PageJob[] = [];
+    for (let first = 1; first <= text.length; first += FACT_BATCH) {
+      const batch = Array.from({ length: Math.min(FACT_BATCH, text.length - first + 1) }, (_, k) => first + k);
+      const facts = await Promise.all(
+        batch.map(async (n) => {
+          const chars = text[n - 1].trim().length;
+          try {
+            const page = await pdf.getPage(n);
+            const seen = pictureFacts(await page.getOperatorList(), OPS, page.view);
+            const score = seen.hasPicture ? suspectTextLayer(text[n - 1]) : null;
+            return { chars, ...seen, score };
+          } catch {
+            // Its drawing instructions could not be read: a page with little text is still tried, as it always was.
+            return { chars, hasPicture: true, coverage: 0, hiddenText: false, score: null };
+          }
+        }),
+      );
+      batch.forEach((n, k) => {
+        const reading = readingRule(facts[k]);
+        if (reading) jobs.push({ page: n, reading });
+      });
+    }
+
+    // Read several at once, as many as there are recognizers to read them, each put back on its own page. At most
+    // MAX_OCR_PAGES pages with a picture are read; the rest keep the file's own text and are listed.
+    const done = new Map<number, PageRead>();
+    let next = 0;
+    let taken = 0;
+    let readSoFar = 0;
+    const total = Math.min(jobs.length, MAX_OCR_PAGES);
+    if (total > 0) options.onOcr?.(0, total);
+    const worker = async () => {
+      // A place among the first MAX_OCR_PAGES is taken as a page is picked, in page order, and given back if the
+      // page turns out to have no picture to read.
+      while (next < jobs.length && taken < MAX_OCR_PAGES) {
+        const job = jobs[next++];
+        taken += 1;
+        const scan = await pdfPageScanIn(pdf, job.page).catch(() => null);
+        if (!scan) {
+          taken -= 1;
+          continue;
+        }
+        const size = { width: scan.width, height: scan.height };
+        const got = await read(scan.image, size);
+        options.onOcr?.((readSoFar += 1), total);
+        done.set(job.page, { text: got.text, confidence: got.confidence, lines: got.lines ?? [], size });
+      }
+    };
+    await Promise.all(Array.from({ length: Math.max(1, options.parallel ?? 1) }, worker));
+
+    // A reading is used when it found words and, on a page whose own text is set aside, is sure enough of them to
+    // stand in for it: a poor reading is not allowed to replace text that may be better.
+    const used = new Map<number, PageJob>();
+    for (const job of jobs) {
+      const got = done.get(job.page);
+      if (!got?.text.trim()) continue;
+      if (job.reading.rule !== 'short' && got.confidence < LOW_OCR_CONFIDENCE) continue;
+      used.set(job.page, job);
+    }
+    // Headers, footers and stamps are found across the pages that were read, in order.
+    const order = [...used.keys()];
+    const layouts = new Map<number, PageLayout>();
+    tagPages(order.map((n) => done.get(n)!.lines)).forEach((layout, k) => layouts.set(order[k], layout));
+
+    const pages = [...text];
+    const ocr: Record<number, number> = {};
+    const own: Record<number, { text: string; reasons: string[] }> = {};
+    const words: Record<number, ScanWord[][]> = {};
+    for (const [n, job] of used) {
+      const got = done.get(n)!;
+      const ownText = text[n - 1].trim();
+      const short = job.reading.rule === 'short';
+      pages[n - 1] = readPageText({
+        reading: got.text,
+        layout: got.lines.length > 0 ? layouts.get(n)! : null,
+        size: got.size,
+        keptOwn: short ? ownText : '',
+      });
+      ocr[n] = got.confidence;
+      if (got.lines.length > 0) words[n] = got.lines;
+      if (!short && ownText) own[n] = { text: ownText, reasons: job.reading.reasons };
+    }
+    const unread = jobs.slice(next).map((j) => j.page);
+    return {
+      unit: 'page',
+      pages,
+      ...(Object.keys(ocr).length > 0 ? { ocr } : {}),
+      ...(Object.keys(own).length > 0 ? { own } : {}),
+      ...(unread.length > 0 ? { unread } : {}),
+      ...(Object.keys(words).length > 0 ? { words } : {}),
+    };
+  } finally {
+    await pdf.loadingTask.destroy();
+  }
+}
+
+export async function extractPages(bytes: Buffer, fileName: string, options: ExtractOptions = {}): Promise<ReadPages> {
   const ext = path.extname(fileName).toLowerCase();
 
-  if (ext === '.pdf') {
-    const { extractText } = await import('unpdf');
-    const { text } = await extractText(new Uint8Array(bytes), { mergePages: false });
-    const ocr: Record<number, number> = {};
-    if (options.ocr) {
-      const read = options.ocr;
-      // Scanned pages, in order, up to the first MAX_OCR_PAGES with a picture: read several at once, as many as
-      // there are recognizers to read them, each put back on its own page.
-      const scanned = text.map((t, i) => i).filter((i) => text[i].trim().length < SCAN_TEXT_CHARS);
-      let next = 0;
-      let taken = 0;
-      let readSoFar = 0;
-      const total = Math.min(scanned.length, MAX_OCR_PAGES);
-      if (total > 0) options.onOcr?.(0, total);
-      const worker = async () => {
-        while (next < scanned.length && taken < MAX_OCR_PAGES) {
-          const i = scanned[next++];
-          const image = await pdfPageImage(bytes, i + 1).catch(() => null);
-          if (!image) continue;
-          if (taken >= MAX_OCR_PAGES) return;
-          taken += 1;
-          const got = await read(image);
-          options.onOcr?.((readSoFar += 1), total);
-          if (got.text.trim()) {
-            // The page's own text (a stamp, a Bates number) stays, and the words on the picture follow it.
-            const own = text[i].trim();
-            text[i] = own ? `${own}\n${got.text}` : got.text;
-            ocr[i + 1] = got.confidence;
-          }
-        }
-      };
-      await Promise.all(Array.from({ length: Math.max(1, options.parallel ?? 1) }, worker));
-    }
-    return { unit: 'page', pages: text, ...(Object.keys(ocr).length > 0 ? { ocr } : {}) };
-  }
+  if (ext === '.pdf') return pdfPages(bytes, options);
 
   if (IMAGE_EXT.has(ext)) {
     if (!options.ocr) throw new UnsupportedDocument('Reading text from images is not available here.');
-    let read: { text: string; confidence: number };
+    let read: Awaited<ReturnType<NonNullable<ExtractOptions['ocr']>>>;
+    const size = imageSize(bytes);
     try {
       options.onOcr?.(0, 1);
-      read = await options.ocr(bytes);
+      read = await options.ocr(bytes, size ?? undefined);
       options.onOcr?.(1, 1);
     } catch (err) {
       throw new UnsupportedDocument(
         `The image could not be read for text (${errorText(err)}). Use inspect_metadata or view_image instead.`,
       );
     }
-    return { unit: 'page', pages: [read.text], ocr: { 1: read.confidence } };
+    // One page: only a stamp or sticker can be told apart from the rest (a running header needs three pages).
+    const lines = read.lines ?? [];
+    const layout = lines.length > 0 ? tagPages([lines])[0] : null;
+    return {
+      unit: 'page',
+      pages: [readPageText({ reading: read.text, layout, size, keptOwn: '' })],
+      ocr: { 1: read.confidence },
+      ...(lines.length > 0 ? { words: { 1: lines } } : {}),
+    };
   }
 
   if (VIDEO_EXT.has(ext)) {
@@ -328,13 +483,37 @@ export function markdownText(md: string): string {
     .replace(/\|/g, ' ');
 }
 
-/** A quote is found in the text as stored, or, in a Markdown file, in the words as they read once formatted. */
+/** The lines the recognizer's headers, footers and stamps are written as, after a page's body. */
+const TAG_LINE = /^\[(?:header|footer)\] |^\[stamp: ".*"\]$/;
+
+/** A hyphen at the end of a line, with the break after it: a word split across two lines. */
+const LINE_END_HYPHEN = /[-\u00ad\u2010\u2011][ \t]*\r?\n[ \t]*/g;
+
+/**
+ * A quote is found in the text as stored, or, in a Markdown file, in the words as they read once formatted. A page
+ * that was read by the recognizer is also tried without the header, footer and stamp lines written after its body,
+ * and a quote running across a line that ends in a hyphen is found whether the quote joins the word, keeps the
+ * hyphen or spaces it: "court mandated", "court-mandated" and "courtmandated" all match "court-" ending one line
+ * and "mandated" starting the next. The text itself is kept as printed.
+ */
 export function quoteAppears(pageText: string, quote: string, markdown = false): boolean {
   const q = normalizeForMatch(quote);
   if (q.length === 0) return false;
   if (normalizeForMatch(pageText).includes(q)) return true;
   if (markdown && normalizeForMatch(markdownText(pageText)).includes(q)) return true;
-  // On a court transcript page, a quote running across lines is found without the line numbers between them.
-  const bare = withoutLineNumbers(pageText);
-  return bare !== null && normalizeForMatch(bare).includes(q);
+  const lines = pageText.split('\n');
+  const body = lines.some((l) => TAG_LINE.test(l)) ? lines.filter((l) => !TAG_LINE.test(l)).join('\n') : null;
+  for (const text of body === null ? [pageText] : [pageText, body]) {
+    // On a court transcript page, a quote running across lines is found without the line numbers between them.
+    const bare = withoutLineNumbers(text);
+    for (const t of bare === null ? [text] : [text, bare]) {
+      if (t !== pageText && normalizeForMatch(t).includes(q)) return true;
+      for (const joined of ['', '-', ' ']) {
+        const spelled = t.replace(LINE_END_HYPHEN, joined);
+        if (spelled === t) break;
+        if (normalizeForMatch(spelled).includes(q)) return true;
+      }
+    }
+  }
+  return false;
 }

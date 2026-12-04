@@ -1,12 +1,21 @@
 import { transcriptPages } from './forensics/transcribe';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { CloudEntry, EvidenceRecord, OcrJob, Source } from '../shared/types';
+import type { CloudEntry, EvidenceRecord, OcrJob, ScanWord, Source } from '../shared/types';
 import type { AuditLog } from './audit';
 import type { Connector } from './connectors/types';
 import { CloudApiError, MAX_DOWNLOAD_BYTES } from './connectors/types';
-import { type ExtractedText, type ExtractOptions, extractPages, passwordOpens, UnsupportedDocument } from './extract';
+import {
+  type ExtractedText,
+  type ExtractOptions,
+  extractPages,
+  IMAGE_EXT,
+  passwordOpens,
+  type ReadPages,
+  UnsupportedDocument,
+} from './extract';
 import { HEIC_ENGINE, HEIF_EXT, heicToPng, isHeic } from './forensics/heic';
+import { ASIDE_LABEL, parseTextVersion } from './forensics/textversion';
 import type { VideoOpener } from './forensics/video';
 import type { Store } from './store';
 import { clock } from '../shared/time';
@@ -72,17 +81,25 @@ const KEPT_WHERE_MADE: Partial<Record<Derivation['method'], (name: string, paren
     `The speech transcript "${name}" is kept on the computer that made it and is not on this one. Transcribe "${parent}" here to make your own.`,
 };
 
-/** The text read from a document, as it is kept beside the document's copy. */
-type CachedText = ExtractedText & { name?: string; v?: number };
+/** The text read from a document, as it is kept beside the document's copy; `engine` is the recognizer's, when one read any of it. */
+type CachedText = ExtractedText & { name?: string; v?: number; engine?: string };
 
 /** The way of reading text in use now; kept text says which way it was read. */
-const TEXT_VERSION = 5;
+const TEXT_VERSION = 6;
 /**
  * For kinds of file read differently since, the first way of reading whose text is still taken: v3 reads PDF pages
  * that are scans with a short digital stamp on them; v4 a .docx with its tracked changes, hidden text, notes, headers
- * and comments; v5 an email as its headers and body, rather than as the raw message.
+ * and comments; v5 an email as its headers and body, rather than as the raw message; v6 reads a PDF page that is a
+ * scan with someone else's text layer, or whose own text is a poor reading, by text recognition instead, and every
+ * picture and scan with the recognizer's newer settings, keeping where each word sits and setting headers, footers and
+ * stamps apart from the body.
  */
-const TEXT_READ_SINCE: Record<string, number> = { '.pdf': 3, '.docx': 4, '.eml': 5 };
+const TEXT_READ_SINCE: Record<string, number> = {
+  '.pdf': 6,
+  '.docx': 4,
+  '.eml': 5,
+  ...Object.fromEntries([...IMAGE_EXT, ...HEIF_EXT].map((ext) => [ext, 6])),
+};
 
 /**
  * Content-addressed evidence store. Every document the agent reads is first
@@ -267,6 +284,11 @@ export class EvidenceStore {
       return;
     }
     if (parent) {
+      // A text version made by an earlier recognizer or settings cannot be made again: the original reads differently now.
+      if (rec.derivedFrom?.method === 'ocr-text' && rec.derivedFrom.engine !== this.ocrEngine)
+        throw new Error(
+          `The text version "${rec.name}" was made with an earlier way of reading ("${rec.derivedFrom.engine}"), is not kept on this computer, and cannot be made again here.`,
+        );
       // A text version was made here from the original, so it is made again the same way.
       const text = await this.text(parent);
       const bytes = this.textVersionBytes(parent, text);
@@ -705,9 +727,17 @@ export class EvidenceStore {
       : undefined;
   }
 
-  /** The plain-text version made from a document that was read by OCR, when there is one. */
+  /**
+   * The plain-text version made from a document by the recognizer in use now, when there is one. A document read again
+   * under other settings has one version for each way it was read; this is the one that matches what `text` returns.
+   */
   textVersionOf(rec: EvidenceRecord): EvidenceRecord | undefined {
-    return this.store.db.evidence.find(
+    return this.textVersionsOf(rec).find((e) => e.derivedFrom?.engine === this.ocrEngine);
+  }
+
+  /** Every plain-text version made from a document, the earliest first, whichever recognizer and settings made it. */
+  textVersionsOf(rec: EvidenceRecord): EvidenceRecord[] {
+    return this.store.db.evidence.filter(
       (e) => e.derivedFrom?.evidenceId === rec.id && e.derivedFrom.method === 'ocr-text',
     );
   }
@@ -715,7 +745,8 @@ export class EvidenceStore {
   /**
    * A document read by OCR gets a plain-text version, stored and hashed as evidence of its own and
    * linked to the original. Its content depends only on the original and the recognizer, so two
-   * computers produce the same file.
+   * computers produce the same file. A document read again with another recognizer or other settings
+   * gets a new version; the earlier one stays on record, and reads as the text it was made of.
    */
   private ensureTextVersion(rec: EvidenceRecord, text: ExtractedText): void {
     if (rec.derivedFrom || !text.ocr || Object.keys(text.ocr).length === 0) return;
@@ -729,13 +760,15 @@ export class EvidenceStore {
     }
     // Always kept, like the app's other copies: OCR does not always read a page the same way twice
     // (a newer recognizer, a different machine), so it cannot be relied on to make this exact text again.
+    // The first version made by a recognizer is told apart from later ones by a short hash of its name.
+    const made = sha256Hex(Buffer.from(this.ocrEngine)).slice(0, 8);
     this.derive(rec, bytes, {
       method: 'ocr-text',
       engine: this.ocrEngine,
       actor: 'system',
       acquiredBy: rec.acquiredBy,
       ending: 'ocr.txt',
-      fileRef: `derived:${rec.id}:ocr-text`,
+      fileRef: `derived:${rec.id}:ocr-text:${made}`,
       logged: { engine: this.ocrEngine, causedBy: rec.acquiredBy },
     });
   }
@@ -743,6 +776,8 @@ export class EvidenceStore {
   /**
    * The bytes of a text version. A text version made again must come out byte for byte the same as
    * the one on record, so not a character of what is written here may change, its spelling included.
+   * What is added for a page whose own text was set aside comes after the page, and only on such pages: a page with
+   * nothing set aside is written exactly as it always was.
    */
   private textVersionBytes(rec: EvidenceRecord, text: ExtractedText): Buffer {
     const body = text.pages
@@ -752,7 +787,11 @@ export class EvidenceStore {
           : `${text.unit} ${i + 1}`;
         const how =
           text.ocr![i + 1] !== undefined ? `read by OCR, confidence ${text.ocr![i + 1]}%` : 'text taken from the file';
-        return `--- ${where} (${how}) ---\n${page}`;
+        const aside = text.own?.[i + 1];
+        const setAside = aside
+          ? `\n\n--- ${text.unit} ${i + 1}: ${ASIDE_LABEL} (${aside.reasons.join('; ')}) ---\n${aside.text}`
+          : '';
+        return `--- ${where} (${how}) ---\n${page}${setAside}`;
       })
       .join('\n\n');
     return Buffer.from(
@@ -944,13 +983,19 @@ export class EvidenceStore {
     const cached = readJson<CachedText | null>(this.textCacheFile(rec), null);
     if (!cached) return null;
     const ext = path.extname(rec.name).toLowerCase();
+    // Text a recognizer read is taken only if it was this recognizer, with these settings, that read it.
+    const read = cached.ocr !== undefined && Object.keys(cached.ocr).length > 0;
     const current =
-      (cached.v ?? 0) >= (TEXT_READ_SINCE[ext] ?? 2) && path.extname(cached.name ?? '').toLowerCase() === ext;
+      (cached.v ?? 0) >= (TEXT_READ_SINCE[ext] ?? 2) &&
+      path.extname(cached.name ?? '').toLowerCase() === ext &&
+      (!read || cached.engine === this.ocrEngine);
     if (!current && !anyVersion) return null;
     return {
       unit: cached.unit,
       pages: cached.pages,
       ...(cached.ocr ? { ocr: cached.ocr } : {}),
+      ...(cached.own ? { own: cached.own } : {}),
+      ...(cached.unread ? { unread: cached.unread } : {}),
       ...(cached.times ? { times: cached.times } : {}),
     };
   }
@@ -971,7 +1016,13 @@ export class EvidenceStore {
     const parent = rec.derivedFrom?.method === 'ocr-text' ? this.parentOf(rec) : undefined;
     if (parent) {
       await this.ensure(rec);
-      this.readVerified(rec);
+      const own = this.readVerified(rec);
+      // A version made by an earlier way of reading is its own text: the original reads differently now, and a
+      // finding that quotes this version is checked against the words it holds, not the words of a later reading.
+      if (rec.derivedFrom!.engine !== this.ocrEngine) {
+        const earlier = parseTextVersion(own.toString('utf8'));
+        if (earlier) return earlier;
+      }
       return this.text(parent);
     }
     // A transcript saved as Markdown is split back into the original's pages; one printed as a PDF is read as the PDF it is.
@@ -995,6 +1046,45 @@ export class EvidenceStore {
 
   /** Documents being read now, by evidence id. */
   private readonly reading = new Map<string, Promise<ExtractedText>>();
+
+  /** Documents being read again on a person's request, by evidence id. */
+  private readonly readingAgain = new Map<string, Promise<ExtractedText>>();
+
+  /**
+   * Whether a person can ask for a document to be read again by text recognition: an original that is a PDF, a picture
+   * or a HEIC photograph. A copy the app made (a text version, a frozen PDF) is not read; its original is.
+   */
+  canReadAgain(rec: EvidenceRecord): boolean {
+    const ext = path.extname(rec.name).toLowerCase();
+    return !rec.derivedFrom && (ext === '.pdf' || IMAGE_EXT.has(ext) || HEIF_EXT.has(ext));
+  }
+
+  /**
+   * Throws away the text and the words kept for a document and reads it again, through the same reading `text` does,
+   * so the sidebar lists it while it is read. Two asking at once share one reading. A document read the same way as
+   * before gets no new text version (see `ensureTextVersion`).
+   */
+  readAgain(rec: EvidenceRecord): Promise<ExtractedText> {
+    if (!this.canReadAgain(rec)) throw new Error(`"${rec.name}" is not a document that can be read again.`);
+    const under = this.reading.get(rec.id) ?? this.readingAgain.get(rec.id);
+    if (under) return under;
+    const again = (async () => {
+      await this.ensure(rec);
+      this.discardKeptText(rec);
+      return this.text(rec);
+    })().finally(() => this.readingAgain.delete(rec.id));
+    this.readingAgain.set(rec.id, again);
+    return again;
+  }
+
+  /** Removes the text kept beside a document's copy, and the words kept for each of its pages. */
+  private discardKeptText(rec: EvidenceRecord): void {
+    const file = this.blobPath(rec.sha256);
+    const kept = `${path.basename(file)}.scan-words-`;
+    fs.rmSync(this.textCacheFile(rec), { force: true });
+    for (const name of fs.readdirSync(path.dirname(file)))
+      if (name.startsWith(kept)) fs.rmSync(path.join(path.dirname(file), name), { force: true });
+  }
 
   /** Reads a document's text from its bytes, and caches it. */
   private async readText(rec: EvidenceRecord): Promise<ExtractedText> {
@@ -1026,7 +1116,7 @@ export class EvidenceStore {
       this.ocrJobs.delete(rec.id);
       tell({ ...job, stage });
     };
-    const extracted = await (
+    const read: ReadPages = await (
       heic
         ? extractPages(this.readVerified(heic), `${rec.name}.png`, {
             ocr: this.ocr,
@@ -1055,9 +1145,40 @@ export class EvidenceStore {
         throw err;
       },
     );
-    atomicWrite(this.textCacheFile(rec), JSON.stringify({ ...extracted, name: rec.name, v: TEXT_VERSION }));
+    // The words are kept a page at a time beside the copy, not in the text, which is read whole for every search.
+    const { words, ...extracted } = read;
+    atomicWrite(
+      this.textCacheFile(rec),
+      JSON.stringify({
+        ...extracted,
+        name: rec.name,
+        v: TEXT_VERSION,
+        ...(extracted.ocr && Object.keys(extracted.ocr).length > 0 ? { engine: this.ocrEngine } : {}),
+      }),
+    );
+    for (const [page, lines] of Object.entries(words ?? {}))
+      atomicWrite(this.wordsFile(rec, Number(page)), JSON.stringify(lines));
     this.ensureTextVersion(rec, extracted);
     return extracted;
+  }
+
+  /** Where the words the recognizer found on a page are kept, beside the document's copy. */
+  private wordsFile(rec: EvidenceRecord, page: number): string {
+    return `${this.blobPath(rec.sha256)}.scan-words-${page}-r${TEXT_VERSION}.json`;
+  }
+
+  /**
+   * The words the recognizer found on a page when the document was read, line by line with their boxes as fractions
+   * of the page's picture; null when none were kept (the document was read by an earlier way of reading, or the
+   * kept words are gone). Nothing is read again to answer.
+   */
+  keptWords(rec: EvidenceRecord, page: number): ScanWord[][] | null {
+    return readJson<ScanWord[][] | null>(this.wordsFile(rec, page), null);
+  }
+
+  /** Keeps the words of one page read again, for a document whose words were not kept. */
+  keepWords(rec: EvidenceRecord, page: number, lines: ScanWord[][]): void {
+    atomicWrite(this.wordsFile(rec, page), JSON.stringify(lines));
   }
 
   /**

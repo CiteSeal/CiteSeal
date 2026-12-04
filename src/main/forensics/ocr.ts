@@ -1,27 +1,73 @@
 import os from 'node:os';
+import path from 'node:path';
 import engData from '@tesseract.js-data/eng';
+import type { ScanWord } from '../../shared/types';
 import { layoutNumberedLines, type PlacedLine } from './transcript';
 
 type Box = { x0: number; y0: number; x1: number; y1: number };
-type BlockLine = { words: { text: string; bbox: Box }[] };
+type BlockLine = { words: { text: string; confidence: number; bbox: Box }[] };
+/** A line as read, in the picture's own pixels: the words in order, each with its box and how sure the recognizer was of it. */
+type PixelLine = { words: (PlacedLine['words'][number] & { confidence: number })[] };
 
 /** The recognizer's lines, each with its non-empty words and their boxes in pixels. */
-function placedLines(blocks: unknown): PlacedLine[] {
+function placedLines(blocks: unknown): PixelLine[] {
   const lines = ((blocks ?? []) as { paragraphs: { lines: BlockLine[] }[] }[]).flatMap((b) =>
     b.paragraphs.flatMap((p) => p.lines),
   );
   return lines
     .map((l) => ({
-      words: l.words.filter((w) => w.text.trim()).map((w) => ({ text: w.text.trim(), ...w.bbox })),
+      words: l.words
+        .filter((w) => w.text.trim())
+        .map((w) => ({ text: w.text.trim(), confidence: Math.round(w.confidence), ...w.bbox })),
     }))
     .filter((l) => l.words.length > 0);
 }
 
+/** A box edge as a fraction of the picture, to four places: a few hundredths of a pixel on a large scan. */
+const fraction = (pixels: number, of: number) => Math.round((pixels / of) * 10_000) / 10_000;
+
+/** The lines with each word's box as fractions of the picture's width and height, as the review screen places them. */
+function scanLines(lines: PixelLine[], size: { width: number; height: number }): ScanWord[][] {
+  return lines.map((l) =>
+    l.words.map((w) => ({
+      text: w.text,
+      x0: fraction(w.x0, size.width),
+      y0: fraction(w.y0, size.height),
+      x1: fraction(w.x1, size.width),
+      y1: fraction(w.y1, size.height),
+      confidence: w.confidence,
+    })),
+  );
+}
+
+/**
+ * How the recognizer is set up: the English model, how it splits a page into text, and the resolution it is told the
+ * picture has. These were chosen by measuring, on scanned court exhibits and a laboratory report, against the
+ * library's defaults (which split the page as one block of text and guess the resolution):
+ * - automatic page segmentation finds columns and tables where the one-block default runs them together;
+ * - telling it the picture is 300 dpi, whatever the file says, is what makes it find the cells of a table at all;
+ * - the picture is read at its own pixels, never enlarged;
+ * - the "best_int" model reads as accurately as the library's standard one at a third of the size.
+ * They are set once for each recognizer when it starts, and are part of the engine's name below, so text read under
+ * other settings is told apart on record.
+ */
+const MODEL_FOLDER = '4.0.0_best_int';
+const READ_AS_DPI = 300;
+
+/** The name of the recognizer and its settings, as written into evidence records and text versions. Never reworded. */
+export const OCR_ENGINE = `tesseract.js 7, English (best_int), automatic segmentation, ${READ_AS_DPI} dpi`;
+
 export interface OcrResult {
   text: string;
   /** 0 to 100, as reported by the recognizer. */ confidence: number;
+  /** The words, line by line, with their boxes as fractions of the picture. Empty when the picture's size was not given. */
+  lines: ScanWord[][];
 }
-export type Ocr = (image: Buffer) => Promise<OcrResult>;
+/**
+ * Reads one picture. `size` is the picture's width and height in pixels; with it, the words come back placed as
+ * fractions of the picture, and without it only the text is returned.
+ */
+export type Ocr = (image: Buffer, size?: { width: number; height: number }) => Promise<OcrResult>;
 
 type Worker = Awaited<ReturnType<(typeof import('tesseract.js'))['createWorker']>>;
 
@@ -131,8 +177,16 @@ export const OCR_WORKERS = Math.max(1, Math.min(4, os.cpus().length - 2));
 
 const pool = new WorkerPool<Worker>(
   async () => {
-    const { createWorker } = await import('tesseract.js');
-    return createWorker('eng', 1, { langPath: engData.langPath, gzip: engData.gzip, cacheMethod: 'none' });
+    const { createWorker, PSM } = await import('tesseract.js');
+    const worker = await createWorker('eng', 1, {
+      // The model folders sit side by side in the language package; the package's own path names the larger one.
+      langPath: path.join(path.dirname(engData.langPath), MODEL_FOLDER),
+      gzip: engData.gzip,
+      cacheMethod: 'none',
+    });
+    // Once, as the worker starts: an empty value does not put a setting back, so none is ever changed later.
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO, user_defined_dpi: String(READ_AS_DPI) });
+    return worker;
   },
   async (w) => {
     await w.terminate();
@@ -141,51 +195,20 @@ const pool = new WorkerPool<Worker>(
 );
 
 /**
- * Reads the text in an image on this computer. The recognizer and its English
+ * Reads the text in an image on this computer, once, with where each word sits. The recognizer and its English
  * language data ship with the app, so the image is not sent anywhere.
  */
-export const localOcr: Ocr = (image) =>
+export const localOcr: Ocr = (image, size) =>
   pool.run(async (w) => {
     const { data } = await w.recognize(image, {}, { text: true, blocks: true });
+    const lines = placedLines(data.blocks);
     // A transcript page's margin line numbers are put back beside the lines they number.
-    const numbered = layoutNumberedLines(placedLines(data.blocks));
-    return { text: (numbered ?? data.text).trim(), confidence: Math.round(data.confidence) };
-  });
-
-/** A word read from a scan, with its box as fractions of the picture's width and height. */
-export interface OcrWord {
-  text: string;
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-}
-export type OcrWords = (image: Buffer, size: { width: number; height: number }) => Promise<OcrWord[][]>;
-
-/**
- * Reads a scan word by word, keeping where each word sits, so the page can carry selectable text.
- * Lines are kept apart. The same recognizer and picture as the page's text, so the words match it.
- */
-export const localOcrWords: OcrWords = (image, size) =>
-  pool.run(async (w) => {
-    const { data } = await w.recognize(image, {}, { blocks: true });
-    type Line = { words: { text: string; bbox: Box }[] };
-    const lines = ((data.blocks ?? []) as { paragraphs: { lines: Line[] }[] }[]).flatMap((b) =>
-      b.paragraphs.flatMap((p) => p.lines),
-    );
-    return lines
-      .map((l) =>
-        l.words
-          .filter((w2) => w2.text.trim())
-          .map((w2) => ({
-            text: w2.text.trim(),
-            x0: w2.bbox.x0 / size.width,
-            y0: w2.bbox.y0 / size.height,
-            x1: w2.bbox.x1 / size.width,
-            y1: w2.bbox.y1 / size.height,
-          })),
-      )
-      .filter((l) => l.length > 0);
+    const numbered = layoutNumberedLines(lines);
+    return {
+      text: (numbered ?? data.text).trim(),
+      confidence: Math.round(data.confidence),
+      lines: size ? scanLines(lines, size) : [],
+    };
   });
 
 /** Start the recognizer now, so the first scanned page someone opens does not wait for it. */

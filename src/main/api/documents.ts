@@ -1,5 +1,5 @@
 import { compareFacts } from '../../shared/chronology';
-import { shortHash } from '../../shared/text';
+import { LOW_OCR_CONFIDENCE, shortHash } from '../../shared/text';
 import path from 'node:path';
 import {
   type Api,
@@ -21,6 +21,13 @@ import type { EmailView } from '../../shared/types';
 import { newId, now } from '../util';
 import { clientInfo, type ApiContext } from './context';
 
+/** The pages a recognizer read with less confidence than it takes to trust, by number. */
+const lowConfidencePages = (ocr: Record<number, number> | undefined): number[] =>
+  Object.entries(ocr ?? {})
+    .filter(([, c]) => c < LOW_OCR_CONFIDENCE)
+    .map(([page]) => Number(page))
+    .sort((a, b) => a - b);
+
 /** Opening documents in the viewer: scanned words, video frames, frozen copies and annotations. */
 export function documentMethods(
   ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs'> & {
@@ -31,6 +38,7 @@ export function documentMethods(
 ): Pick<
   Api,
   | 'scanWords'
+  | 'readAgain'
   | 'viewDocument'
   | 'captureFrame'
   | 'saveFrameGrab'
@@ -57,6 +65,23 @@ export function documentMethods(
     async scanWords(projectId, evidenceId, page) {
       projectFor(projectId, false);
       return scanLines(evidence.get(evidenceId, projectId), page);
+    },
+
+    async readAgain(projectId, evidenceId) {
+      const { member } = projectFor(projectId, true);
+      const record = evidence.open(evidenceId, projectId, {
+        actor: member.id,
+        via: 'read_again',
+        user: { id: member.id, name: member.name },
+        client: (deps.clientInfo ?? clientInfo)(),
+      });
+      if (!evidence.canReadAgain(record))
+        throw new Error('Only a PDF, a picture or a photograph, not a copy the app made, can be read again.');
+      try {
+        await evidence.readAgain(record);
+      } finally {
+        if (runs.size === 0) evidence.releaseWorkingCopies();
+      }
     },
 
     async viewDocument(projectId, evidenceId) {
@@ -164,11 +189,17 @@ export function documentMethods(
         // The picture is a document of its own; its fingerprint is shown on the frame's card.
         .map((g) => ({ ...g, frameSha256: db.evidence.find((e) => e.id === g.frameEvidenceId)?.sha256 }));
       const annotations = annotationsFor(store, projectId, record.id);
+      // Pages the recognizer was unsure of are counted on the document panel, which offers a model's reading of them.
+      const unsure =
+        record.derivedFrom || (kind !== 'pdf' && kind !== 'image')
+          ? []
+          : lowConfidencePages(evidence.textIfRead(record)?.ocr);
       const out: ViewedDocument = {
         record,
         kind,
         ...(kind === 'pdf' ? { pdf: bytes.toString('base64') } : {}),
         ...(sections ? { sections, unit } : {}),
+        ...(unsure.length > 0 ? { unsurePages: unsure } : {}),
         ...(email ? { email } : {}),
         ...(passwordRequired ? { passwordRequired: true } : {}),
         // A sound recording is played the same way, though it has nothing to show.

@@ -43,9 +43,12 @@ A highlight marks a passage in a document, with an optional comment and replies 
 
 **Scanned PDFs** can be highlighted by their words too. The words OCR read on each page are laid invisibly over the
 picture, so you select them like any other text. Each page is read when you reach it, about a second after it
-appears. What you select is the OCR's reading, which can be wrong, so check it against the picture. A scanned page
-that carries a short digital stamp (an exhibit number, a case number) is still read by OCR, not mistaken for a page
-that already has text, and keeps the stamp's text.
+appears. What you select is the OCR's reading, which can be wrong, so check it against the picture. A page read by
+OCR is selected by OCR's words even when the file has text of its own under the picture, such as an earlier program's
+hidden layer; that text is not laid over it, so the words you select are the words the app searches and quotes (see
+[chapter 14](14-file-types.md#which-pages-of-a-pdf-are-read-by-ocr)). A scanned page that carries a short digital stamp
+(an exhibit number, a case number) is still read by OCR, not mistaken for a page that already has text, and keeps the
+stamp's text.
 
 A highlight is tied to the page and the exact words, and is refused if those words are not on that page. Finding
 quotes are held to the same rule, and it applies to the assistant's highlights too.

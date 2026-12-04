@@ -75,7 +75,8 @@ Write the page out in Markdown, reproducing its structure and formatting:
 - Headings as Markdown headings at the level their size and position suggest.
 - Paragraphs as paragraphs. Keep line breaks only where they carry meaning: addresses, letterheads, signature blocks, poems, forms.
 - Bulleted and numbered lists as Markdown lists, keeping the document's own numbering ("1.", "(a)", "iv.").
-- Tables as Markdown tables with the same rows and columns. Leave an empty cell empty.
+- Tables as Markdown tables with the same rows and columns. Leave an empty cell empty. A heading that spans several columns is written once, in the first of them, with the others left empty: do not repeat it and do not drop it.
+- Codes and numbers in a table cell, such as allele calls in a DNA report, are copied character for character: asterisks, parentheses, commas, decimal points and letters stay as printed ("**15,16,18", "16,(17),18", "28,34.2", "INC").
 - Bold, italic and underlined text as **bold**, *italic* and <u>underlined</u>. Struck-through text as ~~struck~~.
 - Form fields as "Label: value"; a ticked box as [x], an empty one as [ ].
 - Text in the margin, a header or a footer where it appears, marked [margin], [header] or [footer].
