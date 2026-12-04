@@ -14,7 +14,8 @@ belong together." It fills in the labels and links the views show.
 - **List:** every file in the project's folders, labeled files first, with title, category, tags and date where it
   has them, and its size (in KB, MB or GB; point at it for the exact number of bytes). Press a column's heading to
   sort by it. Under each file are the copies the app made from it (OCR text, formatted transcripts, frozen PDFs,
-  captured frames).
+  captured frames) and the documents split from it, in page order (see
+  [Files that hold several documents](#files-that-hold-several-documents)).
   - **Labeling:** edit any file's category, tags and date here. Type a tag in **+ tag** and press Enter, or separate
     several with commas. Existing tags are suggested as you type; a tag the file already has is pointed out, not
     added twice.
@@ -129,6 +130,9 @@ written to the file.
 **Transcribe…**, beside **Edit** on a scan, PDF or picture, has an AI model write the document out in the original's
 layout, as a PDF saved beside it (see [Formatted transcripts](14-file-types.md#formatted-transcripts) in chapter 14).
 
+**Split into documents…**, beside **Transcribe…** on an original PDF, looks for the separate documents the file holds and
+lets you split it into them (see [Files that hold several documents](#files-that-hold-several-documents)).
+
 **Read again with text recognition**, under **Text recognition** in the panel beside a PDF, picture or HEIC photograph,
 throws away the words and tables read from it and reads it again. When text recognition was unsure of some pages, the panel counts
 them and offers **Have a model read this document** (see [Reading again](14-file-types.md#reading-again) in chapter 14).
@@ -137,7 +141,8 @@ them and offers **Have a model read this document** (see [Reading again](14-file
 
 A PDF of more than one page has a page navigator at the top, beside the zoom buttons, showing the page in view and
 the total, for example **12 of 231**. **‹** and **›** go back or forward a page; or click the number, type a page and
-press Enter.
+press Enter. On a document that was split from a larger file, the navigator also gives the page's place in that file,
+for example **1 of 3 (page 3 of the file)**.
 
 ### Text and Word documents
 
@@ -311,10 +316,107 @@ screen) to keep beside the project or on another screen. Everything works as in 
 comments and findings made there appear in the project straight away. Close it with the window's close button, or
 Esc.
 
+## Files that hold several documents
+
+A single PDF often holds many documents: a volume of court exhibits has a cover, separator pages and each exhibit in
+turn. CiteSeal can find where each one seems to start and end, and, once you have checked and corrected that, split
+the file into **documents** of their own (a **part** of the file) that can be labeled, linked, cited, searched and
+cite-checked one by one.
+
+### The prompt
+
+When you open an original PDF whose text shows that it holds more than one document, the panel says **This file looks
+like it holds 13 documents.** (with the number found) and offers **Review**. For a file the app did not notice, press
+**Split into documents…** beside **Transcribe…**; it is offered on any original PDF. Viewers, who cannot change the
+project, see neither. Once documents have been split from a file, the panel lists them under **Documents in this file**
+("3 documents were split from this file."); each name opens that document.
+
+### The review
+
+**Review** and **Split into documents…** open a window that first says it is looking for the documents. It reads the
+file's text if that has not been read yet, as opening it does, then lists every document it proposes, in page order.
+Nothing is split until you press **Split into documents**. If the file cannot be split, the window says why (it is not a
+PDF, it is a copy the app made, it is protected with a password, or it cannot be read) and offers only **Close**.
+
+Each proposed document is a card with:
+
+- **its pages**, for example **Pages 3–5** or **Page 161**;
+- **its title**, which you can change. The app takes it from an exhibit stamp, a bookmark or the first lines of the
+  page (for example "State's Exhibit 302"); a document with nothing to name it is titled by its pages, such as "Pages
+  168–169". A title cannot be empty; two documents may have the same title;
+- **its first words**: the opening of its first page, as the app read it, so you can tell it from the next;
+- **why it is proposed**: the app's reasons in plain sentences, such as "Page 3 carries the
+  stamp "State's Exhibit 302"" or "The PDF has a bookmark "Exhibit 12" at page 40", and a reminder to check the number
+  against the page when it was read by text recognition;
+- **not sure**, on a document the app found on little evidence. Check its first page before you keep it.
+
+A run of pages that holds no document, only the running line the file carries on each page (withheld pages, blank
+pages, filler), is shown as **No document found on these pages** and is left out unless you press **Include**.
+
+On each card you can:
+
+- **Leave out** a document you do not want (and **Put back** to change your mind). A document left out is not made.
+  Its pages stay in the file;
+- **Merge with next**, to make the document and the one after it a single document;
+- **Split at a page…**, to start a new document partway through. Type the page that starts the new document, which can
+  be any page after the card's first, up to its last, and press **Split here**. The first part keeps the title; the
+  new one is titled by its pages, such as "Pages 168–169", until you rename it. Use this where the app missed a
+  document inside a longer one.
+
+Merging and splitting keep the pages side by side: documents can never overlap, and none can reach past the file's last
+page. A card marked **changed** differs from what the app proposed in its pages or title.
+
+A document made from exactly these pages before is shown as **already split**, with the name it was given and **Open**;
+it is not made again.
+
+The page CiteSeal adds to the end of an exported PDF is never part of a document. **Split into documents** makes every
+document that is in, shows that it is working, then closes and lists them in the panel. If the main process refuses
+(for example because a document overlaps one made earlier), the window stays open and says why in a sentence, so you
+can change it and press the button again. **Cancel**, **Close** and Esc leave everything as it was.
+
+### What a part is
+
+A part is a new PDF of just those pages of the file, copied as they are. It is recorded as evidence with its own
+fingerprint, listed under the file in page order, and saved in the `_CiteSeal` folder beside the originals (see
+[Copies the app makes](#copies-the-app-makes)). If its copy is ever missing, the app makes it again exactly from the
+file. It is **not read again**: its text, the words on its scanned pages and its tables come from the file's own
+reading, so it keeps the reading it was split from, and you never wait for OCR. Its page numbers start at 1:
+page 1 of "State's Exhibit 302" is page 3 of the file.
+
+A part is a document like any other. It can be labeled, linked, highlighted, cited in findings and the chronology,
+searched and cite-checked by itself. Its
+page navigator shows both numbers (**1 of 3 (page 3 of the file)**), and the panel says which file it is part of, with a link that
+opens the file at the part's first page. **Open the file** at the top opens the file at the page you are on.
+
+A highlight made on a part is also a highlight on the file: it is drawn on the right page of the file and listed in
+its panel, marked "Marked on State's Exhibit 302, page 1" with a link to the part. It can be changed or removed from
+either place. When you export a part's comments, the report says which pages of which file it is.
+
+The audit log records each part made, with its pages and title and who drew its boundaries (see
+[chapter 12](12-audit-evidence-and-export.md#audit-log)).
+
+### The assistant
+
+Ask the assistant to find the documents in a file and it proposes them in the session, with its reasons. It splits the
+file only after you agree: it puts the exact documents (their pages and titles) to you as a choice, **Split into N
+documents** followed by a short code that stands for those exact pages and titles, and goes ahead only when you pick it. If it changes a page or a title, you are asked again. Parts it made
+are recorded as proposed by the assistant and confirmed by you.
+
+### What to check
+
+The documents are found from the text that was read, not from how a page looks. Exhibit numbers on stickers are often
+handwritten, and text recognition reads them wrongly (302 as 202) or not at all, which leaves a title such as "State's
+Exhibit". Look at each part's first page before you rely on its title, and rename it in the review (or afterward, with
+**Edit** on its own screen). The app can also miss a document inside a longer one: use **Split at a page…**.
+
+Only an original PDF that is not protected with a password can be split. Files attached inside a PDF are not looked
+for. See [chapter 15](15-limits-and-troubleshooting.md) for the limits.
+
 ## Copies the app makes
 
 The app makes copies of documents: frozen copies, OCR text versions, formatted transcripts, speech transcripts,
-captured video frames, and attachments unpacked from an email. Each copy is recorded as evidence with its own fingerprint and listed under the original with a
+captured video frames, attachments unpacked from an email, and the documents split from a PDF (see
+[Files that hold several documents](#files-that-hold-several-documents)). Each copy is recorded as evidence with its own fingerprint and listed under the original with a
 "↳".
 
 Most copies cannot be made again exactly, so each is kept on the computer that made it, whatever the sealed-copy

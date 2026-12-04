@@ -1,6 +1,8 @@
 import type { ReviewerProfile } from './personas';
 import type {
   Annotation,
+  DocumentPartsFound,
+  PartToSplit,
   Theme,
   AppState,
   AuditEntry,
@@ -335,6 +337,22 @@ export interface Api {
    * asking at once share one reading. Only an original can be read again, not a copy the app made.
    */
   readAgain(projectId: string, evidenceId: string): Promise<void>;
+  /**
+   * Where the documents inside a PDF seem to start and end (an exhibit volume's cover, separators and exhibits), for a
+   * person to confirm or correct. Reads the PDF's text if it has not been read yet (once, as opening it does), then
+   * weighs exhibit stamps, bookmarks, repeated pages and, weakly, changes of page kind and size. Changes nothing:
+   * nothing is split until `splitDocument` is called. Only an original PDF; for anything else `unavailable` says why.
+   */
+  findDocumentParts(projectId: string, evidenceId: string): Promise<DocumentPartsFound>;
+  /**
+   * Makes each of `parts` (pages from 1, inclusive) a document of its own: a new PDF of just those pages, linked to
+   * the file, read from the file's own reading (nothing is read a second time) and able to be labeled, linked and
+   * cited by itself. Returns the parts' records in the order given. A range already made is returned as it is, with
+   * its name unchanged; a title for it is a label to give the part afterwards. Ranges may not overlap one another or a
+   * part made earlier from other pages, and may not reach the page CiteSeal appends to exports. Only an original
+   * PDF that is not encrypted. Needs permission to change the project. Logged, with who proposed each boundary.
+   */
+  splitDocument(projectId: string, evidenceId: string, parts: PartToSplit[]): Promise<EvidenceRecord[]>;
   /** Sends the pages as one batch, answered within 24 hours for less. The copy is saved when the answers come back. */
   batchTranscribe(
     projectId: string,
@@ -496,6 +514,7 @@ export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
   'listEvidence',
   'verifyEvidence',
   'viewDocument',
+  'findDocumentParts',
   'frameImage',
   'speechModel',
   'searchProject',

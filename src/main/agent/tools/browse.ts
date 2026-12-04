@@ -114,6 +114,16 @@ export function browseTools(kit: ToolKit): AgentTool[] {
                   path: h.path,
                   [h.unit]: h.page,
                   ...(h.ocr ? { read_by_ocr: true } : {}),
+                  ...(h.partOf
+                    ? {
+                        part_of: {
+                          evidence_id: h.partOf.evidenceId,
+                          document: h.partOf.name,
+                          pages: `${h.partOf.from} to ${h.partOf.to}`,
+                          [h.unit]: `${h.page} here is ${h.partOf.from + h.page - 1} there`,
+                        },
+                      }
+                    : {}),
                   snippet: h.snippet,
                 })),
                 ...(r.totalPages > r.hits.length

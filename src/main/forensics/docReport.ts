@@ -17,6 +17,8 @@ export interface DocReviewInput {
   withPages?: boolean;
   exportedAt: string;
   exportedBy: string;
+  /** Set when the document is a part of another file: which file, and the pages of it the part holds. */
+  partOf?: { name: string; from: number; to: number };
 }
 
 const esc = escapeHtml;
@@ -70,8 +72,9 @@ export function docReviewHtml(d: DocReviewInput): string {
       : a.region
         ? `<div class="area">${picture || '<span class="muted">An area of the page</span>'}</div>`
         : `<blockquote>“${esc(a.quote)}”</blockquote>`;
-    const copy =
-      a.evidenceId !== record.id
+    const copy = a.markedOn
+      ? `<div class="muted">Marked on “${esc(a.markedOn.name)}”, a part of this document, on its page ${a.markedOn.page}.</div>`
+      : a.evidenceId !== record.id
         ? `<div class="muted">Marked on a copy of this document${a.origin?.page ? `; page ${a.origin.page} here` : ''}.</div>`
         : '';
     return `<article class="item">
@@ -97,6 +100,12 @@ export function docReviewHtml(d: DocReviewInput): string {
     n?.title ? ['Title', n.title] : null,
     n?.category ? ['Category', n.category] : null,
     n?.tags?.length ? ['Tags', n.tags.join(', ')] : null,
+    d.partOf
+      ? [
+          'Part of',
+          `${d.partOf.name}, ${d.partOf.from === d.partOf.to ? `page ${d.partOf.from}` : `pages ${d.partOf.from} to ${d.partOf.to}`}`,
+        ]
+      : null,
     ['File', record.path || record.name],
     ['SHA-256', record.sha256],
     record.version ? ['Version', record.version] : null,
@@ -126,7 +135,7 @@ export function docReviewHtml(d: DocReviewInput): string {
 </style>
 <h1>${d.withPages ? 'Comments and findings: ' : ''}${esc(n?.title || record.name)}</h1>
 <table class="details">${details.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>
-<div class="made">Comments and findings exported by ${esc(d.exportedBy)} from CiteSeal on ${esc(when(d.exportedAt))}. ${d.withPages ? 'The document comes first, with each highlight drawn on its page and numbered as in the list below.' : 'The document itself is not included; its fingerprint above identifies it.'}</div>
+<div class="made">Comments and findings exported by ${esc(d.exportedBy)} from CiteSeal on ${esc(when(d.exportedAt))}. ${d.withPages ? 'The document comes first, with each highlight drawn on its page and numbered as in the list below.' : 'The document itself is not included; its fingerprint above identifies it.'}${d.partOf ? ` This document is ${d.partOf.from === d.partOf.to ? `page ${d.partOf.from}` : `pages ${d.partOf.from} to ${d.partOf.to}`} of “${esc(d.partOf.name)}”: its page 1 is page ${d.partOf.from} there, and the page numbers below are this document’s own.` : ''}</div>
 <h2>Highlights and comments (${marks.length})</h2>
 ${marks.length ? marks.map(highlight).join('\n') : '<p class="muted">Nothing has been marked on this document.</p>'}
 <h2>Findings (${d.findings.length})</h2>

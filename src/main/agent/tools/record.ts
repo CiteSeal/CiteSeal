@@ -252,7 +252,8 @@ export function recordTools(kit: ToolKit): AgentTool[] {
             highlight_id: a.id,
             evidence_id: a.evidenceId,
             document: nameOf(a.evidenceId),
-            page: a.page,
+            // On a part of the file asked about, the page is where it was made (the file's page is in also_on).
+            page: a.markedOn ? a.markedOn.page : a.page,
             ...(a.point
               ? { marks: `numbered point ${a.point.n} on the page` }
               : a.region

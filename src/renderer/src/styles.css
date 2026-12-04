@@ -9948,3 +9948,44 @@ details[open] > :not(summary) {
   padding: 4px 8px;
   white-space: nowrap;
 }
+
+/* The review of a file that holds several documents: one card a part, in page order. */
+.split-parts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.split-part {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+.split-part.left-out {
+  background: var(--panel);
+}
+.split-part.left-out > .muted,
+.split-part.left-out > .split-words,
+.split-part.left-out > .split-reasons {
+  opacity: 0.85;
+}
+.split-part.done {
+  border-color: var(--good-line);
+  background: var(--good-soft);
+}
+.split-reasons {
+  margin: 0;
+  padding-left: 18px;
+}
+.split-words {
+  overflow-wrap: anywhere;
+}
+.split-ask input {
+  width: 6ch;
+}

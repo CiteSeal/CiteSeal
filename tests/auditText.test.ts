@@ -150,4 +150,40 @@ describe('audit status and files', () => {
     expect(said).toMatch(/^Rey Rodrigues saved a table from page 4 of “scan\.png” as an Excel workbook \(/);
     expect(said).toContain('worked out from where the words sit');
   });
+
+  it('describes pages cut from a file as a document of their own, and who drew the boundaries', () => {
+    const detail = {
+      method: 'split-pdf',
+      engine: 'CiteSeal PDF splitter 1',
+      part: '3-5',
+      pages: [3, 5],
+      title: "State's Exhibit 302",
+      name: "State's Exhibit 302.pdf",
+      sha256: '6a286104fb7323bbacb955eb0b0d5ca53b9330402c9b32b52676a8d503cc6217',
+      parentEvidenceId: 'ev_7bec88d848b94ff2',
+    };
+    const text = (extra: Record<string, unknown>) => say('mem_1', 'evidence.derive', { ...detail, ...extra });
+    expect(text({ proposedBy: 'detector' })).toBe(
+      "Rey Rodrigues made pages 3 to 5 of “20181015-Day-1.pdf” a document of its own, titled “State's Exhibit 302”, recorded as “State's Exhibit 302.pdf” (SHA-256 6a286104fb73…); the app's detector proposed the boundaries.",
+    );
+    expect(text({ proposedBy: 'person' })).toMatch(/; the boundaries were drawn by a person\.$/);
+    expect(text({ proposedBy: 'assistant' })).toMatch(/; the assistant proposed the boundaries\.$/);
+    expect(text({ pages: [7, 7], part: '7-7', proposedBy: 'person' })).toMatch(
+      /made page 7 of “20181015-Day-1\.pdf” a document/,
+    );
+    expect(
+      say('agent:mem_1', 'agent.tool_call', {
+        tool: 'split_document',
+        input: { evidence_id: 'ev_7bec88d848b94ff2', parts: [{}, {}] },
+        isError: false,
+      }),
+    ).toBe('The AI assistant (for Rey Rodrigues) split “20181015-Day-1.pdf” into 2 documents.');
+    expect(
+      say('agent:mem_1', 'evidence.access', {
+        evidenceId: 'ev_a',
+        name: 'scan.png',
+        via: 'split',
+      }),
+    ).toMatch(/to split it into documents/);
+  });
 });

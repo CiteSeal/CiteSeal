@@ -44,6 +44,9 @@ export function examineTools(kit: ToolKit): AgentTool[] {
                     ? { derived_from: r.derivedFrom.evidenceId }
                     : { based_on: r.derivedFrom.basedOn }),
                   made_by: `${r.derivedFrom.method} (${r.derivedFrom.engine})`,
+                  ...(r.derivedFrom.pages
+                    ? { pages_of_original: `${r.derivedFrom.pages[0]}-${r.derivedFrom.pages[1]}` }
+                    : {}),
                 }
               : {}),
           })),

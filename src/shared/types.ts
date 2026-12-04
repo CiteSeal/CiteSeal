@@ -413,6 +413,8 @@ export interface SearchHit {
   snippet: string;
   /** The page was read by OCR. */
   ocr?: boolean;
+  /** The hit is in a part of a file (an exhibit in a volume): the file it was cut from, and the pages it holds there. */
+  partOf?: { evidenceId: string; name: string; from: number; to: number };
 }
 
 /** A file a storage provider's own search returned. Nothing of it has been downloaded. */
@@ -588,6 +590,12 @@ export interface Annotation {
     unit?: 'page' | 'section' | 'frame' | 'sheet' | 'message';
     page?: number;
   };
+  /**
+   * Computed when a document's highlights are listed: set on one made on a part of that document, whose `page` is
+   * then the page of this document (page 1 of a part that starts on page 3 is page 3 here). Says which part it was
+   * marked on and the page there. Never stored.
+   */
+  markedOn?: { evidenceId: string; name: string; page: number };
   /** A member id, or "agent:<member id>" when the assistant made it. */
   by: string;
   at: string;
@@ -735,6 +743,17 @@ export interface ViewedDocument {
   tablePages?: Record<number, number>;
   /** An email or mailbox, or a PDF that holds an email thread: its messages and attachments. */
   email?: EmailView;
+  /**
+   * Set when this document is a part of another file (an exhibit cut from a volume): the file, and the pages of it
+   * this holds. Page n here is page `from + n - 1` there.
+   */
+  partOf?: { evidenceId: string; name: string; from: number; to: number };
+  /**
+   * How many documents the app thinks this file holds, when its text has been read, it is an original PDF and the
+   * pages carry real evidence (exhibit stamps, repeated pages): the screen offers to look at them. From the text
+   * already kept and, with no bookmarks, cheap: opening the document does not read it or parse the PDF again.
+   */
+  holdsDocuments?: number;
   /** The frozen copy already made from this document, if there is one. */
   frozenId?: string;
   /** The newest speech transcript made of this recording or video, if there is one: shown beside the player. */
@@ -758,6 +777,56 @@ export interface ViewedDocument {
   links: DocumentLink[];
 }
 
+// ---------- Parts of a file ----------
+
+/** One document the detector thinks is inside a PDF, for a person to confirm or correct. */
+export interface DocumentPartProposal {
+  /** First page, from 1. */
+  from: number;
+  /** Last page, inclusive. */
+  to: number;
+  /** "State's Exhibit 302", "Cover", a bookmark's title, "Pages 6–160". A person can change it before it is split. */
+  title: string;
+  /** Plain sentences saying why it is proposed. */
+  reasons: string[];
+  /** 0 to 1. 0.75 and over rests on a stamp, a bookmark or repeated pages; under 0.5 is little more than a guess. */
+  confidence: number;
+  /** About the first 120 characters of the first page's text, without header, footer and stamp lines. */
+  firstWords: string;
+  /**
+   * True for pages that carry nothing but the running line of the file ("Excluded from Public Access ..."): withheld
+   * or blank pages, not a document. They are listed so that every page is accounted for.
+   */
+  placeholder?: true;
+  /** The part already made from exactly these pages, if there is one. */
+  splitAs?: { evidenceId: string; name: string };
+}
+
+/** What the detector found in a PDF. */
+export interface DocumentPartsFound {
+  evidenceId: string;
+  name: string;
+  /** How many pages the file has. */
+  pages: number;
+  /** In page order, covering every page except the page CiteSeal appends to exports; empty when there is nothing to go on. */
+  parts: DocumentPartProposal[];
+  /** Whether the PDF has bookmarks (outline entries) the proposal used. */
+  bookmarks: boolean;
+  /** Why no proposal was made (the file is not a PDF, is encrypted, cannot be read), when that is so. */
+  unavailable?: string;
+  /** Files attached inside the PDF are not looked for yet; true says so, so the screen need not guess. */
+  attachmentsNotChecked: true;
+}
+
+/** A part a person (or the screen) asks to be made. */
+export interface PartToSplit {
+  from: number;
+  to: number;
+  title: string;
+  /** Who drew these boundaries; defaults to "person". The screen says "detector" when the person took the proposal as it stood. */
+  proposedBy?: PartProposer;
+}
+
 // ---------- Evidence ----------
 
 /** One model endpoint that received a document's content. */
@@ -771,6 +840,9 @@ export interface Disclosure {
   picture: boolean;
   lastAt: string;
 }
+
+/** Who drew the boundaries of a part of a file: the detector, a person, or the assistant (which a person confirmed). */
+export type PartProposer = 'detector' | 'person' | 'assistant';
 
 export interface EvidenceRecord {
   id: string;
@@ -819,6 +891,10 @@ export interface EvidenceRecord {
      * `engine` names the decoder. The HEIC is the original; its text is read from this copy.
      * "email-attachment": a file attached to an email (or to a message in a mailbox), unpacked byte for byte;
      * `part` says which ("0.2": the first message's third attachment), `engine` the reader that unpacked it.
+     * "split-pdf": some pages of a PDF made into a document of their own (an exhibit in a volume of exhibits), each
+     * page copied as it is; `pages` says which (first and last, from 1, inclusive), `part` the same as "3-5", and
+     * `proposedBy` who drew the boundaries. It is made again exactly from the original when its copy is not at hand,
+     * and its text, words and tables are the original's for those pages, not read a second time.
      */
     method:
       | 'ocr-text'
@@ -828,9 +904,14 @@ export interface EvidenceRecord {
       | 'video-frame'
       | 'assistant-document'
       | 'picture-copy'
-      | 'email-attachment';
+      | 'email-attachment'
+      | 'split-pdf';
     engine: string;
     part?: string;
+    /** "split-pdf": the first and last page of the original it holds, from 1, inclusive. */
+    pages?: [number, number];
+    /** "split-pdf": who drew the part's boundaries: the detector, a person correcting its proposal, or the assistant. */
+    proposedBy?: PartProposer;
     atSeconds?: number;
     chatId?: string;
     basedOn?: string[];

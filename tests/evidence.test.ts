@@ -1,11 +1,14 @@
 import fs from 'node:fs';
+import { PDFDocument } from 'pdf-lib';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { IntegrityError, OutOfScopeError } from '../src/main/evidence';
+import { extractPages } from '../src/main/extract';
 import { sha256Hex } from '../src/main/util';
 import { parseTextVersion } from '../src/main/forensics/textversion';
 import type { ScanWord } from '../src/shared/types';
-import { fixture, scanPdf } from './helpers';
+import { saveAnnotation, annotationsFor } from '../src/main/annotations';
+import { encryptedPdf, fixture, scanPdf, textPdf } from './helpers';
 
 describe('evidence store', () => {
   it('acquires, hashes, stores read-only and logs custody', async () => {
@@ -345,5 +348,258 @@ describe('text read by the recognizer', () => {
     expect(text.ocr).toBeUndefined();
     expect(text.pages[1]).toContain('The words of an earlier recognizer');
     expect(f.evidence.textVersionsOf(rec)).toEqual([]);
+  });
+});
+
+describe('parts of a file', () => {
+  const PAGES = [
+    'Alpha cover',
+    'Bravo notice',
+    'Charlie first',
+    'Delta second',
+    'Echo third',
+    'Foxtrot after',
+    'Golf last',
+  ];
+  const open = async (f: ReturnType<typeof fixture>, pdf: Buffer, name = 'volume.pdf') => {
+    f.drive.put(`/Case/${name}`, pdf);
+    return f.evidence.acquire({
+      projectId: f.project.id,
+      source: f.source,
+      connector: f.drive,
+      fileRef: `/Case/${name}`,
+      actor: 'mem_1',
+    });
+  };
+
+  it('cuts the same pages to the same bytes, on any computer and any time, whatever the title', async () => {
+    const pdf = await textPdf(PAGES);
+    const one = fixture();
+    const two = fixture();
+    const a = await one.evidence.addPart(await open(one, pdf), 3, 5, "State's Exhibit 302", 'mem_1', 'detector');
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    const b = await two.evidence.addPart(await open(two, pdf), 3, 5, 'Something else entirely', 'mem_1', 'person');
+    expect(a.sha256).toBe(b.sha256);
+    expect(a.name).toBe("State's Exhibit 302.pdf");
+    expect(b.name).toBe('Something else entirely.pdf');
+    expect(a.derivedFrom).toMatchObject({ method: 'split-pdf', part: '3-5', pages: [3, 5], proposedBy: 'detector' });
+    expect(a.fileRef).toBe(`derived:${a.derivedFrom!.evidenceId}:split-pdf:3-5`);
+    // The title is on the record, not in the file: nothing of it, and no clock, is in the bytes.
+    const bytes = one.evidence.readVerified(a).toString('latin1');
+    expect(bytes).not.toContain('Exhibit 302');
+    const made = await PDFDocument.load(one.evidence.readVerified(a), { updateMetadata: false });
+    expect(made.getPageCount()).toBe(3);
+    expect(made.getTitle()).toBeUndefined();
+    expect(made.getProducer()).toBe('CiteSeal PDF splitter 1');
+    expect(made.getCreator()).toBe('CiteSeal PDF splitter 1');
+    expect(made.getCreationDate()?.getTime()).toBe(0);
+    expect(made.getModificationDate()?.getTime()).toBe(0);
+    // The part has the three pages' text.
+    expect((await one.evidence.text(a)).pages).toEqual(['Charlie first', 'Delta second', 'Echo third']);
+    expect((await extractPages(one.evidence.readVerified(a), a.name)).pages).toEqual([
+      'Charlie first',
+      'Delta second',
+      'Echo third',
+    ]);
+  });
+
+  it('returns the part already made for the same pages, unchanged, and logs who drew the boundaries', async () => {
+    const f = fixture();
+    const volume = await open(f, await textPdf(PAGES));
+    const made = await f.evidence.addPart(volume, 2, 3, 'Notice', 'mem_1', 'assistant');
+    const again = await f.evidence.addPart(volume, 2, 3, 'A different title', 'mem_2', 'person');
+    expect(again.id).toBe(made.id);
+    expect(again.name).toBe('Notice.pdf');
+    expect(f.store.db.evidence.filter((e) => e.derivedFrom?.method === 'split-pdf')).toHaveLength(1);
+    const logged = f.audit.readAll().filter((e) => e.action === 'evidence.derive' && e.detail.method === 'split-pdf');
+    expect(logged).toHaveLength(1);
+    expect(logged[0]).toMatchObject({
+      actor: 'mem_1',
+      detail: {
+        pages: [2, 3],
+        title: 'Notice',
+        proposedBy: 'assistant',
+        parentEvidenceId: volume.id,
+        engine: expect.any(String),
+      },
+    });
+    expect(f.evidence.partsOf(volume).map((p) => p.id)).toEqual([made.id]);
+    expect(f.evidence.partOf(made)).toMatchObject({ from: 2, to: 3, parent: { id: volume.id } });
+  });
+
+  it('is made again from the original when its copy is gone, and must hash the same', async () => {
+    const f = fixture();
+    const volume = await open(f, await textPdf(PAGES));
+    const part = await f.evidence.addPart(volume, 3, 5, 'Exhibit', 'mem_1');
+    const file = path.join(f.dir, 'evidence', part.sha256);
+    fs.chmodSync(file, 0o644);
+    fs.rmSync(file);
+    expect(f.evidence.hasCopy(part)).toBe(false);
+    await f.evidence.ensure(part);
+    expect(f.evidence.readVerified(part)).toHaveLength(part.size);
+    expect(await f.evidence.verifyAll(f.project.id)).toEqual({ checked: 2, failed: [], unreachable: 0 });
+    // A volume that is not what it was cannot make the same part again.
+    const other = fixture();
+    const stranger = await open(other, await textPdf([...PAGES].reverse()));
+    const lost = { ...part, derivedFrom: { ...part.derivedFrom!, evidenceId: stranger.id } };
+    other.store.db.evidence.push(lost);
+    await expect(other.evidence.ensure(lost)).rejects.toBeInstanceOf(IntegrityError);
+  });
+
+  it('reads a part as the file read it, renumbered, and reads the file once', async () => {
+    const f = fixture();
+    let calls = 0;
+    const cell = (t: string, x: number, y: number): ScanWord => ({ text: t, x0: x, y0: y, x1: x + 0.05, y1: y + 0.02 });
+    f.evidence.ocr = async () => {
+      const n = ++calls;
+      // Page 4 (of 6) holds a table; every page's words are placed.
+      const lines: ScanWord[][] =
+        n === 4
+          ? [
+              [cell('Item', 0.1, 0.2), cell('Count', 0.4, 0.2), cell('Total', 0.7, 0.2)],
+              [cell('Pens', 0.1, 0.24), cell('12', 0.4, 0.24), cell('60', 0.7, 0.24)],
+              [cell('Ink', 0.1, 0.28), cell('3', 0.4, 0.28), cell('45', 0.7, 0.28)],
+            ]
+          : [[cell(`Page${n}`, 0.1, 0.2), cell('only', 0.2, 0.2)]];
+      return { text: lines.map((l) => l.map((w) => w.text).join(' ')).join('\n'), confidence: 90, lines };
+    };
+    const volume = await open(f, await scanPdf([{}, {}, {}, {}, {}, {}]));
+    // The file has not been read: making a part reads it, once.
+    const part = await f.evidence.addPart(volume, 3, 5, 'Middle');
+    expect(calls).toBe(6);
+    const text = await f.evidence.text(part);
+    const whole = await f.evidence.text(volume);
+    expect(calls).toBe(6);
+    expect(text.pages).toEqual(whole.pages.slice(2, 5));
+    expect(Object.keys(text.ocr!)).toEqual(['1', '2', '3']);
+    expect(text.tables).toEqual({ 2: 1 });
+    expect(whole.tables).toEqual({ 4: 1 });
+    expect(f.evidence.keptTables(part, 2)).toEqual(f.evidence.keptTables(volume, 4));
+    expect(f.evidence.keptTables(part, 1)).toEqual([]);
+    expect(f.evidence.keptWords(part, 1)).toEqual(f.evidence.keptWords(volume, 3));
+    expect(f.evidence.keptWords(part, 3)).toEqual(f.evidence.keptWords(volume, 5));
+    expect(f.evidence.keptWords(part, 3)![0][0].text).toBe('Page5');
+    expect(f.evidence.textIfRead(part)).toEqual(text);
+    expect(f.evidence.keptText(part)?.pages).toEqual(text.pages);
+    expect(f.evidence.canReadAgain(part)).toBe(false);
+    // The parts of a file that is read again follow what the file now says.
+    expect(calls).toBe(6);
+  });
+
+  it('refuses what cannot be split, and says why', async () => {
+    const f = fixture();
+    const volume = await open(f, await textPdf([...PAGES, 'Comments and findings exported by Someone from CiteSeal']));
+    await expect(f.evidence.addPart(volume, 0, 2, 'x')).rejects.toThrow(/not within the 8 pages/);
+    await expect(f.evidence.addPart(volume, 3, 2, 'x')).rejects.toThrow(/not within/);
+    await expect(f.evidence.addPart(volume, 7, 9, 'x')).rejects.toThrow(/not within/);
+    await expect(f.evidence.addPart(volume, 1.5, 2, 'x')).rejects.toThrow(/not within/);
+    // The page the app added to an export belongs to no document.
+    await expect(f.evidence.addPart(volume, 7, 8, 'x')).rejects.toThrow(/Page 8 is the page CiteSeal added/);
+    const part = await f.evidence.addPart(volume, 2, 4, 'Middle');
+    // Not a part of a part, and not a copy the app made.
+    await expect(f.evidence.addPart(part, 1, 2, 'Inner')).rejects.toThrow(/itself a copy/);
+    // Not over a part already made from other pages.
+    await expect(f.evidence.addPart(volume, 4, 6, 'Overlap')).rejects.toThrow(/overlap "Middle\.pdf".*pages 2 to 4/);
+    await expect(f.evidence.addPart(volume, 1, 2, 'Overlap')).rejects.toThrow(/overlap/);
+    const text = await open(f, Buffer.from('Just some words.'), 'note.txt');
+    await expect(f.evidence.addPart(text, 1, 1, 'x')).rejects.toThrow(/not a PDF/);
+    const locked = await open(f, await encryptedPdf(), 'locked.pdf');
+    await expect(f.evidence.addPart(locked, 1, 1, 'x')).rejects.toThrow(/encrypted/);
+    expect(f.store.db.evidence.filter((e) => e.derivedFrom?.method === 'split-pdf')).toHaveLength(1);
+  });
+
+  it('checks every range before it makes any', async () => {
+    const f = fixture();
+    const volume = await open(f, await textPdf(PAGES));
+    await expect(
+      f.evidence.addParts(volume, [
+        { from: 1, to: 2, title: 'A' },
+        { from: 2, to: 4, title: 'B' },
+      ]),
+    ).rejects.toThrow(/share a page/);
+    await expect(
+      f.evidence.addParts(volume, [
+        { from: 1, to: 2, title: 'A' },
+        { from: 5, to: 99, title: 'B' },
+      ]),
+    ).rejects.toThrow(/not within/);
+    expect(f.store.db.evidence.filter((e) => e.derivedFrom)).toHaveLength(0);
+    const made = await f.evidence.addParts(volume, [
+      { from: 5, to: 7, title: 'C' },
+      { from: 1, to: 2, title: 'A', proposedBy: 'detector' },
+    ]);
+    // In the order asked for, and the ones already made are given back as they are.
+    expect(made.map((m) => m.derivedFrom!.part)).toEqual(['5-7', '1-2']);
+    const more = await f.evidence.addParts(volume, [
+      { from: 1, to: 2, title: 'Not used' },
+      { from: 3, to: 4, title: 'D' },
+    ]);
+    expect(more[0].id).toBe(made[1].id);
+    expect(more[1].name).toBe('D.pdf');
+    expect(f.evidence.partsOf(volume).map((p) => p.derivedFrom!.part)).toEqual(['1-2', '3-4', '5-7']);
+  });
+
+  it('marks a part on its file by arithmetic, for words, areas and points alike', async () => {
+    const f = fixture();
+    const volume = await open(f, await textPdf(PAGES));
+    const part = await f.evidence.addPart(volume, 3, 5, 'Exhibit');
+    const deps = { store: f.store, audit: f.audit, evidence: f.evidence };
+    const access = { actor: 'mem_1', via: 'annotate' };
+    const word = await saveAnnotation(deps, f.project, { evidenceId: part.id, page: 2, quote: 'Delta second' }, access);
+    expect(word).toMatchObject({
+      evidenceId: part.id,
+      page: 2,
+      origin: { evidenceId: volume.id, page: 4, unit: 'page' },
+    });
+    const area = await saveAnnotation(
+      deps,
+      f.project,
+      { evidenceId: part.id, page: 1, quote: '', region: { x0: 0.1, y0: 0.1, x1: 0.4, y1: 0.2 } },
+      access,
+    );
+    expect(area.origin).toMatchObject({ evidenceId: volume.id, page: 3 });
+    const point = await saveAnnotation(
+      deps,
+      f.project,
+      { evidenceId: part.id, page: 3, quote: '', point: { x: 0.5, y: 0.5 } },
+      access,
+    );
+    expect(point.origin?.page).toBe(5);
+    await expect(
+      saveAnnotation(deps, f.project, { evidenceId: part.id, page: 4, quote: '', point: { x: 0.5, y: 0.5 } }, access),
+    ).rejects.toThrow(/has no page 4: it holds 3/);
+    await expect(
+      saveAnnotation(deps, f.project, { evidenceId: part.id, page: 1, quote: 'Delta second' }, access),
+    ).rejects.toThrow(/do not appear/);
+
+    // On the file they are listed on the file's pages, with where they were made; on the part, as made.
+    const onVolume = annotationsFor(f.store, f.project.id, volume.id);
+    expect(onVolume.map((a) => [a.page, a.markedOn?.page, a.markedOn?.name])).toEqual([
+      [3, 1, 'Exhibit.pdf'],
+      [4, 2, 'Exhibit.pdf'],
+      [5, 3, 'Exhibit.pdf'],
+    ]);
+    expect(annotationsFor(f.store, f.project.id, part.id).map((a) => [a.page, a.markedOn])).toEqual([
+      [1, undefined],
+      [2, undefined],
+      [3, undefined],
+    ]);
+    // Marked on the file's own page 6 (in no part), it is the file's.
+    const own = await saveAnnotation(
+      deps,
+      f.project,
+      { evidenceId: volume.id, page: 6, quote: 'Foxtrot after' },
+      access,
+    );
+    expect(own.origin).toBeUndefined();
+
+    // Edited from the file's screen, a mark made on a part stays on the part.
+    const edited = await saveAnnotation(
+      deps,
+      f.project,
+      { id: word.id, evidenceId: volume.id, page: 4, quote: 'Delta second', comment: 'Said so' },
+      access,
+    );
+    expect(edited).toMatchObject({ evidenceId: part.id, page: 2, comment: 'Said so', origin: { page: 4 } });
   });
 });

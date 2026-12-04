@@ -276,6 +276,22 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   openEmailAttachment: [id, id, z.string().regex(/^\d{1,6}\.\d{1,6}$/)],
   transcribeDocument: [id, id, id, opt(from)],
   readAgain: [id, id],
+  findDocumentParts: [id, id],
+  splitDocument: [
+    id,
+    id,
+    z
+      .array(
+        shape({
+          from: z.number().int().min(1).max(1_000_000),
+          to: z.number().int().min(1).max(1_000_000),
+          title: z.string().min(1).max(200),
+          proposedBy: opt(z.enum(['detector', 'person', 'assistant'])),
+        }),
+      )
+      .min(1)
+      .max(2000),
+  ],
   batchTranscribe: [id, id, id, from],
   checkBatches: [],
   cancelBatch: [id],

@@ -121,6 +121,9 @@ export function exportMethods(
           exportedBy: member.name,
           withPages,
           memberName: (id) => db.workspace.members.find((m) => m.id === id)?.name ?? 'someone',
+          ...(evidence.partOf(record)
+            ? { partOf: ((p) => ({ name: p.parent.name, from: p.from, to: p.to }))(evidence.partOf(record)!) }
+            : {}),
         });
       const footer = `${note?.title || record.name} · comments · exported ${exportedAt}`;
       let bytes: Buffer;
@@ -135,10 +138,11 @@ export function exportMethods(
           page: a.page,
           color: a.color,
           area: Boolean(a.region),
-          ...(a.point && a.evidenceId === record.id ? { point: a.point } : {}),
-          // Only marks made on this document are drawn: one made on a copy has its places on the copy's pages.
+          ...(a.point && (a.evidenceId === record.id || a.markedOn) ? { point: a.point } : {}),
+          // Only marks made on this document are drawn: one made on a copy has its places on the copy's pages. A
+          // part's pages are this document's own pages (its marks come listed on the page they are on here).
           boxes:
-            a.evidenceId !== record.id
+            a.evidenceId !== record.id && !a.markedOn
               ? []
               : a.region
                 ? [a.region]

@@ -21,6 +21,30 @@ describe('what is marked on a document', () => {
     expect(marksOf(null)).toEqual({ here: [], fromCopies: [], marks: [], marksByPage: new Map() });
   });
 
+  it("draws a highlight made on a part of the file on the file's own page, among the file's own", () => {
+    const m = marksOf(
+      doc({
+        annotations: [
+          { id: 'ann_1', evidenceId: 'ev_1', page: 5, quote: 'Either party', color: 'yellow' },
+          {
+            id: 'ann_2',
+            evidenceId: 'ev_part',
+            page: 3,
+            quote: 'on the exhibit',
+            color: 'green',
+            markedOn: { evidenceId: 'ev_part', name: 'Exhibit 302', page: 1 },
+          },
+        ],
+      }),
+    );
+    expect(m.here.map((a) => a.id)).toEqual(['ann_1', 'ann_2']);
+    expect(m.fromCopies).toEqual([]);
+    expect(m.marks.map((x) => [x.id, x.page])).toEqual([
+      ['ann_1', 5],
+      ['ann_2', 3],
+    ]);
+  });
+
   it('is the passages findings cite and the highlights made on it, page by page; highlights on a copy are listed apart', () => {
     const m = marksOf(
       doc({

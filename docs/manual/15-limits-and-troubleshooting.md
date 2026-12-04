@@ -22,9 +22,19 @@
 - **Recognize text in languages other than English.** Text recognition (OCR) handles English only.
 - **Show every picture in a HEIC file.** Only the main picture is copied to PNG for viewing (see
   [chapter 14](14-file-types.md#heic-photographs)); bursts and depth maps are not shown.
+- **Know where a file's documents begin from how the pages look.** A PDF that holds several documents is split
+  from the text that was read: exhibit stamps, bookmarks, pages that repeat the same short text and, weakly, a change of
+  page kind or size. It can miss a document inside a longer one, or propose one where there is none. Check each
+  proposal against the pages before you split (see [chapter 3](03-files.md#files-that-hold-several-documents)).
+- **Split a file that is not an original PDF.** Only an original PDF that is not protected with a password can be
+  split. A copy the app made, a picture, a Word document and a protected PDF cannot. Documents may not overlap one
+  another, and the page CiteSeal adds to an exported PDF is never in one. Files attached inside a PDF are not looked
+  for, so they are not offered as documents. A part keeps the reading it was split from; to read it differently,
+  read the file again and split it again.
 - **Read a handwritten number on a sticker.** A number written on an exhibit sticker is read as text, and often wrongly
   ("302" may come out "202") or not at all. Look at the picture before relying on it, or have a model read the page (see
-  [chapter 14](14-file-types.md#when-ocr-was-unsure-of-a-page)).
+  [chapter 14](14-file-types.md#when-ocr-was-unsure-of-a-page)). A document split from a file takes its title from such
+  a sticker, so check each title against the page and rename it.
 - **Read every page of a long scan by OCR.** The first 300 scanned pages of a PDF are read; later pages keep the text
   the file has of its own, which is none for a scan. The assistant is told which pages these are.
 - **Read page numbers and captions without a mistake.** A page number at the foot of a scan is sometimes misread
@@ -112,6 +122,9 @@
 | **Save and test** fails for a model | Wrong access key, wrong address for the model, or a model name the access key cannot use. Use **Show available models** to pick a valid name. |
 | A helper or the assistant seems stuck on one step | Each helper shows how long it has been on its current step, counting every second. A model can take minutes to answer. If the model says it is busy or rate-limited (the provider is refusing requests for a while because too many were sent), the app waits as long as the model asks, or a little longer each time, and asks again. If it stays busy after several tries, the step ends with the model's error; try again later or choose another model. |
 | "The connection to the model's service dropped before its answer was complete" | The network went away while the model was answering: the computer changed Wi-Fi network, a VPN reconnected, or the provider closed the connection. The app had already sent the step again twice. Steps already taken, and anything the assistant or its helpers recorded, are kept. Check the connection, then send a follow-up such as "carry on". |
+| "Pages 3 to 5 overlap “…”, already made from pages …" when splitting a file | A document made earlier from some of those pages already exists, and documents may not share a page. Open it from **Documents in this file**, or choose pages that are in no document yet. |
+| "… is encrypted, so its pages cannot be copied out faithfully" when splitting a file | Only a PDF that is not encrypted can be split. Save an unencrypted copy, add it to the folder and split that. |
+| The review of a file says "Nothing in the text shows where one document ends and the next begins" | The text gives no sign of where documents change, so the whole file is shown as one document. Split it at the pages you know with **Split at a page…**. |
 | The assistant replies but never opens anything | The model cannot use the app's tools to open documents (it lacks "tool calling"). Choose a different model. |
 | "Looked at picture" fails | The model or its provider does not accept pictures. Use a model that can read pictures ("vision") for that session. |
 | The browser sign-in to a storage service ends with an error | The settings your organization registered with Dropbox or Microsoft for the app (the redirect address or permissions) do not match [chapter 9](09-sources-and-cloud-storage.md). |

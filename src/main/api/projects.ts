@@ -69,6 +69,12 @@ export function projectMethods(
     uploadsSource,
   } = ctx.storage;
   const { batchFor } = ctx.transcripts;
+  /** A part cut from a file, by the key it is a file by: it can be labeled and linked though no folder lists it. */
+  const partByKey = (projectId: string, key: string) =>
+    db.evidence.find(
+      (e) =>
+        e.projectId === projectId && e.derivedFrom?.method === 'split-pdf' && fileKey(e.sourceId, e.fileRef) === key,
+    );
   /**
    * A folder was added to the project or taken out: its files are listed again from the folders themselves, not from
    * what was found before, and the screens showing them are told.
@@ -435,24 +441,35 @@ export function projectMethods(
         for (let parent = evidence.parentOf(r); parent; parent = evidence.parentOf(r)) r = parent;
         return r;
       };
+      const isPart = (e: EvidenceRecord) => e.derivedFrom?.method === 'split-pdf';
+      const derived = db.evidence
+        .filter((e) => e.projectId === projectId && e.derivedFrom)
+        .map((record) => {
+          const root = rootOf(record);
+          const basedOn = record.derivedFrom!.basedOn?.map(
+            (id) => db.evidence.find((e) => e.id === id)?.name ?? 'a document',
+          );
+          return {
+            record,
+            parentKey: root === record ? null : fileKey(root.sourceId, root.fileRef),
+            parentName: root.name,
+            ...(basedOn ? { basedOn } : {}),
+          };
+        });
+      // The parts of a file are listed in page order, in the places parts already take in the list.
+      const inOrder = derived
+        .filter((d) => isPart(d.record))
+        .sort(
+          (a, b) =>
+            a.record.derivedFrom!.evidenceId.localeCompare(b.record.derivedFrom!.evidenceId) ||
+            a.record.derivedFrom!.pages![0] - b.record.derivedFrom!.pages![0],
+        );
+      let next = 0;
       return {
         files,
         links: db.fileLinks.filter((l) => l.projectId === projectId && !folders.has(l.from) && !folders.has(l.to)),
         others: walked.files.filter((f) => !labeled.has(f.key)),
-        derived: db.evidence
-          .filter((e) => e.projectId === projectId && e.derivedFrom)
-          .map((record) => {
-            const root = rootOf(record);
-            const basedOn = record.derivedFrom!.basedOn?.map(
-              (id) => db.evidence.find((e) => e.id === id)?.name ?? 'a document',
-            );
-            return {
-              record,
-              parentKey: root === record ? null : fileKey(root.sourceId, root.fileRef),
-              parentName: root.name,
-              ...(basedOn ? { basedOn } : {}),
-            };
-          }),
+        derived: derived.map((d) => (isPart(d.record) ? inOrder[next++] : d)),
         unreachable: walked.unreachable,
         truncated: walked.truncated,
       };
@@ -460,10 +477,11 @@ export function projectMethods(
 
     async saveFileNote(projectId, key, patch) {
       const { project, member } = projectFor(projectId, true);
-      // A file with no labels yet is labeled for the first time from what its folder listed.
+      // A file with no labels yet is labeled for the first time from what its folder listed, or is a part cut from one.
       const note =
         db.fileNotes.find((n) => n.projectId === projectId && n.key === key) ??
-        walkedFiles.get(projectId)?.files.find((f) => f.key === key);
+        walkedFiles.get(projectId)?.files.find((f) => f.key === key) ??
+        partByKey(projectId, key);
       if (!note) throw new Error("That file is not in the project's file list.");
       noteFile(
         store,
@@ -495,7 +513,8 @@ export function projectMethods(
         throw new Error('Say how the two files relate, in a few words: "is attached to", "replies to".');
       const to =
         db.fileNotes.find((n) => n.projectId === projectId && n.key === toKey) ??
-        (await folderContents(project)).files.find((f) => f.key === toKey);
+        (await folderContents(project)).files.find((f) => f.key === toKey) ??
+        partByKey(projectId, toKey);
       if (!to) throw new Error("That file is not in the project's file list.");
       return linkFiles(
         store,

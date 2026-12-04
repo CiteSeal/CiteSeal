@@ -12,6 +12,8 @@ import {
 } from '../src/main/connectors/derived';
 import { ReadOnlyViolation } from '../src/main/connectors/types';
 import type { CloudEntry } from '../src/shared/types';
+import { derivedKind } from '../src/renderer/src/derived';
+import type { EvidenceRecord } from '../src/shared/types';
 import { FakeDrive } from './helpers';
 
 interface Sent {
@@ -259,5 +261,18 @@ describe('what reads the storage', () => {
     expect(derivedName('ev_0a1b', 'Notes: "draft" <v2>?.pdf.frozen.pdf')).toBe(
       'ev_0a1b Notes_ _draft_ _v2__.pdf.frozen.pdf',
     );
+  });
+});
+
+describe('what a copy the app made is called in a list', () => {
+  const made = (derivedFrom: Partial<NonNullable<EvidenceRecord['derivedFrom']>>) =>
+    ({
+      derivedFrom: { evidenceId: 'ev_1', sha256: '', engine: 'e', method: 'ocr-text', ...derivedFrom },
+    }) as EvidenceRecord;
+  it('names the pages a part holds', () => {
+    expect(derivedKind(made({ method: 'split-pdf', pages: [3, 5] }))).toBe('Pages 3–5 of the file');
+    expect(derivedKind(made({ method: 'split-pdf', pages: [7, 7] }))).toBe('Page 7 of the file');
+    expect(derivedKind(made({ method: 'split-pdf' }))).toBe('Part of the file');
+    expect(derivedKind(made({ method: 'email-attachment' }))).toBe('Attachment, unpacked from the email');
   });
 });

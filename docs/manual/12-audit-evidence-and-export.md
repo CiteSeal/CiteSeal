@@ -31,6 +31,15 @@ When the assistant [delegates a task](02-projects-and-sessions.md#delegated-task
 - each question the helper asked and who answered it (the assistant or you), with fingerprints of both;
 - how the helper ended, how many steps it took, and fingerprints of its report and of its whole working history.
 
+Splitting a file into documents (see [chapter 3](03-files.md#files-that-hold-several-documents)) writes one entry for
+each document made, for example: "Rey Rodrigues made pages 3 to 5 of “20181015-Day-1.pdf” a document of its own, titled
+“State's Exhibit 302”, recorded as “… .pdf” (SHA-256 …); the boundaries were drawn by a person." The last clause says who
+proposed the boundaries: **the app's detector proposed the boundaries** (taken exactly as proposed), **the boundaries
+were drawn by a person** (you changed the pages or the title, or split or merged them), or **the assistant proposed the
+boundaries**. Looking for the documents in a file, and each time it is opened for that, are recorded like any other
+reading of it ("to look for the documents inside it", "to split it into documents"). A part's export lists the pages and
+file it was cut from (see [chapter 3](03-files.md#files-that-hold-several-documents)).
+
 The **What happened** column says each entry in a plain sentence, for example: "The AI assistant (for Rey Rodrigues)
 searched “20181015-Day-1.pdf” for “exhibit”." The app works the sentence out from the recorded entry by fixed rules,
 with no AI model involved, so the same entry always reads the same and anyone can check it against the entry. Documents
@@ -102,7 +111,8 @@ What does stay on this computer:
 - what the assistant quoted or repeated in the conversation;
 - the fingerprints and the audit log;
 - the copies the app made itself (OCR text, formatted transcripts, speech transcripts, frozen PDFs and captured frames),
-  which could not be made again word for word;
+  which could not be made again word for word. The documents split from a PDF are kept too; they can be made again
+  exactly from the file, which is not so for the others;
 - the search index, which holds the text of every document the app has read, including cloud files the automated
   checks downloaded, and which you can delete (see [chapter 3](03-files.md#searching-every-document)).
 

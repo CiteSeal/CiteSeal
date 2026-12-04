@@ -2,6 +2,7 @@ import { ASK_TOOL, type Source } from '../../shared/types';
 import { OutOfScopeError } from '../evidence';
 import { browseTools } from './tools/browse';
 import { chronologyTools } from './tools/chronology';
+import { partsTools } from './tools/parts';
 import { peopleTools } from './tools/people';
 import { reviewTableTools } from './tools/reviewTable';
 import type { AgentTool, ToolContext, ToolKit } from './tools/define';
@@ -60,6 +61,8 @@ const ORDER = [
   'create_review_table',
   'save_spreadsheet',
   'open_attachment',
+  'find_document_parts',
+  'split_document',
 ];
 
 /** Everything the assistant can do in one session of one project. The tools themselves are in tools/, by what they are for. */
@@ -120,6 +123,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
       chronologyTools,
       peopleTools,
       reviewTableTools,
+      partsTools,
     ]
       .flatMap((group) => group(kit))
       .map((t) => [t.spec.name, t]),

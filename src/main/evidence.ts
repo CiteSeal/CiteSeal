@@ -1,7 +1,7 @@
 import { transcriptPages } from './forensics/transcribe';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { CloudEntry, EvidenceRecord, OcrJob, PageTable, ScanWord, Source } from '../shared/types';
+import type { CloudEntry, EvidenceRecord, OcrJob, PageTable, PartProposer, ScanWord, Source } from '../shared/types';
 import type { AuditLog } from './audit';
 import type { Connector } from './connectors/types';
 import { CloudApiError, MAX_DOWNLOAD_BYTES } from './connectors/types';
@@ -15,6 +15,8 @@ import {
   UnsupportedDocument,
 } from './extract';
 import { HEIC_ENGINE, HEIF_EXT, heicToPng, isHeic } from './forensics/heic';
+import { isExportPage } from './forensics/parts';
+import { EncryptedPdf, looksLikePdf, openForSplit, SPLIT_ENGINE, splitPages } from './forensics/splitPdf';
 import { ASIDE_LABEL, parseTextVersion } from './forensics/textversion';
 import type { VideoOpener } from './forensics/video';
 import type { Store } from './store';
@@ -42,6 +44,39 @@ async function unpackAttachment(
 }
 
 export class IntegrityError extends Error {}
+
+/** `pages` 3 to 5 of a text, as a text of its own with its pages numbered from 1: the page flags move with the pages. */
+function textOfPages(text: ExtractedText, from: number, to: number): ExtractedText {
+  const within = <T>(by: Record<number, T> | undefined): Record<number, T> | undefined => {
+    const kept = Object.entries(by ?? {})
+      .filter(([page]) => Number(page) >= from && Number(page) <= to)
+      .map(([page, value]) => [Number(page) - from + 1, value] as const);
+    return kept.length > 0 ? Object.fromEntries(kept) : undefined;
+  };
+  const ocr = within(text.ocr);
+  const own = within(text.own);
+  const tables = within(text.tables);
+  const unread = text.unread?.filter((p) => p >= from && p <= to).map((p) => p - from + 1);
+  return {
+    unit: text.unit,
+    pages: text.pages.slice(from - 1, to),
+    ...(ocr ? { ocr } : {}),
+    ...(own ? { own } : {}),
+    ...(unread?.length ? { unread } : {}),
+    ...(tables ? { tables } : {}),
+  };
+}
+
+/** The name a part is given from its title: one every provider accepts, never empty. */
+function partName(title: string, from: number, to: number): string {
+  const base = title
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120)
+    .replace(/[. ]+$/, '');
+  return `${base || (from === to ? `Page ${from}` : `Pages ${from}–${to}`)}.pdf`;
+}
 
 /** Who is opening a document, through what, on whose behalf and from where. Written to the audit log on every access. */
 export interface AccessInfo {
@@ -272,6 +307,16 @@ export class EvidenceStore {
       this.putBytes(rec.sha256, again, true);
       return;
     }
+    if (parent && rec.derivedFrom?.method === 'split-pdf') {
+      // Cutting the pages out is exact, so the part is cut from the original again and must come out byte for byte the same.
+      const [from, to] = rec.derivedFrom.pages ?? [0, 0];
+      await this.ensure(parent);
+      const again = await splitPages(this.readVerified(parent), from, to);
+      if (sha256Hex(again) !== rec.sha256)
+        throw new IntegrityError(`The part "${rec.name}" could not be cut from "${parent.name}" again exactly.`);
+      this.putBytes(rec.sha256, again, true);
+      return;
+    }
     if (parent && rec.derivedFrom?.method === 'picture-copy') {
       // Decoding is exact, so the copy is made again from the original and must come out byte for byte the same.
       await this.ensure(parent);
@@ -414,6 +459,8 @@ export class EvidenceStore {
       engine: string;
       fileRef: string;
       ending: string;
+      /** The record's name, when it is not the original's name with `ending` added: a part is named by its title. */
+      name?: string;
       /** Who the audit log says did it. */
       actor: string;
       /** Who the record says acquired it, when that is not the same. */
@@ -430,7 +477,7 @@ export class EvidenceStore {
       sourceId: parent.sourceId,
       provider: parent.provider,
       fileRef: d.fileRef,
-      name: `${parent.name}.${d.ending}`,
+      name: d.name ?? `${parent.name}.${d.ending}`,
       path: `${parent.path}.${d.ending}`,
       version: parent.version,
       size: bytes.length,
@@ -683,6 +730,148 @@ export class EvidenceStore {
       from: { part },
       logged: { engine: EMAIL_ENGINE, attachment: found.name, part, contentType: found.contentType },
     });
+  }
+
+  /** Every part cut from a file, in page order. */
+  partsOf(file: Pick<EvidenceRecord, 'id'>): EvidenceRecord[] {
+    return this.store.db.evidence
+      .filter(
+        (e) => e.derivedFrom?.evidenceId === file.id && e.derivedFrom.method === 'split-pdf' && e.derivedFrom.pages,
+      )
+      .sort((a, b) => a.derivedFrom!.pages![0] - b.derivedFrom!.pages![0]);
+  }
+
+  /** What a part is cut from: the file, and the pages of it the part holds; undefined for anything that is not a part. */
+  partOf(rec: EvidenceRecord): { parent: EvidenceRecord; from: number; to: number } | undefined {
+    const pages = rec.derivedFrom?.method === 'split-pdf' ? rec.derivedFrom.pages : undefined;
+    const parent = pages ? this.parentOf(rec) : undefined;
+    return parent && pages ? { parent, from: pages[0], to: pages[1] } : undefined;
+  }
+
+  /**
+   * Some pages of a PDF made into a document of its own, linked to the PDF: its pages copied as they are, so the same
+   * pages always give the same bytes and a part lost from this computer is cut again with the same fingerprint. Its
+   * name is the title; the title is not written into the PDF, so a part renamed later is still the same file. The
+   * same pages cut twice give the first part back unchanged, whatever title is asked for the second time (a part is
+   * named afterwards with a label, as any document is). Only an original PDF, not encrypted, and not pages that
+   * overlap a part already cut from other pages or the page CiteSeal appends to exports. The file's text is read
+   * first if it has not been (once), so that its pages can be checked.
+   */
+  async addPart(
+    parent: EvidenceRecord,
+    from: number,
+    to: number,
+    title: string,
+    actor = 'system',
+    proposedBy: PartProposer = 'person',
+  ): Promise<EvidenceRecord> {
+    return (await this.addParts(parent, [{ from, to, title, proposedBy }], actor))[0];
+  }
+
+  /**
+   * Several parts of one PDF at once, in the order given. Every range is checked before any is made, so a refusal
+   * leaves nothing half done; ranges may not overlap one another. A range made already is returned as it is.
+   */
+  async addParts(
+    parent: EvidenceRecord,
+    parts: { from: number; to: number; title: string; proposedBy?: PartProposer }[],
+    actor = 'system',
+  ): Promise<EvidenceRecord[]> {
+    const same = (p: EvidenceRecord, from: number, to: number) =>
+      p.derivedFrom!.pages![0] === from && p.derivedFrom!.pages![1] === to;
+    const todo = parts.filter((x) => !this.partsOf(parent).some((p) => same(p, x.from, x.to)));
+    if (todo.length > 0) {
+      const { open, text } = await this.readyToSplit(parent);
+      const asked = [...todo].sort((a, b) => a.from - b.from);
+      for (const [i, x] of asked.entries()) {
+        const { from, to } = x;
+        if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from || to > open.pages)
+          throw new Error(`Pages ${from} to ${to} are not within the ${open.pages} pages of "${parent.name}".`);
+        const next = asked[i + 1];
+        if (next && next.from <= to)
+          throw new Error(
+            `Pages ${from} to ${to} overlap pages ${next.from} to ${next.to}. Parts may not share a page.`,
+          );
+        const overlapping = this.partsOf(parent).find(
+          (p) => p.derivedFrom!.pages![0] <= to && p.derivedFrom!.pages![1] >= from,
+        );
+        if (overlapping) {
+          const [a, b] = overlapping.derivedFrom!.pages!;
+          throw new Error(
+            `Pages ${from} to ${to} overlap "${overlapping.name}", already made from pages ${a} to ${b}. Split pages that are in no part.`,
+          );
+        }
+        const appended = text.pages.findIndex((page, k) => k + 1 >= from && k + 1 <= to && isExportPage(page));
+        if (appended >= 0)
+          throw new Error(
+            `Page ${appended + 1} is the page CiteSeal added when the file was exported with comments, not part of any document. Leave it out of the range.`,
+          );
+      }
+      const out = new Map<string, EvidenceRecord>();
+      for (const x of todo) {
+        const range = `${x.from}-${x.to}`;
+        const record = this.derive(parent, await open.cut(x.from, x.to), {
+          method: 'split-pdf',
+          engine: SPLIT_ENGINE,
+          actor,
+          name: partName(x.title, x.from, x.to),
+          ending: `pages-${range}.pdf`,
+          fileRef: `derived:${parent.id}:split-pdf:${range}`,
+          from: { part: range, pages: [x.from, x.to], proposedBy: x.proposedBy ?? 'person' },
+          logged: {
+            engine: SPLIT_ENGINE,
+            part: range,
+            pages: [x.from, x.to],
+            title: x.title.trim(),
+            proposedBy: x.proposedBy ?? 'person',
+          },
+        });
+        // The reading of its pages is kept with it, so it opens without the file being at hand or read again.
+        this.keepPartReading(record, parent, x.from, textOfPages(text, x.from, x.to));
+        out.set(range, record);
+      }
+      return Promise.all(
+        parts.map(async (x) => {
+          const made = out.get(`${x.from}-${x.to}`);
+          if (made) return made;
+          const existing = this.partsOf(parent).find((p) => same(p, x.from, x.to))!;
+          await this.ensure(existing);
+          return existing;
+        }),
+      );
+    }
+    return Promise.all(
+      parts.map(async (x) => {
+        const existing = this.partsOf(parent).find((p) => same(p, x.from, x.to))!;
+        await this.ensure(existing);
+        return existing;
+      }),
+    );
+  }
+
+  /** The PDF opened for cutting, and its text (read now if it has not been), after the checks on the file itself. */
+  private async readyToSplit(
+    parent: EvidenceRecord,
+  ): Promise<{ open: Awaited<ReturnType<typeof openForSplit>>; text: ExtractedText }> {
+    if (parent.derivedFrom)
+      throw new Error(
+        `"${parent.name}" is itself a copy the app made, so it is not split. Split the original it was made from.`,
+      );
+    await this.ensure(parent);
+    const bytes = this.readVerified(parent);
+    if (!looksLikePdf(bytes)) throw new Error(`"${parent.name}" is not a PDF, so it cannot be split into parts.`);
+    let open: Awaited<ReturnType<typeof openForSplit>>;
+    try {
+      open = await openForSplit(bytes);
+    } catch (err) {
+      if (err instanceof EncryptedPdf)
+        throw new Error(
+          `"${parent.name}" is encrypted, so its pages cannot be copied out faithfully. Save an unencrypted copy of it and add that to the folder.`,
+          { cause: err },
+        );
+      throw err;
+    }
+    return { open, text: await this.text(parent) };
   }
 
   pictureCopyOf(rec: EvidenceRecord): EvidenceRecord | undefined {
@@ -1012,6 +1201,17 @@ export class EvidenceStore {
 
   /** Extracted text is derived from the verified bytes and cached beside them. */
   async text(rec: EvidenceRecord): Promise<ExtractedText> {
+    // A part holds some pages of its original: its text is the original's for those pages, never read a second time.
+    const part = this.partOf(rec);
+    if (part) {
+      await this.ensure(rec);
+      const kept = this.cachedText(rec);
+      if (kept) return kept;
+      // Not kept beside the part yet (it was made on another computer): taken from the original's reading and kept.
+      const sliced = textOfPages(await this.text(part.parent), part.from, part.to);
+      this.keepPartReading(rec, part.parent, part.from, sliced);
+      return sliced;
+    }
     // A text version reads as its original, page for page, once its own copy checks out. A frozen PDF
     // is read as the PDF it is, because its pages are not the original's.
     const parent = rec.derivedFrom?.method === 'ocr-text' ? this.parentOf(rec) : undefined;
@@ -1165,6 +1365,29 @@ export class EvidenceStore {
     return extracted;
   }
 
+  /**
+   * Keeps beside a part's own copy what the file's reading holds for the part's pages: their text, and the words and
+   * tables found on them. A part's copy is always kept, and so is this, so a part opens with its pages' reading when
+   * its file's working copy has been let go, without reading a page again. It is the reading the part was made from.
+   */
+  private keepPartReading(part: EvidenceRecord, parent: EvidenceRecord, from: number, text: ExtractedText): void {
+    atomicWrite(
+      this.textCacheFile(part),
+      JSON.stringify({
+        ...text,
+        name: part.name,
+        v: TEXT_VERSION,
+        ...(text.ocr && Object.keys(text.ocr).length > 0 ? { engine: this.ocrEngine } : {}),
+      }),
+    );
+    for (let page = 1; page <= text.pages.length; page++) {
+      const words = readJson<ScanWord[][] | null>(this.wordsFile(parent, from + page - 1), null);
+      if (words) atomicWrite(this.wordsFile(part, page), JSON.stringify(words));
+      const tables = readJson<PageTable[]>(this.tablesFile(parent, from + page - 1), []);
+      if (tables.length > 0) atomicWrite(this.tablesFile(part, page), JSON.stringify(tables));
+    }
+  }
+
   /** Where the words the recognizer found on a page are kept, beside the document's copy. */
   private wordsFile(rec: EvidenceRecord, page: number): string {
     return `${this.blobPath(rec.sha256)}.scan-words-${page}-r${TEXT_VERSION}.json`;
@@ -1177,7 +1400,10 @@ export class EvidenceStore {
 
   /** The tables found on a page when the document was read, as grids; an empty list when the page has none or none were kept. */
   keptTables(rec: EvidenceRecord, page: number): PageTable[] {
-    return readJson<PageTable[]>(this.tablesFile(rec, page), []);
+    const part = this.partOf(rec);
+    const own = readJson<PageTable[] | null>(this.tablesFile(rec, page), null);
+    if (part && !own) return this.keptTables(part.parent, part.from + page - 1);
+    return own ?? [];
   }
 
   /**
@@ -1186,7 +1412,10 @@ export class EvidenceStore {
    * kept words are gone). Nothing is read again to answer.
    */
   keptWords(rec: EvidenceRecord, page: number): ScanWord[][] | null {
-    return readJson<ScanWord[][] | null>(this.wordsFile(rec, page), null);
+    const own = readJson<ScanWord[][] | null>(this.wordsFile(rec, page), null);
+    const part = this.partOf(rec);
+    if (part && !own) return this.keptWords(part.parent, part.from + page - 1);
+    return own;
   }
 
   /** Keeps the words of one page read again, for a document whose words were not kept. */
@@ -1220,11 +1449,21 @@ export class EvidenceStore {
 
   /** The document's text if it has already been read while its copy is held, without reading it now. */
   textIfRead(rec: EvidenceRecord): ExtractedText | null {
+    const part = this.partOf(rec);
+    if (part) {
+      const whole = this.cachedText(rec) ? null : this.textIfRead(part.parent);
+      return this.cachedText(rec) ?? (whole ? textOfPages(whole, part.from, part.to) : null);
+    }
     return this.cachedText(rec);
   }
 
   /** The text kept beside a document when it was read, by whatever way of reading was in use then; null if none. */
   keptText(rec: EvidenceRecord): ExtractedText | null {
+    const part = this.partOf(rec);
+    if (part && !this.cachedText(rec, true)) {
+      const whole = this.keptText(part.parent);
+      return whole ? textOfPages(whole, part.from, part.to) : null;
+    }
     const kept = this.cachedText(rec, true);
     return kept?.pages ? kept : null;
   }

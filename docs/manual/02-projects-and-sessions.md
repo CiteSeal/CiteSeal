@@ -314,6 +314,8 @@ report ([chapter 12](12-audit-evidence-and-export.md#pdf-report)) also contains 
 | Write out what is said in a sound recording or a video, on this computer or with a provider you chose (see [chapter 14](14-file-types.md#speech-in-recordings-and-video)) | Wrote out the speech |
 | Highlight a passage in a document, with a comment | Highlighted a passage |
 | Reply in the thread under a highlight or a captured frame, when you ask it to or when it found something about the passage (it cannot resolve a thread) | Replied in a thread |
+| Look for the separate documents inside a PDF that holds several (a volume of exhibits) | Looked for the documents inside a file |
+| Split a PDF into those documents, once you have agreed to exactly the pages and titles in the session (see [Files that hold several documents](03-files.md#files-that-hold-several-documents)) | Split a file into documents |
 | Make a frozen copy (a PDF of a text document whose pages, and highlights on them, stay fixed) | Froze a copy |
 | Label files (not folders) with a category, tags and the date they were written | Labeled files |
 | Record how two files relate | Linked files |
@@ -332,8 +334,8 @@ assistant is told to treat these as what a person said about the documents, not 
 check the page before relying on one.
 
 It cannot change, replace, move or delete anything in your storage, reach outside the project's folders, or browse the
-web. The one thing it can add is a new file in the app's own `_CiteSeal` folder: a copy it froze or transcribed, or a
-document or spreadsheet it wrote.
+web. The one thing it can add is a new file in the app's own `_CiteSeal` folder: a copy it froze or transcribed, a
+document or spreadsheet it wrote, or a document it split from a PDF after you agreed to it.
 
 ### Saving what the assistant wrote
 

@@ -50,6 +50,13 @@ hidden layer; that text is not laid over it, so the words you select are the wor
 (an exhibit number, a case number) is still read by OCR, not mistaken for a page that already has text, and keeps the
 stamp's text.
 
+A highlight made on a document that was split from a larger file (see
+[Files that hold several documents](03-files.md#files-that-hold-several-documents)) is also a highlight on that file. It is
+drawn on the file's own page (page 1 of a part that starts on page 3 is page 3 of the file) and listed in the file's
+panel under **Highlights and comments**, marked "Marked on State's Exhibit 302, page 1", where the part's name opens
+the part. You can comment on it, change its color or remove it from either screen. A highlight made on the file's
+page over a part is not copied to the part.
+
 A highlight is tied to the page and the exact words, and is refused if those words are not on that page. Finding
 quotes are held to the same rule, and it applies to the assistant's highlights too.
 

@@ -9,6 +9,7 @@ import {
   type PageRegion,
   type Resolution,
   type ThreadTarget,
+  type EvidenceRecord,
   type Project,
 } from '../../shared/types';
 import { api } from './api';
@@ -25,6 +26,9 @@ import { clock } from '../../shared/time';
 import { SpeechDialog, SPOKEN } from './Speech';
 import { TRANSCRIBABLE, TranscribeDialog } from './Transcribe';
 import { PageTables } from './PageTables';
+import { SplitReview } from './SplitReview';
+import { pagesText } from './reviewParts';
+import { derivedKind } from './derived';
 
 /** Page numbers as a short list: the first few, and how many more. */
 const pagesNamed = (pages: number[]): string =>
@@ -80,6 +84,10 @@ export function DocumentViewer(props: {
   const [transcribing, setTranscribing] = useState(false);
   /** What the transcript dialog starts from: the scanned text, or page pictures when a model is asked to read hard pages. */
   const [transcribeFrom, setTranscribeFrom] = useState<'ocr' | 'pictures'>('ocr');
+  /** Reviewing where the documents inside this file start and end, to split it. */
+  const [splitting, setSplitting] = useState(false);
+  /** Counts files split from this one, so the list of its parts is read again. */
+  const [partsKey, setPartsKey] = useState(0);
   /** The document is being read again by text recognition. */
   const [rereading, setRereading] = useState(false);
   /** Counts readings made again, so the pages are drawn again with the new words. */
@@ -237,7 +245,9 @@ export function DocumentViewer(props: {
   const areaPictures = async (): Promise<Record<string, string>> => {
     const out: Record<string, string> = {};
     if (!pdf || !doc) return out;
-    for (const a of doc.annotations.filter((x) => (x.region || x.point) && x.evidenceId === doc.record.id)) {
+    for (const a of doc.annotations.filter(
+      (x) => (x.region || x.point) && (x.evidenceId === doc.record.id || x.markedOn),
+    )) {
       try {
         const page = await pdf.getPage(a.page);
         const viewport = page.getViewport({ scale: 2 });
@@ -287,7 +297,9 @@ export function DocumentViewer(props: {
     if (!doc) return;
     setExporting(true);
     try {
-      const words = doc.annotations.filter((a) => !a.region && !a.point && a.evidenceId === doc.record.id);
+      const words = doc.annotations.filter(
+        (a) => !a.region && !a.point && (a.evidenceId === doc.record.id || a.markedOn),
+      );
       const places = pdf ? await placesOf(pdf, words, scanWords) : {};
       const file = await api.exportDocumentReview(project.id, doc.record.id, {
         pictures: await areaPictures(),
@@ -313,6 +325,29 @@ export function DocumentViewer(props: {
   );
 
   const { here, fromCopies, marksByPage } = useMemo(() => marksOf(doc), [doc]);
+
+  /** An original PDF, which can be split into the documents it holds. */
+  const original = doc?.kind === 'pdf' && !doc.record.derivedFrom;
+  /** The documents already split from this file, in page order. */
+  const [parts, setParts] = useState<EvidenceRecord[]>([]);
+  useEffect(() => {
+    setParts([]);
+    if (!original) return;
+    let current = true;
+    api.listEvidence(project.id).then(
+      (list) =>
+        current &&
+        setParts(
+          list
+            .filter((e) => e.derivedFrom?.method === 'split-pdf' && e.derivedFrom.evidenceId === evidenceId)
+            .sort((a, b) => (a.derivedFrom?.pages?.[0] ?? 0) - (b.derivedFrom?.pages?.[0] ?? 0)),
+        ),
+      (err: unknown) => console.warn('[listEvidence] failed', err),
+    );
+    return () => {
+      current = false;
+    };
+  }, [project.id, evidenceId, original, partsKey]);
 
   const name = (by: string) => {
     const member = ctx.state.workspace.members.find((m) => m.id === by.replace(/^agent:/, ''))?.name ?? 'someone';
@@ -388,6 +423,8 @@ export function DocumentViewer(props: {
       return false;
     }
   };
+  /** A mark made on a part of this file is changed through the file: the page it has here is not the part's page. */
+  const editedOn = (a: Annotation) => (a.markedOn && doc ? doc.record.id : a.evidenceId);
   /** The comment that opens a highlight's thread, saved as the highlight's own. */
   const openingOf = (a: Annotation) => ({
     text: a.comment,
@@ -395,7 +432,7 @@ export function DocumentViewer(props: {
     onSave: (comment: string) =>
       save({
         id: a.id,
-        evidenceId: a.evidenceId,
+        evidenceId: editedOn(a),
         page: a.page,
         quote: a.quote,
         color: a.color,
@@ -582,6 +619,10 @@ export function DocumentViewer(props: {
   const frozenCopy = record.derivedFrom?.method === 'frozen-pdf';
   const canHear = !readOnly && !record.derivedFrom && SPOKEN.test(record.name);
   const canTranscribe = !readOnly && !record.derivedFrom && TRANSCRIBABLE.test(record.name);
+  const canSplit = !readOnly && original;
+  /** The part's pages in the file it was split from, for the lines that say where it sits. */
+  const partOf = doc.partOf;
+  const partPages = partOf ? pagesText(partOf.from, partOf.to).toLowerCase() : '';
   const canReadAgain = !readOnly && !record.derivedFrom && READABLE_AGAIN.test(record.name);
   const unsure = doc.unsurePages ?? [];
   /** A frame captured from a video: its notes are made on the video's own screen, not highlighted here. */
@@ -624,7 +665,7 @@ export function DocumentViewer(props: {
     onSave: (patch: { comment?: string; color?: HighlightColor }) =>
       void save({
         id: a.id,
-        evidenceId: a.evidenceId,
+        evidenceId: editedOn(a),
         page: a.page,
         quote: a.quote,
         color: a.color,
@@ -678,6 +719,7 @@ export function DocumentViewer(props: {
               {shortHash(record.sha256)}
             </span>
             {pdf ? ` · ${count(pdf.numPages, 'page', 'pages')}` : ''}
+            {partOf ? ` (${partPages} of the file)` : ''}
           </span>
         </div>
         {frozenCopy && <button onClick={() => props.onOpen(record.derivedFrom!.evidenceId)}>Open the original</button>}
@@ -690,6 +732,14 @@ export function DocumentViewer(props: {
           </button>
         )}
         {doc.frozenId && <button onClick={() => props.onOpen(doc.frozenId!)}>Open the frozen copy</button>}
+        {partOf && (
+          <button
+            title={`Open ${partOf.name}, the file this was split from, at the page you are on`}
+            onClick={() => props.onOpen(partOf.evidenceId, partOf.from + current - 1)}
+          >
+            Open the file
+          </button>
+        )}
         {(doc.kind === 'pdf' || (doc.kind === 'text' && !sheets)) && (
           <button
             title="Check every quotation in this document against the documents the project has read"
@@ -731,7 +781,10 @@ export function DocumentViewer(props: {
                 }
               }}
             />
-            <span className="muted small">of {pdf.numPages}</span>
+            <span className="muted small">
+              of {pdf.numPages}
+              {partOf ? ` (page ${partOf.from + current - 1} of the file)` : ''}
+            </span>
             <button
               className="icon-btn"
               aria-label="Next page"
@@ -1150,6 +1203,23 @@ export function DocumentViewer(props: {
               }}
             />
           )}
+          {splitting && (
+            <SplitReview
+              project={project}
+              record={record}
+              onClose={() => setSplitting(false)}
+              onOpen={(id) => {
+                setSplitting(false);
+                props.onOpen(id);
+              }}
+              onDone={(made) => {
+                setSplitting(false);
+                setPartsKey((k) => k + 1);
+                void load();
+                ctx.notify(`${record.name} was split into ${count(made.length, 'document', 'documents')}.`, 'info');
+              }}
+            />
+          )}
           {hearing && (
             <SpeechDialog
               ctx={ctx}
@@ -1181,6 +1251,15 @@ export function DocumentViewer(props: {
                   Transcribe…
                 </button>
               )}
+              {canSplit && !editing && (
+                <button
+                  className="small"
+                  title="Look for the documents inside this file, and make each one a document of its own"
+                  onClick={() => setSplitting(true)}
+                >
+                  Split into documents…
+                </button>
+              )}
               {!readOnly && !editing && (
                 <button id="details-edit" className="small" onClick={() => setEditing(true)}>
                   Edit
@@ -1188,6 +1267,43 @@ export function DocumentViewer(props: {
               )}
             </div>
           </div>
+          {partOf && (
+            <p className="small">
+              This document is {partPages} of{' '}
+              <button
+                className="doc-link"
+                title="Open the file at the first of these pages"
+                onClick={() => props.onOpen(partOf.evidenceId, partOf.from)}
+              >
+                {partOf.name}
+              </button>
+              .{partOf.from !== partOf.to ? ` Its page 1 is page ${partOf.from} there.` : ''}
+            </p>
+          )}
+          {canSplit && (doc.holdsDocuments ?? 0) > parts.length && (
+            <div className="banner row between">
+              <span>This file looks like it holds {doc.holdsDocuments} documents.</span>
+              <button className="small" onClick={() => setSplitting(true)}>
+                Review
+              </button>
+            </div>
+          )}
+          {parts.length > 0 && (
+            <>
+              <h2>Documents in this file</h2>
+              <p className="muted small">
+                {count(parts.length, 'document was', 'documents were')} split from this file.
+              </p>
+              {parts.map((e) => (
+                <div key={e.id}>
+                  <button className="doc-link" title="Open" onClick={() => props.onOpen(e.id)}>
+                    {e.name}
+                  </button>
+                  <div className="muted small">{derivedKind(e)}</div>
+                </div>
+              ))}
+            </>
+          )}
           {editing ? (
             <DetailsForm
               note={doc.note}

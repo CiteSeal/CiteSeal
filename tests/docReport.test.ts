@@ -59,6 +59,54 @@ describe('docReviewHtml', () => {
   });
 });
 
+describe('docReviewHtml for a part of a file', () => {
+  const part = { ...record, id: 'ev_p', name: 'Exhibit 302.pdf', path: '/Vol.pdf.pages-3-5.pdf' } as EvidenceRecord;
+  const base = {
+    note: null,
+    findings: [],
+    pictures: {},
+    exportedAt: '2026-11-30T00:00:00.000Z',
+    exportedBy: 'Rey',
+    memberName: () => 'Test Reviewer',
+  };
+
+  it('says which pages of which file it came from, and that its page numbers are its own', () => {
+    const html = docReviewHtml({
+      ...base,
+      record: part,
+      annotations: [mark({ evidenceId: 'ev_p', page: 2 })],
+      partOf: { name: 'Exhibits Volume 13.pdf', from: 3, to: 5 },
+    });
+    expect(html).toContain('<td>Part of</td><td>Exhibits Volume 13.pdf, pages 3 to 5</td>');
+    expect(html).toContain(
+      'This document is pages 3 to 5 of “Exhibits Volume 13.pdf”: its page 1 is page 3 there, and the page numbers below are this document’s own.',
+    );
+    const one = docReviewHtml({ ...base, record: part, annotations: [], partOf: { name: 'Vol.pdf', from: 7, to: 7 } });
+    expect(one).toContain('<td>Part of</td><td>Vol.pdf, page 7</td>');
+    expect(one).toContain('This document is page 7 of “Vol.pdf”');
+    // A document that is not a part says nothing of the kind.
+    expect(docReviewHtml({ ...base, record, annotations: [] })).not.toContain('Part of');
+  });
+
+  it('lists a mark made on a part on the file’s page, and says where it was made', () => {
+    const html = docReviewHtml({
+      ...base,
+      record,
+      annotations: [
+        mark({
+          id: 'a1',
+          evidenceId: 'ev_p',
+          page: 4,
+          markedOn: { evidenceId: 'ev_p', name: 'Exhibit <302>.pdf', page: 2 },
+          origin: { evidenceId: 'ev_1', name: 'Memo.pdf', unit: 'page', page: 4 },
+        }),
+      ],
+    });
+    expect(html).toContain('Page 4');
+    expect(html).toContain('Marked on “Exhibit &lt;302&gt;.pdf”, a part of this document, on its page 2.');
+  });
+});
+
 describe('withOriginal', () => {
   it('keeps the original pages first, draws on them, and adds the review pages after', async () => {
     const make = async (pages: number) => {

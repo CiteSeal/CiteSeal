@@ -8,6 +8,24 @@ describe('the list of calls the screens can make', () => {
     expect([...API_READS].filter((m) => !API_METHODS.includes(m))).toEqual([]);
   });
 
+  it('lists finding the parts of a file as a read and splitting it as a change', () => {
+    expect(API_READS.has('findDocumentParts')).toBe(true);
+    expect(API_READS.has('splitDocument')).toBe(false);
+    expect(API_METHODS).toContain('splitDocument');
+    const parts = [{ from: 3, to: 5, title: "State's Exhibit 302" }];
+    expect(apiArgsProblem('findDocumentParts', ['proj_1', 'ev_1'])).toBeNull();
+    expect(apiArgsProblem('splitDocument', ['proj_1', 'ev_1', parts])).toBeNull();
+    expect(apiArgsProblem('splitDocument', ['proj_1', 'ev_1', [{ ...parts[0], proposedBy: 'detector' }]])).toBeNull();
+    expect(apiArgsProblem('splitDocument', ['proj_1', 'ev_1', []])).toMatch(/argument 3/);
+    expect(apiArgsProblem('splitDocument', ['proj_1', 'ev_1', [{ ...parts[0], from: 0 }]])).toMatch(/argument 3/);
+    expect(apiArgsProblem('splitDocument', ['proj_1', 'ev_1', [{ ...parts[0], from: 1.5 }]])).toMatch(/argument 3/);
+    expect(apiArgsProblem('splitDocument', ['proj_1', 'ev_1', [{ ...parts[0], title: '' }]])).toMatch(/argument 3/);
+    expect(apiArgsProblem('splitDocument', ['proj_1', 'ev_1', [{ ...parts[0], proposedBy: 'robot' }]])).toMatch(
+      /argument 3/,
+    );
+    expect(apiArgsProblem('splitDocument', ['proj_1', 'ev_1', 'pages 3 to 5'])).toMatch(/argument 3/);
+  });
+
   it('checks what a call carries before it runs', () => {
     expect(apiArgsProblem('viewDocument', ['proj_1', 'ev_1'])).toBeNull();
     expect(apiArgsProblem('openDocumentWindow', ['proj_1', 'ev_1'])).toBeNull();

@@ -265,6 +265,16 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     case 'evidence.derive': {
       if (d.method === 'email-attachment')
         return `${who} unpacked the attachment ${q(str(d.attachment) ?? str(d.name) ?? 'a file')} from ${doc(d.parentEvidenceId)}, recorded as ${q(str(d.name) ?? 'a new file')} (SHA-256 ${hash(d.sha256)}).`;
+      if (d.method === 'split-pdf') {
+        const [from, to] = list(d.pages).map(Number);
+        const by =
+          d.proposedBy === 'detector'
+            ? "the app's detector proposed the boundaries"
+            : d.proposedBy === 'assistant'
+              ? 'the assistant proposed the boundaries'
+              : 'the boundaries were drawn by a person';
+        return `${who} made ${from === to ? `page ${from}` : `pages ${from} to ${to}`} of ${doc(d.parentEvidenceId)} a document of its own${str(d.title) ? `, titled ${q(str(d.title)!)}` : ''}, recorded as ${q(str(d.name) ?? 'a new file')} (SHA-256 ${hash(d.sha256)}); ${by}.`;
+      }
       if (d.method === 'assistant-document')
         return `${who} saved a document it wrote, ${q(str(d.name) ?? 'a new file')}, based on ${series(list(d.basedOn).map((id) => doc(id)))}${num(d.quotationsChecked) !== undefined ? `, with ${plural(num(d.quotationsChecked)!, 'quotation')} checked word for word` : ''} (SHA-256 ${hash(d.sha256)}).`;
       const kind =
@@ -437,6 +447,10 @@ const VIA: Record<string, string> = {
   unlock: 'to give its password',
   freeze: 'to freeze it',
   read_again: 'to read it again with text recognition',
+  find_parts: 'to look for the documents inside it',
+  split: 'to split it into documents',
+  find_document_parts: 'to look for the documents inside it',
+  split_document: 'to split it into documents',
   transcribe: 'to transcribe it',
   speech: 'to write out its speech',
   transcribe_speech: 'to write out its speech',
@@ -546,6 +560,10 @@ function describeTool(who: string, d: D, doc: (id: unknown, fallback?: unknown) 
       return end(`highlighted a passage on page ${num(i.page) ?? '?'} of ${doc(i.evidence_id)}`);
     case 'freeze_document':
       return end(`made a frozen copy of ${doc(i.evidence_id)}`);
+    case 'find_document_parts':
+      return end(`looked for the documents inside ${doc(i.evidence_id)}`);
+    case 'split_document':
+      return end(`split ${doc(i.evidence_id)} into ${plural(list(i.parts).length || 1, 'document')}`);
     case 'ask_reviewer':
       return end(`asked the reviewer ${plural(list(i.questions).length || 1, 'question')}`);
     default:

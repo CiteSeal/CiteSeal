@@ -199,7 +199,10 @@ export function createFullText(db: DatabaseSync) {
       const rows = db
         .prepare('SELECT file_key, source_id FROM text_file WHERE project_id = ? AND gone = 0')
         .all(projectId) as { file_key: string; source_id: string }[];
-      const gone = rows.filter((r) => sourceIds.has(r.source_id) && !keys.has(r.file_key));
+      // A part cut from a file is no file in a folder: it is kept for as long as its file is.
+      const gone = rows.filter(
+        (r) => sourceIds.has(r.source_id) && !keys.has(r.file_key) && !r.file_key.startsWith(`${r.source_id}:derived:`),
+      );
       if (gone.length === 0) return 0;
       inTransaction(() => {
         const mark = db.prepare(

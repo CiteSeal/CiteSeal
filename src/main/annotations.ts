@@ -67,6 +67,11 @@ export async function saveAnnotation(
   const before = input.id
     ? store.db.annotations.find((a) => a.id === input.id && a.projectId === project.id)
     : undefined;
+  // A mark made on a part and listed with its file (on the file's page) is edited where it was made.
+  if (before && before.evidenceId !== input.evidenceId && before.origin?.evidenceId === input.evidenceId) {
+    const made = store.db.evidence.find((e) => e.id === before.evidenceId);
+    if (made?.derivedFrom?.method === 'split-pdf') input = { ...input, evidenceId: made.id, page: before.page };
+  }
   const region = input.point ? undefined : input.region ? checkRegion(input.region) : before?.region;
   const spot = input.point ? checkPoint(input.point) : before?.point;
   // An area or a point marks a place on the page, not words, so there are no words to check.
@@ -76,6 +81,9 @@ export async function saveAnnotation(
   if (!Number.isInteger(input.page) || input.page < 1) throw new Error('That page does not exist.');
   // Marking a document is reading it: logged against it, and against the document it was made from.
   const rec = evidence.open(input.evidenceId, project.id, access);
+  const part = evidence.partOf(rec);
+  if (part && input.page > part.to - part.from + 1)
+    throw new Error(`"${rec.name}" has no page ${input.page}: it holds ${part.to - part.from + 1}.`);
   if (!place) {
     const text = await evidence.text(rec);
     const pageText = text.pages[input.page - 1];
@@ -90,7 +98,11 @@ export async function saveAnnotation(
   // A mark on a copy is a mark on the original: find the same words in it.
   let origin: Annotation['origin'];
   const parent = evidence.parentOf(rec);
-  if (parent && !place) {
+  if (part) {
+    // A part's pages are the file's pages, so the place is worked out, not searched for: page 1 of a part that
+    // starts on page 3 is page 3. It holds for an area or a point too, which have no words to search for.
+    origin = { evidenceId: part.parent.id, name: part.parent.name, unit: 'page', page: part.from + input.page - 1 };
+  } else if (parent && !place) {
     origin = { evidenceId: parent.id, name: parent.name };
     try {
       const parentText = await evidence.text(parent);
@@ -188,9 +200,20 @@ export function removeAnnotation(
   });
 }
 
-/** The highlights on a document, together with those made on copies derived from it. */
+/**
+ * The highlights on a document, together with those made on copies derived from it. One made on a part of the
+ * document comes with the page it has in this document (`page`) and where it was made (`markedOn`), so it shows on
+ * the right page of the volume and sorts among the volume's own.
+ */
 export function annotationsFor(store: Store, projectId: string, evidenceId: string): Annotation[] {
   return store.db.annotations
     .filter((a) => a.projectId === projectId && (a.evidenceId === evidenceId || a.origin?.evidenceId === evidenceId))
+    .map((a) => {
+      if (a.evidenceId === evidenceId || a.origin?.page === undefined) return a;
+      const made = store.db.evidence.find((e) => e.id === a.evidenceId);
+      return made?.derivedFrom?.method === 'split-pdf'
+        ? { ...a, page: a.origin.page, markedOn: { evidenceId: made.id, name: made.name, page: a.page } }
+        : a;
+    })
     .sort((a, b) => a.page - b.page || a.at.localeCompare(b.at));
 }

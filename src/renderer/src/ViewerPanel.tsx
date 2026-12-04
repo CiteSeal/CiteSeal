@@ -830,7 +830,7 @@ export function Note(props: {
   where: string;
   also?: string;
   docs: MentionDoc[];
-  onOpen(evidenceId: string): void;
+  onOpen(evidenceId: string, page?: number): void;
   /** What an area highlight is an area of: "page", or "picture" on a picture file. */
   areaOf?: string;
   onPick(): void;
@@ -900,6 +900,19 @@ export function Note(props: {
         By {props.by} · {fmtDate(a.updatedAt ?? a.at)}
       </span>
       {props.also && <span className="muted small">{props.also}</span>}
+      {a.markedOn && (
+        <span className="muted small">
+          Marked on{' '}
+          <button
+            className="doc-link"
+            title="Open the part this was marked on"
+            onClick={() => props.onOpen(a.markedOn!.evidenceId, a.markedOn!.page)}
+          >
+            {a.markedOn.name}
+          </button>
+          , page {a.markedOn.page}
+        </span>
+      )}
       {props.thread}
       {!props.readOnly && (
         <div className="hl-note-tools">

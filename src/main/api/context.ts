@@ -456,10 +456,15 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
     },
   });
 
-  /** The file a document came from. A copy the app made (OCR text, a frozen PDF) belongs to the file it was made from. */
+  /**
+   * The file a document came from. A copy the app made (OCR text, a frozen PDF) belongs to the file it was made from.
+   * A part of a file (an exhibit cut from a volume) is a file of its own: it is labeled, linked and noted apart from
+   * its volume and from the parts beside it. (An email's attachment still belongs to its email.)
+   */
   const fileOfDocument = (projectId: string, evidenceId: string): EvidenceRecord => {
     let rec = db.evidence.find((e) => e.id === evidenceId && e.projectId === projectId);
     if (!rec) throw new Error('That document is not in this project.');
+    if (rec.derivedFrom?.method === 'split-pdf') return rec;
     for (let parent = evidence.parentOf(rec); parent; parent = evidence.parentOf(rec)) rec = parent;
     return rec;
   };

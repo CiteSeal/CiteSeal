@@ -375,3 +375,21 @@ export async function scanPdf(pages: { text?: string; how?: 'invisible' | 'under
   }
   return Buffer.from(await doc.save());
 }
+
+/** A PDF of pages with digital text, one line of text each: what a reader gets from them is that line. */
+export async function textPdf(pages: string[], size: [number, number] = [300, 200]): Promise<Buffer> {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  for (const text of pages) doc.addPage(size).drawText(text, { x: 10, y: 100, size: 10, font });
+  return Buffer.from(await doc.save());
+}
+
+/** A PDF that declares itself encrypted, which is all a reader of the file's structure needs to know. */
+export async function encryptedPdf(): Promise<Buffer> {
+  const doc = await PDFDocument.create();
+  doc.addPage([100, 100]);
+  doc.context.trailerInfo.Encrypt = doc.context.register(
+    doc.context.obj({ Filter: 'Standard', V: 1, R: 2, P: -4, O: 'x'.repeat(32), U: 'y'.repeat(32) }),
+  );
+  return Buffer.from(await doc.save());
+}

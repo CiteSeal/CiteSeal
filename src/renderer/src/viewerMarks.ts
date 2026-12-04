@@ -7,9 +7,11 @@ import type { Mark } from './ViewerPages';
  * with it but drawn on the copy, where their words are.
  */
 export function marksOf(doc: ViewedDocument | null) {
-  const here = doc ? doc.annotations.filter((a) => a.evidenceId === doc.record.id) : [];
+  // A mark made on a part of this file is a mark on the page of the file the part came from, drawn and listed with the
+  // file's own; `markedOn` says where it was made.
+  const here = doc ? doc.annotations.filter((a) => a.evidenceId === doc.record.id || a.markedOn) : [];
   /** Made on a copy of this document: shown here because a mark on the copy is a mark on this. */
-  const fromCopies = doc ? doc.annotations.filter((a) => a.evidenceId !== doc.record.id) : [];
+  const fromCopies = doc ? doc.annotations.filter((a) => a.evidenceId !== doc.record.id && !a.markedOn) : [];
   const marks: Mark[] = doc
     ? [
         ...doc.citations.map((c, i) => ({

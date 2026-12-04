@@ -225,7 +225,8 @@ export function createSearch(deps: {
   function keepRecorded(project: Project): void {
     const latest = new Map<string, EvidenceRecord>();
     for (const e of deps.evidence.recordsOf(project.id)) {
-      if (e.derivedFrom) continue;
+      // A part cut from a file is a document of its own, searched under its own name; its pages are the file's.
+      if (e.derivedFrom && e.derivedFrom.method !== 'split-pdf') continue;
       const k = fileKey(e.sourceId, e.fileRef);
       const had = latest.get(k);
       if (!had || had.acquiredAt < e.acquiredAt) latest.set(k, e);
@@ -321,7 +322,19 @@ export function createSearch(deps: {
     const patterns = terms.map((t) => new RegExp(termPattern(t), 'gu'));
     const hits: (SearchHit & { score: number })[] = [];
     const perDocument = new Map<string, { evidenceId: string; name: string; path: string; pages: number }>();
+    // Parts cut from files, as far as their text is kept. A page that is in a part is found in the part, which says
+    // which file and pages it came from, and not also in the file: the same passage is listed once, under the more
+    // specific document. Pages of the file that are in no part are found in the file as before.
+    const partsById = new Map<string, { evidenceId: string; name: string; from: number; to: number }>();
+    const covered = new Map<string, { from: number; to: number }[]>();
+    for (const e of deps.evidence.recordsOf(project.id)) {
+      const part = deps.evidence.partOf(e);
+      if (!part || !fullText.hasDocument(project.id, e.id)) continue;
+      partsById.set(e.id, { evidenceId: part.parent.id, name: part.parent.name, from: part.from, to: part.to });
+      covered.set(part.parent.id, [...(covered.get(part.parent.id) ?? []), { from: part.from, to: part.to }]);
+    }
     for (const f of candidates) {
+      if (covered.get(f.evidenceId)?.some((r) => f.page >= r.from && f.page <= r.to)) continue;
       const text = f.body.normalize('NFKC').replace(/\s+/g, ' ');
       const lower = text.toLowerCase();
       let score = 0;
@@ -360,6 +373,7 @@ export function createSearch(deps: {
         score,
         snippet: `${from > 0 ? '…' : ''}${around}${first + 230 < text.length ? '…' : ''}`,
         ...(f.ocr ? { ocr: true } : {}),
+        ...(partsById.has(f.evidenceId) ? { partOf: partsById.get(f.evidenceId) } : {}),
       });
     }
     hits.sort((a, b) => b.score - a.score || a.path.localeCompare(b.path) || a.page - b.page);

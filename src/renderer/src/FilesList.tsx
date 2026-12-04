@@ -267,7 +267,9 @@ export function FileList({
       <td className="muted small" colSpan={4}>
         {d.basedOn
           ? 'Written by the assistant and saved by the app.'
-          : 'Made by the app. Labels belong to the file it was made from.'}
+          : d.record.derivedFrom?.method === 'split-pdf'
+            ? 'A document of its own, split from the file. It has its own labels and links.'
+            : 'Made by the app. Labels belong to the file it was made from.'}
         <div className="row derived-actions">
           {d.record.savedTo && (
             <button

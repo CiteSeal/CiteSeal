@@ -19,6 +19,7 @@ export function readTools(kit: ToolKit): AgentTool[] {
   const renderPages = async (evidenceId: string, startPage: number, via: string) => {
     const rec = await open(evidenceId, via);
     const { unit, pages, ocr, times, unread, tables } = await evidence.text(rec);
+    const partOf = evidence.partOf(rec);
     if (startPage > pages.length) {
       throw new Error(`start_page ${startPage} is past the end; the document has ${pages.length} ${unit}s.`);
     }
@@ -78,8 +79,10 @@ export function readTools(kit: ToolKit): AgentTool[] {
       ...(rec.derivedFrom?.evidenceId
         ? {
             derived_from: rec.derivedFrom.evidenceId,
-            derived_note:
-              'This is the plain-text version of another document, made by OCR. Opening it is recorded against the original as well.',
+            derived_note: partOf
+              ? `This is a document of its own cut from pages ${partOf.from} to ${partOf.to} of "${partOf.parent.name}": its page 1 is page ${partOf.from} there. ` +
+                'Its text is the text read from those pages of the file, not read a second time. Opening it is recorded against the file as well.'
+              : 'This is the plain-text version of another document, made by OCR. Opening it is recorded against the original as well.',
           }
         : {}),
       ...(evidence.textVersionOf(rec) ? { text_version: evidence.textVersionOf(rec)!.id } : {}),

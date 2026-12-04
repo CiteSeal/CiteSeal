@@ -14,6 +14,7 @@ import { fileKey } from '../fileindex';
 import { deleteThreadReply, dropThread, editThreadReply, repliesUnder, replyToThread, resolveThread } from '../threads';
 import { AUDIO_EXT, UnsupportedDocument } from '../extract';
 import { detectType } from '../forensics/metadata';
+import { holdsDocuments, proposeParts } from '../forensics/documentParts';
 import { keepDocumentPassword } from '../passwords';
 import { emailMessages, EMAIL_EXT } from '../email/read';
 import { splitThread } from '../../shared/thread';
@@ -52,6 +53,8 @@ export function documentMethods(
   | 'pageTableCsv'
   | 'exportPageTable'
   | 'readAgain'
+  | 'findDocumentParts'
+  | 'splitDocument'
   | 'viewDocument'
   | 'captureFrame'
   | 'saveFrameGrab'
@@ -74,6 +77,15 @@ export function documentMethods(
   const { projectFor } = ctx.access;
   const { fileOfDocument } = ctx.storage;
   const { freeze, scanLines } = ctx.transcripts;
+  // How many documents a file looks like it holds, by the file's fingerprint: worked out once, from its kept text.
+  const holding = new Map<string, number | null>();
+  const holdsOf = (sha256: string, text: Parameters<typeof holdsDocuments>[0]): number | undefined => {
+    if (!holding.has(sha256)) {
+      if (holding.size > 200) holding.clear();
+      holding.set(sha256, holdsDocuments(text) ?? null);
+    }
+    return holding.get(sha256) ?? undefined;
+  };
   return {
     async scanWords(projectId, evidenceId, page) {
       projectFor(projectId, false);
@@ -140,6 +152,40 @@ export function documentMethods(
         throw new Error('Only a PDF, a picture or a photograph, not a copy the app made, can be read again.');
       try {
         await evidence.readAgain(record);
+      } finally {
+        if (runs.size === 0) evidence.releaseWorkingCopies();
+      }
+    },
+
+    async findDocumentParts(projectId, evidenceId) {
+      const { member } = projectFor(projectId, false);
+      const record = evidence.open(evidenceId, projectId, {
+        actor: member.id,
+        via: 'find_parts',
+        user: { id: member.id, name: member.name },
+        client: (deps.clientInfo ?? clientInfo)(),
+      });
+      try {
+        return await proposeParts(evidence, record);
+      } finally {
+        if (runs.size === 0) evidence.releaseWorkingCopies();
+      }
+    },
+
+    async splitDocument(projectId, evidenceId, parts) {
+      const { member } = projectFor(projectId, true);
+      const record = evidence.open(evidenceId, projectId, {
+        actor: member.id,
+        via: 'split',
+        user: { id: member.id, name: member.name },
+        client: (deps.clientInfo ?? clientInfo)(),
+      });
+      try {
+        return await evidence.addParts(
+          record,
+          parts.map((p) => ({ ...p, proposedBy: p.proposedBy ?? 'person' })),
+          member.id,
+        );
       } finally {
         if (runs.size === 0) evidence.releaseWorkingCopies();
       }
@@ -250,14 +296,17 @@ export function documentMethods(
         // The picture is a document of its own; its fingerprint is shown on the frame's card.
         .map((g) => ({ ...g, frameSha256: db.evidence.find((e) => e.id === g.frameEvidenceId)?.sha256 }));
       const annotations = annotationsFor(store, projectId, record.id);
+      // A part of a file reads from the file's own reading, so its pages carry the file's flags and tables.
+      const part = evidence.partOf(record);
+      const readable = (!record.derivedFrom || part) && (kind === 'pdf' || kind === 'image');
       // Pages the recognizer was unsure of are counted on the document panel, which offers a model's reading of them.
-      const unsure =
-        record.derivedFrom || (kind !== 'pdf' && kind !== 'image')
-          ? []
-          : lowConfidencePages(evidence.textIfRead(record)?.ocr);
+      const unsure = readable ? lowConfidencePages(evidence.textIfRead(record)?.ocr) : [];
       // Pages with tables written into their text: the screen lists them beside the page, to copy or save.
-      const tablePages =
-        record.derivedFrom || (kind !== 'pdf' && kind !== 'image') ? undefined : evidence.textIfRead(record)?.tables;
+      const tablePages = readable ? evidence.textIfRead(record)?.tables : undefined;
+      // An original PDF already read that looks like several documents: worked out from the kept text alone (a few
+      // regular expressions over the pages, about 20 ms for 250 pages, and remembered by fingerprint), never from the PDF.
+      const readText = kind === 'pdf' && !record.derivedFrom ? evidence.textIfRead(record) : null;
+      const holds = readText ? holdsOf(record.sha256, readText) : undefined;
       const out: ViewedDocument = {
         record,
         kind,
@@ -265,6 +314,10 @@ export function documentMethods(
         ...(sections ? { sections, unit } : {}),
         ...(unsure.length > 0 ? { unsurePages: unsure } : {}),
         ...(tablePages ? { tablePages } : {}),
+        ...(part
+          ? { partOf: { evidenceId: part.parent.id, name: part.parent.name, from: part.from, to: part.to } }
+          : {}),
+        ...(holds ? { holdsDocuments: holds } : {}),
         ...(email ? { email } : {}),
         ...(passwordRequired ? { passwordRequired: true } : {}),
         // A sound recording is played the same way, though it has nothing to show.
@@ -495,13 +548,18 @@ export function documentMethods(
       });
       const text = await evidence.text(draft);
       // Every document of the project whose text has been read, but the draft and copies made from it; an email's
-      // attachments are documents of their own and are searched too.
+      // attachments and the parts cut from a file are documents of their own and are searched too. A passage in a
+      // part is also in its file, and both are listed: a citation may name either (the volume's page or the exhibit's).
       const title = (rec: EvidenceRecord) =>
         db.fileNotes.find((n) => n.projectId === projectId && n.key === fileKey(rec.sourceId, rec.fileRef))?.title;
       const read = [
         ...evidence.textsOnRecord(projectId, new Set(project.sources.map((s) => s.id))),
         ...db.evidence
-          .filter((e) => e.projectId === projectId && e.derivedFrom?.method === 'email-attachment')
+          .filter(
+            (e) =>
+              e.projectId === projectId &&
+              (e.derivedFrom?.method === 'email-attachment' || e.derivedFrom?.method === 'split-pdf'),
+          )
           .flatMap((rec) => {
             const t = evidence.textIfRead(rec);
             return t ? [{ rec, text: t }] : [];
@@ -510,6 +568,8 @@ export function documentMethods(
         ({ rec }) =>
           rec.id !== draft.id &&
           rec.derivedFrom?.evidenceId !== draft.id &&
+          // A draft that is itself a part is not checked against the file it was cut from.
+          rec.id !== evidence.partOf(draft)?.parent.id &&
           !(rec.sourceId === draft.sourceId && rec.fileRef === draft.fileRef),
       );
       const results = citeCheck(
