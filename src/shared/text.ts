@@ -9,6 +9,19 @@ export const plural = (n: number, one: string, many = `${one}s`): string => `${n
 /** "Pages 3–5", or "Page 161" for one page: how a part's pages are named on screen and in its default title. */
 export const pageRange = (from: number, to: number): string => (from === to ? `Page ${from}` : `Pages ${from}–${to}`);
 
+/** Page numbers in runs, as "4, 9, 301–1116": every page named, however many there are. */
+export const pageSpans = (pages: readonly number[]): string => {
+  const runs: string[] = [];
+  const sorted = [...new Set(pages)].sort((a, b) => a - b);
+  for (let i = 0; i < sorted.length;) {
+    let j = i;
+    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j++;
+    runs.push(j > i ? `${sorted[i]}–${sorted[j]}` : `${sorted[i]}`);
+    i = j + 1;
+  }
+  return runs.join(', ');
+};
+
 /** "pages 3 to 5", or "page 161": the same range inside a sentence. */
 export const pagesInWords = (from: number, to: number): string =>
   from === to ? `page ${from}` : `pages ${from} to ${to}`;

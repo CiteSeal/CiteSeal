@@ -1,13 +1,24 @@
 import { errorText } from '../../shared/text';
 import type { MemberPatchBody } from '../../../server/protocol/wire.ts';
 import { type Api, type AppState, type Member, type ProviderModels, WORKSPACE_PROFILE_ID } from '../../shared/types';
-import { missingKey } from '../../shared/providers';
+import { isPrivateAddress, missingKey } from '../../shared/providers';
 import { FIELDS, type ReviewerProfile } from '../../shared/personas';
-import { createModelProvider, describeModelError, modelKeyName } from '../models';
+import { createModelProvider, describeModelError, isDroppedConnection, modelKeyName } from '../models';
 import { chatModels, listAnthropicModelInfo, listModels } from '../models/openaiCompat';
 import { OAUTH_REDIRECT_URI } from '../oauth';
 import { newId, now, sha256Hex } from '../util';
 import { type ApiContext } from './context';
+
+/**
+ * What to say when nothing answered at a model's address, as when Ollama or a server of your own is not running:
+ * Node's own words are only "fetch failed". Null for any other failure.
+ */
+export function unreachableText(baseUrl: string | undefined, err: unknown): string | null {
+  if (!baseUrl || !isDroppedConnection(err)) return null;
+  return isPrivateAddress(baseUrl)
+    ? `Nothing answered at ${baseUrl}. Check that the model server is running there (for Ollama, open the Ollama app or run “ollama serve”) and that the address and port are right.`
+    : `Nothing answered at ${baseUrl}. Check the address and the network connection.`;
+}
 
 /** The workspace, its members and profiles, settings, and AI model connections. */
 export function workspaceMethods(
@@ -256,7 +267,7 @@ export function workspaceMethods(
         });
         result = { ok: true, message: res.servedModel };
       } catch (err) {
-        result = { ok: false, message: errorText(err) };
+        result = { ok: false, message: unreachableText(profile.baseUrl, err) ?? errorText(err) };
       }
       const ms = Date.now() - started;
       audit.append({
@@ -284,7 +295,13 @@ export function workspaceMethods(
       if (!/^https?:\/\//.test(baseUrl))
         throw new Error('Enter the base URL first, starting with https:// or http://.');
       const key = input.apiKey?.trim() || (input.profileId ? secrets.get(modelKeyName(input.profileId)) : null);
-      return chatModels(await listModels(baseUrl, key)).map((id) => ({ id }));
+      try {
+        return chatModels(await listModels(baseUrl, key)).map((id) => ({ id }));
+      } catch (err) {
+        const unreachable = unreachableText(baseUrl, err);
+        if (unreachable) throw new Error(unreachable, { cause: err });
+        throw err;
+      }
     },
 
     async removeModelProfile(id) {

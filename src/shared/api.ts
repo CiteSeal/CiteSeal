@@ -1,6 +1,7 @@
 import type { ReviewerProfile } from './personas';
 import type {
   Annotation,
+  UnreadPassage,
   DocumentPartsFound,
   PartToSplit,
   PageLabelsRead,
@@ -166,6 +167,11 @@ export interface Api {
   ): Promise<{ relocated: number; notFound: number }>;
 
   listChats(projectId: string): Promise<ChatMeta[]>;
+  /** The pages this project's models were not sent because a provider refused them, and whether each was read since. */
+  unreadPassages(projectId: string): Promise<UnreadPassage[]>;
+  /** The model profile that reads, in this project, what the session's model's provider refuses. Null: none. */
+  backupReader(projectId: string): Promise<string | null>;
+  setBackupReader(projectId: string, modelProfileId: string | null): Promise<void>;
   /** `modelId` picks one of the provider's models other than the one the profile was set up with. */
   createChat(projectId: string, modelProfileId: string, modelId?: string): Promise<ChatMeta>;
   getChat(chatId: string): Promise<Chat>;
@@ -458,6 +464,11 @@ export interface Api {
   listProviderModels(): Promise<ProviderModels[]>;
   listAudit(projectId: string | null, limit: number): Promise<AuditEntry[]>;
   /**
+   * For each model profile on this computer, how many times its provider refused what it was sent in this project,
+   * from the project's audit log. Profiles never refused are left out.
+   */
+  refusalsByProfile(projectId: string): Promise<Record<string, number>>;
+  /**
    * Verify a project's own chain of entries (its shared log, for a shared project); without a project, the whole
    * workspace's log and every shared project's.
    */
@@ -533,6 +544,8 @@ export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
   'notifyTyping',
   'listCloudFolder',
   'listChats',
+  'unreadPassages',
+  'backupReader',
   'getChat',
   'cancelRun',
   'listQueued',
@@ -561,6 +574,7 @@ export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
   'listFileIndex',
   'documentLinks',
   'listAudit',
+  'refusalsByProfile',
   'verifyAudit',
   'showExportedFile',
   'showSavedFile',

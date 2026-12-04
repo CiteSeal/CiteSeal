@@ -69,6 +69,8 @@ export interface ProviderPreset {
   policyUrl?: string;
   /** Something the person must know before using this preset. */
   caution?: string;
+  /** The data-handling note filled in for a new profile, where the preset alone settles it. */
+  dataPolicy?: string;
   keyOptional?: boolean;
   /**
    * The provider takes batches: many requests sent at once and answered within 24 hours, for less. The app
@@ -99,7 +101,11 @@ export const TIERS: { id: Tier; label: string; text: string }[] = [
     label: 'Chinese model makers',
     text: 'Run by companies based in China. Check where each one processes data, and prefer a zero-retention host of the same model for sensitive material.',
   },
-  { id: 'own', label: 'On your own hardware or network', text: 'Nothing is sent to a third party.' },
+  {
+    id: 'own',
+    label: 'On this computer or your own server',
+    text: 'Ollama, LM Studio, vLLM or a gateway of your own. Nothing leaves your network and nothing is screened, so every page can be read. The model must support tool calling.',
+  },
 ];
 
 export const REGION_LABEL: Record<Region, string> = {
@@ -416,11 +422,14 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     label: 'Ollama',
     tier: 'own',
     kind: 'openai-compatible',
-    text: 'Models running on this computer.',
+    text: 'Models running on this computer. No key needed.',
     baseUrl: 'http://localhost:11434/v1',
     modelExample: 'Choose from the list',
     keyOptional: true,
     access: 'private',
+    dataPolicy: 'Self-hosted: documents stay on this computer',
+    caution:
+      'Start Ollama first, then choose a model that supports tool calling, such as qwen3 or llama3.3; without it the assistant cannot open documents. Nothing is screened and nothing leaves this computer.',
     policy:
       'Runs on this computer; nothing is sent to anyone. Exception: Ollama model names ending in "-cloud" run on Ollama\'s servers, not here.',
   },
@@ -429,11 +438,12 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     label: 'LM Studio',
     tier: 'own',
     kind: 'openai-compatible',
-    text: 'Models running on this computer.',
+    text: 'Models running on this computer. No key needed.',
     baseUrl: 'http://localhost:1234/v1',
     modelExample: 'Choose from the list',
     keyOptional: true,
     access: 'private',
+    dataPolicy: 'Self-hosted: documents stay on this computer',
     policy: 'Runs on this computer; nothing is sent to anyone.',
   },
   {
@@ -441,7 +451,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     label: 'Other endpoint',
     tier: 'own',
     kind: 'openai-compatible',
-    text: 'vLLM, an internal gateway, or anything that speaks the OpenAI chat format.',
+    text: 'vLLM, Ollama on another machine, an internal gateway, or anything that speaks the OpenAI chat format.',
     modelExample: 'e.g. llama-3.3-70b',
     keyOptional: true,
     access: 'private',
@@ -705,6 +715,33 @@ export function regionOf(p: ProfileLike): Region | undefined {
 /** The zero-retention standing of the provider behind a profile, if it is one the app knows. */
 export function zdrOf(p: ProfileLike): Zdr | undefined {
   return accessOf(p) === 'public' ? presetOf(p).zdr : undefined;
+}
+
+/** The label shown on a profile whose provider screens what it is sent. */
+export const SCREENS_LABEL = 'Screens content';
+
+/**
+ * Why a profile's provider may turn away what it is sent for its content, before any model reads it, or null where
+ * the app knows of no such screening. Only providers whose refusal codes the app recognizes (see
+ * src/main/models/refusal.ts) are named: Alibaba Cloud's Qwen endpoints, Azure OpenAI and OpenAI. Anthropic,
+ * DeepSeek's own API and servers on your own hardware or network do not screen what they are sent this way.
+ */
+export function screensInput(p: ProfileLike): string | null {
+  if (p.kind !== 'openai-compatible' || isPrivateAddress(p.baseUrl)) return null;
+  let host: string;
+  try {
+    host = new URL(p.baseUrl ?? '').hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  const id = presetOf(p).id;
+  if (id === 'qwen' || id === 'qwen-token' || /(^|\.)(aliyuncs\.com|qwencloudapi\.com|alibabacloud\.com)$/.test(host))
+    return 'Alibaba Cloud checks everything it is sent and refuses text it flags, such as violent or sexual passages in a case file (data_inspection_failed).';
+  if (/\.(openai\.azure\.com|services\.ai\.azure\.com|cognitiveservices\.azure\.com)$/.test(host))
+    return "Azure OpenAI's content filter checks what it is sent and can refuse it (content_filter).";
+  if (id === 'openai' || host === 'api.openai.com')
+    return 'OpenAI checks what it is sent and can refuse it for its content (content_policy_violation).';
+  return null;
 }
 
 /**

@@ -171,6 +171,11 @@ export interface Settings {
   visionModels?: Record<string, boolean>;
   /** What provider model lists have said about how many tokens each model takes, keyed by contextKey(). */
   contextModels?: Record<string, number>;
+  /**
+   * By project: the model profile that reads what the session's model's provider refuses for its content. Kept on
+   * this computer, as model profiles are. Absent: a refused passage is left out and listed as not read.
+   */
+  backupReaders?: Record<string, string>;
 }
 
 // ---------- Cloud storage ----------
@@ -380,6 +385,11 @@ export interface FileLink {
    * other file is mentioned, earliest first. It has no remove button; it goes when the mentions do.
    */
   mentions?: FileMention[];
+  /**
+   * Set on a link the app worked out between a plain-text file and the file it is a copy of (same name, and words
+   * that agree), never stored: how alike their words are, 0 to 1. It has no remove button.
+   */
+  textCopy?: { alike: number };
 }
 
 /** One mention of a file, written in a highlight, a reply, a finding or a note on a captured frame. */
@@ -418,6 +428,11 @@ export interface FileIndex {
   /** Documents the app made from the project's files, each with the key of the file it came from where that is known. */
   /** basedOn: for a document the assistant wrote, the names of the documents it is based on. */
   derived: { record: EvidenceRecord; parentKey: string | null; parentName: string; basedOn?: string[] }[];
+  /**
+   * Plain-text files that the app found to be copies of another listed file (same name with .txt, and words that
+   * agree): `copy` and `of` are file keys. Both stay listed; the list shows the copy under its original.
+   */
+  textCopies?: { copy: string; of: string; alike: number }[];
   /** Folders that could not be read from this computer, by name, so their files are missing from `others`. */
   unreachable: string[];
   /** True when a folder held more files than are listed. */
@@ -742,6 +757,11 @@ export interface DocumentHints {
   tablePages?: Record<number, number>;
   /** The pages that have tables a person dismissed as not tables, and how many each has, by page number; absent when there are none. */
   dismissedTablePages?: Record<number, number>;
+  /**
+   * Pages with a picture that text recognition has not read, by number; absent when there are none. Only a reading
+   * kept from an earlier version of the app, which read at most 300 pages of a document, has any.
+   */
+  unreadPages?: number[];
   /**
    * How many documents the app thinks this file holds, when its text has been read, it is an original PDF and the
    * pages carry real evidence (exhibit stamps, repeated pages): the screen offers to look at them. From the text
@@ -1100,6 +1120,19 @@ export interface Fact {
   reviewedAt: string | null;
   /** The last time a person changed it after it was recorded. */
   edited?: { by: string; at: string };
+  /** The last time the assistant corrected it while it was still proposed, and why. */
+  amended?: AssistantChange;
+  /** The assistant set it aside itself, and why: it is rejected with no person's name on the decision. */
+  withdrawn?: AssistantChange;
+}
+
+/** A correction the AI assistant made to an entry it proposed, before any person decided on it. */
+export interface AssistantChange {
+  /** The model connection and model that made it. */
+  by: string;
+  at: string;
+  /** What was wrong, in the assistant's words. */
+  reason: string;
 }
 
 /** A document the project's documents refer to that it does not hold, with where each mentions it. */
@@ -1152,6 +1185,8 @@ export interface Person {
   reviewedBy: string | null;
   reviewedAt: string | null;
   edited?: { by: string; at: string };
+  amended?: AssistantChange;
+  withdrawn?: AssistantChange;
 }
 
 /** Someone who sent or received email in the project's documents: by address, or by name where none is given. */
@@ -1419,7 +1454,39 @@ export interface ToolResult {
    * The model was not sent what this tool returned: the provider of the named model profile refused it for its
    * content (code as the provider gave it). content then says so in place of what the tool returned.
    */
-  withheld?: { profile: string; code: string };
+  withheld?: Withheld;
+}
+
+/** A tool result the model was not sent because its provider refused it, and what came of it. */
+export interface Withheld {
+  /** The model profile whose provider refused it, and the provider's code. */
+  profile: string;
+  code: string;
+  /** What the result held, where the tool says: the document and the pages it returned ("561-615"). */
+  evidenceId?: string;
+  name?: string;
+  pages?: string;
+  /** The backup reader that read it instead, by profile name, when the project has one. */
+  readBy?: string;
+}
+
+/**
+ * Pages in a project that a model was not sent because its provider refused them, gathered from the sessions.
+ * readLater: a later reading of the same pages by any model in the project, so the gap is closed.
+ */
+export interface UnreadPassage {
+  evidenceId: string;
+  name: string;
+  /** As the reading tool gave them, e.g. "561-615". */
+  pages: string;
+  /** The model profile whose provider refused them, and its code. */
+  refusedBy: string;
+  code: string;
+  chatId: string;
+  chatTitle: string;
+  at: string;
+  /** Read since by another reading: the profile that read them, or the backup reader. */
+  readLater?: { by: string; chatId: string; at: string };
 }
 
 /** The tool the assistant hands a self-contained piece of work to a helper with. */

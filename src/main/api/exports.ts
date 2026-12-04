@@ -32,6 +32,7 @@ export function exportMethods(
       | 'getChat'
       | 'listEvidence'
       | 'verifyAudit'
+      | 'unreadPassages'
       | 'citeCheckDocument'
     >;
   },
@@ -401,6 +402,7 @@ export function exportMethods(
       const { project, member } = projectFor(projectId, false);
       if (format === 'pdf' && !deps.freeze) throw new Error('A PDF cannot be made in this session.');
       const facts = await ctx.api.listFacts(projectId);
+      const unread = await ctx.api.unreadPassages(projectId);
       const base = fileNameBase(`${project.name}-chronology`);
       const file = await deps.chooseSavePath(`${base}.${format}`);
       if (!file) return null;
@@ -415,6 +417,7 @@ export function exportMethods(
                 members: db.workspace.members,
                 exportedAt,
                 exportedBy: member.name,
+                unread,
               })
             : Buffer.from(
                 await deps.freeze!(
@@ -424,6 +427,7 @@ export function exportMethods(
                     members: db.workspace.members,
                     exportedAt,
                     exportedBy: member.name,
+                    unread,
                   }),
                   `${project.name} · CiteSeal chronology · exported ${exportedAt}`,
                 ),

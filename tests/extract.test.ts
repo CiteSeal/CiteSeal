@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { extractPages, quoteAppears, splitSections, UnsupportedDocument } from '../src/main/extract';
+import { extractPages, type PageRead, quoteAppears, splitSections, UnsupportedDocument } from '../src/main/extract';
 import { imageSize } from '../src/main/forensics/imagesize';
 import { readingRule, type PageFacts } from '../src/main/forensics/pagekind';
 import type { ScanWord } from '../src/shared/types';
+import { pageSpans } from '../src/shared/text';
 import { scanPdf } from './helpers';
 
 /** Two-page PDF built by hand; offsets are computed so the xref table is valid. */
@@ -306,13 +307,57 @@ describe('reading the pages of a PDF made of pictures', () => {
     expect(t.own).toBeUndefined();
   });
 
-  it('lists the qualifying pages past the limit, which keep the file’s own text', async () => {
+  it('reads every page of a long scan, past the 300 earlier versions stopped at, and counts them all', async () => {
     const pages = Array.from({ length: 302 }, () => ({ text: 'ABC00123' }));
-    const t = await extractPages(await scanPdf(pages), 'long.pdf', { ocr: recognizer().ocr, parallel: 2 });
-    expect(Object.keys(t.ocr!)).toHaveLength(300);
-    expect(t.unread).toEqual([301, 302]);
-    expect(t.pages[300]).toBe('ABC00123');
-  }, 30_000);
+    const told: [number, number][] = [];
+    const r = recognizer();
+    const t = await extractPages(await scanPdf(pages), 'long.pdf', {
+      ocr: r.ocr,
+      parallel: 2,
+      onOcr: (done, total) => told.push([done, total]),
+    });
+    expect(Object.keys(t.ocr!)).toHaveLength(302);
+    expect(t.unread).toBeUndefined();
+    expect(t.pages[301]).toContain('Body');
+    expect(r.calls()).toBe(302);
+    expect(told[0]).toEqual([0, 302]);
+    expect(told.at(-1)).toEqual([302, 302]);
+  }, 60_000);
+
+  it('names the pages an earlier reading left unread in runs, however many there are', () => {
+    expect(pageSpans([301, 302, 303, 1116, 4, 9, 10])).toBe('4, 9–10, 301–303, 1116');
+    expect(pageSpans(Array.from({ length: 816 }, (_, i) => 301 + i))).toBe('301–1116');
+    expect(pageSpans([])).toBe('');
+  });
+
+  it('keeps each page as it is read, and goes on from there when a reading stopped part way', async () => {
+    const pdf = await scanPdf([{}, {}, {}, {}, {}]);
+    const kept = new Map<number, PageRead>();
+    const store = { get: (n: number) => kept.get(n) ?? null, put: (n: number, p: PageRead) => void kept.set(n, p) };
+    // The recognizer fails on its fourth page: the reading stops, and the three pages read before are kept.
+    const failing = recognizer();
+    const ocr = async (image: Buffer, size?: { width: number; height: number }) => {
+      if (failing.calls() === 3) throw new Error('the recognizer stopped');
+      return failing.ocr(image, size);
+    };
+    await expect(extractPages(pdf, 'five.pdf', { ocr, kept: store })).rejects.toThrow('the recognizer stopped');
+    expect([...kept.keys()].sort()).toEqual([1, 2, 3]);
+
+    // Read again: only the two pages not kept are read, and the first count says three are done already.
+    const again = recognizer();
+    const told: [number, number][] = [];
+    const t = await extractPages(pdf, 'five.pdf', {
+      ocr: again.ocr,
+      kept: store,
+      onOcr: (done, total) => told.push([done, total]),
+    });
+    expect(again.calls()).toBe(2);
+    expect(told[0]).toEqual([3, 5]);
+    expect(Object.keys(t.ocr!)).toHaveLength(5);
+    expect(t.pages[0]).toContain('Body 1 line 0');
+    expect(t.pages[3]).toContain('Body 1 line 0');
+    expect([...kept.keys()].sort()).toEqual([1, 2, 3, 4, 5]);
+  });
 
   it('reads a plain picture as one page, with its words and a sticker set apart', async () => {
     const r = recognizer(true);

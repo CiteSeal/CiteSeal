@@ -204,6 +204,8 @@ export function LinkCard(props: {
   const { link, outgoing, other } = props.l;
   // A link worked out from mentions is not stored: it says where the mentions are and goes with them.
   const mentions = link.mentions;
+  // So is one the app found between a plain-text copy and its original: it goes when their words no longer agree.
+  const found = link.textCopy !== undefined;
   const file = other ? (
     <button
       className="doc-link"
@@ -252,10 +254,10 @@ export function LinkCard(props: {
       {link.note && <p className="hl-note-comment">{link.note}</p>}
       {mentions && <MentionPlaces mentions={mentions} onOpen={props.onOpenPlace} small />}
       <span className="muted small">
-        {mentions ? 'First mentioned by' : 'By'} {props.by} · {fmtDate(link.at)}
+        {found ? 'Found by the app' : `${mentions ? 'First mentioned by' : 'By'} ${props.by}`} · {fmtDate(link.at)}
       </span>
       {mentions && !props.readOnly && <span className="muted small">{MENTION_REMOVAL}</span>}
-      {!mentions && !props.readOnly && (
+      {!mentions && !found && !props.readOnly && (
         <div className="hl-note-tools">
           <span className="grow" />
           <button className="small" onClick={props.onRemove}>

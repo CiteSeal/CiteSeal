@@ -102,6 +102,10 @@ export function ProjectView({
         },
       }
     : undefined;
+  const openSession = (chatId: string) => {
+    setTab('Sessions');
+    setPending({ chatId, n: Date.now() });
+  };
   const me = currentMember(ctx.state.workspace);
   // A project moved into a team workspace stays here as it was, for the record.
   const readOnly = me?.role === 'viewer' || Boolean(project.movedTo);
@@ -200,6 +204,8 @@ export function ProjectView({
               project={project}
               readOnly={readOnly}
               openDocument={openDocument}
+              openSession={openSession}
+              changed={work.saved}
               focus={pending?.findingId ? pending : null}
             />
           )}
@@ -223,6 +229,7 @@ export function ProjectView({
               changed={closedViewer + work.saved}
               ask={ask}
               working={working}
+              openSession={openSession}
             />
           )}
           {tab === 'People' && (

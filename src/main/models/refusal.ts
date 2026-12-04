@@ -62,3 +62,34 @@ export function inputRefusalOf(status: number, body: string): { code: string; me
   if (!code) return null;
   return { code: typeof e.code === 'string' ? e.code : code, message: typeof e.message === 'string' ? e.message : '' };
 }
+
+/**
+ * How many times each model profile on this computer had what it was sent refused by its provider, from a project's
+ * `model.refused` audit entries. An entry names the profile by id (since December 2026) and always by name and
+ * address. One written by this computer counts for its profile; one written elsewhere (a teammate's, or an older
+ * entry without the id) counts for the profiles here with the same name or, failing that, the same address, since the
+ * screening belongs to the provider. Profiles that were never refused are left out.
+ */
+export function countRefusals(
+  entries: readonly { action: string; detail: Record<string, unknown> }[],
+  profiles: readonly { id: string; name: string; kind: string; baseUrl?: string }[],
+): Record<string, number> {
+  const counts: Record<string, number> = {};
+  const add = (id: string) => (counts[id] = (counts[id] ?? 0) + 1);
+  const endpointOf = (p: (typeof profiles)[number]) => p.baseUrl ?? (p.kind === 'anthropic' ? 'api.anthropic.com' : '');
+  for (const e of entries) {
+    if (e.action !== 'model.refused') continue;
+    const d = e.detail;
+    const own = typeof d.profileId === 'string' ? profiles.find((p) => p.id === d.profileId) : undefined;
+    if (own) {
+      add(own.id);
+      continue;
+    }
+    const named = profiles.filter((p) => typeof d.profile === 'string' && p.name === d.profile);
+    const sameAddress = named.length
+      ? named
+      : profiles.filter((p) => typeof d.endpoint === 'string' && d.endpoint !== '' && endpointOf(p) === d.endpoint);
+    for (const p of sameAddress) add(p.id);
+  }
+  return counts;
+}

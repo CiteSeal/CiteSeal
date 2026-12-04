@@ -5,6 +5,7 @@ import type { EvidenceRecord, FileMention } from '../../../shared/types';
 import { type ExtractedText, isMarkdownName, normalizeForMatch, quoteAppears } from '../../extract';
 import { linkFiles, noteFile } from '../../fileindex';
 import { allLinks, notesByKey } from '../../mentionLinks';
+import { textCopiesIn, textCopyLink } from '../../textCopies';
 import { sheetCells } from '../../spreadsheet';
 import { type Cell, columnName, dateSerial, type Sheet, xlsxBytes } from '../../xlsx';
 import { pageOf, whoOf } from './define';
@@ -177,7 +178,8 @@ export function fileTools(kit: ToolKit): AgentTool[] {
     defineTool(
       'list_file_labels',
       "List the labels and links already recorded for this project's files: category, tags, authored date, and which files are related to which, with who recorded each link (a reviewer or the assistant) and the grounds given. " +
-        'A link whose relation is "mentions" was not recorded by anyone: it is worked out from the highlights, replies and findings in which one file\'s reviewers wrote an @-mention of another, and its note says where. It cannot be changed here; it goes when the mention is edited out of the text.',
+        'A link whose relation is "mentions" was not recorded by anyone: it is worked out from the highlights, replies and findings in which one file\'s reviewers wrote an @-mention of another, and its note says where. It cannot be changed here; it goes when the mention is edited out of the text. ' +
+        'Nor was one whose relation is "is a text copy of": the app found a .txt file with the other\'s name whose words agree with it. Quote the original, not the copy.',
       z.object({
         start: z
           .number()
@@ -188,7 +190,10 @@ export function fileTools(kit: ToolKit): AgentTool[] {
       }),
       async ({ start }) => {
         const notes = store.db.fileNotes.filter((n) => n.projectId === project.id);
-        const links = allLinks(store.db, project.id);
+        const links = [
+          ...allLinks(store.db, project.id),
+          ...textCopiesIn(store.db, evidence, project.id).map((c) => textCopyLink(project.id, c)),
+        ];
         const noteOf = notesByKey(store.db, project.id);
         const pathOf = (key: string) => noteOf(key)?.path;
         // Files and links are paged together: the same start applies to both lists.
@@ -209,7 +214,7 @@ export function fileTools(kit: ToolKit): AgentTool[] {
             relation: l.relation,
             to: pathOf(l.to),
             note: l.mentions ? mentionGrounds(l.mentions) : (l.note ?? null),
-            by: whoOf(store, l.by),
+            by: l.textCopy ? 'the app' : whoOf(store, l.by),
           })),
           ...(files.more.next_start !== undefined ? files.more : linked.more),
         };

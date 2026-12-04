@@ -35,8 +35,6 @@
   ("302" may come out "202") or not at all. Look at the picture before relying on it, have a model read the first page in the split review (see [chapter 3](03-files.md#having-a-model-read-the-titles)), or have a model read the page (see
   [chapter 14](14-file-types.md#when-ocr-was-unsure-of-a-page)). A document split from a file takes its title from such
   a sticker, so check each title against the page and rename it.
-- **Read every page of a long scan by OCR.** The first 300 scanned pages of a PDF are read; later pages keep the text
-  the file has of its own, which is none for a scan. The assistant is told which pages these are.
 - **Read page numbers and captions without a mistake.** A page number at the foot of a scan is sometimes misread
   ("Page 00"), and a caption in two columns is read down one column and then the other, so its sentences can run
   together. The picture is the evidence; check the page against it.
@@ -125,6 +123,10 @@
 | "The connection to the model's service dropped before its answer was complete" | The network went away while the model was answering: the computer changed Wi-Fi network, a VPN reconnected, or the provider closed the connection. The app had already sent the step again twice. Steps already taken, and anything the assistant or its helpers recorded, are kept. Check the connection, then send a follow-up such as "carry on". |
 | "Pages 3 to 5 overlap “…”, already made from pages …" when splitting a file | A document made earlier from some of those pages already exists, and documents may not share a page. Open it from **Documents in this file**, or choose pages that are in no document yet. |
 | "… is encrypted, so its pages cannot be copied out faithfully" when splitting a file | Only a PDF that is not encrypted can be split. Save an unencrypted copy, add it to the folder and split that. |
+| A long scan takes a long time to open, and is listed at the bottom of the sidebar meanwhile | Every scanned page is read by text recognition, one to two seconds a page, so 1,000 pages take about half an hour. The list shows how many pages are read. If you close the app, the reading goes on from where it stopped the next time the document is opened ([chapter 14](14-file-types.md#text-read-by-ocr)). |
+| "Text recognition has not read pages 301–…" beside a scan, or the assistant says pages were not read by text recognition | The document was read by an earlier version of the app, which stopped at 300 pages; those pages show the file's own text, which can be wrong or empty. Press **Read again with text recognition** to read every page. |
+| The Files tab counts fewer files than the folder holds, "· 119 text copies" | Plain-text copies of other files (same name with .txt, and words that agree) are listed under their originals and counted apart. They are still files of the project ([chapter 3](03-files.md#text-copies-in-your-folders)). |
+| A .txt file with another file's name is not listed under it | Its words do not agree with the other file's well enough: one of them has not been read yet, or they are different readings, for example when the app's text recognition read a page upside down. Open both and compare. |
 | The review of a file says "Nothing in the text shows where one document ends and the next begins" | The text gives no sign of where documents change, so the whole file is shown as one document. Split it at the pages you know with **Split at a page…**. |
 | The assistant replies but never opens anything | The model cannot use the app's tools to open documents (it lacks "tool calling"). Choose a different model. |
 | "Looked at picture" fails | The model or its provider does not accept pictures. Use a model that can read pictures ("vision") for that session. |

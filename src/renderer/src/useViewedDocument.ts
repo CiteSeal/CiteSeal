@@ -62,6 +62,7 @@ export function useViewedDocument(
             ? {
                 ...d,
                 unsurePages: hints.unsurePages,
+                unreadPages: hints.unreadPages,
                 tablePages: hints.tablePages,
                 dismissedTablePages: hints.dismissedTablePages,
                 holdsDocuments: hints.holdsDocuments,

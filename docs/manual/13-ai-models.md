@@ -18,7 +18,7 @@ The **Provider** list shows providers in five groups, most protective of your do
 | Frontier models, US | Claude (Anthropic), OpenAI, Google Gemini, Azure OpenAI | The largest current models, from the major US providers. What you send is kept for a limited time so the provider can check for misuse. Zero retention only by agreement with the provider (Gemini offers none on its developer API). |
 | Europe | Mistral | Processed in the EU. Zero retention on request. |
 | Chinese model makers | Z.ai, Z.ai Coding Plan, Qwen, Qwen Token Plan, DeepSeek, Moonshot (Kimi) | Check where each processes data. Qwen lets you choose a region; your documents go to that region. The two subscription plans (Z.ai Coding Plan and Qwen Token Plan) are sold for other uses; check their terms allow document review. For sensitive material, prefer the same model on a zero-retention provider. |
-| On your own hardware or network | Ollama, LM Studio, Other endpoint | Nothing is sent to a third party. "Other endpoint" is any other provider that accepts requests in OpenAI's chat format, such as a gateway your organization runs or a server using vLLM. |
+| On this computer or your own server | Ollama, LM Studio, Other endpoint | Nothing leaves your network and nothing is screened, so every page can be read. "Other endpoint" is any other provider that accepts requests in OpenAI's chat format, such as a server using vLLM, Ollama on another machine, or a gateway your organization runs. The model must support tool calling. |
 
 For **Other endpoint**, the form starts with a **Display name**: what the model is called in the model menu and the
 audit log, such as the provider's name. If it is empty, the model id is used. A named provider's name is filled in;
@@ -58,6 +58,10 @@ Each provider in the **Provider** list carries a tag and a flag:
 - **ZDR setting** (green): zero retention is a switch on your own account with the provider. Until you turn it on,
   the provider's standard retention applies.
 - **ZDR on request** (gray): only for customers the provider approves. Without that, what you send is kept for a time.
+- **Screens content** (yellow): the provider checks what it is sent before any model reads it, and may refuse text
+  for its content: Qwen and Qwen Token Plan (any Alibaba Cloud address), Azure OpenAI and OpenAI. Point at the tag for
+  the provider's reason. Claude, DeepSeek and models on your own hardware are not marked. See "When a provider refuses
+  what it is sent" below.
 - **A flag** (United States, European Union, Singapore or China) shows where the provider says it processes
   requests. No flag means it depends on your account (Azure) or is your own hardware. Qwen's flag follows the region
   you choose. OpenRouter is a US company, but the host it passes a request to may be elsewhere.
@@ -90,6 +94,22 @@ repeats the summary, with links to its **Terms of use** and, where it has one, i
 summaries are a starting point and carry the date they were last checked; the provider's own pages are what count.
 
 You may use a public provider. The app does not block it, but records it (see "Keeping track of what was sent").
+
+### A model on this computer or your own server
+
+**Ollama** and **LM Studio** fill in their address on this computer (`http://localhost:11434/v1` for Ollama,
+`http://localhost:1234/v1` for LM Studio), need no access key, and fill in the data-handling note as "Self-hosted:
+documents stay on this computer". For vLLM, Ollama on another machine or a gateway of your own, choose **Other
+endpoint** and enter its address, such as `http://192.168.1.20:8000/v1`; an address on this computer or a private
+network is marked **Private**. Leave the key empty unless your server asks for one.
+
+Start the server first. **Show available models** lists what it has, and **Save and test** sends it a short request.
+If nothing answers at the address, the test says so: "Nothing answered at http://localhost:11434/v1. Check that the
+model server is running there…". Choose a model that supports tool calling, or the assistant cannot open documents.
+
+A model you run yourself is never screened: nothing it is sent is refused for its content, and nothing leaves your
+network. For criminal and abuse matters, where case files hold the violent or sexual material content filters are
+made to stop, use one, or a provider not marked **Screens content**.
 
 ### What the model must be able to do
 
@@ -208,8 +228,31 @@ pages, goes on with the rest, and lists in its answer or report what was not rea
 read the text is marked **not sent · refused by the provider**; point at it to see which provider and why. The pages
 stay in the project, and the audit log records each refusal with the provider's own code and words.
 
-To have the refused pages read, choose a model from another provider for the session and ask it to read them.
-That sends those pages to that provider. The app never moves to another model by itself.
+**What was not read.** The Chronology and Findings tabs open with a note while any refused pages have not been read
+since: "Not read: 60 pages in 1 document", with the provider whose filter refused them. **Show** lists each
+passage, its document (open it at the page) and the session it was refused in, and says "read since by …" once any
+session in the project has read the same pages. The list is gathered from the project's sessions on this computer.
+The chronology's PDF and Word exports carry the same list under **Not read**, so a reader knows what the chronology
+does not rest on.
+
+**Having another model read them.** Under the note, choose a model and press **Read these with …**. It starts a
+session on that model, asks it to read exactly those pages and add what they show to the chronology and findings, and
+opens the session. The note says where the pages go before you press it.
+
+**A backup reader for the project.** Tick **From now on, have … read what a provider refuses in this project**. From
+then on, when a session's or helper's model is refused a passage, a helper on the backup model reads it in its place,
+for the same task, and its report takes the place of the refused text, so the session goes on with nothing left out.
+The step is marked **read by … instead**. The choice is kept on this computer, recorded in the audit log, and undone
+with **Stop**; every call the backup makes is audited under its own name. The app never sends pages to another
+model unless you chose one here.
+
+**Knowing before you start.** A provider the app knows screens what it is sent carries the **Screens content** tag in
+Settings › AI models, in the provider list and in the model menu. Once a model has refused text in a project, the
+model menu says how many times ("refused text 14 times in this project"), counted from the project's audit log, and a
+notice above the message box of a new session points it out before you send. Neither stops you sending.
+
+For criminal and abuse matters, prefer a model on this computer or your own server, which screens nothing, or a
+provider without the tag.
 
 ## Zero retention and no training
 

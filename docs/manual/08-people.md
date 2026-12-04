@@ -47,6 +47,13 @@ unless only the note changed; one you wrote stays confirmed in your name. Type i
 name, role, other names or note, or open **Filters** to show only people, only organizations, or entries of one
 status.
 
+**What the assistant corrects itself.** As with a fact in the chronology, the assistant can correct an entry it
+proposed while it is still proposed and untouched by a person: the name, the kind, the role, the other names and the
+quotes, each new quote checked and every name still found in one of them. It can also withdraw an entry that should
+not be there, which sets it aside as rejected, not deleted. Its reason shows on the entry ("Amended by the assistant
+… : …"), and the audit log keeps what the entry said before. It cannot change or withdraw an entry a person wrote,
+confirmed, rejected or changed. See [chapter 6](06-chronology.md#when-the-assistant-corrects-its-own-facts).
+
 In the chronology, a person in the who's who is found by any of their names: choosing **Ana Diaz** in the person menu, or
 clicking a name that says "Ms. Diaz", shows every fact that names her either way.
 

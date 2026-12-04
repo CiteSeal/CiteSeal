@@ -2783,6 +2783,11 @@ button.tip-button:hover:not(:disabled) {
 .badge.zdr-agreement {
   color: var(--muted);
 }
+.badge.screens {
+  color: var(--warn);
+  border-color: var(--warn-line);
+  background: var(--warn-soft);
+}
 .flag {
   flex: none;
   border-radius: 2px;
@@ -5743,6 +5748,11 @@ button.fact-more {
   justify-content: space-between;
   gap: 6px 12px;
 }
+/* What the assistant corrected or withdrew of its own proposal, and why: a line of its own under who recorded it. */
+.review-foot-assistant {
+  display: block;
+  margin-top: 2px;
+}
 .fact.is-rejected .fact-statement,
 .fact.is-rejected .fact-date,
 .fact.is-rejected .quote {
@@ -6785,10 +6795,42 @@ body.resizing-split * {
   white-space: nowrap;
 }
 .mm-chevron {
-  margin-left: auto;
   display: grid;
   color: var(--muted);
   transition: transform 0.12s;
+}
+/* The profile at the top of the model menu reads as a choice: a caption, its name and traits, then Change. */
+.mm-caption {
+  padding: 4px 12px 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+.mm-row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.mm-row-text .mm-row-note {
+  white-space: normal;
+}
+.mm-provider-change {
+  margin-left: auto;
+  flex: none;
+  font-size: 12px;
+  color: var(--accent);
+}
+.composer-refused {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 6px 7px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--warn);
+}
+.composer-refused > svg {
+  flex: none;
+  align-self: center;
 }
 .mm-chevron.open {
   transform: rotate(90deg);
@@ -10475,4 +10517,43 @@ details[open] > :not(summary) {
   flex-wrap: wrap;
   gap: 8px 12px;
   align-items: center;
+}
+
+/* Pages a model's provider refused in this project, at the head of the Chronology and Findings. */
+.unread {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.unread.has-gaps {
+  background: var(--warn-soft);
+  border-color: var(--warn-line);
+}
+.unread-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+}
+.unread-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.unread-flag {
+  color: var(--warn);
+}
+.unread-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+}
+.unread-backup {
+  flex-basis: 100%;
 }

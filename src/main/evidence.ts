@@ -19,6 +19,7 @@ import {
   type ExtractOptions,
   extractPages,
   IMAGE_EXT,
+  type PageRead,
   passwordOpens,
   type ReadPages,
   UnsupportedDocument,
@@ -1390,10 +1391,28 @@ export class EvidenceStore {
     return again;
   }
 
+  /** Removes the pages the recognizer read that were kept one by one while a document was being read. */
+  private dropKeptPages(rec: EvidenceRecord): void {
+    const file = this.blobPath(rec.sha256);
+    const prefix = `${path.basename(file)}.ocr-page-`;
+    let names: string[];
+    try {
+      names = fs.readdirSync(path.dirname(file));
+    } catch {
+      return;
+    }
+    for (const name of names)
+      if (name.startsWith(prefix)) fs.rmSync(path.join(path.dirname(file), name), { force: true });
+  }
+
   /** Removes the text kept beside a document's copy, and the words and tables kept for each of its pages. */
   private discardKeptText(rec: EvidenceRecord): void {
     const file = this.blobPath(rec.sha256);
-    const kept = [`${path.basename(file)}.scan-words-`, `${path.basename(file)}.scan-tables-`];
+    const kept = [
+      `${path.basename(file)}.scan-words-`,
+      `${path.basename(file)}.scan-tables-`,
+      `${path.basename(file)}.ocr-page-`,
+    ];
     fs.rmSync(this.textCacheFile(rec), { force: true });
     this.forgetDismissed();
     for (const name of fs.readdirSync(path.dirname(file)))
@@ -1424,6 +1443,14 @@ export class EvidenceStore {
       this.ocrJobs.set(rec.id, job);
       tell(job);
     };
+    // Each page the recognizer reads is kept as it is read, under the recognizer's name and this way of reading, so a
+    // long scan whose reading stopped (the app closed, a page failed) goes on from there the next time it is opened.
+    const keptRun = sha256Hex(`${this.ocrEngine}\n${TEXT_VERSION}`).slice(0, 12);
+    const keptFile = (page: number) => `${this.blobPath(rec.sha256)}.ocr-page-${page}-${keptRun}.json`;
+    const kept: ExtractOptions['kept'] = {
+      get: (page) => readJson<PageRead | null>(keptFile(page), null),
+      put: (page, got) => atomicWrite(keptFile(page), JSON.stringify(got)),
+    };
     const end = (stage: 'done' | 'failed') => {
       const job = this.ocrJobs.get(rec.id);
       if (!job) return;
@@ -1442,6 +1469,7 @@ export class EvidenceStore {
             ocr: this.ocr,
             parallel: this.ocrParallel,
             onOcr,
+            kept,
             video: this.video,
             passwords,
           }).catch((err: unknown) => {
@@ -1474,6 +1502,8 @@ export class EvidenceStore {
       atomicWrite(this.wordsFile(rec, Number(page)), JSON.stringify(lines));
     for (const [page, tables] of Object.entries(grids ?? {}))
       atomicWrite(this.tablesFile(rec, Number(page)), JSON.stringify(tables));
+    // The reading is whole and kept: the pages kept one by one while it went on are no longer needed.
+    this.dropKeptPages(rec);
     this.forgetDismissed();
     // The pages of a part follow this reading; what is kept beside each part is made again from it.
     for (const part of this.partsOf(rec)) {
@@ -1733,6 +1763,19 @@ export class EvidenceStore {
       return whole ? textOfPages(whole, part.from, part.to) : this.cachedText(rec);
     }
     return this.cachedText(rec);
+  }
+
+  /**
+   * When the text kept beside a document was last written, and its size, as one string; null when none is kept. What
+   * is worked out from a document's text can be kept against it and worked out again only when this changes.
+   */
+  keptTextStamp(rec: EvidenceRecord): string | null {
+    try {
+      const st = fs.statSync(this.textCacheFile(rec));
+      return `${st.mtimeMs}:${st.size}`;
+    } catch {
+      return null;
+    }
   }
 
   /** The text kept beside a document when it was read, by whatever way of reading was in use then; null if none. */

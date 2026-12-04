@@ -1,10 +1,18 @@
-import type { Api, Disclosure, EvidenceRecord, Finding, TriageReport } from '../../shared/types';
+import {
+  type Api,
+  type Disclosure,
+  type EvidenceRecord,
+  type Finding,
+  type TriageReport,
+  WORKSPACE_PROFILE_ID,
+} from '../../shared/types';
 import { annotationsFor } from '../annotations';
 import { checkTypedQuotes } from '../quoteCheck';
 import { runTriage } from '../triage';
 import { newId, now, sha256Hex, stampReview } from '../util';
 import { missingKey, modelOf } from '../../shared/providers';
 import { createModelProvider, modelKeyName } from '../models';
+import { countRefusals } from '../models/refusal';
 import { CLAIM_CHECK_SYSTEM, claimCheckMessage, inContext, parseClaimCheck } from '../claimCheck';
 import { clientInfo, type ApiContext } from './context';
 
@@ -29,6 +37,7 @@ export function findingMethods(
   | 'listEvidence'
   | 'verifyEvidence'
   | 'listAudit'
+  | 'refusalsByProfile'
   | 'verifyAudit'
 > {
   const { deps, store, audit, evidence, db, runs, crossChecks, secrets } = ctx;
@@ -407,6 +416,21 @@ export function findingMethods(
         return share.log(projectId).slice(-limit).reverse();
       }
       return audit.list(projectId, limit);
+    },
+
+    async refusalsByProfile(projectId) {
+      projectFor(projectId, false);
+      // The whole of the project's log: a shared project's as the team keeps it, otherwise this computer's.
+      if (share.isShared(projectId)) await freshen();
+      const entries = share.isShared(projectId) ? share.log(projectId) : audit.list(projectId, Infinity);
+      // The workspace's own setup, where this computer can use it, counts as a profile too.
+      const profiles = [...db.settings.modelProfiles];
+      try {
+        profiles.push(ctx.models.profileById(WORKSPACE_PROFILE_ID));
+      } catch {
+        // None set up, or not usable here.
+      }
+      return countRefusals(entries, profiles);
     },
 
     async verifyAudit(projectId) {

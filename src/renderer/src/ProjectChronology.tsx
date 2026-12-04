@@ -1,5 +1,7 @@
 import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { withdrawnByAssistant } from '../../shared/assistantChanges';
 import { ChronologyLeads } from './ChronologyLeads';
+import { UnreadPassages } from './UnreadPassages';
 import { chronologyGaps, factDateBounds, factDateLabel, factWhen, gapLength } from '../../shared/chronology';
 import { nameIndex, nameKey } from '../../shared/people';
 import type { EvidenceRecord, Fact, Person, Project } from '../../shared/types';
@@ -38,6 +40,7 @@ export function ChronologyTab({
   changed,
   ask,
   working,
+  openSession,
 }: {
   ctx: Ctx;
   project: Project;
@@ -49,6 +52,8 @@ export function ChronologyTab({
   ask?: (draft: string) => void;
   /** A session whose assistant is working now, which may be adding facts. */
   working?: Working;
+  /** Opens one of the project's sessions. */
+  openSession?(chatId: string): void;
 }) {
   const [facts, reload] = useLoader<Fact[]>(project.id, () => api.listFacts(project.id), ctx.notify);
   // Who's who: a fact naming someone by any of their names is theirs, so filtering by a person finds them all.
@@ -474,6 +479,16 @@ export function ChronologyTab({
           )}
         </p>
       )}
+      {openSession && (
+        <UnreadPassages
+          ctx={ctx}
+          project={project}
+          readOnly={readOnly}
+          openDocument={openDocument}
+          openSession={openSession}
+          changed={changed}
+        />
+      )}
       {facts && facts.length > 1 && !filtered && (
         <ChronologyLeads
           ctx={ctx}
@@ -613,7 +628,7 @@ function FactRow({
       <div className="fact-when">
         <span className="fact-date">{factWhen(f)}</span>
         <span className="row tight">
-          <span className={`badge status-${f.status}`}>{f.status}</span>
+          <span className={`badge status-${f.status}`}>{withdrawnByAssistant(f) ? 'withdrawn' : f.status}</span>
           {f.author && f.citations.length === 0 && (
             <span className="badge kind-note" title="Written by a person. No document passage is attached.">
               note

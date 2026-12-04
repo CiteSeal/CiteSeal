@@ -56,7 +56,10 @@ Long lists show their first entries and a **Show all** button. The lists, strong
   Word file it was printed from, for example), ignoring spacing, capitals and quote styles.
 - **Versions of one another:** files sharing most of their wording, such as drafts and redlines, oldest first where the
   file records a date, each with how alike it is to its closest version. Ask the assistant to compare two of them to see
-  what changed.
+  what changed. A plain-text file listed here with the file of its name, such as someone else's OCR text of a scan,
+  is also shown as that file's text copy on the Files tab (see
+  [chapter 3](03-files.md#text-copies-in-your-folders)), which takes two readings of one scan for a copy even when they
+  share fewer runs of words than this list asks for.
 - **In more than one file:** values found in two or more files: numbers next to a label such as "Invoice No.", "PO",
   "Case No." or "Account", IBANs, sums of 1,000 or more, and email addresses. Open one to see the words around it in
   each file, and click a file to open it at that page. Values found in almost every file, such as a letterhead's

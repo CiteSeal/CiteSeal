@@ -13,7 +13,7 @@ import {
 import { describeModelError, type InputRefusedError, isInputRefused } from '../models';
 import type { ModelResponse, ModelTurn, ToolSpec } from '../models/types';
 import { newId, now } from '../util';
-import { withholdOneResult } from './withhold';
+import { callFor, takeBackupReading, withholdOneResult } from './withhold';
 
 /*
  * Delegated tasks. The assistant can hand a self-contained piece of a large job (read these forty contracts and
@@ -89,7 +89,7 @@ export const DELEGATE_INSTRUCTIONS = `
 
 You are now working as a helper on one task delegated by the assistant of this session, not with the reviewer. The first message is your brief.
 - You cannot ask the reviewer directly. Where the brief leaves a choice open, take the narrower reading and say so in your report; only when that would not do, ask the assistant with ${HELPER_ASK_TOOL}.
-- Work through the task with the tools, to the standards above. Record findings and highlights yourself where the brief calls for them.
+- Work through the task with the tools, to the standards above. Record findings and highlights yourself where the brief calls for them. If you find an entry you proposed is wrong, correct or withdraw it yourself (amend_chronology_event, amend_person, withdraw_entry) and say so in your report.
 - When you are done, your last message is your report, and it is all the assistant will see of your work. Put in it only what it needs: what you established, each point with document name, page and evidence id; findings you recorded, by title; ids it will need; what you could not read or did not get to. Do not narrate your steps.`;
 
 /**
@@ -149,6 +149,15 @@ export interface DelegateDeps {
   profileId: string;
   /** Names already known by id, from the session's own steps: the helper is often given ids the assistant listed. */
   names?: Map<string, string>;
+  /**
+   * The project's backup reader: reads, as a helper on its own model, a result this helper's provider refused, for
+   * the task given; its report takes the place of what was refused. Absent: the result is left out.
+   */
+  readRefused?(
+    call: ToolCall,
+    withheld: NonNullable<ToolResult['withheld']>,
+    request: string,
+  ): Promise<{ reader: string; report: string; run?: DelegatedRun }>;
   /** Where the helper is, for the reviewer's screen. */
   progress(status: Omit<HelperStatus, 'callId' | 'title'>): void;
   /** Puts the helper's question to the assistant, and to the reviewer if need be. Resolves to the answer. */
@@ -248,6 +257,14 @@ export async function runDelegated(
         const step = taken.find((t) => t.call.id === out.id);
         if (step) step.result = { content: out.content, isError: true, withheld: out.withheld };
         tell(null);
+        // The project's backup reader reads it instead, for this helper's task.
+        const call = callFor(turns, out.id);
+        if (deps.readRefused && call && out.withheld) {
+          const read = await deps.readRefused(call, out.withheld, task);
+          const done = takeBackupReading(turns, out.id, read.reader, read.report, read.run);
+          if (step && done) step.result = { content: brief(done.content), isError: false, withheld: done.withheld };
+          tell(null);
+        }
       }
     }
   };

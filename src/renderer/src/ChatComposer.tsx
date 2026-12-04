@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { ACCESS_LABEL, accessOf, fitThinking, missingKey, thinkingStops } from '../../shared/providers';
+import {
+  ACCESS_LABEL,
+  accessOf,
+  fitThinking,
+  missingKey,
+  SCREENS_LABEL,
+  screensInput,
+  thinkingStops,
+} from '../../shared/providers';
 import { seesPictures } from '../../shared/vision';
 import type { Chat, ModelProfile, ProviderModels, QueuedMessage, Thinking } from '../../shared/types';
 import { BETWEEN_MESSAGES_SHARE } from '../../shared/context';
@@ -9,8 +17,22 @@ import { AccessMark, Icon } from './ui';
 // The message box of a session: the text, the files just added, the model that answers and how hard
 // it thinks, and the messages waiting their turn above it.
 
+const times = (n: number) => `${n} ${n === 1 ? 'time' : 'times'}`;
+
+/** What is known about a profile, in a line: who can read what it is sent, whether its provider screens it, and how often it refused here. */
+function profileTraits(p: ModelProfile, refused: number | undefined): string {
+  return [
+    ACCESS_LABEL[accessOf(p)].toLowerCase(),
+    screensInput(p) || refused ? SCREENS_LABEL.toLowerCase() : null,
+    refused ? `refused text ${times(refused)} in this project` : null,
+    missingKey(p) ? 'needs its API key' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 /**
- * The model menu in the message box: the provider at the top (click it to switch), the models that
+ * The model menu in the message box: the model profile at the top (click it to switch), the models that
  * provider offers below, and how hard the model thinks at the bottom.
  */
 function ModelMenu(props: {
@@ -20,6 +42,10 @@ function ModelMenu(props: {
   offered: ProviderModels[];
   thinking: Thinking;
   visionModels?: Record<string, boolean>;
+  /** By profile id, how many times its provider refused text in this project. */
+  refusals?: Record<string, number>;
+  /** Bumped to open the menu at the list of profiles, from outside it. */
+  chooseProfile?: number;
   onProfile(id: string, model: string): void;
   onThinking(level: Thinking): void;
 }) {
@@ -50,6 +76,11 @@ function ModelMenu(props: {
       setQuery('');
     }
   }, [open]);
+  useEffect(() => {
+    if (!props.chooseProfile) return;
+    setOpen(true);
+    setChoosingProvider(true);
+  }, [props.chooseProfile]);
 
   const modelsOf = (p: ModelProfile) => {
     const listed = props.offered.find((o) => o.profileId === p.id)?.models ?? [p.model];
@@ -76,7 +107,14 @@ function ModelMenu(props: {
         className="model-pick"
         aria-haspopup="dialog"
         aria-expanded={open}
-        title="The model that answers the next message, and how hard it thinks"
+        title={[
+          'The model that answers the next message, and how hard it thinks.',
+          picked &&
+            (screensInput(picked) ??
+              (props.refusals?.[picked.id] ? `${picked.name}'s provider screens what it is sent.` : null)),
+        ]
+          .filter(Boolean)
+          .join(' ')}
         onClick={() => setOpen((o) => !o)}
       >
         <Icon name="ai" size={14} />
@@ -87,20 +125,29 @@ function ModelMenu(props: {
       </button>
       {open && (
         <div className="model-menu" role="dialog" aria-label="Model and thinking">
+          <div className="mm-caption" id="mm-profile-label">
+            Model profile
+          </div>
           <button
             className="mm-provider"
             aria-expanded={choosingProvider}
+            title={props.profiles.length > 1 ? 'Switch to another model profile' : undefined}
             onClick={() => setChoosingProvider((c) => !c)}
           >
-            <span className="mm-provider-name">{picked?.name ?? 'Choose a provider'}</span>
-            {picked && <span className="mm-row-note">{ACCESS_LABEL[accessOf(picked)].toLowerCase()}</span>}
+            <span className="mm-row-text">
+              <span className="mm-provider-name" id="mm-profile-name">
+                {picked?.name ?? 'Choose a model profile'}
+              </span>
+              {picked && <span className="mm-row-note">{profileTraits(picked, props.refusals?.[picked.id])}</span>}
+            </span>
+            <span className="mm-provider-change">{choosingProvider ? 'Back' : 'Change'}</span>
             <span className={`mm-chevron${choosingProvider ? ' open' : ''}`}>
               <Icon name="chevron" size={14} />
             </span>
           </button>
           <div className="mm-sep" />
           {choosingProvider ? (
-            <div className="mm-list" role="group" aria-label="Provider">
+            <div className="mm-list" role="group" aria-label="Model profile">
               {props.profiles.map((p) => (
                 <button
                   key={p.id}
@@ -111,10 +158,11 @@ function ModelMenu(props: {
                     setChoosingProvider(false);
                   }}
                 >
-                  <span className="mm-row-name">{p.name}</span>
-                  <span className="mm-row-note">
-                    {ACCESS_LABEL[accessOf(p)].toLowerCase()}
-                    {missingKey(p) ? ' · needs its API key' : ''}
+                  <span className="mm-row-text">
+                    <span className="mm-row-name">{p.name}</span>
+                    <span className="mm-row-note" title={screensInput(p) ?? undefined}>
+                      {profileTraits(p, props.refusals?.[p.id])}
+                    </span>
                   </span>
                   {p.id === props.profileId && (
                     <span className="mm-check">
@@ -447,14 +495,63 @@ export function Composer(props: {
   visionModels?: Record<string, boolean>;
   /** How full the session is for its model, and how to have it summarized now. Absent before a session exists. */
   context?: Chat['context'];
+  /** By profile id, how many times its provider refused text in this project. */
+  refusals?: Record<string, number>;
+  /** The message about to be sent starts the session: a profile that refused text here is pointed out first. */
+  starting?: boolean;
+  /** The project's backup reader (a profile id), and how to choose one: it reads what this model is refused. */
+  backup?: string | null;
+  onBackup?(profileId: string | null): void;
   nothingNew?: 'empty' | 'summarized';
   onCompact?(): void;
 }) {
   const picked = props.profiles.find((p) => p.id === props.profileId);
   const lines = Math.min(10, Math.max(2, props.value.split('\n').length));
   const canSend = props.value.trim() !== '' && Boolean(picked);
+  const [chooseProfile, setChooseProfile] = useState(0);
+  const refused = picked ? (props.refusals?.[picked.id] ?? 0) : 0;
+  const others = props.profiles.some((p) => p.id !== picked?.id && !missingKey(p));
+  // A model whose provider screens what it is sent, or has refused here: another may read what it is refused.
+  const screens = picked ? screensInput(picked) : null;
+  const backupProfile = props.profiles.find((p) => p.id === props.backup && p.id !== picked?.id);
+  const reader = backupProfile ?? props.profiles.find((p) => p.id !== picked?.id && !missingKey(p) && !screensInput(p));
   return (
     <div className="composer">
+      {props.starting && picked && (refused > 0 || screens) && (
+        <div className="composer-refused" role="note">
+          <Icon name="alert" size={14} />
+          <span>
+            {refused > 0
+              ? `${picked.name} refused text ${times(refused)} in this project. Its provider screens what it is sent; another model may read more. `
+              : `${picked.name}'s provider screens what it is sent and may refuse pages for their content. `}
+            {backupProfile ? (
+              <>
+                {backupProfile.name} reads what it refuses in this project.{' '}
+                {props.onBackup && (
+                  <button className="link" onClick={() => props.onBackup!(null)}>
+                    Stop
+                  </button>
+                )}
+              </>
+            ) : (
+              reader &&
+              props.onBackup && (
+                <button className="link" onClick={() => props.onBackup!(reader.id)}>
+                  Have {reader.name} read what it refuses
+                </button>
+              )
+            )}
+            {others && (
+              <>
+                {' · '}
+                <button className="link" onClick={() => setChooseProfile((n) => n + 1)}>
+                  Choose another model
+                </button>
+              </>
+            )}
+          </span>
+        </div>
+      )}
       <div className="composer-box">
         <textarea
           rows={lines}
@@ -498,6 +595,8 @@ export function Composer(props: {
             offered={props.offered}
             thinking={props.thinking}
             visionModels={props.visionModels}
+            refusals={props.refusals}
+            chooseProfile={chooseProfile}
             onProfile={props.onProfile}
             onThinking={props.onThinking}
           />

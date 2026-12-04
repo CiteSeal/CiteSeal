@@ -16,7 +16,9 @@ belong together." It fills in the labels and links the views show.
   bytes). Press a column's heading to
   sort by it. Under each file are the copies the app made from it (OCR text, formatted transcripts, frozen PDFs,
   captured frames) and the documents split from it, in page order (see
-  [Files that hold several documents](#files-that-hold-several-documents)).
+  [Files that hold several documents](#files-that-hold-several-documents)). A plain-text file that is a copy of
+  another file in the folders is listed under that file too, marked "↳" and "Text copy of _the file_", and counted
+  apart: "117 files · 119 text copies" (see [Text copies in your folders](#text-copies-in-your-folders)).
   - **Labeling:** edit any file's category, tags and date here. An empty category or date shows a dash; point at the
     date or click in it to see the form it takes (YYYY-MM-DD). Type a tag in **+ tag** and press Enter, or separate
     several with commas. Existing tags are suggested as you type; a tag the file already has is pointed out, not
@@ -342,6 +344,11 @@ the comment, reply or finding and the link goes at once, without leaving the scr
 two files, both are listed. A file that has only mention links is not given labels by them: "Not linked to any
 other file yet." is shown only when it has neither kind.
 
+A plain-text file the app found to be a copy of another file is linked to it as well: "This file **is a text copy
+of** _the other file_", with the grounds "Same name; its text matches (_n_% alike)." and "Found by the app". Like a
+mention link, it is worked out each time, not recorded, and has no **Remove link**; it is not drawn on the **Graph**
+view. See [Text copies in your folders](#text-copies-in-your-folders).
+
 ![The document screen's side panel: under Linked files, a brief that refers to a trial transcript, with the grounds for the link](../screens/linked-files.png)
 
 ### Findings from a document
@@ -586,6 +593,42 @@ Most copies cannot be made again exactly, so each is kept on the computer that m
 setting says. For a document in Dropbox or OneDrive, the copy is also saved in the app's `_CiteSeal` folder beside the
 original, where teammates' apps open the same copy. For a document in a folder on one computer, a teammate who needs a
 copy makes their own.
+
+### Text copies in your folders
+
+A folder of scans sometimes comes with a plain-text copy of each one, made by someone else's text recognition: a
+`.txt` file of the same name beside it, or in a folder that mirrors the others (`text/04_court_record/dassey/Brendan
+Dassey Criminal Complaint.txt` for `04_court_record/dassey/Brendan Dassey Criminal Complaint.pdf`). These are files
+of yours, not copies the app made, but the app recognizes them, so a folder of 117 documents does not read as 236
+unrelated files.
+
+A `.txt` file is taken for a copy of another file only when both of these are so:
+
+- **The name matches.** It has the other file's name with `.txt` in place of the extension, in the same folder or in a
+  folder that is the other's with folders added at one place (`text/` in front, for example). Case does not count.
+- **The words agree.** Both files have been read, they are of comparable length, and either they share most runs of
+  words, as files listed under **Versions of one another** in the automated checks do, or nearly all of the shorter
+  one's words (70% of its different words or more) are in the other. Two readings of the same scan by different
+  recognizers break runs of words (a line number in the margin, a misread letter) but keep the words.
+
+When two files of the same name agree with the copy equally well, it is left unpaired. A copy whose text has not been
+read yet is not paired; it is once the app reads it, for example when the folder is added or searched. Nothing is
+hidden: a text copy stays a file of the project, listed, searched, labeled and opened like any other.
+
+What the app does with a text copy:
+
+- **Files tab:** it is listed under its original, marked "↳" and "Text copy of _the file_ · same name; its text
+  matches (_n_% alike)", and the count above the list gives files and text copies apart. If a filter leaves out the
+  original but not the copy, the copy is listed on its own line.
+- **Document screen:** under [Linked files](#linked-files), each names the other: "This file **is a text copy of**
+  _the original_" on the copy, and "_The copy_ **is a text copy of** this file" on the original.
+- **The assistant:** when it lists a folder or searches, a text copy is marked with the file it is a copy of, and the
+  original with its copy, and the assistant is told to quote and cite the original and read the copy only to compare.
+  A text copy can differ from the original: it is someone else's reading, often with misread digits in dates and
+  numbers.
+
+The pairing is worked out from the files each time. It is not written to the audit log, and it goes on its own if
+either file changes so that their words no longer agree.
 
 ### Text versions of documents read by OCR
 

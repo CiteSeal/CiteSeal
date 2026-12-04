@@ -2,11 +2,32 @@ import { z } from 'zod';
 import { CLOUD_LABEL } from '../../../shared/types';
 import { OutOfScopeError } from '../../evidence';
 import { describeEntry } from './define';
+import { fileKey } from '../../fileindex';
+import { copyMarks, TEXT_COPY_NOTE } from '../../textCopies';
 import { type AgentTool, defineTool, type ToolKit } from './define';
 
 // Finding files: the project's folders, what is in them, and search within one source or across the project.
 export function browseTools(kit: ToolKit): AgentTool[] {
   const { ctx, project, agentActor, sourceById } = kit;
+  /** Each listed file with what it is a plain-text copy of, or its copy, when the app has found one (see textCopies.ts). */
+  const marksNow = () => copyMarks(kit.store.db, kit.evidence, project.id);
+  const withCopies = <T extends object>(
+    marks: ReturnType<typeof marksNow>,
+    items: T[],
+    keyOf: (item: T) => string | null,
+  ) => {
+    const marked = items.map((item) => {
+      const key = keyOf(item);
+      const mark = key ? marks.get(key) : undefined;
+      return mark ? { ...item, ...mark } : item;
+    });
+    const any = marked.some((m) => 'text_copy_of' in m);
+    return { marked, ...(any ? { text_copy_note: TEXT_COPY_NOTE } : {}) };
+  };
+  const recordKey = (evidenceId: string) => {
+    const rec = kit.store.db.evidence.find((e) => e.id === evidenceId && e.projectId === project.id);
+    return rec && !rec.derivedFrom ? fileKey(rec.sourceId, rec.fileRef) : null;
+  };
 
   return [
     defineTool(
@@ -57,10 +78,14 @@ export function browseTools(kit: ToolKit): AgentTool[] {
         }
         const page = await connector.list(folder, cursor);
         const entries = page.entries.filter((e) => connector.within(e, source.root));
+        const { marked, ...note } = withCopies(marksNow(), entries.map(describeEntry), (e) =>
+          e.kind === 'file' ? fileKey(source.id, e.id) : null,
+        );
         return {
           folder: folder ? folder.path : '/',
-          entries: entries.map(describeEntry),
+          entries: marked,
           ...(page.nextCursor ? { cursor: page.nextCursor } : {}),
+          ...note,
         };
       },
     ),
@@ -73,7 +98,12 @@ export function browseTools(kit: ToolKit): AgentTool[] {
         const source = sourceById(source_id);
         const connector = ctx.connectorFor(source.connectionId);
         const hits = await connector.search(query, source.root);
-        return { matches: hits.filter((e) => connector.within(e, source.root)).map(describeEntry) };
+        const { marked, ...note } = withCopies(
+          marksNow(),
+          hits.filter((e) => connector.within(e, source.root)).map(describeEntry),
+          (e) => (e.kind === 'file' ? fileKey(source.id, e.id) : null),
+        );
+        return { matches: marked, ...note };
       },
     ),
 
@@ -100,32 +130,44 @@ export function browseTools(kit: ToolKit): AgentTool[] {
           max_results ?? 25,
         );
         const local = project.sources.some((s) => s.provider === 'local');
+        const marks = marksNow();
+        const documents = withCopies(
+          marks,
+          r.documents.map((d) => ({ evidence_id: d.evidenceId, path: d.path, pages_matching: d.pages })).slice(0, 40),
+          (d) => recordKey(d.evidence_id),
+        );
+        const best = withCopies(
+          marks,
+          r.hits.map((h) => ({
+            evidence_id: h.evidenceId,
+            path: h.path,
+            [h.unit]: h.page,
+            ...(h.ocr ? { read_by_ocr: true } : {}),
+            ...(h.partOf
+              ? {
+                  part_of: {
+                    evidence_id: h.partOf.evidenceId,
+                    document: h.partOf.name,
+                    pages: `${h.partOf.from} to ${h.partOf.to}`,
+                    [h.unit]: `${h.page} here is ${h.partOf.from + h.page - 1} there`,
+                  },
+                }
+              : {}),
+            snippet: h.snippet,
+          })),
+          (h) => recordKey(h.evidence_id),
+        );
         return {
           looked_for: r.terms,
           ...(local
             ? {
                 searched: `${r.searched.documents} documents, ${r.searched.pages} pages${r.searched.notSearchable ? `; ${r.searched.notSearchable} files have no readable text` : ''}`,
                 pages_matching: r.totalPages,
-                documents_matching: r.documents
-                  .map((d) => ({ evidence_id: d.evidenceId, path: d.path, pages_matching: d.pages }))
-                  .slice(0, 40),
-                best_matches: r.hits.map((h) => ({
-                  evidence_id: h.evidenceId,
-                  path: h.path,
-                  [h.unit]: h.page,
-                  ...(h.ocr ? { read_by_ocr: true } : {}),
-                  ...(h.partOf
-                    ? {
-                        part_of: {
-                          evidence_id: h.partOf.evidenceId,
-                          document: h.partOf.name,
-                          pages: `${h.partOf.from} to ${h.partOf.to}`,
-                          [h.unit]: `${h.page} here is ${h.partOf.from + h.page - 1} there`,
-                        },
-                      }
-                    : {}),
-                  snippet: h.snippet,
-                })),
+                documents_matching: documents.marked,
+                best_matches: best.marked,
+                ...((documents.text_copy_note ?? best.text_copy_note)
+                  ? { text_copy_note: documents.text_copy_note ?? best.text_copy_note }
+                  : {}),
                 ...(r.totalPages > r.hits.length
                   ? {
                       note: `Showing the ${r.hits.length} best of ${r.totalPages} matching pages. Narrow the query, or open a document and use search_document for all its matches.`,

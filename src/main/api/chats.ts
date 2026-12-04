@@ -24,6 +24,7 @@ import { SyncHttpError } from '../sync';
 import { accessOf, fitThinking, missingKey, modelOf } from '../../shared/providers';
 import { THINKING_ORDER } from '../../shared/types';
 import { contextUse, inProcessRunner } from '../agent/loop';
+import { unreadPassages } from '../gaps';
 import { liveStepForScreen, turnsForScreen } from './screenCopy';
 import { localHost } from '../agent/host';
 import { createTools } from '../agent/tools';
@@ -62,6 +63,9 @@ export function chatMethods(
 ): Pick<
   Api,
   | 'setChatModel'
+  | 'unreadPassages'
+  | 'backupReader'
+  | 'setBackupReader'
   | 'listChats'
   | 'createChat'
   | 'getChat'
@@ -152,6 +156,15 @@ export function chatMethods(
       );
     }
     const provider = shared?.provider ?? deps.modelProviderFor?.(profile) ?? createModelProvider(profile, secrets);
+    // The project's backup reader on this computer reads what this model's provider refuses. Not for a shared
+    // session's turn: its model is the session's own, and model profiles are per computer.
+    const backupId = shared ? undefined : db.settings.backupReaders?.[project.id];
+    const backupProfile =
+      backupId && backupId !== profile.id ? db.settings.modelProfiles.find((p) => p.id === backupId) : undefined;
+    const backupProvider =
+      backupProfile && !missingKey({ ...backupProfile, hasKey: secrets.has(modelKeyName(backupProfile.id)) })
+        ? (deps.modelProviderFor?.(backupProfile) ?? createModelProvider(backupProfile, secrets))
+        : undefined;
     const controller = new AbortController();
     runs.set(chatId, controller);
     const access = {
@@ -236,11 +249,14 @@ export function chatMethods(
       chatId,
       askReviewer: (q) => new Promise((answer) => helperQuestions.set(q.id, { chatId: q.chatId, answer })),
     });
-    const run = inProcessRunner(() => provider).start(
+    const run = inProcessRunner((p) =>
+      backupProvider && p.id === backupProfile?.id ? backupProvider : provider,
+    ).start(
       {
         chat,
         project,
         profile,
+        ...(backupProvider ? { backup: backupProfile } : {}),
         tools: tools.map((t) => t.spec),
         userText: text,
         memberId: member.id,
@@ -552,6 +568,40 @@ export function chatMethods(
           endpoint: profile.baseUrl ?? 'default',
           access: accessOf(profile),
         },
+      });
+    },
+
+    async unreadPassages(projectId) {
+      projectFor(projectId, false);
+      // This computer's own sessions: a teammate's are read where they ran.
+      const sessions = db.chats
+        .filter((c) => c.projectId === projectId)
+        .map((meta) => ({ meta, turns: store.loadChat(meta.id).turns }));
+      return unreadPassages(sessions);
+    },
+
+    async backupReader(projectId) {
+      projectFor(projectId, false);
+      return db.settings.backupReaders?.[projectId] ?? null;
+    },
+
+    async setBackupReader(projectId, modelProfileId) {
+      const { project, member } = projectFor(projectId, true);
+      const before = db.settings.backupReaders?.[projectId] ?? null;
+      if (before === modelProfileId) return;
+      const profile = modelProfileId ? profileById(modelProfileId) : null;
+      const readers = { ...(db.settings.backupReaders ?? {}) };
+      if (modelProfileId) readers[projectId] = modelProfileId;
+      else delete readers[projectId];
+      db.settings.backupReaders = readers;
+      store.save();
+      audit.append({
+        actor: member.id,
+        projectId: project.id,
+        action: 'project.backup_reader',
+        detail: profile
+          ? { profile: profile.name, model: profile.model, endpoint: profile.baseUrl ?? 'api.anthropic.com' }
+          : { profile: null },
       });
     },
 

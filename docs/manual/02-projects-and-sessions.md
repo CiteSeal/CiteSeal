@@ -35,8 +35,8 @@ Open the **Sessions** tab and press **New session**.
 The message box is at the bottom of every session. From left to right:
 
 - **+** adds files from this computer to the project (see "Adding files" below).
-- **The model's name** opens the model menu: the provider (the company or service that runs the model), its models and
-  how hard the model thinks (see "The model menu" below). The button shows the model and its thinking level, for
+- **The model's name** opens the model menu: the model profile (the provider, the company or service that runs the
+  model, as you connected it), its models and how hard the model thinks (see "The model menu" below). The button shows the model and its thinking level, for
   example "deepseek-v4.1-flash-1017 · thinking low". Models that cannot hold a conversation (for example those that
   only handle speech or images) are left out. You can change model between messages; each answer records which model
   gave it. If a provider's list cannot be fetched, the menu shows the model you set it up with.
@@ -67,8 +67,10 @@ from another window, always shows the latest message.
 
 ![The model menu, with the Thinking slider](../screens/model-menu.png)
 
-Click the model's name in the message box. The provider you are using is at the top; click it to switch to another one
-you have connected. Below it are that provider's models, with a search box and a **Vision** mark on models that can
+Click the model's name in the message box. At the top, under **Model profile**, is the one you are using, with what is
+known about it: whether it is private or public, **screens content** if its provider checks what it is sent and may
+refuse some of it, and how many times it refused text in this project. Press it, or **Change** beside it, to see every
+profile you have connected with the same notes, and choose another. Below it are that profile's models, with a search box and a **Vision** mark on models that can
 read pictures. At the bottom, the **Thinking** slider runs from no thinking to the most the chosen model does. The steps
 in between are only the levels that model offers.
 
@@ -83,7 +85,13 @@ and Max whether you reach it through DeepSeek, Alibaba Cloud or DeepInfra. Other
 - One with no levels at all (GLM-5.3, Kimi K2 Thinking, MiniMax M2) shows **Always on**; one that does not think
   shows **None**.
 
-Your choice is remembered on this computer. If you switch to a model without that level, the nearest level it has
+**Before the first message.** When the model chosen for a new session has refused text in this project before, a
+notice above the message box says so, for example "Qwen Token Plan refused text 14 times in this project. Its provider
+screens what it is sent; another model may read more." **Choose another model** opens the model menu at the list of
+profiles. You can still send with the same model; the notice only points it out
+([chapter 13](13-ai-models.md#when-a-provider-refuses-what-it-is-sent)).
+
+Your choice of thinking level is remembered on this computer. If you switch to a model without that level, the nearest level it has
 below it is used. A formatted transcript made **From the scanned text** always runs with the least thinking the model
 allows ([chapter 14](14-file-types.md#formatted-transcripts)).
 

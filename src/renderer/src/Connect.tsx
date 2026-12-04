@@ -20,6 +20,8 @@ import {
   type Region,
   REGION_LABEL,
   regionOf,
+  SCREENS_LABEL,
+  screensInput,
   TIERS,
   type Zdr,
   ZDR_LABEL,
@@ -51,7 +53,7 @@ const blankFor = (preset: ProviderPreset): ProfileDraft => ({
   model: preset.model ?? '',
   baseUrl: preset.kind === 'anthropic' ? undefined : (preset.regions?.[0].baseUrl ?? preset.baseUrl ?? ''),
   effort: preset.kind === 'anthropic' ? 'high' : undefined,
-  dataPolicy: '',
+  dataPolicy: preset.dataPolicy ?? '',
   ...(preset.zdrOption ? { zdrOnly: true } : {}),
 });
 
@@ -71,6 +73,15 @@ function ZdrBadge({ zdr }: { zdr?: Zdr }) {
   ) : null;
 }
 
+/** Marks a profile whose provider screens what it is sent and may refuse some of it. */
+function ScreensBadge({ reason }: { reason: string | null }) {
+  return reason ? (
+    <span className="badge keep-case screens" title={reason}>
+      {SCREENS_LABEL}
+    </span>
+  ) : null;
+}
+
 function RegionFlag({ region }: { region?: Region }) {
   return region ? <Flag region={region} label={`Processed in: ${REGION_LABEL[region]}`} /> : null;
 }
@@ -81,17 +92,28 @@ function PolicyBox({
   access,
   region,
   zdr,
+  screens,
 }: {
   preset: ProviderPreset;
   access: Access;
   region?: Region;
   zdr?: Zdr;
+  screens: string | null;
 }) {
   return (
     <div className="policy-box stack tight">
       <div className="row">
         <AccessBadge access={access} /> <span>{ACCESS_TEXT[access]}</span>
       </div>
+      {screens && (
+        <div className="row">
+          <ScreensBadge reason={screens} />{' '}
+          <span>
+            {screens} What it refuses is not read: the assistant says which pages it did not get. For criminal or abuse
+            matters, use a model on your own hardware or a provider that does not screen what it is sent.
+          </span>
+        </div>
+      )}
       {zdr && (
         <div className="row">
           <ZdrBadge zdr={zdr} /> <span>{ZDR_TEXT[zdr]}</span>
@@ -361,7 +383,8 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
                 </span>
                 {p.id === defaultModelProfileId && modelProfiles.length > 1 && <span className="badge">default</span>}
                 {!p.hasKey && p.kind !== 'anthropic' && <span className="badge">no key</span>}
-                <AccessBadge access={accessOf(p)} /> <ZdrBadge zdr={zdrOf(p)} /> <RegionFlag region={regionOf(p)} />
+                <AccessBadge access={accessOf(p)} /> <ZdrBadge zdr={zdrOf(p)} />{' '}
+                <ScreensBadge reason={screensInput(p)} /> <RegionFlag region={regionOf(p)} />
               </div>
               {t === 'running' && <div className="test-line">Sending a test request…</div>}
               {t && t !== 'running' && (
@@ -463,6 +486,9 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
                       {p.label}
                       {p.id !== 'custom' && p.access === 'private' && <AccessBadge access={p.access} />}
                       <ZdrBadge zdr={p.zdr} />
+                      <ScreensBadge
+                        reason={screensInput({ kind: p.kind, baseUrl: p.regions?.[0].baseUrl ?? p.baseUrl })}
+                      />
                       <InfoTip
                         inert
                         text={`${p.id === 'custom' ? '' : `${ACCESS_LABEL[p.access]} provider. `}${p.zdr ? `${ZDR_TEXT[p.zdr]} ` : ''}${p.policy}`}
@@ -483,7 +509,13 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
             {draft.id ? `Edit ${draft.name}` : `Connect ${preset.id === 'custom' ? 'your own server' : preset.label}`}
           </h3>
           {preset.caution && <div className="banner">{preset.caution}</div>}
-          <PolicyBox preset={preset} access={accessOf(draft)} region={regionOf(draft)} zdr={zdrOf(draft)} />
+          <PolicyBox
+            preset={preset}
+            access={accessOf(draft)}
+            region={regionOf(draft)}
+            zdr={zdrOf(draft)}
+            screens={screensInput(draft)}
+          />
           {/* Your own server has no name of its own, so it is asked for first; a provider's is filled in for you. */}
           {custom && nameField}
           {draft.kind === 'openai-compatible' && (
@@ -626,7 +658,11 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
             label="Data-handling note"
             hint="What you know about how this provider handles data, e.g. “No-retention agreement signed”. Saved in the audit log each time the model is used. The app can’t check it."
           >
-            <input value={draft.dataPolicy} onChange={(e) => set({ dataPolicy: e.target.value })} />
+            <input
+              value={draft.dataPolicy}
+              onChange={(e) => set({ dataPolicy: e.target.value })}
+              placeholder={custom ? 'e.g. Self-hosted: documents stay on this network' : undefined}
+            />
           </Field>
           <details className="more">
             <summary>More options</summary>

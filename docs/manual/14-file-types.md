@@ -168,10 +168,21 @@ copied; the audit log records how many the file holds.
 
 ## Text read by OCR
 
-OCR runs on your computer; the picture is not sent anywhere for it. It reads printed English. In a PDF, up to 300
-scanned pages are read by OCR; pages after that keep the text the file has of its own, and the assistant is told which
-pages they are. Several pages are read at once (up to four, fewer on a computer with few processor cores), shared by
-everything reading at the time.
+OCR runs on your computer; the picture is not sent anywhere for it. It reads printed English. Every scanned page of a
+PDF is read by OCR, however long the document. Several pages are read at once (up to four, fewer on a computer with
+few processor cores), shared by everything reading at the time. A page takes one to two seconds, so a scan of 1,000
+pages takes about half an hour.
+
+Each page is kept as soon as it is read. If the reading stops part way, because the app was closed or a page could not
+be read, it goes on from the next page the next time the document is opened, and pages already read are not read
+again. Only one page's picture is held at a time for each page being read, so a long scan does not fill the
+computer's memory.
+
+Earlier versions of the app read at most the first 300 scanned pages of a PDF; later pages kept the text the file has
+of its own, which can be a poor earlier reading (wrong digits in dates and numbers) or nothing. A document read that
+way says so under **Text recognition** in the panel beside the page, naming the pages ("Text recognition has not read
+pages 301–1116"), and the assistant is told the same pages when it opens or reads the document. Press **Read again
+with text recognition** to read every page; for a document split from such a file, read the file again.
 
 A document is read by OCR the first time anyone opens it, you or a helper, or when the app indexes it for search.
 While it is read, it is listed at the bottom of the sidebar, under any transcriptions, with how many of its pages are

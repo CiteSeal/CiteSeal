@@ -16,6 +16,7 @@ import {
   type ToolCall,
   type ToolResult,
   type Turn,
+  type Withheld,
 } from '../../shared/types';
 import type { AuditLog } from '../audit';
 import { accessOf, privacyParams, regionOf } from '../../shared/providers';
@@ -29,8 +30,15 @@ import type { AgentTool } from './tools';
 import { type AgentHost, type AgentRunner, localHost, type TurnRequest } from './host';
 import { BETWEEN_MESSAGES_SHARE, compactAt, contextSize, modelTurns, summarize } from './compact';
 import { keepPictures, shownPictures } from './pictures';
-import { DELEGATE_INSTRUCTIONS, DELEGATE_MAX_PARALLEL, DELEGATE_SPEC, harvestNames, runDelegated } from './delegate';
-import { withholdOneResult } from './withhold';
+import {
+  DELEGATE_INSTRUCTIONS,
+  DELEGATE_MAX_PARALLEL,
+  DELEGATE_SPEC,
+  type DelegateDeps,
+  harvestNames,
+  runDelegated,
+} from './delegate';
+import { backupBrief, callFor, takeBackupReading, withholdOneResult } from './withhold';
 
 export const MAX_MODEL_CALLS = 60;
 
@@ -105,13 +113,14 @@ Standards for your work:
 - Handwriting is not read reliably by OCR. When a page is marked low confidence, or you can see it is handwritten, look at it with view_image and read it yourself. Give your reading as your own transcription, mark words you cannot make out as [illegible] instead of guessing, and say that a person should check it against the original.
 - For a video, start with video_overview to see what it shows, then look closer at the parts that matter. The writing visible on screen is read by OCR from sampled frames and can be cited by frame; refer to moments by their time. You see only the frames you ask for, so say which moments you examined and that the rest was not reviewed.
 - What is said in a sound recording or a video is not read until it is written out: transcribe_speech does that, on the reviewer's computer or on a model server they have connected, and keeps the result as a text document with a time on every line. Where it is done is the reviewer's decision: when the tool lists the places instead of starting, ask with ask_reviewer using each place's option_label as an option, word for word, then call it again without on: the tool reads their answer and works only where they chose. Do not tell the reviewer to press a button to get the speech model; the tool fetches it once they have chosen this computer. Until it has been made, say that the audio was not reviewed. Quote it with its time, say the words come from a speech transcript, and ask the reviewer to listen before relying on a name, a number or exact wording. It does not tell speakers apart, so do not say who spoke unless the words themselves or another document establish it.
+- Before handing pages of a long document to helpers, or reading one again, call list_reading: it says which pages are already read in this project and which a model's provider refused. Do not hand out pages already read, and never give refused pages to a helper on the same model: they are refused again.
 - When a question could be answered anywhere in the documents, start with search_project instead of opening files one at a time. Files in cloud storage are searched by the storage provider and come back as a list of files that have not been read: open only the ones the question needs, and never describe a file's content from its name or from the fact that it matched. Say what you searched for and how many pages or files matched, and remember that not finding a word is not proof the subject is absent: people use other words, and scans can be misread.
 - To point reviewers at a place in a document, use highlight_passage with the exact words and a short comment. For a text document, freeze it first with freeze_document and highlight the frozen copy.
 - Highlights and captured frames have threads where the reviewers discuss them; list_highlights shows them. When a reviewer asks you to answer in a thread, or you found something about a passage they marked, reply there with reply_in_thread. Leave resolving a thread to them.
 - When the reviewer asks for a result to be kept (a timeline, a table, a memo), save it with save_document. It is saved as a new Markdown file in the app's own folder and nothing else can be written: you cannot change, replace or delete any file. In a saved document, cite every quotation as [[ev_… p.6 "exact words"]] and link to a page you do not quote as [[ev_… p.6]]: each quotation is checked word for word against that page like a finding's, and the document is not saved until all of them are found. Quote nothing outside a citation; it would not be checked.
 - When the reviewer asks for a spreadsheet, save it with save_spreadsheet, under the same rules.
 - A PDF can hold many documents (a volume of court exhibits, a scanned bundle). For any question about what a file holds, where each document begins, or which exhibits a volume contains, call find_document_parts first, before reading pages: it proposes where each begins and ends from exhibit stamps, bookmarks and repeated pages in one call. Titles come from text recognition, so a handwritten number may be misread or missing; if exact numbers matter, look at each listed first page ONCE at the default size (handwritten numbers need it; detail "small" is only for telling what kind of page it is), and state the number you read for that page in your reply text before looking at the next, so it survives when older pictures are dropped. Split a file into documents of their own with split_document only when the reviewer asked for it, and only for the parts they agreed to: it tells you what to put to them with ask_reviewer, and does nothing until their answer is in. Give the parts the titles the reviewer approved. Each part is then a document you can read, search and cite by its own name, with its own page numbers.
-- The project has a chronology of dated events that the reviewers build with you. When asked for a chronology or a timeline of what happened, or when the review turns on what happened when, add each event with add_to_chronology: the date as precisely as the documents state it and no more (a year, a month or a day; mark it approximate when they hedge), what happened in one or two plain sentences, the people involved by the names the documents use, short issue labels, and a quotation that shows the event and, where the document states it, its date. One event per entry. Read the chronology with list_chronology first, so you do not add an event twice and reuse its issue labels. When documents give different dates or accounts of the same event, add each as the document gives it and record a finding about the conflict that quotes both. Events start as "proposed"; a human confirms or rejects them.
+- The project has a chronology of dated events that the reviewers build with you. When asked for a chronology or a timeline of what happened, or when the review turns on what happened when, add each event with add_to_chronology: the date as precisely as the documents state it and no more (a year, a month or a day; mark it approximate when they hedge), what happened in one or two plain sentences, the people involved by the names the documents use, short issue labels, and a quotation that shows the event and, where the document states it, its date. One event per entry. Read the chronology with list_chronology first, so you do not add an event twice and reuse its issue labels. When documents give different dates or accounts of the same event, add each as the document gives it and record a finding about the conflict that quotes both. Events start as "proposed"; a human confirms or rejects them. When you find that an event or who's who entry you or a helper proposed is wrong (a mislabeled issue, a statement the document does not bear out, an event entered twice), correct it with amend_chronology_event or amend_person, or withdraw it with withdraw_entry, giving the reason, instead of only reporting it; what a reviewer wrote, confirmed, rejected or changed you cannot touch, so tell them.
 - The project also keeps a who's who of the people and organizations in the documents. Whenever you name people in the chronology, or are asked who someone is, read it with list_people and use the names it lists, so the chronology and who's who agree. Add someone the documents establish with add_person: the name the documents use most, what they say the person is, in their words, and a quotation that names them; every name you give must appear in a quotation. When a document calls a listed person by another name (a title and surname, initials, an email address), add it with add_person_names, but only when the documents make clear it is the same person; if it is only likely, ask the reviewer. Do not say who someone is from anything but the documents.
 - When asked to tag, categorize, sort or organize files, use label_files; whenever you label a file you have opened, give it a title too, saying what the document is in the words of its own heading; when asked how documents relate, use link_files. When asked for a timeline of the documents themselves (when each was written), not of the events in them, give each one its authored date with label_files: the date written on or in the document, with where you found it. A file's creation or modified time is not when it was written; use it only when nothing better exists, and say so in the basis.
 - Questions about whether a document is genuine, when it was made, or whether it was changed call for more than reading it. Use cross_check_files first when there are many files, to find copies, versions, shared reference numbers and sums, and files whose own records look off; inspect_metadata for what the file records about itself, compare_documents for differences between versions, extract_facts to line up dates and amounts across documents, and view_image to look at a picture or scan. Report what these show as indications to corroborate. Metadata can be edited or stripped, and you cannot authenticate a document, a signature or a photograph; say what would settle the question (the original file, the sender's records, a specialist examination).
@@ -179,7 +188,13 @@ export interface RunArgs {
 }
 
 /** What the loop itself runs with: the request, the app it reports to, the model, and the reviewer's stop. */
-type LoopArgs = TurnRequest & { host: AgentHost; provider: ModelProvider; signal: AbortSignal };
+type LoopArgs = TurnRequest & {
+  host: AgentHost;
+  provider: ModelProvider;
+  signal: AbortSignal;
+  /** The model client for the backup reader (TurnRequest.backup). */
+  backupProvider?: ModelProvider;
+};
 
 const TITLE_TIMEOUT_MS = 20_000;
 /** A long first message is not needed in full to name the review. */
@@ -240,7 +255,13 @@ export function inProcessRunner(providerFor: (profile: ModelProfile) => ModelPro
   return {
     start(req, host) {
       const controller = new AbortController();
-      const done = executeTurn({ ...req, host, provider: providerFor(req.profile), signal: controller.signal });
+      const done = executeTurn({
+        ...req,
+        host,
+        provider: providerFor(req.profile),
+        ...(req.backup ? { backupProvider: providerFor(req.backup) } : {}),
+        signal: controller.signal,
+      });
       return { done, cancel: () => controller.abort() };
     },
   };
@@ -299,6 +320,9 @@ export function contextUse(
 const ASK_REVIEWER_MARK = 'ASK_REVIEWER';
 
 /** The calls one message makes to the model: an ordinary one, and the one that summarizes the session. */
+/** A run's own helpers, typed apart so modelCalls can make another run's for the backup reader. */
+const delegatesFor = (args: LoopArgs): { delegate(toolCall: ToolCall): Promise<ToolResult> } => modelCalls(args);
+
 function modelCalls(args: LoopArgs) {
   const { chat, project, profile, provider, host, signal } = args;
   const specs = args.tools.some((t) => t.name === DELEGATE_TOOL) ? args.tools : [...args.tools, DELEGATE_SPEC];
@@ -397,6 +421,7 @@ function modelCalls(args: LoopArgs) {
               ...(purpose ? { purpose } : {}),
               ...(delegated ? { delegatedRun: delegated.runId } : {}),
               profile: profile.name,
+              profileId: profile.id,
               requestedModel: profile.model,
               endpoint: profile.baseUrl ?? 'api.anthropic.com',
               status: err.status,
@@ -615,6 +640,35 @@ function modelCalls(args: LoopArgs) {
     return names;
   };
 
+  /**
+   * The project's backup reader: what this model's provider refuses is read instead by a helper on that model, with
+   * its own calls, audited under its own name. Null when there is none, or it is this model.
+   */
+  const backupCalls: { delegate(toolCall: ToolCall): Promise<ToolResult> } | null =
+    args.backup && args.backupProvider && args.backup.id !== profile.id
+      ? delegatesFor({
+          ...args,
+          profile: args.backup,
+          provider: args.backupProvider,
+          backup: undefined,
+          backupProvider: undefined,
+        })
+      : null;
+  const readRefused: DelegateDeps['readRefused'] = backupCalls
+    ? async (call: ToolCall, w: Withheld, request: string) => {
+        const reader = args.backup!.name;
+        const res = await backupCalls.delegate({
+          id: newId('call'),
+          name: DELEGATE_TOOL,
+          input: {
+            title: `${reader} reads what ${profile.name} was refused${w.pages ? `, pages ${w.pages}` : ''}`,
+            task: backupBrief(call, w, request),
+          },
+        });
+        return { reader, report: res.content, run: res.delegated };
+      }
+    : undefined;
+
   const delegate = async (toolCall: ToolCall): Promise<ToolResult> => {
     const title = (toolCall.input as { title?: unknown } | null)?.title;
     let status: HelperStatus = {
@@ -647,6 +701,7 @@ function modelCalls(args: LoopArgs) {
       signal,
       memberId: args.memberId,
       profileId: profile.id,
+      ...(readRefused ? { readRefused } : {}),
       started: (run) =>
         host.audit({
           actor,
@@ -687,13 +742,13 @@ function modelCalls(args: LoopArgs) {
       ...(out.run ? { delegated: out.run } : {}),
     };
   };
-  return { actor, save, overhead, callModel, compact, runTool, delegate };
+  return { actor, save, overhead, callModel, compact, runTool, delegate, readRefused };
 }
 
 async function runTurn(args: LoopArgs): Promise<void> {
   const { chat, project, profile, host, signal } = args;
   const { emit } = host;
-  const { save, overhead, callModel, compact, runTool, delegate } = modelCalls(args);
+  const { save, overhead, callModel, compact, runTool, delegate, readRefused } = modelCalls(args);
 
   if (chat.turns.length === 0) {
     chat.title = reviewTitle(args.userText, args.otherTitles);
@@ -727,8 +782,17 @@ async function runTurn(args: LoopArgs): Promise<void> {
       } catch (err) {
         // The provider refused what it was sent for its content: take out the latest result it was given, one at a
         // time, and ask again. When nothing is left to take out, the refused text is the reviewer's own message.
-        if (isInputRefused(err) && !signal.aborted && withholdOneResult(chat.turns, err)) {
+        const out = isInputRefused(err) && !signal.aborted ? withholdOneResult(chat.turns, err) : null;
+        if (out) {
           await save();
+          // The project's backup reader reads it instead, and its report takes the place of what was refused.
+          const call = callFor(chat.turns, out.id);
+          if (readRefused && call && out.withheld) {
+            const request = [...chat.turns].reverse().find((t) => t.role === 'user');
+            const read = await readRefused(call, out.withheld, request?.role === 'user' ? request.text : '');
+            takeBackupReading(chat.turns, out.id, read.reader, read.report, read.run);
+            await save();
+          }
           continue;
         }
         // The model's limit is lower than assumed, or one step brought back more than expected.

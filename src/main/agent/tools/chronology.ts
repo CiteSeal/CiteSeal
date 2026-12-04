@@ -1,17 +1,37 @@
 import { z } from 'zod';
+import { withdrawnByAssistant } from '../../../shared/assistantChanges';
 import { compareFacts, factDateBounds, FACT_DATE_HINT, normalFactDate } from '../../../shared/chronology';
 import { clip } from '../../../shared/text';
-import type { Fact } from '../../../shared/types';
+import type { Citation, Fact } from '../../../shared/types';
 import { factDetail, factFields, sameFact } from '../../facts';
+import { personDetail } from '../../people';
 import { checkCitations } from '../../quoteCheck';
-import { newId, now } from '../../util';
+import { changedFields, newId, now } from '../../util';
 import { type AgentTool, citationsSchema, defineTool, pageOf, type ToolKit, whoOf } from './define';
+import { reasonSchema, refuseUnlessOwnProposal } from './ownProposals';
+
+/** A citation as the audit log keeps it when a fact's quotations change: enough to see which passage it was. */
+const cited = (c: Citation) => ({
+  evidenceId: c.evidenceId,
+  page: c.page,
+  sha256: c.sha256,
+  quote: clip(c.quote, 300),
+});
+const citeKey = (c: Pick<Citation, 'evidenceId' | 'page' | 'quote'>) =>
+  `${c.evidenceId}\u0000${c.page}\u0000${c.quote.replace(/\s+/g, ' ').trim()}`;
 
 // The project's chronology: dated events, each backed by a quotation checked like a finding's.
 export function chronologyTools(kit: ToolKit): AgentTool[] {
   const { ctx, project, store, evidence, audit, agentActor, open } = kit;
   const factBy = (f: Fact) =>
     f.author ? whoOf(store, f.author) : `the AI assistant${f.proposedBy ? ` (${f.proposedBy})` : ''}`;
+  /** A fact of this project the assistant may still correct, or an error saying why not. */
+  const ownFact = (factId: string): Fact => {
+    const f = store.db.facts.find((x) => x.id === factId && x.projectId === project.id);
+    if (!f) throw new Error(`No event "${factId}" in the chronology. Call list_chronology to see the valid ones.`);
+    refuseUnlessOwnProposal(f, `The event ${f.id} ("${clip(f.statement, 80)}")`);
+    return f;
+  };
 
   return [
     defineTool(
@@ -21,7 +41,8 @@ export function chronologyTools(kit: ToolKit): AgentTool[] {
         'one is written. Every event needs at least one citation, and every citation must quote the document ' +
         'verbatim: the quote is checked against the stored text of that page and the event is refused if it does not ' +
         'appear there. Quote the words that show the event and, where the document states it, its date. One event ' +
-        'per call. An event already in the chronology with the same date and quotation is refused.',
+        'per call. An event already in the chronology with the same date and quotation is refused. If you find an ' +
+        'event you proposed is wrong, correct it with amend_chronology_event or withdraw it with withdraw_entry.',
       z.object({
         date: z.string().describe(`When it happened. ${FACT_DATE_HINT}`),
         until: z
@@ -111,6 +132,152 @@ export function chronologyTools(kit: ToolKit): AgentTool[] {
     ),
 
     defineTool(
+      'amend_chronology_event',
+      'Correct an event in the chronology that you or a helper proposed, while no reviewer has confirmed, ' +
+        'rejected or changed it: a misspelled label, a wrong or too precise date, a statement the document does not ' +
+        'bear out. Give only what changes and why; people and issues, when given, replace its lists. Citations are ' +
+        'checked as on adding and added to its quotations (or replace them, with replace_citations).',
+      z.object({
+        fact_id: z.string().describe('From list_chronology.'),
+        reason: reasonSchema,
+        date: z.string().optional().describe('As on adding.'),
+        until: z.string().optional().describe('An empty string removes it.'),
+        approximate: z.boolean().optional(),
+        statement: z.string().min(1).max(1000).optional(),
+        people: z.array(z.string()).max(30).optional().describe('The whole list, as it should be.'),
+        issues: z.array(z.string()).max(10).optional().describe('The whole list, as it should be.'),
+        citations: citationsSchema.optional(),
+        replace_citations: z.boolean().optional().describe('True: the citations given replace all its quotations.'),
+      }),
+      async ({ fact_id, reason, citations, replace_citations, ...patch }) => {
+        const fact = ownFact(fact_id);
+        if (replace_citations && !citations) throw new Error('Give the citations that are to replace the old ones.');
+        const next = factFields({
+          date: patch.date ?? fact.date,
+          until: patch.until !== undefined ? patch.until : fact.until,
+          approximate: patch.approximate ?? fact.approximate,
+          statement: patch.statement ?? fact.statement,
+          people: patch.people ?? fact.people,
+          issues: patch.issues ?? fact.issues,
+        });
+        let quotes = fact.citations;
+        if (citations) {
+          const { verified, problems } = await checkCitations(
+            evidence,
+            (id) => open(id, 'amend_chronology_event'),
+            citations,
+          );
+          if (problems.length > 0) {
+            audit.append({
+              actor: agentActor,
+              projectId: project.id,
+              action: 'fact.rejected_unverified',
+              detail: {
+                chatId: ctx.chatId,
+                factId: fact.id,
+                amending: true,
+                statement: clip(next.statement, 300),
+                problems,
+              },
+            });
+            throw new Error(
+              `Not amended because citations could not be verified:\n${problems.join('\n')}\n` +
+                'Re-read the page and quote it exactly. The event is unchanged.',
+            );
+          }
+          const had = new Set(replace_citations ? [] : fact.citations.map(citeKey));
+          quotes = [...(replace_citations ? [] : fact.citations)];
+          for (const c of verified)
+            if (!had.has(citeKey(c))) {
+              had.add(citeKey(c));
+              quotes.push(c);
+            }
+        }
+        const changed: Record<string, { from: unknown; to: unknown }> = changedFields(fact, next, [
+          'date',
+          'until',
+          'approximate',
+          'statement',
+          'people',
+          'issues',
+        ]);
+        if (quotes.map(citeKey).join('\n') !== fact.citations.map(citeKey).join('\n'))
+          changed.citations = { from: fact.citations.map(cited), to: quotes.map(cited) };
+        if (Object.keys(changed).length === 0)
+          return { fact_id, status: fact.status, note: 'Nothing changed: the event already reads that way.' };
+        const twin = store.db.facts.find(
+          (f) =>
+            f.projectId === project.id &&
+            f.id !== fact.id &&
+            f.status !== 'rejected' &&
+            sameFact(f, { date: next.date, citations: quotes }),
+        );
+        if (twin)
+          throw new Error(
+            `That would make it the same event as ${twin.id} (${twin.status}): "${clip(twin.statement, 200)}". ` +
+              'If it is the same event, withdraw this one with withdraw_entry instead.',
+          );
+        delete fact.until;
+        delete fact.approximate;
+        const at = now();
+        Object.assign(fact, next, { citations: quotes, amended: { by: ctx.modelLabel, at, reason: reason.trim() } });
+        store.save();
+        audit.append({
+          actor: agentActor,
+          projectId: project.id,
+          action: 'fact.amend',
+          detail: { factId: fact.id, reason: reason.trim(), changed, chatId: ctx.chatId, model: ctx.modelLabel },
+        });
+        return {
+          fact_id: fact.id,
+          date: fact.date,
+          changed: Object.keys(changed),
+          status: fact.status,
+          note: 'Amended. The reviewers see that you amended it and why; it is still for them to confirm or reject.',
+        };
+      },
+    ),
+
+    defineTool(
+      'withdraw_entry',
+      "Withdraw an event in the chronology or an entry in who's who that you or a helper proposed, while no " +
+        'reviewer has confirmed, rejected or changed it, when it should not be there at all (entered twice, or not ' +
+        'borne out by the documents). It is set aside as rejected, not deleted, marked as withdrawn by you with your ' +
+        'reason. To fix a detail, amend it instead.',
+      z.object({ id: z.string().describe('A fact_id or person_id.'), reason: reasonSchema }),
+      async ({ id, reason }) => {
+        const person = store.db.people.find((p) => p.id === id && p.projectId === project.id);
+        const entry = person ?? ownFact(id);
+        if (person) refuseUnlessOwnProposal(person, `The entry ${person.id} for ${person.name}`);
+        const at = now();
+        const why = reason.trim();
+        Object.assign(entry, {
+          status: 'rejected',
+          reviewedBy: null,
+          reviewedAt: at,
+          withdrawn: { by: ctx.modelLabel, at, reason: why },
+        });
+        store.save();
+        audit.append({
+          actor: agentActor,
+          projectId: project.id,
+          action: person ? 'person.withdraw' : 'fact.withdraw',
+          detail: {
+            ...(person ? personDetail(person) : factDetail(entry as Fact)),
+            reason: why,
+            chatId: ctx.chatId,
+            model: ctx.modelLabel,
+          },
+        });
+        return {
+          id,
+          status: 'rejected',
+          note: 'Withdrawn: set aside, marked as withdrawn by you with your reason. A reviewer can bring it back.',
+        };
+      },
+    ),
+
+    defineTool(
       'list_chronology',
       "Read the project's chronology, earliest first: every dated event recorded by you or by the reviewers, with " +
         'its people, issues, review status, who recorded it and the passages it quotes. A reviewer may have added an ' +
@@ -160,6 +327,8 @@ export function chronologyTools(kit: ToolKit): AgentTool[] {
             ...(f.issues.length ? { issues: f.issues } : {}),
             status: f.status,
             by: factBy(f),
+            ...(f.amended ? { amended_by_the_assistant: f.amended.reason } : {}),
+            ...(withdrawnByAssistant(f) ? { withdrawn_by_the_assistant: f.withdrawn!.reason } : {}),
             ...(f.citations.length
               ? {
                   quotations: f.citations.map((c) => ({

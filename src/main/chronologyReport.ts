@@ -1,7 +1,8 @@
 import { chronologyConflicts, chronologyGaps, factWhen, gapLength, factDateLabel } from '../shared/chronology';
 import { type Block, docxBytes, type Run } from './docxWriter';
 import { appearances } from '../shared/people';
-import type { Citation, Fact, Member, Person, Project } from '../shared/types';
+import { assistantChanges, withdrawnByAssistant } from '../shared/assistantChanges';
+import type { Citation, Fact, Member, Person, Project, UnreadPassage } from '../shared/types';
 import { csv, escapeHtml as esc } from './util';
 
 /** The chronology as it is printed (in the review report and on its own) and as a CSV file for a spreadsheet. */
@@ -29,12 +30,18 @@ type NameOf = (id: string | null | undefined) => string;
 /** Who recorded a fact and who decided on it, in one line. */
 function provenance(f: Fact | Person, name: NameOf): string {
   const by = f.author ? `Written by ${name(f.author)}` : `Proposed by ${f.proposedBy}`;
+  // Withdrawn by the assistant: no person decided, and the line below says who set it aside and why.
   const decided =
     f.status === 'proposed'
-      ? 'not yet reviewed by a person'
-      : `${f.status} by ${name(f.reviewedBy)} on ${when(f.reviewedAt)}`;
+      ? '; not yet reviewed by a person'
+      : withdrawnByAssistant(f)
+        ? ''
+        : `; ${f.status} by ${name(f.reviewedBy)} on ${when(f.reviewedAt)}`;
   const edited = f.edited ? `; changed by ${name(f.edited.by)} on ${when(f.edited.at)}` : '';
-  return `${by} on ${when(f.createdAt)}; ${decided}${edited}.`;
+  const assistant = assistantChanges(f, when)
+    .map((line) => `; ${line}`)
+    .join('');
+  return `${by} on ${when(f.createdAt)}${decided}${edited}${assistant}.`;
 }
 
 /** The table of facts, earliest first, with a line wherever nothing is on record for a long stretch. Rejected ones are left out. */
@@ -82,7 +89,22 @@ export interface ChronologyExportInput {
   members: Member[];
   exportedAt: string;
   exportedBy: string;
+  /** Pages a model's provider refused in this project, and whether each was read since. */
+  unread?: UnreadPassage[];
 }
+
+/** What was not read, in words: one line per passage a provider refused and nothing has read since. */
+export function unreadLines(unread: UnreadPassage[] | undefined): string[] {
+  return (unread ?? [])
+    .filter((g) => !g.readLater)
+    .map(
+      (g) => `“${g.name}”, pages ${g.pages}: refused by ${g.refusedBy}'s content filter (${g.code}), not read since.`,
+    );
+}
+
+const UNREAD_NOTE =
+  'A model was not sent these pages because its provider refused them for their content, and no model has read them since. ' +
+  'Nothing in this chronology rests on them.';
 
 const NOTE =
   'Each quotation was checked word for word against the stored text of the page it names when the fact was recorded. ' +
@@ -118,6 +140,13 @@ export function chronologyHtml(r: ChronologyExportInput): string {
 <h1>${esc(r.project.name)}</h1>
 <p class="meta">${count('confirmed')} confirmed, ${count('proposed')} proposed and ${count('rejected')} rejected. Exported ${when(r.exportedAt)} by ${esc(r.exportedBy)}.</p>
 <p class="meta">${NOTE}</p>
+${
+  unreadLines(r.unread).length
+    ? `<h3>Not read</h3><p class="meta">${UNREAD_NOTE}</p><ul>${unreadLines(r.unread)
+        .map((l) => `<li>${esc(l)}</li>`)
+        .join('')}</ul>`
+    : ''
+}
 ${chronologyTable(r.facts, name)}
 ${rejectedFacts(r.facts, name)}
 </html>`;
@@ -182,6 +211,13 @@ export async function chronologyDocx(r: ChronologyExportInput): Promise<Buffer> 
       ],
     },
     { kind: 'paragraph', runs: [{ text: NOTE, small: true, muted: true }] },
+    ...(unreadLines(r.unread).length
+      ? ([
+          { kind: 'heading', level: 2, text: 'Not read' },
+          { kind: 'paragraph', runs: [{ text: UNREAD_NOTE, small: true, muted: true }] },
+          ...unreadLines(r.unread).map((l): Block => ({ kind: 'paragraph', runs: [{ text: l }] })),
+        ] as Block[])
+      : []),
     shown.length
       ? {
           kind: 'table',
@@ -228,7 +264,13 @@ export async function chronologyDocx(r: ChronologyExportInput): Promise<Buffer> 
               runs: [
                 { text: `${factWhen(f)}: `, bold: true },
                 { text: f.statement },
-                { text: `  Rejected by ${name(f.reviewedBy)}.`, small: true, muted: true },
+                {
+                  text: withdrawnByAssistant(f)
+                    ? `  ${assistantChanges(f, when)[0]}.`
+                    : `  Rejected by ${name(f.reviewedBy)}.`,
+                  small: true,
+                  muted: true,
+                },
               ],
             })),
         ] as Block[])
@@ -272,7 +314,7 @@ export function chronologyCsv(facts: Fact[], members: Member[]): string {
     f.status,
     f.author ? name(f.author) : f.proposedBy,
     f.createdAt,
-    name(f.reviewedBy),
+    withdrawnByAssistant(f) ? `withdrawn by the assistant (${f.withdrawn!.by})` : name(f.reviewedBy),
     f.reviewedAt ?? '',
     f.citations.map((c) => `“${c.quote}”`).join('\n'),
     f.citations.map((c) => `${c.fileName}, ${place(c)}`).join('\n'),

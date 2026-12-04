@@ -114,6 +114,8 @@ export function FilesTab({
     },
   };
   const listed = index.files.length + index.others.length + index.derived.length;
+  /** Plain-text copies of other files, counted apart from the files (see FilesList). */
+  const copies = index.textCopies?.length ?? 0;
   // With no files found at all, searching is the useful place to start.
   const shown = view ?? (listed === 0 ? 'Search' : 'List');
   return (
@@ -126,7 +128,11 @@ export function FilesTab({
         ) : (
           <div ref={setTallySlot} className="files-bar-slot">
             {shown !== 'List' && shown !== 'Search' && (
-              <span className="filter-tally muted small">{count(listed, 'file', 'files')}</span>
+              <span className="filter-tally muted small">
+                {copies > 0
+                  ? `${count(listed - copies, 'file', 'files')} · ${count(copies, 'text copy', 'text copies')}`
+                  : count(listed, 'file', 'files')}
+              </span>
             )}
           </div>
         )}

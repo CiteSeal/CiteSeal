@@ -219,6 +219,9 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   relocateSource: [id, id, moveTarget],
 
   listChats: [id],
+  unreadPassages: [id],
+  backupReader: [id],
+  setBackupReader: [id, id.nullable()],
   createChat: [id, id, opt(id)],
   getChat: [id],
   sendMessage: [id, text, opt(sendOptions)],
@@ -328,6 +331,7 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   setChatModel: [id, id, opt(id)],
   listProviderModels: [],
   listAudit: [id.nullable(), num],
+  refusalsByProfile: [id],
   verifyAudit: [opt(id)],
   exportProject: [id, opt(z.enum(['pdf', 'json', 'xlsx']))],
   showExportedFile: [id],

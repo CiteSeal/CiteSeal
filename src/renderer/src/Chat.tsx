@@ -106,6 +106,40 @@ export function ReviewTab({
       live = false;
     };
   }, [profileKey]);
+  // How often each model's provider refused text in this project, read again when an answer ends.
+  const [refusals, setRefusals] = useState<Record<string, number>>({});
+  // The project's backup reader on this computer: the model that reads what a session's model is refused.
+  const [backup, setBackup] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void api
+      .backupReader(project.id)
+      .then((id) => {
+        if (live) setBackup(id);
+      })
+      .catch(warnFailed('backupReader'));
+    return () => {
+      live = false;
+    };
+  }, [project.id]);
+  const chooseBackup = (id: string | null) =>
+    void api
+      .setBackupReader(project.id, id)
+      .then(() => setBackup(id))
+      .catch(warnFailed('setBackupReader'));
+  useEffect(() => {
+    if (isRunning) return;
+    let live = true;
+    void api
+      .refusalsByProfile(project.id)
+      .then((counts) => {
+        if (live) setRefusals(counts);
+      })
+      .catch(warnFailed('refusalsByProfile'));
+    return () => {
+      live = false;
+    };
+  }, [project.id, isRunning, profileKey]);
   const lastTypingSent = useRef(0);
   const reportTyping = (id: string | null) => {
     if (!id || !ctx.state.sync.signedIn || Date.now() - lastTypingSent.current < 2500) return;
@@ -447,6 +481,10 @@ export function ReviewTab({
               thinking={thinking}
               onThinking={changeThinking}
               visionModels={ctx.state.settings.visionModels}
+              refusals={refusals}
+              starting
+              backup={backup}
+              onBackup={chooseBackup}
             />
           </>
         ) : !chat ? (
@@ -698,6 +736,7 @@ export function ReviewTab({
                 thinking={thinking}
                 onThinking={changeThinking}
                 visionModels={ctx.state.settings.visionModels}
+                refusals={refusals}
                 context={chat.context}
                 nothingNew={
                   chat.turns.at(-1)?.role === 'summary'

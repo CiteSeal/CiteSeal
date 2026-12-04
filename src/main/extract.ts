@@ -35,8 +35,9 @@ export interface ExtractedText {
    */
   own?: Record<number, { text: string; reasons: string[] }>;
   /**
-   * Pages that qualified for reading by the recognizer but were not read, because a document is read for at most
-   * MAX_OCR_PAGES pages. They carry the file's own text, whatever it is worth.
+   * Pages that qualified for reading by the recognizer but were not read. Every such page is read now; earlier versions
+   * of the app read at most 300 pages of a document, and a reading kept from then lists the rest here. They carry the
+   * file's own text, whatever it is worth, until the document is read again.
    */
   unread?: number[];
   /**
@@ -77,6 +78,15 @@ export interface ExtractOptions {
   parallel?: number;
   /** Told how many scanned pages or pictures `ocr` will read, and again as each is read. */
   onOcr?(done: number, total: number): void;
+  /**
+   * Where each page of a PDF is kept as soon as the recognizer has read it, so that a long scan whose reading stopped
+   * part way (the app was closed, the recognizer failed on a page) goes on from where it stopped: a page `get` has is
+   * not read again. The caller removes what it keeps once the whole document is read.
+   */
+  kept?: {
+    get(page: number): PageRead | null;
+    put(page: number, read: PageRead): void;
+  };
   /** Decodes videos into still pictures. Without it, the text shown in a video is not readable. */
   video?: VideoOpener;
   /**
@@ -90,7 +100,6 @@ export const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gi
 /** Sound recordings: read only once their speech has been written out (see forensics/speech.ts). */
 export const AUDIO_EXT = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.oga', '.opus', '.flac', '.weba']);
 export const VIDEO_EXT = new Set(['.mp4', '.mov', '.m4v', '.mkv', '.webm', '.avi']);
-const MAX_OCR_PAGES = 300;
 /** Videos are sampled for on-screen text at most this often and this many times. */
 const VIDEO_TEXT_GAP_SECONDS = 1;
 const VIDEO_TEXT_FRAMES = 40;
@@ -250,7 +259,7 @@ function tablesOf(grids: Record<number, PageTable[]>): Pick<ReadPages, 'grids' |
 }
 
 /** What the recognizer made of one page, with the picture's size the words are placed on. */
-interface PageRead {
+export interface PageRead {
   text: string;
   confidence: number;
   lines: ScanWord[][];
@@ -298,29 +307,35 @@ async function pdfPages(bytes: Buffer, options: ExtractOptions): Promise<ReadPag
       });
     }
 
-    // Read several at once, as many as there are recognizers to read them, each put back on its own page. At most
-    // MAX_OCR_PAGES pages with a picture are read; the rest keep the file's own text and are listed.
+    // Every page with a picture is read, several at once, as many as there are recognizers to read them, each put
+    // back on its own page. Only one page's picture is in hand per recognizer at a time, and each page read is kept
+    // (`kept`) as it is read, so a reading that stops part way goes on from there and a page is never read twice.
     const done = new Map<number, PageRead>();
     let next = 0;
-    let taken = 0;
     let readSoFar = 0;
-    const total = Math.min(jobs.length, MAX_OCR_PAGES);
-    if (total > 0) options.onOcr?.(0, total);
+    const total = jobs.length;
+    for (const job of jobs) {
+      const had = options.kept?.get(job.page);
+      if (had) done.set(job.page, had);
+    }
+    readSoFar = done.size;
+    if (total > 0) options.onOcr?.(readSoFar, total);
     const worker = async () => {
-      // A place among the first MAX_OCR_PAGES is taken as a page is picked, in page order, and given back if the
-      // page turns out to have no picture to read.
-      while (next < jobs.length && taken < MAX_OCR_PAGES) {
+      while (next < jobs.length) {
         const job = jobs[next++];
-        taken += 1;
+        if (done.has(job.page)) continue;
         const scan = await pdfPageScanIn(pdf, job.page).catch(() => null);
         if (!scan) {
-          taken -= 1;
+          // No picture to read after all: counted, so the count still reaches the total.
+          options.onOcr?.((readSoFar += 1), total);
           continue;
         }
         const size = { width: scan.width, height: scan.height };
         const got = await read(scan.image, size);
+        const page: PageRead = { text: got.text, confidence: got.confidence, lines: got.lines ?? [], size };
+        options.kept?.put(job.page, page);
         options.onOcr?.((readSoFar += 1), total);
-        done.set(job.page, { text: got.text, confidence: got.confidence, lines: got.lines ?? [], size });
+        done.set(job.page, page);
       }
     };
     await Promise.all(Array.from({ length: Math.max(1, options.parallel ?? 1) }, worker));
@@ -360,13 +375,11 @@ async function pdfPages(bytes: Buffer, options: ExtractOptions): Promise<ReadPag
       if (got.lines.length > 0) words[n] = got.lines;
       if (!short && ownText) own[n] = { text: ownText, reasons: job.reading.reasons };
     }
-    const unread = jobs.slice(next).map((j) => j.page);
     return {
       unit: 'page',
       pages,
       ...(Object.keys(ocr).length > 0 ? { ocr } : {}),
       ...(Object.keys(own).length > 0 ? { own } : {}),
-      ...(unread.length > 0 ? { unread } : {}),
       ...(Object.keys(words).length > 0 ? { words } : {}),
       ...tablesOf(grids),
     };

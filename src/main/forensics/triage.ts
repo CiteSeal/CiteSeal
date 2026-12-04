@@ -63,7 +63,7 @@ const normalize = (text: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-const words = (text: string) =>
+export const words = (text: string) =>
   normalize(text)
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .split(' ')

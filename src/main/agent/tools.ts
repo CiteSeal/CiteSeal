@@ -2,6 +2,7 @@ import { ASK_TOOL, type Source } from '../../shared/types';
 import { OutOfScopeError } from '../evidence';
 import { browseTools } from './tools/browse';
 import { chronologyTools } from './tools/chronology';
+import { coverageTools } from './tools/coverage';
 import { partsTools } from './tools/parts';
 import { peopleTools } from './tools/people';
 import { reviewTableTools } from './tools/reviewTable';
@@ -52,6 +53,7 @@ const ORDER = [
   'reply_in_thread',
   'add_to_chronology',
   'list_chronology',
+  'list_reading',
   'add_person',
   'add_person_names',
   'list_people',
@@ -63,6 +65,9 @@ const ORDER = [
   'open_attachment',
   'find_document_parts',
   'split_document',
+  'amend_chronology_event',
+  'amend_person',
+  'withdraw_entry',
 ];
 
 /** Everything the assistant can do in one session of one project. The tools themselves are in tools/, by what they are for. */
@@ -121,6 +126,7 @@ export function createTools(ctx: ToolContext): AgentTool[] {
       fileTools,
       sessionTools,
       chronologyTools,
+      coverageTools,
       peopleTools,
       reviewTableTools,
       partsTools,

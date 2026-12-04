@@ -36,6 +36,8 @@ export function toolSummary(call: ToolCall, result?: ToolResult): string {
   if (call.name === 'record_finding' && typeof input.title === 'string') return input.title;
   if (call.name === 'add_person' && typeof input.name === 'string') return input.name;
   if (call.name === 'add_person_names' && Array.isArray(input.names)) return input.names.join(', ');
+  if (/^(amend_chronology_event|amend_person|withdraw_entry)$/.test(call.name) && typeof input.reason === 'string')
+    return input.reason;
   if (call.name === 'add_to_chronology' && typeof input.statement === 'string')
     return typeof input.date === 'string' ? `${input.date} · ${input.statement}` : input.statement;
   if (typeof input.query === 'string') return `“${input.query.replace(/^"(.*)"$/s, '$1')}”`;
@@ -145,6 +147,11 @@ export const ToolRow = memo(function ToolRow({
           ) : (
             <span className="tool-flag">failed</span>
           ))}
+        {result?.withheld?.readBy && (
+          <span className="tool-flag" title={withheldTitle(result.withheld)}>
+            read by {result.withheld.readBy} instead
+          </span>
+        )}
         {status === 'running' && <span className="tool-flag">running…</span>}
         {result?.ms !== undefined && (
           <span
@@ -215,8 +222,10 @@ const OUTCOME: Record<string, string> = {
 };
 
 /** What a step whose result was withheld from the model says when pointed at. */
-function withheldTitle(w: { profile: string; code: string }): string {
-  return `${w.profile}'s content filter refused this text (${w.code}), so the model was not sent it and went on without it. Another model, from another provider, can read it.`;
+function withheldTitle(w: { profile: string; code: string; readBy?: string }): string {
+  return w.readBy
+    ? `${w.profile}'s content filter refused this text (${w.code}). The project's backup reader, ${w.readBy}, read it instead, and the model was given its report.`
+    : `${w.profile}'s content filter refused this text (${w.code}), so the model was not sent it and went on without it. Another model, from another provider, can read it.`;
 }
 
 /** A question a helper put to the reviewer, with a box to answer it in. */
@@ -405,6 +414,11 @@ export const HelperRow = memo(function HelperRow({
                             <span className="muted"> · {toolSummary(c, done.get(c.id)) || aboutById.get(c.id)}</span>
                           )}
                         </>
+                      )}
+                      {!done.get(c.id)?.isError && done.get(c.id)?.withheld?.readBy && (
+                        <span className="tool-flag" title={withheldTitle(done.get(c.id)!.withheld!)}>
+                          read by {done.get(c.id)!.withheld!.readBy} instead
+                        </span>
                       )}
                       {done.get(c.id)?.isError &&
                         (done.get(c.id)?.withheld ? (

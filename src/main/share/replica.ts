@@ -189,11 +189,15 @@ export function createReplica(deps: {
       const finding = db.findings.find((f) => f.id === d.findingId);
       return finding ? { finding } : undefined;
     }
-    if (entry.action === 'fact.record' || entry.action === 'fact.review' || entry.action === 'fact.edit') {
+    if (['fact.record', 'fact.review', 'fact.edit', 'fact.amend', 'fact.withdraw'].includes(entry.action)) {
       const fact = db.facts.find((f) => f.id === d.factId);
       return fact ? { fact } : undefined;
     }
-    if (['person.record', 'person.review', 'person.edit', 'person.names'].includes(entry.action)) {
+    if (
+      ['person.record', 'person.review', 'person.edit', 'person.names', 'person.amend', 'person.withdraw'].includes(
+        entry.action,
+      )
+    ) {
       const person = db.people.find((p) => p.id === d.personId);
       return person ? { person } : undefined;
     }

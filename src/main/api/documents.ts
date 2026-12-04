@@ -13,7 +13,8 @@ import {
 } from '../../shared/types';
 import { annotationsFor, removeAnnotation, saveAnnotation } from '../annotations';
 import { fileKey } from '../fileindex';
-import { linksOfFile } from '../mentionLinks';
+import { linksOfFile, notesByKey } from '../mentionLinks';
+import { textCopiesIn, textCopyLinksOf } from '../textCopies';
 import { deleteThreadReply, dropThread, editThreadReply, repliesUnder, replyToThread, resolveThread } from '../threads';
 import { AUDIO_EXT, UnsupportedDocument } from '../extract';
 import { detectType } from '../forensics/metadata';
@@ -78,6 +79,9 @@ export function documentMethods(
   const { projectFor } = ctx.access;
   const { fileOfDocument } = ctx.storage;
   const { freeze, scanLines } = ctx.transcripts;
+  /** The link between a plain-text copy and its original, when this file is either (see textCopies.ts). */
+  const copyLinks = (projectId: string, key: string) =>
+    textCopyLinksOf(textCopiesIn(db, evidence, projectId, key), projectId, key, notesByKey(db, projectId));
   // How many documents a file looks like it holds, by the file's fingerprint: worked out once, from its kept text.
   const holding = new Map<string, number | null>();
   const holdsOf = (sha256: string, text: Parameters<typeof holdsDocuments>[0]): number | undefined => {
@@ -105,6 +109,7 @@ export function documentMethods(
     const dismissed = Object.keys(marked).length > 0 ? marked : undefined;
     return {
       ...(unsure.length > 0 ? { unsurePages: unsure } : {}),
+      ...(readable && text.unread?.length ? { unreadPages: text.unread } : {}),
       ...(readable && text.tables ? { tablePages: text.tables } : {}),
       ...(readable && dismissed ? { dismissedTablePages: dismissed } : {}),
       ...(holds ? { holdsDocuments: holds } : {}),
@@ -473,7 +478,7 @@ export function documentMethods(
           ),
         note: db.fileNotes.find((n) => n.projectId === projectId && n.key === key) ?? null,
         fileKey: key,
-        links: linksOfFile(db, projectId, key),
+        links: [...linksOfFile(db, projectId, key), ...copyLinks(projectId, key)],
       };
       // A video is read by the player as it plays, so its copy is not released here; it goes with the next one.
       if (runs.size === 0 && !out.media) evidence.releaseWorkingCopies();
@@ -483,7 +488,8 @@ export function documentMethods(
     async documentLinks(projectId, evidenceId) {
       projectFor(projectId, false);
       const file = fileOfDocument(projectId, evidenceId);
-      return linksOfFile(db, projectId, fileKey(file.sourceId, file.fileRef));
+      const key = fileKey(file.sourceId, file.fileRef);
+      return [...linksOfFile(db, projectId, key), ...copyLinks(projectId, key)];
     },
 
     async unlockDocument(projectId, evidenceId, password) {

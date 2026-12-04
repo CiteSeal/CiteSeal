@@ -26,6 +26,7 @@ import { Thread } from './Thread';
 import type { Ctx } from './App';
 import { clock } from '../../shared/time';
 import { partsOfFile } from '../../shared/parts';
+import { pageSpans } from '../../shared/text';
 import { recall, remember, REVIEW_PANEL_KEY, typingIn } from './remembered';
 import { SpeechDialog, SPOKEN } from './Speech';
 import { TRANSCRIBABLE, TranscribeDialog } from './Transcribe';
@@ -888,6 +889,8 @@ function DocumentPane(
   const partPages = partOf ? pagesText(partOf.from, partOf.to).toLowerCase() : '';
   const canReadAgain = !readOnly && !record.derivedFrom && READABLE_AGAIN.test(record.name);
   const unsure = doc.unsurePages ?? [];
+  /** Pages an earlier version of the app left unread, when it read at most 300 pages of a document. */
+  const unreadScans = doc.unreadPages ?? [];
   /** A frame captured from a video: its notes are made on the video's own screen, not highlighted here. */
   const frame = doc.kind === 'image' && doc.grabs.length > 0;
   /** A picture file, which takes area highlights as a page does. */
@@ -1700,7 +1703,7 @@ function DocumentPane(
               <Details note={doc.note} readOnly={readOnly} />
             )}
 
-            {(canReadAgain || unsure.length > 0 || reading) && (
+            {(canReadAgain || unsure.length > 0 || unreadScans.length > 0 || reading) && (
               <>
                 <h2>Text recognition</h2>
                 {reading && (
@@ -1715,6 +1718,18 @@ function DocumentPane(
                     Text recognition was unsure of {count(unsure.length, 'page', 'pages')} (
                     <PagesNamed pages={unsure} onGo={goTo} />
                     ). The words it read there may be wrong.
+                  </p>
+                )}
+                {unreadScans.length > 0 && !reading && (
+                  <p className="muted small">
+                    Text recognition has not read {unreadScans.length === 1 ? 'page' : 'pages'} {pageSpans(unreadScans)}
+                    : an earlier version of the app read at most 300 pages of a document. They show the text the file
+                    holds of its own, which can be wrong or empty.{' '}
+                    {canReadAgain
+                      ? 'Read again with text recognition reads every page.'
+                      : partOf
+                        ? 'Reading the file it was split from again reads every page.'
+                        : ''}
                   </p>
                 )}
                 <div className="row">

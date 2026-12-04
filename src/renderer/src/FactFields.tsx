@@ -1,5 +1,6 @@
 import { FACT_DATE_FORMS, factDateBounds, normalFactDate, splitList } from '../../shared/chronology';
-import type { EvidenceRecord, Fact, FactInput, FindingStatus } from '../../shared/types';
+import { assistantChanges } from '../../shared/assistantChanges';
+import type { AssistantChange, EvidenceRecord, Fact, FactInput, FindingStatus } from '../../shared/types';
 import { Field, fmtDate } from './ui';
 
 // The fields of a fact in the chronology, as a person writes or changes one: on the Chronology tab and beside a document.
@@ -229,6 +230,8 @@ export function ReviewFoot({
     reviewedAt?: string | null;
     status: FindingStatus;
     edited?: { by: string; at: string };
+    amended?: AssistantChange;
+    withdrawn?: AssistantChange;
   };
   name(id: string | null | undefined): string;
   readOnly: boolean;
@@ -252,6 +255,11 @@ export function ReviewFoot({
             · changed by {name(r.edited.by)} {fmtDate(r.edited.at)}
           </>
         )}
+        {assistantChanges(r, fmtDate).map((line) => (
+          <span key={line} className="review-foot-assistant">
+            {line}
+          </span>
+        ))}
       </span>
       {!readOnly && (
         <div className="row tight">

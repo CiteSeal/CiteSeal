@@ -4,6 +4,7 @@ import type { Api, Connection, EvidenceRecord, Project, Source } from '../../sha
 import { CLOUD_LABEL } from '../../shared/types';
 import { fileKey, linkFiles, noteFile } from '../fileindex';
 import { allLinks, notesByKey } from '../mentionLinks';
+import { textCopiesIn } from '../textCopies';
 import { authorize, endpointsFor, resolveVia, TokenManager } from '../oauth';
 import { forgetDocumentPasswords } from '../passwords';
 import { newId, now, sha256Hex } from '../util';
@@ -478,6 +479,7 @@ export function projectMethods(
           .flatMap((key) => noteOf(key) ?? []),
         others: walked.files.filter((f) => !labeled.has(f.key)),
         derived: derived.map((d) => (isPart(d.record) ? inOrder[next++] : d)),
+        textCopies: textCopiesIn(db, evidence, projectId).map(({ copy, of, alike }) => ({ copy, of, alike })),
         unreachable: walked.unreachable,
         truncated: walked.truncated,
       };

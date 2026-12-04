@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { type Citation, type EvidenceRecord, type Finding, type Project } from '../../shared/types';
 import { clock } from '../../shared/time';
 import { api } from './api';
+import { UnreadPassages } from './UnreadPassages';
 import { useLoader } from './useLoader';
 import { MentionArea, Mentions } from './Mention';
 import type { Ctx } from './App';
@@ -18,12 +19,18 @@ export function FindingsTab({
   readOnly,
   openDocument,
   focus,
+  openSession,
+  changed,
 }: {
   ctx: Ctx;
   project: Project;
   readOnly: boolean;
   openDocument(evidenceId: string, page?: number): void;
   focus: Jump | null;
+  /** Opens one of the project's sessions. */
+  openSession?(chatId: string): void;
+  /** Goes up as sessions save steps. */
+  changed?: number;
 }) {
   const [findings, reload] = useLoader<Finding[]>(project.id, () => api.listFindings(project.id), ctx.notify);
   const name = memberName(ctx.state.workspace);
@@ -79,6 +86,16 @@ export function FindingsTab({
   };
   return (
     <div className="scroll pad-lg stack">
+      {openSession && (
+        <UnreadPassages
+          ctx={ctx}
+          project={project}
+          readOnly={readOnly}
+          openDocument={openDocument}
+          openSession={openSession}
+          changed={changed}
+        />
+      )}
       {checking && (
         <SecondCheckDialog ctx={ctx} finding={checking} onClose={() => setChecking(null)} onDone={() => reload()} />
       )}

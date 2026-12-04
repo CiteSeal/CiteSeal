@@ -1,4 +1,4 @@
-import { errorText, lowConfidencePages } from '../../../shared/text';
+import { errorText, lowConfidencePages, pageSpans } from '../../../shared/text';
 import { z } from 'zod';
 import { clock } from '../../../shared/time';
 import { normalizeForMatch } from '../../extract';
@@ -151,8 +151,10 @@ export function readTools(kit: ToolKit): AgentTool[] {
       ...(unread && unread.length > 0
         ? {
             unread_note:
-              `${unit} ${unread.length > 20 ? `${unread.slice(0, 20).join(', ')} and ${unread.length - 20} more` : unread.join(', ')} ${unread.length === 1 ? 'was' : 'were'} not read by text recognition, which stops after ` +
-              'a fixed number of pages in one document; they carry the text the file itself holds, which may be a poor reading or empty.',
+              `${unit} ${pageSpans(unread)} of this document ${unread.length === 1 ? 'was' : 'were'} not read by text recognition: ` +
+              'an earlier version of the app read at most 300 pages of a document. Those pages carry the text the file itself holds, ' +
+              'which may be a poor reading (wrong digits in dates and numbers) or empty: look at the page with view_image before relying on it. ' +
+              'Every page is read once a person presses "Read again with text recognition" on the document, or on the file it was split from; say so in your answer.',
           }
         : {}),
       ...(shaky.length > 0

@@ -198,6 +198,27 @@ describe('text read by the recognizer', () => {
     expect(cache).toMatchObject({ v: 6 });
   });
 
+  it('goes on from the last page read when a reading stopped, and drops the pages kept on the way once it is whole', async () => {
+    const f = fixture();
+    let fail = true;
+    const r = reader(() => {
+      if (fail && r.state.calls === 3) throw new Error('the app was closed');
+      return `Page words ${r.state.calls}`;
+    });
+    f.evidence.ocr = r.ocr;
+    const rec = await open(f, await scanPdf([{}, {}, {}, {}]));
+    const keptPages = () =>
+      fs.readdirSync(path.join(f.dir, 'evidence')).filter((n) => n.startsWith(`${rec.sha256}.ocr-page-`));
+    await expect(f.evidence.text(rec)).rejects.toThrow('the app was closed');
+    expect(keptPages()).toHaveLength(2);
+    fail = false;
+    const text = await f.evidence.text(rec);
+    // Pages 1 and 2 came from what was kept; only pages 3 and 4 were read this time.
+    expect(r.state.calls).toBe(5);
+    expect(Object.keys(text.ocr!)).toEqual(['1', '2', '3', '4']);
+    expect(keptPages()).toEqual([]);
+  });
+
   it('keeps the tables found on a page beside the copy, counts them in the text, and discards them on read again', async () => {
     const f = fixture();
     // Page 2 has a table of three rows and three columns, the rest is a line of text.

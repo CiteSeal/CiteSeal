@@ -67,6 +67,7 @@ describe('agent tools', () => {
       'reply_in_thread',
       'add_to_chronology',
       'list_chronology',
+      'list_reading',
       'add_person',
       'add_person_names',
       'list_people',
@@ -78,6 +79,9 @@ describe('agent tools', () => {
       'open_attachment',
       'find_document_parts',
       'split_document',
+      'amend_chronology_event',
+      'amend_person',
+      'withdraw_entry',
     ]);
     for (const t of tools) expect(t.spec.inputSchema.type).toBe('object');
   });

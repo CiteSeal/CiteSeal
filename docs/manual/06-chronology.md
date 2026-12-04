@@ -52,6 +52,13 @@ to November 18, 2019". **Clear filters**, on that line, shows every fact again.
 A long chronology is drawn as you scroll: the first 150 facts at once, more as you near their end. A fact you open from
 search is drawn wherever it is.
 
+## Pages a provider refused
+
+When a model's provider has refused pages for their content and nothing has read them since, the tab opens with a
+note: "Not read: 60 pages in 1 document". **Show** lists them; **Read these with …** has another model read them now,
+and the backup reader setting has one read whatever is refused from then on. See
+[chapter 13](13-ai-models.md#when-a-provider-refuses-what-it-is-sent).
+
 ## Leads the app finds
 
 Above the facts, when no filter is on, the app points out two kinds of lead. Neither is a finding: each says where to
@@ -67,6 +74,21 @@ look, for a person to read and decide.
   lists those no file in the project's folders is named for, opened or not, with where each is mentioned. An email's
   attachments count as in the project, and a document's own stamp ("EXHIBIT 3" on the exhibit itself) is not a
   reference. The document may be elsewhere, under another name, or not exist.
+
+## When the assistant corrects its own facts
+
+The assistant can fix a fact it proposed, or one a helper proposed, as long as it is still **proposed**: no one has
+confirmed it, rejected it or changed it, and no person wrote it. It can correct the date, the statement, the people and
+the issues, and add or replace the quotes. Each new quote is checked word for word, as on adding, and a correction with
+a quote that is not on the page is refused, leaving the fact as it was. It can also **withdraw** a fact that should
+not be there at all, such as the same event entered twice. A withdrawn fact is not deleted: it is set aside as
+rejected, with a **withdrawn** badge, and **Reopen** brings it back.
+
+Either way the assistant gives a reason, and the fact shows it under who proposed it: "Amended by the assistant
+(DeepSeek / deepseek-chat) on Dec 4, 2026, 3:12 PM: The issue label was misspelled", or "Withdrawn by the assistant
+…". The audit log records what the fact said before and after each correction, and the chronology's PDF shows the
+same lines. A fact a person wrote, confirmed, rejected or changed is never touched: the assistant is refused, and
+tells you in its answer what it thinks is wrong instead.
 
 ## Adding and changing a fact yourself
 
@@ -99,6 +121,9 @@ Press **Export…** on the Chronology tab and choose:
 - **Word document**, to edit and send on: the same as the PDF, as a table in Word, followed by the facts that may
   contradict each other and the rejected facts.
 - **CSV, for a spreadsheet**: one fact a row, every status included, to open in Excel or Numbers.
+
+The PDF and Word exports list under **Not read** any pages a model's provider refused in this project that no
+model has read since ([chapter 13](13-ai-models.md#when-a-provider-refuses-what-it-is-sent)).
 
 None includes the documents. Each export is written to the audit log with the file's fingerprint, shown when the
 file is saved. The project's PDF report and JSON export also include the chronology (see

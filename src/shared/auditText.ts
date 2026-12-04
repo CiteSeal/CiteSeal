@@ -238,6 +238,10 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       return `The connection to ${model()} dropped (${short(str(d.message) ?? 'unknown error', 80)}${str(d.cause) ? `: ${short(str(d.cause)!, 80)}` : ''}); the call is sent again after ${plural(Math.round((num(d.waitMs) ?? 0) / 1000), 'second')}${helper()}.`;
     case 'model.error':
       return `The model call failed: ${short(str(d.message) ?? 'unknown error', 160)}`;
+    case 'project.backup_reader':
+      return str(d.profile)
+        ? `${who} chose ${str(d.profile)} (${str(d.model) ?? 'its model'} at ${str(d.endpoint) ?? 'its endpoint'}) to read, in this project, what a session's model's provider refuses for its content; those pages are sent there.`
+        : `${who} stopped having another model read what a session's model's provider refuses in this project.`;
     case 'model.refused':
       return `${model()}'s content filter refused what it was sent (${str(d.code) ?? 'no code'}${str(d.message) ? `: ${q(short(str(d.message)!, 120))}` : ''}); the latest text it was given is taken out and the call sent again without it${helper()}.`;
     case 'agent.tool_call':
@@ -354,6 +358,21 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       const fields = Object.keys((d.changed as D | undefined) ?? {}).map((k) => FACT_FIELD[k] ?? k);
       return `${who} changed a fact in the chronology: its ${series(fields.length ? fields : ['wording'])}${d.status === 'proposed' ? '. It is proposed again, for someone to confirm' : ''}.`;
     }
+    case 'fact.amend': {
+      const changed = (d.changed as D | undefined) ?? {};
+      const fields = Object.keys(changed).map((k) => (k === 'citations' ? 'quotations' : (FACT_FIELD[k] ?? k)));
+      const before = (changed.statement as D | undefined)?.from;
+      return `${who} amended an entry it had proposed in the chronology: its ${series(fields.length ? fields : ['wording'])}${typeof before === 'string' ? `; it said ${q(short(before))}` : ''}. Its reason: ${q(short(str(d.reason) ?? '', 200))}.`;
+    }
+    case 'fact.withdraw':
+      return `${who} withdrew an entry it had proposed in the chronology, ${q(short(str(d.statement) ?? ''))}. Its reason: ${q(short(str(d.reason) ?? '', 200))}.`;
+    case 'person.amend': {
+      const changed = (d.changed as D | undefined) ?? {};
+      const fields = Object.keys(changed).map((k) => (k === 'citations' ? 'quotations' : (PERSON_FIELD[k] ?? k)));
+      return `${who} amended the entry it had proposed for ${q(str(d.name) ?? 'someone')} in who's who: its ${series(fields.length ? fields : ['details'])}. Its reason: ${q(short(str(d.reason) ?? '', 200))}.`;
+    }
+    case 'person.withdraw':
+      return `${who} withdrew the entry it had proposed for ${q(str(d.name) ?? 'someone')} in who's who. Its reason: ${q(short(str(d.reason) ?? '', 200))}.`;
     case 'person.record': {
       const cites = list(d.citations).map((c) => `${doc((c as D).evidenceId)} p. ${(c as D).page}`);
       const also = list(d.aliases).length ? `, also named ${series(list(d.aliases).map((a) => q(String(a))))}` : '';
@@ -494,6 +513,8 @@ const VIA: Record<string, string> = {
   add_to_chronology: 'to check a quote for the chronology',
   add_person: "to check a quote for who's who",
   add_person_names: "to check a quote for who's who",
+  amend_chronology_event: 'to check a quote for the chronology',
+  amend_person: "to check a quote for who's who",
   answer_review_cell: 'to check a quote for a review table',
 };
 
@@ -541,6 +562,12 @@ function describeTool(who: string, d: D, doc: (id: unknown, fallback?: unknown) 
       return end(`added other names to an entry in who's who`);
     case 'list_people':
       return end("read who's who");
+    case 'amend_chronology_event':
+      return end('amended an entry it had proposed in the chronology');
+    case 'amend_person':
+      return end("amended an entry it had proposed in who's who");
+    case 'withdraw_entry':
+      return end("withdrew an entry it had proposed in the chronology or who's who");
     case 'read_review_table':
       return end(str(i.table_id) ? 'read a review table' : 'listed the review tables');
     case 'answer_review_cell':

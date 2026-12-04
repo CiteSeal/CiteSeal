@@ -342,6 +342,222 @@ describe('the chronology', () => {
     expect((await api.listFacts(project.id)).every((f) => f.status === 'proposed' && f.reviewedBy === null)).toBe(true);
   });
 
+  it('lets the assistant correct an event it proposed, checking new quotes, and keeps what it said before', async () => {
+    const { store, audit, letter, run, sentences } = await setup();
+    const { fact_id } = await run('add_to_chronology', {
+      date: '2019-03',
+      statement: 'Ana Diaz signed and sealed the agreement for Acme.',
+      issues: ['DNB and crime lab'],
+      citations: [{ evidence_id: letter.id, page: 1, quote: 'Ana Diaz signed the master services agreement' }],
+    });
+    const fact = () => store.db.facts.find((f) => f.id === fact_id)!;
+
+    // A quote not on the page is refused as on adding, and the event is left as it was.
+    const before = structuredClone(fact());
+    await expect(
+      run('amend_chronology_event', {
+        fact_id,
+        reason: 'The quote should show the date.',
+        date: '2019-03-04',
+        citations: [{ evidence_id: letter.id, page: 1, quote: 'On 4 March 2019 Ana Diaz sealed' }],
+      }),
+    ).rejects.toThrow(/Not amended because citations could not be verified[\s\S]*The event is unchanged/);
+    expect(fact()).toEqual(before);
+    expect(audit.readAll().at(-1)).toMatchObject({
+      action: 'fact.rejected_unverified',
+      detail: { factId: fact_id, amending: true },
+    });
+
+    const out = await run('amend_chronology_event', {
+      fact_id,
+      reason: 'The document does not say the agreement was sealed, and the issue label was misspelled.',
+      date: '2019-03-04',
+      statement: 'Ana Diaz signed the agreement for Acme.',
+      issues: ['DNA and crime lab'],
+      citations: [{ evidence_id: letter.id, page: 1, quote: 'On 4 March 2019 Ana Diaz signed' }],
+    });
+    expect(out).toMatchObject({ fact_id, status: 'proposed', changed: ['date', 'statement', 'issues', 'citations'] });
+    expect(fact()).toMatchObject({
+      date: '2019-03-04',
+      statement: 'Ana Diaz signed the agreement for Acme.',
+      issues: ['DNA and crime lab'],
+      status: 'proposed',
+      amended: { by: 'Claude / claude-opus-5-5', reason: expect.stringMatching(/^The document does not say/) },
+    });
+    expect(fact().citations.map((c) => c.quote)).toEqual([
+      'Ana Diaz signed the master services agreement',
+      'On 4 March 2019 Ana Diaz signed',
+    ]);
+    expect(fact().edited).toBeUndefined();
+    const logged = audit.readAll().at(-1)!;
+    expect(logged).toMatchObject({
+      action: 'fact.amend',
+      actor: `agent:${store.db.workspace.currentMemberId}`,
+      detail: {
+        factId: fact_id,
+        model: 'Claude / claude-opus-5-5',
+        changed: {
+          date: { from: '2019-03', to: '2019-03-04' },
+          statement: { from: 'Ana Diaz signed and sealed the agreement for Acme.' },
+          issues: { from: ['DNB and crime lab'], to: ['DNA and crime lab'] },
+        },
+      },
+    });
+    expect(sentences().at(-1)).toMatch(
+      /^The AI assistant .* amended an entry it had proposed in the chronology: its date, statement, issues and quotations; it said “Ana Diaz signed and sealed the agreement for Acme\.”\. Its reason: “The document does not say/,
+    );
+    expect((await run('list_chronology', {})).events[0].amended_by_the_assistant).toMatch(/misspelled/);
+
+    // The quotations can be replaced, each checked; the same wording again changes nothing.
+    await run('amend_chronology_event', {
+      fact_id,
+      reason: 'One quotation is enough.',
+      citations: [{ evidence_id: letter.id, page: 1, quote: 'On 4 March 2019 Ana Diaz signed' }],
+      replace_citations: true,
+    });
+    expect(fact().citations.map((c) => c.quote)).toEqual(['On 4 March 2019 Ana Diaz signed']);
+    const entries = audit.readAll().length;
+    expect(
+      await run('amend_chronology_event', { fact_id, reason: 'Again.', statement: fact().statement }),
+    ).toMatchObject({ note: expect.stringMatching(/Nothing changed/) });
+    expect(audit.readAll().length).toBe(entries);
+  });
+
+  it('lets the assistant withdraw an event it entered twice, setting it aside with its reason', async () => {
+    const { store, audit, letter, run, sentences } = await setup();
+    const first = await run('add_to_chronology', {
+      date: '2019-03-04',
+      statement: 'Ana Diaz signed the agreement.',
+      citations: [{ evidence_id: letter.id, page: 1, quote: 'Ana Diaz signed the master services agreement' }],
+    });
+    const twice = await run('add_to_chronology', {
+      date: '2019-03-04',
+      statement: 'The agreement was signed.',
+      citations: [{ evidence_id: letter.id, page: 1, quote: 'On 4 March 2019 Ana Diaz signed' }],
+    });
+    // Amending it into the same event as another is refused: that is what withdrawing is for.
+    await expect(
+      run('amend_chronology_event', {
+        fact_id: twice.fact_id,
+        reason: 'Same quote.',
+        citations: [{ evidence_id: letter.id, page: 1, quote: 'Ana Diaz signed the master services agreement' }],
+      }),
+    ).rejects.toThrow(/same event as .*withdraw this one/);
+
+    await run('withdraw_entry', {
+      id: twice.fact_id,
+      reason: `The same event is already ${first.fact_id}.`,
+    });
+    const gone = store.db.facts.find((f) => f.id === twice.fact_id)!;
+    expect(gone).toMatchObject({
+      status: 'rejected',
+      reviewedBy: null,
+      withdrawn: { by: 'Claude / claude-opus-5-5', reason: `The same event is already ${first.fact_id}.` },
+    });
+    expect(store.db.facts).toHaveLength(2);
+    expect(audit.readAll().at(-1)).toMatchObject({
+      action: 'fact.withdraw',
+      detail: { factId: twice.fact_id, statement: 'The agreement was signed.' },
+    });
+    expect(sentences().at(-1)).toMatch(
+      /withdrew an entry it had proposed in the chronology, “The agreement was signed\.”\. Its reason: “The same event/,
+    );
+    expect((await run('list_chronology', {})).total).toBe(1);
+    expect((await run('list_chronology', { include_rejected: true })).events[1].withdrawn_by_the_assistant).toMatch(
+      /already/,
+    );
+    await expect(run('withdraw_entry', { id: twice.fact_id, reason: 'Again.' })).rejects.toThrow(
+      /already been withdrawn/,
+    );
+    const row = chronologyCsv(store.db.facts, store.db.workspace.members)
+      .split('\r\n')
+      .find((l) => l.includes(twice.fact_id));
+    expect(row).toContain('withdrawn by the assistant (Claude / claude-opus-5-5)');
+  });
+
+  it('never lets the assistant change or withdraw what a person wrote, confirmed, rejected or changed', async () => {
+    const { api, project, letter, run } = await setup();
+    const propose = async (date: string, quote: string) =>
+      (
+        await run('add_to_chronology', {
+          date,
+          statement: `Event on ${date}.`,
+          citations: [{ evidence_id: letter.id, page: 1, quote }],
+        })
+      ).fact_id as string;
+    const confirmed = await propose('2019-03-04', 'Ana Diaz signed the master services agreement');
+    await api.setFactStatus(confirmed, 'confirmed');
+    const rejected = await propose('2019-04-02', 'was paid on 2 April 2019');
+    await api.setFactStatus(rejected, 'rejected');
+    const changed = await propose('2019-03', 'On 4 March 2019 Ana Diaz signed');
+    await api.editFact(changed, { statement: 'A reviewer reworded it.' });
+    const written = await api.addFact(project.id, {
+      date: '2019-02',
+      statement: 'Counsel says negotiations began.',
+      people: [],
+      issues: [],
+      citations: [],
+    });
+    const cases: [string, RegExp][] = [
+      [confirmed, /confirmed by a reviewer/],
+      [rejected, /rejected by a reviewer/],
+      [changed, /changed by a reviewer/],
+      [written.id, /written by a reviewer/],
+    ];
+    for (const [fact_id, why] of cases) {
+      await expect(run('amend_chronology_event', { fact_id, reason: 'Wrong.', statement: 'Other.' })).rejects.toThrow(
+        why,
+      );
+      await expect(run('withdraw_entry', { id: fact_id, reason: 'Wrong.' })).rejects.toThrow(why);
+    }
+    const facts = await api.listFacts(project.id);
+    expect(facts.find((f) => f.id === confirmed)?.status).toBe('confirmed');
+    expect(facts.find((f) => f.id === changed)?.statement).toBe('A reviewer reworded it.');
+    expect(facts.some((f) => f.amended || f.withdrawn)).toBe(false);
+  });
+
+  it("lets the assistant correct or withdraw its own entry in who's who, and only its own", async () => {
+    const { api, store, audit, letter, run, sentences } = await setup();
+    const { person_id } = await run('add_person', {
+      name: 'Ana Diaz',
+      kind: 'organization',
+      citations: [{ evidence_id: letter.id, page: 1, quote: 'Ana Diaz signed the master services agreement' }],
+    });
+    await expect(
+      run('amend_person', { person_id, reason: 'She has another name.', aliases: ['Ms. Diaz'] }),
+    ).rejects.toThrow(/"Ms. Diaz" does not appear in any of the quotations[\s\S]*The entry is unchanged/);
+    await run('amend_person', {
+      person_id,
+      reason: 'She is a person, not an organization.',
+      kind: 'person',
+      role: 'signed for Acme Corp',
+    });
+    expect(store.db.people[0]).toMatchObject({
+      kind: 'person',
+      role: 'signed for Acme Corp',
+      status: 'proposed',
+      amended: { reason: 'She is a person, not an organization.' },
+    });
+    expect(audit.readAll().at(-1)).toMatchObject({
+      action: 'person.amend',
+      detail: { personId: person_id, changed: { kind: { from: 'organization', to: 'person' } } },
+    });
+    expect(sentences().at(-1)).toMatch(
+      /amended the entry it had proposed for “Ana Diaz” in who's who: its kind and role/,
+    );
+
+    const { person_id: acme } = await run('add_person', {
+      name: 'Acme Corp',
+      kind: 'organization',
+      citations: [{ evidence_id: letter.id, page: 1, quote: 'on behalf of Acme Corp' }],
+    });
+    await api.setPersonStatus(acme, 'confirmed');
+    await expect(run('withdraw_entry', { id: acme, reason: 'Wrong.' })).rejects.toThrow(/confirmed by a reviewer/);
+    await run('withdraw_entry', { id: person_id, reason: 'The documents name her only once.' });
+    expect(store.db.people.find((p) => p.id === person_id)).toMatchObject({ status: 'rejected', reviewedBy: null });
+    expect(audit.readAll().at(-1)).toMatchObject({ action: 'person.withdraw', detail: { personId: person_id } });
+  });
+
   it('shows on the document the facts that quote it', async () => {
     const { api, project, letter, run } = await setup();
     await run('add_to_chronology', {

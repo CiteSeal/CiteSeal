@@ -262,6 +262,31 @@ export function FileList({
     return map;
   }, [index]);
   const listedKeys = new Set(all.map((f) => f.key));
+  /**
+   * Plain-text copies the app found of other listed files (same name, words that agree): each is listed under its
+   * original rather than as a file of its own, and counted apart. A copy whose original is filtered out stays listed.
+   */
+  const copyOf = useMemo(() => {
+    const keys = new Set([...index.files, ...index.others].map((f) => f.key));
+    return new Map(
+      (index.textCopies ?? []).filter((c) => keys.has(c.copy) && keys.has(c.of)).map((c) => [c.copy, c] as const),
+    );
+  }, [index]);
+  const shownKeys = new Set(shown.map((f) => f.key));
+  const copiesUnder = useMemo(() => {
+    const map = new Map<string, FileNote[]>();
+    for (const f of all) {
+      const c = copyOf.get(f.key);
+      if (c) map.set(c.of, [...(map.get(c.of) ?? []), f]);
+    }
+    return map;
+  }, [all, copyOf]);
+  const nameOf = (key: string) => all.find((f) => f.key === key)?.name ?? 'another file';
+  const topLevel = shown.filter((f) => !shownKeys.has(copyOf.get(f.key)?.of ?? ''));
+  /** "117 files · 119 text copies", or "236 files" when no copy was found. */
+  const tallied = copyOf.size
+    ? `${count(all.length - copyOf.size, 'file', 'files')} · ${count(copyOf.size, 'text copy', 'text copies')}`
+    : count(all.length, 'file', 'files');
   const loose = narrowed
     ? []
     : index.derived.filter(
@@ -319,6 +344,116 @@ export function FileList({
       </td>
     </tr>
   );
+  /** A file's line, with what the app made from it under it; a text copy's line says what it is a copy of. */
+  const fileRow = (f: FileNote) => {
+    const copy = copyOf.get(f.key);
+    const nested = copy !== undefined && shownKeys.has(copy.of);
+    return [
+      <tr
+        key={f.key}
+        data-key={f.key}
+        className={[f.updatedAt ? '' : 'unlabelled', nested ? 'derived-row' : ''].filter(Boolean).join(' ')}
+      >
+        <td className={nested ? 'derived' : undefined}>
+          {nested && '↳ '}
+          <FileName f={f} files={files} />
+          <div className="muted small">
+            {copy
+              ? `Text copy of ${nameOf(copy.of)} · same name; its text matches (${Math.round(copy.alike * 100)}% alike) · ${f.path}`
+              : f.path}
+          </div>
+        </td>
+        <td>
+          {readOnly ? (
+            (f.category ?? '—')
+          ) : (
+            <input
+              className="cell"
+              defaultValue={f.category ?? ''}
+              placeholder="—"
+              list="file-categories"
+              aria-label={`Category of ${f.name}`}
+              onBlur={(e) =>
+                e.target.value.trim().toLowerCase() !== (f.category ?? '') && void save(f, { category: e.target.value })
+              }
+            />
+          )}
+        </td>
+        <td>
+          <div className="tag-cell">
+            {f.tags.map((t) => (
+              <span key={t} className={`chip${stamped === `${f.key}|${t}` ? ' stamped' : ''}`}>
+                {t}
+                {!readOnly && (
+                  <button
+                    className="chip-x"
+                    aria-label={`Remove tag ${t} from ${f.name}`}
+                    onClick={() => void save(f, { tags: f.tags.filter((x) => x !== t) })}
+                  >
+                    <Icon name="close" size={11} />
+                  </button>
+                )}
+              </span>
+            ))}
+            {!readOnly && (
+              <label className="tag-add">
+                <Icon name="plus" size={11} />
+                <input
+                  placeholder="tag"
+                  list="file-tags"
+                  aria-label={`Add a tag to ${f.name}`}
+                  title="Type a tag and press Enter. Separate several with commas."
+                  onKeyDown={(e) => {
+                    const value = e.currentTarget.value.trim();
+                    if ((e.key === 'Enter' || e.key === ',') && value) {
+                      e.preventDefault();
+                      addTags(f, value);
+                      e.currentTarget.value = '';
+                    } else if (e.key === 'Escape') {
+                      e.currentTarget.value = '';
+                      e.currentTarget.blur();
+                    }
+                  }}
+                  onBlur={(e) => {
+                    const value = e.currentTarget.value.trim();
+                    if (value) {
+                      addTags(f, value);
+                      e.currentTarget.value = '';
+                    }
+                  }}
+                />
+              </label>
+            )}
+          </div>
+        </td>
+        <td title={f.authoredBasis ? `From: ${f.authoredBasis}` : undefined}>
+          {readOnly ? (
+            f.authoredAt ? (
+              sayDate(f.authoredAt)
+            ) : (
+              '—'
+            )
+          ) : (
+            <DateCell
+              value={f.authoredAt ?? ''}
+              label={`Date ${f.name} was written, as YYYY-MM-DD`}
+              onSave={(value) =>
+                void save(f, {
+                  authoredAt: value,
+                  authoredBasis: value.trim() ? 'entered by a reviewer' : '',
+                })
+              }
+            />
+          )}
+          {f.authoredBasis && <div className="muted small">{f.authoredBasis}</div>}
+        </td>
+        <td className="file-size" title={f.size === undefined ? undefined : `${f.size.toLocaleString()} bytes`}>
+          {f.size === undefined ? '—' : fmtSize(f.size)}
+        </td>
+      </tr>,
+      ...(madeFrom.get(f.key) ?? []).map(derivedRow),
+    ];
+  };
   return (
     <>
       {(index.unreachable.length > 0 || index.truncated) && (
@@ -357,7 +492,7 @@ export function FileList({
             <span className="filter-tally muted small" aria-live="polite">
               {needle || narrowed
                 ? `${shown.length.toLocaleString()} of ${count(all.length, 'file', 'files')}`
-                : count(all.length, 'file', 'files')}
+                : tallied}
               {(needle || narrowed) && (
                 <>
                   {' '}
@@ -474,103 +609,7 @@ export function FileList({
             </tr>
           </thead>
           <tbody ref={rows}>
-            {shown.flatMap((f) => [
-              <tr key={f.key} data-key={f.key} className={f.updatedAt ? '' : 'unlabelled'}>
-                <td>
-                  <FileName f={f} files={files} />
-                  <div className="muted small">{f.path}</div>
-                </td>
-                <td>
-                  {readOnly ? (
-                    (f.category ?? '—')
-                  ) : (
-                    <input
-                      className="cell"
-                      defaultValue={f.category ?? ''}
-                      placeholder="—"
-                      list="file-categories"
-                      aria-label={`Category of ${f.name}`}
-                      onBlur={(e) =>
-                        e.target.value.trim().toLowerCase() !== (f.category ?? '') &&
-                        void save(f, { category: e.target.value })
-                      }
-                    />
-                  )}
-                </td>
-                <td>
-                  <div className="tag-cell">
-                    {f.tags.map((t) => (
-                      <span key={t} className={`chip${stamped === `${f.key}|${t}` ? ' stamped' : ''}`}>
-                        {t}
-                        {!readOnly && (
-                          <button
-                            className="chip-x"
-                            aria-label={`Remove tag ${t} from ${f.name}`}
-                            onClick={() => void save(f, { tags: f.tags.filter((x) => x !== t) })}
-                          >
-                            <Icon name="close" size={11} />
-                          </button>
-                        )}
-                      </span>
-                    ))}
-                    {!readOnly && (
-                      <label className="tag-add">
-                        <Icon name="plus" size={11} />
-                        <input
-                          placeholder="tag"
-                          list="file-tags"
-                          aria-label={`Add a tag to ${f.name}`}
-                          title="Type a tag and press Enter. Separate several with commas."
-                          onKeyDown={(e) => {
-                            const value = e.currentTarget.value.trim();
-                            if ((e.key === 'Enter' || e.key === ',') && value) {
-                              e.preventDefault();
-                              addTags(f, value);
-                              e.currentTarget.value = '';
-                            } else if (e.key === 'Escape') {
-                              e.currentTarget.value = '';
-                              e.currentTarget.blur();
-                            }
-                          }}
-                          onBlur={(e) => {
-                            const value = e.currentTarget.value.trim();
-                            if (value) {
-                              addTags(f, value);
-                              e.currentTarget.value = '';
-                            }
-                          }}
-                        />
-                      </label>
-                    )}
-                  </div>
-                </td>
-                <td title={f.authoredBasis ? `From: ${f.authoredBasis}` : undefined}>
-                  {readOnly ? (
-                    f.authoredAt ? (
-                      sayDate(f.authoredAt)
-                    ) : (
-                      '—'
-                    )
-                  ) : (
-                    <DateCell
-                      value={f.authoredAt ?? ''}
-                      label={`Date ${f.name} was written, as YYYY-MM-DD`}
-                      onSave={(value) =>
-                        void save(f, {
-                          authoredAt: value,
-                          authoredBasis: value.trim() ? 'entered by a reviewer' : '',
-                        })
-                      }
-                    />
-                  )}
-                  {f.authoredBasis && <div className="muted small">{f.authoredBasis}</div>}
-                </td>
-                <td className="file-size" title={f.size === undefined ? undefined : `${f.size.toLocaleString()} bytes`}>
-                  {f.size === undefined ? '—' : fmtSize(f.size)}
-                </td>
-              </tr>,
-              ...(madeFrom.get(f.key) ?? []).map(derivedRow),
-            ])}
+            {topLevel.flatMap((f) => [fileRow(f), ...(copiesUnder.get(f.key) ?? []).map(fileRow)])}
             {loose.length > 0 && (
               <tr className="group-row">
                 <td colSpan={5} className="muted small">

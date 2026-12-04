@@ -40,6 +40,11 @@ export interface TurnRequest {
   contextModels?: Record<string, number>;
   /** The titles of the project's other sessions, so a new one is not named the same. */
   otherTitles: string[];
+  /**
+   * The project's backup reader on this computer: a helper on this profile reads what the session's model's
+   * provider refuses for its content. Absent: a refused passage is left out and listed as not read.
+   */
+  backup?: ModelProfile;
 }
 
 /** What the loop asks of the app. Every argument and result is plain data. */
