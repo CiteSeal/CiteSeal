@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { Api, Connection, EvidenceRecord, Project, Source } from '../../shared/types';
 import { CLOUD_LABEL } from '../../shared/types';
 import { fileKey, linkFiles, noteFile } from '../fileindex';
+import { allLinks, noteForKey } from '../mentionLinks';
 import { authorize, endpointsFor, resolveVia, TokenManager } from '../oauth';
 import { forgetDocumentPasswords } from '../passwords';
 import { newId, now, sha256Hex } from '../util';
@@ -465,9 +466,15 @@ export function projectMethods(
             a.record.derivedFrom!.pages![0] - b.record.derivedFrom!.pages![0],
         );
       let next = 0;
+      // Links people stated, then those the mentions in highlights and findings make. Those are worked out here each
+      // time and are not kept: they follow the texts.
+      const links = allLinks(db, projectId).filter((l) => !folders.has(l.from) && !folders.has(l.to));
       return {
         files,
-        links: db.fileLinks.filter((l) => l.projectId === projectId && !folders.has(l.from) && !folders.has(l.to)),
+        links,
+        mentioned: [...new Set(links.filter((l) => l.mentions).flatMap((l) => [l.from, l.to]))]
+          .filter((key) => !labeled.has(key))
+          .flatMap((key) => noteForKey(db, projectId, key) ?? []),
         others: walked.files.filter((f) => !labeled.has(f.key)),
         derived: derived.map((d) => (isPart(d.record) ? inOrder[next++] : d)),
         unreachable: walked.unreachable,

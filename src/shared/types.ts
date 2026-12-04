@@ -375,6 +375,26 @@ export interface FileLink {
   note?: string;
   by: string;
   at: string;
+  /**
+   * Set on a link that is worked out from mentions, never stored: every place in the written-from file where the
+   * other file is mentioned, earliest first. It has no remove button; it goes when the mentions do.
+   */
+  mentions?: FileMention[];
+}
+
+/** One mention of a file, written in a highlight, a reply, a finding or a note on a captured frame. */
+export interface FileMention {
+  where: 'highlight' | 'reply' | 'finding' | 'frame';
+  /** The highlight, reply, finding or frame grab that holds the text. */
+  id: string;
+  /** The document the text is on, to open it at the place. */
+  evidenceId: string;
+  /** The page it is on, where it is on one. */
+  page?: number;
+  /** For a captured frame, the moment in the video, in seconds. */
+  atSeconds?: number;
+  by: string;
+  at: string;
 }
 
 /** A link as the review screen shows it on one of the two files it joins. */
@@ -389,7 +409,10 @@ export interface DocumentLink {
 export interface FileIndex {
   /** Files with labels. */
   files: FileNote[];
+  /** Stated links, then those worked out from mentions (see `FileLink.mentions`). */
   links: FileLink[];
+  /** Files with no labels that only a mention joins to another, so the map and the table can name them. */
+  mentioned: FileNote[];
   /** Every other file found in the project's folders, with no labels yet. Labeling one moves it to `files`. */
   others: FileNote[];
   /** Documents the app made from the project's files, each with the key of the file it came from where that is known. */

@@ -11,6 +11,7 @@ import { readWorkbook } from '../src/main/spreadsheet';
 import { createSearch } from '../src/main/search';
 import { MemorySecretStore } from '../src/main/secrets';
 import { Store } from '../src/main/store';
+import { mentionOf } from '../src/shared/mentions';
 import { fixture, tempDir } from './helpers';
 import type { AgentEvent } from '../src/shared/types';
 
@@ -270,6 +271,54 @@ describe('labels, links and uploaded files', () => {
     expect(listed.files.map((f: { path: string }) => f.path).sort()).toEqual(['/Case/contract.txt', '/Case/notes.md']);
   });
 
+  it('lists the links mentions make for the assistant, said to be worked out and not recorded', async () => {
+    const { run, store, project, evidence, audit, drive } = setup();
+    const rec = (id: string, name: string) =>
+      ({
+        id,
+        projectId: project.id,
+        sourceId: 'src_1',
+        fileRef: `/Case/${name}`,
+        name,
+        path: `/Case/${name}`,
+      }) as never;
+    store.db.evidence.push(rec('ev_a', 'a.pdf'), rec('ev_b', 'b.pdf'));
+    store.db.annotations.push({
+      id: 'ann_1',
+      projectId: project.id,
+      evidenceId: 'ev_a',
+      sha256: '',
+      page: 3,
+      quote: 'x',
+      color: 'yellow',
+      comment: 'See @[b.pdf](ev_b)',
+      by: 'mem_1',
+      at: '2024-01-02T00:00:00Z',
+    });
+    const listed = await run('list_file_labels', {});
+    expect(listed.links).toEqual([
+      {
+        from: '/Case/a.pdf',
+        relation: 'mentions',
+        to: '/Case/b.pdf',
+        note: 'Worked out from mentions: highlight, page 3',
+        by: expect.any(String),
+      },
+    ]);
+    expect(store.db.fileLinks).toEqual([]);
+    const spec = createTools({
+      project,
+      chatId: 'chat_1',
+      memberId: 'mem_1',
+      modelLabel: 'm',
+      store,
+      evidence,
+      audit,
+      connectorFor: () => drive,
+    }).find((t) => t.spec.name === 'list_file_labels')!.spec;
+    expect(spec.description).toMatch(/"mentions".*worked out/);
+  });
+
   it('adds files from this computer to a project as their own source, edits labels by hand, and switches a review to another model', async () => {
     const dir = tempDir();
     const store = new Store(dir);
@@ -463,6 +512,7 @@ describe('highlights, comments and frozen copies', () => {
     const fx = fixture();
     fx.drive.put('/Case/Master services agreement.txt', AGREEMENT);
     let printed = 0;
+    const changes: unknown[] = [];
     const api = createApi({
       store,
       audit,
@@ -470,6 +520,7 @@ describe('highlights, comments and frozen copies', () => {
       evidence,
       openUrl: async () => {},
       emit: () => {},
+      changed: (change) => changes.push(change),
       chooseSavePath: async () => null,
       connectorFor: () => fx.drive,
       publicIp: async () => null,
@@ -491,7 +542,7 @@ describe('highlights, comments and frozen copies', () => {
       fileRef: '/Case/Master services agreement.txt',
       actor: store.db.workspace.currentMemberId,
     });
-    return { api, store, audit, evidence, project, original, printed: () => printed, drive: fx.drive };
+    return { api, store, audit, evidence, project, original, printed: () => printed, drive: fx.drive, changes };
   };
 
   it('highlights words selected in a Markdown file as it reads formatted, without its marks', async () => {
@@ -688,6 +739,126 @@ describe('highlights, comments and frozen copies', () => {
 
     await api.removeFileLink(project.id, link.id);
     expect((await api.viewDocument(project.id, original.id)).links).toEqual([]);
+  });
+
+  it('counts a mention of a document in a highlight, a reply or a finding as a link between their files, kept nowhere', async () => {
+    const { api, store, audit, evidence, project, original, drive, changes } = await setup();
+    drive.put('/Case/Renewal notice.txt', 'Notice of non-renewal under clause 4 of the Master Services Agreement.');
+    drive.put('/Case/Side letter.txt', 'The side letter waives clause 4.');
+    const open = async (name: string) =>
+      evidence.acquire({
+        projectId: project.id,
+        source: store.db.projects[0].sources[0],
+        connector: drive,
+        fileRef: `/Case/${name}`,
+        actor: store.db.workspace.currentMemberId,
+      });
+    const a = original;
+    const b = await open('Renewal notice.txt');
+    const c = await open('Side letter.txt');
+    const key = (r: { sourceId: string; fileRef: string }) => `${r.sourceId}:${r.fileRef}`;
+    const mention = (r: { id: string; name: string }) => mentionOf(r);
+    const links = async () => (await api.listFileIndex(project.id)).links;
+    const auditedBefore = audit.readAll().length;
+    changes.length = 0;
+
+    // A has a finding that mentions C; B has a highlight that mentions A.
+    await api.addFinding(project.id, {
+      title: 'The letter',
+      summary: `See ${mention(c)}.`,
+      severity: 'low',
+      citations: [],
+      aboutEvidenceId: a.id,
+    });
+    const mark = await api.saveAnnotation(project.id, {
+      evidenceId: b.id,
+      page: 1,
+      quote: 'Notice of non-renewal',
+      color: 'yellow',
+      comment: `Ends ${mention(a)}`,
+    });
+    expect((await links()).map((l) => [l.id, l.relation, l.mentions!.map((m) => m.where)])).toEqual([
+      [`mention:${key(a)}→${key(c)}`, 'mentions', ['finding']],
+      [`mention:${key(b)}→${key(a)}`, 'mentions', ['highlight']],
+    ]);
+    // Told to the screens as the files changing, so the Files tab and the document's links are read again.
+    expect(changes).toContainEqual({ scope: 'files', projectId: project.id });
+
+    // Both ends are named though no file has a label; nothing is stored, synced or audited as a link.
+    const index = await api.listFileIndex(project.id);
+    expect(index.files).toEqual([]);
+    expect(index.mentioned.map((f) => f.name).sort()).toEqual([a.name, b.name, c.name].sort());
+    expect(store.db.fileLinks).toEqual([]);
+    expect(store.db.fileNotes).toEqual([]);
+    expect(audit.readAll().filter((e) => /file\.link|file\.label/.test(e.action))).toEqual([]);
+    expect(audit.readAll().length - auditedBefore).toBeGreaterThan(0);
+
+    // Each file shows the link on its own side, and the mark it was written in.
+    expect((await api.viewDocument(project.id, a.id)).links).toMatchObject([
+      { link: { from: key(a), to: key(c) }, outgoing: true, other: { name: c.name } },
+      { link: { from: key(b), to: key(a), mentions: [{ where: 'highlight', id: mark.id, page: 1 }] }, outgoing: false },
+    ]);
+    expect(await api.documentLinks(project.id, c.id)).toMatchObject([{ link: { from: key(a) }, outgoing: false }]);
+
+    // A reply counts; a mention of a copy is a mention of its original; a mention of the file itself is none.
+    const frozenId = await api.freezeDocument(project.id, a.id);
+    const reply = await api.replyToThread(
+      project.id,
+      { kind: 'annotation', id: mark.id },
+      `${mention({ id: frozenId, name: 'copy' })} and ${mention(b)} and ${mention({ id: 'ev_nope', name: 'gone' })}`,
+    );
+    expect(await links()).toMatchObject([
+      { from: key(a), to: key(c) },
+      { from: key(b), to: key(a), mentions: [{ where: 'highlight' }, { where: 'reply', id: reply.id, page: 1 }] },
+    ]);
+
+    // Editing the mention out removes the link. A rejected finding no longer counts.
+    await api.editThreadReply(project.id, reply.id, 'Nothing to add.');
+    await api.saveAnnotation(project.id, {
+      id: mark.id,
+      evidenceId: b.id,
+      page: 1,
+      quote: mark.quote,
+      color: 'yellow',
+      comment: 'No mention now',
+    });
+    expect((await links()).map((l) => l.id)).toEqual([`mention:${key(a)}→${key(c)}`]);
+    const finding = store.db.findings[0];
+    await api.setFindingStatus(finding.id, 'rejected');
+    expect(await links()).toEqual([]);
+    expect(store.db.fileLinks).toEqual([]);
+  });
+
+  it('shows a mention link beside a stated one between the same files, and cannot remove it', async () => {
+    const { api, store, evidence, project, original, drive } = await setup();
+    drive.put('/Case/Renewal notice.txt', 'Notice of non-renewal under clause 4 of the Master Services Agreement.');
+    const b = await evidence.acquire({
+      projectId: project.id,
+      source: store.db.projects[0].sources[0],
+      connector: drive,
+      fileRef: '/Case/Renewal notice.txt',
+      actor: store.db.workspace.currentMemberId,
+    });
+    const stated = await api.addFileLink(project.id, original.id, `${b.sourceId}:${b.fileRef}`, 'is ended by');
+    await api.saveAnnotation(project.id, {
+      evidenceId: original.id,
+      page: 1,
+      quote: 'renews automatically',
+      color: 'yellow',
+      comment: `Ended by ${mentionOf(b)}`,
+    });
+    const index = await api.listFileIndex(project.id);
+    expect(index.links.map((l) => [l.relation, l.mentions !== undefined])).toEqual([
+      ['is ended by', false],
+      ['mentions', true],
+    ]);
+    // Both files are labeled by the stated link, so the mention adds no unlabeled file.
+    expect(index.mentioned).toEqual([]);
+    const derived = index.links[1].id;
+    await api.removeFileLink(project.id, derived);
+    expect((await api.listFileIndex(project.id)).links).toHaveLength(2);
+    await api.removeFileLink(project.id, stated.id);
+    expect((await api.listFileIndex(project.id)).links.map((l) => l.relation)).toEqual(['mentions']);
   });
 
   it('lists every file in the folders, labeled or not, with what the app made from each', async () => {

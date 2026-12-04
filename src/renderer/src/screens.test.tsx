@@ -120,6 +120,7 @@ const answers: Record<string, unknown> = {
       },
     ],
     links: [],
+    mentioned: [],
     others: [
       {
         projectId: 'proj_1',

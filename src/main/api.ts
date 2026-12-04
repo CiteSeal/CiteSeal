@@ -27,6 +27,7 @@ import { workspaceMethods } from './api/workspace';
 import { teamMethods } from './api/team';
 import { projectMethods } from './api/projects';
 import { documentMethods } from './api/documents';
+import { mentionSignature } from './mentionLinks';
 import { transcriptionMethods } from './api/transcription';
 import { partLabelMethods } from './api/partLabels';
 import { chatMethods } from './api/chats';
@@ -138,5 +139,33 @@ export function createApi(deps: ApiDeps): Api {
       }
     };
   }
+  // A text that mentions a document is a link between files. When a save, edit or delete moves those links, the
+  // screens showing them are told the files changed, the same signal a new label sends.
+  const projectOf: Partial<Record<keyof Api, (args: unknown[]) => string | undefined>> = {
+    setFindingStatus: ([findingId]) => ctx.db.findings.find((f) => f.id === findingId)?.projectId,
+  };
+  for (const name of MENTION_WRITES) {
+    const run = api[name] as (...args: unknown[]) => Promise<unknown>;
+    (api as unknown as Record<string, unknown>)[name] = async (...args: unknown[]) => {
+      const projectId = projectOf[name]?.(args) ?? (args[0] as string);
+      const before = mentionSignature(ctx.db, projectId);
+      const out = await run(...args);
+      if (mentionSignature(ctx.db, projectId) !== before) deps.changed?.({ scope: 'files', projectId });
+      return out;
+    };
+  }
   return api;
 }
+
+/** The methods that write a text that can mention a document, or change whether a finding counts. */
+const MENTION_WRITES: (keyof Api)[] = [
+  'saveAnnotation',
+  'removeAnnotation',
+  'replyToThread',
+  'editThreadReply',
+  'deleteThreadReply',
+  'saveFrameGrab',
+  'removeFrameGrab',
+  'addFinding',
+  'setFindingStatus',
+];

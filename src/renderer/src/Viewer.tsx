@@ -3,6 +3,7 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  type DocumentLink,
   type FileNote,
   HIGHLIGHT_COLORS,
   type HighlightColor,
@@ -13,7 +14,7 @@ import {
   type EvidenceRecord,
   type Project,
 } from '../../shared/types';
-import { api } from './api';
+import { api, onProjectChanged } from './api';
 import { useViewedDocument } from './useViewedDocument';
 import { useFrames } from './useFrames';
 import { usePageTracking } from './usePageTracking';
@@ -770,6 +771,19 @@ function DocumentPane(
     }
     setOpeningLinked(false);
   };
+
+  // The links change when a comment or finding that mentions a document is written, edited or deleted, here or on
+  // another screen: they are read again then, without reading the whole document.
+  const [freshLinks, setFreshLinks] = useState<DocumentLink[] | null>(null);
+  useEffect(() => setFreshLinks(null), [doc]);
+  useEffect(
+    () =>
+      onProjectChanged(project.id, ['files'], () => {
+        api.documentLinks(project.id, evidenceId).then(setFreshLinks, () => {});
+      }),
+    [project.id, evidenceId],
+  );
+  const links = freshLinks ?? doc?.links ?? [];
 
   const startFinding = () => {
     if (!pending) return;
@@ -1799,12 +1813,12 @@ function DocumentPane(
                 }}
               />
             )}
-            {!linking && doc.links.length === 0 && (
+            {!linking && links.length === 0 && (
               <p className="muted small">
                 {readOnly ? 'This file is not linked to any other.' : 'Not linked to any other file yet.'}
               </p>
             )}
-            {doc.links.map((l) => (
+            {links.map((l) => (
               <LinkCard
                 key={l.link.id}
                 l={l}
@@ -1813,6 +1827,7 @@ function DocumentPane(
                 fresh={freshLink === l.link.id}
                 opening={openingLinked}
                 onOpen={(f) => void openLinked(f, l.link.id)}
+                onOpenPlace={(m) => props.onOpen(m.evidenceId, m.page ?? m.atSeconds)}
                 onRemove={async () => {
                   if (await ctx.act(() => api.removeFileLink(project.id, l.link.id))) void load();
                 }}

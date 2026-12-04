@@ -12,6 +12,7 @@ import {
 } from '../../shared/types';
 import { annotationsFor, removeAnnotation, saveAnnotation } from '../annotations';
 import { fileKey } from '../fileindex';
+import { linksOfFile } from '../mentionLinks';
 import { deleteThreadReply, dropThread, editThreadReply, repliesUnder, replyToThread, resolveThread } from '../threads';
 import { AUDIO_EXT, UnsupportedDocument } from '../extract';
 import { detectType } from '../forensics/metadata';
@@ -57,6 +58,7 @@ export function documentMethods(
   | 'findDocumentParts'
   | 'splitDocument'
   | 'viewDocument'
+  | 'documentLinks'
   | 'captureFrame'
   | 'saveFrameGrab'
   | 'removeFrameGrab'
@@ -399,22 +401,17 @@ export function documentMethods(
           ),
         note: db.fileNotes.find((n) => n.projectId === projectId && n.key === key) ?? null,
         fileKey: key,
-        links: db.fileLinks
-          .filter((l) => l.projectId === projectId && (l.from === key || l.to === key))
-          .map((link) => {
-            const outgoing = link.from === key;
-            return {
-              link,
-              outgoing,
-              other:
-                db.fileNotes.find((n) => n.projectId === projectId && n.key === (outgoing ? link.to : link.from)) ??
-                null,
-            };
-          }),
+        links: linksOfFile(db, projectId, key),
       };
       // A video is read by the player as it plays, so its copy is not released here; it goes with the next one.
       if (runs.size === 0 && !out.media) evidence.releaseWorkingCopies();
       return out;
+    },
+
+    async documentLinks(projectId, evidenceId) {
+      projectFor(projectId, false);
+      const file = fileOfDocument(projectId, evidenceId);
+      return linksOfFile(db, projectId, fileKey(file.sourceId, file.fileRef));
     },
 
     async unlockDocument(projectId, evidenceId, password) {

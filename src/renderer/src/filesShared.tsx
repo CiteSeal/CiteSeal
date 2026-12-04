@@ -24,7 +24,7 @@ export interface FilesProps {
   openFile(f: FileNote, newWindow?: boolean): Promise<void>;
   opening: string | null;
   /** Open a document already on record, such as one the app made. */
-  openRecord(evidenceId: string): void;
+  openRecord(evidenceId: string, page?: number): void;
   /** The file whose line in the list should be brought into view, and a way to ask for that from another view. */
   target: string | null;
   showInList(key: string): void;

@@ -1,8 +1,10 @@
+import { MENTION_REMOVAL, mentionPlaceCapital } from '../../shared/mentionLinks';
 import { clip } from '../../shared/text';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   type Annotation,
   type DocumentLink,
+  type FileMention,
   type FileNote,
   type FactInput,
   type FileNotePatch,
@@ -176,9 +178,13 @@ export function LinkCard(props: {
   by: string;
   opening: boolean;
   onOpen(f: FileNote): void;
+  /** Open the document where a mention is written. */
+  onOpenPlace(m: FileMention): void;
   onRemove(): void;
 }) {
   const { link, outgoing, other } = props.l;
+  // A link worked out from mentions is not stored: it says where the mentions are and goes with them.
+  const mentions = link.mentions;
   const file = other ? (
     <button
       className="doc-link"
@@ -208,7 +214,11 @@ export function LinkCard(props: {
           <rect className="link-ring to" x="8.5" y="2.25" width="10.5" height="7.5" rx="3.75" />
         </svg>
         <span>
-          {outgoing ? (
+          {mentions && !outgoing ? (
+            <>
+              This file <strong>is mentioned by</strong> {file}
+            </>
+          ) : outgoing ? (
             <>
               This file <strong>{link.relation}</strong> {file}
             </>
@@ -221,10 +231,26 @@ export function LinkCard(props: {
       </span>
       {other?.title && <span className="muted small">{other.name}</span>}
       {link.note && <p className="hl-note-comment">{link.note}</p>}
+      {mentions && (
+        <ul className="mention-places">
+          {mentions.map((m) => (
+            <li key={`${m.where}:${m.id}`}>
+              <button
+                className="doc-link small"
+                title="Open the document at this place"
+                onClick={() => props.onOpenPlace(m)}
+              >
+                {mentionPlaceCapital(m)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <span className="muted small">
-        By {props.by} · {fmtDate(link.at)}
+        {mentions ? 'First mentioned by' : 'By'} {props.by} · {fmtDate(link.at)}
       </span>
-      {!props.readOnly && (
+      {mentions && !props.readOnly && <span className="muted small">{MENTION_REMOVAL}</span>}
+      {!mentions && !props.readOnly && (
         <div className="hl-note-tools">
           <span className="grow" />
           <button className="small" onClick={props.onRemove}>

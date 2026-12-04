@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { findCitations, savedMarkdown, unitLabel, type WrittenCitation } from '../../../shared/citations';
 import { clip, errorText } from '../../../shared/text';
-import type { EvidenceRecord } from '../../../shared/types';
+import type { EvidenceRecord, FileMention } from '../../../shared/types';
 import { type ExtractedText, isMarkdownName, normalizeForMatch, quoteAppears } from '../../extract';
 import { linkFiles, noteFile } from '../../fileindex';
+import { allLinks, noteForKey } from '../../mentionLinks';
 import { sheetCells } from '../../spreadsheet';
 import { type Cell, columnName, dateSerial, type Sheet, xlsxBytes } from '../../xlsx';
 import { pageOf, whoOf } from './define';
@@ -26,6 +27,15 @@ const widthsOf = (rows: Cell[][]): number[] => {
     });
   return Array.from(widths, (w) => w ?? 8);
 };
+
+/** Where a link worked out from mentions comes from, in words: "highlight, page 3; finding, page 5". */
+const mentionGrounds = (mentions: FileMention[]): string =>
+  `Worked out from mentions: ${mentions
+    .map(
+      (m) =>
+        `${m.where}${m.page !== undefined ? `, page ${m.page}` : ''}${m.atSeconds !== undefined ? `, at ${Math.round(m.atSeconds)} s` : ''}`,
+    )
+    .join('; ')}`;
 
 // Labels and links on files, and the copies and documents the assistant may add. Nothing here changes a file that is already there.
 export function fileTools(kit: ToolKit): AgentTool[] {
@@ -163,7 +173,8 @@ export function fileTools(kit: ToolKit): AgentTool[] {
 
     defineTool(
       'list_file_labels',
-      "List the labels and links already recorded for this project's files: category, tags, authored date, and which files are related to which, with who recorded each link (a reviewer or the assistant) and the grounds given.",
+      "List the labels and links already recorded for this project's files: category, tags, authored date, and which files are related to which, with who recorded each link (a reviewer or the assistant) and the grounds given. " +
+        'A link whose relation is "mentions" was not recorded by anyone: it is worked out from the highlights, replies and findings in which one file\'s reviewers wrote an @-mention of another, and its note says where. It cannot be changed here; it goes when the mention is edited out of the text.',
       z.object({
         start: z
           .number()
@@ -174,8 +185,8 @@ export function fileTools(kit: ToolKit): AgentTool[] {
       }),
       async ({ start }) => {
         const notes = store.db.fileNotes.filter((n) => n.projectId === project.id);
-        const pathOf = new Map(notes.map((n) => [n.key, n.path]));
-        const links = store.db.fileLinks.filter((l) => l.projectId === project.id);
+        const links = allLinks(store.db, project.id);
+        const pathOf = (key: string) => noteForKey(store.db, project.id, key)?.path;
         // Files and links are paged together: the same start applies to both lists.
         const files = pageOf(notes, start);
         const linked = pageOf(links, start);
@@ -190,10 +201,10 @@ export function fileTools(kit: ToolKit): AgentTool[] {
             authored_basis: n.authoredBasis ?? null,
           })),
           links: linked.items.map((l) => ({
-            from: pathOf.get(l.from),
+            from: pathOf(l.from),
             relation: l.relation,
-            to: pathOf.get(l.to),
-            note: l.note ?? null,
+            to: pathOf(l.to),
+            note: l.mentions ? mentionGrounds(l.mentions) : (l.note ?? null),
             by: whoOf(store, l.by),
           })),
           ...(files.more.next_start !== undefined ? files.more : linked.more),

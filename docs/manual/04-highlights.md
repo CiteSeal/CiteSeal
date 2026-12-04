@@ -12,7 +12,8 @@ A highlight marks a passage in a document, with an optional comment and replies 
   mark several passages first. Press Enter, or the return-key button in the box, to save; Shift+Enter starts a new
   line; Esc or **Cancel** closes the box without saving. To change a comment, point at it and press the pencil. Type
   **@** to mention a person on the project or another document: a person's name shows in bold, and a document's name
-  is a link that opens it.
+  is a link that opens it. A mention of a document also links this document's file to that one (see
+  [Linked files](03-files.md#linked-files)).
 - **Find its comment:** click a highlight on the page and the side panel scrolls to its comment and marks it,
   reopening the panel if you had put it away.
 - **Find it on the page:** click a highlight in the panel and the document moves to its page. In a spreadsheet it

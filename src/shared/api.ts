@@ -23,6 +23,7 @@ import type {
   Communications,
   MissingDocument,
   ExportResult,
+  DocumentLink,
   FileIndex,
   FileLink,
   FileNotePatch,
@@ -426,6 +427,8 @@ export interface Api {
   /** Delete the text kept for searching folders on this computer. The next search reads those files again. */
   deleteSearchIndex(projectId: string): Promise<void>;
   listFileIndex(projectId: string): Promise<FileIndex>;
+  /** The links of the file a document belongs to: those stated, and those mentions make. */
+  documentLinks(projectId: string, evidenceId: string): Promise<DocumentLink[]>;
   /** Set a file's labels by hand. Fields left out are unchanged; an empty string clears one. */
   saveFileNote(projectId: string, key: string, patch: FileNotePatch): Promise<void>;
   /** Label the file a document came from, whether or not it has been labeled before. */
@@ -544,6 +547,7 @@ export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
   'openSourceFolder',
   'searchIndexStatus',
   'listFileIndex',
+  'documentLinks',
   'listAudit',
   'verifyAudit',
   'showExportedFile',

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MENTION_REMOVAL, mentionPlaceCapital } from '../../shared/mentionLinks';
 import type { FileLink, Project } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
@@ -126,9 +127,11 @@ export function FileGraph({
   const { index } = given;
   const [picked, setPicked] = useState<string | null>(null);
   const linked = useMemo(() => new Set(index.links.flatMap((l) => [l.from, l.to])), [index]);
-  const files = useMemo(() => index.files.filter((f) => linked.has(f.key)), [index, linked]);
+  // Files a mention joins appear with the labeled ones, though nothing has labeled them.
+  const known = useMemo(() => [...index.files, ...index.mentioned], [index]);
+  const files = useMemo(() => known.filter((f) => linked.has(f.key)), [known, linked]);
   const noteOf = useMemo(() => new Map(files.map((f) => [f.key, f])), [files]);
-  const name = (key: string) => index.files.find((f) => f.key === key)?.name ?? 'a file no longer listed';
+  const name = (key: string) => known.find((f) => f.key === key)?.name ?? 'a file no longer listed';
 
   const nodes = useRef<GNode[]>([]);
   const pairs = useRef<(readonly [number, number])[]>([]);
@@ -397,7 +400,7 @@ export function FileGraph({
   };
 
   const nameOf = (key: string) => {
-    const f = index.files.find((x) => x.key === key);
+    const f = known.find((x) => x.key === key);
     return f ? f.title || f.name : '';
   };
   const linkSort = useSort<FileLink>({
@@ -487,7 +490,11 @@ export function FileGraph({
               const path = `M${a.x} ${a.y}Q${cx} ${cy} ${ex} ${ey}`;
               const lit = picked !== null && touches(l);
               return (
-                <g key={l.id} data-edge={l.id} className={`edge${touches(l) ? '' : ' dim'}`}>
+                <g
+                  key={l.id}
+                  data-edge={l.id}
+                  className={`edge${l.mentions ? ' mention' : ''}${touches(l) ? '' : ' dim'}`}
+                >
                   <path className="grab" d={path} />
                   <path d={path} markerEnd="url(#arrowhead)">
                     <title>{`${name(l.from)} ${l.relation} ${name(l.to)}`}</title>
@@ -566,7 +573,8 @@ export function FileGraph({
       <p className="muted small">
         Pinch, or hold {MOD_KEY} and scroll, to zoom; drag the background to move around. Drag a file or a link to put
         it where it reads best; it stays there, on this computer. Select a file to see only its links. Double-click a
-        file to go to its line in the list, or a link to go to its line below.
+        file to go to its line in the list, or a link to go to its line below. A dashed line is a link made by a
+        mention: a comment or finding that mentions the other file.
         {index.files.length - files.length > 0 &&
           ` ${index.files.length - files.length} labeled file${index.files.length - files.length === 1 ? ' has no links and is' : 's have no links and are'} not drawn.`}
       </p>
@@ -585,23 +593,45 @@ export function FileGraph({
             {linkSort.sorted(index.links.filter(touches)).map((l) => (
               <tr key={l.id} data-link={l.id}>
                 <td>
-                  <FileName f={index.files.find((f) => f.key === l.from)} files={given} />
+                  <FileName f={known.find((f) => f.key === l.from)} files={given} />
                 </td>
                 <td className="muted">{l.relation}</td>
                 <td>
-                  <FileName f={index.files.find((f) => f.key === l.to)} files={given} />
+                  <FileName f={known.find((f) => f.key === l.to)} files={given} />
                 </td>
-                <td className="small">{l.note ?? '—'}</td>
+                <td className="small">
+                  {l.mentions ? (
+                    <ul className="mention-places">
+                      {l.mentions.map((m) => (
+                        <li key={`${m.where}:${m.id}`}>
+                          <button
+                            className="doc-link"
+                            title="Open the document at this place"
+                            onClick={() => given.openRecord(m.evidenceId, m.page ?? m.atSeconds)}
+                          >
+                            {mentionPlaceCapital(m)}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    (l.note ?? '—')
+                  )}
+                </td>
                 {!readOnly && (
                   <td>
-                    <button
-                      className="small"
-                      onClick={async () => {
-                        if (await ctx.act(() => api.removeFileLink(project.id, l.id))) reload();
-                      }}
-                    >
-                      Remove link
-                    </button>
+                    {l.mentions ? (
+                      <span className="muted small">{MENTION_REMOVAL}</span>
+                    ) : (
+                      <button
+                        className="small"
+                        onClick={async () => {
+                          if (await ctx.act(() => api.removeFileLink(project.id, l.id))) reload();
+                        }}
+                      >
+                        Remove link
+                      </button>
+                    )}
                   </td>
                 )}
               </tr>

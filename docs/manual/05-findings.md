@@ -59,7 +59,8 @@ You can also write a finding while reading a document, from the
 document as a whole.
 
 In the "What you found" box, type **@** and pick another document from the list. The mention becomes a link that
-opens it; in the PDF report it is printed as the file's name.
+opens it; in the PDF report it is printed as the file's name. It also links the files the finding quotes (or is about)
+to the file you mention, unless the finding is rejected (see [Linked files](03-files.md#linked-files)).
 
 Only documents already opened in the project can be quoted or mentioned. If one is missing, ask the assistant to open
 it or open it from the Files tab.

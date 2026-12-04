@@ -3381,6 +3381,19 @@ tr.target > td {
   stroke: var(--muted);
   stroke-width: 1.3;
 }
+/* A link a mention makes is drawn thinner and dashed, and its word is in italics, so it reads as lighter than one that was stated. */
+.graph .edge.mention path:not(.grab) {
+  stroke-width: 1;
+  stroke-dasharray: 5 4;
+}
+.graph .edge.mention text {
+  font-style: italic;
+}
+.mention-places {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 /* A wide, unseen stroke over each link, so it can be caught with the pointer. */
 .graph .edge path.grab {
   stroke: transparent;

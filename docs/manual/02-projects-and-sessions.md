@@ -333,7 +333,7 @@ report ([chapter 12](12-audit-evidence-and-export.md#pdf-report)) also contains 
 | Add a dated event to the [chronology](06-chronology.md), with quotes | Added to the chronology |
 | Add a person or an organization to [who's who](08-people.md), with quotes that name them | Added to who's who |
 | Add another name the documents use for someone in who's who | Added other names |
-| Read what is already on record, yours as well as its own: findings and notes in full, the review tables, the chronology, who's who, highlights with their comments and replies, notes on captured frames, and labels and links with who made each | Listed findings, Read a finding, Read a review table, Read the chronology, Read who's who, Read highlights and comments, Listed file labels |
+| Read what is already on record, yours as well as its own: findings and notes in full, the review tables, the chronology, who's who, highlights with their comments and replies, notes on captured frames, and labels and links with who made each (a link made by an **@** mention is marked as worked out from the mention, with where it is written) | Listed findings, Read a finding, Read a review table, Read the chronology, Read who's who, Read highlights and comments, Listed file labels |
 | Save what it wrote (a timeline, a table, a memo) as a new document | Saved a document |
 
 What you write yourself is sent to the session's model when the assistant reads it, like a document's text: a

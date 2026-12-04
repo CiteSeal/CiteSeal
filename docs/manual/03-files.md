@@ -30,7 +30,10 @@ belong together." It fills in the labels and links the views show.
 
 - **Graph:** the files joined by their recorded relationships ("is a later version of", "is attached to", "replies
   to"), with a table below giving each link's grounds. The assistant records links when asked; you can add one on
-  the document screen (see [Linked files](#linked-files)).
+  the document screen (see [Linked files](#linked-files)). A file that mentions another with **@** in a highlight's
+  comment, a reply or a finding is linked to it as well, by a **dashed line** labeled "mentions". In the table, such
+  a link's grounds list where the mention is written ("A highlight on page 3"); each opens the document there.
+  A mention link has no **Remove link**: it goes when the mention is edited out of the text.
   - **Move around:** zoom by pinching on a trackpad or holding Cmd (Ctrl on Windows and Linux) and scrolling. Drag
     the background to move, or use **−**, **+** and **Fit**. A plain scroll moves the page, keeping the table in
     reach. On the keyboard, plus and minus zoom, the arrow keys move, and 0 shows everything.
@@ -319,6 +322,20 @@ there. Links also appear on the **Graph** view (see
 [Organizing files](#organizing-files-labels-links-and-a-timeline)).
 **Remove link** takes one away. Making and removing links are written to the audit log with your name. A frozen copy
 shares the links of its original. Nothing is written to either file.
+
+A file is also linked to every file it **mentions**. When you type **@** and choose another document in a highlight's
+comment, a reply, a note on a captured frame or a finding, the file that text is written on is linked to the file you
+mentioned, with no step of your own. For a finding, the files are those it quotes, or the one it is about as a whole;
+a finding you have rejected does not count. These links are worked out from the text each time, not recorded: they
+are not written to the audit log, and they are not labels. A mention of a frozen copy or text version counts as a
+mention of its original, a part of a file counts as a file of its own, and a mention of the file the text is on
+counts for nothing. On the file that writes it, such a link reads "This file **mentions** _the other file_"; on
+the file mentioned, "This file **is mentioned by** _the other file_". Under it is each place the mention is written
+("A highlight on page 3", "A reply on page 3", "A finding about the whole document"); click one to open that
+document at the page. It has no **Remove link**, and says "Edit the comment or finding to remove it." Edit or delete
+the comment, reply or finding and the link goes at once, without leaving the screen. If a stated link joins the same
+two files, both are listed. A file that has only mention links is not given labels by them: "Not linked to any
+other file yet." is shown only when it has neither kind.
 
 ![The document screen's side panel: under Linked files, a brief that refers to a trial transcript, with the grounds for the link](../screens/linked-files.png)
 

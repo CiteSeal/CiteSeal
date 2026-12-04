@@ -316,6 +316,7 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   searchIndexStatus: [id],
   deleteSearchIndex: [id],
   listFileIndex: [id],
+  documentLinks: [id, id],
   saveFileNote: [id, id, fileNotePatch],
   saveDocumentNote: [id, id, fileNotePatch],
   addFileLink: [id, id, id, id, opt(id)],
