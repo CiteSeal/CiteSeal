@@ -56,6 +56,7 @@ import type {
   LiveStep,
   QueuedMessage,
   Role,
+  DocumentHints,
   ScanWord,
   PageTable,
   ThreadReply,
@@ -276,6 +277,12 @@ export interface Api {
    */
   scanWords(projectId: string, evidenceId: string, page: number): Promise<ScanWord[][] | null>;
   /**
+   * What the document's reading says about it (pages text recognition was unsure of, pages with tables, how many
+   * documents it looks like it holds), for a screen that opened it before its text was read. Reads nothing: empty
+   * until the reading is done.
+   */
+  documentHints(projectId: string, evidenceId: string): Promise<DocumentHints>;
+  /**
    * The tables found on a page text recognition read, as they were kept when the document was read; an empty list when
    * the page has none (or the document was read by an earlier way of reading).
    */
@@ -483,6 +490,7 @@ export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
   'openDataFolder',
   'getState',
   'scanWords',
+  'documentHints',
   'pageTables',
   'pageTableCsv',
   'keepOpen',

@@ -138,6 +138,10 @@ lets you split it into them (see [Files that hold several documents](#files-that
 **Read again with text recognition**, under **Text recognition** in the panel beside a PDF, picture or HEIC photograph,
 throws away the words and tables read from it and reads it again. When text recognition was unsure of some pages, the panel counts
 them and offers **Have a model read this document** (see [Reading again](14-file-types.md#reading-again) in chapter 14).
+Buttons in the panel move to a second line when the panel is too narrow for them in one. A document opened before its
+text was read, as a long scan is the first time, shows its pages at once; the panel's notes about the reading (the pages
+text recognition was unsure of, a table on the page, a file that looks like several documents) appear when the reading
+ends, without the pages moving.
 
 ### Moving between pages
 
@@ -167,6 +171,8 @@ Opening a document from the Files tab, a citation or a search still shows it alo
   again. When the two do not have the same number of pages (a long original page can run onto two pages of a formatted
   transcript), the screen says **These have different numbers of pages, so scrolling keeps to how far through each you are.**
   and the panes are matched by how far through the whole of each they are.
+- **Each pane's bar** takes two rows at most: the document's name with its actions, and under them the page and zoom
+  controls.
 - **Each pane is a document screen.** Select words, highlight, draw areas, write findings and add to the chronology in
   either pane, as on a document alone. A highlight made in the transcription is made on the transcription, and its card in
   the panel says it is also recorded against the original.
@@ -175,6 +181,9 @@ Opening a document from the Files tab, a citation or a search still shows it alo
   the original.** or **… the transcription.** The panel button at the top hides and shows it. It starts hidden in a
   window narrower than 1,400 pixels, opens when you highlight or write something, and in a window narrower than 1,000
   pixels it opens over the panes instead of beside them.
+- **Going between one document and two.** Pressing **View transcript**, or closing a pane, does not read the document
+  again: a document closed on its last screen is kept for a few seconds, long enough to open it again on the next
+  screen, and let go after that as it is anywhere else.
 - **Closing a pane.** The **×** at the right of a pane's bar closes it and leaves the other document on a screen of its
   own, at the page you were on. **Close the original** leaves the transcription; **Close the transcription** leaves the
   original. The back arrow at the top left, or Esc, goes back to the project.

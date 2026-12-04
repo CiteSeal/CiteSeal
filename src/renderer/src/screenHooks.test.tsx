@@ -126,6 +126,27 @@ describe('the document on the review screen', () => {
     expect(gone).not.toHaveBeenCalled();
   });
 
+  it('adds what the reading shows once the document has been read, asking once, without reading the document again', async () => {
+    const b = bridge((method, args) => {
+      if (method === 'viewDocument') return { record: { id: args[1] }, pdf: 'AAAA', annotations: [] };
+      if (method === 'documentHints') return { unsurePages: [3], tablePages: { 7: 1 }, holdsDocuments: 4 };
+      return [];
+    });
+    const h = renderHook(() => useViewedDocument('proj_1', 'ev_1', false, notify, vi.fn()));
+    await waitFor(() => expect(h.result.current.doc?.record.id).toBe('ev_1'));
+    expect(h.result.current.doc?.unsurePages).toBeUndefined();
+    const before = h.result.current.doc;
+    // Each page's words are answered once the whole document is read: the first answer is the signal.
+    act(() => {
+      h.result.current.readNow();
+      h.result.current.readNow();
+    });
+    await waitFor(() => expect(h.result.current.doc?.unsurePages).toEqual([3]));
+    expect(h.result.current.doc).toMatchObject({ tablePages: { 7: 1 }, holdsDocuments: 4, pdf: before?.pdf });
+    expect(b.calls.filter((c) => c.startsWith('documentHints'))).toHaveLength(1);
+    expect(b.calls.filter((c) => c.startsWith('viewDocument'))).toHaveLength(1);
+  });
+
   it('says why and leaves the screen when the document cannot be shown; a viewer is not offered documents to mention', async () => {
     const b = world(['ev_9']);
     const gone = vi.fn();

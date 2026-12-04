@@ -2,6 +2,7 @@ import * as pdfjs from 'pdfjs-dist';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { type HighlightColor, type PageRegion, type ScanWord } from '../../shared/types';
 import { SCAN_TEXT_CHARS, squash } from '../../shared/text';
+import { readingOrder } from '../../shared/scanOrder';
 import { Markdown, warnFailed } from './ui';
 
 // How a document's pages are drawn on the review screen: PDF pages with their text and marks, plain text, and pictures.
@@ -75,9 +76,19 @@ export function locate(layer: HTMLElement, quote: string): DOMRect[] {
  * Invisible words placed over a scan where OCR found them. Each is stretched to reach the next word,
  * so a selection runs smoothly along the line; lines end in a break so copied text keeps them apart.
  */
-function drawScanWords(layer: HTMLElement, lines: ScanWord[][], w: number, h: number) {
-  const spans: { el: HTMLSpanElement; width: number }[] = [];
+function drawScanWords(layer: HTMLElement, found: ScanWord[][], w: number, h: number) {
+  // Laid down in reading order, so a selection between two points takes in only what lies between them on the page.
+  const lines = readingOrder(found, h / w);
+  const spans: { el: HTMLSpanElement; width: number; reach: number | null }[] = [];
   for (const line of lines) {
+    // Where the line may reach to on the right: the page's edge, or the next piece of the same row (a column).
+    const first = line[0];
+    const end = line[line.length - 1];
+    const beside = lines
+      .flatMap((other) => (other === line ? [] : [other[0]]))
+      .filter((o) => o.x0 >= end.x1 && o.y0 < first.y1 && o.y1 > first.y0)
+      .map((o) => o.x0);
+    const reach = Math.min(1, ...beside);
     line.forEach((word, i) => {
       const next = line[i + 1];
       const el = document.createElement('span');
@@ -85,14 +96,23 @@ function drawScanWords(layer: HTMLElement, lines: ScanWord[][], w: number, h: nu
       const size = Math.max(4, (word.y1 - word.y0) * h);
       el.style.cssText = `left:${word.x0 * w}px;top:${word.y0 * h}px;font-size:${size}px;line-height:1;font-family:sans-serif;`;
       layer.append(el);
-      spans.push({ el, width: ((next ? next.x0 : word.x1) - word.x0) * w });
+      spans.push({ el, width: ((next ? next.x0 : word.x1) - word.x0) * w, reach: next ? null : reach });
     });
     layer.append(document.createElement('br'));
   }
   // Measured in one pass after all are placed, so the browser lays out once.
   const natural = spans.map(({ el }) => el.getBoundingClientRect().width);
-  spans.forEach(({ el, width }, i) => {
-    if (natural[i] > 0) el.style.transform = `scaleX(${width / natural[i]})`;
+  spans.forEach(({ el, width, reach }, i) => {
+    if (natural[i] <= 0) return;
+    const scale = width / natural[i];
+    el.style.transform = `scaleX(${scale})`;
+    // The last word of a line reaches the page's edge (or the next column), so a drag that ends in the empty space
+    // past the line ends at the line's end, not at whatever word is nearest in the page. The reach is drawn by the
+    // word's ::after (see styles.css), so the word's own box, and the highlight drawn from it, stay as wide as the word.
+    if (reach !== null) {
+      el.classList.add('line-end');
+      el.style.setProperty('--reach', `${Math.max(0, (reach * w - parseFloat(el.style.left) - width) / scale)}px`);
+    }
   });
 }
 

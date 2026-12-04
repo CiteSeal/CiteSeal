@@ -92,6 +92,8 @@ interface Pair {
   versions: ParsedVersion[];
   /** The side of the document the person started from. */
   start: Side;
+  /** The page in view when the two were opened, for both panes to start at. */
+  page?: number;
 }
 
 /**
@@ -108,8 +110,10 @@ export function DocumentViewer(props: ViewerProps) {
   useEffect(() => {
     setPin(undefined);
     setPair((p) => {
-      if (!p || evidenceId === p.left || evidenceId === p.right) return p;
-      return p.versions.some((v) => v.id === evidenceId) ? { ...p, right: evidenceId } : null;
+      // The page the two were opened at gives way to a page asked for since.
+      const fresh = p && p.page !== undefined ? { ...p, page: undefined } : p;
+      if (!fresh || evidenceId === fresh.left || evidenceId === fresh.right) return fresh;
+      return fresh.versions.some((v) => v.id === evidenceId) ? { ...fresh, right: evidenceId } : null;
     });
   }, [evidenceId, props.page]);
   const beside = pair && (evidenceId === pair.left || pair.versions.some((v) => v.id === evidenceId)) ? pair : null;
@@ -144,7 +148,7 @@ export function DocumentViewer(props: ViewerProps) {
             ctx={props.ctx}
             project={props.project}
             evidenceId={id}
-            page={pin ?? props.page}
+            page={pin ?? beside.page ?? props.page}
             readOnly={props.readOnly}
             embedded={embedded}
             onClose={() => closePane(side)}
@@ -294,7 +298,7 @@ function DocumentPane(props: ViewerProps & { embedded?: Embedded; onBeside?(pair
     });
   };
   // The document itself, and the project's others to mention, are kept by useViewedDocument; opening another one starts the page view afresh.
-  const { doc, load, others } = useViewedDocument(project.id, evidenceId, readOnly, ctx.notify, props.onClose);
+  const { doc, load, others, readNow } = useViewedDocument(project.id, evidenceId, readOnly, ctx.notify, props.onClose);
   useEffect(() => {
     setPdf(null);
     setLinking(false);
@@ -432,8 +436,13 @@ function DocumentPane(props: ViewerProps & { embedded?: Embedded; onBeside?(pair
   };
 
   const scanWords = useCallback(
-    (page: number) => api.scanWords(project.id, evidenceId, page),
-    [project.id, evidenceId],
+    (page: number) =>
+      api.scanWords(project.id, evidenceId, page).then((words) => {
+        // Answered, so the document has been read: what its reading shows can now be added to the panel.
+        readNow();
+        return words;
+      }),
+    [project.id, evidenceId, readNow],
   );
 
   const { current, typed, setTyped, trackPage, jump, goTo } = usePageTracking(
@@ -917,6 +926,7 @@ function DocumentPane(props: ViewerProps & { embedded?: Embedded; onBeside?(pair
                 right: parsed.isVersion ? record.id : parsed.versions[0].id,
                 versions: parsed.versions,
                 start: parsed.isVersion ? 'right' : 'left',
+                ...(current > 1 ? { page: current } : {}),
               })
             }
           >

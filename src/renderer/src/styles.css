@@ -4343,6 +4343,15 @@ button.sheet-ref:focus-visible {
 .textLayer .endOfContent {
   display: none;
 }
+/* The last word of a line of a scan reaches on to the page's edge, so a drag that ends past the line ends at it. */
+.textLayer span.line-end::after {
+  content: '';
+  position: absolute;
+  left: 100%;
+  top: 0;
+  height: 100%;
+  width: var(--reach, 0);
+}
 
 .viewer-side .row.between h2 {
   margin: 0;
@@ -4350,6 +4359,21 @@ button.sheet-ref:focus-visible {
 .viewer-side .row.between {
   margin-top: 8px;
   min-height: 26px;
+}
+/* Buttons in the panel wrap onto a second line rather than run past its edge, at any panel width. The row keeps the
+   height its lines need, so what follows it is not drawn over it. */
+.viewer-side .row {
+  flex-wrap: wrap;
+}
+.viewer-side > .row {
+  flex-shrink: 0;
+}
+.viewer-side .row.between > .row {
+  justify-content: flex-end;
+  min-width: 0;
+}
+.viewer-side .row > button {
+  max-width: 100%;
 }
 .doc-details {
   margin: 0;
@@ -6401,11 +6425,16 @@ body.resizing-split * {
 }
 .viewer.embedded .viewer-head {
   flex-wrap: wrap;
-  row-gap: 6px;
-  padding-block: 6px;
+  gap: 6px 8px;
+  padding: 6px 12px;
 }
 .viewer.embedded .viewer-title {
   flex: 1 1 200px;
+}
+
+/* A pane's header is two rows at most: the name and the actions on the first, the page and zoom controls on the second. */
+.viewer.embedded .viewer-head > :is(.page-nav, .icon-btn, .segmented, .name-box) {
+  order: 1;
 }
 .sbs-panel {
   flex: none;

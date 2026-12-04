@@ -50,6 +50,12 @@ hidden layer; that text is not laid over it, so the words you select are the wor
 (an exhibit number, a case number) is still read by OCR, not mistaken for a page that already has text, and keeps the
 stamp's text.
 
+On a scanned page the words are selected in the order you read the page: down the page, and along each row from left to
+right, whatever order OCR found them in. A drag that ends in the empty space past the end of a line selects to the end of
+that line. Where a page has columns, such as the caption of a court filing, rows run across the whole page, so a
+selection down one column also takes in the other column's words on the rows between; select a line or two at a time,
+or draw an area, to take one column alone.
+
 A highlight made on a document that was split from a larger file (see
 [Files that hold several documents](03-files.md#files-that-hold-several-documents)) is also a highlight on that file. It is
 drawn on the file's own page (page 1 of a part that starts on page 3 is page 3 of the file) and listed in the file's

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createTools } from '../src/main/agent/tools';
 import { createApi } from '../src/main/api';
 import { AuditLog } from '../src/main/audit';
@@ -66,7 +66,10 @@ describe('reading documents without keeping copies', () => {
     expect((await fx.evidence.text(rec)).pages[0]).toContain('renews automatically');
     expect(fx.evidence.hasCopy(rec)).toBe(true);
     expect(fx.drive.downloads).toBe(before);
-    // Closed: gone with the other working copies.
+    // Closed: gone with the other working copies, once the short grace for the next screen has passed.
+    fx.evidence.hold(rec, false);
+    fx.evidence.graceMs = 0;
+    fx.evidence.hold(rec, true);
     fx.evidence.hold(rec, false);
     fx.evidence.releaseWorkingCopies();
     expect(fx.onDisk()).toEqual([]);
@@ -75,6 +78,36 @@ describe('reading documents without keeping copies', () => {
     fx.evidence.holdBriefly(rec);
     fx.evidence.releaseWorkingCopies();
     expect(fx.evidence.hasCopy(rec)).toBe(true);
+  });
+
+  it('lets a closed document go only after a short grace, so moving between screens on it does not read it again', async () => {
+    vi.useFakeTimers();
+    try {
+      const fx = streaming();
+      const released = vi.fn(() => fx.evidence.releaseWorkingCopies());
+      fx.evidence.afterGrace = released;
+      const rec = await fx.acquire('/Case/contract.txt');
+      await fx.evidence.text(rec);
+      fx.evidence.hold(rec, true);
+      // The screen closes, and the next one on the same document opens a moment later.
+      fx.evidence.hold(rec, false);
+      fx.evidence.releaseWorkingCopies();
+      expect(fx.evidence.hasCopy(rec)).toBe(true);
+      const before = fx.drive.downloads;
+      fx.evidence.hold(rec, true);
+      vi.advanceTimersByTime(fx.evidence.graceMs + 100);
+      expect(fx.evidence.hasCopy(rec)).toBe(true);
+      expect(fx.drive.downloads).toBe(before);
+      // Closed with nothing opening after: gone when the grace ends, on its own.
+      fx.evidence.hold(rec, false);
+      vi.advanceTimersByTime(fx.evidence.graceMs - 100);
+      expect(fx.evidence.hasCopy(rec)).toBe(true);
+      vi.advanceTimersByTime(200);
+      expect(fx.evidence.hasCopy(rec)).toBe(false);
+      expect(fx.onDisk()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('refuses to read past a file that changed at its source, and says so in the log', async () => {
@@ -694,7 +727,8 @@ describe('highlights, comments and frozen copies', () => {
     await api.viewDocument(project.id, id);
     await api.viewDocument(project.id, id);
     expect(drive.downloads).toBe(before + 1);
-    // Closed: the copy goes, and the next opening fetches it again.
+    // Closed: the copy goes once the short grace is over, and the next opening fetches it again.
+    evidence.graceMs = 0;
     await api.keepOpen(project.id, id, false);
     expect(evidence.hasCopy((await api.listEvidence(project.id)).find((r) => r.id === id)!)).toBe(false);
     await api.viewDocument(project.id, id);
@@ -1561,6 +1595,8 @@ describe('the tables found on a page read by text recognition', () => {
     ]);
     expect(await api.pageTables(project.id, rec.id, 2)).toEqual([]);
     expect((await api.viewDocument(project.id, rec.id)).tablePages).toEqual({ 1: 1 });
+    // A screen that opened it before it was read asks again afterwards, and reads nothing to be told.
+    expect(await api.documentHints(project.id, rec.id)).toMatchObject({ tablePages: { 1: 1 } });
 
     // CSV for the clipboard: a quoted cell, an empty one, and a number's leading zeros kept.
     expect(await api.pageTableCsv(project.id, rec.id, 1, 0)).toBe(

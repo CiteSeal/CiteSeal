@@ -263,6 +263,7 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   viewDocument: [id, id],
   unlockDocument: [id, id, z.string().min(1).max(255)],
   scanWords: [id, id, num],
+  documentHints: [id, id],
   pageTables: [id, id, num],
   pageTableCsv: [id, id, num, num],
   exportPageTable: [id, id, num, num],

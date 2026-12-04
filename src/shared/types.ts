@@ -708,8 +708,25 @@ export interface CiteCheckReport {
   results: CiteCheckResult[];
 }
 
+/**
+ * What a document's reading says about it, for its panel. They are known only once its text has been read, so a
+ * document opened before then has none, and `documentHints` gives them when the reading is done.
+ */
+export interface DocumentHints {
+  /** The pages text recognition read with little confidence (under `LOW_OCR_CONFIDENCE`), by number; absent when there are none. */
+  unsurePages?: number[];
+  /** The pages of a document read by text recognition that have tables, and how many each has, by page number; absent when there are none. */
+  tablePages?: Record<number, number>;
+  /**
+   * How many documents the app thinks this file holds, when its text has been read, it is an original PDF and the
+   * pages carry real evidence (exhibit stamps, repeated pages): the screen offers to look at them. From the text
+   * already kept and, with no bookmarks, cheap: opening the document does not read it or parse the PDF again.
+   */
+  holdsDocuments?: number;
+}
+
 /** What the document viewer needs to show one document. */
-export interface ViewedDocument {
+export interface ViewedDocument extends DocumentHints {
   record: EvidenceRecord;
   /** "pdf" can be shown and marked up; "text" is shown as its stored sections and marked up by section; "video" is played, and frames captured from it; "image" is shown; "other" cannot be shown. */
   kind: 'pdf' | 'text' | 'video' | 'image' | 'other';
@@ -737,10 +754,6 @@ export interface ViewedDocument {
   sections?: string[];
   /** What each of `sections` is: a "section" the app split the text into, or a "page" or "frame" it was read from. */
   unit?: 'page' | 'section' | 'frame' | 'sheet' | 'message';
-  /** The pages text recognition read with little confidence (under `LOW_OCR_CONFIDENCE`), by number; absent when there are none. */
-  unsurePages?: number[];
-  /** The pages of a document read by text recognition that have tables, and how many each has, by page number; absent when there are none. */
-  tablePages?: Record<number, number>;
   /** An email or mailbox, or a PDF that holds an email thread: its messages and attachments. */
   email?: EmailView;
   /**

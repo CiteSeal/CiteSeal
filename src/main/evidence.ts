@@ -215,26 +215,49 @@ export class EvidenceStore {
 
   /**
    * Working copies of documents someone has open on screen, by fingerprint: how many screens have
-   * each open, and until when one just fetched is kept for the screen about to show it. Reading a
-   * document is reading it until it is closed, so its copy stays until then instead of being fetched
-   * from its source again for every page.
+   * each open, and until when one just fetched, or one just closed, is kept. Reading a document is
+   * reading it until it is closed, so its copy stays until then instead of being fetched from its
+   * source again for every page.
+   *
+   * A document closed on its last screen is not let go at once but after `graceMs` (a few seconds), so
+   * moving between screens that show the same document (one screen to two side by side, a part to its
+   * file, one version beside the other) does not delete the copy and everything read from it, and read
+   * it all again. Left alone, it is let go when the grace ends (`afterGrace` is told, and releases what
+   * nothing holds): an unheld working copy does not linger beyond that.
    */
   private readonly held = new Map<string, { open: number; until: number }>();
+  graceMs = 5_000;
+  /** Called when the grace after a close has ended, to release what nothing holds any more. */
+  afterGrace: (() => void) | null = null;
+
+  /** The fingerprints a screen on this document needs at hand: its own, and the document it reads as (a text version's or a part's original). */
+  private heldFor(rec: EvidenceRecord): string[] {
+    const reads = rec.derivedFrom?.method === 'ocr-text' || rec.derivedFrom?.method === 'split-pdf';
+    const parent = reads ? this.parentOf(rec) : undefined;
+    return parent ? [rec.sha256, parent.sha256] : [rec.sha256];
+  }
 
   /** A screen has this document open (true) or has closed it (false). */
   hold(rec: EvidenceRecord, open: boolean): void {
-    const h = this.held.get(rec.sha256) ?? { open: 0, until: 0 };
-    h.open = Math.max(0, h.open + (open ? 1 : -1));
-    // Closed on every screen: nothing keeps it any more, including the short hold for opening it.
-    if (!open && h.open === 0) h.until = 0;
-    this.held.set(rec.sha256, h);
+    for (const sha of this.heldFor(rec)) {
+      const h = this.held.get(sha) ?? { open: 0, until: 0 };
+      h.open = Math.max(0, h.open + (open ? 1 : -1));
+      // Closed on every screen: kept only for the grace, which ends the short hold for opening it as well.
+      if (!open && h.open === 0) {
+        h.until = Date.now() + this.graceMs;
+        setTimeout(() => this.afterGrace?.(), this.graceMs + 50).unref?.();
+      }
+      this.held.set(sha, h);
+    }
   }
 
   /** Keep this document's copy for a short while, for the screen that is about to open it. */
   holdBriefly(rec: EvidenceRecord, ms = 60_000): void {
-    const h = this.held.get(rec.sha256) ?? { open: 0, until: 0 };
-    h.until = Math.max(h.until, Date.now() + ms);
-    this.held.set(rec.sha256, h);
+    for (const sha of this.heldFor(rec)) {
+      const h = this.held.get(sha) ?? { open: 0, until: 0 };
+      h.until = Math.max(h.until, Date.now() + ms);
+      this.held.set(sha, h);
+    }
   }
 
   /**

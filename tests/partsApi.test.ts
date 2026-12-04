@@ -123,6 +123,8 @@ describe('child documents', () => {
     await f.api.findDocumentParts(f.project.id, volume.id);
     const [part] = await f.api.splitDocument(f.project.id, volume.id, [{ from: 3, to: 5, title: 'Exhibit' }]);
     expect(f.state.calls).toBe(8);
+    // Let go at once here: the short grace for a next screen is not what this is about.
+    f.evidence.graceMs = 0;
     await f.api.keepOpen(f.project.id, volume.id, false);
     expect(f.evidence.hasCopy(volume)).toBe(false);
     // The part's own copy is kept, and so is what was read from its pages.

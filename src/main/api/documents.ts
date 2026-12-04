@@ -7,6 +7,7 @@ import {
   type FrameGrab,
   type PageTable,
   HIGHLIGHT_COLORS,
+  type DocumentHints,
   type ViewedDocument,
 } from '../../shared/types';
 import { annotationsFor, removeAnnotation, saveAnnotation } from '../annotations';
@@ -49,6 +50,7 @@ export function documentMethods(
 ): Pick<
   Api,
   | 'scanWords'
+  | 'documentHints'
   | 'pageTables'
   | 'pageTableCsv'
   | 'exportPageTable'
@@ -86,7 +88,38 @@ export function documentMethods(
     }
     return holding.get(sha256) ?? undefined;
   };
+  /**
+   * What the text already read says about a document, for its panel: pages the recognizer was unsure of, pages with
+   * tables written into their text, and how many documents a PDF looks like it holds. Nothing is read to find out, so
+   * a document not read yet has none of them; `documentHints` asks again once its reading is done.
+   */
+  const readingHints = (record: EvidenceRecord, kind: ViewedDocument['kind'], isPart: boolean): DocumentHints => {
+    // A part of a file reads from the file's own reading, so its pages carry the file's flags and tables.
+    const readable = (!record.derivedFrom || isPart) && (kind === 'pdf' || kind === 'image');
+    const text = readable || (kind === 'pdf' && !record.derivedFrom) ? evidence.textIfRead(record) : null;
+    if (!text) return {};
+    const unsure = readable ? lowConfidencePages(text.ocr) : [];
+    // An original PDF already read that looks like several documents: worked out from the kept text alone (a few
+    // regular expressions over the pages, about 20 ms for 250 pages, and remembered by fingerprint), never from the PDF.
+    const holds = kind === 'pdf' && !record.derivedFrom ? holdsOf(record.sha256, text) : undefined;
+    return {
+      ...(unsure.length > 0 ? { unsurePages: unsure } : {}),
+      ...(readable && text.tables ? { tablePages: text.tables } : {}),
+      ...(holds ? { holdsDocuments: holds } : {}),
+    };
+  };
   return {
+    async documentHints(projectId, evidenceId) {
+      projectFor(projectId, false);
+      const record = evidence.get(evidenceId, projectId);
+      // The kind is told from the bytes as viewDocument does, but only for a document whose text is at hand.
+      if (!evidence.textIfRead(record)) return {};
+      await evidence.ensure(record);
+      const type = detectType(evidence.readVerified(record));
+      const kind = type === 'pdf' ? 'pdf' : ['jpeg', 'png', 'gif', 'webp', 'bmp'].includes(type) ? 'image' : 'other';
+      return readingHints(record, kind, evidence.partOf(record) !== undefined);
+    },
+
     async scanWords(projectId, evidenceId, page) {
       projectFor(projectId, false);
       return scanLines(evidence.get(evidenceId, projectId), page);
@@ -298,26 +331,16 @@ export function documentMethods(
       const annotations = annotationsFor(store, projectId, record.id);
       // A part of a file reads from the file's own reading, so its pages carry the file's flags and tables.
       const part = evidence.partOf(record);
-      const readable = (!record.derivedFrom || part) && (kind === 'pdf' || kind === 'image');
-      // Pages the recognizer was unsure of are counted on the document panel, which offers a model's reading of them.
-      const unsure = readable ? lowConfidencePages(evidence.textIfRead(record)?.ocr) : [];
-      // Pages with tables written into their text: the screen lists them beside the page, to copy or save.
-      const tablePages = readable ? evidence.textIfRead(record)?.tables : undefined;
-      // An original PDF already read that looks like several documents: worked out from the kept text alone (a few
-      // regular expressions over the pages, about 20 ms for 250 pages, and remembered by fingerprint), never from the PDF.
-      const readText = kind === 'pdf' && !record.derivedFrom ? evidence.textIfRead(record) : null;
-      const holds = readText ? holdsOf(record.sha256, readText) : undefined;
+      const hints = readingHints(record, kind, part !== undefined);
       const out: ViewedDocument = {
         record,
         kind,
         ...(kind === 'pdf' ? { pdf: bytes.toString('base64') } : {}),
         ...(sections ? { sections, unit } : {}),
-        ...(unsure.length > 0 ? { unsurePages: unsure } : {}),
-        ...(tablePages ? { tablePages } : {}),
+        ...hints,
         ...(part
           ? { partOf: { evidenceId: part.parent.id, name: part.parent.name, from: part.from, to: part.to } }
           : {}),
-        ...(holds ? { holdsDocuments: holds } : {}),
         ...(email ? { email } : {}),
         ...(passwordRequired ? { passwordRequired: true } : {}),
         // A sound recording is played the same way, though it has nothing to show.

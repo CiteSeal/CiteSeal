@@ -53,5 +53,33 @@ export function useViewedDocument(
     };
   }, [projectId, evidenceId]);
 
-  return { doc, load, others };
+  // A document opened before its text was read has none of what the reading shows (pages the recognizer was
+  // unsure of, tables, how many documents it holds). The first page asked for its words is answered only once the
+  // whole document is read, so that is the moment to ask again, once, and add just those to what is on screen: the
+  // pages, the scroll position, the zoom and the selection are left as they are.
+  const hinted = useRef<string | null>(null);
+  useEffect(() => {
+    hinted.current = null;
+  }, [projectId, evidenceId]);
+  const readNow = useCallback(() => {
+    if (hinted.current === evidenceId) return;
+    hinted.current = evidenceId;
+    void api
+      .documentHints(projectId, evidenceId)
+      .then((hints) =>
+        setDoc((d) =>
+          d && d.record.id === evidenceId
+            ? {
+                ...d,
+                unsurePages: hints.unsurePages,
+                tablePages: hints.tablePages,
+                holdsDocuments: hints.holdsDocuments,
+              }
+            : d,
+        ),
+      )
+      .catch((err: unknown) => console.warn('[documentHints] failed', err));
+  }, [projectId, evidenceId]);
+
+  return { doc, load, others, readNow };
 }

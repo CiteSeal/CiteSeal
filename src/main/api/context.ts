@@ -619,6 +619,10 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
   // copies. When one is needed again it is fetched from the source its record names.
   evidence.keepCopies = () => db.settings.keepCopies === true;
   // A document saved with a password to open is read with the passwords kept for its project, if one of them opens it.
+  // A document closed on its last screen is let go a few seconds later, unless a review step is running.
+  evidence.afterGrace = () => {
+    if (runs.size === 0) evidence.releaseWorkingCopies();
+  };
   evidence.onOcrJob = (job) => deps.emit({ chatId: job.id, type: 'ocr_job', job });
   evidence.passwords = (rec) => documentPasswords(deps.secrets, rec.projectId);
   evidence.resolve = (rec) => {
