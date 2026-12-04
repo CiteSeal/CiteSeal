@@ -194,7 +194,10 @@ Opening a document from the Files tab, a citation or a search still shows it alo
   the transcript has; an **i** appears beside **Link scrolling** at the top and says **The transcription has more
   pages, so scrolling follows its “page n of the original” lines.** If those lines cannot all be found, in order, it
   says **These have different numbers of pages, so scrolling keeps to how far through each you are.** and the panes
-  are matched by how far through the whole of each they are. While the panes match page for page there is no **i**.
+  are matched by how far through the whole of each they are. A transcript made by the app now has one page for each
+  page of the original and then its own last page, **About this transcript**: the two are matched page for page,
+  that last page sits past the end of the original, and there is no **i**. While the panes match page for page there
+  is no **i**.
 - **The buttons in a pane's bar.** A pane that has pages shows its page navigator and zoom buttons; the **×** closes
   the pane. Everything else is in the **⋯** menu (**More for the original**, **More for the transcription**):
   **Cite-check**, **Highlight an area**, **Place a numbered point** and **Export** (and, where they apply, **Open the
@@ -601,13 +604,18 @@ shows the original beside it (see [A document beside its transcription](#a-docum
 
 A formatted transcript the assistant makes of a scan or photograph (see [chapter 14](14-file-types.md#formatted-transcripts))
 is saved as a PDF named after the original, ending `.transcribed.pdf`, with the model's headings, lists and tables.
-It is described as **Formatted transcript written by** the model. Its first lines record the original's fingerprint, the
-model and the time made. Each page of the original starts a new page headed "page N of the original", with a note
-when that page was not transcribed. Older transcripts are Markdown files (plain text with simple layout marks)
-ending `.transcript.md`.
+It is described as **Formatted transcript written by** the model. A last page, headed **About this
+transcript**, records the original's fingerprint, the model and the time made; page 1 starts with the first page of the
+original. (A transcript made earlier has those lines at the top of page 1 and keeps them there.) Each page of the original is on one page of
+its own, under a small "page N of the original" line, with a note when that page was not transcribed. Stamps, seals,
+stickers, handwriting and signatures are drawn over the page where the model put them (see
+[chapter 14](14-file-types.md#formatted-transcripts)). Older transcripts are Markdown files (plain text with simple
+layout marks) ending `.transcript.md`.
 
-It can be searched, quoted, highlighted and cited like any PDF. Its page numbers are its own: a long original page
-can run onto two transcript pages. It is a model's reading of the pages, not the document. The assistant is told to
+It can be searched, quoted, highlighted and cited like any PDF, and words in a stamp or seal can be selected and
+highlighted too. Its page numbers are the original's, with one more page at the end for the account of how it was
+made (a page that does not fit even in small type runs onto a second sheet and says so; the last page then lists
+it). It is a model's reading of the pages, not the document. The assistant is told to
 say when it quotes one; check names, dates and amounts against the original before confirming a finding. **View
 transcription** on the original shows it beside the pages it was written from.
 

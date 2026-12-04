@@ -381,15 +381,40 @@ app does not find (see [Tables on a scanned page](#tables-on-a-scanned-page)) be
 
 From page pictures, the model looks at each page and writes it out in the layout of the original: headings,
 paragraphs, numbered lists, tables, bold and italic text, form fields and tick boxes. What is not text is described
-in brackets, such as [signature], [stamp: "RECEIVED 3 MAR 2019"] or [handwritten: …], and words it cannot read are
-marked [illegible] rather than guessed.
+in brackets, such as [logo: Acme Ltd] or [handwritten: …], and words it cannot read are marked [illegible] rather
+than guessed. A stamp, seal, sticker, handwritten note, signature or margin note that sits on top of the text, or
+apart from it, is written as a thing of its own, with where it sits on the page, and is **drawn in place over the
+page**: a stamp outlined in red and a little crooked, a seal in blue, a sticker in yellow, handwriting in a script
+face, a signature as a labeled mark, a margin note in a dashed box. Each carries its kind in small capitals above its
+words. The text under it is written whole, as if it were lifted off, and shows through; nothing is covered by a solid
+block. Where the model gave no usable place, the thing is printed as a small labeled box in the text where it occurs,
+such as **Stamp: RECEIVED MAR 30 2006**. Only these things are drawn: any other markup a model writes (a link, a
+picture, a script) is printed as the words it was, and nothing is fetched or run. Where a model keeps to the older
+brackets, those print as they are written. The words of a stamp, seal or note are part of the page's text: they can
+be searched, selected, highlighted and quoted like any other words of that page.
 
-- **Each page picture is sent to the model**, one call per page (three pages at a time, retried if the provider asks
+- **Each page picture is sent to the model**, one call per page (four pages at a time, retried if the provider asks
   to slow down), and logged like every other model call. The audit log shows the model's address for that document,
   marked "+ picture".
 - There is no page limit; a long document just takes longer. A PDF page with no picture on it keeps the text taken
   from the file.
 - A page the model could not transcribe keeps its earlier OCR text, and the transcript says so on that page.
+- **Page n of the transcript is page n of the original.** Each page of the original is printed on exactly one page of
+  the transcript, with a small "page n of the original" line above it. A page that would run over is printed in
+  smaller type until it fits, no smaller than about 65% of the usual size (body text about 6.8 point, table text
+  about 6.3), so a dense table stays on its page and can still be read. A page that still does not fit at that size
+  runs onto more than one sheet, says so in a line at its top, and is listed on the last page; the pages after it
+  are then further on in the transcript than their numbers, and scrolling beside the original follows the lines
+  instead (see [chapter 3](03-files.md#a-document-beside-its-transcription)). A page of a PDF that is wider than it
+  is tall is printed in landscape; a picture is always printed upright.
+- **The last page is about the transcript, not the document.** After the pages of the original comes a page headed
+  **About this transcript**: what it was made from (the original's SHA-256), which model wrote it and when, whether it
+  was made from pictures or from the scanned words, the warning that a model wrote it, and a note for any page that
+  was not transcribed, was cut off at the model's limit or runs over. A transcript of eight pages thus has nine, and
+  its ninth is not a page of the original: a quote from it checks against that page like any other, but it matches
+  nothing in the original. Every page, that one included, has the transcript's signature in its footer: the
+  transcript's name, the first sixteen characters of the original's SHA-256, and "page x of y". Transcripts made
+  before this change keep their account at the top of page 1 and open and line up as they always did.
 - The transcript is saved as one PDF listed under the original, named after it and ending `.transcribed.pdf`, and it
   opens when it is done (see [chapter 3](03-files.md#formatted-transcripts-written-by-a-model)). If one already
   exists, the assistant reads that one; ask it for a new one, or press **Transcribe…** again, to make another. Each

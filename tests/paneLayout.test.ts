@@ -11,6 +11,8 @@ import {
   pageInView,
   pagesAgree,
   pagesByMarks,
+  pagesByNumber,
+  ABOUT_PAGE,
   scrollAtAnchor,
   splitAtPointer,
   storedSplit,
@@ -203,5 +205,36 @@ describe('a transcript that says which page of the original each of its pages is
     expect(pagesByMarks([], [], 8)).toBeNull();
     expect(pagesByMarks(boxes, [1, 2], 8)).toBeNull();
     expect(pagesByMarks(boxes, marks, 0)).toBeNull();
+  });
+});
+
+describe('a transcript made now: one page for each page of the original, then a last page about the transcript', () => {
+  const eight = Array.from({ length: 8 }, (_, i) => i + 1);
+
+  it('reads the last page by what it begins with, and no page of the original by it', () => {
+    expect(originalPageMark('About this transcript Transcript of a.pdf Made from the file')).toBe(ABOUT_PAGE);
+    expect(originalPageMark('PAGE 8 OF THE ORIGINAL Totals')).toBe(8);
+    expect(originalPageMark('Totals, then About this transcript')).toBeNull();
+  });
+
+  it('lays the transcript out page for page, the last page having no page of the original to match', () => {
+    const boxes = pane(Array(9).fill(800)).boxes;
+    const matched = pagesByNumber(boxes, [...eight, ABOUT_PAGE], 8)!;
+    expect(matched).toHaveLength(8);
+    expect(matched[7]).toEqual(boxes[7]);
+    // Scrolling into the last page leaves the original at its end.
+    const original = pane(Array(8).fill(700));
+    const transcript = { ...pane(Array(9).fill(800)), boxes: matched };
+    const into = boxes[8].top + 300;
+    expect(linkedScroll(transcript, original, into)).toBe(original.scrollHeight - original.clientHeight);
+  });
+
+  it('is not used for an older transcript, or one that does not say its pages', () => {
+    const boxes = pane(Array(9).fill(800)).boxes;
+    expect(pagesByNumber(boxes, [1, 2, 3, 4, null, 5, 6, 7, 8], 8)).toBeNull();
+    expect(pagesByNumber(boxes, [...eight, null], 8)).toBeNull();
+    expect(pagesByNumber(boxes, [...eight, 9], 8)).toBeNull();
+    expect(pagesByNumber(boxes.slice(0, 8), eight, 8)).toBeNull();
+    expect(pagesByNumber(boxes, [...eight, ABOUT_PAGE], 7)).toBeNull();
   });
 });

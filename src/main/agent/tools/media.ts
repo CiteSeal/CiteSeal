@@ -148,7 +148,7 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
                 failed_note: 'These pages keep the earlier OCR text, marked in the transcript.',
               }
             : {}),
-          note: "Read it with read_pages. It is a model's reading of the pages, not the original: when you quote it, say it is from the transcript, and check names, dates and amounts with view_image.",
+          note: "Read it with read_pages. It is a model's reading of the pages, not the original: when you quote it, say it is from the transcript, and check names, dates and amounts with view_image. A stamp, seal, sticker, signature or handwritten note is read as its own words with its kind named, and a quote of those words is checked as it stands; the last page of a transcript made by this app is about the transcript, not a page of the original.",
         };
       },
     ),

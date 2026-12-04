@@ -4,7 +4,8 @@ import type { EvidenceStore } from '../evidence';
 import type { ModelProvider, ModelTurn, ToolSpec } from '../models/types';
 import { now } from '../util';
 import { madeWhen, type PageJob, runLive } from './pagejob';
-import { transcriptHtml } from './freeze';
+import { type PrintedPage, transcriptHtml } from './freeze';
+import { asidesAsText } from './overlays';
 import { evidenceImage, imageKey, type PrepareImage } from './images';
 
 /** The review a transcript is made for: its model, and what to record with each call. */
@@ -29,9 +30,36 @@ export interface TranscribeResult {
 /** Prints HTML to a PDF; the app's own print engine. Absent where nothing can print, as in tests. */
 export type RenderPdf = (html: string, footer: string) => Promise<Buffer>;
 
+/** The entry of a page as a job writes it, taken apart: how the page was made, and its Markdown. */
+function splitEntry(entry: string): { how: string; body: string } {
+  const m = /^--- page \d+ \(([^)]*)\) ---\n*/.exec(entry);
+  return m ? { how: m[1], body: entry.slice(m[0].length) } : { how: '', body: entry };
+}
+
+/** An app-made <page> tag is the only one a transcript holds: one a model wrote is shown as text, never read as a page. */
+const noPageTags = (s: string) => s.replace(/<(\/?)page\b/gi, '&lt;$1page');
+
+const attr = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
 /**
- * Keep a transcript under the original: printed as one PDF, `<name>.transcribed.pdf`, with the
- * model's headings, lists and tables, each original page on a page of its own. Where nothing can
+ * A transcript as Markdown, each page of the original wrapped in the app's own tag: `<page n="3" how="...">`, then the
+ * page, then `</page>`. A last page, `<page n="9" kind="about">`, says what it was made from and by; it belongs to no
+ * page of the original. A file that starts with `<page n="1"` is of this kind; an older one starts with its
+ * title or a `--- page 1 (…) ---` heading and is read the old way (see transcriptPages).
+ */
+export function transcriptMarkdown(rec: EvidenceRecord, about: string[], pages: PrintedPage[]): string {
+  const wrapped = pages.map(
+    (p) =>
+      `<page n="${p.n}"${p.landscape ? ' landscape' : ''}${p.how ? ` how="${attr(p.how)}"` : ''}>\n${noPageTags(p.body).trim()}\n</page>`,
+  );
+  const last = `<page n="${pages.length + 1}" kind="about">\n# About this transcript\n\nTranscript of "${rec.name.replace(/[\r\n]+/g, ' ')}".\n\n${about.join('\n\n')}\n</page>`;
+  return `${[...wrapped, last].join('\n\n')}\n`;
+}
+
+/**
+ * Keep a transcript under the original: printed as one PDF, `<name>.transcribed.pdf`, with the model's headings,
+ * lists and tables, each original page on a page of its own and what it was made from on a last page. Where nothing can
  * print, the Markdown itself is kept instead.
  */
 export async function saveTranscript(
@@ -40,29 +68,22 @@ export async function saveTranscript(
   actor: string,
   engine: string,
   about: string[],
-  pages: string[],
+  entries: string[],
   render?: RenderPdf,
+  landscape: boolean[] = [],
 ): Promise<EvidenceRecord> {
+  const pages: PrintedPage[] = entries.map((e, i) => {
+    const { how, body } = splitEntry(e);
+    return { n: i + 1, how, body: noPageTags(body), landscape: landscape[i] };
+  });
   if (render) {
     const pdf = await render(
-      transcriptHtml(rec, pages.map(pageBody), about),
+      transcriptHtml(rec, pages, about),
       `Transcript of ${rec.name} · original SHA-256 ${rec.sha256.slice(0, 16)}…`,
     );
     return evidence.addTranscript(rec, pdf, actor, engine, 'pdf');
   }
-  const md = `# Transcript of "${rec.name}"\n\n${about.join('\n')}\n\n${pages.join('\n\n')}\n`;
-  return evidence.addTranscript(rec, Buffer.from(md), actor, engine);
-}
-
-/**
- * A page of the transcript as printed: its words, with how it was made in italics above them
- * when that is anything but the usual, such as a page the model could not read.
- */
-export function pageBody(entry: string): string {
-  const m = /^--- page \d+ \(([^)]*)\) ---\n*/.exec(entry);
-  if (!m) return entry;
-  const body = entry.slice(m[0].length);
-  return /^(transcribed|formatted) by /.test(m[1]) ? body : `*${m[1][0].toUpperCase()}${m[1].slice(1)}.*\n\n${body}`;
+  return evidence.addTranscript(rec, Buffer.from(transcriptMarkdown(rec, about, pages)), actor, engine);
 }
 
 /**
@@ -84,8 +105,9 @@ Write the page out in Markdown, reproducing its structure and formatting:
 Rules:
 - Copy the words exactly as written, including spelling mistakes, odd capitalization and punctuation. Do not correct, summarize, translate or complete anything.
 - Write [illegible] for a word you cannot read, and [illegible: about N words] for a longer passage. Never guess.
-- Describe what is not text in square brackets: [signature], [handwritten initials], [stamp: "RECEIVED 3 MAR 2019"], [logo: Acme Ltd], [photograph], [redacted].
-- Mark handwriting as [handwritten: ...] around the words.
+- A stamp, seal, sticker, handwritten note, signature or margin note that sits on top of the text, or apart from it, is written as an element of its own, not inside a sentence: <aside data-kind="stamp" data-at="top-left">RECEIVED MAR 30 2006</aside>. data-kind is one of stamp, seal, sticker, handwriting, signature, margin. data-at is where it sits on the page: top-left, top, top-right, left, center, right, bottom-left, bottom, bottom-right. Add data-box="x y w h", in whole percent of the page (left, top, width, height), when you can judge it. The element holds only the words visibly on that thing, exactly as written, or a short description in square brackets when it has no words: <aside data-kind="seal" data-at="top-left">[seal of the State of Wisconsin]</aside>.
+- Write the text under or around such a thing in full, as if the thing were lifted off the page, with [illegible] for words that cannot be read under it.
+- Describe other things that are not text in square brackets: [handwritten initials], [logo: Acme Ltd], [photograph], [redacted]. Handwriting inside the text, such as a filled-in form field, is [handwritten: ...] around the words.
 - Write nothing but the transcription: no introduction, no notes, no code fences.`;
 
 /** The one tool the transcription conversation refers to; it is never run, it only carries the picture. */
@@ -106,8 +128,20 @@ const PAGE_MARK = /^--- page (\d+) \(([^)]*)\) ---$/gm;
 /** The heading put above each page in a transcript file. */
 export const pageHeading = (page: number, how: string) => `--- page ${page} (${how}) ---`;
 
-/** Splits a transcript file back into its pages, so it is cited page for page like the original. */
+const PAGE_TAG = /^<page n="(\d+)"[^>\n]*>\n([\s\S]*?)\n<\/page>$/gm;
+
+/**
+ * Splits a transcript file back into its pages, so it is cited page for page like the original. A page's overlays
+ * (stamps, seals, handwriting) read in the bracket form older transcripts use, in the place the model wrote them.
+ * A new file has the original's pages and then its own last page (see transcriptMarkdown); an older one has
+ * `--- page N (…) ---` headings.
+ */
 export function transcriptPages(file: string): string[] {
+  if (file.startsWith('<page n="1"')) {
+    const pages: string[] = [];
+    for (const m of file.matchAll(PAGE_TAG)) pages[Number(m[1]) - 1] = asidesAsText(m[2]).trim();
+    return Array.from(pages, (p) => p ?? '');
+  }
   const marks = [...file.matchAll(PAGE_MARK)];
   if (marks.length === 0) return [file];
   const pages: string[] = [];
@@ -141,6 +175,25 @@ export async function withRetry<T>(call: () => Promise<T>, signal: AbortSignal, 
   }
 }
 
+/**
+ * Which pages of a PDF are wider than they are tall as they are shown (a page turned a quarter is judged as turned),
+ * so the transcript prints them that way too. Empty for anything that is not a PDF, or one that cannot be opened:
+ * every page then prints upright.
+ */
+export async function landscapePages(evidence: EvidenceStore, rec: EvidenceRecord): Promise<boolean[]> {
+  if (!/\.pdf$/i.test(rec.name)) return [];
+  try {
+    const { PDFDocument } = await import('pdf-lib');
+    const doc = await PDFDocument.load(evidence.readVerified(rec), { ignoreEncryption: true, updateMetadata: false });
+    return doc.getPages().map((p) => {
+      const { width, height } = p.getSize();
+      return p.getRotation().angle % 180 !== 0 ? height > width : width > height;
+    });
+  } catch {
+    return [];
+  }
+}
+
 /** The plan for a transcript made from page pictures. */
 export async function transcribeJob(
   deps: { evidence: EvidenceStore; prepareImage?: PrepareImage },
@@ -157,6 +210,7 @@ export async function transcribeJob(
     rec,
     purpose: 'transcribe',
     pages: text.pages.length,
+    landscape: await landscapePages(evidence, rec),
     step: 'Transcribing pages',
     async plan(i, payload) {
       const page = i + 1;

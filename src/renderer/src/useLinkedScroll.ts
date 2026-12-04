@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { linkedScroll, type PaneLayout, pageInView, pagesAgree, pagesByMarks } from './paneLayout';
+import { linkedScroll, type PaneLayout, pageInView, pagesAgree, pagesByMarks, pagesByNumber } from './paneLayout';
 
 export type Side = 'left' | 'right';
 const OTHER: Record<Side, Side> = { left: 'right', right: 'left' };
@@ -31,6 +31,12 @@ export function measure(pane: HTMLElement): PaneLayout {
 
 /** How the two panes are matched: by page number, by the page markers in a transcript, or by how far through each. */
 type Matched = 'pages' | 'marks' | 'share';
+
+/** A transcript's pages without its own last one, when that is how many more pages it has than the other document. */
+function withoutLast(layout: PaneLayout, marks: (number | null)[] | null, count: number): PaneLayout | null {
+  const boxes = marks ? pagesByNumber(layout.boxes, marks, count) : null;
+  return boxes ? { ...layout, boxes } : null;
+}
 
 /** The marks regrouped into pages of the other pane's document, when the pane has them and they fit. */
 function regrouped(layout: PaneLayout, marks: (number | null)[] | null, count: number): PaneLayout | null {
@@ -64,6 +70,9 @@ export function useLinkedScroll(linked: boolean) {
     if (!from || !to) return;
     let a = measure(from);
     let b = measure(to);
+    // A transcript's last page says what it was made from: it sits past the end of the original, which has no page to match.
+    a = withoutLast(a, marks.current[side], b.boxes.length) ?? a;
+    b = withoutLast(b, marks.current[OTHER[side]], a.boxes.length) ?? b;
     let how: Matched = pagesAgree(a, b) || a.boxes.length === 0 || b.boxes.length === 0 ? 'pages' : 'share';
     if (how === 'share') {
       // Divided differently: a transcript says which page of the original each of its pages is.

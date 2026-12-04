@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { BrowserWindow, session } from 'electron';
-import type { Freezer } from './forensics/freeze';
+import { FIT_SCRIPT, type Freezer } from './forensics/freeze';
 import { escapeHtml } from './util';
 
 /**
@@ -26,6 +26,16 @@ export const printToPdf: Freezer = async (html, footer) => {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   try {
     await win.loadFile(file);
+    // A transcript says which of its sections are pages to fit. The window runs no scripts of its own (and a model's
+    // words cannot start one), so the fitting is run from here, through the debugger, which is ours.
+    if (html.includes('data-fit')) {
+      win.webContents.debugger.attach('1.3');
+      try {
+        await win.webContents.debugger.sendCommand('Runtime.evaluate', { expression: FIT_SCRIPT, returnByValue: true });
+      } finally {
+        win.webContents.debugger.detach();
+      }
+    }
     const safe = escapeHtml(footer);
     return await win.webContents.printToPDF({
       pageSize: 'A4',

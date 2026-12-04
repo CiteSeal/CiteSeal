@@ -728,7 +728,7 @@ describe('formatted transcripts written by a model', () => {
     expect({ transcribed, failed }).toEqual({ transcribed: [1], failed: [] });
     const body = evidence.readVerified(record).toString();
     expect(body).toContain('sent as a batch');
-    expect(body).toContain('--- page 1 (transcribed by vision-1 from the page picture) ---\n\n# INVOICE 7');
+    expect(body).toContain('<page n="1" how="transcribed by vision-1 from the page picture">\n# INVOICE 7');
     expect(
       audit
         .readAll()
@@ -813,6 +813,8 @@ describe('formatted transcripts written by a model', () => {
     expect(printed[0]).toContain('<h1>INVOICE 7</h1>');
     expect(printed[0]).toContain('<td>Consulting</td>');
     expect(printed[0]).toContain('page 1 of the original');
+    // What it was made from is on a last page, after the pages of the original.
+    expect(printed[0].indexOf('About this transcript')).toBeGreaterThan(printed[0].indexOf('<h1>INVOICE 7</h1>'));
   });
 
   it('sends each page picture, keeps the Markdown as evidence beside the original, and logs where it went', async () => {
@@ -841,7 +843,7 @@ describe('formatted transcripts written by a model', () => {
     });
     const body = evidence.readVerified(transcript).toString();
     expect(body).toContain(
-      '--- page 1 (transcribed by vision-1 from the page picture) ---\n\n# INVOICE 7\n\n| Item | Amount |',
+      '<page n="1" how="transcribed by vision-1 from the page picture">\n# INVOICE 7\n\n| Item | Amount |',
     );
     expect(body).not.toContain('```');
 

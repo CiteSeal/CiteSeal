@@ -37,6 +37,8 @@ export interface PageJob {
   /** The audit log's name for the calls, as "transcribe" or "format-ocr". */
   purpose: string;
   pages: number;
+  /** Which pages of the original are wider than tall, so the copy prints them that way; absent when that is not known. */
+  landscape?: boolean[];
   /** Shown while the pages are sent. */
   step: string;
   /**
@@ -176,6 +178,7 @@ function collector(job: PageJob) {
         job.about(engine, batched),
         out,
         deps.render,
+        job.landscape,
       );
       return { record, transcribed, fromFile, failed };
     },

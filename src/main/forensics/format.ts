@@ -4,8 +4,16 @@ import type { AuditLog } from '../audit';
 import type { EvidenceStore } from '../evidence';
 import { now, sha256Hex } from '../util';
 import { bodyHeight, charWidth, median, usualLineGap } from './layout';
+import { asidesAsWords } from './overlays';
 import { madeWhen, type PageJob, runLive } from './pagejob';
-import { pageHeading, type RenderPdf, stripFences, type TranscribeResult, type TranscribeRun } from './transcribe';
+import {
+  landscapePages,
+  pageHeading,
+  type RenderPdf,
+  stripFences,
+  type TranscribeResult,
+  type TranscribeRun,
+} from './transcribe';
 
 /**
  * Asks a model to add Markdown structure to text OCR already read, without touching the words. It
@@ -91,7 +99,7 @@ export function layoutText(lines: ScanWord[][]): string {
 export function wordsOf(text: string, markdown: boolean): string[] {
   let t = text.normalize('NFKC');
   if (markdown) {
-    t = t
+    t = asidesAsWords(t)
       .replace(/\[stamp:\s*"([^"]*)"\]/gi, ' $1 ')
       .replace(/\[(?:x| )\]/gi, ' ')
       .replace(/<\/?u>/gi, ' ')
@@ -155,6 +163,7 @@ export async function formatJob(
     rec,
     purpose: 'format-ocr',
     pages: text.pages.length,
+    landscape: await landscapePages(evidence, rec),
     step: 'Formatting pages',
     async plan(i) {
       const page = i + 1;

@@ -115,7 +115,23 @@ export function linkedScroll(from: PaneLayout, to: PaneLayout, scrollTop: number
  */
 export function originalPageMark(pageText: string): number | null {
   const found = [...pageText.matchAll(/\bpage\s+(\d+)\s+of\s+the\s+original\b/gi)];
-  return found.length === 1 ? Number(found[0][1]) : null;
+  if (found.length === 1) return Number(found[0][1]);
+  // The last page of a transcript made now is about the transcript; it holds no page of the original.
+  return found.length === 0 && /^\s*about this transcript\b/i.test(pageText) ? ABOUT_PAGE : null;
+}
+
+/** The mark of a transcript's last page, which says what it was made from and belongs to no page of the original. */
+export const ABOUT_PAGE = 0;
+
+/**
+ * A transcript made now has one printed page for each page of the original, then its own last page: its boxes without that
+ * one, so the two documents are laid out page for page. Null for any other transcript: an older one, whose pages do not
+ * line up, is matched by `pagesByMarks`.
+ */
+export function pagesByNumber(boxes: PageBox[], marks: (number | null)[], count: number): PageBox[] | null {
+  if (count < 1 || boxes.length !== count + 1 || marks.length !== boxes.length) return null;
+  const upright = marks.every((m, i) => (i < count ? m === i + 1 : m === ABOUT_PAGE));
+  return upright ? boxes.slice(0, count) : null;
 }
 
 /**
