@@ -72,6 +72,37 @@ const quotes = () => [...document.querySelectorAll('.highlight-quote')].map((el)
 const chip = (name: RegExp) => screen.getByRole('button', { name }) as HTMLButtonElement;
 
 describe('the highlights tab', () => {
+  it('before anything is marked, shows a passage in the color tried on it and the way to the files', async () => {
+    window.bridge.invoke = async () => ({ ok: true, value: [] });
+    let went = false;
+    render(
+      <HighlightsTab ctx={ctx} project={project} openDocument={() => {}} changed={0} goFiles={() => (went = true)} />,
+    );
+    await screen.findByText('No highlights yet');
+    const passage = () => document.querySelector('.hl-specimen mark')!;
+    expect(passage().className).toContain('mark-yellow');
+    fireEvent.click(screen.getByRole('radio', { name: 'teal' }));
+    expect(passage().className).toContain('mark-teal');
+    expect(screen.getByRole('radio', { name: 'teal' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Browse the files' }));
+    expect(went).toBe(true);
+  });
+
+  it('with nothing matching, says what was asked for and what letting one filter go would show', async () => {
+    await show();
+    fireEvent.click(chip(/^green, 2 highlights/));
+    fireEvent.change(screen.getByLabelText('Filter the highlights by their words'), { target: { value: 'net 30' } });
+    const none = await waitFor(() => {
+      const el = document.querySelector('.hl-none');
+      if (!el) throw new Error('still showing highlights');
+      return el;
+    });
+    expect(none.querySelector('p')?.textContent).toBe('No green highlights with net 30.');
+    // The yellow passage has those words; no green one does. Letting the color go shows it.
+    fireEvent.click(screen.getByRole('button', { name: '1 in any color' }));
+    await waitFor(() => expect(quotes()).toEqual(['“payment is due net 30”']));
+  });
+
   it('finds highlights by words in the quote or the comment, and counts the colors among them', async () => {
     await show();
     const box = screen.getByLabelText('Filter the highlights by their words');

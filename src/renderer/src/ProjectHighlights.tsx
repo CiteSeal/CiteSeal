@@ -47,6 +47,60 @@ const orderStore = {
   },
 };
 
+/** What narrows the list: any of a color, a file, who marked, and words. */
+interface Narrowing {
+  color: HighlightColor | null;
+  file: string;
+  who: Who;
+  tests: RegExp[];
+}
+const passes = (h: HighlightEntry, by: Narrowing): boolean => {
+  if (by.color && h.color !== by.color) return false;
+  if (by.file && h.evidenceId !== by.file) return false;
+  const ai = h.by.startsWith('agent:');
+  if (by.who === 'ai' ? !ai : by.who === 'people' ? ai : by.who && h.by !== by.who) return false;
+  return by.tests.every((re) => re.test(h.quote) || re.test(h.comment));
+};
+
+/**
+ * The tab before anything is marked: a line of print with a passage highlighted in it, drawn across once as the tab
+ * opens, and the colors to try on it. It shows what the words under it describe.
+ */
+function FirstHighlights({ goFiles }: { goFiles(): void }) {
+  const [color, setColor] = useState<HighlightColor>('yellow');
+  return (
+    <div className="empty hl-first">
+      <p className="hl-specimen" aria-hidden="true">
+        Select{' '}
+        <mark key={color} className={`hl-ink mark-${color}`}>
+          the words that matter
+        </mark>{' '}
+        and they are kept here, word for word.
+      </p>
+      <span className="hl-try" role="radiogroup" aria-label="Try a highlight color">
+        {HIGHLIGHT_COLORS.map((c) => (
+          <button
+            key={c}
+            type="button"
+            role="radio"
+            aria-checked={c === color}
+            aria-label={c}
+            title={`${c[0].toUpperCase()}${c.slice(1)}`}
+            className={`swatch mark-${c}${c === color ? ' on' : ''}`}
+            onClick={() => setColor(c)}
+          />
+        ))}
+      </span>
+      <h2>No highlights yet</h2>
+      <p>
+        Open a document, select words (or drag a box over a scan or picture) and pick a color. Every highlight in the
+        project is listed here.
+      </p>
+      <button onClick={goFiles}>Browse the files</button>
+    </div>
+  );
+}
+
 /** Every highlight in the project, by document, each opening its document at the place it marks. */
 export function HighlightsTab({
   ctx,
@@ -115,15 +169,11 @@ export function HighlightsTab({
   const anyByAi = useMemo(() => all.some((h) => h.by.startsWith('agent:')), [all]);
   // The highlights every choice but the color leaves: what the colors are counted in, so a color's count is what
   // choosing it would show.
-  const scoped = useMemo(() => {
-    const tests = terms.map((t) => new RegExp(termPattern(t), 'iu'));
-    return all.filter((h) => {
-      if (file && h.evidenceId !== file) return false;
-      const ai = h.by.startsWith('agent:');
-      if (who === 'ai' ? !ai : who === 'people' ? ai : who && h.by !== who) return false;
-      return tests.every((re) => re.test(h.quote) || re.test(h.comment));
-    });
-  }, [all, file, who, terms]);
+  const tests = useMemo(() => terms.map((t) => new RegExp(termPattern(t), 'iu')), [terms]);
+  const scoped = useMemo(
+    () => all.filter((h) => passes(h, { color: null, file, who, tests })),
+    [all, file, who, tests],
+  );
   const colorCounts = useMemo(() => {
     const counts = new Map<HighlightColor, number>();
     for (const h of scoped) counts.set(h.color, (counts.get(h.color) ?? 0) + 1);
@@ -261,14 +311,27 @@ export function HighlightsTab({
     );
   }
   if (highlights.length === 0) {
-    return (
-      <Empty icon="pencil" title="No highlights yet" action={<button onClick={goFiles}>Browse the files</button>}>
-        Open a document, select words (or drag a box over a scan or picture) and pick a color. Every highlight in the
-        project is listed here.
-      </Empty>
-    );
+    return <FirstHighlights goFiles={goFiles} />;
   }
   const narrowed = color !== null || file !== '' || who !== '' || terms.length > 0;
+  // With nothing to show: what was asked for, in words, and each single choice that, let go, would show something.
+  const nothing = groups.length === 0;
+  const asked = { color, file, who, tests };
+  const without = (drop: Partial<Narrowing>) => all.filter((h) => passes(h, { ...asked, ...drop })).length;
+  const ways = !nothing
+    ? []
+    : [
+        color && { n: without({ color: null }), label: 'in any color', go: () => narrow({ color: null }) },
+        terms.length > 0 && { n: without({ tests: [] }), label: 'with any words', go: () => narrow({ words: '' }) },
+        who && { n: without({ who: '' }), label: 'marked by anyone', go: () => narrow({ who: '' }) },
+        file && { n: without({ file: '' }), label: 'in every file', go: () => narrow({ file: '' }) },
+      ].filter((w): w is { n: number; label: string; go(): void } => Boolean(w) && (w as { n: number }).n > 0);
+  const askedFor = [
+    who === 'ai' ? 'by the AI assistant' : who === 'people' ? 'by people' : who ? `by ${by(who)}` : '',
+    file ? `in ${fileChoices.find((f) => f.id === file)?.name ?? 'that file'}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   return (
     <div className="scroll pad-lg stack" ref={scroller}>
       <div className="filter-bar hl-bar">
@@ -367,14 +430,29 @@ export function HighlightsTab({
           {allFolded ? 'Expand all' : 'Collapse all'}
         </button>
       </div>
-      {groups.length === 0 && (
-        <p className="muted">
-          {terms.length > 0 || who
-            ? 'No highlights match these filters.'
-            : file && color
-              ? `This file has no ${color} highlights.`
-              : `No highlights in ${color}.`}
-        </p>
+      {nothing && (
+        <div className="hl-none" role="status">
+          <p>
+            No {color ? `${color} ` : ''}highlights{askedFor && ` ${askedFor}`}
+            {terms.length > 0 && (
+              <>
+                {' '}
+                with <q className="hl-sought">{typed.trim()}</q>
+              </>
+            )}
+            .
+          </p>
+          {ways.length > 0 && (
+            <div className="row hl-ways">
+              <span className="muted small">There {ways[0].n === 1 ? 'is' : 'are'}</span>
+              {ways.map((w) => (
+                <button key={w.label} className="small" onClick={w.go}>
+                  {w.n} {w.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       )}
       <div key={color ?? 'all'} className={`stack hl-list${refiltered ? ' refiltered' : ''}`}>
         {drawn.map(({ list, rows }, i) => {

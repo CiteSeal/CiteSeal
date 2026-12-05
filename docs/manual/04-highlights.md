@@ -105,4 +105,9 @@ they were. Moving a document sets **Order** to **My order**, which stays on the 
 The order is kept for each project on this computer. The filters and what is folded are not kept when you leave the
 tab. A project with a great many highlights draws them as you scroll.
 
+Before anything is marked, the tab shows a line of print with a passage highlighted in it and the seven colors under
+it; press a color to see the passage in it. **Browse the files** goes to the Files tab. When the filters leave nothing,
+the tab says what was asked for ("No pink highlights by the AI assistant with “DNA”.") and, under it, what letting go
+of one filter would show, such as **1 in any color** or **3 marked by anyone**; press one to let that filter go.
+
 ![An area highlight drawn around a trial exhibit sticker, listed in the panel as "An area of the page" with its comment](../screens/area-highlight.png)

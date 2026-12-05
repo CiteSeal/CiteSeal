@@ -8718,7 +8718,9 @@ details[open] > :not(summary) {
     transform: translateY(-3px);
   }
 }
-/* Choosing a highlight color draws the marks again, left to right, the way a highlighter goes across a line. */
+/* Choosing a highlight color draws the marks again, left to right, the way a highlighter goes across a line. So is
+   the passage on the tab before anything is marked: once as it opens, and again for each color tried on it. */
+.hl-specimen mark.hl-ink,
 .hl-list.refiltered mark.hl-ink {
   background-image: linear-gradient(var(--hl-fill, var(--hl)), var(--hl-fill, var(--hl)));
   background-color: transparent;
@@ -8726,9 +8728,14 @@ details[open] > :not(summary) {
   animation: hl-stroke 0.5s var(--ease-out) both;
 }
 @media (prefers-color-scheme: dark) {
+  .hl-specimen mark.hl-ink,
   .hl-list.refiltered mark.hl-ink {
     --hl-fill: color-mix(in srgb, var(--hl) 24%, transparent);
   }
+}
+.hl-specimen mark.hl-ink {
+  animation-duration: 0.7s;
+  animation-delay: 0.2s;
 }
 @keyframes hl-stroke {
   from {
@@ -8744,6 +8751,7 @@ details[open] > :not(summary) {
   details[open] > :not(summary) {
     animation: fade-in 0.16s ease-out;
   }
+  .hl-specimen mark.hl-ink,
   .hl-list.refiltered mark.hl-ink {
     animation: none;
     background-size: 100% 100%;
@@ -10041,6 +10049,41 @@ details[open] > :not(summary) {
 /* The word filter keeps room for what its placeholder says; in a narrow window it takes a line of its own. */
 .hl-bar .filter-search {
   flex-basis: 300px;
+}
+/* Before anything is marked: a line of print as a document sets it, a passage in it highlighted, the colors under it. */
+.hl-specimen {
+  font-family: var(--serif, Georgia, serif);
+  font-size: 20px;
+  line-height: 1.5;
+  color: var(--text);
+  text-wrap: balance;
+  margin-bottom: 14px;
+}
+.hl-try {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 26px;
+}
+.empty .hl-try button {
+  margin-top: 0;
+}
+/* Nothing matches: said in the words of what was asked for, with what letting go of one choice would show. */
+.hl-none {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 6px 0;
+}
+.hl-none p {
+  margin: 0;
+}
+.hl-sought {
+  font-family: var(--serif, Georgia, serif);
+  overflow-wrap: anywhere;
+}
+.hl-ways {
+  flex-wrap: wrap;
+  gap: 6px;
 }
 /* A folded document is one line of a list, not a panel with nothing in it. */
 .hl-doc.shut {
