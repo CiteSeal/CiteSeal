@@ -34,19 +34,19 @@ export function register(app: App, ctx: RouteContext): void {
 
   // ---------- encrypted conversations ----------
 
+  /** The session's own columns, without its head, body or settings: those are read only where they are sent. */
   interface ChatRow {
     id: string;
     project_id: string;
     member_id: string;
-    head: string;
-    body: string;
     updated_at: string;
     shared: boolean;
     version: number;
-    config: string | null;
     config_version: number;
     key_epoch: number;
     rekey_needed_at: string | null;
+    /** Whether settings are stored, without reading them: they can be 100 KB. */
+    has_config: boolean;
   }
   /** Only the hash of a lock's token is kept. */
   interface LockRow {
@@ -87,12 +87,19 @@ export function register(app: App, ctx: RouteContext): void {
    * The session, locked for the rest of the transaction, with its lock. A lease that has run out is
    * cleared here, in the request that finds it, and what its holder had taken goes back in the queue,
    * so the next holder carries on where the run stopped. Nothing sweeps in the background.
+   *
+   * The conversation itself is never read here: the body can be megabytes, and most routes that come
+   * here (the queue, the lock, a save) have no use for it. Reading it on every lock renewal and queue
+   * poll was most of the database's network transfer. GET /chats/:id reads it separately.
    */
   const settle = async (sql: Sql, p: Principal, chatId: string) => {
-    const chat = await one<ChatRow>(sql, 'SELECT * FROM chats WHERE team_id = $1 AND id = $2 FOR UPDATE', [
-      p.teamId,
-      chatId,
-    ]);
+    const chat = await one<ChatRow>(
+      sql,
+      `SELECT id, project_id, member_id, updated_at, shared, version, config_version, key_epoch, rekey_needed_at,
+              config IS NOT NULL AS has_config
+       FROM chats WHERE team_id = $1 AND id = $2 FOR UPDATE`,
+      [p.teamId, chatId],
+    );
     if (!chat) throw new HttpError(404, 'Conversation not found.');
     await requireProject(sql, p, chat.project_id);
     let lock: LockRow | null =
@@ -176,6 +183,12 @@ export function register(app: App, ctx: RouteContext): void {
     const p = c.get('principal');
     const out = await db.tx(async (sql) => {
       const { chat, lock } = await settle(sql, p, c.req.param('id'));
+      // The one route that sends the conversation reads it here, on the row settle has already locked.
+      const content = (await one<{ head: string; body: string; config: string | null }>(
+        sql,
+        'SELECT head, body, config FROM chats WHERE team_id = $1 AND id = $2',
+        [p.teamId, chat.id],
+      ))!;
       // The session key is offered only to a writer's computer it was wrapped for.
       const mine = isWriter(p)
         ? await one<{ wrapped: string; wrapped_by: string; sig: string; epoch: number }>(
@@ -198,8 +211,8 @@ export function register(app: App, ctx: RouteContext): void {
         id: chat.id,
         projectId: chat.project_id,
         memberId: chat.member_id,
-        head: chat.head,
-        body: chat.body,
+        head: content.head,
+        body: content.body,
         updatedAt: chat.updated_at,
         shared: chat.shared,
         version: chat.version,
@@ -207,7 +220,7 @@ export function register(app: App, ctx: RouteContext): void {
         lock: lockView(lock),
         ...(isWriter(p)
           ? {
-              config: chat.config,
+              config: content.config,
               configVersion: chat.config_version,
               keyEpoch: chat.key_epoch,
               rekeyNeeded: chat.rekey_needed_at !== null,
@@ -265,7 +278,7 @@ export function register(app: App, ctx: RouteContext): void {
           'stale_key',
         );
       if (fresh) {
-        if (chat.config !== null && input.config === undefined)
+        if (chat.has_config && input.config === undefined)
           throw new HttpError(400, 'A new session key needs the settings encrypted with it.');
         if (!input.keys.some((k) => k.deviceId === p.deviceId))
           throw new HttpError(400, 'A new session key must be wrapped for the computer making it.');

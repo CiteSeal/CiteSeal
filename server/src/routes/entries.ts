@@ -19,9 +19,10 @@ export function register(app: App, ctx: RouteContext): void {
     const results = await db.tx(async (sql) => {
       // The row lock makes arrival order, and so the chain, the same for everyone.
       await requireProject(sql, p, projectId, true);
-      const last = await one<EntryRow>(
+      // Only the chain's tail is needed, not the whole last entry: it can be 400 KB.
+      const last = await one<{ seq: string; hash: string }>(
         sql,
-        'SELECT * FROM entries WHERE team_id = $1 AND project_id = $2 ORDER BY seq DESC LIMIT 1',
+        'SELECT seq, hash FROM entries WHERE team_id = $1 AND project_id = $2 ORDER BY seq DESC LIMIT 1',
         [p.teamId, projectId],
       );
       let seq = Number(last?.seq ?? 0);
