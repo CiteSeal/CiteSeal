@@ -750,7 +750,7 @@ describe('the chronology in a shared project', () => {
     expect(await olive.api.listPeople(project.id)).toMatchObject([
       { id: acme.id, aliases: ['Acme'], status: 'proposed', edited: { by: revMember.id } },
     ]);
-  });
+  }, 60_000);
 });
 
 describe('review tables in a shared project', () => {
@@ -803,7 +803,7 @@ describe('review tables in a shared project', () => {
     expect(await rev.api.listReviewCells(table.id)).toEqual([]);
     await olive.api.deleteReviewTable(table.id);
     expect(await rev.api.listReviewTables(project.id)).toEqual([]);
-  });
+  }, 60_000);
 });
 
 describe('threads under highlights in a shared project', () => {

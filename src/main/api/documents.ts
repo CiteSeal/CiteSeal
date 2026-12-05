@@ -16,7 +16,8 @@ import { fileKey } from '../fileindex';
 import { linksOfFile, notesByKey } from '../mentionLinks';
 import { textCopiesIn, textCopyLinksOf } from '../textCopies';
 import { deleteThreadReply, dropThread, editThreadReply, repliesUnder, replyToThread, resolveThread } from '../threads';
-import { AUDIO_EXT, UnsupportedDocument } from '../extract';
+import { AUDIO_EXT, pdfPagePictures, UnsupportedDocument } from '../extract';
+import { type PagePicture, wordsAsShown } from '../forensics/scanplace';
 import { detectType } from '../forensics/metadata';
 import { holdsDocuments, proposeParts } from '../forensics/documentParts';
 import { keepDocumentPassword } from '../passwords';
@@ -79,6 +80,26 @@ export function documentMethods(
   const { projectFor } = ctx.access;
   const { fileOfDocument } = ctx.storage;
   const { freeze, scanLines } = ctx.transcripts;
+
+  /**
+   * Where a scanned PDF page's picture sits on its page, remembered by the document's fingerprint: it is asked for
+   * every time the page comes into view. Null when the page has no such picture or the file cannot be read now, and
+   * then the words are laid as if the picture filled the page.
+   */
+  const pictures = new Map<string, PagePicture | null>();
+  const pictureOn = async (record: EvidenceRecord, page: number): Promise<PagePicture | null> => {
+    const key = `${record.sha256}:${page}`;
+    if (pictures.has(key)) return pictures.get(key)!;
+    let found: PagePicture | null;
+    try {
+      found = (await pdfPagePictures(evidence.readVerified(record), [page])).get(page) ?? null;
+    } catch {
+      return null;
+    }
+    if (pictures.size >= 5000) pictures.clear();
+    pictures.set(key, found);
+    return found;
+  };
   /** The link between a plain-text copy and its original, when this file is either (see textCopies.ts). */
   const copyLinks = (projectId: string, key: string) =>
     textCopyLinksOf(textCopiesIn(db, evidence, projectId, key), projectId, key, notesByKey(db, projectId));
@@ -130,7 +151,12 @@ export function documentMethods(
 
     async scanWords(projectId, evidenceId, page) {
       projectFor(projectId, false);
-      return scanLines(evidence.get(evidenceId, projectId), page);
+      const record = evidence.get(evidenceId, projectId);
+      const lines = await scanLines(record, page);
+      if (!lines || !/\.pdf$/i.test(record.name)) return lines;
+      // The words are kept as places in the page's picture; the screen lays them over the page as it is shown.
+      const picture = await pictureOn(record, page);
+      return picture ? wordsAsShown(lines, picture) : lines;
     },
 
     async pageTables(projectId, evidenceId, page) {

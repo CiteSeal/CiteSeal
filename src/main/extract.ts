@@ -5,6 +5,7 @@ import { tagPages, type PageLayout } from './forensics/layout';
 import { encodePng } from './forensics/heic';
 import { imageSize } from './forensics/imagesize';
 import { pictureFacts, type Matrix } from './forensics/pdfpage';
+import type { PagePicture } from './forensics/scanplace';
 import { readingRule, type PageReading } from './forensics/pagekind';
 import { readPage } from './forensics/readpage';
 import { suspectTextLayer } from './forensics/textlayer';
@@ -151,18 +152,32 @@ export async function pdfPageScanIn(
  * A page with no such picture, or whose drawing instructions cannot be read, is left out.
  */
 export async function pdfPicturePlacements(bytes: Buffer, pages: number[]): Promise<Map<number, Matrix>> {
+  const pictures = await pdfPagePictures(bytes, pages);
+  return new Map([...pictures].map(([n, p]) => [n, p.placement]));
+}
+
+/**
+ * The same, with the box of each page that a reader shows and the page's turn: what is needed to say where a place
+ * in the picture is on the page as shown (`wordsAsShown`).
+ */
+export async function pdfPagePictures(bytes: Buffer, pages: number[]): Promise<Map<number, PagePicture>> {
   const { getDocumentProxy, getResolvedPDFJS, registerImageDecoders } = await import('unpdf');
   registerImageDecoders();
   const pdf = await getDocumentProxy(new Uint8Array(bytes), PICTURE_OPTIONS);
-  const placed = new Map<number, Matrix>();
+  const placed = new Map<number, PagePicture>();
   try {
     const { OPS } = await getResolvedPDFJS();
     for (const n of pages) {
       const seen = await pdf
         .getPage(n)
-        .then(async (page) => pictureFacts(await page.getOperatorList(), OPS, page.view))
+        .then(async (page) => ({
+          facts: pictureFacts(await page.getOperatorList(), OPS, page.view),
+          view: [...page.view],
+          rotate: page.rotate,
+        }))
         .catch(() => null);
-      if (seen?.placement) placed.set(n, seen.placement);
+      if (seen?.facts.placement)
+        placed.set(n, { placement: seen.facts.placement, view: seen.view, rotate: seen.rotate });
     }
   } finally {
     await pdf.loadingTask.destroy();

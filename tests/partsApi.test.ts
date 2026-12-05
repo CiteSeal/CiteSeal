@@ -504,4 +504,27 @@ describe('child documents', () => {
       );
     });
   });
+
+  it('gives the screen a scanned page’s words where the page as shown has them, not where its picture does', async () => {
+    const f = await setup();
+    // A scan as scanners often write one: the picture is the whole sheet, and the page shown is cropped inside it.
+    const cropped = await PDFDocument.load(await scanPdf([{}]));
+    const { width, height } = cropped.getPage(0).getSize();
+    cropped.getPage(0).setCropBox(width * 0.01, height * 0.01, width * 0.98, height * 0.98);
+    f.fx.drive.put('/Case/cropped.pdf', Buffer.from(await cropped.save()));
+    const scan = await f.acquire('/Case/cropped.pdf');
+    await f.evidence.text(scan);
+    const [line] = (await f.api.scanWords(f.project.id, scan.id, 1))!;
+    // The recognizer put the second word at 0.1 of the picture across and 0.2 down: on the page as shown, which
+    // starts 0.01 of the picture in and is 0.98 of it wide, that is (0.1 - 0.01) / 0.98 across and likewise down.
+    expect(line[1].x0).toBeCloseTo(0.09 / 0.98, 3);
+    expect(line[1].y0).toBeCloseTo(0.19 / 0.98, 3);
+    expect(line[1].x1 - line[1].x0).toBeCloseTo(0.08 / 0.98, 3);
+    // What is kept beside the document is still the picture's own places, which everything else reads.
+    expect(f.evidence.keptWords(scan, 1)![0][1].x0).toBe(0.1);
+    // A scan whose picture fills its page is handed over as it is kept.
+    const volume = await f.acquire('/Case/volume.pdf');
+    await f.evidence.text(volume);
+    expect((await f.api.scanWords(f.project.id, volume.id, 2))![0][1].x0).toBe(0.1);
+  }, 60_000);
 });
