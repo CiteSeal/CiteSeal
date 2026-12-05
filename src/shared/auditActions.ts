@@ -43,6 +43,7 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   'evidence.integrity_failure': 'Fingerprint mismatch',
   'evidence.left_behind': 'Left behind',
   'evidence.not_found': 'Not found',
+  'evidence.positions': 'Word positions kept',
   'evidence.relocate': 'Found elsewhere',
   'evidence.save_copy': 'Copy saved',
   'evidence.save_derived': 'Saved to folder',

@@ -349,6 +349,50 @@ describe('text read by the recognizer', () => {
     expect(said.state.calls).toBe(4);
   });
 
+  it('keeps where its words sit with its text version, so it opens from it with its words, from the folder if need be', async () => {
+    const f = fixture();
+    const said = reader(() => 'Invoice 1042 is due on 14 March');
+    f.evidence.ocr = said.ocr;
+    const rec = await open(f, await scanPdf([{}, {}]));
+    await f.evidence.text(rec);
+    const words = f.evidence.keptWords(rec, 2);
+    expect(words?.flat()[0].text).toBe('Invoice');
+    const version = f.evidence.textVersionOf(rec)!;
+    expect(version.positions).toMatchObject({ sha256: expect.stringMatching(/^[0-9a-f]{64}$/) });
+    const file = f.evidence.positionsBytes(version)!;
+    expect(file.length).toBe(version.positions!.size);
+
+    // As on a teammate's computer: no reading of it here and no positions file, only the one saved beside the version.
+    const saved: Record<string, Buffer> = { [version.positions!.sha256]: file };
+    fs.rmSync(path.join(f.dir, 'evidence', version.positions!.sha256), { force: true });
+    expect(f.evidence.positionsBytes(version)).toBeNull();
+    f.evidence.fetchPositions = async (v) => saved[v.positions!.sha256] ?? null;
+    for (const dir of ['evidence', 'evidence-working'])
+      for (const name of fs.readdirSync(path.join(f.dir, dir)))
+        if (name.startsWith(rec.sha256) && name !== rec.sha256) fs.rmSync(path.join(f.dir, dir, name));
+    expect(f.evidence.keptWords(rec, 2)).toBeNull();
+
+    await f.evidence.text(rec);
+    expect(said.state.calls).toBe(2);
+    // The same words in the same places, to four decimal places of the page.
+    const near = (lines: typeof words) =>
+      lines!.flat().map((w) => [w.text, ...[w.x0, w.y0, w.x1, w.y1].map((n) => n.toFixed(3))]);
+    expect(near(f.evidence.keptWords(rec, 2))).toEqual(near(words));
+    // Taken from the folder, it is kept here for next time.
+    expect(f.evidence.positionsBytes(version)?.equals(file)).toBe(true);
+
+    // One that is not what the version records is not taken.
+    fs.rmSync(path.join(f.dir, 'evidence', version.positions!.sha256), { force: true });
+    saved[version.positions!.sha256] = Buffer.from('changed');
+    for (const name of fs.readdirSync(path.join(f.dir, 'evidence-working')))
+      if (name.startsWith(rec.sha256) && name !== rec.sha256) fs.rmSync(path.join(f.dir, 'evidence-working', name));
+    for (const name of fs.readdirSync(path.join(f.dir, 'evidence')))
+      if (name.startsWith(rec.sha256) && name !== rec.sha256) fs.rmSync(path.join(f.dir, 'evidence', name));
+    await f.evidence.text(rec);
+    expect(said.state.calls).toBe(2);
+    expect(f.evidence.keptWords(rec, 2)).toBeNull();
+  });
+
   it('makes a new text version when read again by another recognizer, and the earlier one keeps its own words', async () => {
     const f = fixture();
     let said = 'Invoice 1042 is due on 14 March';

@@ -918,8 +918,14 @@ describe('a table dismissed in a shared project', () => {
     await rev.api.getState();
     expect(rev.store.db.tableDismissals).toMatchObject([{ evidenceId: docId, page: 1, by: me.currentMemberId }]);
     const theirs = rev.store.db.evidence.find((e) => e.id === docId)!;
-    // The teammate's own reading of the same scan, with the decision applied: lines, and no table to copy.
+    let revRead = 0;
+    const revOcr = rev.evidence.ocr!;
+    rev.evidence.ocr = (...a) => (revRead++, revOcr(...a));
+    // The scan as the teammate has it, from the text version and the word positions saved beside it in the folder,
+    // with the decision applied: lines, and no table to copy. Text recognition does not run on their computer.
     expect((await rev.evidence.text(theirs)).pages[0]).toContain('Year Seen Rate\n2023 4 9');
+    expect(revRead).toBe(0);
+    expect(rev.evidence.keptWords(theirs, 1)?.flat()[0].text).toBe('Summary');
     expect(await rev.api.pageTables(project.id, docId, 1)).toEqual([]);
     expect(await rev.api.dismissedTables(project.id, docId, 1)).toMatchObject([{ rows: 4, columns: 3, applied: true }]);
 

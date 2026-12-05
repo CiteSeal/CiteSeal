@@ -128,6 +128,8 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       return `${who} exported the comments on ${doc(d.evidenceId, d.name)} as a PDF: ${num(d.highlights) ?? 0} highlight${num(d.highlights) === 1 ? '' : 's'} and ${num(d.findings) ?? 0} finding${num(d.findings) === 1 ? '' : 's'} (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;
     case 'evidence.save_derived':
       return `${who} saved ${doc(d.evidenceId, d.name)} as a new file in the ${str(d.folder) ?? '_CiteSeal'} folder${d.provider === 'local' ? ' on this computer' : ''} (SHA-256 ${hash(d.sha256)}).`;
+    case 'evidence.positions':
+      return `${who} kept where the words sit on the scanned pages of ${doc(d.evidenceId, d.name)} with it, as a file of its own (${bytes(num(d.size))}, SHA-256 ${hash(d.sha256)}).`;
     case 'evidence.save_copy':
       return `${who} saved a copy of ${doc(d.evidenceId, d.name)} to a file (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;
     case 'chat.export':

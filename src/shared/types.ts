@@ -894,6 +894,12 @@ export interface EvidenceRecord {
    * version that differs (made by an earlier reading, before it was read again) is not taken for its reading.
    */
   readingSha256?: string;
+  /**
+   * On a text version: the file of where each word sits on its scanned pages, and the tables found on them, kept with
+   * it (beside it in the app's folder of the project's cloud folder) so the document opens from its text version with
+   * its words selectable and its tables known, without being read again. Its SHA-256 and size, to check it by.
+   */
+  positions?: { sha256: string; size: number };
   name: string;
   path: string;
   /**

@@ -624,7 +624,14 @@ Once a document has a text version, that version is its reading. The app never r
 own: not when it is opened again, not after its downloaded copy was let go (as it is a few seconds after its last
 screen is closed, unless sealed copies are kept), and not after the app starts reading scans differently. The text
 version is fetched from the project's folder and the document opens with it. Only **Read again with text recognition**
-reads the pages again. What a text version does not hold is where each word sits on a scanned page, so a page in view
+reads the pages again.
+
+With the text version the app keeps a second file: where each word sits on the scanned pages, and the tables found
+there. For a document in Dropbox or OneDrive it is saved beside the text version in the `_CiteSeal` folder, named
+after it with `.positions.json.gz` added, and it is checked against the fingerprint the text version's record gives
+it, so a teammate's app takes it too. The document then opens from its text version with its words ready to select
+and highlight, on every page. A text version made before this has no such file; **Read again with text recognition**
+adds it (when the reading comes out the same, the text version stays the same one). Until then, a scanned page in view
 has its words found again for selecting and highlighting; its text stays the text version's.
 
 **View transcript** on the original shows the text version beside it, and **View original** on the text version

@@ -225,7 +225,7 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
   const tokenManagers = new Map<string, TokenManager>();
   const builtInCloud = deps.builtInCloud ?? BUILT_IN_CLOUD;
   const runs = new Map<string, AbortController>();
-  const { derivedPlace, queueDerived, storedName, saveAssistantDocument } = createDerivedCopies({
+  const { derivedPlace, queueDerived, storedName, positionsName, saveAssistantDocument } = createDerivedCopies({
     deps,
     store,
     evidence,
@@ -624,6 +624,15 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
   evidence.fetchShared = async (rec) => {
     const place = derivedPlace(rec);
     return place ? place.store.fetch(place.root, storedName(rec)) : null;
+  };
+  evidence.fetchPositions = async (version) => {
+    const place = derivedPlace(version);
+    return place ? place.store.fetch(place.root, positionsName(version)) : null;
+  };
+  // Positions kept with a version saved before: saved beside it (the version itself is there already, and left as it is).
+  evidence.onPositions = (version) => {
+    db.savedDerived = db.savedDerived.filter((id) => id !== version.id);
+    queueDerived(version.id);
   };
 
   // Documents are held only while they are being read, unless the person chose to keep sealed

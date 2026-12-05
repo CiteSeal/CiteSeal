@@ -72,7 +72,8 @@ anything there. It does add files of its own, in one folder, described next.
 The app makes some documents itself from yours:
 
 - a **frozen PDF** of a text document (see [frozen copies](03-files.md#frozen-copies-of-text-documents));
-- the **OCR text** of a picture or scan;
+- the **OCR text** of a picture or scan, with a file beside it of where each word sits on the scanned pages and the
+  tables found there (`… .ocr.txt.positions.json.gz`);
 - the **formatted transcript** a model writes of a scan or handwriting;
 - a **frame captured from a video**;
 - a **document the assistant wrote** in a session and was asked to save, such as a timeline (see

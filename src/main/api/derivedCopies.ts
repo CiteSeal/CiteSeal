@@ -74,6 +74,9 @@ export function createDerivedCopies({
       const file = storedName(rec);
       try {
         await place.store.save(place.root, file, evidence.readVerified(rec));
+        // A text version's word positions go beside it, under its name.
+        const positions = evidence.positionsBytes(rec);
+        if (positions) await place.store.save(place.root, positionsName(rec), positions);
         delete place.conn.cannotSave;
         settled();
         audit.append({
@@ -106,6 +109,8 @@ export function createDerivedCopies({
     store.save();
     void saveDerived();
   }
+  /** The name of a text version's positions file in the app's folder: the version's own, with its ending added. */
+  const positionsName = (rec: EvidenceRecord) => `${storedName(rec).slice(0, 160)}.positions.json.gz`;
   /** The name a copy has in the app's folder: the record's id and name, or for a document the assistant wrote, its own name. */
   const storedName = (rec: EvidenceRecord) =>
     rec.derivedFrom?.method === 'assistant-document' ? rec.name : derivedName(rec.id, rec.name);
@@ -207,5 +212,5 @@ export function createDerivedCopies({
       };
     }
   };
-  return { derivedPlace, saveDerived, queueDerived, storedName, saveAssistantDocument };
+  return { derivedPlace, saveDerived, queueDerived, storedName, positionsName, saveAssistantDocument };
 }

@@ -176,7 +176,8 @@ export function createReplica(deps: {
     if (
       entry.action === 'evidence.acquire' ||
       entry.action === 'evidence.derive' ||
-      entry.action === 'evidence.relocate'
+      entry.action === 'evidence.relocate' ||
+      entry.action === 'evidence.positions'
     ) {
       const evidence = db.evidence.find((e) => e.id === d.evidenceId);
       return evidence ? { evidence } : undefined;
@@ -326,6 +327,11 @@ export function createReplica(deps: {
       // A document found somewhere else by its fingerprint: only where it is changes, never what it is.
       const rec = db.evidence.find((e) => e.id === attach.evidence!.id);
       const got = attach.evidence;
+      // A text version given its word positions after it was made: only that is taken, and only where it has none.
+      if (rec && rec.sha256 === got.sha256 && !rec.positions && got.positions) {
+        rec.positions = got.positions;
+        store.save();
+      }
       if (
         rec &&
         rec.sha256 === got.sha256 &&

@@ -1,5 +1,6 @@
 import { transcriptPages } from './forensics/transcribe';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import path from 'node:path';
 import type {
   CloudEntry,
@@ -151,6 +152,21 @@ interface PageView {
 }
 
 /** The text read from a document, as it is kept beside the document's copy; `engine` is the recognizer's, when one read any of it. */
+/**
+ * What a text version's positions file holds: for the text version it goes with (by SHA-256), the words found on each
+ * page read by text recognition with their places, and the tables found there, as grids and counted.
+ */
+interface Positions {
+  v: 1;
+  textVersion: string;
+  words: Record<number, ScanWord[][]>;
+  grids: Record<number, PageTable[]>;
+  tables?: Record<number, number>;
+}
+
+/** A place on the page, a fraction of its size, to four places: a tenth of a pixel on a page drawn 1,000 wide. */
+const at4 = (n: number) => Math.round(n * 1e4) / 1e4;
+
 /** `fromVersion`: taken from a text version on record, which is the document's reading whichever recognizer made it. */
 type CachedText = ExtractedText & { name?: string; v?: number; engine?: string; fromVersion?: boolean };
 
@@ -203,6 +219,10 @@ export class EvidenceStore {
   onAcquire: ((rec: EvidenceRecord) => void) | null = null;
   /** A copy of a document the app derived, read back from where it was saved beside the originals, if one is there. */
   fetchShared: ((rec: EvidenceRecord) => Promise<Buffer | null>) | null = null;
+  /** The positions file saved beside a text version in the app's folder of the project's folder, or null. */
+  fetchPositions: ((version: EvidenceRecord) => Promise<Buffer | null>) | null = null;
+  /** A text version was given its positions file after it was made: it is saved beside it as well. */
+  onPositions: ((version: EvidenceRecord) => void) | null = null;
   /** Reads text in images and scanned pages. Set by the app; absent in most tests. */
   ocr: ExtractOptions['ocr'];
   /** How many scanned pages of one document are read at once: as many as the recognizer reads side by side. */
@@ -304,9 +324,11 @@ export class EvidenceStore {
    */
   forgetProject(projectId: string): void {
     const db = this.store.db;
-    const gone = new Set(db.evidence.filter((e) => e.projectId === projectId).map((e) => e.sha256));
+    // A text version's positions file is kept by its own SHA-256, and goes with it.
+    const shasOf = (e: EvidenceRecord) => [e.sha256, ...(e.positions ? [e.positions.sha256] : [])];
+    const gone = new Set(db.evidence.filter((e) => e.projectId === projectId).flatMap(shasOf));
     db.evidence = db.evidence.filter((e) => e.projectId !== projectId);
-    for (const e of db.evidence) gone.delete(e.sha256);
+    for (const e of db.evidence) for (const sha of shasOf(e)) gone.delete(sha);
     if (gone.size === 0) return;
     for (const dir of [this.dir, this.tmp]) {
       for (const name of fs.readdirSync(dir)) {
@@ -529,6 +551,8 @@ export class EvidenceStore {
       acquiredBy?: string;
       from?: Partial<Derivation>;
       logged?: Record<string, unknown>;
+      /** What else the record holds from the start (a text version's positions file), so teammates receive it too. */
+      extra?: Pick<EvidenceRecord, 'positions'>;
     },
   ): EvidenceRecord {
     const sha256 = sha256Hex(bytes);
@@ -550,6 +574,7 @@ export class EvidenceStore {
       acquiredAt: now(),
       acquiredBy: d.acquiredBy ?? d.actor,
       derivedFrom: { evidenceId: parent.id, sha256: parent.sha256, method: d.method, engine: d.engine, ...d.from },
+      ...d.extra,
     };
     this.store.db.evidence.push(rec);
     this.store.save();
@@ -1009,15 +1034,33 @@ export class EvidenceStore {
    * computers produce the same file. A document read again with another recognizer or other settings
    * gets a new version; the earlier one stays on record, and reads as the text it was made of.
    */
-  private ensureTextVersion(rec: EvidenceRecord, text: ExtractedText): void {
+  private ensureTextVersion(
+    rec: EvidenceRecord,
+    text: ExtractedText,
+    found?: { words?: Record<number, ScanWord[][]>; grids?: Record<number, PageTable[]> },
+  ): void {
     if (rec.derivedFrom || !text.ocr || Object.keys(text.ocr).length === 0) return;
     const bytes = this.textVersionBytes(rec, text);
     const sha256 = sha256Hex(bytes);
+    const positionsFor = (versionSha: string) => this.keepPositions(versionSha, text, found);
     const existing = this.textVersionOf(rec);
     const same = this.textVersionsOf(rec).find((e) => e.derivedFrom?.engine === this.ocrEngine && e.sha256 === sha256);
     if (same) {
       // Its copy was lost and the text read again came out the same: keep it this time.
       if (!this.hasCopy(same)) this.putBytes(sha256, bytes, true);
+      // Made before positions were kept with it, or they were not had: they are now, on record for teammates too.
+      const positions = same.positions ? null : positionsFor(same.sha256);
+      if (positions) {
+        same.positions = positions;
+        this.store.save();
+        this.audit.append({
+          actor: 'system',
+          projectId: same.projectId,
+          action: 'evidence.positions',
+          detail: { evidenceId: same.id, name: same.name, sha256: positions.sha256, size: positions.size },
+        });
+        this.onPositions?.(same);
+      }
       return;
     }
     // Read by this recognizer before: a new version only when a person asked for it to be read again and it read
@@ -1027,6 +1070,7 @@ export class EvidenceStore {
     // (a newer recognizer, a different machine), so it cannot be relied on to make this exact text again.
     // The first version made by a recognizer is told apart from later ones by a short hash of its name.
     const made = sha256Hex(Buffer.from(this.ocrEngine)).slice(0, 8) + (existing ? `:${sha256.slice(0, 8)}` : '');
+    const positions = positionsFor(sha256);
     this.derive(rec, bytes, {
       method: 'ocr-text',
       engine: this.ocrEngine,
@@ -1035,7 +1079,72 @@ export class EvidenceStore {
       ending: 'ocr.txt',
       fileRef: `derived:${rec.id}:ocr-text:${made}`,
       logged: { engine: this.ocrEngine, causedBy: rec.acquiredBy },
+      ...(positions ? { extra: { positions } } : {}),
     });
+  }
+
+  /**
+   * Keeps with a text version where each word sits on the pages read by text recognition, and the tables found there,
+   * as a file of its own (gzipped JSON), for the version of that SHA-256. Its SHA-256 and size, to record on the
+   * version; null when no words were found to keep.
+   */
+  private keepPositions(
+    versionSha: string,
+    text: ExtractedText,
+    found?: { words?: Record<number, ScanWord[][]>; grids?: Record<number, PageTable[]> },
+  ): { sha256: string; size: number } | null {
+    const words = Object.fromEntries(
+      Object.entries(found?.words ?? {}).map(([page, lines]) => [
+        page,
+        lines.map((line) => line.map((w) => ({ ...w, x0: at4(w.x0), y0: at4(w.y0), x1: at4(w.x1), y1: at4(w.y1) }))),
+      ]),
+    );
+    if (Object.keys(words).length === 0) return null;
+    const held: Positions = {
+      v: 1,
+      textVersion: versionSha,
+      words,
+      grids: found?.grids ?? {},
+      ...(text.tables ? { tables: text.tables } : {}),
+    };
+    const bytes = zlib.gzipSync(Buffer.from(JSON.stringify(held)), { level: 9 });
+    const sha256 = sha256Hex(bytes);
+    this.putBytes(sha256, bytes, true);
+    return { sha256, size: bytes.length };
+  }
+
+  /** The bytes of a text version's positions file, when it is held on this computer. */
+  positionsBytes(version: EvidenceRecord): Buffer | null {
+    const want = version.positions;
+    if (!want) return null;
+    const file = path.join(this.dir, want.sha256);
+    if (!fs.existsSync(file)) return null;
+    const bytes = fs.readFileSync(file);
+    return sha256Hex(bytes) === want.sha256 ? bytes : null;
+  }
+
+  /**
+   * A text version's positions file, from this computer or else from beside it in the project's folder, checked
+   * against the SHA-256 on the version and that it is the one made with it. Null when there is none to be had.
+   */
+  private async positionsOf(version: EvidenceRecord): Promise<Positions | null> {
+    const want = version.positions;
+    if (!want) return null;
+    let bytes = this.positionsBytes(version);
+    if (!bytes && this.fetchPositions) {
+      const fetched = await this.fetchPositions(version).catch(() => null);
+      if (fetched && sha256Hex(fetched) === want.sha256) {
+        this.putBytes(want.sha256, fetched, true);
+        bytes = fetched;
+      }
+    }
+    if (!bytes) return null;
+    try {
+      const held = JSON.parse(zlib.gunzipSync(bytes).toString('utf8')) as Positions;
+      return held.v === 1 && held.textVersion === version.sha256 ? held : null;
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -1402,7 +1511,18 @@ export class EvidenceStore {
         recognized.length === OLD_OCR_LIMIT && parsed.pages.length > OLD_OCR_LIMIT
           ? parsed.pages.map((_, i) => i + 1).filter((n) => n > Math.max(...recognized) && !(n in (parsed.ocr ?? {})))
           : [];
-      const read: ExtractedText = { ...parsed, ...(unread.length > 0 ? { unread } : {}) };
+      // Where its words sit, and its tables, kept with the version: laid beside the copy as a reading lays them.
+      const positions = await this.positionsOf(version);
+      for (const [page, lines] of Object.entries(positions?.words ?? {}))
+        atomicWrite(this.wordsFile(rec, Number(page)), JSON.stringify(lines));
+      for (const [page, tables] of Object.entries(positions?.grids ?? {}))
+        atomicWrite(this.tablesFile(rec, Number(page)), JSON.stringify(tables));
+      if (positions) this.forgetDismissed();
+      const read: ExtractedText = {
+        ...parsed,
+        ...(unread.length > 0 ? { unread } : {}),
+        ...(positions?.tables && Object.keys(positions.tables).length > 0 ? { tables: positions.tables } : {}),
+      };
       atomicWrite(
         this.textCacheFile(rec),
         JSON.stringify({
@@ -1585,7 +1705,7 @@ export class EvidenceStore {
       const [from, to] = part.derivedFrom!.pages!;
       if (to <= extracted.pages.length) this.keepPartReading(part, rec, from, textOfPages(extracted, from, to));
     }
-    this.ensureTextVersion(rec, extracted);
+    this.ensureTextVersion(rec, extracted, { words, grids });
     this.noteReading(rec, extracted);
     return extracted;
   }
