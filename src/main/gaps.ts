@@ -15,7 +15,7 @@ function span(pages: string): [number, number] | null {
   return [a, m[2] ? Number(m[2]) : a];
 }
 
-interface Reading {
+export interface Reading {
   evidenceId: string;
   pages: [number, number];
   by: string;
@@ -49,11 +49,17 @@ function readingOf(r: ToolResult): { evidenceId: string; pages: [number, number]
   }
 }
 
-/** The passages a project's models were not sent, oldest first, each with whether it has been read since. */
-export function unreadPassages(sessions: { meta: ChatMeta; turns: Turn[] }[]): UnreadPassage[] {
+/** What one session holds for `unreadPassages`: the passages withheld in it, and the pages it read. */
+export interface SessionMarks {
+  gaps: UnreadPassage[];
+  readings: Reading[];
+}
+
+/** One session's withheld passages and readings, worked out once and kept until the session changes. */
+export function sessionMarks({ meta, turns }: { meta: ChatMeta; turns: Turn[] }): SessionMarks {
   const gaps: UnreadPassage[] = [];
   const readings: Reading[] = [];
-  for (const { meta, turns } of sessions) {
+  {
     const label = meta.modelLabel?.split(' · ').pop() ?? meta.modelLabel ?? '';
     for (const { result: r, by } of steps(turns, label)) {
       const at = r.startedAt ?? meta.createdAt;
@@ -76,6 +82,19 @@ export function unreadPassages(sessions: { meta: ChatMeta; turns: Turn[] }[]): U
       if (read) readings.push({ ...read, by, chatId: meta.id, at });
     }
   }
+  return { gaps, readings };
+}
+
+/** The passages a project's models were not sent, oldest first, each with whether it has been read since. */
+export function unreadPassages(sessions: { meta: ChatMeta; turns: Turn[] }[]): UnreadPassage[] {
+  return unreadFromMarks(sessions.map(sessionMarks));
+}
+
+/** The same, from each session's marks: a passage withheld in one is read if a reading in any covers it. */
+export function unreadFromMarks(marks: SessionMarks[]): UnreadPassage[] {
+  // Copies: what is kept for a session is not changed by what another session closes.
+  const gaps = marks.flatMap((m) => m.gaps.map((g) => ({ ...g })));
+  const readings = marks.flatMap((m) => m.readings);
   for (const g of gaps) {
     if (g.readLater) continue;
     const want = span(g.pages);

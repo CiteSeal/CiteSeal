@@ -222,12 +222,29 @@ export function chronologyConflicts(facts: Fact[]): ChronologyConflict[] {
     figures: figures(f.statement),
     bounds: [factDateBounds(f.date)[0], factDateBounds(f.until ?? f.date)[1]] as [number, number],
   }));
+  // Only two facts that share at least four words can be about one event, so each fact is compared only with those it
+  // shares a word with, counted through a list of the facts each word is in, rather than with every other fact: a
+  // chronology of 600 facts is 180,000 pairs, which held the window for a tenth of a second.
+  const withWord = new Map<string, number[]>();
+  read.forEach((x, i) => {
+    for (const w of x.topic) (withWord.get(w) ?? withWord.set(w, []).get(w)!).push(i);
+  });
+  const sharedWith = new Int32Array(read.length);
   const out: ChronologyConflict[] = [];
-  for (let i = 0; i < read.length; i++)
-    for (let j = i + 1; j < read.length; j++) {
-      const [x, y] = [read[i], read[j]];
-      let shared = 0;
-      for (const w of x.topic) if (y.topic.has(w)) shared++;
+  for (let i = 0; i < read.length; i++) {
+    const x = read[i];
+    const met: number[] = [];
+    for (const w of x.topic)
+      for (const j of withWord.get(w)!) {
+        if (j <= i) continue;
+        if (sharedWith[j]++ === 0) met.push(j);
+      }
+    // In the order of the facts, as comparing every pair gave them.
+    met.sort((a, b) => a - b);
+    for (const j of met) {
+      const shared = sharedWith[j];
+      sharedWith[j] = 0;
+      const y = read[j];
       const union = x.topic.size + y.topic.size - shared;
       if (shared < 4 || shared / union < 0.6) continue;
       const [first, second] = compareFacts(x.f, y.f) <= 0 ? [x, y] : [y, x];
@@ -241,6 +258,7 @@ export function chronologyConflicts(facts: Fact[]): ChronologyConflict[] {
       if (onlyA.length && onlyB.length)
         out.push({ a: first.f.id, b: second.f.id, kind: 'figure', figures: [onlyA, onlyB] });
     }
+  }
   return out;
 }
 

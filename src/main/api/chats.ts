@@ -25,7 +25,7 @@ import { SyncHttpError } from '../sync';
 import { accessOf, fitThinking, missingKey, modelOf } from '../../shared/providers';
 import { THINKING_ORDER } from '../../shared/types';
 import { contextUse, inProcessRunner } from '../agent/loop';
-import { unreadPassages } from '../gaps';
+import { sessionMarks, type SessionMarks, unreadFromMarks } from '../gaps';
 import { liveStepForScreen, turnsForScreen } from './screenCopy';
 import { localHost } from '../agent/host';
 import { createTools } from '../agent/tools';
@@ -92,6 +92,8 @@ export function chatMethods(
   const { me, projectFor } = ctx.access;
   const { connectorFor, saveAssistantDocument, search } = ctx.storage;
   const { publicIpFor, modelFor, profileById } = ctx.models;
+  /** Each session's withheld passages and readings, with the turns they were worked out from (see unreadPassages). */
+  const marksKept = new Map<string, { version: string; marks: SessionMarks }>();
   /** Helpers' questions waiting on the reviewer, by question id. */
   const helperQuestions = new Map<string, { chatId: string; answer(text: string): void }>();
   const { freeze, transcribe, scanLines } = ctx.transcripts;
@@ -649,11 +651,20 @@ export function chatMethods(
 
     async unreadPassages(projectId) {
       projectFor(projectId, false);
-      // This computer's own sessions: a teammate's are read where they ran.
-      const sessions = db.chats
+      // This computer's own sessions: a teammate's are read where they ran. Each session is read only when it has
+      // changed since it was last read for this: a project of long sessions otherwise parses every turn of every
+      // one each time its Chronology or Findings opens.
+      const marks = db.chats
         .filter((c) => c.projectId === projectId)
-        .map((meta) => ({ meta, turns: store.loadChat(meta.id).turns }));
-      return unreadPassages(sessions);
+        .map((meta) => {
+          const version = `${store.turnsVersion(meta.id)}|${meta.title}|${meta.modelLabel ?? ''}`;
+          const kept = marksKept.get(meta.id);
+          if (kept?.version === version) return kept.marks;
+          const marks = sessionMarks({ meta, turns: store.loadChat(meta.id).turns });
+          marksKept.set(meta.id, { version, marks });
+          return marks;
+        });
+      return unreadFromMarks(marks);
     },
 
     async backupReader(projectId) {

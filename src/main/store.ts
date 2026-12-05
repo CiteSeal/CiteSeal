@@ -330,6 +330,14 @@ export class Store {
     }
   }
 
+  /**
+   * What a session's turns are, as one string of their fingerprints, read without the turns: it changes when any
+   * turn is added, replaced or removed. For keeping what is worked out from a session until the session changes.
+   */
+  turnsVersion(chatId: string): string {
+    return this.turnHashes(chatId).join('');
+  }
+
   private turnHashes(chatId: string): string[] {
     let hashes = this.turnsWritten.get(chatId);
     if (!hashes) {

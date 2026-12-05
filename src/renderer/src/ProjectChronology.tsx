@@ -29,8 +29,13 @@ import { Picker } from './Picker';
 
 // The Chronology tab: the project's dated events, each with the passages that show it.
 
-/** How many facts are drawn at first, and how many more each time the list is scrolled near its end. */
-const PAGE = 150;
+/**
+ * How many facts are drawn at first: several screens of them, few enough that the tab opens without a pause (150,
+ * each with its quotes and buttons, held the window for over a tenth of a second). More are drawn, PAGE at a time,
+ * as the list is scrolled near its end.
+ */
+const FIRST = 40;
+const PAGE = 100;
 
 export function ChronologyTab({
   ctx,
@@ -95,7 +100,7 @@ export function ChronologyTab({
   const sealedBefore = useRef<Set<string> | null>(null);
   /** The fact just added or changed: brought into view where it now sits in time, and marked for a moment. */
   const [landed, setLanded] = useState<string | null>(null);
-  const [limit, setLimit] = useState(PAGE);
+  const [limit, setLimit] = useState(FIRST);
 
   // Worked out once per load: the lists for the menus, and each fact's words in one string for the filter.
   const index = useMemo(() => {
@@ -178,7 +183,7 @@ export function ChronologyTab({
   }, [sealedKey, viewKey, loaded]);
 
   // A changed filter starts again from the top of the list.
-  useEffect(() => setLimit(PAGE), [needle, person, issue, status, from, to]);
+  useEffect(() => setLimit(FIRST), [needle, person, issue, status, from, to]);
   // A fact asked for by a search result, or just added, is drawn however far down it is.
   const focusAt = focus?.factId ? shown.findIndex((f) => f.id === focus.factId) : -1;
   const landedAt = landed ? shown.findIndex((f) => f.id === landed) : -1;
