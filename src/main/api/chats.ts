@@ -294,7 +294,7 @@ export function chatMethods(
           });
         if (!sees && !(visionProfile && visionProvider))
           throw new Error(
-            `${profile.name} does not read pictures, and this project has no model set to look at pictures for it. Choose one on the project's Settings tab, or have transcripts made from the text read by OCR.`,
+            `${profile.name} does not read pictures, and this project has no model set to look at pictures for it. Choose one under Project settings › Models, in the project's ⋯ menu, or have transcripts made from the text read by OCR.`,
           );
         return transcribe(rec, `agent:${member.id}`, {
           ...run,

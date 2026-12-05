@@ -1,10 +1,11 @@
 # 12. Audit, evidence and export
 
-What makes a review something you can stand behind: the **Audit** tab's record of everything that happened, the evidence record kept for every document opened, and the report you export at the end.
+What makes a review something you can stand behind: the audit log's record of everything that happened, the evidence record kept for every document opened, and the report you export at the end.
 
 ## Audit log
 
-The **Audit** tab shows what happened in the project: who did what, every step the assistant took, what was sent to
+The audit log is in the project's **⋯** menu, under **Project settings** › **Audit log**. It shows what happened in
+the project: who did what, every step the assistant took, what was sent to
 which model in each call, and which model, at which address, produced each reply. Entries cannot be edited. Each
 carries a fingerprint of the project's entry before it, so a changed or deleted entry shows; this link from entry to
 entry is the project's chain. **Verify the audit log** recomputes this project's chain, and only this project's: a

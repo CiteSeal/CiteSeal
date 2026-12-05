@@ -4,7 +4,7 @@ import type { Ctx } from './App';
 import type { Section } from './Settings';
 import { avatarTone, count } from './ui';
 
-// The Team tab: who is in the project and what each may do.
+// Project settings › Team: who is in the project and what each may do.
 
 /** What each role can do in a project, in plain words. */
 const ROLE_CAN: Record<Member['role'], string> = {

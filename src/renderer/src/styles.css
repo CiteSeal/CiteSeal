@@ -10443,3 +10443,12 @@ details[open] > :not(summary) {
     display: none;
   }
 }
+
+/* A project's settings: wide enough for its audit log; each section scrolls with the window, under the tabs. */
+.modal.project-settings-modal {
+  width: min(1180px, 94vw);
+}
+.project-settings-modal .modal-body > .scroll.pad-lg {
+  overflow: visible;
+  padding: 12px 0 0;
+}

@@ -1,6 +1,6 @@
 # 10. Working as a team
 
-This chapter covers who can do what in a project, and how a team shares projects across computers. The **Team** tab shows a project's members; the rest is set up under Settings.
+This chapter covers who can do what in a project, and how a team shares projects across computers. A project's members are under **Project settings** › **Team**, in its **⋯** menu; the rest is set up under Settings.
 
 ## Roles
 
@@ -105,11 +105,11 @@ It works once and expires after seven days. **Add a computer** gives a link for 
 
 ### Sharing a project
 
-A project created while connected is a shared project. Open its **Team** tab, headed **Who can open this project**,
+A project created while connected is a shared project. In its **⋯** menu, open **Project settings** › **Team**, headed **Who can open this project**,
 and switch on each person who should have it. Each row shows what that person's role lets them do and whether they
 have access. Each person's computer must be verified first; the app tells you whose is not. A shared project reads its
 documents from cloud folders only: a folder on one person's computer cannot be added. If you are the only
-member, the tab offers **Invite a teammate**, which opens Settings › Team.
+member, it offers **Invite a teammate**, which opens Settings › Team.
 
 Nobody sees a shared project until they are added to it, owners included, because seeing a project means holding
 its key.
@@ -134,8 +134,8 @@ log.
    cannot open those files.
 5. Press **Move to the team**.
 
-The project then appears in the team workspace as yours, with nobody else on it. Add people on its **Team** tab as
-usual. Its folders on this computer are replaced by the cloud folders you chose, and each document found there gets a
+The project then appears in the team workspace as yours, with nobody else on it. Add people under its **Project settings** ›
+**Team** as usual. Its folders on this computer are replaced by the cloud folders you chose, and each document found there gets a
 log entry saying where it was and where it is now.
 
 The people under **People on this computer** are not team accounts, so everything they did is credited to you in the team. Each moved

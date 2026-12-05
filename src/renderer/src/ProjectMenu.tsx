@@ -12,8 +12,10 @@ import { type ExportFormat, type ExportResult, type Project } from '../../shared
 import { api } from './api';
 import type { Ctx } from './App';
 import { CopyValue, errorText, Field, fmtSize, Icon, Modal, SealCheck } from './ui';
+import { ProjectSettingsModal } from './ProjectSettings';
+import type { Section } from './Settings';
 
-// A project's own menu: export the review, rename it, delete it.
+// A project's own menu: rename it, its settings (models, team, audit log), export the review, delete it.
 
 /** An export just saved: its name and size, and the fingerprint the audit log recorded for it. */
 export function ExportSaved({
@@ -241,14 +243,17 @@ export function ProjectMenu({
   project,
   vertical,
   className,
+  openSettings,
 }: {
   ctx: Ctx;
   project: Project;
   vertical?: boolean;
   className?: string;
+  /** Opens the app's settings at a section, for the project settings' Team section to invite someone. */
+  openSettings(at: Section): void;
 }) {
   const [open, setOpen] = useState<{ top: number; right: number } | null>(null);
-  const [dialog, setDialog] = useState<'edit' | 'export' | 'delete' | null>(null);
+  const [dialog, setDialog] = useState<'edit' | 'settings' | 'export' | 'delete' | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const me = currentMember(ctx.state.workspace);
@@ -317,7 +322,7 @@ export function ProjectMenu({
       items[(to + items.length) % items.length]?.focus();
     }
   };
-  const pick = (d: 'edit' | 'export' | 'delete') => () => {
+  const pick = (d: 'edit' | 'settings' | 'export' | 'delete') => () => {
     close(false);
     setDialog(d);
   };
@@ -348,6 +353,9 @@ export function ProjectMenu({
                 <Icon name="pencil" /> <span>Edit project</span>
               </button>
             )}
+            <button role="menuitem" onClick={pick('settings')}>
+              <Icon name="gear" /> <span>Project settings</span>
+            </button>
             <button role="menuitem" onClick={pick('export')}>
               <Icon name="external" /> <span>Export review</span>
             </button>
@@ -363,6 +371,9 @@ export function ProjectMenu({
           document.body,
         )}
       {dialog === 'edit' && <EditProject ctx={ctx} project={project} onClose={() => setDialog(null)} />}
+      {dialog === 'settings' && (
+        <ProjectSettingsModal ctx={ctx} project={project} openSettings={openSettings} onClose={() => setDialog(null)} />
+      )}
       {dialog === 'export' && <ExportReview ctx={ctx} project={project} onClose={() => setDialog(null)} />}
       {dialog === 'delete' && <DeleteProject ctx={ctx} project={project} onClose={() => setDialog(null)} />}
     </>

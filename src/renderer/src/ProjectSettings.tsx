@@ -1,4 +1,5 @@
-// The project's Settings tab: which models it uses on this computer, and what its transcripts are made from.
+// A project's settings, from its ⋯ menu: the models it uses on this computer and what its transcripts are made from,
+// who is in it, and its audit log.
 import type { ModelProfile, Project } from '../../shared/types';
 import { usableModel } from '../../shared/providers';
 import { seesPictures } from '../../shared/vision';
@@ -6,11 +7,15 @@ import { api } from './api';
 import type { Ctx } from './App';
 import { modelsFor } from './ModelChoice';
 import type { Section } from './Settings';
-import { Field } from './ui';
+import { Field, Modal, TabList } from './ui';
+import { useState } from 'react';
+import { currentMember } from './derived';
+import { AuditTab } from './ProjectAudit';
+import { TeamTab } from './ProjectTeam';
 
 const label = (p: ModelProfile) => `${p.name} · ${p.model}`;
 
-export function ProjectSettingsTab({
+function ModelsSection({
   ctx,
   project,
   readOnly,
@@ -166,5 +171,51 @@ export function ProjectSettingsTab({
         </span>
       </div>
     </div>
+  );
+}
+
+const SECTIONS = ['Models', 'Team', 'Audit log'] as const;
+export type ProjectSection = (typeof SECTIONS)[number];
+
+/** The project's settings screen: its models, who is in it, and its audit log, each a section of its own. */
+export function ProjectSettingsModal({
+  ctx,
+  project,
+  openSettings,
+  initial,
+  onClose,
+}: {
+  ctx: Ctx;
+  project: Project;
+  openSettings(at: Section): void;
+  initial?: ProjectSection;
+  onClose(): void;
+}) {
+  const [section, setSection] = useState<ProjectSection>(initial ?? 'Models');
+  const readOnly = currentMember(ctx.state.workspace)?.role === 'viewer' || Boolean(project.movedTo);
+  return (
+    <Modal title={`${project.name} · Project settings`} onClose={onClose} wide fixed className="project-settings-modal">
+      <TabList
+        label="Project settings sections"
+        className="tabs"
+        tabs={SECTIONS}
+        value={section}
+        onChange={setSection}
+      />
+      {section === 'Models' && (
+        <ModelsSection ctx={ctx} project={project} readOnly={readOnly} openSettings={openSettings} />
+      )}
+      {section === 'Team' && (
+        <TeamTab
+          ctx={ctx}
+          project={project}
+          openSettings={(at) => {
+            onClose();
+            openSettings(at);
+          }}
+        />
+      )}
+      {section === 'Audit log' && <AuditTab ctx={ctx} project={project} />}
+    </Modal>
   );
 }

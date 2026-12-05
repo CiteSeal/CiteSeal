@@ -293,7 +293,7 @@ export function App() {
                 <span className="nav-title">{p.name}</span>
                 <span className="nav-sub">{count(p.sources.length, 'source', 'sources')}</span>
               </button>
-              <ProjectMenu ctx={ctx} project={p} vertical className="nav-kebab" />
+              <ProjectMenu ctx={ctx} project={p} vertical className="nav-kebab" openSettings={setSettingsAt} />
             </div>
           ))}
         </nav>

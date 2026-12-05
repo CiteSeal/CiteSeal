@@ -18,6 +18,7 @@ The project is created empty; you add its documents next.
 
 A project's actions are in the **⋯** menu at its top right, and in the **⋮** menu that appears beside it in the sidebar
 when you point at it. **Edit project** changes its name and description; the change is recorded in the audit log.
+**Project settings** holds its models, its team and its audit log (see [Project settings](#project-settings)).
 
 An owner also sees **Delete project…** there. After you confirm, the app deletes the project's sessions, findings,
 notes, labels, evidence copies and any files added to it. A shared project is deleted from the team workspace for
@@ -28,11 +29,18 @@ the project, so the chain still verifies, and adds one recording the deletion.
 
 ## Project settings
 
-The project's **Settings** tab, the last of its tabs, chooses the models the project uses and what its transcripts
-are made from. The choices are kept on this computer, as your AI models and their keys are, so each teammate makes
+**Project settings**, in the project's **⋯** menu (at its top right, or beside it in the sidebar), opens a window with
+three sections:
+
+- **Models**: the models the project uses and what its transcripts are made from, described below.
+- **Team**: who can open the project and what each may do (see [chapter 10](10-teams.md#sharing-a-project)).
+- **Audit log**: everything that happened in the project (see
+  [chapter 12](12-audit-evidence-and-export.md#audit-log)).
+
+The choices under **Models** are kept on this computer, as your AI models and their keys are, so each teammate makes
 their own on theirs. Each change is recorded in the audit log. Viewers see the choices but cannot change them.
 
-![The project's Settings tab: DeepSeek as the default model and the backup model for refusals, Qwen Token Plan as the model for pictures with the note that DeepSeek reads pictures itself, and transcripts made from page pictures](../screens/project-settings.png)
+![Project settings, Models section: DeepSeek as the default model and the backup model for refusals, Qwen Token Plan as the model for pictures with the note that DeepSeek reads pictures itself, and transcripts made from page pictures](../screens/project-settings.png)
 
 - **Default model.** The model a new session in this project starts on. Left at **The default under Settings › AI
   models**, a session starts on that one, as in any other project. A session can still switch to another model in
@@ -430,8 +438,8 @@ A quotation in a saved document is held to the same rule as one in a finding. Th
 document and page, and on saving, the app checks every quotation word for word against the stored text of that page,
 ignoring differences in spacing. If any quotation is not found, or a page does not exist, nothing is saved: the
 assistant is told which citations failed, fixes or drops them, and saves again. Each refusal is recorded in the audit
-log, and the audit log entry recording the saved document says how many quotations were checked. Both are on the
-**Audit** tab.
+log, and the audit log entry recording the saved document says how many quotations were checked. Both are in the
+project's audit log (**⋯** › **Project settings** › **Audit log**).
 
 In the saved file, a checked quotation reads as the words, then the document and page in brackets:
 “renews automatically” (contract.pdf, p. 6). On the document screen, the document and page is a link that opens that

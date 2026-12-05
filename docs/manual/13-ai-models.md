@@ -248,7 +248,7 @@ then on, when a session's or helper's model is refused a passage, a helper on th
 for the same task, and its report takes the place of the refused text, so the session goes on with nothing left out.
 The step is marked **read by … instead**. The choice is kept on this computer, recorded in the audit log, and undone
 with **Stop**; every call the backup makes is audited under its own name. It can also be chosen, or changed, as
-**Backup model for refusals** on the project's **Settings** tab
+**Backup model for refusals** under the project's **Project settings**
 ([chapter 2](02-projects-and-sessions.md#project-settings)). The app never sends pages to another
 model unless you chose one here.
 

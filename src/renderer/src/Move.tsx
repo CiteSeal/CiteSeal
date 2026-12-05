@@ -133,7 +133,10 @@ function MoveModal({
     try {
       await api.moveProject(project.id, targets(), leaveBehind);
       await ctx.refresh();
-      ctx.notify(`“${project.name}” is now in ${ctx.state.workspace.name}. Add people to it on its Team tab.`, 'info');
+      ctx.notify(
+        `“${project.name}” is now in ${ctx.state.workspace.name}. Add people to it under Project settings › Team, in its ⋯ menu.`,
+        'info',
+      );
       onMoved();
     } catch (err) {
       setError(errorText(err));

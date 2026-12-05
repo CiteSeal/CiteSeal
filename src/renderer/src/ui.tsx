@@ -37,7 +37,15 @@ const FOCUSABLE =
  * opens, Tab cycles through its controls, Escape closes it, and focus goes back to where it was.
  */
 /** `fixed`: the window keeps one size whatever it shows, and its content scrolls inside it. */
-export function Modal(props: { title: string; onClose(): void; children: ReactNode; wide?: boolean; fixed?: boolean }) {
+export function Modal(props: {
+  title: string;
+  onClose(): void;
+  children: ReactNode;
+  wide?: boolean;
+  fixed?: boolean;
+  /** A class of its own, for a dialog that needs another size. */
+  className?: string;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(props.onClose);
   close.current = props.onClose;
@@ -70,7 +78,7 @@ export function Modal(props: { title: string; onClose(): void; children: ReactNo
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
       <div
         ref={box}
-        className={`modal${props.wide ? ' wide' : ''}${props.fixed ? ' fixed' : ''}`}
+        className={`modal${props.wide ? ' wide' : ''}${props.fixed ? ' fixed' : ''}${props.className ? ` ${props.className}` : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={props.title}

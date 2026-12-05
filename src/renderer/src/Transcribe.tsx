@@ -23,7 +23,7 @@ export function TranscribeDialog({
   record: EvidenceRecord;
   /**
    * What the copy is made from when the dialog opens; "pictures" offers only models that read pictures. Left out, it
-   * is what the project's Settings tab says.
+   * is what the project's settings say.
    */
   from?: 'ocr' | 'pictures';
   onClose(): void;

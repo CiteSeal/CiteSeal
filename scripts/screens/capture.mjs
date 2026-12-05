@@ -177,6 +177,16 @@ const tab = async (name) => {
   await w.getByRole('tab', { name }).click();
   await w.waitForTimeout(800);
 };
+// A section of the project's settings, opened from the ⋯ menu at the project's top right.
+const projectSettings = async (section) => {
+  await w
+    .locator('.project-head')
+    .getByRole('button', { name: /^Actions for / })
+    .click();
+  await w.getByRole('menuitem', { name: 'Project settings' }).click();
+  await w.getByRole('dialog').getByRole('tab', { name: section }).click();
+  await w.waitForTimeout(800);
+};
 // The named session if this workspace has it, else the most recent one, so a different copy of the data still works.
 const session = async (title) => {
   await tab('Sessions');
@@ -323,7 +333,7 @@ shot('finding-form', async () => {
 });
 shot('audit', async () => {
   await openProject();
-  await tab('Audit');
+  await projectSettings('Audit log');
   await w.locator('.audit-table').waitFor({ timeout: 30_000 });
   await w.getByRole('button', { name: 'Verify the audit log' }).click();
   await w.waitForTimeout(1500);
@@ -331,7 +341,7 @@ shot('audit', async () => {
 // One entry in full: a document opened by the assistant, so the dialog lists the file it names.
 shot('audit-entry', async () => {
   await openProject();
-  await tab('Audit');
+  await projectSettings('Audit log');
   await w.locator('.audit-table').waitFor({ timeout: 30_000 });
   const opened = w.locator('.audit-row', { hasText: 'evidence.access' }).first();
   await ((await opened.count()) ? opened : w.locator('.audit-row').first()).locator('.audit-open button').click();
@@ -340,7 +350,7 @@ shot('audit-entry', async () => {
 // The file filter, typed into, with the documents it offers; then one chosen, with an entry open after Verify.
 shot('audit-file', async () => {
   await openProject();
-  await tab('Audit');
+  await projectSettings('Audit log');
   await w.locator('.audit-table').waitFor({ timeout: 30_000 });
   await w.getByRole('combobox', { name: 'File' }).click();
   await w.keyboard.type('SFFA');
@@ -348,7 +358,7 @@ shot('audit-file', async () => {
 });
 shot('audit-entry-verified', async () => {
   await openProject();
-  await tab('Audit');
+  await projectSettings('Audit log');
   await w.locator('.audit-table').waitFor({ timeout: 30_000 });
   await w.getByRole('button', { name: 'Verify the audit log' }).click();
   await w.waitForTimeout(1500);
@@ -361,7 +371,7 @@ shot('audit-entry-verified', async () => {
 // The end of the loaded log, where older entries are offered.
 shot('audit-end', async () => {
   await openProject();
-  await tab('Audit');
+  await projectSettings('Audit log');
   await w.locator('.audit-table').waitFor({ timeout: 30_000 });
   await w.locator('.audit-end').scrollIntoViewIfNeeded();
 });
@@ -607,7 +617,7 @@ shot('form-sources', async () => {
 });
 shot('form-project-team', async () => {
   await openProject();
-  await tab('Team');
+  await projectSettings('Team');
 });
 shot('form-transcribe', async () => {
   await openProject();
@@ -623,7 +633,7 @@ shot('form-home', async () => {
 });
 shot('form-audit', async () => {
   await openProject();
-  await tab('Audit');
+  await projectSettings('Audit log');
   await w.locator('.audit-table').waitFor({ timeout: 30_000 });
   await w.getByRole('button', { name: 'Verify the audit log' }).click();
   await w.waitForTimeout(1500);

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppState, Project } from '../../shared/types';
 import { App, type Ctx } from './App';
@@ -203,17 +203,11 @@ describe('a project on screen', () => {
   it('shows each of its tabs with what the main process gave it', async () => {
     open();
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(
-      expect.arrayContaining([
-        'Sessions',
-        'Files',
-        'Highlights',
-        'Findings',
-        'Sources',
-        'Team',
-        'Automated checks',
-        'Audit',
-      ]),
+      expect.arrayContaining(['Sessions', 'Files', 'Highlights', 'Findings', 'Sources', 'Automated checks']),
     );
+    // Who is in the project and its audit log are in its settings, from its ⋯ menu, not tabs of their own.
+    expect(screen.queryByRole('tab', { name: 'Team' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Audit' })).toBeNull();
 
     tab('Findings');
     await screen.findByText('Auto-renewal clause');
@@ -232,11 +226,15 @@ describe('a project on screen', () => {
     tab('Sources');
     await screen.findAllByText(/Case/);
 
-    tab('Team');
-    await screen.findAllByText('Rev Reviewer');
-
-    tab('Audit');
-    await screen.findAllByText(/project\.create|Olive Owner/);
+    fireEvent.click(screen.getByRole('button', { name: `Actions for ${project.name}` }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Project settings' }));
+    const settings = screen.getByRole('dialog', { name: `${project.name} · Project settings` });
+    expect(within(settings).getByText('Default model')).toBeTruthy();
+    fireEvent.click(within(settings).getByRole('tab', { name: 'Team' }));
+    await within(settings).findAllByText('Rev Reviewer');
+    fireEvent.click(within(settings).getByRole('tab', { name: 'Audit log' }));
+    await within(settings).findAllByText(/project\.create|Olive Owner/);
+    fireEvent.click(within(settings).getByRole('button', { name: 'Close' }));
 
     tab('Sessions');
     await waitFor(() =>

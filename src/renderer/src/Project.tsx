@@ -7,7 +7,6 @@ import { FilesTab } from './Files';
 import { DocumentViewer } from './Viewer';
 import type { Section } from './Settings';
 import { fmtDate, TabList } from './ui';
-import { AuditTab } from './ProjectAudit';
 import { CrossChecksTab } from './ProjectCrossChecks';
 import { FindingsTab } from './ProjectFindings';
 import { ChronologyTab } from './ProjectChronology';
@@ -16,8 +15,6 @@ import { ReviewTablesTab } from './ProjectReviewTables';
 import { HighlightsTab } from './ProjectHighlights';
 import { ProjectMenu } from './ProjectMenu';
 import { SourcesTab } from './ProjectSources';
-import { TeamTab } from './ProjectTeam';
-import { ProjectSettingsTab } from './ProjectSettings';
 import { useProjectWork } from './useSessions';
 
 // The Evidence tab is set aside for now: its transcribe button is in the document viewer, its batch list on the
@@ -31,10 +28,7 @@ const TABS = [
   'Review',
   'People',
   'Sources',
-  'Team',
   'Automated checks',
-  'Audit',
-  'Settings',
 ] as const;
 
 export type Tab = (typeof TABS)[number];
@@ -166,7 +160,7 @@ export function ProjectView({
             </div>
             {project.description && <p className="muted">{project.description}</p>}
           </div>
-          <ProjectMenu ctx={ctx} project={project} />
+          <ProjectMenu ctx={ctx} project={project} openSettings={openSettings} />
         </header>
         <TabList
           label="Project sections"
@@ -191,9 +185,6 @@ export function ProjectView({
             />
           )}
           {tab === 'Automated checks' && <CrossChecksTab ctx={ctx} project={project} openDocument={openDocument} />}
-          {tab === 'Settings' && (
-            <ProjectSettingsTab ctx={ctx} project={project} readOnly={readOnly} openSettings={openSettings} />
-          )}
           {tab === 'Highlights' && (
             <HighlightsTab
               ctx={ctx}
@@ -270,8 +261,6 @@ export function ProjectView({
           {tab === 'Sources' && (
             <SourcesTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} />
           )}
-          {tab === 'Audit' && <AuditTab ctx={ctx} project={project} />}
-          {tab === 'Team' && <TeamTab ctx={ctx} project={project} openSettings={openSettings} />}
         </div>
       </div>
     </div>
