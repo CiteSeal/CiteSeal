@@ -63,6 +63,8 @@ interface Attachment {
   evidence?: EvidenceRecord;
   /** A transcript the app made, deleted: its record goes from every computer. */
   evidenceRemoved?: string;
+  /** A finding deleted with the transcript it cited. */
+  findingRemoved?: string;
   finding?: Finding;
   fact?: Fact;
   person?: Person;
@@ -132,6 +134,7 @@ export function createReplica(deps: {
     if (entry.action === 'frame.remove' && grab.grabId) return { frameGrabRemoved: grab.grabId };
     if (entry.action === 'evidence.delete' && typeof d.evidenceId === 'string')
       return { evidenceRemoved: d.evidenceId };
+    if (entry.action === 'finding.delete' && typeof d.findingId === 'string') return { findingRemoved: d.findingId };
     const t = entry.detail as { replyId?: string; target?: ThreadTarget };
     if (entry.action === 'thread.reply' || entry.action === 'thread.edit' || entry.action === 'thread.delete') {
       const reply = db.threadReplies.find((r) => r.id === t.replyId);
@@ -376,6 +379,10 @@ export function createReplica(deps: {
     if (attach.frameGrab && attach.frameGrab.projectId === projectId) {
       const grab = keepResolution(attach.frameGrab, db.frameGrabs);
       db.frameGrabs = [...db.frameGrabs.filter((g) => g.id !== grab.id), grab];
+    }
+    if (attach.findingRemoved) {
+      const gone = attach.findingRemoved;
+      db.findings = db.findings.filter((f) => !(f.projectId === projectId && f.id === gone));
     }
     if (attach.evidenceRemoved) {
       const gone = attach.evidenceRemoved;

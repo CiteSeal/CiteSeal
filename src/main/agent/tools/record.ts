@@ -9,8 +9,7 @@ import {
   type ThreadTarget,
 } from '../../../shared/types';
 import { annotationsFor, saveAnnotation } from '../../annotations';
-import { isMarkdownName, quoteAppears } from '../../extract';
-import { sheetCells } from '../../spreadsheet';
+import { checkOnOriginal } from '../../quoteCheck';
 import { MAX_REPLY, repliesTo, replyToThread } from '../../threads';
 import { newId, now } from '../../util';
 import { citationsSchema, pageOf, whoOf } from './define';
@@ -44,30 +43,10 @@ export function recordTools(kit: ToolKit): AgentTool[] {
         for (const [i, c] of citations.entries()) {
           try {
             const rec = await open(c.evidence_id, 'record_finding');
-            const { unit, pages, ocr, times, dismissed } = await evidence.text(rec);
-            const pageText = pages[c.page - 1];
-            if (pageText === undefined) {
-              problems.push(`Citation ${i + 1}: ${unit} ${c.page} does not exist (document has ${pages.length}).`);
-            } else if (!quoteAppears(pageText, c.quote, isMarkdownName(rec.name), dismissed?.[c.page])) {
-              problems.push(
-                `Citation ${i + 1}: the quote does not appear verbatim on ${unit} ${c.page} of "${rec.name}".`,
-              );
-            } else {
-              const cells = unit === 'sheet' ? sheetCells(pageText, c.quote) : null;
-              verified.push({
-                evidenceId: rec.id,
-                page: c.page,
-                quote: c.quote,
-                fileName: rec.name,
-                filePath: rec.path,
-                sha256: rec.sha256,
-                version: rec.version,
-                unit,
-                ...(times ? { atSeconds: times[c.page - 1] } : {}),
-                ...(cells ? { cells } : {}),
-                ...(ocr?.[c.page] !== undefined ? { ocr: true } : {}),
-              });
-            }
+            // A quote from a transcript or text version is checked on, and cited from, the original's same page.
+            const checked = await checkOnOriginal(evidence, rec, c.page, c.quote, (id) => open(id, 'record_finding'));
+            if ('problem' in checked) problems.push(`Citation ${i + 1}: ${checked.problem}`);
+            else verified.push(checked.citation);
           } catch (err) {
             problems.push(`Citation ${i + 1}: ${errorText(err)}`);
           }

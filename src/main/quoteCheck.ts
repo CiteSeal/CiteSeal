@@ -37,6 +37,44 @@ export async function checkQuote(
   };
 }
 
+/** Copies that are a reading of another document's pages, page for page: a formatted transcript, an OCR text version. */
+const READINGS = new Set(['model-transcript', 'ocr-text']);
+
+/** The document a reading was made from, when `rec` is one; null for a document of its own (a speech transcript too). */
+export function originalOf(evidence: EvidenceStore, rec: EvidenceRecord): EvidenceRecord | null {
+  const d = rec.derivedFrom;
+  if (!d || !READINGS.has(d.method)) return null;
+  return evidence.get(d.evidenceId, rec.projectId);
+}
+
+/**
+ * A finding's quotation, checked on the original: a quote from a transcript or text version is held to the same page
+ * of the document it was made from, and cited there. A finding rests on the evidence, not on someone's reading of it.
+ * `open` opens the original as the person or assistant asking (and so logs it).
+ */
+export async function checkOnOriginal(
+  evidence: EvidenceStore,
+  rec: EvidenceRecord,
+  page: number,
+  quote: string,
+  open: (evidenceId: string) => EvidenceRecord | Promise<EvidenceRecord>,
+): Promise<{ citation: Citation } | { problem: string }> {
+  const parent = originalOf(evidence, rec);
+  if (!parent) return checkQuote(evidence, rec, page, quote);
+  const original = await open(parent.id);
+  const checked = await checkQuote(evidence, original, page, quote);
+  if ('problem' in checked) {
+    const kind = rec.derivedFrom!.method === 'ocr-text' ? 'a text version' : 'a transcript';
+    return {
+      problem:
+        `Findings are recorded on the original, and "${rec.name}" is ${kind} of "${original.name}". ` +
+        `The quote does not appear word for word on page ${page} of "${original.name}" (evidence_id ${original.id}): ` +
+        'read that page of the original and quote it as it reads there.',
+    };
+  }
+  return checked;
+}
+
 /**
  * The AI assistant's citations, each document opened (and so logged) and its quote checked: the citations
  * that passed, and why each other one did not, numbered as the assistant gave them.
@@ -70,6 +108,8 @@ export async function checkTypedQuotes(
   member: { id: string; name: string },
   via: string,
   quotes: { evidenceId: string; page: number; quote: string }[],
+  /** A finding's quotes: one from a transcript or text version is checked on, and cited from, the original. */
+  onOriginal = false,
 ): Promise<{ citations: Citation[]; problems: string[] }> {
   const citations: Citation[] = [];
   const problems: string[] = [];
@@ -77,12 +117,12 @@ export async function checkTypedQuotes(
     const quote = c.quote.trim();
     try {
       if (quote.length < 8) throw new Error('A quote needs at least 8 characters.');
-      const rec = evidence.open(c.evidenceId, projectId, {
-        actor: member.id,
-        via,
-        user: { id: member.id, name: member.name },
-      });
-      const checked = await checkQuote(evidence, rec, c.page, quote);
+      const opened = (id: string) =>
+        evidence.open(id, projectId, { actor: member.id, via, user: { id: member.id, name: member.name } });
+      const rec = opened(c.evidenceId);
+      const checked = onOriginal
+        ? await checkOnOriginal(evidence, rec, c.page, quote, opened)
+        : await checkQuote(evidence, rec, c.page, quote);
       if ('problem' in checked) problems.push(checked.problem);
       else citations.push(checked.citation);
     } catch (err) {

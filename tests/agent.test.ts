@@ -365,13 +365,13 @@ describe('agent tools', () => {
           { evidence_id: head.evidence_id, page: 1, quote: 'renews automatically for successive two-year terms' },
         ],
       }),
-    ).rejects.toThrow(/does not appear verbatim/);
+    ).rejects.toThrow(/does not appear word for word/);
     await expect(
       tool('record_finding').execute({
         ...base,
         citations: [{ evidence_id: head.evidence_id, page: 4, quote: 'renews automatically' }],
       }),
-    ).rejects.toThrow(/does not exist/);
+    ).rejects.toThrow(/has no section 4/);
     expect(store.db.findings).toHaveLength(0);
     expect(audit.readAll().filter((e) => e.action === 'finding.rejected_unverified')).toHaveLength(2);
 

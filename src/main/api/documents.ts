@@ -273,17 +273,13 @@ export function documentMethods(
       const method = record.derivedFrom?.method;
       if (method !== 'model-transcript' && method !== 'speech-transcript')
         throw new Error('Only a transcript the app made, formatted or of speech, can be deleted.');
-      // A transcript something still rests on stays: what cites it is rejected or removed first.
+      // Findings made on it go with it. Other work that rests on it (facts, people, answers, highlights) holds it until
+      // that is rejected or removed.
       const cites = (c: { evidenceId: string }[]) => c.some((x) => x.evidenceId === evidenceId);
       // Rejected or withdrawn, it rests on nothing any more.
       const standing = <T extends { projectId: string; status: string; withdrawn?: unknown }>(all: T[]) =>
         all.filter((x) => x.projectId === projectId && x.status !== 'rejected' && !x.withdrawn);
       const citing: [number, string, string][] = [
-        [
-          standing(db.findings).filter((f) => cites(f.citations) || f.about?.evidenceId === evidenceId).length,
-          'finding',
-          'findings',
-        ],
         [standing(db.facts).filter((f) => cites(f.citations)).length, 'chronology fact', 'chronology facts'],
         [standing(db.people).filter((p) => cites(p.citations)).length, 'person in Who’s who', 'people in Who’s who'],
         [
@@ -301,8 +297,24 @@ export function documentMethods(
       if (named.length > 0) {
         const list = named.length === 1 ? named[0] : `${named.slice(0, -1).join(', ')} and ${named.at(-1)}`;
         throw new Error(
-          `This transcript is cited by ${list}. Reject the findings, facts and answers, and remove the highlights, that cite it, then delete it.`,
+          `This transcript is cited by ${list}. Reject the facts and answers, and remove the highlights, that cite it, then delete it.`,
         );
+      }
+      const findings = db.findings.filter(
+        (f) => f.projectId === projectId && (cites(f.citations) || f.about?.evidenceId === evidenceId),
+      );
+      if (findings.length > 0) {
+        const gone = new Set(findings.map((f) => f.id));
+        db.findings = db.findings.filter((f) => !gone.has(f.id));
+        store.save();
+        // Each is kept whole in the log: what it said, what it quoted, who made and reviewed it.
+        for (const f of findings)
+          audit.append({
+            actor: member.id,
+            projectId,
+            action: 'finding.delete',
+            detail: { findingId: f.id, transcriptId: evidenceId, transcriptName: record.name, finding: f },
+          });
       }
       ctx.storage.fullText.forgetDocument(projectId, evidenceId);
       evidence.deleteTranscript(record, member.id);

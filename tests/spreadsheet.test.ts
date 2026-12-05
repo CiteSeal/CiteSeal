@@ -173,6 +173,6 @@ describe('quoting a workbook in a finding', () => {
         severity: 'low',
         citations: [{ evidence_id: head.evidence_id, page: 1, quote: '$4,500.10' }],
       }),
-    ).rejects.toThrow(/does not appear verbatim on sheet 1/);
+    ).rejects.toThrow(/does not appear word for word on sheet 1/);
   });
 });

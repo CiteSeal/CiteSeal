@@ -1643,7 +1643,7 @@ describe('transcribing a document from the Evidence tab', () => {
 });
 
 describe('deleting a transcript the app made', () => {
-  it('is refused while something cites it, then removes it, its copy and its search pages, and records it', async () => {
+  it('takes the findings on it with it, is held by a highlight, and is recorded; new findings go to the original', async () => {
     const dir = tempDir();
     const store = new Store(dir);
     const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
@@ -1699,17 +1699,52 @@ describe('deleting a transcript the app made', () => {
     // The original is not a transcript, and cannot be deleted this way.
     await expect(api.deleteTranscript(project.id, original.id)).rejects.toThrow(/Only a transcript/);
 
-    // A finding about it holds it in place until the finding is rejected.
-    const finding = await api.addFinding(project.id, {
-      title: 'Page 1 is blank',
-      summary: 'The transcript has nothing on page 1.',
+    // A person's finding on the transcript is recorded on the original, where its quote reads the same...
+    const moved = await api.addFinding(project.id, {
+      title: 'Invoice number',
+      summary: 'The invoice is number 7.',
       severity: 'low',
+      citations: [{ evidenceId: id, page: 1, quote: 'Invoice 7' }],
+    });
+    expect(moved.citations[0]).toMatchObject({ evidenceId: original.id, page: 1, fileName: 'invoice.png' });
+    // ...and refused where it does not: the transcript's own garbled words are not the evidence.
+    await expect(
+      api.addFinding(project.id, {
+        title: 'Garbled',
+        summary: 'x',
+        severity: 'low',
+        citations: [{ evidenceId: id, page: 1, quote: 'lnv0ice ?? ?' }],
+      }),
+    ).rejects.toThrow(/recorded on the original.*evidence_id/);
+    // A note about the transcript is about the original.
+    const note = await api.addFinding(project.id, {
+      title: 'Note',
+      summary: 'Check it.',
+      severity: 'info',
       citations: [],
       aboutEvidenceId: id,
     });
-    await expect(api.deleteTranscript(project.id, id)).rejects.toThrow(/cited by 1 finding\b/);
+    expect(note.about?.evidenceId).toBe(original.id);
+
+    // A finding made on the transcript before this rule (as older projects hold) goes with it.
+    const old = {
+      ...moved,
+      id: 'fnd_old',
+      title: 'Read from the transcript',
+      citations: [{ ...moved.citations[0], evidenceId: id, fileName: made.name, sha256: made.sha256 }],
+    };
+    store.db.findings.push(old);
+    // A highlight on it still holds it, until it is removed.
+    const mark = await api.saveAnnotation(project.id, {
+      evidenceId: id,
+      page: 1,
+      quote: 'lnv0ice',
+      color: 'yellow',
+      comment: '',
+    });
+    await expect(api.deleteTranscript(project.id, id)).rejects.toThrow(/cited by 1 highlight\b/);
     expect(store.db.evidence.some((e) => e.id === id)).toBe(true);
-    await api.setFindingStatus(finding.id, 'rejected');
+    await api.removeAnnotation(project.id, mark.id);
 
     await api.deleteTranscript(project.id, id);
     expect(store.db.evidence.some((e) => e.id === id)).toBe(false);
@@ -1735,6 +1770,14 @@ describe('deleting a transcript the app made', () => {
     ).toMatch(
       /deleted the formatted transcript written by Ollama · llava, “invoice.png.transcript.md” \(SHA-256 .*\), of “invoice.png”/,
     );
+    // The finding that cited it is gone, kept whole in the log; the ones on the original stay.
+    expect(store.db.findings.map((f) => f.id).sort()).toEqual([moved.id, note.id].sort());
+    const dropped = audit.readAll().find((e) => e.action === 'finding.delete');
+    expect(dropped?.detail).toMatchObject({
+      findingId: 'fnd_old',
+      transcriptId: id,
+      finding: { title: 'Read from the transcript' },
+    });
     await expect(api.deleteTranscript(project.id, id)).rejects.toThrow();
   });
 });

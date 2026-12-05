@@ -890,6 +890,8 @@ function DocumentPane(
   const canDelete =
     !readOnly &&
     (record.derivedFrom?.method === 'model-transcript' || record.derivedFrom?.method === 'speech-transcript');
+  /** Findings that cite this transcript, or are about it: deleted with it. */
+  const citingFindings = new Set([...doc.about, ...doc.citations].map((f) => f.findingId)).size;
   const deleteTranscript = async () => {
     const original = record.derivedFrom!.evidenceId;
     const done = await ctx.act(() => api.deleteTranscript(project.id, evidenceId));
@@ -1760,9 +1762,10 @@ function DocumentPane(
               <>
                 <h2>This transcript</h2>
                 <p className="muted small">
-                  {madeBy(record) || 'The app'} made it from the original. If it is wrong (blank or garbled pages, the
-                  wrong document), delete it and make it again. A transcript something cites cannot be deleted until
-                  that is rejected or removed.
+                  {madeBy(record) || 'The app'} made it from the original.
+                  {record.derivedFrom?.method === 'model-transcript' &&
+                    " A finding made here is recorded on the original's same page, so its quote has to read the same there."}{' '}
+                  If it is wrong (blank or garbled pages, the wrong document), delete it and make it again.
                 </p>
                 <div className="row">
                   <ConfirmButton
@@ -1775,6 +1778,8 @@ function DocumentPane(
                     <p>
                       {record.name} will be removed from the project: from Files, from search and from what the
                       assistant can read. The original is not changed.
+                      {citingFindings > 0 &&
+                        ` ${count(citingFindings, 'finding', 'findings')} that ${citingFindings === 1 ? 'cites' : 'cite'} it ${citingFindings === 1 ? 'is' : 'are'} deleted with it.`}
                     </p>
                     <p className="muted small">
                       The audit log keeps a record that you deleted it, with its name and fingerprint. This cannot be

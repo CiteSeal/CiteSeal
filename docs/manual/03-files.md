@@ -723,9 +723,14 @@ model that read the scan badly) can be deleted, so that it is not quoted or sear
 place. Open it, and under **This transcript** in the details beside it press **Delete this transcript…**, then
 **Delete transcript**. Beside its original, its pane closes and the original stays; on its own, the original opens.
 
-- **Only a transcript nothing rests on.** While a finding, a chronology fact, a person in Who's who or a review table
-  answer that cites it is not rejected, or a highlight is on it, it is not deleted, and the app says what cites it.
-  Reject those, or remove the highlights, and delete it then.
+- **Findings on it go with it.** A finding that quotes the transcript, or is about it, is deleted with it, whatever
+  its status; the dialog says how many. Each is kept whole in the audit log, in a **Finding deleted** entry. New
+  findings are never made on a formatted transcript (see
+  [chapter 5](05-findings.md#findings-are-made-on-the-original)), so these are findings made before that rule, or on
+  a speech transcript.
+- **Other work holds it.** While a chronology fact, a person in Who's who or a review table answer that cites it is
+  not rejected, or a highlight is on it, it is not deleted, and the app says what cites it. Reject those, or remove
+  the highlights, and delete it then.
 - **What goes:** the transcript, from Files, from search (by words and by meaning) and from what the assistant can
   read, and its copy on this computer. In a shared project it goes from every member's list. A copy already saved
   beside the original in its folder stays there.

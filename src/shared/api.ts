@@ -373,8 +373,9 @@ export interface Api {
    */
   readAgain(projectId: string, evidenceId: string): Promise<void>;
   /**
-   * Delete a transcript the app made (formatted, or of speech), recorded in the audit log. Refused while a finding,
-   * chronology fact, person, review table answer or highlight still cites it.
+   * Delete a transcript the app made (formatted, or of speech), and the findings that cite it, each recorded in the
+   * audit log. Refused while a chronology fact, person or review table answer that is not rejected, or a highlight,
+   * still rests on it.
    */
   deleteTranscript(projectId: string, evidenceId: string): Promise<void>;
   /**

@@ -622,14 +622,14 @@ describe('access records and derived documents', () => {
       { evidenceId: original.id, via: 'read_pages', throughDerivative: version.id },
     ]);
 
-    // A finding can cite the text version, and the quote is still flagged as OCR.
+    // A finding quoting the text version is recorded on the original, and the quote is still flagged as OCR.
     await tool('record_finding').execute({
       title: 'Amount on notice',
       summary: 'The notice asks for 51,200.',
       severity: 'low',
       citations: [{ evidence_id: version.id, page: 1, quote: 'Amount payable: USD 51,200.00' }],
     });
-    expect(store.db.findings[0].citations[0]).toMatchObject({ evidenceId: version.id, ocr: true });
+    expect(store.db.findings[0].citations[0]).toMatchObject({ evidenceId: original.id, ocr: true });
     expect(await evidence.verifyAll(project.id)).toEqual({ checked: 2, failed: [], unreachable: 0 });
   });
 });
@@ -815,6 +815,33 @@ describe('formatted transcripts written by a model', () => {
     expect(printed[0]).toContain('page 1 of the original');
     // What it was made from is on a last page, after the pages of the original.
     expect(printed[0].indexOf('About this transcript')).toBeGreaterThan(printed[0].indexOf('<h1>INVOICE 7</h1>'));
+  });
+
+  it("records the assistant's finding from a transcript on the original's same page, or refuses it", async () => {
+    const { tool, store } = setup(() => '# INVOICE 7\n\n| Item | Amount |\n| --- | --- |\n| Consulting | 51,200 |');
+    const opened = await tool('open_document').execute({ source_id: 'src_1', file_id: '/Case/invoice.png' });
+    const id = (JSON.parse(opened.split('\n')[0]) as { evidence_id: string }).evidence_id;
+    const made = JSON.parse(await tool('transcribe_document').execute({ evidence_id: id })) as { evidence_id: string };
+
+    // The words read the same on the original: recorded there.
+    await tool('record_finding').execute({
+      title: 'Total',
+      summary: 'The invoice totals 51,200.',
+      severity: 'info',
+      citations: [{ evidence_id: made.evidence_id, page: 1, quote: 'Total 51,200' }],
+    });
+    expect(store.db.findings[0].citations[0]).toMatchObject({ evidenceId: id, page: 1, fileName: 'invoice.png' });
+
+    // Only the transcript's table says this: refused, and told where to quote from.
+    await expect(
+      tool('record_finding').execute({
+        title: 'Consulting',
+        summary: 'Consulting cost 51,200.',
+        severity: 'info',
+        citations: [{ evidence_id: made.evidence_id, page: 1, quote: 'Consulting | 51,200' }],
+      }),
+    ).rejects.toThrow(new RegExp(`recorded on the original.*evidence_id ${id}`));
+    expect(store.db.findings).toHaveLength(1);
   });
 
   it('sends each page picture, keeps the Markdown as evidence beside the original, and logs where it went', async () => {

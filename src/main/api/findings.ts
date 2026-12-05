@@ -7,7 +7,7 @@ import {
   WORKSPACE_PROFILE_ID,
 } from '../../shared/types';
 import { annotationsFor } from '../annotations';
-import { checkTypedQuotes } from '../quoteCheck';
+import { checkTypedQuotes, originalOf } from '../quoteCheck';
 import { runTriage } from '../triage';
 import { newId, now, sha256Hex, stampReview } from '../util';
 import { missingKey, modelOf } from '../../shared/providers';
@@ -286,10 +286,13 @@ export function findingMethods(
         member,
         'record_finding',
         input.citations,
+        true,
       );
       let about: Finding['about'];
       if (input.aboutEvidenceId) {
-        const rec = db.evidence.find((e) => e.id === input.aboutEvidenceId && e.projectId === project.id);
+        const found = db.evidence.find((e) => e.id === input.aboutEvidenceId && e.projectId === project.id);
+        // A note about a transcript or text version is about the document it was made from.
+        const rec = found && (originalOf(evidence, found) ?? found);
         if (!rec) problems.push('The document this is about is not in this project.');
         else about = { evidenceId: rec.id, fileName: rec.name, filePath: rec.path, sha256: rec.sha256 };
       }

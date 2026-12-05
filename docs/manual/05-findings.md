@@ -7,6 +7,15 @@ The app stores a finding only if every quote appears word for word on the cited 
 document the assistant saves are checked the same way, and the document is not saved until all of them are found (see
 [Saving what the assistant wrote](02-projects-and-sessions.md#saving-what-the-assistant-wrote) in chapter 2).
 
+## Findings are made on the original
+
+A finding rests on the evidence, not on someone's reading of it. A quote taken from a formatted transcript or an OCR
+text version, by you or by the assistant, is checked against the same page of the document it was made from, and
+the finding is recorded there, citing the original. If the words do not read the same on the original's page (the
+transcript put them in a table, or OCR read them differently), the finding is not saved, and the app says which page
+of the original to quote instead. A finding about a transcript as a whole is about its original. Speech transcripts
+are the exception: a recording has no words of its own, so a finding quotes its transcript, with the time.
+
 What the check does and does not tell you:
 
 - It tells you the quoted words are in the document as acquired.
