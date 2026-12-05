@@ -140,6 +140,8 @@ What does stay on this computer:
   exactly from the file, which is not so for the others;
 - the search index, which holds the text of every document the app has read, including cloud files the automated
   checks downloaded, and which you can delete (see [chapter 3](03-files.md#searching-every-document)).
+- with search by meaning on, the passages of those documents and of the app's transcripts, with their vectors,
+  deleted when you turn it off (see [chapter 3](03-files.md#search-by-meaning)).
 
 Turn on **Keep a sealed copy of every document opened** under Settings › Cloud storage if you need the original to
 survive being changed or deleted at its source. Each document opened from then on is also stored read-only here. The

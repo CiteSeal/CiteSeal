@@ -22,6 +22,7 @@ import type { SecretStore } from './secrets';
 import type { Store } from './store';
 import type { PageFetcher } from './policyPages';
 import type { SyncClient } from './sync';
+import { meaningSearchMethods } from './api/meaningSearch';
 import { createContext } from './api/context';
 import { workspaceMethods } from './api/workspace';
 import { teamMethods } from './api/team';
@@ -103,6 +104,8 @@ export interface ApiDeps {
    * model the first time. Absent where there is no recognizer (most tests).
    */
   speech?: { recognise: SpeechRecogniser; modelDir: string; fetch?: Fetch };
+  /** Search by meaning: the search model's folder (beside the speech model's), and how passages are turned into vectors. */
+  meaning?: { modelDir: string; embed(texts: string[]): Promise<number[]>; fetch?: Fetch };
   /** Shrinks and re-encodes a picture before it is shown to a model. */
   prepareImage?: PrepareImage;
   /** App registrations that come with the build. Defaults to the ones this build was made with. */
@@ -124,6 +127,7 @@ export function createApi(deps: ApiDeps): Api {
     ...reviewTableMethods(ctx),
     ...peopleMethods(ctx),
     ...exportMethods(ctx),
+    ...meaningSearchMethods(ctx),
   };
   ctx.api = api;
   // Whatever this computer changes may change what the server holds, so the next screen fetches before

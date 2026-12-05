@@ -178,6 +178,8 @@ export interface Settings {
   backupReaders?: Record<string, string>;
   /** By project: which models it uses on this computer, and how documents are transcribed (see ProjectModels). */
   projectModels?: Record<string, ProjectModels>;
+  /** Search by meaning is on: readable documents are turned into vectors on this computer, and searches use them too. */
+  meaningSearch?: boolean;
 }
 
 /**
@@ -517,6 +519,32 @@ export interface SearchResult {
   /** Files in cloud storage that the provider's own search matched. Not downloaded, so no page or snippet. */
   files: SearchFileMatch[];
   providers: ProviderSearch[];
+  /**
+   * Pages near in meaning to the query, found by search by meaning, best first, without the pages in `hits`: the
+   * words searched for need not be on them. Each with how near (0 to 1). Absent when search by meaning is off.
+   */
+  meaning?: (SearchHit & { score: number })[];
+  /** How far search by meaning has got: documents with vectors, of how many. Absent when it is off. */
+  meaningCoverage?: { documents: number; total: number; working: boolean };
+}
+
+/** Search by meaning on this computer, for Settings. */
+export interface MeaningSearchState {
+  /** This session can run the search model. */
+  available: boolean;
+  /** Turned on here. */
+  on: boolean;
+  /** The search model is on this computer. */
+  modelReady: boolean;
+  model: string;
+  /** The model's download, in bytes. */
+  bytes: number;
+  /** Documents made searchable by meaning, of how many, in every project; the passages they make. */
+  documents: number;
+  total: number;
+  passages: number;
+  /** Working through documents now. */
+  working: boolean;
 }
 
 export interface SearchIndexStatus {

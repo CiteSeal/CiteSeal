@@ -134,6 +134,7 @@ export function FileSearch({
     marked.answers.length === 0 &&
     result.totalPages === 0 &&
     result.files.length === 0 &&
+    !result.meaning?.length &&
     result.providers.every((p) => !p.error);
   const alternatives = useMemo(() => {
     if (!result || !nothing) return [];
@@ -488,6 +489,38 @@ export function FileSearch({
                 </li>
               ))}
             </ol>
+          )}
+          {result.meaning && result.meaning.length > 0 && (
+            <section className="meaning-hits" aria-label="Near in meaning">
+              <h3 className="h3">Near in meaning</h3>
+              <p className="muted small">
+                Pages that may say this in other words, found by search by meaning; the words you searched for need not
+                be on them. Read the page before you rely on it.
+                {result.meaningCoverage?.working &&
+                  ` Still making documents searchable: ${result.meaningCoverage.documents} of ${result.meaningCoverage.total} so far.`}
+              </p>
+              <ol className="hits">
+                {result.meaning.map((h) => (
+                  <li key={`m-${h.evidenceId}-${h.page}`}>
+                    <button className="hit" onClick={() => openDocument(h.evidenceId, h.page)}>
+                      <span className="hit-where">
+                        <strong>{h.name}</strong> · {h.unit} {h.page}
+                        {h.partOf && (
+                          <span className="muted">
+                            {' '}
+                            · {pagesText(h.partOf.from, h.partOf.to).toLowerCase()} of {h.partOf.name}
+                          </span>
+                        )}
+                        <span className="badge keep-case meaning-score" title="How near in meaning, from 0 to 100">
+                          {Math.round(h.score * 100)}% near
+                        </span>
+                      </span>
+                      <span className="hit-text">{h.snippet}</span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </section>
           )}
           {result.providers
             .filter((p) => p.error || p.matches > 0)

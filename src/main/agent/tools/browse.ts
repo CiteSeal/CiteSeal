@@ -119,7 +119,9 @@ export function browseTools(kit: ToolKit): AgentTool[] {
         'search, which returns matching files (by name and, where the provider indexes it, content) with no page and ' +
         'no snippet. A file listed there has not been read. Open the ones worth reading with open_document, using ' +
         'its source_id and file_id, and open only what the question needs. Start narrow and specific (a name, a term ' +
-        'of art, a number), then widen.',
+        'of art, a number), then widen. Where search by meaning is turned on, pages that may say the same thing in ' +
+        'other words are listed as near_in_meaning: ask in plain words (where was the key found) to use it, and read ' +
+        'such a page before relying on it.',
       z.object({ query: z.string().min(1).max(300), max_results: z.number().int().min(1).max(60).optional() }),
       async ({ query, max_results }) => {
         if (!ctx.search) throw new Error('Search across the project is not available in this session.');
@@ -176,6 +178,21 @@ export function browseTools(kit: ToolKit): AgentTool[] {
                 ...(r.totalPages === 0
                   ? { note: 'Nothing matched. Try fewer or different words; a phrase in quotes must match exactly.' }
                   : {}),
+              }
+            : {}),
+          // Search by meaning, where it is on: pages that may say this in other words.
+          ...(r.meaning?.length
+            ? {
+                near_in_meaning: r.meaning.map((h) => ({
+                  evidence_id: h.evidenceId,
+                  path: h.path,
+                  [h.unit]: h.page,
+                  nearness: h.score,
+                  passage: h.snippet,
+                })),
+                near_in_meaning_note:
+                  'Found by meaning, not by the words: these pages may say what was asked in other words, or only be about something close to it. ' +
+                  'Read the page with read_pages before saying what it says or quoting it.',
               }
             : {}),
           ...(r.providers.length > 0

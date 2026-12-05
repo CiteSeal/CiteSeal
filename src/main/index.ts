@@ -27,6 +27,7 @@ import { createMediaServer } from './media';
 import { type RpcPeer, rpcPeer } from './rpc';
 import { createSpeechRecogniser } from './speech';
 import { printToPdf } from './print';
+import { createMeaningEmbedder, type Embedder } from './meaningEmbed';
 import { showSplash, type Splash } from './splash';
 import { createTray } from './tray';
 import { createRequire } from 'node:module';
@@ -219,6 +220,7 @@ function startEngineProcess(): RpcPeer<EngineCalls & Record<string, never>> {
   const videos = new Map<string, VideoSession>();
   let videoCount = 0;
   let recognise: SpeechRecogniser | undefined;
+  let embedder: Embedder | undefined;
   const speechStops = new Map<string, AbortController>();
   const buf = (b: Uint8Array) => Buffer.from(b.buffer, b.byteOffset, b.byteLength);
   const video = (id: string) => {
@@ -333,6 +335,11 @@ function startEngineProcess(): RpcPeer<EngineCalls & Record<string, never>> {
       }
     },
     stopSpeech: (job) => speechStops.get(job)?.abort(),
+    embed: (texts) => {
+      // The search model sits beside the speech model, each in a folder of its own.
+      embedder ??= createMeaningEmbedder(path.join(app.getPath('userData'), 'speech-models'));
+      return embedder(texts);
+    },
   };
 
   const engine = rpcPeer<EngineCalls & Record<string, never>>(

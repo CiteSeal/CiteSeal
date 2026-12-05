@@ -4,6 +4,7 @@ import { clock } from '../shared/time';
 import type { VideoInfo, VideoOpener } from './forensics/video';
 import { MEDIA_SCHEME, mimeOf } from './media';
 import { SPEECH_SCHEME } from './speech';
+import { MEANING_SCHEME } from './meaningEmbed';
 
 /**
  * Still pictures from videos, decoded by the video decoder that ships inside
@@ -22,6 +23,8 @@ export function registerFrameScheme(): void {
     // The review screen's player (see media.ts). Schemes can only be declared once, so it is declared here too.
     // The hidden page that writes out speech (see speech.ts).
     { scheme: SPEECH_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+    // The hidden page that turns passages into vectors for search by meaning (see meaningEmbed.ts).
+    { scheme: MEANING_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
     {
       scheme: MEDIA_SCHEME,
       privileges: { standard: true, secure: true, stream: true, corsEnabled: true, supportFetchAPI: true },

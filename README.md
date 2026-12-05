@@ -459,6 +459,25 @@ or a video's soundtrack as a text document with a time on every line (`derivedFr
 - Not done: telling speakers apart, word-level times, translation, GPU acceleration (WebGPU is available to the
   page but untried), and streaming decode for recordings too long to hold in memory.
 
+**Search by meaning.** Off by default; turned on per computer in Settings › This computer. Each readable
+document's pages, and the app's own transcripts, are cut into passages of 180 words (step 150) and turned into
+384-number vectors by BGE small English v1.5, kept as int8 BLOBs in `meaning_passage` beside `meaning_doc` (one row
+per document, with the version of its text and the model it was made with).
+
+- `src/main/meaningEmbed.ts` runs the model in the shell process's hidden, sandboxed page, the pattern of speech:
+  `@huggingface/transformers` web build, files served by the `evidence-meaning:` protocol, no network. It uses the
+  16-bit file on WebGPU when the page gets an adapter and on WebAssembly otherwise; the vectors agree to four
+  places. Measured on an Apple-silicon laptop: 64 passages in 0.46 s on WebGPU against 3.0 s on WebAssembly (the
+  8-bit file is no faster on either), so the Avery copy (242 documents, 9,587 passages) took 2 min 45 s.
+- `src/main/meaning.ts` holds the index: what each project has to make vectors for (the search index's documents,
+  transcripts read through `evidence.text`, email attachments from kept text only), the background queue (kicked
+  by `fullText.onPut`, by `evidence.onAcquire` for transcripts, 20 s after start and every 15 min; it waits while
+  `runs.size > 0`), and a brute-force cosine search over the project's vectors held in memory; a search of the Avery copy takes
+  about 140 ms, the question's vector included. Hits under 0.5 are dropped.
+- `src/main/meaningModel.ts` pins the model like `speechModel.ts` (about 67 MB into `<userData>/speech-models`).
+  Changing the model or its file format re-makes every vector, since both are part of what `meaning_doc` records.
+- `searchProject` and the assistant's `search_project` add the pages near in meaning that the words did not find.
+
 **Handwriting.** OCR does not read handwriting reliably. Pages where OCR was unsure are flagged, and the assistant is
 told to look at the picture and transcribe it itself, marking words it cannot make out. We tried a local handwriting
 model (TrOCR, through `@huggingface/transformers`) and did not include it: it reads one line at a time, and on test

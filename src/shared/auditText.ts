@@ -346,6 +346,12 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
                   : `a plain-text version read by ${str(d.engine) ?? 'OCR'}`;
       return `${who} made ${kind} of ${doc(d.parentEvidenceId)}, saved as ${q(str(d.name) ?? 'a new file')} (SHA-256 ${hash(d.sha256)}).`;
     }
+    case 'search.model_download':
+      return `${who} downloaded the search model ${str(d.model) ?? ''} (${bytes(num(d.bytes))}) from ${str(d.source) ?? 'its publisher'}, for search by meaning on this computer; every file matched its expected SHA-256.`;
+    case 'search.meaning_on':
+      return `${who} turned on search by meaning on this computer: the text of readable documents is turned into vectors here, and searches find pages near in meaning too. Nothing leaves the computer.`;
+    case 'search.meaning_off':
+      return `${who} turned off search by meaning on this computer; its vectors were deleted.`;
     case 'speech.model_download':
       return `${who} downloaded the speech model ${str(d.model) ?? ''} (${bytes(num(d.bytes))}) from ${str(d.source) ?? 'its publisher'}; every file matched its expected SHA-256.`;
     case 'evidence.verify': {

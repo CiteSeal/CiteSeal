@@ -10701,3 +10701,26 @@ details[open] > :not(summary) {
   font-weight: 500;
   color: var(--muted);
 }
+/* Settings › This computer: search by meaning, and how far its documents have got. */
+.meaning-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+.meaning-progress progress {
+  width: 100%;
+}
+/* Search: the pages near in meaning, under those with the words. */
+.meaning-hits {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+.meaning-hits .h3 {
+  margin: 0;
+}
+.meaning-score {
+  font-variant-numeric: tabular-nums;
+}

@@ -167,6 +167,20 @@ export function createFullText(db: DatabaseSync) {
       return indexedEvidence.get(projectId, evidenceId) !== undefined;
     },
 
+    /** Told each time a document's text is kept, so search by meaning can turn its passages into vectors. */
+    onPut: null as ((projectId: string) => void) | null,
+
+    /** The files of a project whose text is kept, each with the document read and when its text was kept. */
+    searchable(projectId: string): { fileKey: string; evidenceId: string; indexedAt: string }[] {
+      return (
+        db
+          .prepare(
+            'SELECT file_key, evidence_id, indexed_at FROM text_file WHERE project_id = ? AND gone = 0 AND pages > 0 AND evidence_id IS NOT NULL',
+          )
+          .all(projectId) as { file_key: string; evidence_id: string; indexed_at: string }[]
+      ).map((r) => ({ fileKey: r.file_key, evidenceId: r.evidence_id, indexedAt: r.indexed_at }));
+    },
+
     /** Keep a document's text as its file's, in place of any earlier version's. */
     putDocument(rec: EvidenceRecord, fileKey: string, text: ExtractedText, at: string): void {
       inTransaction(() => {
@@ -187,6 +201,7 @@ export function createFullText(db: DatabaseSync) {
           at,
         );
       });
+      this.onPut?.(rec.projectId);
     },
 
     /** Note a file that has no text to keep, and why, so it is not tried again until it changes. */

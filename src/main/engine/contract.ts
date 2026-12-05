@@ -80,4 +80,6 @@ export interface ShellCalls {
     options: { language: string; remote: boolean },
   ): Promise<SpeechResult>;
   stopSpeech(job: string): void;
+  /** Passages turned into vectors by the search model, MEANING_DIMS numbers each, one after another. */
+  embed(texts: string[]): Promise<number[]>;
 }

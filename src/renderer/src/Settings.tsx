@@ -3,6 +3,7 @@ import { currentMember } from './derived';
 import { useCallback, useEffect, useState } from 'react';
 import type { Computer, Member, Role, Theme } from '../../shared/types';
 import { api } from './api';
+import { MeaningSearchCard } from './MeaningSearchCard';
 import { ReviewerForm } from './Reviewer';
 import type { ReviewerProfile } from '../../shared/personas';
 import type { Ctx } from './App';
@@ -194,6 +195,7 @@ function ComputerSection({ ctx }: { ctx: Ctx }) {
           ))}
         </div>
       </div>
+      <MeaningSearchCard ctx={ctx} />
       <div className="card stack">
         <h3>Data folder</h3>
         <p className="muted small">Projects, the copies of documents and the audit log are kept here.</p>

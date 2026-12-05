@@ -347,6 +347,8 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   exportProject: [id, opt(z.enum(['pdf', 'json', 'xlsx']))],
   showExportedFile: [id],
   speechModel: [],
+  meaningSearch: [],
+  setMeaningSearch: [flag],
   downloadSpeechModel: [],
   transcribeSpeech: [id, id, id, opt(id)],
   cancelSpeech: [id],

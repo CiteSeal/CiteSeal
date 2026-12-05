@@ -46,6 +46,7 @@ import type {
   HighlightColor,
   HighlightEntry,
   Member,
+  MeaningSearchState,
   ModelPick,
   ModelProfile,
   ModelTestResult,
@@ -505,6 +506,13 @@ export interface Api {
    */
   /** Whether the speech model is on this computer, and how big the download is if it is not. */
   speechModel(): Promise<SpeechModelState>;
+  /** Search by meaning on this computer: whether it is on, and how far its documents have got. */
+  meaningSearch(): Promise<MeaningSearchState>;
+  /**
+   * Turns search by meaning on (fetching its model the first time, with progress as "meaning-model" events) or off
+   * (its vectors are deleted; the model stays). Progress of the documents comes as "meaning-index" events.
+   */
+  setMeaningSearch(on: boolean): Promise<MeaningSearchState>;
   /** Fetches the speech model, once, after the person agreed to it. Progress arrives as "progress" events for the job "speech-model". */
   downloadSpeechModel(): Promise<SpeechModelState>;
   /**
@@ -583,6 +591,7 @@ export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
   'cancelReadingLabels',
   'frameImage',
   'speechModel',
+  'meaningSearch',
   'searchProject',
   'openSourceFolder',
   'searchIndexStatus',

@@ -31,6 +31,7 @@ const READ_AGAIN_IF_BEFORE: Record<string, string> = {
   '.eml': '2026-12-03T21:40:00.000Z',
 };
 import type { FullText } from './fullText';
+import type { MeaningIndex } from './meaning';
 import { useIndexedPages } from './textCopies';
 import { termPattern, withoutWildcards } from '../shared/searchTerms';
 
@@ -82,6 +83,8 @@ export function createSearch(deps: {
   evidence: EvidenceStore;
   audit: AuditLog;
   fullText: FullText;
+  /** Search by meaning, asked after the words are looked up. */
+  meaning?: MeaningIndex;
   connectorFor(connectionId: string): Connector;
   /** Let go of downloaded copies no longer needed, when nothing else is using them. */
   releaseWhenIdle?(): void;
@@ -280,6 +283,52 @@ export function createSearch(deps: {
     }
   }
 
+  /**
+   * The pages near in meaning to the query, left out those the words already found, with how far search by meaning
+   * has got. Nothing when it is off; a failure of the search model leaves the word search as it is.
+   */
+  async function near(
+    project: Project,
+    query: string,
+    found: SearchHit[],
+  ): Promise<Pick<SearchResult, 'meaning' | 'meaningCoverage'>> {
+    const meaning = deps.meaning;
+    if (!meaning) return {};
+    const s = meaning.status();
+    if (!s.ready) return {};
+    const coverage = { meaningCoverage: { documents: s.documents, total: s.total, working: s.working } };
+    let hits: Awaited<ReturnType<MeaningIndex['search']>>;
+    try {
+      hits = await meaning.search(project.id, query, 12);
+    } catch (err) {
+      console.warn('[search] by meaning', err);
+      return coverage;
+    }
+    const seen = new Set(found.map((h) => `${h.evidenceId}|${h.page}`));
+    const records = new Map(deps.evidence.recordsOf(project.id).map((e) => [e.id, e]));
+    return {
+      ...coverage,
+      meaning: (hits ?? [])
+        .filter((h) => !seen.has(`${h.evidenceId}|${h.page}`) && records.has(h.evidenceId))
+        .map((h) => {
+          const rec = records.get(h.evidenceId)!;
+          const part = deps.evidence.partOf(rec);
+          return {
+            evidenceId: rec.id,
+            name: rec.name,
+            path: rec.path,
+            unit: 'page' as const,
+            page: h.page,
+            snippet: h.snippet,
+            score: h.score,
+            ...(part
+              ? { partOf: { evidenceId: part.parent.id, name: part.parent.name, from: part.from, to: part.to } }
+              : {}),
+          };
+        }),
+    };
+  }
+
   /** Ask each cloud source's provider to search its own copy of the project's folder. Nothing is downloaded. */
   async function atProviders(
     project: Project,
@@ -471,7 +520,7 @@ export function createSearch(deps: {
       keepRecorded(project);
       const local = find(project, query, limit);
       const remote = await atProviders(project, query);
-      const result: SearchResult = { ...local, ...remote };
+      const result: SearchResult = { ...local, ...remote, ...(await near(project, query, local.hits)) };
       deps.audit.append({
         actor: access.actor,
         projectId: project.id,
@@ -483,6 +532,7 @@ export function createSearch(deps: {
           documentsSearched: result.searched.documents,
           newlyRead: built.read,
           via: access.via,
+          ...(result.meaning ? { nearInMeaning: result.meaning.length } : {}),
           // The words of the query left this computer for each provider named here.
           ...(remote.providers.length > 0
             ? {

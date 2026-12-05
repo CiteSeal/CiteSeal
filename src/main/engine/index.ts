@@ -124,6 +124,10 @@ export function startEngine(
       setTheme: (theme) => shell.note('setTheme', theme),
       openWindow: (query) => shell.note('openWindow', query),
       ...(init.speechModelDir ? { speech: { modelDir: init.speechModelDir, recognise, fetch } } : {}),
+      // The search model sits beside the speech model; the shell runs it, in a hidden page of its own.
+      ...(init.speechModelDir
+        ? { meaning: { modelDir: init.speechModelDir, embed: (texts: string[]) => shell.call('embed', texts), fetch } }
+        : {}),
       emit: (event) => shell.note('emit', event),
       changed: (change) => shell.note('changed', change ?? { scope: 'team' }),
       media: (file, name) => {

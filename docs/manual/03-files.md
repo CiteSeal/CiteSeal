@@ -114,8 +114,46 @@ files not yet downloaded can be found:
 
 A project with both kinds of folder shows both kinds of result.
 
+### Search by meaning
+
+Word search finds the words you type. **Search by meaning** also finds pages that say the same thing in other words:
+"where was the key found" finds the reports of the key turning up on the bedroom floor and being collected, whether or
+not the page says "found". It is off until you turn it on under **Settings › This computer**
+([chapter 1](01-getting-started.md#appearance-and-the-data-folder)), each person on their own computer.
+
+![Near in meaning, under a search for "where was the key found": pages of a post-conviction motion and the investigative report describing the key on the bedroom floor and its collection, each 73% to 77% near, with the passage that matched](../screens/search-meaning.png)
+
+- **Results.** Under the word matches, **Near in meaning** lists up to 12 pages, nearest first, each with the passage
+  that matched and how near it is (**77% near**). A page the words already found is not listed again. Only pages at
+  least 50% near are offered; below that, the passages rarely answer the question. Click one to open the document at
+  that page. While documents are still being worked through, the section says how many of them it covers so far.
+- **What it searches.** The text of every document in the search index above, the transcripts the app made (OCR
+  text, formatted and speech transcripts, and the documents the assistant wrote), and the attachments taken out of
+  emails. A transcript is added as soon as it is made; a document as soon as it is read. Each page is cut into
+  passages of about 180 words, overlapping a little, and each passage is turned into a list of numbers (a vector)
+  that stands for what it says. A search turns your words into a vector the same way and finds the passages whose
+  vectors are closest.
+- **It works in the background**, starting a few seconds after the app opens and whenever a document or transcript
+  is added, and pauses while an assistant is answering. A document is worked through again only when its text
+  changes. On a computer with a graphics processor this takes a few minutes for a few hundred documents (the 242
+  documents of the Avery case files, 9,587 passages, in under three minutes); without one it uses the processor and
+  takes about five times as long.
+- **Nothing leaves the computer.** The model, BGE small English v1.5 (published by BAAI), runs inside the app, with no
+  network access. It is downloaded once when you turn search by meaning on: about 67 MB from
+  `huggingface.co/Xenova/bge-small-en-v1.5`, each file checked against the fingerprint the app expects. The audit log
+  records the download and each time search by meaning is turned on or off.
+- **English only.** The model was trained on English; a page in another language is matched poorly or not at all.
+  Word search is unaffected.
+- **The assistant uses it too.** When the assistant searches the project, it gets the pages near in meaning along
+  with the word matches, and is told they are to be read before they are relied on.
+- **Turning it off** deletes the vectors and the passages kept with them; the model stays on this computer, so turning
+  it on again needs no download.
+
+A page near in meaning is a lead, not a match: read it. Two passages can be close because they share a subject (two
+searches of the same house) rather than an answer.
+
 Not finding a word is not proof it is absent. People use other words, OCR misreads, and a storage service
-searches only what it has indexed.
+searches only what it has indexed. Search by meaning narrows the first gap; it does not close it.
 
 ## The document screen
 

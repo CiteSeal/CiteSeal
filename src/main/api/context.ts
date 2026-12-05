@@ -39,6 +39,9 @@ import type { SecretStore } from '../secrets';
 import type { Store } from '../store';
 import { createSearch } from '../search';
 import { createFullText } from '../fullText';
+import { createMeaningIndex, type MeaningIndex } from '../meaning';
+import { MEANING_MODEL } from '../meaningModel';
+import { speechModelPresent } from '../speechModel';
 import { createMove } from '../move';
 import { createSourcePlaces } from './sourcePlaces';
 import { createShare } from '../share';
@@ -104,6 +107,8 @@ export interface StorageServices {
   move: ReturnType<typeof createMove>;
   search: ReturnType<typeof createSearch>;
   places: ReturnType<typeof createSourcePlaces>;
+  /** Search by meaning's vectors (meaning.ts). */
+  meaning: MeaningIndex;
 }
 
 /** The model profiles and what is known about each model. */
@@ -655,11 +660,47 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
     }
   };
 
+  const fullText = createFullText(store.database());
+  // Search by meaning: on when it is turned on here and its model is on this computer. The vectors are made in the
+  // background, never while an assistant is answering, whenever a document's text is kept or a transcript is made.
+  const meaning = createMeaningIndex({
+    db: store.database(),
+    fullText,
+    evidence,
+    projects: () => db.projects.filter((p) => !p.movedTo),
+    ready: () =>
+      db.settings.meaningSearch === true &&
+      Boolean(deps.meaning) &&
+      speechModelPresent(deps.meaning!.modelDir, MEANING_MODEL),
+    busy: () => runs.size > 0,
+    embed: (texts) => deps.meaning!.embed(texts),
+    onProgress: (s) =>
+      deps.emit({
+        chatId: 'meaning-index',
+        type: 'progress',
+        done: s.documents,
+        total: s.total,
+        step: s.working ? 'Making the documents searchable by meaning' : 'Searchable by meaning',
+      }),
+  });
+  fullText.onPut = () => meaning.kick();
+  evidence.onAcquire = (rec) => {
+    if (
+      rec.derivedFrom &&
+      ['model-transcript', 'speech-transcript', 'assistant-document'].includes(rec.derivedFrom.method)
+    )
+      meaning.kick();
+  };
+  // At the start, once the app is up, and now and then: documents read on a teammate's computer arrive in the log.
+  setTimeout(() => meaning.kick(), 20_000).unref?.();
+  setInterval(() => meaning.kick(), 15 * 60_000).unref?.();
+
   const search = createSearch({
     dataDir: store.dataDir,
     evidence,
     audit,
-    fullText: createFullText(store.database()),
+    fullText,
+    meaning,
     connectorFor,
     // Downloaded copies go once read, unless a session is running: its steps may be holding them.
     releaseWhenIdle: () => {
@@ -822,6 +863,7 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
       move,
       search,
       places,
+      meaning,
     },
     models: { learnVision, learnWindow, publicIpFor, providerModels, modelFor, profileById },
     transcripts: { freeze, scanLines, transcribe, batchFor, pageJobFor, publishBatch, checkBatchJobs },

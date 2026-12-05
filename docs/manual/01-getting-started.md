@@ -98,6 +98,10 @@ message you send. They are kept on this computer only, even in a team workspace,
   app in that look. The chosen one is marked with the seal, and the app changes at once.
 - **Data folder:** where the app keeps its projects, its copies of documents and the audit log on this computer.
   **Open the folder** opens it in Finder, File Explorer or your file manager.
+- **Search by meaning:** **Turn on** finds pages that say what you search for in other words, alongside word search
+  ([chapter 3](03-files.md#search-by-meaning)). The first time, it downloads its model (about 67 MB). While it works
+  through the documents, the card shows how many are done; after that, how many documents and passages can be searched.
+  **Turn off** deletes what it made; the model stays.
 
 ## The Home screen
 

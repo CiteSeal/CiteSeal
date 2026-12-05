@@ -17,6 +17,8 @@ export interface SpeechModel {
   repo: string;
   revision: string;
   files: { path: string; size: number; sha256: string }[];
+  /** What it is called in messages about it ("the search model"); the speech model when not said. */
+  noun?: string;
 }
 
 /** OpenAI's Whisper "base", multilingual, as converted to ONNX by the onnx-community project. MIT licence. */
@@ -90,10 +92,12 @@ export async function verifySpeechModel(dir: string, model: SpeechModel = SPEECH
   for (const f of model.files) {
     const file = path.join(dir, model.id, f.path);
     if (!fs.existsSync(file))
-      throw new Error(`The speech model is incomplete: "${f.path}" is missing from ${path.join(dir, model.id)}.`);
+      throw new Error(
+        `The ${model.noun ?? 'speech model'} is incomplete: "${f.path}" is missing from ${path.join(dir, model.id)}.`,
+      );
     if ((await sha256OfFile(file)) !== f.sha256) {
       throw new Error(
-        `The speech model file "${f.path}" in ${path.join(dir, model.id)} does not match its expected SHA-256 and will not be used. Delete the folder and download the model again.`,
+        `The ${model.noun ?? 'speech model'} file "${f.path}" in ${path.join(dir, model.id)} does not match its expected SHA-256 and will not be used. Delete the folder and download the model again.`,
       );
     }
   }
@@ -132,13 +136,13 @@ export async function downloadSpeechModel(
     } catch (err) {
       if (options.signal?.aborted) throw new Error('The download was cancelled.', { cause: err });
       throw new Error(
-        `The speech model could not be downloaded (${errorText(err)}). Check the internet connection and try again.`,
+        `The ${model.noun ?? 'speech model'} could not be downloaded (${errorText(err)}). Check the internet connection and try again.`,
         { cause: err },
       );
     }
     if (!res.ok || !res.body)
       throw new Error(
-        `The speech model could not be downloaded: huggingface.co answered ${res.status} for "${f.path}".`,
+        `The ${model.noun ?? 'speech model'} could not be downloaded: huggingface.co answered ${res.status} for "${f.path}".`,
       );
     const hash = createHash('sha256');
     const out = fs.createWriteStream(part);
@@ -158,7 +162,7 @@ export async function downloadSpeechModel(
       fs.rmSync(part, { force: true });
       if (options.signal?.aborted) throw new Error('The download was cancelled.', { cause: err });
       throw new Error(
-        `The download of the speech model stopped part way (${errorText(err)}). Try again: files already fetched are kept.`,
+        `The download of the ${model.noun ?? 'speech model'} stopped part way (${errorText(err)}). Try again: files already fetched are kept.`,
         { cause: err },
       );
     }
