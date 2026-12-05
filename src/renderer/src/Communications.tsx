@@ -1,8 +1,9 @@
 import { type ComponentProps, useMemo, useState } from 'react';
-import type { Communications, MailMessage, MailParty, Project } from '../../shared/types';
+import type { Communications, MailMessage, MailParty, Person, Project } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
 import { PeopleTab } from './ProjectPeople';
+import { Picker } from './Picker';
 import { FoldMark, count, Empty, Icon, Loading, Segmented } from './ui';
 import { useLoader } from './useLoader';
 import { initials } from './ViewerEmail';
@@ -29,7 +30,12 @@ export function PeopleViews(props: ComponentProps<typeof PeopleTab>) {
       {view === 'who' ? (
         <PeopleTab {...props} />
       ) : (
-        <CommunicationsView ctx={props.ctx} project={props.project} openDocument={props.openDocument} />
+        <CommunicationsView
+          ctx={props.ctx}
+          project={props.project}
+          readOnly={props.readOnly}
+          openDocument={props.openDocument}
+        />
       )}
     </div>
   );
@@ -72,6 +78,110 @@ function Party({ p }: { p: MailParty | undefined }) {
         {p.address && p.address !== name.toLowerCase() && <span className="mail-address">{p.address}</span>}
       </span>
     </span>
+  );
+}
+
+/**
+ * What a correspondent is matched under: their address when the emails give one, which is theirs alone, and
+ * otherwise their name as written. It becomes one of the other names of the who's-who entry.
+ */
+export const matchName = (p: MailParty) => p.address ?? p.label;
+
+/**
+ * Someone who sent or received email and is not in the who's who. A person says who they are: the same as someone
+ * listed, or someone to add. Choosing the match only proposes it, and the row says what it will do; Match takes the
+ * place of Add until it is made or canceled, as on the names the chronology uses.
+ */
+export function UnmatchedRow({
+  p,
+  messages,
+  standing,
+  readOnly,
+  me,
+  onMatch,
+  onAdd,
+}: {
+  p: MailParty;
+  messages: number;
+  standing: Person[];
+  readOnly: boolean;
+  /** Who is matching: an entry of someone else's that was confirmed goes back to proposed when it changes. */
+  me?: string | null;
+  onMatch(into: Person): Promise<void>;
+  onAdd(): Promise<void>;
+}) {
+  const [intoId, setIntoId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const into = standing.find((s) => s.id === intoId);
+  const run = async (what: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await what();
+    } finally {
+      setBusy(false);
+      setIntoId('');
+    }
+  };
+  const as = matchName(p);
+  return (
+    <li className={`unlisted-row${into ? ' matching' : ''}`}>
+      <Party p={p} />
+      <span className="muted small">{count(messages, 'message', 'messages')}</span>
+      <span className="grow" />
+      {!readOnly && (
+        <>
+          {standing.length > 0 && (
+            <Picker
+              className="fit small"
+              aria-label={`${as} is the same as`}
+              value={intoId}
+              disabled={busy}
+              onChange={(v) => setIntoId(v)}
+            >
+              <option value="">Same as…</option>
+              {standing.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </Picker>
+          )}
+          {into ? (
+            <>
+              <button
+                className="small primary"
+                disabled={busy}
+                aria-label={`Match ${as} to ${into.name}`}
+                onClick={() => void run(() => onMatch(into))}
+              >
+                Match
+              </button>
+              <button className="small" disabled={busy} onClick={() => setIntoId('')}>
+                Cancel
+              </button>
+            </>
+          ) : (
+            <button
+              className="small"
+              disabled={busy}
+              aria-label={`Add ${p.label} to the who's who`}
+              onClick={() => void run(onAdd)}
+            >
+              Add
+            </button>
+          )}
+        </>
+      )}
+      {into && (
+        <p className="unlisted-merge" role="status">
+          “{as}” becomes another name for {into.name}, and{' '}
+          {messages === 1 ? 'its message is' : `its ${messages} messages are`} shown under that name.
+          {into.status === 'confirmed' && into.author !== me
+            ? ` ${into.name} goes back to proposed, for someone to confirm as it then reads.`
+            : ''}
+        </p>
+      )}
+    </li>
   );
 }
 
@@ -133,16 +243,32 @@ function MessageRow({
   );
 }
 
+/** How many people not in the who's who are listed at once; the filter finds the rest. */
+const UNMATCHED_SHOWN = 50;
+
 export function CommunicationsView({
   ctx,
   project,
+  readOnly,
   openDocument,
 }: {
   ctx: Ctx;
   project: Project;
+  readOnly: boolean;
   openDocument(evidenceId: string, page?: number): void;
 }) {
-  const [data] = useLoader<Communications>(project.id, () => api.listCommunications(project.id), ctx.notify);
+  const [data, reload] = useLoader<Communications>(project.id, () => api.listCommunications(project.id), ctx.notify);
+  const [people, reloadPeople] = useLoader<Person[]>(project.id, () => api.listPeople(project.id), ctx.notify);
+  /** Whether the people not in the who's who are listed, and the last match made from them, which can be undone. */
+  const [listing, setListing] = useState(false);
+  const [matched, setMatched] = useState<{ as: string; into: string; intoName: string } | null>(null);
+  /** How many messages each person or address sent or received. */
+  const messagesOf = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const m of data?.messages ?? [])
+      for (const k of new Set([m.from, ...m.to, ...m.cc])) if (k) n.set(k, (n.get(k) ?? 0) + 1);
+    return n;
+  }, [data]);
   const [by, setBy] = useState<'people' | 'conversations'>('people');
   const [words, setWords] = useState('');
   const [open, setOpen] = useState<string | null>(null);
@@ -183,6 +309,49 @@ export function CommunicationsView({
     (c) => !q || c.subject.toLowerCase().includes(q) || c.parties.some(partyMatches),
   );
   const repeated = data.messages.filter((m) => m.copies.length > 1).length;
+  const standing = (people ?? []).filter((p) => p.status !== 'rejected').sort((a, b) => a.name.localeCompare(b.name));
+  const unmatched = data.parties
+    .filter((p) => !p.personId && (!q || partyMatches(p.key)))
+    .sort((a, b) => (messagesOf.get(b.key) ?? 0) - (messagesOf.get(a.key) ?? 0) || a.label.localeCompare(b.label));
+  const again = () => {
+    void reload();
+    void reloadPeople();
+  };
+  /** The address, or the name where there is none, becomes another name of someone listed: their messages follow. */
+  const match = async (p: MailParty, into: Person) => {
+    const as = matchName(p);
+    if (await ctx.act(() => api.editPerson(into.id, { aliases: [...into.aliases, as] }))) {
+      setMatched({ as, into: into.id, intoName: into.name });
+      again();
+    }
+  };
+  /** Takes the name off again: the correspondent goes back among those not in the who's who. */
+  const undoMatch = async () => {
+    const into = people?.find((p) => p.id === matched?.into);
+    if (!into || !matched) return;
+    const aliases = into.aliases.filter((a) => a.trim().toLowerCase() !== matched.as.trim().toLowerCase());
+    if (await ctx.act(() => api.editPerson(into.id, { aliases }))) {
+      setMatched(null);
+      again();
+    }
+  };
+  /** A new entry by the name the emails give, with the address among its other names so the messages follow. */
+  const add = async (p: MailParty) => {
+    const named = p.address !== undefined && p.label.trim().toLowerCase() !== p.address;
+    const made = await ctx.act(() =>
+      api.addPerson(project.id, {
+        name: p.label,
+        kind: 'person',
+        aliases: named ? [p.address!] : [],
+        citations: [],
+      }),
+    );
+    if (made) {
+      setMatched(null);
+      ctx.notify(`${p.label} was added to the who’s who.`, 'info');
+      again();
+    }
+  };
 
   return (
     <div className="scroll pad-lg stack mail-view">
@@ -214,6 +383,55 @@ export function CommunicationsView({
           />
         </div>
       </div>
+
+      {by === 'people' && (unmatched.length > 0 || matched) && (
+        <section className="card mail-unmatched" aria-label="Not in the who's who">
+          <button className="mail-unmatched-head" aria-expanded={listing} onClick={() => setListing(!listing)}>
+            <FoldMark open={listing} />
+            <span>
+              <strong>{unmatched.length}</strong>{' '}
+              {unmatched.length === 1 ? 'person or address is' : 'people and addresses are'} not in the who’s who
+            </span>
+            <span className="muted small">
+              {readOnly ? 'Listed by how many messages each is in' : 'Say who each one is, or add them'}
+            </span>
+          </button>
+          {matched && (
+            <div className="unlisted-row merged" role="status">
+              <Icon name="check" size={14} />
+              <span>
+                <strong>{matched.as}</strong> is now another name for <strong>{matched.intoName}</strong>.
+              </span>
+              <span className="grow" />
+              <button className="small" onClick={() => void undoMatch()}>
+                Undo
+              </button>
+            </div>
+          )}
+          {listing && (
+            <ol className="mail-unmatched-list">
+              {unmatched.slice(0, UNMATCHED_SHOWN).map((p) => (
+                <UnmatchedRow
+                  key={p.key}
+                  p={p}
+                  messages={messagesOf.get(p.key) ?? 0}
+                  standing={standing}
+                  readOnly={readOnly}
+                  me={ctx.state.workspace.currentMemberId}
+                  onMatch={(into) => match(p, into)}
+                  onAdd={() => add(p)}
+                />
+              ))}
+              {unmatched.length > UNMATCHED_SHOWN && (
+                <li className="unlisted-row muted small">
+                  {unmatched.length - UNMATCHED_SHOWN} more, in fewer messages. Filter by a name or an address to find
+                  one.
+                </li>
+              )}
+            </ol>
+          )}
+        </section>
+      )}
 
       {by === 'people' && (
         <ul className="mail-list">

@@ -118,11 +118,11 @@ to PDF from Outlook or Gmail found in its text (counted in who wrote to whom; th
 
 ### Cite-check a draft
 
-**Built on December 3, 2026** (manual, [chapter 3](manual/03-files.md#cite-checking-a-draft)): every quotation in a
-draft in the project found in the documents read (ellipses and bracketed changes allowed), its citation read (page,
-pages, transcript lines, the document by name, title or exhibit number, "Id."), and a verdict: verified, wrong page,
-in another document, not word for word (the closest passage and the words that differ), or not found; a report saved
-as PDF; each check logged.
+**Built on December 3, 2026 and taken out on December 4**: every quotation in a draft in the project was found in
+the documents read (ellipses and bracketed changes allowed), its citation read (page, pages, transcript lines, the
+document by name, title or exhibit number, "Id."), and given a verdict: verified, wrong page, in another document, not
+word for word, or not found, with a report saved as PDF. The document screen no longer offers it and the manual no
+longer describes it; the audit log still reads the entries it made. Open again.
 
 The user brings a memo or brief and the app checks every quotation and pin cite in it against the evidence, with the
 same rule as findings. Clearbrief (a Word add-in with a Cite Check Report) and Everlaw for Word do a version of this.
@@ -157,8 +157,11 @@ gets measured.
 
 **Built on December 2, 2026** (manual, [chapter 8](manual/08-people.md)): a who's who per
 project, with roles, other names that merge spellings, checked quotes and review status; each entry lists the facts of
-the chronology that name it, and the chronology follows the merged names. Still open: who communicated with whom
-(needs email ingestion) and pulling people out of documents without the assistant.
+the chronology that name it, and the chronology follows the merged names. Who wrote to whom followed on December 3
+(see Email, above). **Matching by hand built on December 5, 2026**
+([chapter 8](manual/08-people.md#who-wrote-to-whom)): the people and addresses in the emails that no entry has are
+listed, and a person says who each is (Same as…, Match) or adds them. Still open: pulling people out of documents
+without the assistant.
 
 Extract the people and organizations in the documents, merge aliases and email addresses into one list of who is who,
 and draw who communicated with whom. Today the graph joins files only. Relativity, Everlaw, Reveal, Harvey, Nuix,

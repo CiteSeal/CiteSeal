@@ -68,6 +68,16 @@ document the project has not read yet is not counted.
   them with the person only copied (Cc), the dates of the first and last, and a line marking when each was written. A
   person in the who's who is shown by their who's-who name, with a check mark, found by their name or by an email
   address among their other names; anyone else is shown as their name and address. Open a pair to list its messages.
+- **Not in the who's who**, above the pairs, counts the people and addresses the emails name that no entry has. Open
+  it to list them, those in the most messages first, and say who each one is:
+  - **Same as…** chooses someone already listed. The row then says what the match will do, and **Match** makes it:
+    the address (or the name, where the emails give no address) becomes one of that person's other names, and their
+    messages are shown under the who's-who name from then on. A line says what was matched, with **Undo**.
+  - **Add** makes a new entry by the name the emails give, with the address among its other names.
+
+  A match is a change to the who's-who entry like any other: it is logged, shared with the team, and an entry
+  someone else confirmed goes back to proposed, as the row says before you match. To take a match off later, edit the
+  person on **Who's who** and remove the address from their other names. The filter narrows this list too.
 - **By conversation** groups the messages by subject, without "Re:", "Fwd:" and their translations, the latest first,
   with the people in each. Open one to list its messages in date order.
 
