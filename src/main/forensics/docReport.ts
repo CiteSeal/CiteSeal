@@ -21,6 +21,11 @@ export interface DocReviewInput {
   exportedBy: string;
   /** Set when the document is a part of another file: which file, and the pages of it the part holds. */
   partOf?: { name: string; from: number; to: number };
+  /**
+   * Set when the pages that come first carry the words text recognition read on them as hidden text, so the PDF can
+   * be searched: the name of the recognizer whose reading it is.
+   */
+  searchable?: string;
 }
 
 const esc = escapeHtml;
@@ -137,7 +142,7 @@ export function docReviewHtml(d: DocReviewInput): string {
 </style>
 <h1>${d.withPages ? 'Comments and findings: ' : ''}${esc(n?.title || record.name)}</h1>
 <table class="details">${details.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>
-<div class="made">Comments and findings exported by ${esc(d.exportedBy)} from CiteSeal on ${esc(when(d.exportedAt))}. ${d.withPages ? 'The document comes first, with each highlight marked on its page as a comment a PDF reader (such as Adobe Acrobat) can open and reply to, numbered as in the list below.' : 'The document itself is not included; its fingerprint above identifies it.'}${d.partOf ? ` This document is ${d.partOf.from === d.partOf.to ? `page ${d.partOf.from}` : `pages ${d.partOf.from} to ${d.partOf.to}`} of “${esc(d.partOf.name)}”: its page 1 is page ${d.partOf.from} there, and the page numbers below are this document’s own.` : ''}</div>
+<div class="made">Comments and findings exported by ${esc(d.exportedBy)} from CiteSeal on ${esc(when(d.exportedAt))}. ${d.withPages ? 'The document comes first, with each highlight marked on its page as a comment a PDF reader (such as Adobe Acrobat) can open and reply to, numbered as in the list below.' : 'The document itself is not included; its fingerprint above identifies it.'}${d.withPages && d.searchable ? ` Its pages are the scan, with the words read on them by text recognition (${esc(d.searchable)}) laid over as hidden text, so this PDF can be searched and its text copied; that text is the recognizer’s reading and can misread a name or a number, so check it against the page. The fingerprint above is the original’s, which is not changed.` : ''}${d.partOf ? ` This document is ${d.partOf.from === d.partOf.to ? `page ${d.partOf.from}` : `pages ${d.partOf.from} to ${d.partOf.to}`} of “${esc(d.partOf.name)}”: its page 1 is page ${d.partOf.from} there, and the page numbers below are this document’s own.` : ''}</div>
 <h2>Highlights and comments (${marks.length})</h2>
 ${marks.length ? marks.map(highlight).join('\n') : '<p class="muted">Nothing has been marked on this document.</p>'}
 <h2>Findings (${d.findings.length})</h2>

@@ -125,13 +125,17 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     case 'project.update':
       return `${who} changed the project's ${series(Object.keys(d)) || 'details'}.`;
     case 'document.export':
-      return `${who} exported the comments on ${doc(d.evidenceId, d.name)} as a PDF: ${num(d.highlights) ?? 0} highlight${num(d.highlights) === 1 ? '' : 's'} and ${num(d.findings) ?? 0} finding${num(d.findings) === 1 ? '' : 's'} (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;
+      return `${who} exported the comments on ${doc(d.evidenceId, d.name)} as a PDF: ${num(d.highlights) ?? 0} highlight${num(d.highlights) === 1 ? '' : 's'} and ${num(d.findings) ?? 0} finding${num(d.findings) === 1 ? '' : 's'} (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).${d.searchable ? ` Its pages went as a searchable PDF, laid over with the text read by ${str((d.searchable as { engine?: unknown }).engine) ?? 'OCR'}.` : ''}`;
     case 'evidence.save_derived':
       return `${who} saved ${doc(d.evidenceId, d.name)} as a new file in the ${str(d.folder) ?? '_CiteSeal'} folder${d.provider === 'local' ? ' on this computer' : ''} (SHA-256 ${hash(d.sha256)}).`;
     case 'evidence.positions':
       return `${who} kept where the words sit on the scanned pages of ${doc(d.evidenceId, d.name)} with it, as a file of its own (${bytes(num(d.size))}, SHA-256 ${hash(d.sha256)}).`;
-    case 'evidence.save_copy':
+    case 'evidence.save_copy': {
+      const layer = d.searchable as { engine?: unknown; originalSha256?: unknown } | undefined;
+      if (layer)
+        return `${who} saved ${doc(d.evidenceId, d.name)} to a file as a searchable PDF, its pages laid over with the text read by ${str(layer.engine) ?? 'OCR'} (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}; the original's is ${hash(layer.originalSha256)}).`;
       return `${who} saved a copy of ${doc(d.evidenceId, d.name)} to a file (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;
+    }
     case 'chat.export':
       return `${who} exported the session ${q(str(d.title) ?? 'untitled')} as a PDF: ${num(d.turns) ?? 0} message${num(d.turns) === 1 ? '' : 's'} and ${num(d.steps) ?? 0} step${num(d.steps) === 1 ? '' : 's'} (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;
     case 'finding.second_check':

@@ -223,9 +223,9 @@ OCR can misread characters, most often digits and names, so:
 - a finding that quotes OCR text carries a **read by OCR** label. Check it against the original before confirming;
 - the OCR result is saved as a plain-text version of the document, kept as evidence with it but not listed: search,
   the assistant and the check on quotes read it (see [chapter 3](03-files.md#text-versions-of-documents-read-by-ocr));
-- on a scanned PDF you can also ask for a **searchable PDF copy**: the words read are laid over the pages as a hidden
-  text layer, so any PDF reader can search and copy them while the pages still show the scan (**Actions › Make
-  searchable PDF (OCR)**; see [chapter 3](03-files.md#a-searchable-pdf-of-a-scan)).
+- a scanned PDF leaves the app **searchable**: when you export its comments, or save it with **Actions › Save
+  searchable PDF…**, the words read are laid over the pages as a hidden text layer, so any PDF reader can search and
+  copy them while the pages still show the scan (see [chapter 3](03-files.md#a-searchable-pdf-of-a-scan)).
 
 On a page read by OCR, what sits at the top and bottom of the page, and any stamp or sticker, is written after the
 page's own words, one to a line, so it does not run into the sentences:

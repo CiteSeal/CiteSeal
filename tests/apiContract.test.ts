@@ -44,12 +44,12 @@ describe('the list of calls the screens can make', () => {
     ).toBeNull();
   });
 
-  it('lists making a searchable PDF as a change, and checks what it names', () => {
-    expect(API_READS.has('makeSearchablePdf')).toBe(false);
-    expect(API_METHODS).toContain('makeSearchablePdf');
-    expect(apiArgsProblem('makeSearchablePdf', ['proj_1', 'ev_1'])).toBeNull();
-    expect(apiArgsProblem('makeSearchablePdf', ['proj_1'])).toMatch(/argument 2/);
-    expect(apiArgsProblem('makeSearchablePdf', ['proj_1', { path: '/etc/passwd' }])).toMatch(/argument 2/);
+  it('lists saving a searchable PDF as its neighbor, saving a copy, is listed, and checks what it names', () => {
+    expect(API_READS.has('saveSearchablePdf')).toBe(API_READS.has('saveCopyOf'));
+    expect(API_METHODS).toContain('saveSearchablePdf');
+    expect(apiArgsProblem('saveSearchablePdf', ['proj_1', 'ev_1'])).toBeNull();
+    expect(apiArgsProblem('saveSearchablePdf', ['proj_1'])).toMatch(/argument 2/);
+    expect(apiArgsProblem('saveSearchablePdf', ['proj_1', { path: '/etc/passwd' }])).toMatch(/argument 2/);
   });
 
   it('checks what a call carries before it runs', () => {

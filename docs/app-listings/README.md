@@ -88,7 +88,7 @@ Tick exactly these, and nothing else:
 | `account_info.read` | Shows which Dropbox account is connected, so the person can tell accounts apart. |
 | `files.metadata.read` | Lists folders and files, and reads each file's version and Dropbox content hash, which the app compares with its own fingerprint. |
 | `files.content.read` | Downloads a file to read it. |
-| `files.content.write` | Saves copies the app made (OCR text, searchable PDFs of scans, transcripts, frozen PDFs, captured video frames) as **new** files in the `_CiteSeal` folder inside the project's folder. Never used to change, overwrite, move or delete a file. |
+| `files.content.write` | Saves copies the app made (OCR text, transcripts, frozen PDFs, captured video frames) as **new** files in the `_CiteSeal` folder inside the project's folder. Never used to change, overwrite, move or delete a file. |
 
 Not requested: sharing, file requests, team, `files.metadata.write` (no renaming, moving or deleting).
 

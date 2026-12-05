@@ -771,7 +771,7 @@ export interface EmailView {
  * document opened before then has none, and `documentHints` gives them when the reading is done.
  */
 export interface DocumentHints {
-  /** Set when text recognition read at least one page of this document: a searchable PDF can be made of it. */
+  /** Set when text recognition read at least one page of this document: it can be saved as a searchable PDF. */
   ocrRead?: boolean;
   /** The pages text recognition read with little confidence (under `LOW_OCR_CONFIDENCE`), by number; absent when there are none. */
   unsurePages?: number[];
@@ -838,8 +838,6 @@ export interface ViewedDocument extends DocumentHints {
   frozenId?: string;
   /** The plain-text version the recognizer in use now made of this document, if there is one: shown beside it on request. */
   textVersionId?: string;
-  /** The searchable PDF copy the recognizer in use now made of this document (its pages laid over with the OCR text), if there is one. */
-  searchableId?: string;
   /** The newest speech transcript made of this recording or video, if there is one: shown beside the player. */
   speechId?: string;
   annotations: Annotation[];

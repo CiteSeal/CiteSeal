@@ -430,6 +430,8 @@ check.
   and a point a note beside its pin. The marks themselves are part of the page, so they show and print in any
   reader, and stay where they are if someone changes or removes a comment in their own PDF reader.
   If the original cannot be edited (damaged, or locked against changes), it is left out and the export says so.
+  A scan read by text recognition goes out searchable: the words read are laid over its pages as hidden text (see
+  [A searchable PDF of a scan](#a-searchable-pdf-of-a-scan)), and the export says so on its first page of comments.
 - **Then the comments and findings:** the document's details and fingerprint; each highlight in page order with its
   number, color, quoted words (or a picture of a highlighted area), comment, author and time, replies and whether it
   was resolved; and the findings that quote the document.
@@ -612,7 +614,7 @@ documents. See [chapter 15](15-limits-and-troubleshooting.md) for the limits.
 
 ## Copies the app makes
 
-The app makes copies of documents: frozen copies, OCR text versions, searchable PDF copies of scans, formatted
+The app makes copies of documents: frozen copies, OCR text versions, formatted
 transcripts, speech transcripts, captured video frames, attachments unpacked from an email, and the documents split
 from a PDF (see [Files that hold several documents](#files-that-hold-several-documents)). Each copy is recorded as
 evidence with its own fingerprint and listed under the original with a "↳".
@@ -694,21 +696,24 @@ A text version that read the scan badly is replaced with **Read again with text 
 
 ### A searchable PDF of a scan
 
-**Actions › Make searchable PDF (OCR)** on a scanned PDF saves a copy of it that any PDF reader can search: the words
-text recognition read are laid over the pages as a hidden text layer, the same way a "searchable PDF" is made. The
-pages still show the scan, exactly as before; the text is invisible, but a reader (Adobe Acrobat, Preview, a browser)
-finds it with its own search, and you can select and copy it where the picture shows the words. The action is offered
-on an original PDF the recognizer has read, and on a part split from one; viewers, who cannot change the project, do
-not see it.
+A scanned PDF leaves the app as a PDF that can be searched. Whenever you export a scan's comments, or save the scan
+with **Actions › Save searchable PDF…**, the words text recognition read are laid over its pages as a hidden text
+layer, the same way a "searchable PDF" is made. The pages still show the scan, exactly as before; the text is
+invisible, but a reader (Adobe Acrobat, Preview, a browser) finds it with its own search, and you can select and copy
+it where the picture shows the words. This is the same thing you see in the app, where a scan's words can be selected
+on the page.
 
-The copy is named after the original with `.ocr.pdf` added, described as **Searchable PDF copy, with the OCR text laid
-over its pages**, and recorded as evidence with its own fingerprint, linked to the original; opening it is recorded
-against the original too. It is made from the words already kept beside the document's reading — nothing is read a
-second time — and the same words make the same bytes, so asking again returns the same copy. What the original says
-of itself in its properties (the scanner or program that made it, and its dates) is kept in the copy; only its
-"producer", the program that wrote the file, names CiteSeal. Like the app's other
-copies it is kept, and for a document in Dropbox or OneDrive it is saved in the `_CiteSeal` folder beside the original
-for teammates. A document read again and read differently gets a new copy; the earlier one stays on record.
+**Save searchable PDF…** is offered on an original PDF the recognizer has read, and on a part split from one, to
+everyone who can open the document. It asks where to save, and suggests the document's name with `-searchable` added.
+
+The searchable PDF is made when you ask, from the words already kept with the document's reading: nothing is read a
+second time, and no second copy of the scan is stored in the app or in your Dropbox or OneDrive. The same original and
+the same words make the same file, byte for byte, each time and on any computer. What the original says of itself in
+its properties (the scanner or program that made it, and its dates) is kept; only its "producer", the program that
+wrote the file, names CiteSeal. The audit log records each one saved, with its fingerprint and the original's.
+
+The original is not changed and stays the document on record: its fingerprint, the audit log and every finding are
+the original's. The searchable PDF has a fingerprint of its own, because it holds the added text.
 
 The layer is the recognizer's reading, with its misreads: it carries the same **read by OCR** caution as any text the
 recognizer read (see [chapter 14](14-file-types.md#text-read-by-ocr)). Check a name or a number against the picture

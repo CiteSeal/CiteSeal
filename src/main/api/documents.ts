@@ -57,7 +57,6 @@ export function documentMethods(
   | 'deleteTranscript'
   | 'findDocumentParts'
   | 'splitDocument'
-  | 'makeSearchablePdf'
   | 'viewDocument'
   | 'documentLinks'
   | 'captureFrame'
@@ -385,21 +384,6 @@ export function documentMethods(
       }
     },
 
-    async makeSearchablePdf(projectId, evidenceId) {
-      const { member } = projectFor(projectId, true);
-      const record = evidence.open(evidenceId, projectId, {
-        actor: member.id,
-        via: 'searchable_pdf',
-        user: { id: member.id, name: member.name },
-        client: (deps.clientInfo ?? clientInfo)(),
-      });
-      try {
-        return await evidence.makeSearchablePdf(record, member.id);
-      } finally {
-        if (runs.size === 0) evidence.releaseWorkingCopies();
-      }
-    },
-
     async viewDocument(projectId, evidenceId) {
       const { member } = projectFor(projectId, false);
       // A text version that is no longer on this computer would have to be made again by reading the
@@ -538,7 +522,6 @@ export function documentMethods(
         ]),
         ...(evidence.frozenOf(record) ? { frozenId: evidence.frozenOf(record)!.id } : {}),
         ...(evidence.textVersionOf(record) ? { textVersionId: evidence.textVersionOf(record)!.id } : {}),
-        ...(evidence.searchableOf(record) ? { searchableId: evidence.searchableOf(record)!.id } : {}),
         ...(evidence.speechTranscriptOf(record) ? { speechId: evidence.speechTranscriptOf(record)!.id } : {}),
         annotations,
         citations: db.findings

@@ -777,13 +777,6 @@ export class EvidenceStore {
     );
   }
 
-  /** The searchable copy made of a document from the reading of the recognizer in use now, if there is one. */
-  searchableOf(rec: EvidenceRecord): EvidenceRecord | undefined {
-    return this.searchablesOf(rec)
-      .filter((e) => e.derivedFrom!.engine === this.ocrEngine)
-      .at(-1);
-  }
-
   /**
    * A copy of a scanned PDF with the words the recognizer read laid over its pages as a hidden text layer, so any
    * PDF reader can search, select and copy its text. Made from the words kept beside the document's reading (it is
@@ -816,6 +809,23 @@ export class EvidenceStore {
       fileRef: `derived:${rec.id}:ocr-pdf:${made}:${sha256.slice(0, 8)}`,
       logged: { engine: this.ocrEngine },
     });
+  }
+
+  /**
+   * A scanned PDF as a person is handed it when it leaves the app (with its comments, or saved as a copy): its own
+   * pages with the words read on them laid over as hidden text, so a PDF reader can search, select and copy them.
+   * Made now from the words kept beside the document's reading, and kept nowhere: the same original and words make
+   * the same bytes, so nothing is lost by making it each time, and a scan is not stored twice. Null for a document
+   * that is not a PDF the recognizer read (an original or a part). Throws when it is one and the copy cannot be
+   * made: the words of a read page are not kept here, or the PDF is encrypted.
+   */
+  async searchableCopy(rec: EvidenceRecord): Promise<{ bytes: Buffer; sha256: string; engine: string } | null> {
+    const ext = path.extname(rec.name).toLowerCase();
+    if (ext !== '.pdf' || (rec.derivedFrom && rec.derivedFrom.method !== 'split-pdf')) return null;
+    const text = await this.text(rec);
+    if (!text.ocr || Object.keys(text.ocr).length === 0) return null;
+    const bytes = await this.searchableBytes(rec, text);
+    return { bytes, sha256: sha256Hex(bytes), engine: this.ocrEngine };
   }
 
   /**

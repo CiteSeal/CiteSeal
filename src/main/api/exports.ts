@@ -41,6 +41,7 @@ export function exportMethods(
   | 'exportChat'
   | 'exportChronology'
   | 'saveCopyOf'
+  | 'saveSearchablePdf'
   | 'showSavedFile'
   | 'showExportedFile'
 > {
@@ -106,6 +107,9 @@ export function exportMethods(
       await evidence.ensure(record);
       const original = evidence.readVerified(record);
       const isPdf = detectType(original) === 'pdf';
+      // A scan goes out as it can be searched: the words read on it laid over its pages as hidden text. When that
+      // cannot be made (its words are not kept here), the scan goes as it is.
+      const layer = isPdf ? await evidence.searchableCopy(record).catch(() => null) : null;
 
       const exportedAt = now();
       const html = (withPages: boolean) =>
@@ -119,6 +123,7 @@ export function exportMethods(
           exportedAt,
           exportedBy: member.name,
           withPages,
+          ...(layer ? { searchable: layer.engine } : {}),
           memberName: (id) => db.workspace.members.find((m) => m.id === id)?.name ?? 'someone',
           ...(evidence.partOf(record)
             ? { partOf: ((p) => ({ name: p.parent.name, from: p.from, to: p.to }))(evidence.partOf(record)!) }
@@ -160,7 +165,7 @@ export function exportMethods(
             .map((r) => ({ id: r.id, by: who(r.by), at: r.at, body: r.body })),
         }));
         try {
-          bytes = await withOriginal(original, await deps.freeze(html(true), footer), marks);
+          bytes = await withOriginal(layer?.bytes ?? original, await deps.freeze(html(true), footer), marks);
           included = true;
         } catch {
           // An original that cannot be edited (damaged, or locked against changes) is left out.
@@ -180,6 +185,7 @@ export function exportMethods(
           name: record.name,
           originalSha256: record.sha256,
           originalIncluded: included,
+          ...(included && layer ? { searchable: { engine: layer.engine, sha256: layer.sha256 } } : {}),
           sha256: sha256Hex(bytes),
           bytes: bytes.length,
           highlights: annotations.length,
@@ -478,6 +484,41 @@ export function exportMethods(
       });
       exported.add(file);
       return file;
+    },
+
+    async saveSearchablePdf(projectId, evidenceId) {
+      const { member } = projectFor(projectId, false);
+      const found = evidence.get(evidenceId, projectId);
+      const file = await deps.chooseSavePath(found.name.replace(/\.pdf$/i, '') + '-searchable.pdf');
+      if (!file) return null;
+      const record = evidence.open(found.id, projectId, {
+        actor: member.id,
+        via: 'export',
+        user: { id: member.id, name: member.name },
+        client: (deps.clientInfo ?? clientInfo)(),
+      });
+      try {
+        const copy = await evidence.searchableCopy(record);
+        if (!copy)
+          throw new Error(`A searchable PDF can be saved of a PDF read by text recognition, not of "${record.name}".`);
+        saveChosenFile(file, copy.bytes);
+        audit.append({
+          actor: member.id,
+          projectId,
+          action: 'evidence.save_copy',
+          detail: {
+            evidenceId: record.id,
+            name: record.name,
+            sha256: copy.sha256,
+            bytes: copy.bytes.length,
+            searchable: { engine: copy.engine, originalSha256: record.sha256 },
+          },
+        });
+        exported.add(file);
+        return file;
+      } finally {
+        if (runs.size === 0) evidence.releaseWorkingCopies();
+      }
     },
 
     async showSavedFile(evidenceId) {
