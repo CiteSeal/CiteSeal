@@ -86,6 +86,7 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   'person.withdraw': 'Person entry withdrawn by the assistant',
   'policy.snapshot': 'Policy page saved',
   'project.backup_reader': 'Backup reader chosen',
+  'project.models': 'Project models chosen',
   'project.create': 'Project created',
   'project.delete': 'Project deleted',
   'project.export': 'Project exported',

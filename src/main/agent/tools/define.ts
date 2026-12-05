@@ -49,6 +49,11 @@ export interface ToolContext {
   /** Loads a picture from the evidence store for the model. Absent where pictures cannot be shown. */
   loadImage?(ref: ImageRef): Promise<ModelImage>;
   /**
+   * For a session whose model does not read pictures: the project's model that does looks at the picture instead,
+   * and says what it reads there and what it makes of `asked`. Absent when the session's model sees for itself.
+   */
+  look?(ref: ImageRef, label: string, asked: string): Promise<{ model: string; text: string }>;
+  /**
    * Saves a document the assistant wrote as a new file in the app's own folder and records it. The
    * only write the assistant has: it can add a new file there and nothing else. Absent in most tests.
    */

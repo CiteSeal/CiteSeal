@@ -195,9 +195,11 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       const what =
         d.purpose === 'transcribe'
           ? `page ${num(d.page) ?? '?'} of ${doc(list(d.picturesSent)[0])} as a picture, to transcribe it`
-          : d.purpose === 'read-label'
-            ? `page ${num(d.page) ?? '?'} of ${doc(list(d.picturesSent)[0])} as a picture, to read its exhibit label`
-            : `${plural(num(d.charsSent) ?? 0, 'character')} of conversation${docs ? `, including text from ${plural(docs, 'document')}` : ''}${pics ? ` and ${plural(pics, 'picture')}${small ? ` (${small} small)` : ''}` : ''}${d.purpose === 'compact' ? ', to have it summarized' : ''}`;
+          : d.purpose === 'look'
+            ? `${num(d.page) ? `page ${num(d.page)} of ` : ''}${doc(list(d.picturesSent)[0])} as a picture, to look at it for a session whose model does not read pictures`
+            : d.purpose === 'read-label'
+              ? `page ${num(d.page) ?? '?'} of ${doc(list(d.picturesSent)[0])} as a picture, to read its exhibit label`
+              : `${plural(num(d.charsSent) ?? 0, 'character')} of conversation${docs ? `, including text from ${plural(docs, 'document')}` : ''}${pics ? ` and ${plural(pics, 'picture')}${small ? ` (${small} small)` : ''}` : ''}${d.purpose === 'compact' ? ', to have it summarized' : ''}`;
       return `${who} sent ${what} to ${model()} at ${where()}${computer()}${helper()}.`;
     }
     case 'model.response': {
@@ -244,6 +246,26 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       return str(d.profile)
         ? `${who} chose ${str(d.profile)} (${str(d.model) ?? 'its model'} at ${str(d.endpoint) ?? 'its endpoint'}) to read, in this project, what a session's model's provider refuses for its content; those pages are sent there.`
         : `${who} stopped having another model read what a session's model's provider refuses in this project.`;
+    case 'project.models': {
+      const said: string[] = [];
+      const which = (v: unknown) =>
+        str((v as D | null)?.profile) ? `${str((v as D).profile)} (${str((v as D).model) ?? 'its model'})` : null;
+      if ('model' in d)
+        said.push(
+          which(d.model) ? `new sessions start on ${which(d.model)}` : 'new sessions start on the default model',
+        );
+      if ('vision' in d)
+        said.push(
+          which(d.vision)
+            ? `${which(d.vision)} looks at pictures for a session whose model cannot, and the pictures are sent there`
+            : 'no other model looks at pictures for a session whose model cannot',
+        );
+      if ('transcribeFrom' in d)
+        said.push(
+          `transcripts are made from ${d.transcribeFrom === 'pictures' ? 'page pictures' : 'the text read by OCR'} unless chosen otherwise`,
+        );
+      return `${who} changed this project's models on this computer: ${said.join('; ') || 'nothing'}.`;
+    }
     case 'model.refused':
       return `${model()}'s content filter refused what it was sent (${str(d.code) ?? 'no code'}${str(d.message) ? `: ${q(short(str(d.message)!, 120))}` : ''}); the latest text it was given is taken out and the call sent again without it${helper()}.`;
     case 'agent.tool_call':

@@ -335,7 +335,9 @@ OCR gives plain text and loses most of the layout: a form loses which answer goe
 app does not find (see [Tables on a scanned page](#tables-on-a-scanned-page)) becomes a run of words. Where that matters for a scan or photograph, make a transcript in one of two ways:
 
 - **From the document:** open a PDF or picture and press **Transcribe…** beside File details (it is also on the
-  file's row on the Files tab), then choose how:
+  file's row on the Files tab), then choose how. It starts on what the project's **Settings** tab says transcripts are
+  made from, the scanned text unless you chose page pictures there
+  ([chapter 2](02-projects-and-sessions.md#project-settings)):
   - **From the scanned text:** works with any model. Only the words read on this computer are sent, with where each line
     sits on the page; no picture leaves the computer. The words that come back are compared with the scanned text,
     and any word added, dropped or changed is listed on that page as **[Check: …]**. The model is asked to answer
@@ -359,8 +361,11 @@ app does not find (see [Tables on a scanned page](#tables-on-a-scanned-page)) be
     the app then deletes them there; Anthropic says it keeps batch requests and results for up to 29 days. So the
     choice is not offered for a model set to zero-retention hosts only. Each page is logged when the batch is sent,
     and each answer when it comes back, with the batch's id.
-- **In a session:** ask the assistant, for example "Transcribe the invoice scan, keeping its table." It uses the
-  session's model and works from page pictures. It can also decide to make one itself.
+- **In a session:** ask the assistant, for example "Transcribe the invoice scan, keeping its table." It works the way
+  the project's **Settings** tab says: from the scanned text, with the session's model, or from page pictures, with
+  the session's model if it reads pictures and otherwise with the project's **Model for pictures**. A session whose
+  model cannot read pictures, in a project with no model for pictures, is told so and makes none from pictures. It can
+  also decide to make one itself.
 
 From page pictures, the model looks at each page and writes it out in the layout of the original: headings,
 paragraphs, numbered lists, tables, bold and italic text, form fields and tick boxes. What is not text is described

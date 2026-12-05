@@ -17,10 +17,15 @@ export function modelsFor(settings: Settings, from: 'ocr' | 'pictures') {
   return { ready, sees, untested, usable };
 }
 
-/** The model to start with: the default one if it can do this, otherwise the first that can. */
-export const firstModel = (settings: Settings, from: 'ocr' | 'pictures'): string => {
+/**
+ * The model to start with: for pictures the project's model for pictures, then for either the project's default model,
+ * then the default under Settings › AI models, each if it can do this; otherwise the first that can.
+ */
+export const firstModel = (settings: Settings, from: 'ocr' | 'pictures', projectId?: string): string => {
   const { usable } = modelsFor(settings, from);
-  return usable.find((p) => p.id === settings.defaultModelProfileId)?.id ?? usable[0]?.id ?? '';
+  const chosen = projectId ? settings.projectModels?.[projectId] : undefined;
+  const wanted = [from === 'pictures' ? chosen?.vision : undefined, chosen?.model, settings.defaultModelProfileId];
+  return wanted.map((id) => usable.find((p) => p.id === id)).find(Boolean)?.id ?? usable[0]?.id ?? '';
 };
 
 /** The model's pick list and the line that says where the pages go. */

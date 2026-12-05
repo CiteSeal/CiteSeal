@@ -222,6 +222,16 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   unreadPassages: [id],
   backupReader: [id],
   setBackupReader: [id, id.nullable()],
+  setProjectModels: [
+    id,
+    z
+      .object({
+        model: opt(id.nullable()),
+        vision: opt(id.nullable()),
+        transcribeFrom: opt(z.enum(['ocr', 'pictures']).nullable()),
+      })
+      .strict(),
+  ],
   createChat: [id, id, opt(id)],
   getChat: [id],
   sendMessage: [id, text, opt(sendOptions)],

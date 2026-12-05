@@ -81,9 +81,11 @@ export function ReviewTab({
   } = useSessions(project, notify, open?.chatId ?? null);
   // Start on the default model, unless it is the built-in Claude profile that was never given a key.
   const usable = (id: string | null | undefined) => profiles.find((p) => p.id === id && usableModel(p));
-  // In a team workspace, a new session starts on the workspace's own setup when there is one; any session can pick another.
+  // A new session starts on the project's model on this computer; else, in a team workspace, on the workspace's own
+  // setup when there is one; else on the default. Any session can pick another.
   const [profileId, setProfileId] = useState(
     (
+      usable(ctx.state.settings.projectModels?.[project.id]?.model) ??
       usable(WORKSPACE_PROFILE_ID) ??
       usable(ctx.state.settings.defaultModelProfileId) ??
       profiles.find((p) => usable(p.id)) ??
@@ -91,6 +93,8 @@ export function ReviewTab({
     )?.id ?? '',
   );
   const picked = profiles.find((p) => p.id === profileId);
+  /** The project's model for pictures on this computer, by name: it looks for a session whose model cannot. */
+  const picturesModel = profiles.find((p) => p.id === ctx.state.settings.projectModels?.[project.id]?.vision)?.name;
   // Which of the provider's models answers; the profile's own unless another was picked.
   const [modelId, setModelId] = useState(picked?.model ?? '');
   const [offered, setOffered] = useState<ProviderModels[]>([]);
@@ -514,6 +518,7 @@ export function ReviewTab({
               thinking={thinking}
               onThinking={changeThinking}
               visionModels={ctx.state.settings.visionModels}
+              pictures={picturesModel}
               refusals={refusals}
               docs={mentionDocs}
               people={mentionPeople}
@@ -771,6 +776,7 @@ export function ReviewTab({
                 thinking={thinking}
                 onThinking={changeThinking}
                 visionModels={ctx.state.settings.visionModels}
+                pictures={picturesModel}
                 refusals={refusals}
                 docs={mentionDocs}
                 people={mentionPeople}

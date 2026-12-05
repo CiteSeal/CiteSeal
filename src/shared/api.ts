@@ -171,6 +171,11 @@ export interface Api {
   /** The model profile that reads, in this project, what the session's model's provider refuses. Null: none. */
   backupReader(projectId: string): Promise<string | null>;
   setBackupReader(projectId: string, modelProfileId: string | null): Promise<void>;
+  /** Changes the project's choices of model on this computer; a field given as null goes back to the default. */
+  setProjectModels(
+    projectId: string,
+    patch: { model?: string | null; vision?: string | null; transcribeFrom?: 'ocr' | 'pictures' | null },
+  ): Promise<void>;
   /** `modelId` picks one of the provider's models other than the one the profile was set up with. */
   createChat(projectId: string, modelProfileId: string, modelId?: string): Promise<ChatMeta>;
   getChat(chatId: string): Promise<Chat>;

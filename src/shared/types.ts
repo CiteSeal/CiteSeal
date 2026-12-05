@@ -176,6 +176,24 @@ export interface Settings {
    * this computer, as model profiles are. Absent: a refused passage is left out and listed as not read.
    */
   backupReaders?: Record<string, string>;
+  /** By project: which models it uses on this computer, and how documents are transcribed (see ProjectModels). */
+  projectModels?: Record<string, ProjectModels>;
+}
+
+/**
+ * A project's choices of model on this computer, as model profiles are kept on it. The backup reader for refused
+ * passages is kept apart, in Settings.backupReaders.
+ */
+export interface ProjectModels {
+  /** The model a new session in the project starts on. Absent: the default model under Settings › AI models. */
+  model?: string;
+  /**
+   * The model that looks at pictures for a session whose own model cannot: what view_image shows, and the pages a
+   * transcript is made from. Absent: such a session cannot look at pictures.
+   */
+  vision?: string;
+  /** What a transcript is made from unless chosen otherwise: the text read by OCR (the default), or page pictures. */
+  transcribeFrom?: 'ocr' | 'pictures';
 }
 
 // ---------- Cloud storage ----------

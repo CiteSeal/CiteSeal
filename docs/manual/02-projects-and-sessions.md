@@ -26,6 +26,34 @@ every member. This cannot be undone, so export the review first if you may need 
 The folders it reviewed, on this computer or in cloud storage, are not touched. The audit log keeps its entries about
 the project, so the chain still verifies, and adds one recording the deletion.
 
+## Project settings
+
+The project's **Settings** tab, the last of its tabs, chooses the models the project uses and what its transcripts
+are made from. The choices are kept on this computer, as your AI models and their keys are, so each teammate makes
+their own on theirs. Each change is recorded in the audit log. Viewers see the choices but cannot change them.
+
+![The project's Settings tab: DeepSeek as the default model and the backup model for refusals, Qwen Token Plan as the model for pictures with the note that DeepSeek reads pictures itself, and transcripts made from page pictures](../screens/project-settings.png)
+
+- **Default model.** The model a new session in this project starts on. Left at **The default under Settings › AI
+  models**, a session starts on that one, as in any other project. A session can still switch to another model in
+  the model menu.
+- **Backup model for refusals.** When a session's model's provider refuses a passage for its content, a helper on
+  this model reads it in its place, for the same task (see
+  [chapter 13](13-ai-models.md#when-a-provider-refuses-what-it-is-sent)). **None** leaves the passage out and lists it
+  as not read. This is the same choice as **From now on, have … read what a provider refuses in this project** on the
+  Chronology and Findings tabs.
+- **Model for pictures.** For a session whose model cannot read pictures: when the assistant asks to look at a page,
+  a photograph or a video frame, this model looks at it instead and writes what it sees, every word it can read, and
+  its answer to what the assistant wanted to know; the session's model is given those words, not the picture, and is
+  told whose reading it is. The same model makes a transcript from page pictures for such a session. Models known to
+  read pictures are listed under **Can read pictures**, those not checked yet under **Not checked yet**. A line under
+  the choice says whether the project's default model reads pictures itself, in which case sessions on it do not use
+  this. The line under the message box of such a session says that pictures go to this model.
+- **Transcripts are made from.** **The scanned text** (the default) or **Page pictures**: what **Transcribe…** starts
+  on, and how the assistant makes a transcript when it is asked to (see
+  [Formatted transcripts](14-file-types.md#formatted-transcripts)). **Transcribe…** can still choose the other. With
+  **Page pictures**, **Transcribe…** starts on the model for pictures.
+
 ## Starting a session
 
 Open the **Sessions** tab and press **New session**.

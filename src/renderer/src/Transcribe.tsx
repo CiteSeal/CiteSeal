@@ -14,23 +14,27 @@ export function TranscribeDialog({
   ctx,
   project,
   record,
-  from: opened = 'ocr',
+  from: asked,
   onClose,
   onDone,
 }: {
   ctx: Ctx;
   project: Project;
   record: EvidenceRecord;
-  /** What the copy is made from when the dialog opens; "pictures" offers only models that read pictures. */
+  /**
+   * What the copy is made from when the dialog opens; "pictures" offers only models that read pictures. Left out, it
+   * is what the project's Settings tab says.
+   */
   from?: 'ocr' | 'pictures';
   onClose(): void;
   onDone(id: string): void;
 }) {
   const { settings } = ctx.state;
+  const opened = asked ?? settings.projectModels?.[project.id]?.transcribeFrom ?? 'ocr';
   /** From the OCR text any model will do and only words are sent; from pictures, the model has to see. */
   const [from, setFrom] = useState<'ocr' | 'pictures'>(opened);
   const { ready, sees, untested, usable } = modelsFor(settings, from);
-  const [profileId, setProfileId] = useState(firstModel(settings, opened));
+  const [profileId, setProfileId] = useState(firstModel(settings, opened, project.id));
   const [busy, setBusy] = useState(false);
   /** Now, live at the usual price; or as a batch, answered within 24 hours for less, where the service takes one. */
   const [when, setWhen] = useState<'now' | 'batch'>('now');
@@ -46,9 +50,9 @@ export function TranscribeDialog({
   const profile = usable.find((p) => p.id === profileId);
   const pick = (to: 'ocr' | 'pictures') => {
     setFrom(to);
-    // Keep the chosen model if it can do this; otherwise take the first that can.
+    // Keep the chosen model if it can do this; otherwise take the one the project would start on.
     const can = to === 'ocr' ? ready : [...sees, ...untested];
-    if (!can.some((p) => p.id === profileId)) setProfileId(can[0]?.id ?? '');
+    if (!can.some((p) => p.id === profileId)) setProfileId(firstModel(settings, to, project.id));
   };
   const batch = (profile ? batchOf(profile) : null) ?? null;
   const batched = when === 'batch' && batch !== null;

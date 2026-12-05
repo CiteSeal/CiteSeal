@@ -8,6 +8,7 @@ import type {
   ImageRef,
   ModelProfile,
   Project,
+  ProjectModels,
   QueuedMessage,
   Source,
   Thinking,
@@ -31,6 +32,9 @@ import { createTools } from '../agent/tools';
 import { THIS_COMPUTER } from '../agent/tools/define';
 import { createModelProvider, describeModelError, modelKeyName } from '../models';
 import { evidenceImage } from '../forensics/images';
+import { formatFromOcr } from '../forensics/format';
+import { lookAt } from '../agent/look';
+import { seesPictures } from '../../shared/vision';
 import { SyncOfflineError } from '../sync';
 import { newId, now } from '../util';
 import { clientInfo, tokenKey, type ApiContext } from './context';
@@ -57,7 +61,7 @@ export function chatMethods(
     access: Pick<ApiContext['access'], 'me' | 'projectFor'>;
     models: Pick<ApiContext['models'], 'publicIpFor' | 'modelFor' | 'profileById'>;
     storage: Pick<ApiContext['storage'], 'connectorFor' | 'saveAssistantDocument' | 'search'>;
-    transcripts: Pick<ApiContext['transcripts'], 'freeze' | 'transcribe'>;
+    transcripts: Pick<ApiContext['transcripts'], 'freeze' | 'transcribe' | 'scanLines'>;
     speechWork: Pick<ApiContext['speechWork'], 'speech' | 'speechState'>;
   },
 ): Pick<
@@ -66,6 +70,7 @@ export function chatMethods(
   | 'unreadPassages'
   | 'backupReader'
   | 'setBackupReader'
+  | 'setProjectModels'
   | 'listChats'
   | 'createChat'
   | 'getChat'
@@ -89,7 +94,7 @@ export function chatMethods(
   const { publicIpFor, modelFor, profileById } = ctx.models;
   /** Helpers' questions waiting on the reviewer, by question id. */
   const helperQuestions = new Map<string, { chatId: string; answer(text: string): void }>();
-  const { freeze, transcribe } = ctx.transcripts;
+  const { freeze, transcribe, scanLines } = ctx.transcripts;
   const { speech, speechState } = ctx.speechWork;
   /**
    * Messages sent while the assistant is answering, per session, in order. Kept for as long as the app
@@ -165,6 +170,18 @@ export function chatMethods(
       backupProfile && !missingKey({ ...backupProfile, hasKey: secrets.has(modelKeyName(backupProfile.id)) })
         ? (deps.modelProviderFor?.(backupProfile) ?? createModelProvider(backupProfile, secrets))
         : undefined;
+    // The project's choices on this computer: a model that looks at pictures for a session whose own model cannot, and
+    // what a transcript is made from. Not for a shared session's turn, for the same reason as the backup reader.
+    const choices = shared ? undefined : db.settings.projectModels?.[project.id];
+    const sees = seesPictures(profile, db.settings.visionModels) === true;
+    const visionProfile =
+      !sees && choices?.vision && choices.vision !== profile.id
+        ? db.settings.modelProfiles.find((p) => p.id === choices.vision)
+        : undefined;
+    const visionProvider =
+      visionProfile && !missingKey({ ...visionProfile, hasKey: secrets.has(modelKeyName(visionProfile.id)) })
+        ? (deps.modelProviderFor?.(visionProfile) ?? createModelProvider(visionProfile, secrets))
+        : undefined;
     const controller = new AbortController();
     runs.set(chatId, controller);
     const access = {
@@ -181,6 +198,41 @@ export function chatMethods(
     };
     const loadImage = (ref: ImageRef) =>
       evidenceImage(evidence, evidence.get(ref.evidenceId, project.id), ref, deps.prepareImage);
+    /** The project's model that sees looks at a picture for this session's model, which does not; logged as any call. */
+    const look =
+      visionProfile && visionProvider
+        ? async (ref: ImageRef, label: string, asked: string) => {
+            const about = {
+              chatId,
+              purpose: 'look',
+              profile: visionProfile.name,
+              model: visionProfile.model,
+              endpoint: visionProfile.baseUrl ?? 'api.anthropic.com',
+              access: accessOf(visionProfile),
+              picturesSent: [ref.evidenceId],
+              ...(ref.page ? { page: ref.page } : {}),
+            };
+            const actor = `agent:${member.id}`;
+            const image = await loadImage(ref);
+            audit.append({ actor, projectId: project.id, action: 'model.request', detail: about });
+            try {
+              const seen = await lookAt(visionProvider, image, ref, label, asked, controller.signal);
+              audit.append({
+                actor,
+                projectId: project.id,
+                action: 'model.response',
+                detail: { ...about, servedModel: seen.servedModel, chars: seen.text.length },
+              });
+              return { model: visionProfile.name, text: seen.text };
+            } catch (err) {
+              const why = describeModelError(err);
+              audit.append({ actor, projectId: project.id, action: 'model.error', detail: { ...about, message: why } });
+              throw new Error(`${visionProfile.name} could not look at the picture for this session: ${why}`, {
+                cause: err,
+              });
+            }
+          }
+        : undefined;
     const tools = createTools({
       project,
       chatId,
@@ -191,6 +243,7 @@ export function chatMethods(
       audit,
       connectorFor: shared?.connectorFor ?? connectorFor,
       loadImage,
+      ...(look ? { look } : {}),
       access,
       search,
       ...(deps.freeze ? { freeze: (rec: EvidenceRecord) => freeze(rec, `agent:${member.id}`) } : {}),
@@ -221,10 +274,10 @@ export function chatMethods(
             },
           }
         : {}),
-      transcribe: (rec: EvidenceRecord) =>
-        transcribe(rec, `agent:${member.id}`, {
-          profile,
-          provider,
+      // Made the way the project says: from the text read by OCR, by the session's model, or from page pictures, by
+      // the session's model when it sees and otherwise by the project's model that looks at pictures.
+      transcribe: (rec: EvidenceRecord) => {
+        const run = {
           chatId,
           signal: controller.signal,
           client: {
@@ -232,7 +285,22 @@ export function chatMethods(
             clientHost: access.client.host,
             clientPublicIp: access.client.publicIp ?? null,
           },
-        }),
+        };
+        if ((choices?.transcribeFrom ?? 'ocr') === 'ocr')
+          return formatFromOcr({ evidence, audit, scanLines, render: deps.freeze }, rec, `agent:${member.id}`, {
+            ...run,
+            profile,
+            provider,
+          });
+        if (!sees && !(visionProfile && visionProvider))
+          throw new Error(
+            `${profile.name} does not read pictures, and this project has no model set to look at pictures for it. Choose one on the project's Settings tab, or have transcripts made from the text read by OCR.`,
+          );
+        return transcribe(rec, `agent:${member.id}`, {
+          ...run,
+          ...(sees ? { profile, provider } : { profile: visionProfile!, provider: visionProvider! }),
+        });
+      },
     });
     if (share.isShared(project.id)) share.publishLive(project.id, { kind: 'start', chatId, text });
     // Runs in the background; progress reaches the renderer as events.
@@ -609,6 +677,37 @@ export function chatMethods(
           ? { profile: profile.name, model: profile.model, endpoint: profile.baseUrl ?? 'api.anthropic.com' }
           : { profile: null },
       });
+    },
+
+    async setProjectModels(projectId, patch) {
+      const { project, member } = projectFor(projectId, true);
+      const before: ProjectModels = db.settings.projectModels?.[projectId] ?? {};
+      const next: ProjectModels = { ...before };
+      const said: Record<string, unknown> = {};
+      for (const key of ['model', 'vision'] as const) {
+        const to = patch[key];
+        if (to === undefined || (to ?? undefined) === before[key]) continue;
+        if (to) {
+          const p = profileById(to);
+          next[key] = to;
+          said[key] = { profile: p.name, model: p.model, endpoint: p.baseUrl ?? 'api.anthropic.com' };
+        } else {
+          delete next[key];
+          said[key] = null;
+        }
+      }
+      if (patch.transcribeFrom !== undefined && (patch.transcribeFrom ?? 'ocr') !== (before.transcribeFrom ?? 'ocr')) {
+        if (patch.transcribeFrom === 'pictures') next.transcribeFrom = 'pictures';
+        else delete next.transcribeFrom;
+        said.transcribeFrom = patch.transcribeFrom ?? 'ocr';
+      }
+      if (Object.keys(said).length === 0) return;
+      const all = { ...(db.settings.projectModels ?? {}) };
+      if (Object.keys(next).length > 0) all[projectId] = next;
+      else delete all[projectId];
+      db.settings.projectModels = all;
+      store.save();
+      audit.append({ actor: member.id, projectId: project.id, action: 'project.models', detail: said });
     },
 
     async listChats(projectId) {

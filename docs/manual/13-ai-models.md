@@ -200,7 +200,9 @@ taken in from an invite link is recorded as an accepted offer, marked as coming 
 
 - The text of each document the assistant opens, and its file name and the folder it is in.
 - A picture, each time the assistant chooses to look at one: a photograph, a scanned page, a video frame or a sheet
-  of video frames.
+  of video frames. When the session's model cannot read pictures and the project has a **Model for pictures**
+  ([chapter 2](02-projects-and-sessions.md#project-settings)), the picture goes to that model instead, with what the
+  assistant wants to know from it, and only its written reading goes to the session's model.
 - A picture of a page, when you ask a model to read the exhibit labels on the pages of a file that holds several
   documents ([chapter 3](03-files.md#having-a-model-read-the-titles)): only the pages you chose, after you have been told
   how many and to which model.
@@ -245,7 +247,9 @@ opens the session. The note says where the pages go before you press it.
 then on, when a session's or helper's model is refused a passage, a helper on the backup model reads it in its place,
 for the same task, and its report takes the place of the refused text, so the session goes on with nothing left out.
 The step is marked **read by … instead**. The choice is kept on this computer, recorded in the audit log, and undone
-with **Stop**; every call the backup makes is audited under its own name. The app never sends pages to another
+with **Stop**; every call the backup makes is audited under its own name. It can also be chosen, or changed, as
+**Backup model for refusals** on the project's **Settings** tab
+([chapter 2](02-projects-and-sessions.md#project-settings)). The app never sends pages to another
 model unless you chose one here.
 
 **Knowing before you start.** A provider the app knows screens what it is sent carries the **Screens content** tag in

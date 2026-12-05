@@ -507,6 +507,8 @@ export function Composer(props: {
   /** The project's backup reader (a profile id), and how to choose one: it reads what this model is refused. */
   backup?: string | null;
   onBackup?(profileId: string | null): void;
+  /** The project's model for pictures (a profile name), for a session whose own model does not read them. */
+  pictures?: string;
   nothingNew?: 'empty' | 'summarized';
   onCompact?(): void;
 }) {
@@ -656,7 +658,9 @@ export function Composer(props: {
           <div className="composer-note">
             {accessOf(picked) === 'private'
               ? `${picked.name} runs on hardware you control. What the assistant reads stays there.`
-              : `What the assistant reads, and any picture it looks at, is sent to ${picked.name}. Each call is logged; the audit log shows which documents went where.`}
+              : props.pictures && seesPictures({ ...picked, model: props.modelId }, props.visionModels) !== true
+                ? `What the assistant reads is sent to ${picked.name}, and any picture it looks at to ${props.pictures}. Each call is logged; the audit log shows which documents went where.`
+                : `What the assistant reads, and any picture it looks at, is sent to ${picked.name}. Each call is logged; the audit log shows which documents went where.`}
           </div>
         )
       )}

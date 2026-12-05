@@ -71,8 +71,15 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
           .describe(
             '"page" (default) is the size for reading text. "small" is for surveying, and ignored for a video.',
           ),
+        look_for: z
+          .string()
+          .max(1000)
+          .optional()
+          .describe(
+            'What you want to know from the picture, in a sentence. When another model looks at it for you, it answers this.',
+          ),
       }),
-      async ({ evidence_id, page, at_seconds, detail }) => {
+      async ({ evidence_id, page, at_seconds, detail, look_for }) => {
         // Checked before the document is opened: a refused look is not an access, so nothing is logged for it.
         // A page looked at small may then be read at full size, so the two sizes are counted apart.
         const key = `${evidence_id}|${page ?? ''}|${at_seconds ?? ''}|${detail === 'small' ? 'small' : ''}`;
@@ -89,8 +96,30 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
           ...(isVideo ? { atSeconds: at_seconds ?? 0 } : page ? { page } : {}),
           ...(detail === 'small' && !isVideo ? { size: 'small' as const } : {}),
         };
-        await ctx.loadImage(ref);
         shown.set(key, (shown.get(key) ?? 0) + 1);
+        // The session's model does not read pictures: the project's model that does looks for it.
+        if (ctx.look) {
+          const where = isVideo
+            ? `the moment at ${clock(ref.atSeconds ?? 0)} of`
+            : ref.page
+              ? `page ${ref.page} of`
+              : '';
+          const label = `${where} "${rec.name}"`.trim();
+          const seen = await ctx.look(ref, label, look_for ?? '');
+          return {
+            evidence_id: rec.id,
+            name: rec.name,
+            sha256: rec.sha256,
+            ...(ref.page ? { page: ref.page } : {}),
+            ...(ref.atSeconds !== undefined ? { at: clock(ref.atSeconds), at_seconds: ref.atSeconds } : {}),
+            looked_at_by: seen.model,
+            what_it_saw: seen.text,
+            note:
+              `You do not read pictures, so ${seen.model} looked at it for you; this is its reading. Say so when you rely ` +
+              'on it, and do not quote it as the words of the document: where a word matters, the reviewer should check the picture.',
+          };
+        }
+        await ctx.loadImage(ref);
         return new WithImages(
           {
             evidence_id: rec.id,
@@ -107,9 +136,10 @@ export function mediaTools(kit: ToolKit): AgentTool[] {
 
     defineTool(
       'transcribe_document',
-      'Have the model this review runs on write a scan or photographed document out as a Markdown transcript in the ' +
+      'Have a scan or photographed document written out as a Markdown transcript in the ' +
         'layout of the original: headings, paragraphs, lists, tables, emphasis, form fields, and signatures, stamps and ' +
-        'handwriting marked in brackets. Each page picture is sent to the endpoint in a call of its own. The transcript is ' +
+        "handwriting marked in brackets. It is made the way the project's settings say: from the text read by OCR, by the " +
+        'model this review runs on, or from page pictures, each sent in a call of its own to a model that reads pictures. The transcript is ' +
         'kept as evidence beside the original and can be read, searched and cited like any document. Use it when a scan ' +
         'or photograph has tables, forms or a layout that plain OCR text loses, or when the reviewer asks for one. ' +
         'Not needed for a PDF that has its own text. Pages with no picture keep the text taken from the file.',

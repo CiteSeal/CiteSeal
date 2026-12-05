@@ -183,7 +183,8 @@ function DocumentPane(
   /** Making a formatted transcript of this document with an AI model. */
   const [transcribing, setTranscribing] = useState(false);
   /** What the transcript dialog starts from: the scanned text, or page pictures when a model is asked to read hard pages. */
-  const [transcribeFrom, setTranscribeFrom] = useState<'ocr' | 'pictures'>('ocr');
+  /** What Transcribe… opens on: left out, the project's choice; "pictures" when a model is to read unsure pages. */
+  const [transcribeFrom, setTranscribeFrom] = useState<'ocr' | 'pictures' | undefined>(undefined);
   /** Reviewing where the documents inside this file start and end, to split it. */
   const [splitting, setSplitting] = useState(false);
   /** Counts files split from this one, so the list of its parts is read again. */
@@ -1602,7 +1603,7 @@ function DocumentPane(
                     className="small"
                     title="Have an AI model write it out in the layout of the original, as a PDF saved beside it"
                     onClick={() => {
-                      setTranscribeFrom('ocr');
+                      setTranscribeFrom(undefined);
                       setTranscribing(true);
                     }}
                   >
