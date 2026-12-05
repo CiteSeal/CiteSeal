@@ -10696,3 +10696,8 @@ details[open] > :not(summary) {
 .ms-foot > span + span {
   flex: none;
 }
+/* A fact on the same day as the one above it gives only its time: the day is said once, on the first. */
+.fact-date.fact-time {
+  font-weight: 500;
+  color: var(--muted);
+}

@@ -2,7 +2,7 @@ import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from
 import { withdrawnByAssistant } from '../../shared/assistantChanges';
 import { ChronologyLeads } from './ChronologyLeads';
 import { UnreadPassages } from './UnreadPassages';
-import { chronologyGaps, factDateBounds, factDateLabel, factWhen, gapLength } from '../../shared/chronology';
+import { chronologyGaps, factDateBounds, factDateLabel, factWhenAfter, gapLength } from '../../shared/chronology';
 import { nameIndex, nameKey } from '../../shared/people';
 import type { EvidenceRecord, Fact, Person, Project } from '../../shared/types';
 import {
@@ -513,8 +513,11 @@ export function ChronologyTab({
                 <span className="fact-body chron-year-count">{yearSummary(year)}</span>
                 <span className="year-shade" aria-hidden="true" />
               </li>
-              {rows.map((f) => {
+              {rows.map((f, i) => {
                 const gap = gaps.get(f.id);
+                // A day is said once: the facts after the first on the same day give only their time. A gap between
+                // two facts on the same day cannot happen, so the fact before is always the row above.
+                const when = factWhenAfter(f, rows[i - 1]);
                 const edge = f.id === lastId ? ' spine-end' : '';
                 return (
                   <Fragment key={f.id}>
@@ -535,6 +538,7 @@ export function ChronologyTab({
                     ) : (
                       <FactRow
                         f={f}
+                        when={when}
                         className={`${edge}${focus?.factId === f.id ? ' found' : ''}${sealed.includes(f.id) ? ' just-sealed' : ''}${arrived.has(f.id) ? ' arrived' : landed === f.id ? ' landed' : ''}`}
                         pressed={sealed.includes(f.id)}
                         // Several confirmed at once: the seals come down one after another, down the line of time.
@@ -580,6 +584,7 @@ export function ChronologyTab({
  * show it, and who decided. */
 function FactRow({
   f,
+  when,
   className,
   pressed,
   delay,
@@ -595,6 +600,8 @@ function FactRow({
   openDocument,
 }: {
   f: Fact;
+  /** When it happened, said against the fact above: only its time when it is on the same day. */
+  when: { text: string; sameDay: boolean };
   className: string;
   pressed: boolean;
   /** How long the seal waits before it comes down, in milliseconds. */
@@ -622,7 +629,15 @@ function FactRow({
       style={delay ? ({ '--seal-delay': `${delay}ms` } as React.CSSProperties) : undefined}
     >
       <div className="fact-when">
-        <span className="fact-date">{factWhen(f)}</span>
+        {when.sameDay ? (
+          when.text && (
+            <span className="fact-date fact-time" title={factDateLabel(f.date)}>
+              {when.text}
+            </span>
+          )
+        ) : (
+          <span className="fact-date">{when.text}</span>
+        )}
         <span className="row tight">
           <span className={`badge status-${f.status}`}>{withdrawnByAssistant(f) ? 'withdrawn' : f.status}</span>
           {f.author && f.citations.length === 0 && (

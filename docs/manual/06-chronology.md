@@ -6,6 +6,10 @@ it. A fact's quotes are checked word for word against the stored page, as a find
 on the page is not saved.
 
 The facts sit in one panel; each year's heading stays at the top while you scroll through that year.
+A day is said once: the first fact of a day gives its date ("November 5, 2005", or "November 5, 2005 at 08:00"
+when it has a time), and the facts after it on the same day give only their time ("10:29"), or nothing when they have
+none. Point at a time to see its date. A fact over a period, or one the documents only date roughly ("About November 5,
+2005"), always gives its date in full.
 Beside the dates runs a line, unbroken from the first year to the last fact. A seal on it marks a confirmed fact and
 an open ring a proposed one, so you can see what is left to check at a glance. Each year has a mark on the line,
 showing how many facts it holds and how many are proposed. Once every fact of a year is confirmed, its mark carries

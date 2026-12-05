@@ -14,6 +14,7 @@ import {
   compareFacts,
   factDateLabel,
   factWhen,
+  factWhenAfter,
   gapLength,
   normalFactDate,
   splitList,
@@ -67,6 +68,24 @@ describe('dates in the chronology', () => {
     expect(factDateLabel('2019-03-04T14:30')).toBe('March 4, 2019 at 14:30');
     expect(factWhen({ date: '2019-03', approximate: true })).toBe('About March 2019');
     expect(factWhen({ date: '2019-03-04', until: '2019-03-09' })).toBe('March 4, 2019 to March 9, 2019');
+  });
+
+  it('says a day once: a fact on the same day as the one before gives only its time, or nothing', () => {
+    const day = { date: '2005-11-05' };
+    const at8 = { date: '2005-11-05T08:00' };
+    const at1029 = { date: '2005-11-05T10:29' };
+    expect(factWhenAfter(day, undefined)).toEqual({ text: 'November 5, 2005', sameDay: false });
+    expect(factWhenAfter(day, day)).toEqual({ text: '', sameDay: true });
+    expect(factWhenAfter(at8, day)).toEqual({ text: '08:00', sameDay: true });
+    expect(factWhenAfter(at1029, at8)).toEqual({ text: '10:29', sameDay: true });
+    // The first of a day with a time says it in full, as does a fact of another day.
+    expect(factWhenAfter(at8, { date: '2005-11-04' }).text).toBe('November 5, 2005 at 08:00');
+    // A period, a hedged date, or a month is always said in full, and so is the fact after it.
+    expect(factWhenAfter({ date: '2005-11-05', until: '2005-11-08' }, day).sameDay).toBe(false);
+    expect(factWhenAfter({ date: '2005-11-05', approximate: true }, day).text).toBe('About November 5, 2005');
+    // A hedged fact of the day still named it, so the fact after it gives only its time.
+    expect(factWhenAfter(at8, { date: '2005-11-05', approximate: true })).toEqual({ text: '08:00', sameDay: true });
+    expect(factWhenAfter({ date: '2005-11' }, { date: '2005-11' }).sameDay).toBe(false);
   });
 
   it('sorts a year before its months and a month before its days', () => {

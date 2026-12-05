@@ -74,6 +74,29 @@ export function factWhen(f: Pick<Fact, 'date' | 'until' | 'approximate'>): strin
   return f.approximate ? `About ${span}` : span;
 }
 
+/**
+ * The day a fact happened on, when it is one exact day ("2005-11-05", with or without a time); null for a year, a
+ * month, a period or a date the documents hedge, which are always said in full.
+ */
+export function factDay(f: Pick<Fact, 'date' | 'until' | 'approximate'>): string | null {
+  return !f.until && !f.approximate && /^\d{4}-\d{2}-\d{2}/.test(f.date) ? f.date.slice(0, 10) : null;
+}
+
+/**
+ * When a fact happened, said against the fact before it: on the same day, only its time ("08:00"), or nothing when it
+ * has none; otherwise in full, as `factWhen` says it.
+ */
+export function factWhenAfter(
+  f: Pick<Fact, 'date' | 'until' | 'approximate'>,
+  before: Pick<Fact, 'date' | 'until' | 'approximate'> | undefined,
+): { text: string; sameDay: boolean } {
+  const day = factDay(f);
+  // The fact before named the day even when it hedged ("About November 5, 2005"); a period names no single day.
+  const dayBefore = before && !before.until && /^\d{4}-\d{2}-\d{2}/.test(before.date) ? before.date.slice(0, 10) : null;
+  if (day && dayBefore === day) return { text: f.date.split('T')[1] ?? '', sameDay: true };
+  return { text: factWhen(f), sameDay: false };
+}
+
 /** Earliest first; a fact with the same date and a longer period after a shorter one, then in the order recorded. */
 export function compareFacts(a: Fact, b: Fact): number {
   return (
