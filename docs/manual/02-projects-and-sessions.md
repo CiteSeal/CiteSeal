@@ -250,8 +250,11 @@ own.
 
 - Up to four helpers work at the same time. Any further tasks wait their turn, each starting as soon as a helper
   finishes.
-- Each helper has up to 40 steps. One that runs out writes a report of what it got done and says the task may be
-  incomplete.
+- Each helper takes up to 200 steps, then stops and asks you whether to go on. Its row says **The helper reached its
+  step limit**, with **Let it go on** (up to 200 more steps, and it asks again after those) and **Have it report
+  now**, which has it write a report of what it got done and say the task may be incomplete. It waits for your
+  answer; stopping the assistant counts as **Have it report now**. The audit log records the question and your
+  answer.
 
 In the session this shows as a step named **Delegated a task**, with the task's title. While the helper works, the row
 says which step it is on, what it is doing and for how long, counting up every second ("step 4 · reading pages 0:12",

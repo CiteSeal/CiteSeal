@@ -172,3 +172,67 @@ describe('a helper that ends before its report', () => {
     expect(out.report).toContain("for the model's answer to step 1.");
   });
 });
+
+describe('a helper at its step limit', () => {
+  /** A helper that never finishes on its own: every step calls a tool, and its report is asked for at the end. */
+  const endless = () => {
+    const sent: string[] = [];
+    let calls = 0;
+    const callModel = async (turns: { role: string; results?: { content: string }[] }[]) => {
+      calls++;
+      const last = turns[turns.length - 1];
+      const note = last.role === 'tool' ? (last.results?.at(-1)?.content ?? '') : '';
+      if (note.includes('write your report now')) {
+        sent.push(note);
+        return { text: 'Read 200 pages; the rest is left.', toolCalls: [], stop: 'end' as const, servedModel: 'm' };
+      }
+      return {
+        text: '',
+        toolCalls: [{ id: `r${calls}`, name: 'read_pages', input: { evidence_id: 'ev', start_page: calls } }],
+        stop: 'tool_use' as const,
+        servedModel: 'm',
+      };
+    };
+    const base = {
+      callModel,
+      runTool: async (c: { id: string; name: string }) => ({ id: c.id, name: c.name, content: 'ok', isError: false }),
+      tools: [{ name: 'read_pages', description: '', inputSchema: {} }],
+      signal: new AbortController().signal,
+      memberId: 'm',
+      profileId: 'p',
+      progress: () => {},
+      ask: async () => '',
+      started: () => {},
+      ended: () => {},
+    };
+    return { base, sent, calls: () => calls };
+  };
+
+  it('stops after 200 steps and reports, when no one can be asked', async () => {
+    const { base, sent, calls } = endless();
+    const out = await runDelegated({ title: 'Read the report', task: 'Read every page.' }, base);
+    expect(out.run?.outcome).toBe('limit');
+    expect(calls()).toBe(201);
+    expect(sent[0]).toContain('You have used 200 steps');
+    expect(out.report).toContain('[The helper reached its step limit; the task may be incomplete.]');
+  });
+
+  it('asks the reviewer at each limit, goes on while they say so, and reports when they say stop', async () => {
+    const { base, calls } = endless();
+    const asked: number[] = [];
+    const answers = [true, false];
+    const out = await runDelegated(
+      { title: 'Read the report', task: 'Read every page.' },
+      {
+        ...base,
+        askToGoOn: async (_run, steps) => {
+          asked.push(steps);
+          return answers.shift() ?? false;
+        },
+      },
+    );
+    expect(asked).toEqual([200, 400]);
+    expect(calls()).toBe(401);
+    expect(out.run?.outcome).toBe('limit');
+  });
+});

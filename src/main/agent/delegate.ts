@@ -23,8 +23,11 @@ import { callFor, takeBackupReading, withholdOneResult } from './withhold';
  * (ToolResult.delegated), where the reviewer, the audit log and search_conversation can reach every one of them.
  */
 
-/** A helper's own step limit. It is smaller than a session's: a task that needs more should be split. */
-export const DELEGATE_MAX_CALLS = 40;
+/**
+ * How many steps (model calls) a helper takes before it stops to ask the reviewer whether to go on: as many again
+ * each time they say yes. Asked of no one (no reviewer to ask, or the session stopped), it writes its report.
+ */
+export const DELEGATE_MAX_CALLS = 200;
 /** How many helpers work at once. Tasks handed over beyond these wait their turn and start as one finishes. */
 export const DELEGATE_MAX_PARALLEL = 4;
 /** How many questions one helper may ask. Past that it decides for itself. */
@@ -172,6 +175,11 @@ export interface DelegateDeps {
   progress(status: Omit<HelperStatus, 'callId' | 'title'>): void;
   /** Puts the helper's question to the assistant, and to the reviewer if need be. Resolves to the answer. */
   ask(question: string, run: DelegatedRun): Promise<string>;
+  /**
+   * At each step limit: asks the reviewer whether the helper may take as many steps again. False (or absent) when it
+   * should stop and report.
+   */
+  askToGoOn?(run: DelegatedRun, steps: number): Promise<boolean>;
   started(run: DelegatedRun): void | Promise<void>;
   ended(run: DelegatedRun, report: string): void | Promise<void>;
 }
@@ -292,7 +300,13 @@ export async function runDelegated(
     );
 
   try {
-    for (let call = 0; call < DELEGATE_MAX_CALLS; call++) {
+    for (let call = 0; ; call++) {
+      // At each limit the reviewer says whether it goes on; no is a report on what was done.
+      if (call > 0 && call % DELEGATE_MAX_CALLS === 0) {
+        tell(null);
+        const goOn = deps.askToGoOn ? await deps.askToGoOn(run, steps) : false;
+        if (!goOn) break;
+      }
       if (deps.signal.aborted)
         return finish('stopped', 'The reviewer stopped the assistant before the helper finished.', true);
       tell(null);
@@ -357,7 +371,7 @@ export async function runDelegated(
     // messages in a row from the same side are refused by some models.
     const last = turns[turns.length - 1] as Extract<Turn, { role: 'tool' }>;
     const note = last.results[last.results.length - 1];
-    note.content += `\n\n[From the application.] You have used your ${DELEGATE_MAX_CALLS} steps. Call no more tools: write your report now, with what you established and what is left undone.`;
+    note.content += `\n\n[From the application.] You have used ${steps} steps, and are to stop here. Call no more tools: write your report now, with what you established and what is left undone.`;
     const res = await callModel();
     if (!res) return refused();
     answer(res);

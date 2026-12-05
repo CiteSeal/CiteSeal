@@ -277,6 +277,14 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     case 'agent.tool_call':
       return describeTool(str(d.delegatedRun) ? `${who}, as a helper on a delegated task,` : who, d, doc);
     case 'agent.delegate':
+      if (d.stage === 'go_on_asked')
+        return `The helper on ${q(str(d.title) ?? 'untitled')} reached its step limit after ${plural(num(d.steps) ?? 0, 'step')} and asked the reviewer whether it may go on.`;
+      if (d.stage === 'go_on_answered')
+        return `${who} ${d.goOn ? 'let the helper' : 'had the helper'} on ${q(str(d.title) ?? 'untitled')} ${d.goOn ? 'go on past its step limit' : 'stop at its step limit and report'}, after ${plural(num(d.steps) ?? 0, 'step')}.`;
+      if (d.stage === 'question')
+        return `A helper asked a question (${plural(num(d.questionChars) ?? 0, 'character')}, SHA-256 ${hash(d.questionSha256)}).`;
+      if (d.stage === 'answer')
+        return `${d.by === 'reviewer' ? 'The reviewer' : 'The assistant'} answered a helper's question (${plural(num(d.answerChars) ?? 0, 'character')}, SHA-256 ${hash(d.answerSha256)}).`;
       return d.stage === 'start'
         ? `${who} handed the task ${q(str(d.title) ?? 'untitled')} to a helper (${plural(num(d.taskChars) ?? 0, 'character')} of brief, SHA-256 ${hash(d.taskSha256)}).`
         : `The helper on ${q(str(d.title) ?? 'untitled')} ${d.outcome === 'done' ? 'finished' : d.outcome === 'limit' ? 'reached its step limit' : d.outcome === 'stopped' ? 'was stopped' : d.outcome === 'refused' ? "could not go on, as the model's provider refused its text" : 'failed'} after ${plural(num(d.steps) ?? 0, 'step')} and reported back ${plural(num(d.reportChars) ?? 0, 'character')} (SHA-256 ${hash(d.reportSha256)}); its full history is kept with the session (SHA-256 ${hash(d.historySha256)}).`;

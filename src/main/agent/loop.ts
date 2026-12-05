@@ -11,6 +11,7 @@ import {
   type AgentEvent,
   type Chat,
   type HelperStatus,
+  HELPER_GO_ON,
   type ImageRef,
   type ModelProfile,
   type Project,
@@ -34,6 +35,7 @@ import { BETWEEN_MESSAGES_SHARE, compactAt, contextSize, modelTurns, summarize }
 import { keepPictures, shownPictures } from './pictures';
 import {
   DELEGATE_INSTRUCTIONS,
+  DELEGATE_MAX_CALLS,
   DELEGATE_MAX_PARALLEL,
   DELEGATE_SPEC,
   type DelegateDeps,
@@ -701,6 +703,40 @@ function modelCalls(args: LoopArgs) {
       runTool: (call, runId) => runTool(call, runId),
       progress: (p) => tell({ ...p, question: status.question }),
       ask: (question, run) => guide(toolCall, run, question, (q) => tell({ question: q, doing: null })),
+      askToGoOn: async (run, steps) => {
+        if (!host.askReviewer || signal.aborted) return false;
+        const qid = newId('hq');
+        const text =
+          `This helper has taken ${steps} steps on “${run.title}”. Let it take up to ${DELEGATE_MAX_CALLS} more, ` +
+          'or have it stop and report what it has done?';
+        const note = (stage: string, extra: Record<string, unknown>) =>
+          host.audit({
+            actor,
+            projectId: project.id,
+            action: 'agent.delegate',
+            detail: {
+              chatId: chat.id,
+              delegatedRun: run.id,
+              stage,
+              questionId: qid,
+              title: run.title,
+              steps,
+              ...extra,
+            },
+          });
+        await note('go_on_asked', {});
+        tell({ question: { id: qid, text, to: 'reviewer', goOn: true }, doing: null });
+        const reply = await Promise.race([
+          host.askReviewer({ id: qid, chatId: chat.id, title: run.title, question: text }),
+          new Promise<null>((resolve) =>
+            signal.aborted ? resolve(null) : signal.addEventListener('abort', () => resolve(null), { once: true }),
+          ),
+        ]);
+        tell({ question: undefined });
+        const goOn = reply !== null && reply.trim() === HELPER_GO_ON;
+        if (reply !== null) await note('go_on_answered', { goOn });
+        return goOn;
+      },
       tools: specs,
       names: knownNames(),
       signal,

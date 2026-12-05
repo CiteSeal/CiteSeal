@@ -73,7 +73,8 @@
   assistant answers one message at a time (see
   [chapter 10](10-teams.md#sharing-a-session-with-owners-and-reviewers)).
 - **Run unlimited helpers.** When the assistant hands tasks to helpers, four work at the same time and the rest wait
-  their turn. Each helper has up to 40 steps (see [chapter 2](02-projects-and-sessions.md#delegated-tasks)).
+  their turn. Each helper takes up to 200 steps before it asks you whether to go on (see
+  [chapter 2](02-projects-and-sessions.md#delegated-tasks)).
 - **Label or link folders.** The Files list shows files only, and labels and links are for files. A folder labeled in
   an earlier version of the app is left out of the list and its links.
 - **Update everything on every teammate's computer instantly.** Typing and the assistant's answer arrive live. Where

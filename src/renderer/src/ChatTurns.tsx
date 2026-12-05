@@ -5,6 +5,7 @@ import {
   type Chat,
   DELEGATE_TOOL,
   HELPER_ASK_TOOL,
+  HELPER_GO_ON,
   type HelperStatus,
   type ToolCall,
   type ToolResult,
@@ -241,16 +242,32 @@ function HelperQuestion({ chatId, status }: { chatId: string; status: HelperStat
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const q = status.question!;
-  const send = async () => {
-    if (!text.trim()) return;
+  const send = async (reply = text) => {
+    if (!reply.trim()) return;
     setSending(true);
     try {
-      await api.answerHelper(chatId, q.id, text);
+      await api.answerHelper(chatId, q.id, reply);
     } catch (err) {
       warnFailed('answerHelper')(err);
       setSending(false);
     }
   };
+  // At its step limit: whether it may go on is a yes or a no, not something to write.
+  if (q.goOn)
+    return (
+      <div className="helper-question">
+        <div className="label">The helper reached its step limit</div>
+        <Markdown text={q.text} />
+        <div className="row">
+          <button className="primary small" disabled={sending} onClick={() => void send(HELPER_GO_ON)}>
+            Let it go on
+          </button>
+          <button className="small" disabled={sending} onClick={() => void send('stop')}>
+            Have it report now
+          </button>
+        </div>
+      </div>
+    );
   return (
     <div className="helper-question">
       <div className="label">The helper asks you (the assistant could not answer)</div>

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ASK_TOOL, type Chat, type ToolCall, type ToolResult } from '../../shared/types';
+import { ASK_TOOL, type Chat, HELPER_GO_ON, type ToolCall, type ToolResult } from '../../shared/types';
 import { Composer, QueuedList } from './ChatComposer';
 import { answersIn, HelperRow, isAskReply, toolSummary, Turns } from './ChatTurns';
 
@@ -343,6 +343,40 @@ describe('a task handed to a helper', () => {
     );
     expect(screen.getByText('waiting for your answer')).toBeTruthy();
     expect(screen.getByLabelText('Answer the helper working on Read the exhibits')).toBeTruthy();
+  });
+  it('asks, at its step limit, with two buttons: go on, or report now', async () => {
+    const sent: unknown[][] = [];
+    window.bridge = {
+      invoke: async (...args: unknown[]) => {
+        sent.push(args);
+        return { ok: true, value: null };
+      },
+      onAgentEvent: () => () => {},
+      onStateChanged: () => () => {},
+    } as unknown as typeof window.bridge;
+    const atLimit = (id: string) => ({
+      callId: 'd1',
+      title: 'Read the exhibits',
+      steps: 200,
+      doing: null,
+      question: {
+        id,
+        text: 'This helper has taken 200 steps on “Read the exhibits”.',
+        to: 'reviewer' as const,
+        goOn: true as const,
+      },
+    });
+    render(<HelperRow chatId="chat_1" call={task} status={atLimit('hq2')} readOnly={false} />);
+    expect(screen.getByText('The helper reached its step limit')).toBeTruthy();
+    expect(screen.queryByLabelText('Answer the helper working on Read the exhibits')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Let it go on' }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sent.at(-1)).toEqual(['answerHelper', 'chat_1', 'hq2', HELPER_GO_ON]);
+    cleanup();
+    render(<HelperRow chatId="chat_1" call={task} status={atLimit('hq3')} readOnly={false} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Have it report now' }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sent.at(-1)).toEqual(['answerHelper', 'chat_1', 'hq3', 'stop']);
   });
   it('says how many steps it took once it has reported', () => {
     const run = {

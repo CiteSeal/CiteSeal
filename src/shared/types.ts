@@ -1540,6 +1540,9 @@ export interface DelegatedRun {
 /** The tool a helper asks the assistant that started it a question with. The reviewer is asked when the assistant cannot answer. */
 export const HELPER_ASK_TOOL = 'ask_assistant';
 
+/** The reply that lets a helper at its step limit go on: what the "Let it go on" button sends. Any other stops it. */
+export const HELPER_GO_ON = 'go on';
+
 /** Where a helper is in its task, for the reviewer's screen while it works. */
 export interface HelperStatus {
   /** The delegate_task call the helper is answering. */
@@ -1550,7 +1553,11 @@ export interface HelperStatus {
   /** The tool it is running now, or null while it waits on the model. */
   doing: ToolCall | null;
   /** A question it is waiting on an answer to: the assistant's, or, when the assistant cannot answer, the reviewer's. */
-  question?: { id: string; text: string; to: 'assistant' | 'reviewer' };
+  /**
+   * A question it is waiting on. `goOn`: it reached its step limit and asks the reviewer whether it may go on,
+   * answered with two buttons rather than words.
+   */
+  question?: { id: string; text: string; to: 'assistant' | 'reviewer'; goOn?: true };
   /** Handed over but not started: as many helpers as may work at once are at work, and it starts when one finishes. */
   queued?: boolean;
   /** When it started on its task. */
