@@ -1,10 +1,13 @@
-import { Empty } from './ui';
+import { useState } from 'react';
+import { count, Empty, Icon } from './ui';
 import { sayDate, type FilesProps, FileName } from './filesShared';
 
-// The Files tab's timeline: files by the date they were written.
+// The Files tab's timeline: files by the date they were written, drawn as the chronology is, on one line of time
+// with each year a heading that stays at the top while its documents scroll under it.
 
 export function FileTimeline({ files }: { files: FilesProps }) {
   const { index } = files;
+  const [words, setWords] = useState('');
   const dated = index.files.filter((f) => f.authoredAt).sort((a, b) => a.authoredAt!.localeCompare(b.authoredAt!));
   const undated = index.files.length - dated.length;
   if (dated.length === 0) {
@@ -15,54 +18,96 @@ export function FileTimeline({ files }: { files: FilesProps }) {
       </Empty>
     );
   }
-  const years = [...new Set(dated.map((f) => f.authoredAt!.slice(0, 4)))];
+  // Every word typed must be in the file's name, in any order and any case.
+  const wanted = words.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = wanted.length > 0 ? dated.filter((f) => wanted.every((w) => f.name.toLowerCase().includes(w))) : dated;
+  const years = [...new Set(shown.map((f) => f.authoredAt!.slice(0, 4)))];
+  const last = shown.at(-1);
   return (
     <>
-      <p className="muted small">
+      <div className="chron-bar">
+        <div className="filter-search">
+          <Icon name="search" />
+          <input
+            type="search"
+            aria-label="Filter the timeline by file name"
+            placeholder="Filter by file name"
+            value={words}
+            onChange={(e) => setWords(e.target.value)}
+          />
+        </div>
+      </div>
+      <p className="chron-span">
+        {wanted.length > 0
+          ? `${shown.length} of ${count(dated.length, 'dated document', 'dated documents')}. `
+          : `${count(dated.length, 'dated document', 'dated documents')}. `}
         Ordered by when each document was written, taken from the document itself. Hover a date for where it came from.
         {undated > 0 &&
           (undated === 1 ? ' 1 labeled file has no date yet.' : ` ${undated} labeled files have no date yet.`)}
       </p>
-      <div className="timeline">
-        {years.map((year) => (
-          <section key={year}>
-            <h2 className="display">{year}</h2>
-            <ol>
-              {dated
-                .filter((f) => f.authoredAt!.startsWith(year))
-                .map((f) => (
-                  <li key={f.key}>
-                    <time dateTime={f.authoredAt} title={f.authoredBasis ? `From: ${f.authoredBasis}` : undefined}>
-                      {f.authoredAt!.length > 4
-                        ? sayDate(f.authoredAt!).replace(` ${year}`, '')
-                        : 'sometime in the year'}
-                    </time>
+      {shown.length === 0 && (
+        <Empty icon="file" title="No file name has those words">
+          <button onClick={() => setWords('')}>Clear the filter</button>
+        </Empty>
+      )}
+      {shown.length > 0 && (
+        <ol className="chron-list card file-timeline">
+          {years.map((year) => {
+            const rows = shown.filter((f) => f.authoredAt!.startsWith(year));
+            return [
+              <li key={year} className="chron-row chron-year-row">
+                <h2 className="fact-when chron-year-label">{year}</h2>
+                <span className="fact-spine" aria-hidden="true">
+                  <span className="year-station" />
+                </span>
+                <span className="fact-body chron-year-count">{count(rows.length, 'document', 'documents')}</span>
+                <span className="year-shade" aria-hidden="true" />
+              </li>,
+              ...rows.map((f, i) => (
+                <li key={f.key} className={`chron-row${f === last ? ' spine-end' : ''}`}>
+                  <div className="fact-when">
+                    {/* A day is said once: the documents after the first of the same day stand under it. */}
+                    {rows[i - 1]?.authoredAt !== f.authoredAt && (
+                      <time
+                        className="fact-date"
+                        dateTime={f.authoredAt}
+                        title={f.authoredBasis ? `From: ${f.authoredBasis}` : undefined}
+                      >
+                        {f.authoredAt!.length > 4
+                          ? sayDate(f.authoredAt!).replace(` ${year}`, '')
+                          : 'sometime in the year'}
+                      </time>
+                    )}
+                  </div>
+                  <span className="fact-spine" aria-hidden="true">
+                    <span className="fact-node" />
+                  </span>
+                  <div className="fact-body">
                     <div>
-                      <div>
-                        <FileName f={f} files={files} plain />
-                        {f.category && <span className="muted"> · {f.category}</span>}
-                      </div>
-                      {f.title && <div className="file-title">{f.title}</div>}
-                      <div className="muted small">
-                        {f.path}
-                        {f.authoredBasis && ` · date from: ${f.authoredBasis}`}
-                      </div>
-                      {f.tags.length > 0 && (
-                        <div className="row wrap">
-                          {f.tags.map((t) => (
-                            <span key={t} className="chip">
-                              {t}
-                            </span>
-                          ))}
-                        </div>
-                      )}
+                      <FileName f={f} files={files} plain />
+                      {f.category && <span className="muted"> · {f.category}</span>}
                     </div>
-                  </li>
-                ))}
-            </ol>
-          </section>
-        ))}
-      </div>
+                    {f.title && <p className="fact-statement">{f.title}</p>}
+                    <div className="muted small">
+                      {f.path}
+                      {f.authoredBasis && ` · date from: ${f.authoredBasis}`}
+                    </div>
+                    {f.tags.length > 0 && (
+                      <div className="row wrap">
+                        {f.tags.map((t) => (
+                          <span key={t} className="chip">
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </li>
+              )),
+            ];
+          })}
+        </ol>
+      )}
     </>
   );
 }

@@ -47,8 +47,11 @@ belong together." It fills in the labels and links the views show.
     its line, with its grounds, in the table.
   - The arrangement is kept on this computer only, not in the project; teammates arrange their own.
 - **Timeline:** documents in the order they were **written**, by the date on or in each document, not when the file
-  was created or copied. Each date says where it came from. The events the documents describe go in the
-  [chronology](06-chronology.md).
+  was created or copied. Each date says where it came from. It is drawn as the chronology is: one line of time, each
+  year a heading with how many documents it has, kept at the top while its documents scroll under it, and a day said
+  once for the documents that share it. **Filter by file name** above it keeps only the documents whose file name
+  has every word you type, in any order and without regard to capitals; the line under it says how many of the dated
+  documents are shown. The events the documents describe go in the [chronology](06-chronology.md).
 
 ![The graph: an amicus brief linked to the trial transcript it cites and the applicant file attached to it, and two exhibits joined by "replies to", with the grounds for each link below](../screens/graph.png)
 

@@ -3535,40 +3535,15 @@ tr.target > td {
   color: var(--text);
   min-width: 34px;
 }
-.timeline section {
-  display: grid;
-  grid-template-columns: 76px 1fr;
-  gap: 0 18px;
-  padding: 6px 0 14px;
-  border-top: 1px solid var(--line);
+/* The files' timeline is drawn as the chronology is; a document's mark on the line is plain, as nothing waits on it. */
+.file-timeline .fact-node {
+  border-color: var(--edge);
 }
-.timeline h2 {
-  font-size: 22px;
-  font-weight: 400;
-  margin: 8px 0 0;
-  font-variant-numeric: tabular-nums;
-}
-.timeline ol {
-  list-style: none;
-  margin: 0;
-  padding: 8px 0 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.timeline li {
-  display: grid;
-  grid-template-columns: 112px 1fr;
-  gap: 14px;
-  align-items: baseline;
-}
-.timeline time {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
+.file-timeline .fact-date {
   cursor: help;
 }
-.timeline .row.wrap {
-  margin-top: 4px;
+.file-timeline .chron-row {
+  contain-intrinsic-size: auto 96px;
 }
 
 /* ---- Document viewer ---- */
