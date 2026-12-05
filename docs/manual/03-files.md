@@ -49,9 +49,7 @@ belong together." It fills in the labels and links the views show.
 - **Timeline:** documents in the order they were **written**, by the date on or in each document, not when the file
   was created or copied. Each date says where it came from. It is drawn as the chronology is: one line of time, each
   year a heading with how many documents it has, kept at the top while its documents scroll under it, and a day said
-  once for the documents that share it. **Filter by file name** above it keeps only the documents whose file name
-  has every word you type, in any order and without regard to capitals; the line under it says how many of the dated
-  documents are shown. The events the documents describe go in the [chronology](06-chronology.md).
+  once for the documents that share it. **Filter by file name**, on the bar beside the view buttons, keeps only the documents whose file name has every word you type, in any order and without regard to capitals; beside it is how many of the dated documents are shown, and how many labeled files have no date yet. The events the documents describe go in the [chronology](06-chronology.md).
 
 ![The graph: an amicus brief linked to the trial transcript it cites and the applicant file attached to it, and two exhibits joined by "replies to", with the grounds for each link below](../screens/graph.png)
 

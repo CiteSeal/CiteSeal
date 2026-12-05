@@ -127,7 +127,7 @@ export function FilesTab({
           </p>
         ) : (
           <div ref={setTallySlot} className="files-bar-slot">
-            {shown !== 'List' && shown !== 'Search' && (
+            {shown === 'Graph' && (
               <span className="filter-tally muted small">
                 {copies > 0
                   ? `${count(listed - copies, 'file', 'files')} · ${count(copies, 'text copy', 'text copies')}`
@@ -200,7 +200,7 @@ export function FilesTab({
       {shown === 'Graph' && index.files.length > 0 && (
         <FileGraph ctx={ctx} project={project} files={files} readOnly={readOnly} reload={load} />
       )}
-      {shown === 'Timeline' && index.files.length > 0 && <FileTimeline files={files} />}
+      {shown === 'Timeline' && index.files.length > 0 && <FileTimeline files={files} tallySlot={tallySlot} />}
     </div>
   );
 }

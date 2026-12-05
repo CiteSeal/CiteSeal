@@ -1,11 +1,12 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { count, Empty, Icon } from './ui';
 import { sayDate, type FilesProps, FileName } from './filesShared';
 
 // The Files tab's timeline: files by the date they were written, drawn as the chronology is, on one line of time
 // with each year a heading that stays at the top while its documents scroll under it.
 
-export function FileTimeline({ files }: { files: FilesProps }) {
+export function FileTimeline({ files, tallySlot }: { files: FilesProps; tallySlot?: HTMLElement | null }) {
   const { index } = files;
   const [words, setWords] = useState('');
   const dated = index.files.filter((f) => f.authoredAt).sort((a, b) => a.authoredAt!.localeCompare(b.authoredAt!));
@@ -25,26 +26,32 @@ export function FileTimeline({ files }: { files: FilesProps }) {
   const last = shown.at(-1);
   return (
     <>
-      <div className="chron-bar">
-        <div className="filter-search">
-          <Icon name="search" />
-          <input
-            type="search"
-            aria-label="Filter the timeline by file name"
-            placeholder="Filter by file name"
-            value={words}
-            onChange={(e) => setWords(e.target.value)}
-          />
-        </div>
-      </div>
-      <p className="chron-span">
-        {wanted.length > 0
-          ? `${shown.length} of ${count(dated.length, 'dated document', 'dated documents')}. `
-          : `${count(dated.length, 'dated document', 'dated documents')}. `}
-        Ordered by when each document was written, taken from the document itself. Hover a date for where it came from.
-        {undated > 0 &&
-          (undated === 1 ? ' 1 labeled file has no date yet.' : ` ${undated} labeled files have no date yet.`)}
-      </p>
+      {/* The filter and the count sit on the Files tab's one bar, beside the view buttons, as the list's do. */}
+      {tallySlot &&
+        createPortal(
+          <>
+            <div className="filter-search">
+              <Icon name="search" />
+              <input
+                type="search"
+                aria-label="Filter the timeline by file name"
+                placeholder="Filter by file name"
+                value={words}
+                onChange={(e) => setWords(e.target.value)}
+              />
+            </div>
+            <span
+              className="filter-tally muted small"
+              aria-live="polite"
+              title="Ordered by when each document was written, taken from the document itself. Hover a date for where it came from."
+            >
+              {wanted.length > 0 ? `${shown.length} of ` : ''}
+              {count(dated.length, 'dated document', 'dated documents')}
+              {undated > 0 && ` · ${undated} without a date`}
+            </span>
+          </>,
+          tallySlot,
+        )}
       {shown.length === 0 && (
         <Empty icon="file" title="No file name has those words">
           <button onClick={() => setWords('')}>Clear the filter</button>

@@ -32,11 +32,17 @@ const files = {
   showInList: () => {},
 } as never;
 
+// The Files tab gives the timeline the slot on its bar where the filter and the count go.
+const draw = () => {
+  const slot = document.body.appendChild(document.createElement('div'));
+  render(<FileTimeline files={files} tallySlot={slot} />);
+};
+
 const rows = () => [...document.querySelectorAll('.chron-row:not(.chron-year-row)')].map((li) => li.textContent ?? '');
 
 describe("the files' timeline", () => {
   it('is drawn as the chronology is: a heading for each year, and a day said once', () => {
-    render(<FileTimeline files={files} />);
+    draw();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['2003', '2004']);
     expect(document.querySelectorAll('.chron-year-row')[1].textContent).toContain('3 documents');
     expect(rows()).toHaveLength(4);
@@ -44,7 +50,7 @@ describe("the files' timeline", () => {
   });
 
   it('keeps the documents whose file name has every word typed, whatever their order or capitals', () => {
-    render(<FileTimeline files={files} />);
+    draw();
     const filter = screen.getByLabelText('Filter the timeline by file name');
     fireEvent.change(filter, { target: { value: 'exhibit KELLY' } });
     expect(rows()).toHaveLength(2);
