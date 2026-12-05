@@ -128,9 +128,10 @@ function ModelMenu(props: {
           value={at}
           aria-label="How hard the model thinks"
           aria-valuetext={label}
-          // No fill at the bottom stop; otherwise up to the thumb's right edge.
+          // No fill at the bottom stop.
           style={{
-            ['--fill' as string]: at === 0 ? '0px' : `calc(18px + (100% - 18px) * ${at / (stops.length - 1)})`,
+            // To the thumb's middle, so the fill's square end sits under the round thumb and never shows past it.
+            ['--fill' as string]: at === 0 ? '0px' : `calc(9px + (100% - 18px) * ${at / (stops.length - 1)})`,
           }}
           onChange={(e) => props.onThinking(stops[Number(e.target.value)].level)}
         />
