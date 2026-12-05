@@ -73,6 +73,7 @@ export function ModelSelect({
   none,
   disabled,
   label,
+  exclude,
   onChange,
 }: {
   settings: Settings;
@@ -83,9 +84,11 @@ export function ModelSelect({
   disabled?: boolean;
   /** What is chosen, for a screen reader: the field's label. */
   label?: string;
+  /** Providers not to offer, by profile id: the one that refused a passage, for its reader. */
+  exclude?: readonly string[];
   onChange(pick: ModelPick | null): void;
 }) {
-  const groups = providerModels(settings, offered, from);
+  const groups = providerModels(settings, offered, from).filter((g) => !exclude?.includes(g.profile.id));
   // A choice made before its provider's list arrived, or of a model it no longer lists, is still offered.
   const all =
     value && !groups.some((g) => g.profile.id === value.profileId && g.models.some((m) => m.model === value.model))

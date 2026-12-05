@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { ModelProfile, Project, UnreadPassage } from '../../shared/types';
+import type { ModelPick, ModelProfile, Project, UnreadPassage } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
 import { count, errorText, Icon } from './ui';
 import { recall, remember } from './remembered';
-import { Picker } from './Picker';
+import { ModelSelect, useProviderModels } from './ModelChoice';
 
 /** How many pages "561-615" or "12" covers. */
 export function pageCount(pages: string): number {
@@ -73,9 +73,17 @@ export function UnreadPassages({
   const refusers = useMemo(() => [...new Set((gaps ?? []).map((g) => g.refusedBy))], [gaps]);
   // The models that can read them: any other profile, the backup reader first.
   const others = profiles.filter((p) => !refusers.includes(p.name));
-  const [pick, setPick] = useState('');
-  const chosen: ModelProfile | undefined =
-    others.find((p) => p.id === pick) ?? others.find((p) => p.id === backup) ?? others[0];
+  const offered = useProviderModels(ctx.state.settings);
+  // Any of another provider's models; it starts on the backup reader's, else the first other provider's own model.
+  const [pick, setPick] = useState<ModelPick | null>(null);
+  const start = others.find((p) => p.id === backup) ?? others[0];
+  const chosenPick: ModelPick | null =
+    pick && others.some((p) => p.id === pick.profileId)
+      ? pick
+      : start
+        ? { profileId: start.id, model: start.model }
+        : null;
+  const chosen: ModelProfile | undefined = others.find((p) => p.id === chosenPick?.profileId);
   const backupProfile = profiles.find((p) => p.id === backup);
 
   if (!gaps || (gaps.length === 0 && !backupProfile)) return null;
@@ -98,7 +106,7 @@ export function UnreadPassages({
     if (!chosen) return;
     setBusy(true);
     try {
-      const chat = await api.createChat(project.id, chosen.id);
+      const chat = await api.createChat(project.id, chosen.id, chosenPick?.model);
       await api.sendMessage(chat.id, readRefusedBrief(pending));
       openSession(chat.id);
     } catch (err) {
@@ -169,16 +177,17 @@ export function UnreadPassages({
         <div className="unread-actions">
           {pending.length > 0 && chosen && (
             <>
-              <label className="sr-only" htmlFor="unread-model">
-                Model to read them with
-              </label>
-              <Picker id="unread-model" value={chosen.id} onChange={(v) => setPick(v)}>
-                {others.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} · {p.model}
-                  </option>
-                ))}
-              </Picker>
+              <div className="unread-model">
+                <ModelSelect
+                  settings={ctx.state.settings}
+                  offered={offered}
+                  from="ocr"
+                  value={chosenPick}
+                  label="Model to read them with"
+                  exclude={profiles.filter((p) => refusers.includes(p.name)).map((p) => p.id)}
+                  onChange={setPick}
+                />
+              </div>
               <button className="primary small" disabled={busy} onClick={() => void readNow()}>
                 Read these with {chosen.name}
               </button>

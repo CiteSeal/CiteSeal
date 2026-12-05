@@ -23,11 +23,18 @@ const passage = (over: Partial<UnreadPassage> = {}): UnreadPassage =>
     ...over,
   }) as UnreadPassage;
 
+const calls: [string, unknown[]][] = [];
+
 function show(gaps: UnreadPassage[]) {
+  calls.length = 0;
   window.bridge = {
-    invoke: async (name: string) => {
+    invoke: async (name: string, ...args: unknown[]) => {
+      calls.push([name, args]);
       if (name === 'unreadPassages') return { ok: true, value: gaps };
       if (name === 'backupReader') return { ok: true, value: 'model_ds' };
+      if (name === 'listProviderModels')
+        return { ok: true, value: [{ profileId: 'model_ds', models: ['deepseek-flash', 'deepseek-pro'] }] };
+      if (name === 'createChat') return { ok: true, value: { id: 'chat_new' } };
       return { ok: true, value: null };
     },
     onAgentEvent: () => () => {},
@@ -36,9 +43,24 @@ function show(gaps: UnreadPassage[]) {
   const ctx = {
     state: {
       settings: {
+        visionModels: {},
         modelProfiles: [
-          { id: 'model_qw', name: 'Qwen Token Plan', model: 'qwen', baseUrl: 'https://qwen.example' },
-          { id: 'model_ds', name: 'DeepSeek', model: 'deepseek-flash', baseUrl: 'https://api.deepseek.com' },
+          {
+            id: 'model_qw',
+            name: 'Qwen Token Plan',
+            model: 'qwen',
+            baseUrl: 'https://qwen.example',
+            hasKey: true,
+            kind: 'openai-compatible',
+          },
+          {
+            id: 'model_ds',
+            name: 'DeepSeek',
+            model: 'deepseek-flash',
+            baseUrl: 'https://api.deepseek.com',
+            hasKey: true,
+            kind: 'openai-compatible',
+          },
         ],
       },
     },
@@ -76,5 +98,18 @@ describe('the note on passages a provider refused', () => {
     ]);
     expect(await screen.findByText(/Not read: 1 page/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+  });
+
+  it("reads unread passages with any of another provider's models, never the one that refused them", async () => {
+    show([passage({ readLater: undefined })]);
+    const choice = await screen.findByRole('button', { name: /^Model to read them with/ });
+    fireEvent.click(choice);
+    const options = (await screen.findAllByRole('option')).map((o) => o.textContent ?? '');
+    expect(options.some((o) => o.includes('deepseek-pro'))).toBe(true);
+    expect(options.some((o) => o.includes('qwen'))).toBe(false);
+    fireEvent.click(screen.getAllByRole('option').find((o) => o.textContent?.includes('deepseek-pro'))!);
+    fireEvent.click(screen.getByRole('button', { name: 'Read these with DeepSeek' }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(calls.find(([n]) => n === 'createChat')?.[1]).toEqual(['prj_1', 'model_ds', 'deepseek-pro']);
   });
 });

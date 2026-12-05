@@ -10418,6 +10418,11 @@ details[open] > :not(summary) {
   gap: 6px 10px;
   align-items: center;
 }
+/* The model to read refused passages with: wide enough to read a provider and its model, beside its button. */
+.unread-model {
+  flex: 0 1 340px;
+  min-width: 220px;
+}
 .unread-backup {
   flex-basis: 100%;
 }
