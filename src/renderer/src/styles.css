@@ -11037,22 +11037,89 @@ details[open] > :not(summary) {
   color: var(--muted);
 }
 .board-scroll {
-  overflow: auto;
+  position: relative;
+  overflow: hidden;
   min-width: 0;
+  min-height: 0;
+  touch-action: none;
+  cursor: grab;
   background-color: var(--code);
   background-image: radial-gradient(color-mix(in srgb, var(--muted) 26%, transparent) 1px, transparent 1px);
   background-size: 22px 22px;
 }
+.board-scroll.panning {
+  cursor: grabbing;
+}
 .board-canvas {
-  position: relative;
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  cursor: default;
+  outline: none;
+}
+/* The board itself chosen with the keyboard, to zoom and move around it. */
+.board-scroll:has(> .board-canvas:focus-visible) {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+/* A highlight carried over the board from the list: the board says it will take it. */
+.board-scroll {
   transition:
     box-shadow 160ms ease-out,
     background-color 160ms ease-out;
 }
-/* A highlight carried over the board from the list: the board says it will take it. */
-.board-canvas.drop-ready {
-  background-color: color-mix(in srgb, var(--accent) 5%, transparent);
+.board-scroll.drop-ready {
+  background-color: color-mix(in srgb, var(--accent) 5%, var(--code));
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+/* Zoom, the cards out of view, and Fit, in the corner of the board. */
+.board-view {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: default;
+}
+.board-view .segmented {
+  background: var(--panel);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 10%);
+}
+.board-zoom {
+  min-width: 58px;
+  font-variant-numeric: tabular-nums;
+}
+.board-away {
+  border-radius: var(--r-pill);
+  font-size: 12.5px;
+  background: var(--panel);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 10%);
+}
+/* The right edge of a card makes it wider or narrower. */
+.board-width {
+  position: absolute;
+  top: 14px;
+  right: -6px;
+  bottom: 10px;
+  width: 12px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.board-width::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  width: 4px;
+  height: 28px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+.board-width:hover::after {
+  background: var(--accent);
 }
 .board-canvas.carrying {
   cursor: grabbing;
@@ -11078,7 +11145,8 @@ details[open] > :not(summary) {
   font-size: 13px;
   line-height: 1.45;
 }
-.drop-ready .board-hint {
+.drop-ready .board-hint,
+.board-scroll.drop-ready .board-hint {
   border-color: var(--accent);
   color: var(--text);
 }
@@ -11338,7 +11406,8 @@ details[open] > :not(summary) {
   }
 }
 .board-note textarea {
-  resize: vertical;
+  resize: none;
+  overflow: hidden;
   font-size: 13px;
   line-height: 1.5;
   border: none;
@@ -11391,7 +11460,7 @@ details[open] > :not(summary) {
 }
 @media (prefers-reduced-motion: reduce) {
   .board-card,
-  .board-canvas,
+  .board-scroll,
   .board-lines line {
     transition: none;
   }

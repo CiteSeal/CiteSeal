@@ -16,6 +16,7 @@ import { endOf, passagePlace, passageWords } from './PassageLinks';
 import { Picker } from './Picker';
 import { recall, remember } from './remembered';
 import { Overflow } from './Overflow';
+import { MOD_KEY } from './filesShared';
 import { ConfirmDialog, count, Empty, Icon, Loading } from './ui';
 
 // The Board tab: a project's highlights and notes laid out by hand, grouped, with the links between passages drawn.
@@ -31,6 +32,33 @@ const MARGIN = 600;
 const DRAG_TYPE = 'application/x-citeseal-highlight';
 /** How many highlights the list draws before asking for words to narrow it. */
 const LISTED = 300;
+/** How far the board zooms out and in, and how far one press of − or + goes. */
+const ZOOM = { min: 0.1, max: 2.5, step: 1.25 } as const;
+/** How wide a card can be made, as the main process keeps it (`CARD_WIDTH` in boards.ts); a group's least size. */
+const CARD = { min: 140, max: 1200 } as const;
+const GROUP_MIN = { w: 200, h: 120 } as const;
+/** How far one press of an arrow key moves the board, and changes a card's width with Alt. */
+const PAN_STEP = 80;
+const WIDTH_STEP = 20;
+const clampZoom = (k: number) => Math.min(ZOOM.max, Math.max(ZOOM.min, k));
+/** Where the board is looked at from: its zoom, and where its corner is in the window. */
+interface View {
+  k: number;
+  x: number;
+  y: number;
+}
+const START: View = { k: 1, x: 0, y: 0 };
+const viewKey = (boardId: string) => `citeseal:board-view:${boardId}`;
+function readView(boardId: string): View {
+  try {
+    const v = JSON.parse(recall(viewKey(boardId)) ?? 'null') as Partial<View> | null;
+    if (v && [v.k, v.x, v.y].every((n) => typeof n === 'number' && Number.isFinite(n)))
+      return { k: clampZoom(v.k!), x: v.x!, y: v.y! };
+  } catch {
+    /* kept in an older form: start from the corner */
+  }
+  return START;
+}
 /** How long a card just put on the board, or a link just made, keeps its arrival. */
 const ARRIVAL_MS = 1400;
 
@@ -173,6 +201,68 @@ export function BoardTab(props: {
   // ---------- the canvas ----------
   const canvas = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  // ---------- looking around the board: zoom and pan ----------
+  /** Where the board is looked at from, kept for each board on this computer. */
+  const [view, setView] = useState<View>(START);
+  const viewNow = useRef(view);
+  viewNow.current = view;
+  const boardIdShown = board?.id;
+  useEffect(() => {
+    if (boardIdShown) setView(readView(boardIdShown));
+  }, [boardIdShown]);
+  useEffect(() => {
+    if (boardIdShown) remember(viewKey(boardIdShown), JSON.stringify(view));
+  }, [view, boardIdShown]);
+  /** The size of the window onto the board. */
+  const [port, setPort] = useState({ w: 800, h: 600 });
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const measure = () => setPort({ w: el.clientWidth || 800, h: el.clientHeight || 600 });
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    measure();
+    return () => watch.disconnect();
+  }, [boardIdShown]);
+  /** Zooms by a factor about a point of the window (its middle when none is given), keeping that point still. */
+  const zoomAt = useCallback(
+    (factor: number, cx?: number, cy?: number) =>
+      setView((v) => {
+        const k = clampZoom(v.k * factor);
+        const px = cx ?? (scroller.current?.clientWidth ?? 800) / 2;
+        const py = cy ?? (scroller.current?.clientHeight ?? 600) / 2;
+        return { k, x: px - ((px - v.x) / v.k) * k, y: py - ((py - v.y) / v.k) * k };
+      }),
+    [],
+  );
+  /** A point of the window, as a place on the board. */
+  const onBoardAt = (clientX: number, clientY: number) => {
+    const r = scroller.current?.getBoundingClientRect();
+    const v = viewNow.current;
+    return { x: (clientX - (r?.left ?? 0) - v.x) / v.k, y: (clientY - (r?.top ?? 0) - v.y) / v.k };
+  };
+  // A scroll moves the board; a pinch, or a scroll with Cmd or Ctrl held, zooms about the pointer. Registered by
+  // hand because it must stop the window scrolling.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      if (e.ctrlKey || e.metaKey)
+        zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0018)), e.clientX - r.left, e.clientY - r.top);
+      else {
+        const line = e.deltaMode === 1 ? 16 : 1;
+        setView((v) => ({ ...v, x: v.x - e.deltaX * line, y: v.y - e.deltaY * line }));
+      }
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [zoomAt, boardIdShown]);
+  /** Moving the board by dragging its background. */
+  const pan = useRef<{ px: number; py: number; x: number; y: number; pointer: number } | null>(null);
+  const [panning, setPanning] = useState(false);
+
   /** Each card's height as drawn, for the lines between passages to meet their middles. */
   const [heights, setHeights] = useState<Record<string, number>>({});
   // Measured after every drawing, since a card's height follows its words; set only when one has changed.
@@ -199,11 +289,31 @@ export function BoardTab(props: {
     return { w: Math.max(1800, w + MARGIN), h: Math.max(1200, h + MARGIN) };
   }, [items, heights]);
 
+  const heightOf = (i: BoardItem) => (i.kind === 'group' ? i.h : (heights[i.id] ?? 160));
+  /** Zooms and moves the board so that every card is in view, no larger than its actual size. */
+  const fit = () => {
+    if (items.length === 0) return setView(START);
+    const x0 = Math.min(...items.map((i) => i.x));
+    const y0 = Math.min(...items.map((i) => i.y));
+    const x1 = Math.max(...items.map((i) => i.x + widthOf(i)));
+    const y1 = Math.max(...items.map((i) => i.y + heightOf(i)));
+    const k = clampZoom(Math.min((port.w - 64) / (x1 - x0), (port.h - 64) / (y1 - y0), 1));
+    setView({ k, x: (port.w - (x1 - x0) * k) / 2 - x0 * k, y: (port.h - (y1 - y0) * k) / 2 - y0 * k });
+  };
+  /** The cards wholly out of the window, which Fit brings back. */
+  const outOfView = items.filter((i) => {
+    const left = view.x + i.x * view.k;
+    const top = view.y + i.y * view.k;
+    return left > port.w || top > port.h || left + widthOf(i) * view.k < 0 || top + heightOf(i) * view.k < 0;
+  }).length;
   /** Where a new card goes: near the top left of what is in view, each a little further on so none is hidden. */
   const nextSpot = () => {
-    const s = scroller.current;
     const n = items.length % 8;
-    return { x: (s?.scrollLeft ?? 0) + 40 + n * 22, y: (s?.scrollTop ?? 0) + 40 + n * 22 };
+    const v = viewNow.current;
+    return {
+      x: Math.max(0, Math.round(-v.x / v.k + 40 + n * 22)),
+      y: Math.max(0, Math.round(-v.y / v.k + 40 + n * 22)),
+    };
   };
   /** Cards just put on the board: their passage is inked again as it lands. */
   const [landed, setLanded] = useState<ReadonlySet<string>>(new Set());
@@ -245,8 +355,13 @@ export function BoardTab(props: {
   const [focus, setFocus] = useState<string | null>(null);
   const [lit, setLit] = useState<string | null>(null);
   const reveal = (cardId: string) => {
-    const el = canvas.current?.querySelector<HTMLElement>(`[data-card="${cardId}"]`);
-    el?.scrollIntoView?.({ block: 'center', inline: 'center', behavior: 'smooth' });
+    const it = items.find((i) => i.id === cardId);
+    if (it)
+      setView((v) => ({
+        ...v,
+        x: port.w / 2 - (it.x + widthOf(it) / 2) * v.k,
+        y: port.h / 2 - (it.y + heightOf(it) / 2) * v.k,
+      }));
     setLit(cardId);
     setTimeout(() => setLit((x) => (x === cardId ? null : x)), 1400);
   };
@@ -281,9 +396,11 @@ export function BoardTab(props: {
   const onDrag = (e: ReactPointerEvent) => {
     const d = drag.current;
     if (!d || e.pointerId !== d.pointer) return;
-    const dx = Math.round(e.clientX - d.px);
-    const dy = Math.round(e.clientY - d.py);
-    if (!d.moved && Math.abs(dx) + Math.abs(dy) < 3) return;
+    // The pointer moves in the window; the card moves on the board, which may be zoomed.
+    const k = viewNow.current.k;
+    if (!d.moved && Math.abs(e.clientX - d.px) + Math.abs(e.clientY - d.py) < 3) return;
+    const dx = Math.round((e.clientX - d.px) / k);
+    const dy = Math.round((e.clientY - d.py) / k);
     if (!d.moved && d.mode === 'move') setCarried(d.id);
     d.moved = true;
     setItems((all) =>
@@ -291,11 +408,9 @@ export function BoardTab(props: {
         const was = d.from.get(i.id);
         if (!was) return i;
         if (d.mode === 'size')
-          return {
-            ...i,
-            w: Math.max(200, was.w + dx),
-            ...(i.kind === 'group' ? { h: Math.max(120, was.h + dy) } : {}),
-          };
+          return i.kind === 'group'
+            ? { ...i, w: Math.max(GROUP_MIN.w, was.w + dx), h: Math.max(GROUP_MIN.h, was.h + dy) }
+            : { ...i, w: Math.min(CARD.max, Math.max(CARD.min, was.w + dx)) };
         return { ...i, x: Math.max(0, was.x + dx), y: Math.max(0, was.y + dy) };
       }),
     );
@@ -318,12 +433,19 @@ export function BoardTab(props: {
   }, []);
   /** Arrow keys move a card, and Shift with them further; the move is kept once the keys are let go. */
   const keyTimer = useRef(0);
-  const nudge = (item: BoardItem, key: string, far: boolean) => {
+  const nudge = (item: BoardItem, key: string, far: boolean, widen = false) => {
     const step = far ? BIG_STEP : STEP;
     const [dx, dy] =
       key === 'ArrowLeft' ? [-step, 0] : key === 'ArrowRight' ? [step, 0] : key === 'ArrowUp' ? [0, -step] : [0, step];
     const ids = new Set(item.kind === 'group' ? [item.id, ...inside(item, items)] : [item.id]);
-    const next = items.map((i) => (ids.has(i.id) ? { ...i, x: Math.max(0, i.x + dx), y: Math.max(0, i.y + dy) } : i));
+    // With Alt, left and right make a card narrower or wider instead of moving it.
+    const next = widen
+      ? items.map((i) =>
+          i.id === item.id && i.kind !== 'group'
+            ? { ...i, w: Math.min(CARD.max, Math.max(CARD.min, widthOf(i) + Math.sign(dx) * WIDTH_STEP)) }
+            : i,
+        )
+      : items.map((i) => (ids.has(i.id) ? { ...i, x: Math.max(0, i.x + dx), y: Math.max(0, i.y + dy) } : i));
     setItems(next);
     itemsNow.current = next;
     if (keyTimer.current) window.clearTimeout(keyTimer.current);
@@ -413,10 +535,25 @@ export function BoardTab(props: {
   }
 
   const centre = (i: BoardItem) => ({ x: i.x + widthOf(i) / 2, y: i.y + (heights[i.id] ?? 120) / 2 });
+  /** Where the line from a card's middle toward a point leaves the card. */
+  const edgeOf = (i: BoardItem, toward: { x: number; y: number }) => {
+    const c = centre(i);
+    const dx = toward.x - c.x;
+    const dy = toward.y - c.y;
+    const hw = widthOf(i) / 2 + 4;
+    const hh = (heights[i.id] ?? 120) / 2 + 4;
+    const t = Math.min(dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity);
+    return t >= 1 ? c : { x: c.x + dx * t, y: c.y + dy * t };
+  };
+  // A link runs from the edge of one card to the edge of the other, so the line and its reason sit in the space
+  // between them, whatever their widths; cards that overlap are joined middle to middle.
   const drawnLinks = links.flatMap((l) => {
     const a = items.find((i) => i.kind === 'excerpt' && i.annotationId === l.from);
     const b = items.find((i) => i.kind === 'excerpt' && i.annotationId === l.to);
-    return a && b ? [{ l, a: centre(a), b: centre(b) }] : [];
+    if (!a || !b) return [];
+    const ea = edgeOf(a, centre(b));
+    const eb = edgeOf(b, centre(a));
+    return [{ l, a: ea, b: eb }];
   });
   /** The passages linked to one. */
   const linkedTo = (annotationId: string) =>
@@ -596,13 +733,71 @@ export function BoardTab(props: {
             </p>
           )}
         </aside>
-        <div className="board-scroll" ref={scroller}>
+        <div
+          className={`board-scroll${panning ? ' panning' : ''}${dropping ? ' drop-ready' : ''}`}
+          ref={scroller}
+          // The dots of the board move and scale with it, so moving around is seen even where there are no cards.
+          style={{
+            backgroundPosition: `${view.x}px ${view.y}px`,
+            backgroundSize: `${22 * view.k}px ${22 * view.k}px`,
+          }}
+          onPointerDown={(e) => {
+            // The background, or the inside of a group, moves the board; a card, a control or a handle does not.
+            if (e.button !== 0 && e.button !== 1) return;
+            if (
+              (e.target as Element).closest(
+                '.board-card, .board-grip, .board-size, .board-view, button, input, textarea, a',
+              )
+            )
+              return;
+            e.preventDefault();
+            e.currentTarget.setPointerCapture(e.pointerId);
+            pan.current = { px: e.clientX, py: e.clientY, x: view.x, y: view.y, pointer: e.pointerId };
+            setPanning(true);
+          }}
+          onPointerMove={(e) => {
+            const p = pan.current;
+            if (!p || e.pointerId !== p.pointer) return;
+            setView((v) => ({ ...v, x: p.x + e.clientX - p.px, y: p.y + e.clientY - p.py }));
+          }}
+          onPointerUp={() => {
+            pan.current = null;
+            setPanning(false);
+          }}
+          onPointerCancel={() => {
+            pan.current = null;
+            setPanning(false);
+          }}
+          onLostPointerCapture={() => {
+            pan.current = null;
+            setPanning(false);
+          }}
+        >
           <div
             ref={canvas}
             className={`board-canvas${linkFrom ? ' linking' : ''}${dropping ? ' drop-ready' : ''}${carried ? ' carrying' : ''}`}
             role="region"
+            tabIndex={0}
             aria-label={`Board: ${board.name}`}
-            style={{ width: extent.w, height: extent.h }}
+            aria-describedby="board-keys"
+            style={{
+              width: extent.w,
+              height: extent.h,
+              transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})`,
+            }}
+            onKeyDown={(e) => {
+              if (e.target !== e.currentTarget) return;
+              if (e.key === '+' || e.key === '=') zoomAt(ZOOM.step);
+              else if (e.key === '-') zoomAt(1 / ZOOM.step);
+              else if (e.key === '0') fit();
+              else if (e.key === '1') zoomAt(1 / view.k);
+              else if (e.key === 'ArrowLeft') setView((v) => ({ ...v, x: v.x + PAN_STEP }));
+              else if (e.key === 'ArrowRight') setView((v) => ({ ...v, x: v.x - PAN_STEP }));
+              else if (e.key === 'ArrowUp') setView((v) => ({ ...v, y: v.y + PAN_STEP }));
+              else if (e.key === 'ArrowDown') setView((v) => ({ ...v, y: v.y - PAN_STEP }));
+              else return;
+              e.preventDefault();
+            }}
             onDragOver={(e) => {
               if (!readOnly && e.dataTransfer.types.includes(DRAG_TYPE)) {
                 e.preventDefault();
@@ -618,14 +813,13 @@ export function BoardTab(props: {
               const id = e.dataTransfer.getData(DRAG_TYPE);
               if (!id || readOnly) return;
               e.preventDefault();
-              const box = e.currentTarget.getBoundingClientRect();
-              addExcerpt(id, { x: Math.round(e.clientX - box.left - 30), y: Math.round(e.clientY - box.top - 16) });
+              const at = onBoardAt(e.clientX, e.clientY);
+              addExcerpt(id, { x: Math.round(at.x - 30), y: Math.round(at.y - 16) });
             }}
             onPointerMove={(e) => {
               onDrag(e);
               if (!linkFrom) return;
-              const box = e.currentTarget.getBoundingClientRect();
-              setAim({ x: e.clientX - box.left, y: e.clientY - box.top });
+              setAim(onBoardAt(e.clientX, e.clientY));
             }}
             onPointerUp={endDrag}
             onPointerCancel={endDrag}
@@ -695,7 +889,7 @@ export function BoardTab(props: {
                   )}
                   {!readOnly && (
                     <button
-                      className="icon-btn ghost small-icon"
+                      className="icon-btn ghost small-icon board-tool"
                       aria-label="Remove the group"
                       title="Remove the group (what is in it stays)"
                       onPointerDown={(e) => e.stopPropagation()}
@@ -740,19 +934,35 @@ export function BoardTab(props: {
             {cards.map((i) => {
               const style = { left: i.x, top: i.y, width: widthOf(i) };
               const grip = (label: string) => (
-                <div
-                  className="board-grip"
-                  tabIndex={readOnly ? -1 : 0}
-                  role={readOnly ? undefined : 'button'}
-                  aria-label={readOnly ? undefined : `Move ${label}. Arrow keys move it.`}
-                  onPointerDown={(e) => startDrag(e, i, 'move')}
-                  onKeyDown={(e) => {
-                    if (e.key.startsWith('Arrow')) {
-                      e.preventDefault();
-                      nudge(i, e.key, e.shiftKey);
+                <>
+                  <div
+                    className="board-grip"
+                    tabIndex={readOnly ? -1 : 0}
+                    role={readOnly ? undefined : 'button'}
+                    aria-label={
+                      readOnly
+                        ? undefined
+                        : `Move ${label}. Arrow keys move it; Alt with left and right makes it narrower or wider.`
                     }
-                  }}
-                />
+                    onPointerDown={(e) => startDrag(e, i, 'move')}
+                    onKeyDown={(e) => {
+                      if (!e.key.startsWith('Arrow')) return;
+                      e.preventDefault();
+                      const across = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
+                      if (e.altKey && !across) return;
+                      nudge(i, e.key, e.shiftKey, e.altKey);
+                    }}
+                  />
+                  {!readOnly && (
+                    // Its right edge makes a card wider or narrower; its height follows what it holds.
+                    <div
+                      className="board-width board-tool"
+                      aria-hidden="true"
+                      title="Drag to make it wider or narrower"
+                      onPointerDown={(e) => startDrag(e, i, 'size')}
+                    />
+                  )}
+                </>
               );
               if (i.kind === 'note') {
                 return (
@@ -775,7 +985,9 @@ export function BoardTab(props: {
                         placeholder="Write a note"
                         defaultValue={i.text}
                         autoFocus={focus === i.id}
-                        rows={Math.min(12, Math.max(3, i.text.split('\n').length + 1))}
+                        rows={3}
+                        ref={grow}
+                        onInput={(e) => grow(e.currentTarget)}
                         maxLength={10_000}
                         onBlur={(e) => {
                           if (focus === i.id) setFocus(null);
@@ -908,10 +1120,59 @@ export function BoardTab(props: {
               );
             })}
           </div>
+          <div className="board-view" role="group" aria-label="Zoom">
+            {outOfView > 0 && (
+              <button className="board-away" onClick={fit} title="Zoom and move so that every card is in view">
+                {count(outOfView, 'card', 'cards')} out of view
+              </button>
+            )}
+            <div className="segmented">
+              <button
+                aria-label="Zoom out"
+                title="Zoom out"
+                onClick={() => zoomAt(1 / ZOOM.step)}
+                disabled={view.k <= ZOOM.min}
+              >
+                −
+              </button>
+              <button
+                className="board-zoom"
+                aria-label={`Zoom ${Math.round(view.k * 100)}%. Press for actual size.`}
+                title="Actual size"
+                onClick={() => zoomAt(1 / view.k)}
+              >
+                {Math.round(view.k * 100)}%
+              </button>
+              <button
+                aria-label="Zoom in"
+                title="Zoom in"
+                onClick={() => zoomAt(ZOOM.step)}
+                disabled={view.k >= ZOOM.max}
+              >
+                +
+              </button>
+              <button title="Show every card" onClick={fit} disabled={items.length === 0}>
+                Fit
+              </button>
+            </div>
+          </div>
+          <p id="board-keys" hidden>
+            Scroll or drag the background to move around; pinch, or hold {MOD_KEY} and scroll, to zoom. With the board
+            itself chosen, plus and minus zoom, zero shows every card, one goes back to actual size, and the arrow keys
+            move around.
+          </p>
         </div>
       </div>
     </div>
   );
+}
+
+/** A note's box grows with what is written in it, so the card is as tall as its words. */
+function grow(el: HTMLTextAreaElement | null) {
+  // Not laid out yet (or not at all, as in a test): its rows stand.
+  if (!el || !el.scrollHeight) return;
+  el.style.height = 'auto';
+  el.style.height = `${el.scrollHeight}px`;
 }
 
 /** A highlight's words in its own ink, as the Highlights tab shows them; an area or a point is named instead. */

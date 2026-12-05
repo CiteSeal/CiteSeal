@@ -202,4 +202,40 @@ describe('the Board tab', () => {
     expect(await within(canvas).findByText('“I was at home all evening”')).toBeTruthy();
     expect(calls.filter((c) => c[0] === 'listBoards').length).toBeGreaterThan(1);
   });
+
+  it('zooms in and out, back to actual size, and says how many cards are out of view until Fit brings them in', async () => {
+    setup({
+      boards: [
+        board([
+          { id: 'c1', kind: 'excerpt', annotationId: 'ann_1', x: 10, y: 10 },
+          { id: 'c2', kind: 'excerpt', annotationId: 'ann_2', x: 2500, y: 1500 },
+        ]),
+      ],
+    });
+    const zoom = await screen.findByRole('group', { name: 'Zoom' });
+    expect(within(zoom).getByRole('button', { name: /^Zoom 100%/ })).toBeTruthy();
+    fireEvent.click(within(zoom).getByRole('button', { name: 'Zoom in' }));
+    expect(within(zoom).getByRole('button', { name: /^Zoom 125%/ })).toBeTruthy();
+    fireEvent.click(within(zoom).getByRole('button', { name: /^Zoom 125%/ }));
+    expect(within(zoom).getByRole('button', { name: /^Zoom 100%/ })).toBeTruthy();
+    // The card far out is not in the window: the board says so, and Fit brings every card in.
+    fireEvent.click(await within(zoom).findByRole('button', { name: '1 card out of view' }));
+    await waitFor(() => expect(within(zoom).queryByRole('button', { name: /out of view/ })).toBeNull());
+    expect(within(zoom).getByRole('button', { name: /^Zoom \d+%/ }).textContent).not.toBe('100%');
+  });
+
+  it('makes a card wider from the keyboard with Alt and the arrow keys', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { saved } = setup({
+      boards: [board([{ id: 'c1', kind: 'excerpt', annotationId: 'ann_1', x: 100, y: 100 }])],
+    });
+    const grip = await screen.findByRole('button', { name: /Move the highlight from statement\.pdf/ });
+    fireEvent.keyDown(grip, { key: 'ArrowRight', altKey: true });
+    fireEvent.keyDown(grip, { key: 'ArrowRight', altKey: true });
+    vi.advanceTimersByTime(600);
+    await waitFor(() =>
+      expect(saved().at(-1)).toEqual([{ id: 'c1', kind: 'excerpt', annotationId: 'ann_1', x: 100, y: 100, w: 300 }]),
+    );
+    vi.useRealTimers();
+  });
 });

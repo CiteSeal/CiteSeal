@@ -161,7 +161,8 @@ and boxes to group them, the way you would on a table. A project can have severa
 - **Putting highlights on it.** The list at the left is every highlight in the project, each in its own color; type in
   **Words, document or tag** to narrow it. Drag a highlight onto the board (the board lights up to say it will take it),
   or press **+** beside it to put it near the top left of what is in view. Its words are inked again as it lands. A
-  highlight already on the board is greyed in the list; its eye button brings the card into view. A highlight is on a
+  highlight already on the board is greyed in the list; its eye button moves the board to bring the card into the
+  middle of the window. A highlight is on a
   board once. A project with more than 300 highlights lists the first 300 and asks for words to narrow the list.
 - **Each card** shows the quoted words in the highlight's color, its comment and tags, and where it is ("statement.pdf,
   page 2"): press that to open the document at the passage. Point at a card, or tab into it, for its buttons: the link
@@ -175,6 +176,15 @@ and boxes to group them, the way you would on a table. A project can have severa
 - **Moving cards.** Drag a card by the dotted strip along its top: it lifts while you carry it and settles where you
   let go. With the keyboard, tab to that strip (or a group's heading) and press the arrow keys; hold Shift for larger
   steps. The new place is kept a moment after you stop, or when you leave the tab.
+- **Making a card wider or narrower.** Point at a card and drag the handle on its right edge; a card is between 140 and
+  1,200 points wide, and as tall as what it holds. A note grows as you write. With the keyboard, tab to the card's
+  strip and hold Alt (Option on a Mac) with the left and right arrows. A group is sized by its bottom right corner.
+- **Moving around the board.** Scroll, or drag the board's background (or the inside of a group), to move around it.
+  Pinch on a trackpad, or hold Cmd (Ctrl on Windows and Linux) and scroll, to zoom about the pointer, from 10% to 250%.
+  The corner of the board has **−**, the zoom (press it for actual size), **+** and **Fit**, which shows every card.
+  When cards are out of the window, a button there says how many ("3 cards out of view") and brings them all in. With
+  the board itself chosen from the keyboard, plus and minus zoom, zero shows every card, one goes back to actual size,
+  and the arrow keys move around. The zoom and the place are kept for each board on this computer.
 - **Linking on the board.** Press the link button on a card, then the card of the other passage, or its link button
   (**Link to this passage**) from the keyboard. While you choose, a thread runs from the first passage to the pointer,
   and to the middle of the card you point at. The two are [linked](#linked-passages) as from the document screen, and
