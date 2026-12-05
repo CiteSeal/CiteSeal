@@ -26,7 +26,7 @@ const highlight = (id: string, quote: string, fileName: string, page: number) =>
 });
 
 /** A stand-in for the main process that keeps boards as the real one would, and records each call. */
-const setup = (opts: { boards?: Board[]; links?: unknown[]; readOnly?: boolean } = {}) => {
+const setup = (opts: { boards?: Board[]; links?: unknown[]; readOnly?: boolean; failSave?: boolean } = {}) => {
   let boards: Board[] = opts.boards ?? [];
   const calls: unknown[][] = [];
   const highlights = [
@@ -51,6 +51,8 @@ const setup = (opts: { boards?: Board[]; links?: unknown[]; readOnly?: boolean }
         boards = [...boards, b];
         return { ok: true, value: b };
       }
+      if (name === 'saveBoard' && opts.failSave)
+        return { ok: false, error: { message: 'That board no longer exists.' } };
       if (name === 'saveBoard') {
         const input = args[1] as { id: string; name?: string; items?: BoardItem[] };
         boards = boards.map((b) =>
@@ -169,5 +171,35 @@ describe('the Board tab', () => {
     expect(await within(canvas).findByText('Ask about the 4th')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Note' })).toBeNull();
     expect(within(canvas).queryByRole('textbox')).toBeNull();
+  });
+
+  it('links two passages from the keyboard: the link button of the second card completes it', async () => {
+    const items: BoardItem[] = [
+      { id: 'c1', kind: 'excerpt', annotationId: 'ann_1', x: 0, y: 0 },
+      { id: 'c2', kind: 'excerpt', annotationId: 'ann_2', x: 400, y: 0 },
+    ];
+    const { calls } = setup({ boards: [board(items)] });
+    const canvas = await screen.findByRole('region', { name: 'Board: Alibi' });
+    const [first] = await within(canvas).findAllByRole('button', { name: 'Link this passage to another on the board' });
+    fireEvent.click(first);
+    expect(within(canvas).getByRole('button', { name: 'Stop linking' })).toBeTruthy();
+    fireEvent.click(within(canvas).getByRole('button', { name: 'Link to this passage' }));
+    await waitFor(() =>
+      expect(calls.some((c) => c[0] === 'linkPassages' && c[2] === 'ann_1' && c[3] === 'ann_2')).toBe(true),
+    );
+  });
+
+  it('says so and shows the board as last saved when a change cannot be kept', async () => {
+    const { calls } = setup({
+      failSave: true,
+      boards: [board([{ id: 'c1', kind: 'excerpt', annotationId: 'ann_1', x: 0, y: 0 }])],
+    });
+    const canvas = await screen.findByRole('region', { name: 'Board: Alibi' });
+    await within(canvas).findByText('“I was at home all evening”');
+    fireEvent.click(within(canvas).getByRole('button', { name: 'Take it off the board' }));
+    expect(within(canvas).queryByText('“I was at home all evening”')).toBeNull();
+    // Put back as the server has it, once the save is refused.
+    expect(await within(canvas).findByText('“I was at home all evening”')).toBeTruthy();
+    expect(calls.filter((c) => c[0] === 'listBoards').length).toBeGreaterThan(1);
   });
 });

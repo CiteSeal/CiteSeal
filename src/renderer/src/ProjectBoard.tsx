@@ -15,7 +15,8 @@ import type { Ctx } from './App';
 import { endOf, passagePlace, passageWords } from './PassageLinks';
 import { Picker } from './Picker';
 import { recall, remember } from './remembered';
-import { ConfirmButton, count, Empty, Icon, Loading } from './ui';
+import { Overflow } from './Overflow';
+import { ConfirmDialog, count, Empty, Icon, Loading } from './ui';
 
 // The Board tab: a project's highlights and notes laid out by hand, grouped, with the links between passages drawn.
 
@@ -28,6 +29,10 @@ const BIG_STEP = 50;
 /** Room left past the cards furthest out, to drop more there. */
 const MARGIN = 600;
 const DRAG_TYPE = 'application/x-citeseal-highlight';
+/** How many highlights the list draws before asking for words to narrow it. */
+const LISTED = 300;
+/** How long a card just put on the board, or a link just made, keeps its arrival. */
+const ARRIVAL_MS = 1400;
 
 type Excerpt = Extract<BoardItem, { kind: 'excerpt' }>;
 type Group = Extract<BoardItem, { kind: 'group' }>;
@@ -108,12 +113,25 @@ export function BoardTab(props: {
       .then(() => api.saveBoard(project.id, { id, items: next }))
       .then(
         (saved) => setBoards((all) => all?.map((b) => (b.id === saved.id ? saved : b)) ?? all),
-        (err) => ctx.notify(errorText(err)),
+        async (err) => {
+          // The screen does not keep showing what was not kept: the board goes back to how it was last saved.
+          ctx.notify(`The board could not be saved: ${errorText(err)} It is shown as it was last saved.`);
+          try {
+            const fresh = (await api.listBoards(project.id)) ?? [];
+            setBoards(fresh);
+            setItems(fresh.find((b) => b.id === id)?.items ?? []);
+          } catch {
+            /* the board stays as drawn; the notice has said it was not saved */
+          }
+        },
       )
       .finally(() => {
         busy.current--;
       });
   };
+  /** The latest save, for a move still waiting on the keyboard to be kept when the tab is left. */
+  const commitNow = useRef(commit);
+  commitNow.current = commit;
 
   const byId = useMemo(() => new Map(highlights.map((h) => [h.id, h])), [highlights]);
   const onBoard = useMemo(
@@ -123,7 +141,11 @@ export function BoardTab(props: {
 
   // ---------- making and naming boards ----------
   const [naming, setNaming] = useState<string | null>(null);
+  const [making, setMaking] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const makeBoard = async () => {
+    if (making) return;
+    setMaking(true);
     try {
       const n = (boards?.length ?? 0) + 1;
       const made = await api.createBoard(project.id, n === 1 ? 'Board' : `Board ${n}`);
@@ -133,6 +155,8 @@ export function BoardTab(props: {
       setNaming(made.name);
     } catch (err) {
       ctx.notify(errorText(err));
+    } finally {
+      setMaking(false);
     }
   };
   const rename = async (name: string) => {
@@ -181,10 +205,26 @@ export function BoardTab(props: {
     const n = items.length % 8;
     return { x: (s?.scrollLeft ?? 0) + 40 + n * 22, y: (s?.scrollTop ?? 0) + 40 + n * 22 };
   };
+  /** Cards just put on the board: their passage is inked again as it lands. */
+  const [landed, setLanded] = useState<ReadonlySet<string>>(new Set());
+  const land = (id: string) => {
+    setLanded((s) => new Set(s).add(id));
+    window.setTimeout(
+      () =>
+        setLanded((s) => {
+          const n = new Set(s);
+          n.delete(id);
+          return n;
+        }),
+      ARRIVAL_MS,
+    );
+  };
   const addExcerpt = (annotationId: string, at = nextSpot()) => {
     const there = onBoard.get(annotationId);
     if (there) return reveal(there);
-    commit([...items, { id: newId(), kind: 'excerpt', annotationId, x: Math.max(0, at.x), y: Math.max(0, at.y) }]);
+    const id = newId();
+    commit([...items, { id, kind: 'excerpt', annotationId, x: Math.max(0, at.x), y: Math.max(0, at.y) }]);
+    land(id);
   };
   const addNote = () => {
     const id = newId();
@@ -219,9 +259,13 @@ export function BoardTab(props: {
     py: number;
     from: Map<string, { x: number; y: number; w: number; h: number }>;
     moved: boolean;
+    pointer: number;
   } | null>(null);
+  /** The card being carried, lifted off the board until it is put down. */
+  const [carried, setCarried] = useState<string | null>(null);
   const startDrag = (e: ReactPointerEvent, item: BoardItem, mode: 'move' | 'size') => {
-    if (readOnly || e.button !== 0) return;
+    // A second finger or button while one card is carried changes nothing.
+    if (readOnly || e.button !== 0 || drag.current) return;
     e.preventDefault();
     e.stopPropagation();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -231,15 +275,16 @@ export function BoardTab(props: {
         .filter((i) => ids.includes(i.id))
         .map((i) => [i.id, { x: i.x, y: i.y, w: widthOf(i), h: i.kind === 'group' ? i.h : 0 }]),
     );
-    drag.current = { id: item.id, mode, px: e.clientX, py: e.clientY, from, moved: false };
+    drag.current = { id: item.id, mode, px: e.clientX, py: e.clientY, from, moved: false, pointer: e.pointerId };
     busy.current++;
   };
   const onDrag = (e: ReactPointerEvent) => {
     const d = drag.current;
-    if (!d) return;
+    if (!d || e.pointerId !== d.pointer) return;
     const dx = Math.round(e.clientX - d.px);
     const dy = Math.round(e.clientY - d.py);
     if (!d.moved && Math.abs(dx) + Math.abs(dy) < 3) return;
+    if (!d.moved && d.mode === 'move') setCarried(d.id);
     d.moved = true;
     setItems((all) =>
       all.map((i) => {
@@ -255,13 +300,22 @@ export function BoardTab(props: {
       }),
     );
   };
+  /** Puts a carried card down where it is, however the carrying ended: let go, cancelled, or the window left. */
   const endDrag = () => {
     const d = drag.current;
     if (!d) return;
     drag.current = null;
+    setCarried(null);
     busy.current--;
     if (d.moved) commit(itemsNow.current);
   };
+  const endDragNow = useRef(endDrag);
+  endDragNow.current = endDrag;
+  useEffect(() => {
+    const leave = () => endDragNow.current();
+    window.addEventListener('blur', leave);
+    return () => window.removeEventListener('blur', leave);
+  }, []);
   /** Arrow keys move a card, and Shift with them further; the move is kept once the keys are let go. */
   const keyTimer = useRef(0);
   const nudge = (item: BoardItem, key: string, far: boolean) => {
@@ -280,6 +334,16 @@ export function BoardTab(props: {
       commit(itemsNow.current);
     }, 500);
   };
+  // A move made with the keys and not yet kept is kept when the tab is left.
+  useEffect(
+    () => () => {
+      if (!keyTimer.current) return;
+      window.clearTimeout(keyTimer.current);
+      keyTimer.current = 0;
+      commitNow.current(itemsNow.current);
+    },
+    [],
+  );
 
   // ---------- linking passages on the board ----------
   const [linkFrom, setLinkFrom] = useState<string | null>(null);
@@ -294,17 +358,30 @@ export function BoardTab(props: {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [linkFrom]);
+  /** The link just made on the board: its line draws itself from one passage to the other. */
+  const [freshLink, setFreshLink] = useState<string | null>(null);
   const linkTo = async (annotationId: string) => {
     const from = linkFrom;
     setLinkFrom(null);
     if (!from || from === annotationId) return;
     try {
-      await api.linkPassages(project.id, from, annotationId);
+      const made = await api.linkPassages(project.id, from, annotationId);
       setLinks((await api.listPassageLinks(project.id)) ?? []);
+      setFreshLink(made.id);
+      window.setTimeout(() => setFreshLink((x) => (x === made.id ? null : x)), ARRIVAL_MS);
     } catch (err) {
       ctx.notify(errorText(err));
     }
   };
+  /** The passage pointed at or tabbed to: its links, and the passages at their other ends, are brought forward. */
+  const [near, setNear] = useState<string | null>(null);
+  /** While linking: where the pointer is on the board, for the thread to follow it to the other passage. */
+  const [aim, setAim] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    if (!linkFrom) setAim(null);
+  }, [linkFrom]);
+  /** A highlight is being dragged over the board from the list. */
+  const [dropping, setDropping] = useState(false);
 
   // ---------- the list of highlights to bring on ----------
   const [find, setFind] = useState('');
@@ -312,6 +389,7 @@ export function BoardTab(props: {
   const listed = highlights.filter(
     (h) => !q || `${h.quote} ${h.comment} ${h.fileName} ${(h.tags ?? []).join(' ')}`.toLowerCase().includes(q),
   );
+  const drawnPicks = listed.slice(0, LISTED);
 
   if (!boards) return <Loading label="Loading boards…" />;
   if (!board) {
@@ -321,8 +399,8 @@ export function BoardTab(props: {
         icon="board"
         action={
           !readOnly && (
-            <button className="primary" onClick={() => void makeBoard()}>
-              Make a board
+            <button className="primary" disabled={making} onClick={() => void makeBoard()}>
+              {making ? 'Making a board…' : 'Make a board'}
             </button>
           )
         }
@@ -340,6 +418,9 @@ export function BoardTab(props: {
     const b = items.find((i) => i.kind === 'excerpt' && i.annotationId === l.to);
     return a && b ? [{ l, a: centre(a), b: centre(b) }] : [];
   });
+  /** The passages linked to one. */
+  const linkedTo = (annotationId: string) =>
+    new Set(links.flatMap((l) => (l.from === annotationId ? [l.to] : l.to === annotationId ? [l.from] : [])));
   const groups = items.filter((i): i is Group => i.kind === 'group');
   const cards = items.filter((i) => i.kind !== 'group');
   const excerpts = items.filter((i): i is Excerpt => i.kind === 'excerpt');
@@ -347,15 +428,6 @@ export function BoardTab(props: {
   return (
     <div className="board-tab">
       <div className="board-bar">
-        {boards.length > 1 && naming === null && (
-          <Picker
-            className="fit"
-            aria-label="Board shown"
-            value={board.id}
-            onChange={(v) => setBoardId(v)}
-            options={boards.map((b) => ({ value: b.id, label: b.name }))}
-          />
-        )}
         {naming !== null ? (
           <input
             className="board-name"
@@ -363,6 +435,7 @@ export function BoardTab(props: {
             aria-label="Name of the board"
             value={naming}
             maxLength={120}
+            dir="auto"
             onChange={(e) => setNaming(e.target.value)}
             onFocus={(e) => e.target.select()}
             onBlur={() => void rename(naming)}
@@ -371,20 +444,43 @@ export function BoardTab(props: {
               if (e.key === 'Escape') setNaming(null);
             }}
           />
+        ) : boards.length > 1 ? (
+          <Picker
+            className="fit board-pick-board"
+            aria-label="Board shown"
+            value={board.id}
+            onChange={(v) => setBoardId(v)}
+            options={boards.map((b) => ({ value: b.id, label: b.name }))}
+          />
         ) : (
-          boards.length === 1 && <h2 className="h3 board-title">{board.name}</h2>
+          <h2 className="h3 board-title" dir="auto">
+            {board.name}
+          </h2>
         )}
         {!readOnly && naming === null && (
-          <button
-            className="icon-btn ghost"
-            aria-label="Rename the board"
-            title="Rename the board"
-            onClick={() => setNaming(board.name)}
-          >
-            <Icon name="pencil" size={14} />
-          </button>
+          <Overflow
+            label="More for this board"
+            className="ghost"
+            items={[
+              { label: 'Rename', icon: 'pencil', onSelect: () => setNaming(board.name) },
+              {
+                label: making ? 'Making a board…' : 'New board',
+                icon: 'board',
+                disabled: making,
+                onSelect: () => void makeBoard(),
+              },
+              {
+                label: 'Delete this board…',
+                icon: 'trash',
+                danger: true,
+                apart: true,
+                hint: 'The highlights on it stay in their documents',
+                onSelect: () => setDeleting(true),
+              },
+            ]}
+          />
         )}
-        <span className="muted small">
+        <span className="muted small board-count">
           {count(excerpts.length, 'highlight', 'highlights')} ·{' '}
           {count(items.filter((i) => i.kind === 'note').length, 'note', 'notes')}
         </span>
@@ -397,33 +493,31 @@ export function BoardTab(props: {
             <button onClick={addGroup}>
               <Icon name="plus" size={14} /> Group
             </button>
-            <button onClick={() => void makeBoard()}>New board</button>
-            <ConfirmButton
-              label={<Icon name="trash" size={14} />}
-              ariaLabel="Delete the board"
-              hint="Delete the board"
-              className="icon-btn ghost"
-              title={`Delete “${board.name}”?`}
-              confirm="Delete the board"
-              onConfirm={async () => {
-                try {
-                  await api.deleteBoard(project.id, board.id);
-                  setBoards((all) => all?.filter((b) => b.id !== board.id) ?? all);
-                  setBoardId('');
-                } catch (err) {
-                  ctx.notify(errorText(err));
-                }
-              }}
-            >
-              The board and its notes are deleted for everyone on the project. The highlights on it stay in their
-              documents, and the audit log keeps what the notes said.
-            </ConfirmButton>
           </>
+        )}
+        {deleting && (
+          <ConfirmDialog
+            title={`Delete “${board.name}”?`}
+            confirm="Delete the board"
+            onClose={() => setDeleting(false)}
+            onConfirm={async () => {
+              try {
+                await api.deleteBoard(project.id, board.id);
+                setBoards((all) => all?.filter((b) => b.id !== board.id) ?? all);
+                setBoardId('');
+              } catch (err) {
+                ctx.notify(errorText(err));
+              }
+            }}
+          >
+            The board and its notes are deleted for everyone on the project. The highlights on it stay in their
+            documents, and the audit log keeps what the notes said.
+          </ConfirmDialog>
         )}
       </div>
       {linkFrom && (
         <div className="banner info board-linking" role="status">
-          Choose the passage to link it to, on the board.{' '}
+          Choose the passage to link it to: press its card, or its link button.{' '}
           <button className="link" onClick={() => setLinkFrom(null)}>
             Cancel
           </button>
@@ -451,7 +545,7 @@ export function BoardTab(props: {
           )}
           {highlights.length > 0 && listed.length === 0 && <p className="muted small">No highlight has that in it.</p>}
           <ul className="board-picks">
-            {listed.map((h) => {
+            {drawnPicks.map((h) => {
               const there = onBoard.get(h.id);
               const end = endOf(h);
               return (
@@ -463,10 +557,12 @@ export function BoardTab(props: {
                     e.dataTransfer.setData(DRAG_TYPE, h.id);
                     e.dataTransfer.effectAllowed = 'copy';
                   }}
+                  onDragEnd={() => setDropping(false)}
                 >
-                  <span className={`board-pick-ink mark-${h.color}`} aria-hidden="true" />
                   <span className="board-pick-text">
-                    <span className="board-quote">{passageWords(end, 140)}</span>
+                    <span className="board-quote">
+                      <Ink h={h} max={140} />
+                    </span>
                     <span className="muted small">{passagePlace(end)}</span>
                   </span>
                   {there ? (
@@ -494,11 +590,16 @@ export function BoardTab(props: {
               );
             })}
           </ul>
+          {listed.length > LISTED && (
+            <p className="muted small">
+              Showing {LISTED} of {listed.length}. Type some words to narrow the list.
+            </p>
+          )}
         </aside>
         <div className="board-scroll" ref={scroller}>
           <div
             ref={canvas}
-            className={`board-canvas${linkFrom ? ' linking' : ''}`}
+            className={`board-canvas${linkFrom ? ' linking' : ''}${dropping ? ' drop-ready' : ''}${carried ? ' carrying' : ''}`}
             role="region"
             aria-label={`Board: ${board.name}`}
             style={{ width: extent.w, height: extent.h }}
@@ -506,25 +607,41 @@ export function BoardTab(props: {
               if (!readOnly && e.dataTransfer.types.includes(DRAG_TYPE)) {
                 e.preventDefault();
                 e.dataTransfer.dropEffect = 'copy';
+                if (!dropping) setDropping(true);
               }
             }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false);
+            }}
             onDrop={(e) => {
+              setDropping(false);
               const id = e.dataTransfer.getData(DRAG_TYPE);
               if (!id || readOnly) return;
               e.preventDefault();
               const box = e.currentTarget.getBoundingClientRect();
               addExcerpt(id, { x: Math.round(e.clientX - box.left - 30), y: Math.round(e.clientY - box.top - 16) });
             }}
-            onPointerMove={onDrag}
+            onPointerMove={(e) => {
+              onDrag(e);
+              if (!linkFrom) return;
+              const box = e.currentTarget.getBoundingClientRect();
+              setAim({ x: e.clientX - box.left, y: e.clientY - box.top });
+            }}
             onPointerUp={endDrag}
             onPointerCancel={endDrag}
+            onLostPointerCapture={endDrag}
           >
             {items.length === 0 && (
-              <p className="board-hint muted">
-                {readOnly
-                  ? 'This board is empty.'
-                  : 'Drag highlights here from the list, or press + beside one. Add notes and groups from the bar above.'}
-              </p>
+              <div className="board-hint">
+                <Icon name="board" size={20} />
+                <p>
+                  {readOnly
+                    ? 'Nothing has been put on this board yet.'
+                    : dropping
+                      ? 'Let go to put it here.'
+                      : 'Drag a highlight here from the list, or press + beside one.'}
+                </p>
+              </div>
             )}
             {groups.map((g) => (
               <section
@@ -552,9 +669,13 @@ export function BoardTab(props: {
                   }}
                 >
                   {readOnly ? (
-                    <span className="board-group-title">{g.title || 'Group'}</span>
+                    <span className="board-group-title" dir="auto">
+                      {g.title || 'Group'}
+                    </span>
                   ) : (
                     <input
+                      key={g.title}
+                      dir="auto"
                       className="board-group-title"
                       aria-label="Heading of the group"
                       placeholder="Heading"
@@ -590,9 +711,24 @@ export function BoardTab(props: {
               </section>
             ))}
             <svg className="board-lines" width={extent.w} height={extent.h} aria-hidden="true">
+              {linkFrom &&
+                aim &&
+                (() => {
+                  const from = excerpts.find((x) => x.annotationId === linkFrom);
+                  if (!from) return null;
+                  const a = centre(from);
+                  // Over another passage, the thread goes to its middle, as the link will.
+                  const onto = near && near !== linkFrom ? excerpts.find((x) => x.annotationId === near) : undefined;
+                  const b = onto ? centre(onto) : aim;
+                  return <line className={`aim${onto ? ' onto' : ''}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
+                })()}
               {drawnLinks.map(({ l, a, b }) => (
-                <g key={l.id}>
+                <g
+                  key={l.id}
+                  className={`${freshLink === l.id ? 'fresh' : ''}${near && (l.from === near || l.to === near) ? ' near' : ''}`}
+                >
                   <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
+                  {freshLink === l.id && <line className="thread" x1={a.x} y1={a.y} x2={b.x} y2={b.y} pathLength={1} />}
                   {l.note && (
                     <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 6} textAnchor="middle">
                       {clip(l.note, 40)}
@@ -623,14 +759,18 @@ export function BoardTab(props: {
                   <div
                     key={i.id}
                     data-card={i.id}
-                    className={`board-card board-note${i.color ? ` mark-${i.color}` : ''}${lit === i.id ? ' lit' : ''}`}
+                    className={`board-card board-note${i.color ? ` tint-${i.color}` : ''}${lit === i.id ? ' lit' : ''}${carried === i.id ? ' carried' : ''}`}
                     style={style}
                   >
                     {grip('the note')}
                     {readOnly ? (
-                      <p className="board-note-text">{i.text}</p>
+                      <p className="board-note-text" dir="auto">
+                        {i.text}
+                      </p>
                     ) : (
                       <textarea
+                        key={i.text}
+                        dir="auto"
                         aria-label="Note"
                         placeholder="Write a note"
                         defaultValue={i.text}
@@ -663,12 +803,20 @@ export function BoardTab(props: {
               if (i.kind !== 'excerpt') return null;
               const h = byId.get(i.annotationId);
               const linkable = Boolean(linkFrom && h && linkFrom !== h.id);
+              const kin = Boolean(near && h && near !== h.id && linkedTo(near).has(h.id));
               return (
                 <div
                   key={i.id}
                   data-card={i.id}
-                  className={`board-card board-excerpt${h ? ` edge-${h.color}` : ' gone'}${linkFrom === h?.id ? ' linking-from' : ''}${linkable ? ' link-target' : ''}${lit === i.id ? ' lit' : ''}`}
+                  className={`board-card board-excerpt${h ? '' : ' gone'}${linkFrom === h?.id ? ' linking-from' : ''}${linkable ? ' link-target' : ''}${lit === i.id ? ' lit' : ''}${landed.has(i.id) ? ' landed' : ''}${carried === i.id ? ' carried' : ''}${kin ? ' kin' : ''}`}
                   style={style}
+                  onPointerEnter={() => h && setNear(h.id)}
+                  onPointerLeave={() => setNear((x) => (x === h?.id ? null : x))}
+                  onFocus={() => h && setNear(h.id)}
+                  onBlur={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+                      setNear((x) => (x === h?.id ? null : x));
+                  }}
                   onClickCapture={(e) => {
                     if (!linkable || !h) return;
                     e.preventDefault();
@@ -679,8 +827,14 @@ export function BoardTab(props: {
                   {grip(h ? `the highlight from ${h.fileName}` : 'the card')}
                   {h ? (
                     <>
-                      <span className="board-quote">{passageWords(endOf(h), 600)}</span>
-                      {h.comment && <span className="board-comment">{clip(h.comment, 300)}</span>}
+                      <span className="board-quote">
+                        <Ink h={h} max={600} />
+                      </span>
+                      {h.comment && (
+                        <span className="board-comment" dir="auto">
+                          {clip(h.comment, 300)}
+                        </span>
+                      )}
                       {(h.tags ?? []).length > 0 && (
                         <span className="tag-cell hl-tags">
                           {h.tags!.map((t) => (
@@ -692,7 +846,7 @@ export function BoardTab(props: {
                       )}
                       <div className="board-card-tools">
                         <button
-                          className="doc-link small"
+                          className="doc-link small board-place"
                           title={`Open ${passagePlace(endOf(h))}`}
                           onClick={() => props.openDocument(h.evidenceId, h.page, h.quote || undefined)}
                         >
@@ -701,18 +855,31 @@ export function BoardTab(props: {
                         <span className="grow" />
                         {!readOnly && excerpts.length > 1 && (
                           <button
-                            className={`icon-btn ghost small-icon${linkFrom === h.id ? ' on' : ''}`}
-                            aria-pressed={linkFrom === h.id}
-                            aria-label="Link this passage to another on the board"
-                            title="Link this passage to another on the board"
-                            onClick={() => setLinkFrom(linkFrom === h.id ? null : h.id)}
+                            className={`icon-btn ghost small-icon board-tool${linkFrom === h.id ? ' on' : ''}`}
+                            aria-label={
+                              linkFrom === h.id
+                                ? 'Stop linking'
+                                : linkable
+                                  ? 'Link to this passage'
+                                  : 'Link this passage to another on the board'
+                            }
+                            title={
+                              linkFrom === h.id
+                                ? 'Stop linking (Esc)'
+                                : linkable
+                                  ? 'Link to this passage'
+                                  : 'Link this passage to another on the board'
+                            }
+                            onClick={() =>
+                              linkFrom === h.id ? setLinkFrom(null) : linkable ? undefined : setLinkFrom(h.id)
+                            }
                           >
                             <Icon name="link" size={13} />
                           </button>
                         )}
                         {!readOnly && (
                           <button
-                            className="icon-btn ghost small-icon"
+                            className="icon-btn ghost small-icon board-tool"
                             aria-label="Take it off the board"
                             title="Take it off the board (the highlight stays)"
                             onClick={() => remove(i.id)}
@@ -747,6 +914,17 @@ export function BoardTab(props: {
   );
 }
 
+/** A highlight's words in its own ink, as the Highlights tab shows them; an area or a point is named instead. */
+function Ink({ h, max }: { h: HighlightEntry; max: number }) {
+  const words = passageWords(endOf(h), max);
+  if (!h.quote) return <em className="board-place-only">{words}</em>;
+  return (
+    <mark className={`hl-ink mark-${h.color}`} dir="auto">
+      {words}
+    </mark>
+  );
+}
+
 /** A note's color: none, or one of the highlight colors. */
 function NoteColors(props: { value?: HighlightColor; onPick(c: HighlightColor | undefined): void }) {
   return (
@@ -754,7 +932,7 @@ function NoteColors(props: { value?: HighlightColor; onPick(c: HighlightColor | 
       {HIGHLIGHT_COLORS.slice(0, 4).map((c) => (
         <button
           key={c}
-          className={`swatch small-swatch mark-${c}${props.value === c ? ' on' : ''}`}
+          className={`swatch small-swatch board-tool mark-${c}${props.value === c ? ' on' : ''}`}
           aria-pressed={props.value === c}
           aria-label={`Make the note ${c}`}
           title={c}

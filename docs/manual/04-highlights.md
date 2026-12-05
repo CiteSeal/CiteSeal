@@ -154,25 +154,36 @@ and boxes to group them, the way you would on a table. A project can have severa
 
 ![The board: a statement's highlight in a group headed "Where he says he was", two highlights from phone records beside it, one joined to it by a dashed line labeled "contradicts", and a note under them](../screens/board.png)
 
-- **Making a board.** Press **Make a board** the first time, and **New board** after that. Press the pencil beside a
-  board's name to rename it, and the menu beside it to choose which board is shown when there is more than one. The bin
-  deletes the board, after asking: the highlights on it stay in their documents.
-- **Putting highlights on it.** The list at the left is every highlight in the project; type in **Words, document or
-  tag** to narrow it. Drag a highlight onto the board, or press **+** beside it to put it near the top left of what is
-  in view. A highlight already on the board is greyed in the list; its eye button shows where it is. A highlight is on
-  a board once.
+- **Making a board.** Press **Make a board** the first time. After that, the **⋯** menu beside the board's name
+  (**More for this board**) has **Rename**, **New board** and **Delete this board…**, which asks first: the highlights on
+  the board stay in their documents. With more than one board, the name is a menu that chooses which is shown. The
+  board you were on is shown again when you come back to the tab, on this computer.
+- **Putting highlights on it.** The list at the left is every highlight in the project, each in its own color; type in
+  **Words, document or tag** to narrow it. Drag a highlight onto the board (the board lights up to say it will take it),
+  or press **+** beside it to put it near the top left of what is in view. Its words are inked again as it lands. A
+  highlight already on the board is greyed in the list; its eye button brings the card into view. A highlight is on a
+  board once. A project with more than 300 highlights lists the first 300 and asks for words to narrow the list.
 - **Each card** shows the quoted words in the highlight's color, its comment and tags, and where it is ("statement.pdf,
-  page 2"): press that to open the document at the passage. The **×** takes the card off the board; the highlight
-  stays. A card whose highlight was removed says so and can be taken off.
-- **Notes.** **Note** in the bar adds a card to write on. What you write is kept when you leave the box. The dots color
-  a note; press the color again for none.
+  page 2"): press that to open the document at the passage. Point at a card, or tab into it, for its buttons: the link
+  button, and the **×** that takes the card off the board (the highlight stays). A card whose highlight was removed
+  says so and can be taken off.
+- **Notes.** **Note** in the bar adds a card to write on. What you write is kept when you leave the box. Point at a note
+  for its colors; press a color again for none.
 - **Groups.** **Group** adds a box with a heading. Drag its heading to move it and every card whose top left corner is
-  inside it; drag its bottom right corner to size it. The **×** on a group removes the box and leaves its cards.
-- **Moving cards.** Drag a card by the strip along its top. With the keyboard, tab to that strip (or a group's
-  heading) and press the arrow keys; hold Shift for larger steps. The new place is kept a moment after you stop.
-- **Linking on the board.** Press the link button on a card, then the card of the other passage. The two are
-  [linked](#linked-passages) as from the document screen, and a dashed line joins them, labeled with why when a reason
-  was given. Esc or **Cancel** stops. A line is drawn between any two linked passages that are both on the board.
+  inside it; drag its bottom right corner to size it. The **×** on a group, shown when you point at it, removes the box
+  and leaves its cards.
+- **Moving cards.** Drag a card by the dotted strip along its top: it lifts while you carry it and settles where you
+  let go. With the keyboard, tab to that strip (or a group's heading) and press the arrow keys; hold Shift for larger
+  steps. The new place is kept a moment after you stop, or when you leave the tab.
+- **Linking on the board.** Press the link button on a card, then the card of the other passage, or its link button
+  (**Link to this passage**) from the keyboard. While you choose, a thread runs from the first passage to the pointer,
+  and to the middle of the card you point at. The two are [linked](#linked-passages) as from the document screen, and
+  the new line draws itself between them, labeled with why when a reason was given. Esc or **Cancel** stops. A line is
+  drawn between any two linked passages that are both on the board.
+- **Following a link.** Point at a card, or tab into it, and its links come forward, solid, with the cards at their
+  other ends outlined.
+- **If a change cannot be saved** (a teammate deleted the board meanwhile, say), a notice says so and the board goes back to how it
+  was last saved, so what you see is what is kept.
 
 Owners and reviewers change boards; viewers see them without the controls. Boards are shared with the project's
 members. When two people move cards on the same board at once, the board as last saved is the one kept. Every change is

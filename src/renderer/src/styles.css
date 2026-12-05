@@ -10889,9 +10889,9 @@ details[open] > :not(summary) {
   align-items: flex-start;
   gap: 6px;
   padding: 6px 4px 6px 8px;
-  border-left: 2px solid var(--accent);
+  border: 1px solid var(--line);
   background: var(--code);
-  border-radius: 0 var(--r-sm, 6px) var(--r-sm, 6px) 0;
+  border-radius: var(--r-sm);
 }
 .hl-link-list li > svg {
   flex: none;
@@ -10928,6 +10928,8 @@ details[open] > :not(summary) {
 }
 
 /* ---------- The Board tab: highlights and notes laid out by hand ---------- */
+/* A card is a slip of paper on the case board: it lifts while carried and settles where it is put down, a passage
+   brought on is inked again as it lands, and a link just made draws itself from one passage to the other. */
 .board-tab {
   display: flex;
   flex-direction: column;
@@ -10947,9 +10949,16 @@ details[open] > :not(summary) {
 }
 .board-title {
   margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 40ch;
 }
 .board-name {
-  width: 260px;
+  width: min(320px, 50vw);
+}
+.board-count {
+  white-space: nowrap;
 }
 .board-linking {
   margin: 8px 20px 0;
@@ -10958,7 +10967,7 @@ details[open] > :not(summary) {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(220px, 300px) 1fr;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
 }
 .board-side {
   border-right: 1px solid var(--line);
@@ -10984,62 +10993,97 @@ details[open] > :not(summary) {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 7px 6px 7px 0;
+  padding: 8px 6px 8px 10px;
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   background: var(--panel);
   cursor: grab;
+  transition: border-color 140ms ease-out;
+}
+.board-pick:hover {
+  border-color: var(--edge);
 }
 .board-pick.placed {
   cursor: default;
-  opacity: 0.62;
-}
-.board-pick-ink {
-  flex: none;
-  width: 4px;
-  align-self: stretch;
-  border-radius: 0 3px 3px 0;
+  opacity: 0.6;
 }
 .board-pick-text {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 .board-quote {
   font-family: Georgia, 'Times New Roman', serif;
   font-size: 13.5px;
-  line-height: 1.4;
+  line-height: 1.5;
   overflow-wrap: anywhere;
+}
+.board-place-only {
+  color: var(--muted);
 }
 .board-scroll {
   overflow: auto;
   min-width: 0;
   background-color: var(--code);
-  background-image: radial-gradient(color-mix(in srgb, var(--muted) 28%, transparent) 1px, transparent 1px);
+  background-image: radial-gradient(color-mix(in srgb, var(--muted) 26%, transparent) 1px, transparent 1px);
   background-size: 22px 22px;
 }
 .board-canvas {
   position: relative;
+  transition:
+    box-shadow 160ms ease-out,
+    background-color 160ms ease-out;
+}
+/* A highlight carried over the board from the list: the board says it will take it. */
+.board-canvas.drop-ready {
+  background-color: color-mix(in srgb, var(--accent) 5%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.board-canvas.carrying {
+  cursor: grabbing;
 }
 .board-hint {
   position: absolute;
   left: 40px;
-  top: 30px;
+  top: 32px;
+  width: 300px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 20px;
+  border: 1.5px dashed color-mix(in srgb, var(--muted) 50%, transparent);
+  border-radius: var(--r-lg);
+  color: var(--muted);
+  transition:
+    border-color 160ms ease-out,
+    color 160ms ease-out;
+}
+.board-hint p {
   margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.drop-ready .board-hint {
+  border-color: var(--accent);
+  color: var(--text);
 }
 .board-lines {
   position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 1;
+  overflow: visible;
 }
 .board-lines line {
   stroke: var(--accent);
   stroke-width: 1.6;
   stroke-dasharray: 5 4;
-  opacity: 0.75;
+  opacity: 0.7;
+  transition:
+    opacity 160ms ease-out,
+    stroke-width 160ms ease-out;
 }
 .board-lines text {
   font-size: 11px;
@@ -11047,19 +11091,63 @@ details[open] > :not(summary) {
   paint-order: stroke;
   stroke: var(--code);
   stroke-width: 4px;
+  transition: fill 160ms ease-out;
+}
+/* The links of the passage pointed at come forward, solid, with their reasons readable. */
+.board-lines .near line {
+  stroke-dasharray: none;
+  stroke-width: 2.2;
+  opacity: 1;
+}
+.board-lines .near text {
+  fill: var(--text);
+}
+/* While linking, a thread runs from the first passage to the pointer, and to the middle of a passage pointed at. */
+.board-lines line.aim {
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+  stroke-width: 2;
+  opacity: 0.6;
+  transition: none;
+}
+.board-lines line.aim.onto {
+  stroke-dasharray: none;
+  opacity: 1;
+}
+/* A link just made is drawn from one passage to the other, then rests as the others do. */
+.board-lines line.thread {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 1;
+  stroke-width: 2.2;
+  animation: board-thread 0.9s var(--ease-out) forwards;
+}
+.board-lines .fresh text {
+  animation: board-fade 0.4s ease-out 0.6s both;
+}
+@keyframes board-thread {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes board-fade {
+  from {
+    opacity: 0;
+  }
 }
 .board-group {
   position: absolute;
   z-index: 0;
-  border: 1.5px dashed color-mix(in srgb, var(--muted) 60%, transparent);
+  border: 1.5px dashed color-mix(in srgb, var(--muted) 55%, transparent);
   border-radius: var(--r-lg);
-  background: color-mix(in srgb, var(--panel) 55%, transparent);
+  background: color-mix(in srgb, var(--panel) 50%, transparent);
 }
 .board-group > .board-grip {
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 6px 8px;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
   cursor: grab;
 }
 .board-group-title {
@@ -11071,6 +11159,9 @@ details[open] > :not(summary) {
   background: none;
   padding: 2px 4px;
   box-shadow: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .board-size {
   position: absolute;
@@ -11087,80 +11178,156 @@ details[open] > :not(summary) {
   z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 0 11px 9px;
+  gap: 7px;
+  padding: 0 12px 10px;
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   background: var(--panel);
   box-shadow:
     0 1px 2px rgb(0 0 0 / 6%),
     0 4px 14px rgb(0 0 0 / 5%);
+  transition:
+    box-shadow 220ms var(--ease-out),
+    transform 220ms var(--ease-out),
+    border-color 160ms ease-out;
 }
+/* Carried: lifted off the board. Put down, it settles back with the same ease. */
+.board-card.carried {
+  z-index: 5;
+  transform: translateY(-3px) scale(1.012);
+  box-shadow:
+    0 6px 10px rgb(0 0 0 / 9%),
+    0 18px 40px rgb(0 0 0 / 14%);
+  transition: none;
+}
+.board-card.landed {
+  animation: board-land 0.5s var(--ease-out) both;
+}
+.board-card.landed mark.hl-ink {
+  background-image: linear-gradient(var(--hl-fill, var(--hl)), var(--hl-fill, var(--hl)));
+  background-color: transparent;
+  background-repeat: no-repeat;
+  animation: hl-stroke 0.7s var(--ease-out) 0.2s both;
+}
+@media (prefers-color-scheme: dark) {
+  .board-card.landed mark.hl-ink {
+    --hl-fill: color-mix(in srgb, var(--hl) 24%, transparent);
+  }
+}
+@keyframes board-land {
+  from {
+    transform: translateY(-8px);
+    box-shadow:
+      0 6px 10px rgb(0 0 0 / 9%),
+      0 18px 40px rgb(0 0 0 / 14%);
+  }
+}
+/* The passages at the other end of the one pointed at. */
+.board-card.kin {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+}
+/* The strip along a card's top that carries it, marked with a row of dots. */
 .board-card > .board-grip {
-  height: 12px;
-  margin: 0 -11px;
+  position: relative;
+  height: 14px;
+  margin: 0 -12px;
   border-radius: var(--r-md) var(--r-md) 0 0;
   cursor: grab;
+}
+.board-card > .board-grip::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 5px;
+  width: 22px;
+  height: 4px;
+  transform: translateX(-50%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--muted) 70%, transparent) 1px, transparent 1.4px) 0 0 /
+    5.5px 4px;
+  opacity: 0.55;
+  transition: opacity 140ms ease-out;
+}
+.board-card:hover > .board-grip::before,
+.board-grip:focus-visible::before {
+  opacity: 1;
 }
 .board-grip:active {
   cursor: grabbing;
 }
-.board-card > .board-grip:hover,
-.board-card > .board-grip:focus-visible {
-  background: color-mix(in srgb, var(--muted) 14%, transparent);
-}
-.board-excerpt {
-  border-left-width: 4px;
-}
-.board-excerpt.edge-yellow {
-  border-left-color: var(--hl-yellow);
-}
-.board-excerpt.edge-green {
-  border-left-color: var(--hl-green);
-}
-.board-excerpt.edge-blue {
-  border-left-color: var(--hl-blue);
-}
-.board-excerpt.edge-pink {
-  border-left-color: var(--hl-pink);
-}
-.board-excerpt.edge-orange {
-  border-left-color: var(--hl-orange);
-}
-.board-excerpt.edge-purple {
-  border-left-color: var(--hl-purple);
-}
-.board-excerpt.edge-teal {
-  border-left-color: var(--hl-teal);
+.board-grip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 .board-excerpt.gone {
   border-style: dashed;
 }
 .board-comment {
   font-size: 12.5px;
+  line-height: 1.45;
   color: var(--muted);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .board-card-tools {
   display: flex;
   align-items: center;
   gap: 4px;
+  min-height: 24px;
 }
 .board-card-tools .grow {
   flex: 1;
 }
+.board-place {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
 .board-card .tag-cell {
   min-width: 0;
 }
-.board-note.mark-yellow,
-.board-note.mark-green,
-.board-note.mark-blue,
-.board-note.mark-pink {
-  background: color-mix(in srgb, var(--hl) 30%, var(--panel));
+/* What can be done to a card shows when it is pointed at or tabbed into, and always while linking or on touch. */
+.board-tool {
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+}
+.board-card:hover .board-tool,
+.board-card:focus-within .board-tool,
+.board-group:hover .board-tool,
+.board-group:focus-within .board-tool,
+.board-canvas.linking .board-excerpt .board-tool,
+.board-tool.on {
+  opacity: 1;
+}
+@media (hover: none) {
+  .board-tool {
+    opacity: 1;
+  }
+}
+.board-note.tint-yellow {
+  --hl: var(--hl-yellow);
+}
+.board-note.tint-green {
+  --hl: var(--hl-green);
+}
+.board-note.tint-blue {
+  --hl: var(--hl-blue);
+}
+.board-note.tint-pink {
+  --hl: var(--hl-pink);
+}
+.board-note[class*='tint-'] {
+  background: color-mix(in srgb, var(--hl) 22%, var(--panel));
+  border-color: color-mix(in srgb, var(--hl) 50%, var(--line));
+}
+@media (prefers-color-scheme: dark) {
+  .board-note[class*='tint-'] {
+    background: color-mix(in srgb, var(--hl) 11%, var(--panel));
+    border-color: color-mix(in srgb, var(--hl) 38%, var(--line));
+  }
 }
 .board-note textarea {
   resize: vertical;
   font-size: 13px;
+  line-height: 1.5;
   border: none;
   background: none;
   padding: 2px 0;
@@ -11169,7 +11336,9 @@ details[open] > :not(summary) {
 .board-note-text {
   margin: 0;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   font-size: 13px;
+  line-height: 1.5;
 }
 .board-note-colors {
   display: inline-flex;
@@ -11181,21 +11350,54 @@ details[open] > :not(summary) {
 }
 .board-canvas.linking .board-excerpt.link-target {
   cursor: crosshair;
-  outline: 2px dashed var(--accent);
-  outline-offset: 2px;
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 3px var(--accent-soft),
+    0 4px 14px rgb(0 0 0 / 5%);
 }
 .board-excerpt.linking-from {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent),
+    0 4px 14px rgb(0 0 0 / 5%);
 }
 .board-card.lit,
 .board-group.lit {
   animation: sealed-line 0.9s var(--ease-out) both;
 }
+/* A narrow window: the list goes over the board, kept short, and the board takes the rest. */
+@media (max-width: 760px) {
+  .board-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 38%) minmax(0, 1fr);
+  }
+  .board-side {
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
+  .board-card,
+  .board-canvas,
+  .board-lines line {
+    transition: none;
+  }
+  .board-card.carried {
+    transform: none;
+  }
+  .board-card.landed,
+  .board-card.landed mark.hl-ink,
+  .board-card.lit,
+  .board-group.lit,
+  .board-lines line.thread,
+  .board-lines .fresh text {
+    animation: none;
+  }
+  .board-lines line.thread {
+    stroke-dashoffset: 0;
+  }
   .board-card.lit,
   .board-group.lit {
-    animation: none;
     outline: 2px solid var(--accent);
   }
 }
