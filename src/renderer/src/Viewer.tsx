@@ -167,8 +167,11 @@ export function DocumentViewer(props: ViewerProps) {
             : id === beside.right
               ? 'right'
               : null;
-      if (at) setPins((p) => ({ ...p, [at]: page }));
-      else props.onOpen(id, page);
+      // Asked for again, a page is gone to again, though the pane was scrolled away from it since.
+      if (at) {
+        setPins((p) => ({ ...p, [at]: 0 }));
+        window.setTimeout(() => setPins((p) => ({ ...p, [at]: page })), 0);
+      } else props.onOpen(id, page);
     } else if (id === beside.left || id === beside.right) setPin(page);
     else if (beside.versions.some((v) => v.id === id)) {
       setPair({ ...beside, right: id });
@@ -194,7 +197,13 @@ export function DocumentViewer(props: ViewerProps) {
             ctx={props.ctx}
             project={props.project}
             evidenceId={id}
-            page={beside.kind === 'pair' ? (pins[side] ?? beside.pages?.[side]) : (pin ?? beside.page ?? props.page)}
+            page={
+              beside.kind === 'pair'
+                ? pins[side] === 0
+                  ? undefined
+                  : (pins[side] ?? beside.pages?.[side])
+                : (pin ?? beside.page ?? props.page)
+            }
             readOnly={props.readOnly}
             embedded={embedded}
             readingOf={beside.kind === 'pair' ? undefined : beside.left}
@@ -580,9 +589,15 @@ function DocumentPane(
     [project.id, evidenceId, readNow],
   );
 
+  // A text document (sections, sheets, messages) goes to the section asked for as a PDF goes to its page; a long
+  // mailbox shown a stretch at a time goes there itself (below).
+  const sectionCount =
+    doc?.kind === 'text' && !(doc.email && doc.unit === 'message' && (doc.sections?.length ?? 0) > MAILBOX_WINDOW)
+      ? (doc.sections?.length ?? null)
+      : null;
   const { current, typed, setTyped, trackPage, jump, goTo } = usePageTracking(
     pages,
-    pdf?.numPages ?? null,
+    pdf?.numPages ?? sectionCount,
     props.page,
     // Beside another document the pages are fitted again as the divider moves; that is not a reason to go back to the page asked for.
     embedded ? 'fitted' : `${ratio} ${base}`,
@@ -1334,6 +1349,13 @@ function DocumentPane(
           <>
             {pageNav}
             {zoomBox}
+            {/* A document of sections has no page buttons: its bar says where in it the pane is, which tells two
+                places in one document apart. */}
+            {!pdf && sectionCount && sectionCount > 1 ? (
+              <span className="muted small pane-at">
+                {doc.unit} {current} of {sectionCount}
+              </span>
+            ) : null}
           </>,
           embedded.barNav,
         )}
@@ -1856,7 +1878,7 @@ function DocumentPane(
                     pages: { left: current },
                   });
                 } catch (err) {
-                  ctx.notify(errorText(err));
+                  return `${f.name} could not be opened: ${errorText(err)}`;
                 }
               }}
             />

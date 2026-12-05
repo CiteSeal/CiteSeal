@@ -11483,3 +11483,18 @@ details[open] > :not(summary) {
     outline: 2px solid var(--accent);
   }
 }
+/* Side by side: where a pane of sections is, and why a file chosen to go beside the document did not open. */
+.pane-at {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.beside-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.beside-failed {
+  margin: 0;
+  color: var(--bad);
+  font-size: 13px;
+}

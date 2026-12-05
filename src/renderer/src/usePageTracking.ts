@@ -13,7 +13,7 @@ export function usePageTracking(
 ) {
   const goTo = useCallback(
     (page: number) => {
-      pages.current?.querySelector(`[data-page="${page}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      pages.current?.querySelector(`[data-page="${page}"]`)?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
     },
     [pages],
   );
@@ -47,7 +47,7 @@ export function usePageTracking(
     const page = startPage;
     const t = window.setTimeout(() => {
       setCurrent(page);
-      pages.current?.querySelector(`[data-page="${page}"]`)?.scrollIntoView({ block: 'start' });
+      pages.current?.querySelector(`[data-page="${page}"]`)?.scrollIntoView?.({ block: 'start' });
     }, 0);
     return () => window.clearTimeout(t);
   }, [numPages, startPage, layout, pages]);

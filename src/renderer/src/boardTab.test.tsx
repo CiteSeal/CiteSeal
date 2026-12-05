@@ -51,8 +51,7 @@ const setup = (opts: { boards?: Board[]; links?: unknown[]; readOnly?: boolean; 
         boards = [...boards, b];
         return { ok: true, value: b };
       }
-      if (name === 'saveBoard' && opts.failSave)
-        return { ok: false, error: { message: 'That board no longer exists.' } };
+      if (name === 'saveBoard' && opts.failSave) return { ok: false, error: 'That board no longer exists.' };
       if (name === 'saveBoard') {
         const input = args[1] as { id: string; name?: string; items?: BoardItem[] };
         boards = boards.map((b) =>

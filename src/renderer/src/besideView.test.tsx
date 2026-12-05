@@ -52,6 +52,7 @@ const setup = (
     findings?: unknown[];
     annotations?: unknown[];
     passageLinks?: unknown[];
+    openFails?: boolean;
   } = {},
 ) => {
   const all = [original, ...made];
@@ -86,7 +87,10 @@ const setup = (
             others: [],
           },
         };
-      if (name === 'openSourceFile') return { ok: true, value: 'ev_2' };
+      if (name === 'openSourceFile')
+        return shown.openFails
+          ? { ok: false, error: 'The file is not in Dropbox any more.' }
+          : { ok: true, value: 'ev_2' };
       if (name === 'listPassageLinks') return { ok: true, value: shown.passageLinks ?? [] };
       if (name === 'listHighlightTags') return { ok: true, value: [] };
       if (name === 'viewDocument') {
@@ -439,5 +443,88 @@ describe('any two documents side by side', () => {
     fireEvent.click(within(links).getByRole('button', { name: 'Show beside this: letter.txt, page 2' }));
     const right = await screen.findByRole('region', { name: 'Right document' });
     await within(right).findByText('letter.txt second page');
+  });
+
+  it('shows the file chosen with Enter, as well as with the button', async () => {
+    const { open } = setup([letter]);
+    open('ev_1');
+    await screen.findByText('scan.pdf first page');
+    fireEvent.click(screen.getByRole('button', { name: 'Side by side…' }));
+    const box = await screen.findByRole('combobox', { name: 'Another document' });
+    await waitFor(() => expect((box as HTMLInputElement).disabled).toBe(false));
+    fireEvent.change(box, { target: { value: 'lett' } });
+    // Enter chooses from the list, and Enter again shows it.
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect((box as HTMLInputElement).value).toBe('letter.txt');
+    fireEvent.submit(box.closest('form')!);
+    const right = await screen.findByRole('region', { name: 'Right document' });
+    await within(right).findByText('letter.txt first page');
+  });
+
+  it('says in the dialog why a file chosen could not be opened, and stays open', async () => {
+    const { open } = setup([letter], { openFails: true });
+    open('ev_1');
+    await screen.findByText('scan.pdf first page');
+    fireEvent.click(screen.getByRole('button', { name: 'Side by side…' }));
+    const box = await screen.findByRole('combobox', { name: 'Another document' });
+    await waitFor(() => expect((box as HTMLInputElement).disabled).toBe(false));
+    fireEvent.change(box, { target: { value: 'lett' } });
+    fireEvent.mouseDown(screen.getByRole('option', { name: /letter\.txt/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show side by side' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(
+      /letter\.txt could not be opened: The file is not in Dropbox any more\./,
+    );
+    expect(screen.getByRole('dialog', { name: 'Side by side' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Right document' })).toBeNull();
+  });
+
+  it('opens each pane of a document of sections at its own section, and says where each is', async () => {
+    const seen: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      seen.push(
+        `${this.closest('[aria-label$="document"]')?.getAttribute('aria-label')}:${(this as HTMLElement).dataset.page}`,
+      );
+    };
+    const mark = {
+      id: 'ann_1',
+      evidenceId: 'ev_1',
+      page: 1,
+      quote: 'scan.pdf first page',
+      color: 'yellow',
+      comment: '',
+      by: 'mem_1',
+      at: '2026-12-01T00:00:00Z',
+    };
+    const end = (annotationId: string, page: number, quote: string) => ({
+      annotationId,
+      evidenceId: 'ev_1',
+      fileName: 'scan.pdf',
+      unit: 'page',
+      page,
+      quote,
+      color: 'yellow',
+    });
+    const { open } = setup([], {
+      annotations: [mark],
+      passageLinks: [
+        {
+          id: 'plink_1',
+          projectId: 'prj_1',
+          from: 'ann_1',
+          to: 'ann_2',
+          by: 'mem_1',
+          at: '2026-12-01T00:00:00Z',
+          ends: [end('ann_1', 1, 'scan.pdf first page'), end('ann_2', 2, 'scan.pdf second page')],
+        },
+      ],
+    });
+    open('ev_1');
+    const links = await screen.findByRole('list', { name: 'Linked passages' });
+    fireEvent.click(within(links).getByRole('button', { name: 'Show beside this: scan.pdf, page 2' }));
+    const right = await screen.findByRole('region', { name: 'Right document' });
+    await within(right).findByText('scan.pdf second page');
+    await waitFor(() => expect(seen).toContain('Right document:2'));
+    expect(within(screen.getByRole('region', { name: 'Left document' })).getByText('page 1 of 2')).toBeTruthy();
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
   });
 });

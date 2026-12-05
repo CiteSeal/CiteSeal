@@ -277,21 +277,24 @@ Opening a document from the Files tab, a citation or a search still shows it alo
 
 To read a document against another one, or two places in one document at once, press the columns button at the top
 of the document screen (**Side by side…**). Choose **This document again**, or type part of another file's name,
-title or folder under **Another document** and press **Show side by side**. A file nobody has opened yet is read
-first. The document you were reading is on the left, at the page you were on.
+title or folder under **Another document** and press **Show side by side** (or Enter once the file is chosen). A
+file nobody has opened yet is read first. If it cannot be opened (it is no longer in its folder, say), the dialog says
+why under the box and stays open. The document you were reading is on the left, at the page you were on.
 
 The screen is the one described above for a transcription, with these differences:
 
 - **The title** names both, "statement.pdf beside phone.xlsx", or "statement.pdf, in two places" for one document
   shown twice. Each pane's bar shows its document's title or file name, and its **i** the file name, hash and length.
+  A document in sections (a text or Word document, a workbook, an email) has no page buttons; its bar says where the
+  pane is instead ("section 3 of 15"), which tells two places in one document apart.
 - **Each pane scrolls on its own.** **Link scrolling** starts off; press it to keep the two level, page for page, or
   by how far through each you are when their page counts differ.
-- **Opening a page of either document** (from a highlight, a citation or a link in its panel) moves that pane only. A
-  link to any other document leaves the side-by-side view.
+- **Opening a page of either document** (from a highlight, a citation or a link in its panel) moves that pane only,
+  and moves it there again if you have scrolled away since. A link to any other document leaves the side-by-side view.
 - **Side by side…** in a pane's **⋯** menu puts that pane's document on the left and lets you choose the other again.
 
 A [linked passage](04-highlights.md#linked-passages) opens this way too: the columns button beside a link shows the two
-passages, each in its pane at its page.
+passages, each in its pane at its page or section.
 
 ### Text and Word documents
 

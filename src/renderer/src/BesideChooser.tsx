@@ -15,8 +15,8 @@ export function BesideChooser(props: {
   files(): Promise<FileNote[]>;
   onClose(): void;
   onSame(): void;
-  /** Opens the file chosen beside this one. Resolves once it is open, or could not be. */
-  onFile(file: FileNote): Promise<void>;
+  /** Opens the file chosen beside this one. Resolves once it is open, or with why it could not be opened. */
+  onFile(file: FileNote): Promise<string | void>;
 }) {
   const [files, setFiles] = useState<FileNote[] | null>(null);
   const [picked, setPicked] = useState('');
@@ -34,6 +34,16 @@ export function BesideChooser(props: {
   }, []);
   const offered = (files ?? []).filter((f) => f.key !== props.fileKey);
   const file = offered.find((f) => f.key === picked);
+  /** Why the file chosen could not be opened, said under the box until another is chosen. */
+  const [failed, setFailed] = useState<string | null>(null);
+  const open = async () => {
+    if (!file || busy) return;
+    setBusy(true);
+    setFailed(null);
+    const why = await props.onFile(file);
+    setBusy(false);
+    if (why) setFailed(why);
+  };
   return (
     <Modal
       title="Side by side"
@@ -42,47 +52,56 @@ export function BesideChooser(props: {
       footer={
         <>
           <button onClick={props.onClose}>Cancel</button>
-          <button
-            className="primary"
-            disabled={!file || busy}
-            onClick={async () => {
-              if (!file) return;
-              setBusy(true);
-              await props.onFile(file);
-              setBusy(false);
-            }}
-          >
+          <button className="primary" type="submit" form="beside-form" disabled={!file || busy}>
             {busy ? 'Opening…' : 'Show side by side'}
           </button>
         </>
       }
     >
-      <p className="muted">
-        Show another document beside “{props.name}”, or this one twice, to read two places in it at once. Each side
-        scrolls on its own; <b>Link scrolling</b> at the top keeps them together.
-      </p>
-      <button className="beside-same" onClick={props.onSame}>
-        This document again
-      </button>
-      <Field label="Another document">
-        <FileCombo
-          id="beside-file"
-          label="Another document"
-          files={offered.map((f) => ({
-            id: f.key,
-            name: f.name,
-            words: `${f.title ?? ''} ${f.path}`,
-            detail: f.title ? `${f.title} · ${f.path}` : f.path,
-          }))}
-          value={picked}
-          onChange={setPicked}
-          placeholder={files === null ? "Listing the project's files…" : 'Name, title or folder'}
-          disabled={files === null}
-          listLabel="Documents to show beside this one"
-          noMatch="No file in this project has that in its name, title or folder."
-          none="The project has no other file."
-        />
-      </Field>
+      <form
+        id="beside-form"
+        className="beside-form"
+        // Enter in the box, once a file is chosen, shows it.
+        onSubmit={(e) => {
+          e.preventDefault();
+          void open();
+        }}
+      >
+        <p className="muted">
+          Show another document beside “{props.name}”, or this one twice, to read two places in it at once. Each side
+          scrolls on its own; <b>Link scrolling</b> at the top keeps them together.
+        </p>
+        <button type="button" className="beside-same" onClick={props.onSame}>
+          This document again
+        </button>
+        <Field label="Another document">
+          <FileCombo
+            id="beside-file"
+            label="Another document"
+            files={offered.map((f) => ({
+              id: f.key,
+              name: f.name,
+              words: `${f.title ?? ''} ${f.path}`,
+              detail: f.title ? `${f.title} · ${f.path}` : f.path,
+            }))}
+            value={picked}
+            onChange={(key) => {
+              setPicked(key);
+              setFailed(null);
+            }}
+            placeholder={files === null ? "Listing the project's files…" : 'Name, title or folder'}
+            disabled={files === null}
+            listLabel="Documents to show beside this one"
+            noMatch="No file in this project has that in its name, title or folder."
+            none="The project has no other file."
+          />
+        </Field>
+        {failed && (
+          <p className="beside-failed" role="alert">
+            {failed}
+          </p>
+        )}
+      </form>
     </Modal>
   );
 }
