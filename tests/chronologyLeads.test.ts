@@ -8,7 +8,7 @@ import { MemorySecretStore } from '../src/main/secrets';
 import { Store } from '../src/main/store';
 import { describeAudit } from '../src/shared/auditText';
 import { fixture, tempDir } from './helpers';
-import { chronologyDocx } from '../src/main/chronologyReport';
+import { chronologyDocx, chronologyTable } from '../src/main/chronologyReport';
 import { readDocx } from '../src/main/docx';
 import { missingDocuments } from '../src/main/missingDocuments';
 import { chronologyConflicts } from '../src/shared/chronology';
@@ -121,6 +121,34 @@ describe('the chronology as a Word document', () => {
     expect(text).toContain('Facts that may contradict each other');
     expect(text).toMatch(/Dated apart: March 14, 2023 and April 2, 2023/);
     expect(text).toMatch(/A wrong fact\.\s+Rejected by Ana Reviewer\./);
+  });
+});
+
+describe('a day in the exported chronology', () => {
+  const day = [
+    fact('a', '2005-11-05', 'A sweep search of the trailer.'),
+    fact('b', '2005-11-05T08:00', 'A laptop was handed to Det. Velie.'),
+    fact('c', '2005-11-05T10:29', 'The RAV4 was found.'),
+    fact('d', '2005-11-06', 'The search went on.'),
+  ];
+  it('is said once in the PDF, the facts after the first giving only their time', () => {
+    const html = chronologyTable(day, () => 'Ana');
+    const whens = [...html.matchAll(/<td class="when[^"]*">([^<]*)<\/td>/g)].map((m) => m[1]);
+    expect(whens).toEqual(['November 5, 2005', '08:00', '10:29', 'November 6, 2005']);
+  });
+  it('is said once in the Word document too', async () => {
+    const text = await readDocx(
+      await chronologyDocx({
+        project: { name: 'Avery' } as never,
+        facts: day,
+        members: [] as never,
+        exportedAt: '2026-12-05T00:00:00.000Z',
+        exportedBy: 'Ana',
+      }),
+    );
+    expect(text.match(/November 5, 2005/g)).toHaveLength(1);
+    expect(text).toContain('10:29');
+    expect(text).toContain('November 6, 2005');
   });
 });
 

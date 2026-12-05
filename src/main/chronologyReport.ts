@@ -1,4 +1,11 @@
-import { chronologyConflicts, chronologyGaps, factWhen, gapLength, factDateLabel } from '../shared/chronology';
+import {
+  chronologyConflicts,
+  chronologyGaps,
+  factWhen,
+  factWhenAfter,
+  gapLength,
+  factDateLabel,
+} from '../shared/chronology';
 import { type Block, docxBytes, type Run } from './docxWriter';
 import { appearances } from '../shared/people';
 import { assistantChanges, withdrawnByAssistant } from '../shared/assistantChanges';
@@ -49,11 +56,13 @@ export function chronologyTable(facts: Fact[], name: NameOf): string {
   const shown = facts.filter((f) => f.status !== 'rejected');
   if (shown.length === 0) return '<p>No facts are in the chronology.</p>';
   const gaps = new Map(chronologyGaps(shown).map((g) => [g.afterId, g]));
-  const rows = shown.map((f) => {
+  const rows = shown.map((f, i) => {
     const gap = gaps.get(f.id);
     const sources = sourcesHtml(f.citations);
+    // A day is said once, as on the screen: the facts after the first on the same day give only their time.
+    const when = factWhenAfter(f, shown[i - 1]);
     return `<tr>
-    <td class="when">${esc(factWhen(f))}</td>
+    <td class="when${when.sameDay ? ' same-day' : ''}">${esc(when.text)}</td>
     <td><div>${esc(f.statement)} <span class="tag ${f.status}">${f.status}</span></div>
       ${f.people.length ? `<div class="meta">People: ${esc(f.people.join(', '))}</div>` : ''}
       ${f.issues.length ? `<div class="meta">Issues: ${esc(f.issues.join(', '))}</div>` : ''}
@@ -78,6 +87,7 @@ export function rejectedFacts(facts: Fact[], name: NameOf): string {
 /** Styles for the chronology, shared by the review report and the chronology's own PDF. */
 export const CHRONOLOGY_STYLE = `
   .chron td.when { font-family: Helvetica, Arial, sans-serif; font-size: 8.5pt; white-space: nowrap; }
+  .chron td.when.same-day { color: #666; }
   .chron .src { margin: 3pt 0; padding: 3pt 6pt; background: #f1efe8; font-size: 9pt; break-inside: avoid; }
   .chron tr.gap td { font-family: Helvetica, Arial, sans-serif; font-size: 7.5pt; color: #8a5a08; font-style: italic; border-bottom: none; padding: 4pt 0; }
   .rejected { font-size: 8.5pt; color: #555; padding-left: 14pt; }
@@ -160,10 +170,12 @@ export async function chronologyDocx(r: ChronologyExportInput): Promise<Buffer> 
   const gaps = new Map(chronologyGaps(shown).map((g) => [g.afterId, g]));
   const byId = new Map(r.facts.map((f) => [f.id, f]));
   const rows: Run[][][] = [];
-  for (const f of shown) {
+  for (const [i, f] of shown.entries()) {
+    // A day is said once, as on the screen: the facts after the first on the same day give only their time.
+    const when = factWhenAfter(f, shown[i - 1]);
     rows.push([
       [
-        { text: factWhen(f), bold: true },
+        ...(when.text ? [{ text: when.text, bold: !when.sameDay, muted: when.sameDay }] : []),
         { text: f.status, small: true, muted: true },
       ],
       [

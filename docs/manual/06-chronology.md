@@ -126,6 +126,9 @@ Press **Export…** on the Chronology tab and choose:
   contradict each other and the rejected facts.
 - **CSV, for a spreadsheet**: one fact a row, every status included, to open in Excel or Numbers.
 
+In the PDF and the Word document, as on the screen, each day's date is given once and the facts after the first on
+that day give only their time. The CSV gives every fact its whole date, in its own columns, for sorting.
+
 The PDF and Word exports list under **Not read** any pages a model's provider refused in this project that no
 model has read since ([chapter 13](13-ai-models.md#when-a-provider-refuses-what-it-is-sent)).
 
