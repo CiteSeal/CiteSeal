@@ -296,6 +296,35 @@ describe('text read by the recognizer', () => {
     expect(parseTextVersion(bytes)).toEqual({ unit: 'page', pages: first.pages, ocr: first.ocr, own: first.own });
   });
 
+  it('takes its reading from the text version kept in the folder when its own is gone, and reads it only when asked', async () => {
+    const f = fixture();
+    f.evidence.ocrEngine = 'engine A';
+    const said = reader(() => 'Invoice 1042 is due on 14 March');
+    f.evidence.ocr = said.ocr;
+    const rec = await open(f, await scanPdf([{}, {}]));
+    const first = await f.evidence.text(rec);
+    expect(said.state.calls).toBe(2);
+    expect(f.evidence.textVersionOf(rec)).toBeTruthy();
+
+    // The reading kept beside the copy is gone, as it is once the working copy is let go with sealed copies off.
+    for (const file of fs.readdirSync(path.join(f.dir, 'evidence')))
+      if (file.startsWith(rec.sha256) && file.endsWith('.text.json')) fs.rmSync(path.join(f.dir, 'evidence', file));
+    for (const file of fs.readdirSync(path.join(f.dir, 'evidence-working')).filter((n) => n.startsWith(rec.sha256)))
+      if (file.endsWith('.text.json')) fs.rmSync(path.join(f.dir, 'evidence-working', file));
+    expect(f.evidence.textIfRead(rec)).toBeNull();
+
+    const again = await f.evidence.text(rec);
+    expect(said.state.calls).toBe(2);
+    expect(again.pages).toEqual(first.pages);
+    expect(again.ocr).toEqual(first.ocr);
+    // Kept again beside the copy: the next asking finds it there.
+    expect(f.evidence.textIfRead(rec)?.pages).toEqual(first.pages);
+
+    // Read again with text recognition reads the pages, as asked.
+    await f.evidence.readAgain(rec);
+    expect(said.state.calls).toBe(4);
+  });
+
   it('makes a new text version when read again by another recognizer, and the earlier one keeps its own words', async () => {
     const f = fixture();
     let said = 'Invoice 1042 is due on 14 March';

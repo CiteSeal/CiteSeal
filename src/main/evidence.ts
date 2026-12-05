@@ -182,6 +182,9 @@ export function inFolderOf(filePath: string, root: CloudEntry | null): string | 
   return filePath.toLowerCase().startsWith(`${base.toLowerCase()}/`) ? filePath.slice(base.length) : undefined;
 }
 
+/** How many pages earlier versions of the app read by text recognition, at most. */
+const OLD_OCR_LIMIT = 300;
+
 export class EvidenceStore {
   /** Sealed copies: kept until removed by a person. */
   private readonly dir: string;
@@ -1347,9 +1350,47 @@ export class EvidenceStore {
     // Two asking at once (a helper and the search index, say) share one reading rather than each reading it.
     const under = this.reading.get(rec.id);
     if (under) return under;
+    // Nothing kept on this computer (the reading goes with the working copy unless sealed copies are kept), but the
+    // text version made of it earlier, kept in the project's folder, is that reading: a long scan is not read by the
+    // recognizer again, page by page, when its words are already on record. Not when asked to read it again.
+    if (!this.readingAgain.has(rec.id)) {
+      const kept = await this.readingFromVersion(rec);
+      if (kept) return kept;
+    }
     const read = this.readText(rec).finally(() => this.reading.delete(rec.id));
     this.reading.set(rec.id, read);
     return read;
+  }
+
+  /**
+   * A document's reading taken from the text version made of it before, by this recognizer with these settings, and
+   * kept again beside its copy. Null when there is none, or it cannot be had or read back: the document is read then.
+   * The words' places on a scanned page are not in a text version; highlighting words on such a page waits for the
+   * page to be read again.
+   */
+  private async readingFromVersion(rec: EvidenceRecord): Promise<ExtractedText | null> {
+    const version = this.textVersionOf(rec);
+    if (!version || this.partOf(rec)) return null;
+    try {
+      await this.ensure(version);
+      const parsed = parseTextVersion(this.readVerified(version).toString('utf8'));
+      if (!parsed || parsed.unit !== 'page') return null;
+      // Made when the app read at most 300 pages by text recognition: the pages after them that it did not read
+      // are listed as such, as a reading kept from then lists them.
+      const recognized = Object.keys(parsed.ocr ?? {}).map(Number);
+      const unread =
+        recognized.length === OLD_OCR_LIMIT && parsed.pages.length > OLD_OCR_LIMIT
+          ? parsed.pages.map((_, i) => i + 1).filter((n) => n > Math.max(...recognized) && !(n in (parsed.ocr ?? {})))
+          : [];
+      const read: ExtractedText = { ...parsed, ...(unread.length > 0 ? { unread } : {}) };
+      atomicWrite(
+        this.textCacheFile(rec),
+        JSON.stringify({ ...read, name: rec.name, v: TEXT_VERSION, engine: this.ocrEngine }),
+      );
+      return read;
+    } catch {
+      return null;
+    }
   }
 
   /** Documents being read now, by evidence id. */
