@@ -617,8 +617,15 @@ include every use of its text version.
 
 A page whose own text was set aside in favor of OCR's reading has that text written under it in the text version, with
 the reason (see [chapter 14](14-file-types.md#which-pages-of-a-pdf-are-read-by-ocr)). A document read again after a
-change in how the app reads scans gets a second text version, listed beside the first; the first stays on record and
-reads as the words it held.
+change in how the app reads scans, or read again and read differently, gets a second text version, listed beside the
+first; the first stays on record and reads as the words it held.
+
+Once a document has a text version, that version is its reading. The app never reads the document by OCR again on its
+own: not when it is opened again, not after its downloaded copy was let go (as it is a few seconds after its last
+screen is closed, unless sealed copies are kept), and not after the app starts reading scans differently. The text
+version is fetched from the project's folder and the document opens with it. Only **Read again with text recognition**
+reads the pages again. What a text version does not hold is where each word sits on a scanned page, so a page in view
+has its words found again for selecting and highlighting; its text stays the text version's.
 
 **View transcript** on the original shows the text version beside it, and **View original** on the text version
 shows the original beside it (see [A document beside its transcription](#a-document-beside-its-transcription)).

@@ -151,7 +151,8 @@ interface PageView {
 }
 
 /** The text read from a document, as it is kept beside the document's copy; `engine` is the recognizer's, when one read any of it. */
-type CachedText = ExtractedText & { name?: string; v?: number; engine?: string };
+/** `fromVersion`: taken from a text version on record, which is the document's reading whichever recognizer made it. */
+type CachedText = ExtractedText & { name?: string; v?: number; engine?: string; fromVersion?: boolean };
 
 /** The way of reading text in use now; kept text says which way it was read. */
 const TEXT_VERSION = 6;
@@ -975,11 +976,24 @@ export class EvidenceStore {
   }
 
   /**
-   * The plain-text version made from a document by the recognizer in use now, when there is one. A document read again
-   * under other settings has one version for each way it was read; this is the one that matches what `text` returns.
+   * The plain-text version made from a document by the recognizer in use now, when there is one: the one of its
+   * latest reading, or else the latest made. A document read again under other settings, or read again and read
+   * otherwise, has one version for each reading; this is the one that matches what `text` returns.
    */
   textVersionOf(rec: EvidenceRecord): EvidenceRecord | undefined {
-    return this.textVersionsOf(rec).find((e) => e.derivedFrom?.engine === this.ocrEngine);
+    const mine = this.textVersionsOf(rec).filter((e) => e.derivedFrom?.engine === this.ocrEngine);
+    const latest = this.store.db.evidence.find((e) => e.id === rec.id)?.readingSha256 ?? rec.readingSha256;
+    return mine.find((e) => e.sha256 === latest) ?? mine.at(-1);
+  }
+
+  /**
+   * The text version that is a document's reading when none is kept on this computer: the one of its latest reading,
+   * else the one made by the recognizer in use now, else the latest made by any. Undefined when it has none.
+   */
+  private readingVersion(rec: EvidenceRecord): EvidenceRecord | undefined {
+    const all = this.textVersionsOf(rec);
+    const latest = this.store.db.evidence.find((e) => e.id === rec.id)?.readingSha256 ?? rec.readingSha256;
+    return all.find((e) => e.sha256 === latest) ?? this.textVersionOf(rec) ?? all.at(-1);
   }
 
   /** Every plain-text version made from a document, the earliest first, whichever recognizer and settings made it. */
@@ -1000,15 +1014,19 @@ export class EvidenceStore {
     const bytes = this.textVersionBytes(rec, text);
     const sha256 = sha256Hex(bytes);
     const existing = this.textVersionOf(rec);
-    if (existing) {
+    const same = this.textVersionsOf(rec).find((e) => e.derivedFrom?.engine === this.ocrEngine && e.sha256 === sha256);
+    if (same) {
       // Its copy was lost and the text read again came out the same: keep it this time.
-      if (!this.hasCopy(existing) && existing.sha256 === sha256) this.putBytes(sha256, bytes, true);
+      if (!this.hasCopy(same)) this.putBytes(sha256, bytes, true);
       return;
     }
+    // Read by this recognizer before: a new version only when a person asked for it to be read again and it read
+    // otherwise, which is then its reading. The earlier one stays on record.
+    if (existing && !this.freshReading.has(rec.id)) return;
     // Always kept, like the app's other copies: OCR does not always read a page the same way twice
     // (a newer recognizer, a different machine), so it cannot be relied on to make this exact text again.
     // The first version made by a recognizer is told apart from later ones by a short hash of its name.
-    const made = sha256Hex(Buffer.from(this.ocrEngine)).slice(0, 8);
+    const made = sha256Hex(Buffer.from(this.ocrEngine)).slice(0, 8) + (existing ? `:${sha256.slice(0, 8)}` : '');
     this.derive(rec, bytes, {
       method: 'ocr-text',
       engine: this.ocrEngine,
@@ -1274,7 +1292,7 @@ export class EvidenceStore {
     const current =
       (cached.v ?? 0) >= (TEXT_READ_SINCE[ext] ?? 2) &&
       path.extname(cached.name ?? '').toLowerCase() === ext &&
-      (!read || cached.engine === this.ocrEngine);
+      (!read || cached.engine === this.ocrEngine || cached.fromVersion === true);
     if (!current && !anyVersion) return null;
     return {
       unit: cached.unit,
@@ -1351,8 +1369,8 @@ export class EvidenceStore {
     const under = this.reading.get(rec.id);
     if (under) return under;
     // Nothing kept on this computer (the reading goes with the working copy unless sealed copies are kept), but the
-    // text version made of it earlier, kept in the project's folder, is that reading: a long scan is not read by the
-    // recognizer again, page by page, when its words are already on record. Not when asked to read it again.
+    // text version made of it earlier, kept in the project's folder, is that reading: a document with a text version is
+    // read by the recognizer again only when a person asks for it (Read again), never on its own.
     if (!this.freshReading.has(rec.id)) {
       const kept = await this.readingFromVersion(rec);
       if (kept) return kept;
@@ -1369,15 +1387,10 @@ export class EvidenceStore {
    * page to be read again.
    */
   private async readingFromVersion(rec: EvidenceRecord): Promise<ExtractedText | null> {
-    const version = this.textVersionOf(rec);
+    const version = this.readingVersion(rec);
     if (!version || this.partOf(rec)) return null;
-    // Read again since, and read otherwise: the version is an earlier reading, not the latest.
-    const latest = this.store.db.evidence.find((e) => e.id === rec.id)?.readingSha256 ?? rec.readingSha256;
-    if (latest && latest !== version.sha256) return null;
-    // A table dismissed on it is written as lines from the words' places on the page, which a version does not hold.
-    const { root } = this.fileAndOffset(rec);
-    if (this.store.db.tableDismissals.some((d) => d.projectId === root.projectId && d.sha256 === root.sha256))
-      return null;
+    // A table dismissed on it stays a table until the document is read again: dismissing one writes it as lines from
+    // the words' places on the page, which a version does not hold.
     try {
       await this.ensure(version);
       const parsed = parseTextVersion(this.readVerified(version).toString('utf8'));
@@ -1392,7 +1405,13 @@ export class EvidenceStore {
       const read: ExtractedText = { ...parsed, ...(unread.length > 0 ? { unread } : {}) };
       atomicWrite(
         this.textCacheFile(rec),
-        JSON.stringify({ ...read, name: rec.name, v: TEXT_VERSION, engine: this.ocrEngine }),
+        JSON.stringify({
+          ...read,
+          name: rec.name,
+          v: TEXT_VERSION,
+          engine: version.derivedFrom?.engine ?? this.ocrEngine,
+          fromVersion: true,
+        }),
       );
       return read;
     } catch {
@@ -1699,6 +1718,8 @@ export class EvidenceStore {
       : null;
     if (built && text.includes(built.before)) {
       const applied = [...found].map(([i, k]) => ({ mark: marks[k], grid: grids[i] }));
+      // Kept with the decision, for a reading of the page without the words' places (see `linesWithout`).
+      for (const { mark } of applied) mark.lines ??= { before: built.before, after: built.after };
       view = {
         shown: grids.filter((_, i) => !found.has(i)),
         applied: applied.map(({ mark }) => mark.id),
@@ -1744,22 +1765,56 @@ export class EvidenceStore {
    * words of each dismissed table (`dismissed`) are given too. A text with nothing dismissed on it is returned as it is.
    */
   private withDismissals(rec: EvidenceRecord, base: ExtractedText): ExtractedText {
-    if (!base.tables || this.store.db.tableDismissals.length === 0) return base;
+    if (this.store.db.tableDismissals.length === 0) return base;
+    const { root, offset } = this.fileAndOffset(rec);
+    const marked = this.store.db.tableDismissals
+      .filter((d) => d.projectId === root.projectId && d.sha256 === root.sha256)
+      .map((d) => d.page - offset)
+      .filter((p) => p >= 1 && p <= base.pages.length);
     let out: ExtractedText | null = null;
-    for (const key of Object.keys(base.tables)) {
-      const page = Number(key);
+    for (const page of new Set([...Object.keys(base.tables ?? {}).map(Number), ...marked])) {
       const marks = this.marksOn(rec, page);
       if (marks.length === 0) continue;
-      const view = this.pageView(rec, base, page, marks);
-      if (view.applied.length === 0 || view.text === null) continue;
+      const view = base.tables?.[page] ? this.pageView(rec, base, page, marks) : null;
+      if (view && view.applied.length > 0 && view.text !== null) {
+        out ??= { ...base, pages: [...base.pages], tables: { ...base.tables }, dismissed: { ...base.dismissed } };
+        out.pages[page - 1] = view.text;
+        if (view.shown.length > 0) out.tables![page] = view.shown.length;
+        else delete out.tables![page];
+        out.dismissed![page] = view.written;
+        continue;
+      }
+      const lines = this.linesWithout(base.pages[page - 1], marks);
+      if (!lines) continue;
       out ??= { ...base, pages: [...base.pages], tables: { ...base.tables }, dismissed: { ...base.dismissed } };
-      out.pages[page - 1] = view.text;
-      if (view.shown.length > 0) out.tables![page] = view.shown.length;
-      else delete out.tables![page];
-      out.dismissed![page] = view.written;
+      out.pages[page - 1] = lines.text;
+      out.dismissed![page] = lines.written;
     }
     if (out && Object.keys(out.tables ?? {}).length === 0) delete out.tables;
     return out ?? base;
+  }
+
+  /**
+   * A page's text with its dismissed tables written as lines from what was kept with the dismissals, for a reading
+   * that has no words' places to write them from: the latest dismissal whose page body is found in the text, with
+   * those made before it. Null when none is.
+   */
+  private linesWithout(
+    text: string | undefined,
+    marks: TableDismissal[],
+  ): { text: string; written: string[]; applied: string[] } | null {
+    if (text === undefined) return null;
+    const latest = [...marks]
+      .sort((a, b) => b.at.localeCompare(a.at))
+      .find((m) => m.lines && text.includes(m.lines.before));
+    if (!latest?.lines) return null;
+    const { before, after } = latest.lines;
+    const applied = marks.filter((m) => m.at <= latest.at);
+    return {
+      text: text.replace(before, () => after),
+      written: applied.map((m) => tableMarkdown({ rows: m.rows })),
+      applied: applied.map((m) => m.id),
+    };
   }
 
   /**
@@ -1774,9 +1829,14 @@ export class EvidenceStore {
     const base = marks.length > 0 ? this.cachedBase(rec, true) : null;
     if (!base) return { shown: this.keptTables(rec, page), dismissed: marks.map((mark) => ({ mark, applied: false })) };
     const view = this.pageView(rec, base, page, marks);
+    // Read without the words' places (from its text version): applied from what was kept with the dismissals.
+    const kept = view.applied.length === 0 ? this.linesWithout(base.pages[page - 1], marks) : null;
     return {
       shown: view.shown,
-      dismissed: marks.map((mark) => ({ mark, applied: view.applied.includes(mark.id) })),
+      dismissed: marks.map((mark) => ({
+        mark,
+        applied: view.applied.includes(mark.id) || (kept?.applied.includes(mark.id) ?? false),
+      })),
     };
   }
 

@@ -299,7 +299,8 @@ describe('text read by the recognizer', () => {
   it('takes its reading from the text version kept in the folder when its own is gone, and reads it only when asked', async () => {
     const f = fixture();
     f.evidence.ocrEngine = 'engine A';
-    const said = reader(() => 'Invoice 1042 is due on 14 March');
+    let words = 'Invoice 1042 is due on 14 March';
+    const said = reader(() => words);
     f.evidence.ocr = said.ocr;
     const rec = await open(f, await scanPdf([{}, {}]));
     const first = await f.evidence.text(rec);
@@ -319,16 +320,40 @@ describe('text read by the recognizer', () => {
     expect(again.ocr).toEqual(first.ocr);
     // Kept again beside the copy: the next asking finds it there.
     expect(f.evidence.textIfRead(rec)?.pages).toEqual(first.pages);
+    const forget = () => {
+      for (const dir of ['evidence', 'evidence-working'])
+        for (const file of fs.readdirSync(path.join(f.dir, dir)))
+          if (file.startsWith(rec.sha256) && file.endsWith('.text.json')) fs.rmSync(path.join(f.dir, dir, file));
+    };
 
-    // Read again with text recognition reads the pages, as asked.
+    // Opened again and again, with its own reading gone each time: the recognizer is never asked.
+    for (let i = 0; i < 3; i++) {
+      forget();
+      expect((await f.evidence.text(rec)).pages).toEqual(first.pages);
+    }
+    expect(said.state.calls).toBe(2);
+
+    // Read again with text recognition reads the pages, as asked; read otherwise, it is the reading from then on.
+    words = 'Invoice 1O42 is due on I4 March';
     await f.evidence.readAgain(rec);
+    expect(said.state.calls).toBe(4);
+    forget();
+    expect((await f.evidence.text(rec)).pages[0]).toBe(words);
+    expect(said.state.calls).toBe(4);
+
+    // Nor do new recognizer settings have it read again on its own.
+    f.evidence.ocrEngine = 'engine B';
+    forget();
+    expect((await f.evidence.text(rec)).pages[0]).toBe(words);
+    expect((await f.evidence.text(rec)).pages[0]).toBe(words);
     expect(said.state.calls).toBe(4);
   });
 
   it('makes a new text version when read again by another recognizer, and the earlier one keeps its own words', async () => {
     const f = fixture();
     let said = 'Invoice 1042 is due on 14 March';
-    f.evidence.ocr = reader(() => said).ocr;
+    const r = reader(() => said);
+    f.evidence.ocr = r.ocr;
     f.evidence.ocrEngine = 'engine A';
     const rec = await open(f, await scanPdf([{}]));
     const first = await f.evidence.text(rec);
@@ -338,7 +363,13 @@ describe('text read by the recognizer', () => {
     said = 'Invoice 1O42 is due on I4 March';
     f.evidence.ocrEngine = 'engine B';
     expect(f.evidence.textIfRead(rec)).toBeNull(); // read by another recognizer: not taken as read
-    const second = await f.evidence.text(rec);
+    // Its text version is its reading still: a new recognizer does not read it again on its own.
+    expect((await f.evidence.text(rec)).pages).toEqual(first.pages);
+    expect(r.state.calls).toBe(1);
+    expect(f.evidence.textVersionsOf(rec)).toHaveLength(1);
+    // Asked to, it does.
+    const second = await f.evidence.readAgain(rec);
+    expect(r.state.calls).toBe(2);
     expect(second.pages[0]).toBe(said);
     expect(first.pages[0]).not.toBe(second.pages[0]);
 
@@ -360,7 +391,7 @@ describe('text read by the recognizer', () => {
     expect(f.evidence.textVersionsOf(rec)).toHaveLength(2);
   });
 
-  it('reads a document again on request: fresh text and words, the reading shared, no new version for the same words', async () => {
+  it('reads a document again on request: fresh text and words, the reading shared, a new version only for new words', async () => {
     const f = fixture();
     let said = 'Invoice 1042 is due on 14 March';
     const r = reader(() => said);
@@ -386,8 +417,16 @@ describe('text read by the recognizer', () => {
     expect(f.evidence.keptWords(rec, 1)!.flat()[0].text).toBe('Invoice');
     expect((await f.evidence.text(rec)).pages[0]).toBe(said);
     expect(r.state.calls).toBe(2);
-    // The same recognizer's version is already on record, so no second one is made.
-    expect(f.evidence.textVersionsOf(rec)).toHaveLength(1);
+    // It read otherwise, so that reading has a version of its own, and it is the document's version now.
+    const versions = f.evidence.textVersionsOf(rec);
+    expect(versions).toHaveLength(2);
+    expect(f.evidence.textVersionOf(rec)).toBe(versions[1]);
+    expect(f.evidence.readVerified(versions[1]).toString()).toContain(said);
+    expect(versions[1].fileRef).not.toBe(versions[0].fileRef);
+    // Read again and read the same: nothing new.
+    await f.evidence.readAgain(rec);
+    expect(r.state.calls).toBe(3);
+    expect(f.evidence.textVersionsOf(rec)).toHaveLength(2);
   });
 
   it('makes no text version when the recognizer found nothing to keep', async () => {

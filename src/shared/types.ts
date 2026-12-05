@@ -1851,6 +1851,12 @@ export interface TableDismissal {
   box: { x0: number; y0: number; x1: number; y1: number };
   /** Its cells as they were found, so the table can be named in the panel and a quote of its rows still checks. */
   rows: string[][];
+  /**
+   * The page's body as it was read and as it was written with this table, and those dismissed on the page before it,
+   * as lines, when it was dismissed. A reading that has no words' places (one taken from the document's text version)
+   * is written from these, so the dismissal holds without the document being read again.
+   */
+  lines?: { before: string; after: string };
   by: string;
   at: string;
 }

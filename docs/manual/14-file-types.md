@@ -299,12 +299,13 @@ still reads as plain lines where it was.
 
 ### Reading again
 
-The app reads scans a little differently than it once did. A document read by OCR in an earlier version is read again
-the first time it is opened afterward, which can take as long as the first reading did. The recognizer's name, as the
+The app reads scans a little differently than it once did. A document read by OCR in an earlier version keeps the text
+version made then: it is read the new way only when you press **Read again with text recognition**, which can take as
+long as the first reading did. A document that has no text version yet is read the new way when it is first opened. The recognizer's name, as the
 text version states it, ends with the version of how a page's words are put together ("page layout 2" since captions are
 written by row and a figure is no longer made into a table), so a change there is a new reading on record.
 
-A document read again this way gets a second plain-text version. It is listed beside the first, which stays on record
+A document read again this way, or read again and read differently, gets a second plain-text version. It is listed beside the first, which stays on record
 and reads as the words it held, so a finding that quoted it is still checked against those words. Reading it again
 after that, with the same settings, adds no further version.
 

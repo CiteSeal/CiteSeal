@@ -249,16 +249,17 @@ describe('a table dismissed on a document', () => {
     expect(f.store.db.tableDismissals).toMatchObject([{ evidenceId: f.volume.id, page: 3 }]);
     expect((await f.evidence.text(partRec)).pages[1]).not.toContain('| Year |');
     expect((await f.evidence.text(f.volume)).pages[2]).not.toContain('| Year |');
-    expect(await f.api.pageTables(f.project.id, f.volume.id, 3)).toHaveLength(1);
-    expect(await f.api.documentHints(f.project.id, partRec.id)).toMatchObject({
-      tablePages: { 2: 1 },
-      dismissedTablePages: { 2: 1 },
-    });
+    // The file's working copy was let go after the split, so its reading came back from its text version, which keeps
+    // no tables' grids: the dismissal holds all the same, from the lines kept with it.
+    expect(await f.api.dismissedTables(f.project.id, f.volume.id, 3)).toMatchObject([{ applied: true }]);
+    expect(await f.api.documentHints(f.project.id, partRec.id)).toMatchObject({ dismissedTablePages: { 2: 1 } });
     // Restored from the file.
     const [mark] = await f.api.dismissedTables(f.project.id, f.volume.id, 3);
     await f.api.restoreTable(f.project.id, f.volume.id, mark.id);
     expect((await f.evidence.text(partRec)).pages[1]).toContain('| Year |');
-    // And the other way round: dismissed on the file, restored from the part.
+    // And the other way round: dismissed on the file, restored from the part. Dismissing one needs the words' places,
+    // which a reading from the text version does not have: the file is read again, as a person would be asked to.
+    await f.evidence.readAgain(f.volume);
     await f.api.dismissTable(f.project.id, f.volume.id, 3, 1);
     expect((await f.evidence.text(partRec)).pages[1]).not.toContain('| Year |');
     const [again] = await f.api.dismissedTables(f.project.id, partRec.id, 2);
