@@ -44,7 +44,8 @@ const LABELS: [Field, RegExp][] = [
   ['to', /^(to|para|à|a|an|aan|till|til|destinatário|destinatarios)$/i],
   ['cc', /^(cc|kopie|copia|cópia|kopia)$/i],
   ['subject', /^(subject|assunto|objet|betreff|oggetto|asunto|onderwerp|ämne|emne)$/i],
-  ['other', /^(bcc|cco|reply-to|importance|importância|attachments|anexos|pièces jointes|anhänge)$/i],
+  // "Folder" is the line the app writes for a message of an Outlook data file: where in the mailbox it is.
+  ['other', /^(bcc|cco|reply-to|importance|importância|folder|attachments|anexos|pièces jointes|anhänge)$/i],
 ];
 const fieldOf = (label: string): Field | null => LABELS.find(([, re]) => re.test(label.trim()))?.[0] ?? null;
 

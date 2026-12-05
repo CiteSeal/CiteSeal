@@ -7,7 +7,8 @@ import { AuditLog } from '../src/main/audit';
 import { FolderDrive } from '../src/main/connectors/demo';
 import { LARGE_FILE_KINDS } from '../src/main/connectors/types';
 import { isOutlookDataFile } from '../src/main/email/read';
-import { itemKind, PST_LIMITS, pstAttachment, readPst, rtfToText } from '../src/main/email/pst';
+import { firstDate, itemKind, PST_LIMITS, pstAttachment, readPst, rtfToText } from '../src/main/email/pst';
+import { splitThread } from '../src/shared/thread';
 import { EvidenceStore } from '../src/main/evidence';
 import { UnsupportedDocument } from '../src/main/extract';
 import { MemorySecretStore } from '../src/main/secrets';
@@ -136,6 +137,27 @@ describe('the pieces of the reader', () => {
     expect([...LARGE_FILE_KINDS].sort()).toEqual(['.ost', '.pst']);
   });
 
+  it('gives a date once when the headers wrote it twice over', () => {
+    expect(firstDate('Thu, 23 Aug 2001 15:49:51 -0700 (PDT),Thu, 23 Aug 2001 15:49:51 -0600')).toBe(
+      'Thu, 23 Aug 2001 15:49:51 -0700 (PDT)',
+    );
+    // A date with its own comma, and one with none, are left as they are.
+    expect(firstDate('Thu, 23 Aug 2001 15:49:51 -0700')).toBe('Thu, 23 Aug 2001 15:49:51 -0700');
+    expect(firstDate('23 Aug 2001 15:49:51 -0700')).toBe('23 Aug 2001 15:49:51 -0700');
+    expect(firstDate(undefined)).toBeUndefined();
+  });
+
+  it('keeps the folder and the attachments among a message’s header lines, not in its body', () => {
+    const page =
+      'From: Ana Diaz <ana@acme.example>\nTo: bo@acme.example\nDate: Thu, 23 Aug 2001 15:49:51 -0700\nSubject: Renewal\n' +
+      'Folder: Top of Personal Folders/Inbox\nAttachments: terms.pdf (14 KB)\n\nThe renewal is attached.\n';
+    const [message] = splitThread([page], 'email');
+    const words = (spans: { start: number; end: number }[]) => spans.map((s) => page.slice(s.start, s.end)).join('');
+    expect(words(message.head)).toContain('Folder: Top of Personal Folders/Inbox');
+    expect(words(message.head)).toContain('Attachments: terms.pdf (14 KB)');
+    expect(words(message.body).trim()).toBe('The renewal is attached.');
+  });
+
   it('names the kinds of item that are not mail', () => {
     expect(itemKind('IPM.Appointment')).toBe('Appointment');
     expect(itemKind('IPM.Contact')).toBe('Contact');
@@ -258,6 +280,17 @@ describe.skipIf(!have)('an Outlook data file in a project', () => {
     const found = await f.api.searchProject(f.project.id, 'Brookside');
     expect(found.hits.find((h) => h.evidenceId === f.record.id)).toMatchObject({ unit: 'message', page: 71 });
     expect(f.readWhole()).toBe(false);
+
+    // Once its text is no longer beside its copy (a working copy let go, the app started again), the messages are
+    // still counted, from the pages kept for search.
+    f.evidence.textsOnRecord = () => [];
+    const later = await f.api.listCommunications(f.project.id);
+    expect(later.messages.length).toBe(comms.messages.length);
+    expect(later.messages.find((m) => m.subject === 'PPL EnergyPlus Golf Outing')?.copies[0]).toMatchObject({
+      evidenceId: f.record.id,
+      page: 71,
+      unit: 'message',
+    });
   });
 });
 

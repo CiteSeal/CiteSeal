@@ -9873,8 +9873,14 @@ details[open] > :not(summary) {
 }
 /* The people and addresses not in the who's who: a folded line above the pairs, opening onto a row for each. */
 .mail-unmatched {
+  /* The screen is a column that shrinks what it may: this is never one of those, or it folds to nothing. */
+  flex: none;
   padding: 0;
   overflow: hidden;
+}
+.mail-unmatched .unlisted-row .mail-party {
+  flex: 0 1 auto;
+  max-width: 55%;
 }
 .mail-unmatched-head {
   display: flex;
@@ -9969,11 +9975,25 @@ details[open] > :not(summary) {
   color: var(--good);
   vertical-align: -2px;
 }
+/* A name or an address longer than its share of the row is cut short; the whole of it is the party's title. */
+.mail-party-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .mail-address {
   font-weight: 400;
   font-size: 12px;
   color: var(--muted);
-  overflow-wrap: anywhere;
+}
+.mail-link-head .mail-party {
+  flex: 0 1 auto;
+  max-width: 34%;
+}
+@media (max-width: 860px) {
+  .mail-link-head .mail-party {
+    max-width: 100%;
+  }
 }
 .mail-arrow {
   color: var(--muted);
@@ -11497,4 +11517,51 @@ details[open] > :not(summary) {
   margin: 0;
   color: var(--bad);
   font-size: 13px;
+}
+/* The Side by side dialog: a sketch of the two panes, the right one filling in with the file chosen. */
+.beside-sketch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--code);
+}
+.beside-pane {
+  min-width: 0;
+  padding: 18px 10px;
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.beside-pane.empty {
+  border-style: dashed;
+  background: none;
+  color: var(--muted);
+}
+.beside-pane.chosen {
+  border-color: var(--accent);
+  animation: beside-in 0.35s var(--ease-out) both;
+}
+@keyframes beside-in {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .beside-pane.chosen {
+    animation: none;
+  }
+}
+.beside-same {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }

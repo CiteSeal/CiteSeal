@@ -12,6 +12,7 @@ export function peopleMethods(
   ctx: Pick<ApiContext, 'store' | 'audit' | 'evidence' | 'db' | 'runs'> & {
     team: Pick<ApiContext['team'], 'freshen'>;
     access: Pick<ApiContext['access'], 'projectFor'>;
+    storage: Pick<ApiContext['storage'], 'fullText'>;
   },
 ): Pick<Api, 'listPeople' | 'addPerson' | 'setPersonStatus' | 'editPerson' | 'listCommunications'> {
   const { store, audit, evidence, db, runs } = ctx;
@@ -38,6 +39,20 @@ export function peopleMethods(
             return text ? [{ rec, text }] : [];
           }),
       ];
+      // A document's text is kept beside its copy, and goes when a working copy is let go (a few seconds after its
+      // last screen closes, unless sealed copies are kept). The pages kept for word search stay, so a mailbox read
+      // once is still counted after that, and the next time the app starts: nothing is read again for it.
+      const fullText = ctx.storage.fullText;
+      const have = new Set(read.map((r) => r.rec.id));
+      for (const kept of fullText.searchable(projectId)) {
+        if (have.has(kept.evidenceId)) continue;
+        const rec = db.evidence.find((e) => e.id === kept.evidenceId && e.projectId === projectId);
+        const unit = fullText.file(projectId, kept.fileKey)?.unit;
+        const pages = rec && unit ? fullText.filePages(projectId, kept.fileKey)?.pages : undefined;
+        if (!rec || !unit || !pages?.length) continue;
+        have.add(rec.id);
+        read.push({ rec, text: { unit, pages } });
+      }
       const sources: MailSource[] = read.flatMap(({ rec, text }) => {
         const ext = path.extname(rec.name).toLowerCase();
         const kind =

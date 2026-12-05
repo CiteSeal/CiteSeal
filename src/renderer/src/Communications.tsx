@@ -337,10 +337,16 @@ export function CommunicationsView({
   };
   /** A new entry by the name the emails give, with the address among its other names so the messages follow. */
   const add = async (p: MailParty) => {
-    const named = p.address !== undefined && p.label.trim().toLowerCase() !== p.address;
+    // Some mail programs write a name in quotation marks, or the address itself as the name: neither is kept.
+    const name =
+      p.label
+        .trim()
+        .replace(/^['"‘’“”]+|['"‘’“”]+$/g, '')
+        .trim() || p.label.trim();
+    const named = p.address !== undefined && name.toLowerCase() !== p.address;
     const made = await ctx.act(() =>
       api.addPerson(project.id, {
-        name: p.label,
+        name,
         kind: 'person',
         aliases: named ? [p.address!] : [],
         citations: [],
@@ -348,7 +354,7 @@ export function CommunicationsView({
     );
     if (made) {
       setMatched(null);
-      ctx.notify(`${p.label} was added to the who’s who.`, 'info');
+      ctx.notify(`${name} was added to the who’s who.`, 'info');
       again();
     }
   };
