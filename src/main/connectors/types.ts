@@ -14,6 +14,11 @@ export interface Connector {
   readonly provider: SourceProvider;
   account(): Promise<string>;
   list(folder: CloudEntry | null, cursor?: string): Promise<CloudPage>;
+  /**
+   * Providers that can list everything under a folder in one listing (Dropbox): the files and folders at every depth
+   * under `root` (null: the whole drive), a page at a time. Far fewer requests than listing each folder in turn.
+   */
+  listAll?(root: CloudEntry | null, cursor?: string): Promise<CloudPage>;
   stat(ref: string): Promise<CloudEntry>;
   /** The provider's own search, limited to root. At most `limit` files (25 unless said). */
   search(query: string, root: CloudEntry | null, limit?: number): Promise<CloudEntry[]>;

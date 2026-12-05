@@ -274,6 +274,7 @@ export class Store {
       .exec(`PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; PRAGMA secure_delete = ON;
       CREATE TABLE IF NOT EXISTS item (kind TEXT NOT NULL, id TEXT NOT NULL, pos INTEGER NOT NULL, json TEXT NOT NULL, PRIMARY KEY (kind, id));
       CREATE TABLE IF NOT EXISTS value (key TEXT PRIMARY KEY, json TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS kept (key TEXT PRIMARY KEY, json TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS turn (chat TEXT NOT NULL, pos INTEGER NOT NULL, hash TEXT NOT NULL, json TEXT NOT NULL, role TEXT, PRIMARY KEY (chat, pos)) WITHOUT ROWID;`);
     // The table was first made without the role: add it, and fill it in from each turn.
     if (!(this.sql.prepare('PRAGMA table_info(turn)').all() as { name: string }[]).some((c) => c.name === 'role')) {
@@ -432,6 +433,27 @@ export class Store {
    * Marks the database changed. Changes made in the same turn of the event loop are written to
    * disk together, once, right after it.
    */
+  /**
+   * What was last found out and can be found out again, kept so the app need not wait for it after it starts: a
+   * project's folder listing. Apart from the workspace's records: written at once, never part of `db`.
+   */
+  kept<T>(key: string): T | null {
+    const row = this.sql.prepare('SELECT json FROM kept WHERE key = ?').get(key) as { json: string } | undefined;
+    try {
+      return row ? (JSON.parse(row.json) as T) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  keep(key: string, value: unknown): void {
+    if (value === null || value === undefined) this.sql.prepare('DELETE FROM kept WHERE key = ?').run(key);
+    else
+      this.sql
+        .prepare('INSERT INTO kept (key, json) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET json = excluded.json')
+        .run(key, JSON.stringify(value));
+  }
+
   save(): void {
     if (unsaved.has(this)) return;
     unsaved.add(this);

@@ -363,6 +363,15 @@ export function aroundDerived(c: Connector): Connector {
       const page = await c.list(folder, cursor);
       return { ...page, entries: page.entries.filter((e) => !ours(e)) };
     },
+    ...(c.listAll
+      ? {
+          async listAll(root: CloudEntry | null, cursor?: string) {
+            if (root && ours(root)) throw no();
+            const page = await c.listAll!(root, cursor);
+            return { ...page, entries: page.entries.filter((e) => !ours(e)) };
+          },
+        }
+      : {}),
     async stat(ref) {
       const entry = await c.stat(ref);
       if (ours(entry)) throw no();

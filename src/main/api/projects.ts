@@ -19,6 +19,7 @@ export function projectMethods(
       | 'builtInCloud'
       | 'fileOfDocument'
       | 'walkedFiles'
+      | 'forgetFiles'
       | 'folderContents'
       | 'localDrives'
       | 'connectorFor'
@@ -64,6 +65,7 @@ export function projectMethods(
     builtInCloud,
     fileOfDocument,
     walkedFiles,
+    forgetFiles,
     folderContents,
     localDrives,
     connectorFor,
@@ -82,7 +84,7 @@ export function projectMethods(
    * what was found before, and the screens showing them are told.
    */
   const folderChanged = (projectId: string) => {
-    walkedFiles.delete(projectId);
+    forgetFiles(projectId);
     deps.changed?.({ scope: 'files', projectId });
   };
   /**

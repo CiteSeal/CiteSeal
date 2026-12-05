@@ -101,6 +101,7 @@ export interface StorageServices {
   connectorFor(connectionId: string): Connector;
   fileOfDocument(projectId: string, evidenceId: string): EvidenceRecord;
   walkedFiles: ProjectWalker['walkedFiles'];
+  forgetFiles: ProjectWalker['forget'];
   folderContents: ProjectWalker['folderContents'];
   uploadsSource(project: Project, actor: Member): Source;
   saveAssistantDocument: DerivedCopies['saveAssistantDocument'];
@@ -284,6 +285,8 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
     db.dirtyDerived = db.dirtyDerived.filter((e) => !evidenceIds.has(e));
     db.savedDerived = db.savedDerived.filter((e) => !evidenceIds.has(e));
     evidence.forgetProject(id);
+    // The listing of its folders kept between runs goes with it.
+    store.keep(`files:${id}`, null);
     db.chats = mine(db.chats);
     db.findings = mine(db.findings);
     db.facts = mine(db.facts);
@@ -487,7 +490,15 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
     return fileRecordIn(db.evidence, rec);
   };
 
-  const { walkedFiles, folderContents } = createProjectWalker({ deps, connectorFor: (id) => connectorFor(id) });
+  const {
+    walkedFiles,
+    folderContents,
+    forget: forgetFiles,
+  } = createProjectWalker({
+    deps,
+    connectorFor: (id) => connectorFor(id),
+    kept: { get: (key) => store.kept(key), set: (key, value) => store.keep(key, value) },
+  });
 
   /** A project's audit entries as the team sees them when it is shared, else this computer's own. */
   const projectLog = (projectId: string): AuditEntry[] =>
@@ -623,7 +634,7 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
     sync,
     connectorFor: (id) => connectorFor(id),
     queueDerived: (id) => queueDerived(id),
-    forgetFiles: (id) => walkedFiles.delete(id),
+    forgetFiles,
     anchorChosen: (source, connector) => places.anchorChosen(source, connector),
   });
 
@@ -864,6 +875,7 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
       connectorFor,
       fileOfDocument,
       walkedFiles,
+      forgetFiles,
       folderContents,
       uploadsSource,
       saveAssistantDocument,

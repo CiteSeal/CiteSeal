@@ -14,7 +14,8 @@ belong together." It fills in the labels and links the views show.
 - **List:** every file in the project's folders, labeled files first, with title, category, tags and date where it
   has them, and its size (in KB, MB or GB, rolling to the next unit before it reaches 1000; point at it for the exact number of
   bytes). Press a column's heading to
-  sort by it. Under each file are the copies the app made from it (OCR text, formatted transcripts, frozen PDFs,
+  sort by it. When the app has just started, the list shows what the folders held the last time it looked, without
+  waiting for them, then looks again and updates itself if anything was added, renamed or removed. Under each file are the copies the app made from it (OCR text, formatted transcripts, frozen PDFs,
   captured frames) and the documents split from it, in page order (see
   [Files that hold several documents](#files-that-hold-several-documents)). A plain-text file that is a copy of
   another file in the folders is listed under that file too, marked "↳" and "Text copy of _the file_", and counted

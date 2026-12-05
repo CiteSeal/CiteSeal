@@ -85,6 +85,22 @@ export class DropboxConnector implements Connector {
     };
   }
 
+  async listAll(root: CloudEntry | null, cursor?: string): Promise<CloudPage> {
+    const r = cursor
+      ? await this.rpc<{ entries: DbxMeta[]; cursor: string; has_more: boolean }>('/files/list_folder/continue', {
+          cursor,
+        })
+      : await this.rpc<{ entries: DbxMeta[]; cursor: string; has_more: boolean }>('/files/list_folder', {
+          path: root?.ref ?? '',
+          recursive: true,
+          limit: 2000,
+        });
+    return {
+      entries: r.entries.filter((e) => e['.tag'] !== 'deleted').map(toEntry),
+      nextCursor: r.has_more ? r.cursor : undefined,
+    };
+  }
+
   async stat(ref: string): Promise<CloudEntry> {
     return toEntry(await this.rpc<DbxMeta>('/files/get_metadata', { path: ref }));
   }
