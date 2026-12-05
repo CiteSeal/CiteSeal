@@ -16,14 +16,13 @@ interface ParsedVersions {
   versions: ParsedVersion[];
 }
 
-const METHODS = new Set(['ocr-text', 'model-transcript']);
+/** The plain text OCR made of a scan is kept but not shown: a model's formatted transcript is what is read beside it. */
+const METHODS = new Set(['model-transcript']);
 
 /**
- * The versions of a document that can be read beside it: the plain text OCR made of it and a model's formatted
- * transcript. Asked of the original, or of one of its versions (which is then what is shown beside the original).
- * A model's transcript leads, since it is the fuller reading; then the text version the recognizer in use now made
- * (`currentText`), then any made by another way of reading. Null when it has none, and for a recording's speech
- * transcript, which has the recording beside it already.
+ * The versions of a document that can be read beside it: the formatted transcripts a model wrote of it. Asked of the
+ * original, or of one of its versions (which is then what is shown beside the original). Null when it has none, and
+ * for a recording's speech transcript, which has the recording beside it already.
  */
 export function parsedVersions(
   list: EvidenceRecord[],

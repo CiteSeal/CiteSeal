@@ -446,8 +446,9 @@ export function projectMethods(
         return r;
       };
       const isPart = (e: EvidenceRecord) => e.derivedFrom?.method === 'split-pdf';
+      // A text version OCR made is kept as evidence but not listed: the scan, and any formatted transcript, are.
       const derived = db.evidence
-        .filter((e) => e.projectId === projectId && e.derivedFrom)
+        .filter((e) => e.projectId === projectId && e.derivedFrom && e.derivedFrom.method !== 'ocr-text')
         .map((record) => {
           const root = rootOf(record);
           const basedOn = record.derivedFrom!.basedOn?.map(

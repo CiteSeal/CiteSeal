@@ -221,8 +221,8 @@ OCR can misread characters, most often digits and names, so:
 - pages read by OCR are marked for the assistant, and it is told to look at the picture before relying on a name,
   date or amount;
 - a finding that quotes OCR text carries a **read by OCR** label. Check it against the original before confirming;
-- the OCR result is saved as a plain-text version of the document, listed under the original on the Files tab
-  (see [chapter 3](03-files.md#text-versions-of-documents-read-by-ocr)).
+- the OCR result is saved as a plain-text version of the document, kept as evidence with it but not listed: search,
+  the assistant and the check on quotes read it (see [chapter 3](03-files.md#text-versions-of-documents-read-by-ocr)).
 
 On a page read by OCR, what sits at the top and bottom of the page, and any stamp or sticker, is written after the
 page's own words, one to a line, so it does not run into the sentences:
@@ -305,7 +305,7 @@ long as the first reading did. A document that has no text version yet is read t
 text version states it, ends with the version of how a page's words are put together ("page layout 2" since captions are
 written by row and a figure is no longer made into a table), so a change there is a new reading on record.
 
-A document read again this way, or read again and read differently, gets a second plain-text version. It is listed beside the first, which stays on record
+A document read again this way, or read again and read differently, gets a second plain-text version. It is kept beside the first, which stays on record
 and reads as the words it held, so a finding that quoted it is still checked against those words. Reading it again
 after that, with the same settings, adds no further version.
 

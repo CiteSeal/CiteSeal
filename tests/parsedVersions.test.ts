@@ -20,24 +20,24 @@ describe('what can be shown beside a document', () => {
     expect(parsedVersions([original, frozen], original)).toBeNull();
   });
 
-  it('is the text version, for an original that has only that', () => {
-    const p = parsedVersions([original, text], original, 'ev_t1')!;
-    expect(p.original).toBe('ev_1');
-    expect(p.isVersion).toBe(false);
-    expect(p.versions).toEqual([{ id: 'ev_t1', label: 'Text version made by OCR (tesseract 5)' }]);
+  it('is nothing for an original whose only copy is the plain text OCR made of it: that is kept, not shown', () => {
+    expect(parsedVersions([original, text, older], original)).toBeNull();
+    // Opened on its own (from an older citation), it is shown alone.
+    expect(parsedVersions([original, text], text)).toBeNull();
   });
 
-  it("leads with a model's transcript, then the text version of the recognizer in use, then the others", () => {
-    const p = parsedVersions([original, older, text, model], original, 'ev_t1')!;
-    expect(p.versions.map((v) => v.id)).toEqual(['ev_m', 'ev_t1', 'ev_t0']);
-    expect(p.versions[0].label).toBe('Formatted transcript written by Claude');
+  it("is the model's transcripts, without the text versions", () => {
+    const p = parsedVersions([original, older, text, model], original)!;
+    expect(p.original).toBe('ev_1');
+    expect(p.isVersion).toBe(false);
+    expect(p.versions).toEqual([{ id: 'ev_m', label: 'Formatted transcript written by Claude' }]);
   });
 
   it('is the same list, with the original, when asked of one of the versions', () => {
     const p = parsedVersions([original, text, model], model)!;
     expect(p.original).toBe('ev_1');
     expect(p.isVersion).toBe(true);
-    expect(p.versions.map((v) => v.id)).toEqual(['ev_m', 'ev_t1']);
+    expect(p.versions.map((v) => v.id)).toEqual(['ev_m']);
   });
 
   it('tells two versions named the same way apart by their files', () => {

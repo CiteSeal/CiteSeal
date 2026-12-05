@@ -20,7 +20,14 @@ const sha = 'a'.repeat(64);
 const record = (id: string, name: string, derivedFrom?: Record<string, unknown>) =>
   ({ id, projectId: 'prj_1', name, sha256: sha, derivedFrom }) as unknown as EvidenceRecord;
 const original = record('ev_1', 'scan.pdf');
-const text = record('ev_t', 'scan.pdf.ocr.txt', {
+const text = record('ev_t', 'scan.pdf.transcribed.pdf', {
+  evidenceId: 'ev_1',
+  sha256: sha,
+  method: 'model-transcript',
+  engine: 'Qwen',
+});
+/** Text recognition's plain text of the scan: kept, but never offered beside it. */
+const ocr = record('ev_o', 'scan.pdf.ocr.txt', {
   evidenceId: 'ev_1',
   sha256: sha,
   method: 'ocr-text',
@@ -97,19 +104,27 @@ describe('a document beside its transcription', () => {
     expect(screen.queryByRole('button', { name: 'View original' })).toBeNull();
   });
 
-  it('offers View transcript on an original that has a text version, and opens both panes', async () => {
+  it('offers nothing beside an original whose only copy is the plain text OCR made of it', async () => {
+    const { open } = setup([ocr]);
+    open('ev_1');
+    await screen.findByText('scan.pdf first page');
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByRole('button', { name: 'View transcript' })).toBeNull();
+  });
+
+  it('offers View transcript on an original that has a transcript, and opens both panes', async () => {
     const { open } = setup([text]);
     open('ev_1');
     fireEvent.click(await screen.findByRole('button', { name: 'View transcript' }));
     const left = await screen.findByRole('region', { name: 'Original' });
     const right = screen.getByRole('region', { name: 'Transcription' });
     await within(left).findByText('scan.pdf first page');
-    await within(right).findByText('scan.pdf.ocr.txt first page');
-    expect(within(right).getByText('Text version made by OCR (tesseract)')).toBeTruthy();
+    await within(right).findByText('scan.pdf.transcribed.pdf first page');
+    expect(within(right).getByText('Formatted transcript written by Qwen')).toBeTruthy();
     // The screen is named for the original, once, and the file names are not repeated in the panes' bars.
     expect(screen.getByRole('heading', { level: 1, name: 'scan.pdf' })).toBeTruthy();
     expect(screen.queryByText('Side by side')).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'scan.pdf.ocr.txt' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'scan.pdf.transcribed.pdf' })).toBeNull();
     // One version: nothing to choose.
     expect(screen.queryByRole('button', { name: /^Transcription shown/ })).toBeNull();
     const divider = screen.getByRole('separator', { name: /Width of the two documents/ });
@@ -128,20 +143,20 @@ describe('a document beside its transcription', () => {
     expect(await screen.findByText('These are the details of the transcription.')).toBeTruthy();
   });
 
-  it('lists each version in the right pane, the model transcript first, and shows the one chosen', async () => {
-    const { open } = setup([text, model]);
+  it('lists each transcript in the right pane, in the order made, never the OCR text, and shows the one chosen', async () => {
+    const { open } = setup([text, ocr, model]);
     open('ev_1');
     fireEvent.click(await screen.findByRole('button', { name: 'View transcript' }));
     const chooser = await screen.findByRole('button', { name: /^Transcription shown/ });
     fireEvent.click(chooser);
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Formatted transcript written by Qwen',
       'Formatted transcript written by Claude',
-      'Text version made by OCR (tesseract)',
     ]);
+    await screen.findByText('scan.pdf.transcribed.pdf first page');
+    fireEvent.click(screen.getByRole('option', { name: 'Formatted transcript written by Claude' }));
     await screen.findByText('scan.pdf.transcript.md first page');
-    fireEvent.click(screen.getByRole('option', { name: 'Text version made by OCR (tesseract)' }));
-    await screen.findByText('scan.pdf.ocr.txt first page');
-    expect(screen.queryByText('scan.pdf.transcript.md first page')).toBeNull();
+    expect(screen.queryByText('scan.pdf.transcribed.pdf first page')).toBeNull();
   });
 
   it('closes the transcription to leave the original, and the original to leave the transcription', async () => {
@@ -207,9 +222,9 @@ describe('a document beside its transcription', () => {
 
     fireEvent.focus(await within(right).findByRole('button', { name: 'About the transcription file' }));
     const made = await screen.findByRole('group', { name: 'About the transcription file' });
-    expect(made.textContent).toContain('scan.pdf.ocr.txt');
+    expect(made.textContent).toContain('scan.pdf.transcribed.pdf');
     expect(made.textContent).toContain('Made fromscan.pdf');
-    expect(made.textContent).toContain('Made byOCR (tesseract)');
+    expect(made.textContent).toContain('Made byQwen');
   });
 
   it('keeps Export out of the bar of a pane and in one menu for each pane', async () => {

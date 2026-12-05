@@ -1878,6 +1878,8 @@ describe('reading a document again by text recognition', () => {
     await evidence.text(original);
     const [bad] = evidence.textVersionsOf(original);
     expect(evidence.readVerified(bad).toString()).toContain('Inv0ice 7');
+    // Kept as evidence, but not listed on the Files tab.
+    expect((await api.listFileIndex(project.id)).derived.some((d) => d.record.id === bad.id)).toBe(false);
 
     await api.deleteTranscript(project.id, bad.id);
     expect(evidence.textVersionsOf(original)).toEqual([]);

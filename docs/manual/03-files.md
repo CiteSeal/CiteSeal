@@ -31,7 +31,7 @@ belong together." It fills in the labels and links the views show.
   - A note above the list names any folder this computer cannot read (no account connected for it). Very large
     projects list the first 5,000 files.
 
-  ![The Files list: every file in the project, with the text version the app made from D002.pdf listed under it](../screens/files-list.png)
+  ![The Files list: every file in the project, each trial exhibit PDF with the folder's own .txt copy of it listed under it](../screens/files-list.png)
 
 - **Graph:** the files joined by their recorded relationships ("is a later version of", "is attached to", "replies
   to"), with a table below giving each link's grounds. The assistant records links when asked; you can add one on
@@ -206,11 +206,12 @@ only the page number stays (point at it to see the total), and then the zoom fig
 
 ### A document beside its transcription
 
-A scan or picture the app has read by OCR has a **text version**, and one a model has written out has a **formatted
-transcript** (see [Copies the app makes](#copies-the-app-makes)). To read one against the other, press **View
-transcription** at the top of the original, or **View original** at the top of a text version or a formatted
-transcript. Both open the same screen in the same window: the original on the left, the transcription on the right,
-whichever you started from. A document that has neither shows no button; make a transcript with **Transcribe…** first.
+A scan or picture a model has written out has a **formatted transcript** (see
+[Copies the app makes](#copies-the-app-makes)). To read one against the other, press **View transcript** at the top
+of the original, or **View original** at the top of the formatted transcript. Both open the same screen in the same
+window: the original on the left, the transcript on the right, whichever you started from. A document without one
+shows no button; make a transcript with **Transcribe…** first. (The plain text OCR reads from a scan is not offered
+here: see [Text versions of documents read by OCR](#text-versions-of-documents-read-by-ocr).)
 Opening a document from the Files tab, a citation or a search still shows it alone.
 
 ![A scanned laboratory report beside its formatted transcript, on a page with a table](../screens/side-by-side.png)
@@ -218,10 +219,9 @@ Opening a document from the Files tab, a citation or a search still shows it alo
 - **The title.** The top of the screen is the original's title, as on a document alone: the title set under **File
   details** when there is one, otherwise the file's name. A title too long for the window is cut short with an
   ellipsis, and its whole is shown when you rest the pointer on it. It is not repeated in the panes.
-- **Each pane's bar** says what the pane is: **Original** on the left, and on the right the kind of text it shows, for
-  example **Text version made by OCR (…)**. When the original has more than one (a formatted transcript and a text
-  version, or text versions made by two ways of reading), a list there chooses which is shown. It starts on the
-  formatted transcript if there is one. While the document is still being read for the first time, the right pane
+- **Each pane's bar** says what the pane is: **Original** on the left, and on the right which transcript it shows, for
+  example **Formatted transcript written by …**. When the original has more than one, a list there chooses which is
+  shown, in the order they were made. While the document is still being read for the first time, the right pane
   says **Reading the pages with text recognition** with how many pages are read, and opens when the reading ends; the
   original is shown at once on the left.
 - **The file's name and hash.** The **i** beside a pane's name shows that document's file name, its full SHA-256 hash
@@ -619,7 +619,7 @@ Dassey Criminal Complaint.txt` for `04_court_record/dassey/Brendan Dassey Crimin
 of yours, not copies the app made, but the app recognizes them, so a folder of 117 documents does not read as 236
 unrelated files.
 
-![The Files tab filtered to three trial exhibits: under each PDF, the text version the app made by OCR and the folder's own .txt copy, which reads "Text copy of Steven Avery Trial Exhibit 311.pdf · same name; its text matches (95% alike)"](../screens/text-copies.png)
+![The Files tab filtered to the DNA trial exhibits: under each PDF, the folder's own .txt copy, which reads "Text copy of Steven Avery Trial Exhibit 311.pdf · same name; its text matches (95% alike)"](../screens/text-copies.png)
 
 A `.txt` file is taken for a copy of another file only when both of these are so:
 
@@ -652,13 +652,17 @@ either file changes so that their words no longer agree.
 ### Text versions of documents read by OCR
 
 When a document is read by OCR, the app also saves the result as a plain-text file, recording which document and
-recognizer it came from. It can be opened, searched and quoted like any document, and quotes from it keep the **read
-by OCR** label. Opening it is always recorded against the original too, so the original's entries in the audit log
-include every use of its text version.
+recognizer it came from. It is kept as evidence, but **not shown**: it is not listed on the Files tab or the Sources
+tab, not offered beside the original, and not found by **⌘K**. You read the scan itself, or a formatted transcript.
+Behind the scenes it is the document's text: word search and search by meaning read it, the assistant reads it, and
+every quote from the scan is checked against it and keeps the **read by OCR** label. A finding is recorded on the
+original, never on the text version (see [chapter 5](05-findings.md#findings-are-made-on-the-original)). A citation
+made before this that points at a text version still opens it, alone. Opening it is always recorded against the
+original too, so the original's entries in the audit log include every use of its text version.
 
 A page whose own text was set aside in favor of OCR's reading has that text written under it in the text version, with
 the reason (see [chapter 14](14-file-types.md#which-pages-of-a-pdf-are-read-by-ocr)). A document read again after a
-change in how the app reads scans, or read again and read differently, gets a second text version, listed beside the
+change in how the app reads scans, or read again and read differently, gets a second text version, kept beside the
 first; the first stays on record and reads as the words it held.
 
 Once a document has a text version, that version is its reading. The app never reads the document by OCR again on its
@@ -675,8 +679,7 @@ and highlight, on every page. A text version made before this has no such file; 
 adds it (when the reading comes out the same, the text version stays the same one). Until then, a scanned page in view
 has its words found again for selecting and highlighting; its text stays the text version's.
 
-**View transcript** on the original shows the text version beside it, and **View original** on the text version
-shows the original beside it (see [A document beside its transcription](#a-document-beside-its-transcription)).
+A text version that read the scan badly is replaced with **Read again with text recognition** on the original.
 
 ### Formatted transcripts written by a model
 
@@ -722,7 +725,8 @@ A formatted transcript, a speech transcript or an OCR text version that came out
 wrong document, a model or recognizer that read the scan badly) can be deleted, so that it is not quoted or searched
 and a better one can take its place. Either:
 
-- on the **Files** tab, point at its row under the original and press the trash can beside its name; or
+- on the **Files** tab, point at its row under the original and press the trash can beside its name (a text version
+  is not listed there; read the original again instead); or
 - open it, and under **This transcript** (or **This text version**) in the details beside it press **Delete this
   transcript…**. Beside its original, its pane closes and the original stays; on its own, the original opens.
 

@@ -2,6 +2,7 @@ import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { factWhen } from '../../shared/chronology';
 import type { ChatMeta, EvidenceRecord, Fact, Finding, Person } from '../../shared/types';
 import { api } from './api';
+import { isTextVersion } from './derived';
 import type { Ctx } from './App';
 import type { ProjectTab } from './Project';
 import type { Section } from './Settings';
@@ -237,6 +238,7 @@ export function Palette({
       });
     }
     for (const e of loaded?.evidence ?? []) {
+      if (isTextVersion(e)) continue;
       out.push({
         id: `e-${e.id}`,
         group: 'Documents',
