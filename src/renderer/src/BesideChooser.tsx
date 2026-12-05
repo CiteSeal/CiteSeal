@@ -37,6 +37,7 @@ export function BesideChooser(props: {
   return (
     <Modal
       title="Side by side"
+      className="beside-modal"
       onClose={props.onClose}
       footer={
         <>
@@ -67,7 +68,6 @@ export function BesideChooser(props: {
         <FileCombo
           id="beside-file"
           label="Another document"
-          icon
           files={offered.map((f) => ({
             id: f.key,
             name: f.name,

@@ -10926,6 +10926,10 @@ details[open] > :not(summary) {
   align-self: flex-start;
   margin-bottom: 14px;
 }
+/* The list of files under the box opens over the foot of the dialog rather than inside a scrolling body. */
+.beside-modal .modal-body {
+  overflow: visible;
+}
 
 /* ---------- The Board tab: highlights and notes laid out by hand ---------- */
 /* A card is a slip of paper on the case board: it lifts while carried and settles where it is put down, a passage
