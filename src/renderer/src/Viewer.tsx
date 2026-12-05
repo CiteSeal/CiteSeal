@@ -912,6 +912,45 @@ function DocumentPane(
   const canReadAgain = !readOnly && !record.derivedFrom && READABLE_AGAIN.test(record.name);
   /** A transcript the app made, which can be deleted when it is wrong and nothing cites it. */
   const canDelete = !readOnly && canDeleteCopy(record);
+  /** What can be done to this document, in one menu at the head of its details. */
+  const actions: OverflowItem[] = [
+    ...(readOnly ? [] : [{ label: 'Edit details', icon: 'pencil' as const, onSelect: () => setEditing(true) }]),
+    ...(canTranscribe
+      ? [
+          {
+            label: 'Transcribe…',
+            icon: 'ai' as const,
+            hint: 'Have an AI model write it out in the layout of the original, as a PDF saved beside it',
+            onSelect: () => {
+              setTranscribeFrom(undefined);
+              setTranscribing(true);
+            },
+          },
+        ]
+      : []),
+    ...(canSplit
+      ? [
+          {
+            label: 'Split into documents…',
+            icon: 'layers' as const,
+            hint: 'Look for the documents inside this file, and make each one a document of its own',
+            onSelect: () => setSplitting(true),
+          },
+        ]
+      : []),
+    ...(canReadAgain
+      ? [
+          {
+            label: rereading ? 'Reading again…' : 'Read again with text recognition',
+            icon: 'eye' as const,
+            hint: 'Throw away the words read from the pages and read them again with text recognition',
+            disabled: rereading || reading !== null,
+            apart: true,
+            onSelect: () => void readAgain(),
+          },
+        ]
+      : []),
+  ];
   /** Findings that cite this transcript, or are about it: deleted with it. */
   const citingFindings = new Set([...doc.about, ...doc.citations].map((f) => f.findingId)).size;
   /** Deleted: beside its original, its pane closes and the original stays; on its own, the original opens in its place. */
@@ -1631,31 +1670,8 @@ function DocumentPane(
             <div className="row between">
               <h2>File details</h2>
               <div className="row">
-                {canTranscribe && !editing && (
-                  <button
-                    className="small"
-                    title="Have an AI model write it out in the layout of the original, as a PDF saved beside it"
-                    onClick={() => {
-                      setTranscribeFrom(undefined);
-                      setTranscribing(true);
-                    }}
-                  >
-                    Transcribe…
-                  </button>
-                )}
-                {canSplit && !editing && (
-                  <button
-                    className="small"
-                    title="Look for the documents inside this file, and make each one a document of its own"
-                    onClick={() => setSplitting(true)}
-                  >
-                    Split into documents…
-                  </button>
-                )}
-                {!readOnly && !editing && (
-                  <button id="details-edit" className="small" onClick={() => setEditing(true)}>
-                    Edit
-                  </button>
+                {actions.length > 0 && !editing && (
+                  <Overflow label="Actions on this document" text="Actions" items={actions} />
                 )}
               </div>
             </div>
@@ -1711,7 +1727,7 @@ function DocumentPane(
               <Details note={doc.note} readOnly={readOnly} />
             )}
 
-            {(canReadAgain || unsure.length > 0 || unreadScans.length > 0 || reading) && (
+            {(unsure.length > 0 || unreadScans.length > 0 || reading) && (
               <>
                 <h2>Text recognition</h2>
                 {reading && (
@@ -1760,18 +1776,6 @@ function DocumentPane(
                       }}
                     >
                       Have a model read this document
-                    </button>
-                  )}
-                  {canReadAgain && (
-                    <button
-                      className="small"
-                      disabled={rereading || reading !== null}
-                      title="Throw away the words read from the pages and read them again with text recognition"
-                      onClick={() => void readAgain()}
-                    >
-                      <Busy on={rereading} label="Reading again…">
-                        Read again with text recognition
-                      </Busy>
                     </button>
                   )}
                 </div>

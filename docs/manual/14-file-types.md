@@ -312,8 +312,8 @@ after that, with the same settings, adds no further version.
 A highlight or a quote on a word that is now read differently is checked against the page's words as they are now;
 see [chapter 15](15-limits-and-troubleshooting.md#troubleshooting).
 
-To make the app read a document again, open a PDF, picture or HEIC photograph and press **Read again with text
-recognition** under **Text recognition** in the panel beside the page. The text, words and tables kept for it are thrown away
+To make the app read a document again, open a PDF, picture or HEIC photograph and choose **Actions › Read again with text
+recognition** in the panel beside the page. The text, words and tables kept for it are thrown away
 and read again, listed at the bottom of the sidebar while it is read. The page then shows the new words, and the
 reading is recorded in the audit log as the document opened to read it again. A copy the app made, such as a text
 version, cannot be read again; read its original. Viewers cannot read again ([roles](10-teams.md#roles)).
@@ -334,7 +334,7 @@ you press the dialog's button, and it names where the pictures go first. Each pa
 OCR gives plain text and loses most of the layout: a form loses which answer goes with which question, and a table the
 app does not find (see [Tables on a scanned page](#tables-on-a-scanned-page)) becomes a run of words. Where that matters for a scan or photograph, make a transcript in one of two ways:
 
-- **From the document:** open a PDF or picture and press **Transcribe…** beside File details (it is also on the
+- **From the document:** open a PDF or picture and choose **Actions › Transcribe…** at the head of its details (it is also on the
   file's row on the Files tab), then choose how. It starts on what the project's **Project settings** say transcripts are
   made from, the scanned text unless you chose page pictures there
   ([chapter 2](02-projects-and-sessions.md#project-settings)):

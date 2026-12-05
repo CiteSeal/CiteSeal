@@ -104,6 +104,17 @@ describe('a document beside its transcription', () => {
     expect(screen.queryByRole('button', { name: 'View original' })).toBeNull();
   });
 
+  it('keeps what can be done to the document in one Actions menu at the head of its details', async () => {
+    const { open } = setup([]);
+    open('ev_1');
+    await screen.findByText('scan.pdf first page');
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions on this document' }));
+    const items = screen.getAllByRole('menuitem').map((m) => m.textContent?.trim());
+    expect(items).toEqual(expect.arrayContaining(['Edit details', 'Transcribe…']));
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Transcribe…' })).toBeNull();
+  });
+
   it('offers nothing beside an original whose only copy is the plain text OCR made of it', async () => {
     const { open } = setup([ocr]);
     open('ev_1');

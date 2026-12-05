@@ -175,18 +175,20 @@ for the project on this computer, so you are not asked again for a document it o
 
 ### File details
 
-**Edit** sets the file's title, category, tags and date written, with that date's source: the same labels the Files
+What can be done to a document is in one menu, **Actions**, at the head of its details: the ones below that apply to
+it. Viewers, who cannot change the project, have none.
+
+**Edit details** sets the file's title, category, tags and date written, with that date's source: the same labels the Files
 tab shows and the assistant sets. A frozen copy shares the labels of the document it was made from. Nothing is
 written to the file.
 
-**Transcribe…**, beside **Edit** on a scan, PDF or picture, has an AI model write the document out in the original's
+**Transcribe…**, on a scan, PDF or picture, has an AI model write the document out in the original's
 layout, as a PDF saved beside it (see [Formatted transcripts](14-file-types.md#formatted-transcripts) in chapter 14).
 
-**Split into documents…**, beside **Transcribe…** on an original PDF, looks for the separate documents the file holds and
+**Split into documents…**, on an original PDF, looks for the separate documents the file holds and
 lets you split it into them (see [Files that hold several documents](#files-that-hold-several-documents)).
 
-**Read again with text recognition**, under **Text recognition** in the panel beside a PDF, picture or HEIC photograph,
-throws away the words and tables read from it and reads it again. When text recognition was unsure of some pages, the panel counts
+**Read again with text recognition**, on a PDF, picture or HEIC photograph, throws away the words and tables read from it and reads it again. When text recognition was unsure of some pages, the panel counts
 them and offers **Have a model read this document** (see [Reading again](14-file-types.md#reading-again) in chapter 14).
 Buttons in the panel move to a second line when the panel is too narrow for them in one. A document opened before its
 text was read, as a long scan is the first time, shows its pages at once; the panel's notes about the reading (the pages
@@ -447,7 +449,7 @@ by one.
 
 When you open an original PDF whose text shows that it holds more than one document, the panel says **This file looks
 like it holds 13 documents.** (with the number found) and offers **Review**. For a file the app did not notice, press
-**Split into documents…** beside **Transcribe…**; it is offered on any original PDF. Viewers, who cannot change the
+**Actions › Split into documents…**; it is offered on any original PDF. Viewers, who cannot change the
 project, see neither. Once documents have been split from a file, the panel lists them under **Documents in this file**
 ("3 documents were split from this file."); each name opens that document.
 
