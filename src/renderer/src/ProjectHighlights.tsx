@@ -338,7 +338,7 @@ export function HighlightsTab({
       <div className="hl-arrange">
         <span className="filter-tally muted small" aria-live="polite">
           {narrowed
-            ? `${shown} of ${count(all.length, 'highlight', 'highlights')} in ${count(groups.length, 'file', 'files')}`
+            ? `${shown} of ${count(all.length, 'highlight', 'highlights')}${shown ? ` in ${count(groups.length, 'file', 'files')}` : ''}`
             : `${count(all.length, 'highlight', 'highlights')} in ${count(fileCount, 'file', 'files')}`}
           {narrowed && (
             <>
@@ -370,7 +370,7 @@ export function HighlightsTab({
       {groups.length === 0 && (
         <p className="muted">
           {terms.length > 0 || who
-            ? 'No highlight matches these choices.'
+            ? 'No highlights match these filters.'
             : file && color
               ? `This file has no ${color} highlights.`
               : `No highlights in ${color}.`}
@@ -381,7 +381,7 @@ export function HighlightsTab({
           const id = list[0].evidenceId;
           const shut = folded.has(id);
           return (
-            <section key={id} className="card stack tight hl-doc" aria-label={list[0].fileName}>
+            <section key={id} className={`card stack tight hl-doc${shut ? ' shut' : ''}`} aria-label={list[0].fileName}>
               <h2 className="h3 hl-doc-head">
                 <button
                   className="icon-btn ghost"
@@ -429,7 +429,7 @@ export function HighlightsTab({
                     title={`Open ${h.fileName} at ${h.unit} ${h.page}`}
                     onClick={() => openDocument(h.evidenceId, h.page, h.quote || undefined)}
                   >
-                    <span className="highlight-quote">
+                    <span className={`highlight-quote${terms.length ? '' : ' clamped'}`}>
                       {h.quote ? (
                         <mark className={`hl-ink mark-${h.color}`}>
                           “<Marked text={h.quote} terms={terms} />”

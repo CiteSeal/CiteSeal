@@ -83,7 +83,9 @@ quotes are held to the same rule, and it applies to the assistant's highlights t
 The project's **Highlights** tab lists every highlight, grouped by document: the quoted words (or "An area of the
 page", or "Point 3 on the page"), the comment, the page, who made it and when, how many replies it has and whether its
 thread is resolved. A highlight the assistant made starts with **AI assistant** and says whom it was working for.
-Click one to open its document at that page; click a document's name to open it at the start.
+Click one to open its document at that page; click a document's name to open it at the start. A passage longer than
+five lines is cut short here with an ellipsis, and shown whole while you filter by words; its document always shows it
+whole.
 
 Above the list are the filters. Type in **Filter by words in a quote or comment** to show only the highlights with
 those words; each word typed must be in the quote or the comment, and is underlined where it occurs. The file picker

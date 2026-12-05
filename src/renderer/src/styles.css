@@ -10038,6 +10038,22 @@ details[open] > :not(summary) {
 .hl-pick > span {
   white-space: nowrap;
 }
+/* The word filter keeps room for what its placeholder says; in a narrow window it takes a line of its own. */
+.hl-bar .filter-search {
+  flex-basis: 300px;
+}
+/* A folded document is one line of a list, not a panel with nothing in it. */
+.hl-doc.shut {
+  padding-block: 6px;
+}
+/* A passage longer than a few lines is cut short in the list, with an ellipsis; its document shows it whole. While
+   words are being looked for it is shown in full, so every place they occur can be seen. */
+.highlight-quote.clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+}
 .hl-n {
   font-variant-numeric: tabular-nums;
   color: var(--muted);

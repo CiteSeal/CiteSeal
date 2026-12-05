@@ -134,7 +134,9 @@ export function FileCombo(props: {
         </button>
       )}
       {offered.length > 0 && (
-        <ul className="mention-list" id={listId} role="listbox" aria-label={props.listLabel}>
+        // Out of the Tab order: a list long enough to scroll would otherwise take the keyboard as the box is left, and
+        // lose it as it closes.
+        <ul className="mention-list" id={listId} role="listbox" aria-label={props.listLabel} tabIndex={-1}>
           {offered.map((f, i) => (
             // Chosen on mouse-down so the box keeps the keyboard and is not treated as left.
             <li
