@@ -38,7 +38,7 @@ import { createPublicIpLookup, publicIpUrl } from '../publicIp';
 import type { SecretStore } from '../secrets';
 import type { Store } from '../store';
 import { createSearch } from '../search';
-import { createFullText } from '../fullText';
+import { createFullText, type FullText } from '../fullText';
 import { createMeaningIndex, type MeaningIndex } from '../meaning';
 import { MEANING_MODEL } from '../meaningModel';
 import { speechModelPresent } from '../speechModel';
@@ -109,6 +109,8 @@ export interface StorageServices {
   places: ReturnType<typeof createSourcePlaces>;
   /** Search by meaning's vectors (meaning.ts). */
   meaning: MeaningIndex;
+  /** The pages kept for word search (fullText.ts). */
+  fullText: FullText;
 }
 
 /** The model profiles and what is known about each model. */
@@ -869,6 +871,7 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
       search,
       places,
       meaning,
+      fullText,
     },
     models: { learnVision, learnWindow, publicIpFor, providerModels, modelFor, profileById },
     transcripts: { freeze, scanLines, transcribe, batchFor, pageJobFor, publishBatch, checkBatchJobs },

@@ -373,6 +373,11 @@ export interface Api {
    */
   readAgain(projectId: string, evidenceId: string): Promise<void>;
   /**
+   * Delete a transcript the app made (formatted, or of speech), recorded in the audit log. Refused while a finding,
+   * chronology fact, person, review table answer or highlight still cites it.
+   */
+  deleteTranscript(projectId: string, evidenceId: string): Promise<void>;
+  /**
    * Where the documents inside a PDF seem to start and end (an exhibit volume's cover, separators and exhibits), for a
    * person to confirm or correct. Reads the PDF's text if it has not been read yet (once, as opening it does), then
    * weighs exhibit stamps, bookmarks, repeated pages and, weakly, changes of page kind and size. Changes nothing:

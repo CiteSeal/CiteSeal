@@ -346,6 +346,13 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
                   : `a plain-text version read by ${str(d.engine) ?? 'OCR'}`;
       return `${who} made ${kind} of ${doc(d.parentEvidenceId)}, saved as ${q(str(d.name) ?? 'a new file')} (SHA-256 ${hash(d.sha256)}).`;
     }
+    case 'evidence.delete': {
+      const kind =
+        d.method === 'speech-transcript'
+          ? `transcript of the speech, written by ${str(d.engine) ?? 'a speech recognizer'}`
+          : `formatted transcript written by ${str(d.engine) ?? 'a model'}`;
+      return `${who} deleted the ${kind}, ${q(str(d.name) ?? 'a transcript')} (SHA-256 ${hash(d.sha256)}), of ${doc(d.parentEvidenceId)}. Nothing cited it; the original is unchanged.`;
+    }
     case 'search.model_download':
       return `${who} downloaded the search model ${str(d.model) ?? ''} (${bytes(num(d.bytes))}) from ${str(d.source) ?? 'its publisher'}, for search by meaning on this computer; every file matched its expected SHA-256.`;
     case 'search.meaning_on':

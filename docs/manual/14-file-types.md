@@ -403,6 +403,8 @@ be searched, selected, highlighted and quoted like any other words of that page.
 - There is no page limit; a long document just takes longer. A PDF page with no picture on it keeps the text taken
   from the file.
 - A page the model could not transcribe keeps its earlier OCR text, and the transcript says so on that page.
+- A transcript that came out wrong can be deleted once nothing cites it, and made again
+  ([chapter 3](03-files.md#deleting-a-transcript)).
 - **Page n of the transcript is page n of the original.** Each page of the original is printed on exactly one page of
   the transcript, with a small "page n of the original" line above it. A page that would run over is printed in
   smaller type until it fits, no smaller than about 65% of the usual size (body text about 6.8 point, table text

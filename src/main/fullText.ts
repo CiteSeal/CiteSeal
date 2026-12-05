@@ -338,6 +338,20 @@ export function createFullText(db: DatabaseSync) {
       );
     },
 
+    /** Forget the pages kept of one document: one deleted from the project. */
+    forgetDocument(projectId: string, evidenceId: string): void {
+      const rows = db
+        .prepare('SELECT file_key FROM text_file WHERE project_id = ? AND evidence_id = ?')
+        .all(projectId, evidenceId) as { file_key: string }[];
+      if (rows.length === 0) return;
+      inTransaction(() => {
+        for (const r of rows) {
+          deletePages.run(projectId, r.file_key);
+          db.prepare('DELETE FROM text_file WHERE project_id = ? AND file_key = ?').run(projectId, r.file_key);
+        }
+      });
+    },
+
     /** Forget everything kept for a project. */
     clear(projectId: string): void {
       inTransaction(() => {

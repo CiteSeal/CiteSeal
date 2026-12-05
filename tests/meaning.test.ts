@@ -166,3 +166,39 @@ describe('what the assistant is told search by meaning covers', () => {
     expect(meaningCovers({ documents: 242, total: 242, working: true })).toMatch(/still being worked through/);
   });
 });
+
+describe('a document deleted from the project', () => {
+  it('leaves the word index, and only it', () => {
+    const dir = tempDir();
+    const store = new Store(dir);
+    const fullText = createFullText(store.database());
+    const rec = (id: string) =>
+      ({
+        id,
+        projectId: 'p1',
+        sourceId: 's',
+        fileRef: `/${id}`,
+        name: `${id}.md`,
+        path: `/${id}.md`,
+        version: 'v1',
+        sha256: id,
+      }) as unknown as EvidenceRecord;
+    const page = (text: string) => ({ unit: 'page', pages: [text] }) as never;
+    fullText.putDocument(
+      rec('ev_bad'),
+      's:/bad',
+      page('The garbled transcript of the interview.'),
+      '2026-12-05T10:00:00Z',
+    );
+    fullText.putDocument(rec('ev_good'), 's:/good', page('The interview, transcribed well.'), '2026-12-05T10:00:00Z');
+    expect(
+      fullText
+        .pages('p1', ['interview'])
+        .map((m) => m.evidenceId)
+        .sort(),
+    ).toEqual(['ev_bad', 'ev_good']);
+    fullText.forgetDocument('p1', 'ev_bad');
+    expect(fullText.pages('p1', ['interview']).map((m) => m.evidenceId)).toEqual(['ev_good']);
+    expect(fullText.hasDocument('p1', 'ev_bad')).toBe(false);
+  });
+});

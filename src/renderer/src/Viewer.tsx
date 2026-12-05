@@ -45,7 +45,7 @@ import { measure, type Side } from './useLinkedScroll';
 /** What text recognition can read again: PDFs, pictures and HEIC photographs. */
 const READABLE_AGAIN = /\.(pdf|png|jpe?g|webp|gif|bmp|heic|heif)$/i;
 import { UnlockDocument } from './UnlockDocument';
-import { count, errorText, Icon, Loading, SealCheck, shortHash, warnFailed } from './ui';
+import { ConfirmButton, count, errorText, Icon, Loading, SealCheck, shortHash, warnFailed } from './ui';
 import { pdfAsset, type Pdf, type Tool, placesOf, PdfPage, TextSection, PictureAreas } from './ViewerPages';
 import { type PickedCell, type Seek, SheetSection } from './ViewerSheet';
 import { EmailSection, ThreadBar } from './ViewerEmail';
@@ -886,6 +886,19 @@ function DocumentPane(
   const partOf = doc.partOf;
   const partPages = partOf ? pagesText(partOf.from, partOf.to).toLowerCase() : '';
   const canReadAgain = !readOnly && !record.derivedFrom && READABLE_AGAIN.test(record.name);
+  /** A transcript the app made, which can be deleted when it is wrong and nothing cites it. */
+  const canDelete =
+    !readOnly &&
+    (record.derivedFrom?.method === 'model-transcript' || record.derivedFrom?.method === 'speech-transcript');
+  const deleteTranscript = async () => {
+    const original = record.derivedFrom!.evidenceId;
+    const done = await ctx.act(() => api.deleteTranscript(project.id, evidenceId));
+    if (!done) return;
+    ctx.notify(`${record.name} was deleted.`, 'info');
+    // Beside its original, its pane closes and the original stays; on its own, the original opens in its place.
+    if (embedded) props.onClose();
+    else props.onOpen(original);
+  };
   const unsure = doc.unsurePages ?? [];
   /** Pages an earlier version of the app left unread, when it read at most 300 pages of a document. */
   const unreadScans = doc.unreadPages ?? [];
@@ -1739,6 +1752,36 @@ function DocumentPane(
                       {rereading ? 'Reading again…' : 'Read again with text recognition'}
                     </button>
                   )}
+                </div>
+              </>
+            )}
+
+            {canDelete && (
+              <>
+                <h2>This transcript</h2>
+                <p className="muted small">
+                  {madeBy(record) || 'The app'} made it from the original. If it is wrong (blank or garbled pages, the
+                  wrong document), delete it and make it again. A transcript something cites cannot be deleted until
+                  that is rejected or removed.
+                </p>
+                <div className="row">
+                  <ConfirmButton
+                    className="small"
+                    label="Delete this transcript…"
+                    title="Delete this transcript?"
+                    confirm="Delete transcript"
+                    onConfirm={deleteTranscript}
+                  >
+                    <p>
+                      {record.name} will be removed from the project: from Files, from search and from what the
+                      assistant can read. The original is not changed.
+                    </p>
+                    <p className="muted small">
+                      The audit log keeps a record that you deleted it, with its name and fingerprint. This cannot be
+                      undone, but you can make a new transcript from the original. A copy already saved beside the
+                      original in its folder stays there.
+                    </p>
+                  </ConfirmButton>
                 </div>
               </>
             )}

@@ -715,6 +715,25 @@ that hold sound. Reading it in a session sends it to the session's model like an
 A speech transcript may come out differently on another computer, which is why it is kept like the app's other copies
 (see [Copies the app makes](#copies-the-app-makes)).
 
+### Deleting a transcript
+
+A formatted transcript or a speech transcript that came out wrong (blank or garbled pages, the wrong document, a
+model that read the scan badly) can be deleted, so that it is not quoted or searched and a better one can take its
+place. Open it, and under **This transcript** in the details beside it press **Delete this transcript…**, then
+**Delete transcript**. Beside its original, its pane closes and the original stays; on its own, the original opens.
+
+- **Only a transcript nothing rests on.** While a finding, a chronology fact, a person in Who's who or a review table
+  answer that cites it is not rejected, or a highlight is on it, it is not deleted, and the app says what cites it.
+  Reject those, or remove the highlights, and delete it then.
+- **What goes:** the transcript, from Files, from search (by words and by meaning) and from what the assistant can
+  read, and its copy on this computer. In a shared project it goes from every member's list. A copy already saved
+  beside the original in its folder stays there.
+- **What stays:** the original, unchanged, and the audit log's record of the transcript: the entry made when it was
+  written, and a **Transcript deleted** entry with who deleted it, its name and SHA-256, the model or recognizer that
+  made it and the original it was made from. It cannot be undone; make a new transcript from the original instead.
+- OCR text versions are not deleted this way: **Read again with text recognition** on the original makes a new one.
+- Viewers cannot delete transcripts ([roles](10-teams.md#roles)).
+
 #### A recording with its transcript
 
 A video or sound recording with a speech transcript shows it under the player. From the transcript's own page,

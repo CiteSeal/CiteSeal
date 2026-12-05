@@ -2037,6 +2037,51 @@ export class EvidenceStore {
     return kept?.pages ? kept : null;
   }
 
+  /**
+   * Delete a transcript the app made (a formatted transcript a model wrote, or speech written out): its record goes,
+   * and its bytes and what was kept beside them, unless another record is the same file. The audit log keeps what it
+   * was: its name, fingerprint, size, how it was made and from what. Nothing else is deleted, and what cites it is the
+   * caller's to have checked.
+   */
+  deleteTranscript(rec: EvidenceRecord, actor: string): void {
+    const method = rec.derivedFrom?.method;
+    if (method !== 'model-transcript' && method !== 'speech-transcript')
+      throw new Error(`"${rec.name}" is not a transcript the app made, and cannot be deleted.`);
+    const db = this.store.db;
+    db.evidence = db.evidence.filter((e) => e.id !== rec.id);
+    db.dirtyDerived = db.dirtyDerived.filter((id) => id !== rec.id);
+    const shas = [rec.sha256, ...(rec.positions ? [rec.positions.sha256] : [])].filter(
+      (sha) => !db.evidence.some((e) => e.sha256 === sha || e.positions?.sha256 === sha),
+    );
+    this.store.save();
+    for (const dir of [this.dir, this.tmp]) {
+      let names: string[];
+      try {
+        names = fs.readdirSync(dir);
+      } catch {
+        continue;
+      }
+      // "<sha256>" is the copy; "<sha256>.<something>" was worked out from it.
+      for (const name of names)
+        if (shas.includes(name.split('.')[0])) fs.rmSync(path.join(dir, name), { recursive: true, force: true });
+    }
+    this.audit.append({
+      actor,
+      projectId: rec.projectId,
+      action: 'evidence.delete',
+      detail: {
+        evidenceId: rec.id,
+        name: rec.name,
+        sha256: rec.sha256,
+        size: rec.size,
+        method,
+        engine: rec.derivedFrom!.engine,
+        parentEvidenceId: rec.derivedFrom!.evidenceId,
+        parentSha256: rec.derivedFrom!.sha256,
+      },
+    });
+  }
+
   /** The project's evidence records. */
   recordsOf(projectId: string): EvidenceRecord[] {
     return this.store.db.evidence.filter((e) => e.projectId === projectId);

@@ -39,6 +39,7 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   'evidence.access': 'Opened',
   'evidence.acquire': 'Added',
   'evidence.changed_at_source': 'Changed at source',
+  'evidence.delete': 'Transcript deleted',
   'evidence.derive': 'Made from a document',
   'evidence.integrity_failure': 'Fingerprint mismatch',
   'evidence.left_behind': 'Left behind',

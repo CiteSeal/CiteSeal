@@ -297,6 +297,7 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   openEmailAttachment: [id, id, z.string().regex(/^\d{1,6}\.\d{1,6}$/)],
   transcribeDocument: [id, id, id, opt(from), opt(id)],
   readAgain: [id, id],
+  deleteTranscript: [id, id],
   findDocumentParts: [id, id],
   splitDocument: [
     id,

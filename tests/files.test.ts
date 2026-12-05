@@ -11,6 +11,7 @@ import { readWorkbook } from '../src/main/spreadsheet';
 import { createSearch } from '../src/main/search';
 import { MemorySecretStore } from '../src/main/secrets';
 import { Store } from '../src/main/store';
+import { describeAudit } from '../src/shared/auditText';
 import { mentionOf } from '../src/shared/mentions';
 import { fixture, tempDir } from './helpers';
 import type { AgentEvent } from '../src/shared/types';
@@ -1638,6 +1639,97 @@ describe('transcribing a document from the Evidence tab', () => {
     // Shown on the Evidence tab as sent to that model, with a picture.
     const listed = (await api.listEvidence(project.id)).find((e) => e.id === original.id)!;
     expect(listed.sentTo).toEqual([expect.objectContaining({ profile: 'Ollama', picture: true })]);
+  });
+});
+
+describe('deleting a transcript the app made', () => {
+  it('is refused while something cites it, then removes it, its copy and its search pages, and records it', async () => {
+    const dir = tempDir();
+    const store = new Store(dir);
+    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
+    const evidence = new EvidenceStore(dir, store, audit);
+    evidence.ocr = async () => ({ text: 'Invoice 7', confidence: 80 });
+    const fx = fixture();
+    fx.drive.put('/Case/invoice.png', fs.readFileSync(path.join(__dirname, 'fixtures', 'scan.png')));
+    const api = createApi({
+      store,
+      audit,
+      secrets: new MemorySecretStore(),
+      evidence,
+      openUrl: async () => {},
+      emit: () => {},
+      chooseSavePath: async () => null,
+      connectorFor: () => fx.drive,
+      publicIp: async () => null,
+      clientInfo: () => ({ ip: ['10.0.0.9'], host: 'laptop' }),
+      modelProviderFor: (profile) => ({
+        async run() {
+          return { text: '# lnv0ice ?? ?', toolCalls: [], stop: 'end', servedModel: profile.model };
+        },
+      }),
+    });
+    store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
+    const project = await api.createProject({ name: 'P', description: '' });
+    await api.addSource(project.id, 'conn_1', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
+    const local = await api.saveModelProfile({
+      name: 'Ollama',
+      kind: 'openai-compatible',
+      model: 'llava',
+      baseUrl: 'http://localhost:11434/v1',
+      dataPolicy: '',
+    });
+    const original = await evidence.acquire({
+      projectId: project.id,
+      source: store.db.projects[0].sources[0],
+      connector: fx.drive,
+      fileRef: '/Case/invoice.png',
+      actor: store.db.workspace.currentMemberId,
+    });
+    // The model garbled the page: the transcript is a bad one.
+    const id = await api.transcribeDocument(project.id, original.id, local);
+    const made = store.db.evidence.find((e) => e.id === id)!;
+    expect(evidence.hasCopy(made)).toBe(true);
+
+    // The original is not a transcript, and cannot be deleted this way.
+    await expect(api.deleteTranscript(project.id, original.id)).rejects.toThrow(/Only a transcript/);
+
+    // A finding about it holds it in place until the finding is rejected.
+    const finding = await api.addFinding(project.id, {
+      title: 'Page 1 is blank',
+      summary: 'The transcript has nothing on page 1.',
+      severity: 'low',
+      citations: [],
+      aboutEvidenceId: id,
+    });
+    await expect(api.deleteTranscript(project.id, id)).rejects.toThrow(/cited by 1 finding\b/);
+    expect(store.db.evidence.some((e) => e.id === id)).toBe(true);
+    await api.setFindingStatus(finding.id, 'rejected');
+
+    await api.deleteTranscript(project.id, id);
+    expect(store.db.evidence.some((e) => e.id === id)).toBe(false);
+    expect(store.db.evidence.some((e) => e.id === original.id)).toBe(true);
+    expect(evidence.hasCopy(made)).toBe(false);
+    const entry = audit.readAll().find((e) => e.action === 'evidence.delete');
+    expect(entry).toMatchObject({
+      projectId: project.id,
+      detail: {
+        evidenceId: id,
+        name: made.name,
+        sha256: made.sha256,
+        method: 'model-transcript',
+        engine: 'Ollama · llava',
+        parentEvidenceId: original.id,
+      },
+    });
+    expect(
+      describeAudit(entry!, {
+        evidence: (e) => (e === original.id ? 'invoice.png' : undefined),
+        member: () => 'Ana',
+      }),
+    ).toMatch(
+      /deleted the formatted transcript written by Ollama · llava, “invoice.png.transcript.md” \(SHA-256 .*\), of “invoice.png”/,
+    );
+    await expect(api.deleteTranscript(project.id, id)).rejects.toThrow();
   });
 });
 

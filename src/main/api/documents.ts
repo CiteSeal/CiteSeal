@@ -38,7 +38,7 @@ function tableOf(tables: PageTable[], index: number): PageTable {
 /** Opening documents in the viewer: scanned words, video frames, frozen copies and annotations. */
 export function documentMethods(
   ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs' | 'exported'> & {
-    storage: Pick<ApiContext['storage'], 'fileOfDocument' | 'search'>;
+    storage: Pick<ApiContext['storage'], 'fileOfDocument' | 'search' | 'fullText' | 'meaning'>;
     access: Pick<ApiContext['access'], 'projectFor'>;
     transcripts: Pick<ApiContext['transcripts'], 'freeze' | 'scanLines'>;
   } & { api: Pick<Api, 'viewDocument'> },
@@ -53,6 +53,7 @@ export function documentMethods(
   | 'dismissTable'
   | 'restoreTable'
   | 'readAgain'
+  | 'deleteTranscript'
   | 'findDocumentParts'
   | 'splitDocument'
   | 'viewDocument'
@@ -264,6 +265,48 @@ export function documentMethods(
       } finally {
         if (runs.size === 0) evidence.releaseWorkingCopies();
       }
+    },
+
+    async deleteTranscript(projectId, evidenceId) {
+      const { member } = projectFor(projectId, true);
+      const record = evidence.get(evidenceId, projectId);
+      const method = record.derivedFrom?.method;
+      if (method !== 'model-transcript' && method !== 'speech-transcript')
+        throw new Error('Only a transcript the app made, formatted or of speech, can be deleted.');
+      // A transcript something still rests on stays: what cites it is rejected or removed first.
+      const cites = (c: { evidenceId: string }[]) => c.some((x) => x.evidenceId === evidenceId);
+      // Rejected or withdrawn, it rests on nothing any more.
+      const standing = <T extends { projectId: string; status: string; withdrawn?: unknown }>(all: T[]) =>
+        all.filter((x) => x.projectId === projectId && x.status !== 'rejected' && !x.withdrawn);
+      const citing: [number, string, string][] = [
+        [
+          standing(db.findings).filter((f) => cites(f.citations) || f.about?.evidenceId === evidenceId).length,
+          'finding',
+          'findings',
+        ],
+        [standing(db.facts).filter((f) => cites(f.citations)).length, 'chronology fact', 'chronology facts'],
+        [standing(db.people).filter((p) => cites(p.citations)).length, 'person in Who’s who', 'people in Who’s who'],
+        [
+          standing(db.reviewCells).filter((c) => c.evidenceId === evidenceId || cites(c.citations)).length,
+          'review table answer',
+          'review table answers',
+        ],
+        [
+          db.annotations.filter((a) => a.projectId === projectId && a.evidenceId === evidenceId).length,
+          'highlight',
+          'highlights',
+        ],
+      ];
+      const named = citing.filter(([n]) => n > 0).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
+      if (named.length > 0) {
+        const list = named.length === 1 ? named[0] : `${named.slice(0, -1).join(', ')} and ${named.at(-1)}`;
+        throw new Error(
+          `This transcript is cited by ${list}. Reject the findings, facts and answers, and remove the highlights, that cite it, then delete it.`,
+        );
+      }
+      ctx.storage.fullText.forgetDocument(projectId, evidenceId);
+      evidence.deleteTranscript(record, member.id);
+      ctx.storage.meaning.kick();
     },
 
     async findDocumentParts(projectId, evidenceId) {
