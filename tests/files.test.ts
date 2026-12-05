@@ -1648,6 +1648,7 @@ describe('deleting a transcript the app made', () => {
     const store = new Store(dir);
     const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
     const evidence = new EvidenceStore(dir, store, audit);
+    const events: AgentEvent[] = [];
     evidence.ocr = async () => ({ text: 'Invoice 7', confidence: 80 });
     const fx = fixture();
     fx.drive.put('/Case/invoice.png', fs.readFileSync(path.join(__dirname, 'fixtures', 'scan.png')));
@@ -1657,7 +1658,7 @@ describe('deleting a transcript the app made', () => {
       secrets: new MemorySecretStore(),
       evidence,
       openUrl: async () => {},
-      emit: () => {},
+      emit: (ev) => events.push(ev),
       chooseSavePath: async () => null,
       connectorFor: () => fx.drive,
       publicIp: async () => null,
@@ -1689,6 +1690,11 @@ describe('deleting a transcript the app made', () => {
     const id = await api.transcribeDocument(project.id, original.id, local);
     const made = store.db.evidence.find((e) => e.id === id)!;
     expect(evidence.hasCopy(made)).toBe(true);
+    // While it was written it was listed for the sidebar, with the model writing it, and it ended there too.
+    const listed = events.flatMap((e) => (e.type === 'ocr_job' && e.job.kind === 'transcribe' ? [e.job] : []));
+    expect(listed[0]).toMatchObject({ id: `transcribe:${original.id}`, stage: 'reading', by: 'Ollama · llava' });
+    expect(listed.at(-1)).toMatchObject({ stage: 'done' });
+    expect(evidence.transcribeJobs.size).toBe(0);
 
     // The original is not a transcript, and cannot be deleted this way.
     await expect(api.deleteTranscript(project.id, original.id)).rejects.toThrow(/Only a transcript/);

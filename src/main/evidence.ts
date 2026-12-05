@@ -231,6 +231,12 @@ export class EvidenceStore {
   readonly ocrJobs = new Map<string, OcrJob>();
   /** Told each time a document's reading by text recognition starts, moves on a page, or ends. */
   onOcrJob: ((job: OcrJob) => void) | null = null;
+  /** Transcripts a model is writing now, by document, listed and announced beside the readings. */
+  readonly transcribeJobs = new Map<string, OcrJob>();
+  /** Tell the screens how a transcript being written is getting on. */
+  tellJob(job: OcrJob): void {
+    this.onOcrJob?.({ ...job });
+  }
   /** Name of the recognizer behind `ocr`, recorded on every text version it produces. */
   ocrEngine = 'OCR';
   /** Decodes videos into still pictures. Set by the app; absent in most tests. */

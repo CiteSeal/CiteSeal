@@ -1,5 +1,5 @@
 // Transcripts made by an AI model: one document at a time, or sent as a batch.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { type BatchJob, type EvidenceRecord, type Project } from '../../shared/types';
 import { batchOf } from '../../shared/providers';
 import { seesPictures } from '../../shared/vision';
@@ -40,6 +40,12 @@ export function TranscribeDialog({
   /** Now, live at the usual price; or as a batch, answered within 24 hours for less, where the service takes one. */
   const [when, setWhen] = useState<'now' | 'batch'>('now');
   const [progress, setProgress] = useState<{ done: number; total: number; step: string } | null>(null);
+  /** Put away while it works: it goes on, listed in the sidebar, and says when it is done instead of opening it. */
+  const away = useRef(false);
+  const putAway = () => {
+    away.current = true;
+    onClose();
+  };
   useEffect(
     () =>
       onAgentEvent((ev) => {
@@ -83,16 +89,24 @@ export function TranscribeDialog({
     }
     setProgress({ done: 0, total: 0, step: 'Starting' });
     try {
-      onDone(await api.transcribeDocument(project.id, record.id, chosen!.profileId, from, chosen!.model));
+      const made = await api.transcribeDocument(project.id, record.id, chosen!.profileId, from, chosen!.model);
+      if (away.current) {
+        // The screen it was asked from may have moved on: the new transcript is listed, not opened.
+        await ctx.act(async () => {});
+        ctx.notify(`The transcript of ${record.name} is saved under it.`, 'info');
+        return;
+      }
+      onDone(made);
       ctx.notify(`Copy of ${record.name} saved under it.`, 'info');
     } catch (err) {
-      ctx.notify(errorText(err));
+      ctx.notify(away.current ? `${record.name} was not transcribed: ${errorText(err)}` : errorText(err));
+      if (away.current) return;
       setBusy(false);
       setProgress(null);
     }
   };
   return (
-    <Modal title={`Transcribe ${record.name}`} onClose={() => !busy && onClose()}>
+    <Modal title={`Transcribe ${record.name}`} onClose={() => (busy && !batched ? putAway() : !busy && onClose())}>
       <div className="stack">
         <p className="muted">
           Makes a PDF copy with each page's headings, lists and tables, saved next to the original. Check anything
@@ -169,9 +183,18 @@ export function TranscribeDialog({
           </div>
         )}
         <div className="row end">
-          <button disabled={busy} onClick={onClose}>
-            Cancel
-          </button>
+          {busy && !batched ? (
+            <button
+              title="Put this away: the transcript goes on being written, and the sidebar shows how far it has got"
+              onClick={putAway}
+            >
+              Keep working
+            </button>
+          ) : (
+            <button disabled={busy} onClick={onClose}>
+              Cancel
+            </button>
+          )}
           <button className="primary" disabled={busy || !profile} onClick={() => void run()}>
             {busy ? 'Working…' : batched ? 'Send as a batch' : 'Transcribe'}
           </button>

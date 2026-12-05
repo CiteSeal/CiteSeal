@@ -10,11 +10,13 @@ import { onAgentEvent } from './api';
 export function useOcrJob(evidenceId: string, known: readonly OcrJob[] = [], alsoOf?: string): OcrJob | null {
   // A text version of a document is made by reading the document it was made from, which is whose job this is.
   const mine = (id: string) => id === evidenceId || id === alsoOf;
-  const [job, setJob] = useState<OcrJob | null>(() => known.find((j) => mine(j.evidenceId)) ?? null);
+  // A transcript being written is not a reading: only readings by text recognition are this document's job here.
+  const reading = (j: OcrJob) => !j.kind && mine(j.evidenceId);
+  const [job, setJob] = useState<OcrJob | null>(() => known.find(reading) ?? null);
   useEffect(() => {
-    setJob(known.find((j) => mine(j.evidenceId)) ?? null);
+    setJob(known.find(reading) ?? null);
     return onAgentEvent((ev) => {
-      if (ev.type !== 'ocr_job' || !mine(ev.job.evidenceId)) return;
+      if (ev.type !== 'ocr_job' || ev.job.kind || !mine(ev.job.evidenceId)) return;
       setJob(ev.job.stage === 'reading' ? ev.job : null);
     });
     // `known` is only the starting point: a new list of it is no reason to forget what has been heard since.

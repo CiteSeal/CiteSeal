@@ -1726,8 +1726,13 @@ export type AgentEvent =
  * page until the last. Kept only while it runs: the text read is cached with the document after.
  */
 export interface OcrJob {
-  /** "ocr:<evidenceId>". */
+  /** "ocr:<evidenceId>", or "transcribe:<evidenceId>" for a transcript a model is writing. */
   id: string;
+  /** A transcript a model is writing, page by page, rather than a reading by text recognition. */
+  kind?: 'transcribe';
+  /** For a transcript: the model writing it ("Qwen Token Plan · qwen3.8-flash"), and what it is doing now. */
+  by?: string;
+  step?: string;
   projectId: string;
   evidenceId: string;
   name: string;

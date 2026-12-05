@@ -354,8 +354,14 @@ app does not find (see [Tables on a scanned page](#tables-on-a-scanned-page)) be
   The dialog says whether the model is private or public before anything is sent. Viewers cannot make transcripts
   ([roles](10-teams.md#roles)).
 
+  You do not have to wait with it. While it works, press **Keep working** or close the dialog: the transcript goes
+  on being written, and the sidebar lists it at the bottom, beside documents being read by text recognition, with
+  what it is doing, how many pages are done, for how long, and a bar (point at it to see which model is writing it).
+  Click it there to open the document. When it is done, a notice says the transcript is saved under the original,
+  or why it was not.
+
   With Claude, OpenAI, Qwen or Moonshot (Kimi), the dialog also asks when:
-  - **Now:** you wait while it works, at the usual price.
+  - **Now:** it works while you watch, at the usual price.
   - **Within 24 hours:** every page is sent at once as a batch, which those providers charge less for: about half
     price (Moonshot: about 40% less). You can close the dialog and keep working. The batch is listed under **Sent as
     a batch** on the Files tab, with how many pages are answered. The app checks every few minutes, and also when it

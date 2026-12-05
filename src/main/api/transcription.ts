@@ -1,4 +1,4 @@
-import type { Api, EvidenceRecord, BatchJob } from '../../shared/types';
+import type { Api, EvidenceRecord, BatchJob, OcrJob } from '../../shared/types';
 import { batchOf, modelOf } from '../../shared/providers';
 import { createModelProvider, describeModelError } from '../models';
 import { type TranscribeRun } from '../forensics/transcribe';
@@ -56,6 +56,7 @@ export function transcriptionMethods(
         client,
         model: modelOf(profile),
       });
+      let ended: ((stage: 'done' | 'failed') => void) | undefined;
       try {
         const runWith =
           from === 'ocr'
@@ -63,8 +64,31 @@ export function transcriptionMethods(
                 formatFromOcr({ evidence, audit, scanLines, render: deps.freeze }, rec, actor, run)
             : transcribe;
         const job = `transcribe:${evidenceId}`;
-        const onProgress = (done: number, total: number, step: string) =>
+        // Listed in the sidebar while it works, so the dialog can be put away and the work followed there.
+        const listed: OcrJob = {
+          id: job,
+          kind: 'transcribe',
+          projectId,
+          evidenceId,
+          name: record.name,
+          stage: 'reading',
+          done: 0,
+          total: 0,
+          startedAt: now(),
+          by: `${profile.name} · ${profile.model}`,
+          step: 'Starting',
+        };
+        evidence.transcribeJobs.set(evidenceId, listed);
+        evidence.tellJob(listed);
+        ended = (stage) => {
+          evidence.transcribeJobs.delete(evidenceId);
+          evidence.tellJob({ ...listed, stage });
+        };
+        const onProgress = (done: number, total: number, step: string) => {
           deps.emit({ chatId: job, type: 'progress', done, total, step });
+          Object.assign(listed, { done, total, step });
+          evidence.tellJob(listed);
+        };
         const { record: made } = await runWith(record, member.id, {
           onProgress,
           profile,
@@ -73,8 +97,10 @@ export function transcriptionMethods(
           client: { clientIp: client.ip, clientHost: client.host, clientPublicIp: await publicIpFor(profile, project) },
         });
         if (from === 'pictures') learnVision(profile, true);
+        ended?.('done');
         return made.id;
       } catch (err) {
+        ended?.('failed');
         const text = describeModelError(err);
         if (NO_PICTURES.test(text)) learnVision(profile, false);
         throw new Error(text, { cause: err });

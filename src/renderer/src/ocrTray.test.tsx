@@ -63,6 +63,39 @@ describe('documents being read by text recognition, in the sidebar', () => {
     act(() =>
       send({ chatId: 'ocr:ev_2', type: 'ocr_job', job: job({ id: 'ocr:ev_2', evidenceId: 'ev_2', stage: 'failed' }) }),
     );
-    expect(screen.queryByLabelText('Text recognition')).toBeNull();
+    expect(screen.queryByLabelText('Text recognition and transcripts')).toBeNull();
+  });
+
+  it('shows a transcript being written beside a reading of the same document, with the model in its title', () => {
+    let send: (ev: AgentEvent) => void = () => {};
+    window.bridge = {
+      invoke: async () => ({ ok: true, value: null }),
+      onAgentEvent: (handler: (ev: AgentEvent) => void) => {
+        send = handler;
+        return () => {};
+      },
+      onStateChanged: () => () => {},
+    } as unknown as typeof window.bridge;
+    const writing = job({
+      id: 'transcribe:ev_1',
+      kind: 'transcribe',
+      step: 'Transcribing pages',
+      done: 45,
+      total: 109,
+      by: 'DeepSeek · deepseek-flash',
+    });
+    const ctx = { state: { ocrJobs: [job(), writing] } } as unknown as Ctx;
+    render(<OcrTray ctx={ctx} openDocument={() => {}} />);
+    const rows = screen.getAllByTitle(/Jail Log\.pdf/);
+    expect(rows).toHaveLength(2);
+    const transcribing = screen.getByTitle(/by DeepSeek · deepseek-flash/);
+    expect(transcribing.textContent?.replace(/\u00a0/g, ' ')).toBe(
+      'Jail Log.pdfTranscribing · 45 of 109 pages · 1 min',
+    );
+
+    // The transcript ends; the reading of the same document stays.
+    act(() => send({ chatId: 'transcribe:ev_1', type: 'ocr_job', job: { ...writing, stage: 'done' } }));
+    expect(screen.getAllByTitle(/Jail Log\.pdf/)).toHaveLength(1);
+    expect(screen.getByTitle(/Jail Log\.pdf/).textContent).toContain('Reading text');
   });
 });
