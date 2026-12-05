@@ -51,7 +51,9 @@
   it against the original. See [chapter 14](14-file-types.md#handwriting).
 - **Watch a whole video for you.** The assistant samples frames. You can play a video yourself and capture frames
   (see [chapter 3](03-files.md#reviewing-a-video)).
-- **Acquire files over 200 MB.**
+- **Acquire files over 200 MB.** No file larger than 200 MB is acquired, whatever its kind, a video or a recording
+  included. The automated checks list such a file as larger than the limit, and opening one says so (see the table
+  below).
 - **Verify OneDrive for Business fingerprints.** That service supplies its own kind of fingerprint, which the app
   records but does not yet check. The app's own fingerprint is still taken and checked.
 - **Highlight words on a picture, or highlight video.** A scanned PDF can be highlighted by recognized words or by
@@ -137,6 +139,7 @@
 | The assistant replies but never opens anything | The model cannot use the app's tools to open documents (it lacks "tool calling"). Choose a different model. |
 | "Looked at picture" fails | The model or its provider does not accept pictures. Use a model that can read pictures ("vision") for that session. |
 | The browser sign-in to a storage service ends with an error | The settings your organization registered with Dropbox or Microsoft for the app (the redirect address or permissions) do not match [chapter 9](09-sources-and-cloud-storage.md). |
+| "… is 350 MB, larger than the 200 MB the app can acquire for this kind of file" | The file is over the 200 MB limit and cannot be opened in the app. If only part of it matters (one chapter of a long video, say), save that part as a file of its own in the project's folder and open that. |
 | "is outside the folder this source is limited to" | The assistant tried to reach a file outside the project's folder. Add that folder as a source if it should be in scope. |
 | A highlight or quote on a word that is now read differently | A scan read by OCR is read again the first time it is opened after the app began reading scans differently, and when you press **Read again with text recognition**. A highlight or a finding made earlier keeps the words it was made with, and stays on record, with its comment. If OCR now reads one of those words another way, the highlight may not be drawn on the page where it was, because its words are no longer there. Select the words again as they are now and make a new highlight, and ask the assistant to record the finding again, which checks the quote against the page as it reads now. The earlier ones stay, so the change is on record. A text version made by the earlier reading is checked against the words it holds. |
 | A finding was not recorded: "citations could not be verified" | The quote was not word for word on that page. The assistant normally re-reads and tries again; if not, ask it to. |

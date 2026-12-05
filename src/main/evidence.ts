@@ -1,4 +1,5 @@
 import { transcriptPages } from './forensics/transcribe';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import path from 'node:path';
@@ -14,7 +15,14 @@ import type {
 } from '../shared/types';
 import type { AuditLog } from './audit';
 import type { Connector } from './connectors/types';
-import { CloudApiError, MAX_DOWNLOAD_BYTES } from './connectors/types';
+import {
+  type AcquisitionLimits,
+  acquisitionRoute,
+  CloudApiError,
+  DEFAULT_LIMITS,
+  refusalText,
+  sizeText,
+} from './connectors/types';
 import {
   type ExtractedText,
   type ExtractOptions,
@@ -62,6 +70,51 @@ async function unpackAttachment(
 }
 
 export class IntegrityError extends Error {}
+
+/**
+ * A record too large to read into memory was asked for as a Buffer (`readVerified`). Code that reads such a file works
+ * from the file on disk, through `EvidenceStore.verifiedPath`.
+ */
+export class TooLargeForMemory extends Error {}
+
+/**
+ * Free space left over on the volume after a file streamed into the store, so that acquiring a large file never fills
+ * the disk to the last byte (the app's database and audit log are written on the same volume).
+ */
+const ROOM_TO_SPARE = 512 * 1024 * 1024;
+
+/** How much space is free for this process on the volume of `dir`, in bytes. */
+function freeSpaceAt(dir: string): number {
+  const s = fs.statfsSync(dir);
+  return s.bavail * s.bsize;
+}
+
+/**
+ * What tells one state of a file on disk from another: its device and inode, size, and modification and change times
+ * to the nanosecond. Writing to a file, replacing it, or changing its permissions changes its change time, which
+ * ordinary tools cannot set back, so a verification remembered against this is let go by any such change.
+ */
+function fileStamp(file: string): string | null {
+  try {
+    const s = fs.statSync(file, { bigint: true });
+    return `${s.dev}:${s.ino}:${s.size}:${s.mtimeNs}:${s.ctimeNs}`;
+  } catch {
+    return null;
+  }
+}
+
+/** A file's SHA-256, read from disk a piece at a time. */
+async function sha256OfFile(file: string): Promise<string> {
+  const hash = createHash('sha256');
+  for await (const piece of fs.createReadStream(file, { highWaterMark: 1024 * 1024 })) hash.update(piece as Buffer);
+  return hash.digest('hex');
+}
+
+/** Every byte of `piece` written: a write to a file may take fewer bytes than it was given. */
+async function writeAll(out: fs.promises.FileHandle, piece: Uint8Array): Promise<void> {
+  let off = 0;
+  while (off < piece.length) off += (await out.write(piece, off, piece.length - off)).bytesWritten;
+}
 
 /** `pages` 3 to 5 of a text, as a text of its own with its pages numbered from 1: the page flags move with the pages. */
 function textOfPages(text: ExtractedText, from: number, to: number): ExtractedText {
@@ -254,6 +307,22 @@ export class EvidenceStore {
    * screen, by search, by the assistant): each is tried against it once, not every time. Kept in memory only.
    */
   private readonly refused = new Map<string, Set<string>>();
+  /**
+   * Which files may be acquired, and which are streamed to disk rather than read into memory (`acquisitionRoute`).
+   * Tests set smaller limits, so the large-file path is tried on small files.
+   */
+  limits: AcquisitionLimits = DEFAULT_LIMITS;
+  /** How many bytes are free on the volume of a folder. Tests replace it to play a full disk. */
+  freeBytes: (dir: string) => number = freeSpaceAt;
+  /** Files being streamed in: here until their SHA-256 is known, then renamed into place, or deleted on failure. */
+  private readonly incoming: string;
+  /**
+   * Copies `verifiedPath` has hashed and found right, by path, with the state of the file when it was hashed
+   * (`fileStamp`). A copy found in the same state again is not hashed again; one that has changed in any way is.
+   */
+  private readonly verifiedFiles = new Map<string, string>();
+  /** Copies being hashed by `verifiedPath` now, so two readers asking at once wait for the one hashing. */
+  private readonly verifying = new Map<string, Promise<void>>();
 
   constructor(
     dataDir: string,
@@ -262,10 +331,12 @@ export class EvidenceStore {
   ) {
     this.dir = path.join(dataDir, 'evidence');
     this.tmp = path.join(dataDir, 'evidence-working');
+    this.incoming = path.join(dataDir, 'evidence-incoming');
     fs.mkdirSync(this.dir, { recursive: true });
-    // Nothing from an earlier run is left lying around, even after a crash.
+    // Nothing from an earlier run is left lying around, even after a crash: working copies, and files half streamed in.
     fs.rmSync(this.tmp, { recursive: true, force: true });
     fs.mkdirSync(this.tmp, { recursive: true });
+    fs.rmSync(this.incoming, { recursive: true, force: true });
   }
 
   /** Where a document's bytes are, or would be put: the sealed copy if there is one, else the working copy. */
@@ -277,6 +348,80 @@ export class EvidenceStore {
   private putBytes(sha256: string, bytes: Buffer, keep: boolean): void {
     const file = path.join(keep ? this.dir : this.tmp, sha256);
     if (!fs.existsSync(file)) atomicWrite(file, bytes, keep ? 0o444 : 0o600);
+  }
+
+  /**
+   * Download a file too large for memory (`acquisitionRoute` says `stream`) into the store a piece at a time, working
+   * out its SHA-256, and the source's own hash where the connector can (`hasher`), as the pieces go by. Nothing is held
+   * whole in memory. The pieces go to a file of their own in `incoming`, which is renamed to its SHA-256 beside the
+   * other copies (sealed if `keep`, else working) only once that is known, the source's hash matched, and it is the
+   * one `expect`ed when one is; otherwise, and on any failure, it is deleted. So a failed or broken-off download leaves
+   * nothing behind and can simply be tried again. `placed` says whether the copy is now in the store.
+   */
+  private async streamIn(
+    connector: Connector,
+    entry: CloudEntry,
+    opts: { keep: boolean; providerHash?: { algo: string; value: string }; expect?: string },
+  ): Promise<{ sha256: string; size: number; verified: boolean | null; placed: boolean }> {
+    if (!connector.downloadStream)
+      throw new Error(
+        `"${entry.name}" is ${sizeText(entry.size ?? 0)}. A file over ${sizeText(this.limits.inMemory)} can be acquired only from a place the app reads a piece at a time, and this one is not read that way.`,
+      );
+    const need = (entry.size ?? 0) + ROOM_TO_SPARE;
+    // The folder for files coming in is on the same volume as the copies, so the rename into place is not a copy.
+    const free = this.freeBytes(this.dir);
+    if (free < need) throw new Error(this.noRoomText(entry, free, need));
+    const theirs = opts.providerHash ? (connector.hasher?.(opts.providerHash.algo) ?? null) : null;
+    const ours = createHash('sha256');
+    const partial = path.join(this.incoming, `${newId('in')}.partial`);
+    let size = 0;
+    try {
+      // Made only while something is coming in, and taken away again once nothing is.
+      fs.mkdirSync(this.incoming, { recursive: true });
+      const out = await fs.promises.open(partial, 'wx', 0o600);
+      try {
+        for await (const piece of connector.downloadStream(entry)) {
+          size += piece.length;
+          // The source said a smaller size; what it sends is not let past the limit.
+          if (size > this.limits.large) throw new Error(refusalText(entry.name, size, this.limits));
+          ours.update(piece);
+          theirs?.update(piece);
+          await writeAll(out, piece);
+        }
+        await out.sync();
+      } finally {
+        await out.close();
+      }
+      const sha256 = ours.digest('hex');
+      const verified = theirs ? theirs.digest() === opts.providerHash!.value : null;
+      const file = path.join(opts.keep ? this.dir : this.tmp, sha256);
+      const placed = verified !== false && (opts.expect === undefined || opts.expect === sha256);
+      if (placed && !fs.existsSync(file)) {
+        fs.chmodSync(partial, opts.keep ? 0o444 : 0o600);
+        fs.renameSync(partial, file);
+      }
+      return { sha256, size, verified, placed };
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOSPC')
+        throw new Error(this.noRoomText(entry, null, need), { cause: err });
+      throw err;
+    } finally {
+      fs.rmSync(partial, { force: true });
+      try {
+        fs.rmdirSync(this.incoming);
+      } catch {
+        /* another file is still coming in */
+      }
+    }
+  }
+
+  /** Why a large file was not acquired for want of space, in words a person can act on. */
+  private noRoomText(entry: CloudEntry, free: number | null, need: number): string {
+    const room = free === null ? 'the disk filled up while it was being copied' : `${sizeText(free)} is free there`;
+    return (
+      `There is not enough free space on this computer to acquire "${entry.name}" (${sizeText(entry.size ?? 0)}): ` +
+      `the app needs ${sizeText(need)} where it keeps its copies, and ${room}. Free some space, then try again.`
+    );
   }
 
   /**
@@ -462,11 +607,16 @@ export class EvidenceStore {
       );
     }
     let entry;
-    let bytes;
+    let bytes: Buffer | null = null;
+    let streamed: string | null = null;
     try {
       entry = await this.statAgain(rec, found);
-      // What was acquired was within the limit, so a file over it is no longer that file; it is not fetched to find out.
-      bytes = (entry.size ?? 0) > MAX_DOWNLOAD_BYTES ? null : await found.connector.download(entry);
+      // What was acquired was within its limit, so a file over it is no longer that file; it is not fetched to find
+      // out. A file too large for memory is streamed to disk, and kept only if it is the one on record.
+      const route = acquisitionRoute(rec.name, entry.size, this.limits);
+      if (route === 'memory') bytes = await found.connector.download(entry);
+      else if (route === 'stream')
+        streamed = (await this.streamIn(found.connector, entry, { keep: false, expect: rec.sha256 })).sha256;
     } catch (err) {
       // The provider says this account may not see the file, or that it is not there. Its own wording is of no use to a reader.
       if (err instanceof CloudApiError && [401, 403, 404, 409].includes(err.status)) {
@@ -477,8 +627,8 @@ export class EvidenceStore {
       }
       throw err;
     }
-    const nowSha256 = bytes ? sha256Hex(bytes) : null;
-    if (!bytes || nowSha256 !== rec.sha256) {
+    const nowSha256 = bytes ? sha256Hex(bytes) : streamed;
+    if (nowSha256 === null || nowSha256 !== rec.sha256) {
       this.audit.append({
         actor: 'system',
         projectId: rec.projectId,
@@ -488,7 +638,7 @@ export class EvidenceStore {
           path: rec.path,
           recordedSha256: rec.sha256,
           nowSha256,
-          ...(bytes ? {} : { nowSize: entry.size }),
+          ...(nowSha256 ? {} : { nowSize: entry.size }),
           recordedVersion: rec.version,
           nowVersion: entry.version ?? null,
         },
@@ -498,7 +648,7 @@ export class EvidenceStore {
           'Open it again with open_document to acquire the current version as a new record.',
       );
     }
-    this.putBytes(rec.sha256, bytes, false);
+    if (bytes) this.putBytes(rec.sha256, bytes, false);
   }
 
   get(evidenceId: string, projectId: string): EvidenceRecord {
@@ -1282,8 +1432,16 @@ export class EvidenceStore {
     );
   }
 
-  /** Read the stored bytes, re-hashing them so silent corruption or tampering is caught on every use. */
+  /**
+   * Read the stored bytes, re-hashing them so silent corruption or tampering is caught on every use. A record larger
+   * than the in-memory limit is refused (`TooLargeForMemory`): it is read from disk, through `verifiedPath`.
+   */
   readVerified(rec: EvidenceRecord): Buffer {
+    if (rec.size > this.limits.inMemory)
+      throw new TooLargeForMemory(
+        `"${rec.name}" is ${sizeText(rec.size)}, too large to read into memory (the limit is ${sizeText(this.limits.inMemory)}). ` +
+          'Code that reads a file this large must read it from disk, through EvidenceStore.verifiedPath.',
+      );
     if (!this.hasCopy(rec)) {
       throw new Error(
         `"${rec.name}" is not held on this computer at the moment. Open it with open_document to read it again from its source.`,
@@ -1294,6 +1452,51 @@ export class EvidenceStore {
       throw new IntegrityError(`Stored copy of "${rec.name}" no longer matches its recorded SHA-256 ${rec.sha256}.`);
     }
     return bytes;
+  }
+
+  /**
+   * Where the copy of a document is on this computer, once its SHA-256 has been checked: for a reader that works from
+   * the file on disk, opening it by path and reading what it needs where it needs it, so that a file of any size (a
+   * 20 GB mailbox, say) is never read into memory. Like `readVerified`, it needs the copy at hand: call `ensure` first,
+   * and `hold` the document for as long as it is being read, or a working copy may be let go under the reader.
+   *
+   * The copy is hashed from disk a piece at a time, and the check is remembered for as long as the file stays exactly
+   * as it was then (`fileStamp`: the same file, size, modification and change times), so a large file is hashed once
+   * while it is in use rather than at every read; any change to the file, a working copy fetched again included, has
+   * it hashed again. A copy that does not match its recorded SHA-256 is an `IntegrityError`, as from `readVerified`.
+   */
+  async verifiedPath(rec: EvidenceRecord): Promise<string> {
+    if (!this.hasCopy(rec)) {
+      throw new Error(
+        `"${rec.name}" is not held on this computer at the moment. Open it with open_document to read it again from its source.`,
+      );
+    }
+    const file = this.blobPath(rec.sha256);
+    for (;;) {
+      if (this.verifiedFiles.get(file) === fileStamp(file)) return file;
+      const pending = this.verifying.get(file);
+      if (!pending) break;
+      // Someone else is hashing this copy now: wait for them, then look again.
+      await pending.catch(() => undefined);
+    }
+    const check = this.verifyFile(rec, file);
+    this.verifying.set(file, check);
+    try {
+      await check;
+    } finally {
+      this.verifying.delete(file);
+    }
+    return file;
+  }
+
+  /** Hash `file` for `verifiedPath`, and remember that it matched if it did and did not change while being hashed. */
+  private async verifyFile(rec: EvidenceRecord, file: string): Promise<void> {
+    this.verifiedFiles.delete(file);
+    const before = fileStamp(file);
+    const sha256 = await sha256OfFile(file);
+    if (sha256 !== rec.sha256)
+      throw new IntegrityError(`Stored copy of "${rec.name}" no longer matches its recorded SHA-256 ${rec.sha256}.`);
+    if (before !== null && before === fileStamp(file)) this.verifiedFiles.set(file, before);
   }
 
   /**
@@ -1337,9 +1540,9 @@ export class EvidenceStore {
     if (!connector.within(entry, source.root)) {
       throw new OutOfScopeError(`"${entry.path}" is outside the folder this source is limited to.`);
     }
-    if ((entry.size ?? 0) > MAX_DOWNLOAD_BYTES) {
-      throw new Error(`"${entry.name}" is larger than the ${MAX_DOWNLOAD_BYTES / 1024 / 1024} MB acquisition limit.`);
-    }
+    // Up to the in-memory limit a file is downloaded whole, as always; over it, only a kind read from disk, streamed.
+    const route = acquisitionRoute(entry.name, entry.size, this.limits);
+    if (route === 'refuse') throw new Error(refusalText(entry.name, entry.size, this.limits));
 
     // Same file at the same provider version: reuse the stored copy after re-verifying it.
     const existing = this.store.db.evidence.find(
@@ -1355,7 +1558,8 @@ export class EvidenceStore {
     if (existing && existing.acquiredBy.replace(/^agent:/, '') === actor.replace(/^agent:/, '')) {
       try {
         await this.ensure(existing);
-        this.readVerified(existing);
+        if (existing.size > this.limits.inMemory) await this.verifiedPath(existing);
+        else this.readVerified(existing);
         return existing;
       } catch (err) {
         if (!(err instanceof IntegrityError)) throw err;
@@ -1363,32 +1567,27 @@ export class EvidenceStore {
       }
     }
 
-    let bytes = await connector.download(entry);
-    let verified = this.checkProviderHash(connector, entry.providerHash, bytes);
+    const kept =
+      route === 'stream'
+        ? await this.acquireStreamed(connector, entry, fileRef)
+        : await this.acquireInMemory(connector, entry, fileRef);
+    entry = kept.entry;
+    const { sha256, size, verified } = kept;
     if (verified === false) {
-      // The file may have changed between stat and download; take one fresh look before failing.
-      entry = await connector.stat(fileRef);
-      bytes = await connector.download(entry);
-      verified = this.checkProviderHash(connector, entry.providerHash, bytes);
-      if (verified === false) {
-        this.audit.append({
-          actor: logActor,
-          projectId,
-          action: 'evidence.integrity_failure',
-          detail: { provider: source.provider, path: entry.path, providerHash: entry.providerHash, ...onBehalf },
-        });
-        // A folder on this computer reports no hash of its own: the app hashes the file when it lists it and again
-        // when it reads it, so a mismatch means the file changed while it was being read.
-        throw new IntegrityError(
-          source.provider === 'local'
-            ? `"${entry.name}" changed while it was being read: it did not read the same twice in a row. Try again once nothing is writing to it.`
-            : `Downloaded bytes for "${entry.name}" do not match the hash ${source.provider} reports.`,
-        );
-      }
+      this.audit.append({
+        actor: logActor,
+        projectId,
+        action: 'evidence.integrity_failure',
+        detail: { provider: source.provider, path: entry.path, providerHash: entry.providerHash, ...onBehalf },
+      });
+      // A folder on this computer reports no hash of its own: the app hashes the file when it lists it and again
+      // when it reads it, so a mismatch means the file changed while it was being read.
+      throw new IntegrityError(
+        source.provider === 'local'
+          ? `"${entry.name}" changed while it was being read: it did not read the same twice in a row. Try again once nothing is writing to it.`
+          : `Downloaded bytes for "${entry.name}" do not match the hash ${source.provider} reports.`,
+      );
     }
-
-    const sha256 = sha256Hex(bytes);
-    this.putBytes(sha256, bytes, this.keepCopies?.() ?? true);
 
     const rec: EvidenceRecord = {
       id: newId('ev'),
@@ -1400,7 +1599,7 @@ export class EvidenceStore {
       path: entry.path,
       ...(inFolderOf(entry.path, source.root) !== undefined ? { inFolder: inFolderOf(entry.path, source.root) } : {}),
       version: entry.version ?? null,
-      size: bytes.length,
+      size,
       sha256,
       providerHash: entry.providerHash ?? null,
       providerHashVerified: verified,
@@ -1428,6 +1627,43 @@ export class EvidenceStore {
     });
     this.onAcquire?.(rec);
     return rec;
+  }
+
+  /**
+   * A file up to the in-memory limit, downloaded whole, hashed and checked against the source's own hash; if that does
+   * not match, the file may have changed between stat and download, so it is looked at and downloaded once more. Kept
+   * (`putBytes`) only when it matched or there was nothing to match. `entry` is the one last looked at.
+   */
+  private async acquireInMemory(
+    connector: Connector,
+    entry: CloudEntry,
+    fileRef: string,
+  ): Promise<{ entry: CloudEntry; sha256: string; size: number; verified: boolean | null }> {
+    let bytes = await connector.download(entry);
+    let verified = this.checkProviderHash(connector, entry.providerHash, bytes);
+    if (verified === false) {
+      entry = await connector.stat(fileRef);
+      bytes = await connector.download(entry);
+      verified = this.checkProviderHash(connector, entry.providerHash, bytes);
+    }
+    const sha256 = sha256Hex(bytes);
+    if (verified !== false) this.putBytes(sha256, bytes, this.keepCopies?.() ?? true);
+    return { entry, sha256, size: bytes.length, verified };
+  }
+
+  /** The same for a file too large for memory, streamed to disk (`streamIn`), and looked at again the same way. */
+  private async acquireStreamed(
+    connector: Connector,
+    entry: CloudEntry,
+    fileRef: string,
+  ): Promise<{ entry: CloudEntry; sha256: string; size: number; verified: boolean | null }> {
+    const keep = this.keepCopies?.() ?? true;
+    let got = await this.streamIn(connector, entry, { keep, providerHash: entry.providerHash });
+    if (got.verified === false) {
+      entry = await connector.stat(fileRef);
+      got = await this.streamIn(connector, entry, { keep, providerHash: entry.providerHash });
+    }
+    return { entry, sha256: got.sha256, size: got.size, verified: got.verified };
   }
 
   private checkProviderHash(

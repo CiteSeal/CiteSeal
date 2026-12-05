@@ -1,6 +1,15 @@
 import { createHash } from 'node:crypto';
 import type { CloudEntry, CloudPage, SourceAnchor } from '../../shared/types';
-import { CloudApiError, type Connector, type ConnectorDeps, ensureOk, FolderNotReachable, pathWithin } from './types';
+import {
+  CloudApiError,
+  type Connector,
+  type ConnectorDeps,
+  ensureOk,
+  FolderNotReachable,
+  type IncrementalHash,
+  pathWithin,
+  responsePieces,
+} from './types';
 
 const API = 'https://api.dropboxapi.com/2';
 const CONTENT = 'https://content.dropboxapi.com/2';
@@ -43,6 +52,36 @@ export function dropboxContentHash(bytes: Buffer): string {
     );
   }
   return outer.digest('hex');
+}
+
+/**
+ * The Dropbox content hash worked out a piece at a time, whatever size the pieces come in: each 4 MB block is hashed
+ * as its bytes arrive, so no more than one block's digest is pending and nothing is held but the two hashes.
+ */
+export function dropboxContentHasher(): IncrementalHash {
+  const outer = createHash('sha256');
+  let block = createHash('sha256');
+  let inBlock = 0;
+  return {
+    update(chunk) {
+      let off = 0;
+      while (off < chunk.length) {
+        const take = Math.min(BLOCK - inBlock, chunk.length - off);
+        block.update(chunk.subarray(off, off + take));
+        inBlock += take;
+        off += take;
+        if (inBlock === BLOCK) {
+          outer.update(block.digest());
+          block = createHash('sha256');
+          inBlock = 0;
+        }
+      }
+    },
+    digest() {
+      if (inBlock > 0) outer.update(block.digest());
+      return outer.digest('hex');
+    },
+  };
 }
 
 export class DropboxConnector implements Connector {
@@ -114,6 +153,15 @@ export class DropboxConnector implements Connector {
   }
 
   async download(entry: CloudEntry): Promise<Buffer> {
+    return Buffer.from(await (await this.fetchContent(entry)).arrayBuffer());
+  }
+
+  /** The same download, read as it arrives (one request: Dropbox sends the whole file in its answer). */
+  async *downloadStream(entry: CloudEntry): AsyncIterable<Uint8Array> {
+    yield* responsePieces(await this.fetchContent(entry), 'Dropbox download');
+  }
+
+  private async fetchContent(entry: CloudEntry): Promise<Response> {
     // Download by rev so the bytes are exactly the version that was just stat'ed.
     const target = entry.version ? `rev:${entry.version}` : entry.ref;
     const res = await this.deps.fetch(`${CONTENT}/files/download`, {
@@ -123,7 +171,7 @@ export class DropboxConnector implements Connector {
         'Dropbox-API-Arg': JSON.stringify({ path: target }),
       },
     });
-    return Buffer.from(await (await ensureOk(res, 'Dropbox download')).arrayBuffer());
+    return ensureOk(res, 'Dropbox download');
   }
 
   /**
@@ -187,5 +235,9 @@ export class DropboxConnector implements Connector {
 
   recomputeHash(algo: string, bytes: Buffer): string | null {
     return algo === 'dropbox-content-hash' ? dropboxContentHash(bytes) : null;
+  }
+
+  hasher(algo: string): IncrementalHash | null {
+    return algo === 'dropbox-content-hash' ? dropboxContentHasher() : null;
   }
 }

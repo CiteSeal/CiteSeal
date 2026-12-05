@@ -379,8 +379,17 @@ export function aroundDerived(c: Connector): Connector {
     },
     search: async (query, root, limit) => (await c.search(query, root, limit)).filter((e) => !ours(e)),
     download: (entry) => (ours(entry) ? Promise.reject(no()) : c.download(entry)),
+    ...(c.downloadStream
+      ? {
+          async *downloadStream(entry: CloudEntry) {
+            if (ours(entry)) throw no();
+            yield* c.downloadStream!(entry);
+          },
+        }
+      : {}),
     within: (entry, root) => c.within(entry, root),
     recomputeHash: (algo, bytes) => c.recomputeHash(algo, bytes),
+    ...(c.hasher ? { hasher: (algo: string) => c.hasher!(algo) } : {}),
     ...(c.anchorOf ? { anchorOf: (folder: CloudEntry) => c.anchorOf!(folder) } : {}),
     ...(c.locate ? { locate: (anchor: SourceAnchor, ref?: string) => c.locate!(anchor, ref) } : {}),
   };

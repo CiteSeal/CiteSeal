@@ -13,7 +13,7 @@ import type {
 } from '../shared/types';
 import type { AuditLog } from './audit';
 import type { Connector } from './connectors/types';
-import { MAX_DOWNLOAD_BYTES } from './connectors/types';
+import { IN_MEMORY_LIMIT } from './connectors/types';
 import { DERIVED_FOLDER } from './connectors/derived';
 import type { AccessInfo, EvidenceStore } from './evidence';
 import { now } from './util';
@@ -190,7 +190,9 @@ export function createSearch(deps: {
         path: entry.path,
         version: entry.version ?? null,
       };
-      if ((entry.size ?? 0) > MAX_DOWNLOAD_BYTES) {
+      // Text is read from a file held in memory, so a file too large for that is not read for search, whatever its
+      // kind; a kind with a reader that works from disk is still acquired when it is opened.
+      if ((entry.size ?? 0) > IN_MEMORY_LIMIT) {
         fullText.putSkipped(base, 'larger than the acquisition limit', now());
         reading.failed.push({ name: entry.name, path: entry.path, reason: 'larger than the acquisition limit' });
         continue;

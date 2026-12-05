@@ -1,7 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { CloudEntry, CloudPage, SourceProvider } from '../../shared/types';
-import { type Connector, hexDigest, pathWithin } from './types';
+import {
+  type Connector,
+  hexDigest,
+  IN_MEMORY_LIMIT,
+  type IncrementalHash,
+  incrementalDigest,
+  pathWithin,
+} from './types';
+
+/** How a file on disk is told to have changed: its modification time and size, as `version` gives them. */
+const versionOf = (stat: fs.Stats) => `${stat.mtimeMs.toFixed(0)}-${stat.size}`;
 
 /**
  * A folder on this computer, served read-only through the same interface as
@@ -47,8 +57,12 @@ export class FolderDrive implements Connector {
       kind: 'file',
       size: stat.size,
       modifiedAt: stat.mtime.toISOString(),
-      version: `${stat.mtimeMs.toFixed(0)}-${stat.size}`,
-      providerHash: { algo: 'sha256', value: hexDigest('sha256', fs.readFileSync(this.resolve(clean))) },
+      version: versionOf(stat),
+      // The file is hashed when it is listed and again when it is read, so a change in between is caught. A file too
+      // large to read into memory is not hashed on every listing: streaming it checks its version instead.
+      ...(stat.size <= IN_MEMORY_LIMIT
+        ? { providerHash: { algo: 'sha256', value: hexDigest('sha256', fs.readFileSync(this.resolve(clean))) } }
+        : {}),
     };
   }
 
@@ -87,11 +101,30 @@ export class FolderDrive implements Connector {
     return fs.readFileSync(this.resolve(entry.ref));
   }
 
+  /**
+   * The file read a piece at a time. It must be the version that was listed, before and after: a file that changed
+   * while it was being read fails rather than yield a mixture of two versions.
+   */
+  async *downloadStream(entry: CloudEntry): AsyncIterable<Uint8Array> {
+    const file = this.resolve(entry.ref);
+    const changed = () =>
+      new Error(
+        `"${entry.name}" changed while it was being read: it is not the version that was listed. Try again once nothing is writing to it.`,
+      );
+    if (entry.version && versionOf(fs.statSync(file)) !== entry.version) throw changed();
+    for await (const piece of fs.createReadStream(file, { highWaterMark: 1024 * 1024 })) yield piece as Buffer;
+    if (entry.version && versionOf(fs.statSync(file)) !== entry.version) throw changed();
+  }
+
   within(entry: CloudEntry, root: CloudEntry | null): boolean {
     return root === null || pathWithin(entry.path, root.path);
   }
 
   recomputeHash(algo: string, bytes: Buffer): string | null {
     return algo === 'sha256' ? hexDigest('sha256', bytes) : null;
+  }
+
+  hasher(algo: string): IncrementalHash | null {
+    return algo === 'sha256' ? incrementalDigest('sha256') : null;
   }
 }

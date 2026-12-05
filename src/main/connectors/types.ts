@@ -23,10 +23,18 @@ export interface Connector {
   /** The provider's own search, limited to root. At most `limit` files (25 unless said). */
   search(query: string, root: CloudEntry | null, limit?: number): Promise<CloudEntry[]>;
   download(entry: CloudEntry): Promise<Buffer>;
+  /**
+   * The same bytes as `download`, as pieces in order, for a file too large to hold in memory (see
+   * `acquisitionRoute`). A connector without it can acquire only files up to the in-memory limit. The pieces end with
+   * an error, never short, when the download breaks off.
+   */
+  downloadStream?(entry: CloudEntry): AsyncIterable<Uint8Array>;
   /** Whether entry is the root itself or lies beneath it. A null root means the whole drive. */
   within(entry: CloudEntry, root: CloudEntry | null): boolean;
   /** Recompute the provider's content hash over bytes; null when the algorithm is not one we implement. */
   recomputeHash(algo: string, bytes: Buffer): string | null;
+  /** `recomputeHash` a piece at a time, for `downloadStream`; null when the algorithm is not one we implement. */
+  hasher?(algo: string): IncrementalHash | null;
   /** The address of a folder (null: the whole drive) on the provider's own website, for a person to open there. */
   webUrl?(folder: CloudEntry | null): Promise<string | null>;
   /**
@@ -110,4 +118,119 @@ export function hexDigest(algo: 'sha1' | 'sha256', bytes: Buffer): string {
   return createHash(algo).update(bytes).digest('hex');
 }
 
-export const MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024;
+/**
+ * A response's body as pieces in order, for `downloadStream`, read as it arrives and never gathered into one Buffer.
+ * A body that is missing is an error; one that breaks off ends with the error the network gave.
+ */
+export async function* responsePieces(res: Response, what: string): AsyncIterable<Uint8Array> {
+  if (!res.body) throw new Error(`${what} came back with no content.`);
+  const reader = res.body.getReader();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      yield value;
+    }
+  } finally {
+    // Stopped early (an error while writing, a hash that will not match): the rest is not downloaded.
+    await reader.cancel().catch(() => undefined);
+  }
+}
+
+/**
+ * A hash worked out a piece at a time, for bytes that are never held whole in memory: `update` with each piece in
+ * order, then `digest` once, which gives what `recomputeHash` would have given for all of them together.
+ */
+export interface IncrementalHash {
+  update(chunk: Uint8Array): void;
+  digest(): string;
+}
+
+/** An incremental SHA-1 or SHA-256, as lowercase hex. */
+export function incrementalDigest(algo: 'sha1' | 'sha256'): IncrementalHash {
+  const h = createHash(algo);
+  return {
+    update: (chunk) => void h.update(chunk),
+    digest: () => h.digest('hex'),
+  };
+}
+
+/**
+ * The largest file read whole into memory: everything the app reads as a Buffer (every reader today) is limited to
+ * this, and a file of any kind up to this size is acquired exactly as it always was, downloaded whole and hashed.
+ */
+export const IN_MEMORY_LIMIT = 200 * 1024 * 1024;
+
+/**
+ * The largest file of a kind that has a reader working from the file on disk (`LARGE_FILE_KINDS`). 50 GB is the
+ * largest Outlook data file Outlook itself makes (its default cap since Outlook 2010), the kind this is for; anything
+ * larger is more likely a disk image or an archive, which no reader here opens.
+ */
+export const LARGE_FILE_LIMIT = 50 * 1024 * 1024 * 1024;
+
+/**
+ * Kinds of file (by extension, lowercase, with the dot) that have a reader working from the file on disk through
+ * `EvidenceStore.verifiedPath`, and so may be acquired up to `LARGE_FILE_LIMIT`, streamed to disk and never held
+ * whole in memory. Empty for now: no reader works that way yet. Video and sound are not here, because the screen that
+ * plays them and the speech reader both take the whole file as a Buffer. A reader that works from disk adds its kinds
+ * here (".pst", ".ost").
+ */
+export const LARGE_FILE_KINDS: ReadonlySet<string> = new Set<string>([]);
+
+/** The limits `acquisitionRoute` decides by; tests give smaller ones. */
+export interface AcquisitionLimits {
+  /** See IN_MEMORY_LIMIT. */
+  inMemory: number;
+  /** See LARGE_FILE_LIMIT. */
+  large: number;
+  /** See LARGE_FILE_KINDS. */
+  largeKinds: ReadonlySet<string>;
+}
+
+export const DEFAULT_LIMITS: AcquisitionLimits = {
+  inMemory: IN_MEMORY_LIMIT,
+  large: LARGE_FILE_LIMIT,
+  largeKinds: LARGE_FILE_KINDS,
+};
+
+/**
+ * Whether a file may be acquired, and how: `memory` downloads it whole and hashes the Buffer (every file up to the
+ * in-memory limit, whatever its kind); `stream` copies it to disk a piece at a time, hashing as it goes (a file over
+ * that limit of a kind with a reader that works from disk, up to the large limit); `refuse` is anything else.
+ * A size the source does not give counts as 0, as it always has: the download then says how large it is.
+ */
+export function acquisitionRoute(
+  name: string,
+  size: number | undefined,
+  limits: AcquisitionLimits = DEFAULT_LIMITS,
+): 'memory' | 'stream' | 'refuse' {
+  const bytes = size ?? 0;
+  if (bytes <= limits.inMemory) return 'memory';
+  const dot = name.lastIndexOf('.');
+  const ext = dot > 0 ? name.slice(dot).toLowerCase() : '';
+  return limits.largeKinds.has(ext) && bytes <= limits.large ? 'stream' : 'refuse';
+}
+
+/** A number of bytes as a person reads it: "200 MB", "50 GB", "1.5 GB" (1024-based, as the limits are set). */
+export function sizeText(bytes: number): string {
+  const units = ['bytes', 'KB', 'MB', 'GB', 'TB'];
+  let n = bytes;
+  let u = 0;
+  while (n >= 1024 && u < units.length - 1) {
+    n /= 1024;
+    u += 1;
+  }
+  return `${u === 0 ? n : Number(n.toFixed(1))} ${units[u]}`;
+}
+
+/** Why a file `acquisitionRoute` refuses is not acquired, in words a person can act on. */
+export function refusalText(
+  name: string,
+  size: number | undefined,
+  limits: AcquisitionLimits = DEFAULT_LIMITS,
+): string {
+  const dot = name.lastIndexOf('.');
+  const ext = dot > 0 ? name.slice(dot).toLowerCase() : '';
+  const limit = limits.largeKinds.has(ext) ? limits.large : limits.inMemory;
+  return `"${name}" is ${sizeText(size ?? 0)}, larger than the ${sizeText(limit)} the app can acquire for this kind of file.`;
+}

@@ -30,7 +30,7 @@ While the documents are compared the marks stand for documents, filled as each i
 you go to another tab, and its progress is there when you come back. The first check of a large project takes a while,
 since every file is read, and downloaded first from cloud storage. The line at the top then says how many documents were
 compared and how many files were read in that check. Files that could not be read (an unknown format,
-larger than the download limit, saved with a
+larger than the 200 MB limit, saved with a
 [password to open](14-file-types.md#documents-saved-with-a-password-to-open) that has not been given) and folders this computer could not reach are listed under it, with the reason; nothing
 is left out silently. A spreadsheet (.xlsx, .xls or .ods), a Word 97–2003 document (.doc) or an email (.msg, .mbox) listed there by an
 earlier version of the app, which could not read it, is read at the next check; so is an .eml, which it read as the

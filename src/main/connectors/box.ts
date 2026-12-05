@@ -1,5 +1,13 @@
 import type { CloudEntry, CloudPage } from '../../shared/types';
-import { type Connector, type ConnectorDeps, ensureOk, hexDigest } from './types';
+import {
+  type Connector,
+  type ConnectorDeps,
+  ensureOk,
+  hexDigest,
+  type IncrementalHash,
+  incrementalDigest,
+  responsePieces,
+} from './types';
 
 const API = 'https://api.box.com/2.0';
 const FIELDS = 'fields=id,type,name,size,modified_at,sha1,etag,file_version,path_collection';
@@ -98,6 +106,12 @@ export class BoxConnector implements Connector {
     return Buffer.from(await (await this.get(`${API}/files/${encodeURIComponent(id)}/content`)).arrayBuffer());
   }
 
+  /** The same download, read as it arrives (one request, which Box answers by sending the file whole). */
+  async *downloadStream(entry: CloudEntry): AsyncIterable<Uint8Array> {
+    const { id } = parseRef(entry.ref);
+    yield* responsePieces(await this.get(`${API}/files/${encodeURIComponent(id)}/content`), 'Box download');
+  }
+
   within(entry: CloudEntry, root: CloudEntry | null): boolean {
     if (root === null) return true;
     return entry.ref === root.ref || (entry.ancestorRefs ?? []).includes(root.ref);
@@ -105,5 +119,9 @@ export class BoxConnector implements Connector {
 
   recomputeHash(algo: string, bytes: Buffer): string | null {
     return algo === 'sha1' ? hexDigest('sha1', bytes) : null;
+  }
+
+  hasher(algo: string): IncrementalHash | null {
+    return algo === 'sha1' ? incrementalDigest('sha1') : null;
   }
 }

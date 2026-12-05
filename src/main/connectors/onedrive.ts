@@ -1,5 +1,14 @@
 import type { CloudEntry, CloudPage } from '../../shared/types';
-import { type Connector, type ConnectorDeps, ensureOk, hexDigest, pathWithin } from './types';
+import {
+  type Connector,
+  type ConnectorDeps,
+  ensureOk,
+  hexDigest,
+  type IncrementalHash,
+  incrementalDigest,
+  pathWithin,
+  responsePieces,
+} from './types';
 
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 const SELECT = '$select=id,name,size,lastModifiedDateTime,eTag,cTag,file,folder,parentReference';
@@ -115,6 +124,11 @@ export class OneDriveConnector implements Connector {
     return Buffer.from(await (await this.get(`${this.itemUrl(entry.ref)}/content`)).arrayBuffer());
   }
 
+  /** The same download, read as it arrives (one request, which OneDrive answers by sending the file whole). */
+  async *downloadStream(entry: CloudEntry): AsyncIterable<Uint8Array> {
+    yield* responsePieces(await this.get(`${this.itemUrl(entry.ref)}/content`), 'OneDrive download');
+  }
+
   within(entry: CloudEntry, root: CloudEntry | null): boolean {
     if (root === null) return true;
     return splitRef(entry.ref).driveId === splitRef(root.ref).driveId && pathWithin(entry.path, root.path);
@@ -123,5 +137,9 @@ export class OneDriveConnector implements Connector {
   recomputeHash(algo: string, bytes: Buffer): string | null {
     if (algo === 'sha256' || algo === 'sha1') return hexDigest(algo, bytes);
     return null; // quickXorHash (OneDrive for Business) is recorded but not recomputed yet.
+  }
+
+  hasher(algo: string): IncrementalHash | null {
+    return algo === 'sha256' || algo === 'sha1' ? incrementalDigest(algo) : null;
   }
 }
