@@ -33,8 +33,11 @@ describe('a second check on a finding', () => {
     const evidence = new EvidenceStore(dir, store, audit);
     const fx = fixture();
     const requests: ModelRequest[] = [];
-    let answer =
+    /** The model each provider was made for, in order. */
+    const built: string[] = [];
+    const good =
       '{"verdict": "supports", "reasons": "Quotation 1 says the term renews.", "against": "It does not say who may stop it."}';
+    let answer = good;
     const api = createApi({
       store,
       audit,
@@ -45,8 +48,9 @@ describe('a second check on a finding', () => {
       chooseSavePath: async () => null,
       connectorFor: () => fx.drive,
       publicIp: async () => null,
-      modelProviderFor: () => ({
+      modelProviderFor: (profile) => ({
         async run(req) {
+          built.push(profile.model);
           requests.push(req);
           return { text: answer, toolCalls: [], stop: 'end', servedModel: 'checker-model' };
         },
@@ -65,6 +69,7 @@ describe('a second check on a finding', () => {
     });
     const finding = store.db.findings[0];
     const profileId = store.db.settings.modelProfiles[0].id;
+    const usual = store.db.settings.modelProfiles[0].model;
 
     const checked = await api.secondCheckFinding(finding.id, profileId);
     expect(checked.secondCheck).toMatchObject({
@@ -95,5 +100,11 @@ describe('a second check on a finding', () => {
     await api.addFinding(project.id, { title: 'A call', summary: 'Told by phone.', severity: 'low', citations: [] });
     const note = store.db.findings.find((f) => f.title === 'A call')!;
     await expect(api.secondCheckFinding(note.id, profileId)).rejects.toThrow(/This is a note/);
+
+    // Asked of another of the provider's models, that model answers; left out, the profile's own.
+    answer = good;
+    await api.secondCheckFinding(finding.id, profileId, 'checker-large');
+    expect(built.at(-1)).toBe('checker-large');
+    expect(built[0]).toBe(usual);
   });
 });

@@ -340,7 +340,8 @@ export interface Api {
    * finding says, and for the strongest reading against it. Kept on the finding as the model's reading; logged as a
    * model call. Returns the finding.
    */
-  secondCheckFinding(findingId: string, profileId: string): Promise<Finding>;
+  /** `modelId` is one of the profile's provider's models; left out, the profile's own. */
+  secondCheckFinding(findingId: string, profileId: string, modelId?: string): Promise<Finding>;
   /**
    * Who wrote to whom: the messages of the emails, mailboxes, attachments and printed threads the project has read,
    * each counted once, grouped into conversations, and matched to the who's who.

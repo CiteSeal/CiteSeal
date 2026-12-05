@@ -19,7 +19,7 @@ import { clientInfo, type ApiContext } from './context';
 /** Findings, cross-checks, highlights, the evidence list and the audit log. */
 export function findingMethods(
   ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs' | 'crossChecks' | 'secrets'> & {
-    models: Pick<ApiContext['models'], 'profileById'>;
+    models: Pick<ApiContext['models'], 'profileById' | 'modelFor'>;
     team: Pick<ApiContext['team'], 'remote' | 'share' | 'freshen' | 'projectLog'>;
     access: Pick<ApiContext['access'], 'me' | 'requireRole' | 'projectFor'>;
     storage: Pick<ApiContext['storage'], 'search'>;
@@ -175,13 +175,14 @@ export function findingMethods(
       });
     },
 
-    async secondCheckFinding(findingId, profileId) {
+    async secondCheckFinding(findingId, profileId, modelId) {
       const finding = db.findings.find((f) => f.id === findingId);
       if (!finding) throw new Error('That finding no longer exists.');
       if (finding.citations.length === 0)
         throw new Error('This is a note: it quotes no document, so there is nothing to check it against.');
       const { member } = projectFor(finding.projectId, true);
-      const profile = ctx.models.profileById(profileId);
+      // The profile with the model chosen of it: any of its provider's models, not only the one it was set up with.
+      const profile = ctx.models.modelFor(profileId, modelId);
       if (!deps.modelProviderFor && missingKey({ ...profile, hasKey: secrets.has(modelKeyName(profile.id)) }))
         throw new Error(`${profile.name} has no API key saved on this computer. Add it under Settings › AI models.`);
       const provider = deps.modelProviderFor?.(profile) ?? createModelProvider(profile, secrets);

@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { accessOf, usableModel } from '../../shared/providers';
+import { accessOf, modelLabel, usableModel } from '../../shared/providers';
 import type { ClaimCheck, Finding } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
-import { AccessMark, errorText, Field, fmtDate, Modal } from './ui';
-import { Picker } from './Picker';
+import { firstModel, ModelSelect, useProviderModels } from './ModelChoice';
+import { Busy, AccessMark, errorText, Field, fmtDate, Modal } from './ui';
 
 /**
  * A second check on a finding: a model asked whether its quotations support it, and for the strongest reading
@@ -19,18 +19,18 @@ export const CLAIM_VERDICT: Record<ClaimCheck['verdict'], string> = {
 };
 
 export function SecondCheckDialog(props: { ctx: Ctx; finding: Finding; onClose(): void; onDone(f: Finding): void }) {
-  const { modelProfiles, defaultModelProfileId } = props.ctx.state.settings;
-  const ready = modelProfiles.filter(usableModel);
-  const [profileId, setProfileId] = useState(
-    ready.find((p) => p.id === defaultModelProfileId)?.id ?? ready[0]?.id ?? '',
-  );
+  const { settings } = props.ctx.state;
+  const ready = settings.modelProfiles.filter(usableModel);
+  const offered = useProviderModels(settings);
+  // Any of a provider's models, starting where the project's work does: its default model.
+  const [chosen, setChosen] = useState(() => firstModel(settings, 'ocr', props.finding.projectId));
   const [busy, setBusy] = useState(false);
-  const profile = ready.find((p) => p.id === profileId);
+  const profile = ready.find((p) => p.id === chosen?.profileId);
   const docs = new Set(props.finding.citations.map((c) => c.fileName)).size;
   const run = async () => {
     setBusy(true);
     try {
-      props.onDone(await api.secondCheckFinding(props.finding.id, profileId));
+      props.onDone(await api.secondCheckFinding(props.finding.id, chosen!.profileId, chosen!.model));
       props.onClose();
     } catch (err) {
       props.ctx.notify(errorText(err));
@@ -50,19 +50,24 @@ export function SecondCheckDialog(props: { ctx: Ctx; finding: Finding; onClose()
         ) : (
           <>
             <Field label="AI model">
-              <Picker value={profileId} disabled={busy} onChange={(v) => setProfileId(v)}>
-                {ready.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </Picker>
+              <ModelSelect
+                settings={settings}
+                offered={offered}
+                from="ocr"
+                value={chosen}
+                disabled={busy}
+                label="AI model"
+                onChange={setChosen}
+              />
             </Field>
-            {profile && (
+            {profile && chosen && (
               <div className={`banner${accessOf(profile) === 'public' ? ' bad' : ''}`}>
                 <span>
                   The finding and the passages around its quotations, from {docs}{' '}
-                  {docs === 1 ? 'document' : 'documents'}, go to <strong>{profile.name}</strong>{' '}
+                  {docs === 1 ? 'document' : 'documents'}, go to{' '}
+                  <strong>
+                    {profile.name} · {modelLabel(profile, chosen.model)}
+                  </strong>{' '}
                   <AccessMark access={accessOf(profile)} />. The call is noted in the audit log and on each
                   document&rsquo;s record.
                 </span>
@@ -75,7 +80,9 @@ export function SecondCheckDialog(props: { ctx: Ctx; finding: Finding; onClose()
             Cancel
           </button>
           <button className="primary" disabled={busy || !profile} onClick={() => void run()}>
-            {busy ? 'Asking…' : 'Ask for a second check'}
+            <Busy on={busy} label="Asking…">
+              Ask for a second check
+            </Busy>
           </button>
         </div>
       </div>

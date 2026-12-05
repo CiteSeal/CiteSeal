@@ -291,7 +291,7 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   exportPageTable: [id, id, num, num],
   keepOpen: [id, id, flag],
   freezeDocument: [id, id],
-  secondCheckFinding: [id, id],
+  secondCheckFinding: [id, id, opt(id)],
   listCommunications: [id],
   listMissingDocuments: [id],
   openEmailAttachment: [id, id, z.string().regex(/^\d{1,6}\.\d{1,6}$/)],
