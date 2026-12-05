@@ -22,7 +22,7 @@ import { MemorySecretStore } from '../secrets';
 import type { SessionSettings } from '../sharedChats';
 import type { Store } from '../store';
 import { SyncHttpError } from '../sync';
-import { accessOf, fitThinking, missingKey, modelOf } from '../../shared/providers';
+import { accessOf, fitThinking, missingKey, modelLabel, modelOf } from '../../shared/providers';
 import { THINKING_ORDER } from '../../shared/types';
 import { contextUse, inProcessRunner } from '../agent/loop';
 import { sessionMarks, type SessionMarks, unreadFromMarks } from '../gaps';
@@ -494,7 +494,11 @@ export function chatMethods(
         connectorFor: readWith,
         project,
       } = runWith(chatId, projectFor(projectId, true).project, settings);
-      const chat: Chat = { ...info.chat, modelProfileId: profile.id, modelLabel: `${profile.name} · ${profile.model}` };
+      const chat: Chat = {
+        ...info.chat,
+        modelProfileId: profile.id,
+        modelLabel: `${profile.name} · ${modelLabel(profile, profile.model)}`,
+      };
       const lockToken = token;
       let version = info.version;
       let saving: Promise<void> = Promise.resolve();
@@ -625,7 +629,7 @@ export function chatMethods(
       const override = profile.model !== profileById(modelProfileId).model ? profile.model : undefined;
       if (meta.modelProfileId === modelProfileId && meta.modelId === override) return;
       meta.modelProfileId = modelProfileId;
-      meta.modelLabel = `${profile.name} · ${profile.model}`;
+      meta.modelLabel = `${profile.name} · ${modelLabel(profile, profile.model)}`;
       if (override) meta.modelId = override;
       else delete meta.modelId;
       store.save();
@@ -784,7 +788,7 @@ export function chatMethods(
         createdAt: now(),
         createdBy: member.id,
         modelProfileId,
-        modelLabel: `${profile.name} · ${profile.model}`,
+        modelLabel: `${profile.name} · ${modelLabel(profile, profile.model)}`,
         ...(profile.model !== profileById(modelProfileId).model ? { modelId: profile.model } : {}),
       };
       db.chats.push(chat);

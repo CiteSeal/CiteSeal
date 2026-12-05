@@ -20,7 +20,7 @@ import type {
 } from '../../shared/types';
 import { WORKSPACE_PROFILE_ID } from '../../shared/types';
 import type { ProviderSetup } from '../workspaceProvider';
-import { accessOf, missingKey, usableModel } from '../../shared/providers';
+import { accessOf, missingKey, modelLabel, modelOffered, usableModel } from '../../shared/providers';
 import type { AuditLog } from '../audit';
 import { type Connector, createConnector } from '../connectors';
 import { FolderDrive } from '../connectors/demo';
@@ -807,7 +807,12 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
   const modelFor = (profileId: string, modelId?: string): ModelProfile => {
     const profile = profileById(profileId);
     const wanted = modelId?.trim();
-    return wanted && wanted !== profile.model ? { ...profile, model: wanted } : profile;
+    if (!wanted || wanted === profile.model) return profile;
+    if (!modelOffered(profile, wanted))
+      throw new Error(
+        `${profile.name} does not offer ${modelLabel(profile, wanted)}: the workspace's AI provider setup leaves it out. Pick another model.`,
+      );
+    return { ...profile, model: wanted };
   };
 
   const profileById = (id: string): ModelProfile => {

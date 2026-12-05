@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { ProviderConfigBody, ProviderKeysBody, RemoteProvider } from '../../server/protocol/wire.ts';
-import type { ModelProfile, WorkspaceProviderState } from '../shared/types';
+import { MODEL_LIST_MAX } from '../shared/providers';
+import type { ModelList, ModelProfile, WorkspaceProviderState } from '../shared/types';
 import {
   decrypt,
   encrypt,
@@ -51,6 +52,26 @@ const configContext = (teamId: string, epoch: number) => `provider-config|${team
 
 const isStale = (err: unknown) => err instanceof SyncHttpError && (err.code === 'stale_key' || err.status === 409);
 
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** A setup's model list as it is kept: ids trimmed, once each. Null when it is not a model list. */
+function cleanModelList(v: unknown): ModelList | null {
+  if (!isRecord(v) || (v.mode !== 'allowed' && v.mode !== 'removed') || !Array.isArray(v.models)) return null;
+  if (v.models.length > MODEL_LIST_MAX || v.models.some((m) => typeof m !== 'string')) return null;
+  const models = [...new Set((v.models as string[]).map((m) => m.trim()).filter(Boolean))];
+  return { mode: v.mode, models };
+}
+
+/** A setup's names for models as they are kept: trimmed, without the empty ones. Null when they are not that. */
+function cleanAliases(v: unknown): Record<string, string> | null {
+  if (!isRecord(v)) return null;
+  const entries = Object.entries(v);
+  if (entries.length > MODEL_LIST_MAX || entries.some(([, name]) => typeof name !== 'string')) return null;
+  return Object.fromEntries(
+    (entries as [string, string][]).map(([m, name]) => [m.trim(), name.trim()]).filter(([m, name]) => m && name),
+  );
+}
+
 /** The setup, if what was decrypted has its shape. Anything else is refused rather than half used. */
 export function parseSetup(json: string): ProviderSetup {
   const raw = JSON.parse(json) as Partial<ProviderSetup> | null;
@@ -70,6 +91,9 @@ export function parseSetup(json: string): ProviderSetup {
     (raw.apiKey !== null && !str(raw.apiKey))
   )
     throw new Error('The setup is not in a form this app knows.');
+  const modelList = p.modelList === undefined ? undefined : cleanModelList(p.modelList);
+  const modelAliases = p.modelAliases === undefined ? undefined : cleanAliases(p.modelAliases);
+  if (modelList === null || modelAliases === null) throw new Error('The setup is not in a form this app knows.');
   const profile: ProviderSetup['profile'] = {
     name: p.name!,
     kind: p.kind,
@@ -81,6 +105,9 @@ export function parseSetup(json: string): ProviderSetup {
     ...(typeof p.contextWindow === 'number' ? { contextWindow: p.contextWindow } : {}),
     ...(typeof p.compactPercent === 'number' ? { compactPercent: p.compactPercent } : {}),
     ...(p.skipReasoning ? { skipReasoning: true } : {}),
+    // An empty list of allowed models is the same as none: only the setup's own model is offered.
+    ...(modelList && (modelList.mode === 'removed' || modelList.models.length > 0) ? { modelList } : {}),
+    ...(modelAliases && Object.keys(modelAliases).length > 0 ? { modelAliases } : {}),
   };
   return { v: 1, profile, apiKey: raw.apiKey ?? null };
 }

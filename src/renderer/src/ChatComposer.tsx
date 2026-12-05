@@ -7,6 +7,7 @@ import {
   SCREENS_LABEL,
   screensInput,
   thinkingStops,
+  modelLabel,
 } from '../../shared/providers';
 import { seesPictures } from '../../shared/vision';
 import type { Chat, ModelProfile, ProviderModels, QueuedMessage, Thinking } from '../../shared/types';
@@ -75,7 +76,8 @@ function ModelMenu(props: {
   const options: PickOption[] = props.profiles.flatMap((p) =>
     modelsOf(p).map((m) => ({
       value: key(p.id, m),
-      label: m,
+      label: modelLabel(p, m),
+      ...(modelLabel(p, m) !== m ? { also: m } : {}),
       group: p.name,
       after: (
         <>
@@ -115,7 +117,8 @@ function ModelMenu(props: {
     >
       <div className="mm-think-head">
         <span>
-          Thinking <span className="mm-think-model">for {current?.model ?? 'this model'}</span>
+          Thinking{' '}
+          <span className="mm-think-model">for {current ? modelLabel(current, current.model) : 'this model'}</span>
         </span>
         <strong>{label}</strong>
       </div>
@@ -163,7 +166,9 @@ function ModelMenu(props: {
         onClick={() => (open ? setOpen(null) : show())}
       >
         <Icon name="ai" size={14} />
-        <span className="model-pick-name">{props.modelId || picked?.model || 'Choose a model'}</span>
+        <span className="model-pick-name">
+          {picked ? modelLabel(picked, props.modelId || picked.model) : props.modelId || 'Choose a model'}
+        </span>
         <span className="model-pick-think">
           · {fitted === 'off' ? 'no thinking' : `thinking ${label.toLowerCase()}`}
         </span>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { lettersIn, Picker, type PickOption } from './Picker';
 import type { AppState, ModelPick, ModelProfile, ProviderModels } from '../../shared/types';
-import { accessOf, usableModel } from '../../shared/providers';
+import { accessOf, modelLabel, usableModel } from '../../shared/providers';
 import { seesPictures } from '../../shared/vision';
 import { api } from './api';
 import { AccessMark, Field, warnFailed } from './ui';
@@ -100,7 +100,8 @@ export function ModelSelect({
     ...all.flatMap(({ profile, models }) =>
       models.map(({ model, sees }) => ({
         value: pickKey({ profileId: profile.id, model }),
-        label: model,
+        label: modelLabel(profile, model),
+        ...(modelLabel(profile, model) !== model ? { also: model } : {}),
         group: profile.name,
         prefix: profile.name,
         after: (
@@ -233,7 +234,7 @@ export function ModelChoice({
           <span>
             {from === 'ocr' ? 'Page text goes to ' : 'Page pictures go to '}
             <strong>
-              {profile.name} · {value.model}
+              {profile.name} · {modelLabel(profile, value.model)}
             </strong>{' '}
             <AccessMark access={accessOf(profile)} />.{from === 'ocr' && ' Changed words are flagged.'}
             {from === 'pictures' &&

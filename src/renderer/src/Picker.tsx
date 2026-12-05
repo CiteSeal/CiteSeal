@@ -22,6 +22,8 @@ import { Icon } from './ui';
 export interface PickOption {
   value: string;
   label: string;
+  /** Searched as the label is, but not shown: the id of a model listed under a name of its own. */
+  also?: string;
   /** The heading it is listed under, as an <optgroup> gives. */
   group?: string;
   /** Said small before the label on the closed choice: a model's provider. */
@@ -185,7 +187,10 @@ export function PickerPopover({
     if (!g) groups.push((g = { name: o.group, total: 0, items: [] }));
     g.total++;
     if (q && o.quiet) continue;
-    const hit = lettersIn(q, o.label) ?? (q && o.group && lettersIn(q, o.group) ? { at: [], score: -1 } : null);
+    const hit =
+      lettersIn(q, o.label) ??
+      (q && o.also && lettersIn(q, o.also) ? { at: [], score: -0.5 } : null) ??
+      (q && o.group && lettersIn(q, o.group) ? { at: [], score: -1 } : null);
     if (hit) g.items.push({ ...o, at: hit.at, score: hit.score });
   }
   if (q) for (const g of groups) g.items.sort((a, b) => b.score - a.score);

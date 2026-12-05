@@ -162,6 +162,19 @@ up one model for everyone who runs reviews. Owners and reviewers see it at the t
   **OpenAI-compatible endpoint**, and fills in the display name, model id, base URL, API key and data-handling note.
   **Save for the workspace** stores it. **Change** edits it; leave the API key empty to keep the one it has.
   **Remove** takes it away for everyone. Only owners see these buttons.
+- **The provider's other models.** The model id you enter is always offered, and a new session starts on it. Under
+  **The provider's other models**, choose what else people can pick from that provider:
+  - **Allowed models**: only the models you list are offered. Leave the list empty to offer only the setup's own
+    model.
+  - **Removed models**: every model the provider lists is offered, except the ones you list. Leave the list empty to
+    offer them all.
+
+  Type one model id per line. The list applies to the workspace setup on every computer that uses it. A session
+  already on a model you have since left out cannot continue on it: the app says the setup leaves the model out, and
+  you pick another.
+- **Names for models.** Under **Names for models**, press **Add a name** and enter a model id and what to show in its
+  place, for example "DeepSeek (fast)" for `deepseek-v4.1-flash-1017`. The name is shown wherever a model is chosen;
+  searching the model menu finds the model by its name or its id. The audit log keeps the model id.
 - **Using it.** Owners and reviewers see it listed with their own models, under its display name, and a new session
   starts on it. Anyone can pick another model for a session, and that session keeps the model it was given. A session
   started on the workspace setup cannot continue once the setup is removed: pick another model for it. A shared
@@ -179,7 +192,8 @@ up one model for everyone who runs reviews. Owners and reviewers see it at the t
 ### Offers from CiteSeal staff
 
 CiteSeal staff can offer your workspace a ready-made setup. Owners see it under **Workspace setup** as
-"Offered by CiteSeal staff on" a date, with the model, its address and whether it comes with an API key. Nothing
+"Offered by CiteSeal staff on" a date, with the model, its address, whether it comes with an API key, and any list
+of allowed or removed models and names for models it sets. Nothing
 uses it until an owner presses **Accept offer**. Accepting stores it as the workspace setup, replacing any current
 one, locked again by the owner's computer, so the setup in use is always one an owner's computer vouches for.
 **Decline** removes the offer. An offer is made for the owners' computers at the time; an owner who has since joined

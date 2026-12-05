@@ -70,6 +70,12 @@ export interface WorkspaceProviderState {
   } | null;
 }
 
+/** A list of a provider's models, and whether it is the only ones offered or the ones left out. */
+export interface ModelList {
+  mode: 'allowed' | 'removed';
+  models: string[];
+}
+
 export interface ModelProfile {
   id: string;
   name: string;
@@ -101,6 +107,13 @@ export interface ModelProfile {
    * it encrypted. It is not shown, kept with the session or shared; the audit log records only its length and hash.
    */
   skipReasoning?: boolean;
+  /**
+   * The workspace setup only: which of the provider's models are offered beside the setup's own. 'allowed': only the
+   * ones listed. 'removed': every model the provider lists except those. Unset: only the setup's own model.
+   */
+  modelList?: ModelList;
+  /** The workspace setup only: names shown in place of model ids, by model id ("DeepSeek (fast)"). */
+  modelAliases?: Record<string, string>;
   /** Computed: whether an API key is stored for this profile. */
   hasKey?: boolean;
 }

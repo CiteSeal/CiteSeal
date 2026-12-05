@@ -1,7 +1,7 @@
 // A project's settings, from its ⋯ menu: the models it uses on this computer and what its transcripts are made from,
 // who is in it, and its audit log.
 import type { ModelPick, Project } from '../../shared/types';
-import { usableModel } from '../../shared/providers';
+import { modelLabel, usableModel } from '../../shared/providers';
 import { seesPictures } from '../../shared/vision';
 import { api } from './api';
 import type { Ctx } from './App';
@@ -48,7 +48,8 @@ function ModelsSection({
   const mainProfile = byId(main?.profileId);
   const mainSees =
     mainProfile && main ? seesPictures({ ...mainProfile, model: main.model }, settings.visionModels) : undefined;
-  const named = (pick: ModelPick | null) => (pick ? `${byId(pick.profileId)?.name ?? 'a model'} · ${pick.model}` : '');
+  const named = (pick: ModelPick | null) =>
+    pick ? `${byId(pick.profileId)?.name ?? 'a model'} · ${modelLabel(byId(pick.profileId), pick.model)}` : '';
   const from = made.transcribeFrom ?? chosen.transcribeFrom ?? 'ocr';
   const set = (patch: Patch) => {
     setMade((m) => ({ ...m, ...patch }));
@@ -93,7 +94,7 @@ function ModelsSection({
           offered={offered}
           from="ocr"
           value={defaultPick}
-          none={`The default under Settings › AI models${workspaceDefault ? ` (${workspaceDefault.name} · ${workspaceDefault.model})` : ''}`}
+          none={`The default under Settings › AI models${workspaceDefault ? ` (${workspaceDefault.name} · ${modelLabel(workspaceDefault, workspaceDefault.model)})` : ''}`}
           disabled={readOnly}
           label="Default model"
           onChange={(pick) => set({ model: pick })}

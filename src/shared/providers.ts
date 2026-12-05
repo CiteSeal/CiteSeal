@@ -1,4 +1,4 @@
-import { type ModelKind, type Thinking, THINKING_ORDER } from './types';
+import { type ModelKind, type ModelList, type Thinking, THINKING_ORDER } from './types';
 
 /**
  * Ready-made starting points for the "connect an AI model" form. A preset only
@@ -697,6 +697,33 @@ export function missingKey(p: ProfileLike & { hasKey?: boolean }): boolean {
   if (p.hasKey || p.kind === 'anthropic') return false;
   if (accessOf(p) === 'private') return false;
   return !presetOf(p).keyOptional;
+}
+
+/** How many models a setup's list, or its names for models, may hold. */
+export const MODEL_LIST_MAX = 200;
+
+type Listed = { model: string; modelList?: ModelList; modelAliases?: Record<string, string> };
+
+/** Whether a profile offers this model of its provider: its own always, and the rest as its model list says. */
+export function modelOffered(p: Listed, model: string): boolean {
+  if (model === p.model || !p.modelList) return true;
+  const listed = p.modelList.models.includes(model);
+  return p.modelList.mode === 'allowed' ? listed : !listed;
+}
+
+/**
+ * The models a profile offers, its own first: of the ones its provider lists (`fetched`), those its model list
+ * leaves in. An 'allowed' list is offered as written, whether or not the provider's list has arrived.
+ */
+export function offeredModels(p: Listed, fetched: string[]): string[] {
+  const rest = p.modelList?.mode === 'allowed' ? p.modelList.models : fetched.filter((m) => modelOffered(p, m));
+  return [p.model, ...rest.filter((m, i) => m !== p.model && rest.indexOf(m) === i)];
+}
+
+/** What a model is called on the screens: the name its profile gives it, or its id. */
+export function modelLabel(p: Pick<Listed, 'modelAliases'> | undefined, model: string): string {
+  const alias = p?.modelAliases;
+  return (alias && Object.hasOwn(alias, model) && alias[model]) || model;
 }
 
 /** A profile a review can actually run on from this computer. */

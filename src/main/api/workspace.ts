@@ -1,7 +1,14 @@
 import { errorText } from '../../shared/text';
 import type { MemberPatchBody } from '../../../server/protocol/wire.ts';
-import { type Api, type AppState, type Member, type ProviderModels, WORKSPACE_PROFILE_ID } from '../../shared/types';
-import { isPrivateAddress, missingKey } from '../../shared/providers';
+import {
+  type Api,
+  type AppState,
+  type Member,
+  type ModelProfile,
+  type ProviderModels,
+  WORKSPACE_PROFILE_ID,
+} from '../../shared/types';
+import { isPrivateAddress, missingKey, offeredModels } from '../../shared/providers';
 import { FIELDS, type ReviewerProfile } from '../../shared/personas';
 import { createModelProvider, describeModelError, isDroppedConnection, modelKeyName } from '../models';
 import { chatModels, listAnthropicModelInfo, listModels } from '../models/openaiCompat';
@@ -337,14 +344,20 @@ export function workspaceMethods(
         ...(input.contextWindow ? { contextWindow: input.contextWindow } : {}),
         ...(input.compactPercent ? { compactPercent: input.compactPercent } : {}),
         ...(input.kind === 'openai-compatible' && input.skipReasoning ? { skipReasoning: true } : {}),
+        ...(input.modelList ? { modelList: input.modelList } : {}),
+        ...(input.modelAliases ? { modelAliases: input.modelAliases } : {}),
       };
       if (!profile.model) throw new Error('Enter a model id.');
-      await share.workspaceProvider.save(profile, apiKey?.trim() ? apiKey.trim() : undefined);
+      // What is recorded is the setup as it was kept: its model list and names tidied.
+      const { profile: saved } = await share.workspaceProvider.save(
+        profile,
+        apiKey?.trim() ? apiKey.trim() : undefined,
+      );
       audit.append({
         actor: actor.id,
         projectId: null,
         action: 'workspace_provider.save',
-        detail: { ...profile, endpoint: profile.baseUrl ?? 'default', keyChanged: Boolean(apiKey?.trim()) },
+        detail: { ...saved, endpoint: saved.baseUrl ?? 'default', keyChanged: Boolean(apiKey?.trim()) },
       });
     },
 
@@ -445,11 +458,20 @@ export function workspaceMethods(
 
     async listProviderModels() {
       me();
+      // The workspace's setup offers its own model and those its model list names; its provider's list is asked
+      // for only when the setup offers everything but the models it removes.
+      const workspaceSetup = remote() ? share.workspaceProvider.current()?.profile : undefined;
+      const profiles: ModelProfile[] = [
+        ...db.settings.modelProfiles,
+        ...(workspaceSetup ? [{ id: WORKSPACE_PROFILE_ID, ...workspaceSetup }] : []),
+      ];
       return Promise.all(
-        db.settings.modelProfiles.map(async (p) => {
+        profiles.map(async (p) => {
+          if (p.id === WORKSPACE_PROFILE_ID && p.modelList?.mode !== 'removed')
+            return { profileId: p.id, models: offeredModels(p, []) };
+          const cacheKey = `${p.baseUrl}|${p.model}|${JSON.stringify(p.modelList ?? null)}`;
           const cached = providerModels.get(p.id);
-          if (cached && cached.key === `${p.baseUrl}|${p.model}` && Date.now() - cached.at < 10 * 60_000)
-            return cached.value;
+          if (cached && cached.key === cacheKey && Date.now() - cached.at < 10 * 60_000) return cached.value;
           let value: ProviderModels;
           try {
             const key =
@@ -479,12 +501,12 @@ export function workspaceMethods(
               store.save();
             }
             // The model the profile was set up with is always offered, and first, even if the provider's list leaves it out.
-            value = { profileId: p.id, models: [p.model, ...chatModels(ids).filter((id) => id !== p.model)] };
+            value = { profileId: p.id, models: offeredModels(p, chatModels(ids)) };
           } catch (err) {
             value = { profileId: p.id, models: [p.model], error: describeModelError(err) };
           }
           // A failure is tried again on the next look; a good list is kept for a while.
-          if (!value.error) providerModels.set(p.id, { key: `${p.baseUrl}|${p.model}`, at: Date.now(), value });
+          if (!value.error) providerModels.set(p.id, { key: cacheKey, at: Date.now(), value });
           return value;
         }),
       );

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { COMPACT_PERCENT_MAX, COMPACT_PERCENT_MIN, CONTEXT_WINDOW_MAX, CONTEXT_WINDOW_MIN } from '../shared/context';
+import { MODEL_LIST_MAX } from '../shared/providers';
 import { type Api, HIGHLIGHT_COLORS, THINKING_ORDER } from '../shared/types';
 
 /**
@@ -69,6 +70,8 @@ const modelProfile = shape({
   contextWindow: opt(z.number().int().min(CONTEXT_WINDOW_MIN).max(CONTEXT_WINDOW_MAX)),
   compactPercent: opt(z.number().int().min(COMPACT_PERCENT_MIN).max(COMPACT_PERCENT_MAX)),
   skipReasoning: opt(flag),
+  modelList: opt(shape({ mode: z.enum(['allowed', 'removed']), models: z.array(id).max(MODEL_LIST_MAX) })),
+  modelAliases: opt(z.record(id, id)),
   // Shown by the screens and sent back with the rest; the main process works it out itself and ignores it.
   hasKey: opt(flag),
 });
