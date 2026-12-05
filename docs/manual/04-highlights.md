@@ -78,19 +78,29 @@ quotes are held to the same rule, and it applies to the assistant's highlights t
 
 ## Every highlight in the project
 
-![The Highlights tab: the file filter, the order and the colors on its bar, and one document with a highlighted area of a page](../screens/highlights.png)
+![The Highlights tab: the word filter, the file picker and the colors with their counts, the count of highlights with the order under them, and one document with a highlighted area of a page](../screens/highlights.png)
 
 The project's **Highlights** tab lists every highlight, grouped by document: the quoted words (or "An area of the
 page", or "Point 3 on the page"), the comment, the page, who made it and when, how many replies it has and whether its
-thread is resolved. Click one to open its document at that page; click a document's name to open it at the start.
+thread is resolved. A highlight the assistant made starts with **AI assistant** and says whom it was working for.
+Click one to open its document at that page; click a document's name to open it at the start.
 
-One line of controls sits above the list, the same file picker as the audit log first: type part of a file's name and
-choose it from the list (each file shows how many highlights it has) to show only that file; Escape closes the list,
-and again clears the choice. **Order** puts the documents by file name or by how many highlights each has. **Collapse
-all** folds every document shown, and **Expand all** opens them. The colored dots, with **All**, show only one color's
-highlights (point at one for its name and count). At the right is how many files are shown, with **Clear filters**
-when a choice is narrowing them. Each document's arrow folds or opens its highlights, and its up and down arrows move
-it in the list. The choices and what is folded are not kept when you leave the tab. A project with a great many
-highlights draws them as you scroll.
+Above the list are the filters. Type in **Filter by words in a quote or comment** to show only the highlights with
+those words; each word typed must be in the quote or the comment, and is underlined where it occurs. The file picker
+is the same as the audit log's: type part of a file's name and choose it from the list (each file shows how many
+highlights it has) to show only that file; Escape closes the list, and again clears the choice. **Marked by** shows
+only what people marked, only what the assistant marked, or one member's own highlights; it appears when the
+assistant or more than one member has made highlights. The colored dots, with **All**, show only one color's
+highlights. The number beside each is how many the other filters leave in that color, and a color with none cannot be
+chosen (point at a dot for the color's name).
+
+Under the filters, at the left, is how much is shown ("7 of 18 highlights in 5 files"), with **Clear filters** when a
+filter is narrowing the list. At the right, **Order** puts the documents with the newest highlight first, by file name
+or by how many highlights each has, and **Collapse all** folds every document shown (**Expand all** opens them). Each
+document's arrow at the left folds or opens its highlights. Point at a document, or move to it with the keyboard, for
+its up and down arrows, which move it one place among the documents shown; documents a filter is hiding stay where
+they were. Moving a document sets **Order** to **My order**, which stays on the menu when you choose another order.
+The order is kept for each project on this computer. The filters and what is folded are not kept when you leave the
+tab. A project with a great many highlights draws them as you scroll.
 
 ![An area highlight drawn around a trial exhibit sticker, listed in the panel as "An area of the page" with its comment](../screens/area-highlight.png)

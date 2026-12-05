@@ -7375,9 +7375,31 @@ body.resizing-split * {
     animation: none;
   }
 }
+/* The Files tab: its bar (filter, tags, views) stays at the top, and what is under it scrolls. */
+.files-tab {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
 .files-bar {
   gap: 8px;
+  flex: none;
   flex-wrap: nowrap;
+  padding: 20px 24px 12px;
+}
+.files-body {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  padding: 0 24px 20px;
+}
+/* This scroller has no padding at its top, so what sticks there sticks at 0, not up into a padding. */
+.files-body .chron-year-row {
+  top: 0;
+}
+/* The table's header goes a pixel up under the bar: flush, rounding can leave a hairline of a row showing above it. */
+.files-body .table-scroll thead {
+  top: -1px;
 }
 .files-bar-slot {
   display: flex;
@@ -9998,8 +10020,7 @@ details[open] > :not(summary) {
   box-sizing: border-box;
 }
 .hl-bar button.hl-color {
-  width: var(--control);
-  padding: 0;
+  padding: 0 9px;
   justify-content: center;
 }
 .hl-bar .hl-color .swatch {
@@ -10010,8 +10031,52 @@ details[open] > :not(summary) {
   transform: none;
 }
 
-.hl-order select {
-  width: auto;
+/* A chip's count sits beside its color, so a color need not be pointed at to learn how many it holds. */
+.hl-bar button.hl-color {
+  gap: 6px;
+}
+.hl-pick > span {
+  white-space: nowrap;
+}
+.hl-n {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.hl-bar button.on .hl-n {
+  color: inherit;
+}
+.hl-bar button.hl-color:disabled .swatch {
+  opacity: 0.4;
+}
+/* Under the filters, one line for the list itself: how much of it is shown at the left, how it is arranged at the right. */
+.hl-arrange {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control);
+}
+.hl-arrange .filter-tally {
+  margin: 0 auto 0 0;
+}
+/* Words typed into the filter, where they occur in a quote or a comment: heavier and underlined, over any ink. */
+.highlight-row mark:not(.hl-ink) {
+  background: none;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}
+/* A highlight the assistant made says so first, in the ink, before anything else about it. */
+.hl-ai {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
+  vertical-align: bottom;
 }
 .hl-doc-head {
   display: flex;
@@ -10028,12 +10093,14 @@ details[open] > :not(summary) {
 }
 .hl-doc-count {
   flex: none;
+  font-weight: 400;
 }
+/* Moving a document is rare: its arrows show when the pointer or the keyboard is on that document. */
 .hl-doc-move {
   margin-left: auto;
   display: inline-flex;
   gap: 2px;
-  opacity: 0.55;
+  opacity: 0;
   transition: opacity 0.12s;
 }
 .hl-doc:hover .hl-doc-move,

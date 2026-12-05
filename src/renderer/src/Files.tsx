@@ -119,7 +119,7 @@ export function FilesTab({
   // With no files found at all, searching is the useful place to start.
   const shown = view ?? (listed === 0 ? 'Search' : 'List');
   return (
-    <div className="scroll pad-lg stack">
+    <div className="files-tab">
       <div className="row files-bar">
         {listed === 0 ? (
           <p className="muted">
@@ -154,53 +154,56 @@ export function FilesTab({
           onChange={setView}
         />
       </div>
-      {/* Transcripts sent as a batch: shown only while one is waiting or has ended without being put away. */}
-      <BatchList ctx={ctx} project={project} onSaved={load} openDocument={openDocument} />
-      {shown === 'Search' && (
-        <FileSearch
-          ctx={ctx}
-          project={project}
-          readOnly={readOnly}
-          openDocument={openDocument}
-          goReview={goReview}
-          initial={search}
-          slot={tallySlot}
-          files={files}
-          suggestions={tally(index.files.flatMap((f) => f.tags))
-            .slice(0, 6)
-            .map(([t]) => t)}
-        />
-      )}
-      {shown === 'List' && listed === 0 && (
-        <Empty icon="folder" title="No files found">
-          {project.sources.length === 0
-            ? 'Add a folder under Sources first.'
-            : "The project's folders are empty, or could not be read from this computer."}
-        </Empty>
-      )}
-      {(shown === 'Graph' || shown === 'Timeline') && index.files.length === 0 && (
-        <Empty
-          icon="area"
-          title="No files labeled yet"
-          action={
-            ask && (
-              <button className="primary" onClick={() => ask(LABEL_PROMPT)}>
-                Ask the assistant to label them
-              </button>
-            )
-          }
-        >
-          Once the assistant has labeled the files with a category, a language and the date each was written, they
-          appear here as a graph and a timeline.
-        </Empty>
-      )}
-      {shown === 'List' && listed > 0 && (
-        <FileList ctx={ctx} project={project} files={files} readOnly={readOnly} reload={load} tallySlot={tallySlot} />
-      )}
-      {shown === 'Graph' && index.files.length > 0 && (
-        <FileGraph ctx={ctx} project={project} files={files} readOnly={readOnly} reload={load} />
-      )}
-      {shown === 'Timeline' && index.files.length > 0 && <FileTimeline files={files} tallySlot={tallySlot} />}
+      {/* The bar above stays put; only what is under it scrolls. */}
+      <div className="scroll files-body stack">
+        {/* Transcripts sent as a batch: shown only while one is waiting or has ended without being put away. */}
+        <BatchList ctx={ctx} project={project} onSaved={load} openDocument={openDocument} />
+        {shown === 'Search' && (
+          <FileSearch
+            ctx={ctx}
+            project={project}
+            readOnly={readOnly}
+            openDocument={openDocument}
+            goReview={goReview}
+            initial={search}
+            slot={tallySlot}
+            files={files}
+            suggestions={tally(index.files.flatMap((f) => f.tags))
+              .slice(0, 6)
+              .map(([t]) => t)}
+          />
+        )}
+        {shown === 'List' && listed === 0 && (
+          <Empty icon="folder" title="No files found">
+            {project.sources.length === 0
+              ? 'Add a folder under Sources first.'
+              : "The project's folders are empty, or could not be read from this computer."}
+          </Empty>
+        )}
+        {(shown === 'Graph' || shown === 'Timeline') && index.files.length === 0 && (
+          <Empty
+            icon="area"
+            title="No files labeled yet"
+            action={
+              ask && (
+                <button className="primary" onClick={() => ask(LABEL_PROMPT)}>
+                  Ask the assistant to label them
+                </button>
+              )
+            }
+          >
+            Once the assistant has labeled the files with a category, a language and the date each was written, they
+            appear here as a graph and a timeline.
+          </Empty>
+        )}
+        {shown === 'List' && listed > 0 && (
+          <FileList ctx={ctx} project={project} files={files} readOnly={readOnly} reload={load} tallySlot={tallySlot} />
+        )}
+        {shown === 'Graph' && index.files.length > 0 && (
+          <FileGraph ctx={ctx} project={project} files={files} readOnly={readOnly} reload={load} />
+        )}
+        {shown === 'Timeline' && index.files.length > 0 && <FileTimeline files={files} tallySlot={tallySlot} />}
+      </div>
     </div>
   );
 }

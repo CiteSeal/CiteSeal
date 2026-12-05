@@ -1,0 +1,122 @@
+// @vitest-environment jsdom
+import { choose } from './testPick';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { AppState, HighlightEntry, Project } from '../../shared/types';
+import type { Ctx } from './App';
+import { HighlightsTab } from './ProjectHighlights';
+
+// The Highlights tab narrowed by words, by who marked and by color, and its documents put in an order by hand.
+
+const project = { id: 'proj_1', name: 'Acme vendor contracts', sources: [] } as unknown as Project;
+const state = {
+  workspace: {
+    members: [
+      { id: 'mem_1', name: 'Olive Owner', email: '', role: 'owner' },
+      { id: 'mem_2', name: 'Rev Reviewer', email: '', role: 'reviewer' },
+    ],
+  },
+} as unknown as AppState;
+let n = 0;
+const mark = (
+  file: string,
+  page: number,
+  quote: string,
+  color: HighlightEntry['color'],
+  by: string,
+  comment = '',
+): HighlightEntry =>
+  ({
+    id: `ann_${++n}`,
+    projectId: 'proj_1',
+    evidenceId: `ev_${file}`,
+    fileName: `${file}.pdf`,
+    sha256: 'x',
+    page,
+    unit: 'page',
+    quote,
+    color,
+    comment,
+    by,
+    at: '2026-12-01T10:00:00.000Z',
+    replies: 0,
+  }) as HighlightEntry;
+// Newest first, as the app lists them: the documents come as alpha, bravo, charlie.
+const highlights = [
+  mark('alpha', 1, 'payment is due net 30', 'yellow', 'mem_1'),
+  mark('bravo', 2, 'the supplier shall indemnify', 'green', 'mem_2', 'Ask about the cap on liability'),
+  mark('charlie', 3, 'terminated for convenience', 'yellow', 'agent:mem_1'),
+  mark('alpha', 4, 'governed by the laws of Ohio', 'green', 'mem_1'),
+];
+
+beforeEach(() => {
+  localStorage.clear();
+  window.bridge = {
+    invoke: async (method) => ({ ok: true, value: method === 'listHighlights' ? highlights : null }),
+    onAgentEvent: () => () => {},
+    onStateChanged: () => () => {},
+  };
+});
+afterEach(cleanup);
+
+const ctx = { state, notify: () => {} } as unknown as Ctx;
+const show = async () => {
+  const view = render(
+    <HighlightsTab ctx={ctx} project={project} openDocument={() => {}} changed={0} goFiles={() => {}} />,
+  );
+  await screen.findByText('4 highlights in 3 files');
+  return view;
+};
+const files = () => [...document.querySelectorAll('.hl-doc-name')].map((el) => el.textContent);
+const quotes = () => [...document.querySelectorAll('.highlight-quote')].map((el) => el.textContent);
+const chip = (name: RegExp) => screen.getByRole('button', { name }) as HTMLButtonElement;
+
+describe('the highlights tab', () => {
+  it('finds highlights by words in the quote or the comment, and counts the colors among them', async () => {
+    await show();
+    const box = screen.getByLabelText('Filter the highlights by their words');
+    fireEvent.change(box, { target: { value: 'liability' } });
+    await waitFor(() => expect(quotes()).toEqual(['“the supplier shall indemnify”']));
+    expect(screen.getByText(/1 of 4 highlights in 1 file/)).toBeTruthy();
+    expect(document.querySelector('.highlight-comment mark')?.textContent).toBe('liability');
+    // The colors are counted in what the words leave: no yellow here, so it cannot be chosen.
+    expect(chip(/^yellow, 0 highlights/).disabled).toBe(true);
+    expect(chip(/^green, 1 highlight/).disabled).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(quotes()).toHaveLength(4));
+    expect(document.activeElement).toBe(box);
+  });
+
+  it('says which highlights the assistant made, and shows only those', async () => {
+    await show();
+    expect(document.querySelectorAll('.hl-ai')).toHaveLength(1);
+    choose('Marked by', 'ai');
+    await waitFor(() => expect(quotes()).toEqual(['“terminated for convenience”']));
+    choose('Marked by', 'mem_2');
+    await waitFor(() => expect(quotes()).toEqual(['“the supplier shall indemnify”']));
+  });
+
+  it('moves a document among those shown without moving the hidden ones, and keeps the order for the project', async () => {
+    const first = await show();
+    expect(files()).toEqual(['alpha.pdf', 'bravo.pdf', 'charlie.pdf']);
+    // Yellow shows alpha and charlie; bravo is hidden between them.
+    fireEvent.click(chip(/^yellow, 2 highlights/));
+    await waitFor(() => expect(files()).toEqual(['alpha.pdf', 'charlie.pdf']));
+    fireEvent.click(screen.getByRole('button', { name: 'Move alpha.pdf down' }));
+    expect(files()).toEqual(['charlie.pdf', 'alpha.pdf']);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(files()).toEqual(['charlie.pdf', 'bravo.pdf', 'alpha.pdf']));
+
+    // Another order does not throw the hand-made one away.
+    choose('Order', 'name');
+    expect(files()).toEqual(['alpha.pdf', 'bravo.pdf', 'charlie.pdf']);
+    choose('Order', 'manual');
+    expect(files()).toEqual(['charlie.pdf', 'bravo.pdf', 'alpha.pdf']);
+
+    // Leaving the tab and coming back finds it as it was left.
+    first.unmount();
+    await show();
+    expect(files()).toEqual(['charlie.pdf', 'bravo.pdf', 'alpha.pdf']);
+  });
+});
