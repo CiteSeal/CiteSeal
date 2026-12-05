@@ -1,3 +1,4 @@
+import { everyCallAnswered } from './answered';
 import { TOOL_PLAIN } from '../../shared/toolLabels';
 import { plainMentions } from '../../shared/mentions';
 import { errorText } from '../../shared/text';
@@ -347,6 +348,8 @@ function modelCalls(args: LoopArgs) {
     purpose?: 'compact' | 'guide',
     delegated?: { runId: string; tools: ToolSpec[] },
   ): Promise<ModelResponse> => {
+    // A step whose results were never written (stopped, the app closed) would have the provider refuse the request.
+    turns = everyCallAnswered(turns);
     const images = await recentImages(
       turns,
       host.loadImage?.bind(host),
