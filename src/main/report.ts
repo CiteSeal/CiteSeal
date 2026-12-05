@@ -279,7 +279,10 @@ export function reportHtml(r: ReportInput): string {
   const audit = r.audit
     .map(
       (e) =>
-        `<tr><td>${e.seq}</td><td>${when(e.ts)}</td><td>${esc(actor(e.actor))}</td><td>${esc(auditActionLabel(e.action))}<div class="mono detail">${esc(e.action)}</div></td><td><div class="what">${esc(describeAudit(e, names))}</div><div class="mono detail">${esc(JSON.stringify(e.detail))}</div></td><td class="mono">${esc(e.hash.slice(0, 12))}</td></tr>`,
+        // Each entry as a sentence. Its recorded fields are not printed: a model call's run to thousands of characters,
+        // and a long review's log printed with them is thousands of pages, more than the print engine will make. They
+        // are in the JSON export and in the app, with the whole hash.
+        `<tr><td>${e.seq}</td><td>${when(e.ts)}</td><td>${esc(actor(e.actor))}</td><td>${esc(auditActionLabel(e.action))}<div class="mono detail">${esc(e.action)}</div></td><td><div class="what">${esc(describeAudit(e, names))}</div></td><td class="mono">${esc(e.hash.slice(0, 12))}</td></tr>`,
     )
     .join('');
 
@@ -413,8 +416,8 @@ export function reportHtml(r: ReportInput): string {
 
 <section>
   <h2>Audit log</h2>
-  <p>This project's entries from the append-only log, in order. Each entry's hash covers the entry and the hash before it; the first 12 characters are shown. Times are UTC.</p>
-  <table class="audit"><thead><tr><th style="width:5%">#</th><th style="width:13%">Time</th><th style="width:12%">Actor</th><th style="width:13%">Action</th><th>What happened, and the recorded detail</th><th style="width:11%">Hash</th></tr></thead><tbody>${audit}</tbody></table>
+  <p>This project's entries from the append-only log, in order, each said in a sentence. Each entry's hash covers the entry and the hash before it; the first 12 characters are shown. Times are UTC. The fields each entry records, and its whole hash, are in the review's JSON export and in the app's audit log, where the chain can be verified.</p>
+  <table class="audit"><thead><tr><th style="width:5%">#</th><th style="width:13%">Time</th><th style="width:12%">Actor</th><th style="width:13%">Action</th><th>What happened</th><th style="width:11%">Hash</th></tr></thead><tbody>${audit}</tbody></table>
 </section>
 
 ${

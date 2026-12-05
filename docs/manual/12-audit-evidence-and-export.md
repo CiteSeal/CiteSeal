@@ -203,7 +203,9 @@ A report to read and hand over. It contains:
   below).
 - **Sessions**: every conversation in full. Each step the assistant took is listed with what it asked for and the first
   400 characters of what came back, plus a fingerprint of the full result. Documents are not reproduced.
-- **The audit log**: this project's entries, in order.
+- **The audit log**: this project's entries, in order, each as its sentence with who, when and the start of its
+  hash. The fields each entry records are left out, so that a long review's log still prints: they are in the JSON
+  export, and in the app's audit log.
 - **An appendix** with the text of the providers' pages as copied.
 
 **Making the PDF contacts the providers' websites.** To show what each provider said on the day of the report, the app

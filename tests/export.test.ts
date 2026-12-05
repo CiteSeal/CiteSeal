@@ -197,6 +197,37 @@ describe('the report page', () => {
     expect(html).toContain('1 confirmed, 0 proposed, 0 rejected');
   });
 
+  it('prints the audit log as sentences, leaving each entry’s recorded fields to the JSON export', () => {
+    const fields = {
+      chatId: 'c1',
+      profile: 'Qwen',
+      model: 'qwen3',
+      charsSent: 223774,
+      evidenceSent: ['e1'],
+      note: 'x'.repeat(3000),
+    };
+    const html = reportHtml({
+      ...base,
+      audit: [
+        {
+          seq: 7,
+          ts: '2026-11-28T10:00:00.000Z',
+          actor: 'agent:mem_1',
+          projectId: 'proj_1',
+          action: 'model.request',
+          detail: fields,
+          prevHash: '0'.repeat(64),
+          hash: 'b'.repeat(64),
+        } as never,
+      ],
+    });
+    expect(html).toContain('223774 characters of conversation');
+    expect(html).toContain('bbbbbbbbbbbb');
+    expect(html).not.toContain('x'.repeat(3000));
+    expect(html).not.toContain('&quot;charsSent&quot;');
+    expect(html).toContain('are in the review’s JSON export'.replace('’', "'"));
+  });
+
   it('prints conversations in full but only the start of what each step returned', () => {
     const long = `{"name":"msa.pdf"}\n${'The whole text of the agreement. '.repeat(200)}`;
     const html = reportHtml({
