@@ -54,6 +54,19 @@ const TIGHT = 1000;
  * (i), "Details shown", page, zoom, menu and close do not fit in one.
  */
 const ONE_ROW = 540;
+/**
+ * How the bar of a pane this wide fits what it holds: on one row, or the page and zoom controls on a row of their own
+ * ("stacked"); and once they start to run out of room, the page count ("of 1116") and then the zoom figure ("100%")
+ * left out, so the name and the buttons keep theirs ("tight", "tighter"). On one row the name shares the row, so
+ * that comes sooner.
+ */
+export function barRoom(width: number, chooser: boolean): string {
+  const oneRow = chooser ? ONE_ROW_CHOOSER : ONE_ROW;
+  const stacked = width < oneRow;
+  // On a row of their own the controls run short only in a narrow pane; on one row, sooner.
+  const [tight, tighter] = stacked ? [400, 360] : [oneRow + 180, oneRow + 100];
+  return [stacked && 'stacked', width < tight && 'tight', width < tighter && 'tighter'].filter(Boolean).join(' ');
+}
 /** The same, for the right pane when it has a list to choose a transcription from, which wants room to be read. */
 const ONE_ROW_CHOOSER = 620;
 
@@ -227,9 +240,7 @@ export function SideBySide(props: {
   };
 
   const bar = (side: Side) => (
-    <div
-      className={`sbs-bar${paneWidth(side) < (side === 'right' && props.versions.length > 1 ? ONE_ROW_CHOOSER : ONE_ROW) ? ' stacked' : ''}`}
-    >
+    <div className={`sbs-bar ${barRoom(paneWidth(side), side === 'right' && props.versions.length > 1)}`}>
       <div className="sbs-lead">
         {side === 'left' ? (
           <span className="sbs-tag">Original</span>

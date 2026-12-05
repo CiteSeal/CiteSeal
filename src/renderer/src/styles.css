@@ -10423,3 +10423,23 @@ details[open] > :not(summary) {
   max-height: 320px;
   overflow-y: auto;
 }
+
+/* Short of room, the page count ("of 1116") and then the zoom figure ("100%") are left out: the page box says the
+   count when pointed at, and − and + still zoom. In a pane by its bar's width, on the document screen by its header's. */
+.sbs-bar.tight .page-of,
+.sbs-bar.tighter .zoom-figure {
+  display: none;
+}
+.viewer-head {
+  container-type: inline-size;
+}
+@container (max-width: 760px) {
+  .viewer-head .page-of {
+    display: none;
+  }
+}
+@container (max-width: 680px) {
+  .viewer-head .zoom-figure {
+    display: none;
+  }
+}

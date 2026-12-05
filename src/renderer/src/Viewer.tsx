@@ -955,7 +955,8 @@ function DocumentPane(
         </span>
       </button>
       <input
-        aria-label="Page number"
+        aria-label={`Page number, of ${pdf.numPages}`}
+        title={`Page ${current} of ${pdf.numPages}`}
         inputMode="numeric"
         value={typed ?? String(current)}
         onFocus={(e) => {
@@ -974,7 +975,7 @@ function DocumentPane(
           }
         }}
       />
-      <span className="muted small">
+      <span className="muted small page-of">
         of {pdf.numPages}
         {partOf ? ` (page ${partOf.from + current - 1} of the file)` : ''}
       </span>
@@ -996,6 +997,7 @@ function DocumentPane(
       </button>
       {/* Named by the figure it shows, so the name read out is the one on the button. */}
       <button
+        className="zoom-figure"
         aria-label={`${Math.round(zoom * 100)}%, back to actual size`}
         title="Back to actual size (100%)"
         onClick={() => setZoom(1)}

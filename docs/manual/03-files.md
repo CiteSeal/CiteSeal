@@ -160,7 +160,9 @@ about unsure pages goes to that page when pressed, and **Next unsure page** goes
 A PDF of more than one page has a page navigator at the top, beside the zoom buttons, showing the page in view and
 the total, for example **12 of 231**. **‹** and **›** go back or forward a page; or click the number, type a page and
 press Enter. On a document that was split from a larger file, the navigator also gives the page's place in that file,
-for example **1 of 3 (page 3 of the file)**.
+for example **1 of 3 (page 3 of the file)**. When the window or a pane runs short of room, the total is left out and
+only the page number stays (point at it to see the total), and then the zoom figure (**100%**) too, leaving **−** and
+**+**.
 
 ### A document beside its transcription
 
