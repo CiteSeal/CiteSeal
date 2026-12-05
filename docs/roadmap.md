@@ -29,7 +29,7 @@ below is tabled until it is taken up again:
 
 - reading Outlook data files (PST), ZIP archives, older PowerPoint files (.ppt) and chat exports (Slack, Teams,
   WhatsApp);
-- languages other than English; first-pass coding with measured accuracy; search by meaning; reusable instructions;
+- languages other than English; first-pass coding with measured accuracy; reusable instructions;
 - Word output for saved documents and reports, and captured frames in the exports;
 - a quality-check step and batches in review (rows can be given to teammates);
 - everything under **Later**, **To decide** and **Not planned**.
@@ -165,6 +165,13 @@ and draw who communicated with whom. Today the graph joins files only. Relativit
 CaseFleet and i2 all have some form of this.
 
 ### Search by meaning
+
+**Built on December 5, 2026** (manual, [chapter 3](manual/03-files.md#search-by-meaning)): turned on for each computer
+under Settings › This computer, and off until then; each readable document's pages, and the app's own transcripts,
+are cut into passages and turned into vectors by a small English model that runs on this computer (BGE small v1.5,
+fetched once, about 67 MB, each file checked against its fingerprint); a search then adds the pages near in meaning
+that the words did not find, in the search box and in the assistant's project search, which says how much of the
+project is covered so far. Still open: grouping similar documents, and languages other than English.
 
 Search today matches words (with phrases and wildcards). Competitors also search by concept and group similar
 documents: Reveal (Brainspace), Everlaw, Nuix, Exterro, Intella, Magnet. An index of embeddings kept on this computer
