@@ -11,7 +11,25 @@ export function createLiveSteps() {
   const steps = new Map<string, { text: string; reasoning: string; call: ToolCall | null }>();
   const helpers = new Map<string, Map<string, HelperStatus>>();
   const results = new Map<string, Map<string, ToolResult>>();
+  /** When each answer last did something visible, as the screen counts it (see LiveStep.since). */
+  const since = new Map<string, number>();
   const track = (ev: AgentEvent): void => {
+    // The same events the screen starts its count again on: all but the words as they come and news of other work.
+    if (
+      ![
+        'text',
+        'reasoning',
+        'typing',
+        'queue',
+        'progress',
+        'speech_job',
+        'batch_job',
+        'ocr_job',
+        'done',
+        'error',
+      ].includes(ev.type)
+    )
+      since.set(ev.chatId, Date.now());
     switch (ev.type) {
       case 'text':
       case 'reasoning': {
@@ -56,6 +74,7 @@ export function createLiveSteps() {
         helpers.delete(ev.chatId);
         steps.delete(ev.chatId);
         results.delete(ev.chatId);
+        if (ev.type === 'done' || ev.type === 'error') since.delete(ev.chatId);
         return;
       default:
         steps.delete(ev.chatId);
@@ -65,8 +84,17 @@ export function createLiveSteps() {
     const step = steps.get(chatId);
     const working = [...(helpers.get(chatId)?.values() ?? [])];
     const done = [...(results.get(chatId)?.values() ?? [])];
-    if (!step && working.length === 0 && done.length === 0) return null;
-    return { text: '', reasoning: '', call: null, ...step, helpers: working, results: done };
+    const at = since.get(chatId);
+    if (!step && working.length === 0 && done.length === 0 && at === undefined) return null;
+    return {
+      text: '',
+      reasoning: '',
+      call: null,
+      ...step,
+      helpers: working,
+      results: done,
+      ...(at !== undefined ? { since: at } : {}),
+    };
   };
   return { track, get };
 }

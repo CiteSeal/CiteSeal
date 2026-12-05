@@ -122,6 +122,8 @@ export function useSessions(project: { id: string }, notify: (message: string) =
           setHelpers(new Map(step.helpers.map((h) => [h.callId, h])));
           // Reports that came in while this screen was elsewhere, before their batch is saved with the session.
           setLiveResults(new Map(step.results.map((r) => [r.id, r])));
+          // The wait is counted from when the answer last did something, not from when this screen came back.
+          if (step.since) setSince(step.since);
         },
         () => {},
       );

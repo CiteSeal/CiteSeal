@@ -13,7 +13,15 @@ describe('live steps', () => {
     live.track({ chatId: 'c', type: 'tool_start', call } as never);
     expect(live.get('c')?.call).toEqual(call);
     live.track({ chatId: 'c', type: 'turn_saved' });
-    expect(live.get('c')).toBeNull();
+    // The step written so far is gone with its saving; what is left is when the answer last did something.
+    expect(live.get('c')).toEqual({
+      text: '',
+      reasoning: '',
+      call: null,
+      helpers: [],
+      results: [],
+      since: expect.any(Number),
+    });
     expect(live.get('other')).toBeNull();
   });
 

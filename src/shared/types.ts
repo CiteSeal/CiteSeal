@@ -1636,6 +1636,11 @@ export interface LiveStep {
   helpers: HelperStatus[];
   /** What the tools and helpers of the answer under way have returned, including reports not yet saved with the session. */
   results: ToolResult[];
+  /**
+   * When the answer under way last did something visible (a step started or ended, a helper reported, it began
+   * again), in milliseconds since 1970: what the screen counts the waiting from, so leaving and coming back keeps it.
+   */
+  since?: number;
 }
 
 export type AgentEvent =
